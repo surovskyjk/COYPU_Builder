@@ -3,8 +3,10 @@ members are read by name only, and nothing is extracted to disk.
 
 Before a member is read, its declared size and the archive's total are checked against the limits below. A
 member name that is absolute, holds a drive, a backslash or `..`, or repeats is refused with its key. The XML
-is parsed with `xml.etree` (expat), whose amplification limits apply; no external entity is resolved. The
-elements the package does not model are kept as raw XML, as the writer expects them.
+is parsed with `xml.etree` (expat), whose amplification limits apply; no external entity is resolved, and
+XML that declares a document type is refused before it is parsed (F169). A member that `zipfile` cannot read
+(a bad CRC, a broken stream) is refused with its key too. The elements the package does not model are kept as
+raw XML, as the writer expects them.
 """
 
 from __future__ import annotations
@@ -39,6 +41,8 @@ from coypu_io_bcf.schema_check import (
     children,
     local,
     named,
+    read_member,
+    refuse_doctype,
 )
 
 MAX_MEMBER_BYTES = 16 * 1024 * 1024
@@ -73,6 +77,7 @@ def _raw_except(element: ET.Element, known: tuple[str, ...]) -> tuple[bytes, ...
 
 
 def _parse(data: bytes, member: str) -> ET.Element:
+    refuse_doctype(data, member)
     try:
         return ET.fromstring(data)
     except ET.ParseError as exc:
@@ -158,7 +163,7 @@ class _Reader:
 
     def member(self, name: str) -> bytes:
         _check_name(name)
-        return self.archive.read(name)
+        return read_member(self.archive, name)
 
     def viewpoint(self, folder: str, owner: str, element: ET.Element) -> BcfViewpoint:
         guid = _guid(element.get("Guid"), owner)
@@ -242,7 +247,7 @@ class _Reader:
 def _version(archive: zipfile.ZipFile, names: frozenset[str]) -> None:
     if VERSION_MEMBER not in names:
         raise fail("bcf.missing_version")
-    root = _parse(archive.read(VERSION_MEMBER), VERSION_MEMBER)
+    root = _parse(read_member(archive, VERSION_MEMBER), VERSION_MEMBER)
     found = root.get("VersionId")
     if found != BCF_VERSION:
         raise fail("bcf.version_unsupported", found=str(found))
@@ -271,7 +276,9 @@ def _limits(infos: list[zipfile.ZipInfo]) -> frozenset[str]:
 def _read(archive: zipfile.ZipFile) -> BcfArchive:
     names = _limits(archive.infolist())
     _version(archive, names)
-    documents = archive.read(DOCUMENTS_MEMBER) if DOCUMENTS_MEMBER in names else None
+    documents = read_member(archive, DOCUMENTS_MEMBER) if DOCUMENTS_MEMBER in names else None
+    if documents is not None:
+        refuse_doctype(documents, DOCUMENTS_MEMBER)  # kept as bytes, never parsed, but refused all the same
     reader = _Reader(archive, names)
     topics: list[BcfTopic] = []
     for member in sorted(names):

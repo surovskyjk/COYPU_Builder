@@ -89,6 +89,9 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "gltf.export": FeatureHandler("coypu_server.gltf_views", "handle_gltf_export"),
     # T-234: the scene's sun (ADR 0025 §2), a read
     "scene.sun": FeatureHandler("coypu_server.scene_views", "handle_scene_sun"),
+    # T-229 B: the BCF 3.0 exchange of the review topics (ADR 0028 §5)
+    "review.import_bcf": FeatureHandler("coypu_server.review_bcf", "handle_review_import_bcf", command=True),
+    "review.export_bcf": FeatureHandler("coypu_server.review_bcf", "handle_review_export_bcf"),
 }
 
 

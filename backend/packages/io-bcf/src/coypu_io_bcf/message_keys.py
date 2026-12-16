@@ -18,6 +18,8 @@ MESSAGES: Final[dict[str, str]] = {
     "bcf.missing_version": "the archive has no bcf.version",
     "bcf.version_unsupported": "the BCF version is {found}; only 3.0 is read",
     "bcf.xml": "{member} is not well-formed XML: {reason}",
+    "bcf.doctype": "{member} declares a document type, which a BCF file never needs; it is refused",
+    "bcf.corrupt_member": "the member {member} is damaged and cannot be read: {reason}",
     "bcf.bad_guid": "'{text}' is not a GUID",
     "bcf.bad_number": "'{text}' in {member} is not a finite number",
     "bcf.bad_camera": "the camera of {member} is neither a perspective nor an orthogonal one",

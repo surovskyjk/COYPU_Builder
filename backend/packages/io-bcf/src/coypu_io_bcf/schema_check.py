@@ -12,8 +12,10 @@ import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections.abc import Sequence
 from pathlib import Path
+from xml.parsers import expat
 
 from coypu_io_bcf.model import BCF_VERSION, fail
 from coypu_kernel.messages import MessageError
@@ -61,6 +63,50 @@ CAMERA_ORDER: tuple[str, ...] = (
 VECTOR_ORDER: tuple[str, ...] = ("X", "Y", "Z")
 
 
+DOCTYPE = b"<!DOCTYPE"
+READ_ERRORS: tuple[type[BaseException], ...] = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    NotImplementedError,
+    RuntimeError,
+)
+"""What `ZipFile.read` raises on a damaged member: a bad CRC, a broken deflate stream, a member cut short, a
+compression it cannot read, or an encrypted member."""
+
+
+class _Doctype(Exception):
+    pass
+
+
+def _stop_at_doctype(*_args: object) -> None:
+    raise _Doctype
+
+
+def refuse_doctype(data: bytes, member: str) -> None:
+    """Refuses XML that declares a document type, before it is parsed into a tree (F169). A BCF file needs
+    none, and refusing it keeps every entity declaration out, whatever expat would do with it. The bytes are
+    searched first; a pass of expat that stops at the declaration finds one in another encoding."""
+    if DOCTYPE in data:
+        raise fail("bcf.doctype", member=member)
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = _stop_at_doctype
+    try:
+        parser.Parse(data, True)
+    except _Doctype:
+        raise fail("bcf.doctype", member=member) from None
+    except expat.ExpatError:
+        return  # not well-formed: the parse that follows refuses it under its own key
+
+
+def read_member(archive: zipfile.ZipFile, name: str) -> bytes:
+    """The bytes of one member; a damaged member is refused with its key, never an unkeyed error (F169)."""
+    try:
+        return archive.read(name)
+    except READ_ERRORS as exc:
+        raise fail("bcf.corrupt_member", member=name, reason=str(exc) or type(exc).__name__) from None
+
+
 def local(tag: object) -> str:
     """The element name without its namespace."""
     return str(tag).rsplit("}", 1)[-1]
@@ -101,11 +147,23 @@ def _guid_problem(member: str, text: str | None) -> MessageError | None:
     return None
 
 
-def _parse(data: bytes, member: str) -> ET.Element | MessageError:
+def _parse(data: bytes | MessageError, member: str) -> ET.Element | MessageError:
+    if isinstance(data, MessageError):
+        return data
     try:
+        refuse_doctype(data, member)
         return ET.fromstring(data)
+    except MessageError as exc:
+        return exc
     except ET.ParseError as exc:
         return fail("bcf.schema.xml", member=member, reason=str(exc))
+
+
+def _read(archive: zipfile.ZipFile, name: str) -> bytes | MessageError:
+    try:
+        return read_member(archive, name)
+    except MessageError as exc:
+        return exc
 
 
 def _check_camera(member: str, camera: ET.Element, kind: str) -> list[MessageError]:
@@ -117,7 +175,7 @@ def _check_camera(member: str, camera: ET.Element, kind: str) -> list[MessageErr
     return problems
 
 
-def _check_visinfo(member: str, data: bytes, guid: str | None) -> list[MessageError]:
+def _check_visinfo(member: str, data: bytes | MessageError, guid: str | None) -> list[MessageError]:
     root = _parse(data, member)
     if isinstance(root, MessageError):
         return [root]
@@ -140,7 +198,7 @@ def _check_visinfo(member: str, data: bytes, guid: str | None) -> list[MessageEr
 
 
 def _check_topic(archive: zipfile.ZipFile, names: set[str], member: str, folder: str) -> list[MessageError]:
-    markup = _parse(archive.read(member), member)
+    markup = _parse(_read(archive, member), member)
     if isinstance(markup, MessageError):
         return [markup]
     problems = check_order(member, markup, MARKUP_ORDER, MARKUP_REQUIRED)
@@ -168,7 +226,7 @@ def _check_topic(archive: zipfile.ZipFile, names: set[str], member: str, folder:
             if view_member not in names:
                 problems.append(fail("bcf.schema.member_missing", member=view_member, owner=member))
             else:
-                problems += _check_visinfo(view_member, archive.read(view_member), viewpoints.get("Guid"))
+                problems += _check_visinfo(view_member, _read(archive, view_member), viewpoints.get("Guid"))
         snapshot = child(viewpoints, "Snapshot")
         if snapshot is not None and (snapshot.text or "").strip():
             snap_member = posixpath.join(folder, snapshot.text.strip())
@@ -188,13 +246,13 @@ def check_archive(path: Path | str) -> tuple[MessageError, ...]:
         names = set(archive.namelist())
         if VERSION_MEMBER not in names:
             return (fail("bcf.schema.member_missing", member=VERSION_MEMBER, owner="the archive"),)
-        version = _parse(archive.read(VERSION_MEMBER), VERSION_MEMBER)
+        version = _parse(_read(archive, VERSION_MEMBER), VERSION_MEMBER)
         if isinstance(version, MessageError):
             problems.append(version)
         elif version.get("VersionId") != BCF_VERSION:
             problems.append(fail("bcf.schema.version", found=str(version.get("VersionId"))))
         if EXTENSIONS_MEMBER in names:
-            parsed = _parse(archive.read(EXTENSIONS_MEMBER), EXTENSIONS_MEMBER)
+            parsed = _parse(_read(archive, EXTENSIONS_MEMBER), EXTENSIONS_MEMBER)
             if isinstance(parsed, MessageError):
                 problems.append(parsed)
         for member in sorted(names):

@@ -104,6 +104,12 @@ MESSAGES: Final[dict[str, str]] = {
     "review.not_png": "the snapshot is not a PNG",
     "review.snapshot_too_large": "a snapshot holds at most {limit} bytes (15 MiB)",
     "review.field_required": "'{field}' cannot be cleared: a review topic keeps its {field}",
+    # T-229 B: the BCF 3.0 exchange (ADR 0028 §5)
+    "review.bcf_not_found": "no BCF archive at {path}",
+    "review.bcf_suffix": "the output file {path} must end in .bcf or .bcfzip",
+    "review.bcf_overwrite_refused": "{path} exists; set overwrite to replace it",
+    "review.no_check_run": "no check run has finished: run the checks before exporting issues as topics",
+    "review.unknown_issue": "the newest check run has no issue with the id {id}",
     "wbs.in_use": "{count} design rows use the node or its descendants: reassign them to another node first",
     "wbs.move_into_self": "a node cannot move under itself or under one of its descendants",
     "wbs.reassign_into_subtree": "the node that takes the rows cannot be one of the nodes being deleted",

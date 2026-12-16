@@ -145,6 +145,7 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "drawing.compose",  # T-215 B: it composes a sheet on a worker thread, under the request's token
         "quantities.compute",  # T-211 B: the engine runs on a worker thread, checked between its steps
         "gltf.export",  # T-228: the scene is built and written on a worker thread, under the job token
+        "review.export_bcf",  # T-229 B: the archive is built and written on a worker thread, under the token
     }
     assert set(JOB_METHODS) == expected
     specs = {spec.name: spec for spec in METHODS}

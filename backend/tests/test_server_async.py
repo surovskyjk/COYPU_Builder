@@ -403,6 +403,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "review.comment",
         "review.delete",
         "review.attach_snapshot",  # it changes the session's uploads
+        "review.import_bcf",  # T-229 B: a BCF archive merged into the topics, one history entry
         "variant.create",
         "variant.delete",
         "variant.rename",

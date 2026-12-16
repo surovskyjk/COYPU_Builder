@@ -2810,6 +2810,61 @@ One part of a PNG for a review topic's viewpoint, sent before the command that n
 
 **Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_READ_ONLY`
 
+### `review.import_bcf`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Merge a BCF 3.0 archive into the review topics, as one history entry: a topic whose GUID is known takes the archive's fields when its `ModifiedDate` is newer, and its new comments and viewpoints by GUID; a topic whose GUID is unknown is added with the origin `bcf`. A component GlobalId is resolved to the entity whose IFC GlobalId it is; one that names none is kept in `unresolved_global_ids`. Importing the same archive again changes nothing. An archive over its limits, with a damaged member or with a document type declaration is refused with its key.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `topics_added` | `int` | required |
+| `topics_updated` | `int` | required |
+| `topics_unchanged` | `int` | required |
+| `comments_added` | `int` | required |
+| `viewpoints_added` | `int` | required |
+| `unresolved_components` | `int` | required |
+| `snapshots_dropped` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`, `E_READ_ONLY`
+
+### `review.export_bcf`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write a BCF 3.0 archive of the chosen review topics, and of check issues as topics: each issue of the newest check run named in `issues`, and with `include_open_issues` every one not accepted. An issue's topic GUID is a UUID v5 of the issue id, so a second export updates the same topic; its title is the issue's English sentence, its components the IFC GlobalIds the IFC export writes, and its viewpoint looks at the issue's station range from 50 m back and 20 m up. Cameras are in the IFC export's engineering coordinates. `path` must be absolute, outside the repository, and end in .bcf or .bcfzip; an existing file is replaced only when `overwrite` is true. The file is written beside its target and renamed on success. It writes nothing to the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `topics` | `tuple[str, ...] | None` | `None` |
+| `issues` | `tuple[str, ...] | None` | `None` |
+| `include_open_issues` | `bool` | `False` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `topics` | `int` | required |
+| `issue_topics` | `int` | required |
+| `snapshots` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `quantities.compute`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

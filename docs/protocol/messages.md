@@ -44,6 +44,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `bcf_camera.kind` | `kind` | `a camera is perspective or orthogonal, not '{kind}'` |
+| `bcf_camera.lens` | `kind`, `name` | `a {kind} camera needs its {name}, a finite number in its range` |
+| `bcf_camera.not_finite` | `name` | `the camera's {name} is not three finite numbers` |
+| `bcf_camera.zero_vector` | `name` | `the camera's {name} is a zero vector` |
 | `sun.latitude_range` | `lat_deg` | `the latitude must be between -90 and 90 degrees, got {lat_deg:g}` |
 | `sun.naive_time` | `time` | `the sun's time must name its zone (UTC), got the naive time '{time}'` |
 
@@ -132,6 +136,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `bcf.bad_value` | `element`, `member`, `text` | `{element} in {member} holds '{text}', which is not valid` |
 | `bcf.cannot_read` | `path`, `reason` | `cannot read {path}: {reason}` |
 | `bcf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `bcf.corrupt_member` | `member`, `reason` | `the member {member} is damaged and cannot be read: {reason}` |
+| `bcf.doctype` | `member` | `{member} declares a document type, which a BCF file never needs; it is refused` |
 | `bcf.duplicate_member` | `member` | `the archive holds the member {member} twice` |
 | `bcf.member_too_large` | `member`, `size`, `limit` | `the member {member} holds {size} bytes, more than the limit of {limit}` |
 | `bcf.missing_member` | `member`, `owner` | `{member} is named by {owner} but the archive has no such member` |
@@ -319,11 +325,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `review.bad_text` | `limit` | `a comment is 1 to {limit} characters, with no control character` |
 | `review.bad_title` | `limit` | `a title is 1 to {limit} characters, with no control character` |
 | `review.bad_word` | `field`, `limit` | `'{field}' is 1 to {limit} characters, with no control character` |
+| `review.bcf_not_found` | `path` | `no BCF archive at {path}` |
+| `review.bcf_overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
+| `review.bcf_suffix` | `path` | `the output file {path} must end in .bcf or .bcfzip` |
 | `review.camera_form` | `kind` | `'{kind}' is not a valid camera: perspective takes a field of view, orthogonal a scale` |
 | `review.camera_value` | `name` | `the camera's {name} is not a finite number in its range` |
 | `review.camera_zero` | `name` | `the camera's {name} is a zero vector` |
 | `review.field_required` | `field` | `'{field}' cannot be cleared: a review topic keeps its {field}` |
 | `review.id_not_entity` | `text` | `'{text}' is not an entity id` |
+| `review.no_check_run` | — | `no check run has finished: run the checks before exporting issues as topics` |
 | `review.no_ids` | — | `give at least one review topic id` |
 | `review.not_png` | — | `the snapshot is not a PNG` |
 | `review.origin_made_here` | `origin` | `a topic made here has the origin app or vr, not '{origin}'` |
@@ -333,6 +343,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `review.snapshot_missing` | `sha256` | `the project holds no snapshot with the SHA-256 {sha256}` |
 | `review.snapshot_too_large` | `limit` | `a snapshot holds at most {limit} bytes (15 MiB)` |
 | `review.snapshot_unknown` | `sha256` | `no snapshot has the SHA-256 {sha256}: attach it first, or it has expired` |
+| `review.unknown_issue` | `id` | `the newest check run has no issue with the id {id}` |
 | `review.unknown_topic` | `id` | `no review topic has the id {id}` |
 | `scene.sun.bad_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
 | `scene.sun.naive_time` | `time` | `the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z` |

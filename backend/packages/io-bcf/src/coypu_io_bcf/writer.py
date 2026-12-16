@@ -1,7 +1,8 @@
 """Writes a BCF 3.0 archive (ADR 0028 §5, T-229 A). The output is deterministic: topics by GUID, each folder's
 members in name order, the elements in the schema order of `schema_check`, the numbers as `repr` of a float
-(exact), and every zip entry with the same fixed time, attributes and creating system. Unknown elements the
-reader kept are written after the modelled ones, in their order, so a second write gives the same bytes.
+(exact), and every zip entry with the same fixed time, attributes and creating system. The XML members are
+deflated and the PNG snapshots stored. Unknown elements the reader kept are written after the modelled ones,
+in their order, so a second write gives the same bytes.
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _CREATE_SYSTEM = 3  # Unix, whatever platform writes: the entries are the same on every machine
 _FILE_MODE = 0o644
 DOCUMENTS_MEMBER = "documents.xml"
+STORED_SUFFIX = ".png"
+"""Snapshots are stored, not deflated: a PNG is compressed already, and deflating 200 MiB of them again
+would take the 200-topic archive past its 5 s budget (ADR 0028 §7) for nothing."""
 
 
 def _number(value: float, member: str) -> str:
@@ -219,7 +223,7 @@ def to_bytes(archive: BcfArchive) -> bytes:
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
         for name, data in sorted(_members(archive).items()):
             info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED if name.endswith(STORED_SUFFIX) else zipfile.ZIP_DEFLATED
             info.create_system = _CREATE_SYSTEM
             info.external_attr = _FILE_MODE << 16
             zipped.writestr(info, data)

@@ -1,5 +1,5 @@
 {
-  "source_note": "The IFC axes of the Kralupy base point: model (E-E0, N-N0, H-H0) z up, Godot (x, y, z).",
+  "source_note": "The IFC axes at the Kralupy base point: model (E-E0, N-N0, H-H0), z up; Godot.",
   "base_point": {
     "easting": -733000.0,
     "northing": -1024800.0,

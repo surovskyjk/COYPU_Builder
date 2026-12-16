@@ -33,7 +33,16 @@ from coypu_io_coypu.kinematics_csv import read_stops_csv
 from coypu_io_ifc.axes import to_godot, to_model
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_io_landxml.reader import read_landxml, to_alignment
-from coypu_kernel.crs import BasePoint, ProjectCRS, basis_to_godot, points_to_godot, quaternion_from_matrix
+from coypu_kernel.bcf_camera import Camera as WorldCamera
+from coypu_kernel.bcf_camera import to_bcf
+from coypu_kernel.crs import (
+    BasePoint,
+    ProjectCRS,
+    basis_to_godot,
+    points_to_godot,
+    quaternion_from_matrix,
+    vector_to_godot,
+)
 from coypu_kernel.geometry.bloss import BlossCurve
 from coypu_kernel.geometry.cubic_parabola import (
     CubicParabola,
@@ -725,6 +734,66 @@ def ifc_axes() -> dict:
     }
 
 
+def bcf_camera() -> dict:
+    """T-229 B: 20 cameras in three forms. `world` is (E, N, H) in the project CRS, the review topic's form;
+    `godot` is the client's axes relative to the base point, `(E - E0, H - H0, -(N - N0))`, for a position and
+    `(dE, dH, -dN)` for a direction; `bcf` is the IFC export's engineering coordinates, `(E - E0, N - N0,
+    H - H0)`. Perspective cameras carry a vertical field of view in degrees, orthogonal ones a view-to-world
+    scale. The last camera is about 15 km from the base point."""
+    base = BasePoint(-733000.0, -1024800.0, 200.0)
+    rng = np.random.default_rng(229)
+    cameras = []
+    for index in range(20):
+        far = index == 19
+        offset = (
+            np.array([10600.0, -10600.0, 35.0]) if far else rng.uniform([-900, -900, -40], [900, 900, 120])
+        )
+        position = base.as_array() + offset
+        direction = rng.normal(size=3)
+        direction /= np.linalg.norm(direction)
+        up = np.array([0.0, 0.0, 1.0]) - direction[2] * direction
+        up /= np.linalg.norm(up)
+        world = WorldCamera(
+            kind="orthogonal" if index % 4 == 3 else "perspective",
+            position=(float(position[0]), float(position[1]), float(position[2])),
+            direction=(float(direction[0]), float(direction[1]), float(direction[2])),
+            up=(float(up[0]), float(up[1]), float(up[2])),
+            field_of_view=None if index % 4 == 3 else float(30.0 + 2.5 * index),
+            view_to_world_scale=float(5.0 + index) if index % 4 == 3 else None,
+        )
+        engineering = to_bcf(world, base)
+        godot_position = points_to_godot(np.array([world.position]), base, dtype=np.float64)[0]
+        godot_direction = vector_to_godot(np.array(world.direction), dtype=np.float64)
+        godot_up = vector_to_godot(np.array(world.up), dtype=np.float64)
+        lens = {"field_of_view": world.field_of_view, "view_to_world_scale": world.view_to_world_scale}
+        cameras.append(
+            {
+                "kind": world.kind,
+                **lens,
+                "world": {
+                    "position": list(world.position),
+                    "direction": list(world.direction),
+                    "up": list(world.up),
+                },
+                "godot": {
+                    "position": godot_position.tolist(),
+                    "direction": godot_direction.tolist(),
+                    "up": godot_up.tolist(),
+                },
+                "bcf": {
+                    "position": list(engineering.position),
+                    "direction": list(engineering.direction),
+                    "up": list(engineering.up),
+                },
+            }
+        )
+    return {
+        "source_note": "BCF cameras (T-229 B): world (E, N, H), Godot axes from the base point, BCF.",
+        "base_point": {"easting": base.easting, "northing": base.northing, "height": base.height},
+        "cameras": cameras,
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -737,6 +806,7 @@ def main() -> None:
         ("alignment_design.json", alignment_design()),
         ("bands.json", bands()),
         ("ifc_axes.json", ifc_axes()),
+        ("bcf_camera.json", bcf_camera()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")
