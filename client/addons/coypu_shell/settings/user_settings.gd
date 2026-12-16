@@ -22,6 +22,9 @@ extends RefCounted
 ## [constant FAVOURITES_MAX], in the order they were marked.
 ##
 ## The junction family the Junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
+##
+## The comfort settings of VR (T-237) are in `[xr]`: the snap turn's angle (one of [constant XR_SNAP_CHOICES]), smooth turning and the
+## vignette.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -46,6 +49,10 @@ const OVERPASS_SECTION := "overpass"
 const LIBRARY_SECTION := "library"
 const JUNCTIONS_SECTION := "junctions"
 const CORRIDOR_SECTION := "corridor"
+const XR_SECTION := "xr"
+## The snap turn's angles in degrees (T-237), and the default.
+const XR_SNAP_CHOICES: Array[int] = [15, 30, 45]
+const XR_SNAP_DEFAULT := 30
 const FAVOURITES_MAX := 256
 const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
@@ -75,6 +82,9 @@ var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass ser
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
 var _junction_family := ""  # T-188: the junction family chosen last, by SHA-256
 var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at once
+var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
+var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
+var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -435,6 +445,43 @@ func set_corridor_auto_rebuild(on: bool) -> void:
 	changed.emit()
 
 
+## The snap turn's angle in degrees (T-237): 15, 30 or 45; 30 until chosen.
+func xr_snap_deg() -> int:
+	return _xr_snap_deg
+
+
+## An angle that is not one of [constant XR_SNAP_CHOICES] is ignored. Emits [signal changed] only on a real change.
+func set_xr_snap_deg(degrees: int) -> void:
+	if not XR_SNAP_CHOICES.has(degrees) or degrees == _xr_snap_deg:
+		return
+	_xr_snap_deg = degrees
+	changed.emit()
+
+
+## Whether the thumbstick turns smoothly instead of in snaps (T-237); off by default.
+func xr_smooth_turn() -> bool:
+	return _xr_smooth_turn
+
+
+func set_xr_smooth_turn(on: bool) -> void:
+	if on == _xr_smooth_turn:
+		return
+	_xr_smooth_turn = on
+	changed.emit()
+
+
+## Whether the comfort vignette narrows the view under acceleration (T-237); on by default.
+func xr_vignette() -> bool:
+	return _xr_vignette
+
+
+func set_xr_vignette(on: bool) -> void:
+	if on == _xr_vignette:
+		return
+	_xr_vignette = on
+	changed.emit()
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -464,6 +511,9 @@ func save() -> bool:
 	if not _junction_family.is_empty():
 		config.set_value(JUNCTIONS_SECTION, "family", _junction_family)
 	config.set_value(CORRIDOR_SECTION, "auto_rebuild", _corridor_auto_rebuild)
+	config.set_value(XR_SECTION, "snap_deg", _xr_snap_deg)
+	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
+	config.set_value(XR_SECTION, "vignette", _xr_vignette)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -515,6 +565,9 @@ func _load() -> void:
 			if key == "family" and is_favourite_key(_unquoted(value)):
 				_junction_family = _unquoted(value)
 			continue
+		if section == XR_SECTION:
+			_load_xr(key, value)
+			continue
 		if section != SECTION:
 			continue
 		if key == "preset" and value.length() >= 2 and value.begins_with("\"") and value.ends_with("\""):
@@ -544,6 +597,16 @@ func _load_view(key: String, value: String) -> void:
 		_view_look = StringName(text)
 	elif key == "show_overlays" and (value == "true" or value == "false"):
 		_show_overlays = value == "true"
+
+
+## One line of the `[xr]` section (T-237): a snap angle from [constant XR_SNAP_CHOICES], or `true` or `false` for the two switches.
+func _load_xr(key: String, value: String) -> void:
+	if key == "snap_deg" and value.is_valid_int() and XR_SNAP_CHOICES.has(value.to_int()):
+		_xr_snap_deg = value.to_int()
+	elif key == "smooth_turn" and (value == "true" or value == "false"):
+		_xr_smooth_turn = value == "true"
+	elif key == "vignette" and (value == "true" or value == "false"):
+		_xr_vignette = value == "true"
 
 
 ## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.

@@ -1,0 +1,248 @@
+class_name XrSession
+extends Node
+## VR mode (T-237, contracts 1 and 2; ADR 0026 §2). VR is a launch mode: the app started with Godot's `--xr-mode on` initialises
+## OpenXR at startup, and "Enter VR" switches the 3D view to the headset. Without it, "Enter VR" is disabled and says why.
+##
+## [method enter] stores the desktop rig and the look, stops the camera manager's own follow of the render origin, places the [XrRig]
+## 1.6 m below the desktop camera at its yaw, switches the 3D view's [SubViewport] to the headset (`use_xr`) and the look to `vr`, and
+## emits [signal entered]. [method leave] undoes each step. The runtime ending its session (stopping, or lost) leaves VR by itself.
+## While in VR, the desktop 3D view shows the left eye ([XrMirror]).
+##
+## The session works through the primary XR interface: OpenXR after `--xr-mode on`, or [MockXRInterface] in the tests and under
+## `--xr-mock`. It never starts a runtime itself.
+
+signal entered()
+signal left()
+## Whether VR can be entered changed; the ribbon group follows it.
+signal availability_changed()
+
+## The reasons Enter VR is unavailable (contract 1). Each is a key; [method reason_text] gives its sentence.
+const NOT_VR_MODE := "xr.not_vr_mode"
+const NO_RUNTIME := "xr.no_runtime"
+const NO_SESSION := "xr.no_session"
+## On entering, the XR origin is placed this far below the desktop camera, so a standing head is about where the camera was.
+const EYE_HEIGHT_M := 1.6
+const OPENXR := "OpenXR"
+
+var _cameras: CameraManager
+var _viewport: SubViewport
+var _settings: UserSettings
+var _rig: XrRig
+var _monitor: FrameTimingMonitor
+var _mirror: XrMirror
+var _in_vr := false
+var _stored := {}
+var _reason := ""
+var _watched: XRInterface
+## Test seam: the engine arguments [method vr_mode_requested] reads instead of the command line.
+var _args_seam: Variant = null
+var _args := PackedStringArray()
+var _args_read := false
+
+
+## Wires the session: the desktop rigs, the 3D view's viewport, the world node the rig is placed under, the user's settings (the comfort
+## choices) and the 3D view's container, which the mirror covers while in VR. `settings` and `view` may be null in a test.
+func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, settings: UserSettings, view: Control = null) -> void:
+	_cameras = cameras
+	_viewport = viewport
+	_settings = settings
+	_rig = XrRig.new()
+	world.add_child(_rig)
+	_monitor = FrameTimingMonitor.new()
+	_monitor.name = "FrameTimingMonitor"
+	add_child(_monitor)
+	_monitor.setup(viewport)
+	if view != null:
+		_mirror = XrMirror.new()
+		_mirror.setup(viewport, view)
+	_reason = unavailable_reason()
+
+
+func rig() -> XrRig:
+	return _rig
+
+
+func monitor() -> FrameTimingMonitor:
+	return _monitor
+
+
+func mirror() -> XrMirror:
+	return _mirror
+
+
+func is_in_vr() -> bool:
+	return _in_vr
+
+
+## Test seam: the engine's command-line arguments, as `OS.get_cmdline_args()` gives them. Null restores the real command line.
+func set_args_seam(args: Variant) -> void:
+	_args_seam = args
+
+
+## Whether VR can be entered: the primary XR interface is initialised and its session is running.
+func available() -> bool:
+	return unavailable_reason().is_empty()
+
+
+## Why VR cannot be entered, as a key ([constant NOT_VR_MODE], [constant NO_RUNTIME] or [constant NO_SESSION]), or "" when it can.
+func unavailable_reason() -> String:
+	var interface := xr_interface()
+	var initialised := interface != null and interface.is_initialized()
+	if not initialised:
+		var requested := vr_mode_requested(_cmdline()) or interface is MockXRInterface
+		return NO_RUNTIME if requested else NOT_VR_MODE
+	if not session_running(interface):
+		return NO_SESSION
+	return ""
+
+
+## The sentence of a reason key, in the user's language.
+static func reason_text(key: String) -> String:
+	match key:
+		NOT_VR_MODE:
+			return TranslationServer.translate("VR needs the app started in VR mode (with --xr-mode on). Close it and start it in VR mode.")
+		NO_RUNTIME:
+			return TranslationServer.translate("No OpenXR runtime started. Start the headset's OpenXR runtime, then start the app in VR mode again.")
+		NO_SESSION:
+			return TranslationServer.translate("The headset is not ready. Put it on and wake it, then try again.")
+	return ""
+
+
+## The interface VR goes through: the primary one, else the OpenXR interface the engine registers (initialised only in VR mode).
+static func xr_interface() -> XRInterface:
+	var primary := XRServer.primary_interface
+	if primary != null:
+		return primary
+	return XRServer.find_interface(OPENXR)
+
+
+## Whether the engine was started in VR mode: `--xr-mode on` among its arguments.
+static func vr_mode_requested(args: PackedStringArray) -> bool:
+	for index in args.size():
+		var arg := args[index]
+		if arg == "--xr-mode=on":
+			return true
+		if arg == "--xr-mode" and index + 1 < args.size() and args[index + 1] == "on":
+			return true
+	return false
+
+
+## Whether the interface's session runs: OpenXR's state is synchronised, visible or focused; the mock says so itself.
+static func session_running(interface: XRInterface) -> bool:
+	if interface == null or not interface.is_initialized():
+		return false
+	if interface.has_method(&"is_session_running"):
+		return bool(interface.call(&"is_session_running"))
+	if interface is OpenXRInterface:
+		var state := (interface as OpenXRInterface).get_session_state()
+		return state in [
+			OpenXRInterface.SESSION_STATE_SYNCHRONIZED, OpenXRInterface.SESSION_STATE_VISIBLE, OpenXRInterface.SESSION_STATE_FOCUSED,
+		]
+	return true
+
+
+## Switches the 3D view to the headset (contract 2). Returns false, and changes nothing, when VR is not available or already entered.
+func enter() -> bool:
+	if _in_vr or not available():
+		return false
+	var desktop := _cameras.active_camera()
+	_stored = {
+		"look": Session.view().look(),
+		"mode": _cameras.mode(),
+		"camera": desktop,
+		"camera_current": desktop.current,
+		"follow": _cameras.follow_enabled,
+		"use_xr": _viewport.use_xr,
+		"origin_current": _rig.current,
+	}
+	_cameras.follow_enabled = false
+	var anchor := Origin.offset64(Origin.render_to_base(desktop.global_position), Vector3.DOWN, EYE_HEIGHT_M)
+	_rig.place_at(anchor, yaw_of(desktop.global_basis))
+	if _settings != null:
+		_rig.comfort().apply_settings(_settings)
+	_rig.current = true
+	_rig.camera().current = true
+	ViewLook.apply_camera_overlays(_rig.camera())
+	_rig.active = true
+	_viewport.use_xr = true
+	Session.view().set_look(ViewState.VR)
+	_watch(xr_interface())
+	if _mirror != null:
+		_mirror.show_mirror(true)
+	_in_vr = true
+	entered.emit()
+	return true
+
+
+## Returns the 3D view to the desktop (contract 2): each step of [method enter] in reverse.
+func leave() -> void:
+	if not _in_vr:
+		return
+	_in_vr = false
+	if _mirror != null:
+		_mirror.show_mirror(false)
+	_watch(null)
+	Session.view().set_look(_stored["look"])
+	_viewport.use_xr = bool(_stored["use_xr"])
+	_rig.active = false
+	_rig.vignette().visible = false
+	_rig.comfort().reset_motion()
+	_rig.camera().current = false
+	_rig.current = bool(_stored["origin_current"])
+	# The active rig's camera takes the view back: the one entered from, or the one a mode switch on the desktop chose meanwhile.
+	if bool(_stored["camera_current"]):
+		_cameras.active_camera().current = true
+	_cameras.follow_enabled = bool(_stored["follow"])
+	_stored = {}
+	left.emit()
+
+
+## The yaw of a camera's view about the vertical, in radians: the angle a [Basis] turned about +Y would need to look the same way.
+static func yaw_of(view: Basis) -> float:
+	var forward := -view.z
+	return atan2(-forward.x, -forward.z)
+
+
+func _cmdline() -> PackedStringArray:
+	if _args_seam != null:
+		return PackedStringArray(_args_seam)
+	if not _args_read:
+		_args = OS.get_cmdline_args()
+		_args_read = true
+	return _args
+
+
+## Listens to the session signals of `interface` (OpenXR's, which the mock mirrors), and to nothing for null.
+func _watch(interface: XRInterface) -> void:
+	if _watched != null:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+			if _watched.has_signal(signal_name) and _watched.is_connected(signal_name, _on_session_ending):
+				_watched.disconnect(signal_name, _on_session_ending)
+	_watched = interface
+	if _watched != null:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+			if _watched.has_signal(signal_name):
+				_watched.connect(signal_name, _on_session_ending)
+
+
+func _on_session_ending() -> void:
+	leave.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	var reason := unavailable_reason()
+	if reason != _reason:
+		_reason = reason
+		availability_changed.emit()
+	if not _in_vr:
+		return
+	if not reason.is_empty():
+		leave()
+		return
+	# A camera mode switch on the desktop makes its camera current: the headset's stays current while in VR.
+	if not _rig.camera().current:
+		_rig.camera().current = true
+
+
+func _exit_tree() -> void:
+	leave()

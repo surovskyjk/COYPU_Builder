@@ -393,3 +393,128 @@ func test_the_presentation_exposure_follows_the_sun_elevation_the_light_holds() 
 	parts[1].set_meta(ViewLook.ELEVATION_META, 17.21)
 	ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])
 	assert_float((parts[0].environment as Environment).tonemap_exposure).is_equal_approx(ViewLook.exposure_for(17.21), 0.0001)
+
+
+## The VR look (T-237, contract 8, acceptance 7): each switch of `vr_look.json` is the property it names, read back from the scene.
+func _vr_values(parts: Array) -> Dictionary:
+	var env: Environment = parts[0].environment
+	var sun: DirectionalLight3D = parts[1]
+	var viewport: SubViewport = parts[2]
+	var cascades := {
+		DirectionalLight3D.SHADOW_ORTHOGONAL: 1, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS: 2, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS: 4,
+	}
+	var samples := {Viewport.MSAA_DISABLED: 0, Viewport.MSAA_2X: 2, Viewport.MSAA_4X: 4, Viewport.MSAA_8X: 8}
+	return {
+		"msaa": samples[viewport.msaa_3d], "taa": viewport.use_taa, "vrs_xr": viewport.vrs_mode == Viewport.VRS_XR,
+		"shadow_size": ViewLook.shadow_size(), "shadow_cascades": cascades[sun.directional_shadow_mode],
+		"soft_shadows": sun.light_angular_distance > 0.0 and ViewLook.soft_shadow_quality() != RenderingServer.SHADOW_QUALITY_HARD,
+		"ssao": env.ssao_enabled, "ssil": env.ssil_enabled, "ssr": env.ssr_enabled, "glow": env.glow_enabled,
+		"volumetric_fog": env.volumetric_fog_enabled, "render_scale": viewport.scaling_3d_scale,
+		"terrain_lod_scale": ViewLook.terrain_lod_scale(), "context_lod_scale": ViewLook.context_lod_scale(),
+		"vegetation_far_m": ViewLook.vegetation_far_m(),
+	}
+
+
+## Acceptance 7: the VR look matches `vr_look.json` property by property.
+func test_the_vr_look_matches_its_table_property_by_property() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ViewLook.VR_TABLE_PATH))
+	assert_bool(parsed is Dictionary).is_true()
+	var table: Dictionary = parsed
+	assert_array(table.keys()).contains_exactly_in_any_order(ViewLook.VR_KEYS)
+	var parts := _scene()
+	ViewLook.apply(ViewState.VR, parts[0], parts[1], parts[2])
+	var values := _vr_values(parts)
+	for key: String in table:
+		var wanted: Variant = table[key]
+		if wanted is bool:
+			assert_bool(bool(values[key])).override_failure_message("%s" % key).is_equal(wanted)
+		else:
+			assert_float(float(values[key])).override_failure_message("%s" % key).is_equal_approx(float(wanted), 1e-9)
+	assert_int(int(table["msaa"])).is_equal(2)
+	assert_bool(bool(table["vrs_xr"])).is_true()
+	assert_int(int(table["shadow_size"])).is_equal(2048)
+	assert_float(float(table["vegetation_far_m"])).is_equal_approx(200.0, 0.0)
+	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+
+
+## Acceptance 7: from each desktop look to VR and back, every property a look owns is restored, the viewport's and the renderer's
+## values that only VR sets included (the user's MSAA and TAA, glow and fog, the shadow atlas and its filter).
+func test_switching_to_vr_and_back_restores_every_owned_property() -> void:
+	for look: StringName in [ViewState.ENGINEERING, ViewState.PRESENTATION]:
+		var parts := _scene()
+		var viewport: SubViewport = parts[2]
+		viewport.msaa_3d = Viewport.MSAA_4X
+		viewport.use_taa = true
+		viewport.scaling_3d_scale = 0.8
+		# Each look is entered from engineering, as in the T-234 round trip: presentation does not set the background colour, which its sky
+		# leaves unused, so it keeps the one it found.
+		ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+		ViewLook.apply(look, parts[0], parts[1], parts[2])
+		(parts[0].environment as Environment).glow_enabled = true
+		var before := ViewLook.snapshot(parts[0], parts[1], parts[2])
+		ViewLook.apply(ViewState.VR, parts[0], parts[1], parts[2])
+		var shown := ViewLook.snapshot(parts[0], parts[1], parts[2])
+		ViewLook.apply(look, parts[0], parts[1], parts[2])
+		var after := ViewLook.snapshot(parts[0], parts[1], parts[2])
+		for key in ViewLook.owned_keys():
+			assert_that(after[key]).override_failure_message("%s not restored after %s" % [key, look]).is_equal(before[key])
+		assert_that(shown["msaa"]).is_equal(Viewport.MSAA_2X)
+		assert_bool(shown["taa"]).is_false()
+		assert_bool(shown["glow"]).is_false()
+		assert_that(shown["vrs_mode"]).is_equal(Viewport.VRS_XR)
+		assert_int(int(shown["shadow_size"])).is_equal(2048)
+	var reset := _scene()
+	ViewLook.apply(ViewState.ENGINEERING, reset[0], reset[1], reset[2])
+
+
+func test_the_desktop_looks_leave_the_vr_only_values_alone() -> void:
+	var parts := _scene()
+	var viewport: SubViewport = parts[2]
+	viewport.msaa_3d = Viewport.MSAA_8X
+	var atlas := ViewLook.shadow_size()
+	ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])
+	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+	assert_that(viewport.msaa_3d).is_equal(Viewport.MSAA_8X)
+	assert_that(viewport.vrs_mode).is_equal(Viewport.VRS_DISABLED)
+	assert_int(ViewLook.shadow_size()).is_equal(atlas)
+	assert_float(ViewLook.context_lod_scale()).is_equal_approx(1.0, 0.0)
+	ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])
+	assert_float(ViewLook.context_lod_scale()).is_equal_approx(ViewLook.PRESENTATION_LOD_SCALE, 0.0)
+	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+
+
+## A tree cell of the context at the trees' range.
+func _tree_cell() -> MultiMeshInstance3D:
+	var cell := MultiMeshInstance3D.new()
+	ContextTile.apply_range(cell, ContextMaterials.RANGE_TREES_M)
+	return cell
+
+
+## The VR look draws the trees no farther than its table's distance, a cell added while in VR included, and leaving gives each its own
+## range back. Other multimeshes keep theirs.
+func test_the_vr_look_draws_the_trees_to_its_distance_and_leaving_restores_them() -> void:
+	var parts := _scene()
+	var viewport: SubViewport = parts[2]
+	add_child(viewport)
+	var tile := Node3D.new()
+	viewport.add_child(tile)
+	var cell := _tree_cell()
+	tile.add_child(cell)
+	var other := MultiMeshInstance3D.new()
+	ContextTile.apply_range(other, 600.0)
+	tile.add_child(other)
+	ViewLook.apply(ViewState.VR, parts[0], parts[1], viewport)
+	assert_float(cell.visibility_range_end).is_equal_approx(200.0, 1e-6)
+	assert_float(cell.visibility_range_end_margin).is_equal_approx(200.0 * ContextMaterials.RANGE_MARGIN, 1e-6)
+	assert_float(other.visibility_range_end).is_equal_approx(600.0, 1e-6)
+	var later := _tree_cell()
+	tile.add_child(later)
+	assert_float(later.visibility_range_end).is_equal_approx(200.0, 1e-6)
+	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], viewport)
+	for node: MultiMeshInstance3D in [cell, later]:
+		assert_float(node.visibility_range_end).is_equal_approx(ContextMaterials.RANGE_TREES_M, 1e-6)
+		assert_bool(node.has_meta(ViewLook.VEGETATION_META)).is_false()
+	var after := _tree_cell()
+	tile.add_child(after)
+	assert_float(after.visibility_range_end).is_equal_approx(ContextMaterials.RANGE_TREES_M, 1e-6)
+	remove_child(viewport)

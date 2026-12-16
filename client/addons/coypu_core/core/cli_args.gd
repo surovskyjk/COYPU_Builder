@@ -13,10 +13,15 @@ extends RefCounted
 ## see `tools/capture/capture_driver.gd`. `--profile-idealised` (T-137 B) is a switch: the project's vertical profile
 ## is marked idealised when it is imported. `--project` takes a `.coypub` (T-145 B), a `.coypu` run or a `.xml`
 ## LandXML file; [method project_kind] says which one a path is.
+##
+## `--xr-mock` (T-237) is a switch: the scripted XR interface (`MockXRInterface`) is registered as the primary XR interface at startup,
+## with its session running, so VR renders without a headset (the GPU proxy of T-240). VR mode itself is Godot's own `--xr-mode on`,
+## an engine argument before `--`, which this parser never sees.
 
 const _SWITCHES := {
 	"--attach": "attach",
 	"--profile-idealised": "profile_idealised",
+	"--xr-mock": "xr_mock",
 }
 
 const _FLAGS := {

@@ -40,6 +40,14 @@ func test_cli_parses_profile_idealised() -> void:
 	assert_bool(CliArgs.parse(PackedStringArray(["--project", "p.coypu"])).has("profile_idealised")).is_false()
 
 
+## T-237: `--xr-mock` is a switch; without it the key is absent.
+func test_cli_parses_xr_mock_as_a_switch() -> void:
+	var result := CliArgs.parse(PackedStringArray(["--xr-mock", "--project", "p.coypu"]))
+	assert_bool(result.get("xr_mock", false)).is_true()
+	assert_str(result.get("project", "")).is_equal("p.coypu")
+	assert_bool(CliArgs.parse(PackedStringArray(["--project", "p.coypu"])).has("xr_mock")).is_false()
+
+
 func test_empty_args_yield_empty_dictionary() -> void:
 	var result := CliArgs.parse(PackedStringArray())
 	assert_that(result).is_equal({})

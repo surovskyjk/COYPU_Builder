@@ -496,7 +496,8 @@ func build(commands: Array[Dictionary]) -> void:
 
 ## Adds a group another addon builds (T-198: the Systems group): `control` sits in `tab`'s row at the group's place in
 ## [constant GROUP_ORDER], with its caption. A control with `set_compact(bool)` follows the compact style. A rebuild keeps it; a tab the
-## ribbon does not hold keeps it parked until a rebuild brings the tab.
+## ribbon does not hold keeps it parked until a rebuild brings the tab. A group the tab already shows with commands of its own (T-237:
+## Enter VR in the View group) takes the control at the end of its command row, under its one caption.
 func add_group(group: StringName, tab: StringName, control: Control) -> void:
 	_added_groups[group] = {"tab": tab, "control": control}
 	_insert_added(group)
@@ -514,6 +515,10 @@ func _insert_added(group: StringName) -> void:
 	var row: HBoxContainer = _tab_rows.get(entry["tab"])
 	if row == null:
 		return
+	for child: Node in row.get_children():
+		if child.has_meta(&"group") and child.get_meta(&"group") == group and child.has_node(^"Commands"):
+			child.get_node(^"Commands").add_child(entry["control"] as Control)
+			return
 	var column := _group_column(group)
 	column.add_child(entry["control"] as Control)
 	_add_caption(column, group)

@@ -74,6 +74,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Volumes
 23. [Měření](23-measure.md) — vzdálenosti, lomené čáry, plochy a staničení, odsun a výška bodu na návrhu,
     přichytávání, zadaná délka a úhel, kopírování výsledků
+30. [Prohlídka ve virtuální realitě](30-vr-review.md) — spuštění v režimu VR, běhové prostředí OpenXR, vstup do VR
+    a odchod z něj, nastavení pohodlí, záznam časování snímků, práce bez brýlí
 
 ---
 

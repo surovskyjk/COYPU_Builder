@@ -5,8 +5,14 @@ extends RefCounted
 ## added or removed, no request is sent, and geometry is untouched.
 ##
 ## Every property a look sets is owned by all three looks, so switching back restores it exactly ([method snapshot] reads them
-## all; the tests compare the snapshots field by field). `engineering` writes today's values, and `vr` is a copy of `engineering`
-## until T-237 fills it in.
+## all; the tests compare the snapshots field by field). `engineering` writes today's values.
+##
+## The VR look (T-237, ADR 0026 §5) starts from engineering's values and applies the switches of `vr_look.json`: MSAA 2×, no TAA,
+## foveated shading through the XR interface's variable-rate image, one directional shadow of two hard cascades at 2 048 px, no
+## screen-space effects, glow or fog, the render scale, its LOD scales and the vegetation's far distance. The viewport and renderer
+## values it sets that the desktop looks leave to the user's settings (MSAA, TAA, the shading rate, the render scale, glow, fog and the
+## directional shadow's atlas) are read when the VR look is entered and written back when it is left, so engineering and
+## presentation stay exactly as they were.
 
 ## The layer the editing overlays draw on: the ghosts, handles and gizmos already set their `layers` to it (see GhostLine.RENDER_LAYER).
 ## A camera without this bit draws none of them. The overlays' own `visible` is never written (T-234).
@@ -46,6 +52,18 @@ const EXPOSURE_TABLE: Array[Vector2] = [Vector2(0.0, 3.8), Vector2(10.0, 3.2), V
 const ELEVATION_META := &"elevation_deg"
 ## The far LOD distances' scale per look (T-234, contract 4): the track's sleeper and chunk distances and the context range double.
 const PRESENTATION_LOD_SCALE := 2.0
+## The VR look's switches (T-237, contract 8).
+const VR_TABLE_PATH := "res://addons/coypu_viewport/view_looks/vr_look.json"
+const VR_KEYS: Array[String] = [
+	"msaa", "taa", "vrs_xr", "shadow_size", "shadow_cascades", "soft_shadows", "ssao", "ssil", "ssr", "glow", "volumetric_fog",
+	"render_scale", "terrain_lod_scale", "context_lod_scale", "vegetation_far_m",
+]
+## The project's directional shadow atlas and its soft-shadow filter, which the desktop looks keep.
+const SHADOW_SIZE_SETTING := "rendering/lights_and_shadows/directional_shadow/size"
+const SHADOW_16_BITS_SETTING := "rendering/lights_and_shadows/directional_shadow/16_bits"
+const SOFT_SHADOW_SETTING := "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+## A tree cell keeps its own end range under this meta while the VR look draws it nearer (T-237).
+const VEGETATION_META := &"coypu_vegetation_end"
 
 ## The finished-ground layer's visibility before the presentation look showed it, restored when the look changes back.
 static var _finished_ground_before: Variant = null
@@ -54,6 +72,15 @@ static var _ground_registered := false
 static var _ground := 0.0
 static var _global_seam := Callable()
 static var _lod_scale := 1.0
+static var _context_lod_scale := 1.0
+static var _terrain_lod_scale := 1.0
+static var _vegetation_far_m := 0.0
+static var _applied: StringName = &""
+static var _vr_table := {}
+## The values the VR look replaced, read as it was entered and written back as it is left (T-237).
+static var _before_vr := {}
+static var _shadow_size := -1
+static var _soft_shadow_quality := -1
 
 
 ## Registers the ground global once per process, at runtime (the project file is not touched). The terrain shader needs it.
@@ -80,17 +107,86 @@ static func apply(look: StringName, env: WorldEnvironment, sun: DirectionalLight
 	if env.environment == null:
 		env.environment = Environment.new()
 	register_ground_global()
+	var leaving_vr := _applied == ViewState.VR and look != ViewState.VR
+	if look == ViewState.VR and _applied != ViewState.VR:
+		_before_vr = _vr_owned(env.environment, viewport)
 	if look == ViewState.PRESENTATION:
 		_apply_presentation(env.environment, sun, viewport)
+	elif look == ViewState.VR:
+		_apply_vr(env.environment, sun, viewport)
 	else:
 		_apply_engineering(env.environment, sun, viewport)
+	if leaving_vr:
+		_restore_vr_owned(env.environment, viewport)
 	_set_ground(1.0 if look == ViewState.PRESENTATION else 0.0)
 	_lod_scale = PRESENTATION_LOD_SCALE if look == ViewState.PRESENTATION else 1.0
+	var table := vr_switches()
+	_context_lod_scale = PRESENTATION_LOD_SCALE if look == ViewState.PRESENTATION else 1.0
+	_terrain_lod_scale = 1.0
+	if look == ViewState.VR:
+		_context_lod_scale = float(table["context_lod_scale"])
+		_terrain_lod_scale = float(table["terrain_lod_scale"])
+	_set_vegetation(viewport, float(table["vegetation_far_m"]) if look == ViewState.VR else 0.0)
+	_applied = look
 
 
 ## The far LOD distances' scale of the last look applied (1 in engineering, 2 in presentation).
 static func lod_scale() -> float:
 	return _lod_scale
+
+
+## The context range's scale of the last look applied: 2 in presentation, the table's in VR, 1 in engineering (T-237).
+static func context_lod_scale() -> float:
+	return _context_lod_scale
+
+
+## The terrain's LOD split distance scale of the last look applied: the table's in VR, 1 otherwise (T-237).
+static func terrain_lod_scale() -> float:
+	return _terrain_lod_scale
+
+
+## The farthest a tree is drawn in the last look applied, in metres; 0 when the trees keep their own range (T-237).
+static func vegetation_far_m() -> float:
+	return _vegetation_far_m
+
+
+## The VR look's switches, read once from `vr_look.json` (T-237, contract 8). A key the file lacks takes engineering's value.
+static func vr_switches() -> Dictionary:
+	if _vr_table.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(VR_TABLE_PATH))
+		var read: Dictionary = parsed if parsed is Dictionary else {}
+		var table := {
+			"msaa": 4, "taa": false, "vrs_xr": false, "shadow_size": 4096, "shadow_cascades": 4, "soft_shadows": false, "ssao": false,
+			"ssil": false, "ssr": false, "glow": false, "volumetric_fog": false, "render_scale": 1.0, "terrain_lod_scale": 1.0,
+			"context_lod_scale": 1.0, "vegetation_far_m": 0.0,
+		}
+		for key in VR_KEYS:
+			if read.has(key):
+				table[key] = read[key]
+		_vr_table = table
+	return _vr_table.duplicate()
+
+
+## The 3D MSAA mode of a sample count (0, 2, 4 or 8).
+static func msaa_of(samples: int) -> Viewport.MSAA:
+	match samples:
+		2:
+			return Viewport.MSAA_2X
+		4:
+			return Viewport.MSAA_4X
+		8:
+			return Viewport.MSAA_8X
+	return Viewport.MSAA_DISABLED
+
+
+## The directional shadow mode of a cascade count (1, 2 or 4).
+static func cascades_of(count: int) -> DirectionalLight3D.ShadowMode:
+	match count:
+		1:
+			return DirectionalLight3D.SHADOW_ORTHOGONAL
+		2:
+			return DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	return DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 
 static func _set_ground(value: float) -> void:
@@ -120,6 +216,108 @@ static func _apply_engineering(environment: Environment, sun: DirectionalLight3D
 	sun.light_angular_distance = 0.0
 	_set_shadow_reach(sun, ENGINEERING_SHADOW_MAX_M, ENGINEERING_SHADOW_SPLITS)
 	viewport.positional_shadow_atlas_size = ENGINEERING_ATLAS
+
+
+## The VR look (T-237): engineering's environment and light, then the switches of `vr_look.json`.
+static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
+	_apply_engineering(environment, sun, viewport)
+	var table := vr_switches()
+	environment.ssao_enabled = bool(table["ssao"])
+	environment.ssil_enabled = bool(table["ssil"])
+	environment.ssr_enabled = bool(table["ssr"])
+	environment.glow_enabled = bool(table["glow"])
+	environment.volumetric_fog_enabled = bool(table["volumetric_fog"])
+	sun.directional_shadow_mode = cascades_of(int(table["shadow_cascades"]))
+	sun.directional_shadow_blend_splits = false
+	sun.light_angular_distance = PRESENTATION_SOFT_SHADOW if bool(table["soft_shadows"]) else 0.0
+	viewport.msaa_3d = msaa_of(int(table["msaa"]))
+	viewport.use_taa = bool(table["taa"])
+	viewport.vrs_mode = Viewport.VRS_XR if bool(table["vrs_xr"]) else Viewport.VRS_DISABLED
+	viewport.scaling_3d_scale = float(table["render_scale"])
+	var quality := _project_soft_shadow_quality() if bool(table["soft_shadows"]) else RenderingServer.SHADOW_QUALITY_HARD
+	_set_directional_shadow(int(table["shadow_size"]), quality)
+
+
+## The values only the VR look sets, as they are now: the desktop looks leave them to the user's settings and the project.
+static func _vr_owned(environment: Environment, viewport: SubViewport) -> Dictionary:
+	return {
+		"msaa": viewport.msaa_3d, "taa": viewport.use_taa, "vrs_mode": viewport.vrs_mode, "render_scale": viewport.scaling_3d_scale,
+		"glow": environment.glow_enabled, "volumetric_fog": environment.volumetric_fog_enabled, "shadow_size": shadow_size(),
+		"soft_shadow_quality": soft_shadow_quality(),
+	}
+
+
+static func _restore_vr_owned(environment: Environment, viewport: SubViewport) -> void:
+	if _before_vr.is_empty():
+		return
+	viewport.msaa_3d = _before_vr["msaa"]
+	viewport.use_taa = _before_vr["taa"]
+	viewport.vrs_mode = _before_vr["vrs_mode"]
+	viewport.scaling_3d_scale = _before_vr["render_scale"]
+	environment.glow_enabled = _before_vr["glow"]
+	environment.volumetric_fog_enabled = _before_vr["volumetric_fog"]
+	_set_directional_shadow(int(_before_vr["shadow_size"]), int(_before_vr["soft_shadow_quality"]))
+	_before_vr = {}
+
+
+## The directional shadow atlas's size the renderer was last given: the project's until a look changes it.
+static func shadow_size() -> int:
+	if _shadow_size < 0:
+		_shadow_size = int(ProjectSettings.get_setting(SHADOW_SIZE_SETTING, 4096))
+	return _shadow_size
+
+
+## The directional soft-shadow filter the renderer was last given: the project's until a look changes it.
+static func soft_shadow_quality() -> int:
+	if _soft_shadow_quality < 0:
+		_soft_shadow_quality = _project_soft_shadow_quality()
+	return _soft_shadow_quality
+
+
+static func _project_soft_shadow_quality() -> int:
+	return int(ProjectSettings.get_setting(SOFT_SHADOW_SETTING, RenderingServer.SHADOW_QUALITY_SOFT_LOW))
+
+
+static func _set_directional_shadow(size: int, quality: int) -> void:
+	if size != shadow_size():
+		_shadow_size = size
+		RenderingServer.directional_shadow_atlas_set_size(size, bool(ProjectSettings.get_setting(SHADOW_16_BITS_SETTING, true)))
+	if quality != soft_shadow_quality():
+		_soft_shadow_quality = quality
+		RenderingServer.directional_soft_shadow_filter_set_quality(quality as RenderingServer.ShadowQuality)
+
+
+## Draws every tree cell under `root` no farther than `far_m`, or at its own range when `far_m` is 0 (T-237). A cell added later
+## takes the same limit as it enters the tree.
+static func _set_vegetation(root: Node, far_m: float) -> void:
+	if far_m == _vegetation_far_m and far_m <= 0.0:
+		return
+	_vegetation_far_m = far_m
+	if root.is_inside_tree():
+		_watch_tree(root.get_tree())
+	for node: Node in root.find_children("*", "MultiMeshInstance3D", true, false):
+		_limit_vegetation(node as MultiMeshInstance3D)
+
+
+## Whether `node` is a tree cell of the context (T-155 Part C): a multimesh drawn to the trees' range.
+static func is_tree_cell(node: Node) -> bool:
+	if not node is MultiMeshInstance3D:
+		return false
+	var end := (node as MultiMeshInstance3D).visibility_range_end
+	return node.has_meta(VEGETATION_META) or is_equal_approx(end, ContextMaterials.RANGE_TREES_M)
+
+
+static func _limit_vegetation(node: MultiMeshInstance3D) -> void:
+	if not is_tree_cell(node):
+		return
+	if not node.has_meta(VEGETATION_META):
+		node.set_meta(VEGETATION_META, node.visibility_range_end)
+	var own := float(node.get_meta(VEGETATION_META))
+	if _vegetation_far_m > 0.0:
+		ContextTile.apply_range(node, minf(own, _vegetation_far_m))
+	else:
+		ContextTile.apply_range(node, own)
+		node.remove_meta(VEGETATION_META)
 
 
 static func _apply_presentation(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
@@ -221,6 +419,8 @@ static func _watch_tree(tree: SceneTree) -> void:
 static func _on_node_added(node: Node) -> void:
 	if node is VisualInstance3D and _under_overlay(node):
 		(node as VisualInstance3D).layers = OVERLAY_LAYER
+	if _vegetation_far_m > 0.0 and node is MultiMeshInstance3D:
+		_limit_vegetation(node as MultiMeshInstance3D)
 
 
 static func _under_overlay(node: Node) -> bool:
@@ -272,6 +472,17 @@ static func snapshot(env: WorldEnvironment, sun: DirectionalLight3D, viewport: S
 		"atlas_size": viewport.positional_shadow_atlas_size,
 		"ground": _ground,
 		"lod_scale": _lod_scale,
+		"glow": e.glow_enabled,
+		"volumetric_fog": e.volumetric_fog_enabled,
+		"msaa": viewport.msaa_3d,
+		"taa": viewport.use_taa,
+		"vrs_mode": viewport.vrs_mode,
+		"render_scale": viewport.scaling_3d_scale,
+		"shadow_size": shadow_size(),
+		"soft_shadow_quality": soft_shadow_quality(),
+		"terrain_lod_scale": _terrain_lod_scale,
+		"context_lod_scale": _context_lod_scale,
+		"vegetation_far_m": _vegetation_far_m,
 	}
 
 
@@ -289,5 +500,6 @@ static func owned_keys() -> PackedStringArray:
 		"ambient_light_energy", "tonemap_mode", "tonemap_exposure", "ssao_enabled", "ssil_enabled", "ssr_enabled",
 		"ssr_max_steps", "sun_shadow_enabled", "sun_shadow_mode", "sun_blend_splits", "sun_angular_distance",
 		"atlas_size", "ground", "lod_scale", "shadow_max_distance", "shadow_split_1", "shadow_split_2", "shadow_split_3",
-		"sky_ground_colour",
+		"sky_ground_colour", "glow", "volumetric_fog", "msaa", "taa", "vrs_mode", "render_scale", "shadow_size", "soft_shadow_quality",
+		"terrain_lod_scale", "context_lod_scale", "vegetation_far_m",
 	])

@@ -304,3 +304,39 @@ func test_the_diagnostics_changed_signal_fires_once_per_real_change() -> void:
 	settings.set_diagnostics_limit("light_rail_tram", "cant_mm", 110.0)
 	settings.set_diagnostics_limit("light_rail_tram", "cant_mm", 111.0)
 	assert_int(count[0]).is_equal(2)
+
+
+## T-237: the comfort settings of VR start at a 30° snap, no smooth turning and the vignette on, and round-trip through `[xr]`.
+func test_the_xr_comfort_settings_default_and_round_trip() -> void:
+	var defaults := UserSettings.new()
+	assert_int(defaults.xr_snap_deg()).is_equal(30)
+	assert_bool(defaults.xr_smooth_turn()).is_false()
+	assert_bool(defaults.xr_vignette()).is_true()
+	var path := _temp_path()
+	var settings := UserSettings.new(path)
+	var changes := [0]
+	settings.changed.connect(func() -> void: changes[0] += 1)
+	settings.set_xr_snap_deg(45)
+	settings.set_xr_snap_deg(45)
+	settings.set_xr_smooth_turn(true)
+	settings.set_xr_vignette(false)
+	assert_int(changes[0]).is_equal(3)
+	assert_bool(settings.save()).is_true()
+	var reloaded := UserSettings.new(path)
+	assert_int(reloaded.xr_snap_deg()).is_equal(45)
+	assert_bool(reloaded.xr_smooth_turn()).is_true()
+	assert_bool(reloaded.xr_vignette()).is_false()
+
+
+func test_a_snap_angle_outside_the_choices_or_a_damaged_xr_line_is_ignored() -> void:
+	var settings := UserSettings.new()
+	settings.set_xr_snap_deg(20)
+	assert_int(settings.xr_snap_deg()).is_equal(30)
+	var path := _temp_path()
+	_write_raw(path, "[xr]\nsnap_deg=90\nsmooth_turn=maybe\nvignette=0\n")
+	var damaged := UserSettings.new(path)
+	assert_int(damaged.xr_snap_deg()).is_equal(30)
+	assert_bool(damaged.xr_smooth_turn()).is_false()
+	assert_bool(damaged.xr_vignette()).is_true()
+	_write_raw(path, "[xr]\nsnap_deg=15\n")
+	assert_int(UserSettings.new(path).xr_snap_deg()).is_equal(15)

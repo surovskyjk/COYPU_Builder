@@ -1,0 +1,17 @@
+{
+  "msaa": 2,
+  "taa": false,
+  "vrs_xr": true,
+  "shadow_size": 2048,
+  "shadow_cascades": 2,
+  "soft_shadows": false,
+  "ssao": false,
+  "ssil": false,
+  "ssr": false,
+  "glow": false,
+  "volumetric_fog": false,
+  "render_scale": 1.0,
+  "terrain_lod_scale": 1.0,
+  "context_lod_scale": 1.0,
+  "vegetation_far_m": 200
+}

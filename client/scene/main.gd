@@ -41,6 +41,9 @@ extends Node
 ## the backend's project and never re-applies `--project`; the capture driver lives under the tree root and survives the
 ## reload. This node also owns the window's close request: `auto_accept_quit` is off, and a confirmed close is the only thing
 ## that shuts the backend down.
+##
+## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR in the ribbon's View group. `--xr-mock`
+## registers the scripted XR interface first, and the scene removes it again when it leaves.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -102,6 +105,8 @@ var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (
 var _junction_editor: JunctionEditor  # the junctions of the Junctions addon (T-188)
 var _measure_editor: MeasureEditor  # the measure tool of the Measure addon (T-202)
 var _sun_light: SunLight  # the presentation look's sun, posed from scene.sun (T-234)
+var _xr: XrSession  # VR (T-237)
+var _xr_mock := false  # this scene registered the scripted XR interface (`--xr-mock`)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -310,6 +315,7 @@ func _ready() -> void:
 	_measure_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
 	wire_look()
+	wire_xr(bool(args.get("xr_mock", false)))
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -351,7 +357,7 @@ func _on_look_changed() -> void:
 	_apply_look()
 	ViewLook.apply_finished_ground(view.look())
 	_corridor.set_lod_scale(ViewLook.lod_scale())
-	_context.range_m = ContextField.CONTEXT_RANGE_M * ViewLook.lod_scale()
+	_context.range_m = ContextField.CONTEXT_RANGE_M * ViewLook.context_lod_scale()
 	ViewLook.apply_overlays(_world, view.overlays_shown())
 	_sun_light.pose(view.look())
 
@@ -361,6 +367,42 @@ func _on_look_changed() -> void:
 func _apply_look() -> void:
 	ViewLook.apply(Session.view().look(), _world.get_node("WorldEnvironment") as WorldEnvironment,
 			_world.get_node("DirectionalLight3D") as DirectionalLight3D, _world as SubViewport)
+	# The VR look sets the 3D view's MSAA (T-237), and the see-through flavour follows it.
+	sync_coverage(_world as SubViewport)
+
+
+## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the end of the Home tab's View group. With `mock`
+## (`--xr-mock`), the scripted XR interface is registered first, with its session running, so VR renders without a headset. While in
+## VR the terrain and the context choose their tiles from the headset's camera.
+func wire_xr(mock: bool) -> void:
+	if mock:
+		MockXRInterface.register(true)
+		_xr_mock = true
+	_xr = XrSession.new()
+	_xr.name = "XrSession"
+	add_child(_xr)
+	_xr.setup(_camera_manager, _world as SubViewport, _world_node, _shell.settings(), _shell.view_container())
+	_xr.entered.connect(_follow_view_camera)
+	_xr.left.connect(_follow_view_camera)
+	var group := XrRibbonGroup.new()
+	group.setup(_xr)
+	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
+
+
+func xr_session() -> XrSession:
+	return _xr
+
+
+## The camera the 3D view draws from: the headset's in VR, else the active rig's.
+func view_camera() -> Camera3D:
+	if _xr != null and _xr.is_in_vr():
+		return _xr.rig().camera()
+	return _camera_manager.active_camera()
+
+
+func _follow_view_camera() -> void:
+	_terrain.set_camera(view_camera())
+	_context.set_camera(view_camera())
 
 
 func _on_sun_posed(below_horizon: bool) -> void:
@@ -543,6 +585,10 @@ func _close_requested() -> void:
 func _exit_tree() -> void:
 	Origin.auto_shift = false
 	Origin.shift_to(0.0, 0.0, 0.0)
+	# A scripted XR interface left registered at exit takes the engine down with it (T-237).
+	if _xr_mock:
+		MockXRInterface.unregister()
+		_xr_mock = false
 
 
 ## Test seam (T-145 B, decision 9): what a confirmed close calls instead of quitting.
@@ -557,8 +603,7 @@ func is_scene_ready() -> bool:
 
 
 func _on_camera_mode_changed(mode: CameraManager.Mode) -> void:
-	_terrain.set_camera(_camera_manager.active_camera())
-	_context.set_camera(_camera_manager.active_camera())
+	_follow_view_camera()
 	# The plan view draws the track as its centreline and formation outline (T-175), so the corridor's mesh hides there.
 	if mode == CameraManager.Mode.PLAN:
 		_corridor.set_visible_layer(false)

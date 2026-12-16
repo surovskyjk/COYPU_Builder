@@ -231,7 +231,9 @@ func _process(_delta: float) -> void:
 	_poll_jobs()
 	_attach_ready()
 	if _camera != null and is_instance_valid(_camera):
-		var selected := TerrainLod.select_tiles(Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR)
+		var selected := TerrainLod.select_tiles(
+			Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR * ViewLook.terrain_lod_scale()
+		)
 		if selected != _selected:
 			_selected = selected
 			_visibility_dirty = true

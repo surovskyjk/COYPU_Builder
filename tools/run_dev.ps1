@@ -6,6 +6,9 @@
   Open the Godot editor instead of running the main scene.
 .PARAMETER NoBackend
   Do not spawn the backend (e.g. it is already running under a debugger).
+.PARAMETER VR
+  Start the client in VR mode (Godot's --xr-mode on), so OpenXR starts and "Enter VR" can show the 3D view in
+  the headset. The headset's OpenXR runtime must be running first.
 .DESCRIPTION
   The backend creates its own session token and publishes it, with its port, in a discovery record that
   only the current user can read (docs/protocol/attach.md). The client is started with --attach and finds
@@ -14,7 +17,8 @@
 param(
     [int]$Port = 8765,
     [switch]$Editor,
-    [switch]$NoBackend
+    [switch]$NoBackend,
+    [switch]$VR
 )
 
 $ErrorActionPreference = "Stop"
@@ -73,6 +77,10 @@ $godotArgs = @("--path", (Join-Path $root "client"))
 if ($Editor) {
     $godotArgs += "--editor"
 } else {
+    # --xr-mode is an engine argument: it goes before "--", where the user arguments start.
+    if ($VR) {
+        $godotArgs += @("--xr-mode", "on")
+    }
     $godotArgs += @("--", "--attach", "--backend-url", "ws://127.0.0.1:$Port")
 }
 & $godot.FullName @godotArgs

@@ -1,0 +1,321 @@
+[gd_resource type="OpenXRActionMap" format=3]
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_hawoc"]
+resource_name = "trigger"
+localized_name = "Trigger"
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_bp12f"]
+resource_name = "trigger_click"
+localized_name = "Trigger click"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_7vecu"]
+resource_name = "trigger_touch"
+localized_name = "Trigger touching"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_ryup4"]
+resource_name = "grip"
+localized_name = "Grip"
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_c1fa3"]
+resource_name = "grip_click"
+localized_name = "Grip click"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_e3vwd"]
+resource_name = "grip_force"
+localized_name = "Grip force"
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_o1jxc"]
+resource_name = "primary"
+localized_name = "Primary joystick/thumbstick/trackpad"
+action_type = 2
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_182ik"]
+resource_name = "primary_click"
+localized_name = "Primary joystick/thumbstick/trackpad click"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_a1lu2"]
+resource_name = "primary_touch"
+localized_name = "Primary joystick/thumbstick/trackpad touching"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_03s2v"]
+resource_name = "secondary"
+localized_name = "Secondary joystick/thumbstick/trackpad"
+action_type = 2
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_crvbi"]
+resource_name = "secondary_click"
+localized_name = "Secondary joystick/thumbstick/trackpad click"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_26cn7"]
+resource_name = "secondary_touch"
+localized_name = "Secondary joystick/thumbstick/trackpad touching"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_fxs3b"]
+resource_name = "menu_button"
+localized_name = "Menu button"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_16eck"]
+resource_name = "select_button"
+localized_name = "Select button"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_bx0s6"]
+resource_name = "ax_button"
+localized_name = "A/X button"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_t658t"]
+resource_name = "ax_touch"
+localized_name = "A/X touching"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_mhkje"]
+resource_name = "by_button"
+localized_name = "B/Y button"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_fcfi7"]
+resource_name = "by_touch"
+localized_name = "B/Y touching"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_25gv7"]
+resource_name = "default_pose"
+localized_name = "Default pose"
+action_type = 3
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right", "/user/eyes_ext")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_k0g8v"]
+resource_name = "aim_pose"
+localized_name = "Aim pose"
+action_type = 3
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_q88q2"]
+resource_name = "grip_pose"
+localized_name = "Grip pose"
+action_type = 3
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_pcqmj"]
+resource_name = "palm_pose"
+localized_name = "Palm pose"
+action_type = 3
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRAction" id="OpenXRAction_kcjgq"]
+resource_name = "haptic"
+localized_name = "Haptic"
+action_type = 4
+toplevel_paths = PackedStringArray("/user/hand/left", "/user/hand/right")
+
+[sub_resource type="OpenXRActionSet" id="OpenXRActionSet_fuc4s"]
+resource_name = "godot"
+localized_name = "Godot action set"
+actions = [SubResource("OpenXRAction_hawoc"), SubResource("OpenXRAction_bp12f"), SubResource("OpenXRAction_7vecu"), SubResource("OpenXRAction_ryup4"), SubResource("OpenXRAction_c1fa3"), SubResource("OpenXRAction_e3vwd"), SubResource("OpenXRAction_o1jxc"), SubResource("OpenXRAction_182ik"), SubResource("OpenXRAction_a1lu2"), SubResource("OpenXRAction_03s2v"), SubResource("OpenXRAction_crvbi"), SubResource("OpenXRAction_26cn7"), SubResource("OpenXRAction_fxs3b"), SubResource("OpenXRAction_16eck"), SubResource("OpenXRAction_bx0s6"), SubResource("OpenXRAction_t658t"), SubResource("OpenXRAction_mhkje"), SubResource("OpenXRAction_fcfi7"), SubResource("OpenXRAction_25gv7"), SubResource("OpenXRAction_k0g8v"), SubResource("OpenXRAction_q88q2"), SubResource("OpenXRAction_pcqmj"), SubResource("OpenXRAction_kcjgq")]
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_b76eq"]
+action = SubResource("OpenXRAction_25gv7")
+binding_path = "/user/hand/left/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_ya8ph"]
+action = SubResource("OpenXRAction_25gv7")
+binding_path = "/user/hand/right/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_ghasq"]
+action = SubResource("OpenXRAction_k0g8v")
+binding_path = "/user/hand/left/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_wry5b"]
+action = SubResource("OpenXRAction_k0g8v")
+binding_path = "/user/hand/right/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_8s8o1"]
+action = SubResource("OpenXRAction_q88q2")
+binding_path = "/user/hand/left/input/grip/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_ocl71"]
+action = SubResource("OpenXRAction_q88q2")
+binding_path = "/user/hand/right/input/grip/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_650me"]
+action = SubResource("OpenXRAction_pcqmj")
+binding_path = "/user/hand/left/input/grip_surface/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_bv14j"]
+action = SubResource("OpenXRAction_pcqmj")
+binding_path = "/user/hand/right/input/grip_surface/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_2f708"]
+action = SubResource("OpenXRAction_bx0s6")
+binding_path = "/user/hand/left/input/primary/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_owdkt"]
+action = SubResource("OpenXRAction_bx0s6")
+binding_path = "/user/hand/right/input/primary/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_ibui5"]
+action = SubResource("OpenXRAction_mhkje")
+binding_path = "/user/hand/left/input/secondary/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_pbyxv"]
+action = SubResource("OpenXRAction_mhkje")
+binding_path = "/user/hand/right/input/secondary/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_oy0d3"]
+action = SubResource("OpenXRAction_hawoc")
+binding_path = "/user/hand/left/input/trigger/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_nm2v1"]
+action = SubResource("OpenXRAction_hawoc")
+binding_path = "/user/hand/right/input/trigger/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_1ypte"]
+action = SubResource("OpenXRAction_bp12f")
+binding_path = "/user/hand/left/input/trigger/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_t1ytu"]
+action = SubResource("OpenXRAction_bp12f")
+binding_path = "/user/hand/right/input/trigger/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_hmpdl"]
+action = SubResource("OpenXRAction_ryup4")
+binding_path = "/user/hand/left/input/squeeze/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_skgkc"]
+action = SubResource("OpenXRAction_ryup4")
+binding_path = "/user/hand/right/input/squeeze/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_44tu3"]
+action = SubResource("OpenXRAction_c1fa3")
+binding_path = "/user/hand/left/input/squeeze/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_6k0a8"]
+action = SubResource("OpenXRAction_c1fa3")
+binding_path = "/user/hand/right/input/squeeze/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_tolhh"]
+action = SubResource("OpenXRAction_o1jxc")
+binding_path = "/user/hand/left/input/thumbstick"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_ssl3q"]
+action = SubResource("OpenXRAction_o1jxc")
+binding_path = "/user/hand/right/input/thumbstick"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_sqxw3"]
+action = SubResource("OpenXRAction_182ik")
+binding_path = "/user/hand/left/input/thumbstick/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_qj3v3"]
+action = SubResource("OpenXRAction_182ik")
+binding_path = "/user/hand/right/input/thumbstick/click"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_i2irg"]
+action = SubResource("OpenXRAction_kcjgq")
+binding_path = "/user/hand/left/output/haptic"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_itbtn"]
+action = SubResource("OpenXRAction_kcjgq")
+binding_path = "/user/hand/right/output/haptic"
+
+[sub_resource type="OpenXRInteractionProfile" id="OpenXRInteractionProfile_laidm"]
+interaction_profile_path = "/interaction_profiles/khr/generic_controller"
+bindings = [SubResource("OpenXRIPBinding_b76eq"), SubResource("OpenXRIPBinding_ya8ph"), SubResource("OpenXRIPBinding_ghasq"), SubResource("OpenXRIPBinding_wry5b"), SubResource("OpenXRIPBinding_8s8o1"), SubResource("OpenXRIPBinding_ocl71"), SubResource("OpenXRIPBinding_650me"), SubResource("OpenXRIPBinding_bv14j"), SubResource("OpenXRIPBinding_2f708"), SubResource("OpenXRIPBinding_owdkt"), SubResource("OpenXRIPBinding_ibui5"), SubResource("OpenXRIPBinding_pbyxv"), SubResource("OpenXRIPBinding_oy0d3"), SubResource("OpenXRIPBinding_nm2v1"), SubResource("OpenXRIPBinding_1ypte"), SubResource("OpenXRIPBinding_t1ytu"), SubResource("OpenXRIPBinding_hmpdl"), SubResource("OpenXRIPBinding_skgkc"), SubResource("OpenXRIPBinding_44tu3"), SubResource("OpenXRIPBinding_6k0a8"), SubResource("OpenXRIPBinding_tolhh"), SubResource("OpenXRIPBinding_ssl3q"), SubResource("OpenXRIPBinding_sqxw3"), SubResource("OpenXRIPBinding_qj3v3"), SubResource("OpenXRIPBinding_i2irg"), SubResource("OpenXRIPBinding_itbtn")]
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_4gjua"]
+action = SubResource("OpenXRAction_25gv7")
+binding_path = "/user/hand/left/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_aeffi"]
+action = SubResource("OpenXRAction_25gv7")
+binding_path = "/user/hand/right/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_sxl5g"]
+action = SubResource("OpenXRAction_k0g8v")
+binding_path = "/user/hand/left/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_vkmkm"]
+action = SubResource("OpenXRAction_k0g8v")
+binding_path = "/user/hand/right/input/aim/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_c6bqt"]
+action = SubResource("OpenXRAction_q88q2")
+binding_path = "/user/hand/left/input/grip/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_k5hlb"]
+action = SubResource("OpenXRAction_q88q2")
+binding_path = "/user/hand/right/input/grip/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_7aw88"]
+action = SubResource("OpenXRAction_pcqmj")
+binding_path = "/user/hand/left/input/grip_surface/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_4q17r"]
+action = SubResource("OpenXRAction_pcqmj")
+binding_path = "/user/hand/right/input/grip_surface/pose"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_e1aaq"]
+action = SubResource("OpenXRAction_hawoc")
+binding_path = "/user/hand/left/input/pinch_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_gsoso"]
+action = SubResource("OpenXRAction_hawoc")
+binding_path = "/user/hand/right/input/pinch_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_wrncy"]
+action = SubResource("OpenXRAction_bp12f")
+binding_path = "/user/hand/left/input/pinch_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_32ygm"]
+action = SubResource("OpenXRAction_bp12f")
+binding_path = "/user/hand/right/input/pinch_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_fngjj"]
+action = SubResource("OpenXRAction_ryup4")
+binding_path = "/user/hand/left/input/grasp_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_tqx6c"]
+action = SubResource("OpenXRAction_ryup4")
+binding_path = "/user/hand/right/input/grasp_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_r0j00"]
+action = SubResource("OpenXRAction_c1fa3")
+binding_path = "/user/hand/left/input/grasp_ext/value"
+
+[sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_0r1wa"]
+action = SubResource("OpenXRAction_c1fa3")
+binding_path = "/user/hand/right/input/grasp_ext/value"
+
+[sub_resource type="OpenXRInteractionProfile" id="OpenXRInteractionProfile_a2rmo"]
+interaction_profile_path = "/interaction_profiles/ext/hand_interaction_ext"
+bindings = [SubResource("OpenXRIPBinding_4gjua"), SubResource("OpenXRIPBinding_aeffi"), SubResource("OpenXRIPBinding_sxl5g"), SubResource("OpenXRIPBinding_vkmkm"), SubResource("OpenXRIPBinding_c6bqt"), SubResource("OpenXRIPBinding_k5hlb"), SubResource("OpenXRIPBinding_7aw88"), SubResource("OpenXRIPBinding_4q17r"), SubResource("OpenXRIPBinding_e1aaq"), SubResource("OpenXRIPBinding_gsoso"), SubResource("OpenXRIPBinding_wrncy"), SubResource("OpenXRIPBinding_32ygm"), SubResource("OpenXRIPBinding_fngjj"), SubResource("OpenXRIPBinding_tqx6c"), SubResource("OpenXRIPBinding_r0j00"), SubResource("OpenXRIPBinding_0r1wa")]
+
+[resource]
+action_sets = [SubResource("OpenXRActionSet_fuc4s")]
+interaction_profiles = [SubResource("OpenXRInteractionProfile_laidm"), SubResource("OpenXRInteractionProfile_a2rmo")]
