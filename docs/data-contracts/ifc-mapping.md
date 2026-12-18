@@ -467,9 +467,13 @@ The products are contained in their design's part by `IfcRelContainedInSpatialSt
   engine's `cut_area` or `fill_area` (the test on Kralupy allows `max(1e-6 m2, 1e-8 * area)`: one section of
   station 16681 differs by 2.0e-6 m2, because the engine keeps one of two datum breaks 1.4e-10 m apart).
   A structure's clear range has no lobes; a wall is a vertical face at its daylight.
-- A lobe keeps its own points. Visvalingam-Whyatt by area drops the vertices whose triangles are cheapest, for as
-  long as the dropped area stays within 1e-8 of the lobe's area (`LOBE_AREA_RELATIVE`), so corners go last and the
-  lobe's area holds. Rings are never resampled to a common count.
+- A lobe keeps its own points. They are reduced by area, within 1e-8 of the lobe's area (`LOBE_AREA_RELATIVE`), in
+  vectorised passes (T-247). Each pass drops the vertices whose triangle with their two neighbours is a local
+  minimum (by area, then by the parity of their place, then by their place), cheapest first, for as long as the
+  area the lobe has lost stays within its budget. Two neighbours never go in one pass, so each dropped triangle is
+  exactly the area the lobe loses; a vertex whose triangle is over the budget (a corner) never goes, and the
+  lobe's area holds. The topsoil line is reduced the same way, its ends fixed. A line's result does not depend on
+  the lines reduced with it. Rings are never resampled to a common count.
 - A strip between two rings zips their chains by position: each ring is split at its leftmost and rightmost points
   (least and greatest offset, ties by height) into a lower and an upper chain, each parameterised in [0, 1] by
   normalised offset (within a vertical face, by normalised arc length). The strip walks both chains by parameter,

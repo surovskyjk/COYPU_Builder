@@ -25,7 +25,6 @@ The world stage is float64 project coordinates (E, N, H), like the rail and ball
 
 from __future__ import annotations
 
-import heapq
 import math
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Mapping, Sequence
@@ -162,69 +161,135 @@ def _inside_any(points: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray)
     return bool(np.any((d1 >= -_EPS) & (d2 >= -_EPS) & (d3 >= -_EPS)))
 
 
-def _tri_areas(xs: np.ndarray, ys: np.ndarray, p: np.ndarray, i: np.ndarray, q: np.ndarray) -> np.ndarray:
-    ax, ay = xs[p] - xs[i], ys[p] - ys[i]
-    bx, by = xs[q] - xs[i], ys[q] - ys[i]
-    return 0.5 * np.abs(ax * by - ay * bx)
+def _precedes(area: np.ndarray, parity: np.ndarray, at: np.ndarray, other: np.ndarray) -> np.ndarray:
+    """Whether each point `at` comes before its neighbour `other` in the order of a pass: by area, then by the
+    parity of its place in its line, then by its place. The order is strict and total, so two neighbours are
+    never both below each other, and a run of equal areas loses every other point in one pass."""
+    a, b = area[at], area[other]
+    pa, pb = parity[at], parity[other]
+    return (a < b) | ((a == b) & ((pa < pb) | ((pa == pb) & (at < other))))
+
+
+def _drop_pass(
+    xs: np.ndarray,
+    ys: np.ndarray,
+    owner: np.ndarray,
+    live: np.ndarray,
+    closed: bool,
+    left: np.ndarray,
+) -> np.ndarray:
+    """One pass of `_reduce_many` over the points `live` (indices, grouped by line in order): the places in
+    `live` of the points it drops. A point is dropped when its triangle with its two neighbours is a local
+    minimum of the pass's order (`_precedes`), so no two neighbours go in one pass and each dropped triangle
+    is exactly the area its line loses. A line's minima go cheapest first while their triangles together fit
+    in `left`, its budget not yet spent; `left` is lowered by what they take. A closed line keeps three
+    points, an open line its two ends."""
+    count = live.size
+    line = owner[live]
+    first = np.ones(count, dtype=bool)
+    first[1:] = line[1:] != line[:-1]
+    last = np.ones(count, dtype=bool)
+    last[:-1] = first[1:]
+    starts = np.flatnonzero(first)
+    ends = np.flatnonzero(last)
+    run = np.cumsum(first) - 1
+    place = np.arange(count)
+    prev = place - 1
+    nxt = place + 1
+    if closed:
+        prev[first] = ends
+        nxt[last] = starts
+        sizes = (ends - starts + 1)[run]
+        movable = sizes > 3
+    else:
+        prev[first] = place[first]
+        nxt[last] = place[last]
+        movable = ~(first | last)
+    area = np.full(count, math.inf)
+    inner = np.flatnonzero(movable)
+    j, a, b = live[inner], live[prev[inner]], live[nxt[inner]]
+    ax, ay = xs[a] - xs[j], ys[a] - ys[j]
+    bx, by = xs[b] - xs[j], ys[b] - ys[j]
+    area[inner] = 0.5 * np.abs(ax * by - ay * bx)
+    parity = (place - starts[run]) & 1
+    minima = inner[_precedes(area, parity, inner, prev[inner]) & _precedes(area, parity, inner, nxt[inner])]
+    if minima.size == 0:
+        return minima
+    whose = line[minima]
+    room = left[whose]
+    fits = area[minima] <= room
+    minima, whose, room = minima[fits], whose[fits], room[fits]
+    if minima.size == 0:
+        return minima
+    order = np.lexsort((minima, area[minima], whose))
+    minima, whose, room = minima[order], whose[order], room[order]
+    head = np.ones(minima.size, dtype=bool)
+    head[1:] = whose[1:] != whose[:-1]
+    group = np.cumsum(head) - 1
+    rank = np.arange(minima.size) - np.flatnonzero(head)[group]
+    # each line's running sum on its own row, so that a line's result does not depend on the lines beside it
+    sums = np.zeros((int(group[-1]) + 1, int(rank.max()) + 1))
+    sums[group, rank] = area[minima]
+    within = np.cumsum(sums, axis=1)[group, rank]
+    take = within <= room
+    if closed:
+        take &= rank < sizes[minima] - 3
+    dropped = minima[take]
+    left -= np.bincount(whose[take], weights=area[dropped], minlength=left.size)
+    return dropped
+
+
+def _reduce_many(lines: Sequence[np.ndarray], closed: bool, budgets: Sequence[float]) -> list[np.ndarray]:
+    """Each line (n, 2) reduced by area within its budget, all of them together, in vectorised passes
+    (`_drop_pass`): every pass drops the local minima of the effective area (a point's triangle with its
+    neighbours), cheapest first, for as long as the area its line has lost stays within the budget. Dropping a
+    point changes a closed polygon's area by exactly its triangle, and the points of one pass are never
+    neighbours, so the sum of the triangles bounds the area error. A point whose triangle is over the budget
+    (a corner) never goes. An open line keeps its two ends. A closed polygon keeps at least three vertices.
+    Each result is the rows of its line that are kept, in their order.
+    """
+    if not lines:
+        return []
+    sizes = np.array([len(line) for line in lines], dtype=np.int64)
+    offsets = np.concatenate([[0], np.cumsum(sizes)])
+    points = np.concatenate([np.asarray(line, dtype=np.float64).reshape(-1, 2) for line in lines])
+    xs = np.ascontiguousarray(points[:, 0])
+    ys = np.ascontiguousarray(points[:, 1])
+    owner = np.repeat(np.arange(len(lines)), sizes)
+    left = np.asarray(budgets, dtype=np.float64).copy()
+    live = np.arange(len(points))
+    settled: list[np.ndarray] = [np.zeros(0, dtype=np.int64)]
+    while live.size:
+        dropped = _drop_pass(xs, ys, owner, live, closed, left)
+        moving = np.zeros(len(lines), dtype=bool)
+        moving[owner[live[dropped]]] = True
+        kept = np.ones(live.size, dtype=bool)
+        kept[dropped] = False
+        still = moving[owner[live]]
+        settled.append(live[kept & ~still])
+        live = live[kept & still]
+    kept_all = np.sort(np.concatenate(settled))
+    bounds = np.searchsorted(kept_all, offsets)
+    return [lines[k][kept_all[bounds[k] : bounds[k + 1]] - offsets[k]] for k in range(len(lines))]
 
 
 def _reduce(xy: np.ndarray, closed: bool, budget: float) -> np.ndarray:
-    """Visvalingam-Whyatt by area: the vertices of least effective area (their triangle with their neighbours)
-    go first, for as long as the area they take together stays within `budget`. Dropping a vertex changes a
-    closed polygon's area by exactly that triangle, so the sum of the triangles bounds the area error. An open
-    line keeps its two ends. A closed polygon keeps at least three vertices.
+    """One line reduced by `_reduce_many`."""
+    return _reduce_many([xy], closed, [budget])[0]
+
+
+def simplify_rings(rings: Sequence[np.ndarray]) -> list[np.ndarray]:
+    """Closed polygons (n, 2), each turned counter-clockwise and reduced by `_reduce_many` within
+    `LOBE_AREA_RELATIVE` of its area. Their corners are the last points to go (ADR 0027 §3).
     """
-    n = len(xy)
-    xs = np.ascontiguousarray(xy[:, 0], dtype=np.float64)
-    ys = np.ascontiguousarray(xy[:, 1], dtype=np.float64)
-    idx = np.arange(n)
-    prev = (idx - 1) % n if closed else idx - 1
-    nxt = (idx + 1) % n if closed else idx + 1
-    movable = np.ones(n, dtype=bool) if closed else (idx > 0) & (idx < n - 1)
-    initial = np.full(n, math.inf)
-    if closed:
-        initial[:] = _tri_areas(xs, ys, prev, idx, nxt)
-    else:
-        inner = idx[1:-1]
-        initial[inner] = _tri_areas(xs, ys, inner - 1, inner, inner + 1)
-    area = initial.tolist()
-    xl = xs.tolist()
-    yl = ys.tolist()
-    prev = prev.tolist()
-    nxt = nxt.tolist()
-    mov = movable.tolist()
-    heap = [(area[i], i) for i in range(n) if mov[i]]
-    heapq.heapify(heap)
-    alive = [True] * n
-    live = n
-    spent = 0.0
-    while heap and (live > 3 or not closed):
-        value, i = heapq.heappop(heap)
-        if not alive[i] or value != area[i]:
-            continue
-        if spent + value > budget:
-            break
-        spent += value
-        alive[i] = False
-        live -= 1
-        p, q = prev[i], nxt[i]
-        nxt[p] = q
-        prev[q] = p
-        for j in (p, q):
-            if mov[j] and alive[j] and prev[j] >= 0 and nxt[j] >= 0:
-                a, b = prev[j], nxt[j]
-                ax, ay, bx, by = xl[a] - xl[j], yl[a] - yl[j], xl[b] - xl[j], yl[b] - yl[j]
-                area[j] = 0.5 * abs(ax * by - ay * bx)
-                heapq.heappush(heap, (area[j], j))
-    return xy[np.nonzero(alive)[0]]
+    turned = [xy if signed_area(xy) > 0.0 else xy[::-1] for xy in rings]
+    budgets = [LOBE_AREA_RELATIVE * abs(signed_area(ring)) for ring in turned]
+    return _reduce_many(turned, True, budgets)
 
 
 def simplify_ring(xy: np.ndarray) -> np.ndarray:
-    """A closed polygon (n, 2), counter-clockwise, reduced by `_reduce` within `LOBE_AREA_RELATIVE` of its
-    area. Its corners are the last points to go (ADR 0027 §3).
-    """
-    ring = xy if signed_area(xy) > 0.0 else xy[::-1]
-    return _reduce(ring, True, LOBE_AREA_RELATIVE * abs(signed_area(ring)))
+    """A closed polygon (n, 2), counter-clockwise, reduced by `simplify_rings`."""
+    return simplify_rings([xy])[0]
 
 
 _RUN_SCALE: Final = 1e-9
@@ -232,56 +297,118 @@ _RUN_SCALE: Final = 1e-9
 their normalised arc length times this scale, which stays far below any offset step."""
 
 
-def _chain_parameters(
-    outline: np.ndarray, chain: np.ndarray, x_min: float, span: float
-) -> tuple[np.ndarray, np.ndarray]:
-    x = outline[chain, 0]
-    t = (x - x_min) / span if span > 0.0 else np.zeros(len(chain))
-    count = len(chain)
-    if count < 2:
-        return chain, t
-    steps = np.diff(outline[chain], axis=0)
-    vertical = steps[:, 0] == 0.0
-    positions = np.arange(count)
-    starts = np.concatenate([[True], ~vertical])
-    ends = np.concatenate([~vertical, [True]])
+def _ragged(counts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """For groups of `counts` items laid end to end: each item's group, and its place in its group."""
+    group = np.repeat(np.arange(len(counts)), counts)
+    heads = np.concatenate([[0], np.cumsum(counts)[:-1]]).astype(np.int64)
+    return group, np.arange(len(group)) - heads[group]
+
+
+ChainPair = tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
+
+
+def _chain_tables(outlines: Sequence[np.ndarray]) -> list[ChainPair]:
+    """`_ring_chains` of several rings, computed together: the same indices and parameters, ring for ring."""
+    if not outlines:
+        return []
+    sizes = np.array([len(outline) for outline in outlines], dtype=np.int64)
+    points = np.concatenate([np.asarray(outline, dtype=np.float64).reshape(-1, 2) for outline in outlines])
+    offsets = np.concatenate([[0], np.cumsum(sizes)[:-1]]).astype(np.int64)
+    order = np.lexsort((points[:, 1], points[:, 0], np.repeat(np.arange(len(sizes)), sizes)))
+    left = order[offsets] - offsets
+    right = order[offsets + sizes - 1] - offsets
+    counts = np.empty(2 * len(sizes), dtype=np.int64)
+    counts[0::2] = (right - left) % sizes + 1
+    counts[1::2] = (left - right) % sizes + 1
+    chain, place = _ragged(counts)
+    ring = chain // 2
+    upper = (chain & 1).astype(bool)
+    local = np.where(
+        upper, (right[ring] + counts[chain] - 1 - place) % sizes[ring], (left[ring] + place) % sizes[ring]
+    )
+    at = points[offsets[ring] + local]
+    x_min = points[offsets + left, 0]
+    span = points[offsets + right, 0] - x_min
+    t = np.divide(at[:, 0] - x_min[ring], span[ring], out=np.zeros(len(at)), where=span[ring] > 0.0)
+    total_count = len(at)
+    positions = np.arange(total_count)
+    head = place == 0
+    tail = place == counts[chain] - 1
+    steps = np.zeros((total_count, 2))
+    steps[1:] = at[1:] - at[:-1]
+    steps[head] = 0.0
+    rise = np.zeros(total_count, dtype=bool)  # the step into this point is vertical
+    rise[1:] = steps[1:, 0] == 0.0
+    rise &= ~head
+    starts = head | ~rise
+    ends = np.ones(total_count, dtype=bool)
+    ends[:-1] = ~rise[1:]
+    ends |= tail
     run_start = np.maximum.accumulate(np.where(starts, positions, 0))
-    run_end = np.minimum.accumulate(np.where(ends, positions, count - 1)[::-1])[::-1]
-    lengths = np.concatenate([[0.0], np.cumsum(np.hypot(steps[:, 0], steps[:, 1]))])
-    within = lengths[positions] - lengths[run_start]
+    run_end = np.minimum.accumulate(np.where(ends, positions, total_count - 1)[::-1])[::-1]
+    grid = np.zeros((len(counts), int(counts.max())))
+    grid[chain, place] = np.hypot(steps[:, 0], steps[:, 1])
+    lengths = np.cumsum(grid, axis=1)[chain, place]
+    within = lengths - lengths[run_start]
     total = lengths[run_end] - lengths[run_start]
-    fraction = np.divide(within, total, out=np.zeros(count), where=total > 0.0)
-    return chain, t + _RUN_SCALE * fraction
+    fraction = np.divide(within, total, out=np.zeros(total_count), where=total > 0.0)
+    parameters = t + _RUN_SCALE * fraction
+    bounds = np.concatenate([[0], np.cumsum(counts)]).tolist()
+    pieces = [(local[a:b], parameters[a:b]) for a, b in zip(bounds[:-1], bounds[1:], strict=True)]
+    return [(pieces[2 * k], pieces[2 * k + 1]) for k in range(len(sizes))]
 
 
-def _ring_chains(outline: np.ndarray) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+def _ring_chains(outline: np.ndarray) -> ChainPair:
     """The lower and the upper chain of a counter-clockwise ring, each from its leftmost point to its
     rightmost, as vertex indices with their parameters in [0, 1]. The leftmost point is the least offset
     (ties: the least height), the rightmost the greatest offset (ties: the greatest height), so a vertical
-    face at either end belongs to the upper chain on the left and to the lower chain on the right.
+    face at either end belongs to the upper chain on the left and to the lower chain on the right. Within a
+    vertical face the parameters step by the face's normalised arc length times `_RUN_SCALE`.
     """
-    x = outline[:, 0]
-    h = outline[:, 1]
-    n = len(x)
-    order = np.lexsort((h, x))
-    left, right = int(order[0]), int(order[-1])
-    lower = [left]
-    i = left
-    while i != right:
-        i = (i + 1) % n
-        lower.append(i)
-    upper = [right]
-    i = right
-    while i != left:
-        i = (i + 1) % n
-        upper.append(i)
-    upper.reverse()
-    x_min = float(x[left])
-    span = float(x[right]) - x_min
-    return (
-        _chain_parameters(outline, np.asarray(lower), x_min, span),
-        _chain_parameters(outline, np.asarray(upper), x_min, span),
+    return _chain_tables([outline])[0]
+
+
+Strip = tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+
+
+def _zip_strips(strips: Sequence[Strip], flip_odd: bool = False) -> np.ndarray:
+    """The triangles of several strips (`_zipper`), computed together and laid end to end in their order.
+    With `flip_odd`, every second strip is wound the other way (an upper chain's)."""
+    if not strips:
+        return np.zeros((0, 3), dtype=np.int64)
+    from_a = np.array([len(ta) - 1 for _a, ta, _b, _tb in strips], dtype=np.int64)
+    from_b = np.array([len(tb) - 1 for _a, _ta, _b, tb in strips], dtype=np.int64)
+    steps = np.concatenate([part for _a, ta, _b, tb in strips for part in (ta[1:], tb[1:])])
+    side = np.concatenate(
+        [
+            part
+            for k in range(len(strips))
+            for part in (np.zeros(from_a[k], np.int8), np.ones(from_b[k], np.int8))
+        ]
     )
+    strip = np.repeat(np.arange(len(strips)), from_a + from_b)
+    order = np.lexsort((side, steps, strip))
+    strip = strip[order]
+    takes_a = side[order] == 0
+    takes_b = ~takes_a
+    before_a = np.concatenate([[0], np.cumsum(from_a)[:-1]])
+    before_b = np.concatenate([[0], np.cumsum(from_b)[:-1]])
+    i = np.cumsum(takes_a) - takes_a - before_a[strip]
+    j = np.cumsum(takes_b) - takes_b - before_b[strip]
+    a_all = np.concatenate([a for a, _ta, _b, _tb in strips])
+    b_all = np.concatenate([b for _a, _ta, b, _tb in strips])
+    a_at = (np.concatenate([[0], np.cumsum(from_a + 1)[:-1]]))[strip] + i
+    b_at = (np.concatenate([[0], np.cumsum(from_b + 1)[:-1]]))[strip] + j
+    tris = np.empty((len(order), 3), dtype=np.int64)
+    tris[:, 0] = a_all[a_at]
+    tris[:, 1] = np.where(
+        takes_a, a_all[np.minimum(a_at + 1, len(a_all) - 1)], b_all[np.minimum(b_at + 1, len(b_all) - 1)]
+    )
+    tris[:, 2] = b_all[b_at]
+    if flip_odd:
+        odd = (strip & 1).astype(bool)
+        tris[odd] = tris[odd][:, [0, 2, 1]]
+    return tris
 
 
 def _zipper(a: np.ndarray, ta: np.ndarray, b: np.ndarray, tb: np.ndarray) -> np.ndarray:
@@ -291,21 +418,7 @@ def _zipper(a: np.ndarray, ta: np.ndarray, b: np.ndarray, tb: np.ndarray) -> np.
     len(a) + len(b) - 2 triangles, and every vertex of either chain appears in it. Wound as a lower chain (see
     `_Body.chain`).
     """
-    steps = np.concatenate([ta[1:], tb[1:]])
-    side = np.concatenate([np.zeros(len(ta) - 1, dtype=np.int8), np.ones(len(tb) - 1, dtype=np.int8)])
-    order = np.lexsort((side, steps))
-    takes_a = side[order] == 0
-    takes_b = ~takes_a
-    i = np.cumsum(takes_a) - takes_a
-    j = np.cumsum(takes_b) - takes_b
-    tris = np.empty((len(order), 3), dtype=np.int64)
-    ai = i[takes_a]
-    bj = j[takes_a]
-    tris[takes_a] = np.column_stack([a[ai], a[ai + 1], b[bj]])
-    ai = i[takes_b]
-    bj = j[takes_b]
-    tris[takes_b] = np.column_stack([a[ai], b[bj + 1], b[bj]])
-    return tris
+    return _zip_strips([(a, ta, b, tb)])
 
 
 def _world(section: CrossSection, offset: np.ndarray, height: np.ndarray) -> np.ndarray:
@@ -385,45 +498,44 @@ def lobe_boundaries(section: CrossSection) -> tuple[list[np.ndarray], list[np.nd
     g = np.interp(grid, gx, gy)
     s = np.interp(grid, sx, sy)
     d = g - s
-    xs, gs, ss = [grid[0]], [g[0]], [s[0]]
-    for i in range(len(grid) - 1):
-        if d[i] * d[i + 1] < 0.0:
-            t = d[i] / (d[i] - d[i + 1])
-            xs.append(grid[i] + t * (grid[i + 1] - grid[i]))
-            gs.append(g[i] + t * (g[i + 1] - g[i]))
-            ss.append(s[i] + t * (s[i + 1] - s[i]))
-        xs.append(grid[i + 1])
-        gs.append(g[i + 1])
-        ss.append(s[i + 1])
-    xa, ga, sa = np.array(xs), np.array(gs), np.array(ss)
+    at = np.flatnonzero(d[:-1] * d[1:] < 0.0)
+    t = d[at] / (d[at] - d[at + 1])
+    xa = np.insert(grid, at + 1, grid[at] + t * (grid[at + 1] - grid[at]))
+    ga = np.insert(g, at + 1, g[at] + t * (g[at + 1] - g[at]))
+    sa = np.insert(s, at + 1, s[at] + t * (s[at + 1] - s[at]))
     da = ga - sa
     cut: list[np.ndarray] = []
     fill: list[np.ndarray] = []
+    last = len(xa) - 1
     for sign, bucket in ((1.0, cut), (-1.0, fill)):
-        inside = sign * da > _EPS
-        i = 0
-        while i < len(xa):
-            if not inside[i]:
-                i += 1
-                continue
-            j = i
-            while j + 1 < len(xa) and inside[j + 1]:
-                j += 1
-            run = np.arange(max(i - 1, 0), min(j + 1, len(xa) - 1) + 1)
+        inside = np.concatenate([[0], (sign * da > _EPS).view(np.int8), [0]])
+        edges = np.flatnonzero(np.diff(inside))
+        for i, j in zip(edges[0::2].tolist(), (edges[1::2] - 1).tolist(), strict=True):
+            run = np.arange(max(i - 1, 0), min(j + 1, last) + 1)
             boundary = np.vstack(
                 [np.column_stack([xa[run], ga[run]]), np.column_stack([xa[run][::-1], sa[run][::-1]])]
             )
             bucket.append(boundary)
-            i = j + 1
     return cut, fill
 
 
 def lobes_xy(section: CrossSection) -> tuple[list[np.ndarray], list[np.ndarray]]:
     """The cut and the fill lobes of `section`: each a counter-clockwise ring (offset, height) from
-    `lobe_boundaries`, reduced by `simplify_ring` with its corners kept.
+    `lobe_boundaries`, reduced by `simplify_rings` with its corners kept.
     """
-    cut, fill = lobe_boundaries(section)
-    return [simplify_ring(b) for b in cut], [simplify_ring(b) for b in fill]
+    return _lobes_of([section])[0]
+
+
+def _lobes_of(sections: Sequence[CrossSection]) -> list[tuple[list[np.ndarray], list[np.ndarray]]]:
+    """`lobes_xy` of each section, every lobe of them all reduced in one `simplify_rings` call."""
+    bounds = [lobe_boundaries(section) for section in sections]
+    rings = simplify_rings([ring for cut, fill in bounds for ring in (*cut, *fill)])
+    out: list[tuple[list[np.ndarray], list[np.ndarray]]] = []
+    at = 0
+    for cut, fill in bounds:
+        out.append((rings[at : at + len(cut)], rings[at + len(cut) : at + len(cut) + len(fill)]))
+        at += len(cut) + len(fill)
+    return out
 
 
 def lobe_ring(section: CrossSection, xy: np.ndarray) -> Ring:
@@ -472,8 +584,9 @@ class _Body:
     def chain(self, rings: Sequence[Ring], by_position: bool = True) -> None:
         """One chain of rings, each paired with the next: a block of vertices per ring, the strips between
         consecutive rings, and a cap at each end (the start cap wound against the end cap). By position, a
-        strip zips the lower chains of its two rings, then their upper chains (`_zipper`), so the rings need
-        not have equal counts; by index, the vertices pair one for one and the rings must have equal counts.
+        strip zips the lower chains of its two rings, then their upper chains (`_zipper`, all strips of the
+        chain in one `_zip_strips` call), so the rings need not have equal counts; by index, the vertices
+        pair one for one and the rings must have equal counts.
         """
         base = []
         for ring in rings:
@@ -481,14 +594,16 @@ class _Body:
             self.vertices.append(ring.world)
             self.count += len(ring.world)
         tris: list[np.ndarray] = []
+        strips: list[Strip] = []
+        tables = _chain_tables([ring.outline for ring in rings]) if by_position and len(rings) > 1 else []
         for k in range(len(rings) - 1):
             first, last = base[k], base[k + 1]
-            a, b = rings[k], rings[k + 1]
+            a = rings[k]
             if by_position:
-                (ia, ta), (ua, tu) = a.chains
-                (ib, tb), (ub, tv) = b.chains
-                tris.append(_zipper(first + ia, ta, last + ib, tb))
-                tris.append(_zipper(first + ua, tu, last + ub, tv)[:, [0, 2, 1]])
+                (ia, ta), (ua, tu) = tables[k]
+                (ib, tb), (ub, tv) = tables[k + 1]
+                strips.append((first + ia, ta, last + ib, tb))
+                strips.append((first + ua, tu, last + ub, tv))
             else:
                 m = len(a.world)
                 idx = np.arange(m)
@@ -497,6 +612,8 @@ class _Body:
                 side[0::2] = np.column_stack([first + idx, first + nxt_idx, last + nxt_idx])
                 side[1::2] = np.column_stack([first + idx, last + nxt_idx, last + idx])
                 tris.append(side)
+        if strips:
+            tris.append(_zip_strips(strips, flip_odd=True))
         tris.append(base[0] + rings[0].tris[:, ::-1])
         tris.append(base[-1] + rings[-1].tris)
         self.triangles.append(np.vstack(tris))
@@ -632,11 +749,10 @@ def earthwork_solids(sections: Sequence[CrossSection], lo: float, hi: float) -> 
     stations = [section.station for section in usable]
     cut_rings: list[list[Ring]] = []
     fill_rings: list[list[Ring]] = []
-    for section in usable:
-        cut_xy, fill_xy = lobes_xy(section)
+    for section, (cut_xy, fill_xy) in zip(usable, _lobes_of(usable), strict=True):
         cut_rings.append([lobe_ring(section, xy) for xy in cut_xy])
         fill_rings.append([lobe_ring(section, xy) for xy in fill_xy])
-    topsoil_rings = [[ring] if (ring := topsoil_ring(section)) is not None else [] for section in usable]
+    topsoil_rings = [[ring] if ring is not None else [] for ring in _topsoil_rings(usable)]
     return {
         "cut": _solid(stations, cut_rings, lo, hi, pair_by_overlap),
         "fill": _solid(stations, fill_rings, lo, hi, pair_by_overlap),
@@ -645,25 +761,40 @@ def earthwork_solids(sections: Sequence[CrossSection], lo: float, hi: float) -> 
 
 
 def topsoil_ring(section: CrossSection) -> Ring | None:
-    """The topsoil strip of `section`: the ground line between its finite ends, reduced by `_reduce` within
-    `LOBE_AREA_RELATIVE` of the strip's area, and the kept offsets lowered by the depth that gives the
+    """The topsoil strip of `section`: the ground line between its finite ends, reduced by `_reduce_many`
+    within `LOBE_AREA_RELATIVE` of the strip's area, and the kept offsets lowered by the depth that gives the
     engine's topsoil area over that width (`topsoil_area` / width). Both lines share the kept offsets, so the
     strip's area is that area exactly, whatever the ground's shape. None where there is no topsoil or no
     ground to bound it.
     """
-    x = np.asarray(section.ground_offset, dtype=np.float64)
-    h = np.asarray(section.ground_height, dtype=np.float64)
-    keep = np.isfinite(x) & np.isfinite(h)
-    x, h = x[keep], h[keep]
-    if len(x) < 2 or not section.topsoil_area > 0.0 or not x[-1] > x[0]:
-        return None
-    depth = float(section.topsoil_area) / float(x[-1] - x[0])
-    top = _reduce(np.column_stack([x, h]), False, LOBE_AREA_RELATIVE * float(section.topsoil_area))
-    xy = np.vstack([top, top[::-1] - np.array([0.0, depth])])
-    if signed_area(xy) < 0.0:
-        xy = xy[::-1]
-    offset, height = xy[:, 0], xy[:, 1]
-    return Ring(_world(section, offset, height), float(offset.min()), float(offset.max()), xy)
+    return _topsoil_rings([section])[0]
+
+
+def _topsoil_rings(sections: Sequence[CrossSection]) -> list[Ring | None]:
+    """`topsoil_ring` of each section, every ground line of them reduced in one `_reduce_many` call."""
+    lines: list[np.ndarray] = []
+    budgets: list[float] = []
+    which: list[int] = []
+    for k, section in enumerate(sections):
+        x = np.asarray(section.ground_offset, dtype=np.float64)
+        h = np.asarray(section.ground_height, dtype=np.float64)
+        keep = np.isfinite(x) & np.isfinite(h)
+        x, h = x[keep], h[keep]
+        if len(x) < 2 or not section.topsoil_area > 0.0 or not x[-1] > x[0]:
+            continue
+        lines.append(np.column_stack([x, h]))
+        budgets.append(LOBE_AREA_RELATIVE * float(section.topsoil_area))
+        which.append(k)
+    out: list[Ring | None] = [None] * len(sections)
+    for k, line, top in zip(which, lines, _reduce_many(lines, False, budgets), strict=True):
+        section = sections[k]
+        depth = float(section.topsoil_area) / float(line[-1, 0] - line[0, 0])
+        xy = np.vstack([top, top[::-1] - np.array([0.0, depth])])
+        if signed_area(xy) < 0.0:
+            xy = xy[::-1]
+        offset, height = xy[:, 0], xy[:, 1]
+        out[k] = Ring(_world(section, offset, height), float(offset.min()), float(offset.max()), xy)
+    return out
 
 
 def course_solids(

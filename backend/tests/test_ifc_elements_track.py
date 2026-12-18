@@ -22,7 +22,7 @@ from coypu_io_ifc.elements_track import GROUND_PATH
 from coypu_io_ifc.export import ExportOptions, export
 from coypu_io_ifc.guid import global_id_for_path
 from coypu_io_ifc.psets import COYPU_IDENTITY
-from coypu_io_mesh.corridor_solids import course_solids, earthwork_solids, lobe_boundaries
+from coypu_io_mesh.corridor_solids import _topsoil_rings, course_solids, earthwork_solids, lobe_boundaries
 from coypu_kernel.lrs import frames
 from coypu_server.ifc_view import snapshot_of
 from quantity_support import LOADER, SLAB_LENGTH_M, SLAB_SECTION, SLAB_TRACK, build_kralupy, slab_view
@@ -194,6 +194,29 @@ def test_each_section_lobe_area_is_the_engine_section_area_on_kralupy(exported):
                 lobes = sum(abs(_shoelace(b)) for b in boundaries)
                 assert abs(lobes - area) <= max(1e-6, 1e-8 * area), (entity.entity_id, section.station)
                 checked += 1
+    assert checked > 0
+
+
+def test_each_topsoil_strip_has_the_engine_topsoil_area_on_kralupy(exported):
+    """T-247: the topsoil strip's area is the engine's, whatever the reduction keeps of the ground line, since
+    both of its lines share the kept offsets."""
+    model, _view, _file = exported
+    view = model.view()
+    checked = 0
+    for entity in view.entities():
+        corridor = view.corridor(entity.entity_id)
+        if corridor is None or corridor.corridor is None:
+            continue
+        sections = corridor.corridor.sections
+        for section, ring in zip(sections, _topsoil_rings(sections), strict=True):
+            if ring is None:
+                continue
+            area = abs(_shoelace(ring.outline))
+            assert abs(area - section.topsoil_area) <= 1e-9 * section.topsoil_area, (
+                entity.entity_id,
+                section.station,
+            )
+            checked += 1
     assert checked > 0
 
 

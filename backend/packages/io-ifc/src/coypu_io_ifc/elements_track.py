@@ -85,12 +85,22 @@ def placement(file: Any, location: Sequence[float]) -> Any:
 def face_set(file: Any, vertices: np.ndarray, triangles: np.ndarray, closed: bool | None) -> Any:
     """A tessellated body: `vertices` (n, 3) float64 in the element's frame, `triangles` (m, 3) 0-based. IFC
     indices are 1-based.
+
+    The points are one `IfcCartesianPointList3D` and the indices one list, each set from its array in one call
+    to the entity's own setter (T-247 contract 2). `create_entity` would walk the nested lists value by value
+    in Python to look for entities in them; the file it writes is the same.
     """
-    coords = file.create_entity(
-        "IfcCartesianPointList3D", CoordList=np.asarray(vertices, dtype=np.float64).tolist()
+    coords = file.create_entity("IfcCartesianPointList3D")
+    data = coords.wrapped_data
+    data.setArgumentAsAggregateOfAggregateOfDouble(
+        data.get_argument_index("CoordList"), np.asarray(vertices, dtype=np.float64).tolist()
     )
-    index = (np.asarray(triangles, dtype=np.int64) + 1).tolist()
-    return file.create_entity("IfcTriangulatedFaceSet", Coordinates=coords, Closed=closed, CoordIndex=index)
+    faces = file.create_entity("IfcTriangulatedFaceSet", Coordinates=coords, Closed=closed)
+    data = faces.wrapped_data
+    data.setArgumentAsAggregateOfAggregateOfInt(
+        data.get_argument_index("CoordIndex"), (np.asarray(triangles, dtype=np.int64) + 1).tolist()
+    )
+    return faces
 
 
 def shape(file: Any, context: Any, items: Sequence[Any], kind: str) -> Any:

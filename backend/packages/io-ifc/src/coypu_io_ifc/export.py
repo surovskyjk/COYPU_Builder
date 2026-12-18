@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -32,6 +33,7 @@ from coypu_io_ifc import (
     schedule,
     schema_table,
     spatial,
+    stages,
 )
 from coypu_io_ifc import terrain as terrain_module
 from coypu_io_ifc.errors import MESSAGES, refuse
@@ -145,8 +147,10 @@ def export(
     """Writes the variant `view` reads to `path` (absolute, `.ifc`). Returns what it wrote; raises a keyed
     `MessageError` when the export is refused, and `Cancelled` when the token is cancelled first. The file is
     written to `temporary` (beside `path`; the caller names it and can remove it after a cancel) and renamed
-    to `path` on success. Without one, a temporary name is made beside `path`."""
+    to `path` on success. Without one, a temporary name is made beside `path`. The time of each stage goes
+    to the stage clock in effect (`stages.recording`, T-247)."""
     options = options or ExportOptions()
+    clock = stages.current()
     token = token or CancelToken()
     ifcopenshell = _ifcopenshell()
     _check_path(path, options.overwrite)
@@ -182,15 +186,18 @@ def export(
         design = replace(entity, reference_track=_reference_gid(entity.reference_track))
         part = _write_part(skeleton, writer, design, ifc_class, predefined, variant.name, revision)
         if design.alignment is not None:
-            alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
-        if design.track_pieces is not None:
+            with clock.stage(stages.ALIGNMENTS):
+                alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
+        for kind, pieces in ((stages.RAILS, design.track_pieces), (stages.CORRIDOR, design.corridor_pieces)):
+            if pieces is None:
+                continue
+            build = stages.build_stage(design.id, kind)
+            started, built = time.perf_counter(), clock.spent(build)
             elements_track.write_track(
-                skeleton, design, part, design.track_pieces(), base, sleepers, writer, ground
+                skeleton, design, part, clock.timed(build, pieces()), base, sleepers, writer, ground
             )
-        if design.corridor_pieces is not None:
-            elements_track.write_track(
-                skeleton, design, part, design.corridor_pieces(), base, sleepers, writer, ground
-            )
+            spent = time.perf_counter() - started - (clock.spent(build) - built)
+            clock.add(stages.entities_stage(design.id, kind), spent)
     for entity in entities:
         if entity.kind == DESIGN_KIND:
             continue
@@ -199,15 +206,17 @@ def export(
             tally.unmapped[entity.kind] += 1
         elif entity.kind == JUNCTION_KIND and entity.junction_part is not None:
             written, _object = mapping.written_type(resolved[0], resolved[1])
-            elements_junction.write_junction(
-                skeleton, entity, entity.junction_part(), resolved[0], written, base, writer
-            )
+            with clock.stage(stages.JUNCTIONS):
+                elements_junction.write_junction(
+                    skeleton, entity, entity.junction_part(), resolved[0], written, base, writer
+                )
         else:
             tally.deferred[entity.kind] += 1
-    stages = tuple(sorted(view.stages(), key=lambda stage: (stage.order, stage.id)))
-    if stages:
+    stage_infos = tuple(sorted(view.stages(), key=lambda stage: (stage.order, stage.id)))
+    if stage_infos:
         token.check()
-        schedule.write(skeleton, schedule.stage_works(file, stages, entities), stamp, variant.name)
+        with clock.stage(stages.SCHEDULE):
+            schedule.write(skeleton, schedule.stage_works(file, stage_infos, entities), stamp, variant.name)
     extra: list[Keyed] = []
     if options.terrain:
         token.check()
@@ -215,10 +224,12 @@ def export(
         if tiles is None:
             extra.append(Keyed("ifc.no_terrain", {}, MESSAGES["ifc.no_terrain"]))
         else:
-            terrain_module.write(skeleton, tiles, origin)
+            with clock.stage(stages.TERRAIN):
+                terrain_module.write(skeleton, tiles, origin)
     summary_warnings = (*_warnings(tally), *extra)
     products = len(file.by_type("IfcProduct"))
-    written = _write(file, path, token, temporary)
+    with clock.stage(stages.WRITE):
+        written = _write(file, path, token, temporary)
     return ExportSummary(
         path=str(path),
         bytes=written,
@@ -312,12 +323,18 @@ def export_job(snapshot: str, path: str, temporary: str, options: ExportOptions)
     on success; the caller removes `temporary` after a cancel. Returns a JSON report: the summary, or the
     keyed refusal, which the parent re-raises (a `MessageError` is a `ValueError`, and a child's `ValueError`
     would lose its key)."""
-    view = payload.read(Path(snapshot))
+    clock = stages.StageClock()
+    idle, _peak = stages.memory_bytes()
+    with clock.stage(stages.READ):
+        view = payload.read(Path(snapshot))
     try:
-        summary = export(view, Path(path), options, CancelToken(), Path(temporary))
+        with stages.recording(clock):
+            summary = export(view, Path(path), options, CancelToken(), Path(temporary))
     except MessageError as exc:
         refusal = {"key": exc.key, "args": {k: _plain(v) for k, v in exc.message_args.items()}}
         return json.dumps({"refused": {**refusal, "message": exc.message}}, allow_nan=False)
+    finally:
+        stages.write_log(clock, idle)
     report = {
         "path": summary.path,
         "bytes": summary.bytes,
