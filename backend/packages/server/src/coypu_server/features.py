@@ -50,6 +50,10 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "ifc.mapping": FeatureHandler("coypu_server.ifc_views", "handle_ifc_mapping"),
     "ifc.classes": FeatureHandler("coypu_server.ifc_views", "handle_ifc_classes"),
     "entity.set_ifc": FeatureHandler("coypu_server.ifc_commands", "handle_entity_set_ifc", command=True),
+    # T-223 B: the import of IFC 4.3 alignments, a command and a job (ADR 0024 §11)
+    "import.ifc_alignments": FeatureHandler(
+        "coypu_server.ifc_commands", "handle_import_ifc_alignments", command=True
+    ),
     # T-215 B: sheet sets, sheets, their viewports, the drawing definitions and the composition (ADR 0023)
     "sheet_set.create": FeatureHandler(
         "coypu_server.sheet_commands", "handle_sheet_set_create", command=True

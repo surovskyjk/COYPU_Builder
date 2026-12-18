@@ -1,6 +1,7 @@
-"""The IFC feature's wire messages (ADR 0024, T-222): the export and the validation jobs, the override command
-and the reads of the mapping and of the classes. `IFC_METHODS` joins the method table through
-`messages.FEATURE_METHODS`. This module imports `spec.py` only."""
+"""The IFC feature's wire messages (ADR 0024, T-222): the export and the validation jobs, the override
+command, the reads of the mapping and of the classes, and the import of IFC 4.3 alignments (T-223 B).
+`IFC_METHODS` joins the method table through `messages.FEATURE_METHODS`. This module imports `spec.py`
+only."""
 
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ class IfcValidateParams(msgspec.Struct, frozen=True):
 
 
 class IfcFindingDTO(msgspec.Struct, frozen=True):
-    layer: int  # 1: the schema's rules; 2: the structural rules (ADR 0024 §10)
+    layer: int  # 1: the schema's rules; 2: the structural rules; 3: the alignment reader (ADR 0024 §10)
     key: str
     message: str
     args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
@@ -96,6 +97,66 @@ class IfcClassesResult(msgspec.Struct, frozen=True):
     classes: tuple[IfcClassDTO, ...]
 
 
+# --- T-223 B: the import of IFC 4.3 alignments (ADR 0024 §11) -----------------------------------------
+
+
+class ImportIfcAlignmentsParams(msgspec.Struct, frozen=True):
+    path: str  # an IFC 4.3 file, absolute
+    crs: str | None = None  # the CRS of the file's map coordinates when the file names none, e.g. "EPSG:5514"
+    reimport: bool = False  # True replaces the alignments an earlier IFC import made, matched by GlobalId
+    job_id: str | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class IfcBreakDTO(msgspec.Struct, frozen=True):
+    station: float  # where the break is on the alignment's station axis, m
+    back: float  # the station before it (the referent's IncomingStation)
+    ahead: float  # the station after it (the referent's Station)
+
+
+class IfcImportedAlignmentDTO(msgspec.Struct, frozen=True):
+    alignment_id: str
+    global_id: str  # the GlobalId of the IfcAlignment, kept with the alignment
+    name: str
+    mode: str
+    station_start: float
+    station_end: float
+    length: float
+    replaced: bool = False  # True: a re-import replaced the alignment an earlier import made
+    breaks: tuple[IfcBreakDTO, ...] = ()  # the chainage breaks of the file's STATION referents
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+
+
+class IfcSegmentStateDTO(msgspec.Struct, frozen=True):
+    type: str  # the IFC PredefinedType
+    parameters: dict[str, float | None]  # the business-logic parameters, model metres and radians
+    kind: str | None = None  # a vertical curve's kernel kind, "circular" or "parabolic"
+
+
+class IfcSegmentChangeDTO(msgspec.Struct, frozen=True):
+    layout: str  # "horizontal", "vertical" or "cant"
+    index: int
+    change: str  # "added", "removed" or "changed"
+    before: IfcSegmentStateDTO | None = None  # null for an added segment
+    after: IfcSegmentStateDTO | None = None  # null for a removed segment
+
+
+class IfcAlignmentChangesDTO(msgspec.Struct, frozen=True):
+    alignment_id: str
+    global_id: str
+    segments: tuple[IfcSegmentChangeDTO, ...] = ()
+    max_position_m: float | None = None  # the largest 3D distance at one station, sampled every 1 m
+    designs: tuple[
+        str, ...
+    ] = ()  # the designs derived from the alignment, which the import leaves as they are
+
+
+class ImportIfcAlignmentsResult(msgspec.Struct, frozen=True):
+    alignments: tuple[IfcImportedAlignmentDTO, ...]
+    changes: tuple[IfcAlignmentChangesDTO, ...] = ()  # one per alignment a re-import replaced
+    started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
+
+
 _READ_ERRORS = (ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND)
 _EXPORT_ERRORS = (
     *_READ_ERRORS,
@@ -129,7 +190,8 @@ IFC_METHODS: tuple[MethodSpec, ...] = (
             "contained "
             "once, unique GlobalIds, the property value types, the reserved prefixes). Returns the "
             "findings, each "
-            "with its key and English sentence. Requires the backend's `ifc` extra."
+            "with its key and English sentence. Layer 3 reads every alignment with the alignment reader "
+            "(T-223 B): a refusal is a finding with the reader's key. Requires the backend's `ifc` extra."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -179,9 +241,39 @@ IFC_METHODS: tuple[MethodSpec, ...] = (
         result=IfcClassesResult,
         errors=(ErrorCode.INTERNAL,),
     ),
+    MethodSpec(
+        name="import.ifc_alignments",
+        summary=(
+            "Import the IFC 4.3 alignments of a file as alignments, in one history entry (T-223 B): each is "
+            "read from its business logic through the file's map conversion, with its stationing and "
+            "chainage breaks from its STATION referents, and takes the id its GlobalId expands to (or, when "
+            "another entity holds that id, the UUID version 5 of `ifc-alignment/<GlobalId>` in the "
+            "project's namespace, with `ifc.id_in_use`). A segment type the kernel does not represent "
+            "refuses the whole file with `ifc.unsupported_segment`, and a CRS other than the project's with "
+            "`ifc.crs_mismatch`. "
+            "With `reimport`, an alignment an earlier IFC import made is replaced in place, and `changes` "
+            "lists its changed segments, its largest position difference and the designs derived from it, "
+            "which stay as they are. Requires the backend's `ifc` extra."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=ImportIfcAlignmentsParams,
+        result=ImportIfcAlignmentsResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.EMPTY,
+            ErrorCode.CRS_REQUIRED,
+            ErrorCode.BUSY,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
 )
 """The IFC methods (T-222).
 
-The export and the validation are jobs, and their handlers live in `ifc_views.py`. The override command is
-`ifc_commands.py`.
+The export and the validation are jobs, and their handlers live in `ifc_views.py`. The override command and
+the alignment import (a command and a job, T-223 B) are `ifc_commands.py`.
 """

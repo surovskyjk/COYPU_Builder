@@ -224,27 +224,40 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.alignment_gap` | `name`, `layout`, `index`, `distance` | `{name}: the {layout} segment {index} does not meet the next one, {distance} m apart` |
 | `ifc.alignment_geometry` | `name`, `index` | `{name}: horizontal segment {index} does not start where its curve segment does` |
 | `ifc.alignment_kink` | `name`, `layout`, `index`, `angle` | `{name}: the {layout} segment {index} turns against the next one by {angle} rad` |
+| `ifc.alignment_roundtrip` | `alignment`, `layout`, `index` | `{alignment}: the {layout} segment {index} does not read back with its type and parameters` |
 | `ifc.alignment_unreferenced` | `name`, `what` | `{name} is not {what}` |
+| `ifc.already_imported` | `alignment`, `global_id` | `{alignment} (GlobalId {global_id}) was imported before; import it with reimport to replace it` |
 | `ifc.bad_global_id` | `text` | `'{text}' is not a GlobalId` |
 | `ifc.bad_global_id_length` | `count` | `a GlobalId has 22 characters, got {count}` |
 | `ifc.bad_id` | `id` | `'{id}' is not an entity id` |
 | `ifc.bad_option` | `option`, `value` | `the option {option} cannot be {value}` |
 | `ifc.cannot_read` | `path`, `reason` | `cannot read {path}: {reason}` |
 | `ifc.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `ifc.cant_pivot` | `alignment`, `index` | `{alignment}: the cant segment {index} has rails on neither a low-rail nor a centreline pivot` |
 | `ifc.child_reply` | `name` | `the IFC reader's answer for {name} is malformed` |
 | `ifc.contained_twice` | `name`, `count` | `{name} is contained or aggregated {count} times, not once` |
+| `ifc.crs_mismatch` | `file`, `project` | `the file's coordinate system {file} is not the project's, {project}` |
 | `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
 | `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
+| `ifc.file_not_found` | `path` | `no IFC file at {path}` |
 | `ifc.file_too_large` | `name`, `size`, `limit` | `{name} is {size} bytes, more than the limit of {limit} bytes for an IFC file` |
+| `ifc.id_in_use` | `alignment`, `global_id`, `id` | `the id of {alignment}'s GlobalId {global_id} belongs to another entity, so the alignment takes the id {id}` |
 | `ifc.ifc2x3_best_effort` | — | `the IFC model is IFC 2X3, which is read on a best-effort basis` |
+| `ifc.import_no_crs` | — | `neither the IFC file nor the project names a coordinate reference system: give the import a crs` |
+| `ifc.input_not_absolute` | `path` | `the IFC file path {path} is not absolute` |
 | `ifc.insertion_required` | — | `the IFC model has no map conversion: give an insertion point and a rotation to place it` |
+| `ifc.map_scale` | `scale`, `scale_y` | `the map conversion scales x by {scale} and y by {scale_y}; an alignment cannot be read through it` |
+| `ifc.no_alignments` | `name` | `{name} holds no IFC 4.3 alignment` |
 | `ifc.no_axis_context` | — | `the IFC file has no Axis subcontext for the alignment` |
 | `ifc.no_body_context` | — | `the file has no Body subcontext for the terrain` |
 | `ifc.no_crs` | — | `the project has no coordinate reference system; an IFC file needs one for its georeferencing` |
 | `ifc.no_facility` | `ifc_class`, `design_id` | `no facility of class {ifc_class} holds the design {design_id}` |
 | `ifc.no_ground_host` | `product` | `the cut {product} has no existing ground to void` |
-| `ifc.no_map_conversion` | — | `the IFC model has no map conversion: it needs an insertion point and a rotation, and a CRS` |
+| `ifc.no_horizontal_layout` | `alignment` | `{alignment} has no horizontal layout with a segment of any length` |
+| `ifc.no_map_conversion` | — | `the IFC model has no map conversion, so it carries no georeferencing and no CRS of its own` |
+| `ifc.no_stationing` | `alignment` | `{alignment} has no station referent, so its start station is taken as 0` |
 | `ifc.no_terrain` | — | `the project has no terrain, so the export writes none` |
+| `ifc.no_vertical_layout` | `alignment` | `{alignment} has no vertical layout, so its height is the map conversion's` |
 | `ifc.not_contained` | `name` | `{name} is neither contained in nor aggregated by the spatial structure` |
 | `ifc.not_product` | `ifc_class` | `{ifc_class} is not a product class of IFC 4.3` |
 | `ifc.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
@@ -273,6 +286,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.unknown_variant` | `id` | `no variant has the id {id}` |
 | `ifc.unmapped` | `count`, `kind` | `{count} {kind} entities have no IFC mapping and are not exported` |
 | `ifc.unreadable` | `name` | `{name} is not an IFC file that ifcopenshell can read` |
+| `ifc.unsupported_segment` | `alignment`, `layout`, `index`, `type` | `{alignment}: the {layout} segment {index} is a {type}, which the kernel does not represent, so the file is not imported` |
 | `ifc.value_not_finite` | — | `a property number is not finite` |
 | `ifc.value_type` | `value_type` | `a property value is {value_type}, not text, a number or a boolean` |
 

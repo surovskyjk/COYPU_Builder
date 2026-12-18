@@ -177,7 +177,15 @@ structure. The alignment rules of T-223 are layer 2 as well:
   (1e-6 m and 1e-9 rad).
 
 The horizontal end point of a segment is evaluated from its parameters alone, by the kernel element of the same type.
-Layer 3 (the alignment round trip) is T-223 Part B, the reader, and is not part of this export.
+A horizontal type the kernel does not build (a sine curve) is skipped by these rules and reported by layer 3.
+
+Layer 3 (T-223 Part B) reads every alignment with the alignment reader (below). A refusal of the reader is one finding
+with the reader's key (`ifc.unsupported_segment`, `ifc.cant_pivot`, ...). `validate(path, token, expected)` takes, as
+`expected`, a map from GlobalId to the kernel alignment the file must hold: every segment's type, kind and parameters
+must then match to 1e-9 (both sides written as the export would write them, relative to the file's map-conversion
+origin), else one `ifc.alignment_roundtrip {alignment, layout, index}` per segment; an expected alignment the file lacks
+is one finding with the layout `alignment` and the index 0. `ifc.validate` passes no `expected`, and `ifc.export` does
+not run the validation.
 
 Validation is offline: it reads the schema ifcopenshell ships and no file from the network.
 
@@ -329,6 +337,72 @@ end by up to a sample step, so an end point is not compared):
    grade is 0.8 %). The test `test_the_cant_curve_is_the_kernels_track_plane_centre` bounds it by this formula plus 1e-6 m
    for both pivots and checks the sign of the rise. The reference is side-blind (it depends on the mean rail only), so
    the cant sides are checked on the rails by `test_the_low_rail_cant_is_on_the_outer_rail_of_the_kernels_curve_side`.
+
+## Alignment import (T-223 Part B)
+
+`coypu_io_ifc/alignment_import.py` reads the `IfcAlignment`s of an IFC 4.3 file into kernel alignments
+(`read_alignments(path, token)`, contract 5), and `import.ifc_alignments {path, crs?, reimport, job_id?}` makes them
+alignments of the project in one history entry. The alignment is built from the business logic (the layouts and their
+segments), never from the geometry, which the reader does not open.
+
+### Coordinates
+
+A map conversion of the model context maps model units to map metres: `E = Eastings + s (a x - b y)`,
+`N = Northings + s (b x + a y)`, `H = OrthogonalHeight + s_z z`, with (a, b) the normalised `XAxisAbscissa` and
+`XAxisOrdinate`, `s` its `Scale` times the map unit over the project unit, and `s_z` its `ScaleZ` (IFC 4.3), else `s`.
+Every start point goes through it, every direction is turned by `atan2(b, a)`, every length and radius is scaled by
+`s`, a height by `s_z`, a gradient by `s_z / s` and a rail's cant by `s_z`. A `ScaleY` other than `Scale` is refused
+(`ifc.map_scale`): an alignment's lengths and directions cannot be read through it. IFC4X3_ADD2's `IfcMapConversion`
+has no `ScaleY`, so this guards a later schema only.
+
+A file without a map conversion is read as project coordinates (an identity mapping), and each alignment carries the
+warning `ifc.no_map_conversion`.
+
+### Types
+
+| Layout | Read | Kernel |
+|---|---|---|
+| horizontal | `LINE`, `CIRCULARARC`, `CLOTHOID`, `CUBIC`, `BLOSSCURVE` | the element of the same type, built by `alignment_export.horizontal_element` from the segment's start, direction, signed radii and length; a segment of length 0 (the closing one) is skipped |
+| vertical | `CONSTANTGRADIENT`, `PARABOLICARC`, `CIRCULARARC` | PVIs: the start, the middle of each curve, a joint between two straight grades, and the end; a curve's kind is `circular` for `CIRCULARARC` or when `COYPU_Design.VerticalCurveKind` says so, else `parabolic`; its radius is `RadiusOfCurvature` for `CIRCULARARC`, else L / \|g2 - g1\| |
+| cant | `CONSTANTCANT`, `LINEARTRANSITION`, `BLOSSCURVE` | a `CantProfile` with the station and magnitude \|right - left\| (mm) at every segment boundary; the pivot from the rails (one rail at 0: low rail; two rails opposite: centreline; otherwise `ifc.cant_pivot`); the base from `RailHeadDistance`; ramp shapes only when a Bloss ramp is present |
+
+Any other type (a sine or cosine curve, a helmert curve, a viennese bend, ...), or a segment the kernel refuses to build,
+refuses the whole file with `ifc.unsupported_segment {alignment, layout, index, type}`: nothing is approximated. An
+alignment with no vertical layout keeps the map conversion's height (`ifc.no_vertical_layout`); one with no horizontal
+segment of any length is refused (`ifc.no_horizontal_layout`). An alignment that an `IfcRoad` or `IfcRoadPart`
+references is a service road; any other is heavy rail.
+
+### Stationing
+
+The `STATION` referents nested in the alignment, with `Pset_Stationing`, are sorted by their distance along. The first
+gives the start station, its `Station` less its distance along. A later referent with an `IncomingStation` is a chainage
+break (`back` = `IncomingStation`, `ahead` = `Station`, at the start station plus its distance along). A referent
+without one is a station marker and changes nothing, so the referents ifcopenshell's API writes at every segment start
+are harmless. With no referent the start station is 0 and the alignment carries `ifc.no_stationing`. The breaks are
+returned with the alignment and in the import's result; `design.derive` works unchanged and does not take them.
+
+### The import command
+
+The file is read on a worker thread (`handlers._offload`) under the request's job token: ifcopenshell releases the GIL
+while it opens a file, so the event loop keeps answering (measured for T-223 B: a 15 MB file opened in about 2 s while
+the loop's longest gap was about 18 ms, the Windows timer step). The command then runs on the event loop:
+
+- **CRS.** `crs`, when given, is the CRS of the file's coordinates and overrides the file's declaration. Otherwise the
+  file's EPSG code, else its CRS name, is compared with the project's `EPSG:<code>`; a difference refuses the import with
+  `ifc.crs_mismatch {file, project}` and changes nothing. A project without a CRS takes the file's; with neither, the
+  import fails with `E_CRS_REQUIRED` (`ifc.import_no_crs`). A project without a base point takes one from the first
+  alignment's start, as `import.landxml` does.
+- **Ids.** An alignment's id is the UUID its GlobalId expands to (`entity_id_of`). When another entity of the project
+  holds that id, the id is `uuid5(project id, "ifc-alignment/<GlobalId>")` and the alignment carries `ifc.id_in_use`.
+  The GlobalId is kept in the alignment's record (`ifc_global_id`, saved with the project).
+- **Re-import.** An alignment whose stored `ifc_global_id` equals a GlobalId of the file was imported before. Without
+  `reimport` the import is refused (`ifc.already_imported`); with it, the alignment is replaced in place, in the same
+  command, and `changes` lists for it the segments that differ by layout and index (added, removed or changed, with the
+  type and parameters before and after, written as the export would write them), the largest 3D position difference
+  sampled every 1 m over the stations both have, and the designs derived from it. A GlobalId not imported before is
+  added; an alignment the file no longer holds is left as it is. Designs are never changed.
+- **History.** One entry, "Import IFC alignments", keyed by the alignments and the project row (the CRS and the base
+  point). Undo restores the alignments as they were before the import.
 
 ## Track elements (T-224 A)
 

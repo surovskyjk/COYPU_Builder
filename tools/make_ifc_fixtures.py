@@ -36,7 +36,7 @@ import math
 import uuid
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 OUT = Path(__file__).resolve().parents[1] / "backend" / "tests" / "fixtures" / "ifc"
 NAMESPACE = uuid.UUID("6f1d3c2a-5b7e-4c9d-8e0f-226000000226")
@@ -534,11 +534,447 @@ def write_boxes(path: Path, count: int) -> Path:
     return path
 
 
+# --- T-223 B: the alignment fixtures ---------------------------------------------------------------------
+
+
+class HorizontalBuild(NamedTuple):
+    """One horizontal segment: its type, its signed radii (positive to the left, 0 for none) and its length.
+    The start point and direction follow from the segment before it."""
+
+    kind: str
+    start_radius: float
+    end_radius: float
+    length: float
+
+
+class VerticalBuild(NamedTuple):
+    """One vertical segment from its distance along: its type, horizontal length and grades. The start height
+    follows from the segment before it. `kind` is written as `COYPU_Design.VerticalCurveKind` when set."""
+
+    kind: str
+    length: float
+    start_gradient: float
+    end_gradient: float
+    curve_kind: str | None = None
+
+
+class CantBuild(NamedTuple):
+    """One cant segment from its distance along: its type, horizontal length and the rails' cant (m) at its
+    start and, for a transition, at its end."""
+
+    kind: str
+    length: float
+    left: float
+    right: float
+    left_end: float | None = None
+    right_end: float | None = None
+
+
+class AlignmentBuild(NamedTuple):
+    """The build script of one synthetic alignment, in model coordinates (metres and radians)."""
+
+    name: str
+    start: tuple[float, float]
+    direction: float
+    height: float
+    station_start: float
+    horizontal: tuple[HorizontalBuild, ...]
+    vertical: tuple[VerticalBuild, ...]
+    cant: tuple[CantBuild, ...] = ()
+    rail_head_distance: float = 1.5
+    breaks: tuple[tuple[float, float, float], ...] = ()  # (distance along, station back, station ahead)
+    geometry: bool = True  # False writes the business logic only, with one start referent and no placement
+
+
+ALIGNMENT_CRS = "EPSG:5514"
+ALIGNMENT_E = -745000.0
+ALIGNMENT_N = -1037000.0
+ALIGNMENT_H = 200.0
+ROTATED_ANGLE_DEG = 30.0
+
+LOW_RAIL = AlignmentBuild(
+    name="Sample low rail",
+    start=(0.0, 0.0),
+    direction=0.0,
+    height=10.0,
+    station_start=500.0,
+    horizontal=(
+        HorizontalBuild("LINE", 0.0, 0.0, 100.0),
+        HorizontalBuild("BLOSSCURVE", 0.0, 400.0, 80.0),
+        HorizontalBuild("CIRCULARARC", 400.0, 400.0, 150.0),
+        HorizontalBuild("CUBIC", 400.0, 0.0, 60.0),
+        HorizontalBuild("LINE", 0.0, 0.0, 120.0),
+        HorizontalBuild("BLOSSCURVE", 0.0, -300.0, 70.0),
+        HorizontalBuild("CIRCULARARC", -300.0, -300.0, 100.0),
+        HorizontalBuild("CLOTHOID", -300.0, -600.0, 50.0),
+        HorizontalBuild("CLOTHOID", -600.0, 0.0, 60.0),
+        HorizontalBuild("LINE", 0.0, 0.0, 100.0),
+        HorizontalBuild("CUBIC", 0.0, -350.0, 50.0),
+        HorizontalBuild("CIRCULARARC", -350.0, -350.0, 60.0),
+    ),
+    vertical=(
+        VerticalBuild("CONSTANTGRADIENT", 200.0, 0.005, 0.005),
+        VerticalBuild("PARABOLICARC", 200.0, 0.005, -0.003),
+        VerticalBuild("CONSTANTGRADIENT", 150.0, -0.003, -0.003),
+        VerticalBuild("CIRCULARARC", 120.0, -0.003, 0.009),
+        VerticalBuild("CONSTANTGRADIENT", 130.0, 0.009, 0.009),
+        VerticalBuild("CONSTANTGRADIENT", 200.0, 0.002, 0.002),
+    ),
+    cant=(
+        CantBuild("CONSTANTCANT", 100.0, 0.0, 0.0),
+        CantBuild("LINEARTRANSITION", 80.0, 0.0, 0.0, 0.0, 0.06),
+        CantBuild("CONSTANTCANT", 150.0, 0.0, 0.06),
+        CantBuild("LINEARTRANSITION", 60.0, 0.0, 0.06, 0.0, 0.0),
+        CantBuild("CONSTANTCANT", 120.0, 0.0, 0.0),
+        CantBuild("BLOSSCURVE", 70.0, 0.0, 0.0, 0.05, 0.0),
+        CantBuild("CONSTANTCANT", 100.0, 0.05, 0.0),
+        CantBuild("LINEARTRANSITION", 110.0, 0.05, 0.0, 0.0, 0.0),
+        CantBuild("CONSTANTCANT", 210.0, 0.0, 0.0),
+    ),
+)
+"""Every horizontal type, all but the clothoid in both directions (the centreline's is the other), every
+vertical type and every cant type on the low rail: the outer rail of a left curve is the right one."""
+
+CENTRELINE = AlignmentBuild(
+    name="Sample centreline",
+    start=(200.0, 500.0),
+    direction=0.5,
+    height=20.0,
+    station_start=1200.0,
+    horizontal=(
+        HorizontalBuild("LINE", 0.0, 0.0, 100.0),
+        HorizontalBuild("CLOTHOID", 0.0, 250.0, 60.0),
+        HorizontalBuild("CIRCULARARC", 250.0, 250.0, 80.0),
+        HorizontalBuild("CLOTHOID", 250.0, 0.0, 60.0),
+        HorizontalBuild("LINE", 0.0, 0.0, 100.0),
+    ),
+    vertical=(
+        VerticalBuild("CONSTANTGRADIENT", 150.0, 0.01, 0.01),
+        VerticalBuild("PARABOLICARC", 100.0, 0.01, -0.005, "circular"),
+        VerticalBuild("CONSTANTGRADIENT", 150.0, -0.005, -0.005),
+    ),
+    cant=(
+        CantBuild("CONSTANTCANT", 100.0, 0.0, 0.0),
+        CantBuild("LINEARTRANSITION", 60.0, 0.0, 0.0, -0.045, 0.045),
+        CantBuild("CONSTANTCANT", 80.0, -0.045, 0.045),
+        CantBuild("BLOSSCURVE", 60.0, -0.045, 0.045, 0.0, 0.0),
+        CantBuild("CONSTANTCANT", 100.0, 0.0, 0.0),
+    ),
+    geometry=False,
+)
+"""A left curve with the centreline pivot (the outer, right, rail up by half and the inner down by half) and a
+parabolic vertical curve that records the kernel's circular kind. Its cant keeps the mean of the rails at 0,
+which ifcopenshell 0.8.5's `_map_linear_transition` divides by, so it is written without geometry: the
+business logic and a start referent without a placement."""
+
+WITH_BREAK = AlignmentBuild(
+    name="Sample break",
+    start=(0.0, 0.0),
+    direction=0.0,
+    height=5.0,
+    station_start=1000.0,
+    horizontal=(
+        HorizontalBuild("LINE", 0.0, 0.0, 300.0),
+        HorizontalBuild("CIRCULARARC", 500.0, 500.0, 200.0),
+        HorizontalBuild("LINE", 0.0, 0.0, 300.0),
+    ),
+    vertical=(VerticalBuild("CONSTANTGRADIENT", 800.0, 0.004, 0.004),),
+    breaks=((400.0, 1400.0, 1450.0),),
+)
+"""A chainage break 400 m along: 1400 back, 1450 ahead."""
+
+WITH_SINE = AlignmentBuild(
+    name="Sample sine",
+    start=(0.0, 0.0),
+    direction=0.0,
+    height=5.0,
+    station_start=0.0,
+    horizontal=(
+        HorizontalBuild("LINE", 0.0, 0.0, 100.0),
+        HorizontalBuild("SINECURVE", 0.0, 300.0, 80.0),
+        HorizontalBuild("CIRCULARARC", 300.0, 300.0, 100.0),
+    ),
+    vertical=(VerticalBuild("CONSTANTGRADIENT", 280.0, 0.0, 0.0),),
+)
+"""A sine transition, which the kernel does not represent: segment 1 of the horizontal layout."""
+
+
+def kernel_element(kind: str, x: float, y: float, direction: float, rs: float, re: float, length: float):
+    """The kernel element of one horizontal segment (model coordinates). A sine curve has none: its end is
+    taken from a clothoid of the same radii, which is only where the next segment starts."""
+    from coypu_kernel.geometry.arc import CircularArc
+    from coypu_kernel.geometry.bloss import BlossCurve
+    from coypu_kernel.geometry.clothoid import Clothoid
+    from coypu_kernel.geometry.cubic_parabola import CubicParabola
+    from coypu_kernel.geometry.line import Line
+
+    def k(radius: float) -> float:
+        return 0.0 if radius == 0.0 else 1.0 / radius
+
+    if kind == "LINE":
+        return Line(x, y, direction, length)
+    if kind == "CIRCULARARC":
+        return CircularArc(x, y, direction, length, k(rs))
+    if kind in ("CLOTHOID", "SINECURVE"):
+        return Clothoid(x, y, direction, length, k(rs), k(re))
+    if kind == "BLOSSCURVE":
+        return BlossCurve(x, y, direction, length, k(rs), k(re))
+    if kind == "CUBIC":
+        signed = rs if rs != 0.0 else re
+        return CubicParabola(x, y, direction, length, abs(signed), math.copysign(1.0, signed), rs != 0.0)
+    raise ValueError(kind)
+
+
+def horizontal_chain(build: AlignmentBuild) -> list[tuple[HorizontalBuild, float, float, float]]:
+    """Each horizontal segment with its start point and direction: the end of the one before it."""
+    x, y = build.start
+    direction = build.direction
+    chain = []
+    for segment in build.horizontal:
+        chain.append((segment, x, y, direction))
+        element = kernel_element(
+            segment.kind, x, y, direction, segment.start_radius, segment.end_radius, segment.length
+        )
+        end = element.end
+        x, y, direction = float(end[0]), float(end[1]), float(element.heading_end)
+    chain.append((HorizontalBuild("LINE", 0.0, 0.0, 0.0), x, y, direction))
+    return chain
+
+
+def vertical_chain(build: AlignmentBuild) -> list[tuple[VerticalBuild, float, float]]:
+    """Each vertical segment with its distance along and start height: the end of the one before it, by the
+    parabola of its grades (the kernel evaluates a circular curve as that parabola)."""
+    distance, height = 0.0, build.height
+    chain = []
+    for segment in build.vertical:
+        chain.append((segment, distance, height))
+        height += (
+            segment.start_gradient * segment.length
+            + (segment.end_gradient - segment.start_gradient) * segment.length / 2.0
+        )
+        distance += segment.length
+    last = build.vertical[-1]
+    chain.append(
+        (VerticalBuild("CONSTANTGRADIENT", 0.0, last.end_gradient, last.end_gradient), distance, height)
+    )
+    return chain
+
+
+def cant_chain(build: AlignmentBuild) -> list[tuple[CantBuild, float]]:
+    """Each cant segment with its distance along, then the zero-length closing segment."""
+    distance = 0.0
+    chain = []
+    for segment in build.cant:
+        chain.append((segment, distance))
+        distance += segment.length
+    if build.cant:
+        last = build.cant[-1]
+        left = last.left if last.left_end is None else last.left_end
+        right = last.right if last.right_end is None else last.right_end
+        chain.append((CantBuild("CONSTANTCANT", 0.0, left, right), distance))
+    return chain
+
+
+def _replace_last_segment(model: _Model, layout: Any, parameters: Any) -> None:
+    """Sets the closing zero-length segment's parameters, which the API fills from its own geometry."""
+    import ifcopenshell.api.alignment
+
+    closing = ifcopenshell.api.alignment.get_layout_segments(layout)[-1]
+    old = closing.DesignParameters
+    closing.DesignParameters = parameters
+    model.ifc.remove(old)
+
+
+def _alignment(model: _Model, build: AlignmentBuild) -> Any:
+    """One alignment written through ifcopenshell's alignment API (`create` and `create_layout_segment`),
+    which writes the business logic, the geometry and a station referent at every segment start."""
+    import ifcopenshell.api.alignment
+    import ifcopenshell.api.pset
+    import ifcopenshell.util.element
+
+    alignment = ifcopenshell.api.alignment.create(
+        model.ifc,
+        build.name,
+        include_vertical=True,
+        include_cant=bool(build.cant),
+        include_geometry=build.geometry,
+        start_station=build.station_start,
+    )
+    if not build.geometry:
+        ifcopenshell.api.alignment.add_stationing_referent(
+            model.ifc, alignment, 0.0, build.station_start, "Start", alignment
+        )
+    horizontal = ifcopenshell.api.alignment.get_horizontal_layout(alignment)
+    vertical = ifcopenshell.api.alignment.get_vertical_layout(alignment)
+    file = model.ifc
+    chain = horizontal_chain(build)
+    for segment, x, y, direction in chain[:-1]:
+        parameters = file.create_entity(
+            "IfcAlignmentHorizontalSegment",
+            StartPoint=file.create_entity("IfcCartesianPoint", Coordinates=(x, y)),
+            StartDirection=direction,
+            StartRadiusOfCurvature=segment.start_radius,
+            EndRadiusOfCurvature=segment.end_radius,
+            SegmentLength=segment.length,
+            PredefinedType=segment.kind,
+        )
+        ifcopenshell.api.alignment.create_layout_segment(file, horizontal, parameters)
+    _, x, y, direction = chain[-1]
+    _replace_last_segment(
+        model,
+        horizontal,
+        file.create_entity(
+            "IfcAlignmentHorizontalSegment",
+            StartPoint=file.create_entity("IfcCartesianPoint", Coordinates=(x, y)),
+            StartDirection=direction,
+            StartRadiusOfCurvature=0.0,
+            EndRadiusOfCurvature=0.0,
+            SegmentLength=0.0,
+            PredefinedType="LINE",
+        ),
+    )
+    vchain = vertical_chain(build)
+    for segment, distance, height in vchain:
+        radius = None
+        if segment.kind == "CIRCULARARC":
+            radius = segment.length / abs(segment.end_gradient - segment.start_gradient)
+        parameters = file.create_entity(
+            "IfcAlignmentVerticalSegment",
+            StartDistAlong=distance,
+            HorizontalLength=segment.length,
+            StartHeight=height,
+            StartGradient=segment.start_gradient,
+            EndGradient=segment.end_gradient,
+            RadiusOfCurvature=radius,
+            PredefinedType=segment.kind,
+        )
+        if segment.length == 0.0:
+            _replace_last_segment(model, vertical, parameters)
+            continue
+        ifcopenshell.api.alignment.create_layout_segment(file, vertical, parameters)
+        if segment.curve_kind is not None:
+            created = ifcopenshell.api.alignment.get_layout_segments(vertical)[-2]
+            pset = ifcopenshell.api.pset.add_pset(file, product=created, name="COYPU_Design")
+            ifcopenshell.api.pset.edit_pset(
+                file, pset=pset, properties={"VerticalCurveKind": segment.curve_kind}
+            )
+    if build.cant:
+        cant = ifcopenshell.api.alignment.get_cant_layout(alignment)
+        cant.RailHeadDistance = build.rail_head_distance
+        for segment, distance in cant_chain(build):
+            parameters = file.create_entity(
+                "IfcAlignmentCantSegment",
+                StartDistAlong=distance,
+                HorizontalLength=segment.length,
+                StartCantLeft=segment.left,
+                EndCantLeft=segment.left_end,
+                StartCantRight=segment.right,
+                EndCantRight=segment.right_end,
+                PredefinedType=segment.kind,
+            )
+            if segment.length == 0.0:
+                _replace_last_segment(model, cant, parameters)
+                continue
+            ifcopenshell.api.alignment.create_layout_segment(file, cant, parameters)
+    for distance, back, ahead in build.breaks:
+        referent = ifcopenshell.api.alignment.add_stationing_referent(
+            file, alignment, distance, ahead, f"Break {back:g}/{ahead:g}", alignment
+        )
+        found = ifcopenshell.util.element.get_pset(referent, "Pset_Stationing", should_inherit=False)
+        ifcopenshell.api.pset.edit_pset(
+            file, pset=file.by_id(found["id"]), properties={"IncomingStation": back}
+        )
+    return alignment
+
+
+def _alignment_model(label: str, builds: Sequence[AlignmentBuild], angle_deg: float = 0.0) -> _Model:
+    """An IFC4X3_ADD2 model in metres and radians, georeferenced to EPSG:5514 at (ALIGNMENT_E, ALIGNMENT_N,
+    ALIGNMENT_H) turned by `angle_deg` with the scale 1, holding the alignments of `builds`. Every GlobalId
+    the API drew at random is replaced by one from the label and the object's place in the file."""
+    model = _Model("IFC4X3_ADD2", label)
+    project, context, _body = model.project("Sample alignment project")
+    model.create(
+        "IfcGeometricRepresentationSubContext",
+        ContextIdentifier="Axis",
+        ContextType="Model",
+        ParentContext=context,
+        TargetView="MODEL_VIEW",
+    )
+    model.georeference(context, ALIGNMENT_E, ALIGNMENT_N, ALIGNMENT_H, angle_deg, 1.0)
+    site = model.root(
+        "IfcSite", "Sample site", ObjectPlacement=model.placement(None), CompositionType="ELEMENT"
+    )
+    model.aggregate(project, [site], "project")
+    for build in builds:
+        _alignment(model, build)
+    for relation in model.ifc.by_type("IfcRelationship"):
+        if relation.is_a("IfcRelNests"):  # a nest is ordered: the segments' order is the layout's
+            continue
+        for index, value in enumerate(relation):  # the API fills an unordered relation in set order
+            if isinstance(value, tuple) and value and all(hasattr(item, "is_a") for item in value):
+                relation[index] = sorted(value, key=lambda item: item.id())
+    for index, root in enumerate(sorted(model.ifc.by_type("IfcRoot"), key=lambda item: item.id())):
+        root.GlobalId = model.guid(f"root/{index}")
+    for alignment in model.ifc.by_type("IfcAlignment"):
+        alignment.GlobalId = model.guid(f"alignment/{alignment.Name}")
+    return model
+
+
+def alignment_global_id(label: str, name: str) -> str:
+    """The GlobalId the fixture `label` gives its alignment `name`."""
+    import ifcopenshell.guid
+
+    return ifcopenshell.guid.compress(uuid.uuid5(NAMESPACE, f"{label}/alignment/{name}").hex)
+
+
+ALL_TYPES_LABEL = "alignment-all-types"
+BREAK_LABEL = "alignment-break"
+SINE_LABEL = "alignment-sine"
+ROTATED_LABEL = "alignment-rotated"
+
+
+def write_alignment_all_types(out: Path) -> Path:
+    path = out / "alignment_all_types.ifc"
+    _alignment_model(ALL_TYPES_LABEL, (LOW_RAIL, CENTRELINE)).write(path)
+    return path
+
+
+def write_alignment_break(out: Path) -> Path:
+    path = out / "alignment_break.ifc"
+    _alignment_model(BREAK_LABEL, (WITH_BREAK,)).write(path)
+    return path
+
+
+def write_alignment_sine(out: Path) -> Path:
+    path = out / "alignment_sine.ifc"
+    _alignment_model(SINE_LABEL, (WITH_SINE,)).write(path)
+    return path
+
+
+def write_alignment_rotated(out: Path) -> Path:
+    """The low-rail alignment under a map conversion turned by ROTATED_ANGLE_DEG (30°), scale 1."""
+    path = out / "alignment_rotated.ifc"
+    _alignment_model(ROTATED_LABEL, (LOW_RAIL,), ROTATED_ANGLE_DEG).write(path)
+    return path
+
+
+def rotated_world_point(model_xy: Sequence[float]) -> tuple[float, float]:
+    """Where a model point of the rotated fixture lands in EPSG:5514: E, N."""
+    x, y = (float(value) for value in model_xy)
+    angle = math.radians(ROTATED_ANGLE_DEG)
+    cos, sin = math.cos(angle), math.sin(angle)
+    return ALIGNMENT_E + cos * x - sin * y, ALIGNMENT_N + sin * x + cos * y
+
+
 FIXTURES: dict[str, Callable[[Path], Path]] = {
     "context_ifc4_georef.ifc": write_context_ifc4_georef,
     "context_ifc4_local.ifc": write_context_ifc4_local,
     "context_ifc43_bridge.ifc": write_context_ifc43_bridge,
     "context_ifc2x3.ifc": write_context_ifc2x3,
+    "alignment_all_types.ifc": write_alignment_all_types,
+    "alignment_break.ifc": write_alignment_break,
+    "alignment_sine.ifc": write_alignment_sine,
+    "alignment_rotated.ifc": write_alignment_rotated,
 }
 
 

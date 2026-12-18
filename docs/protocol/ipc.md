@@ -2113,7 +2113,7 @@ Write the IFC 4.3 file of a variant (default: the preferred one): its georeferen
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Validate an IFC file offline: the schema's rules, then the structural rules (every product contained once, unique GlobalIds, the property value types, the reserved prefixes). Returns the findings, each with its key and English sentence. Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+Validate an IFC file offline: the schema's rules, then the structural rules (every product contained once, unique GlobalIds, the property value types, the reserved prefixes). Returns the findings, each with its key and English sentence. Layer 3 reads every alignment with the alignment reader (T-223 B): a refusal is a finding with the reader's key. Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -2190,6 +2190,31 @@ None.
 | `classes` | `tuple[IfcClassDTO, ...]` | required |
 
 **Errors**: `E_INTERNAL`
+
+### `import.ifc_alignments`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import the IFC 4.3 alignments of a file as alignments, in one history entry (T-223 B): each is read from its business logic through the file's map conversion, with its stationing and chainage breaks from its STATION referents, and takes the id its GlobalId expands to (or, when another entity holds that id, the UUID version 5 of `ifc-alignment/<GlobalId>` in the project's namespace, with `ifc.id_in_use`). A segment type the kernel does not represent refuses the whole file with `ifc.unsupported_segment`, and a CRS other than the project's with `ifc.crs_mismatch`. With `reimport`, an alignment an earlier IFC import made is replaced in place, and `changes` lists its changed segments, its largest position difference and the designs derived from it, which stay as they are. Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `crs` | `str | None` | `None` |
+| `reimport` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignments` | `tuple[IfcImportedAlignmentDTO, ...]` | required |
+| `changes` | `tuple[IfcAlignmentChangesDTO, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_BUSY`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `sheet_set.create`
 

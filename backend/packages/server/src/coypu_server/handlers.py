@@ -1228,7 +1228,9 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         crs=project.crs,
         base_point=project.base_point,
         alignments={
-            alignment_id: coypub.StoredAlignment(entry.alignment, entry.warnings, entry.profile_idealised)
+            alignment_id: coypub.StoredAlignment(
+                entry.alignment, entry.warnings, entry.profile_idealised, entry.ifc_global_id
+            )
             for alignment_id, entry in project.alignments.items()
         },
         runs={
@@ -1964,7 +1966,12 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             crs=document.crs,
             base_point=document.base_point,
             alignments={
-                alignment_id: AlignmentEntry(stored.alignment, stored.warnings, stored.profile_idealised)
+                alignment_id: AlignmentEntry(
+                    stored.alignment,
+                    stored.warnings,
+                    stored.profile_idealised,
+                    ifc_global_id=stored.ifc_global_id,
+                )
                 for alignment_id, stored in document.alignments.items()
             },
             runs={

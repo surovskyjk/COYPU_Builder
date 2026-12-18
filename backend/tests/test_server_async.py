@@ -393,6 +393,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "entity.set_stage",
         "entity.set_status",
         "entity.set_ifc",  # T-222: an entity's IFC class override
+        "import.ifc_alignments",  # T-223 B: the alignments of an IFC 4.3 file, one history entry
         "stage.create",
         "stage.delete",
         "stage.reorder",

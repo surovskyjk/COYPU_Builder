@@ -74,6 +74,7 @@ class AlignmentEntry:
     profile_idealised: bool = False  # the import marked the vertical profile as idealised (T-137)
     # A new entry takes a new generation: a cache keyed on the alignments (the vegetation mesh) follows them.
     generation: int = field(default_factory=next_generation)
+    ifc_global_id: str | None = None  # the GlobalId of the IfcAlignment it was imported from (T-223 B)
 
 
 @dataclass(frozen=True)

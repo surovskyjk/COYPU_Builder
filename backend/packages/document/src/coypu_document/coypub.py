@@ -157,6 +157,7 @@ class StoredAlignment:
     alignment: Alignment
     warnings: tuple[str, ...] = ()
     profile_idealised: bool = False
+    ifc_global_id: str | None = None  # the GlobalId of the IfcAlignment it was imported from (T-223 B)
 
 
 @dataclass(frozen=True)
@@ -752,6 +753,8 @@ def alignment_images(alignment_id: str, stored: StoredAlignment) -> list[RowImag
         "warnings": list(stored.warnings),
         "profile_idealised": stored.profile_idealised,
     }
+    if stored.ifc_global_id is not None:  # only an IFC import writes it, so other rows keep their bytes
+        data["ifc_global_id"] = stored.ifc_global_id
     return _entity_images(alignment_id, "alignment", None, data, blobs)
 
 
@@ -1337,6 +1340,10 @@ def _text(value: Any) -> str:
     return value
 
 
+def _optional_text(value: Any) -> str | None:
+    return None if value is None else _text(value)
+
+
 def _flag(value: Any) -> bool:
     if type(value) is not bool:
         raise TypeError("a flag is needed")
@@ -1401,6 +1408,7 @@ def _decode_entities(
                     codec.decode(Alignment, data["alignment"], blobs),
                     _strings(data["warnings"]),
                     _flag(data["profile_idealised"]),
+                    _optional_text(data.get("ifc_global_id")),
                 )
             elif kind == "run":
                 runs_raw.append((row_id, parent, data))
@@ -2648,6 +2656,7 @@ def decode_entity(
                 codec.decode(Alignment, data["alignment"], blobs),
                 _strings(data["warnings"]),
                 _flag(data["profile_idealised"]),
+                _optional_text(data.get("ifc_global_id")),
             )
         if kind == "trainset":
             return codec.decode(Trainset, data, blobs)

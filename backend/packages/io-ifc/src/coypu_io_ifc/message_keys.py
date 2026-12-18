@@ -75,7 +75,7 @@ MESSAGES: Final[dict[str, str]] = {
         "{count} products of the IFC model have more than {limit} triangles each and were skipped"
     ),
     "ifc.no_map_conversion": (
-        "the IFC model has no map conversion: it needs an insertion point and a rotation, and a CRS"
+        "the IFC model has no map conversion, so it carries no georeferencing and no CRS of its own"
     ),
     "ifc.ifc2x3_best_effort": "the IFC model is IFC 2X3, which is read on a best-effort basis",
     "ifc.child_reply": "the IFC reader's answer for {name} is malformed",
@@ -84,4 +84,35 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.snapshot_not_a_snapshot": "the snapshot file is not a snapshot",
     "ifc.snapshot_truncated": "the snapshot file is truncated",
     "ifc.snapshot_missing_object": "the snapshot file refers to a missing object",
+    # T-223 B: the alignment reader, its import and validation layer 3
+    "ifc.unsupported_segment": (
+        "{alignment}: the {layout} segment {index} is a {type}, which the kernel does not represent, "
+        "so the file is not imported"
+    ),
+    "ifc.crs_mismatch": "the file's coordinate system {file} is not the project's, {project}",
+    "ifc.no_stationing": "{alignment} has no station referent, so its start station is taken as 0",
+    "ifc.no_horizontal_layout": "{alignment} has no horizontal layout with a segment of any length",
+    "ifc.no_vertical_layout": "{alignment} has no vertical layout, so its height is the map conversion's",
+    "ifc.cant_pivot": (
+        "{alignment}: the cant segment {index} has rails on neither a low-rail nor a centreline pivot"
+    ),
+    "ifc.map_scale": (
+        "the map conversion scales x by {scale} and y by {scale_y}; an alignment cannot be read through it"
+    ),
+    "ifc.file_not_found": "no IFC file at {path}",
+    "ifc.input_not_absolute": "the IFC file path {path} is not absolute",
+    "ifc.import_no_crs": (
+        "neither the IFC file nor the project names a coordinate reference system: give the import a crs"
+    ),
+    "ifc.no_alignments": "{name} holds no IFC 4.3 alignment",
+    "ifc.id_in_use": (
+        "the id of {alignment}'s GlobalId {global_id} belongs to another entity, so the alignment takes "
+        "the id {id}"
+    ),
+    "ifc.already_imported": (
+        "{alignment} (GlobalId {global_id}) was imported before; import it with reimport to replace it"
+    ),
+    "ifc.alignment_roundtrip": (
+        "{alignment}: the {layout} segment {index} does not read back with its type and parameters"
+    ),
 }

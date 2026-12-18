@@ -56,7 +56,9 @@ refusal below, because its check is `version > 1`. Each file of schema 1 is read
 Rows of each kind in `entity`:
 
 - **`alignment`:** `id` is the alignment id. `data` is `{"alignment": <Alignment>, "warnings": [...],
-  "profile_idealised": bool}`.
+  "profile_idealised": bool}`, plus `"ifc_global_id": text` for an alignment imported from an IFC file (T-223 B):
+  the GlobalId of its `IfcAlignment`, which a re-import matches. Other rows have no such key, so their bytes are
+  unchanged.
 - **`run`:** `id` is the run id, `parent` its alignment id or NULL. `data` is `{"run": <KinematicsRun>,
   "source": "coypu" | "csv", "trainset_id": id | null}`.
 - **`trainset`:** `id` is the trainset id. `data` is the encoded `Trainset`.

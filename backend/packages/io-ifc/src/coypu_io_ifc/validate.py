@@ -3,8 +3,10 @@
 Layer 1 is ifcopenshell's validation of the schema: each error it logs is a `ifc.schema` finding. Layer 2 is
 the structural rules of this package, in `STRUCTURAL_RULES`, a registry that later tasks extend with
 `register_rule`: every product is contained or aggregated exactly once, every GlobalId is unique, every
-property value has its template's type, and no custom property set uses a reserved prefix. Layer 3, the
-alignment round trip, is T-223's. Nothing is downloaded: the schema is the one ifcopenshell ships."""
+property value has its template's type, and no custom property set uses a reserved prefix. Layer 3 (T-223 B)
+reads every alignment with the alignment reader: a refusal is one finding with the reader's key, and with the
+expected kernel alignments every segment's type and parameters must match to 1e-9, else
+`ifc.alignment_roundtrip`. Nothing is downloaded: the schema is the one ifcopenshell ships."""
 
 from __future__ import annotations
 
@@ -16,12 +18,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-from coypu_io_ifc import alignment_export, psets
+from coypu_io_ifc import alignment_export, alignment_import, psets
 from coypu_io_ifc.errors import refuse
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.messages import MessageError
 
 SCHEMA_LAYER: Final = 1
 STRUCTURAL_LAYER: Final = 2
+ALIGNMENT_LAYER: Final = 3
 SIMPLE_VALUE_TYPES: Final = ("IfcLabel", "IfcText", "IfcReal", "IfcBoolean")
 """The types a free property value may take."""
 _TEXT_TYPES: Final = ("IfcLabel", "IfcText")
@@ -268,7 +273,10 @@ def _joint_findings(
     if layout_name == "horizontal":
         current = _horizontal_of(parameters[index])
         following = _horizontal_of(parameters[index + 1])
-        element = alignment_export.horizontal_element(current)
+        try:
+            element = alignment_export.horizontal_element(current)
+        except ValueError:  # a type the kernel does not build: layer 3 names it (T-223 B)
+            return
         end = element.end
         gap = math.hypot(float(end[0]) - following.x, float(end[1]) - following.y)
         turn = float(_wrap(element.heading_end - following.direction))
@@ -501,9 +509,44 @@ def _schema_findings(ifcopenshell: Any, file: Any) -> list[Finding]:
     return found
 
 
-def validate(path: Path, token: CancelToken | None = None) -> ValidationReport:
+def _roundtrip(alignment: str, layout: str, index: int, global_id: str) -> Finding:
+    message = refuse("ifc.alignment_roundtrip", alignment=alignment, layout=layout, index=index)
+    return Finding(ALIGNMENT_LAYER, message.key, dict(message.message_args), message.message, global_id)
+
+
+def alignment_findings(
+    file: Any, expected: Mapping[str, Alignment] | None = None, token: CancelToken | None = None
+) -> list[Finding]:
+    """Layer 3: reads every alignment of the opened file. A refusal is one finding with the reader's key.
+    With `expected` (GlobalId to kernel alignment), every segment's type and parameters must match to 1e-9,
+    else one `ifc.alignment_roundtrip` finding per segment; an expected alignment the file lacks is one
+    finding with the layout `alignment`."""
+    try:
+        read = alignment_import.alignments_of(file, token)
+    except MessageError as exc:
+        return [Finding(ALIGNMENT_LAYER, exc.key, dict(exc.message_args), exc.message)]
+    if expected is None:
+        return []
+    found = []
+    by_id = {item.global_id: item for item in read.alignments}
+    for gid, alignment in sorted(expected.items()):
+        imported = by_id.get(gid)
+        if imported is None:
+            found.append(_roundtrip(alignment.name, "alignment", 0, gid))
+            continue
+        for layout, index, _before, _after in alignment_import.spec_differences(
+            imported.alignment, alignment, read.origin
+        ):
+            found.append(_roundtrip(imported.name, layout, index, gid))
+    return found
+
+
+def validate(
+    path: Path, token: CancelToken | None = None, expected: Mapping[str, Alignment] | None = None
+) -> ValidationReport:
     """Validates the IFC file at `path` (absolute). Raises a keyed refusal when the path is not absolute, the
-    file cannot be read, or ifcopenshell is not installed; otherwise returns every finding of both layers."""
+    file cannot be read, or ifcopenshell is not installed; otherwise returns every finding of the three
+    layers. `expected` maps a GlobalId to the kernel alignment the file must hold (layer 3)."""
     ifcopenshell = _ifcopenshell()
     if not path.is_absolute():
         raise refuse("ifc.path_not_absolute", path=str(path))
@@ -518,5 +561,7 @@ def validate(path: Path, token: CancelToken | None = None) -> ValidationReport:
     for rule in STRUCTURAL_RULES:
         token.check()
         findings.extend(rule(file))
+    token.check()
+    findings.extend(alignment_findings(file, expected, token))
     counts = Counter(finding.key for finding in findings)
     return ValidationReport(tuple(findings), dict(sorted(counts.items())))

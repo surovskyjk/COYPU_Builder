@@ -147,6 +147,7 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "gltf.export",  # T-228: the scene is built and written on a worker thread, under the job token
         "review.export_bcf",  # T-229 B: the archive is built and written on a worker thread, under the token
         "report.export",  # T-213: the report is built and written on a worker thread, under the token
+        "import.ifc_alignments",  # T-223 B: the file is read on a worker thread, under the request's token
     }
     assert set(JOB_METHODS) == expected
     specs = {spec.name: spec for spec in METHODS}
