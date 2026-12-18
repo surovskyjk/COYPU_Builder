@@ -143,6 +143,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_build_parser(sub)
     add_export_parser(sub)
 
+    from coypu_cli.report import add_report_parser
+
+    add_report_parser(sub)
+
     serve = sub.add_parser(
         "serve",
         help="run the IPC server (creates its own session token; see docs/protocol/attach.md)",
@@ -304,6 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         from coypu_cli.export import run_export
 
         return run_export(args)
+    if args.command == "report":
+        from coypu_cli.report import run_report
+
+        return run_report(args)
     if args.command == "serve":
         seed = os.environ.get(ID_SEED_VARIABLE)
         if seed:  # the app's backend is seeded only under a test (ADR 0028 §3)

@@ -6,9 +6,9 @@ Guidance for Claude Code when working in this repository.
 
 ```powershell
 # backend (run from backend/)
-uv sync --extra gis --extra ifc --extra pdf  # Python 3.13 venv + dev deps + shapely/pyshp/rasterio + ifcopenshell + reportlab
-                                           # (uv is a winget package; if the current shell lacks it:
-                                           # %LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe)
+uv sync --extra gis --extra ifc --extra pdf --extra xlsx  # Python 3.13 venv + dev deps + shapely/pyshp/rasterio + ifcopenshell + reportlab + openpyxl
+                                                          # (uv is a winget package; if the current shell lacks it:
+                                                          # %LOCALAPPDATA%\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe)
 uv run pytest                              # all tests; golden fixtures live in tests/fixtures
 uv run pytest tests/test_lrs_golden.py -k dense
 uv run ruff check . ../tools ; uv run ruff format --check . ../tools   # CI's lint gate; drop --check to apply

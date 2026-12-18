@@ -34,6 +34,34 @@ def _landxml(session: Any, options: LandxmlOptions) -> dict[str, Any]:
     )
 
 
+class ReportOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`report`: the quantity and cost report (`report.export`, T-213), of the active variant's quantities,
+    computed first. `format` defaults to `xlsx` for a `.xlsx` path and to `csv` otherwise."""
+
+    path: str
+    format: str | None = None
+    sections: tuple[str, ...] = ("quantities", "estimate")
+    group_by: tuple[str, ...] = ()
+    compare_with: str | None = None
+    language: str = "en"
+
+
+def _report(session: Any, options: ReportOptions) -> dict[str, Any]:
+    session.call("quantities.compute", {})
+    chosen = options.format or ("xlsx" if options.path.lower().endswith(".xlsx") else "csv")
+    params: dict[str, Any] = {
+        "path": options.path,
+        "format": chosen,
+        "sections": list(options.sections),
+        "group_by": list(options.group_by),
+        "language": options.language,
+        "overwrite": True,
+    }
+    if options.compare_with is not None:
+        params["compare_with"] = options.compare_with
+    return session.call("report.export", params)
+
+
 @dataclass(frozen=True)
 class ExportSpec:
     """One row of the export table: the option type a recipe's export is checked against, and the function
@@ -46,6 +74,7 @@ class ExportSpec:
 
 EXPORTS: Final[dict[str, ExportSpec]] = {
     "landxml": ExportSpec("landxml", LandxmlOptions, _landxml),
+    "report": ExportSpec("report", ReportOptions, _report),  # T-213
 }
 """The export kinds a recipe may name and the CLI's `export` may run. A row per export task (T-231 A)."""
 

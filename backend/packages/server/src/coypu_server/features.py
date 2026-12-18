@@ -102,6 +102,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "quantities.compare": FeatureHandler("coypu_server.quantity_jobs", "handle_quantities_compare"),
     # T-216 B: the pick of a plan's paper position as a dimension anchor (ADR 0023 §6)
     "drawing.pick": FeatureHandler("coypu_server.drawing_views", "handle_drawing_pick"),
+    # T-213: the quantity and cost reports (ADR 0027 §8)
+    "report.export": FeatureHandler("coypu_server.report_jobs", "handle_report_export"),
 }
 
 

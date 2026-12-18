@@ -82,6 +82,7 @@ PINNED: dict[str, Pin] = {
     "coypu_drafting": Pin(3, True, frozenset({"numpy"})),
     "coypu_io_drawings": Pin(4, False),
     "coypu_io_bcf": Pin(4, False),
+    "coypu_io_reports": Pin(4, False),
     "coypu_protocol": Pin(2, False),
     "coypu_document": Pin(3, False),
     "coypu_mcp": Pin(3, False),

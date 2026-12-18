@@ -3156,6 +3156,42 @@ The estimate of `variant` (null: the active variant): its newest quantity result
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `report.export`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the quantity and cost report of `variant` (null: the active variant) as CSV or XLSX (ADR 0027 §8): the `sections` asked, in their fixed order, from its newest quantity result grouped by `group_by`, the estimate with the active price list, and with `compare_with` the comparison. Cells hold values, never formulas. Labels are in `language` (English or Czech); codes, item names, units and numbers are not translated, and a Czech CSV uses a semicolon and a decimal comma. `path` is absolute and outside the repository: a .xlsx file, a .csv file holding every section, or an existing folder for one CSV file per section; an existing file is replaced only with `overwrite`. The files are written beside their targets and renamed on success. A variant with no quantity result is refused with `report.no_quantities`, XLSX without the `xlsx` extra with `report.xlsx_unavailable`; a stale result is written with a line saying so in the summary and the warning `report.stale`. It changes nothing in the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `format` | `str` | required |
+| `sections` | `tuple[str, ...]` | `('quantities', 'estimate')` |
+| `group_by` | `tuple[str, ...]` | `()` |
+| `variant` | `str | None` | `None` |
+| `compare_with` | `str | None` | `None` |
+| `language` | `str` | `'en'` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `files` | `tuple[ReportFileDTO, ...]` | required |
+| `format` | `str` | required |
+| `language` | `str` | required |
+| `sections` | `tuple[str, ...]` | required |
+| `variant_id` | `str` | required |
+| `history_position` | `int` | required |
+| `stale` | `bool` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

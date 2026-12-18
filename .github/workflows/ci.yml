@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --extra gis --extra mcp --extra ifc --extra pdf
+      - run: uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
       - run: uv run ruff check . ../tools
       - run: uv run ruff format --check . ../tools
       - run: uv run pytest -q
@@ -47,7 +47,7 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --extra gis --extra mcp --extra ifc --extra pdf
+      - run: uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
         working-directory: backend
       - uses: chickensoft-games/setup-godot@v2
         with: { version: 4.7.2, use-dotnet: false }

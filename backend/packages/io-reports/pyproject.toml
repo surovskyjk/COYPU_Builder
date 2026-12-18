@@ -1,0 +1,24 @@
+[project]
+name = "coypu-io-reports"
+version = "0.1.0"
+description = "The quantity and cost reports (ADR 0027 §8): the section model, the CSV writer and the XLSX writer, with keyed labels in English and Czech. Not pure."
+requires-python = ">=3.13,<3.14"
+dependencies = ["coypu-design"]
+
+[project.optional-dependencies]
+xlsx = ["openpyxl>=3.1"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/coypu_io_reports"]
+
+[tool.uv.sources]
+coypu-design = { workspace = true }
+
+[tool.coypu]
+import_name = "coypu_io_reports"
+tier = 4
+pure = false

@@ -18,6 +18,7 @@ members = [
     "coypu-io-landxml",
     "coypu-io-mesh",
     "coypu-io-model",
+    "coypu-io-reports",
     "coypu-kernel",
     "coypu-kinematics",
     "coypu-mcp",
@@ -186,6 +187,7 @@ dependencies = [
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
     { name = "coypu-io-model" },
+    { name = "coypu-io-reports" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
@@ -209,6 +211,9 @@ mcp = [
 ]
 pdf = [
     { name = "coypu-io-drawings", extra = ["pdf"] },
+]
+xlsx = [
+    { name = "coypu-io-reports", extra = ["xlsx"] },
 ]
 
 [package.dev-dependencies]
@@ -238,6 +243,8 @@ requires-dist = [
     { name = "coypu-io-mesh", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-mesh" },
     { name = "coypu-io-model", editable = "packages/io-model" },
     { name = "coypu-io-model", extras = ["ifc"], marker = "extra == 'ifc'", editable = "packages/io-model" },
+    { name = "coypu-io-reports", editable = "packages/io-reports" },
+    { name = "coypu-io-reports", extras = ["xlsx"], marker = "extra == 'xlsx'", editable = "packages/io-reports" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-mcp", marker = "extra == 'mcp'", editable = "packages/mcp" },
@@ -247,7 +254,7 @@ requires-dist = [
     { name = "coypu-server", editable = "packages/server" },
     { name = "coypu-server", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/server" },
 ]
-provides-extras = ["gis", "ifc", "mcp", "pdf"]
+provides-extras = ["gis", "ifc", "mcp", "pdf", "xlsx"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -571,6 +578,26 @@ requires-dist = [
 provides-extras = ["ifc"]
 
 [[package]]
+name = "coypu-io-reports"
+version = "0.1.0"
+source = { editable = "packages/io-reports" }
+dependencies = [
+    { name = "coypu-design" },
+]
+
+[package.optional-dependencies]
+xlsx = [
+    { name = "openpyxl" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
+    { name = "openpyxl", marker = "extra == 'xlsx'", specifier = ">=3.1" },
+]
+provides-extras = ["xlsx"]
+
+[[package]]
 name = "coypu-kernel"
 version = "0.1.0"
 source = { editable = "packages/kernel" }
@@ -690,6 +717,7 @@ dependencies = [
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
     { name = "coypu-io-model" },
+    { name = "coypu-io-reports" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
     { name = "coypu-model" },
@@ -719,6 +747,7 @@ requires-dist = [
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
     { name = "coypu-io-model", editable = "packages/io-model" },
+    { name = "coypu-io-reports", editable = "packages/io-reports" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },
     { name = "coypu-model", editable = "packages/model" },
@@ -789,6 +818,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69", size = 75520, upload-time = "2021-03-08T10:59:26.269Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61", size = 25604, upload-time = "2021-03-08T10:59:24.45Z" },
+]
+
+[[package]]
+name = "et-xmlfile"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/38/af70d7ab1ae9d4da450eeec1fa3918940a5fafb9055e934af8d6eb0c2313/et_xmlfile-2.0.0.tar.gz", hash = "sha256:dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54", size = 17234, upload-time = "2024-10-25T17:25:40.039Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl", hash = "sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa", size = 18059, upload-time = "2024-10-25T17:25:39.051Z" },
 ]
 
 [[package]]
@@ -1114,6 +1152,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/41/ee/38e785e88a4045f6ad1d1f2808dcdfafdca48c760260c0587bf171e29fc9/numpy-2.5.3-cp313-cp313-win32.whl", hash = "sha256:1c80eabb4035ecf4ca9cd49cde8a9fdd69a729e63e6474887d1523ade7aa277f", size = 6129003, upload-time = "2026-09-06T16:25:23.664Z" },
     { url = "https://files.pythonhosted.org/packages/f3/ec/100f2b1794ede74a9b3d7ec6b9736927f56713414c1dfe19ab6c383494bf/numpy-2.5.3-cp313-cp313-win_amd64.whl", hash = "sha256:71cad2b2a7451ab79d8f5e71b453485b6775963d5cf794179144a7463fe6e8ec", size = 12560965, upload-time = "2026-09-06T16:25:26.602Z" },
     { url = "https://files.pythonhosted.org/packages/80/b1/7dc825ca94c12acebbce4c37caa5e198695eb31424bc579679f32b1bb49d/numpy-2.5.3-cp313-cp313-win_arm64.whl", hash = "sha256:8e4dd766076855b5ff7ea52fa5f07ce26286726e0f8bff446b7739d02e6ea204", size = 10482343, upload-time = "2026-09-06T16:25:29.772Z" },
+]
+
+[[package]]
+name = "openpyxl"
+version = "3.1.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "et-xmlfile" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz", hash = "sha256:cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050", size = 186464, upload-time = "2024-06-28T14:03:44.161Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", hash = "sha256:5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2", size = 250910, upload-time = "2024-06-28T14:03:41.161Z" },
 ]
 
 [[package]]

@@ -290,6 +290,24 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.uvs_shape` | `key` | `mesh {key} has texture coordinates that do not match its positions` |
 | `gltf.vertex_range` | `key`, `distance`, `limit` | `mesh {key} has a vertex {distance} m from its origin, more than {limit} m` |
 
+## coypu_io_reports
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `report.bad_format` | `format` | `the report format must be csv or xlsx, got '{format}'` |
+| `report.bad_language` | `language` | `the report language must be en or cs, got '{language}'` |
+| `report.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `report.compare_needs_variant` | — | `the compare section needs compare_with, the variant to compare with` |
+| `report.no_folder` | `path` | `the folder of {path} does not exist or is not a folder` |
+| `report.no_quantities` | `variant` | `the variant {variant} holds no computed quantities; run quantities.compute first` |
+| `report.no_sections` | — | `name at least one report section` |
+| `report.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
+| `report.path_suffix` | `format`, `expected`, `path` | `the {format} report path must end in {expected}, got '{path}'` |
+| `report.stale` | `position`, `current` | `the quantities are of history position {position}, not of the current one {current}; the report's summary says so` |
+| `report.target_is_folder` | `path`, `expected` | `{path} is a folder; give a file name ending in {expected}` |
+| `report.unknown_section` | `section`, `sections` | `'{section}' is not a report section; the sections are {sections}` |
+| `report.xlsx_unavailable` | — | `XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra xlsx` |
+
 ## coypu_model
 
 | Key | Arguments | English template |

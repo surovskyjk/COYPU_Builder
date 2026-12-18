@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal
 import msgspec
 
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
-from coypu_protocol.messages_cost import COST_METHODS  # T-212: the price lists and the estimate
+from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
@@ -4306,6 +4306,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     SCENE_METHODS,
     # T-212: the price lists and the estimate (ADR 0027 §5)
     COST_METHODS,
+    # T-213: the quantity and cost reports (ADR 0027 §8)
+    REPORT_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

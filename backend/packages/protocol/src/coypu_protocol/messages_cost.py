@@ -1,7 +1,7 @@
 """The price lists' and the estimate's wire messages (T-212, ADR 0027 §5): `pricelist.list`,
-`pricelist.import`, `pricelist.set_active` and `estimate.get`. `COST_METHODS` joins the method table through
-`messages.FEATURE_METHODS`. This module imports `spec.py` and the quantity filters it shares, never
-`messages.py`.
+`pricelist.import`, `pricelist.set_active` and `estimate.get`; and the report's, `report.export` (T-213, ADR
+0027 §8). `COST_METHODS` and `REPORT_METHODS` join the method table through `messages.FEATURE_METHODS`. This
+module imports `spec.py` and the quantity filters it shares, never `messages.py`.
 
 Money is decimal (ADR 0027 §5): every quantity, unit price, percent and amount of an estimate is a decimal
 text, such as `"1250.40"`, never a float, so a client shows exactly what the backend summed.
@@ -12,7 +12,7 @@ from __future__ import annotations
 import msgspec
 
 from coypu_protocol.messages_quantities import QuantityFilterDTO
-from coypu_protocol.spec import ErrorCode, MethodSpec, Stability
+from coypu_protocol.spec import ErrorCode, MessageRef, MethodSpec, Stability
 
 
 class PriceListDTO(msgspec.Struct, frozen=True):
@@ -183,5 +183,62 @@ COST_METHODS: tuple[MethodSpec, ...] = (
         params=EstimateGetParams,
         result=EstimateGetResult,
         errors=_READ_ERRORS,
+    ),
+)
+
+
+class ReportExportParams(msgspec.Struct, frozen=True):
+    path: str  # absolute, outside the repository: a .xlsx file, a .csv file, or an existing folder for CSV
+    format: str  # "csv" or "xlsx"
+    # a subset of summary, quantities, estimate, unpriced, compare and records, written in that order
+    sections: tuple[str, ...] = ("quantities", "estimate")
+    group_by: tuple[str, ...] = ()  # the keys of `quantities.get`; the estimate is grouped by them too
+    variant: str | None = None  # null is the active variant
+    compare_with: str | None = None  # the variant the `compare` section compares with: b in `b − a`
+    language: str = "en"  # "en" or "cs": the labels, and for CSV the separator and decimal mark
+    overwrite: bool = False  # True replaces existing files
+    job_id: str | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class ReportFileDTO(msgspec.Struct, frozen=True):
+    path: str
+    bytes: int
+    section: str | None = None  # the section a folder's file holds; null for a file that holds them all
+
+
+class ReportExportResult(msgspec.Struct, frozen=True):
+    files: tuple[ReportFileDTO, ...]  # the files written, in the order of the sections
+    format: str
+    language: str
+    sections: tuple[str, ...]  # the sections written, in their order
+    variant_id: str
+    history_position: int  # the position of the quantity result written
+    stale: bool  # true when the result is not of the current history position; the summary says so
+    warnings: tuple[str, ...] = ()
+    warning_refs: tuple[MessageRef, ...] = ()
+
+
+REPORT_METHODS: tuple[MethodSpec, ...] = (
+    MethodSpec(
+        name="report.export",
+        summary=(
+            "Write the quantity and cost report of `variant` (null: the active variant) as CSV or XLSX (ADR "
+            "0027 §8): the `sections` asked, in their fixed order, from its newest quantity result grouped "
+            "by `group_by`, the estimate with the active price list, and with `compare_with` the comparison. "
+            "Cells hold values, never formulas. Labels are in `language` (English or Czech); codes, item "
+            "names, units and numbers are not translated, and a Czech CSV uses a semicolon and a decimal "
+            "comma. `path` is absolute and outside the repository: a .xlsx file, a .csv file holding every "
+            "section, or an existing folder for one CSV file per section; an existing file is replaced only "
+            "with `overwrite`. The files are written beside their targets and renamed on success. A variant "
+            "with no quantity result is refused with `report.no_quantities`, XLSX without the `xlsx` extra "
+            "with `report.xlsx_unavailable`; a stale result is written with a line saying so in the summary "
+            "and the warning `report.stale`. It changes nothing in the document."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=ReportExportParams,
+        result=ReportExportResult,
+        effects=("file_write",),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY),
     ),
 )
