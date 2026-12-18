@@ -226,6 +226,11 @@ func settled() -> bool:
 	return true
 
 
+## The name [ViewSettle] reports this field under while it is not [method settled] (T-235).
+func settle_name() -> String:
+	return "terrain"
+
+
 func _process(_delta: float) -> void:
 	_frame += 1
 	_poll_jobs()

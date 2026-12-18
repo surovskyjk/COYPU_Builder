@@ -59,9 +59,11 @@ const SYSTEMS_GROUP := &"systems"
 const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
+## The Output group (T-235): the Output mode's entry, on the Animate tab after the Runs group (the Home tab has no room at 1280 px, F187).
+const OUTPUT_GROUP := &"output"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, MEASURE_GROUP,
-	JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, &"view", &"app",
+	JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, OUTPUT_GROUP, &"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
 ## without it, and the tests of the shell alone measure it.
@@ -104,6 +106,7 @@ const CMD_PLACE_STRUCTURE := &"structure.place"
 const CMD_BUILD_CORRIDOR := &"corridor.build"
 const CMD_CROSS_SECTION := &"corridor.cross_section"
 const CMD_RUNS_COMPUTE := &"runs.compute"
+const CMD_OUTPUT := &"output.mode"
 const CMD_MEASURE := &"review.measure"
 const CMD_LIBRARY := &"model.library"
 const CMD_PLACE := &"model.place"
@@ -276,6 +279,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),
 			"short": TranslationServer.translate("Compute"), "icon": "runs_compute",
 			"tip": TranslationServer.translate("Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."),
+		},
+		{
+			"id": CMD_OUTPUT, "group": OUTPUT_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Output"),
+			"short": TranslationServer.translate("Output"), "icon": "output_render", "check": true,
+			"tip": TranslationServer.translate("Render stills and 360° panoramas of the view in the presentation look, once the view has settled."),
 		},
 		{
 			"id": CMD_LIBRARY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Library"),
@@ -949,6 +957,7 @@ static func group_titles() -> Dictionary:
 		SECTIONS_GROUP: TranslationServer.translate("Sections"),
 		VARIANT_GROUP: TranslationServer.translate("Variant"),
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
+		OUTPUT_GROUP: TranslationServer.translate("Output", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),

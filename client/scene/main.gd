@@ -44,6 +44,9 @@ extends Node
 ##
 ## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR in the ribbon's View group. `--xr-mock`
 ## registers the scripted XR interface first, and the scene removes it again when it leaves.
+##
+## T-235 A adds real-time output ([method wire_output]): the view's settling over every streaming source, and the Output mode behind the
+## Animate tab's Output entry.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -107,6 +110,8 @@ var _measure_editor: MeasureEditor  # the measure tool of the Measure addon (T-2
 var _sun_light: SunLight  # the presentation look's sun, posed from scene.sun (T-234)
 var _xr: XrSession  # VR (T-237)
 var _xr_mock := false  # this scene registered the scripted XR interface (`--xr-mock`)
+var _view_settle: ViewSettle  # whether the view has settled, over every streaming source (T-235 A)
+var _output_mode: OutputMode  # the Output mode: stills and panoramas (T-235 A)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -316,6 +321,7 @@ func _ready() -> void:
 	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
 	wire_look()
 	wire_xr(bool(args.get("xr_mock", false)))
+	wire_output()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -391,6 +397,52 @@ func wire_xr(mock: bool) -> void:
 
 func xr_session() -> XrSession:
 	return _xr
+
+
+## Real-time output (T-235 A, ADR 0025 §5). [ViewSettle] gets every streaming source of the view: the terrain, the context, the track,
+## the corridor's surfaces, the placed objects, the structures, the junctions and the swept platform sections, and every source that
+## enters the scene later (a base map with its source, the corridor of a drawn track or of a junction's leg). The Output mode sits over
+## the 3D view, opened and closed by the Animate tab's Output entry.
+func wire_output() -> void:
+	_view_settle = ViewSettle.new()
+	_view_settle.name = "ViewSettle"
+	add_child(_view_settle)
+	for source: Object in [_terrain, _context, _corridor, _corridor_editor.surfaces(), _library_editor.layer(), _structure_editor.meshes(),
+			_junction_editor.layer(), _systems_editor.swept()]:
+		_view_settle.register(source)
+	_register_settle_sources(self)
+	get_tree().node_added.connect(_on_node_added_for_settle)
+	_output_mode = OutputMode.new()
+	_world.add_child(_output_mode)
+	_output_mode.setup(_world as SubViewport, Callable(self, "view_camera"), _view_settle, _shell.settings(), _shell)
+	_shell.ribbon().command_invoked.connect(_on_output_command)
+
+
+## Registers every streaming source under `root` (a node with `settled()` and `settle_name()`).
+func _register_settle_sources(root: Node) -> void:
+	for node in root.find_children("*", "", true, false):
+		if node.has_method("settled") and node.has_method("settle_name"):
+			_view_settle.register(node)
+
+
+func _on_node_added_for_settle(node: Node) -> void:
+	if node.has_method("settled") and node.has_method("settle_name") and is_ancestor_of(node):
+		_view_settle.register(node)
+
+
+func _on_output_command(id: StringName) -> void:
+	if id != Ribbon.CMD_OUTPUT:
+		return
+	_output_mode.set_open(not _output_mode.is_open())
+	_shell.ribbon().set_checked(Ribbon.CMD_OUTPUT, _output_mode.is_open())
+
+
+func view_settle() -> ViewSettle:
+	return _view_settle
+
+
+func output_mode() -> OutputMode:
+	return _output_mode
 
 
 ## The camera the 3D view draws from: the headset's in VR, else the active rig's.

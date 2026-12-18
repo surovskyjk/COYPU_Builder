@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -74,7 +74,7 @@ const _SHOT_KEYS: Array[String] = [
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
-	"mast_present", "pick_context",
+	"mast_present", "pick_context", "wait_settled",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -145,6 +145,9 @@ var junction_place: Dictionary = {}
 var double_track_section: Dictionary = {}
 ## T-202: the measure tool's pictures (see [method _read_measure]); empty when the file has none.
 var measure: Dictionary = {}
+
+## T-235 A: the real-time output block (see [method _read_output]); empty when the file has none.
+var output: Dictionary = {}
 
 ## Whether the scene gets one vertical mast at the project base point (T-234): the Kralupy fixture has none, so a shadow is measured on it.
 var mast := false
@@ -322,6 +325,10 @@ func has_double_track_section() -> bool:
 
 func has_measure() -> bool:
 	return not measure.is_empty()
+
+
+func has_output() -> bool:
+	return not output.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -524,6 +531,12 @@ func _read(root: Dictionary) -> void:
 			_read_measure(root["measure"] as Dictionary)
 		else:
 			_errors.append("measure must be an object")
+
+	if root.has("output"):
+		if root["output"] is Dictionary:
+			_read_output(root["output"] as Dictionary)
+		else:
+			_errors.append("output must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -749,6 +762,12 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["orbit_drag_px"] = drag
 		if (raw.has("orbit_zoom_notches") or raw.has("orbit_drag_px")) and camera != "orbit":
 			_errors.append("%s: orbit_zoom_notches and orbit_drag_px need the orbit camera" % label)
+		# T-235 A: the shot waits until every streaming source of the view has settled (ViewSettle), after the waits it has already.
+		if raw.has("wait_settled"):
+			if raw["wait_settled"] is bool:
+				shot["wait_settled"] = raw["wait_settled"]
+			else:
+				_errors.append("%s: wait_settled must be true or false, got %s" % [label, JSON.stringify(raw["wait_settled"])])
 		if raw.has("settle_frames"):
 			var frames: Variant = _integer(label + ": settle_frames", raw["settle_frames"])
 			if frames != null:
@@ -1364,6 +1383,73 @@ func _read_measure(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	measure = block
+
+
+## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.
+const _OUTPUT_KEYS: Array[String] = ["stills", "panoramas", "edge_pair", "colour_cube"]
+const _OUTPUT_STILL_KEYS: Array[String] = ["name", "width", "height", "supersample", "look", "max_render_s", "may_refuse"]
+const _OUTPUT_PANORAMA_KEYS: Array[String] = ["name", "width", "look"]
+const _COLOUR_CUBE_KEYS: Array[String] = ["width", "tolerance", "seam_max"]
+
+
+## T-235 A: `output` makes real-time outputs from the view the last shot left, through the Output mode's [RealtimeStill] and [Panorama360]:
+## `stills` (`name`, `width`, `height`, `supersample` 1 or 2, `look`, `max_render_s` the most seconds from settling to the file, and
+## `may_refuse` when a refusal with `output.still_too_large` is an outcome to report rather than an error), `panoramas` (`name`, `width`,
+## `look`), `edge_pair` (the names of a plain and a supersampled still of one size, whose edge energy along the scenario's mast is compared:
+## the supersampled one must have less; the mast is moved onto the camera's line of sight first) and `colour_cube` (a panorama of six coloured quads round the camera, checked at 26 directions
+## within `tolerance`, and of a smooth sky, whose step between neighbouring pixels across a face border may pass the largest step inside a
+## face by at most `seam_max`).
+func _read_output(raw: Dictionary) -> void:
+	_reject_unknown_keys("output", raw, _OUTPUT_KEYS)
+	var block := {"stills": [], "panoramas": [], "edge_pair": [], "colour_cube": {}}
+	var names := {}
+	for key: String in ["stills", "panoramas"]:
+		if not raw.has(key):
+			continue
+		if not (raw[key] is Array):
+			_errors.append("output: %s must be an array" % key)
+			continue
+		for value: Variant in raw[key]:
+			if not (value is Dictionary):
+				_errors.append("output: each of %s must be an object" % key)
+				continue
+			var entry: Dictionary = value
+			_reject_unknown_keys("output %s" % key, entry, _OUTPUT_STILL_KEYS if key == "stills" else _OUTPUT_PANORAMA_KEYS)
+			var entry_name := String(entry.get("name", ""))
+			if entry_name.is_empty() or names.has(entry_name):
+				_errors.append("output: each of %s needs a name of its own, got %s" % [key, JSON.stringify(entry.get("name"))])
+				continue
+			names[entry_name] = true
+			var required: Array = ["width", "height"] if key == "stills" else ["width"]
+			var good := true
+			for field: Variant in required:
+				var number: Variant = _integer("output %s: %s" % [entry_name, field], entry.get(field))
+				good = good and number != null and number > 0
+			if entry.has("look") and not (entry["look"] is String and ["presentation", "engineering"].has(entry["look"])):
+				_errors.append("output %s: look must be presentation or engineering" % entry_name)
+				good = false
+			if entry.has("supersample") and not (entry["supersample"] is float and [1, 2].has(int(entry["supersample"]))):
+				_errors.append("output %s: supersample must be 1 or 2" % entry_name)
+				good = false
+			if good:
+				(block[key] as Array).append(entry.duplicate())
+	if raw.has("edge_pair"):
+		var pair: Variant = raw["edge_pair"]
+		if pair is Array and (pair as Array).size() == 2 and names.has(String(pair[0])) and names.has(String(pair[1])):
+			block["edge_pair"] = [String(pair[0]), String(pair[1])]
+		else:
+			_errors.append("output: edge_pair must name two of its stills")
+		if not mast:
+			_errors.append("output: edge_pair needs the scenario's mast")
+	if raw.has("colour_cube"):
+		if raw["colour_cube"] is Dictionary:
+			_reject_unknown_keys("output colour_cube", raw["colour_cube"], _COLOUR_CUBE_KEYS)
+			var cube := {"width": 1024, "tolerance": 0.1, "seam_max": 2.0 / 255.0}
+			cube.merge(raw["colour_cube"], true)
+			block["colour_cube"] = cube
+		else:
+			_errors.append("output: colour_cube must be an object")
+	output = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

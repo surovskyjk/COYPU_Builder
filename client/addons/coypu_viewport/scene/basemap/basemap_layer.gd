@@ -44,6 +44,7 @@ var _tiles: Array[Dictionary] = []    # per tile: node, tile (its decoded arrays
 var _labels: Array[Dictionary] = []   # per text, across the tiles: label (Label3D), node (its tile), local (Vector3), layer (int)
 ## The rectangles, in the 3D view's pixels, that a panel covers: a label whose anchor projects inside one is hidden.
 var _screen_exclusions: Array[Rect2] = []
+var _loading := 0  # the pages in flight (T-235)
 
 
 ## Decodes one page of `basemap.get` into one dictionary of arrays per tile (origin, lines, points and texts). The indices of
@@ -219,7 +220,9 @@ func load_source(session: Object, source_id: String, max_bytes: int = DEFAULT_PA
 	var offset := 0
 	var loaded := 0
 	while true:
+		_loading += 1
 		var envelope: IpcEnvelope = await session.fetch_basemap_page(source_id, offset, max_bytes)
+		_loading -= 1
 		if envelope.type != "res":
 			return -1
 		loaded += set_page(envelope.result, envelope.blobs)
@@ -228,6 +231,15 @@ func load_source(session: Object, source_id: String, max_bytes: int = DEFAULT_PA
 			break
 		offset = int(next)
 	return loaded
+
+
+## True when no page is in flight (T-235, [ViewSettle]): a page is drawn as it arrives, so a page received is a page built.
+func settled() -> bool:
+	return _loading == 0
+
+
+func settle_name() -> String:
+	return "basemap"
 
 
 ## Hides the named layers (the DXF layers of the source) and shows the others. The names are kept, so a page that arrives later is

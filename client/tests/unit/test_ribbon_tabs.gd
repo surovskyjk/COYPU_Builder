@@ -154,6 +154,42 @@ func test_the_animate_tab_holds_the_runs_group_with_compute_runs() -> void:
 	ribbon.set_active_tab(Ribbon.TAB_HOME)
 
 
+## T-235 A: the Output entry is a check command in a group of its own on the Animate tab, after the Runs group, and the Animate tab fits
+## both presets at 1280 and 1920 px. The widths are printed for the report.
+func test_the_output_entry_is_its_own_group_on_animate_and_the_tab_fits_at_1280_and_1920_px() -> void:
+	var window_size := get_window().size
+	for window_px: float in [1280.0, 1920.0]:
+		get_window().size = Vector2i(int(window_px), 720)
+		var shell := await _make_shell(Vector2(window_px, 720.0))
+		var ribbon := shell.ribbon()
+		assert_str(String(ribbon.tab_of(Ribbon.CMD_OUTPUT))).is_equal("animate")
+		var group := ribbon.find_child("OutputGroup", true, false) as Control
+		assert_object(group).is_not_null()
+		assert_object(ribbon.button(Ribbon.CMD_OUTPUT).get_parent().get_parent()).is_same(group)
+		assert_bool(ribbon.button(Ribbon.CMD_OUTPUT).toggle_mode).is_true()
+		assert_object(ribbon.button(Ribbon.CMD_OUTPUT).icon).is_not_null()
+		assert_int(Ribbon.GROUP_ORDER.find(Ribbon.OUTPUT_GROUP)).is_equal(Ribbon.GROUP_ORDER.find(Ribbon.RUNS_GROUP) + 1)
+		for preset in [&"engineering", &"sandbox"]:
+			shell.apply_preset(preset)
+			ribbon.set_active_tab(Ribbon.TAB_ANIMATE)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var width := ribbon.get_combined_minimum_size().x
+			var limit := window_px - 24.0 if preset == &"engineering" else window_px
+			print("T-235 ribbon tab animate in %s at %d px: %.1f px (limit %.1f)" % [preset, int(window_px), width, limit])
+			assert_float(width).is_less_equal(limit)
+			assert_bool(ribbon.button(Ribbon.CMD_OUTPUT).is_visible_in_tree()).is_true()
+			assert_float(ribbon.button(Ribbon.CMD_OUTPUT).get_global_rect().end.x).is_less_equal(window_px)
+		ribbon.command_invoked.connect(_spy)
+		ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = true
+		ribbon.command_invoked.disconnect(_spy)
+		ribbon.set_checked(Ribbon.CMD_OUTPUT, false)
+		assert_array(_received).is_equal([Ribbon.CMD_OUTPUT])
+		_received.clear()
+		ribbon.set_active_tab(Ribbon.TAB_HOME)
+	get_window().size = window_size
+
+
 ## T-170 B2 (decision 1): every tab's width in both presets, at 1280 and 1600 px, is printed for the report and fits: the Engineering ribbon with
 ## 24 px to spare, the Sandbox one inside the window.
 func test_every_tab_fits_both_presets_at_1280_and_1600_px() -> void:

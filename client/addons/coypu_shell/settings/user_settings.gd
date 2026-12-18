@@ -25,6 +25,8 @@ extends RefCounted
 ##
 ## The comfort settings of VR (T-237) are in `[xr]`: the snap turn's angle (one of [constant XR_SNAP_CHOICES]), smooth turning and the
 ## vignette.
+##
+## The Output mode's results folder (T-235) is in `[output]`: an absolute path, chosen once and kept.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -50,6 +52,7 @@ const LIBRARY_SECTION := "library"
 const JUNCTIONS_SECTION := "junctions"
 const CORRIDOR_SECTION := "corridor"
 const XR_SECTION := "xr"
+const OUTPUT_SECTION := "output"
 ## The snap turn's angles in degrees (T-237), and the default.
 const XR_SNAP_CHOICES: Array[int] = [15, 30, 45]
 const XR_SNAP_DEFAULT := 30
@@ -85,6 +88,7 @@ var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at
 var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
+var _output_folder := ""  # T-235: the folder the Output mode writes its results to
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -482,6 +486,19 @@ func set_xr_vignette(on: bool) -> void:
 	changed.emit()
 
 
+## The folder the Output mode writes its stills and panoramas to (T-235), an absolute path, or "" until one is chosen.
+func output_folder() -> String:
+	return _output_folder
+
+
+## Keeps the results folder (T-235). A path that is not absolute is ignored; emits [signal changed] only on a real change. The caller saves.
+func set_output_folder(path: String) -> void:
+	if not path.is_absolute_path() or path == _output_folder:
+		return
+	_output_folder = path
+	changed.emit()
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -514,6 +531,8 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "snap_deg", _xr_snap_deg)
 	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
+	if not _output_folder.is_empty():
+		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -567,6 +586,12 @@ func _load() -> void:
 			continue
 		if section == XR_SECTION:
 			_load_xr(key, value)
+			continue
+		if section == OUTPUT_SECTION:
+			if key == "folder":
+				var folder: Variant = str_to_var(value) if value.begins_with("\"") else null
+				if folder is String and (folder as String).is_absolute_path():
+					_output_folder = folder
 			continue
 		if section != SECTION:
 			continue

@@ -56,6 +56,7 @@ var _fetches := 0
 var _last_fetched: Array = []
 var _generation := 0
 var _pending: Dictionary = {}  # code -> true: a code of the build shown whose chunks wait until its layer is shown
+var _fetching := 0  # the fetch rounds running (T-235)
 
 
 func _init() -> void:
@@ -260,6 +261,7 @@ static func material_for(code: String, stale: bool) -> StandardMaterial3D:
 ## Coroutine. The replies of every `(code, chunk_index)` of `pairs`, by "code/index", with at most [constant MAX_IN_FLIGHT] requests in
 ## flight at once.
 func _fetch_all(design: String, pairs: Array) -> Dictionary:
+	_fetching += 1
 	var replies := {}
 	var state := {"running": 0}
 	for pair: Array in pairs:
@@ -269,7 +271,17 @@ func _fetch_all(design: String, pairs: Array) -> Dictionary:
 		_fetch_into(design, pair, replies, state)
 	while int(state["running"]) > 0 and is_inside_tree():
 		await get_tree().process_frame
+	_fetching -= 1
 	return replies
+
+
+## True when no build or layer load is fetching (T-235, [ViewSettle]): a build's chunks are swapped in the moment its fetches end.
+func settled() -> bool:
+	return _fetching == 0
+
+
+func settle_name() -> String:
+	return "corridor"
 
 
 func _fetch_into(design: String, pair: Array, replies: Dictionary, state: Dictionary) -> void:

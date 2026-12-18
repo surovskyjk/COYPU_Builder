@@ -16,6 +16,7 @@ var _rows: Dictionary = {}  # id -> the row of `structure.list` its mesh was fet
 var _material := StandardMaterial3D.new()
 var _generation := 0
 var _fetches := 0
+var _in_flight := 0  # the `structure.mesh` requests awaiting their reply (T-235)
 
 
 func _init() -> void:
@@ -104,6 +105,15 @@ func fetch_count() -> int:
 	return _fetches
 
 
+## True when no `structure.mesh` request is in flight (T-235, [ViewSettle]): a mesh is built the moment its reply arrives.
+func settled() -> bool:
+	return _in_flight == 0
+
+
+func settle_name() -> String:
+	return "structures"
+
+
 func clear() -> void:
 	_generation += 1
 	for id: String in _instances.keys():
@@ -113,7 +123,9 @@ func clear() -> void:
 func _fetch(id: String, row: Dictionary) -> void:
 	if not _request.is_valid():
 		return
+	_in_flight += 1
 	var envelope: IpcEnvelope = await _request.call("structure.mesh", {"id": id})
+	_in_flight -= 1
 	if not is_instance_valid(self) or envelope == null or envelope.type != "res":
 		return
 	_rows[id] = row

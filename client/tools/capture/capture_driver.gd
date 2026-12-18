@@ -78,6 +78,8 @@ var _mast: MeshInstance3D = null
 ## The shadow probe's mast: its offset east of the orbit focus, and its height (T-234, criterion 5(a)).
 const PROBE_OFFSET_E_M := 15.0
 const PROBE_MAST_HEIGHT_M := 12.0
+## T-235 A: how far before the camera the mast stands for the output block's edge pair, on the line of sight.
+const OUTPUT_MAST_DISTANCE_M := 40.0
 var _scene_is_ready := false
 var _shell: UiShell
 var _background := Color.BLACK
@@ -90,6 +92,8 @@ var _round_trip_file := ""
 var _manifest_shots: Array[Dictionary] = []
 var _manifest_perf: Variant = null
 var _manifest_perf_baseline: Variant = null
+## T-235 A: one entry per real-time output of the scenario's `output` block, and its checks' measures.
+var _manifest_output: Array[Dictionary] = []
 ## The PASS or FAIL lines of the context checks (T-155 Part C), one per check and context shot.
 var _manifest_checks: Array[Dictionary] = []
 var _errors: Array[String] = []
@@ -238,6 +242,8 @@ func _capture_all() -> void:
 		await _capture_double_track_section()
 	if _scenario.has_measure():
 		await _capture_measure()
+	if _scenario.has_output():
+		await _capture_output()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -414,6 +420,9 @@ func _capture_shot(shot: Dictionary) -> void:
 		_report_probe(String(shot["name"]), probe_offset)
 	await _wait_for_terrain(shot["name"])
 	await _wait_for_context(String(shot["name"]))
+	var settled := {}
+	if shot.get("wait_settled", false):
+		settled = await _wait_settled(String(shot["name"]))
 	var picked := {}
 	if shot.has("pick_context"):
 		picked = await _pick_context(String(shot["pick_context"]), String(shot["name"]))
@@ -446,6 +455,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["profile"] = _shell.profile_panel().summary()
 	if shot.has("pick_context"):
 		entry["picked"] = picked
+	if not settled.is_empty():
+		entry["settled"] = settled
 	entry["memory"] = _memory_stats()
 	# T-144 A, B: the manifest says what the picture shows. `view_mode` is the view's mode, X-ray included (T-144 B review item 5, which
 	# T-146's screenshot tool reads); `drawn_mode` is what the viewport's debug draw shows (wireframe or realistic). The samples come too.
@@ -3725,6 +3736,7 @@ func _finish() -> void:
 		"shots": _manifest_shots,
 		"perf": _manifest_perf,
 		"perf_baseline": _manifest_perf_baseline,
+		"output": _manifest_output,
 		"checks": _manifest_checks,
 		"skipped": _skipped,
 		"warnings": _warnings,
@@ -3851,3 +3863,227 @@ static func frame_stats(frame_ms: PackedFloat64Array) -> Dictionary:
 static func _percentile(sorted: PackedFloat64Array, fraction: float) -> float:
 	var rank := clampi(ceili(fraction * sorted.size()), 1, sorted.size())
 	return sorted[rank - 1]
+
+
+## T-235 A: a shot's `wait_settled` waits through the scene's [ViewSettle] (10 s), after the shot's own waits. Returns `{ok, settle_s}` and
+## the sources still loading when it failed, which is an error.
+func _wait_settled(shot_name: String) -> Dictionary:
+	var settle: ViewSettle = _main.view_settle()
+	var started := Time.get_ticks_usec()
+	var result: Dictionary = await settle.wait_settled(ViewSettle.DEFAULT_TIMEOUT_S)
+	var entry := {"ok": bool(result.get("ok", false)), "settle_s": (Time.get_ticks_usec() - started) / 1e6}
+	if not entry["ok"]:
+		entry["pending"] = result.get("pending", [])
+		_errors.append("shot '%s': the view did not settle: %s" % [shot_name, ", ".join(PackedStringArray(entry["pending"]))])
+	print("capture: settled %s %s" % [shot_name, JSON.stringify(entry)])
+	return entry
+
+
+## The multiplier of every time budget (COYPU_TIMING_SCALE, default 1).
+static func _timing_scale() -> float:
+	var text := OS.get_environment("COYPU_TIMING_SCALE")
+	return text.to_float() if text.is_valid_float() and text.to_float() > 0.0 else 1.0
+
+
+## T-235 A: the `output` block, from the view the last shot left. Each still and panorama is made by the Output mode's own [RealtimeStill]
+## and [Panorama360] into the capture folder, then the edge pair and the colour cube are checked.
+func _capture_output() -> void:
+	var block: Dictionary = _scenario.output
+	var mode: OutputMode = _main.output_mode()
+	var results := {}
+	if not (block["edge_pair"] as Array).is_empty() and _mast != null:
+		# The edge pair compares the mast's silhouette: it stands on the camera's line of sight, wherever the last shot left the camera.
+		var camera: Camera3D = _main.view_camera()
+		Origin.place(_mast, Origin.render_to_base(camera.global_position - camera.global_transform.basis.z * OUTPUT_MAST_DISTANCE_M))
+		await _frames(3)
+	for still: Dictionary in block["stills"]:
+		var still_name := String(still["name"])
+		var spec := {
+			"width": int(still["width"]), "height": int(still["height"]), "supersample": int(still.get("supersample", 1)),
+			"look": String(still.get("look", "presentation")), "path": _out_dir.path_join(still_name + ".png"),
+		}
+		var result: Dictionary = await mode.still().capture(spec)
+		results[still_name] = result
+		var entry := {"name": still_name, "kind": "still", "spec": spec.duplicate(), "result": result.duplicate()}
+		entry["spec"].erase("path")
+		entry["result"].erase("path")
+		_manifest_output.append(entry)
+		var refused_too_large := String(result.get("key", "")) == RealtimeStill.TOO_LARGE_KEY
+		var passed := bool(result.get("ok", false)) or (refused_too_large and bool(still.get("may_refuse", false)))
+		var details := {"outcome": "rendered" if result.get("ok", false) else String(result.get("key", "")),
+			"render_s": result.get("render_s"), "settle_s": result.get("settle_s")}
+		if result.get("ok", false) and still.has("max_render_s"):
+			var bound := float(still["max_render_s"]) * _timing_scale()
+			details["max_render_s"] = bound
+			passed = passed and float(result["render_s"]) <= bound
+		if result.get("ok", false):
+			var image := Image.load_from_file(spec["path"])
+			details["image_size"] = [image.get_width(), image.get_height()] if image != null else []
+			passed = passed and image != null and image.get_size() == Vector2i(int(still["width"]), int(still["height"]))
+		_record_check("output_still", still_name, passed, details)
+	for panorama: Dictionary in block["panoramas"]:
+		var panorama_name := String(panorama["name"])
+		var spec := {"width": int(panorama["width"]), "look": String(panorama.get("look", "presentation")),
+			"path": _out_dir.path_join(panorama_name + ".png")}
+		var result: Dictionary = await mode.panorama().capture(spec)
+		results[panorama_name] = result
+		var entry := {"name": panorama_name, "kind": "panorama", "width": spec["width"], "result": result.duplicate()}
+		entry["result"].erase("path")
+		_manifest_output.append(entry)
+		var image := Image.load_from_file(spec["path"]) if result.get("ok", false) else null
+		var good := image != null and image.get_size() == Vector2i(int(spec["width"]), int(spec["width"]) / 2)
+		_record_check("output_panorama", panorama_name, good,
+				{"render_s": result.get("render_s"), "settle_s": result.get("settle_s"), "outcome": "rendered" if good else String(result.get("key", ""))})
+	if not (block["edge_pair"] as Array).is_empty():
+		_check_edge_pair(block["edge_pair"], results)
+	if not (block["colour_cube"] as Dictionary).is_empty():
+		await _check_colour_cube(block["colour_cube"], mode.panorama())
+
+
+## T-235 A, criterion 2: the edge energy along the mast's silhouette in a plain and a supersampled still of one size, the camera that took
+## both being the view's. The supersampled one must have less.
+func _check_edge_pair(pair: Array, results: Dictionary) -> void:
+	var energies := []
+	for still_name: Variant in pair:
+		var result: Dictionary = results.get(String(still_name), {})
+		var image := Image.load_from_file(String(_out_dir.path_join(String(still_name) + ".png"))) if result.get("ok", false) else null
+		energies.append(_mast_edge_energy(image) if image != null else -1.0)
+	var passed: bool = energies[0] > 0.0 and energies[1] >= 0.0 and energies[1] < energies[0]
+	_record_check("output_supersample_edges", "%s/%s" % pair, passed, {"plain": energies[0], "supersampled": energies[1]})
+
+
+## The edge energy of the mast in `image`: the sum of the squared differences of neighbouring pixels across its silhouette, over the
+## middle 80 % of its height and 12 px either side of its axis (scaled to the picture), per row. -1 when the mast is not in the picture.
+func _mast_edge_energy(image: Image) -> float:
+	if _mast == null:
+		return -1.0
+	var camera: Camera3D = _main.view_camera()
+	var view_size := Vector2(_main.world_viewport().size)
+	var picture := Vector2(image.get_size())
+	var scale := picture.y / view_size.y  # the vertical field is kept; the width follows the aspect
+	var centre := _mast.global_position
+	var top := (camera.unproject_position(centre + Vector3(0.0, PROBE_MAST_HEIGHT_M * 0.4, 0.0)) - view_size * 0.5) * scale + picture * 0.5
+	var foot := (camera.unproject_position(centre - Vector3(0.0, PROBE_MAST_HEIGHT_M * 0.4, 0.0)) - view_size * 0.5) * scale + picture * 0.5
+	var half := roundi(12.0 * picture.x / 1920.0)
+	var rows := 0
+	var energy := 0.0
+	for y in range(maxi(0, roundi(minf(top.y, foot.y))), mini(image.get_height(), roundi(maxf(top.y, foot.y)))):
+		var x_axis := roundi(lerpf(top.x, foot.x, inverse_lerp(top.y, foot.y, y)))
+		if x_axis - half < 0 or x_axis + half + 1 >= image.get_width():
+			continue
+		rows += 1
+		for x in range(x_axis - half, x_axis + half):
+			var a := image.get_pixel(x, y)
+			var b := image.get_pixel(x + 1, y)
+			energy += (a.r - b.r) * (a.r - b.r) + (a.g - b.g) * (a.g - b.g) + (a.b - b.b) * (a.b - b.b)
+	return energy / rows if rows > 0 else -1.0
+
+
+## T-235 A, criterion 3: the panorama of a colour cube (six unlit quads round the camera, one colour each) is read at 26 directions whose
+## face is known, and the panorama of a smooth sky has no seam: neighbouring pixels across a face border differ by at most `seam_max`.
+## Both run through [method Panorama360.render_faces] and `cube_to_equirect.gdshader`, in a world of their own.
+func _check_colour_cube(cube: Dictionary, panorama: Panorama360) -> void:
+	var width := int(cube["width"])
+	var world := SubViewport.new()
+	world.name = "ColourCubeWorld"
+	world.own_world_3d = true
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var environment := WorldEnvironment.new()
+	environment.environment = Environment.new()
+	environment.environment.background_mode = Environment.BG_COLOR
+	environment.environment.background_color = Color.BLACK
+	environment.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	world.add_child(environment)
+	var colours := [Color(1, 0, 0), Color(0, 1, 1), Color(0, 1, 0), Color(1, 0, 1), Color(0, 0, 1), Color(1, 1, 0)]
+	var quads := Node3D.new()
+	world.add_child(quads)
+	for face in CubeToEquirect.FACE_COUNT:
+		var quad := MeshInstance3D.new()
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(4.0, 4.0)
+		quad.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.albedo_color = colours[face]
+		quad.material_override = material
+		var forward: Vector3 = CubeToEquirect.FACE_FORWARD[face]
+		quad.transform = Transform3D(Basis.looking_at(-forward, CubeToEquirect.FACE_UP[face]), forward)
+		quads.add_child(quad)
+	add_child(world)
+	var faces: Array[Image] = await panorama.render_faces(world, null, Vector3.ZERO, Basis(), Panorama360.face_size(width))
+	var image: Image = null
+	if faces.size() == CubeToEquirect.FACE_COUNT:
+		image = await panorama.to_equirect(faces, width)
+	var misses: Array = []
+	if image != null:
+		image.save_png(_out_dir.path_join("colour_cube.png"))
+		for a in [-1, 0, 1]:
+			for b in [-1, 0, 1]:
+				for c in [-1, 0, 1]:
+					if a == 0 and b == 0 and c == 0:
+						continue
+					var direction := Vector3(a * 1.0, b * 0.8, c * 0.6)
+					var expected: Color = colours[int(CubeToEquirect.face_of(direction)["face"])]
+					var uv := CubeToEquirect.uv_of(direction)
+					var got := image.get_pixel(clampi(int(uv.x * image.get_width()), 0, image.get_width() - 1),
+							clampi(int(uv.y * image.get_height()), 0, image.get_height() - 1))
+					if absf(got.r - expected.r) > float(cube["tolerance"]) or absf(got.g - expected.g) > float(cube["tolerance"]) \
+							or absf(got.b - expected.b) > float(cube["tolerance"]):
+						misses.append({"direction": [direction.x, direction.y, direction.z], "got": got.to_html(false), "expected": expected.to_html(false)})
+	_record_check("output_colour_cube", "colour_cube", image != null and misses.is_empty(), {"directions": 26, "misses": misses})
+	# The smooth sky: the quads go, and the sky is a gradient of the view direction.
+	quads.visible = false
+	var sky_shader := Shader.new()
+	sky_shader.code = "shader_type sky;\nvoid sky() {\n\tCOLOR = vec3(0.5) + 0.4 * EYEDIR;\n}\n"
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = sky_shader
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment.environment.background_mode = Environment.BG_SKY
+	environment.environment.sky = sky
+	faces = await panorama.render_faces(world, null, Vector3.ZERO, Basis(), Panorama360.face_size(width))
+	image = null
+	if faces.size() == CubeToEquirect.FACE_COUNT:
+		image = await panorama.to_equirect(faces, width)
+	var seam := -1.0
+	var inside := 0.0
+	if image != null:
+		image.save_png(_out_dir.path_join("sky_gradient.png"))
+		var measured := _seam_differences(image)
+		seam = measured.x
+		inside = measured.y
+	# A smooth sky changes from pixel to pixel: the seam is the step across a face border beyond the largest step inside a face.
+	_record_check("output_panorama_seam", "sky_gradient", image != null and seam >= 0.0 and seam - inside <= float(cube["seam_max"]) + 1e-6,
+			{"across_max_diff": seam, "inside_max_diff": inside, "seam": seam - inside, "limit": cube["seam_max"]})
+	remove_child(world)
+	world.free()
+
+
+## The largest difference of one channel between neighbouring pixels (right and below) that lie on different faces, and the largest between
+## neighbours on the same face, of an equirectangular `image`.
+static func _seam_differences(image: Image) -> Vector2:
+	var width := image.get_width()
+	var height := image.get_height()
+	var faces := PackedInt32Array()
+	faces.resize(width * height)
+	for y in height:
+		for x in width:
+			faces[y * width + x] = int(CubeToEquirect.face_of(CubeToEquirect.direction_of((x + 0.5) / width, (y + 0.5) / height))["face"])
+	var across := 0.0
+	var inside := 0.0
+	for y in height:
+		for x in width:
+			var here := image.get_pixel(x, y)
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var nx := (x + step.x) % width
+				var ny := y + step.y
+				if ny >= height:
+					continue
+				var there := image.get_pixel(nx, ny)
+				var diff := maxf(absf(here.r - there.r), maxf(absf(here.g - there.g), absf(here.b - there.b)))
+				if faces[y * width + x] != faces[ny * width + nx]:
+					across = maxf(across, diff)
+				else:
+					inside = maxf(inside, diff)
+	return Vector2(across, inside)

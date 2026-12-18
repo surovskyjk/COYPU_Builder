@@ -110,6 +110,15 @@ func is_refreshing() -> bool:
 	return _refreshing
 
 
+## True when no refresh runs (T-235, [ViewSettle]): each swept mesh is drawn as its reply arrives.
+func settled() -> bool:
+	return not _refreshing
+
+
+func settle_name() -> String:
+	return "swept"
+
+
 func _refresh_once() -> void:
 	var drawn := {}
 	var generators := 0

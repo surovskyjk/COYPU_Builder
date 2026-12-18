@@ -222,6 +222,15 @@ func refresh(change: Dictionary = {}) -> void:
 	_refreshing = false
 
 
+## True when no refresh runs (T-235, [ViewSettle]): a refresh fetches the meshes and builds the legs' tracks before it ends.
+func settled() -> bool:
+	return not _refreshing
+
+
+func settle_name() -> String:
+	return "junctions"
+
+
 func clear() -> void:
 	for id in _meshes.keys():
 		_free_node(_meshes[id])

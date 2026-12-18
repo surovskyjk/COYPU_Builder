@@ -67,6 +67,7 @@ var _pick_ranges := PackedFloat64Array()  # (from, to) per chunk
 var _shifts := PackedFloat64Array()
 var _stale := PackedByteArray()
 var _build_generation := 0
+var _building := 0  # the builds running, superseded ones included until they return (T-235)
 var _list_source := Callable()
 var _page_source := Callable()
 var _focus_source := Callable()
@@ -240,6 +241,22 @@ func sleeper_instance_count() -> int:
 ## nearest the focus ([method set_focus_source]) asked for first, and each chunk is built as its reply arrives (T-196). A newer build
 ## or [method clear] supersedes this one: it sends nothing more and builds no reply that arrives after.
 func build(alignment_id: String, table: AlignmentTable, chunk_length_m: float = CHUNK_LENGTH_M) -> void:
+	_building += 1
+	await _build(alignment_id, table, chunk_length_m)
+	_building -= 1
+
+
+## True when no build is running (T-235, [ViewSettle]): every chunk a build lists is built as its reply arrives, so a build that has
+## ended has built them all.
+func settled() -> bool:
+	return _building == 0
+
+
+func settle_name() -> String:
+	return "track"
+
+
+func _build(alignment_id: String, table: AlignmentTable, chunk_length_m: float) -> void:
 	_clear()
 	_build_generation += 1
 	var generation := _build_generation

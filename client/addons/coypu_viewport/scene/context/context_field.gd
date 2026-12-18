@@ -260,6 +260,11 @@ func settled() -> bool:
 	return true
 
 
+## The name [ViewSettle] reports this field under while it is not [method settled] (T-235).
+func settle_name() -> String:
+	return "context"
+
+
 ## The object under the screen point `screen`, as the picker finds it ([method ContextPicker.hit_at]): `{info, key, object}`, or empty.
 ## The capture driver uses it to choose the objects of the selection check (T-155 Part C).
 func pick_at(screen: Vector2) -> Dictionary:

@@ -40,6 +40,7 @@ var _builds := 0
 var _last_changed := 0
 var _refreshing := false
 var _refresh_again := false
+var _attaching := 0  # the groups waiting for their mesh (T-235)
 var _revision := -1
 var _layers: LayerState
 var _elsewhere := {}  # object id -> true: drawn by another layer in place of its instance (T-198)
@@ -401,9 +402,20 @@ func _fill(node: MultiMeshInstance3D, group: Dictionary) -> void:
 
 
 func _attach_mesh(node: MultiMeshInstance3D, key: String) -> void:
+	_attaching += 1
 	var fetched := await _meshes.mesh(key)
+	_attaching -= 1
 	if fetched != null and is_instance_valid(node):
 		node.multimesh.mesh = fetched
+
+
+## True when no refresh runs and no group waits for its mesh (T-235, [ViewSettle]).
+func settled() -> bool:
+	return not _refreshing and _attaching == 0
+
+
+func settle_name() -> String:
+	return "objects"
 
 
 func _kind_root(kind: String) -> Node3D:

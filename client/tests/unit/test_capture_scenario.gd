@@ -1598,3 +1598,29 @@ func test_the_t199_size_and_preset_variants_of_the_scenarios_are_shipped_and_val
 	for file: String in ["structures_1280.json", "profile_vpi_drag_1280.json", "alignment_drag_1280.json"]:
 		assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file)).resolution.x).append_failure_message(file).is_equal(1280)
 	assert_int(Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/plan_view_sandbox_1600.json")).resolution.x).is_equal(1600)
+
+
+## T-235 A: the shipped output scenario parses, with its stills, panorama, edge pair, colour cube and settling shot.
+func test_the_output_scenario_parses_its_output_block_and_its_settling_shot() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/output_kralupy.json"))
+	assert_array(Array(scenario.errors())).is_empty()
+	assert_bool(scenario.has_output()).is_true()
+	assert_bool(bool(scenario.shots[0]["wait_settled"])).is_true()
+	var stills: Array = scenario.output["stills"]
+	assert_int(stills.size()).is_equal(6)
+	assert_int((scenario.output["panoramas"] as Array).size()).is_equal(1)
+	assert_array(scenario.output["edge_pair"]).is_equal(["still_1920_plain", "still_1920_supersampled"])
+	assert_float(float((scenario.output["colour_cube"] as Dictionary)["seam_max"])).is_equal_approx(2.0 / 255.0, 1e-9)
+
+
+func test_an_output_block_with_bad_entries_is_refused() -> void:
+	var base := '"project": "p", "shots": [{"name": "a", "camera": "orbit", "wait_settled": true}]'
+	_assert_error_mentions(Scenario.parse('{%s, "output": 3}' % base), "output must be an object")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"stills": [{"name": "s", "width": 10}]}}' % base), "height")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"stills": [{"name": "s", "width": 10, "height": 10, "supersample": 3}]}}' % base),
+			"supersample")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"stills": [{"name": "s", "width": 10, "height": 10}], "edge_pair": ["s", "t"]}}'
+			% base), "edge_pair")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"panoramas": [{"name": "p", "width": 64, "size": 1}]}}' % base), "unknown key")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "wait_settled": 1}'), "wait_settled")
+	assert_bool(Scenario.parse('{%s}' % base).has_output()).is_false()
