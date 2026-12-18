@@ -77,4 +77,10 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.dimension_unmeasurable": (
         "dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve"
     ),
+    # the cross-section view (T-218 A)
+    "drawing.sections_overflow": (
+        "{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet"
+    ),
+    "drawing.sections_unavailable": "the design {id} has no sections to draw: assign its sections first",
+    "drawing.section_missing": "no section is assigned at station {station:g} m; it is not drawn",
 }

@@ -32,6 +32,7 @@ from coypu_drafting.model import (
     Sheet,
     Symbol,
     Text,
+    UnplacedLabel,
     Viewport,
     ViewportFrame,
     WorldBox,
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
     from coypu_design.analysis.contours import Heights
     from coypu_design.junctions.components import JunctionComponents
     from coypu_design.placement.item import DrawingMember
-    from coypu_design.sections.evaluate import CrossSection
+    from coypu_design.sections.evaluate import CorridorDesign, CrossSection
     from coypu_drafting.definitions import DrawingStyle, SheetTemplate
     from coypu_drafting.text import FontMetrics
     from coypu_kernel.geometry.alignment import Alignment
@@ -169,6 +170,40 @@ class PlanTerrain:
     cell_m: float
 
 
+# --- the cross-section members (T-218 A) ---
+
+
+@dataclass(frozen=True)
+class SectionStructure:
+    """A structure on a track as the cross-section view reads it (T-218 A): its kind (`bridge`, `tunnel`,
+    `culvert`, `wall` or `model`), its name, its range on the track, and the range it clears of earthworks
+    (a bridge's or a tunnel's; None for the others)."""
+
+    id: str
+    kind: str
+    name: str
+    station_from: float
+    station_to: float
+    cleared: tuple[float, float] | None = None
+
+
+@dataclass(frozen=True, eq=False)
+class SectionTrack:
+    """A track's corridor as the cross-section view reads it (T-218 A): the design's lineage, status and
+    stage, the corridor design its sections are evaluated on (its alignment, regions and ground), the
+    structures on it, and the sections of its current sweep (`cached`, in station order; empty when the sweep
+    cache is cold or stale). A section is read from the sweep by its station; a station the sweep does not
+    hold is evaluated on `design`, as `corridor.section` evaluates it."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    design: CorridorDesign
+    structures: tuple[SectionStructure, ...] = ()
+    cached: tuple[CrossSection, ...] = ()
+
+
 class DrawingView(Protocol):
     """What a composition reads from the document. Each view task adds the members it reads."""
 
@@ -198,13 +233,16 @@ class DrawingView(Protocol):
 
     def plan_basemap(self, box: Box, width_px: int, height_px: int) -> bytes | None: ...
 
+    def section_track(self, alignment_id: str) -> SectionTrack | None: ...
+
 
 @dataclass(frozen=True, eq=False)
 class ViewContent:
     """What a view composer returns: its model items (paths and images, in model metres), their bounds, its
     paper items, its label requests, the protected segments (its labels may not cross them, each a 2 by 2
     array), the shapes every label of the sheet avoids (convex polygons or segments, such as a dimension's
-    lines and text; T-216 B) and its issues."""
+    lines and text; T-216 B) and its issues. `unplaced` are texts the view left out itself (a cross-section's
+    point table, T-218 A); the composer reports them with the labels it could not place."""
 
     model_items: tuple[Path | Image, ...] = ()
     model_bounds: Box | None = None
@@ -213,6 +251,7 @@ class ViewContent:
     protected: tuple[np.ndarray, ...] = ()
     issues: tuple[DrawingIssue, ...] = ()
     obstacles: tuple[np.ndarray, ...] = ()
+    unplaced: tuple[UnplacedLabel, ...] = ()
 
 
 @dataclass(frozen=True, eq=False)

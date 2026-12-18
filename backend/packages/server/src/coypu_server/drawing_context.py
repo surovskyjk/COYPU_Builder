@@ -46,6 +46,8 @@ from coypu_drafting.view import (
     PlanStructure,
     PlanTerrain,
     PlanTrack,
+    SectionStructure,
+    SectionTrack,
     SetLayout,
     SheetInfo,
     ViewportInfo,
@@ -465,6 +467,7 @@ class SnapshotView:
         terrain: PlanTerrain | None = None,
         context: ContextIndex | None = None,
         imagery: Mapping[tuple[int, int, int], ImageryTile] | None = None,
+        sections: Mapping[str, SectionTrack] | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -479,6 +482,7 @@ class SnapshotView:
         self._terrain = terrain
         self._context = context
         self._imagery = dict(imagery or {})
+        self._sections = dict(sections or {})
 
     def project_fields(self) -> Mapping[str, str]:
         return {"project.name": self._project_name}
@@ -520,6 +524,9 @@ class SnapshotView:
         self, box: tuple[float, float, float, float], width_px: int, height_px: int
     ) -> bytes | None:
         return basemap_png(self._imagery, box, width_px, height_px)
+
+    def section_track(self, alignment_id: str) -> SectionTrack | None:
+        return self._sections.get(alignment_id)
 
 
 PLAN_CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
@@ -765,6 +772,7 @@ def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str
 
 
 TARGET_MISSING: Final = "drawing.target_missing"
+SECTION_VIEW: Final = "cross_section"
 
 
 @dataclass(frozen=True, eq=False)
@@ -786,6 +794,87 @@ def plan_on_sheet(project: ProjectState, sheet_id: str) -> bool:
     handler awaits both before `prepare` then)."""
     found = sheet_of_row(project, sheet_id)
     return found is not None and any(viewport.kind == "plan" for viewport in found[1].viewports)
+
+
+# --- the cross-section members (T-218 A) ---
+
+
+def sections_on_sheet(project: ProjectState, sheet_id: str) -> bool:
+    """Whether a sheet has a cross-section viewport, whose sections read the terrain (the handler awaits it
+    before `prepare` then)."""
+    found = sheet_of_row(project, sheet_id)
+    return found is not None and any(viewport.kind == SECTION_VIEW for viewport in found[1].viewports)
+
+
+def _section_structures(
+    project: ProjectState, design_id: str, variant_id: str
+) -> tuple[SectionStructure, ...]:
+    """The shown structures on a design: each one's kind (its family's, `model` for an imported model), name,
+    range and cleared range."""
+    from coypu_design.structures.earthworks import cleared_range
+    from coypu_server.structure_scene import is_shown, placed, structures_of
+
+    out: list[SectionStructure] = []
+    for row, record in structures_of(project, design_id, variant_id):
+        if not is_shown(record):
+            continue
+        both = placed(project, record)
+        kind, cleared = "model", None
+        if both is not None:
+            entry, params = both
+            kind = str(entry.family.kind)
+            cleared = cleared_range(entry.family, params, record.s_from, record.s_to)
+        out.append(
+            SectionStructure(
+                id=row.id,
+                kind=kind,
+                name=record.name,
+                station_from=float(record.s_from),
+                station_to=float(record.s_to),
+                cleared=cleared,
+            )
+        )
+    return tuple(out)
+
+
+def section_tracks_of(
+    project: ProjectState, variant_id: str, record: SheetRecord, heights: Any | None
+) -> dict[str, SectionTrack]:
+    """The corridors the sheet's cross-section viewports name, by design id (T-218 A): each design's corridor
+    design on the ground `heights` (the bare ground of the terrain stack), its structures, and the sections of
+    its sweep when the sweep is current (`sections.current`); a cold or stale sweep gives none, and the
+    composer evaluates its stations. A design with no sections, or whose regions cannot be swept, is left
+    out."""
+    from coypu_server import sections as corridor_sections
+
+    ids = sorted(
+        {
+            viewport.target.alignment_id
+            for viewport in record.viewports
+            if viewport.kind == SECTION_VIEW
+            and isinstance(viewport.target, (sheet_rows.RangeTarget, sheet_rows.StationsTarget))
+        }
+    )
+    found: dict[str, SectionTrack] = {}
+    for design_id in ids:
+        entry = project.design_entry(design_id)
+        if entry is None or entry.row.variant_id != variant_id or not entry.section_regions:
+            continue
+        try:
+            design = corridor_sections.corridor_design(project, entry, heights)
+        except (ProtocolError, Infeasible):
+            continue
+        build = corridor_sections.current(project, design_id)
+        found[design_id] = SectionTrack(
+            id=design_id,
+            lineage=entry.lineage,
+            status=entry.status,
+            stage=entry.row.stage_id,
+            design=design,
+            structures=_section_structures(project, design_id, variant_id),
+            cached=() if build is None else tuple(build.corridor.sections),
+        )
+    return found
 
 
 def _sheet_and_layout(project: ProjectState, sheet_id: str) -> tuple[DesignRow, SheetRecord, SetLayout]:
@@ -843,6 +932,7 @@ def prepare(
         terrain=plan_terrain_of(project, terrain),
         context=context,
         imagery=dict(imagery),
+        sections=section_tracks_of(project, row.variant_id, record, ground),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

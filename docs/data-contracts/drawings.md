@@ -467,6 +467,65 @@ every label of the sheet. Every geometry is the kernel's or the bands' (T-175), 
   with `E_NOT_FOUND` and `drawing.pick_not_composed`, and the client composes it first. A viewport that is not a
   plan is refused with `drawing.pick_kind`, an unknown one with `drawing.pick_viewport`.
 
+## The cross-section view (T-218 A)
+
+`views/cross_section.py` draws sections of one track in a grid of cells, all at one transform, so a DXF viewport
+measures every section at true scale.
+
+- **Stations** (contract A1): a `Stations` target gives its stations. An `AlignmentRange` gives those of
+  `displayed_grid` at the option `spacing_m` (default 20 m): the range's ends, and every station whose displayed
+  chainage is a multiple of the spacing. `extra_stations` adds stations. `include` adds the ends of every structure
+  on the track (`structure_ends`) and the bounds of every region (`region_changes`) within the range. The stations
+  are sorted and merged within 0.5 m; in a cluster a named station (the target's, `extra_stations` or `include`)
+  is kept before a grid station, so a bridge's end is drawn at its exact station. A station off the track or in no
+  region gives `drawing.section_missing {station}`, and a track with no sections `drawing.sections_unavailable
+  {id}`.
+- **Sections**: read from the track's sweep cache by station (a cached section within 1e-9 m; where two regions
+  meet, the next one's, as `corridor.section` takes it). A station the cache does not hold is evaluated on the
+  corridor design as `corridor.section` evaluates it, all of them in one batch on the composer's worker thread.
+- **The grid** (contract A2): the cells fill the frame in station order, down each column from the top, the columns
+  left to right. An automatic cell is as wide as the window `side_m` at the scale: by default the sections' extents
+  left and right of the axis plus 2 m each side, over every station of the viewport. It is as tall as the largest
+  height range plus 3 m, plus the point table and an 8 mm title. Both sizes are rounded up to 5 mm. The stations
+  that do not fit give `drawing.sections_overflow {first_station, count}`.
+- **One transform** (contract A3): the frame is `local`, its model origin (0, 0) at the frame's centre, θ = 0
+  whatever the viewport's orientation. A section is seen looking towards increasing station: a point at offset y
+  (left positive) and height H is drawn at `origin + (−y, H − datum)`. `origin` is the model point of the cell's
+  axis at its datum, its paper offset times N / 1000. The datum is the cell's lowest height (its points and its
+  ground within the window) minus 1 m, rounded down to a whole metre, labelled with `label.datum` (`{datum}`).
+- **Content** (contract A4), each model path keyed `<layer>:<lineage>:<station in mm>:<part>`: `xsec.ground` (broken
+  where a sample has no ground); `xsec.link.<code>` (fallback `xsec.link`) for every link, the daylight slopes
+  included; `xsec.axis`, the axis and a marker at the design height; `xsec.point`, a tick at each coded point;
+  `xsec.datum`, the datum line. Every item is clipped to the window, so no cell draws into its neighbour. The links,
+  ticks and layer areas carry the track's status and stage. Paper texts: the title `label.xsec_title` (`{station}` as
+  the displayed chainage, `{section}` the section's title, `{region}` its number from 1). A structure section (flag
+  32) gets `label.xsec_structure` (`{kind}`, `{name}`, of the structure whose cleared range holds it) and no
+  earthworks; a section with no ground (flag 1) gets `label.xsec_no_ground`.
+- **Point table** (contract A5): two rows under the section, `band.offset.title` and `band.height.title`, with
+  vertical texts at each coded point's x, in the style's length and height formats. They are placed in the order:
+  daylight points, formation edges, then the rest by growing |y|. A point whose texts would overlap a row title or
+  a point placed before it, or leave the cell, is left out and reported in `unplaced` as
+  `xsec:<station in mm>:<code>`. Text keys are `xsec:<station in mm>:<point index>:offset|height`.
+- **Areas** (contract A5, option `areas`, default true): the cut and fill between the ground and the earthworks'
+  top surface (`earthwork_datum`: the formation's upper envelope between the daylight starts and the daylight
+  paths). Each lobe is split at the exact crossings, over the same pieces the engine integrates, so the polygons
+  on `xsec.cut` and `xsec.fill` (hatches `cut` and `fill`) have the section's `cut_area` and `fill_area`;
+  `label.xsec_areas` (`{cut}`, `{fill}`) gives them. Each of the section's `areas` (T-211 A) is outlined on
+  `xsec.area.<code>` (fallback `xsec.area`) and labelled `label.xsec_layer_area` (`{code}`, `{area}` as
+  `polygon_areas` gives it) through the placer (priority 40, leader).
+- **Dimensions** (contract A6): a dimension is drawn in the cell of its first track anchor's station. Its anchors
+  resolve `TrackPoint(s, y, h)` in that cell through `section_point` and T-216 B's engine. An anchor at another
+  station or on another track gives `drawing.dimension_anchor_lost`. `radius`, `offset` and `station` read the
+  plan and give `drawing.dimension_unmeasurable` here.
+- **Options** (`viewport.options`; on the wire an option is a number, text or a boolean, so a list is
+  comma-separated text such as `"190,100"`): `spacing_m`, `extra_stations`, `include`, `cell_mm` and `side_m` (two
+  numbers, else automatic), `point_table` and `areas` (booleans, default true).
+- **The server's snapshot** (`section_tracks_of`): for each design a cross-section viewport names, its corridor
+  design on the bare ground of the terrain stack, its shown structures (kind, name, range and cleared range), and
+  the sections of its sweep when the sweep is current (`coypu_server.sections.current`). A cold or stale sweep
+  gives none, and the composer evaluates its stations. The compose handler awaits the terrain for a sheet with a
+  cross-section viewport.
+
 ## What is not here
 
 - The PDF and SVG writers (T-219 B) and the drawing-set layout (T-220) are later parts; this page describes the

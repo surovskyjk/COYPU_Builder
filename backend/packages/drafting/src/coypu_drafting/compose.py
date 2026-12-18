@@ -421,6 +421,7 @@ def compose_sheet(
             protected=content.protected,
             issues=content.issues,
             obstacles=content.obstacles,
+            unplaced=content.unplaced,
         )
         contents[viewport.id] = settled
         earlier.append((viewport.id, settled))
@@ -465,6 +466,7 @@ def compose_sheet(
     )
     label_items: list[Path | Text | Symbol | Image] = [*placement.texts, *_leaders(placement.leaders)]
     unplaced: list[UnplacedLabel] = list(placement.unplaced)
+    unplaced.extend(item for viewport in sheet.viewports for item in contents[viewport.id].unplaced)
     paper_items: list[Path | Text | Symbol | Image] = [
         *frame_items,
         *viewport_paper,

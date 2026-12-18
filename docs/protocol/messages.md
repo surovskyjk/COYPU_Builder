@@ -121,6 +121,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.plan_symbol_unknown` | `symbol` | `the plan symbol {symbol} is not one of the style symbols; the object is drawn without it` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
+| `drawing.section_missing` | `station` | `no section is assigned at station {station:g} m; it is not drawn` |
+| `drawing.sections_overflow` | `count`, `first_station` | `{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet` |
+| `drawing.sections_unavailable` | `id` | `the design {id} has no sections to draw: assign its sections first` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |

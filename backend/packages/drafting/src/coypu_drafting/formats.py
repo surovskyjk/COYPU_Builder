@@ -33,7 +33,7 @@ straight into a transition, `sc` a transition into an arc, and so on; `tt` is tw
 
 LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.scale_mixed": {},
-    "label.datum": {},
+    "label.datum": {"datum": "height"},
     "label.match_line": {"sheet": "text", "station": "chainage"},
     "label.detail": {"name": "text"},
     "label.radius": {"radius": "radius"},
@@ -55,6 +55,14 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "revision.by": {},
     **{f"legend.status.{status}": {} for status in STATUSES},
     **{f"legend.symbol.{name}": {} for name in _SYMBOLS},
+    # the cross-section view (T-218 A)
+    "label.xsec_title": {"station": "chainage", "section": "text", "region": "integer"},
+    "label.xsec_structure": {"kind": "text", "name": "text"},
+    "label.xsec_no_ground": {},
+    "label.xsec_areas": {"cut": "area", "fill": "area"},
+    "label.xsec_layer_area": {"code": "text", "area": "area"},
+    "band.offset.title": {},
+    "band.height.title": {},
 }
 
 DEFAULT_LABELS: Final[Mapping[str, str]] = {
@@ -71,6 +79,15 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.dimension_radius": "R {value}",
     "label.dimension_angle": "{value}°",
     **{f"key_point.{kind}": kind.upper() for kind in KEY_POINT_KINDS},
+    # the cross-section view (T-218 A)
+    "label.datum": "Datum {datum}",
+    "label.xsec_title": "{station} ({section})",
+    "label.xsec_structure": "{kind} {name}: no earthworks",
+    "label.xsec_no_ground": "No ground",
+    "label.xsec_areas": "Cut {cut} m², fill {fill} m²",
+    "label.xsec_layer_area": "{code} {area} m²",
+    "band.offset.title": "Offset",
+    "band.height.title": "Height",
 }
 """The English text of the annotation's label keys (T-216 B), used where a style does not give the key: a
 style written before Part B still composes, in English for those labels."""

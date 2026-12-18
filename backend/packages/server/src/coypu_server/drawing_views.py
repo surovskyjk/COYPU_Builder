@@ -47,6 +47,7 @@ from coypu_server.drawing_context import (
     parsed_of,
     plan_on_sheet,
     prepare,
+    sections_on_sheet,
     set_layout,
     sheet_of_row,
     sheet_sets_of,
@@ -569,6 +570,8 @@ async def handle_drawing_compose(session: Session, params: dict[str, Any] | None
     if plan_on_sheet(project, req.sheet_id):
         terrain = await handlers._ensure_terrain(session, project)
         context = await handlers._context_index(session, project, project.context_cache())
+    elif sections_on_sheet(project, req.sheet_id):  # T-218 A: the sections' ground
+        terrain = await handlers._ensure_terrain(session, project)
     prepared = prepare(project, req.sheet_id, terrain=terrain, context=context)
     cache: DrawingCache = project.drawings
     held = cache.lookup(prepared.key)
