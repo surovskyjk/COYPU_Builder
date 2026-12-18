@@ -1,0 +1,96 @@
+class_name XrPointer
+extends Node3D
+## The right hand's ray (T-238, contract 2): what it points at, and a thin line drawn to it.
+##
+## Each frame ([method update]) the ray leaves the right hand's `aim` pose along its −Z. The wrist panel comes first: a ray that meets the
+## shown panel drives it ([method XrWristPanel.point]) and stops there. Otherwise the scene is asked through the pick dispatcher the scene
+## injects ([method set_pick_ray], `main.pick_ray`), which casts against the pointing collision for the distance and resolves the entity
+## the desktop would pick at that point. Without a dispatcher the pointing collision alone answers.
+##
+## [method hit] is `{position: PackedFloat64Array, normal: Vector3, entity_id: String, kind: String, distance: float}`, the position
+## base-relative in float64 ([method Origin.render_to_base]), or an empty dictionary. The line is drawn to the hit, or [constant MAX_M]
+## long when nothing is hit.
+
+const MAX_M := 200.0
+const COLOUR := Color(0.9, 0.95, 1.0, 0.85)
+const PANEL_KIND := "panel"
+
+var _pick_ray := Callable()
+var _collision: XrPointingCollision
+var _hit := {}
+var _on_panel := false
+var _line := MeshInstance3D.new()
+var _mesh := ImmediateMesh.new()
+
+
+func _init() -> void:
+	name = "Pointer"
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = COLOUR
+	material.render_priority = 7
+	_line.name = "Line"
+	_line.mesh = _mesh
+	_line.material_override = material
+	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_line)
+
+
+## The scene's pick dispatcher: `(origin: Vector3, direction: Vector3) -> Dictionary`, render space relative to the world node, answering
+## as [method hit] does.
+func set_pick_ray(pick_ray: Callable) -> void:
+	_pick_ray = pick_ray
+
+
+func set_collision(collision: XrPointingCollision) -> void:
+	_collision = collision
+
+
+## The last frame's scene hit, or an empty dictionary (also while the ray is on the panel).
+func hit() -> Dictionary:
+	return _hit.duplicate()
+
+
+## Whether the last frame's ray met the panel.
+func on_panel() -> bool:
+	return _on_panel
+
+
+## One frame: the ray from `aim` (the right hand's aim pose in the tracking space), the panel first, then the scene. `to_world` takes the
+## tracking space to render space relative to the world node (the rig's transform there).
+func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigger: bool) -> void:
+	transform = aim
+	var direction := -aim.basis.z.normalized()
+	_on_panel = panel != null and panel.point(aim.origin, direction, trigger)
+	if _on_panel:
+		_hit = {}
+		_draw(panel.hit_distance(aim.origin, direction))
+		return
+	var world_aim := to_world * aim
+	_hit = cast(world_aim.origin, -world_aim.basis.z.normalized())
+	_draw(float(_hit["distance"]) / to_world.basis.get_scale().x if not _hit.is_empty() else MAX_M)
+
+
+## The scene hit of the ray from `origin` along `direction` (render space, world-node frame), within [constant MAX_M], with its position
+## taken to the base point in float64.
+func cast(origin: Vector3, direction: Vector3) -> Dictionary:
+	var found := {}
+	if _pick_ray.is_valid():
+		found = _pick_ray.call(origin, direction)
+	elif _collision != null:
+		var near := _collision.cast(origin, origin + direction * MAX_M)
+		if not near.is_empty():
+			found = near.duplicate()
+			found["position"] = Origin.render_to_base(near["position"])
+	if found.is_empty() or float(found.get("distance", INF)) > MAX_M:
+		return {}
+	return found
+
+
+func _draw(length: float) -> void:
+	_mesh.clear_surfaces()
+	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_mesh.surface_add_vertex(Vector3.ZERO)
+	_mesh.surface_add_vertex(Vector3(0.0, 0.0, -minf(length, MAX_M)))
+	_mesh.surface_end()

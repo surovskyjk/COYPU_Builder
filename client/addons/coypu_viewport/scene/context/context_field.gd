@@ -271,6 +271,12 @@ func pick_at(screen: Vector2) -> Dictionary:
 	return _picker.hit_at(screen) if _picker != null else {}
 
 
+## The object the ray from `from` along `direction` (render space) meets first, as the picker finds it ([method ContextPicker.hit_ray]):
+## `{info, key, object, instance, t}`, or empty. VR's pointer picks through it (T-238 A).
+func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
+	return _picker.hit_ray(from, direction) if _picker != null else {}
+
+
 ## The MultiMesh readback of every attached tile (T-155 Part C): `{checked, mismatches}` summed over the tiles, sampling up to `samples`
 ## instances of each cell node. See [method ContextTile.readback_check].
 func readback_check(samples: int) -> Dictionary:

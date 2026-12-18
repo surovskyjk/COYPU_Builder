@@ -34,6 +34,9 @@ var _controller: PlaybackController
 
 ## Whether the desktop calls [method Origin.follow] once per frame (T-233, contract 5). A VR rig turns it off and calls follow itself.
 var follow_enabled := true
+## Where the track's level of detail is chosen from, when not the active rig's camera: `() -> Vector3` in render space (T-238 A: the
+## headset's head while in VR). Empty uses the active rig's camera.
+var lod_viewpoint := Callable()
 
 
 func _init() -> void:
@@ -196,4 +199,4 @@ func _process(delta: float) -> void:
 	if follow_enabled and Origin.follow(rig.camera().global_position):
 		rig.update(0.0)
 	if _corridor != null:
-		_corridor.update_lod(rig.camera().global_position)
+		_corridor.update_lod(lod_viewpoint.call() if lod_viewpoint.is_valid() else rig.camera().global_position)

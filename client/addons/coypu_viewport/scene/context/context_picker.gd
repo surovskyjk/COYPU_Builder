@@ -58,8 +58,12 @@ func hit_at(screen: Vector2) -> Dictionary:
 	var camera := _field.pick_camera()
 	if camera == null or not is_instance_valid(camera):
 		return {}
-	var from := camera.project_ray_origin(screen)
-	var direction := camera.project_ray_normal(screen)
+	return hit_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+
+
+## The object the ray from `from` along `direction` (render space) meets first among the field's visible tiles, as [method hit_at]
+## answers, with `t`, the distance along the ray: the pick of the desktop's view ray, and of VR's pointer (T-238 A).
+func hit_ray(from: Vector3, direction: Vector3) -> Dictionary:
 	var best := {}
 	var best_t := INF
 	var tiles := _field.attached_tiles()
@@ -80,7 +84,7 @@ func hit_at(screen: Vector2) -> Dictionary:
 	var info := summary.duplicate(true)
 	info["kind"] = picked.kind
 	info["source_name"] = source_name_of(String(summary.get("source_id", "")))
-	return {"info": info, "key": best["key"], "object": best["object"], "instance": best["instance"]}
+	return {"info": info, "key": best["key"], "object": best["object"], "instance": best["instance"], "t": best_t}
 
 
 func _click(screen: Vector2) -> void:

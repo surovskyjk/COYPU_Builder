@@ -3,8 +3,9 @@
 [Contents](index.md) · [Česky](../cs/30-vr-review.md)
 
 COYPU Builder can show its 3D view in a VR headset, so you can stand beside the track at its true scale. This
-build has the foundation of VR review: the headset's view of the 3D scene, the controllers, the comfort settings
-and a frame-timing log. Riding in the cab, walking along the line and the table-top model come in a later build.
+build has the headset's view of the 3D scene, the controllers, the comfort settings, a frame-timing log, a panel
+on your wrist, a pointer, riding in the cab and walking along the line. The table-top model and measuring come in
+a later build.
 Nothing in the project changes when you review it in VR, and the 2D panels stay on the desktop.
 
 ## What you need
@@ -49,8 +50,46 @@ as they were before you entered. Taking the headset off, or quitting the OpenXR 
 ## The controllers
 
 Builder reads both controllers: their place in your hands, the triggers, the grips, the buttons and the
-thumbsticks. In this build the right thumbstick turns the view (below); drawing the controllers, pointing,
-picking and moving along the line come with the review modes of a later build.
+thumbsticks.
+
+- **Left hand**: the wrist panel (below). Turn your left palm towards your face to see it, or press the left
+  menu button to pin it in view; press it again to let it go.
+- **Right hand**: a ray from the controller points at things. Pointed at the wrist panel, it works the panel's
+  buttons with the trigger, as a mouse does. Pointed at the scene, it shows what it meets: the ground, the track,
+  a structure, a platform, a placed object such as a mast, a building or a junction. The ray reaches 200 m.
+- **Right thumbstick**: to the side, it turns the view (see Comfort). Forward, in the walk, it aims a teleport.
+
+## The wrist panel
+
+The panel above your left wrist has the controls of a review:
+
+- **Play** and **Pause**, **−** and **+**: the run's playback and its speed, the same as the transport on the
+  desktop. The speed shows between the two buttons.
+- **The number pad** and **Go**: type a chainage in kilometres, such as 13.45, and press **Go**. In the cab the
+  train moves there; in the walk you stand beside the track there.
+- **Cab** and **Walk**: where you stand (below). **Cab** is greyed out until a run with a trainset is loaded on
+  the desktop. **Table**, **Measure** and **Markup** come in a later build.
+- **Recentre**: in the cab, puts your eyes back at the driver's eye point, facing ahead.
+- **Leave VR**: the same as **Leave VR** on the ribbon.
+- At the bottom, the frame time of the last second, for the graphics card and for the processor.
+
+## Riding in the cab
+
+**Cab** puts you in the driver's place of the run's leading car, at the same eye point as the desktop's cab
+camera. You ride with the car: its curves, its cant and its grade are shown as they are, and the vignette (see
+Comfort) darkens the edges while the train speeds up or slows down. Your head moves freely in the cab. If you have
+leaned or turned away, **Recentre** brings your eyes back to the eye point, facing the way the train runs. The
+thumbstick turns you in your seat. The car's own body is not drawn around you, as in the desktop's cab view.
+
+## Walking along the line
+
+**Walk** puts you on the ground below where you are; from the cab, 3.5 m to the right of the track beside the
+train. To move, push the right thumbstick forward and hold it: an arc leaves your right hand and shows where you
+would land, blue where you can stand and red where you cannot. Let the thumbstick go to jump there. You can land
+on the ground, the track bed, a structure such as a bridge deck, or a platform, where it is no steeper than 30°;
+a wall or a steep bank stops the arc and is red. You land with your own feet on the spot you aimed at, facing the
+same way as before; the view fades out and in for a tenth of a second. A chainage on the panel takes you to the
+track there, 3.5 m to its right, facing along the line.
 
 ## Comfort
 
@@ -85,7 +124,7 @@ draw calls, the primitives and the video memory in use. At the end of a recorded
 `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`. The log gives each figure's median (p50), p90,
 p99 and maximum, the number of frames, the frames over 22.2 ms (two refreshes at 90 Hz) and the frames over the
 budget, with the look's switches, the size of each eye's image, the headset's refresh rate and the build's version.
-In this build the monitor is started by the test tools; its panel in the headset comes with the review modes.
+In this build the monitor is started by the test tools; in the headset, the wrist panel shows its last second.
 
 ## Without a headset
 

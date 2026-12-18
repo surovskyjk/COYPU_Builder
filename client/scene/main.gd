@@ -47,6 +47,9 @@ extends Node
 ##
 ## T-235 A adds real-time output ([method wire_output]): the view's settling over every streaming source, and the Output mode behind the
 ## Animate tab's Output entry.
+##
+## T-238 A adds VR's review ([method wire_xr_review]): the pointing collision's sources, and the pick dispatcher [method pick_ray], which
+## resolves a ray to an entity the way the desktop's picks do. The bound run is handed to the session for the cab.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -273,7 +276,8 @@ func _ready() -> void:
 	_world_node.add_child(_camera_manager)
 	Origin.auto_shift = true
 	_shell.bind_camera_manager(_camera_manager)
-	_drawn_tracks.set_camera_source(Callable(_camera_manager, "active_camera"))
+	# T-238 A: the drawn tracks' level of detail follows the view's camera, the headset's while in VR.
+	_drawn_tracks.set_camera_source(view_camera)
 
 	_terrain = TerrainField.new()
 	_world_node.add_child(_terrain)
@@ -393,6 +397,7 @@ func wire_xr(mock: bool) -> void:
 	var group := XrRibbonGroup.new()
 	group.setup(_xr)
 	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
+	wire_xr_review()
 
 
 func xr_session() -> XrSession:
@@ -443,6 +448,140 @@ func view_settle() -> ViewSettle:
 
 func output_mode() -> OutputMode:
 	return _output_mode
+
+
+# --- T-238 A: VR's pointing collision and its pick dispatcher. ---
+
+## The pointing collision's sources (T-238 A, contract 3): the displayed terrain tiles, and the meshes of the track, the corridor's
+## surfaces, the structures and the platforms, each with its entity id; and the pick dispatcher for the pointer (contract 2).
+func wire_xr_review() -> void:
+	_xr.set_pick_ray(pick_ray)
+	var pointing := _xr.pointing()
+	pointing.set_terrain_source(_shown_terrain_tiles)
+	pointing.add_source("corridor", _track_meshes)
+	pointing.add_source("corridor", _corridor_surface_meshes)
+	pointing.add_source("structure", _structure_meshes)
+	pointing.add_source("platform", _platform_meshes)
+
+
+## The scene's pick for a ray from `origin` along `direction`, render space relative to the world node (T-238 A, contract 2): the nearest
+## of the pointing collision's hit and the entity picks the desktop uses (the placed objects, the context, the junctions). It answers
+## `{position: PackedFloat64Array (base-relative), normal: Vector3, entity_id: String, kind: String, distance: float}`, or empty. The
+## picks themselves are unchanged; masts have no pointing collision, so a mast is found by the object pick, as on the desktop.
+func pick_ray(origin: Vector3, direction: Vector3) -> Dictionary:
+	return pick_ray_in(origin, direction, _xr.pointing() if _xr != null else null,
+			_library_editor.layer() if _library_editor != null else null, _context,
+			_junction_editor.layer() if _junction_editor != null else null)
+
+
+## [method pick_ray] over the given sources, any of which may be null: what a test runs without the scene.
+static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointingCollision, objects: ObjectLayer, context: ContextField,
+		junctions: JunctionLayer, max_m: float = XrPointer.MAX_M) -> Dictionary:
+	var ray := direction.normalized()
+	var hits: Array[Dictionary] = []
+	if pointing != null:
+		var near := pointing.cast(origin, origin + ray * max_m)
+		if not near.is_empty():
+			hits.append(near)
+	if objects != null:
+		var object := objects.pick_ray(origin, ray)
+		if not object.is_empty():
+			var at: Vector3 = object["point"]
+			hits.append({"position": at, "normal": -ray, "entity_id": String(object["id"]), "kind": "object",
+				"distance": origin.distance_to(at)})
+	if context != null:
+		var found := context.pick_ray(origin, ray)
+		if not found.is_empty():
+			var info: Dictionary = found["info"]
+			var t := float(found["t"])
+			hits.append({"position": origin + ray * t, "normal": -ray, "entity_id": String(info.get("id", "")),
+				"kind": "context_" + String(info.get("kind", "")), "distance": t})
+	if junctions != null:
+		var junction := junction_on_ray(junctions, origin, ray)
+		if not junction.is_empty():
+			hits.append(junction)
+	var best := {}
+	for hit: Dictionary in hits:
+		if float(hit["distance"]) <= max_m and (best.is_empty() or float(hit["distance"]) < float(best["distance"])):
+			best = hit
+	if best.is_empty():
+		return {}
+	var out := best.duplicate()
+	out["position"] = Origin.render_to_base(best["position"])
+	return out
+
+
+## The junction whose drawn mesh the ray meets first, by the bounds of each of its chunks, as a hit with kind `junction`, or empty.
+static func junction_on_ray(junctions: JunctionLayer, origin: Vector3, ray: Vector3) -> Dictionary:
+	var best := {}
+	for record: Dictionary in junctions.junctions():
+		var id := String(record.get("id", ""))
+		var node := junctions.mesh_node(id)
+		if node == null or not node.is_visible_in_tree():
+			continue
+		for child in node.get_children():
+			var chunk := child as MeshInstance3D
+			if chunk == null or chunk.mesh == null:
+				continue
+			var placed := XrPointingCollision.world_local(chunk)
+			var inverse := placed.affine_inverse()
+			var hit: Variant = chunk.mesh.get_aabb().intersects_ray(inverse * origin, inverse.basis * ray)
+			if hit == null:
+				continue
+			var at := placed * (hit as Vector3)
+			var distance := origin.distance_to(at)
+			if best.is_empty() or distance < float(best["distance"]):
+				best = {"position": at, "normal": -ray, "entity_id": id, "kind": "junction", "distance": distance}
+	return best
+
+
+func _shown_terrain_tiles() -> Array:
+	var tiles: Array = []
+	for key: Vector3i in _terrain.attached_keys():
+		var tile := _terrain.tile_at(key)
+		if tile != null and tile.visible:
+			tiles.append(tile)
+	return tiles
+
+
+func _track_meshes() -> Array:
+	var out: Array = []
+	for i in _corridor.chunk_count():
+		out.append({"node": _corridor.wrapper_at(i), "entity_id": _corridor.alignment_id()})
+	return out
+
+
+func _corridor_surface_meshes() -> Array:
+	var out: Array = []
+	var surfaces := _corridor_editor.surfaces() if _corridor_editor != null else null
+	if surfaces == null:
+		return out
+	for code: String in surfaces.codes():
+		for index: int in surfaces.chunk_indices(code):
+			out.append({"node": surfaces.chunk(code, index), "entity_id": surfaces.design_id()})
+	return out
+
+
+func _structure_meshes() -> Array:
+	var out: Array = []
+	var meshes := _structure_editor.meshes() if _structure_editor != null else null
+	if meshes == null:
+		return out
+	for id: String in meshes.structure_ids():
+		out.append({"node": meshes.instance_of(id), "entity_id": id})
+	return out
+
+
+func _platform_meshes() -> Array:
+	var out: Array = []
+	var swept := _systems_editor.swept() if _systems_editor != null else null
+	if swept == null:
+		return out
+	for id: Variant in swept.object_ids():
+		out.append({"node": swept.node_of(String(id)), "entity_id": String(id)})
+	return out
+
+# --- end T-238 A ---
 
 
 ## The camera the 3D view draws from: the headset's in VR, else the active rig's.
@@ -1281,3 +1420,5 @@ func _bind_run(table: AlignmentTable, run: RunTable, trainset_dto: Dictionary) -
 
 	_camera_manager.bind_subject(_trainset_node, _playback)
 	_shell.bind_playback(_playback)
+	if _xr != null:
+		_xr.bind_subject(_trainset_node, _playback, table)

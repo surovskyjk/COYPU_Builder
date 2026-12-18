@@ -10,6 +10,11 @@ extends Node
 ##
 ## The session works through the primary XR interface: OpenXR after `--xr-mode on`, or [MockXRInterface] in the tests and under
 ## `--xr-mock`. It never starts a runtime itself.
+##
+## T-238 A: the session also holds the pointing collision ([XrPointingCollision]), beside the world node under the 3D view's viewport, and
+## runs its upkeep around the head while in VR. The scene registers its sources and its pick dispatcher here, and binds the run the cab
+## rides. While in VR the track's level of detail follows the head ([member CameraManager.lod_viewpoint]), as the terrain and the
+## context do. Leaving VR leaves the review mode too.
 
 signal entered()
 signal left()
@@ -30,6 +35,7 @@ var _settings: UserSettings
 var _rig: XrRig
 var _monitor: FrameTimingMonitor
 var _mirror: XrMirror
+var _collision: XrPointingCollision
 var _in_vr := false
 var _stored := {}
 var _reason := ""
@@ -48,10 +54,16 @@ func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, setting
 	_settings = settings
 	_rig = XrRig.new()
 	world.add_child(_rig)
+	_collision = XrPointingCollision.new()
+	viewport.add_child(_collision)
+	_collision.set_viewpoint_source(_rig.head_render)
+	_rig.set_collision(_collision)
+	_rig.leave_requested.connect(leave)
 	_monitor = FrameTimingMonitor.new()
 	_monitor.name = "FrameTimingMonitor"
 	add_child(_monitor)
 	_monitor.setup(viewport)
+	_rig.set_monitor(_monitor)
 	if view != null:
 		_mirror = XrMirror.new()
 		_mirror.setup(viewport, view)
@@ -64,6 +76,21 @@ func rig() -> XrRig:
 
 func monitor() -> FrameTimingMonitor:
 	return _monitor
+
+
+## The pointing collision VR points and teleports with (T-238 A, contract 3).
+func pointing() -> XrPointingCollision:
+	return _collision
+
+
+## The run the cab rides and the panel drives (T-238 A): see [method XrRig.bind_subject].
+func bind_subject(trainset: TrainsetNode, playback: PlaybackController, table: AlignmentTable) -> void:
+	_rig.bind_subject(trainset, playback, table)
+
+
+## The scene's pick dispatcher, `(origin, direction) -> Dictionary` (T-238 A, contract 2).
+func set_pick_ray(pick_ray: Callable) -> void:
+	_rig.set_pick_ray(pick_ray)
 
 
 func mirror() -> XrMirror:
@@ -164,6 +191,8 @@ func enter() -> bool:
 	_rig.camera().current = true
 	ViewLook.apply_camera_overlays(_rig.camera())
 	_rig.active = true
+	_collision.active = true
+	_cameras.lod_viewpoint = _rig.head_render
 	_viewport.use_xr = true
 	Session.view().set_look(ViewState.VR)
 	_watch(xr_interface())
@@ -184,8 +213,12 @@ func leave() -> void:
 	_watch(null)
 	Session.view().set_look(_stored["look"])
 	_viewport.use_xr = bool(_stored["use_xr"])
+	_rig.set_mode(XrRig.Mode.NONE)
 	_rig.active = false
+	_collision.active = false
+	_cameras.lod_viewpoint = Callable()
 	_rig.vignette().visible = false
+	_rig.set_fade(0.0)
 	_rig.comfort().reset_motion()
 	_rig.camera().current = false
 	_rig.current = bool(_stored["origin_current"])

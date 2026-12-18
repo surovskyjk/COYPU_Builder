@@ -3,9 +3,9 @@
 [Obsah](index.md) · [English](../en/30-vr-review.md)
 
 COYPU Builder umí zobrazit svůj 3D pohled v brýlích pro virtuální realitu (VR), takže můžete stát u koleje
-ve skutečném měřítku. Toto sestavení obsahuje základ prohlídky ve VR: pohled brýlí do 3D scény, ovladače,
-nastavení pohodlí a záznam časování snímků. Jízda v kabině, chůze podél trati a model na stole přijdou v dalším
-sestavení. Prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše počítače.
+ve skutečném měřítku. Toto sestavení obsahuje pohled brýlí do 3D scény, ovladače, nastavení pohodlí,
+záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině a chůzi podél trati. Model na stole
+a měření přijdou v dalším sestavení. Prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše počítače.
 
 ## Co potřebujete
 
@@ -50,9 +50,47 @@ Builder VR opustí sám.
 
 ## Ovladače
 
-Builder čte oba ovladače: jejich polohu ve vašich rukou, spouště, úchopová tlačítka, tlačítka a páčky. V tomto
-sestavení otáčí pohledem pravá páčka (viz dále); zobrazení ovladačů, ukazování, vybírání a pohyb podél trati
-přijdou s režimy prohlídky v dalším sestavení.
+Builder čte oba ovladače: jejich polohu ve vašich rukou, spouště, úchopová tlačítka, tlačítka a páčky.
+
+- **Levá ruka**: panel na zápěstí (viz dále). Uvidíte jej, když levou dlaň otočíte k obličeji; tlačítkem menu
+  na levém ovladači jej připnete, aby zůstal vidět, a dalším stiskem jej uvolníte.
+- **Pravá ruka**: paprsek z ovladače ukazuje na věci. Namířený na panel na zápěstí ovládá jeho tlačítka spouští,
+  jako to dělá myš. Namířený do scény ukazuje, na co narazí: na terén, kolej, objekt stavby, nástupiště,
+  umístěný objekt, například stožár, budovu nebo výhybkovou konstrukci. Paprsek dosáhne do 200 m.
+- **Pravá páčka**: do strany otáčí pohledem (viz Pohodlí). Dopředu při chůzi míří teleport.
+
+## Panel na zápěstí
+
+Panel nad levým zápěstím nabízí ovládání prohlídky:
+
+- **Play** a **Pause** (přehrát, pozastavit), **−** a **+**: přehrávání jízdy a jeho rychlost, stejně jako
+  ovládání přehrávání na ploše počítače. Rychlost je uvedena mezi oběma tlačítky.
+- **Číselná klávesnice** a **Go** (přejít): napište staničení v kilometrech, například 13,45, a stiskněte **Go**.
+  V kabině se tam přesune vlak, při chůzi se ocitnete vedle koleje v tomto místě.
+- **Cab** a **Walk** (kabina, chůze): kde stojíte (viz dále). **Cab** je šedé, dokud na ploše počítače není
+  načtena jízda se soupravou. **Table**, **Measure** a **Markup** (stůl, měření, poznámky) přijdou v dalším
+  sestavení.
+- **Recentre** (vycentrovat): v kabině vrátí vaše oči do místa očí strojvedoucího, pohledem dopředu.
+- **Leave VR**: totéž jako **Leave VR** na pásu karet.
+- Dole časování snímků za poslední sekundu, pro grafickou kartu a pro procesor.
+
+## Jízda v kabině
+
+**Cab** vás posadí na místo strojvedoucího v čelním voze jízdy, do stejného místa očí, jaké má kamera kabiny
+na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon se ukazují tak, jak jsou, a vinětace (viz
+Pohodlí) ztmavuje okraje, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. Pokud jste se
+naklonili nebo otočili, **Recentre** vrátí vaše oči do místa očí, pohledem ve směru jízdy. Páčka vás otáčí
+na sedadle. Skříň vlastního vozu kolem vás vykreslena není, stejně jako v pohledu z kabiny na ploše.
+
+## Chůze podél trati
+
+**Walk** vás postaví na zem pod místem, kde jste; z kabiny 3,5 m vpravo od koleje vedle vlaku. Chcete-li se
+přesunout, vychylte pravou páčku dopředu a držte ji: z pravé ruky vyletí oblouk a ukáže, kam byste dopadli,
+modře tam, kde lze stát, a červeně tam, kde ne. Pusťte páčku a přenesete se tam. Dopadnout lze na terén,
+těleso trati, objekt stavby, například mostovku, nebo na nástupiště, pokud není strmější než 30°; stěna
+nebo strmý svah oblouk zastaví a je červený. Dopadnete vlastníma nohama na místo, kam jste mířili, a díváte se
+stejným směrem jako předtím; pohled na desetinu sekundy ztmavne. Staničení na panelu vás přenese ke koleji
+v tomto místě, 3,5 m vpravo od ní, pohledem podél trati.
 
 ## Pohodlí
 
@@ -88,7 +126,7 @@ primitiv a obsazenou videopaměť. Na konci zaznamenané trasy zapíše záznam
 `xr_timing\<trasa>-<datum>-<čas>.json` vedle souboru `settings.cfg`. Záznam uvádí u každé veličiny medián (p50),
 p90, p99 a maximum, počet snímků, počet snímků delších než 22,2 ms (dvě obnovení při 90 Hz) a počet snímků nad
 rozpočtem, spolu s přepínači vzhledu, velikostí obrazu pro každé oko, obnovovací frekvencí brýlí a verzí sestavení.
-V tomto sestavení sledování spouštějí testovací nástroje; jeho panel v brýlích přijde s režimy prohlídky.
+V tomto sestavení sledování spouštějí testovací nástroje; v brýlích ukazuje panel na zápěstí jeho poslední sekundu.
 
 ## Bez brýlí
 

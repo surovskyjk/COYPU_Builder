@@ -304,8 +304,12 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 func pick(camera: Camera3D, screen: Vector2) -> Dictionary:
 	if camera == null:
 		return {}
-	var origin := camera.project_ray_origin(screen)
-	var direction := camera.project_ray_normal(screen)
+	return pick_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+
+
+## The object whose instance the ray from `origin` along `direction` (render space) hits first, as [method pick] answers: the pick of
+## the desktop's view ray, and of VR's pointer (T-238 A).
+func pick_ray(origin: Vector3, direction: Vector3) -> Dictionary:
 	var best := {}
 	var best_distance := INF
 	for object_id: String in _rows:

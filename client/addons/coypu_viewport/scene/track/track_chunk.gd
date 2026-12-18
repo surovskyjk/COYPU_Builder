@@ -45,6 +45,8 @@ static func build(
 	var array_mesh := ArrayMesh.new()
 	array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	array_mesh.surface_set_material(0, material)
+	# T-238 A: VR's pointing collision reads the triangles from here, not back from the graphics card.
+	MeshFaces.keep(array_mesh, vertices, indices)
 
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = "Mesh"

@@ -1070,7 +1070,7 @@ msgstr ""
 msgid "Bars to %s m³"
 msgstr ""
 
-#: client/scene/main.gd:287
+#: client/scene/main.gd:291
 msgid "Base map"
 msgstr ""
 
@@ -1218,7 +1218,7 @@ msgstr ""
 msgid "CSV out"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:377
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:377 client/addons/coypu_xr/panel_ui.gd:94
 msgid "Cab"
 msgstr ""
 
@@ -1540,6 +1540,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/widgets/crs_picker.gd:45
 msgid "Code or name, for example 5514 or Krovak"
+msgstr ""
+
+#: client/addons/coypu_xr/panel_ui.gd:102
+msgid "Comes in a later build."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:203
@@ -2458,6 +2462,10 @@ msgstr ""
 msgid "GlobalId"
 msgstr ""
 
+#: client/addons/coypu_xr/panel_ui.gd:91
+msgid "Go"
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:456 client/addons/coypu_systems/rule_inspector_section.gd:334
 msgid "Go to"
 msgstr ""
@@ -2904,6 +2912,10 @@ msgstr ""
 msgid "Largest wire offset"
 msgstr ""
 
+#: client/addons/coypu_xr/panel_ui.gd:174
+msgid "Last second, p99: GPU %s ms, CPU %s ms"
+msgstr ""
+
 #: client/addons/coypu_measure/measure_text.gd:119
 msgid "Last side %s, %s"
 msgstr ""
@@ -2912,7 +2924,7 @@ msgstr ""
 msgid "Layers"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_ribbon_group.gd:78
+#: client/addons/coypu_xr/panel_ui.gd:106 client/addons/coypu_xr/xr_ribbon_group.gd:78
 msgid "Leave VR"
 msgstr ""
 
@@ -3064,6 +3076,10 @@ msgstr ""
 msgid "Manufacturer"
 msgstr ""
 
+#: client/addons/coypu_xr/panel_ui.gd:98
+msgid "Markup"
+msgstr ""
+
 #: client/addons/coypu_systems/systems_text.gd:223
 msgid "Mast %s"
 msgstr ""
@@ -3124,7 +3140,7 @@ msgstr ""
 msgid "Maximum grade"
 msgstr ""
 
-#: client/addons/coypu_measure/measure_panel.gd:58 client/addons/coypu_shell/ui/top_bar/ribbon.gd:274 client/addons/coypu_shell/ui/top_bar/ribbon.gd:275
+#: client/addons/coypu_measure/measure_panel.gd:58 client/addons/coypu_shell/ui/top_bar/ribbon.gd:274 client/addons/coypu_shell/ui/top_bar/ribbon.gd:275 client/addons/coypu_xr/panel_ui.gd:97
 msgid "Measure"
 msgstr ""
 
@@ -3304,7 +3320,7 @@ msgstr ""
 msgid "Next stop (Ctrl+Right)"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:105
+#: client/addons/coypu_xr/xr_session.gd:132
 msgid "No OpenXR runtime started. Start the headset's OpenXR runtime, then start the app in VR mode again."
 msgstr ""
 
@@ -3840,6 +3856,10 @@ msgstr ""
 msgid "Path: click the next point, or type a length (Tab: an angle). Enter or a double click ends it, Esc cancels."
 msgstr ""
 
+#: client/addons/coypu_xr/panel_ui.gd:129
+msgid "Pause"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:244
 msgid "Pause (Space)"
 msgstr ""
@@ -3942,6 +3962,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:93
 msgid "Platform height above rail"
+msgstr ""
+
+#: client/addons/coypu_xr/panel_ui.gd:70 client/addons/coypu_xr/panel_ui.gd:129
+msgid "Play"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:244 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:527
@@ -4146,6 +4170,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:212
 msgid "Recent files ▸"
+msgstr ""
+
+#: client/addons/coypu_xr/panel_ui.gd:105
+msgid "Recentre"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2793
@@ -4864,7 +4892,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:240
+#: client/addons/coypu_alignment/design_inspector_section.gd:240 client/addons/coypu_xr/panel_ui.gd:88
 msgid "Station"
 msgstr ""
 
@@ -5026,6 +5054,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/rule_inspector_section.gd:263
 msgid "Systems: %s"
+msgstr ""
+
+#: client/addons/coypu_xr/panel_ui.gd:96
+msgid "Table"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:285
@@ -5226,6 +5258,10 @@ msgstr ""
 
 #: client/addons/coypu_cross_section/corridor_editor.gd:246
 msgid "The build was stopped; the corridor shown is as it was."
+msgstr ""
+
+#: client/addons/coypu_xr/xr_rig.gd:218
+msgid "The cab needs a run. Load a run with a trainset on the desktop first."
 msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:666
@@ -5476,7 +5512,7 @@ msgstr ""
 msgid "The hand “{hand}” is neither left nor right."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:107
+#: client/addons/coypu_xr/xr_session.gd:134
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr ""
 
@@ -5740,7 +5776,7 @@ msgstr ""
 msgid "The note on “%s”:"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:427
+#: client/addons/coypu_viewport/scene/context/context_field.gd:433
 msgid "The object is not in a loaded tile, so it cannot be selected yet."
 msgstr ""
 
@@ -6012,7 +6048,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:463
+#: client/scene/main.gd:602
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -6460,7 +6496,7 @@ msgstr ""
 msgid "VPIs file"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:103
+#: client/addons/coypu_xr/xr_session.gd:130
 msgid "VR needs the app started in VR mode (with --xr-mode on). Close it and start it in VR mode."
 msgstr ""
 
@@ -6546,6 +6582,10 @@ msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:383
 msgid "Wait for the last change to finish."
+msgstr ""
+
+#: client/addons/coypu_xr/panel_ui.gd:95
+msgid "Walk"
 msgstr ""
 
 #: client/addons/coypu_profile/bands_strip.gd:489 client/addons/coypu_structures/structure_inspector_section.gd:36
@@ -6856,7 +6896,7 @@ msgstr ""
 msgid "km"
 msgstr ""
 
-#: client/addons/coypu_plan/plan_annotations.gd:568 client/addons/coypu_profile/bands_strip.gd:384
+#: client/addons/coypu_plan/plan_annotations.gd:568 client/addons/coypu_profile/bands_strip.gd:384 client/addons/coypu_xr/panel_ui.gd:209
 msgid "km %s"
 msgstr ""
 

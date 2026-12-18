@@ -47,6 +47,8 @@ static func mesh_of(mesh_info: Variant, blobs: Dictionary) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# T-238 A: VR's pointing collision reads the triangles from here, not back from the graphics card.
+	MeshFaces.keep(mesh, vertices, indices)
 	return mesh
 
 
