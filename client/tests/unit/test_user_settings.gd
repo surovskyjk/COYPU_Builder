@@ -340,3 +340,22 @@ func test_a_snap_angle_outside_the_choices_or_a_damaged_xr_line_is_ignored() -> 
 	assert_bool(damaged.xr_vignette()).is_true()
 	_write_raw(path, "[xr]\nsnap_deg=15\n")
 	assert_int(UserSettings.new(path).xr_snap_deg()).is_equal(15)
+
+
+## T-230: `review.author`, the name a topic or a comment carries, starts empty, is one clean line, and round-trips through `[review]`.
+func test_the_review_author_is_one_line_and_round_trips() -> void:
+	assert_str(UserSettings.new().review_author()).is_empty()
+	var path := _temp_path()
+	var settings := UserSettings.new(path)
+	var changes := [0]
+	settings.changed.connect(func() -> void: changes[0] += 1)
+	settings.set_review_author("  Reviewer \"Two\"\nof the track team ")
+	settings.set_review_author("Reviewer \"Two\" of the track team")
+	assert_int(changes[0]).is_equal(1)
+	assert_str(settings.review_author()).is_equal("Reviewer \"Two\" of the track team")
+	assert_bool(settings.save()).is_true()
+	assert_str(UserSettings.new(path).review_author()).is_equal("Reviewer \"Two\" of the track team")
+	settings.set_review_author("x".repeat(UserSettings.REVIEW_AUTHOR_MAX + 20))
+	assert_int(settings.review_author().length()).is_equal(UserSettings.REVIEW_AUTHOR_MAX)
+	_write_raw(path, "[review]\nauthor=42\n")
+	assert_str(UserSettings.new(path).review_author()).is_empty()

@@ -244,6 +244,8 @@ func _capture_all() -> void:
 		await _capture_measure()
 	if _scenario.has_output():
 		await _capture_output()
+	if _scenario.has_review_topics():
+		await _capture_review_topics()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -3640,6 +3642,118 @@ func _measure_in_preset(preset: String, block: Dictionary, design: String, table
 		_errors.append("measure %s: two Esc did not leave the tool" % preset)
 	ribbon.button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
 	await _frames(5)
+
+
+## T-230: the review topics (scenario `review_topics`). See [method CaptureScenario._read_review_topics]. The masts are a catenary array
+## placed by `generator.create`; the topics are added through the editor from the real 3D view, so their pictures are the view's.
+func _capture_review_topics() -> void:
+	var block: Dictionary = _scenario.review_topics
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("review_topics: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("review_topics: the design's track could not be read")
+		return
+	var s_from := ceilf(table.station_start() / 10.0) * 10.0 + float(block["mast_offset_m"])
+	var spec := {"kind": "array", "alignment": design, "s_from": s_from, "s_to": s_from + 200.0, "spacing": 50.0, "offset_y": 3.5}
+	var placed := await Backend.request("generator.create", {"kind": "array", "ref": "catenary_mast_h", "spec": spec, "name": "Catenary"})
+	if placed.type != "res":
+		_errors.append("review_topics: the mast array was refused: %s" % str(placed.error))
+		return
+	var masts: Array[String] = []
+	for item: Variant in (await Backend.request("object.list", {})).result.get("objects", []):
+		masts.append(String(item.get("id", "")))
+	if masts.size() < 2 or not await _wait_until(func() -> bool:
+			return _main.review_component(masts[0]).get("position") != null and _main.review_component(masts[1]).get("position") != null, 20.0):
+		_errors.append("review_topics: the masts did not reach the view (%d listed)" % masts.size())
+		return
+	var editor: ReviewEditor = _main.review_editor()
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var along := table.position_at(s_from + 50.0) - table.position_at(s_from)
+	var side := Vector3(-along.z, 0.0, along.x).normalized()
+	_shell.apply_preset(&"engineering")
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	camera_manager.fly_to(Origin.offset64(table.position64_at(s_from + 25.0), Vector3.UP, 4.0))
+	rig.set_view(atan2(side.x, side.z) + 0.5, 0.3, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("review_topics: the camera did not come to rest within %.0f s" % _DRAG_STILL_TIMEOUT_S)
+		return
+	# A closed topic first, so the list shows two statuses, then the topic the pictures are about.
+	await editor.take_view(PackedStringArray())
+	await editor.create_topic({"title": "Drainage under the access road", "topic_type": "Request", "status": "Closed",
+		"priority": "Normal", "labels": ["drainage"]}, false)
+	Session.selection().select(SelectionState.KIND_OBJECT, masts[0])
+	await editor.take_view(PackedStringArray([masts[0], masts[1]]))
+	var created := await editor.create_topic({"title": "Masts 1 and 2: clearance to the access road", "topic_type": "Issue",
+		"priority": "High", "labels": ["catenary", "clearance"], "assignee": "Track team", "due_date": "2027-03-31",
+		"description": "Check the clearance of the first two masts to the access road."})
+	if created == null or created.type != "res":
+		_errors.append("review_topics: the topic was refused: %s" % (str(created.error) if created != null else "no view"))
+		return
+	await editor.add_comment("Mast 2 stands 0.4 m too close to the road edge.
+Move it along the track to the next span.", false)
+	rig.set_view(atan2(side.x, side.z) - 0.4, 0.35, float(block["distance_m"]) * 1.4)
+	await _await_still_camera(camera_manager.active_camera())
+	await editor.add_comment("Seen from the road side: the foundation needs the same move.", true)
+	var topic_id := String(created.result.get("id", ""))
+	for preset: String in block["presets"]:
+		await _review_topics_in_preset(preset, editor, topic_id, rig, side, float(block["distance_m"]))
+
+
+## Coroutine. One preset of the review topics: the panel with the topic open, then Go to viewpoint with the picture beside the view.
+func _review_topics_in_preset(preset: String, editor: ReviewEditor, topic_id: String, rig: OrbitCamera, side: Vector3,
+		distance_m: float) -> void:
+	var camera_manager: CameraManager = _main.camera_manager()
+	_shell.apply_preset(StringName(preset))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+	editor.show_panel(true)
+	await editor.session().open_topic(topic_id)
+	var panel := editor.panel()
+	await _wait_until(func() -> bool:
+		var loaded := panel.viewpoints_box().get_child_count() == 2
+		for child: Node in panel.viewpoints_box().get_children():
+			loaded = loaded and ReviewPanel.thumbnail_of(child as Button) != null
+		return loaded, 15.0)
+	await _frames(2)
+	panel.reveal_viewpoints()
+	await _frames(6)
+	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var fits := panel.get_combined_minimum_size().x <= panel.size.x + 0.5 and editor.dock().get_global_rect().encloses(panel.get_global_rect())
+	var dock := editor.dock().get_global_rect()
+	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR).get_global_rect()
+	var thumbs := 0
+	for child: Node in panel.viewpoints_box().get_children():
+		thumbs += int(ReviewPanel.thumbnail_of(child as Button) != null)
+	_record_check("review_topics", "review_topics_%s_panel" % preset, editor.dock().is_visible_in_tree() and window.encloses(dock) \
+		and not dock.intersects(inspector.grow(-1.0)) and editor.group().is_visible_in_tree() and thumbs == 2 \
+		and panel.shown().size() == 2 and editor.session().open_id() == topic_id and fits \
+		and panel.selected_ids() == PackedStringArray([topic_id]), {
+		"dock": [dock.position, dock.size], "inspector": [inspector.position, inspector.size], "thumbnails": thumbs,
+		"panel_min_width": panel.get_combined_minimum_size().x, "panel": [panel.get_global_rect().position, panel.get_global_rect().size], "selected": panel.selected_ids(),
+		"rows": panel.shown().size(), "topics_button": editor.group().topics_button().text})
+	await _shot_png("review_topics_%s_panel" % preset, "review_topics")
+	# Go to viewpoint from another camera: the topic's camera comes back and its picture shows beside the view.
+	rig.set_view(atan2(side.x, side.z) + 2.4, 0.6, distance_m * 3.0)
+	await _await_still_camera(camera_manager.active_camera())
+	var viewpoint: Dictionary = (editor.session().topic().get("viewpoints", []) as Array)[0]
+	await editor.go_to_viewpoint(String(viewpoint["guid"]))
+	await _await_still_camera(camera_manager.active_camera())
+	await _frames(4)
+	var shown := ReviewCamera.from_godot(camera_manager.active_camera())
+	var wanted := ReviewCamera.from_wire(viewpoint["camera"])
+	var off := Vector3(shown["position"][0] - wanted["position"][0], shown["position"][1] - wanted["position"][1],
+		shown["position"][2] - wanted["position"][2]).length()
+	var compare := editor.compare_panel().get_global_rect()
+	_record_check("review_topics", "review_topics_%s_viewpoint" % preset, off < 1e-3 and editor.compare_panel().visible \
+		and window.encloses(compare) and not compare.intersects(dock), {"camera_off_m": off, "compare": [compare.position, compare.size]})
+	await _shot_png("review_topics_%s_viewpoint" % preset, "review_topics")
+	editor.return_from_viewpoint()
+	await _frames(2)
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

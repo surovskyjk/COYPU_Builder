@@ -91,6 +91,24 @@ func set_view(yaw_rad: float, pitch_rad: float, distance_m: float) -> void:
 	_distance = clampf(distance_m, MIN_DISTANCE_M, MAX_DISTANCE_M)
 
 
+## Stands the camera at `eye` (base-relative, float64) looking along `forward`, at once and held there (T-230: a review topic's viewpoint).
+## The pitch is clamped as the mouse clamps it; the focus is put the rig's distance along the view, so the camera stands exactly at `eye`
+## and turns about the point it looks at. A view that looks up or level keeps its place and looks down at the least pitch.
+func look_from(eye: PackedFloat64Array, forward: Vector3) -> void:
+	var look := forward.normalized()
+	_yaw = atan2(-look.x, -look.z)
+	_pitch = clampf(asin(clampf(-look.y, -1.0, 1.0)), MIN_ELEVATION, MAX_PITCH)
+	var cos_pitch := cos(_pitch)
+	_held = true
+	_pan_offset = Vector3.ZERO
+	_held64 = PackedFloat64Array([
+		eye[0] - cos_pitch * sin(_yaw) * _distance,
+		eye[1] - sin(_pitch) * _distance,
+		eye[2] - cos_pitch * cos(_yaw) * _distance,
+	])
+	_damped64 = _held64.duplicate()
+
+
 func bind_subject(trainset: TrainsetNode, _controller: PlaybackController) -> void:
 	_trainset = trainset
 

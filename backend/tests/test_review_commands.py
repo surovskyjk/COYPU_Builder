@@ -158,6 +158,17 @@ async def test_topics_survive_a_save_and_a_reopen(server_url, project_file):
         assert len(before["topics"][topic]["comments"]) == 1
 
 
+async def test_a_comment_keeps_its_line_breaks(server_url, project_file):
+    """F182 (T-230): the comment field is multi-line, and a BCF comment keeps its line breaks, so a comment
+    may hold them; any other control character is still refused."""
+    text = "First line\nSecond line\n\nAfter a gap"
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        await _call(client, "k", "review.comment", {"id": topic, "text": text})
+        got = await _call(client, "g", "review.get", {"id": topic})
+        assert got["comments"][-1]["text"] == text
+
+
 async def test_a_topic_is_listed_in_every_variant_and_never_compared(server_url, project_file):
     async with _session(server_url, project_file) as client:
         topic = await _base(client)
@@ -208,6 +219,9 @@ REFUSALS = [
         "review.snapshot_unknown",
     ),
     ("review.comment", {"id": "TOPIC", "text": "   "}, "review.bad_text"),
+    ("review.comment", {"id": "TOPIC", "text": "one\x07two"}, "review.bad_text"),
+    ("review.comment", {"id": "TOPIC", "text": "one\r\ntwo"}, "review.bad_text"),
+    ("review.comment", {"id": "TOPIC", "text": "one\ttwo"}, "review.bad_text"),
     ("review.update", {"id": "TOPIC", "fields": {"title": "x\x07"}}, "review.bad_title"),
     ("review.update", {"id": "missing", "fields": {}}, "review.id_not_entity"),
     ("review.update", {"id": "00000000-0000-4000-8000-000000000000", "fields": {}}, "review.unknown_topic"),

@@ -50,6 +50,8 @@ extends Node
 ##
 ## T-238 A adds VR's review ([method wire_xr_review]): the pointing collision's sources, and the pick dispatcher [method pick_ray], which
 ## resolves a ray to an entity the way the desktop's picks do. The bound run is handed to the session for the cab.
+##
+## T-230 adds the review topics ([method wire_review]): the editor, its group on the Review tab and its components' places.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -115,6 +117,7 @@ var _xr: XrSession  # VR (T-237)
 var _xr_mock := false  # this scene registered the scripted XR interface (`--xr-mock`)
 var _view_settle: ViewSettle  # whether the view has settled, over every streaming source (T-235 A)
 var _output_mode: OutputMode  # the Output mode: stills and panoramas (T-235 A)
+var _review_editor: ReviewEditor  # the review topics (T-230)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -326,6 +329,7 @@ func _ready() -> void:
 	wire_look()
 	wire_xr(bool(args.get("xr_mock", false)))
 	wire_output()
+	wire_review()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -582,6 +586,43 @@ func _platform_meshes() -> Array:
 	return out
 
 # --- end T-238 A ---
+
+
+## The review topics (T-230, ADR 0028 §5): the editor beside the others, its Topics group on the Review tab after the Checks group, and
+## where a topic's component is, read from the object layer and the designs' tables.
+func wire_review() -> void:
+	_review_editor = ReviewEditor.new()
+	add_child(_review_editor)
+	_review_editor.setup(self, _world as SubViewport, _shell)
+	_review_editor.set_component_source(Callable(self, "review_component"))
+	_shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, _review_editor.group())
+
+
+func review_editor() -> ReviewEditor:
+	return _review_editor
+
+
+## A review topic's component (T-230): its selection kind, its name and its place (base-relative, float64, or null when unknown); empty
+## when the project holds no placed object or design of that id.
+func review_component(entity_id: String) -> Dictionary:
+	var layer := _library_editor.layer() if _library_editor != null else null
+	if layer != null and not layer.object(entity_id).is_empty():
+		var entry := layer.object(entity_id)
+		var name := String(entry.get("name", ""))
+		# The objects of one generator share its name: the station tells them apart.
+		var placement: Variant = entry.get("placement")
+		if entry.get("generator") != null and placement is Dictionary and (placement as Dictionary).get("s") is float:
+			name = tr("%s at %s") % [name, Fmt.station(float(placement["s"]))]
+		return {"kind": SelectionState.KIND_OBJECT, "name": name, "position": layer.centre_of(entity_id)}
+	for entry: Dictionary in Session.alignments():
+		if String(entry.get("alignment_id", "")) != entity_id:
+			continue
+		var table := checked_table(entity_id)
+		var middle: Variant = null
+		if table != null and table.row_count() > 0:
+			middle = table.position64_at((table.station_start() + table.station_end()) * 0.5)
+		return {"kind": SelectionState.KIND_ALIGNMENT, "name": String(entry.get("name", "")), "position": middle}
+	return {}
 
 
 ## The camera the 3D view draws from: the headset's in VR, else the active rig's.

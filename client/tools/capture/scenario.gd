@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -145,6 +145,8 @@ var junction_place: Dictionary = {}
 var double_track_section: Dictionary = {}
 ## T-202: the measure tool's pictures (see [method _read_measure]); empty when the file has none.
 var measure: Dictionary = {}
+## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
+var review_topics: Dictionary = {}
 
 ## T-235 A: the real-time output block (see [method _read_output]); empty when the file has none.
 var output: Dictionary = {}
@@ -329,6 +331,10 @@ func has_measure() -> bool:
 
 func has_output() -> bool:
 	return not output.is_empty()
+
+
+func has_review_topics() -> bool:
+	return not review_topics.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -537,6 +543,12 @@ func _read(root: Dictionary) -> void:
 			_read_output(root["output"] as Dictionary)
 		else:
 			_errors.append("output must be an object")
+
+	if root.has("review_topics"):
+		if root["review_topics"] is Dictionary:
+			_read_review_topics(root["review_topics"] as Dictionary)
+		else:
+			_errors.append("review_topics must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -1092,6 +1104,8 @@ const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distan
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
+## The keys of a `review_topics` block (T-230).
+const _REVIEW_TOPICS_KEYS: Array[String] = ["presets", "mast_offset_m", "distance_m"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 ## The keys of a `double_track_section` block (T-180).
 const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
@@ -1450,6 +1464,33 @@ func _read_output(raw: Dictionary) -> void:
 		else:
 			_errors.append("output: colour_cube must be an object")
 	output = block
+
+
+## T-230: `review_topics` places a catenary mast array `mast_offset_m` past the start of the design derived from the first import, adds
+## two review topics from the 3D view (one with two masts as components, its snapshot and two comments) and pictures, in each preset,
+## the review panel with that topic open, then Go to viewpoint from another camera with the topic's picture beside the view.
+func _read_review_topics(raw: Dictionary) -> void:
+	_reject_unknown_keys("review_topics", raw, _REVIEW_TOPICS_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "mast_offset_m": 600.0, "distance_m": 70.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("review_topics: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("review_topics: presets must be a non-empty array")
+		block["presets"] = presets
+	for key in ["mast_offset_m", "distance_m"]:
+		if raw.has(key):
+			var value: Variant = _number("review_topics: %s" % key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("review_topics: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	review_topics = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

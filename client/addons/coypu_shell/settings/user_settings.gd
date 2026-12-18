@@ -53,6 +53,9 @@ const JUNCTIONS_SECTION := "junctions"
 const CORRIDOR_SECTION := "corridor"
 const XR_SECTION := "xr"
 const OUTPUT_SECTION := "output"
+## T-230: the review topics' section; its `author` is the name a topic or a comment carries.
+const REVIEW_SECTION := "review"
+const REVIEW_AUTHOR_MAX := 200
 ## The snap turn's angles in degrees (T-237), and the default.
 const XR_SNAP_CHOICES: Array[int] = [15, 30, 45]
 const XR_SNAP_DEFAULT := 30
@@ -89,6 +92,7 @@ var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
+var _review_author := ""  # T-230: `review.author`, the name a review topic or comment carries
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -499,6 +503,29 @@ func set_output_folder(path: String) -> void:
 	changed.emit()
 
 
+## The name a review topic or comment carries (T-230, `review.author`); empty until the user gives one, and the backend then writes
+## "unknown".
+func review_author() -> String:
+	return _review_author
+
+
+## One line of at most [constant REVIEW_AUTHOR_MAX] characters, trimmed: line breaks and other control characters become spaces.
+## Emits [signal changed] only on a real change. The caller saves.
+func set_review_author(author: String) -> void:
+	var cleaned := clean_author(author)
+	if cleaned == _review_author:
+		return
+	_review_author = cleaned
+	changed.emit()
+
+
+static func clean_author(author: String) -> String:
+	var line := ""
+	for character in author:
+		line += " " if character.unicode_at(0) < 32 or character.unicode_at(0) == 127 else character
+	return line.strip_edges().left(REVIEW_AUTHOR_MAX)
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -533,6 +560,8 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
 	if not _output_folder.is_empty():
 		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
+	if not _review_author.is_empty():
+		config.set_value(REVIEW_SECTION, "author", _review_author)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -592,6 +621,12 @@ func _load() -> void:
 				var folder: Variant = str_to_var(value) if value.begins_with("\"") else null
 				if folder is String and (folder as String).is_absolute_path():
 					_output_folder = folder
+			continue
+		if section == REVIEW_SECTION:
+			if key == "author":
+				var parsed: Variant = str_to_var(value)
+				if parsed is String:
+					_review_author = clean_author(parsed)
 			continue
 		if section != SECTION:
 			continue

@@ -81,6 +81,9 @@ UNKNOWN_AUTHOR = "unknown"
 ORIGINS_MADE_HERE = ("app", "vr")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# A comment may hold line breaks (F182: an imported comment keeps them); any other control character is
+# refused.
+_CONTROL_BUT_LINE_BREAK = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 
 
 def _refuse(status: ErrorCode, key: str, /, **args: Any) -> ProtocolError:
@@ -91,10 +94,14 @@ def _bad(key: str, **args: Any) -> ProtocolError:
     return _refuse(ErrorCode.BAD_PARAMS, key, **args)
 
 
-def _line(text: str, key: str, *, limit: int, allow_empty: bool = False, **args: Any) -> str:
-    """Trimmed text of at most `limit` characters with no control character; refused under `key`."""
+def _line(
+    text: str, key: str, *, limit: int, allow_empty: bool = False, line_breaks: bool = False, **args: Any
+) -> str:
+    """Trimmed text of at most `limit` characters with no control character, except line breaks when
+    `line_breaks`; refused under `key`."""
     value = text.strip()
-    if (not value and not allow_empty) or len(value) > limit or _CONTROL.search(value):
+    control = _CONTROL_BUT_LINE_BREAK if line_breaks else _CONTROL
+    if (not value and not allow_empty) or len(value) > limit or control.search(value):
         raise _bad(key, limit=limit, **args)
     return value
 
@@ -389,7 +396,7 @@ def _review_update(session: Session, project: ProjectState, req: ReviewUpdatePar
 @command("review.comment", ReviewCommentParams, lambda req: "Comment on a review topic")
 def _review_comment(session: Session, project: ProjectState, req: ReviewCommentParams) -> CommandOutcome:
     topic = _topic(project, req.id)
-    text = _line(req.text, "review.bad_text", limit=TEXT_MAX)
+    text = _line(req.text, "review.bad_text", limit=TEXT_MAX, line_breaks=True)
     viewpoint = None if req.viewpoint is None else _viewpoint(req.viewpoint)
     plan = _snapshot_plan(
         session, project, [] if viewpoint is None or viewpoint.snapshot is None else [viewpoint.snapshot]

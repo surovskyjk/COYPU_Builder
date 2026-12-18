@@ -1,0 +1,14 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "review_topics_ribbon_1600_engineering_review", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "review"}
+  ],
+  "review_topics": {
+    "presets": ["engineering", "sandbox"],
+    "mast_offset_m": 600.0,
+    "distance_m": 70.0
+  }
+}

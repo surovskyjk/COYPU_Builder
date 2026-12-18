@@ -78,6 +78,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     file, building the corridor, a stale corridor, the cross-section panel, the Volumes row
 23. [Measuring](23-measure.md) — distances, paths, areas and a point's station, offset and height on a design,
     snapping, typed lengths and angles, copying the results
+27. [Review topics](27-review-topics.md) — adding a topic from the view, the review panel, comments, going to a
+    viewpoint, importing and exporting BCF files with the open check issues
 30. [Reviewing in VR](30-vr-review.md) — starting in VR mode, the OpenXR runtime, Enter VR and Leave VR, the
     comfort settings, the frame-timing log, working without a headset
 

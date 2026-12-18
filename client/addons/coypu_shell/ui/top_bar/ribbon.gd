@@ -43,6 +43,9 @@ const RUNS_GROUP := &"runs"
 ## The Checks group (T-190): the [ChecksGroup] (the active pack, "Run checks", the open issues), on the Review tab (integration 7: on
 ## Construct it took the compact ribbon past 1280 px).
 const CHECKS_GROUP := &"checks"
+## The Topics group (T-230): a control the Review addon brings ([method add_group]), on the Review tab after the Checks group: Add topic,
+## Topics, Import BCF… and Export BCF….
+const REVIEW_TOPICS_GROUP := &"review_topics"
 ## The Measure group (T-202): the measure tool, on the Review tab after the Checks group.
 const MEASURE_GROUP := &"measure"
 ## The Model tab's groups (T-193): the library and its placement tools, then the snap toggles.
@@ -62,8 +65,9 @@ const TOPOLOGY_GROUP := &"topology"
 ## The Output group (T-235): the Output mode's entry, on the Animate tab after the Runs group (the Home tab has no room at 1280 px, F187).
 const OUTPUT_GROUP := &"output"
 const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, MEASURE_GROUP,
-	JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, OUTPUT_GROUP, &"view", &"app",
+	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
+	MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, OUTPUT_GROUP,
+	&"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
 ## without it, and the tests of the shell alone measure it.
@@ -959,6 +963,7 @@ static func group_titles() -> Dictionary:
 		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
 		OUTPUT_GROUP: TranslationServer.translate("Output", "ribbon group"),
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
+		REVIEW_TOPICS_GROUP: TranslationServer.translate("Topics", "ribbon group"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
