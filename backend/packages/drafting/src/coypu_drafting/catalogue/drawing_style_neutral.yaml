@@ -17,6 +17,12 @@ pens:
   contour_index_grey: {width_mm: 0.25, colour: "#808080"}
   match_line: {width_mm: 0.35, colour: "#000000", linetype: dash_dot}
   xsec_axis: {width_mm: 0.18, colour: "#000000", linetype: dash_dot}
+  # T-217: the profile view
+  profile_design: {width_mm: 0.50, colour: "#000000"}
+  profile_ground: {width_mm: 0.25, colour: "#606060"}
+  profile_tangent: {width_mm: 0.18, colour: "#000000", linetype: dashed}
+  profile_grid: {width_mm: 0.13, colour: "#b0b0b0"}
+  profile_cut_fill: {width_mm: 0.13, colour: "#808080"}
 linetypes:
   dashed: [4.0, -1.5]
   dotted: [0.5, -1.0]
@@ -74,6 +80,15 @@ layers:
   - {name: xsec.link.berm, pen: normal, protect: false, plot: true}
   - {name: xsec.link.wall, pen: thick, protect: false, plot: true}
   - {name: xsec.point, pen: thin, protect: false, plot: true}
+  # T-217: the profile view
+  - {name: profile.grid, pen: profile_grid, protect: false, plot: true}
+  - {name: profile.cut, pen: profile_cut_fill, protect: false, plot: true}
+  - {name: profile.fill, pen: profile_cut_fill, protect: false, plot: true}
+  - {name: profile.ground, pen: profile_ground, protect: false, plot: true}
+  - {name: profile.tangent, pen: profile_tangent, protect: false, plot: true}
+  - {name: profile.structure, pen: normal, protect: false, plot: true}
+  - {name: profile.design, pen: profile_design, protect: true, plot: true}
+  - {name: profile.band, pen: thin, protect: false, plot: true}
 text_roles:
   title: {height_mm: 7.0, min_height_mm: 5.0, face: bold}
   field: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
@@ -83,8 +98,9 @@ text_roles:
   dimension: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
 hatches:
   ground: {angle_deg: 45, spacing_mm: 1.5, cross: false, pen: grey}
-  cut: {angle_deg: 45, spacing_mm: 2.0, cross: false, pen: thin}
-  fill: {angle_deg: 135, spacing_mm: 2.0, cross: false, pen: thin}
+  # cut and fill: a profile's (T-217) and a cross-section's (T-218 A)
+  cut: {angle_deg: 45, spacing_mm: 2.0, cross: false, pen: profile_cut_fill}
+  fill: {angle_deg: 135, spacing_mm: 2.0, cross: false, pen: profile_cut_fill}
 symbols:
   tick:
     paths:
@@ -111,9 +127,18 @@ symbols:
   km_post:
     paths:
       - {points: [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]], closed: true}
+  # T-217: a VPI on a profile
+  vpi:
+    circles:
+      - {centre: [0, 0], radius: 1.0}
+    paths:
+      - {points: [[0, 1.0], [0, 3.0]], closed: false}
 plan:
   corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
   chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
+# T-217: the profile's band rows, their heights in paper millimetres
+profile:
+  bands: {stations: 22, horizontal: 12, cant: 12, gradient: 12, ground: 16, design: 16, difference: 16}
 number_formats:
   decimal_sign: "."
   chainage: {unit: km, decimals: 3, prefix: "km "}
@@ -171,6 +196,32 @@ labels:
   label.xsec_layer_area: "{code} {area} m²"
   band.offset.title: "Offset"
   band.height.title: "Height"
+  # T-217: the profile view and its bands
+  label.vpi: "{station}  H = {height}  R = {radius:.0f}  T = {tangent}  f = {ordinate:.3f}"
+  label.vpi_plain: "{station}  H = {height}"
+  label.grade: "{grade:+} ‰  L = {length}"
+  label.structure: "{kind} {name} {from} – {to}"
+  label.continued_to: "Continued on sheet {sheet}"
+  label.continued_from: "Continued from sheet {sheet}"
+  label.height: "{height}"
+  band.stations.title: "Stations"
+  band.horizontal.title: "Horizontal alignment"
+  band.cant.title: "Cant [mm]"
+  band.gradient.title: "Gradient"
+  band.ground.title: "Ground height"
+  band.design.title: "Design height"
+  band.difference.title: "Difference"
+  band.station: "{station}"
+  band.height: "{height}"
+  band.difference: "{difference:+}"
+  band.radius: "R = {radius}"
+  band.clothoid: "A = {a:.0f}"
+  band.cant: "{cant}"
+  band.grade: "{grade:+} ‰"
+  band.grade_length: "L = {length}"
+  band.curve: "R = {radius}"
+  structure.bridge: "Bridge"
+  structure.tunnel: "Tunnel"
 statuses:
   existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}

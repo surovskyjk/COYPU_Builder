@@ -19,6 +19,8 @@ from typing import Any, Final
 import numpy as np
 
 from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible
+from coypu_design.alignment.bands import Bands, Heights, compute_bands
+from coypu_design.earthworks import section_line
 from coypu_design.placement.item import DrawingMember, Item
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
@@ -46,6 +48,7 @@ from coypu_drafting.view import (
     PlanStructure,
     PlanTerrain,
     PlanTrack,
+    ProfileStructure,
     SectionStructure,
     SectionTrack,
     SetLayout,
@@ -448,8 +451,11 @@ def composition_key(row: DesignRow, record: SheetRecord, layout: SetLayout, cont
 
 class SnapshotView:
     """What a composition reads (`coypu_drafting.view.DrawingView`), as values taken on the event loop. The
-    plan members are the tracks, corridors and junctions of the variant (T-216 A); the objects, structures,
-    terrain, context and base map are not read yet, so a plan carries no such content."""
+    plan members are the tracks, corridors and junctions of the variant (T-216 A), with the objects,
+    structures, terrain, context and base map read from the session. The profile members (T-217) read the
+    same tracks: a track's kernel alignment, the bands over a range (`coypu_design.alignment.bands`, the rows
+    `alignment.bands` sends), the ground under its centreline from `ground`, and the bridge and tunnel spans
+    on it (`profiles`)."""
 
     def __init__(
         self,
@@ -468,6 +474,8 @@ class SnapshotView:
         context: ContextIndex | None = None,
         imagery: Mapping[tuple[int, int, int], ImageryTile] | None = None,
         sections: Mapping[str, SectionTrack] | None = None,
+        ground: Heights | None = None,
+        profiles: Mapping[str, tuple[ProfileStructure, ...]] | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -483,6 +491,9 @@ class SnapshotView:
         self._context = context
         self._imagery = dict(imagery or {})
         self._sections = dict(sections or {})
+        self._ground = ground
+        self._profiles = dict(profiles or {})
+        self._by_id = {track.id: track for track in tracks}
 
     def project_fields(self) -> Mapping[str, str]:
         return {"project.name": self._project_name}
@@ -527,6 +538,30 @@ class SnapshotView:
 
     def section_track(self, alignment_id: str) -> SectionTrack | None:
         return self._sections.get(alignment_id)
+
+    def profile_track(self, alignment_id: str) -> PlanTrack | None:
+        return self._by_id.get(alignment_id)
+
+    def profile_bands(self, alignment_id: str, s_from: float, s_to: float) -> Bands | None:
+        track = self._by_id.get(alignment_id)
+        if track is None:
+            return None
+        try:
+            return compute_bands(track.alignment, track.evaluation, s_from, s_to, self._ground)
+        except ValueError:
+            return None
+
+    def profile_ground(self, alignment_id: str, stations: np.ndarray) -> np.ndarray | None:
+        track = self._by_id.get(alignment_id)
+        if track is None or self._ground is None:
+            return None
+        e, n, _across_e, _across_n, _rail = section_line(
+            track.alignment, np.asarray(stations, dtype=np.float64)
+        )
+        return np.asarray(self._ground(e, n)[0], dtype=np.float64)
+
+    def profile_structures(self, alignment_id: str) -> tuple[ProfileStructure, ...]:
+        return self._profiles.get(alignment_id, ())
 
 
 PLAN_CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
@@ -663,6 +698,39 @@ def plan_structures_of(
     return tuple(out)
 
 
+def profile_structures_of(
+    project: ProjectState, alignment_ids: frozenset[str], heights: Heights | None
+) -> dict[str, tuple[ProfileStructure, ...]]:
+    """The bridge and tunnel spans on the designs a sheet's profile viewports name (T-217): a bridge's deck
+    soffit and a tunnel's crown as (station, height), from their layouts."""
+    found: dict[str, tuple[ProfileStructure, ...]] = {}
+    for alignment_id in sorted(alignment_ids):
+        spans: list[ProfileStructure] = []
+        for item in placed_on(project, alignment_id, heights):
+            kind = item.entry.family.kind
+            if kind not in (BRIDGE, TUNNEL):
+                continue
+            layout = layout_of(item, heights)
+            line = None if layout is None else (layout.soffit if kind == BRIDGE else layout.crown)
+            if not line or len(line) < 2:
+                continue
+            spans.append(
+                ProfileStructure(
+                    id=item.row.id,
+                    lineage=item.row.lineage,
+                    status=item.row.status,
+                    stage=item.row.stage_id,
+                    kind=kind,
+                    name=item.record.name,
+                    s0=float(item.record.s_from),
+                    s1=float(item.record.s_to),
+                    line=np.asarray(line, dtype=np.float64),
+                )
+            )
+        found[alignment_id] = tuple(spans)
+    return found
+
+
 def plan_terrain_of(project: ProjectState, terrain: Any) -> PlanTerrain | None:
     """The terrain of the plan's contours: the stack's heights and the finest declared source resolution (the
     fallback `FALLBACK_TERRAIN_CELL_M` where no source declares one). None when the project has no terrain."""
@@ -789,11 +857,23 @@ class Prepared:
     missing: tuple[model.DrawingIssue, ...] = ()
 
 
+GROUND_KINDS: Final = ("plan", "profile")
+"""The viewport kinds whose content reads the terrain: a plan (and its context) and a profile (T-217)."""
+
+
 def plan_on_sheet(project: ProjectState, sheet_id: str) -> bool:
-    """Whether a sheet has a plan viewport, the one kind whose content reads the terrain and the context (the
-    handler awaits both before `prepare` then)."""
+    """Whether a sheet has a viewport whose content reads the terrain, a plan or a profile (the handler awaits
+    the terrain and the context before `prepare` then)."""
     found = sheet_of_row(project, sheet_id)
-    return found is not None and any(viewport.kind == "plan" for viewport in found[1].viewports)
+    return found is not None and any(viewport.kind in GROUND_KINDS for viewport in found[1].viewports)
+
+
+def _profile_designs(record: SheetRecord) -> frozenset[str]:
+    return frozenset(
+        design
+        for viewport in record.viewports
+        if viewport.kind == "profile" and (design := target_design(viewport.target)) is not None
+    )
 
 
 # --- the cross-section members (T-218 A) ---
@@ -933,6 +1013,8 @@ def prepare(
         context=context,
         imagery=dict(imagery),
         sections=section_tracks_of(project, row.variant_id, record, ground),
+        ground=ground,
+        profiles=profile_structures_of(project, _profile_designs(record), ground),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

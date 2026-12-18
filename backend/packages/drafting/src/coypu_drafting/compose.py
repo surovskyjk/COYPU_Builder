@@ -62,6 +62,7 @@ from coypu_drafting.view import (
     ViewContent,
     frame_resolver,
     sheet_annotators,
+    styled_frame_resolver,
     view_composer,
 )
 from coypu_kernel.cancel import CancelToken
@@ -159,10 +160,14 @@ def _bounds_meet(points: np.ndarray, rect: tuple[float, float, float, float]) ->
     )
 
 
-def _frame_of(view: DrawingView, viewport: Viewport) -> tuple[ViewportFrame, tuple[DrawingIssue, ...]]:
-    """The frame of a viewport: its kind's resolver when it has one (a plan oriented along its alignment),
-    else
-    the plain frame."""
+def _frame_of(
+    view: DrawingView, viewport: Viewport, style: DrawingStyle
+) -> tuple[ViewportFrame, tuple[DrawingIssue, ...]]:
+    """The frame of a viewport: its kind's resolver when it has one (a plan oriented along its alignment; a
+    profile, whose resolver reads the style), else the plain frame."""
+    styled = styled_frame_resolver(viewport.kind)
+    if styled is not None:
+        return styled(view, viewport, style)
     resolver = frame_resolver(viewport.kind)
     if resolver is None:
         return viewport_frame(viewport), ()
@@ -382,7 +387,7 @@ def compose_sheet(
     issues.extend(frame_issues)
     frames: dict[str, ViewportFrame] = {}
     for viewport in sheet.viewports:
-        frame, frame_issues = _frame_of(view, viewport)
+        frame, frame_issues = _frame_of(view, viewport, style)
         frames[viewport.id] = frame
         issues.extend(frame_issues)
     stage_order = _stage_order(view, sheet)

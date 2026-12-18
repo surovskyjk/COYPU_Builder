@@ -119,6 +119,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.object_label_field` | `object`, `field` | `the label of object {object} names {field}, which is not its name, its item or one of its parameters` |
 | `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
 | `drawing.plan_symbol_unknown` | `symbol` | `the plan symbol {symbol} is not one of the style symbols; the object is drawn without it` |
+| `drawing.profile_bands_dropped` | `needed`, `available` | `the band rows need {needed:.1f} mm of the {available:.1f} mm frame; they are left out` |
+| `drawing.profile_overflow` | `height`, `top` | `heights up to {height:.2f} m lie above the profile's top at {top:.2f} m; they are drawn beyond it` |
+| `drawing.profile_target` | — | `the profile viewport needs a station range on a design the variant holds; nothing is drawn` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
 | `drawing.section_missing` | `station` | `no section is assigned at station {station:g} m; it is not drawn` |
@@ -127,7 +130,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
-| `drawing.viewport_overflow` | `fits_to` | `the plan does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
+| `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
 | `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
 | `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |

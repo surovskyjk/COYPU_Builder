@@ -30,6 +30,68 @@ _SYMBOLS: Final = ("north_arrow", "mast", "signal", "turnout", "km_post")
 KEY_POINT_KINDS: Final = ("ts", "sc", "cs", "st", "tc", "ct", "cc", "ss", "tt")
 """The kinds of an element boundary (T-216 B): t a straight, s a transition (spiral), c a curve. `ts` is a
 straight into a transition, `sc` a transition into an arc, and so on; `tt` is two straights meeting."""
+BAND_ROWS: Final = ("stations", "horizontal", "cant", "gradient", "ground", "design", "difference")
+"""The band rows of a profile (T-217), in their default order from the top."""
+STRUCTURE_KINDS: Final = ("bridge", "tunnel")
+"""The structures a profile draws (T-217); `structure.<kind>` names each in `label.structure`."""
+
+PROFILE_LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
+    "label.vpi": {
+        "station": "chainage",
+        "height": "height",
+        "radius": "radius",
+        "tangent": "length",
+        "ordinate": "length",
+    },
+    "label.vpi_plain": {"station": "chainage", "height": "height"},
+    "label.grade": {"grade": "grade", "length": "length"},
+    "label.structure": {"kind": "text", "name": "text", "from": "chainage", "to": "chainage"},
+    "label.continued_to": {"sheet": "text"},
+    "label.continued_from": {"sheet": "text"},
+    "label.height": {"height": "height"},
+    **{f"band.{row}.title": {} for row in BAND_ROWS},
+    "band.station": {"station": "chainage"},
+    "band.height": {"height": "height"},
+    "band.difference": {"difference": "height"},
+    "band.radius": {"radius": "radius"},
+    "band.clothoid": {"a": "radius"},
+    "band.cant": {"cant": "integer"},
+    "band.grade": {"grade": "grade"},
+    "band.grade_length": {"length": "length"},
+    "band.curve": {"radius": "radius"},
+    **{f"structure.{kind}": {} for kind in STRUCTURE_KINDS},
+}
+"""The label keys of the profile view (T-217)."""
+
+PROFILE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
+    "label.datum": "Datum {datum}",
+    "label.vpi": "{station}  H = {height}  R = {radius:.0f}  T = {tangent}  f = {ordinate:.3f}",
+    "label.vpi_plain": "{station}  H = {height}",
+    "label.grade": "{grade:+} ‰  L = {length}",
+    "label.structure": "{kind} {name} {from} – {to}",
+    "label.continued_to": "Continued on sheet {sheet}",
+    "label.continued_from": "Continued from sheet {sheet}",
+    "label.height": "{height}",
+    "band.stations.title": "Stations",
+    "band.horizontal.title": "Horizontal alignment",
+    "band.cant.title": "Cant [mm]",
+    "band.gradient.title": "Gradient",
+    "band.ground.title": "Ground height",
+    "band.design.title": "Design height",
+    "band.difference.title": "Difference",
+    "band.station": "{station}",
+    "band.height": "{height}",
+    "band.difference": "{difference:+}",
+    "band.radius": "R = {radius}",
+    "band.clothoid": "A = {a:.0f}",
+    "band.cant": "{cant}",
+    "band.grade": "{grade:+} ‰",
+    "band.grade_length": "L = {length}",
+    "band.curve": "R = {radius}",
+    "structure.bridge": "Bridge",
+    "structure.tunnel": "Tunnel",
+}
+"""The English text of the profile's label keys (T-217), used where a style does not give the key."""
 
 LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.scale_mixed": {},
@@ -63,6 +125,8 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.xsec_layer_area": {"code": "text", "area": "area"},
     "band.offset.title": {},
     "band.height.title": {},
+    # T-217: the profile view and its bands.
+    **PROFILE_LABEL_FIELDS,
 }
 
 DEFAULT_LABELS: Final[Mapping[str, str]] = {
@@ -79,8 +143,7 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.dimension_radius": "R {value}",
     "label.dimension_angle": "{value}°",
     **{f"key_point.{kind}": kind.upper() for kind in KEY_POINT_KINDS},
-    # the cross-section view (T-218 A)
-    "label.datum": "Datum {datum}",
+    # the cross-section view (T-218 A); its datum label is the profile's
     "label.xsec_title": "{station} ({section})",
     "label.xsec_structure": "{kind} {name}: no earthworks",
     "label.xsec_no_ground": "No ground",
@@ -88,6 +151,7 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.xsec_layer_area": "{code} {area} m²",
     "band.offset.title": "Offset",
     "band.height.title": "Height",
+    **PROFILE_DEFAULT_LABELS,
 }
 """The English text of the annotation's label keys (T-216 B), used where a style does not give the key: a
 style written before Part B still composes, in English for those labels."""

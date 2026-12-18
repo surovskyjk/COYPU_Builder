@@ -42,6 +42,7 @@ from coypu_kernel.cancel import CancelToken
 
 if TYPE_CHECKING:
     from coypu_design.alignment.alignment_design import ChainageBreak, Evaluation
+    from coypu_design.alignment.bands import Bands
     from coypu_design.analysis.contours import Heights
     from coypu_design.junctions.components import JunctionComponents
     from coypu_design.placement.item import DrawingMember
@@ -204,6 +205,22 @@ class SectionTrack:
     cached: tuple[CrossSection, ...] = ()
 
 
+@dataclass(frozen=True, eq=False)
+class ProfileStructure:
+    """A structure on a profile (T-217): its kind (`bridge` or `tunnel`), its name, its station range and its
+    line in (station, height) from s0 to s1: a bridge's deck soffit, a tunnel's crown."""
+
+    id: str
+    lineage: str
+    status: str
+    stage: str | None
+    kind: str
+    name: str
+    s0: float
+    s1: float
+    line: np.ndarray
+
+
 class DrawingView(Protocol):
     """What a composition reads from the document. Each view task adds the members it reads."""
 
@@ -235,14 +252,32 @@ class DrawingView(Protocol):
 
     def section_track(self, alignment_id: str) -> SectionTrack | None: ...
 
+    # T-217: the profile members.
+    def profile_track(self, alignment_id: str) -> PlanTrack | None:
+        """The design whose profile is drawn: its kernel alignment (the vertical evaluation), its lineage and
+        its status; None for an alignment the variant does not hold."""
+        ...
+
+    def profile_bands(self, alignment_id: str, s_from: float, s_to: float) -> Bands | None:
+        """The bands over [s_from, s_to], the rows `alignment.bands` sends (T-175), the ground under each tick
+        included; None when they cannot be read."""
+        ...
+
+    def profile_ground(self, alignment_id: str, stations: np.ndarray) -> np.ndarray | None:
+        """The ground under the centreline at `stations`, NaN where there is none; None without terrain."""
+        ...
+
+    def profile_structures(self, alignment_id: str) -> tuple[ProfileStructure, ...]: ...
+
 
 @dataclass(frozen=True, eq=False)
 class ViewContent:
     """What a view composer returns: its model items (paths and images, in model metres), their bounds, its
     paper items, its label requests, the protected segments (its labels may not cross them, each a 2 by 2
     array), the shapes every label of the sheet avoids (convex polygons or segments, such as a dimension's
-    lines and text; T-216 B) and its issues. `unplaced` are texts the view left out itself (a cross-section's
-    point table, T-218 A); the composer reports them with the labels it could not place."""
+    lines and text; T-216 B) and its issues. `unplaced` holds the texts the view itself left out (a profile's
+    band texts, T-217; a cross-section's point table, T-218 A), which the composer reports with the labels it
+    could not place."""
 
     model_items: tuple[Path | Image, ...] = ()
     model_bounds: Box | None = None
@@ -290,10 +325,14 @@ class ViewComposer(Protocol):
 
 
 FrameResolver = Callable[[DrawingView, Viewport], tuple[ViewportFrame, tuple[DrawingIssue, ...]]]
+StyledFrameResolver = Callable[
+    [DrawingView, Viewport, "DrawingStyle"], tuple[ViewportFrame, tuple[DrawingIssue, ...]]
+]
 SheetAnnotator = Callable[[SheetContext], tuple[Sequence[PaperItem], Sequence[DrawingIssue]]]
 
 _VIEWS: dict[str, ViewComposer] = {}
 _FRAMES: dict[str, FrameResolver] = {}
+_STYLED_FRAMES: dict[str, StyledFrameResolver] = {}
 _ANNOTATORS: list[SheetAnnotator] = []
 
 
@@ -326,6 +365,21 @@ def unregister_frame(kind: str) -> None:
 
 def frame_resolver(kind: str) -> FrameResolver | None:
     return _FRAMES.get(kind)
+
+
+def register_styled_frame(kind: str, resolver: StyledFrameResolver) -> None:
+    """Register a frame resolver that reads the sheet's style besides the viewport (T-217: a profile's model
+    region is what its band rows, whose heights the style gives, leave of the frame). It is tried before a
+    plain one."""
+    _STYLED_FRAMES[kind] = resolver
+
+
+def unregister_styled_frame(kind: str) -> None:
+    _STYLED_FRAMES.pop(kind, None)
+
+
+def styled_frame_resolver(kind: str) -> StyledFrameResolver | None:
+    return _STYLED_FRAMES.get(kind)
 
 
 def register_sheet_annotator(annotator: SheetAnnotator) -> None:

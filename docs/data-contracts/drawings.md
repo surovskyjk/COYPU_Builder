@@ -159,17 +159,22 @@ plan:
 - `dimension.decimals` (0 to 6, default 3) are the decimals of a dimension's value, and `plan.chainage` sets the
   chainage ticks of a plan (T-216 B): the major and minor spacings in metres and the tick lengths in paper mm. Both
   are optional; the defaults are the values above.
+- `profile.bands` sets the height of each band row of a profile in paper mm (T-217): `stations` 22, `horizontal`,
+  `cant` and `gradient` 12, `ground`, `design` and `difference` 16 where the style does not say.
 - Statuses (`new`, `existing`, `modified`, `to_be_removed`) each give a colour, a width factor, an optional linetype
   and an optional marker. The legend lists the statuses the sheet uses.
 
 ### Label templates
 
-A label key is one of a fixed list (`LABEL_FIELDS` in `formats.py`): `label.scale_mixed`, `label.datum`,
+A label key is one of a fixed list (`LABEL_FIELDS` in `formats.py`): `label.scale_mixed`, `label.datum` (`{datum}`),
 `label.match_line` (`{station}`, `{sheet}`), `label.detail`, `label.radius`, `label.chainage`, `label.length`, the
 annotation keys of T-216 B (`label.chainage_break` with `{back}` and `{ahead}`, `label.arc`, `label.transition` with
 `{a}` and `{length}`, `label.key_point` with `{kind}` and `{station}`, `label.scale` with `{n}`,
 `label.scale_value`, `label.scale_unit`, `label.dimension_radius`, `label.dimension_angle`, and the key-point kind
-names `key_point.ts`, `sc`, `cs`, `st`, `tc`, `ct`, `cc`, `ss`, `tt`), and the `revision.*` and `legend.*` keys. A
+names `key_point.ts`, `sc`, `cs`, `st`, `tc`, `ct`, `cc`, `ss`, `tt`), the profile keys of T-217
+(`label.vpi`, `label.vpi_plain`, `label.grade`, `label.structure`, `label.continued_to`, `label.continued_from`,
+`label.height`, the `band.*` keys and `structure.bridge` and `structure.tunnel`), and the `revision.*` and
+`legend.*` keys. A
 style that lacks an annotation key uses its English text (`DEFAULT_LABELS`). Each key allows named fields only: `{radius:.0f}` is a field with a format spec; `{{` and `}}` are
 literal braces. A chainage takes no format spec (its decimals come from `number_formats`). Any other brace, an
 unknown field or a bad key is a refusal.
@@ -466,6 +471,74 @@ every label of the sheet. Every geometry is the kernel's or the bands' (T-175), 
   was composed from: a sheet whose current composition is not cached (never composed, or edited since) is refused
   with `E_NOT_FOUND` and `drawing.pick_not_composed`, and the client composes it first. A viewport that is not a
   plan is refused with `drawing.pick_kind`, an unknown one with `drawing.pick_viewport`.
+
+## The profile view (T-217)
+
+A `profile` viewport draws a design's longitudinal profile over its `AlignmentRange` (`views/profile.py`), with
+the band rows under it (`views/bands.py`). `scale_n` is the horizontal scale Nh and `vertical_n` the vertical
+one Nv.
+
+- **Options** (`viewport.options`): `datum_m` (a number; absent or `auto` for the automatic datum), `bands` (the
+  rows in order, a list or a comma-separated text; default `stations`, `horizontal`, `cant`, `gradient`, `ground`,
+  `design`, `difference`), `ground` and `cut_fill` (default true), `grid` (`{major_m: 100, height_step_m: auto}`,
+  or the scalar options `grid.major_m` and `grid.height_step_m`, since a sheet row's options hold scalars) and
+  `header_mm` (default 40).
+- **Layout**: a header column of `header_mm` at the left holds the band titles (`band.<row>.title`), the height
+  scale (`label.height` at every height step) and `label.datum`. The rest is the profile area on top and the band
+  rows below it, each row the style's height for it (`profile.bands` in the style, in paper mm). The viewport's
+  frame, and so its model region, is the profile area alone; the header and the bands are paper items. Rows that
+  leave less than 10 mm for the area are dropped with `drawing.profile_bands_dropped`.
+- **Model frame**: `(s − s0, (H − H_datum) · Nh / Nv)` with `s0 = s_from`; the transform maps (0, 0) to the
+  area's bottom-left corner and θ is 0. The automatic datum is the lowest design or ground height drawn, less
+  2 m, rounded down to a whole metre (to 5 m when Nv ≥ 500). Heights above the area's top give
+  `drawing.profile_overflow {height, top}` and are still drawn; a range wider than the area at Nh gives
+  `drawing.viewport_overflow {fits_to}`.
+- **Content by layer**, keyed `<layer>:<lineage>:<code>:<s_from in mm>:<s_to in mm>`: `profile.design` (the
+  kernel's H(s) at the key stations, the vertical curves cut into chords of at most 1 mm sag in true height),
+  `profile.ground` (the ground under the centreline every metre, broken where there is none),
+  `profile.tangent` (the VPI polygon in the dashed line type, with a `vpi` marker at each VPI),
+  `profile.structure` (a bridge's soffit with its ends from the soffit to the design height at s₀ and s₁; a
+  tunnel's outline, its crown over the design line, in the dashed line type), `profile.cut` and `profile.fill`
+  (the regions between ground and design, split at the crossings, linear between the 1 m samples, hatched `cut`
+  and `fill`) and `profile.grid` (vertical lines at displayed chainage multiples of `major_m`, horizontal lines
+  every height step; the automatic step is the smallest of 1, 2, 5, 10, 20, … m that keeps the lines 10 mm
+  apart).
+- **Annotation**: `label.vpi` (`{station}`, `{height}`, `{radius}`, `{tangent}`, `{ordinate}`) stands upright
+  above the design line on a vertical leader (priority 10); its T and f come from the bands' curve row,
+  `T = (s1 − s0) / 2` and `f = T² / (2R)`. A VPI with no curve gets `label.vpi_plain`. `label.grade` (`{grade}`
+  in ‰, `{length}` of the grade's row) lies along each grade, turned with its exaggerated slope (priority 20);
+  `label.structure` (`{kind}` from `structure.<kind>`, `{name}`, `{from}`, `{to}`) marks a structure (priority
+  30). Chainage ticks stand on the area's bottom edge by the plan's rule; they are labelled only when the
+  `stations` band is not drawn. Dimensions resolve a `TrackPoint` as (s, h or the design height) through
+  `profile_point`; a vertical value is divided by Nh / Nv, so it is in true metres.
+- **Bands**, from the rows `alignment.bands` sends (`coypu_design.alignment.bands`, T-175), every chainage
+  through the design's breaks:
+  - `stations`: the displayed chainage of every tick row (100 m multiples and element boundaries);
+  - `horizontal`: the curvature diagram, its baseline at mid-height, a right curve 0.35 of the row height up and
+    a left curve as far down, a transition a linear ramp between the levels of its ends; R and A written inside
+    an element wide enough for them;
+  - `cant`: the cant diagram scaled so the largest |D| in the range is 0.35 of the row height, a Bloss ramp
+    following its shape, D written on each plateau;
+  - `gradient`: one cell per grade (‰ above, its length below) and per vertical curve (`R = …`), separated at
+    their bounds;
+  - `ground`, `design`: the height at every tick; `difference`: design minus ground, signed, blank where there is
+    no ground.
+
+  Values at a tick are vertical texts whose cap-height middle lies on the tick's x. A text closer to the
+  previous one of its row than its height (descender to cap height) plus 0.5 mm, or longer than its row, is left
+  out and reported in `unplaced` as `band:<row>:<station in mm>`; an R, A, D or gradient text that does not fit
+  its element is reported keyed by the element's start. So no two band texts overlap.
+- **Across sheets**: a profile draws `[s_from, s_to]` only. A profile of the set on the same alignment that ends
+  at `s_from` or starts at `s_to` (within 1e-6 m) puts `label.continued_from` or `label.continued_to`
+  (`{sheet}`, its number) inside that end of the area. Each sheet keeps its own datum and labels it.
+- **The server's snapshot** (`drawing_context.py`): the profile members read the same tracks as the plan:
+  `profile_track` (the kernel alignment), `profile_bands` (`compute_bands` over the range with the terrain stack's
+  bare-ground heights), `profile_ground` (those heights under the centreline) and `profile_structures` (the
+  bridges' soffits and the tunnels' crowns from `placed_on` and `layout_of`). The compose handler awaits the
+  terrain for a sheet with a plan or a profile viewport.
+- **Messages**: `drawing.profile_target` (the target is not an alignment range of a design the variant holds),
+  `drawing.profile_overflow`, `drawing.profile_bands_dropped`, `drawing.viewport_overflow` and
+  `drawing.layer_missing`.
 
 ## The cross-section view (T-218 A)
 

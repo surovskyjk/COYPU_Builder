@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_drafting.formats import (
+    BAND_ROWS,
     STATUSES,
     ChainageFormat,
     LabelToken,
@@ -419,6 +420,20 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                 },
             },
         },
+        # T-217: the profile view's band rows and their heights in paper millimetres.
+        "profile": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "bands": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        row: {"type": "number", "exclusiveMinimum": 0, "maximum": 100} for row in BAND_ROWS
+                    },
+                },
+            },
+        },
         "dimension": {
             "type": "object",
             "required": [
@@ -593,6 +608,25 @@ class ChainageStyle:
     key_point_tick_mm: float = 3.0
 
 
+DEFAULT_BAND_HEIGHTS_MM: Final[Mapping[str, float]] = {
+    "stations": 22.0,
+    "horizontal": 12.0,
+    "cant": 12.0,
+    "gradient": 12.0,
+    "ground": 16.0,
+    "design": 16.0,
+    "difference": 16.0,
+}
+"""The height of each band row of a profile (T-217) where the style does not give it."""
+
+
+@dataclass(frozen=True)
+class ProfileStyle:
+    """The profile's band rows (T-217, `profile.bands`): each row's height in paper millimetres."""
+
+    band_heights_mm: Mapping[str, float] = field(default_factory=lambda: dict(DEFAULT_BAND_HEIGHTS_MM))
+
+
 @dataclass(frozen=True)
 class DrawingStyle:
     """A parsed `drawing_style/1` (contract A7): pens, layers in drawing order, text roles, hatches, symbols,
@@ -617,6 +651,8 @@ class DrawingStyle:
     layer."""
     chainage: ChainageStyle = field(default_factory=ChainageStyle)
     """The plan's chainage ticks (`plan.chainage`); the defaults where the style does not say."""
+    profile: ProfileStyle = field(default_factory=ProfileStyle)
+    """The profile's band row heights (`profile.bands`, T-217); the defaults where the style does not say."""
 
     def layer(self, name: str) -> Layer:
         for layer in self.layers:
@@ -994,6 +1030,15 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         digest=_digest(text),
         plan_corridor_codes=corridor_codes,
         chainage=_chainage_style(data.get("plan", {}).get("chainage", {})),
+        profile=_profile_style(data.get("profile", {})),
+    )
+
+
+def _profile_style(raw: Mapping[str, Any]) -> ProfileStyle:
+    """The profile's band heights: each row the style gives, the default for the others (T-217)."""
+    given = raw.get("bands", {})
+    return ProfileStyle(
+        band_heights_mm={row: float(given.get(row, DEFAULT_BAND_HEIGHTS_MM[row])) for row in BAND_ROWS}
     )
 
 

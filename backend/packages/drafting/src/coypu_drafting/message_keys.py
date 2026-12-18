@@ -50,7 +50,7 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.revisions_dropped": "{count} older revision rows are not shown",
     "drawing.view_unavailable": "no composer is registered for the viewport kind {kind}",
     "drawing.viewport_overflow": (
-        "the plan does not fit its viewport at this scale; it is drawn at {fits_to:g} m"
+        "the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m"
     ),
     "drawing.context_unknown": (
         "the context kind {kind} is not one of buildings, vegetation or water; it is not drawn"
@@ -83,4 +83,14 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "drawing.sections_unavailable": "the design {id} has no sections to draw: assign its sections first",
     "drawing.section_missing": "no section is assigned at station {station:g} m; it is not drawn",
+    # T-217: the profile view.
+    "drawing.profile_target": (
+        "the profile viewport needs a station range on a design the variant holds; nothing is drawn"
+    ),
+    "drawing.profile_overflow": (
+        "heights up to {height:.2f} m lie above the profile's top at {top:.2f} m; they are drawn beyond it"
+    ),
+    "drawing.profile_bands_dropped": (
+        "the band rows need {needed:.1f} mm of the {available:.1f} mm frame; they are left out"
+    ),
 }

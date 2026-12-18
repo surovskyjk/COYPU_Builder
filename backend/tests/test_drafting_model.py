@@ -186,7 +186,7 @@ def test_model_items_are_sorted_by_layer_then_key(fake_plan) -> None:
 
 
 def test_a_kind_without_a_composer_draws_its_frame_and_says_so() -> None:
-    composed = _compose([replace(plan_viewport(), kind="profile")])
+    composed = _compose([replace(plan_viewport(), kind="schematic")])
     kinds = [issue.key for issue in composed.issues]
     assert "drawing.view_unavailable" in kinds
     assert composed.viewports[0].model_items == ()
