@@ -147,6 +147,7 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 		Ribbon.CMD_LIBRARY, Ribbon.CMD_PLACE, Ribbon.CMD_ARRAY, Ribbon.CMD_SCATTER, Ribbon.CMD_IMPORT_MODEL,
 		Ribbon.CMD_SNAP_TRACK, Ribbon.CMD_SNAP_HEIGHT, Ribbon.CMD_SNAP_ATTACH,
+		Ribbon.CMD_IFC_MENU,
 		Ribbon.CMD_JUNCTION_IMPORT_FAMILY, Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_CROSSOVER, Ribbon.CMD_JUNCTION_SCISSORS,
 		Ribbon.CMD_JUNCTION_DIAMOND, Ribbon.CMD_JUNCTION_SLIP, Ribbon.CMD_TOPOLOGY_VALIDATE, Ribbon.CMD_OUTPUT,
 	])
@@ -817,7 +818,7 @@ func test_the_model_tab_fits_1280_px_and_its_import_is_enabled() -> void:
 	await get_tree().process_frame
 	var ribbon := shell.ribbon()
 	assert_array(ribbon.tab_ids()).contains([Ribbon.TAB_MODEL])
-	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP])
+	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP, Ribbon.IFC_GROUP])
 	var import_model := ribbon.button(Ribbon.CMD_IMPORT_MODEL)
 	assert_bool(import_model.disabled).is_false()
 	assert_str(import_model.tooltip_text).contains("glTF").contains("licence")

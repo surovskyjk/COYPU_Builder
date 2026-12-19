@@ -144,4 +144,4 @@ backendu; bez ní to dialog řekne a CSV funguje dál.
 
 ---
 
-Předchozí: [Měření](23-measure.md) · [Obsah](index.md) · Další: [Připomínky k revizi](27-review-topics.md)
+Předchozí: [Měření](23-measure.md) · [Obsah](index.md) · Další: [IFC](26-ifc.md)

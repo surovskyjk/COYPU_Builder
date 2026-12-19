@@ -2120,7 +2120,7 @@ Write the IFC 4.3 file of a variant (default: the preferred one): its georeferen
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Validate an IFC file offline: the schema's rules, then the structural rules (every product contained once, unique GlobalIds, the property value types, the reserved prefixes). Returns the findings, each with its key and English sentence. Layer 3 reads every alignment with the alignment reader (T-223 B): a refusal is a finding with the reader's key. Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+Validate an IFC file offline: the schema's rules, then the structural rules (every product contained once, unique GlobalIds, the property value types, the reserved prefixes). Returns the findings, each with its key and English sentence. Layer 3 reads every alignment with the alignment reader (T-223 B): a refusal is a finding with the reader's key. For a file an `ifc.export` of this backend wrote, unchanged since, layer 3 also compares every alignment with the one exported, to 1e-9 (T-227). Requires the backend's `ifc` extra. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -2142,7 +2142,7 @@ Validate an IFC file offline: the schema's rules, then the structural rules (eve
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Set or clear the IFC class and predefined type of entities, as one undoable history entry. Both null clears the override. The class must be a product class of IFC 4.3; the type one of its enumeration, or any text, which is then written as USERDEFINED. A refused value changes nothing.
+Set or clear the IFC class and predefined type of entities, as one undoable history entry. Both null clears the override. The class must be a product class of IFC 4.3; the type one of its enumeration only (USERDEFINED included), or null. Any other text is refused (`ifc.unknown_type`). A refused value changes nothing.
 
 **Params**
 

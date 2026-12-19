@@ -146,4 +146,4 @@ spreadsheet support; without it the dialog says so, and CSV still works.
 
 ---
 
-Previous: [Measuring](23-measure.md) · [Contents](index.md) · Next: [Review topics](27-review-topics.md)
+Previous: [Measuring](23-measure.md) · [Contents](index.md) · Next: [IFC](26-ifc.md)

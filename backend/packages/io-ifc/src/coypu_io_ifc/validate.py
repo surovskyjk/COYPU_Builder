@@ -554,7 +554,7 @@ def validate(
     token.check()
     try:
         file = ifcopenshell.open(str(path))
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, ifcopenshell.Error) as exc:  # a file it cannot parse is an `Error` (T-227)
         raise refuse("ifc.cannot_read", path=str(path), reason=str(exc)) from None
     token.check()
     findings = _schema_findings(ifcopenshell, file)

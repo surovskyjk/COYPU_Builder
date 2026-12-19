@@ -21,7 +21,7 @@ The application has two parts that start together:
 > release: you run it from its source code, as chapter 1 describes. This manual describes only what works
 > in the code today. The user interface is in English only, so the screenshots show English labels.
 
-Not available in this build: editing the track geometry and exporting to IFC.
+Not available in this build: editing the track geometry.
 
 ## Where it sits in the COYPU family
 
@@ -80,6 +80,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     snapping, typed lengths and angles, copying the results
 24. [Quantities and cost](24-quantities-and-cost.md) — computing the quantities, the Quantities panel and its
     grouping and filters, price lists and the estimate, selecting a row's objects in the view
+26. [IFC](26-ifc.md) — exporting IFC 4.3 and its options, the validation and `ifc validate`, the IFC class of an
+    object and its override, importing IFC alignments and re-importing them, IFC models as context
 27. [Review topics](27-review-topics.md) — adding a topic from the view, the review panel, comments, going to a
     viewpoint, importing and exporting BCF files with the open check issues
 28. [Presentation and output](28-presentation-and-output.md) — the presentation look, the sun, the Output mode,

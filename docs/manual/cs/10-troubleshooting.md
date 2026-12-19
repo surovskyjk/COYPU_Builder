@@ -128,8 +128,15 @@ koridor udržujte úzký.
 Snižte **Terrain opacity** (neprůhlednost terénu) v panelu **Layers** nebo klávesou **V** přepněte do režimu
 **X-ray** (rentgen).
 
-**Mohu upravovat geometrii koleje nebo exportovat do IFC?**
-V tomto sestavení ne.
+**Mohu upravovat geometrii koleje?**
+Ano, v návrhu trasy vytvořeném z importované osy: táhněte jeho body vrcholu (PI) a nastavte jejich
+poloměry, přechodnice a převýšení (viz [Úprava trasy](12-editing-an-alignment.md)) a v podélném profilu
+táhněte jeho výškové body vrcholu (VPI) (viz [Editor podélného profilu a půdorysný
+pohled](15-profile-and-plan-view.md)). Importovaný soubor LandXML zůstane, jak byl.
+
+**Mohu exportovat do IFC?**
+Ano: **Export IFC…** v nabídce **IFC** na kartě **Model** zapíše soubor IFC 4.3 a zkontroluje ho. Viz
+[IFC](26-ifc.md).
 
 **Mohu přehrát druhou jízdu projektu?**
 V tomto sestavení ne: okno přehrává první jízdu projektu.

@@ -120,6 +120,9 @@ var _rebuild_waits_for_focus := false
 ## put back when the subject is a design, so its replies and its form outlive a rebuild.
 var _design_sections: DesignSections
 var _design_was_shown := false
+## The IFC section of a design object (T-227): parked like [member _design_sections], and placed last in the rows of a design,
+## a placed object or a junction, after the sections the addons append on [signal rebuilt].
+var _ifc_section: IfcSection
 
 
 func _ready() -> void:
@@ -144,6 +147,9 @@ func _ready() -> void:
 	_design_sections.stages_requested.connect(stages_requested.emit)
 	_design_sections.edit_finished.connect(_on_design_edit_finished)
 	add_child(_design_sections)
+	_ifc_section = IfcSection.new()
+	_ifc_section.visible = false
+	add_child(_ifc_section)
 
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.source_list_changed.connect(_queue_rebuild)
@@ -165,6 +171,11 @@ func _notification(what: int) -> void:
 ## A design object's Status, Stage and Properties sections (T-182). They are visible, in the rows, only while a design is shown.
 func design_sections() -> DesignSections:
 	return _design_sections
+
+
+## The IFC section (T-227): visible, last in the rows, while a design, a placed object or a junction is shown.
+func ifc_section() -> IfcSection:
+	return _ifc_section
 
 
 ## What the panel shows now: [constant SUBJECT_PROJECT], [constant SUBJECT_ALIGNMENT] or [constant SUBJECT_SOURCE].
@@ -276,6 +287,8 @@ func _rebuild() -> void:
 	_subject_id = id
 	_design_was_shown = _design_sections.get_parent() == _content
 	_design_sections.get_parent().remove_child(_design_sections)
+	var ifc_ids := _ifc_section.ids()
+	_ifc_section.get_parent().remove_child(_ifc_section)
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
 	# leave the old rows alive until the next frame.
 	for child: Node in _content.get_children():
@@ -307,6 +320,20 @@ func _rebuild() -> void:
 		_remove_button = _make_remove_button()
 	_restore_focus(focus_path)
 	rebuilt.emit(kind, id)
+	_place_ifc_section(kind, id, ifc_ids)
+
+
+## Appends the IFC section after the rows and the addons' sections when the subject is a design object; parks it otherwise.
+func _place_ifc_section(kind: StringName, id: String, shown: PackedStringArray) -> void:
+	var design_object := kind == SUBJECT_OBJECT or kind == SUBJECT_JUNCTION or (kind == SUBJECT_ALIGNMENT and _design_sections.get_parent() == _content)
+	if not design_object or id.is_empty():
+		_ifc_section.visible = false
+		add_child(_ifc_section)
+		return
+	_content.add_child(_ifc_section)
+	_ifc_section.visible = true
+	if shown != PackedStringArray([id]):
+		_ifc_section.show_entities(PackedStringArray([id]))
 
 
 ## The column the rows are built in. An addon that adds its own section appends it here after [signal rebuilt] (T-174).

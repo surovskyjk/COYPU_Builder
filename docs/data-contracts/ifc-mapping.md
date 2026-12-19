@@ -614,3 +614,58 @@ export writes, so the table does not need the junctions solved. Any other Global
 - `catenary_mast_assembly` is typed `MAST` in `ASSEMBLY_TYPES`: the assembly language has no `ifc` member.
 - A count is an integer in IFC 4.3 (`IfcCountMeasure`); a count record that is not whole would lose its value, so
   it is an `IfcQuantityNumber`.
+
+## Acceptance fixture (T-227)
+
+`backend/tests/ifc_fixture.py` builds the project the IFC acceptance runs on, with seed 227. It holds the Kralupy
+design and a parallel track with section regions, two turnouts with their legs, a catenary rule on each track with its
+contact wires, a platform, a level crossing, a bridge with three piers, a tunnel, a culvert, a retaining wall, a
+catenary array of 47 masts, 300 placed objects (a third of them anchored in the world), four stages (one holding only
+`to_be_removed`), every status, common property sets on 20 objects, three class overrides, quantities and the
+synthetic terrain. Its export has these products besides the alignment segments, which layer 3 checks one by one.
+`EXPECTED` in `test_ifc_acceptance.py` is the same table, with each count derived from the definition.
+
+| Class | Predefined type | Count | From |
+|---|---|---|---|
+| `IfcSite`, `IfcRailway`, `IfcRoad` | | 1 each | the project |
+| `IfcRoadPart` | `CARRIAGEWAY`, `ROADSIDE` | 1 each | the service road |
+| `IfcRailwayPart` | `TRACK` | 4 | the design, the parallel track, the two turnout legs |
+| `IfcRailwayPart` | `LINESIDE` | 2 | the two tracks that hold placed objects |
+| `IfcRailwayPart` | `TURNOUTTRACK` | 2 | the junctions |
+| `IfcRailwayPart` | `USERDEFINED` | 2 | the tunnel and the platform |
+| `IfcAlignment`, `IfcAlignmentHorizontal`, `IfcAlignmentVertical` | | 5 each | the four tracks and the road |
+| `IfcReferent` | `STATION` | 5 | one per alignment |
+| `IfcBridge` | | 1 | the bridge |
+| `IfcBridgePart` | `DECK`, `PIER`, `ABUTMENT`, `FOUNDATION` | 1 each | the bridge |
+| `IfcColumn` | `PIERSTEM` | 3 | four spans of at most 30 m over 120 m |
+| `IfcFooting` | | 3 | a foundation per pier |
+| `IfcWall` | | 2 | the abutments |
+| `IfcBuiltElement` | | 3 | the tunnel's two portals and its lining |
+| `IfcPipeSegment` | `CULVERT` | 1 | the culvert |
+| `IfcWall` | `RETAININGWALL` | 1 | the wall |
+| `IfcSlab` | | 102 | the bridge deck, the crossing deck, the platform section, 99 edge blocks |
+| `IfcKerb` | `USERDEFINED` | 1 | the edge block overridden |
+| `IfcElementAssembly` | `MAST` | 36 | 17 spans of at most 60 m on each rule's 1 000 m |
+| `IfcFooting` | `PAD_FOOTING` | 36 | one per mast assembly |
+| `IfcMember` | `MEMBER` | 36 | the cantilevers |
+| `IfcDiscreteAccessory` | `INSULATOR` | 72 | two per mast assembly |
+| `IfcCableSegment` | `CONTACTWIRESEGMENT` | 34 | one per span |
+| `IfcColumn` | `COLUMN` | 182 | 36 rule masts, 47 array masts, 99 placed masts |
+| `IfcColumn` | `STANDCOLUMN` | 1 | the mast overridden |
+| `IfcElementAssembly` | `TURNOUTPANEL` | 2 | the junctions |
+| `IfcTrackElement` | `SLEEPER` | 2 | the junctions' bearers |
+| `IfcBuildingElementProxy` | | 2 | the crossing's barrier arms |
+| `IfcBuildingElementProxy` | `ELEMENT` | 1 | the bollard overridden |
+| `IfcFurnishingElement` | | 99 | the other world-anchored bollards |
+| `IfcRail` | `RAIL`, `STOCKRAIL`, `BLADE`, `CHECKRAIL`, `USERDEFINED` | by the pieces | the tracks' rails, the junctions' rails by role |
+| `IfcCourse` | `BALLASTBED` | by the pieces | the ballast of the tracks' corridors |
+| `IfcEarthworksCut` | `CUT`, `TOPSOILREMOVAL` | by the pieces | the corridors' cut and topsoil |
+| `IfcEarthworksFill` | `EMBANKMENT` | by the pieces | the corridors' fill |
+| `IfcGeographicElement` | `TERRAIN` | 1, more with the terrain | the existing ground the earthworks void, and a tile each |
+
+The rows "by the pieces" depend on the corridor the definition builds; the test counts them in the snapshot the export
+read (on this machine 204 track rails, 96 ballast beds, 96 cuts, 96 topsoil removals, 4 fills and 58 terrain tiles).
+The export's own validation (`ifc.validate` of the file `ifc.export` wrote, size and modification time unchanged)
+compares the file's alignments with the ones written, as layer 3 (F197); any other file is validated without them.
+`coypu-builder-backend ifc validate <file> [--json]` runs the three layers from the command line and exits 0 when the
+file has no finding, 3 when it has one, and 2 on a usage or file error.

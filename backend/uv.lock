@@ -273,6 +273,7 @@ source = { editable = "packages/cli" }
 dependencies = [
     { name = "coypu-io-coypu" },
     { name = "coypu-io-gis" },
+    { name = "coypu-io-ifc" },
     { name = "coypu-io-landxml" },
     { name = "coypu-kernel" },
     { name = "coypu-protocol" },
@@ -285,6 +286,7 @@ dependencies = [
 requires-dist = [
     { name = "coypu-io-coypu", editable = "packages/io-coypu" },
     { name = "coypu-io-gis", editable = "packages/io-gis" },
+    { name = "coypu-io-ifc", editable = "packages/io-ifc" },
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-protocol", editable = "packages/protocol" },

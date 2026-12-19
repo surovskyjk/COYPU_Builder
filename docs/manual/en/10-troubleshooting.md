@@ -122,8 +122,14 @@ keep the online corridor narrow.
 **The terrain hides the track.**
 Lower **Terrain opacity** in the **Layers** panel, or switch to **X-ray** with **V**.
 
-**Can I edit the track geometry or export IFC?**
-Not in this build.
+**Can I edit the track geometry?**
+Yes, in an alignment design made from the imported alignment: drag its PIs and set their radii, transitions and
+cant (see [Editing an alignment](12-editing-an-alignment.md)), and drag its VPIs in the profile (see [The profile
+editor and the plan view](15-profile-and-plan-view.md)). The imported LandXML file is kept as it is.
+
+**Can I export IFC?**
+Yes: **Export IFC…** in the **IFC** menu on the **Model** tab writes an IFC 4.3 file and checks it. See
+[IFC](26-ifc.md).
 
 **Can I play the second run of a project?**
 Not in this build: the window plays the first run of the project.

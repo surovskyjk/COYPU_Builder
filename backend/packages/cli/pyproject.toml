@@ -4,7 +4,7 @@ name = "coypu-cli"
 version = "0.1.0"
 description = "Console entry points: serve, inspect, cuzk, envelope."
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy>=2.2", "pyproj>=3.7", "coypu-kernel", "coypu-protocol", "coypu-io-landxml", "coypu-io-coypu", "coypu-io-gis", "coypu-server"]
+dependencies = ["numpy>=2.2", "pyproj>=3.7", "coypu-kernel", "coypu-protocol", "coypu-io-landxml", "coypu-io-coypu", "coypu-io-gis", "coypu-io-ifc", "coypu-server"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -19,6 +19,7 @@ coypu-protocol = { workspace = true }
 coypu-io-landxml = { workspace = true }
 coypu-io-coypu = { workspace = true }
 coypu-io-gis = { workspace = true }
+coypu-io-ifc = { workspace = true }
 coypu-server = { workspace = true }
 
 [tool.coypu]

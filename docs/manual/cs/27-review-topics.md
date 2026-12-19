@@ -109,5 +109,4 @@ stavový řádek to oznámí. Obrázky se v projektu ukládají jednou, ať je u
 
 ---
 
-Předchozí: [Výkaz výměr a náklady](24-quantities-and-cost.md) · [Obsah](index.md) · Další: [Prezentace a
-výstupy](28-presentation-and-output.md)
+Předchozí: [IFC](26-ifc.md) · [Obsah](index.md) · Další: [Prezentace a výstupy](28-presentation-and-output.md)

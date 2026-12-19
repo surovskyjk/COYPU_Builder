@@ -67,9 +67,14 @@ const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
 ## The Output group (T-235): the Output mode's entry, on the Animate tab after the Runs group (the Home tab has no room at 1280 px, F187).
 const OUTPUT_GROUP := &"output"
+## The IFC group (T-227): one IFC menu button on the Model tab after the Systems group, whose menu holds Export IFC… and Import IFC
+## alignments… (the Home tab has no room at 1280 px, F187, and two labelled buttons took the Model tab past it). [UiShell] owns the
+## menu, as it owns the Recent menu.
+const IFC_GROUP := &"ifc"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
-	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, RUNS_GROUP, OUTPUT_GROUP,
+	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
+	OUTPUT_GROUP,
 	&"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
@@ -123,6 +128,10 @@ const CMD_IMPORT_MODEL := &"model.import_model"
 const CMD_SNAP_TRACK := &"model.snap_track"
 const CMD_SNAP_HEIGHT := &"model.snap_height"
 const CMD_SNAP_ATTACH := &"model.snap_attach"
+const CMD_IFC_MENU := &"ifc.menu"
+## The IFC menu's entries. They are not ribbon buttons: [UiShell]'s IFC menu routes them as commands.
+const CMD_IFC_EXPORT := &"ifc.export"
+const CMD_IFC_IMPORT_ALIGNMENTS := &"ifc.import_alignments"
 const CMD_JUNCTION_TURNOUT := &"junction.turnout"
 const CMD_JUNCTION_CROSSOVER := &"junction.crossover"
 const CMD_JUNCTION_SCISSORS := &"junction.scissors"
@@ -331,6 +340,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_SNAP_ATTACH, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Attach"),
 			"full": TranslationServer.translate("Snap to attach points"), "short": TranslationServer.translate("Attach"), "icon": "snap_attach", "check": true,
 			"tip": TranslationServer.translate("Snap to an attach point of a placed object within 0.5 m, such as a mast's bracket."),
+		},
+		{
+			"id": CMD_IFC_MENU, "group": IFC_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("IFC"),
+			"full": TranslationServer.translate("IFC 4.3 ▸"), "short": TranslationServer.translate("IFC"), "icon": "ifc_export", "opens_menu": true,
+			"tip": TranslationServer.translate("Export the project as an IFC 4.3 file, or import the alignments of one."),
 		},
 		{
 			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Import family…"),
@@ -936,11 +950,13 @@ func _add_caption(column: VBoxContainer, group: StringName) -> void:
 	_captions.append(caption)
 
 
-## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label.
+## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label. A button that
+## opens a menu the shell owns (the IFC menu) carries the menu mark, as the Mode and Systems menus do.
 func _text_of(command: Dictionary, short: bool) -> String:
 	if command.get("menu", false):
 		return view_mode_label(_view_mode) + MENU_MARK
-	return command["short"] if short else command["label"]
+	var text: String = command["short"] if short else command["label"]
+	return text + MENU_MARK if command.get("opens_menu", false) else text
 
 
 ## The name of a [ViewState] mode as the Mode menu and its button show it.
@@ -970,6 +986,7 @@ static func group_titles() -> Dictionary:
 		QUANTITIES_GROUP: TranslationServer.translate("Quantities", "ribbon group"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
+		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
 		TOPOLOGY_GROUP: TranslationServer.translate("Network"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),

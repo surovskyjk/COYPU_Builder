@@ -249,6 +249,9 @@ func _capture_all() -> void:
 	# T-214 A
 	if _scenario.has_quantities():
 		await _capture_quantities()
+	# T-227
+	if _scenario.has_ifc_export():
+		await _capture_ifc_export()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -4230,6 +4233,119 @@ func _first_row_with_code(item: TreeItem, code: String) -> TreeItem:
 	return null
 
 # --- end T-214 A ---
+
+
+# --- T-227: the IFC export ---
+
+## T-227: the IFC export (scenario `ifc_export`, see [method CaptureScenario._read_ifc_export]). One catenary mast is placed on the design
+## derived from the first import, and its IFC class is overridden through the Inspector's IFC section. In each preset: the Export IFC dialog
+## with its options, its result after the export and the validation, and the IFC section of the mast with its override. The file is written
+## under user://, outside the repository, and removed at the end.
+func _capture_ifc_export() -> void:
+	var block: Dictionary = _scenario.ifc_export
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("ifc_export: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("ifc_export: the design's track could not be read")
+		return
+	var station := table.station_start() + float(block["mast_station_m"])
+	var placement := {"kind": "lrs", "alignment_id": design, "s": station, "y": float(block["mast_offset_m"])}
+	var placed := await Backend.request("object.place", {"ref": "catenary_mast_h", "placement": placement})
+	if placed.type != "res":
+		_errors.append("ifc_export: the mast was refused: %s" % str(placed.error))
+		return
+	var mast := String(placed.result.get("object_id", ""))
+	var file := ProjectSettings.globalize_path("user://capture_ifc/ifc_export.ifc")
+	DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	_shell.ribbon().button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	var target := table.position64_at(station)
+	target[1] += 3.0
+	camera_manager.fly_to(target)
+	var along := table.position_at(station + 1.0) - table.position_at(station)
+	rig.set_view(atan2(-along.z, along.x) + 0.8, 0.35, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("ifc_export: the camera did not come to rest within %.0f s" % _DRAG_STILL_TIMEOUT_S)
+	var overridden := false
+	for preset: String in block["presets"]:
+		_shell.apply_preset(StringName(preset))
+		_shell.set_chrome_visible(true)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+		Session.selection().clear()
+		await _frames(3)
+		await _ifc_dialog_in_preset(preset, file)
+		Session.selection().select(SelectionState.KIND_OBJECT, mast)
+		var section := _shell.inspector_panel().ifc_section()
+		await _wait_until(func() -> bool: return section.is_visible_in_tree() and not section.entries().is_empty(), 20.0)
+		if not overridden:
+			section.choose_class("IfcColumn", "STANDCOLUMN")
+			var applied: IpcEnvelope = await section.apply()
+			overridden = applied != null and applied.type == "res"
+			if not overridden:
+				_errors.append("ifc_export: the override was refused: %s" % (str(applied.error) if applied != null else "no reply"))
+		await _wait_until(func() -> bool: return section.source_label() == IfcSection.source_text("override"), 20.0)
+		var inspector: DockPanel = _shell.panel(UiShell.PANEL_INSPECTOR)
+		# The WBS row above the section fills on its own reply and pushes the section down, so the scroll waits for it.
+		var quantities: QuantitiesEditor = _main.quantities_editor()
+		await _wait_until(func() -> bool: return quantities.wbs_section() == null or quantities.wbs_section().entity_id() == mast, 20.0)
+		var in_view := func() -> bool:
+			inspector.scroll().ensure_control_visible(section.apply_button())
+			return inspector.get_global_rect().encloses(section.apply_button().get_global_rect())
+		await _wait_until(in_view, 5.0)
+		await _frames(6)
+		var shown := inspector.get_global_rect()
+		var details := {"class": section.class_text(), "type": section.type_text(), "source": section.source_label(),
+			"global_id": section.global_id_text(), "inspector": [shown.position, shown.size]}
+		_record_check("ifc_export", "ifc_export_%s_section" % preset, section.is_visible_in_tree() and section.class_text() == "IfcColumn" \
+			and section.type_text() == "STANDCOLUMN" and section.source_label() == IfcSection.source_text("override") \
+			and shown.encloses(section.apply_button().get_global_rect()), details)
+		await _shot_png("ifc_export_%s_section" % preset, "ifc_export")
+	Session.selection().clear()
+	DirAccess.remove_absolute(file)
+
+
+## Coroutine. One preset of the export: the IFC menu opened under its Model tab button, then Export IFC… chosen from it, the dialog
+## with its options at their defaults, then its result after the export and the validation.
+func _ifc_dialog_in_preset(preset: String, file: String) -> void:
+	var menu_button := _shell.ribbon().button(Ribbon.CMD_IFC_MENU)
+	menu_button.pressed.emit()
+	await _frames(4)
+	var menu := _shell.ifc_menu()
+	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
+	var anchor := menu_button.get_global_rect()
+	_record_check("ifc_export", "ifc_export_%s_menu" % preset, menu.visible and menu.item_count == 2 and under.position.y >= anchor.end.y - 1.0
+		and absf(under.position.x - anchor.position.x) <= 1.0 and menu_button.text == "IFC" + Ribbon.MENU_MARK, {"menu": [under.position, under.size], "button": [anchor.position, anchor.size],
+		"entries": [menu.get_item_text(0), menu.get_item_text(1)], "caption": menu_button.text})
+	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")
+	menu.hide()
+	menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
+	var dialog := _shell.ifc_export_dialog()
+	dialog.path_field().text = file
+	dialog.terrain_check().button_pressed = false
+	dialog.overwrite_decider = func(_path: String) -> bool: return true
+	await _frames(4)
+	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
+	_record_check("ifc_export", "ifc_export_%s_dialog" % preset, dialog.visible and window.encloses(rect) and dialog.validate_check().button_pressed \
+		and dialog.sleepers_choice().selected == 0, {"dialog": [rect.position, rect.size], "variant": dialog.variant_choice().text})
+	await _shot_png("ifc_export_%s_dialog" % preset, "ifc_export")
+	var outcome: Dictionary = await dialog.run_export()
+	await _frames(4)
+	rect = Rect2(Vector2(dialog.position), Vector2(dialog.size))
+	var validation: Variant = outcome.get("validation")
+	var findings := ((validation as Dictionary).get("findings", []) as Array).size() if validation is Dictionary else -1
+	_record_check("ifc_export", "ifc_export_%s_result" % preset, bool(outcome.get("ok", false)) and findings == 0 and dialog.visible \
+		and window.encloses(rect) and not dialog.result_text().is_empty(), {"message": String(outcome.get("message", "")), "findings": findings,
+		"products": int((outcome.get("result", {}) as Dictionary).get("products", 0)), "dialog": [rect.position, rect.size]})
+	await _shot_png("ifc_export_%s_result" % preset, "ifc_export")
+	dialog.hide()
+	await _frames(2)
+
+# --- end T-227 ---
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

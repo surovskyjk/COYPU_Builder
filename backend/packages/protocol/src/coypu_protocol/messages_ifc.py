@@ -65,7 +65,7 @@ class IfcSetParams(msgspec.Struct, frozen=True):
     ifc_class: str | None = (
         None  # an IFC 4.3 product class; null with null `predefined_type` clears the override
     )
-    predefined_type: str | None = None  # an item of the class's enumeration, or any text with USERDEFINED
+    predefined_type: str | None = None  # an item of the class's enumeration (USERDEFINED included), or null
 
 
 class IfcSetResult(msgspec.Struct, frozen=True):
@@ -191,7 +191,9 @@ IFC_METHODS: tuple[MethodSpec, ...] = (
             "once, unique GlobalIds, the property value types, the reserved prefixes). Returns the "
             "findings, each "
             "with its key and English sentence. Layer 3 reads every alignment with the alignment reader "
-            "(T-223 B): a refusal is a finding with the reader's key. Requires the backend's `ifc` extra."
+            "(T-223 B): a refusal is a finding with the reader's key. For a file an `ifc.export` of this "
+            "backend wrote, unchanged since, layer 3 also compares every alignment with the one exported, "
+            "to 1e-9 (T-227). Requires the backend's `ifc` extra."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,
@@ -205,8 +207,8 @@ IFC_METHODS: tuple[MethodSpec, ...] = (
             "Set or clear the IFC class and predefined type of entities, as one undoable history entry. "
             "Both null "
             "clears the override. The class must be a product class of IFC 4.3; the type one of its "
-            "enumeration, or "
-            "any text, which is then written as USERDEFINED. A refused value changes nothing."
+            "enumeration only (USERDEFINED included), or null. Any other text is refused "
+            "(`ifc.unknown_type`). A refused value changes nothing."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

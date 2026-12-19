@@ -4,13 +4,21 @@
 The export and the validation run on a worker thread under the request's job token (ADR 0013 §8). The export
 reads a snapshot taken on the event loop (`ifc_view.snapshot_of`) and writes nothing to the document. A
 refusal of io-ifc arrives as its keyed `MessageError`, and goes to the client with its key and arguments (ADR
-0019)."""
+0019).
+
+The export's own validation is `ifc.validate` on the file it wrote (T-227 contract 2, F197): the export keeps
+the kernel alignments it wrote, by GlobalId, with the file's size and modification time, and a validation of
+that same file gives them to layer 3 as the expected ones. A file changed since, or written by anything else,
+is validated without them."""
 
 from __future__ import annotations
 
 import shutil
 import tempfile
+import threading
 import uuid
+from collections import OrderedDict
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -25,6 +33,7 @@ from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.mapping import effective_class, object_class
 from coypu_io_ifc.validate import validate
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.messages import MessageError
 from coypu_protocol import messages_ifc as wire
 from coypu_protocol.spec import ErrorCode, MessageRef
@@ -42,6 +51,55 @@ EXPORT_DEADLINE_S: Final = 300.0
 """The most an export child may run (ADR 0024 §12 budgets the export at 60 s; the deadline is a backstop)."""
 REFUSAL_CODES = {"ifc.unavailable": ErrorCode.INTERNAL, "ifc.no_crs": ErrorCode.CRS_REQUIRED}
 """The keys whose refusal has its own error code; every other keyed refusal is BAD_PARAMS."""
+
+
+EXPORTED_KEPT: Final = 16
+"""How many exported files keep their expected alignments for a later validation (the oldest go first)."""
+DESIGN_KIND: Final = "alignment_design"
+_exported: OrderedDict[tuple[str, int, int], Mapping[str, Alignment]] = OrderedDict()
+_exported_lock = threading.Lock()
+
+
+def _file_key(path: Path) -> tuple[str, int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return str(path.resolve()), stat.st_size, stat.st_mtime_ns
+
+
+def exported_alignments(view: Any) -> dict[str, Alignment]:
+    """The kernel alignment of every design an export of `view` writes, by the GlobalId of its `IfcAlignment`
+    (`global_id` of the design's id, as `alignment_export` writes it)."""
+    found = {}
+    for entity in view.entities():
+        if entity.kind != DESIGN_KIND or entity.alignment is None:
+            continue
+        if effective_class(entity.kind, entity.role, entity.item_ifc, entity.override) is None:
+            continue  # an unmapped design writes no part, and so no alignment
+        found[global_id(entity.id)] = entity.alignment
+    return found
+
+
+def remember_export(path: Path, alignments: Mapping[str, Alignment]) -> None:
+    """Keeps the alignments an export wrote to `path`, as the file stands now."""
+    key = _file_key(path)
+    if key is None:
+        return
+    with _exported_lock:
+        _exported[key] = dict(alignments)
+        _exported.move_to_end(key)
+        while len(_exported) > EXPORTED_KEPT:
+            _exported.popitem(last=False)
+
+
+def expected_alignments(path: Path) -> Mapping[str, Alignment] | None:
+    """The alignments an export wrote to `path`, when the file is still the one it wrote; else None."""
+    key = _file_key(path)
+    if key is None:
+        return None
+    with _exported_lock:
+        return _exported.get(key)
 
 
 def _require_project(session: Session) -> Any:
@@ -95,6 +153,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
     ):  # the structures' layouts and the quantities stand on it (T-224 B)
         heights = await handlers._structure_heights(session, project)
     token = _token()
+    written: dict[str, Any] = {}
 
     def work() -> Any:
         # the junction solves run here, on the job's thread, not on the event loop (ADR 0013 §8); the model is
@@ -102,6 +161,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs time at start-up (ADR 0012)
 
         view = snapshot_of(project, req.variant, stack, heights)
+        written["alignments"] = exported_alignments(view)
         directory = Path(tempfile.mkdtemp(prefix="coypu-ifc-"))  # private to this export, removed below
         temporary = out_path.with_name(f"{out_path.stem}-{uuid.uuid4().hex}.ifc.tmp")
         try:
@@ -125,6 +185,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         summary = await handlers._offload(session, work)
     except MessageError as exc:
         raise _refusal(exc) from None
+    remember_export(Path(summary.path), written.get("alignments", {}))
     refs = tuple(MessageRef(key=w.key, args=dict(w.args), message=w.message) for w in summary.warnings)
     result = wire.IfcExportResult(
         path=summary.path,
@@ -142,9 +203,10 @@ async def handle_ifc_validate(session: Session, params: dict[str, Any] | None) -
     req = _convert(params, wire.IfcValidateParams)
     path = Path(req.path)
     token = _token()
+    expected = expected_alignments(path) if path.is_absolute() else None
 
     def work() -> Any:
-        return validate(path, token)
+        return validate(path, token, expected)
 
     try:
         report = await handlers._offload(session, work)

@@ -29,6 +29,9 @@ signal run_chosen(run_id: String)
 ## The group of the shell: a placement card finds the free area of the 3D view through it (T-199 item 19).
 const UI_SHELL_GROUP := &"ui_shell"
 const PANEL_LAYERS := &"layers"
+## The ids of the IFC menu's entries (T-227).
+const IFC_MENU_EXPORT := 0
+const IFC_MENU_IMPORT := 1
 const PANEL_INSPECTOR := &"inspector"
 const PANEL_TIMELINE := &"timeline"
 
@@ -218,6 +221,10 @@ var popover_window_height := 0.0
 
 var _export_dialog: EnvelopeExportDialog
 var _import_dialog: ImportDialog
+## The IFC group's two entries (T-227): the export dialog, and the import of IFC alignments with its change report.
+var _ifc_export_dialog: IfcExportDialog
+var _ifc_import: IfcAlignmentImport
+var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
@@ -311,6 +318,15 @@ func _ready() -> void:
 	add_child(_export_dialog)
 	_import_dialog = ImportDialog.new()
 	add_child(_import_dialog)
+	_ifc_export_dialog = IfcExportDialog.new()
+	_ifc_export_dialog.exported.connect(func(_result: Dictionary, summary: String) -> void: show_message(summary))
+	add_child(_ifc_export_dialog)
+	_ifc_import = IfcAlignmentImport.new()
+	add_child(_ifc_import)
+	_ifc_menu = PopupMenu.new()
+	_ifc_menu.name = "IfcMenu"
+	add_child(_ifc_menu)
+	_ifc_menu.id_pressed.connect(_on_ifc_menu_chosen)
 	_remove_dialog = RemoveSourceDialog.new()
 	_remove_dialog.removal_confirmed.connect(_on_removal_confirmed)
 	add_child(_remove_dialog)
@@ -318,6 +334,8 @@ func _ready() -> void:
 	_change_report.fly_to_requested.connect(_on_fly_to_requested)
 	_change_report.follow_requested.connect(_on_report_follow_requested)
 	add_child(_change_report)
+	_ifc_import.report_ready.connect(func(source_name: String, report: Dictionary) -> void:
+		_show_change_report(source_name, report, [], true))
 	_hidden_dialog = HiddenObjectsDialog.new()
 	_hidden_dialog.show_again_requested.connect(_on_show_again_requested)
 	add_child(_hidden_dialog)
@@ -414,7 +432,7 @@ func _build_focus_model() -> void:
 	_segments.move_child(_view_indicator, 0)
 
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
-			_variants_dialog, _compare_dialog, _stages_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -748,6 +766,14 @@ func import_dialog() -> ImportDialog:
 	return _import_dialog
 
 
+func ifc_export_dialog() -> IfcExportDialog:
+	return _ifc_export_dialog
+
+
+func ifc_alignment_import() -> IfcAlignmentImport:
+	return _ifc_import
+
+
 func settings_dialog() -> SettingsDialog:
 	return _settings_dialog
 
@@ -1017,6 +1043,39 @@ func open_import_dialog() -> void:
 	_import_dialog.open(Session.alignments())
 
 
+## The IFC menu under its ribbon button (T-227): Export IFC… and Import IFC alignments…, as the Recent menu opens under its own.
+func open_ifc_menu() -> void:
+	_ifc_menu.clear()
+	_ifc_menu.add_item(tr("Export IFC…"), IFC_MENU_EXPORT)
+	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_EXPORT),
+		tr("Write the IFC 4.3 file of a variant, then check it offline: its products, the kinds left unmapped and the findings."))
+	_ifc_menu.add_item(tr("Import IFC alignments…"), IFC_MENU_IMPORT)
+	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_IMPORT),
+		tr("Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."))
+	var rect := _ribbon.button(Ribbon.CMD_IFC_MENU).get_global_rect()
+	var at := Vector2i(int(rect.position.x), int(rect.end.y))
+	_ifc_menu.popup(Rect2i(at, Vector2i(_ifc_menu.get_contents_minimum_size())))
+
+
+## The IFC menu (T-227), for the tests and the capture driver.
+func ifc_menu() -> PopupMenu:
+	return _ifc_menu
+
+
+func _on_ifc_menu_chosen(id: int) -> void:
+	_on_command(Ribbon.CMD_IFC_EXPORT if id == IFC_MENU_EXPORT else Ribbon.CMD_IFC_IMPORT_ALIGNMENTS)
+
+
+## Export IFC… (T-227): the dialog with the project's variants, the preferred one chosen.
+func open_ifc_export() -> void:
+	_ifc_export_dialog.open(Session.variants())
+
+
+## Import IFC alignments… (T-227): the file picker, then the import; a re-import opens the change report.
+func open_ifc_alignment_import() -> void:
+	await _ifc_import.run()
+
+
 func open_settings() -> void:
 	var shown_opacity := UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
 	if _preset.panel_mode == UiPreset.PanelMode.FLOATING:
@@ -1041,6 +1100,9 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"import":
 			open_import_dialog()
 			window = _import_dialog
+		&"ifc_export":
+			open_ifc_export()
+			window = _ifc_export_dialog
 		&"settings":
 			open_settings()
 			window = _settings_dialog
@@ -1055,6 +1117,9 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 			window = _project_files.opening_window()
 		&"recent_menu":
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			return true
+		&"ifc_menu":
+			open_ifc_menu()
 			return true
 		&"view_mode_menu":
 			_ribbon.open_view_mode_menu()
@@ -1144,6 +1209,7 @@ func close_dialogs() -> void:
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
 	_project_files.close_recent_menu()
+	_ifc_menu.hide()
 	_ribbon.close_view_mode_menu()
 	close_data_sources()
 
@@ -1290,7 +1356,7 @@ static func source_heading(entry: Dictionary) -> String:
 ## Every chrome rectangle that is drawn: the docked chrome, then each open window's frame (title bar included).
 func chrome_rects() -> Array[Rect2]:
 	var rects := docked_chrome_rects()
-	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu()]
+	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog, _ifc_menu]
 	windows.append_array(_project_files.windows())
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
@@ -2226,7 +2292,7 @@ func _modal_open() -> bool:
 	if _project_files.is_busy():
 		return true
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu(),
-			_variants_dialog, _compare_dialog, _stages_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _ifc_menu]:
 		if window.visible:
 			return true
 	if _ribbon.view_mode_popup().visible:
@@ -2314,6 +2380,12 @@ func _on_command(id: StringName) -> void:
 			open_import_dialog()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
+		Ribbon.CMD_IFC_MENU:
+			open_ifc_menu()
+		Ribbon.CMD_IFC_EXPORT:
+			open_ifc_export()
+		Ribbon.CMD_IFC_IMPORT_ALIGNMENTS:
+			open_ifc_alignment_import()
 		Ribbon.CMD_RUNS_COMPUTE:
 			_run_compute.toggle()
 		Ribbon.CMD_SETTINGS:

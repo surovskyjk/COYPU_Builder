@@ -565,7 +565,7 @@ func _start_project(choice: Dictionary) -> void:
 		params["crs"] = String(choice["crs"])
 	if start == NewProjectDialog.START_TEMPLATE:
 		params["template"] = String(choice.get("template", ""))
-	var importing := start == NewProjectDialog.START_COYPU or start == NewProjectDialog.START_LANDXML
+	var importing := start in [NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML, NewProjectDialog.START_IFC]
 	var path := String(choice.get("path", ""))
 	if importing:
 		_show_opening(_stem(path))
@@ -578,15 +578,24 @@ func _start_project(choice: Dictionary) -> void:
 	match start:
 		NewProjectDialog.START_BLANK, NewProjectDialog.START_TEMPLATE:
 			Session.set_pending_start({"kind": "draw"})
-		NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML:
-			var method := "import.coypu" if start == NewProjectDialog.START_COYPU else "import.landxml"
-			var imported := await _call(method, {"path": path}, IMPORT_TIMEOUT_SEC)
+		NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML, NewProjectDialog.START_IFC:
+			var imported := await _call(import_method(start), {"path": path}, IMPORT_TIMEOUT_SEC)
 			_hide_opening()
 			if imported.type != "res":
 				Session.set_pending_message(_message(imported))
 			else:
 				await _derive_from(imported.result.get("alignments", []))
 	_reload()
+
+
+## The import a start with a file sends: `import.coypu`, `import.landxml`, or `import.ifc_alignments` (T-227).
+static func import_method(start: StringName) -> String:
+	match start:
+		NewProjectDialog.START_COYPU:
+			return "import.coypu"
+		NewProjectDialog.START_IFC:
+			return "import.ifc_alignments"
+	return "import.landxml"
 
 
 ## Derives a design from one of the imported `alignments` (the user picks when there are several) and asks the next scene to

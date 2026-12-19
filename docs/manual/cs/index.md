@@ -21,7 +21,7 @@ Aplikace má dvě části, které se spouštějí společně:
 > Uživatelské rozhraní je pouze anglické, proto i snímky obrazovky ukazují anglické popisky. V textu jsou
 > popisky uvedeny tučně v původním znění, při prvním výskytu s českým překladem v závorce.
 
-V tomto sestavení zatím není k dispozici úprava geometrie koleje ani export do IFC.
+V tomto sestavení zatím není k dispozici úprava geometrie koleje.
 
 ## Místo v rodině COYPU
 
@@ -76,6 +76,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     přichytávání, zadaná délka a úhel, kopírování výsledků
 24. [Výkaz výměr a náklady](24-quantities-and-cost.md) — výpočet výměr, panel výměr s jeho seskupením a filtry,
     ceníky a rozpočet, výběr objektů řádku v pohledu
+26. [IFC](26-ifc.md) — export IFC 4.3 a jeho volby, ověření a `ifc validate`, třída IFC objektu a její přepsání,
+    import os IFC a jejich nový import, modely IFC jako kontext
 27. [Připomínky k revizi](27-review-topics.md) — přidání připomínky z pohledu, panel připomínek, komentáře,
     přechod do pohledu, import a export souborů BCF i s otevřenými zjištěními kontrol
 28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, režim Output, snímky,

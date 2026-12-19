@@ -243,9 +243,13 @@ static func item_label(item: Dictionary, overridden: bool) -> String:
 	return text
 
 
-## The tooltip of one item: its full key, then the sentence for an object whose position is not known.
+## The tooltip of one item: its full key, then its `detail` when it has one (a re-imported IFC segment, T-227), else the sentence
+## for an object whose position is not known.
 static func item_tooltip_text(item: Dictionary) -> String:
 	var key := String(item.get("key", ""))
+	var detail: Variant = item.get("detail")
+	if detail is String and not String(detail).is_empty():
+		return "%s\n%s" % [key, String(detail)]
 	if anchor_of(item) == null:
 		return "%s\n%s" % [key, TranslationServer.translate("Its position is not known: it was found removed when the project was opened.")]
 	return key

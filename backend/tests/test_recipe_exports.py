@@ -40,7 +40,9 @@ def _recipe(folder: Path, exports: str = "") -> Path:
 @pytest.fixture
 def faulty_validation(monkeypatch):
     """`ifc.validate` finds one fault in any file."""
-    monkeypatch.setattr(ifc_views, "validate", lambda path, token: ValidationReport(findings=(FAULT,)))
+    monkeypatch.setattr(
+        ifc_views, "validate", lambda path, token, expected=None: ValidationReport(findings=(FAULT,))
+    )
 
 
 def test_every_method_that_writes_a_file_is_excluded_from_the_steps():
@@ -106,7 +108,9 @@ def test_the_cli_export_of_an_ifc_with_a_fault_exits_three_and_without_validatio
     project = tmp_path / "built.coypub"
     run_recipe(_recipe(tmp_path / "r"), project)
     assert main(["export", str(project), "--ifc", str(tmp_path / "ok.ifc")]) == 0
-    monkeypatch.setattr(ifc_views, "validate", lambda path, token: ValidationReport(findings=(FAULT,)))
+    monkeypatch.setattr(
+        ifc_views, "validate", lambda path, token, expected=None: ValidationReport(findings=(FAULT,))
+    )
     assert main(["export", str(project), "--ifc", str(tmp_path / "bad.ifc")]) == 3
     with pytest.raises(ExportValidationError):
         EXPORTS["ifc"].run(_Calls(), EXPORTS["ifc"].options(path=str(tmp_path / "x.ifc")))

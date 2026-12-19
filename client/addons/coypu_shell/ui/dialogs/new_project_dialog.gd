@@ -1,11 +1,13 @@
 class_name NewProjectDialog
 extends ConfirmationDialog
-## The New project dialog (T-176): four ways to start a design.
+## The New project dialog (T-176): five ways to start a design.
 ##
 ## - Blank: the user chooses the CRS; the new project opens with the Draw design tool.
 ## - Template: a project template (`template.list`) gives the CRS and the defaults of the curves; the Draw design tool opens.
 ## - From a COYPU run: the `.coypu` is imported and a design derived from its alignment.
 ## - From LandXML: the file is imported in the CRS the user chooses, and a design derived from the alignment the user picks.
+## - From IFC 4.3 alignments (T-227): the file's alignments are imported with `import.ifc_alignments` into a project of the CRS
+##   the user chooses, and a design derived from the alignment the user picks.
 ##
 ## A template that does not load is listed, disabled, with its error. [method ask] is a coroutine that resolves to the
 ## choice ([method choice_of]), or to an empty Dictionary when the user cancels. [ProjectFiles] carries the choice out.
@@ -16,7 +18,8 @@ const START_BLANK := &"blank"
 const START_TEMPLATE := &"template"
 const START_COYPU := &"coypu"
 const START_LANDXML := &"landxml"
-const STARTS: Array[StringName] = [START_BLANK, START_TEMPLATE, START_COYPU, START_LANDXML]
+const START_IFC := &"ifc"
+const STARTS: Array[StringName] = [START_BLANK, START_TEMPLATE, START_COYPU, START_LANDXML, START_IFC]
 const DEFAULT_CRS := "EPSG:5514"
 const WIDTH_PX := 640
 
@@ -80,6 +83,12 @@ static func choice_of(form: Dictionary) -> Dictionary:
 			if crs.is_empty():
 				return {"error": TranslationServer.translate("Choose the coordinate reference system of the project.")}
 			return {"start": START_LANDXML, "path": path, "crs": crs}
+		START_IFC:
+			if path.is_empty():
+				return {"error": TranslationServer.translate("Choose the IFC 4.3 file to start from.")}
+			if crs.is_empty():
+				return {"error": TranslationServer.translate("Choose the coordinate reference system of the project.")}
+			return {"start": START_IFC, "path": path, "crs": crs}
 	return {"error": TranslationServer.translate("Choose how to start.")}
 
 
@@ -145,15 +154,19 @@ func select_start(start: StringName) -> void:
 	_start = start
 	for key: StringName in _start_buttons:
 		(_start_buttons[key] as CheckBox).set_pressed_no_signal(key == start)
-	_crs_row.visible = start == START_BLANK or start == START_LANDXML
+	_crs_row.visible = start == START_BLANK or start == START_LANDXML or start == START_IFC
 	_template_row.visible = start == START_TEMPLATE
 	_template_note.visible = start == START_TEMPLATE and not _template_note.text.is_empty()
-	_path_row.visible = start == START_COYPU or start == START_LANDXML
-	_path_label.text = tr("COYPU run") if start == START_COYPU else tr("LandXML file")
+	_path_row.visible = start == START_COYPU or start == START_LANDXML or start == START_IFC
 	_picker.clear_filters()
 	if start == START_COYPU:
+		_path_label.text = tr("COYPU run")
 		_picker.add_filter("*.coypu", tr("COYPU run"))
+	elif start == START_IFC:
+		_path_label.text = tr("IFC file")
+		_picker.add_filter("*.ifc", tr("IFC file"))
 	else:
+		_path_label.text = tr("LandXML file")
 		_picker.add_filter("*.xml", tr("LandXML file"))
 	_show_error("")
 	_fit()
@@ -258,6 +271,7 @@ func _build() -> void:
 		START_TEMPLATE: tr("From a template: its CRS and curve defaults, then draw the design"),
 		START_COYPU: tr("From a COYPU run: import it and derive a design from its alignment"),
 		START_LANDXML: tr("From LandXML: import it and derive a design from an alignment"),
+		START_IFC: tr("From IFC 4.3 alignments: import them and derive a design from an alignment"),
 	}
 	for start_id: StringName in STARTS:
 		var option := CheckBox.new()
