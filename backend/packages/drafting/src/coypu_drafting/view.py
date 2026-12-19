@@ -31,6 +31,7 @@ from coypu_drafting.model import (
     Path,
     Sheet,
     Symbol,
+    Target,
     Text,
     UnplacedLabel,
     Viewport,
@@ -76,13 +77,42 @@ class SheetInfo:
 
 
 @dataclass(frozen=True)
+class DetailInfo:
+    """A detail viewport of a set (T-218 B, contract B8), as its parent's callout reads it: its parent
+    viewport (`parent_sheet_id`, `parent_viewport_id`), its own sheet (id and number) and viewport, its label,
+    its base (`plan` or `cross_section`), its target (a `WorldBox` for a plan detail, a `Stations` with one
+    station for a section detail) and its scale."""
+
+    parent_sheet_id: str
+    parent_viewport_id: str
+    sheet_id: str
+    sheet_number: int
+    viewport_id: str
+    label: str
+    base: str
+    target: Target
+    scale_n: int
+
+
+@dataclass(frozen=True)
 class SetLayout:
-    """A sheet set as the composer reads it: its id, its name, its user fields and its sheets in order."""
+    """A sheet set as the composer reads it: its id, its name, its user fields and its sheets in order.
+    `details` lists the set's detail viewports by parent (T-218 B), so a parent's composition key changes with
+    them."""
 
     sheet_set_id: str
     name: str
     fields: Mapping[str, str]
     sheets: tuple[SheetInfo, ...]
+    details: tuple[DetailInfo, ...] = ()
+
+    def details_of(self, sheet_id: str, viewport_id: str) -> tuple[DetailInfo, ...]:
+        """The details whose parent is the viewport `viewport_id` of the sheet `sheet_id`, in set order."""
+        return tuple(
+            detail
+            for detail in self.details
+            if detail.parent_sheet_id == sheet_id and detail.parent_viewport_id == viewport_id
+        )
 
 
 @dataclass(frozen=True, eq=False)
@@ -221,6 +251,77 @@ class ProfileStructure:
     line: np.ndarray
 
 
+# --- the network and platform members (T-218 B) ---
+
+
+@dataclass(frozen=True, eq=False)
+class NetworkTrack:
+    """A track of the derived network (T-218 B): its design id, lineage and name, its kernel alignment and its
+    chainage breaks (a junction's chainage is read on its main track)."""
+
+    id: str
+    lineage: str
+    name: str
+    alignment: Alignment
+    breaks: tuple[ChainageBreak, ...] = ()
+
+
+@dataclass(frozen=True)
+class NetworkNode:
+    """A node of the derived network: its id, its kind (`turnout`, `crossing`, `slip`, `intersection`,
+    `buffer_stop`, `connection`, or empty), its plan position (E, N) and the junction it belongs to."""
+
+    id: str
+    kind: str
+    position: tuple[float, float]
+    junction: str | None = None
+
+
+@dataclass(frozen=True)
+class NetworkLink:
+    """A link of the derived network: its id, its track (a design id), its end nodes and its station range."""
+
+    id: str
+    track: str
+    start_node: str
+    end_node: str
+    s_start: float
+    s_end: float
+
+
+@dataclass(frozen=True)
+class NetworkJunction:
+    """A junction of the network: its id, its main track and its station there (the junction's station)."""
+
+    id: str
+    track: str
+    station: float
+
+
+@dataclass(frozen=True, eq=False)
+class SchematicNetwork:
+    """The derived network of one mode (ADR 0020 §4), as values: its tracks, nodes, links and junctions."""
+
+    mode: str
+    tracks: tuple[NetworkTrack, ...]
+    nodes: tuple[NetworkNode, ...]
+    links: tuple[NetworkLink, ...]
+    junctions: tuple[NetworkJunction, ...] = ()
+
+
+@dataclass(frozen=True)
+class SchematicPlatform:
+    """A platform (T-197): its id, its name, the track it stands beside, its station range there and its side
+    of that track (`left` or `right`, seen towards increasing station)."""
+
+    id: str
+    name: str
+    track: str
+    s_from: float
+    s_to: float
+    side: str
+
+
 class DrawingView(Protocol):
     """What a composition reads from the document. Each view task adds the members it reads."""
 
@@ -268,6 +369,15 @@ class DrawingView(Protocol):
         ...
 
     def profile_structures(self, alignment_id: str) -> tuple[ProfileStructure, ...]: ...
+
+    # T-218 B: the network and platform members.
+    def schematic_network(self, mode: str) -> SchematicNetwork | None:
+        """The derived network of the sheet's variant in `mode`; None when it cannot be read."""
+        ...
+
+    def schematic_platforms(self) -> tuple[SchematicPlatform, ...]:
+        """The platforms of the sheet's variant."""
+        ...
 
 
 @dataclass(frozen=True, eq=False)

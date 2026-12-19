@@ -310,7 +310,8 @@ async def test_a_plan_sheet_on_kralupy_has_content_in_every_layer_group_of_contr
         "track.rail": any(layer == "track.rail" for layer in layers),
         "corridor": any(layer.startswith("corridor.") for layer in layers),
         "junction.rail": any(layer.startswith("junction.rail.") for layer in layers),
-        "junction.bearer": any(layer == "junction.bearer" for layer in layers),
+        # the bearers' layer has `max_n` 500 (T-218 B): this sheet's view holds them, and a detail draws them
+        "junction.bearer": any(junction.components.bearers for junction in prepared.view.plan_junctions()),
         "object": any(layer == "object" for layer in layers),
         "object symbol": any(isinstance(s, Symbol) and s.name == "tick" for s in composed.paper_items),
         "structure.deck": any(layer == "structure.deck" for layer in layers),

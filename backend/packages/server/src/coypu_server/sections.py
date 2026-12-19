@@ -176,20 +176,34 @@ def section_by_ref(project: ProjectState, sha256: str) -> Section:
     raise ProtocolError(ErrorCode.NOT_FOUND, f"no section has the SHA-256 '{sha256}': list them first")
 
 
-def alignment_by_id(project: ProjectState, alignment_id: str) -> Alignment | None:
-    """An imported alignment, or the evaluation of a design of the active variant; None for any other id."""
+def entry_in(project: ProjectState, design_id: str, variant_id: str | None = None) -> DesignEntry | None:
+    """The alignment design with this id when it belongs to `variant_id` (the active variant by default), else
+    None (T-218 B contract 10: a corridor reads its own variant's designs)."""
+    if variant_id is None:
+        return active_entry(project, design_id)
+    entry = project.design_entry(design_id)
+    return entry if entry is not None and entry.variant_id == variant_id else None
+
+
+def alignment_by_id(
+    project: ProjectState, alignment_id: str, variant_id: str | None = None
+) -> Alignment | None:
+    """An imported alignment, or the evaluation of a design of `variant_id` (the active variant by default);
+    None for any other id."""
     entry = project.alignments.get(alignment_id)
     if entry is not None:
         return entry.alignment
-    design = active_entry(project, alignment_id)
+    design = entry_in(project, alignment_id, variant_id)
     if design is None:
         return None
     return evaluation_of(project.evaluations, alignment_id, design.design).alignment
 
 
-def _targets(project: ProjectState, regions: Iterable[SectionRegion]) -> dict[str, Alignment]:
+def _targets(
+    project: ProjectState, regions: Iterable[SectionRegion], variant_id: str | None = None
+) -> dict[str, Alignment]:
     ids = sorted({alignment_id for region in regions for _role, alignment_id in region.bindings})
-    found = {alignment_id: alignment_by_id(project, alignment_id) for alignment_id in ids}
+    found = {alignment_id: alignment_by_id(project, alignment_id, variant_id) for alignment_id in ids}
     return {alignment_id: alignment for alignment_id, alignment in found.items() if alignment is not None}
 
 
@@ -201,8 +215,10 @@ def corridor_design(
     project: ProjectState, entry: DesignEntry, heights: Heights | None = None
 ) -> CorridorDesign:
     """The design's corridor as the domain sweeps it: its alignment, its regions with their sections from the
-    project's `definition` rows, the alignments the regions bind, and the ground. Refused with the sentence
-    when the design has no regions or a region cannot be swept."""
+    project's `definition` rows, the alignments the regions bind, and the ground. The bound alignments and the
+    structures' clearances are those of the design's own variant, so a sheet of another variant reads its own
+    (T-218 B contract 10). Refused with the sentence when the design has no regions or a region cannot be
+    swept."""
     if not entry.section_regions:
         raise ProtocolError(
             ErrorCode.BAD_PARAMS, f"design '{entry.row.id}' has no sections: assign them with section.assign"
@@ -221,11 +237,11 @@ def corridor_design(
     design = CorridorDesign(
         design_alignment(project, entry),
         regions,
-        targets=_targets(project, regions),
+        targets=_targets(project, regions, entry.variant_id),
         heights=heights,
         chainage_breaks=entry.design.chainage_breaks,
         pivot=entry.design.pivot,
-        structures=clearances_of(project, entry.row.id),
+        structures=clearances_of(project, entry.row.id, entry.variant_id),
     )
     try:
         check_regions(design)
@@ -536,10 +552,10 @@ class CorridorBuild:
 def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) -> tuple:
     """What a corridor depends on: the design's content key, its regions, each bound alignment (a design by
     its content key, an imported alignment by its object, which an import replaces), the terrain, and the
-    structures on the design (T-195)."""
+    structures on the design (T-195), all in the design's own variant (T-218 B contract 10)."""
     bound: list[tuple[str, object]] = []
     for alignment_id in sorted({a for record in entry.section_regions for _role, a in record.bindings}):
-        design = active_entry(project, alignment_id)
+        design = entry_in(project, alignment_id, entry.variant_id)
         imported = project.alignments.get(alignment_id)
         if design is not None:
             bound.append((alignment_id, design.key))
@@ -547,7 +563,7 @@ def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) 
             bound.append((alignment_id, id(imported.alignment)))
         else:
             bound.append((alignment_id, None))
-    structures = structure_inputs(project, entry.row.id)
+    structures = structure_inputs(project, entry.row.id, entry.variant_id)
     return (entry.key, entry.section_regions, tuple(bound), terrain_revision, structures)
 
 
@@ -652,10 +668,11 @@ def profile_areas(corridor: Corridor) -> tuple[np.ndarray, np.ndarray, np.ndarra
     return corridor.stations, cut, fill, missing
 
 
-def current(project: ProjectState, design_id: str) -> CorridorBuild | None:
+def current(project: ProjectState, design_id: str, variant_id: str | None = None) -> CorridorBuild | None:
     """The built corridor of a design with sections when it is current, for the ground profile's corridor
-    basis (contract 7); None otherwise."""
-    entry = active_entry(project, design_id)
+    basis (contract 7); None otherwise. The design must be of `variant_id` (the active variant by default): a
+    drawing sheet passes its own (T-218 B contract 10)."""
+    entry = entry_in(project, design_id, variant_id)
     if entry is None or not entry.section_regions:
         return None
     build = project.corridors.get(design_id)

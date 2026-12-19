@@ -68,6 +68,8 @@ EPSILON: Final = 1e-9
 _NAME: Final = "^[a-z][a-z0-9_]*$"
 _FIELD: Final = "^[a-z][a-z0-9_.]*$"
 _LABEL_KEY: Final = "^[a-z][a-z0-9_.]*$"
+_SYMBOL_NAME: Final = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+"""A symbol's name: dotted words, such as `schematic.turnout` (T-218 B)."""
 _COLOUR: Final = "^#[0-9a-fA-F]{6}$"
 _MM: Final = {"type": "number", "minimum": 0}
 _POSITIVE: Final = {"type": "number", "exclusiveMinimum": 0}
@@ -311,7 +313,7 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
         },
         "symbols": {
             "type": "object",
-            "propertyNames": {"pattern": _NAME},
+            "propertyNames": {"pattern": _SYMBOL_NAME},
             "additionalProperties": {
                 "type": "object",
                 "required": ["paths"],

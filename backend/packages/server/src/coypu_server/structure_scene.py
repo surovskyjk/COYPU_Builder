@@ -177,10 +177,13 @@ def is_shown(record: StructureRecord) -> bool:
     return STATION_OUTSIDE not in record.flags and ALIGNMENT_MISSING not in record.flags
 
 
-def clearances_of(project: ProjectState, design_id: str) -> tuple[Clearance, ...]:
-    """What the structures on a design do to its corridor sweep (contract 3), in station order."""
+def clearances_of(
+    project: ProjectState, design_id: str, variant_id: str | None = None
+) -> tuple[Clearance, ...]:
+    """What the structures on a design do to its corridor sweep (contract 3), in station order: those of
+    `variant_id` (the active variant by default; a design's own variant, T-218 B contract 10)."""
     found: list[Clearance] = []
-    for _row, record in structures_of(project, design_id):
+    for _row, record in structures_of(project, design_id, variant_id):
         if not is_shown(record):
             continue
         both = placed(project, record)
@@ -191,10 +194,11 @@ def clearances_of(project: ProjectState, design_id: str) -> tuple[Clearance, ...
     return tuple(sorted(found, key=lambda c: (c.station_from, c.station_to, c.effect, c.side)))
 
 
-def inputs_of(project: ProjectState, design_id: str) -> tuple:
+def inputs_of(project: ProjectState, design_id: str, variant_id: str | None = None) -> tuple:
     """What the structures on a design add to its corridor's inputs: each one's row, so a placement, a change
-    or a deletion makes a built corridor stale, and an undo makes it current again."""
-    return tuple((row.id, row.data) for row, _record in structures_of(project, design_id))
+    or a deletion makes a built corridor stale, and an undo makes it current again. The structures are those
+    of `variant_id` (the active variant by default)."""
+    return tuple((row.id, row.data) for row, _record in structures_of(project, design_id, variant_id))
 
 
 # --- layouts ----------------------------------------------------------------------------------------------

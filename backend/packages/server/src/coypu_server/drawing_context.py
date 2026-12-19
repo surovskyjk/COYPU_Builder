@@ -42,6 +42,11 @@ from coypu_drafting.definitions import (
     load_sheet_template,
 )
 from coypu_drafting.view import (
+    DetailInfo,
+    NetworkJunction,
+    NetworkLink,
+    NetworkNode,
+    NetworkTrack,
     PlanCorridor,
     PlanJunction,
     PlanObject,
@@ -49,12 +54,15 @@ from coypu_drafting.view import (
     PlanTerrain,
     PlanTrack,
     ProfileStructure,
+    SchematicNetwork,
+    SchematicPlatform,
     SectionStructure,
     SectionTrack,
     SetLayout,
     SheetInfo,
     ViewportInfo,
 )
+from coypu_drafting.views.detail import detail_info, detail_options
 from coypu_drafting.views.plan_layers import convex_hull
 from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
 from coypu_io_gis.imagery.basemap import basemap_png
@@ -342,13 +350,18 @@ def sheets_of_set(project: ProjectState, set_row: DesignRow) -> list[tuple[Desig
 
 
 def set_layout(project: ProjectState, set_row: DesignRow, record: SheetSetRecord) -> SetLayout:
-    """The set as a composition reads it (`DrawingView.set_layout`): its name, its fields and its sheets."""
+    """The set as a composition reads it (`DrawingView.set_layout`): its name, its fields, its sheets, and its
+    detail viewports by parent (T-218 B)."""
     sheets = []
+    details: list[DetailInfo] = []
     for index, (row, sheet) in enumerate(sheets_of_set(project, set_row), start=1):
         viewports = []
         for viewport in sheet.viewports:
             alignment_id, span = _info_target(viewport.target)
             viewports.append(ViewportInfo(viewport.id, viewport.kind, alignment_id, span))
+            info = detail_info(row.id, sheet.number, viewport_model(viewport))
+            if info is not None:
+                details.append(info)
         sheets.append(
             SheetInfo(
                 id=row.id,
@@ -363,7 +376,18 @@ def set_layout(project: ProjectState, set_row: DesignRow, record: SheetSetRecord
         name=record.name,
         fields=dict(record.fields),
         sheets=tuple(sheets),
+        details=tuple(details),
     )
+
+
+def _target_plain(target: model.Target) -> list[Any]:
+    if isinstance(target, model.WorldBox):
+        return ["box", target.e0, target.n0, target.e1, target.n1]
+    if isinstance(target, model.Stations):
+        return ["stations", target.alignment_id, list(target.stations)]
+    if isinstance(target, model.AlignmentRange):
+        return ["range", target.alignment_id, target.s_from, target.s_to]
+    return ["none"]
 
 
 def layout_digest(layout: SetLayout) -> str:
@@ -380,6 +404,20 @@ def layout_digest(layout: SetLayout) -> str:
                 "viewports": [[v.id, v.kind, v.alignment_id, v.range] for v in info.viewports],
             }
             for info in layout.sheets
+        ],
+        "details": [
+            [
+                item.parent_sheet_id,
+                item.parent_viewport_id,
+                item.sheet_id,
+                item.sheet_number,
+                item.viewport_id,
+                item.label,
+                item.base,
+                _target_plain(item.target),
+                item.scale_n,
+            ]
+            for item in layout.details
         ],
     }
     return digest_of(canonical(plain))
@@ -490,6 +528,8 @@ class SnapshotView:
         sections: Mapping[str, SectionTrack] | None = None,
         ground: Heights | None = None,
         profiles: Mapping[str, tuple[ProfileStructure, ...]] | None = None,
+        networks: Mapping[str, SchematicNetwork | None] | None = None,
+        platforms: tuple[SchematicPlatform, ...] = (),
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -507,6 +547,8 @@ class SnapshotView:
         self._sections = dict(sections or {})
         self._ground = ground
         self._profiles = dict(profiles or {})
+        self._networks = dict(networks or {})
+        self._platforms = platforms
         self._by_id = {track.id: track for track in tracks}
 
     def project_fields(self) -> Mapping[str, str]:
@@ -576,6 +618,13 @@ class SnapshotView:
 
     def profile_structures(self, alignment_id: str) -> tuple[ProfileStructure, ...]:
         return self._profiles.get(alignment_id, ())
+
+    # T-218 B: the network and platform members.
+    def schematic_network(self, mode: str) -> SchematicNetwork | None:
+        return self._networks.get(mode)
+
+    def schematic_platforms(self) -> tuple[SchematicPlatform, ...]:
+        return self._platforms
 
 
 PLAN_CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
@@ -855,6 +904,10 @@ def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str
 
 TARGET_MISSING: Final = "drawing.target_missing"
 SECTION_VIEW: Final = "cross_section"
+DETAIL_VIEW: Final = "detail"
+SCHEMATIC_VIEW: Final = "schematic"
+DEFAULT_SCHEMATIC_MODE: Final = "heavy_rail"
+PLATFORM_SLOT: Final = "platform@"
 
 
 @dataclass(frozen=True, eq=False)
@@ -875,11 +928,18 @@ GROUND_KINDS: Final = ("plan", "profile")
 """The viewport kinds whose content reads the terrain: a plan (and its context) and a profile (T-217)."""
 
 
+def _base_of(viewport: sheet_rows.ViewportRecord) -> str:
+    """The kind whose composer draws a viewport: its own, or a detail's base (T-218 B)."""
+    if viewport.kind != DETAIL_VIEW:
+        return viewport.kind
+    return detail_options(viewport_model(viewport)).base
+
+
 def plan_on_sheet(project: ProjectState, sheet_id: str) -> bool:
-    """Whether a sheet has a viewport whose content reads the terrain, a plan or a profile (the handler awaits
-    the terrain and the context before `prepare` then)."""
+    """Whether a sheet has a viewport whose content reads the terrain, a plan (a plan detail included) or a
+    profile (the handler awaits the terrain and the context before `prepare` then)."""
     found = sheet_of_row(project, sheet_id)
-    return found is not None and any(viewport.kind in GROUND_KINDS for viewport in found[1].viewports)
+    return found is not None and any(_base_of(viewport) in GROUND_KINDS for viewport in found[1].viewports)
 
 
 def _profile_designs(record: SheetRecord) -> frozenset[str]:
@@ -894,10 +954,10 @@ def _profile_designs(record: SheetRecord) -> frozenset[str]:
 
 
 def sections_on_sheet(project: ProjectState, sheet_id: str) -> bool:
-    """Whether a sheet has a cross-section viewport, whose sections read the terrain (the handler awaits it
-    before `prepare` then)."""
+    """Whether a sheet has a cross-section viewport (a section detail included), whose sections read the
+    terrain (the handler awaits it before `prepare` then)."""
     found = sheet_of_row(project, sheet_id)
-    return found is not None and any(viewport.kind == SECTION_VIEW for viewport in found[1].viewports)
+    return found is not None and any(_base_of(viewport) == SECTION_VIEW for viewport in found[1].viewports)
 
 
 def _section_structures(
@@ -945,7 +1005,7 @@ def section_tracks_of(
         {
             viewport.target.alignment_id
             for viewport in record.viewports
-            if viewport.kind == SECTION_VIEW
+            if _base_of(viewport) == SECTION_VIEW
             and isinstance(viewport.target, (sheet_rows.RangeTarget, sheet_rows.StationsTarget))
         }
     )
@@ -958,7 +1018,7 @@ def section_tracks_of(
             design = corridor_sections.corridor_design(project, entry, heights)
         except (ProtocolError, Infeasible):
             continue
-        build = corridor_sections.current(project, design_id)
+        build = corridor_sections.current(project, design_id, variant_id)
         found[design_id] = SectionTrack(
             id=design_id,
             lineage=entry.lineage,
@@ -969,6 +1029,110 @@ def section_tracks_of(
             cached=() if build is None else tuple(build.corridor.sections),
         )
     return found
+
+
+# --- the network and platform members (T-218 B) ---
+
+
+def _schematic_modes(record: SheetRecord) -> tuple[str, ...]:
+    modes = {
+        str(viewport.options.get("mode") or DEFAULT_SCHEMATIC_MODE)
+        for viewport in record.viewports
+        if viewport.kind == SCHEMATIC_VIEW
+    }
+    return tuple(sorted(modes))
+
+
+def _network_values(project: ProjectState, mode: str) -> SchematicNetwork | None:
+    """The derived network of the active variant in `mode` (`network.get`'s, from its cache) as values; None
+    for a mode the network refuses."""
+    from coypu_server import junction_core
+    from coypu_server.junction_views import network_of
+
+    try:
+        derived = network_of(project, mode)
+    except ProtocolError:
+        return None
+    tracks = []
+    for design_id in sorted(derived.alignments):
+        entry = project.design_entry(design_id)
+        tracks.append(
+            NetworkTrack(
+                id=design_id,
+                lineage=design_id if entry is None else entry.lineage,
+                name="" if entry is None else entry.design.name,
+                alignment=derived.alignments[design_id],
+                breaks=() if entry is None else tuple(entry.design.chainage_breaks),
+            )
+        )
+    nodes = []
+    named: set[str] = set()
+    for node in derived.network.nodes:
+        junction = None if node.junction is None else node.junction.properties.get("junction")
+        if junction is not None:
+            named.add(str(junction))
+        nodes.append(
+            NetworkNode(
+                id=node.id,
+                kind="" if node.junction is None else str(node.junction.kind),
+                position=(float(node.position[0]), float(node.position[1])),
+                junction=None if junction is None else str(junction),
+            )
+        )
+    links = tuple(
+        NetworkLink(link.id, link.alignment_id, link.start_node, link.end_node, link.s_start, link.s_end)
+        for link in derived.network.links
+    )
+    junctions = tuple(
+        NetworkJunction(junction_id, record.placement.main, float(record.placement.station))
+        for junction_id, (_row, record) in sorted(junction_core.rows(project).items())
+        if junction_id in named
+    )
+    return SchematicNetwork(mode, tuple(tracks), tuple(nodes), links, junctions)
+
+
+def schematic_networks_of(
+    project: ProjectState, variant_id: str, record: SheetRecord
+) -> dict[str, SchematicNetwork | None]:
+    """The networks the sheet's schematic viewports name, by mode. The network is derived on the active
+    variant's designs and junctions only, so a sheet of another variant gets none (the schematic reports
+    `drawing.schematic_unavailable`)."""
+    modes = _schematic_modes(record)
+    if variant_id != project.active_variant_id():
+        return {mode: None for mode in modes}
+    return {mode: _network_values(project, mode) for mode in modes}
+
+
+def schematic_platforms_of(project: ProjectState, variant_id: str) -> tuple[SchematicPlatform, ...]:
+    """The platforms of a variant (T-197): the objects of a platform rule's `platform@` slots, anchored on a
+    track, with the station range their section covers and their side (the side of their anchor's offset). A
+    platform is named by its object, else by its generator."""
+    from coypu_design.systems import platform as platforms
+    from coypu_model.anchor import LrsAnchor
+    from coypu_server.placement_scene import generators_of
+
+    generators = {row.id: record.name for row, record in generators_of(project, variant_id)}
+    found = []
+    for row, record in objects_of(project, variant_id):
+        placement = record.placement
+        if record.slot is None or not record.slot.startswith(PLATFORM_SLOT):
+            continue
+        length = record.parameter_map().get("length")
+        if not isinstance(placement, LrsAnchor) or length is None:
+            continue
+        s_from, s_to = platforms.extent(placement, float(length))
+        name = record.name or generators.get(record.generator or "", "")
+        found.append(
+            SchematicPlatform(
+                id=row.id,
+                name=name,
+                track=placement.alignment_id,
+                s_from=float(s_from),
+                s_to=float(s_to),
+                side="left" if placement.y > 0.0 else "right",
+            )
+        )
+    return tuple(found)
 
 
 def _sheet_and_layout(project: ProjectState, sheet_id: str) -> tuple[DesignRow, SheetRecord, SetLayout]:
@@ -1029,6 +1193,10 @@ def prepare(
         sections=section_tracks_of(project, row.variant_id, record, ground),
         ground=ground,
         profiles=profile_structures_of(project, _profile_designs(record), ground),
+        networks=schematic_networks_of(project, row.variant_id, record),
+        platforms=schematic_platforms_of(project, row.variant_id)
+        if any(viewport.kind == SCHEMATIC_VIEW for viewport in record.viewports)
+        else (),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

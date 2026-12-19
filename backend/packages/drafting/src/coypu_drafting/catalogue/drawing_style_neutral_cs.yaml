@@ -24,6 +24,9 @@ pens:
   profile_tangent: {width_mm: 0.18, colour: "#000000", linetype: dashed}
   profile_grid: {width_mm: 0.13, colour: "#b0b0b0"}
   profile_cut_fill: {width_mm: 0.13, colour: "#808080"}
+  # T-218 B: the callouts of details and the schematic
+  callout: {width_mm: 0.35, colour: "#000000", linetype: dashed}
+  schematic_track: {width_mm: 0.50, colour: "#000000", cap: round, join: round}
 linetypes:
   dashed: [4.0, -1.5]
   dotted: [0.5, -1.0]
@@ -53,7 +56,7 @@ layers:
   - {name: junction.rail.wing, pen: rail, protect: true, plot: true}
   - {name: junction.rail.check, pen: rail, protect: true, plot: true}
   - {name: junction.rail.through, pen: rail, protect: true, plot: true}
-  - {name: junction.bearer, pen: bearer, protect: false, plot: true}
+  - {name: junction.bearer, pen: bearer, protect: false, plot: true, max_n: 500}
   - {name: object, pen: object, protect: false, plot: true}
   - {name: structure.deck, pen: normal, protect: true, plot: true}
   - {name: structure.tunnel, pen: normal, protect: true, plot: true}
@@ -90,6 +93,11 @@ layers:
   - {name: profile.structure, pen: normal, protect: false, plot: true}
   - {name: profile.design, pen: profile_design, protect: true, plot: true}
   - {name: profile.band, pen: thin, protect: false, plot: true}
+  # T-218 B: the callouts of details and the schematic
+  - {name: annotation.callout, pen: callout, protect: false, plot: true}
+  - {name: schematic.track, pen: schematic_track, protect: false, plot: true}
+  - {name: schematic.platform, pen: normal, protect: false, plot: true}
+  - {name: schematic.symbol, pen: normal, protect: false, plot: true}
 text_roles:
   title: {height_mm: 7.0, min_height_mm: 5.0, face: bold}
   field: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
@@ -134,6 +142,17 @@ symbols:
       - {centre: [0, 0], radius: 1.0}
     paths:
       - {points: [[0, 1.0], [0, 3.0]], closed: false}
+  # T-218 B: the schematic's nodes (a turnout points to its diverging track, a buffer stop faces its track)
+  schematic.turnout:
+    paths:
+      - {points: [[-1.2, -1.0], [1.2, 0], [-1.2, 1.0]], closed: true}
+  schematic.crossing:
+    paths:
+      - {points: [[-1.2, -1.2], [1.2, 1.2]], closed: false}
+      - {points: [[-1.2, 1.2], [1.2, -1.2]], closed: false}
+  schematic.buffer_stop:
+    paths:
+      - {points: [[1.0, -1.5], [0, -1.5], [0, 1.5], [1.0, 1.5]], closed: false}
 plan:
   corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
   chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
@@ -197,6 +216,15 @@ labels:
   label.xsec_layer_area: "{code} {area} m²"
   band.offset.title: "Vzdálenost"
   band.height.title: "Výška"
+  # the detail view, its callouts and the schematic (T-218 B)
+  label.detail_title: "Detail {label}  1:{scale}"
+  label.callout: "{label}"
+  label.callout_sheet: "{label}, list {sheet}"
+  label.schematic_junction: "{name}  {station}"
+  label.schematic_platform: "{name}  {from} – {to}"
+  legend.symbol.schematic.turnout: "Výhybka (schéma)"
+  legend.symbol.schematic.crossing: "Křížení (schéma)"
+  legend.symbol.schematic.buffer_stop: "Zarážedlo"
   # T-217: the profile view and its bands
   label.vpi: "{station}  H = {height}  R = {radius:.0f}  T = {tangent}  f = {ordinate:.3f}"
   label.vpi_plain: "{station}  H = {height}"

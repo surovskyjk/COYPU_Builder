@@ -83,6 +83,26 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "drawing.sections_unavailable": "the design {id} has no sections to draw: assign its sections first",
     "drawing.section_missing": "no section is assigned at station {station:g} m; it is not drawn",
+    # the detail view, its callouts and the schematic (T-218 B)
+    "drawing.detail_target": (
+        "a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit"
+    ),
+    "drawing.detail_base_unknown": (
+        "the detail base {base} is not plan or cross_section; it is drawn as a plan"
+    ),
+    "drawing.callout_unavailable": (
+        "detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts"
+    ),
+    "drawing.callout_outside": (
+        "the callout of detail {label} lies outside its parent viewport; it is not drawn"
+    ),
+    "drawing.schematic_unavailable": "there is no network of the mode {mode} to draw as a schematic",
+    "drawing.schematic_reference_unknown": (
+        "the schematic's reference {id} is not a track of its network; the longest track is used"
+    ),
+    "drawing.schematic_crowded": (
+        "the schematic's nodes do not fit {min_gap_mm:g} mm apart; they are drawn {gap_mm:g} mm apart"
+    ),
     # T-217: the profile view.
     "drawing.profile_target": (
         "the profile viewport needs a station range on a design the variant holds; nothing is drawn"

@@ -185,7 +185,10 @@ def test_model_items_are_sorted_by_layer_then_key(fake_plan) -> None:
     assert keys == ["a", "b"]
 
 
-def test_a_kind_without_a_composer_draws_its_frame_and_says_so() -> None:
+def test_a_kind_without_a_composer_draws_its_frame_and_says_so(monkeypatch) -> None:
+    from coypu_drafting import view as views
+
+    monkeypatch.delitem(views._VIEWS, "schematic")  # every kind has a composer since T-218 B
     composed = _compose([replace(plan_viewport(), kind="schematic")])
     kinds = [issue.key for issue in composed.issues]
     assert "drawing.view_unavailable" in kinds

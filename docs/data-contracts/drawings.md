@@ -173,8 +173,10 @@ annotation keys of T-216 B (`label.chainage_break` with `{back}` and `{ahead}`, 
 `label.scale_value`, `label.scale_unit`, `label.dimension_radius`, `label.dimension_angle`, and the key-point kind
 names `key_point.ts`, `sc`, `cs`, `st`, `tc`, `ct`, `cc`, `ss`, `tt`), the profile keys of T-217
 (`label.vpi`, `label.vpi_plain`, `label.grade`, `label.structure`, `label.continued_to`, `label.continued_from`,
-`label.height`, the `band.*` keys and `structure.bridge` and `structure.tunnel`), and the `revision.*` and
-`legend.*` keys. A
+`label.height`, the `band.*` keys and `structure.bridge` and `structure.tunnel`), the keys of T-218 B
+(`label.detail_title` with `{label}` and `{scale}`, `label.callout` with `{label}`, `label.callout_sheet` with
+`{label}` and `{sheet}`, `label.schematic_junction` with `{name}` and `{station}`, `label.schematic_platform` with
+`{name}`, `{from}` and `{to}`), and the `revision.*` and `legend.*` keys. A
 style that lacks an annotation key uses its English text (`DEFAULT_LABELS`). Each key allows named fields only: `{radius:.0f}` is a field with a format spec; `{{` and `}}` are
 literal braces. A chainage takes no format spec (its decimals come from `number_formats`). Any other brace, an
 unknown field or a bad key is a refusal.
@@ -594,11 +596,87 @@ measures every section at true scale.
 - **Options** (`viewport.options`; on the wire an option is a number, text or a boolean, so a list is
   comma-separated text such as `"190,100"`): `spacing_m`, `extra_stations`, `include`, `cell_mm` and `side_m` (two
   numbers, else automatic), `point_table` and `areas` (booleans, default true).
-- **The server's snapshot** (`section_tracks_of`): for each design a cross-section viewport names, its corridor
-  design on the bare ground of the terrain stack, its shown structures (kind, name, range and cleared range), and
-  the sections of its sweep when the sweep is current (`coypu_server.sections.current`). A cold or stale sweep
-  gives none, and the composer evaluates its stations. The compose handler awaits the terrain for a sheet with a
-  cross-section viewport.
+- **The server's snapshot** (`section_tracks_of`): for each design a cross-section viewport (or a section detail)
+  names, its corridor design on the bare ground of the terrain stack, its shown structures (kind, name, range and
+  cleared range), and the sections of its sweep when the sweep is current (`coypu_server.sections.current`). A
+  cold or stale sweep gives none, and the composer evaluates its stations. The compose handler awaits the terrain
+  for a sheet with a cross-section viewport.
+- **Another variant's sheet** (T-218 B contract 10): `sections.corridor_design` reads the bound alignments and the
+  structures' clearances of the design's own variant, and `sections.current` takes the sheet's variant, so a
+  section sheet of a variant that is not active is drawn with that variant's clearances and sweep, and its
+  composition is cached as the active variant's is.
+
+## The detail view and callouts (T-218 B)
+
+`views/detail.py` draws a plan or a cross-section at a larger scale, with the plan's or the cross-section's
+composer at its own scale; `views/callouts.py` marks it on its parent.
+
+- **Options** (`viewport.options`): `base` (`plan` or `cross_section`; by default `plan` for a `world_box` target
+  and `cross_section` for `stations`), `label` (such as `A`; the viewport id by default) and `parent`, the viewport
+  it is called out on: on the wire the text `<sheet id>/<viewport id>` (an option is a scalar), in the domain also
+  a mapping `{sheet_id, viewport_id}`.
+- **Target**: a `world_box` for a plan detail, `stations` with one station for a section detail. A second station
+  is left out, and a target that does not fit its base is reported, both as `drawing.detail_target {base}`; an
+  unknown base is drawn as a plan with `drawing.detail_base_unknown {base}`.
+- **Content**: the plan's or the cross-section's, keyed as they key it. A plan piece's tolerances never depend on
+  the scale (T-216 A contract 3), so a piece both viewports draw has the same key and points, and the DXF writes it
+  once. A layer whose `max_n` hides it on the parent appears at the detail's scale: the built-in styles hide the
+  bearers (`junction.bearer`, `max_n` 500) and the rails (`track.rail`, 4000).
+- **Title**: `label.detail_title` (`{label}`, `{scale}` the N of 1:N) above the frame, keyed
+  `detail_title:<viewport id>`.
+- **The set's details**: `SetLayout.details` lists each detail viewport with a parent (`DetailInfo`: its parent
+  sheet and viewport, its own sheet id and number, viewport, label, base, target and scale), and
+  `layout_digest` covers them, so a parent recomposes when its details change.
+- **Callouts** (a sheet annotator, on `annotation.callout`): on a parent with the plan's frame, a plan detail's
+  box is its target's four corners through the parent's transform, clipped to the parent's frame, drawn as a
+  polyline back to its first corner (key `callout:<parent viewport>:<detail sheet>:<detail viewport>`); a section
+  detail is a cut line across its track at its station, 10 mm each side of the axis, with a filled arrow at each
+  end pointing towards increasing station (keys `…:arrow:0` and `…:arrow:1`). The text is `label.callout`
+  (`{label}`), or `label.callout_sheet` (`{label}`, `{sheet}` the detail's sheet number) when the detail is on
+  another sheet, keyed `callout_label:<parent viewport>:<detail viewport>`. A parent without the plan's frame
+  gives `drawing.callout_unavailable {label, kind}`; a callout off its parent's frame, or on a track the sheet's
+  variant lacks, gives `drawing.callout_outside {label}`.
+- **The server** treats a plan detail as a plan and a section detail as a cross-section when it decides what a
+  sheet reads (the terrain, the corridors).
+
+## The track schematic (T-218 B)
+
+`views/schematic.py` draws the derived network of one mode (ADR 0020 §4) in paper millimetres, not to scale;
+`schematic_layout.py` lays it out, pure and deterministic.
+
+- **Target and options**: `none`. `mode` (default `heavy_rail`), `reference` (a design id; by default the longest
+  track, ties by lineage then id), `min_gap_mm` (12), `lane_mm` (10) and `show`, a subset of `junctions`,
+  `platforms` and `track_names` (comma-separated text; all three by default). Buffer stops are always drawn.
+- **Abscissa**: each node's plan position projected on the reference (`coypu_kernel.lrs.project_xy`); a node beyond
+  an end of the reference is carried on along that end's tangent. Abscissas within 1e-6 m share one x.
+- **x**: for the distinct abscissas `u_0 < … < u_m` over a usable width W (the frame less 5 mm each side and the
+  widest track name), `x_i = max(k·(u_i − u_0), x_{i−1} + g)` with `k = min_j (W − (m − j)·g) / (u_j − u_0)`: the
+  proportional x with the minimum gap g kept by a forward pass, at the one scale that ends exactly at W. When
+  `m·g > W` the gaps shrink evenly to `W / m` and `drawing.schematic_crowded {gap_mm, min_gap_mm}` is reported.
+- **Lanes**: the reference is lane 0, up is its left. The other tracks are taken by first abscissa, then lineage,
+  then id. A track's parent is the first track already in a lane that shares a node with it, its nodes taken in
+  abscissa order. It takes the nearest lane on the side it leaves its parent (its middle's offset from the parent,
+  turned by the parent's sense along the reference) that no track uses over an overlapping x range; a track that
+  continues its parent through a `connection` node tries the parent's lane first. Lanes that do not fit the
+  frame's height are drawn closer together.
+- **Connectors**: a track of one link whose ends are both `turnout`, `crossing` or `slip` nodes (a crossover's
+  leg) takes no lane; it is one diagonal between the lanes of the tracks through its two nodes.
+- **Drawing**: one polyline per link on `schematic.track` (key `schematic.track:<link id>`), horizontal in its
+  lane between its end nodes' x. Where a track leaves another's lane at a turnout, crossing or slip node, its line
+  starts on that lane and reaches its own lane over half of the gap in effect. Symbols on `schematic.symbol`
+  (key `schematic.node:<node id>`): `schematic.turnout` (turned towards its diverging track),
+  `schematic.crossing` (a crossing or a slip) and `schematic.buffer_stop` (facing its track), each scaled down to
+  fit 0.8 of a gap and of a lane. Platforms (the variant's `platform@` objects, T-197) are rectangles on
+  `schematic.platform` beside their track's lane, on their side, over their station range's x.
+- **Labels**, through the placer: `label.schematic_junction` (`{name}` the junction's number in x order from 1,
+  `{station}` the displayed chainage of its station on its main track), `label.schematic_platform` (`{name}`,
+  `{from}`, `{to}` as displayed chainages) beside the rectangle, and each laned track's name at its left end.
+- **Issues**: `drawing.schematic_unavailable {mode}` when there is no network of the mode,
+  `drawing.schematic_reference_unknown {id}` when `reference` names no track of it (the default is used), and the
+  crowding issue above.
+- **The server** (`schematic_networks_of`): the network is `network.get`'s, derived on the active variant, so a
+  sheet of another variant reports `drawing.schematic_unavailable`. The platforms are read from the sheet's
+  variant.
 
 ## What is not here
 

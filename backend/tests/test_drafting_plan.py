@@ -650,7 +650,8 @@ def test_the_a1_plan_sheet_has_its_layers_and_counts_and_composes_within_the_bud
     assert counts.get("track.rail") == 40
     assert counts.get("corridor.top") == 20 and counts.get("corridor.formation") == 20
     assert 2 <= counts.get("junction.rail.stock", 0) <= 4
-    assert counts.get("junction.bearer") == 4
+    # the bearers' layer has `max_n` 500 (T-218 B: a detail shows them), so a 1:1000 plan hides them
+    assert counts.get("junction.bearer") is None
     symbols = [item for item in composed.paper_items if isinstance(item, Symbol) and item.name == "tick"]
     assert len(symbols) == 50
     assert not [issue for issue in composed.issues if issue.key == "drawing.viewport_overflow"]

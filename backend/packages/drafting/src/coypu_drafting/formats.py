@@ -26,7 +26,17 @@ DATE_FIELDS: Final = ("Y", "y", "m", "d")
 DATE_FLAGS: Final = ("-", "_", "0", "^", "#")
 ISO_DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
-_SYMBOLS: Final = ("north_arrow", "mast", "signal", "turnout", "km_post")
+_SYMBOLS: Final = (
+    "north_arrow",
+    "mast",
+    "signal",
+    "turnout",
+    "km_post",
+    # the schematic (T-218 B)
+    "schematic.turnout",
+    "schematic.crossing",
+    "schematic.buffer_stop",
+)
 KEY_POINT_KINDS: Final = ("ts", "sc", "cs", "st", "tc", "ct", "cc", "ss", "tt")
 """The kinds of an element boundary (T-216 B): t a straight, s a transition (spiral), c a curve. `ts` is a
 straight into a transition, `sc` a transition into an arc, and so on; `tt` is two straights meeting."""
@@ -125,6 +135,12 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.xsec_layer_area": {"code": "text", "area": "area"},
     "band.offset.title": {},
     "band.height.title": {},
+    # the detail view, its callouts and the schematic (T-218 B)
+    "label.detail_title": {"label": "text", "scale": "integer"},
+    "label.callout": {"label": "text"},
+    "label.callout_sheet": {"label": "text", "sheet": "text"},
+    "label.schematic_junction": {"name": "text", "station": "chainage"},
+    "label.schematic_platform": {"name": "text", "from": "chainage", "to": "chainage"},
     # T-217: the profile view and its bands.
     **PROFILE_LABEL_FIELDS,
 }
@@ -151,6 +167,12 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.xsec_layer_area": "{code} {area} m²",
     "band.offset.title": "Offset",
     "band.height.title": "Height",
+    # the detail view, its callouts and the schematic (T-218 B)
+    "label.detail_title": "Detail {label}  1:{scale}",
+    "label.callout": "{label}",
+    "label.callout_sheet": "{label}, sheet {sheet}",
+    "label.schematic_junction": "{name}  {station}",
+    "label.schematic_platform": "{name}  {from} – {to}",
     **PROFILE_DEFAULT_LABELS,
 }
 """The English text of the annotation's label keys (T-216 B), used where a style does not give the key: a

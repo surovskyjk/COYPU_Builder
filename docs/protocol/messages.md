@@ -109,8 +109,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drafting.viewport_kind` | `kind`, `allowed` | `viewport kind {kind!r} is not one of {allowed}` |
 | `drawing.basemap_capped` | `px` | `the base map is drawn at {px} pixels a side, the most it takes` |
 | `drawing.basemap_unavailable` | — | `no held imagery covers the plan, so there is no base map` |
+| `drawing.callout_outside` | `label` | `the callout of detail {label} lies outside its parent viewport; it is not drawn` |
+| `drawing.callout_unavailable` | `label`, `kind` | `detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts` |
 | `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
+| `drawing.detail_base_unknown` | `base` | `the detail base {base} is not plan or cross_section; it is drawn as a plan` |
+| `drawing.detail_target` | `base` | `a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit` |
 | `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
 | `drawing.dimension_unmeasurable` | `dimension` | `dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
@@ -124,6 +128,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.profile_target` | — | `the profile viewport needs a station range on a design the variant holds; nothing is drawn` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
+| `drawing.schematic_crowded` | `min_gap_mm`, `gap_mm` | `the schematic's nodes do not fit {min_gap_mm:g} mm apart; they are drawn {gap_mm:g} mm apart` |
+| `drawing.schematic_reference_unknown` | `id` | `the schematic's reference {id} is not a track of its network; the longest track is used` |
+| `drawing.schematic_unavailable` | `mode` | `there is no network of the mode {mode} to draw as a schematic` |
 | `drawing.section_missing` | `station` | `no section is assigned at station {station:g} m; it is not drawn` |
 | `drawing.sections_overflow` | `count`, `first_station` | `{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet` |
 | `drawing.sections_unavailable` | `id` | `the design {id} has no sections to draw: assign its sections first` |
