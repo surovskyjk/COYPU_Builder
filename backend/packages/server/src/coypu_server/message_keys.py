@@ -69,6 +69,22 @@ MESSAGES: Final[dict[str, str]] = {
     "build.step_failed": "step {index} (line {line}), {method}: {message}",
     "build.export_failed": "export '{kind}' failed: {message}",
     "build.time": "--time must be an ISO 8601 date and time, got '{text}'",
+    # T-231 B: the history as a recipe, the ids a step made, and an export's validation
+    "recipe.untracked_entry": (
+        "history entry {seq} was not made by a command, so the history cannot be written as a recipe"
+    ),
+    "recipe.file_unavailable": (
+        "history entry {seq} ({method}) read a file the project does not keep, so a recipe cannot repeat it"
+    ),
+    "recipe.no_crs": "the project has no coordinate system, which a recipe's project needs",
+    "recipe.export_suffix": "the recipe file must end in .yaml or .yml, got '{path}'",
+    "recipe.export_exists": "'{path}' exists; set overwrite to replace it",
+    "recipe.cannot_write": "cannot write {path}: {reason}",
+    "recipe.symbol_needs_seed": (
+        "'{symbol}' names an id by the order its step made it, which only a seeded build can repeat; "
+        "build without --id-seed random"
+    ),
+    "build.validation_failed": "the {kind} export is not valid: {count} finding(s), the first: {first}",
     # the work breakdown structure (T-210, ADR 0027 §6); the template's own refusals are the design package's
     "wbs.bad_code": "a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or "
     "'-'",

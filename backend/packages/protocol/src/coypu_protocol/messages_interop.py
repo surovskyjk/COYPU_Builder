@@ -1,6 +1,7 @@
-"""The interoperability wire messages (ADR 0028 §6, T-228): the glTF scene export. `INTEROP_METHODS` joins the
-method table through `messages.FEATURE_METHODS`. The export is a job, and its handler lives in
-`gltf_views.py`. This module imports `spec.py` only."""
+"""The interoperability wire messages (ADR 0028 §3 and §6): the glTF scene export (T-228) and the history
+written as a build recipe (T-231 B). `INTEROP_METHODS` joins the method table through
+`messages.FEATURE_METHODS`. The export is a job, and its handler lives in `gltf_views.py`; the recipe's
+handler lives in `recipes/export_recipe.py`. This module imports `spec.py` only."""
 
 from __future__ import annotations
 
@@ -81,6 +82,32 @@ _EXPORT_ERRORS = (
     ErrorCode.READ_ONLY,
 )
 
+
+class HistoryExportRecipeParams(msgspec.Struct, frozen=True):
+    path: str  # absolute recipe file outside the repository, ending in .yaml or .yml (ADR 0010)
+    overwrite: bool = False  # True replaces an existing recipe file
+
+
+class HistoryExportRecipeResult(msgspec.Struct, frozen=True):
+    path: str
+    entries: int  # the history entries written, 1 to the cursor
+    steps: (
+        int  # the steps of the recipe: one per entry, and a variant's activation where the entries change it
+    )
+    files: tuple[str, ...] = ()  # the files written beside the recipe, relative to its folder
+    literal_ids: int = (
+        0  # ids an earlier step made that stay literal: only a build with the app's seed has them
+    )
+
+
+_RECIPE_ERRORS = (
+    ErrorCode.BAD_PARAMS,
+    ErrorCode.NO_SESSION,
+    ErrorCode.NO_PROJECT,
+    ErrorCode.BUSY,
+    ErrorCode.INTERNAL,
+)
+
 INTEROP_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="gltf.export",
@@ -106,7 +133,27 @@ INTEROP_METHODS: tuple[MethodSpec, ...] = (
         effects=("file_write",),
         errors=_EXPORT_ERRORS,
     ),
+    MethodSpec(
+        name="history.export_recipe",
+        summary=(
+            "Write the applied history (entries 1 to the cursor) as a build recipe `coypu/build/1` (ADR 0028 "
+            "§3): each entry one step with its stored params, the variant activated before an entry made in "
+            "another one, and an id an earlier entry made written as that step's symbol (`$s<seq>`; "
+            "`$s<seq>#<n>` for the n-th id of a step that made several, which needs the app's seed; "
+            "`$variant/$row` for a variant's copy of a row; `$base` for the Base variant). The files "
+            "an import read and the definitions a command took as text are written beside the recipe under "
+            "`files/<sha256>.<ext>` and named with `{file: ...}`. An untracked entry refuses the export with "
+            "`recipe.untracked_entry`. `path` must be absolute, outside the repository, end in .yaml or "
+            ".yml, and an existing file is replaced only when `overwrite` is true. It writes nothing to the "
+            "document."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=HistoryExportRecipeParams,
+        result=HistoryExportRecipeResult,
+        effects=("file_write",),
+        errors=_RECIPE_ERRORS,
+    ),
 )
-"""The interop methods (T-228). `gltf.export` is a job: its handler waits on the worker thread under the
-request's
-job token (ADR 0013 §8)."""
+"""The interop methods (T-228, T-231 B). `gltf.export` is a job: its handler waits on the worker thread under
+the request's job token (ADR 0013 §8). `history.export_recipe` reads the journal on a worker thread."""

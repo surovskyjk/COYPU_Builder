@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import secrets
 import shutil
 from collections.abc import Callable, Mapping
@@ -20,16 +21,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from coypu_document import coypub
+from coypu_document import coypub, design_tables, migrations
 from coypu_kernel import ids
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import render
 from coypu_server.commands import DocumentChange
+from coypu_server.id_scope import scope_params
 from coypu_server.inproc import InProcessError, InProcessSession
 from coypu_server.message_keys import MESSAGES
 from coypu_server.recipes import schema as recipe_schema
-from coypu_server.recipes.exports import EXPORTS, ExportOptionsError, options_of
-from coypu_server.recipes.schema import DATA_PREFIX, REFERENCE, TEXT_PARAMETER, Export, Recipe, Step
+from coypu_server.recipes.exports import EXPORTS, ExportOptionsError, ExportValidationError, options_of
+from coypu_server.recipes.schema import DATA_PREFIX, TEXT_PARAMETER, Export, Recipe, Step
 
 PROJECT_SUFFIX = coypub.SUFFIX
 """The suffix of a project file (the server's `.coypub`)."""
@@ -71,10 +73,14 @@ class ExportError(Exception):
 
 @dataclass(frozen=True)
 class Symbol:
-    """What a step named with `as` made: its reply, and the change it made (for the first entity it added)."""
+    """What a step named with `as` made: its reply, the change it made (for the first entity it added), and
+    the key of its seeded ids, the history position it ran at, its method and its params (for `$symbol#n`)."""
 
     reply: dict[str, Any]
     change: DocumentChange | None
+    cursor: int = 0
+    method: str = ""
+    params: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -117,9 +123,12 @@ def resolve(
     path, and a
     `${COYPU_DATA}` path by its expansion. Walks the value in order; `name` is the key of the value."""
     if isinstance(value, str):
-        found = REFERENCE.fullmatch(value)
-        if found is not None:
-            return _symbol_value(found.group(1), found.group(2), symbols)
+        chain = recipe_schema.references(value)
+        if chain is not None:
+            resolved = _reference_value(chain[-1], symbols)
+            for variant in reversed(chain[:-1]):  # the copy of the row in each variant, innermost first
+                resolved = design_tables.copy_id(_reference_value(variant, symbols), resolved)
+            return resolved
         if value.startswith(DATA_PREFIX):
             return str(recipe_schema.expand(value, environ))
         return value
@@ -146,6 +155,26 @@ def _symbol_value(symbol: str, field: str | None, symbols: Mapping[str, Symbol])
     if field not in made.reply:
         raise BuildError("recipe.symbol_no_field", {"symbol": symbol, "field": field})
     return made.reply[field]
+
+
+def _reference_value(found: re.Match[str], symbols: Mapping[str, Symbol]) -> Any:
+    if found.group(3) is not None:
+        return _made_id(found.group(1), int(found.group(3)), found.group(4) == "x", symbols)
+    return _symbol_value(found.group(1), found.group(2), symbols)
+
+
+def _made_id(symbol: str, index: int, hex_form: bool, symbols: Mapping[str, Symbol]) -> str:
+    """The `index`-th id the step named `symbol` made: the seeded source's id at that step's key (ADR 0028
+    §3). A random source has no order to repeat."""
+    made = symbols.get(symbol)
+    if made is None:
+        raise BuildError("recipe.symbol_undefined", {"symbol": symbol})
+    source = ids.active_source()
+    if not isinstance(source, ids.SeededIdSource):
+        raise BuildError("recipe.symbol_needs_seed", {"symbol": symbol})
+    scope = scope_params(made.method, made.params)
+    value = ids.scoped_id(source, made.cursor, made.method, scope, index)
+    return value.hex if hex_form else str(value)
 
 
 def _file_value(text: Any, folder: Path, environ: Mapping[str, str], name: str) -> str:
@@ -184,6 +213,8 @@ def _run_export(
         reply = spec.run(session, options)
     except InProcessError as exc:
         raise ExportError(export.kind, exc.message, exc.code) from exc
+    except ExportValidationError as exc:
+        raise ExportError(export.kind, exc.message) from exc
     return ExportOutcome(kind=export.kind, path=str(options.path), reply=reply)
 
 
@@ -251,9 +282,11 @@ def _build(
     exports: list[ExportOutcome] = []
     total = len(recipe.steps)
     try:
-        session.new_project(
+        created = session.new_project(
             crs=recipe.project.crs, base_point=recipe.project.base_point, template=recipe.project.template
         )
+        base = migrations.base_variant_id(str(created["project_id"]))
+        symbols[recipe_schema.BASE_SYMBOL] = Symbol(reply={"id": base}, change=None)
         session.save_as(str(scratch))
         for step in recipe.steps:
             if cancel is not None:
@@ -303,6 +336,8 @@ def _run_step(
     folder: Path,
     environ: Mapping[str, str],
 ) -> None:
+    project = session.project
+    cursor = 0 if project is None else project.history_cursor
     try:
         params = resolve(step.params, symbols, folder, environ)
         reply = session.call(step.method, params)
@@ -314,6 +349,8 @@ def _run_step(
             code=exc.code,
         ) from exc
     if step.symbol is not None:
-        symbols[step.symbol] = Symbol(reply=reply, change=session.last_change)
+        symbols[step.symbol] = Symbol(
+            reply=reply, change=session.last_change, cursor=cursor, method=step.method, params=params
+        )
     if step.wait:
         session.settle()

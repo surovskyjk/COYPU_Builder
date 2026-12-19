@@ -17,7 +17,7 @@ from typing import Any
 
 from coypu_protocol.messages import ErrorCode
 from coypu_server.inproc import InProcessError, InProcessSession
-from coypu_server.recipes.exports import EXPORTS, ExportOptionsError, options_of
+from coypu_server.recipes.exports import EXPORTS, ExportOptionsError, ExportValidationError, options_of
 
 EXIT_DONE = 0
 EXIT_SESSION_FAILED = 1
@@ -53,10 +53,13 @@ def _requested(args: argparse.Namespace) -> list[tuple[str, str]]:
     return [(kind, getattr(args, kind)) for kind in EXPORTS if getattr(args, kind) is not None]
 
 
-def _options(kind: str, path: str, designs: list[str]) -> dict[str, Any]:
+def _options(kind: str, path: str, designs: list[str], variant: str | None = None) -> dict[str, Any]:
     raw: dict[str, Any] = {"path": path}
-    if "design_ids" in EXPORTS[kind].options.__struct_fields__:
+    fields = EXPORTS[kind].options.__struct_fields__
+    if "design_ids" in fields:
         raw["design_ids"] = designs
+    if variant is not None and "variant" in fields:  # an export of a variant writes the one activated
+        raw["variant"] = variant
     return raw
 
 
@@ -88,7 +91,7 @@ def run_export(args: argparse.Namespace) -> int:
             session.call("variant.activate", {"id": args.variant})
         for kind, target in outputs:
             try:
-                options = options_of(kind, _options(kind, str(target), list(args.design)))
+                options = options_of(kind, _options(kind, str(target), list(args.design), args.variant))
             except ExportOptionsError as error:
                 return _fail(
                     args, EXIT_EXPORT_FAILED, f"the options of export '{kind}' are not valid: {error}"
@@ -98,6 +101,8 @@ def run_export(args: argparse.Namespace) -> int:
             except InProcessError as error:
                 code = EXIT_EXPORT_FAILED if error.code == ErrorCode.BAD_PARAMS.value else EXIT_SESSION_FAILED
                 return _fail(args, code, error.message)
+            except ExportValidationError as error:
+                return _fail(args, EXIT_EXPORT_FAILED, error.message)
             results.append({"kind": kind, "path": str(target), "result": reply})
     except InProcessError as error:
         return _fail(args, EXIT_SESSION_FAILED, error.message)

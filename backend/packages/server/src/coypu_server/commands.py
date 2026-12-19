@@ -168,6 +168,7 @@ class Plan:
     seq: int
     revision: int
     time: str
+    variant_id: str | None = None  # the variant active when the entry was made (ADR 0014 §4, T-231 B)
 
 
 def _mark(project: ProjectState) -> None:
@@ -223,6 +224,7 @@ def make_plan(
         seq=cursor + 1,
         revision=project.revision + 1,
         time=_now(),
+        variant_id=project.active_variant_id(),
     )
 
 
@@ -247,7 +249,7 @@ def commit(conn: sqlite3.Connection, plan: Plan) -> tuple[Change, ...]:
                     label=plan.label,
                     time=plan.time,
                     origin=plan.origin,
-                    variant_id=None,
+                    variant_id=plan.variant_id,
                     change_set=recorder.encode(changes),
                     revision=plan.revision,
                 ),
@@ -550,7 +552,7 @@ def untracked_plan(project: ProjectState, method: str, snapshot: Snapshot) -> Un
         label=UNTRACKED_LABELS.get(method, method),
         time=_now(),
         origin=REQUEST_ORIGIN.get(),
-        variant_id=None,
+        variant_id=project.active_variant_id(),
         change_set=history.untracked_change_set(method),
         revision=revision,
     )

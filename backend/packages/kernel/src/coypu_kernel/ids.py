@@ -134,6 +134,18 @@ def canonical_params(params: Any) -> str:
     return json.dumps(params or {}, sort_keys=True, ensure_ascii=False)
 
 
+def scope_prefix(history_cursor: int, method: str, params: Any) -> str:
+    """The key of one method run's ids: `<history position>:<sha256 of method and canonical params>`."""
+    digest = hashlib.sha256((method + canonical_params(params)).encode("utf-8")).hexdigest()
+    return f"{history_cursor}:{digest}"
+
+
+def scoped_id(source: SeededIdSource, history_cursor: int, method: str, params: Any, index: int) -> uuid.UUID:
+    """The id a method run at `history_cursor` with `params` makes as its `index`-th under `source` (from 0):
+    the same value `new_id` gives inside that run's scope. A recipe's `$symbol#index` reads it (T-231 B)."""
+    return uuid.uuid5(source.namespace, f"{scope_prefix(history_cursor, method, params)}:{index}")
+
+
 @contextmanager
 def method_scope(history_cursor: int, method: str, params: Any) -> Iterator[None]:
     """Sets the id scope of one method run: its history position, its name and its params. Nothing changes
@@ -142,8 +154,7 @@ def method_scope(history_cursor: int, method: str, params: Any) -> Iterator[None
     if not isinstance(source, SeededIdSource):
         yield
         return
-    digest = hashlib.sha256((method + canonical_params(params)).encode("utf-8")).hexdigest()
-    token = _SCOPE.set(_Scope(source.namespace, f"{history_cursor}:{digest}"))
+    token = _SCOPE.set(_Scope(source.namespace, scope_prefix(history_cursor, method, params)))
     try:
         yield
     finally:

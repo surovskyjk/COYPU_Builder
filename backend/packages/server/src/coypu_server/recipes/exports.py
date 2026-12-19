@@ -14,6 +14,9 @@ from typing import Any, Final
 
 import msgspec
 
+from coypu_kernel.messages import render
+from coypu_server.message_keys import MESSAGES
+
 
 class LandxmlOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """`landxml`: the designs written as LandXML 1.2 (`design.export_landxml`)."""
@@ -87,6 +90,107 @@ def _drawings(session: Any, options: DrawingsOptions) -> dict[str, Any]:
     return session.call("drawing.export", params)
 
 
+class ExportValidationError(Exception):
+    """An export wrote its file, and the file's validation found faults (exit 3): the kind, the count of the
+    findings and the first one's sentence."""
+
+    def __init__(self, kind: str, count: int, first: str) -> None:
+        self.kind = kind
+        self.count = count
+        self.message = render(
+            MESSAGES, "build.validation_failed", {"kind": kind, "count": count, "first": first}
+        )
+        super().__init__(self.message)
+
+
+# T-231 B (F181): the IFC model, the glTF scene and the BCF archive
+
+
+class IfcOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`ifc`: the IFC 4.3 file of a variant (`ifc.export`), validated after it is written (`ifc.validate`)."""
+
+    path: str
+    variant: str | None = None
+    terrain: bool = False
+    terrain_buffer_m: float = 50.0
+    sleepers: str = "none"
+    time: str | None = None
+    validate: bool = True
+
+
+def ifc_verdict(reply: Mapping[str, Any]) -> tuple[int, str]:
+    """The verdict of `ifc.validate`'s reply: the count of its findings, and the first one's sentence."""
+    findings = list(reply.get("findings") or ())
+    first = "" if not findings else str(findings[0].get("message", findings[0].get("key", "")))
+    return len(findings), first
+
+
+def _ifc(session: Any, options: IfcOptions) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "path": options.path,
+        "options": {
+            "terrain": options.terrain,
+            "terrain_buffer_m": options.terrain_buffer_m,
+            "sleepers": options.sleepers,
+            "time": options.time,
+        },
+        "overwrite": True,
+    }
+    if options.variant is not None:
+        params["variant"] = options.variant
+    reply = session.call("ifc.export", params)
+    if options.validate:
+        count, first = ifc_verdict(session.call("ifc.validate", {"path": options.path}))
+        if count:
+            raise ExportValidationError("ifc", count, first)
+    return reply
+
+
+class GltfOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`gltf`: the binary glTF scene of a variant (`gltf.export`). `box` is the extent (min E, min N, max E,
+    max N); none takes the variant's alignments and 200 m around them."""
+
+    path: str
+    variant: str | None = None
+    box: tuple[float, float, float, float] | None = None
+    layers: tuple[str, ...] | None = None
+    terrain: bool = False
+
+
+def _gltf(session: Any, options: GltfOptions) -> dict[str, Any]:
+    params: dict[str, Any] = {"path": options.path, "terrain": options.terrain, "overwrite": True}
+    if options.variant is not None:
+        params["variant"] = options.variant
+    if options.box is not None:
+        params["extent"] = {"box": list(options.box)}
+    if options.layers is not None:
+        params["layers"] = list(options.layers)
+    return session.call("gltf.export", params)
+
+
+class BcfOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`bcf`: the review topics as a BCF 3.0 archive (`review.export_bcf`). `topics` none writes every topic;
+    `issues` and `include_open_issues` add the newest check run's issues as topics."""
+
+    path: str
+    topics: tuple[str, ...] | None = None
+    issues: tuple[str, ...] | None = None
+    include_open_issues: bool = False
+
+
+def _bcf(session: Any, options: BcfOptions) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "path": options.path,
+        "include_open_issues": options.include_open_issues,
+        "overwrite": True,
+    }
+    if options.topics is not None:
+        params["topics"] = list(options.topics)
+    if options.issues is not None:
+        params["issues"] = list(options.issues)
+    return session.call("review.export_bcf", params)
+
+
 @dataclass(frozen=True)
 class ExportSpec:
     """One row of the export table: the option type a recipe's export is checked against, and the function
@@ -101,6 +205,10 @@ EXPORTS: Final[dict[str, ExportSpec]] = {
     "landxml": ExportSpec("landxml", LandxmlOptions, _landxml),
     "report": ExportSpec("report", ReportOptions, _report),  # T-213
     "drawings": ExportSpec("drawings", DrawingsOptions, _drawings),  # T-220
+    # T-231 B (F181): the IFC model, the glTF scene and the BCF archive
+    "ifc": ExportSpec("ifc", IfcOptions, _ifc),
+    "gltf": ExportSpec("gltf", GltfOptions, _gltf),
+    "bcf": ExportSpec("bcf", BcfOptions, _bcf),
 }
 """The export kinds a recipe may name and the CLI's `export` may run. A row per export task (T-231 A)."""
 

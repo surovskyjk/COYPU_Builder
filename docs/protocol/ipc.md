@@ -3114,6 +3114,31 @@ Write one binary glTF (GLB) of a variant's scene: the terrain at the finest leve
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
+### `history.export_recipe`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the applied history (entries 1 to the cursor) as a build recipe `coypu/build/1` (ADR 0028 §3): each entry one step with its stored params, the variant activated before an entry made in another one, and an id an earlier entry made written as that step's symbol (`$s<seq>`; `$s<seq>#<n>` for the n-th id of a step that made several, which needs the app's seed; `$variant/$row` for a variant's copy of a row; `$base` for the Base variant). The files an import read and the definitions a command took as text are written beside the recipe under `files/<sha256>.<ext>` and named with `{file: ...}`. An untracked entry refuses the export with `recipe.untracked_entry`. `path` must be absolute, outside the repository, end in .yaml or .yml, and an existing file is replaced only when `overwrite` is true. It writes nothing to the document.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `overwrite` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `entries` | `int` | required |
+| `steps` | `int` | required |
+| `files` | `tuple[str, ...]` | `()` |
+| `literal_ids` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`, `E_INTERNAL`
+
 ### `scene.sun`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

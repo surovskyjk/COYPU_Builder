@@ -67,6 +67,7 @@ from coypu_server.handlers import (
     session_hello_result,
     settle_working,
 )
+from coypu_server.id_scope import scope_params
 from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
 from coypu_server.message_keys import refusal
 from coypu_server.session import (
@@ -222,7 +223,8 @@ async def _handle(session: Session, envelope: Envelope, job: Job | None = None) 
             job.token.check()  # cancelled while it waited for its turn: it starts nothing
         if mutates and envelope.method not in REPLACING_METHODS and session.project is not None:
             await settle_working(session, session.project)  # a stale copy is written from memory first
-        with ids.method_scope(_history_cursor(session), envelope.method, envelope.params):
+        scoped = scope_params(envelope.method, envelope.params)  # the params the journal keeps (T-231 B)
+        with ids.method_scope(_history_cursor(session), envelope.method, scoped):
             outcome = handler(session, envelope.params)
             if inspect.isawaitable(outcome):
                 outcome = await outcome

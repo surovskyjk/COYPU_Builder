@@ -437,6 +437,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `build.output_suffix` | `suffix`, `path` | `the project file must end in {suffix}, got '{path}'` |
 | `build.step_failed` | `index`, `line`, `method`, `message` | `step {index} (line {line}), {method}: {message}` |
 | `build.time` | `text` | `--time must be an ISO 8601 date and time, got '{text}'` |
+| `build.validation_failed` | `kind`, `count`, `first` | `the {kind} export is not valid: {count} finding(s), the first: {first}` |
 | `camera_path.missing_source` | `id` | `the camera path {id} rides an alignment or a run that is gone; choose another one for it` |
 | `camera_path.run_without_alignment` | `id` | `the run {id} names no alignment, so a camera cannot ride it` |
 | `camera_path.run_without_trainset` | `id` | `the run {id} names no trainset, so a camera cannot ride it` |
@@ -496,21 +497,28 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}': pricelist.list names them` |
+| `recipe.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `recipe.data_unset` | `variable` | `the recipe needs the variable {variable}, which is not set` |
+| `recipe.export_exists` | `path` | `'{path}' exists; set overwrite to replace it` |
 | `recipe.export_options` | `kind`, `message` | `the options of export '{kind}' are not valid: {message}` |
 | `recipe.export_shape` | `count` | `an export names one kind, with its options; this export names {count} kinds` |
+| `recipe.export_suffix` | `path` | `the recipe file must end in .yaml or .yml, got '{path}'` |
 | `recipe.file_missing` | `path` | `the file '{path}' does not exist` |
 | `recipe.file_name` | — | `a file reference must name a file, as text` |
+| `recipe.file_unavailable` | `seq`, `method` | `history entry {seq} ({method}) read a file the project does not keep, so a recipe cannot repeat it` |
 | `recipe.method_excluded` | `method`, `reason` | `method '{method}' cannot be named in a recipe: {reason}` |
+| `recipe.no_crs` | — | `the project has no coordinate system, which a recipe's project needs` |
 | `recipe.path_outside` | `path` | `'{path}' leaves the recipe's folder; only a path under the data folder (COYPU_DATA) may do that` |
 | `recipe.step_params` | `method` | `the params of '{method}' must be a mapping` |
 | `recipe.step_shape` | `count` | `a step names one method, with optional 'as' and 'wait'; this step names {count} methods` |
 | `recipe.symbol_duplicate` | `symbol` | `the symbol '{symbol}' names two steps; each 'as' name is used once` |
+| `recipe.symbol_needs_seed` | `symbol` | `'{symbol}' names an id by the order its step made it, which only a seeded build can repeat; build without --id-seed random` |
 | `recipe.symbol_no_field` | `symbol`, `field` | `the step named '{symbol}' has no field '{field}'` |
 | `recipe.symbol_no_id` | `symbol` | `the step named '{symbol}' created no entity to name` |
 | `recipe.symbol_undefined` | `symbol` | `'{symbol}' is used before a step names it with 'as'` |
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
+| `recipe.untracked_entry` | `seq` | `history entry {seq} was not made by a command, so the history cannot be written as a recipe` |
 | `review.bad_author` | `limit` | `an author is 1 to {limit} characters, with no control character` |
 | `review.bad_description` | `limit` | `a description is at most {limit} characters` |
 | `review.bad_label` | `limit` | `a label is 1 to {limit} characters, with no control character` |

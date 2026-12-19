@@ -129,6 +129,10 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
         "coypu_server.drawing_sets", "handle_drawing_generate_set", command=True
     ),
     "drawing.export": FeatureHandler("coypu_server.drawing_export", "handle_drawing_export"),
+    # T-231 B: the applied history written as a build recipe (ADR 0028 §3)
+    "history.export_recipe": FeatureHandler(
+        "coypu_server.recipes.export_recipe", "handle_history_export_recipe"
+    ),
 }
 
 

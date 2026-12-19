@@ -32,7 +32,24 @@ SCHEMA_ID: Final = "coypu/build/1"
 DATA_VARIABLE: Final = "COYPU_DATA"
 DATA_PREFIX: Final = "${COYPU_DATA}"
 SYMBOL: Final = re.compile(r"[a-z][a-z0-9_]*")
-REFERENCE: Final = re.compile(r"\$([a-z][a-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?")
+REFERENCE: Final = re.compile(r"\$([a-z][a-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*)|#([0-9]+)(x?))?")
+"""`$symbol`, `$symbol.field`, or `$symbol#n` (`#nx` in hex form): the n-th id the step made, from 0, which
+`history.export_recipe` writes for a step that made several (T-231 B)."""
+COPY_SEPARATOR: Final = "/"
+BASE_SYMBOL: Final = "base"
+"""The symbol every recipe has before its first step: `$base` is the project's Base variant, which the project
+makes and no step does (T-231 B). A step may not name itself `base`."""
+
+
+def references(value: str) -> list[re.Match[str]] | None:
+    """The references a whole string is made of: one, or a chain `$variant/$row` naming a variant's copy of a
+    design row (`$a/$b/$c` is the copy, in `$a`, of the copy of `$c` in `$b`); None for other text."""
+    found = [REFERENCE.fullmatch(part) for part in value.split(COPY_SEPARATOR)]
+    if any(match is None for match in found):
+        return None
+    return [match for match in found if match is not None]
+
+
 STEP_KEYS: Final = frozenset({"as", "wait"})
 TEXT_PARAMETER: Final = re.compile(r"(?:^|_)text$")
 """A `{file}` reference for a parameter whose name ends in `text` (or is `text`) takes the file's text; any
@@ -49,6 +66,11 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "design.export_landxml": "a file write: an export, named under `exports`",
     "design.export_csv": "a file write: an export, named under `exports`",
     "drawing.export": "a file write: an export, named under `exports`",  # T-220
+    "ifc.export": "a file write: an export, named under `exports`",
+    "gltf.export": "a file write: an export, named under `exports`",
+    "review.export_bcf": "a file write: an export, named under `exports`",
+    "report.export": "a file write: an export, named under `exports`",
+    "history.export_recipe": "a file write: the history written as a recipe, which a recipe does not repeat",
     "history.goto": "moves the history cursor: a recipe is a forward run of commands",
     "history.undo": "moves the history cursor: a recipe is a forward run of commands",
     "history.redo": "moves the history cursor: a recipe is a forward run of commands",
@@ -192,7 +214,8 @@ def parse_recipe(text: str, *, source: str, folder: Path, environ: Mapping[str, 
         raise InvalidRecipe(str(error)) from error
     project = _project(data, definition, env)
     steps = _steps(data, definition, folder, env)
-    exports = _exports(data, definition, folder, env, {step.symbol for step in steps if step.symbol})
+    defined = {BASE_SYMBOL, *(step.symbol for step in steps if step.symbol)}
+    exports = _exports(data, definition, folder, env, defined)
     return Recipe(source=source, folder=folder, text=text, project=project, steps=steps, exports=exports)
 
 
@@ -207,7 +230,7 @@ def _steps(
     data: dict[str, Any], definition: Definition, folder: Path, environ: Mapping[str, str]
 ) -> tuple[Step, ...]:
     steps: list[Step] = []
-    defined: set[str] = set()
+    defined: set[str] = {BASE_SYMBOL}
     for index, raw in enumerate(data.get("steps", []), start=1):
         at = ("steps", index - 1)
         methods = [key for key in raw if key not in STEP_KEYS]
@@ -252,9 +275,9 @@ def _check_references(
     """Refuses a reference to a symbol no earlier step names, a path outside the folder, a missing file, and a
     `${COYPU_DATA}` path while the variable is unset. Walks the step's parameters in order."""
     if isinstance(value, str):
-        found = REFERENCE.fullmatch(value)
-        if found is not None and found.group(1) not in defined:
-            raise _refuse("recipe.symbol_undefined", {"symbol": found.group(1)}, definition, segments)
+        for found in references(value) or ():
+            if found.group(1) not in defined:
+                raise _refuse("recipe.symbol_undefined", {"symbol": found.group(1)}, definition, segments)
         if value.startswith(DATA_PREFIX):
             _data_path(value, definition, segments, environ)
         return
