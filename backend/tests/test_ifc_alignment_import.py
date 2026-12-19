@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import re
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,10 @@ TOOL = Path(__file__).resolve().parents[2] / "tools" / "make_ifc_fixtures.py"
 PARAMETER_TOLERANCE = 1e-9
 POSITION_TOLERANCE_M = 1e-6
 STEP_M = 1.0
+# A rebuilt fixture's floats may differ from the committed file's in their last bits: the sine fixture's
+# values come from the platform's libm, one ulp apart between Windows and Linux (CI run 50413721300).
+FIXTURE_FLOAT_RELATIVE = 1e-12
+_STEP_REAL = re.compile(r"-?\d+\.\d*(?:E[-+]?\d+)?")
 
 
 def _tool():
@@ -103,10 +108,37 @@ def _stations(alignment) -> np.ndarray:
 # --- the fixtures ------------------------------------------------------------------------------------------
 
 
-def test_the_committed_fixtures_are_the_build_scripts_output_byte_for_byte(tmp_path):
+def _step_mismatch(got: str, want: str) -> str | None:
+    """Where two STEP texts differ, or None. Everything but the reals must be equal character for character;
+    each real may differ by `FIXTURE_FLOAT_RELATIVE` of its size (and as much absolutely near zero)."""
+    got_text, want_text = _STEP_REAL.split(got), _STEP_REAL.split(want)
+    if got_text != want_text:
+        line = next(
+            i for i, (a, b) in enumerate(zip(got.splitlines(), want.splitlines(), strict=False)) if a != b
+        )
+        return f"text differs at line {line + 1}"
+    for a, b in zip(_STEP_REAL.findall(got), _STEP_REAL.findall(want), strict=True):
+        x, y = float(a), float(b)
+        if abs(x - y) > FIXTURE_FLOAT_RELATIVE * max(1.0, abs(x), abs(y)):
+            return f"{a} against {b}"
+    return None
+
+
+def test_the_committed_fixtures_are_the_build_scripts_output(tmp_path):
     for name, write in fx.FIXTURES.items():
         written = write(tmp_path)
-        assert written.read_bytes() == (FIXTURES_IFC / name).read_bytes(), name
+        got = written.read_text(encoding="ascii")
+        want = (FIXTURES_IFC / name).read_text(encoding="ascii")
+        assert _step_mismatch(got, want) is None, (name, _step_mismatch(got, want))
+
+
+def test_the_fixture_comparison_allows_only_the_last_bits_of_a_real():
+    line = "#7=IFCCARTESIANPOINT((179.87551366759271,3.0111233779963453,0.));"
+    assert _step_mismatch(line.replace("963453", "963458"), line) is None
+    assert _step_mismatch(line.replace("3.0111233779963453", "3.0111233779"), line) is not None
+    assert _step_mismatch(line.replace("#7=", "#8="), line) is not None
+    assert _step_mismatch(line.replace("POINT", "POINTS"), line) is not None
+    assert _step_mismatch(line.replace(",0.))", ",0.,1.))"), line) is not None
 
 
 def test_the_fixture_headers_name_only_samples_and_the_generator():
