@@ -32,6 +32,8 @@ and sends commands. No quantity, sum or amount is computed in GDScript: the clie
   T-230's Topics group, which follows Checks (the minimal edit; amended 2026-12-19); **`client/scene/main.gd`**:
   adds the editor.
 - **B — `coypu_quantities/`:** `wbs_editor.gd`, `breakpoints_bar.gd`, `compare_view.gd`, `report_export_dialog.gd`.
+- **B — the shell:** one placer for the side cards in `client/addons/coypu_shell/` (contract 10; added
+  2026-12-19).
 - **B — the Inspector:** a WBS row in the inspector section `coypu_quantities` contributes (effective code and its
   reason; a picker that sends `entity.set_wbs`).
 - **Tests:**
@@ -83,6 +85,13 @@ and sends commands. No quantity, sum or amount is computed in GDScript: the clie
    ticked), group-by taken from the panel, compare-with taken from the panel, a path through the file dialog, and
    overwrite confirmation. It sends `report.export` and shows the paths written, with "Open folder".
 
+10. **B — One placer for the side cards** (F229; added 2026-12-19).
+    - The shell places the side cards (the quantities panel, the library dock, the review card and the
+      cross-section card) in one column, so no two overlap.
+    - The quantities table is readable while docked: a wider column while the panel is open, or the floating card
+      in both styles.
+    - No card's width is matched by hand to another's.
+
 ## Acceptance criteria
 
 1. **A — No client arithmetic.** A unit test feeds a recorded `quantities.get` answer and checks that every number
@@ -105,7 +114,9 @@ and sends commands. No quantity, sum or amount is computed in GDScript: the clie
 8. **Layout and translation.** The capture scenario passes the reviewer's check at 1280×800 and 1600×900 (no
    clipped labels, no overlap with the dock); every user-visible string goes through `tr()`; the template has the new
    keys.
-9. **Mutants:**
+9. **B — Side cards.** With the quantities panel, the library dock and the review card open together, in both
+   styles at 1280 × 800 and 1600 × 900, their rectangles are disjoint and inside the view.
+10. **Mutants:**
    - A: the total row computed in GDScript; a stale event ignored; money parsed to float and formatted;
    - B: `entity.set_wbs` sent without the selection's ids; breakpoints stored in the document.
 
@@ -132,3 +143,18 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built, Part A (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- Records are asked for a selection only, and filtered again in the client by the engine's rules.
+- The estimate is read three times, for its lines per item. Money and quantities are never added or parsed in the
+  client.
+- The panel reads again after every document change; choosing a price list makes it stale.
+- The panel docks under Layers in engineering and floats as a card in the sandbox, leaving 396 px for the review
+  card (F229, contract 10).
+- The Quantities group follows Topics on the Review tab, before Measure. The sandbox's Review tab is 1201 of
+  1280 px.
+- Criterion 3's live unpriced count is 0 on Kralupy without a corridor on terrain. A unit test covers a non-zero
+  count.

@@ -76,4 +76,4 @@ Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objekt
 
 ---
 
-Předchozí: [Knihovna a umísťování objektů](18-library-and-placement.md) · [Obsah](index.md)
+Předchozí: [Objekty](19-structures.md) · [Obsah](index.md) · Další: [Výhybky a křížení](21-junctions.md)

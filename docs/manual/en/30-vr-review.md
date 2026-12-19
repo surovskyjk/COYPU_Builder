@@ -168,3 +168,7 @@ shows the left eye as a headset would get it. It needs no OpenXR runtime.
 ```powershell
 tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --xr-mock
 ```
+
+---
+
+Previous: [Presentation and output](28-presentation-and-output.md) · [Contents](index.md)

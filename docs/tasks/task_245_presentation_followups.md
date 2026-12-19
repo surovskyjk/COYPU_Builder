@@ -80,3 +80,16 @@ context captures, and `presentation_kralupy` under the lock.
 ## Report back
 
 Deviations first; the criterion numbers; the mutant table; the frames looked at.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- Context materials are opaque only in presentation, and only with neither x-ray nor the diagnostics on.
+- The extra vegetation set is placed only where set 0 kept its spacing, in separate `_extra` nodes that the look
+  shows or hides.
+- The `ifc_*` families are mapped in `presentation_materials.json`, but no picture uses the table yet (F217).
+- The presentation background is engineering's colour.
+- `presentation_kralupy`'s shadow check passed at 0.578 against 0.6, a thin margin.
+- The engineering readback counts the hidden set-1 nodes (1928 against 976).
+- `context_wayside` and `context_orbit_check_river` do not repeat: 10 to 13 of 255 between two runs on one tree.

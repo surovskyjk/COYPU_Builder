@@ -188,7 +188,8 @@ What exists:
 11. **Budgets.**
     - Baking 36 000 frames takes at most 1 s.
     - Video runs at 2 frames per second or more at 1 920 × 1 080 on the target PC, with the view settled.
-12. **Part A's open ends.**
+12. **Part A's open ends.** (Read 2026-12-19: neither clause reproduced on Part A's tree. Part B's guards hold
+    them, and one of its unit tests fails on that tree. F218 is probably the terrain case.)
     - With the Output mode and Measure both open, in engineering at 1280 × 800, their rectangles are disjoint.
     - `wait_settled` returns within 2 s with the camera over a place outside the terrain's extent.
 13. **Mutants**, each killed by a named test:
@@ -234,3 +235,20 @@ The review accepted these readings of the contract:
   anything is allocated (F200).
 - The Output entry is on the Animate tab, after the Runs group: the Home tab has no room at 1280 px (F187).
 - A failed item's text is read through `Messages.text` (F192).
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- A camera path's list entry carries its spec. The row stores canonical JSON, `{spec, track_is_design}`, since
+  the design package is pure and uses no msgspec.
+- The field of view is vertical; the chase camera stays level.
+- Video sizes are 1280 × 720, 1920 × 1080 and 3840 × 2160. A video's folder has no time stamp, so rendering
+  again resumes it.
+- The Output mode has Pictures and Video tabs and is placed in a free corner of the view.
+- `ViewSettle` uses `TerrainField.settled_where_loadable()`. The capture driver still uses `settled()` (F218).
+- A path camera keeps the terrain and context streaming around it while it is in use; the integration keeps it
+  ahead of T-238 B's `stream_camera()`.
+- Measured: 36 000 frames bake in 26 to 44 ms of 1 s; video runs at 2.6 to 2.8 frames a second at 1920 × 1080,
+  against 2.
+- The following-a-run clip starts 3 s later than the along-track one, because that video moved the playback.

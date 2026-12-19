@@ -78,4 +78,4 @@ for its rule:
 
 ---
 
-Previous: [Library and placement](18-library-and-placement.md) · [Contents](index.md)
+Previous: [Structures](19-structures.md) · [Contents](index.md) · Next: [Junctions](21-junctions.md)

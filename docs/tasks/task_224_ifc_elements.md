@@ -219,3 +219,18 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract, recorded in `docs/data-contracts/ifc-mapping.md`:
+
+- `coypu-io-ifc` depends on `coypu-design` for the quantities, as ADR 0024's consequences allow.
+- A tunnel and a platform are `IfcRailwayPart` with the `USERDEFINED` type. A tunnel's lining is an
+  `IfcBuiltElement` of type `TUNNEL_LINING`.
+- Assemblies take their classes from an `ASSEMBLY_TYPES` table (F224).
+- A count that is not whole is written as `IfcQuantityNumber`.
+- Quantity sets are written for the active variant only. Another variant's export has none and reports
+  `ifc.no_quantities` (F223).
+- A glTF node's `extras.global_id` comes from the object's `guid`, as the IFC export's GlobalId does.
+- On the Kralupy fixture under the lock, the full model job's median is 30.8 s of 60 s, in about 1.25 GiB of 2 GB.
+- `entity.set_ifc` still stores a GlobalId made from the row id (F216, T-250 contract 4).

@@ -47,7 +47,8 @@ and shown with the other context. Its worker found three gaps that the task left
      and the rotation in degrees. Import stays disabled until the point is given, so the dialog never places a
      model at the origin.
    - When the file has a map conversion, the fields are hidden and the inspected CRS is shown.
-   - Every new label is translatable (ADR 0019), in English and Czech.
+   - Every new label is translatable (ADR 0019), in English and Czech. (Read 2026-12-19: no Czech catalogue
+     exists yet, and ADR 0019 §5 adds one when the user asks, so the labels are in the template.)
 2. **The stored reading.**
    - `payload_codec` encodes a `ContextProduct` in full:
      - its key, id, class, name and containers;
@@ -107,3 +108,14 @@ The Phase 4 conventions in `docs/tasks/README.md` apply. The backend and client 
 ## Report back
 
 Deviations first; the criterion numbers; the mutant table; the frames looked at.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- The stored reading has `READING_VERSION` 2. A project saved before it shows the read-again warning once.
+- A model tile is split into parts above `MAX_DRAWN_TRIANGLES`, 180 000. Parts are cached as `<mesh>#<part>`.
+- `payload_codec` imports the families from `coypu_io_mesh.models`, which `io-gis` already declares.
+- Measured: a saved 20 000-product model opens in 676 ms of 5 s; each part after the first in 614 ms of 3 s; the
+  client's part in 162 ms of 3 s. Importing 20 000 boxes takes about 22.5 s.
+- Detect still inspects an alignment-only IFC as a model (F213), and import warnings carry no key (F214): T-250.

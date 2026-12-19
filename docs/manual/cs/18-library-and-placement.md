@@ -214,4 +214,4 @@ parts** nebo **Vegetation**. Ikona oka je skryje nebo zobrazí.
 
 ---
 
-Předchozí: [Kontroly](17-checks.md) · [Obsah](index.md)
+Předchozí: [Kontroly](17-checks.md) · [Obsah](index.md) · Další: [Objekty](19-structures.md)

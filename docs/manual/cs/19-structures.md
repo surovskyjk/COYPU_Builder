@@ -83,4 +83,5 @@ umístění se odmítne.
 
 ---
 
-Předchozí: [Souběžné koleje](16-parallel-tracks.md) · [Obsah](index.md)
+Předchozí: [Knihovna a umísťování objektů](18-library-and-placement.md) · [Obsah](index.md) · Další: [Systémy podle
+pravidla](20-systems.md)

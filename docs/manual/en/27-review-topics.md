@@ -104,4 +104,5 @@ the status bar says so. The pictures are kept in the project once, however many 
 
 ---
 
-Previous: [Measuring](23-measure.md) · [Contents](index.md)
+Previous: [Quantities and cost](24-quantities-and-cost.md) · [Contents](index.md) · Next: [Presentation and
+output](28-presentation-and-output.md)

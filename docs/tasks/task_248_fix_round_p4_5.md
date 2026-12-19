@@ -77,7 +77,9 @@ The reviews of batch P4-5 found five small defects, each with its cause known, a
 
 1. **VPI kind.**
    - A design with one parabolic and one circular VPI builds a profile whose curves have those kinds.
-   - Its IFC export writes `PARABOLICARC` and `CIRCULARARC` for them.
+   - Its IFC export writes `PARABOLICARC` and `CIRCULARARC` for them. (Corrected 2026-12-19: ADR 0024's mapping
+     writes every vertical curve as `PARABOLICARC` and keeps a circular curve's kind in
+     `COYPU_Design.VerticalCurveKind`. The worker followed the mapping.)
    - The Kralupy derive-and-build round trip keeps every kind.
    - `tests/test_lrs_golden.py` and every golden test pass unchanged.
 2. **Failed send.**
@@ -113,3 +115,18 @@ integration tests touched, and the two captures under the lock.
 ## Report back
 
 Deviations first; the criterion numbers; what contract 5's test found; the mutant table.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- `build_vertical` takes the kinds as its last parameter, `kinds=None` keeping every caller. A parabolic curve has
+  no radius, as the readers give it.
+- A LandXML export of a design derived from Kralupy's profile now writes `ParaCurve` where it wrote `CircCurve`:
+  the same geometry, the right kind.
+- `Backend.request` also answers at once while the connection is reconnecting or has failed, the second route
+  to F203.
+- `capture.ps1` exits 5 when Godot's logs hold a `SCRIPT ERROR` and nothing else failed. A parse error already
+  gave exit 4.
+- Contract 5's test showed the stale plan. `content_key` gains `corridors`: the design id, the build's revision,
+  its request and its terrain revision, for each design of the variant.

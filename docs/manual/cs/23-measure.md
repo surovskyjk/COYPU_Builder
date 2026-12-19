@@ -72,4 +72,5 @@ smaže. Výsledky zůstanou, dokud je nesmažete nebo neotevřete jiný projekt.
 
 ---
 
-Předchozí: [Příčné řezy a zemní práce](22-sections-and-earthworks.md) · [Obsah](index.md)
+Předchozí: [Příčné řezy a zemní práce](22-sections-and-earthworks.md) · [Obsah](index.md) · Další: [Výkaz výměr a
+náklady](24-quantities-and-cost.md)

@@ -141,4 +141,5 @@ záhlaví karet.
 
 ---
 
-Předchozí: [Knihovna a umísťování objektů](18-library-and-placement.md) · [Obsah](index.md)
+Předchozí: [Systémy podle pravidla](20-systems.md) · [Obsah](index.md) · Další: [Příčné řezy a zemní
+práce](22-sections-and-earthworks.md)

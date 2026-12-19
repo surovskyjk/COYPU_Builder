@@ -132,6 +132,8 @@ on wave 12, on master since 2026-12-15: T-208 C (the method map), T-208 D (`coyp
 - **Client text from the backend.** A backend message reaches the screen only through a `Messages` call
   (`Messages.text`, `Messages.of_error`), even when the text was already translated. `test_message_keys.py`
   checks every addon, so a client task runs it too (F192).
+- **Captures.** A capture's exit code is read; any code but 0 is a failure. Exit 4 and exit 5 mean Godot's own
+  logs hold an `ERROR:` or a `SCRIPT ERROR` line, even when every shot was written (F199, T-248).
 
 ## Adding methods
 

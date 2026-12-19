@@ -228,6 +228,8 @@ approval (P4-D5).
 
 - Composing one A1 plan sheet at 1:1000 over 1 km of double track with its corridor, two turnouts and 50
   objects: at most 2 s in a worker thread.
+- Composing one A3 schematic sheet with 40 junctions, or one sheet of details: at most 2 s in a worker thread,
+  as a plan sheet (added 2026-12-19, T-218 B).
 - The scenario-1 set (about 20 to 25 sheets), composed and written to PDF, DXF and SVG: at most 60 s as a job,
   cancellable within 0.5 s.
 - A viewport edit recomposes only its sheet.

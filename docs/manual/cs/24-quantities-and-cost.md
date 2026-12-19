@@ -76,4 +76,4 @@ seskupují klíče WBS, pochází ze šablony WBS použité na projekt; prvky, k
 
 ---
 
-Předchozí: [Měření](23-measure.md) · [Obsah](index.md)
+Předchozí: [Měření](23-measure.md) · [Obsah](index.md) · Další: [Připomínky k revizi](27-review-topics.md)

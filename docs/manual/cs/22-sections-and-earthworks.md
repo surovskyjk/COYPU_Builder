@@ -114,4 +114,4 @@ neusekne.
 
 ---
 
-Předchozí: [Výhybky a křížení](21-junctions.md) · [Obsah](index.md)
+Předchozí: [Výhybky a křížení](21-junctions.md) · [Obsah](index.md) · Další: [Měření](23-measure.md)

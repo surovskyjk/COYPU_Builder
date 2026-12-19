@@ -228,3 +228,16 @@ The review accepted these readings of the contract:
 - Recentre does nothing outside the cab. The panel's Table, Measure and Markup entries are disabled until their
   parts land.
 - `FrameTimingMonitor.live()` walks every sample (F204).
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- The table is 1.2 × 0.8 m at 0.9 m. The footprint is half the table's diagonal times the scale, plus 256 m.
+- The room is laid at the view origin, so the scaled frame keeps float32 precision.
+- A measure stays until Clear and is cleared on leaving VR. Distances are measured in float64.
+- `stream_camera()` feeds the terrain, the context and the drawn tracks.
+- Criterion 9 on the simulated stereo view (2064 × 2208 at 90 Hz) of Kralupy: the walk's 99th percentile 7.19 ms
+  with no frame over 22.2 ms; the table's 7.08 ms. The pointing collision keeps 15.08 MiB in 219 sets (F204).
+- The Czech manual's chapter 30 gains "Model na stole" and "Měření", for the user's review.
+- The table-top's limits are F227.

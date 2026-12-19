@@ -215,4 +215,4 @@ or **Vegetation**. The eye hides or shows them.
 
 ---
 
-Previous: [Checks](17-checks.md) · [Contents](index.md)
+Previous: [Checks](17-checks.md) · [Contents](index.md) · Next: [Structures](19-structures.md)

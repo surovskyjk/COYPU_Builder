@@ -186,3 +186,16 @@ The review accepted these readings of the contract:
   `profile_cut_fill`.
 - A section sheet of another variant reads the active variant's clearances (F194); contract 10 fixes it in
   Part B.
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- A symbol's name may be dotted, for symbols only.
+- Bearers have `max_n` 500 in both styles, so they are hidden on plans coarser than 1:500, as contract 7
+  presupposes.
+- The section functions take a `variant_id` that defaults to the active variant. A section sheet of another
+  variant uses that variant's clearances (F194).
+- `layout_digest` gains `details`; `content_key` is unchanged.
+- The schematic's budget is the plan sheet's 2 s (ADR 0023 §11, amended 2026-12-19).
+- The schematic and a plan of another variant still draw the active variant's junctions (F220, T-250 contract 8).

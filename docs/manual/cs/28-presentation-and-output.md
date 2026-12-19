@@ -129,4 +129,5 @@ nekóduje.
 
 ---
 
-Předchozí: [Připomínky k revizi](27-review-topics.md) · [Obsah](index.md)
+Předchozí: [Připomínky k revizi](27-review-topics.md) · [Obsah](index.md) · Další: [Prohlídka ve virtuální
+realitě](30-vr-review.md)
