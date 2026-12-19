@@ -246,6 +246,9 @@ func _capture_all() -> void:
 		await _capture_output()
 	if _scenario.has_review_topics():
 		await _capture_review_topics()
+	# T-214 A
+	if _scenario.has_quantities():
+		await _capture_quantities()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -4024,6 +4027,124 @@ func _review_topics_in_preset(preset: String, editor: ReviewEditor, topic_id: St
 	await _shot_png("review_topics_%s_viewpoint" % preset, "review_topics")
 	editor.return_from_viewpoint()
 	await _frames(2)
+
+
+# --- T-214 A ---
+
+## T-214 A: the quantities (scenario `quantities`). See [method CaptureScenario._read_quantities]. The masts are a catenary array placed by
+## `generator.create`; the WBS template and the price list are the shipped examples, read from the backend's package data.
+func _capture_quantities() -> void:
+	var block: Dictionary = _scenario.quantities
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("quantities: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("quantities: the design's track could not be read")
+		return
+	var spacing := float(block["spacing_m"])
+	var s_from := ceilf(table.station_start() / 10.0) * 10.0 + float(block["mast_offset_m"])
+	var s_to := s_from + spacing * (float(block["mast_count"]) - 1.0)
+	var spec := {"kind": "array", "alignment": design, "s_from": s_from, "s_to": s_to, "spacing": spacing, "offset_y": 3.5}
+	var placed := await Backend.request("generator.create", {"kind": "array", "ref": "catenary_mast_h", "spec": spec, "name": "Catenary"})
+	if placed.type != "res":
+		_errors.append("quantities: the mast array was refused: %s" % str(placed.error))
+		return
+	var template := ProjectSettings.globalize_path("res://").path_join("../backend/packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml")
+	var applied := await Backend.request("wbs.apply_template", {"text": FileAccess.get_file_as_string(template.simplify_path())})
+	if applied.type != "res":
+		_errors.append("quantities: the example WBS template was refused: %s" % str(applied.error))
+		return
+	var editor: QuantitiesEditor = _main.quantities_editor()
+	await editor.session().refresh_pricelists()
+	var builtin: Array = editor.session().pricelists().get("builtin", [])
+	var chosen: IpcEnvelope = null
+	if not builtin.is_empty():
+		chosen = await editor.choose_pricelist(String((builtin[0] as Dictionary).get("hash", "")))
+	if chosen == null or chosen.type != "res":
+		_errors.append("quantities: the example price list could not be made active")
+		return
+	var computed := await editor.compute()
+	if computed == null or computed.type != "res":
+		_errors.append("quantities: the computation failed: %s" % (str(computed.error) if computed != null else "no reply"))
+		return
+	await editor.session().set_grouping(PackedStringArray(["wbs:1", "track"]))
+	await editor.session().refresh_names()
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var along := table.position_at(s_from + spacing) - table.position_at(s_from)
+	var side := Vector3(-along.z, 0.0, along.x).normalized()
+	_shell.ribbon().button(Ribbon.CMD_CAMERA_ORBIT).set_pressed(true)
+	camera_manager.fly_to(Origin.offset64(table.position64_at((s_from + s_to) * 0.5), Vector3.UP, 4.0))
+	rig.set_view(atan2(side.x, side.z) + 0.6, 0.45, float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("quantities: the camera did not come to rest within %.0f s" % _DRAG_STILL_TIMEOUT_S)
+		return
+	for preset: String in block["presets"]:
+		await _quantities_in_preset(preset, editor, int(block["mast_count"]))
+	editor.show_panel(false)
+	_main.review_editor().show_panel(false)
+	await _frames(2)
+
+
+## Coroutine. One preset of the quantities: the panel beside the review panel with the masts' row selected, then the Estimate tab.
+func _quantities_in_preset(preset: String, editor: QuantitiesEditor, masts: int) -> void:
+	_shell.apply_preset(StringName(preset))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+	_main.review_editor().show_panel(true)
+	editor.show_panel(true)
+	var panel := editor.panel()
+	panel.tabs().current_tab = QuantitiesPanel.TAB_QUANTITIES
+	await _wait_until(func() -> bool: return editor.session().has_result() and not editor.session().estimate().is_empty(), 15.0)
+	var row := _first_row_with_code(panel.table().get_root(), "item.catenary_mast_h.count")
+	var labels := PackedStringArray()
+	if row != null:
+		labels = PackedStringArray((row.get_metadata(QuantitiesPanel.COL_CODE) as Dictionary).get("labels", []))
+		panel.select_row(labels, "item.catenary_mast_h.count")
+		panel.table().scroll_to_item(row)
+	await _wait_until(func() -> bool: return editor.selected_entities().size() == masts, 15.0)
+	await _frames(6)
+	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var dock := editor.dock().get_global_rect()
+	var review: Rect2 = _main.review_editor().dock().get_global_rect()
+	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR).get_global_rect()
+	var fits := editor.dock().get_global_rect().encloses(panel.get_global_rect().grow(-0.5))
+	var total := panel.total_row()
+	var details := {"dock": [dock.position, dock.size], "review": [review.position, review.size], "inspector": [inspector.position, inspector.size],
+		"panel_min_width": panel.get_combined_minimum_size().x, "selected": editor.selected_entities().size(), "marks": (editor.marks().call(&"drawn") as PackedVector2Array).size(),
+		"total_codes": total.get_child_count() if total != null else 0, "stale": editor.session().is_stale(), "group": editor.group().get_global_rect().size}
+	_record_check("quantities", "quantities_%s_table" % preset, editor.dock().is_visible_in_tree() and window.encloses(dock) \
+		and not dock.intersects(review.grow(-1.0)) and not dock.intersects(inspector.grow(-1.0)) and editor.group().is_visible_in_tree() \
+		and fits and row != null and editor.selected_entities().size() == masts and total != null and total.get_child_count() > 0 \
+		and not editor.session().is_stale(), details)
+	await _shot_png("quantities_%s_table" % preset, "quantities")
+	panel.tabs().current_tab = QuantitiesPanel.TAB_ESTIMATE
+	await _frames(6)
+	var estimate_total := panel.estimate_row("total")
+	_record_check("quantities", "quantities_%s_estimate" % preset, estimate_total != null \
+		and estimate_total.get_text(QuantitiesPanel.COL_AMOUNT) == String(editor.session().estimate().get("total", "")) \
+		and panel.estimate_tree().is_visible_in_tree(), {"total": estimate_total.get_text(QuantitiesPanel.COL_AMOUNT) if estimate_total != null else "",
+		"tab": panel.tabs().get_tab_title(QuantitiesPanel.TAB_ESTIMATE)})
+	await _shot_png("quantities_%s_estimate" % preset, "quantities")
+	panel.tabs().current_tab = QuantitiesPanel.TAB_QUANTITIES
+
+
+## The first row under `item` whose code is `code`.
+func _first_row_with_code(item: TreeItem, code: String) -> TreeItem:
+	if item == null:
+		return null
+	for child: TreeItem in item.get_children():
+		var meta: Variant = child.get_metadata(QuantitiesPanel.COL_CODE)
+		if meta is Dictionary and String(meta.get("code", "")) == code and not bool(meta.get("total", false)):
+			return child
+		var deeper := _first_row_with_code(child, code)
+		if deeper != null:
+			return deeper
+	return null
+
+# --- end T-214 A ---
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

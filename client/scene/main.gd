@@ -55,6 +55,9 @@ extends Node
 ##
 ## T-238 B adds VR's table-top ([method wire_xr_table]): the world node ([method world_node]) is the one node it transforms, the sun turns
 ## with the model, and the streaming layers follow [method stream_camera].
+##
+## T-214 A adds the quantities ([method wire_quantities]): the editor, its group on the Review tab after the Topics group, and the
+## places of the entities a row selects.
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -121,6 +124,7 @@ var _xr_mock := false  # this scene registered the scripted XR interface (`--xr-
 var _view_settle: ViewSettle  # whether the view has settled, over every streaming source (T-235 A)
 var _output_mode: OutputMode  # the Output mode: stills and panoramas (T-235 A)
 var _review_editor: ReviewEditor  # the review topics (T-230)
+var _quantities_editor: QuantitiesEditor  # the quantities and the estimate (T-214 A)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -335,6 +339,7 @@ func _ready() -> void:
 	wire_output()
 	wire_camera_paths()
 	wire_review()
+	wire_quantities()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -699,6 +704,24 @@ func wire_review() -> void:
 
 func review_editor() -> ReviewEditor:
 	return _review_editor
+
+
+# --- T-214 A ---
+
+## The quantities (T-214 A, ADR 0027): the editor beside the others, as the systems editor is, its Quantities group on the Review tab
+## after the Topics group, and the places of the entities a row selects, which the review topics' components are read from too.
+func wire_quantities() -> void:
+	_quantities_editor = QuantitiesEditor.new()
+	add_child(_quantities_editor)
+	_quantities_editor.setup(self, _world as SubViewport, _shell)
+	_quantities_editor.set_component_source(Callable(self, "review_component"))
+	_shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, Ribbon.TAB_REVIEW, _quantities_editor.group())
+
+
+func quantities_editor() -> QuantitiesEditor:
+	return _quantities_editor
+
+# --- end T-214 A ---
 
 
 ## A review topic's component (T-230): its selection kind, its name and its place (base-relative, float64, or null when unknown); empty

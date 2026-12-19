@@ -78,6 +78,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     file, building the corridor, a stale corridor, the cross-section panel, the Volumes row
 23. [Measuring](23-measure.md) — distances, paths, areas and a point's station, offset and height on a design,
     snapping, typed lengths and angles, copying the results
+24. [Quantities and cost](24-quantities-and-cost.md) — computing the quantities, the Quantities panel and its
+    grouping and filters, price lists and the estimate, selecting a row's objects in the view
 27. [Review topics](27-review-topics.md) — adding a topic from the view, the review panel, comments, going to a
     viewpoint, importing and exporting BCF files with the open check issues
 28. [Presentation and output](28-presentation-and-output.md) — the presentation look, the sun, the Output mode,

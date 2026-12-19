@@ -74,6 +74,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Volumes
 23. [Měření](23-measure.md) — vzdálenosti, lomené čáry, plochy a staničení, odsun a výška bodu na návrhu,
     přichytávání, zadaná délka a úhel, kopírování výsledků
+24. [Výkaz výměr a náklady](24-quantities-and-cost.md) — výpočet výměr, panel výměr s jeho seskupením a filtry,
+    ceníky a rozpočet, výběr objektů řádku v pohledu
 27. [Připomínky k revizi](27-review-topics.md) — přidání připomínky z pohledu, panel připomínek, komentáře,
     přechod do pohledu, import a export souborů BCF i s otevřenými zjištěními kontrol
 28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, režim Output, snímky,
