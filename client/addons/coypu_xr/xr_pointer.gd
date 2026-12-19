@@ -10,6 +10,10 @@ extends Node3D
 ## [method hit] is `{position: PackedFloat64Array, normal: Vector3, entity_id: String, kind: String, distance: float}`, the position
 ## base-relative in float64 ([method Origin.render_to_base]), or an empty dictionary. The line is drawn to the hit, or [constant MAX_M]
 ## long when nothing is hit.
+##
+## In the table-top (T-238 B) the tracking space maps into the world frame with the model's scale, so the ray is cast in the world
+## frame and its reach there is given to [method update]: the dispatcher answers within [constant MAX_M] of where it is asked, so a longer
+## reach is cast in pieces of that length, nearest first.
 
 const MAX_M := 200.0
 const COLOUR := Color(0.9, 0.95, 1.0, 0.85)
@@ -58,8 +62,8 @@ func on_panel() -> bool:
 
 
 ## One frame: the ray from `aim` (the right hand's aim pose in the tracking space), the panel first, then the scene. `to_world` takes the
-## tracking space to render space relative to the world node (the rig's transform there).
-func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigger: bool) -> void:
+## tracking space to render space relative to the world node (the rig's transform there); `reach_m` is how far the ray reaches there.
+func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigger: bool, reach_m: float = MAX_M) -> void:
 	transform = aim
 	var direction := -aim.basis.z.normalized()
 	_on_panel = panel != null and panel.point(aim.origin, direction, trigger)
@@ -68,22 +72,34 @@ func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigge
 		_draw(panel.hit_distance(aim.origin, direction))
 		return
 	var world_aim := to_world * aim
-	_hit = cast(world_aim.origin, -world_aim.basis.z.normalized())
+	_hit = cast(world_aim.origin, -world_aim.basis.z.normalized(), reach_m)
 	_draw(float(_hit["distance"]) / to_world.basis.get_scale().x if not _hit.is_empty() else MAX_M)
 
 
-## The scene hit of the ray from `origin` along `direction` (render space, world-node frame), within [constant MAX_M], with its position
-## taken to the base point in float64.
-func cast(origin: Vector3, direction: Vector3) -> Dictionary:
+## The scene hit of the ray from `origin` along `direction` (render space, world-node frame), within `reach_m`, with its position
+## taken to the base point in float64. A reach beyond [constant MAX_M] is cast in pieces of [constant MAX_M], nearest first.
+func cast(origin: Vector3, direction: Vector3, reach_m: float = MAX_M) -> Dictionary:
+	var ray := direction.normalized()
+	var start := 0.0
+	while start < reach_m:
+		var found := _cast_piece(origin + ray * start, ray, minf(MAX_M, reach_m - start))
+		if not found.is_empty():
+			found["distance"] = float(found["distance"]) + start
+			return found
+		start += MAX_M
+	return {}
+
+
+func _cast_piece(origin: Vector3, direction: Vector3, length_m: float) -> Dictionary:
 	var found := {}
 	if _pick_ray.is_valid():
 		found = _pick_ray.call(origin, direction)
 	elif _collision != null:
-		var near := _collision.cast(origin, origin + direction * MAX_M)
+		var near := _collision.cast(origin, origin + direction * length_m)
 		if not near.is_empty():
 			found = near.duplicate()
 			found["position"] = Origin.render_to_base(near["position"])
-	if found.is_empty() or float(found.get("distance", INF)) > MAX_M:
+	if found.is_empty() or float(found.get("distance", INF)) > length_m:
 		return {}
 	return found
 

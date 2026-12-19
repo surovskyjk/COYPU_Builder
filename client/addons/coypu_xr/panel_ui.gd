@@ -6,8 +6,10 @@ extends Control
 ##
 ## - the playback: Play or Pause, slower and faster, with the current rate;
 ## - the station jump: a number pad that types a chainage in km, and Go;
-## - the viewpoint: Cab, Walk and Table (Table comes with T-238 B);
-## - the tools: Measure (T-238 B) and Markup (T-239);
+## - the viewpoint: Cab, Walk and Table;
+## - the tools: Measure and Markup (Markup comes with T-239);
+## - the table's scale: the presets 1:200 to 1:5 000 and the scale in use, enabled in the table-top (T-238 B);
+## - the measurement: Clear and the distance with its horizontal part and its height difference (T-238 B);
 ## - Recentre and Leave VR;
 ## - a line with the last second's p99 of the GPU and CPU frame times.
 
@@ -20,6 +22,12 @@ signal station_entered(station_m: float)
 signal viewpoint_pressed(viewpoint: StringName)
 signal recentre_pressed()
 signal leave_pressed()
+## Measure was pressed: it switches measuring on or off.
+signal measure_pressed()
+## Clear was pressed: the measurement goes.
+signal clear_pressed()
+## A scale preset was pressed: 1 : `denominator`.
+signal scale_chosen(denominator: int)
 
 const SIZE_PX := Vector2i(1024, 768)
 const FONT_PX := 30
@@ -30,6 +38,7 @@ const ENTRY_MAX := 8
 const CAB := &"cab"
 const WALK := &"walk"
 const TABLE := &"table"
+const READOUT_FONT_PX := 24
 const BACKGROUND := Color(0.08, 0.09, 0.11, 0.92)
 const HIGHLIGHT := Color(0.25, 0.85, 1.0)
 
@@ -38,8 +47,14 @@ var _buttons := {}  # node name -> Button
 var _rate: Label
 var _station: Label
 var _timing: Label
+var _scale: Label
+var _readout: Label
 var _viewpoint := &""
 var _marked := false
+var _scale_shown := -1.0
+var _scale_enabled := true
+var _measuring := false
+var _measure_marked := false
 
 
 func _init() -> void:
@@ -94,12 +109,23 @@ func _init() -> void:
 	_button(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
 	_button(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
 	_button(views, "Table", tr("Table"), viewpoint_pressed.emit.bind(TABLE))
-	_button(views, "Measure", tr("Measure"), Callable())
+	_button(views, "Measure", tr("Measure"), measure_pressed.emit)
 	_button(views, "Markup", tr("Markup"), Callable())
-	for later: String in ["Table", "Measure", "Markup"]:
-		var button: Button = _buttons[later]
-		button.disabled = true
-		button.tooltip_text = tr("Comes in a later build.")
+	var markup: Button = _buttons["Markup"]
+	markup.disabled = true
+	markup.tooltip_text = tr("Comes in a later build.")
+
+	var scales := _strip(rows, "Scales")
+	for preset: int in TableGesture.PRESETS:
+		_button(scales, "Scale%d" % preset, scale_text(preset), scale_chosen.emit.bind(preset))
+	_scale = _label(scales, "Scale")
+	_scale.custom_minimum_size = Vector2(150, 0)
+	_scale.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var measuring := _strip(rows, "Measurement")
+	_button(measuring, "Clear", tr("Clear"), clear_pressed.emit)
+	_readout = _label(measuring, "Readout")
+	_readout.add_theme_font_size_override(&"font_size", READOUT_FONT_PX)
 
 	var session := _strip(rows, "Session")
 	_button(session, "Recentre", tr("Recentre"), recentre_pressed.emit)
@@ -108,11 +134,13 @@ func _init() -> void:
 	_timing = _label(rows, "Timing")
 	set_rate(1.0)
 	set_timing({})
+	set_table_scale(TableGesture.DEFAULT_DENOMINATOR, false)
+	set_measuring(false, "")
 	_show_entry()
 
 
 ## The button named `button_name` (`Play`, `Slower`, `Faster`, `Key0` … `Key9`, `KeyPoint`, `Back`, `Go`, `Cab`, `Walk`, `Table`,
-## `Measure`, `Markup`, `Recentre`, `LeaveVr`), or null.
+## `Measure`, `Markup`, `Scale200` … `Scale5000`, `Clear`, `Recentre`, `LeaveVr`), or null.
 func button(button_name: String) -> Button:
 	return _buttons.get(button_name)
 
@@ -165,6 +193,46 @@ func set_viewpoint(viewpoint: StringName) -> void:
 
 func viewpoint() -> StringName:
 	return _viewpoint
+
+
+## A scale as the panel writes it: "1:5 000".
+static func scale_text(denominator: float) -> String:
+	return TranslationServer.translate("1:%s") % Fmt.count(roundi(denominator), true)
+
+
+## Shows the table's scale, 1 : `denominator`, and enables the presets while the table-top is in use.
+func set_table_scale(denominator: float, enabled: bool) -> void:
+	if denominator != _scale_shown:
+		_scale_shown = denominator
+		_scale.text = scale_text(denominator)
+	if enabled != _scale_enabled:
+		_scale_enabled = enabled
+		for preset: int in TableGesture.PRESETS:
+			var button: Button = _buttons["Scale%d" % preset]
+			button.disabled = not enabled
+			button.tooltip_text = "" if enabled else tr("The scale is for the table-top. Press Table first.")
+
+
+func scale_shown() -> String:
+	return _scale.text
+
+
+## Marks Measure while measuring is on, and shows `readout`: the measurement, or what to do next.
+func set_measuring(on: bool, readout: String) -> void:
+	if on != _measuring or not _measure_marked:
+		_measuring = on
+		_measure_marked = true
+		(_buttons["Measure"] as Button).add_theme_color_override(&"font_color", HIGHLIGHT if on else Color.WHITE)
+	if _readout.text != readout:
+		_readout.text = readout
+
+
+func is_measuring() -> bool:
+	return _measuring
+
+
+func readout_text() -> String:
+	return _readout.text
 
 
 ## The timing line from [method FrameTimingMonitor.live]: the GPU's p99 and the larger of the two CPU p99s, in ms.

@@ -4,8 +4,8 @@
 
 COYPU Builder umí zobrazit svůj 3D pohled v brýlích pro virtuální realitu (VR), takže můžete stát u koleje
 ve skutečném měřítku. Toto sestavení obsahuje pohled brýlí do 3D scény, ovladače, nastavení pohodlí,
-záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině a chůzi podél trati. Model na stole
-a měření přijdou v dalším sestavení. Prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše počítače.
+záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině, chůzi podél trati, model scény na stole
+a měření. Prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše počítače.
 
 ## Co potřebujete
 
@@ -58,6 +58,7 @@ Builder čte oba ovladače: jejich polohu ve vašich rukou, spouště, úchopov�
   jako to dělá myš. Namířený do scény ukazuje, na co narazí: na terén, kolej, objekt stavby, nástupiště,
   umístěný objekt, například stožár, budovu nebo výhybkovou konstrukci. Paprsek dosáhne do 200 m.
 - **Pravá páčka**: do strany otáčí pohledem (viz Pohodlí). Dopředu při chůzi míří teleport.
+- **Úchopová tlačítka**: u stolu jimi uchopíte model (viz Model na stole).
 
 ## Panel na zápěstí
 
@@ -67,9 +68,11 @@ Panel nad levým zápěstím nabízí ovládání prohlídky:
   ovládání přehrávání na ploše počítače. Rychlost je uvedena mezi oběma tlačítky.
 - **Číselná klávesnice** a **Go** (přejít): napište staničení v kilometrech, například 13,45, a stiskněte **Go**.
   V kabině se tam přesune vlak, při chůzi se ocitnete vedle koleje v tomto místě.
-- **Cab** a **Walk** (kabina, chůze): kde stojíte (viz dále). **Cab** je šedé, dokud na ploše počítače není
-  načtena jízda se soupravou. **Table**, **Measure** a **Markup** (stůl, měření, poznámky) přijdou v dalším
-  sestavení.
+- **Cab**, **Walk** a **Table** (kabina, chůze, stůl): kde stojíte, nebo model na stole (viz dále). **Cab** je
+  šedé, dokud na ploše počítače není načtena jízda se soupravou. **Markup** (poznámky) přijde v dalším sestavení.
+- **Measure** (měřit): zapíná a vypíná měření (viz dále).
+- **1:200** až **1:5 000**: měřítko modelu na stole, vedle nich měřítko, které právě platí. Fungují jen u stolu.
+- **Clear** (smazat) a výsledek měření: změřená vzdálenost, její vodorovná část a výškový rozdíl.
 - **Recentre** (vycentrovat): v kabině vrátí vaše oči do místa očí strojvedoucího, pohledem dopředu.
 - **Leave VR**: totéž jako **Leave VR** na pásu karet.
 - Dole časování snímků za poslední sekundu, pro grafickou kartu a pro procesor.
@@ -91,6 +94,34 @@ těleso trati, objekt stavby, například mostovku, nebo na nástupiště, pokud
 nebo strmý svah oblouk zastaví a je červený. Dopadnete vlastníma nohama na místo, kam jste mířili, a díváte se
 stejným směrem jako předtím; pohled na desetinu sekundy ztmavne. Staničení na panelu vás přenese ke koleji
 v tomto místě, 3,5 m vpravo od ní, pohledem podél trati.
+
+## Model na stole
+
+**Table** postaví scénu na stůl před vás jako model v měřítku 1:500. Stůl stojí 0,6 m před vámi a jeho deska je
+ve výšce pasu, 0,9 m nad podlahou. Uprostřed stolu je místo, kde jste stáli, nebo, pokud jste přišli z pohledu
+na ploše počítače, střed tohoto pohledu. Sami si zachováte svou velikost: můžete stůl obejít a naklonit se nad něj.
+
+- **Posun modelu**: držte jedno úchopové tlačítko a pohněte rukou. Model ruku následuje, jako byste jej posouvali
+  po stole.
+- **Měřítko a otočení**: držte obě úchopová tlačítka. Roztažením rukou model zvětšíte, přiblížením zmenšíte,
+  otočením rukou kolem sebe jej otočíte. Mění se a otáčí kolem bodu mezi vašima rukama. Měřítko jde od 1:100
+  do 1:20 000 a tlačítka **1:200** až **1:5 000** na panelu je nastaví přímo.
+- Model zůstává vodorovný: otáčí se jen kolem svislé osy.
+- Ukazuje se jen část scény na stole a kolem něj; co leží dál, je skryto, vždy po celých dlaždicích. Slunce se
+  otáčí s modelem, takže stíny padají jako ve scéně.
+- Staničení na panelu přesune kolej v tomto místě doprostřed stolu.
+
+**Cab** nebo **Walk** vás od stolu vrátí do skutečného měřítka; **Walk** vás postaví na zem v místě, které bylo
+uprostřed stolu.
+
+## Měření
+
+Stiskněte na panelu **Measure**, pak pravou rukou ukažte na místo a stiskněte spoušť: to je bod A. Ukažte na
+druhé místo a stiskněte spoušť znovu: to je bod B. Každý bod ukazuje malá značka a mezi nimi vede čára. Panel
+ukazuje s přesností na milimetr vzdálenost z A do B, její vodorovnou část a výšku bodu B nad bodem A (zápornou,
+když je B níž). Třetí stisk začne nové měření od nového bodu A a **Clear** měření smaže. Měřit lze v kabině, při
+chůzi i u stolu; body zůstávají na svém místě ve scéně, i když se pohybujete. Dalším stiskem **Measure** měření
+vypnete; výsledek zůstane, dokud nestisknete **Clear** nebo neopustíte VR.
 
 ## Pohodlí
 

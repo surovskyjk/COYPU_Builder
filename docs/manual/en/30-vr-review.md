@@ -4,9 +4,8 @@
 
 COYPU Builder can show its 3D view in a VR headset, so you can stand beside the track at its true scale. This
 build has the headset's view of the 3D scene, the controllers, the comfort settings, a frame-timing log, a panel
-on your wrist, a pointer, riding in the cab and walking along the line. The table-top model and measuring come in
-a later build.
-Nothing in the project changes when you review it in VR, and the 2D panels stay on the desktop.
+on your wrist, a pointer, riding in the cab, walking along the line, a model of the scene on a table, and
+measuring. Nothing in the project changes when you review it in VR, and the 2D panels stay on the desktop.
 
 ## What you need
 
@@ -58,6 +57,7 @@ thumbsticks.
   buttons with the trigger, as a mouse does. Pointed at the scene, it shows what it meets: the ground, the track,
   a structure, a platform, a placed object such as a mast, a building or a junction. The ray reaches 200 m.
 - **Right thumbstick**: to the side, it turns the view (see Comfort). Forward, in the walk, it aims a teleport.
+- **Grips**: on the table, they take hold of the model (see The model on the table).
 
 ## The wrist panel
 
@@ -67,8 +67,12 @@ The panel above your left wrist has the controls of a review:
   desktop. The speed shows between the two buttons.
 - **The number pad** and **Go**: type a chainage in kilometres, such as 13.45, and press **Go**. In the cab the
   train moves there; in the walk you stand beside the track there.
-- **Cab** and **Walk**: where you stand (below). **Cab** is greyed out until a run with a trainset is loaded on
-  the desktop. **Table**, **Measure** and **Markup** come in a later build.
+- **Cab**, **Walk** and **Table**: where you stand, or the model on the table (below). **Cab** is greyed out until
+  a run with a trainset is loaded on the desktop. **Markup** comes in a later build.
+- **Measure**: switches measuring on and off (below).
+- **1:200** to **1:5 000**: the model's scale on the table, with the scale in use beside them. They work on the
+  table only.
+- **Clear** and the measurement: the distance you measured, its horizontal part and the height difference.
 - **Recentre**: in the cab, puts your eyes back at the driver's eye point, facing ahead.
 - **Leave VR**: the same as **Leave VR** on the ribbon.
 - At the bottom, the frame time of the last second, for the graphics card and for the processor.
@@ -90,6 +94,35 @@ on the ground, the track bed, a structure such as a bridge deck, or a platform, 
 a wall or a steep bank stops the arc and is red. You land with your own feet on the spot you aimed at, facing the
 same way as before; the view fades out and in for a tenth of a second. A chainage on the panel takes you to the
 track there, 3.5 m to its right, facing along the line.
+
+## The model on the table
+
+**Table** puts the scene on a table in front of you, as a model at 1:500. The table stands 0.6 m in front of you,
+its top at waist height, 0.9 m above the floor. At its centre is the place you stood, or, if you came from the
+desktop's view, the centre of that view. You keep your own size: walk around the table and lean over it to look.
+
+- **Move the model**: hold a grip and move that hand. The model follows the hand, as if you slid it across the
+  table.
+- **Scale and turn it**: hold both grips. Move your hands apart to make the model larger, closer together to make
+  it smaller; turn them around each other to turn it. It scales and turns about the point between your hands.
+  The scale goes from 1:100 to 1:20 000, and the buttons **1:200** to **1:5 000** on the panel set it directly.
+- The model stays level: it only ever turns about the vertical.
+- Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a time.
+  The sun turns with the model, so its shadows fall as they do in the scene.
+- A chainage on the panel moves the track at that place to the table's centre.
+
+**Cab** or **Walk** takes you off the table at full scale again; **Walk** puts you on the ground at the place that
+was at the table's centre.
+
+## Measuring
+
+Press **Measure** on the panel, then point at a spot with the right hand and pull the trigger: that is point A.
+Point at a second spot and pull the trigger again: that is point B. A small marker shows each point, with a
+line between them. The panel shows, to the millimetre, the distance from A to B, its horizontal part, and the
+height of B above A (negative when B is lower). A third pull starts a new measurement from a new point A, and
+**Clear** removes it. Measuring works in the cab, in the walk and on the table; the points stay where they are
+in the scene while you move. Press **Measure** again to stop measuring; the measurement stays until you press
+**Clear** or leave VR.
 
 ## Comfort
 

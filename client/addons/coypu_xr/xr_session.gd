@@ -15,6 +15,9 @@ extends Node
 ## runs its upkeep around the head while in VR. The scene registers its sources and its pick dispatcher here, and binds the run the cab
 ## rides. While in VR the track's level of detail follows the head ([member CameraManager.lod_viewpoint]), as the terrain and the
 ## context do. Leaving VR leaves the review mode too.
+##
+## T-238 B: entering hands the rig the desktop view's centre, where the table-top's model is centred when it is entered from no mode, and
+## leaving clears the measurement.
 
 signal entered()
 signal left()
@@ -185,6 +188,7 @@ func enter() -> bool:
 	_cameras.follow_enabled = false
 	var anchor := Origin.offset64(Origin.render_to_base(desktop.global_position), Vector3.DOWN, EYE_HEIGHT_M)
 	_rig.place_at(anchor, yaw_of(desktop.global_basis))
+	_rig.set_desktop_focus(_cameras.focus_point64())
 	if _settings != null:
 		_rig.comfort().apply_settings(_settings)
 	_rig.current = true
@@ -214,6 +218,8 @@ func leave() -> void:
 	Session.view().set_look(_stored["look"])
 	_viewport.use_xr = bool(_stored["use_xr"])
 	_rig.set_mode(XrRig.Mode.NONE)
+	_rig.set_measuring(false)
+	_rig.clear_measurement()
 	_rig.active = false
 	_collision.active = false
 	_cameras.lod_viewpoint = Callable()

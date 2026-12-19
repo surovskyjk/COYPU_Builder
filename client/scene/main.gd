@@ -52,6 +52,9 @@ extends Node
 ## resolves a ray to an entity the way the desktop's picks do. The bound run is handed to the session for the cab.
 ##
 ## T-230 adds the review topics ([method wire_review]): the editor, its group on the Review tab and its components' places.
+##
+## T-238 B adds VR's table-top ([method wire_xr_table]): the world node ([method world_node]) is the one node it transforms, the sun turns
+## with the model, and the streaming layers follow [method stream_camera].
 
 ## Emitted once, when the corridor is built and -- if the project has a run -- playback is wired.
 signal scene_ready()
@@ -279,8 +282,9 @@ func _ready() -> void:
 	_world_node.add_child(_camera_manager)
 	Origin.auto_shift = true
 	_shell.bind_camera_manager(_camera_manager)
-	# T-238 A: the drawn tracks' level of detail follows the view's camera, the headset's while in VR.
-	_drawn_tracks.set_camera_source(view_camera)
+	# T-238 A: the drawn tracks' level of detail follows the view's camera, the headset's while in VR (T-238 B: mapped into the world in
+	# the table-top).
+	_drawn_tracks.set_camera_source(stream_camera)
 
 	_terrain = TerrainField.new()
 	_world_node.add_child(_terrain)
@@ -403,6 +407,7 @@ func wire_xr(mock: bool) -> void:
 	group.setup(_xr)
 	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
 	wire_xr_review()
+	wire_xr_table()
 
 
 func xr_session() -> XrSession:
@@ -529,6 +534,23 @@ func _measure_extra_blocked() -> Array[Rect2]:
 	if _output_mode.is_open():
 		blocked.append(Rect2(_output_mode.position, _output_mode.size))
 	return blocked
+
+
+# --- T-238 B: VR's table-top. ---
+
+## The table-top's wiring (T-238 B, contract 6): the sun the model's yaw turns, and the streaming layers' camera, which in the table-top
+## is the head mapped into the world frame, switched with the rig's mode.
+func wire_xr_table() -> void:
+	_xr.rig().set_sun(_world.get_node("DirectionalLight3D") as DirectionalLight3D)
+	_xr.rig().mode_changed.connect(func(_mode: XrRig.Mode) -> void: _follow_view_camera())
+
+
+## The camera the terrain, the context and the drawn tracks choose their tiles from: the view camera, except in VR's table-top, where it
+## is the head mapped into the world frame ([method XrRig.stream_camera]).
+func stream_camera() -> Camera3D:
+	if _xr != null and _xr.is_in_vr():
+		return _xr.rig().stream_camera()
+	return _camera_manager.active_camera()
 
 
 # --- T-238 A: VR's pointing collision and its pick dispatcher. ---
@@ -709,9 +731,12 @@ func view_camera() -> Camera3D:
 	return _camera_manager.active_camera()
 
 
+## The terrain and the context stream around a previewed or written camera path while one is in use (T-235 B), else around
+## [method stream_camera] (T-238 B).
 func _follow_view_camera() -> void:
-	_terrain.set_camera(view_camera())
-	_context.set_camera(view_camera())
+	var camera: Camera3D = _path_camera if is_instance_valid(_path_camera) else stream_camera()
+	_terrain.set_camera(camera)
+	_context.set_camera(camera)
 
 
 func _on_sun_posed(below_horizon: bool) -> void:
@@ -728,7 +753,8 @@ func _on_sun_base_point_changed(_easting: float, _northing: float, _height: floa
 	_sun_light.refresh()
 
 
-## The node the placed layers sit under (T-233): an identity transform, child of the 3D viewport.
+## The node the placed layers sit under (T-233), child of the 3D viewport: the parent of every node [Origin] places. Its transform is the
+## identity, except in VR's table-top (T-238 B), the one case that transforms it.
 func world_node() -> Node3D:
 	return _world_node
 

@@ -15,13 +15,20 @@ extends XROrigin3D
 ## Each frame, after its own update (the input, the panel, the mode, the comfort rules, then the pointer), the rig calls
 ## [method Origin.follow] with the head's render position, so the render origin follows the viewer in VR as it follows the desktop camera
 ## on the desktop (ADR 0026 §3). Its `process_priority` is the camera manager's, so the shift lands after the playback and before drawing.
+##
+## T-238 B adds the table-top ([XrTableMode], contract 6) and measuring ([XrMeasureTool], contract 7). In the table-top the world node is
+## transformed, and the origin's transform relative to it is the inverse of the world node's times the viewer's pose in the room, so the
+## viewer keeps its size and place in the room while [method tracking_to_world] and [method head_render] map the tracking space into
+## the world frame. The render origin then follows the focus ([method viewpoint_render]), and the streaming layers choose their tiles
+## from the head mapped into the world ([method stream_camera]). With Measure on, the right trigger at the scene sets the measuring
+## points from the pointer's float64 hit.
 
 ## The mode changed.
 signal mode_changed(mode: Mode)
 ## The panel's Leave VR was pressed: the session leaves.
 signal leave_requested()
 
-enum Mode { NONE, CAB, WALK }
+enum Mode { NONE, CAB, WALK, TABLE }
 
 const LEFT := XrInput.LEFT
 const RIGHT := XrInput.RIGHT
@@ -36,7 +43,7 @@ const NEAR_M := CameraRig.NEAR_M
 const FAR_M := CameraRig.FAR_M
 ## Why a mode cannot be entered (contract 4): a key, as [XrSession]'s reasons are; [method reason_text] gives its sentence.
 const CAB_NO_RUN := "xr.cab_no_run"
-const MODE_NAMES := {Mode.NONE: &"", Mode.CAB: XrPanelUi.CAB, Mode.WALK: XrPanelUi.WALK}
+const MODE_NAMES := {Mode.NONE: &"", Mode.CAB: XrPanelUi.CAB, Mode.WALK: XrPanelUi.WALK, Mode.TABLE: XrPanelUi.TABLE}
 ## The panel's timing line is read from the monitor this often, and only while the panel shows.
 const TIMING_REFRESH_S := 0.5
 
@@ -59,6 +66,14 @@ var _pointer := XrPointer.new()
 var _arc := TeleportArc.new()
 var _cab := XrCabMode.new()
 var _walk := XrWalkMode.new()
+var _table_mode := XrTableMode.new()
+var _measure: XrMeasureTool
+var _measuring := false
+## The camera the streaming layers read their viewpoint from in the table-top: a camera that never draws, kept at the head mapped into
+## the world frame.
+var _stream := Camera3D.new()
+var _sun: DirectionalLight3D
+var _desktop_focus := PackedFloat64Array()
 var _collision: XrPointingCollision
 var _subject: TrainsetNode
 var _playback: PlaybackController
@@ -88,7 +103,16 @@ func _init() -> void:
 	add_child(_panel)
 	add_child(_pointer)
 	add_child(_arc)
+	_stream.name = "StreamViewpoint"
+	_stream.top_level = true
+	_stream.current = false
+	add_child(_stream)
 	_wire_panel()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _measure != null and is_instance_valid(_measure) and _measure.get_parent() == null:
+		_measure.free()
 
 
 ## A quad in front of the eyes, drawn last and without depth: the vignette's shader, or a black fade when `shader` is null.
@@ -161,6 +185,70 @@ func walk() -> XrWalkMode:
 	return _walk
 
 
+func table_mode() -> XrTableMode:
+	return _table_mode
+
+
+## The measuring tool. It is made when first asked for, and put under the world node, beside the rig.
+func measure() -> XrMeasureTool:
+	if _measure == null or not is_instance_valid(_measure):
+		_measure = XrMeasureTool.new()
+		_measure.changed.connect(_refresh_panel)
+	if _measure.get_parent() == null:
+		var world := Origin.world_node()
+		var parent: Node = world if world != null and is_instance_valid(world) and world.is_inside_tree() else get_parent()
+		if parent != null:
+			parent.add_child(_measure)
+	return _measure
+
+
+## The measuring markers' scale: the table-top's denominator, 1 elsewhere. Nothing is made for it.
+func set_marker_scale(value: float) -> void:
+	if _measure != null and is_instance_valid(_measure):
+		_measure.set_marker_scale(value)
+
+
+func is_measuring() -> bool:
+	return _measuring
+
+
+## Switches Measure on or off. Switched on, the tool's node goes under the world node, beside the rig. Switched off, the measurement
+## stays until Clear.
+func set_measuring(on: bool) -> void:
+	_measuring = on
+	if on:
+		measure()
+	_refresh_panel()
+
+
+## Clears the measurement, if there is one.
+func clear_measurement() -> void:
+	if _measure != null and is_instance_valid(_measure):
+		_measure.clear()
+
+
+## The camera the terrain, the context and the drawn tracks choose their tiles from: the headset's, and in the table-top one kept at
+## the head mapped into the world frame (contract 6), which never draws.
+func stream_camera() -> Camera3D:
+	return _stream if mode == Mode.TABLE else _camera
+
+
+## The light of the sun, which the table-top turns with the model.
+func set_sun(light: DirectionalLight3D) -> void:
+	_sun = light
+
+
+## The desktop view's centre when VR was entered (float64, base-relative): the table-top's focus when it is entered from no mode.
+func set_desktop_focus(focus: PackedFloat64Array) -> void:
+	_desktop_focus = focus.duplicate()
+
+
+## The point the render origin follows and the pointing collision is built around (render space): the head, and in the table-top the
+## model's focus.
+func viewpoint_render() -> Vector3:
+	return _table_mode.focus_render() if mode == Mode.TABLE else head_render()
+
+
 ## The frame-timing monitor whose last second the panel shows.
 func set_monitor(monitor: FrameTimingMonitor) -> void:
 	_monitor = monitor
@@ -170,6 +258,8 @@ func set_monitor(monitor: FrameTimingMonitor) -> void:
 func set_collision(collision: XrPointingCollision) -> void:
 	_collision = collision
 	_pointer.set_collision(collision)
+	if collision != null:
+		collision.set_viewpoint_source(viewpoint_render)
 
 
 func collision() -> XrPointingCollision:
@@ -219,12 +309,18 @@ static func reason_text(key: String) -> String:
 	return ""
 
 
-## Switches to `wanted` (contracts 4 and 5). Returns false, and changes nothing, when it cannot be entered. Entering the cab recentres the
-## seat; entering the walk puts the user on the ground.
+## Switches to `wanted` (contracts 4 to 6). Returns false, and changes nothing, when it cannot be entered. Entering the cab recentres the
+## seat; entering the walk puts the user on the ground; entering the table-top sets the table in front of the head with the model's focus
+## at its centre ([method table_focus]), and leaving it puts the world back at full scale first.
 func set_mode(wanted: Mode) -> bool:
 	if not mode_refusal(wanted).is_empty():
 		return false
 	var before := mode
+	if wanted == Mode.TABLE and before == Mode.TABLE:
+		return true
+	var focus := table_focus(before) if wanted == Mode.TABLE else PackedFloat64Array()
+	if before == Mode.TABLE:
+		_table_mode.leave(self)
 	mode = wanted
 	_arc.hide_arc()
 	# The headset does not draw the lead car's own body from the cab, as the desktop cab does not (T-161).
@@ -235,13 +331,26 @@ func set_mode(wanted: Mode) -> bool:
 			_cab.enter(self)
 		Mode.WALK:
 			_walk.enter(self, before)
+		Mode.TABLE:
+			_table_mode.enter(self, focus, _sun)
 		Mode.NONE:
 			if before == Mode.CAB:
 				place_at(_anchor, _yaw_of_basis())
+	if wanted != Mode.TABLE:
+		set_marker_scale(1.0)
 	_comfort.reset_motion()
 	_refresh_panel()
 	mode_changed.emit(mode)
 	return true
+
+
+## The table-top's default focus when it is entered from `from_mode` (contract 6): the head's ground point in the cab or the walk, the
+## desktop view's centre from no mode (the head's ground point when none is known).
+func table_focus(from_mode: Mode) -> PackedFloat64Array:
+	if from_mode == Mode.NONE and _desktop_focus.size() == 3:
+		return _desktop_focus.duplicate()
+	var head := head_position64()
+	return PackedFloat64Array([head[0], XrWalkMode.ground_below(self, head), head[2]])
 
 
 ## Recentres the view: in the cab the head goes back to the eye point, facing the direction of travel (contract 4). The other modes
@@ -251,13 +360,17 @@ func recentre() -> void:
 		_cab.recentre(self)
 
 
-## A station jump from the panel: the train seeks to it in the cab, and the walk teleports beside the track there.
+## A station jump from the panel: the train seeks to it in the cab, the walk teleports beside the track there, and the table-top shows
+## the track there at the table's centre.
 func station_jump(station_m: float) -> void:
 	match mode:
 		Mode.CAB:
 			_cab.station_jump(self, station_m)
 		Mode.WALK:
 			_walk.station_jump(self, station_m)
+		Mode.TABLE:
+			if _table != null and _table.row_count() >= 2:
+				_table_mode.move_focus(self, _table.position64_at(clampf(station_m, _table.station_start(), _table.station_end())))
 
 
 ## Places the origin at `anchor` (float64, Godot axes relative to the base point) turned `yaw_rad` about the vertical (contract 3). It
@@ -281,8 +394,14 @@ func move_to(anchor: PackedFloat64Array) -> void:
 ## Poses the origin at `world` (render space relative to the world node), its whole basis included: the cab's ride. The position goes
 ## back to the base point in float64, so a shift re-places it; the yaw follows the basis.
 func ride(world: Transform3D) -> void:
-	_anchor = Origin.render_to_base(world.origin)
-	basis = world.basis
+	ride64(Origin.render_to_base(world.origin), world.basis)
+
+
+## [method ride] with the position given as a float64 anchor (base-relative): the table-top's pose, whose position is the room's
+## origin mapped into the world in float64.
+func ride64(anchor: PackedFloat64Array, rig_basis: Basis) -> void:
+	_anchor = anchor.duplicate()
+	basis = rig_basis
 	_yaw = _yaw_of_basis()
 	Origin.place(self, _anchor)
 
@@ -312,14 +431,20 @@ func tracking_to_world() -> Transform3D:
 	return Transform3D(basis, Origin.local_of(_anchor))
 
 
-## The origin's position without the moves the turns made: what the train or the walk moved it by, for the vignette's acceleration.
+## The origin's position without the moves the turns made: what the train or the walk moved it by, for the vignette's acceleration. In
+## the table-top the viewer stands still in the room, whatever the model does.
 func motion_position64() -> PackedFloat64Array:
+	if mode == Mode.TABLE:
+		return PackedFloat64Array([0.0, 0.0, 0.0])
 	return Origin.diff64(_anchor, _turn_offset)
 
 
 ## Turns the rig by `angle_rad` about the vertical through the head (contract 6): the head keeps its place in the world, and the origin
 ## moves around it. Positive turns to the left, as a yaw does. In the cab the seat turns instead, about the head, as the train rides on.
 func turn_about_head(angle_rad: float) -> void:
+	if mode == Mode.TABLE:
+		_table_mode.turn(self, angle_rad)
+		return
 	if mode == Mode.CAB:
 		var riding := _anchor.duplicate()
 		_cab.turn(self, angle_rad)
@@ -357,8 +482,10 @@ func fade() -> float:
 	return (_fade.material_override as StandardMaterial3D).albedo_color.a if _fade.visible else 0.0
 
 
-## One frame of the rig: the inputs, the panel, the mode (the cab's ride or the walk's arc), the comfort turns and vignette, the pointer,
-## then the origin's follow (contract 3). The session calls it from `_process` while the rig is active; a test calls it directly.
+## One frame of the rig: the inputs, the panel, the mode (the cab's ride, the walk's arc or the table's gestures), the comfort turns and
+## vignette, the pointer and the measuring, then the origin's follow (contract 3). In the table-top the model is drawn again after a
+## shift, and the nodes beyond its footprint are hidden. The session calls it from `_process` while the rig is active; a test calls it
+## directly.
 func advance(delta: float) -> void:
 	_input.update()
 	_panel.update(_input, _camera.transform)
@@ -367,14 +494,22 @@ func advance(delta: float) -> void:
 			_cab.update(self)
 		Mode.WALK:
 			_walk.update(self, _input, delta)
+		Mode.TABLE:
+			_table_mode.update(self, _input)
 	_comfort.update(self, _input, delta)
-	_pointer.update(_input.pose(RIGHT, &"aim"), tracking_to_world(), _panel, _input.pressed(RIGHT, &"trigger_click"))
+	var reach := _table_mode.pointer_reach(self) if mode == Mode.TABLE else XrPointer.MAX_M
+	_pointer.update(_input.pose(RIGHT, &"aim"), tracking_to_world(), _panel, _input.pressed(RIGHT, &"trigger_click"), reach)
+	if _measuring and not _pointer.on_panel() and _input.just_pressed(RIGHT, &"trigger_click"):
+		measure().press(_pointer.hit())
 	_refresh_panel()
 	_since_timing += delta
 	if _panel.visible and _since_timing >= TIMING_REFRESH_S and _monitor != null and is_instance_valid(_monitor):
 		_since_timing = 0.0
 		_panel.ui().set_timing(_monitor.live())
-	Origin.follow(head_render())
+	if Origin.follow(viewpoint_render()) and mode == Mode.TABLE:
+		_table_mode.apply(self)
+	if mode == Mode.TABLE:
+		_table_mode.refresh_shown(self, delta)
 
 
 func _process(delta: float) -> void:
@@ -396,6 +531,9 @@ func _wire_panel() -> void:
 	ui.viewpoint_pressed.connect(_on_viewpoint)
 	ui.recentre_pressed.connect(recentre)
 	ui.leave_pressed.connect(leave_requested.emit)
+	ui.measure_pressed.connect(func() -> void: set_measuring(not _measuring))
+	ui.clear_pressed.connect(clear_measurement)
+	ui.scale_chosen.connect(_on_scale_chosen)
 
 
 ## Calls the transport method `method` of the bound playback, as the desktop's transport does.
@@ -410,10 +548,18 @@ func _on_viewpoint(viewpoint: StringName) -> void:
 			set_mode(Mode.CAB)
 		XrPanelUi.WALK:
 			set_mode(Mode.WALK)
+		XrPanelUi.TABLE:
+			set_mode(Mode.TABLE)
 
 
-## Shows the rig's state on the panel: the transport, whether the cab can be entered, and the mode. Each setter changes its control
-## only when the state differs.
+func _on_scale_chosen(denominator: int) -> void:
+	if mode == Mode.TABLE:
+		_table_mode.set_denominator(self, float(denominator))
+		_refresh_panel()
+
+
+## Shows the rig's state on the panel: the transport, whether the cab can be entered, the mode, the table's scale and the measurement.
+## Each setter changes its control only when the state differs.
 func _refresh_panel() -> void:
 	var ui := _panel.ui()
 	var bound := _playback != null and is_instance_valid(_playback) and _playback.is_bound()
@@ -422,3 +568,6 @@ func _refresh_panel() -> void:
 	var refusal := mode_refusal(Mode.CAB)
 	ui.set_cab_enabled(refusal.is_empty(), reason_text(refusal))
 	ui.set_viewpoint(MODE_NAMES[mode])
+	ui.set_table_scale(_table_mode.denominator(), mode == Mode.TABLE)
+	var tool := _measure if _measure != null and is_instance_valid(_measure) else null
+	ui.set_measuring(_measuring, tool.text() if tool != null and (_measuring or tool.has_measurement()) else "")
