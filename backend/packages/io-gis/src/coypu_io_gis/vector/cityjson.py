@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 import msgspec
 import numpy as np
 
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.features import RawFeature, open_ring, raw_from_shapely, shapely, usable_polygons
 from coypu_io_gis.vector.packed import (
     ParsedFile,
@@ -45,6 +46,7 @@ from coypu_io_mesh.context_mesh import footprint_geometry
 from coypu_kernel.cancel import CancelToken
 from coypu_model.context import check_feature_vertices, check_totals, clean_attributes
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
@@ -97,17 +99,17 @@ def _version(document: dict[str, Any], name: str) -> None:
         raise ValueError(f"'{name}' is CityJSON version {text}, and only versions 1.0 to 2.0 are read")
 
 
-def _declared_crs(document: dict[str, Any], messages: list[str]) -> str | None:
+def _declared_crs(document: dict[str, Any], messages: list[MessageRef]) -> str | None:
     metadata = document.get("metadata")
     reference = metadata.get("referenceSystem") if isinstance(metadata, dict) else None
     if reference is None:
-        messages.append("the file declares no coordinate reference system; none is assumed")
+        messages.append(warned("vector.file_no_crs"))
         return None
     text = str(reference)
     code = epsg_code(text)
     if code is not None:
         return code
-    messages.append(f"the file declares '{text[:_SHOWN]}', which is not an EPSG code; none is assumed")
+    messages.append(warned("vector.file_declares_not_epsg", name=text[:_SHOWN]))
     return None
 
 
@@ -251,29 +253,20 @@ class _Tally:
     def skip(self, reason: str) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
 
-    def messages(self) -> list[str]:
+    def messages(self) -> list[MessageRef]:
         name = self.name
         found = [
-            f"{count} CityObject(s) of '{name}' skipped: a building {reason}"
+            warned("cityjson.objects_skipped", count=count, name=name, reason=reason)
             for reason, count in self.skipped.items()
         ]
         if self.convex:
-            found.append(
-                f"{self.convex} building(s) of '{name}' have neither LOD0 nor GroundSurface geometry; their "
-                "footprint is the convex outline of their lowest vertices"
-            )
+            found.append(warned("cityjson.convex_footprints", count=self.convex, name=name))
         if self.degenerate:
-            found.append(f"{self.degenerate} polygon(s) of '{name}' with a degenerate ring are skipped")
+            found.append(warned("cityjson.degenerate_polygons", count=self.degenerate, name=name))
         if self.other_geometry:
-            found.append(
-                f"{self.other_geometry} geometry object(s) of '{name}' of a type the reader does not keep "
-                "were skipped"
-            )
+            found.append(warned("cityjson.other_geometry", count=self.other_geometry, name=name))
         if self.other_objects:
-            found.append(
-                f"{self.other_objects} CityObject(s) of '{name}' of other types are not buildings and are "
-                "not read"
-            )
+            found.append(warned("cityjson.other_objects", count=self.other_objects, name=name))
         return found
 
 
@@ -406,7 +399,7 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     if not isinstance(document, dict) or document.get("type") != "CityJSON":
         raise ValueError(f"'{name}' is not a CityJSON file")
     _version(document, name)
-    messages: list[str] = []
+    messages: list[MessageRef] = []
     declared = _declared_crs(document, messages)
     world = _vertices(document, name)
     check_totals(0, len(world))

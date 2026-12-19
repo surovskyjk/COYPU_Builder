@@ -27,6 +27,7 @@ from xml.etree.ElementTree import ParseError
 
 import numpy as np
 
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.features import RawFeature, raw_from_shapely, usable_polygons
 from coypu_io_gis.vector.gml import (
     ID_LIMIT,
@@ -53,6 +54,7 @@ from coypu_io_mesh.context_mesh import footprint_geometry
 from coypu_kernel.cancel import CancelToken
 from coypu_model.context import check_feature_vertices, check_totals
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
@@ -221,19 +223,21 @@ class _Stream:
             self.srs_names.add(name)
 
     def finish(self) -> ParsedFile:
-        messages: list[str] = []
+        messages: list[MessageRef] = []
         for reason, count in self.skipped.items():
-            messages.append(f"{count} building(s) skipped: {reason}")
+            messages.append(warned("citygml.buildings_skipped", count=count, reason=reason))
         if self.malformed:
-            messages.append(
-                f"{self.malformed} polygon(s) in '{self.name}' with a malformed number were skipped"
-            )
+            messages.append(warned("citygml.malformed_numbers", count=self.malformed, name=self.name))
         if self.degenerate:
-            messages.append(f"{self.degenerate} ring(s) in '{self.name}' are degenerate and were skipped")
+            messages.append(warned("citygml.degenerate_rings", count=self.degenerate, name=self.name))
         if self.unknown_units:
             messages.append(
-                f"{self.unknown_units} measuredHeight(s) in '{self.name}' have a unit that is not read "
-                f"('{self.first_unknown_unit}'); their height is the z range"
+                warned(
+                    "citygml.unknown_units",
+                    count=self.unknown_units,
+                    name=self.name,
+                    unit=self.first_unknown_unit,
+                )
             )
         declared, axis_order = declared_crs(self.srs_names, messages)
         counts = {"polygon": len(self.raws)} if self.raws else {}

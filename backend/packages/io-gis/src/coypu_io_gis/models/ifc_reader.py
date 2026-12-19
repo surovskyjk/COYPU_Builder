@@ -2,11 +2,12 @@
 
 `inspect` reports the schema, the product count and the ten largest classes, the CRS of the map conversion
 when its name is an EPSG code, and the extent of the product placements: placed by the map conversion, or in
-model metres without one. `read` takes each product's triangles from T-192's `read_ifc_elements` in model
-metres and places them by the file's map conversion, or else by the import's insertion point and rotation; a
-file with neither is refused with `ifc.insertion_required`, and never placed at the origin. The placed points
-then go through the import's `CrsTransform`, which applies the coordinate order, the Křovák sign rule and any
-CRS change; heights are not transformed, as for every source.
+model metres without one. A file with no product counts its `IfcAlignment`s as `alignments` (T-250). `read`
+takes each product's triangles from T-192's `read_ifc_elements` in model metres and places them by the file's
+map conversion, or else by the import's insertion point and rotation; a file with neither is refused with
+`ifc.insertion_required`, and never placed at the origin. The placed points then go through the import's
+`CrsTransform`, which applies the coordinate order, the Křovák sign rule and any CRS change; heights are not
+transformed, as for every source.
 
 ifcopenshell's tessellation holds the GIL for long stretches (ADR 0003's addendum); its open releases it
 (measured for T-223 B). The tessellation is the long part of a context read, so a file over `PROCESS_BYTES` is
@@ -45,7 +46,7 @@ from coypu_io_ifc.errors import refuse
 from coypu_io_ifc.guid import entity_id_of
 from coypu_io_ifc.message_keys import MESSAGES as IFC_MESSAGES
 from coypu_kernel.cancel import CancelToken
-from coypu_kernel.messages import MessageError, render
+from coypu_kernel.messages import MessageError
 from coypu_model.context_models import (
     MAX_DRAWN_TRIANGLES,
     MAX_PRODUCT_TRIANGLES,
@@ -65,6 +66,9 @@ FORMAT_ID: Final = "ifc"
 INSPECT_TARGET = "coypu_io_gis.models.ifc_reader:inspect_job"
 READ_TARGET = "coypu_io_gis.models.ifc_reader:read_job"
 SHOWN_CLASSES: Final = 10  # the largest classes the inspection counts
+ALIGNMENTS_COUNT: Final = "alignments"
+"""The count an inspection adds for a file with no product and at least one `IfcAlignment` (T-250): such a
+file is alignments for `import.ifc_alignments`, and Detect refuses it as a model."""
 # A file over this is opened in a child process. It is below `jobs.PROCESS_PARSE_BYTES`: an IFC file costs
 # far more per byte than a JSON one, and the open of a 1 MiB file holds the GIL for about 0.2 s.
 PROCESS_BYTES = 1024 * 1024
@@ -108,6 +112,7 @@ class InspectReply:
     products: int
     classes: Mapping[str, int]
     extent: tuple[float, float, float, float] | None
+    alignments: int = 0  # the file's `IfcAlignment`s (T-250): an alignment-only file is not a model
 
     def cache_nbytes(self) -> int:
         """Its size for the parse cache, which keeps an `import.inspect`'s answer for the import that follows
@@ -225,6 +230,10 @@ def inspect_job(path: str, *, token: CancelToken | None = None) -> bytes:
         infos = context_import.products_of(model, details=False)
     except MessageError as error:
         return _refused(error)
+    try:
+        alignments = len(model.by_type("IfcAlignment"))
+    except RuntimeError:  # a schema without alignments (IFC4, IFC2X3)
+        alignments = 0
     classes: dict[str, int] = {}
     for info in infos:
         classes[info.ifc_class] = classes.get(info.ifc_class, 0) + 1
@@ -239,6 +248,7 @@ def inspect_job(path: str, *, token: CancelToken | None = None) -> bytes:
         "products": len(infos),
         "classes": classes,
         "extent": _extent(located),
+        "alignments": alignments,
     }
     return _frame(header)
 
@@ -385,9 +395,12 @@ def _keyed_refusal(header: dict[str, Any]) -> MessageError:
 
 
 def _decode_inspect(header: dict[str, Any], end: int, size: int) -> InspectReply:
-    _expect(set(header) == {"kind", "schema", "georef", "products", "classes", "extent"} and end == size)
+    keys = {"kind", "schema", "georef", "products", "classes", "extent", "alignments"}
+    _expect(set(header) == keys and end == size)
     products, classes, extent = header["products"], header["classes"], header["extent"]
     _expect(type(products) is int and 0 <= products <= MAX_PRODUCTS and type(classes) is dict)
+    alignments = header["alignments"]
+    _expect(type(alignments) is int and alignments >= 0)
     counted: dict[str, int] = {}
     for name, count in classes.items():
         _expect(type(count) is int and count > 0)
@@ -399,7 +412,9 @@ def _decode_inspect(header: dict[str, Any], end: int, size: int) -> InspectReply
         values = tuple(_finite(value) for value in extent)
         _expect(values[0] <= values[2] and values[1] <= values[3])
         box = (values[0], values[1], values[2], values[3])
-    return InspectReply(_string(header["schema"], 64), _georef_of(header["georef"]), products, counted, box)
+    return InspectReply(
+        _string(header["schema"], 64), _georef_of(header["georef"]), products, counted, box, alignments
+    )
 
 
 def _decode_read(header: dict[str, Any], view: memoryview, start: int) -> ReadReply:
@@ -536,11 +551,10 @@ def place(points: np.ndarray, georeference: Georeference | None, settings: Impor
 # --- the reader ---------------------------------------------------------------------------------------------
 
 
-def _keyed(key: str, table: Mapping[str, str] = IFC_MESSAGES, **args: Any) -> tuple[str, MessageRef]:
-    from coypu_protocol.messages import MessageRef  # the parent's only: a child needs no protocol
+def _keyed(key: str, table: Mapping[str, str] = IFC_MESSAGES, **args: Any) -> MessageRef:
+    from coypu_io_gis.sources.warned import warned_in  # the parent's only: a child needs no protocol
 
-    message = render(table, key, args)
-    return message, MessageRef(key=key, args=dict(args), message=message)
+    return warned_in(table, key, **args)
 
 
 class IfcReader:
@@ -570,12 +584,15 @@ class IfcReader:
 
     def inspect(self, path: Path) -> InspectReport:
         from coypu_io_gis.sources.registry import InspectReport
+        from coypu_io_gis.sources.warned import reported
 
         reply = _inspection(Path(path))
         largest = sorted(reply.classes.items(), key=lambda item: (-item[1], item[0]))[:SHOWN_CLASSES]
         counts = {"products": reply.products, **dict(largest)}
+        if not reply.products and reply.alignments:
+            counts[ALIGNMENTS_COUNT] = reply.alignments
         declared = None if reply.georeference is None else reply.georeference.declared_crs
-        found: list[tuple[str, MessageRef]] = []
+        found: list[MessageRef] = []
         if reply.georeference is None:
             found.append(_keyed("ifc.no_map_conversion"))
         if reply.schema.upper().startswith("IFC2X3"):
@@ -588,8 +605,7 @@ class IfcReader:
             counts=counts,
             suggested=ImportSettings(horizontal_crs=declared),
             licence_hint=None,
-            warnings=tuple(message for message, _ref in found),
-            warning_refs=tuple(ref for _message, ref in found),
+            **reported(found),
             schema=reply.schema,
         )
 
@@ -602,7 +618,7 @@ class IfcReader:
         reply = _run(READ_TARGET, Path(path), settings.insertion_point is None)
         assert isinstance(reply, ReadReply)
         if reply.skipped:
-            note(_keyed("ifc.product_too_large", count=reply.skipped, limit=MAX_PRODUCT_TRIANGLES)[0])
+            note(_keyed("ifc.product_too_large", count=reply.skipped, limit=MAX_PRODUCT_TRIANGLES))
         if not reply.products:
             return []
         model = np.vstack([product.vertices for product in reply.products])
@@ -632,10 +648,14 @@ class IfcReader:
             objects.append(ImportedObject(built.key, product_hash(built), built))
         undrawn = sum(1 for item in objects if item.payload.triangle_count > MAX_DRAWN_TRIANGLES)
         if undrawn:
-            found = _keyed(
-                "context.product_frame_too_large", MODEL_MESSAGES, count=undrawn, limit=MAX_DRAWN_TRIANGLES
+            note(
+                _keyed(
+                    "context.product_frame_too_large",
+                    MODEL_MESSAGES,
+                    count=undrawn,
+                    limit=MAX_DRAWN_TRIANGLES,
+                )
             )
-            note(found[0])
         return objects
 
     @staticmethod

@@ -1663,6 +1663,24 @@ func test_the_output_scenario_parses_its_videos_and_a_bad_video_is_refused() -> 
 	assert_array(Array(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "along_track"}]}}' % [base, good]).errors())).is_empty()
 
 
+## T-250 (F219): the cab clip of `output_kralupy` starts where the fine TIN covers the track and checks the camera's clearance; the two
+## keys are numbers of 0 or more, and only for a follow_run video.
+func test_the_cab_clip_names_its_start_and_its_clearance_and_bad_values_are_refused() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/output_kralupy.json"))
+	assert_array(Array(scenario.errors())).is_empty()
+	var cab: Dictionary = (scenario.output["videos"] as Array)[1]
+	assert_float(float(cab["t_from_s"])).is_equal(880.0)
+	assert_float(float(cab["min_clearance_m"])).is_equal(1.0)
+	var base := '"project": "p", "shots": [{"name": "a", "camera": "orbit"}]'
+	var good := '"name": "v", "duration_s": 2, "fps": 30, "width": 1920, "height": 1080'
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "along_track", "t_from_s": 5}]}}' % [base, good]),
+			"only for a follow_run")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "follow_run", "min_clearance_m": -1}]}}' % [base, good]),
+			"min_clearance_m")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "follow_run", "t_from_s": "x"}]}}' % [base, good]),
+			"t_from_s")
+
+
 ## T-245: the context-shadow check is a shot key of the morning orbit of `presentation_kralupy`, a bool and nothing else.
 func test_the_presentation_scenario_checks_the_context_shadow_of_its_morning_orbit() -> void:
 	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/presentation_kralupy.json"))

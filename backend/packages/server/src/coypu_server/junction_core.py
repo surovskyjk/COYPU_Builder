@@ -176,11 +176,12 @@ def turnout_for(project: ProjectState, family: FamilyEntry) -> FamilyEntry | Non
 # --- the project's junctions ------------------------------------------------------------------------------
 
 
-def rows(project: ProjectState) -> dict[str, tuple[DesignRow, JunctionRecord]]:
-    """The junctions of the active variant, by id. A junction a saved project holds with a track of another
-    mode than its family's is flagged here with `junction.mode_mismatch` (T-206): the project still opens."""
-    variant = project.active_variant_id()
-    entries = active_designs(project)
+def rows(project: ProjectState, variant_id: str | None = None) -> dict[str, tuple[DesignRow, JunctionRecord]]:
+    """The junctions of `variant_id`, default the active variant, by id (T-250: a drawing of another variant
+    reads its own). A junction a saved project holds with a track of another mode than its family's is flagged
+    here with `junction.mode_mismatch` (T-206): the project still opens."""
+    variant = project.active_variant_id() if variant_id is None else variant_id
+    entries = active_designs(project, variant)
     found: dict[str, tuple[DesignRow, JunctionRecord]] = {}
     for row_id, row in sorted(project.design.items()):
         if row.kind != junction_rows.JUNCTION_KIND or row.variant_id != variant:
@@ -215,8 +216,9 @@ def row_of(project: ProjectState, junction_id: str) -> tuple[DesignRow, Junction
     return row, junction_rows.junction_of(row.data)
 
 
-def active_designs(project: ProjectState) -> dict[str, DesignEntry]:
-    variant = project.active_variant_id()
+def active_designs(project: ProjectState, variant_id: str | None = None) -> dict[str, DesignEntry]:
+    """The alignment designs of `variant_id`, default the active variant, by id."""
+    variant = project.active_variant_id() if variant_id is None else variant_id
     return {k: v for k, v in project.alignment_designs().items() if v.variant_id == variant}
 
 
@@ -346,9 +348,11 @@ def solve_placement(
     placement: JunctionPlacement,
     *,
     junction_id: str | None = None,
+    variant_id: str | None = None,
 ) -> Solved:
-    """Solve a junction on the designs of the active variant. Raises `JunctionInfeasible` with its key."""
-    entries = active_designs(project)
+    """Solve a junction on the designs of `variant_id`, default the active variant. Raises
+    `JunctionInfeasible` with its key."""
+    entries = active_designs(project, variant_id)
     if placement.main not in entries:
         raise JunctionInfeasible("junction.track_missing", (placement.main,))
     needs_second = family.family.kind in CROSSOVER_KINDS | CROSSING_KINDS
@@ -406,7 +410,8 @@ def check_modes(
 
 
 def solve_record(project: ProjectState, junction_id: str, record: JunctionRecord) -> Solved:
-    """A stored junction solved again from the project's own family texts."""
+    """A stored junction solved again from the project's own family texts, on the designs of its own row's
+    variant (T-250), the active one for a junction the project does not hold yet."""
     family = family_by_hash(project, record.family_hash)
     if family is None:
         raise JunctionInfeasible("junction.unknown_family", (record.family_hash,))
@@ -415,7 +420,11 @@ def solve_record(project: ProjectState, junction_id: str, record: JunctionRecord
         turnout = family_by_hash(project, record.turnout_hash)
         if turnout is None:
             raise JunctionInfeasible("junction.unknown_family", (record.turnout_hash,))
-    return solve_placement(project, family, turnout, record.placement, junction_id=junction_id)
+    row = project.design.get(junction_id)
+    variant_id = None if row is None else row.variant_id
+    return solve_placement(
+        project, family, turnout, record.placement, junction_id=junction_id, variant_id=variant_id
+    )
 
 
 def named_legs(solution: JunctionSolution, leg_ids: Mapping[str, str]) -> JunctionSolution:

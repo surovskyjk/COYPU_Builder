@@ -28,6 +28,7 @@ from coypu_kernel.crs import ProjectCRS
 from coypu_model import context
 from coypu_model.context import GeometryType
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 WGS84_PRJ = (
     'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],'
@@ -691,7 +692,7 @@ def _east_of_14_5(coords: np.ndarray) -> np.ndarray:
 def test_an_osm_feature_the_transform_sends_to_a_non_finite_value_is_skipped_with_a_note(
     tmp_path, monkeypatch
 ):
-    notes: list[str] = []
+    notes: list[MessageRef] = []  # keyed since T-250
     monkeypatch.setattr(osm_module, "note", notes.append)
     path = _write_osm(
         tmp_path,
@@ -703,15 +704,16 @@ def test_an_osm_feature_the_transform_sends_to_a_non_finite_value_is_skipped_wit
     )
     objects = OsmXmlReader().read(path, ImportSettings(horizontal_crs="EPSG:4326"), _east_of_14_5, None)
     assert [obj.key for obj in objects] == ["way/1"]
-    assert notes == [
+    assert [ref.message for ref in notes] == [
         "1 feature(s) skipped: a feature has coordinates that are not finite after the transform"
     ]
+    assert [ref.key for ref in notes] == ["vector.features_skipped"]
 
 
 def test_a_shapefile_feature_the_transform_sends_to_a_non_finite_value_is_skipped_with_a_note(
     tmp_path, monkeypatch
 ):
-    notes: list[str] = []
+    notes: list[MessageRef] = []  # keyed since T-250
     monkeypatch.setattr(shapefile_reader_module, "note", notes.append)
     writer = shapefile.Writer(str(tmp_path / "pts"), shapeType=shapefile.POINT)
     writer.field("name", "C", size=10)
@@ -724,9 +726,10 @@ def test_a_shapefile_feature_the_transform_sends_to_a_non_finite_value_is_skippe
         tmp_path / "pts.shp", ImportSettings(horizontal_crs="EPSG:4326"), _east_of_14_5, None
     )
     assert [obj.key for obj in objects] == ["record:0"]
-    assert notes == [
+    assert [ref.message for ref in notes] == [
         "1 feature(s) skipped: a feature has coordinates that are not finite after the transform"
     ]
+    assert [ref.key for ref in notes] == ["vector.features_skipped"]
 
 
 def test_a_shapefile_and_an_osm_reader_are_both_registered():

@@ -13,9 +13,11 @@ from typing import Any
 
 import numpy as np
 
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.features import open_ring
 from coypu_io_gis.vector.packed import epsg_code, north_first
 from coypu_model.context import MAX_FEATURE_VERTICES, check_feature_vertices
+from coypu_protocol.messages import MessageRef
 
 ID_LIMIT = 256  # a gml:id longer than this is not a usable key: its feature is skipped and counted (T-154 B)
 
@@ -184,22 +186,22 @@ def linked(element: Any) -> bool:
 _SHOWN = 80
 
 
-def declared_crs(srs_names: set[str], messages: list[str]) -> tuple[str | None, str]:
+def declared_crs(srs_names: set[str], messages: list[MessageRef]) -> tuple[str | None, str]:
     """The EPSG code the file's `srsName`s give, and the order of its coordinates, "EN" or "NE".
 
     The file names one CRS or none: more than one, or a name that is not an EPSG code, declares none and adds
     a message. An authority URN or URI of a north-first CRS gives "NE", and the legacy `EPSG:<n>` form gives
     "EN"."""
     if not srs_names:
-        messages.append("the file declares no coordinate reference system; none is assumed")
+        messages.append(warned("vector.file_no_crs"))
         return None, "EN"
     codes = {epsg_code(name) for name in srs_names}
     if len(codes) > 1:
-        messages.append("the file names more than one coordinate reference system; none is assumed")
+        messages.append(warned("vector.file_several_crs"))
         return None, "EN"
     if None in codes:
         name = sorted(srs_names)[0]
-        messages.append(f"the file names '{name[:_SHOWN]}', which is not an EPSG code; none is assumed")
+        messages.append(warned("vector.file_not_epsg", name=name[:_SHOWN]))
         return None, "EN"
     declared = next(iter(codes))
     authority = any(name.lower().startswith(("urn:", "http")) for name in srs_names)

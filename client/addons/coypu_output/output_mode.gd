@@ -33,6 +33,10 @@ var _still := RealtimeStill.new()
 var _panorama := Panorama360.new()
 var _video := VideoWriter.new()
 var _paths := CameraPathEditor.new()
+## The video's and the camera paths' hooks from [method setup_video], kept so a later [method setup] passes them on (T-250, F222).
+var _playback_source := Callable()
+var _bind_run := Callable()
+var _use_camera := Callable()
 var _dialog_parent: Node
 var _folder_dialog: FileDialog
 var _pending_kind := ""  # the output whose Render waits for a folder to be chosen
@@ -88,21 +92,26 @@ func _init() -> void:
 
 
 ## Wires the mode to the 3D view (`world`), the active camera (a Callable `() -> Camera3D`), the view's settling and the user's
-## settings. The folder dialog goes under `dialog_parent` (the shell), outside the 3D view.
+## settings. The folder dialog goes under `dialog_parent` (the shell), outside the 3D view. The hooks of [method setup_video] stay, so
+## the two may be called in either order (T-250).
 func setup(world: SubViewport, camera_source: Callable, settle: ViewSettle, settings: UserSettings, dialog_parent: Node) -> void:
 	_settings = settings
 	_dialog_parent = dialog_parent
 	_still.setup(world, camera_source, settle)
 	_panorama.setup(world, camera_source, settle)
-	_video.setup(world, camera_source, settle)
-	_paths.setup(camera_source)
+	_video.setup(world, camera_source, settle, _playback_source, _bind_run, _use_camera)
+	_paths.setup(camera_source, _use_camera, _playback_source)
 	_refresh_folder()
 
 
 ## T-235 B: wires the video and the camera paths to the playback (`() -> PlaybackController`), to binding a run (a coroutine
-## `(run_id) -> bool`) and to the view following another camera (`(camera: Camera3D) -> void`, null for the view's own).
+## `(run_id) -> bool`) and to the view following another camera (`(camera: Camera3D) -> void`, null for the view's own). The mode
+## keeps the hooks, so a [method setup] called afterwards passes them on (T-250, F222).
 func setup_video(world: SubViewport, camera_source: Callable, settle: ViewSettle, playback_source: Callable, bind_run: Callable,
 		use_camera: Callable) -> void:
+	_playback_source = playback_source
+	_bind_run = bind_run
+	_use_camera = use_camera
 	_video.setup(world, camera_source, settle, playback_source, bind_run, use_camera)
 	_paths.setup(camera_source, use_camera, playback_source)
 

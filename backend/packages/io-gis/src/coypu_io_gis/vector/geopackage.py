@@ -32,6 +32,7 @@ from coypu_io_gis.sources.registry import (
     parsed_once,
 )
 from coypu_io_gis.sources.runner import note
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.features import (
     RawFeature,
     build_features,
@@ -46,6 +47,7 @@ from coypu_kernel.cancel import CancelToken, DeadlineExceeded
 from coypu_model.buildings import suggested_attribute_names
 from coypu_model.context import CONTEXT_KINDS, check_totals, clean_attributes, feature_hash
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "gpkg"
 SQLITE_MAGIC = b"SQLite format 3\x00"
@@ -230,7 +232,7 @@ def _layers(db: _Db, tables: set[str]) -> list[_Layer]:
     return layers
 
 
-def _declared_crs(db: _Db, layer: _Layer, messages: list[str], tables: set[str]) -> str | None:
+def _declared_crs(db: _Db, layer: _Layer, messages: list[MessageRef], tables: set[str]) -> str | None:
     from pyproj import CRS
     from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
 
@@ -253,9 +255,7 @@ def _declared_crs(db: _Db, layer: _Layer, messages: list[str], tables: set[str])
     try:
         CRS.from_user_input(text)
     except CRSError:
-        messages.append(
-            f"layer '{layer.name[:_SHOWN]}' declares a coordinate reference system pyproj does not read"
-        )
+        messages.append(warned("gpkg.layer_crs_unread", layer=layer.name[:_SHOWN]))
         return None
     return text
 
@@ -283,7 +283,7 @@ class _LayerRead:
 @dataclass
 class _Read:
     raws: list[RawFeature]
-    messages: list[str]
+    messages: list[MessageRef]
     counts: dict[str, int]
 
 
@@ -351,7 +351,7 @@ def _layer_count(db: _Db, layer: _Layer) -> int:
     return int(db.all(f"SELECT count(*) FROM {_quote(layer.name)}")[0][0])
 
 
-def _features(db: _Db, path: Path, layers: list[_Layer], messages: list[str]) -> _Read:
+def _features(db: _Db, path: Path, layers: list[_Layer], messages: list[MessageRef]) -> _Read:
     """Every feature of `layers`, parsed; each layer's count is kept under `layer:<name>`. The rows of every
     chosen layer are counted first, and the total is refused over `MAX_FEATURES` before any is read."""
     readable = [layer for layer in layers if layer.geometry_column is not None]
@@ -381,11 +381,11 @@ def _features(db: _Db, path: Path, layers: list[_Layer], messages: list[str]) ->
         counts[f"layer:{layer.name}"] = len(found.raws)
         check_totals(len(raws), vertices)
     if no_geometry:
-        messages.append(f"{len(no_geometry)} layer(s) have no geometry column and are not read")
+        messages.append(warned("gpkg.layers_no_geometry", count=len(no_geometry)))
     if empty:
-        messages.append(f"{empty} feature(s) with no geometry, or an empty one, skipped")
+        messages.append(warned("gpkg.empty_features", count=empty))
     if dropped:
-        messages.append(f"{dropped} attribute value(s) dropped: binary values, nested or over the limits")
+        messages.append(warned("gpkg.attributes_dropped", count=dropped))
     return _Read(raws, messages, counts)
 
 
@@ -409,7 +409,7 @@ class GeoPackageReader:
             return False
 
     def inspect(self, path: Path) -> InspectReport:
-        messages: list[str] = []
+        messages: list[MessageRef] = []
         with _open(path) as db:
             tables = _check_gpkg_tables(db)
             layers = _layers(db, tables)
@@ -421,11 +421,9 @@ class GeoPackageReader:
         crs: str | None = declared[0] if len(distinct) == 1 else None
         if len(distinct) > 1:
             listing = ", ".join(sorted(d if d is not None else "none" for d in distinct))
-            messages.append(
-                f"the layers declare different coordinate reference systems ({listing}); none is assumed"
-            )
+            messages.append(warned("gpkg.layers_crs_differ", listing=listing))
         if not read.raws:
-            messages.append("no feature of the file can be read")
+            messages.append(warned("vector.no_feature"))
         height, floors = suggested_attribute_names(key for raw in read.raws for key in raw.attributes)
         return InspectReport(
             format_id=FORMAT_ID,
@@ -435,13 +433,13 @@ class GeoPackageReader:
             counts=read.counts,
             suggested=ImportSettings(horizontal_crs=crs, height_attribute=height, floors_attribute=floors),
             licence_hint=None,
-            warnings=tuple(messages),
+            **reported(messages),
         )
 
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
-        messages: list[str] = []
+        messages: list[MessageRef] = []
         with _open(path) as db:
             tables = _check_gpkg_tables(db)
             layers = _layers(db, tables)
@@ -457,5 +455,5 @@ class GeoPackageReader:
         for message in messages:
             note(message)
         for reason, count in skipped.items():
-            note(f"{count} feature(s) skipped: a feature {reason}")
+            note(warned("vector.features_skipped", count=count, reason=reason))
         return [ImportedObject(feature.key, feature_hash(feature), feature) for feature in features]

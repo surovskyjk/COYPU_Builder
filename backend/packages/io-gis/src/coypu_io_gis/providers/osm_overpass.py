@@ -46,6 +46,7 @@ from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, cli
 from coypu_io_gis.providers.tiling import Box
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.osm_xml import DECLARED_CRS, MAX_OSM_BYTES
 from coypu_io_gis.vector.osm_xml import FORMAT_ID as OSM_FORMAT_ID
 from coypu_kernel.cancel import CancelToken
@@ -56,10 +57,7 @@ from coypu_model.sources import ImportSettings, SourceKind
 
 PROVIDER_ID = "osm-overpass"
 TITLE = "OpenStreetMap (Overpass)"
-DESCRIPTION = (
-    "Buildings, woods, scrub, tree rows, water bodies and streams from OpenStreetMap, fetched in 3 km boxes "
-    "from the public Overpass server. That server is shared: use it gently."
-)
+DESCRIPTION = GIS_MESSAGES["osm.description"]
 DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
 ENDPOINT_FIELD = "endpoint"
 QUERY_FIELDS = ("clip", ENDPOINT_FIELD)
@@ -728,12 +726,18 @@ class OsmOverpassProvider:
             counts=counts,
             suggested=ImportSettings(horizontal_crs=DECLARED_CRS, clip=clip),
             licence_hint=LICENCE,
-            warnings=(
-                f"{len(boxes)} box(es) of {BOX_EDGE_M:g} m: at least {needed[kind or KINDS[0]]} request(s) "
-                "including one status read; a box that times out is halved up to "
-                f"{MAX_HALVINGS} times",
-                "the server is shared: one request at a time, and a fetch waits for a free slot first",
-                DESCRIPTION,
+            **reported(
+                [
+                    warned(
+                        "osm.boxes",
+                        boxes=len(boxes),
+                        edge=BOX_EDGE_M,
+                        requests=needed[kind or KINDS[0]],
+                        halvings=MAX_HALVINGS,
+                    ),
+                    warned("osm.shared_server"),
+                    warned("osm.description"),
+                ]
             ),
         )
 
@@ -781,7 +785,7 @@ class OsmOverpassProvider:
         cache.record(name, url=f"{PROVIDER_ID} {kind.value}")
         cache.touch([name])
         cache.evict(protect=[name])
-        fetch_note(f"{len(pairs)} box answer(s) of {kind.value} were read")
+        fetch_note(warned("osm.answers_read", count=len(pairs), kind=kind.value))
         return [cache.path(name)]
 
 

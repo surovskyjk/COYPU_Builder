@@ -106,6 +106,15 @@ def _line(
     return value
 
 
+def _description(text: str) -> str:
+    """A topic's description, checked with a comment's rule (F215, T-250): tabs and line breaks are kept, as a
+    BCF import keeps them, and any other control character is refused with `review.bad_text`. It may be empty,
+    and a longer one than `TEXT_MAX` is refused with `review.bad_description`."""
+    if _CONTROL_BUT_TAB_AND_LINE_BREAK.search(text.strip()):
+        raise _bad("review.bad_text", limit=TEXT_MAX)
+    return _line(text, "review.bad_description", limit=TEXT_MAX, allow_empty=True, multi_line=True)
+
+
 def _entity_id(text: str) -> str:
     try:
         return str(uuid.UUID(text))
@@ -328,7 +337,7 @@ def _review_create(session: Session, project: ProjectState, req: ReviewCreatePar
         status=_line(req.status, "review.bad_word", limit=WORD_MAX, field="status"),
         priority=_line(req.priority, "review.bad_word", limit=WORD_MAX, field="priority"),
         labels=_labels(req.labels),
-        description=_line(req.description, "review.bad_description", limit=TEXT_MAX, allow_empty=True),
+        description=_description(req.description),
         assignee=_optional_name(req.assignee),
         due_date=_optional_name(req.due_date),
         stage=_line(req.stage, "review.bad_stage", limit=NAME_MAX, allow_empty=True),
@@ -376,9 +385,7 @@ def _review_update(session: Session, project: ProjectState, req: ReviewUpdatePar
     if fields.labels is not msgspec.UNSET:
         changes["labels"] = _labels(fields.labels)
     if fields.description is not msgspec.UNSET:
-        changes["description"] = _line(
-            fields.description, "review.bad_description", limit=TEXT_MAX, allow_empty=True
-        )
+        changes["description"] = _description(fields.description)
     if fields.assignee is not msgspec.UNSET:
         changes["assignee"] = _optional_name(fields.assignee)
     if fields.due_date is not msgspec.UNSET:

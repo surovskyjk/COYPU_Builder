@@ -20,10 +20,12 @@ import numpy as np
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.terrain.archive import open_source, peek
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.terrain import TerrainPoints
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from pyproj import CRS
@@ -72,7 +74,7 @@ class LasReader:
         from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
 
         laspy = _laspy()
-        warnings: list[str] = []
+        warnings: list[MessageRef] = []
         token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
             try:
@@ -101,7 +103,7 @@ class LasReader:
                         for code, hit in zip(codes, hits, strict=True):
                             counts[f"sample_class_{int(code)}"] = int(hit)
                     else:
-                        warnings.append("the file holds no points")
+                        warnings.append(warned("las.no_points"))
             except laspy.errors.LaspyException as exc:
                 raise ValueError(f"'{Path(path).name}' is not a readable LAS/LAZ file: {exc}") from exc
         return InspectReport(
@@ -112,7 +114,7 @@ class LasReader:
             counts=counts,
             suggested=ImportSettings(horizontal_crs=declared),
             licence_hint=None,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def read(
@@ -154,11 +156,11 @@ def _sample_classes(reader: Any, count: int, token: CancelToken) -> np.ndarray:
     return np.concatenate(parts)
 
 
-def _declared_crs(header: Any, warnings: list[str]) -> str | None:
+def _declared_crs(header: Any, warnings: list[MessageRef]) -> str | None:
     try:
         crs = header.parse_crs()
     except Exception as exc:  # a malformed CRS record must not stop an inspect
-        warnings.append(f"the CRS record in the header could not be parsed ({type(exc).__name__}: {exc})")
+        warnings.append(warned("las.crs_unparsed", error=type(exc).__name__, detail=str(exc)))
         return None
     if crs is None:
         return None  # the import framework warns about a source that declares no CRS
@@ -214,14 +216,18 @@ def _load(
     if points:
         return TerrainPoints(np.ascontiguousarray(np.vstack(points)), np.concatenate(classes))
     if not total:
-        note(f"{name}: the file holds no points")
+        note(warned("las.file_no_points", name=name))
     elif not selected:
         note(
-            f"{name}: no points with classes {tuple(settings.point_classes or ())}; "
-            f"this file's classes are {sorted(present)}"
+            warned(
+                "las.no_class_points",
+                name=name,
+                classes=str(tuple(settings.point_classes or ())),
+                present=str(sorted(present)),
+            )
         )
     elif not valid:
-        note(f"{name}: every point of the selected classes has the nodata height or is not finite")
+        note(warned("las.no_valid_points", name=name))
     else:
-        note(f"{name}: no points inside the clip region")
+        note(warned("las.outside_clip", name=name))
     return None

@@ -101,6 +101,8 @@ from coypu_io_gis.imagery.cuzk_wmts import tile_report
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile, compose_tile, height_range
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.models import register_model_readers
+from coypu_io_gis.models.ifc_reader import ALIGNMENTS_COUNT as IFC_ALIGNMENTS_COUNT
+from coypu_io_gis.models.ifc_reader import FORMAT_ID as IFC_FORMAT_ID
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
 from coypu_io_gis.providers.fetch import HttpError
 from coypu_io_gis.sources.hints import ProductHints, product_hints
@@ -123,6 +125,7 @@ from coypu_io_gis.sources.runner import (
     find_provider,
     inspect_provider,
     inspect_source,
+    outcome_refs,
     pin_provider_source,
     run_import,
     run_provider_import,
@@ -2844,6 +2847,18 @@ def _refuse_unholdable(paths: Sequence[Path | str], reader_suffixes: Sequence[st
             )
 
 
+def _refuse_alignments_only(paths: Sequence[Path], report: InspectReport) -> None:
+    """Under Detect, an IFC file with alignments and no product is refused (T-250, F208): it is alignments for
+    `import.ifc_alignments`, not a model with nothing in it."""
+    alignments = report.counts.get(IFC_ALIGNMENTS_COUNT, 0)
+    if report.format_id == IFC_FORMAT_ID and alignments > 0 and report.counts.get("products", 0) == 0:
+        name = ", ".join(path.name for path in paths)
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(SERVER_MESSAGES, "import.ifc_alignments_only", name=name, count=alignments),
+        )
+
+
 async def handle_import_inspect(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     from pyproj.exceptions import ProjError  # deferred: pyproj is slow to import at start-up
 
@@ -2858,6 +2873,8 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
     report_progress("reading", 0)
     try:
         reader, report = await _offload(session, inspect_source, paths, req.format_id, kind)
+        if kind is None:
+            _refuse_alignments_only(paths, report)
         _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
         result = _inspect_result(report, product_hints(paths, report.kind))
     except ProtocolError:
@@ -2868,8 +2885,23 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
     except Exception as exc:  # a plugin's malformed answer must not drop the connection
         raise ProtocolError(ErrorCode.INTERNAL, f"import failed: {type(exc).__name__}: {exc}") from exc
+    await _held_for_a_test()
     check_job()  # a reader that swallowed the cancel still answers E_CANCELLED (T-163 Part B)
     return msgspec.to_builtins(result), {}
+
+
+HOLD_INSPECT_ENV = "COYPU_TEST_HOLD_INSPECT"
+"""A test seam (T-250, F186): set to 1, an `import.inspect` (a job, as every long request is) is held after
+its parse until its job is cancelled, so a test's Cancel always comes while the inspection is busy. Never set
+outside a test."""
+HOLD_INSPECT_LIMIT_S = 120.0  # the hang guard: a held inspection that no Cancel reaches answers after this
+
+
+async def _held_for_a_test() -> None:
+    job = current_job()
+    if job is None or os.environ.get(HOLD_INSPECT_ENV) != "1":
+        return
+    await asyncio.to_thread(job.token.wait, HOLD_INSPECT_LIMIT_S)
 
 
 def _run_import_with_coverage(
@@ -3161,7 +3193,7 @@ async def _import_answer(
         unchanged=len(recon.unchanged),
         removed=len(recon.removed),
         warnings=outcome.warnings,
-        warning_refs=tuple(wire.MessageRef(key="", message=text) for text in outcome.warnings),
+        warning_refs=outcome_refs(outcome),  # each importer warning keyed (T-250, F214)
         changes=changes,
     )
     return msgspec.to_builtins(result), {}

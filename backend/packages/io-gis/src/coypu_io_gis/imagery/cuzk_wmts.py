@@ -54,6 +54,7 @@ from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query, f
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context, sha256_file
 from coypu_io_gis.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_kernel import __version__
 from coypu_kernel.cancel import CancelToken
@@ -849,10 +850,7 @@ class CuzkWmtsProvider:
             counts={"tile_matrices": len(source.matrices)},
             suggested=ImportSettings(horizontal_crs=HORIZONTAL_CRS, clip=clip),
             licence_hint=LICENCE,
-            warnings=(
-                "streamed: nothing is downloaded at import; the tiles are fetched while the view shows them, "
-                f"from {len(source.matrices)} tile matrices (finest pixel {source.resolution_m:.3f} m)",
-            ),
+            **reported([warned("wmts.streamed", matrices=len(source.matrices), pixel=source.resolution_m)]),
         )
 
     def fetch(self, query: Any, cache_dir: Path, token: CancelToken | None = None) -> list[Path]:
@@ -864,8 +862,12 @@ class CuzkWmtsProvider:
             source = parse_capabilities(_fetch_capabilities(client), bounds)
         path = write_descriptor(Path(cache_dir), source)
         fetch_note(
-            f"{LAYER}: TileMatrixSet {source.tile_matrix_set}, {len(source.matrices)} matrices; only the "
-            "capabilities document was read"
+            warned(
+                "wmts.capabilities_read",
+                layer=LAYER,
+                matrix_set=source.tile_matrix_set,
+                matrices=len(source.matrices),
+            )
         )
         return [path]
 
@@ -917,7 +919,7 @@ class WmtsDescriptorReader:
             counts={"tile_matrices": len(source.matrices)},
             suggested=ImportSettings(horizontal_crs=HORIZONTAL_CRS),
             licence_hint=LICENCE,
-            warnings=("streamed: the descriptor holds no tiles; they are fetched while the view shows them",),
+            **reported([warned("wmts.descriptor_streamed")]),
         )
 
     def read(

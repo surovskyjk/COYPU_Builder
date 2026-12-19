@@ -46,6 +46,7 @@ from coypu_io_gis.sources.registry import (
     reader_for,
     sha256_file,
 )
+from coypu_io_gis.sources.warned import as_ref, texts, warned
 from coypu_io_gis.terrain.archive import extraction_scope, release
 from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
@@ -78,8 +79,8 @@ from coypu_protocol.messages import MessageRef
 if TYPE_CHECKING:
     from pyproj import CRS, Transformer
 
-_NOTES: ContextVar[list[str] | None] = ContextVar("import_notes", default=None)
-_FETCH_NOTES: ContextVar[list[str] | None] = ContextVar("fetch_notes", default=None)
+_NOTES: ContextVar[list[MessageRef] | None] = ContextVar("import_notes", default=None)
+_FETCH_NOTES: ContextVar[list[MessageRef] | None] = ContextVar("fetch_notes", default=None)
 _IMPORT_KIND: ContextVar[SourceKind | None] = ContextVar("import_kind", default=None)
 # The label of each embedded body of a snapshot read (T-156 A2), or None for a read that has no snapshot.
 _BODY_LABELS: ContextVar[tuple[str, ...] | None] = ContextVar("snapshot_bodies", default=None)
@@ -139,6 +140,8 @@ class ImportOutcome:
     from_cache: bool = False  # a provider open read the cache alone, the service being unreachable (F58)
     # the fingerprint of this parse and its products, for a source that embeds its data (T-181, F90)
     reading: StoredReading | None = None
+    # the keyed form of each warning, parallel to `warnings` (T-250, F214); a plugin's sentence has no key
+    warning_refs: tuple[MessageRef, ...] = ()
 
 
 def raster_driver(path: Path) -> str:
@@ -186,13 +189,17 @@ def _companions_of(reader: SourceReader) -> Callable[[Path], tuple[Path, ...]]:
     return (lambda path: tuple(declared(path))) if declared is not None else (lambda path: ())
 
 
-def note(message: str) -> None:
+def note(message: str | MessageRef) -> None:
     """Called by a reader while it reads: a warning for the import in progress, for example why a file
-    contributed no object.
-    Ignored outside an import."""
-    notes = _NOTES.get()
-    if notes is not None and message not in notes:
-        notes.append(message)
+    contributed no object. A built-in reader gives it keyed (`warned`, T-250); a plugin's bare sentence is
+    kept with no key. Ignored outside an import."""
+    _add_note(_NOTES.get(), message)
+
+
+def _add_note(notes: list[MessageRef] | None, message: str | MessageRef) -> None:
+    ref = as_ref(message)
+    if notes is not None and all(held.message != ref.message for held in notes):
+        notes.append(ref)
 
 
 def import_kind() -> SourceKind | None:
@@ -211,14 +218,12 @@ def _import_kind_scope(kind: SourceKind | None) -> Iterator[None]:
         _IMPORT_KIND.reset(token)
 
 
-def fetch_note(message: str) -> None:
+def fetch_note(message: str | MessageRef) -> None:
     """Called by a provider while it fetches: a warning for the import in progress, for example a tile that
-    was skipped, or what the data is.
+    was skipped, or what the data is. Keyed as `note` is.
     It is stored with the source.
     Ignored outside a provider import."""
-    notes = _FETCH_NOTES.get()
-    if notes is not None and message not in notes:
-        notes.append(message)
+    _add_note(_FETCH_NOTES.get(), message)
 
 
 def _call_reader[T](label: str, call: Callable[[], T]) -> T:
@@ -353,8 +358,9 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
             merged.append(f"{warning} [{shown}]")
             if refs[warning].key == "import.no_crs":
                 merged_refs.append(_keyed("import.no_crs_files", merged[-1], {"files": shown}))
-            else:
-                merged_refs.append(_keyed("", merged[-1]))
+            else:  # the file's own warning, its files named in the English and in `files` (T-250)
+                ref = refs[warning]
+                merged_refs.append(_keyed(ref.key, merged[-1], {**ref.args, "files": shown}))
     declared_crs = first.declared_crs
     if len(declared) > 1:
         declared_crs = None
@@ -417,11 +423,9 @@ def _parse_crs(text: str, what: str) -> CRS:
         raise ValueError(f"{what} '{text}' is not a coordinate reference system pyproj understands") from exc
 
 
-def _horizontal(crs: CRS, what: str, warnings: list[str]) -> CRS:
+def _horizontal(crs: CRS, what: str, warnings: list[MessageRef]) -> CRS:
     if crs.is_compound:
-        warnings.append(
-            f"{what} is a compound CRS; its vertical part is recorded but heights are not transformed"
-        )
+        warnings.append(warned("import.compound_crs", what=what))
         crs = crs.sub_crs_list[0]
     if not (crs.is_projected or crs.is_geographic) or len(crs.axis_info) != 2 or crs.is_vertical:
         raise ValueError(f"{what} must be a horizontal 2D CRS (projected or geographic)")
@@ -489,7 +493,7 @@ def resolve_transform(
             "the source declares no coordinate reference system and the import settings give none; "
             "set horizontal_crs"
         )
-    warnings: list[str] = []
+    warnings: list[MessageRef] = []
     source = _horizontal(
         _parse_crs(chosen, "horizontal_crs" if settings.horizontal_crs else "declared CRS"),
         "the source CRS",
@@ -502,11 +506,10 @@ def resolve_transform(
             )
         except ValueError:
             same = False
-            warnings.append(f"the declared CRS '{declared_crs}' could not be parsed")
+            warnings.append(warned("import.declared_crs_unparsed", declared=declared_crs))
         if not same:
             warnings.append(
-                f"horizontal_crs '{settings.horizontal_crs}' overrides the CRS the source declares "
-                f"('{declared_crs}')"
+                warned("import.crs_overridden", chosen=settings.horizontal_crs, declared=declared_crs)
             )
     if settings.vertical_crs is not None:
         _parse_crs(settings.vertical_crs, "vertical_crs")
@@ -534,8 +537,9 @@ def resolve_transform(
         declared_crs=declared_crs,
         description=description,
         accuracy_m=None if accuracy is None else float(accuracy),
-        warnings=tuple(warnings),
+        warnings=texts(warnings),
         native_order=native_order,
+        warning_refs=tuple(warnings),
     )
 
 
@@ -784,7 +788,7 @@ def _import_read(
     taken_ids: Iterable[str] = (),
 ) -> ImportOutcome:
     """The read, reconciliation and record of `run_import`, on the inputs or their working copies."""
-    notes: list[str] = []
+    notes: list[MessageRef] = []
     shown = list(paths)  # for a staged import, the recorded names, never a folder
     labels = _BODY_LABELS.get()
     with (
@@ -851,9 +855,7 @@ def _import_read(
             _NOTES.reset(notes_token)
     objects, dropped = _classified(objects, kind, _attribute_scheme(reader))
     if dropped:
-        notes.append(
-            f"{dropped} feature(s) do not belong to {kind.value} under the rules of the file and were skipped"
-        )
+        notes.append(warned("import.not_of_kind", count=dropped, kind=kind.value))
     hashes: dict[str, str] = {}
     payloads_by_key: dict[str, object] = {}
     for item in objects:
@@ -901,16 +903,13 @@ def _import_read(
         tool_version=f"coypu-builder {__version__}",
         objects=reconciliation.objects,
     )
-    warnings = [*transform.warnings, *report.warnings, *notes]
+    warnings = [*transform_refs(transform), *warning_refs_of(report), *notes]
     if not objects:
-        warnings.append(
-            "the import produced no objects: every file was empty after the class filter, nodata handling "
-            "and clip (see the warnings above)"
-        )
+        warnings.append(warned("import.no_objects"))
     files = staged.files if staged is not None else ()
     limit = oversize(dataset.name, files) if files else None
     if limit is not None:
-        warnings.append(f"{limit}, so the project cannot be saved with it")  # review decision 3
+        warnings.append(warned("import.too_large_to_save", limit=limit))  # review decision 3
     terrain = [p for p in payloads_by_key.values() if isinstance(p, (TerrainPoints, TerrainGrid, TerrainTin))]
     resolution = source_resolution_m(terrain) if kind == SourceKind.TERRAIN and terrain else None
     reading: StoredReading | None = None
@@ -931,10 +930,33 @@ def _import_read(
             [(record.key, payloads_by_key[record.key]) for record in reconciliation.objects],
         )
         if note is not None:
-            warnings.append(NOT_KEPT_WARNING.format(name=quoted(dataset.name), reason=note))
+            warnings.append(warned("import.reading_not_kept", name=quoted(dataset.name), reason=note))
     return ImportOutcome(
-        dataset, payloads, reconciliation, tuple(warnings), resolution, files=files, reading=reading
+        dataset,
+        payloads,
+        reconciliation,
+        texts(warnings),
+        resolution,
+        files=files,
+        reading=reading,
+        warning_refs=tuple(warnings),
     )
+
+
+def transform_refs(transform: CrsTransform) -> tuple[MessageRef, ...]:
+    """The keyed form of a transform's warnings: its own references when it gave one for each warning (the
+    runner's do, T-250), else an unkeyed reference carrying the English of each."""
+    if len(transform.warning_refs) == len(transform.warnings):
+        return transform.warning_refs
+    return tuple(as_ref(warning) for warning in transform.warnings)
+
+
+def outcome_refs(outcome: ImportOutcome) -> tuple[MessageRef, ...]:
+    """The keyed form of an outcome's warnings, parallel to `warnings` (T-250): its own references when it
+    gave one for each warning, else an unkeyed reference carrying the English of each."""
+    if len(outcome.warning_refs) == len(outcome.warnings):
+        return outcome.warning_refs
+    return tuple(as_ref(warning) for warning in outcome.warnings)
 
 
 def _normal_id(value: str) -> str:
@@ -1143,7 +1165,7 @@ def run_provider_import(
         sent_query=query,
     )
     context_token = _PROVIDER_CONTEXT.set(context)
-    fetch_notes: list[str] = []
+    fetch_notes: list[MessageRef] = []
     note_token = _FETCH_NOTES.set(fetch_notes)
     try:
         try:
@@ -1173,7 +1195,8 @@ def run_provider_import(
         )
         return replace(
             outcome,
-            warnings=(*fetch_notes, *outcome.warnings),
+            warnings=(*texts(fetch_notes), *outcome.warnings),
+            warning_refs=(*fetch_notes, *outcome_refs(outcome)),
             cache_files=tuple(files),
             fetched_at=_newest_fetch(cache, responses or files),
             from_cache=from_cache,
@@ -1328,9 +1351,7 @@ OPTIONS_CHANGED = "its import options changed"
 READING_DAMAGED = "its stored reading is damaged"
 READ_AGAIN_WARNING = "'{name}' was read again: {reason}"
 """The open's sentence for a source read again although it embeds its data, with one of the reasons above."""
-NOT_KEPT_WARNING = (
-    "the reading of '{name}' is not kept in the project file, so it is read again on each open: {reason}"
-)
+NOT_KEPT_WARNING = GIS_MESSAGES["import.reading_not_kept"]
 TOO_LARGE_REASON = "its parse would take more than {ratio} times the size of its files, or more than {limit}"
 NOT_KEEPABLE_REASON = "it holds a value the project file cannot keep"
 

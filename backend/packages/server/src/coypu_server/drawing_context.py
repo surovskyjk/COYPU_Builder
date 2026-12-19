@@ -896,9 +896,9 @@ def context_rings(
 def plan_members(
     project: ProjectState, variant_id: str
 ) -> tuple[tuple[PlanTrack, ...], tuple[PlanCorridor, ...], tuple[PlanJunction, ...]]:
-    """The tracks of a variant with their kernel alignments, the corridors built on them, and the solved
-    junctions (T-216 A). A design that cannot be evaluated is left out; a junction that does not solve is
-    too."""
+    """The tracks of a variant with their kernel alignments, the corridors built on them, and the variant's
+    own solved junctions (T-216 A, T-250). A design that cannot be evaluated is left out; a junction that does
+    not solve is too."""
     from coypu_design.junctions.solve import JunctionInfeasible
     from coypu_server import junction_core
 
@@ -937,7 +937,7 @@ def plan_members(
                 )
             )
     junctions: list[PlanJunction] = []
-    for junction_id, (row, record) in sorted(junction_core.rows(project).items()):
+    for junction_id, (row, record) in sorted(junction_core.rows(project, variant_id).items()):
         try:
             solved = junction_core.solve_record(project, junction_id, record)
         except (JunctionInfeasible, ProtocolError):
@@ -1115,14 +1115,14 @@ def _schematic_modes(record: SheetRecord) -> tuple[str, ...]:
     return tuple(sorted(modes))
 
 
-def _network_values(project: ProjectState, mode: str) -> SchematicNetwork | None:
-    """The derived network of the active variant in `mode` (`network.get`'s, from its cache) as values; None
-    for a mode the network refuses."""
+def _network_values(project: ProjectState, mode: str, variant_id: str) -> SchematicNetwork | None:
+    """The derived network of `variant_id` in `mode` (`network.get`'s, from its cache, which is keyed by the
+    variant) as values; None for a mode the network refuses."""
     from coypu_server import junction_core
     from coypu_server.junction_views import network_of
 
     try:
-        derived = network_of(project, mode)
+        derived = network_of(project, mode, variant_id)
     except ProtocolError:
         return None
     tracks = []
@@ -1157,7 +1157,7 @@ def _network_values(project: ProjectState, mode: str) -> SchematicNetwork | None
     )
     junctions = tuple(
         NetworkJunction(junction_id, record.placement.main, float(record.placement.station))
-        for junction_id, (_row, record) in sorted(junction_core.rows(project).items())
+        for junction_id, (_row, record) in sorted(junction_core.rows(project, variant_id).items())
         if junction_id in named
     )
     return SchematicNetwork(mode, tuple(tracks), tuple(nodes), links, junctions)
@@ -1166,13 +1166,9 @@ def _network_values(project: ProjectState, mode: str) -> SchematicNetwork | None
 def schematic_networks_of(
     project: ProjectState, variant_id: str, record: SheetRecord
 ) -> dict[str, SchematicNetwork | None]:
-    """The networks the sheet's schematic viewports name, by mode. The network is derived on the active
-    variant's designs and junctions only, so a sheet of another variant gets none (the schematic reports
-    `drawing.schematic_unavailable`)."""
-    modes = _schematic_modes(record)
-    if variant_id != project.active_variant_id():
-        return {mode: None for mode in modes}
-    return {mode: _network_values(project, mode) for mode in modes}
+    """The networks the sheet's schematic viewports name, by mode, each derived on the designs and junctions
+    of the sheet's own variant (T-250, F220)."""
+    return {mode: _network_values(project, mode, variant_id) for mode in _schematic_modes(record)}
 
 
 def schematic_platforms_of(project: ProjectState, variant_id: str) -> tuple[SchematicPlatform, ...]:

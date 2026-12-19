@@ -271,6 +271,7 @@ class CrsTransform:
     accuracy_m: float | None
     warnings: tuple[str, ...] = ()
     native_order: str = "NE"  # what `coordinate_order="auto"` means for this reader: "NE" or "EN"
+    warning_refs: tuple[MessageRef, ...] = ()  # the keyed form of each warning, parallel to it (T-250)
 
     @property
     def identical(self) -> bool:

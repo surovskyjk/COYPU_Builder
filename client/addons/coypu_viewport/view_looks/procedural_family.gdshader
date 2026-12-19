@@ -7,6 +7,9 @@ uniform vec3 albedo : source_color = vec3(0.5);
 uniform float roughness : hint_range(0.0, 1.0) = 0.8;
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float variation : hint_range(0.0, 1.0) = 0.1;
+// The selection tint of a context node (T-250): the object of each vertex is in UV2.x, as in the context shaders; -1 tints none.
+uniform vec4 select_colour : source_color = vec4(1.0, 0.85, 0.2, 1.0);
+instance uniform int selected_object = -1;
 
 varying vec3 world_position;
 
@@ -45,7 +48,11 @@ void fragment() {
 	}
 	float n = 0.65 * value_noise(world_position * scale) + 0.35 * value_noise(world_position * scale * 2.7);
 	float shade = 1.0 + variation * (2.0 * n - 1.0);
-	ALBEDO = albedo * shade;
+	vec3 colour = albedo * shade;
+	if (selected_object >= 0 && abs(UV2.x - float(selected_object)) < 0.5) {
+		colour = mix(colour, select_colour.rgb, 0.5);
+	}
+	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 }

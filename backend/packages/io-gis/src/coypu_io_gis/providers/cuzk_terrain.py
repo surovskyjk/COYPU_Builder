@@ -28,7 +28,9 @@ from coypu_io_gis.providers.fetch import CacheMiss, ServiceUnreachable
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import provider_context, sha256_file
 from coypu_io_gis.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 HORIZONTAL_CRS = "EPSG:5514"
 VERTICAL_CRS = "EPSG:5705"
@@ -88,7 +90,7 @@ class CuzkTerrainProvider:
         description: str,
         dataset: CuzkDataset,
         format_id: str,
-        note: str,
+        note: MessageRef,
         surface_model: bool = False,
     ):
         self.provider_id = provider_id
@@ -143,14 +145,11 @@ class CuzkTerrainProvider:
 
             x, y = ProjectCRS(HORIZONTAL_CRS).from_crs("EPSG:4326", lon, lat)
             extent = (float(x.min()), float(y.min()), float(x.max()), float(y.max()))
-            warnings.insert(0, f"{len(sheets)} sheet(s), {total / 1e6:.1f} MB to download")
+            warnings.insert(0, warned("provider.sheets_to_download", sheets=len(sheets), mb=total / 1e6))
             if total > limit * 1_000_000:
-                warnings.append(
-                    f"the selection is {total / 1e6:.1f} MB, over max_total_mb {limit:g}: the import "
-                    "will be refused unless the limit is raised"
-                )
+                warnings.append(warned("provider.over_max_total", mb=total / 1e6, limit=limit))
         else:
-            warnings.append("no sheet overlaps the clip region")
+            warnings.append(warned("provider.no_sheet"))
         return InspectReport(
             format_id=self.format_id,
             kind=SourceKind.TERRAIN,
@@ -165,7 +164,7 @@ class CuzkTerrainProvider:
                 surface_model=self.surface_model,
             ),
             licence_hint=self.licence,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def cached(self, query: Mapping[str, Any], cache_dir: Path, recorded: Sequence[str]) -> list[Path]:
@@ -243,8 +242,7 @@ def cuzk_dmr5g_provider() -> CuzkTerrainProvider:
         "Czech Republic only.",
         CuzkDataset.DMR5G,
         "las",
-        "DMR 5G is a point cloud of ground key points, all of LAS class 8: keep every class (no filter is "
-        "suggested). Heights are Bpv (EPSG:5705) and are not transformed",
+        warned("cuzk.dmr5g_note"),
     )
 
 
@@ -256,8 +254,7 @@ def cuzk_dmp1g_provider() -> CuzkTerrainProvider:
         "bare-ground queries skip it. Czech Republic only.",
         CuzkDataset.DMP1G,
         "las",
-        "DMP 1G is a point cloud of the surface, buildings and vegetation included, as LAS. Heights are Bpv "
-        "(EPSG:5705) and are not transformed",
+        warned("cuzk.dmp1g_note"),
         surface_model=True,
     )
 
@@ -269,5 +266,5 @@ def cuzk_dmr4g_provider() -> CuzkTerrainProvider:
         "A 5 m grid of bare-ground heights, downloaded one map sheet at a time. Czech Republic only.",
         CuzkDataset.DMR4G,
         "geotiff",
-        "DMR 4G is a 5 m height grid of the ground. Heights are Bpv (EPSG:5705) and are not transformed",
+        warned("cuzk.dmr4g_note"),
     )

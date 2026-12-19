@@ -960,7 +960,8 @@ func _imports_terrain() -> bool:
 
 
 ## T-135 Part B: a shot of a scene that imports terrain waits until the terrain field has settled, every selected tile
-## attached and draped with the current imagery. Records a failure after [constant TERRAIN_SETTLE_TIMEOUT_S].
+## attached and draped with the current imagery, or with nothing to load ([method terrain_done]). Records a failure after
+## [constant TERRAIN_SETTLE_TIMEOUT_S].
 func _wait_for_terrain(shot_name: String) -> void:
 	if not _imports_terrain():
 		return
@@ -969,9 +970,10 @@ func _wait_for_terrain(shot_name: String) -> void:
 		_errors.append("shot '%s': the scene has no terrain field to wait for" % shot_name)
 		return
 	var deadline := Time.get_ticks_msec() + int(TERRAIN_SETTLE_TIMEOUT_S * 1000.0)
-	while not field.settled():
+	while not terrain_done(field):
 		if Time.get_ticks_msec() > deadline:
-			_errors.append("shot '%s': the terrain did not settle within %.0f s" % [shot_name, TERRAIN_SETTLE_TIMEOUT_S])
+			_errors.append("shot '%s': the terrain did not settle within %.0f s (%s)" % [shot_name, TERRAIN_SETTLE_TIMEOUT_S,
+				terrain_wait_state(field)])
 			return
 		await get_tree().process_frame
 	await _frames(3)
@@ -1071,6 +1073,34 @@ func _wait_for_profile(shot_name: String) -> void:
 	if panel.state() == ProfilePanel.State.FAILED:
 		_errors.append("shot '%s': the ground profile could not be computed: %s" % [shot_name, panel.error_text()])
 	await _frames(3)
+
+
+## Whether a shot's terrain wait is over (T-250, F218): [method TerrainField.settled_where_loadable], as the view's settling reads it. A
+## selected tile with nothing to load (no valid height, or refused) counts as done: a far orbit selects such tiles beyond the terrain's
+## extent, and [method TerrainField.settled] waits for them for ever.
+static func terrain_done(field: TerrainField) -> bool:
+	return field.settled_where_loadable()
+
+
+## What a terrain wait still waits for (T-250, F218), for the error of a wait that timed out: the listing, the tile and imagery requests
+## queued and in flight, the selected tiles not attached and those attached without the current imagery.
+static func terrain_wait_state(field: TerrainField) -> String:
+	var selected: Array = field.get("_selected")
+	var tiles: Dictionary = field.get("_tiles")
+	var failed: Dictionary = field.get("_imagery_failed")
+	var missing := 0
+	var undraped := 0
+	for key: Vector3i in selected:
+		if not tiles.has(key):
+			missing += 1
+		elif not ((tiles[key] as TerrainTile).has_imagery() and (tiles[key] as TerrainTile).imagery_revision == field.imagery_revision()):
+			if not failed.has(key):
+				undraped += 1
+	return "listing %s, requests %d queued %d in flight, imagery %d queued %d in flight, jobs %d, selected %d: %d not attached (%d empty), %d undraped" % [
+		str(bool(field.get("_listing")) or bool(field.get("_relist_wanted")) or bool(field.get("_imagery_relist_wanted"))),
+		(field.get("_request_queue") as Array).size(), field.pending_count(), (field.get("_imagery_queue") as Array).size(),
+		(field.get("_imagery_pending") as Dictionary).size(), (field.get("_jobs") as Dictionary).size() + (field.get("_ready_queue") as Array).size(),
+		selected.size(), missing, field.empty_selected().size(), undraped]
 
 
 func _terrain_field() -> TerrainField:
@@ -4461,7 +4491,10 @@ func _capture_videos(block: Dictionary, mode: OutputMode) -> void:
 			"path_id": path_id, "fps": fps, "width": int(video["width"]), "height": int(video["height"]),
 			"look": String(video.get("look", "presentation")), "folder": _out_dir.path_join(video_name),
 		}
+		var clearance := await _clearance_watch(video, path_id, fps, mode.video())
 		var result: Dictionary = await mode.video().write(spec)
+		if not clearance.is_empty():
+			mode.video().frame_done.disconnect(clearance["watch"])
 		var expected := floori(float(video["duration_s"]) * fps + 1e-9) + 1
 		var details := {"outcome": "written" if result.get("ok", false) else String(result.get("key", "")),
 			"message": String(result.get("message", "")), "frame_count": result.get("frame_count"), "expected_frames": expected,
@@ -4477,6 +4510,12 @@ func _capture_videos(block: Dictionary, mode: OutputMode) -> void:
 			var again: Dictionary = await mode.video().write(spec)
 			details["resumed"] = {"written": again.get("written"), "skipped": again.get("skipped")}
 			passed = passed and bool(again.get("ok", false)) and int(again.get("written", -1)) == 0 and int(again.get("skipped", -1)) == expected
+		if not clearance.is_empty():
+			var heights: Dictionary = clearance["heights"]
+			var bound := float(video["min_clearance_m"])
+			details["clearance_m"] = {"first": heights.get(0), "last": heights.get(expected - 1), "min_m": bound}
+			for k: int in [0, expected - 1]:
+				passed = passed and heights.has(k) and not is_nan(float(heights[k])) and float(heights[k]) >= bound
 		_manifest_output.append({"name": video_name, "kind": "video", "spec": spec.duplicate(), "result": result.duplicate()})
 		(_manifest_output.back()["spec"] as Dictionary).erase("folder")
 		(_manifest_output.back()["result"] as Dictionary).erase("folder")
@@ -4494,7 +4533,8 @@ func _make_capture_path(video: Dictionary) -> String:
 	if spec["kind"] == "follow_run":
 		if playback == null or not playback.is_bound():
 			return ""
-		var t_from := minf(playback.time(), maxf(0.0, playback.duration() - duration))
+		var t_from := float(video["t_from_s"]) if video.has("t_from_s") else playback.time()
+		t_from = minf(t_from, maxf(0.0, playback.duration() - duration))
 		spec["follow_run"] = {"run_id": playback.run_table().run_id(), "view": "cab", "t_from": t_from, "t_to": t_from + duration}
 	else:
 		if Session.alignments().is_empty():
@@ -4512,6 +4552,41 @@ func _make_capture_path(video: Dictionary) -> String:
 		_errors.append("output %s: camera_path.create failed: %s" % [String(video["name"]), Messages.of_error(created.error)])
 		return ""
 	return String(created.result.get("id", ""))
+
+
+## T-250 (F219): with `min_clearance_m`, the camera's height above the shown terrain at each frame the writer finishes, by frame, read
+## while the view still shows that frame. Returns `{watch, heights}` (the connected handler and the heights it fills), or {} when the
+## video asks for no clearance or its path cannot be baked (an error is recorded). The camera's place comes from the same bake the writer
+## makes.
+func _clearance_watch(video: Dictionary, path_id: String, fps: int, writer: VideoWriter) -> Dictionary:
+	if not video.has("min_clearance_m"):
+		return {}
+	var baked := await Backend.request("camera_path.bake", {"id": path_id, "fps": fps}, 60.0)
+	if baked.type != "res":
+		_errors.append("output %s: camera_path.bake failed: %s" % [String(video["name"]), Messages.of_error(baked.error)])
+		return {}
+	var table := VideoWriter.PathTable.from_envelope(baked)
+	var heights := {}
+	var watch := func(k: int, _count: int) -> void:
+		if k < table.frame_count:
+			heights[k] = camera_clearance(Origin.local_of(table.position_of(k)), _terrain_field())
+	writer.frame_done.connect(watch)
+	return {"watch": watch, "heights": heights}
+
+
+## The height in metres of the render-space point `eye` above the terrain `field` shows under it, or NaN where no shown tile has ground
+## (or there is no field).
+static func camera_clearance(eye: Vector3, field: TerrainField) -> float:
+	if field == null:
+		return NAN
+	var tiles: Array = []
+	for key: Vector3i in field.attached_keys():
+		var tile := field.tile_at(key)
+		if tile != null and tile.is_visible_in_tree():
+			tiles.append(tile)
+	var plan := field.to_local(eye)
+	var ground := ground_under(plan, tiles, field)
+	return plan.y - ground.y if not is_nan(ground.y) else NAN
 
 
 ## T-235 B, contract 9: the Output mode and the Measure panel open together, in both orders, do not overlap and lie inside the view.

@@ -47,6 +47,7 @@ import numpy as np
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_io_gis.sources.runner import import_kind, note
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.features import (
     REPEATED_RING_REASON,
     RawFeature,
@@ -72,6 +73,7 @@ from coypu_model.context import (
     feature_hash,
 )
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "osm-xml"
 DECLARED_CRS = "EPSG:4326"
@@ -304,7 +306,7 @@ class _Pending:
 class _Parsed:
     declared_crs: str | None
     raws: list[RawFeature] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
+    messages: list[MessageRef] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
 
     def cache_nbytes(self) -> int:
@@ -601,17 +603,20 @@ class _Stream:
             reason = "a building way that is not closed"
             self.skipped[reason] = self.skipped.get(reason, 0) + len(self.open_buildings)
         for reason, count in self.skipped.items():
-            parsed.messages.append(f"{count} feature(s) skipped: {reason}")
+            parsed.messages.append(warned("osm.features_skipped", count=count, reason=reason))
         for (role, reason), count in self.ring_skips.items():
-            plural = "" if count == 1 else "s"
-            parsed.messages.append(f"{count} {role} ring{plural} skipped: {reason}")
-        for reason, count in self.ignored.items():
-            parsed.messages.append(f"{count} element(s) ignored: {reason}")
-        if self.dropped:
             parsed.messages.append(
-                f"{self.dropped} tag value(s) dropped: names over 64 characters, or "
-                "tags past the first 32 of an element"
+                warned(
+                    "osm.ring_skipped" if count == 1 else "osm.rings_skipped",
+                    count=count,
+                    role=role,
+                    reason=reason,
+                )
             )
+        for reason, count in self.ignored.items():
+            parsed.messages.append(warned("osm.elements_ignored", count=count, reason=reason))
+        if self.dropped:
+            parsed.messages.append(warned("osm.tags_dropped", count=self.dropped))
         return parsed
 
 
@@ -719,7 +724,7 @@ class OsmXmlReader:
         parsed = _parse_file(Path(path))
         warnings = tuple(parsed.messages)
         if not parsed.raws:
-            warnings = (*warnings, "no feature of the file can be read")
+            warnings = (*warnings, warned("vector.no_feature"))
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.BUILDINGS,
@@ -728,7 +733,7 @@ class OsmXmlReader:
             counts=parsed.counts,
             suggested=ImportSettings(horizontal_crs=DECLARED_CRS),
             licence_hint=None,
-            warnings=warnings,
+            **reported(warnings),
         )
 
     def read(
@@ -740,5 +745,5 @@ class OsmXmlReader:
         skipped: dict[str, int] = {}
         features = build_features(parsed.raws, transform, clip_polygon, skipped)
         for reason, count in skipped.items():
-            note(f"{count} feature(s) skipped: a feature {reason}")
+            note(warned("vector.features_skipped", count=count, reason=reason))
         return [ImportedObject(feature.key, feature_hash(feature), feature) for feature in features]

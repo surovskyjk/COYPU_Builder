@@ -101,8 +101,13 @@ def x_range(raw) -> tuple[float, float]:
     return min(lows), max(highs)
 
 
+def texts(parsed) -> list[str]:
+    """The English of the parse's messages, each a keyed `MessageRef` since T-250."""
+    return [message.message for message in parsed.messages]
+
+
 def skipped(parsed) -> list[str]:
-    return [message for message in parsed.messages if "skipped" in message or "drawn as" in message]
+    return [message for message in texts(parsed) if "skipped" in message or "drawn as" in message]
 
 
 # --- criterion 1: footprints, floors, parts ---------------------------------------------------------------
@@ -148,7 +153,7 @@ def test_a_parts_footprint_is_drawn_as_the_part_and_its_building_is_not_drawn_in
         assert sorted(raws) == ["BP1", "BP2"]
         assert raws["BP2"].attributes == {"floors": 7, "building_id": "B6"}
         assert raws["BP1"].attributes == {"floors": 5, "building_id": "B6"}
-        assert any("1 building(s) drawn as their parts" in m for m in parsed.messages)
+        assert any("1 building(s) drawn as their parts" in m for m in texts(parsed))
 
 
 def test_a_part_with_no_floor_count_takes_the_highest_count_of_the_buildings_that_name_it(tmp_path):
@@ -187,7 +192,7 @@ def test_a_building_whose_only_named_part_was_skipped_as_degenerate_is_drawn_who
     raws = raws_of(parsed)
     assert list(raws) == ["B9"]
     assert raws["B9"].attributes == {"floors": 4}
-    assert not any("drawn as their parts" in m for m in parsed.messages)
+    assert not any("drawn as their parts" in m for m in texts(parsed))
 
 
 def test_a_link_to_an_absent_part_leaves_its_building_drawn_whole(tmp_path):
@@ -250,7 +255,7 @@ def test_a_building_over_the_link_limit_supplies_no_building_id_to_a_part_it_nam
         )
     )
     assert raws_of(parsed)["BP14"].attributes == {}
-    assert any("names more than MAX_FOOTPRINT_PARTS = 700 parts; it is skipped" in m for m in parsed.messages)
+    assert any("names more than MAX_FOOTPRINT_PARTS = 700 parts; it is skipped" in m for m in texts(parsed))
 
 
 def test_a_remainder_under_five_per_cent_of_the_footprint_is_not_drawn(tmp_path):
@@ -294,15 +299,15 @@ def test_a_point_only_building_that_its_parts_represent_is_not_counted_as_skippe
         )
     )
     assert list(raws_of(parsed)) == ["BP10"]
-    assert not any("skipped" in m for m in parsed.messages)
-    assert any("1 building(s) drawn as their parts, not whole" in m for m in parsed.messages)
+    assert not any("skipped" in m for m in texts(parsed))
+    assert any("1 building(s) drawn as their parts, not whole" in m for m in texts(parsed))
 
 
 def test_a_point_only_building_with_no_drawn_part_is_skipped_and_counted(tmp_path):
     parsed = parse_file(write(tmp_path, answer(feature("Building", "B16", point(5, 5), floors=2))))
     assert raws_of(parsed) == {}
     assert any(
-        "1 feature(s) skipped: feature with a point geometry only is skipped" in m for m in parsed.messages
+        "1 feature(s) skipped: feature with a point geometry only is skipped" in m for m in texts(parsed)
     )
 
 
@@ -311,7 +316,7 @@ def test_a_building_whose_links_name_no_part_in_the_answer_is_skipped_and_counte
     assert raws_of(parsed) == {}
     assert any(
         "1 feature(s) skipped: building has no footprint, and none of the parts its links name was drawn" in m
-        for m in parsed.messages
+        for m in texts(parsed)
     )
 
 
@@ -329,16 +334,16 @@ def test_a_point_only_building_naming_a_degenerate_part_is_skipped_with_the_draw
     assert raws_of(parsed) == {}
     assert any(
         "1 feature(s) skipped: building has no footprint, and none of the parts its links name was drawn" in m
-        for m in parsed.messages
+        for m in texts(parsed)
     )
-    assert not any("drawn as their parts" in m for m in parsed.messages)
+    assert not any("drawn as their parts" in m for m in texts(parsed))
 
 
 def test_a_building_naming_more_than_the_part_limit_is_skipped_and_counted(tmp_path):
     links = tuple(part_link(f"P{index}") for index in range(701))
     parsed = parse_file(write(tmp_path, answer(feature("Building", "B18", links=links))))
     assert raws_of(parsed) == {}
-    assert any("names more than MAX_FOOTPRINT_PARTS = 700 parts" in m for m in parsed.messages)
+    assert any("names more than MAX_FOOTPRINT_PARTS = 700 parts" in m for m in texts(parsed))
 
 
 def test_a_link_names_its_part_in_any_case_and_by_fragment(tmp_path):
@@ -374,28 +379,28 @@ def test_a_feature_without_a_gml_id_is_skipped_and_a_repeated_id_keeps_the_first
     raws = raws_of(parsed)
     assert list(raws) == ["B21"]
     assert raws["B21"].attributes == {"floors": 1}
-    assert any("1 feature(s) skipped: feature has no gml:id" in m for m in parsed.messages)
-    assert any("feature id is used twice" in m for m in parsed.messages)
+    assert any("1 feature(s) skipped: feature has no gml:id" in m for m in texts(parsed))
+    assert any("feature id is used twice" in m for m in texts(parsed))
 
 
 def test_repeated_ids_are_counted_in_one_message_not_one_per_id(tmp_path):
     features = [feature("Building", f"R{index % 2}", square(0, 0, 2, 2)) for index in range(10)]
     parsed = parse_file(write(tmp_path, answer(*features)))
-    repeats = [m for m in parsed.messages if "feature id is used twice" in m]
+    repeats = [m for m in texts(parsed) if "feature id is used twice" in m]
     assert repeats == ["8 feature(s) skipped: feature id is used twice; the later feature is skipped"]
 
 
 def test_an_id_longer_than_the_key_limit_is_skipped_with_its_own_reason(tmp_path):
     parsed = parse_file(write(tmp_path, answer(feature("Building", "x" * 300, square(0, 0, 2, 2)))))
     assert raws_of(parsed) == {}
-    assert any("gml:id of more than 256 characters" in m for m in parsed.messages)
+    assert any("gml:id of more than 256 characters" in m for m in texts(parsed))
 
 
 def test_messages_name_no_file(tmp_path):
     malformed = feature("Building", "B22", polygon_of("1 x 2 3 4 5"))
     parsed = parse_file(write(tmp_path, answer(malformed), "hashname-7f3a.gml"))
-    assert any("malformed number" in m for m in parsed.messages)
-    assert not any("hashname" in m for m in parsed.messages)
+    assert any("malformed number" in m for m in texts(parsed))
+    assert not any("hashname" in m for m in texts(parsed))
 
 
 def test_a_building_with_too_many_closed_coordinates_is_skipped_with_its_reason(tmp_path):
@@ -404,7 +409,7 @@ def test_a_building_with_too_many_closed_coordinates_is_skipped_with_its_reason(
     )  # closed by its first vertex: 3002 coords
     parsed = parse_file(write(tmp_path, answer(feature("Building", "B23", polygon_of(ring)))))
     assert raws_of(parsed) == {}
-    assert any("more than MAX_TRIANGULATE_VERTICES" in m for m in parsed.messages)
+    assert any("more than MAX_TRIANGULATE_VERTICES" in m for m in texts(parsed))
 
 
 def test_a_building_with_too_many_own_polygons_is_skipped_with_its_reason(tmp_path):
@@ -413,7 +418,7 @@ def test_a_building_with_too_many_own_polygons_is_skipped_with_its_reason(tmp_pa
         write(tmp_path, answer(feature("Building", "B24", polygons.replace(f'srsName="{SRS}"', ""))))
     )
     assert raws_of(parsed) == {}
-    assert any("more than MAX_FOOTPRINT_PARTS = 700 polygons" in m for m in parsed.messages)
+    assert any("more than MAX_FOOTPRINT_PARTS = 700 polygons" in m for m in texts(parsed))
 
 
 # --- posList dimension (S3) --------------------------------------------------------------------------------
@@ -745,7 +750,7 @@ def test_a_remainder_over_the_vertex_limit_skips_its_building_and_the_rest_is_re
     assert len(raws) == 700 + 1  # the 700 parts and OK
     assert (
         "1 feature(s) skipped: building's remainder beyond its parts has more than 100000 vertices"
-        in parsed.messages
+        in texts(parsed)
     )
 
 

@@ -31,6 +31,7 @@ from coypu_io_gis.providers.cuzk_terrain import discard_corrupted, service_error
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
 from coypu_io_gis.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_kernel.crs import ProjectCRS
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -118,9 +119,7 @@ class CuzkOrthoSheetsProvider:
         directory = provider_cache.provider_cache_dir(self.provider_id)
         clip, sheets = self._select(query, directory)
         limit = max_total_mb(query, DEFAULT_MAX_TOTAL_MB)
-        warnings = [
-            "the orthophoto sheets are JPEG with world files and carry no CRS: horizontal_crs is EPSG:5514"
-        ]
+        warnings = [warned("cuzk.ortho_note")]
         extent = None
         total = 0
         if sheets:
@@ -131,14 +130,11 @@ class CuzkOrthoSheetsProvider:
             lat = np.array([p[1] for s in sheets for p in s.outline_lonlat])
             x, y = ProjectCRS(HORIZONTAL_CRS).from_crs("EPSG:4326", lon, lat)
             extent = (float(x.min()), float(y.min()), float(x.max()), float(y.max()))
-            warnings.insert(0, f"{len(sheets)} sheet(s), {total / 1e6:.1f} MB to download")
+            warnings.insert(0, warned("provider.sheets_to_download", sheets=len(sheets), mb=total / 1e6))
             if total > limit * 1_000_000:
-                warnings.append(
-                    f"the selection is {total / 1e6:.1f} MB, over max_total_mb {limit:g}: the import will be "
-                    "refused unless the limit is raised"
-                )
+                warnings.append(warned("provider.over_max_total", mb=total / 1e6, limit=limit))
         else:
-            warnings.append("no orthophoto sheet overlaps the clip region")
+            warnings.append(warned("cuzk.no_ortho_sheet"))
         return InspectReport(
             format_id=self.format_id,
             kind=SourceKind.IMAGERY,
@@ -147,7 +143,7 @@ class CuzkOrthoSheetsProvider:
             counts={"sheets": len(sheets), "bytes": total},
             suggested=ImportSettings(horizontal_crs=HORIZONTAL_CRS, clip=clip),
             licence_hint=self.licence,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def fetch(self, query: Mapping[str, Any], cache_dir: Path) -> list[Path]:
@@ -175,7 +171,7 @@ class CuzkOrthoSheetsProvider:
             )
         editions = ", ".join(f"{r.code} {r.edition}" for r in records if r.edition)
         if editions:
-            fetch_note(f"orthophoto editions: {editions}")
+            fetch_note(warned("cuzk.ortho_editions", editions=editions))
         names = [record.file for record in records]
         cache.touch(names)
         cache.evict(protect=names)

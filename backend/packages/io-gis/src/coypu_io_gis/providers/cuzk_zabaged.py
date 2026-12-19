@@ -23,19 +23,18 @@ from pathlib import Path
 from typing import Any
 
 from coypu_document import cache as provider_cache
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling, wfs
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_kernel.cancel import CancelToken
 from coypu_model.context import ZABAGED_FID, ZABAGED_SCHEME, ZABAGED_TYPE, zabaged_attributes
 from coypu_model.sources import ImportSettings, SourceKind
 
 PROVIDER_ID = "cuzk-zabaged"
 TITLE = "ČÚZK ZABAGED"
-DESCRIPTION = (
-    "Woods, scrub, tree rows, lakes, ponds and streams from the national topographic base map, fetched in "
-    "4 km boxes. Czech Republic only."
-)
+DESCRIPTION = GIS_MESSAGES["zabaged.description"]
 ENDPOINT = "https://ags.cuzk.gov.cz/arcgis/services/ZABAGED_POLOHOPIS/MapServer/WFSServer"
 ALLOWED_SCHEMES: tuple[str, ...] = ("https",)
 ALLOWED_HOSTS: tuple[str, ...] = ("ags.cuzk.gov.cz",)  # this host and its subdomains: the ZABAGED WFS (T-154)
@@ -189,16 +188,23 @@ class CuzkZabagedProvider:
                 clip=clip,
             ),
             licence_hint=LICENCE,
-            warnings=(
-                *(
-                    f"{each.value}: {len(boxes)} box(es) of {BOX_EDGE_M:g} m, {len(_types_for(each))} "
-                    f"type(s): at least {needed[each]} request(s)"
-                    + ("" if needed[each] <= limit else f"; more than the limit of {limit}, not fetched")
-                    for each in kinds
-                ),
-                f"one request per box and type; a full box is halved up to {wfs.MAX_SPLITS} times; "
-                "the server is shared, so the requests run one at a time",
-                DESCRIPTION,
+            **reported(
+                [
+                    *(
+                        warned(
+                            "zabaged.requests" if needed[each] <= limit else "zabaged.requests_over_limit",
+                            kind=each.value,
+                            boxes=len(boxes),
+                            edge=BOX_EDGE_M,
+                            types=len(_types_for(each)),
+                            requests=needed[each],
+                            limit=limit,
+                        )
+                        for each in kinds
+                    ),
+                    warned("zabaged.one_request", splits=wfs.MAX_SPLITS),
+                    warned("zabaged.description"),
+                ]
             ),
         )
 
@@ -246,7 +252,7 @@ class CuzkZabagedProvider:
                         else:
                             seen.setdefault(record["id"], record)
                 if refused:
-                    fetch_note(f"{refused} feature(s) of {local} have no FID_ZBG and are skipped")
+                    fetch_note(warned("zabaged.no_fid", count=refused, layer=local))
                 found[local] = list(seen.values())
         finally:
             session.close()

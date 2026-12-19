@@ -220,6 +220,38 @@ async def test_an_imported_comment_with_a_tab_is_saved_again_unchanged(server_ur
         assert [comment["text"] for comment in comments] == [imported, imported]
 
 
+async def test_an_imported_description_with_lines_and_tabs_is_saved_again_unchanged(
+    server_url, project_file, tmp_path
+):
+    """F215 (T-250 contract 3): a BCF import keeps a description's line breaks and tabs, so `review.update`
+    checks a description with a comment's rule and saves such a description as it stands."""
+    description = "Inlet\t12 is blocked\n\tlevel 180.25, see the photo"
+    archive = BcfArchive(
+        topics=(
+            BcfTopic(
+                guid=BCF_TOPIC,
+                title="Drainage inlet",
+                topic_type="Issue",
+                status="Open",
+                created="2026-12-11T10:00:00Z",
+                created_author="outside@example.test",
+                description=description,
+            ),
+        )
+    )
+    path = tmp_path / "outside.bcf"
+    write_bcf(archive, path)
+    async with _session(server_url, project_file) as client:
+        await _call(client, "i", "review.import_bcf", {"path": str(path)})
+        (row,) = (await _call(client, "l", "review.list"))["topics"]
+        imported = (await _call(client, "g", "review.get", {"id": row["id"]}))["description"]
+        assert imported == description
+        await _call(client, "u", "review.update", {"id": row["id"], "fields": {"description": imported}})
+        assert (await _call(client, "g2", "review.get", {"id": row["id"]}))["description"] == description
+        created = await _call(client, "c", "review.create", {"title": "Copy", "description": imported})
+        assert (await _call(client, "g3", "review.get", {"id": created["id"]}))["description"] == description
+
+
 async def test_a_topic_is_listed_in_every_variant_and_never_compared(server_url, project_file):
     async with _session(server_url, project_file) as client:
         topic = await _base(client)
@@ -274,6 +306,10 @@ REFUSALS = [
     ("review.comment", {"id": "TOPIC", "text": "one\r\ntwo"}, "review.bad_text"),
     ("review.comment", {"id": "TOPIC", "text": "one\x0btwo"}, "review.bad_text"),
     ("review.update", {"id": "TOPIC", "fields": {"title": "x\x07"}}, "review.bad_title"),
+    ("review.update", {"id": "TOPIC", "fields": {"description": "one\x07two"}}, "review.bad_text"),
+    ("review.update", {"id": "TOPIC", "fields": {"description": "one\r\ntwo"}}, "review.bad_text"),
+    ("review.update", {"id": "TOPIC", "fields": {"description": "x" * 20000}}, "review.bad_description"),
+    ("review.create", {"title": "X", "description": "one\x07two"}, "review.bad_text"),
     ("review.update", {"id": "missing", "fields": {}}, "review.id_not_entity"),
     ("review.update", {"id": "00000000-0000-4000-8000-000000000000", "fields": {}}, "review.unknown_topic"),
     ("review.delete", {"ids": []}, "review.no_ids"),

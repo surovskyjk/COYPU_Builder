@@ -1,12 +1,13 @@
 """The derived network of a mode (T-187, ADR 0020 §4) and its validation.
 
-The network is derived, never stored: from the active variant's designs of the mode (derived tracks and the
-designs continuing from legs included), each one link `<design id>` from `<design id>/start` to
-`<design id>/end`, and the junctions on them, applied with `apply_junctions` after their legs are named by
-their document design ids. Then the free ends are joined: two ends within `JOIN_M` whose outward headings are
-opposite within `JOIN_RAD` become one `connection` node; any other free end is a `buffer_stop`. Two ends
-within `NEAR_M` that are not joined are reported (`topology.ends_not_joined`). A flagged junction is left out,
-its legs with it, and reported (`topology.junction_flagged`).
+The network is derived, never stored: from one variant's designs of the mode (the active variant's unless
+another is named, T-250, F220), derived tracks and the designs continuing from legs included, each one link
+`<design id>` from `<design id>/start` to `<design id>/end`, and that variant's junctions on them, applied
+with `apply_junctions` after their legs are named by their document design ids. Then the free ends are joined:
+two ends within `JOIN_M` whose outward headings are opposite within `JOIN_RAD` become one `connection` node;
+any other free end is a `buffer_stop`. Two ends within `NEAR_M` that are not joined are reported
+(`topology.ends_not_joined`). A flagged junction is left out, its legs with it, and reported
+(`topology.junction_flagged`).
 
 `validate` runs `coypu_model.topology.graph.validate`, whose warnings are sentences, and gives each its key
 and arguments; it adds the check the graph cannot make, a link's station range inside its design.
@@ -81,14 +82,16 @@ def _end_of(link: Link, node: str, alignment: Alignment) -> _End:
     return _End(node, to_xyz(alignment, np.array([station]))[0], _wrap(outward))
 
 
-def derive(project: ProjectState, mode: str) -> DerivedNetwork:
+def derive(project: ProjectState, mode: str, variant_id: str | None = None) -> DerivedNetwork:
+    """The network of `mode` on the designs and junctions of `variant_id`, default the active variant."""
+    variant = project.active_variant_id() if variant_id is None else variant_id
     try:
         mode_value = Mode(mode)
     except ValueError:
         raise junction_core.refused("topology.unknown_mode", (mode,)) from None
     designs = {
         design_id: entry
-        for design_id, entry in sorted(junction_core.active_designs(project).items())
+        for design_id, entry in sorted(junction_core.active_designs(project, variant).items())
         if entry.design.mode == mode_value and entry.generated is None
     }
     alignments: dict[str, Alignment] = {}
@@ -106,7 +109,7 @@ def derive(project: ProjectState, mode: str) -> DerivedNetwork:
 
     issues: list[Issue] = []
     solutions: dict[str, JunctionSolution] = {}
-    for junction_id, (_row, record) in junction_core.rows(project).items():
+    for junction_id, (_row, record) in junction_core.rows(project, variant).items():
         if record.placement.main not in designs:
             continue
         if record.status != "ok":

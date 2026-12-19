@@ -41,9 +41,11 @@ from coypu_io_gis.sources.registry import (
     parsed_once,
 )
 from coypu_io_gis.sources.runner import import_kind, note
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_kernel.cancel import CancelToken
 from coypu_model.basemap import MAX_TEXT_CHARS, BaseMapLayer, BaseMapPoint, BaseMapPolyline, BaseMapText
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "dxf"
 SUFFIXES = (".dxf",)
@@ -110,7 +112,7 @@ def check_size(path: Path) -> None:
         raise ValueError(f"'{Path(path).name}' is {size} bytes, more than the limit of {MAX_DXF_BYTES} bytes")
 
 
-def load_drawing(path: Path, messages: list[str], token: CancelToken | None = None) -> Any:
+def load_drawing(path: Path, messages: list[MessageRef], token: CancelToken | None = None) -> Any:
     """The drawing of `path`, recovered by `ezdxf`. A DWG file is refused by name; repairs are added to
     `messages`. Raises `ValueError` for a file that is not a readable DXF. With a `token`, a cancel or its
     deadline ends the load at once (`_load_on`)."""
@@ -129,7 +131,7 @@ def load_drawing(path: Path, messages: list[str], token: CancelToken | None = No
     else:
         drawing, repairs = _load_on(token, lambda: _recover(path, name))
     if repairs:
-        messages.append(f"{name}: {repairs} repair(s) were made while the damaged drawing was recovered")
+        messages.append(warned("dxf.repaired", name=name, repairs=repairs))
     return drawing
 
 
@@ -177,7 +179,7 @@ def _recover(path: Path, name: str) -> tuple[Any, int]:
     return drawing, len(auditor.fixes)
 
 
-def drawing_scale(drawing: Any, override: float | None, messages: list[str], name: str) -> float:
+def drawing_scale(drawing: Any, override: float | None, messages: list[MessageRef], name: str) -> float:
     """Metres per drawing unit: the setting when given, else the drawing's `$INSUNITS`. A drawing with no
     known unit is read as metres, with a warning."""
     if override is not None:
@@ -185,9 +187,7 @@ def drawing_scale(drawing: Any, override: float | None, messages: list[str], nam
     code = drawing.header.get("$INSUNITS", 0)
     metres = UNIT_METRES.get(int(code)) if code is not None else None
     if metres is None:
-        messages.append(
-            f"{name}: the drawing gives no known unit ($INSUNITS {code}); its coordinates are read as metres"
-        )
+        messages.append(warned("dxf.unknown_unit", name=name, code=str(code)))
         return 1.0
     return metres
 
@@ -474,7 +474,7 @@ class Walker:
         settings: ImportSettings,
         batch: Batch,
         token: CancelToken,
-        messages: list[str],
+        messages: list[MessageRef],
     ) -> None:
         self.drawing = drawing
         self.batch = batch
@@ -672,9 +672,7 @@ class Walker:
         except Exception:
             block = None
         if block is None:
-            self.messages.append(
-                f"a block '{name}' is referred to but not defined; its insertions are skipped"
-            )
+            self.messages.append(warned("dxf.block_undefined", block=name))
             return
         elements = list(entity.multi_insert()) if entity.mcount > 1 else [entity]
         for number, element in enumerate(elements):
@@ -842,7 +840,7 @@ class DxfReader:
     def inspect(self, path: Path) -> InspectReport:
         from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
 
-        messages: list[str] = []
+        messages: list[MessageRef] = []
         name = Path(path).name
         drawing = load_drawing(path, messages, default_token(name))
         scale = drawing_scale(drawing, None, messages, name)
@@ -851,8 +849,8 @@ class DxfReader:
         unsupported = {kind: count for kind, count in counts.items() if kind not in READ_TYPES}
         if unsupported:
             listed = ", ".join(f"{kind} ({count})" for kind, count in sorted(unsupported.items()))
-            messages.append(f"{name}: the entities of these types are skipped: {listed}")
-        messages.append(f"{name}: the drawing's unit is {unit_name(drawing)}")
+            messages.append(warned("dxf.types_skipped", name=name, listed=listed))
+        messages.append(warned("dxf.unit", name=name, unit=unit_name(drawing)))
         report_counts = {
             "entities": sum(counts.values()),
             "layers": len(list(drawing.layers)),
@@ -867,7 +865,7 @@ class DxfReader:
             counts=report_counts,
             suggested=ImportSettings(),
             licence_hint=None,
-            warnings=tuple(messages),
+            **reported(messages),
         )
 
     def read(
@@ -887,7 +885,7 @@ def read_basemap(
     from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
 
     token = default_token(Path(path).name)
-    messages: list[str] = []
+    messages: list[MessageRef] = []
     drawing = load_drawing(path, messages, token)
     name = Path(path).name
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
@@ -900,5 +898,5 @@ def read_basemap(
         note(message)
     if walker.skipped:
         listed = ", ".join(f"{kind} ({count})" for kind, count in sorted(walker.skipped.items()))
-        note(f"{name}: the entities of these types are skipped: {listed}")
+        note(warned("dxf.types_skipped", name=name, listed=listed))
     return [*collector.objects, *collector.layer_objects()]

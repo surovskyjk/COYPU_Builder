@@ -21,12 +21,14 @@ import numpy as np
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.terrain.archive import open_source, peek
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.terrain import TerrainTin, triangle_areas2
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "landxml-surface"
 MEMBER_SUFFIXES = (".xml", ".landxml")
@@ -67,7 +69,7 @@ class _Document:
     declared_crs: str | None = None
     linear_unit_m: float | None = None
     unknown_unit: str | None = None
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[MessageRef] = field(default_factory=list)
 
 
 def _local(tag: str) -> str:
@@ -91,7 +93,7 @@ _SURFACE_TAG = re.compile(rb"<(?:[A-Za-z_][\w.-]*:)?Surface[\s>/]")
 _FIRST_INTEGER = re.compile(r"\d+")
 
 
-def _declared_crs(attributes: dict[str, str]) -> tuple[str | None, str | None]:
+def _declared_crs(attributes: dict[str, str]) -> tuple[str | None, MessageRef | None]:
     """(CRS string or None, warning or None) from the attributes of a `<CoordinateSystem>`: `epsgCode`, else
     an `EPSG:` code in `desc` or `name` (the first integer in it). A declaration pyproj does not understand
     is no declaration, with a warning, so `horizontal_crs` can still rescue the file."""
@@ -110,7 +112,7 @@ def _declared_crs(attributes: dict[str, str]) -> tuple[str | None, str | None]:
         try:
             CRS.from_user_input(text)
         except CRSError:
-            return None, f"the file declares {text}, which is not a coordinate reference system pyproj knows"
+            return None, warned("landxml.crs_unknown", crs=text)
         return text, None
     return None, None
 
@@ -267,7 +269,7 @@ class LandXmlSurfaceReader:
         token = default_token(Path(path).name)
         with open_source(path, MEMBER_SUFFIXES) as source:
             document = _parse(source.path, token)
-        warnings: list[str] = list(document.warnings)
+        warnings: list[MessageRef] = list(document.warnings)
         if not document.surfaces:
             raise ValueError(f"'{Path(path).name}' holds no <Surface> element")
         points = faces = invisible = 0
@@ -278,7 +280,7 @@ class LandXmlSurfaceReader:
             faces += len(surface.face_text)
             invisible += len(surface.face_text) - sum(surface.face_visible)
             if not surface.face_text:
-                warnings.append(f"surface '{surface.key}' has no faces and will be skipped")
+                warnings.append(warned("landxml.surface_no_faces", surface=surface.key))
             extent_here = _extent(tokens, document.declared_crs) if len(tokens) else None
             if extent_here is not None:
                 extents.append(extent_here)
@@ -293,10 +295,7 @@ class LandXmlSurfaceReader:
             else None
         )
         if document.unknown_unit is not None:
-            warnings.append(
-                f"the linear unit '{document.unknown_unit}' is not recognised; "
-                "set linear_unit_m if it is not metres"
-            )
+            warnings.append(warned("landxml.unknown_unit", unit=document.unknown_unit))
         counts = {"surfaces": len(document.surfaces), "points": points, "faces": faces}
         if invisible:
             counts["invisible_faces"] = invisible
@@ -310,7 +309,7 @@ class LandXmlSurfaceReader:
                 horizontal_crs=document.declared_crs, linear_unit_m=document.linear_unit_m or 1.0
             ),
             licence_hint=None,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def read(
@@ -336,7 +335,7 @@ def _build(
 ) -> TerrainTin | None:
     triangles = _faces(surface)
     if not len(triangles):
-        note(f"{label}: the surface has no visible faces")
+        note(warned("landxml.no_visible_faces", label=label))
         return None
     tokens = _tokens(surface)
     if settings.nodata is not None:
@@ -346,8 +345,12 @@ def _build(
     if broken.any():
         keep = ~broken[triangles].any(axis=1)
         note(
-            f"{label}: dropped {int(broken.sum())} vertices and {int((~keep).sum())} faces "
-            "with non-finite coordinates"
+            warned(
+                "landxml.non_finite",
+                label=label,
+                vertices=int(broken.sum()),
+                faces=int((~keep).sum()),
+            )
         )
         triangles = triangles[keep]
         if not len(triangles):
@@ -358,7 +361,7 @@ def _build(
         inside = contains_xy(polygon, points[:, 0], points[:, 1])
         triangles = triangles[inside[triangles].any(axis=1)]
     if not len(triangles):
-        note(f"{label}: no triangle has a vertex inside the clip region (or all touch nodata heights)")
+        note(warned("landxml.outside_clip", label=label))
         return None
     clockwise = triangle_areas2(points, triangles) < 0.0
     triangles[clockwise] = triangles[clockwise][:, [0, 2, 1]]

@@ -256,12 +256,17 @@ async def handle_junction_preview(session: Session, params: dict[str, Any] | Non
 # --- network.get and topology.validate --------------------------------------------------------------------
 
 
-def network_of(project: ProjectState, mode: str) -> junction_network.DerivedNetwork:
+def network_of(
+    project: ProjectState, mode: str, variant_id: str | None = None
+) -> junction_network.DerivedNetwork:
+    """The derived network of `mode` on `variant_id`, default the active variant, cached by the variant, the
+    mode and the document revision (T-250)."""
+    variant = project.active_variant_id() if variant_id is None else variant_id
     return project.junctions.network(
         project.revision,
-        project.active_variant_id(),
+        variant,
         mode,
-        lambda: junction_network.derive(project, mode),
+        lambda: junction_network.derive(project, mode, variant),
     )
 
 

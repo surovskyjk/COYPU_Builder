@@ -35,10 +35,12 @@ import numpy as np
 
 from coypu_document import cache as provider_cache
 from coypu_io_gis.envelope import require
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query, fetch
 from coypu_io_gis.providers.fetch import CacheMiss
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_kernel.cancel import CancelToken
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -81,14 +83,8 @@ LIABILITY_NOTICE = (
     "liability for any use of the Copernicus WorldDEM-30"
 )
 
-SURFACE_WARNING = (
-    "Copernicus GLO-30 is a digital surface model: it includes tree canopy and buildings, so it lies metres "
-    "above bare ground where those stand; it is only a generic landscape, not ground"
-)
-DATUM_WARNING = (
-    "heights refer to EGM2008 (EPSG:3855) and are not transformed to the project's vertical datum "
-    "(Phase 1): expect a constant offset from ground heights such as ČÚZK's Bpv"
-)
+SURFACE_WARNING = GIS_MESSAGES["copernicus.surface"]
+DATUM_WARNING = GIS_MESSAGES["copernicus.datum"]
 
 
 # --- tiles  ----------------------------------------------------------------------------------------------
@@ -426,10 +422,9 @@ class CopernicusGlo30Provider:
         for lat0, lon0 in tiles:
             cached += _window_key(tile_name(lat0, lon0), _wanted(bounds, lat0, lon0)) in cache.entries()
         warnings = [
-            f"{len(tiles)} tile(s) of 1 degree; only the window covering the clip is read from each "
-            f"({cached} already in the cache)",
-            SURFACE_WARNING,
-            DATUM_WARNING,
+            warned("copernicus.tiles", tiles=len(tiles), cached=cached),
+            warned("copernicus.surface"),
+            warned("copernicus.datum"),
         ]
         return InspectReport(
             format_id=self.format_id,
@@ -444,7 +439,7 @@ class CopernicusGlo30Provider:
                 surface_model=self.surface_model,
             ),
             licence_hint=self.licence,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def cached(self, query: Mapping[str, Any], cache_dir: Path, recorded: Sequence[str]) -> list[Path]:
@@ -492,8 +487,8 @@ class CopernicusGlo30Provider:
         _clip, bounds, tiles = self._plan(query)
         directory = Path(cache_dir)
         _remove_stale_parts(directory)
-        fetch_note(SURFACE_WARNING)
-        fetch_note(DATUM_WARNING)
+        fetch_note(warned("copernicus.surface"))
+        fetch_note(warned("copernicus.datum"))
         cache = provider_cache.ProviderCache(directory)
         stats: dict[str, Any] = {"tiles": [], "windows_read": 0, "cache_hits": 0, "requests": 0, "bytes": 0}
         self.last_stats = stats
@@ -515,11 +510,10 @@ class CopernicusGlo30Provider:
                     self._read_window(http, name, want, cache, key)
                 except _Missing as exc:
                     stats["missing"] = [*stats.get("missing", []), name]
-                    detail = f"HTTP {exc.status}" if exc.status is not None else "outside the raster"
-                    fetch_note(
-                        f"{name}: no such tile ({detail}); open water has none, or the service refused it; "
-                        "skipped"
-                    )
+                    if exc.status is not None:
+                        fetch_note(warned("copernicus.no_tile_http", name=name, status=exc.status))
+                    else:
+                        fetch_note(warned("copernicus.no_tile_outside", name=name))
                     continue
                 stats["windows_read"] += 1
                 names.append(key)

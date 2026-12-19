@@ -138,6 +138,8 @@
       {
         "name": "video_cab",
         "kind": "follow_run",
+        "t_from_s": 880.0,
+        "min_clearance_m": 1.0,
         "duration_s": 2.0,
         "fps": 30,
         "width": 1920,

@@ -23,10 +23,12 @@ import numpy as np
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import cast_nodata, companions_beside, content_hash, note, raster_driver
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.terrain.archive import open_source, peek
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.terrain import TerrainGrid
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "geotiff"
 MEMBER_SUFFIXES = (".tif", ".tiff")
@@ -86,7 +88,7 @@ class GeoTiffReader:
 
     def inspect(self, path: Path) -> InspectReport:
         rasterio = _rasterio()
-        warnings: list[str] = []
+        warnings: list[MessageRef] = []
         with open_source(path, MEMBER_SUFFIXES) as source:
             try:
                 with rasterio.open(source.path, driver=raster_driver(source.path)) as ds:
@@ -105,13 +107,13 @@ class GeoTiffReader:
             except rasterio.errors.RasterioError as exc:
                 raise ValueError(f"'{Path(path).name}' is not a readable raster: {exc}") from exc
         if not georeferenced:
-            warnings.append("the raster is not georeferenced; it cannot be imported")
+            warnings.append(warned("raster.not_georeferenced"))
         elif rotated or not north_up:
-            warnings.append("the raster is rotated or not north-up; only north-up rasters can be imported")
+            warnings.append(warned("raster.rotated"))
         if georeferenced:
-            warnings.append(f"resolution: cell size {cell[0]:g} x {cell[1]:g} (source units)")
+            warnings.append(warned("raster.resolution", x=cell[0], y=cell[1]))
         if bands > 1:
-            warnings.append(f"the raster has {bands} bands; band 1 is read as the height")
+            warnings.append(warned("raster.bands", bands=bands))
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.TERRAIN,
@@ -123,8 +125,8 @@ class GeoTiffReader:
                 nodata=float(nodata) if nodata is not None and math.isfinite(nodata) else None,
             ),
             licence_hint=None,
-            warnings=tuple(warnings),
             nodata_dtype=nodata_dtype,
+            **reported(warnings),
         )
 
     def read(
@@ -180,10 +182,10 @@ def _read_grid(
     else:
         grid = _read_resampled(ds, settings, tr, polygon, token)
     if grid is None:
-        note(f"{name}: the raster does not overlap the clip region")
+        note(warned("raster.outside_clip", name=name))
         return None
     if not np.isfinite(grid.heights).any():
-        note(f"{name}: no valid heights inside the clip region (all nodata or outside the clip polygon)")
+        note(warned("raster.no_valid_heights", name=name))
         return None
     return grid
 

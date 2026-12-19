@@ -3,6 +3,9 @@ extends GdUnitTestSuite
 ## inspection that is parsing a large GeoJSON in a child process, shows "Stopping…" and then closes; the open of a project shows its
 ## progress, and its Cancel stops it and leaves the backend's project as it was. The large file and the saved project are made by
 ## the test under `user://` and removed afterwards.
+##
+## The backend runs with the inspection's test seam on (T-250, F186): an `import.inspect` is held after its parse until its job
+## is cancelled, so the Cancel always comes while the inspection is busy, on any machine, with no delay to hope for it.
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.02
@@ -18,12 +21,15 @@ const _OPEN_SOURCE_BUILDINGS := 25000
 ## The open's sources phase must last this many times what a Cancel needs to reach the backend (the poll step and a round trip),
 ## or the Cancel cannot be sure to come before the open ends.
 const _WINDOW_FACTOR := 5
+## The backend's test seam that holds an inspection until its Cancel (`handlers.HOLD_INSPECT_ENV`, T-250).
+const _HOLD_INSPECT_ENV := "COYPU_TEST_HOLD_INSPECT"
 
 var _paths: Array[String] = []
 var _replies: Dictionary = {}
 
 
 func before() -> void:
+	OS.set_environment(_HOLD_INSPECT_ENV, "1")  # the backend started here inherits it
 	Backend.start()
 	var elapsed := 0.0
 	while Backend.state() != Backend.State.READY and elapsed < _READY_TIMEOUT_SEC:
@@ -37,6 +43,7 @@ func after() -> void:
 			DirAccess.remove_absolute(path)
 	Session.set_project_info({})
 	Backend.shutdown()
+	OS.unset_environment(_HOLD_INSPECT_ENV)
 
 
 func after_test() -> void:
@@ -97,7 +104,7 @@ func test_the_import_dialogs_cancel_stops_a_parsing_inspection_shows_stopping_an
 	dialog.set_files(PackedStringArray([big]))
 	dialog.go_next()
 	assert_bool(await _await_until(func() -> bool: return not dialog.job_id().is_empty(), 5.0)).is_true()
-	await get_tree().create_timer(0.3).timeout  # the backend is parsing the file
+	# the backend parses the file, then holds the inspection until its Cancel (the test seam)
 	assert_bool(dialog.is_busy()).append_failure_message("the inspection ended before the Cancel").is_true()
 	dialog.get_cancel_button().pressed.emit()
 	await get_tree().process_frame

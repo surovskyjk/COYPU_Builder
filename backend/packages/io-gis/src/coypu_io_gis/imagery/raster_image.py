@@ -34,11 +34,13 @@ from coypu_io_gis.sources.runner import (
     note,
     raster_driver,
 )
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.terrain.archive import SourceFile, is_zip, open_source, peek
 from coypu_io_gis.terrain.raster import clip_window
 from coypu_io_mesh.terrain_tiles import tile_edge
 from coypu_kernel.imagery import ImageryRaster
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "raster-image"
 MEMBER_SUFFIXES = (".tif", ".tiff", ".jpg", ".jpeg", ".png")
@@ -144,7 +146,7 @@ class RasterImageReader:
 
     def inspect(self, path: Path) -> InspectReport:
         rasterio = _rasterio()
-        warnings: list[str] = []
+        warnings: list[MessageRef] = []
         with open_source(path, MEMBER_SUFFIXES) as source:
             _restore_world_file(Path(path), source)
             try:
@@ -164,16 +166,13 @@ class RasterImageReader:
         _check_bands(counts["bands"])
         _check_dtype(dtype)
         if not georeferenced:
-            warnings.append(
-                "the image is not georeferenced (no GeoTIFF tags and no world file beside it); "
-                "it cannot be imported"
-            )
+            warnings.append(warned("image.not_georeferenced"))
         elif rotated or not north_up:
-            warnings.append("the image is rotated or not north-up; only north-up images can be imported")
+            warnings.append(warned("image.rotated"))
         else:
-            warnings.append(f"resolution: cell size {cell[0]:g} x {cell[1]:g} (source units)")
+            warnings.append(warned("raster.resolution", x=cell[0], y=cell[1]))
         if declared is None and georeferenced:
-            warnings.append("the world file declares no coordinate reference system")
+            warnings.append(warned("image.world_file_no_crs"))
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.IMAGERY,
@@ -182,7 +181,7 @@ class RasterImageReader:
             counts=counts,
             suggested=ImportSettings(horizontal_crs=declared),
             licence_hint=None,
-            warnings=tuple(warnings),
+            **reported(warnings),
         )
 
     def read(
@@ -230,10 +229,10 @@ def _read_raster(
     else:
         raster = _read_warped(ds, tr, polygon, display)
     if raster is None:
-        note(f"{name}: the image does not overlap the clip region")
+        note(warned("image.outside_clip", name=name))
         return None
     if not raster.valid.any():
-        note(f"{name}: no valid pixels inside the clip region (all nodata, transparent or outside the clip)")
+        note(warned("image.no_valid_pixels", name=name))
         return None
     return raster
 

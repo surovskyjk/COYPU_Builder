@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl, urlsplit
 from xml.etree.ElementTree import ParseError
 
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.features import RawFeature, raw_from_shapely, usable_polygons
 from coypu_io_gis.vector.gml import (
     ID_LIMIT,
@@ -61,6 +62,7 @@ from coypu_model import context as domain_context
 from coypu_model.buildings import parse_count
 from coypu_model.context import check_feature_vertices, check_totals
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
@@ -72,11 +74,7 @@ SKIP_PREFIX = "skipped: "  # the key of a skip reason in `ParsedFile.counts`, fo
 REPRESENTED = "represented"  # the keys of the counted lines in `ParsedFile.counts`, summed across answers
 MALFORMED = "malformed number"
 DEGENERATE = "degenerate ring"
-COUNT_LINES = {
-    REPRESENTED: "{} building(s) drawn as their parts, not whole",
-    MALFORMED: "{} polygon(s) with a malformed number were skipped",
-    DEGENERATE: "{} ring(s) are degenerate and were skipped",
-}
+COUNT_LINES = frozenset({REPRESENTED, MALFORMED, DEGENERATE})  # each has its keyed line in `count_line`
 # the unions of the parts that Buildings name, held at once (least recently used out first), and the
 # coordinates the held unions have together
 MAX_CACHED_UNIONS = 8
@@ -134,17 +132,23 @@ def _closed_count(rings_per_polygon: list[list[Any]]) -> int:
     return sum(len(ring) + 1 for rings in rings_per_polygon for ring in rings)
 
 
-def skip_message(count: int, reason: str) -> str:
+def skip_message(count: int, reason: str) -> MessageRef:
     """The line that reports `count` features skipped for `reason`, the same in every answer of an import."""
-    return f"{count} feature(s) skipped: {reason}"
+    return warned("inspire.features_skipped", count=count, reason=reason)
 
 
-def count_line(counted: str, count: int) -> str:
+def count_line(counted: str, count: int) -> MessageRef:
     """The line that reports `count` of one counted kind: a skip reason under `SKIP_PREFIX`, or a key of
     `COUNT_LINES`. A provider writes it once per kind, with the total of its answers."""
     if counted.startswith(SKIP_PREFIX):
         return skip_message(count, counted[len(SKIP_PREFIX) :])
-    return COUNT_LINES[counted].format(count)
+    if counted == REPRESENTED:
+        return warned("inspire.drawn_as_parts", count=count)
+    if counted == MALFORMED:
+        return warned("inspire.malformed_numbers", count=count)
+    if counted == DEGENERATE:
+        return warned("inspire.degenerate_rings", count=count)
+    raise KeyError(counted)
 
 
 def _over_links(entry: _Entry) -> bool:
@@ -389,7 +393,7 @@ class _Collector:
         ):
             if count:
                 counts[counted] = count
-        messages: list[str] = [
+        messages: list[MessageRef] = [
             count_line(counted, count)
             for counted, count in counts.items()
             if counted.startswith(SKIP_PREFIX) or counted in COUNT_LINES

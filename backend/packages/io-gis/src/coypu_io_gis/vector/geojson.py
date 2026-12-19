@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 import msgspec
 import numpy as np
 
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.features import RawFeature, open_ring, raw_pieces
 from coypu_io_gis.vector.packed import (
     ParsedFile,
@@ -37,6 +38,7 @@ from coypu_model.context import (
     clean_attributes,
 )
 from coypu_model.sources import ImportSettings
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
@@ -76,7 +78,7 @@ def _load(path: Path) -> Any:
     return document
 
 
-def _declared_crs(document: dict[str, Any], messages: list[str]) -> str | None:
+def _declared_crs(document: dict[str, Any], messages: list[MessageRef]) -> str | None:
     from pyproj import CRS
     from pyproj.exceptions import CRSError  # deferred: pyproj is slow to import at start-up
 
@@ -86,7 +88,7 @@ def _declared_crs(document: dict[str, Any], messages: list[str]) -> str | None:
     properties = crs.get("properties") if isinstance(crs, dict) else None
     name = properties.get("name") if isinstance(properties, dict) else None
     if not isinstance(crs, dict) or crs.get("type") != "name" or not isinstance(name, str):
-        messages.append("the crs member names no coordinate reference system; none is assumed")
+        messages.append(warned("geojson.crs_member_empty"))
         return None
     upper = name.upper()
     if "CRS84" in upper:
@@ -100,7 +102,7 @@ def _declared_crs(document: dict[str, Any], messages: list[str]) -> str | None:
             pass
         else:
             return code
-    messages.append(f"the crs member names '{name[:_SHOWN]}', which is not an EPSG code; none is assumed")
+    messages.append(warned("geojson.crs_member_not_epsg", name=name[:_SHOWN]))
     return None
 
 
@@ -206,7 +208,7 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
         features = [document]
     else:
         raise ValueError(f"'{Path(path).name}' is not a GeoJSON FeatureCollection or Feature")
-    messages: list[str] = []
+    messages: list[MessageRef] = []
     declared_crs = _declared_crs(document, messages)
     raws: list[RawFeature] = []
     ids = [feature.get("id") if isinstance(feature, dict) else None for feature in features]
@@ -239,14 +241,11 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
         vertices += vertex_count
         check_totals(len(raws), vertices)
     for reason, count in skipped.items():
-        messages.append(f"{count} feature(s) skipped: a feature {reason}")
+        messages.append(warned("vector.features_skipped", count=count, reason=reason))
     if unclosed[0]:
-        messages.append(f"{unclosed[0]} polygon ring(s) are not closed in the file; they are read as closed")
+        messages.append(warned("geojson.rings_not_closed", count=unclosed[0]))
     if dropped_attributes:
-        messages.append(
-            f"{dropped_attributes} attribute value(s) dropped: nested or non-finite values, names over 64 "
-            "characters, or attributes past the first 32 of a feature"
-        )
+        messages.append(warned("geojson.attributes_dropped", count=dropped_attributes))
     return ParsedFile(
         declared_crs=declared_crs, packed=pack_raws(raws), messages=tuple(messages), counts=counts
     )

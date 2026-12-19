@@ -26,10 +26,12 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.features import RawFeature, build_features, extent_of
 from coypu_model.buildings import suggested_attribute_names
 from coypu_model.context import GeometryType, feature_hash
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 if TYPE_CHECKING:
     from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
@@ -82,7 +84,7 @@ class ParsedFile:
 
     declared_crs: str | None
     packed: PackedRaws
-    messages: tuple[str, ...]
+    messages: tuple[MessageRef, ...]  # keyed (T-250); they cross from a child process as key, args, English
     counts: Mapping[str, int]
     axis_order: str = "EN"
 
@@ -306,7 +308,7 @@ def inspect_parsed(format_id: str, parsed: ParsedFile, raws: Sequence[RawFeature
 
     warnings = tuple(parsed.messages)
     if not raws:
-        warnings = (*warnings, "no feature of the file can be read")
+        warnings = (*warnings, warned("vector.no_feature"))
     height, floors = suggested_attribute_names(key for raw in raws for key in raw.attributes)
     east_first = _swapped(raws) if parsed.axis_order == "NE" else raws
     return InspectReport(
@@ -319,7 +321,7 @@ def inspect_parsed(format_id: str, parsed: ParsedFile, raws: Sequence[RawFeature
             horizontal_crs=parsed.declared_crs, height_attribute=height, floors_attribute=floors
         ),
         licence_hint=None,
-        warnings=warnings,
+        **reported(warnings),
     )
 
 
@@ -343,7 +345,7 @@ def _swapped(raws: Sequence[RawFeature]) -> list[RawFeature]:
 
 def _order_warning(
     name: str, transform: CrsTransform, raws: Sequence[RawFeature], axis_order: str
-) -> str | None:
+) -> MessageRef | None:
     """One warning when the file's coordinates lie outside the area of use of their CRS read in the order
     the file says, and inside it read the other way round (T-151 B, S5). It is never an automatic swap."""
     from pyproj import CRS, Transformer
@@ -370,10 +372,7 @@ def _order_warning(
     if inside(chosen) or not inside(swapped):
         return None
     other = "NE" if axis_order == "EN" else "EN"
-    return (
-        f"'{name}': its coordinates lie outside the area of use of {crs.name} read as {axis_order}, and "
-        f"inside it read as {other}; choose the coordinate order {other} in the import dialog"
-    )
+    return warned("vector.order_swapped", name=name, crs=crs.name, order=axis_order, other=other)
 
 
 def read_parsed(
@@ -402,5 +401,5 @@ def read_parsed(
     skipped: dict[str, int] = {}
     features = build_features(list(raws), transform, clip_polygon, skipped)
     for reason, count in skipped.items():
-        note(f"{count} feature(s) skipped: a feature {reason}")
+        note(warned("vector.features_skipped", count=count, reason=reason))
     return [ImportedObject(feature.key, feature_hash(feature), feature) for feature in features]

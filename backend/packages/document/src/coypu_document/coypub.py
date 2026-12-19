@@ -274,9 +274,11 @@ MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_pa
 class IfcMapRecord:
     """One row of the `ifc_map` table (ADR 0014 §4, amended by ADR 0024 §3 and §4).
 
-    It holds the IFC class and predefined type the user set for one entity. `global_id` is the entity's
-    GlobalId, computed from its id when the override is set, so the column is never null. `exported_at` is no
-    longer written: an export does not change the document.
+    It holds the IFC class and predefined type the user set for one entity. `global_id` is the GlobalId the
+    export writes for the entity, stored when the override is set, so the column is never null: an object's
+    comes from its `guid`, any other entity's from its id (F216, T-250). A document written before T-250 may
+    hold an object's id-based GlobalId here; it is not rewritten, and the export never reads the column.
+    `exported_at` is no longer written: an export does not change the document.
     """
 
     entity_id: str

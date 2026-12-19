@@ -18,6 +18,12 @@ extends RefCounted
 ## off ([method ViewLook.context_opaque]), and today's material otherwise. Its code is the same in both flavours: it has nothing to
 ## hash and nothing to cover, so under MSAA the pair is (the coverage flavour, the opaque variant) and without it (the hash flavour,
 ## the opaque variant). The water keeps its one material.
+##
+## The presentation families (T-250, F217). In the presentation look with the fade off, a key that has a procedural family in
+## `presentation_materials.json` is drawn with that family's material ([method drawn_material]), the IFC model families among them; a
+## key with none keeps its opaque variant. The tree models keep theirs: their shade and their selection tint come from each instance's
+## custom data, which the family shader does not read. The water keeps its own material ([WaterMaterial]): its waves and reflections
+## are what the water family's flat noise would replace (the presentation captures of T-250 compared both).
 
 const BUILDING_WALL := "building_wall"
 const BUILDING_ROOF := "building_roof"
@@ -169,6 +175,17 @@ static func opaque_for_key(key: String) -> Material:
 ## The material of `key`: the opaque variant when `opaque`, else today's (T-245).
 static func material_for(key: String, opaque: bool) -> Material:
 	return opaque_for_key(key) if opaque else for_key(key)
+
+
+## The material a context node of `key` is drawn with (T-250): with `opaque` (the presentation look with the fade off,
+## [method ViewLook.context_opaque]) the key's procedural family ([method PresentationMaterials.for_name]) where it has one and is
+## neither a tree model's nor the water's, else its opaque variant; without, today's material. Null for a key with no material.
+static func drawn_material(key: String, opaque: bool) -> Material:
+	if opaque and not TREE_KEYS.has(key) and key != WaterMaterial.WATER and key != WaterMaterial.WATERCOURSE:
+		var family := PresentationMaterials.for_name(key)
+		if family != null:
+			return family
+	return material_for(key, opaque)
 
 
 ## The code of the opaque variant of a context shader (T-245): `code` without its depth mode and without the lines that compute and

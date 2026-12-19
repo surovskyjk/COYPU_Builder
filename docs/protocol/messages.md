@@ -221,6 +221,35 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `citygml.buildings_skipped` | `count`, `reason` | `{count} building(s) skipped: {reason}` |
+| `citygml.degenerate_rings` | `count`, `name` | `{count} ring(s) in '{name}' are degenerate and were skipped` |
+| `citygml.malformed_numbers` | `count`, `name` | `{count} polygon(s) in '{name}' with a malformed number were skipped` |
+| `citygml.unknown_units` | `count`, `name`, `unit` | `{count} measuredHeight(s) in '{name}' have a unit that is not read ('{unit}'); their height is the z range` |
+| `cityjson.convex_footprints` | `count`, `name` | `{count} building(s) of '{name}' have neither LOD0 nor GroundSurface geometry; their footprint is the convex outline of their lowest vertices` |
+| `cityjson.degenerate_polygons` | `count`, `name` | `{count} polygon(s) of '{name}' with a degenerate ring are skipped` |
+| `cityjson.objects_skipped` | `count`, `name`, `reason` | `{count} CityObject(s) of '{name}' skipped: a building {reason}` |
+| `cityjson.other_geometry` | `count`, `name` | `{count} geometry object(s) of '{name}' of a type the reader does not keep were skipped` |
+| `cityjson.other_objects` | `count`, `name` | `{count} CityObject(s) of '{name}' of other types are not buildings and are not read` |
+| `copernicus.datum` | — | `heights refer to EGM2008 (EPSG:3855) and are not transformed to the project's vertical datum (Phase 1): expect a constant offset from ground heights such as ČÚZK's Bpv` |
+| `copernicus.no_tile_http` | `name`, `status` | `{name}: no such tile (HTTP {status}); open water has none, or the service refused it; skipped` |
+| `copernicus.no_tile_outside` | `name` | `{name}: no such tile (outside the raster); open water has none, or the service refused it; skipped` |
+| `copernicus.surface` | — | `Copernicus GLO-30 is a digital surface model: it includes tree canopy and buildings, so it lies metres above bare ground where those stand; it is only a generic landscape, not ground` |
+| `copernicus.tiles` | `tiles`, `cached` | `{tiles} tile(s) of 1 degree; only the window covering the clip is read from each ({cached} already in the cache)` |
+| `cuzk.buildings_boxes` | `boxes`, `edge`, `requests`, `full_at`, `splits` | `{boxes} box(es) of {edge:g} m: at least {requests} request(s); an answer of {full_at} features is cut off and its box is halved up to {splits} times` |
+| `cuzk.buildings_description` | — | `Building outlines from the national register of buildings, fetched in 2 km boxes. Storey counts are mostly absent from the data. Czech Republic only.` |
+| `cuzk.buildings_heights` | — | `where the data has no storey count, the height comes from DMP 1G minus DMR 5G, else 9 m` |
+| `cuzk.buildings_shared_server` | — | `the server is shared, so the requests run one at a time` |
+| `cuzk.dmp1g_note` | — | `DMP 1G is a point cloud of the surface, buildings and vegetation included, as LAS. Heights are Bpv (EPSG:5705) and are not transformed` |
+| `cuzk.dmr4g_note` | — | `DMR 4G is a 5 m height grid of the ground. Heights are Bpv (EPSG:5705) and are not transformed` |
+| `cuzk.dmr5g_note` | — | `DMR 5G is a point cloud of ground key points, all of LAS class 8: keep every class (no filter is suggested). Heights are Bpv (EPSG:5705) and are not transformed` |
+| `cuzk.no_ortho_sheet` | — | `no orthophoto sheet overlaps the clip region` |
+| `cuzk.ortho_editions` | `editions` | `orthophoto editions: {editions}` |
+| `cuzk.ortho_note` | — | `the orthophoto sheets are JPEG with world files and carry no CRS: horizontal_crs is EPSG:5514` |
+| `dxf.block_undefined` | `block` | `a block '{block}' is referred to but not defined; its insertions are skipped` |
+| `dxf.repaired` | `name`, `repairs` | `{name}: {repairs} repair(s) were made while the damaged drawing was recovered` |
+| `dxf.types_skipped` | `name`, `listed` | `{name}: the entities of these types are skipped: {listed}` |
+| `dxf.unit` | `name`, `unit` | `{name}: the drawing's unit is {unit}` |
+| `dxf.unknown_unit` | `name`, `code` | `{name}: the drawing gives no known unit ($INSUNITS {code}); its coordinates are read as metres` |
 | `envelope.buffer_range` | `max_m`, `buffer_m` | `buffer_m must be > 0 and at most {max_m:g} m, got {buffer_m}` |
 | `envelope.build_failed` | `epsg`, `reason` | `cannot build the envelope in EPSG:{epsg}: {reason}` |
 | `envelope.cap` | `cap` | `cap must be 'round' or 'flat', got '{cap}'` |
@@ -237,11 +266,94 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.simplify_negative` | `simplify_m` | `simplify_m must be >= 0, got {simplify_m}` |
 | `envelope.unknown_crs` | `epsg`, `reason` | `unknown output CRS EPSG:{epsg}: {reason}` |
 | `envelope.unsupported_format` | `suffix` | `unsupported envelope format '{suffix}'; use .geojson, .json or .shp` |
+| `geojson.attributes_dropped` | `count` | `{count} attribute value(s) dropped: nested or non-finite values, names over 64 characters, or attributes past the first 32 of a feature` |
+| `geojson.crs_member_empty` | — | `the crs member names no coordinate reference system; none is assumed` |
+| `geojson.crs_member_not_epsg` | `name` | `the crs member names '{name}', which is not an EPSG code; none is assumed` |
+| `geojson.rings_not_closed` | `count` | `{count} polygon ring(s) are not closed in the file; they are read as closed` |
 | `gis.extra_missing` | `module` | `` the '{module}' package is not installed; install the optional GIS dependencies with `uv sync --extra gis` `` |
+| `gpkg.attributes_dropped` | `count` | `{count} attribute value(s) dropped: binary values, nested or over the limits` |
+| `gpkg.empty_features` | `count` | `{count} feature(s) with no geometry, or an empty one, skipped` |
+| `gpkg.layer_crs_unread` | `layer` | `layer '{layer}' declares a coordinate reference system pyproj does not read` |
+| `gpkg.layers_crs_differ` | `listing` | `the layers declare different coordinate reference systems ({listing}); none is assumed` |
+| `gpkg.layers_no_geometry` | `count` | `{count} layer(s) have no geometry column and are not read` |
+| `image.no_valid_pixels` | `name` | `{name}: no valid pixels inside the clip region (all nodata, transparent or outside the clip)` |
+| `image.not_georeferenced` | — | `the image is not georeferenced (no GeoTIFF tags and no world file beside it); it cannot be imported` |
+| `image.outside_clip` | `name` | `{name}: the image does not overlap the clip region` |
+| `image.rotated` | — | `the image is rotated or not north-up; only north-up images can be imported` |
+| `image.world_file_no_crs` | — | `the world file declares no coordinate reference system` |
+| `import.compound_crs` | `what` | `{what} is a compound CRS; its vertical part is recorded but heights are not transformed` |
 | `import.crs_differs` | `listing` | `the files declare different coordinate reference systems ({listing}); none is assumed` |
+| `import.crs_overridden` | `chosen`, `declared` | `horizontal_crs '{chosen}' overrides the CRS the source declares ('{declared}')` |
+| `import.declared_crs_unparsed` | `declared` | `the declared CRS '{declared}' could not be parsed` |
 | `import.no_crs` | — | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed` |
 | `import.no_crs_files` | `files` | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed [{files}]` |
+| `import.no_objects` | — | `the import produced no objects: every file was empty after the class filter, nodata handling and clip (see the warnings above)` |
+| `import.not_of_kind` | `count`, `kind` | `{count} feature(s) do not belong to {kind} under the rules of the file and were skipped` |
+| `import.reading_not_kept` | `name`, `reason` | `the reading of '{name}' is not kept in the project file, so it is read again on each open: {reason}` |
+| `import.too_large_to_save` | `limit` | `{limit}, so the project cannot be saved with it` |
+| `inspire.degenerate_rings` | `count` | `{count} ring(s) are degenerate and were skipped` |
+| `inspire.drawn_as_parts` | `count` | `{count} building(s) drawn as their parts, not whole` |
+| `inspire.features_skipped` | `count`, `reason` | `{count} feature(s) skipped: {reason}` |
+| `inspire.malformed_numbers` | `count` | `{count} polygon(s) with a malformed number were skipped` |
+| `landxml.crs_unknown` | `crs` | `the file declares {crs}, which is not a coordinate reference system pyproj knows` |
+| `landxml.no_visible_faces` | `label` | `{label}: the surface has no visible faces` |
+| `landxml.non_finite` | `label`, `vertices`, `faces` | `{label}: dropped {vertices} vertices and {faces} faces with non-finite coordinates` |
+| `landxml.outside_clip` | `label` | `{label}: no triangle has a vertex inside the clip region (or all touch nodata heights)` |
+| `landxml.surface_no_faces` | `surface` | `surface '{surface}' has no faces and will be skipped` |
+| `landxml.unknown_unit` | `unit` | `the linear unit '{unit}' is not recognised; set linear_unit_m if it is not metres` |
+| `las.crs_unparsed` | `error`, `detail` | `the CRS record in the header could not be parsed ({error}: {detail})` |
+| `las.file_no_points` | `name` | `{name}: the file holds no points` |
+| `las.no_class_points` | `name`, `classes`, `present` | `{name}: no points with classes {classes}; this file's classes are {present}` |
+| `las.no_points` | — | `the file holds no points` |
+| `las.no_valid_points` | `name` | `{name}: every point of the selected classes has the nodata height or is not finite` |
+| `las.outside_clip` | `name` | `{name}: no points inside the clip region` |
+| `osm.answers_read` | `count`, `kind` | `{count} box answer(s) of {kind} were read` |
 | `osm.bad_gateway` | `status` | `HTTP {status} from the Overpass server: try later, or choose another server in Settings.` |
+| `osm.boxes` | `boxes`, `edge`, `requests`, `halvings` | `{boxes} box(es) of {edge:g} m: at least {requests} request(s) including one status read; a box that times out is halved up to {halvings} times` |
+| `osm.description` | — | `Buildings, woods, scrub, tree rows, water bodies and streams from OpenStreetMap, fetched in 3 km boxes from the public Overpass server. That server is shared: use it gently.` |
+| `osm.elements_ignored` | `count`, `reason` | `{count} element(s) ignored: {reason}` |
+| `osm.features_skipped` | `count`, `reason` | `{count} feature(s) skipped: {reason}` |
+| `osm.ring_skipped` | `count`, `role`, `reason` | `{count} {role} ring skipped: {reason}` |
+| `osm.rings_skipped` | `count`, `role`, `reason` | `{count} {role} rings skipped: {reason}` |
+| `osm.shared_server` | — | `the server is shared: one request at a time, and a fetch waits for a free slot first` |
+| `osm.tags_dropped` | `count` | `{count} tag value(s) dropped: names over 64 characters, or tags past the first 32 of an element` |
+| `provider.no_sheet` | — | `no sheet overlaps the clip region` |
+| `provider.over_max_total` | `mb`, `limit` | `the selection is {mb:.1f} MB, over max_total_mb {limit:g}: the import will be refused unless the limit is raised` |
+| `provider.sheets_to_download` | `sheets`, `mb` | `{sheets} sheet(s), {mb:.1f} MB to download` |
+| `raster.bands` | `bands` | `the raster has {bands} bands; band 1 is read as the height` |
+| `raster.no_valid_heights` | `name` | `{name}: no valid heights inside the clip region (all nodata or outside the clip polygon)` |
+| `raster.not_georeferenced` | — | `the raster is not georeferenced; it cannot be imported` |
+| `raster.outside_clip` | `name` | `{name}: the raster does not overlap the clip region` |
+| `raster.resolution` | `x`, `y` | `resolution: cell size {x:g} x {y:g} (source units)` |
+| `raster.rotated` | — | `the raster is rotated or not north-up; only north-up rasters can be imported` |
+| `shp.counts_differ` | `shapes`, `records`, `count` | `the .shp holds {shapes} shape(s) and the .dbf {records} record(s): the first {count} are read` |
+| `shp.cpg_unread` | `name`, `fallback` | `the .cpg names '{name}', which Python does not read: the attribute text is read as UTF-8, then {fallback}` |
+| `shp.deleted_records` | `count` | `{count} deleted record(s) skipped` |
+| `shp.fallback_encoding` | `fallback` | `the attribute text is not UTF-8 and no .cpg names its encoding: it is read as {fallback}` |
+| `shp.library_note` | `text` | `the reader reported: {text}` |
+| `shp.more_shapes` | `records`, `count` | `the .shp holds more than {records} shape(s) and the .dbf {records} record(s): the first {count} are read` |
+| `shp.null_shapes` | `count` | `{count} null shape(s) skipped` |
+| `shp.prj_unread` | — | `the .prj names a coordinate reference system pyproj does not read; none is assumed` |
+| `shp.ring_orientation` | — | `ring orientation disagrees with its nesting in some records: rings are read by containment, so an exterior may run counter-clockwise` |
+| `shp.skipped` | `count`, `reason` | `{count} skipped: {reason}` |
+| `survey.breaklines` | `name`, `count` | `{name}: {count} breakline(s) add their vertices to the surface; they are not enforced as constraints, so a triangle may cross them` |
+| `survey.no_height_attribute` | `block`, `attribute` | `the block '{block}' has no attribute '{attribute}' with a number; its Z gives the height` |
+| `survey.types_not_read` | `name`, `listed` | `{name}: the entities of these types are not part of the survey: {listed}` |
+| `vector.features_skipped` | `count`, `reason` | `{count} feature(s) skipped: a feature {reason}` |
+| `vector.file_declares_not_epsg` | `name` | `the file declares '{name}', which is not an EPSG code; none is assumed` |
+| `vector.file_no_crs` | — | `the file declares no coordinate reference system; none is assumed` |
+| `vector.file_not_epsg` | `name` | `the file names '{name}', which is not an EPSG code; none is assumed` |
+| `vector.file_several_crs` | — | `the file names more than one coordinate reference system; none is assumed` |
+| `vector.no_feature` | — | `no feature of the file can be read` |
+| `vector.order_swapped` | `name`, `crs`, `order`, `other` | `'{name}': its coordinates lie outside the area of use of {crs} read as {order}, and inside it read as {other}; choose the coordinate order {other} in the import dialog` |
+| `wmts.capabilities_read` | `layer`, `matrix_set`, `matrices` | `{layer}: TileMatrixSet {matrix_set}, {matrices} matrices; only the capabilities document was read` |
+| `wmts.descriptor_streamed` | — | `streamed: the descriptor holds no tiles; they are fetched while the view shows them` |
+| `wmts.streamed` | `matrices`, `pixel` | `streamed: nothing is downloaded at import; the tiles are fetched while the view shows them, from {matrices} tile matrices (finest pixel {pixel:.3f} m)` |
+| `zabaged.description` | — | `Woods, scrub, tree rows, lakes, ponds and streams from the national topographic base map, fetched in 4 km boxes. Czech Republic only.` |
+| `zabaged.no_fid` | `count`, `layer` | `{count} feature(s) of {layer} have no FID_ZBG and are skipped` |
+| `zabaged.one_request` | `splits` | `one request per box and type; a full box is halved up to {splits} times; the server is shared, so the requests run one at a time` |
+| `zabaged.requests` | `kind`, `boxes`, `edge`, `types`, `requests` | `{kind}: {boxes} box(es) of {edge:g} m, {types} type(s): at least {requests} request(s)` |
+| `zabaged.requests_over_limit` | `kind`, `boxes`, `edge`, `types`, `requests`, `limit` | `{kind}: {boxes} box(es) of {edge:g} m, {types} type(s): at least {requests} request(s); more than the limit of {limit}, not fetched` |
 
 ## coypu_io_drawings
 
@@ -485,6 +597,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.polygon_needs_gis` | — | `a polygon extent needs the backend's gis extra: run uv sync --extra gis` |
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects` |
+| `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |

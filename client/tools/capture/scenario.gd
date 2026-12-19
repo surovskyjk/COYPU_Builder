@@ -1448,7 +1448,8 @@ const _OUTPUT_STILL_KEYS: Array[String] = ["name", "width", "height", "supersamp
 const _OUTPUT_PANORAMA_KEYS: Array[String] = ["name", "width", "look"]
 const _COLOUR_CUBE_KEYS: Array[String] = ["width", "tolerance", "seam_max"]
 ## T-235 B: the keys of the output block's videos.
-const _OUTPUT_VIDEO_KEYS: Array[String] = ["name", "kind", "duration_s", "fps", "width", "height", "look", "min_frames_per_s"]
+const _OUTPUT_VIDEO_KEYS: Array[String] = ["name", "kind", "duration_s", "fps", "width", "height", "look", "min_frames_per_s", "t_from_s",
+		"min_clearance_m"]
 
 
 ## T-235 A: `output` makes real-time outputs from the view the last shot left, through the Output mode's [RealtimeStill] and [Panorama360]:
@@ -1515,7 +1516,9 @@ func _read_output(raw: Dictionary) -> void:
 ## T-235 B: `videos`, each a camera path made for the capture and written as a PNG sequence by the Output mode's [VideoWriter]: `name`,
 ## `kind` (`along_track`, on the first alignment from the train's place, or `follow_run`, in the cab of the run being played),
 ## `duration_s`, `fps`, `width`, `height`, `look`, and `min_frames_per_s`, the slowest rate the frames may be written at (scaled by
-## `COYPU_TIMING_SCALE`). `panels_disjoint` opens the Measure panel and the Output mode together and checks that they do not overlap.
+## `COYPU_TIMING_SCALE`). A `follow_run` video may name `t_from_s`, the run's time its clip starts at (else the time being played), and
+## `min_clearance_m`, the least height of the camera above the shown terrain at the clip's first and last frames (T-250, F219).
+## `panels_disjoint` opens the Measure panel and the Output mode together and checks that they do not overlap.
 func _read_output_videos(raw: Dictionary, block: Dictionary, names: Dictionary) -> void:
 	block["videos"] = []
 	block["panels_disjoint"] = bool(raw.get("panels_disjoint", false))
@@ -1547,6 +1550,17 @@ func _read_output_videos(raw: Dictionary, block: Dictionary, names: Dictionary) 
 		if entry.has("look") and not (entry["look"] is String and ["presentation", "engineering"].has(entry["look"])):
 			_errors.append("output %s: look must be presentation or engineering" % entry_name)
 			good = false
+		for field: String in ["t_from_s", "min_clearance_m"]:
+			if not entry.has(field):
+				continue
+			if String(entry.get("kind", "")) != "follow_run":
+				_errors.append("output %s: %s is only for a follow_run video" % [entry_name, field])
+				good = false
+				continue
+			var bound: Variant = _number("output %s: %s" % [entry_name, field], entry[field])
+			if bound != null and bound < 0.0:
+				_errors.append("output %s: %s must be >= 0, got %s" % [entry_name, field, str(entry[field])])
+			good = good and bound != null and bound >= 0.0
 		if good:
 			(block["videos"] as Array).append(entry.duplicate())
 

@@ -2778,9 +2778,12 @@ func _render_result() -> void:
 	_add_pair(grid, tr("Licence"), _text_or_default(_result_licence, tr("Not stated")))
 	_add_pair(grid, tr("Attribution"), _text_or_default(_result_attribution, tr("Not recorded")))
 	_result_box.add_child(grid)
+	# T-250: each warning of the import through Messages, from its key and arguments (F214)
 	var warnings: Array = _result.get("warnings", [])
-	for warning: Variant in warnings:
-		_result_box.add_child(_wrapped_label(String(warning)))
+	var refs: Array = _result.get("warning_refs", [])
+	for index in warnings.size():
+		var ref: Dictionary = refs[index] if index < refs.size() and refs[index] is Dictionary else {}
+		_result_box.add_child(_wrapped_label(Messages.text(String(ref.get("key", "")), ref.get("args", {}), String(warnings[index]))))
 	_fit_later()
 
 

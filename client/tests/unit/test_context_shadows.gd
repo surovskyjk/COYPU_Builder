@@ -150,9 +150,10 @@ func test_a_switch_swaps_the_materials_and_adds_or_removes_no_node() -> void:
 	var nodes := tile.get_children()
 	tile.apply_look(true, false)
 	assert_array(tile.get_children()).is_equal(nodes)
-	assert_object(tile.mesh_instance("walls").material_override).is_same(ContextMaterials.opaque_for_key("building_wall"))
-	assert_object(tile.mesh_instance("roofs").material_override).is_same(ContextMaterials.opaque_for_key("building_roof"))
-	assert_object(tile.mesh_instance("canopy_top").material_override).is_same(ContextMaterials.opaque_for_key("canopy"))
+	# T-250: in presentation the walls, roofs and canopy take their procedural family, the trees their opaque variant
+	assert_object(tile.mesh_instance("walls").material_override).is_same(PresentationMaterials.for_name("building_wall"))
+	assert_object(tile.mesh_instance("roofs").material_override).is_same(PresentationMaterials.for_name("building_roof"))
+	assert_object(tile.mesh_instance("canopy_top").material_override).is_same(PresentationMaterials.for_name("canopy"))
 	for node: MultiMeshInstance3D in tile.multimesh_instances("tree_broadleaf"):
 		assert_object(node.material_override).is_same(ContextMaterials.opaque_for_key("tree_broadleaf"))
 	tile.apply_look(false, false)
@@ -296,7 +297,7 @@ func _install_reply(field: ContextField, ty: int) -> ContextTile:
 func _state(tile: ContextTile) -> Array:
 	var cells := tile.multimesh_instances("tree_broadleaf")
 	return [
-		tile.mesh_instance("canopy_top").material_override == ContextMaterials.opaque_for_key("canopy"),
+		tile.mesh_instance("canopy_top").material_override == PresentationMaterials.for_name("canopy"),  # T-250: its family
 		cells[0].material_override == ContextMaterials.opaque_for_key("tree_broadleaf"),
 		cells[1].visible,
 	]

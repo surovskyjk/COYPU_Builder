@@ -7,6 +7,8 @@ extends RefCounted
 ## [method request] failed or timed out first.
 
 const _REQUEST_TIMEOUT_SEC := 10.0
+## The error code of a request that was never sent (T-250, F221).
+const NOT_SENT_CODE := "E_CLIENT_NOT_SENT"
 const _POLL_STEP_SEC := 0.02
 
 ## The `result` dict of the `session.hello` reply `start()` completes internally, kept around so
@@ -81,9 +83,13 @@ func session_token() -> String:
 
 
 ## Sends a request and waits (with a timeout) for the matching envelope; on timeout returns a
-## synthetic `err` envelope rather than blocking the suite forever or crashing it.
+## synthetic `err` envelope rather than blocking the suite forever or crashing it. A request that was
+## not sent (no client, or the send failed, so its id is empty) is refused at once with
+## [constant NOT_SENT_CODE] (T-250, F221): no reply can ever match an empty id.
 func request(method: String, params: Dictionary) -> IpcEnvelope:
-	var request_id := _client.send_request(method, params)
+	var request_id := _client.send_request(method, params) if _client != null else ""
+	if request_id.is_empty():
+		return _refused(request_id, method, NOT_SENT_CODE, "'%s' was not sent: the backend is not connected" % method)
 	var reply_box: Array = [null]
 	var on_envelope := func(envelope: IpcEnvelope) -> void:
 		if envelope.id == request_id:
@@ -100,16 +106,17 @@ func request(method: String, params: Dictionary) -> IpcEnvelope:
 	if reply_box[0] != null:
 		return reply_box[0]
 
-	var timeout_envelope := IpcEnvelope.new()
-	timeout_envelope.id = request_id
-	timeout_envelope.type = "err"
-	timeout_envelope.method = method
-	timeout_envelope.error = {
-		"code": "E_CLIENT_TIMEOUT",
-		"message": "no reply to '%s' within %.1fs" % [method, _REQUEST_TIMEOUT_SEC],
-	}
-	timeout_envelope.blobs = {}
-	return timeout_envelope
+	return _refused(request_id, method, "E_CLIENT_TIMEOUT", "no reply to '%s' within %.1fs" % [method, _REQUEST_TIMEOUT_SEC])
+
+
+static func _refused(request_id: String, method: String, code: String, message: String) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.id = request_id
+	envelope.type = "err"
+	envelope.method = method
+	envelope.error = {"code": code, "message": message}
+	envelope.blobs = {}
+	return envelope
 
 
 ## Kills the backend process tree (if running) and frees the client/supervisor nodes. Safe to call

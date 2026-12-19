@@ -2,7 +2,8 @@
 `import.ifc_alignments` (ADR 0024 §11, T-223 B), each one undoable history entry.
 
 An override is an `ifc_map` row: the class and predefined type the user chose for one entity, with the
-entity's GlobalId computed from its id (`coypu_io_ifc.guid.global_id`). Both fields null clears the override.
+GlobalId the export writes for it (`exported_global_id`: an object's from its `guid`, any other entity's from
+its id, F216). The export never reads that column. Both fields null clears the override.
 The class must be a product class of IFC 4.3, and the predefined type one of the class's enumeration. A
 refused call changes nothing: every id and value is checked before the first override is set.
 
@@ -29,6 +30,7 @@ from coypu_document import recorder
 from coypu_document.coypub import IfcMapRecord
 from coypu_io_ifc import alignment_import, schema_table
 from coypu_io_ifc.alignment_import import AlignmentFile, AlignmentWarning, ImportedAlignment, SegmentSpec
+from coypu_io_ifc.elements_objects import object_global_id
 from coypu_io_ifc.errors import refuse
 from coypu_io_ifc.guid import entity_id_of, global_id
 from coypu_io_ifc.mapping import Pair
@@ -38,7 +40,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.messages import MessageError
 from coypu_protocol import messages_ifc as wire
 from coypu_protocol.spec import ErrorCode, MessageRef
-from coypu_server import commands, handlers
+from coypu_server import commands, handlers, ifc_view
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.context_import import taken_ids
 from coypu_server.errors import ProtocolError
@@ -93,6 +95,16 @@ def _checked_class(ifc_class: str, predefined_type: str | None) -> Pair:
     return ifc_class, predefined_type
 
 
+def exported_global_id(project: ProjectState, row_id: str) -> str:
+    """The GlobalId the export writes for the design row `row_id` (F216, T-250), from the export's own view of
+    the row and its own function: an object's comes from its `guid` (ADR 0024 §4), any other entity's from its
+    id."""
+    entity = ifc_view.entity_of(project, row_id)
+    if entity is None:
+        return global_id(row_id)
+    return object_global_id(entity) if entity.kind == ifc_view.OBJECT_KIND else global_id(entity.id)
+
+
 @command("entity.set_ifc", wire.IfcSetParams, _label)
 def _set_ifc(session: Session, project: ProjectState, req: wire.IfcSetParams) -> CommandOutcome:
     if req.ifc_class is None and req.predefined_type is not None:
@@ -112,7 +124,7 @@ def _set_ifc(session: Session, project: ProjectState, req: wire.IfcSetParams) ->
                 continue
             del project.ifc_map[row_id]
         else:
-            record = IfcMapRecord(row_id, stored[0], stored[1], global_id(row_id))
+            record = IfcMapRecord(row_id, stored[0], stored[1], exported_global_id(project, row_id))
             if current == record:
                 continue
             project.ifc_map[row_id] = record

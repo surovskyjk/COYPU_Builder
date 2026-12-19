@@ -39,6 +39,8 @@ from typing import Any
 import numpy as np
 
 from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded
+from coypu_kernel.messages import KEY_PATTERN
+from coypu_protocol.messages import MessageRef
 
 PROCESS_PARSE_BYTES = 8 * 1024 * 1024
 MAX_RESULT_BYTES = 1 << 30
@@ -143,7 +145,7 @@ def _encode_parsed(parsed: Any) -> bytes:
         "state": _OK,
         "type": "parsed",
         "declared_crs": parsed.declared_crs,
-        "messages": [str(message) for message in parsed.messages],
+        "messages": [_message_json(message) for message in parsed.messages],
         "counts": {str(key): int(value) for key, value in parsed.counts.items()},
         "axis_order": parsed.axis_order,
         "arrays": arrays,
@@ -159,6 +161,29 @@ def _refuse_constant(text: str) -> None:
 def _expect_keys(obj: dict[str, Any], keys: frozenset[str] | set[str]) -> None:
     if set(obj) != keys:
         raise _Malformed
+
+
+_MESSAGE_KEYS = frozenset({"key", "args", "message"})
+
+
+def _message_json(message: MessageRef) -> dict[str, Any]:
+    """A parse's keyed warning as it crosses the pipe (T-250): its key, its named values and its English."""
+    return {"key": message.key, "args": dict(message.args), "message": message.message}
+
+
+def _message_of(raw: Any) -> MessageRef:
+    """A keyed warning read back from the pipe, refused unless it has exactly that form."""
+    if type(raw) is not dict:
+        raise _Malformed
+    _expect_keys(raw, _MESSAGE_KEYS)
+    key, args, message = raw["key"], raw["args"], raw["message"]
+    if type(key) is not str or (key and KEY_PATTERN.match(key) is None) or type(message) is not str:
+        raise _Malformed
+    if type(args) is not dict or any(
+        type(name) is not str or type(value) not in (str, int, float) for name, value in args.items()
+    ):
+        raise _Malformed
+    return MessageRef(key=key, args=args, message=message)
 
 
 def _read_header(text: bytes) -> dict[str, Any]:
@@ -178,9 +203,10 @@ def _decode_parsed(header: dict[str, Any], view: memoryview, start: int) -> obje
     declared = header["declared_crs"]
     if declared is not None and type(declared) is not str:
         raise _Malformed
-    messages = header["messages"]
-    if type(messages) is not list or any(type(message) is not str for message in messages):
+    raw_messages = header["messages"]
+    if type(raw_messages) is not list:
         raise _Malformed
+    messages = [_message_of(message) for message in raw_messages]
     counts = header["counts"]
     if type(counts) is not dict or any(
         type(key) is not str or type(value) is not int or value < 0 for key, value in counts.items()

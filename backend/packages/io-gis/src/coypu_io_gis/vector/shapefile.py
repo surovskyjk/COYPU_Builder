@@ -45,6 +45,7 @@ from coypu_io_gis.sources.registry import (
     parsed_once,
 )
 from coypu_io_gis.sources.runner import note
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.features import (
     REPEATED_RING_REASON,
     RawFeature,
@@ -63,6 +64,7 @@ from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_model import context
 from coypu_model.context import CONTEXT_KINDS, GeometryType, clean_attributes, feature_hash
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 FORMAT_ID = "shapefile"
 SHP_FILE_CODE = 9994  # the big-endian file code that opens every `.shp`
@@ -119,7 +121,7 @@ class _Undecodable(Exception):
 class _Parsed:
     declared_crs: str | None
     raws: list[RawFeature] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
+    messages: list[MessageRef] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
 
     def cache_nbytes(self) -> int:
@@ -157,7 +159,7 @@ def _text(path: Path) -> str:
     return path.read_bytes().decode("utf-8", errors="replace").replace("\ufeff", "").strip()
 
 
-def _cpg_encoding(cpg: Path, name: str, messages: list[str]) -> str | None:
+def _cpg_encoding(cpg: Path, name: str, messages: list[MessageRef]) -> str | None:
     """The encoding a `.cpg` names, or None when it names none Python reads. `ANSI <n>` is code page `cp<n>`.
     A name of a non-text codec is refused; any other unknown name falls back with a warning naming the
     text."""
@@ -174,10 +176,7 @@ def _cpg_encoding(cpg: Path, name: str, messages: list[str]) -> str | None:
     try:
         codecs.lookup(candidate)
     except LookupError:
-        messages.append(
-            f"the .cpg names '{text[:_SHOWN]}', which Python does not read: the attribute text is read as "
-            f"UTF-8, then {FALLBACK_ENCODING}"
-        )
+        messages.append(warned("shp.cpg_unread", name=text[:_SHOWN], fallback=FALLBACK_ENCODING))
         return None
     try:
         b" ".decode(candidate)
@@ -188,7 +187,7 @@ def _cpg_encoding(cpg: Path, name: str, messages: list[str]) -> str | None:
     return candidate
 
 
-def _declared_crs(prj: Path, name: str, messages: list[str]) -> str | None:
+def _declared_crs(prj: Path, name: str, messages: list[MessageRef]) -> str | None:
     """The CRS a `.prj` WKT names: its EPSG code when pyproj identifies one, else its WKT. A text that does
     not start with a WKT keyword is refused before pyproj reads it."""
     from pyproj import CRS
@@ -205,7 +204,7 @@ def _declared_crs(prj: Path, name: str, messages: list[str]) -> str | None:
     try:
         crs = CRS.from_user_input(text)
     except (CRSError, ValueError):
-        messages.append("the .prj names a coordinate reference system pyproj does not read; none is assumed")
+        messages.append(warned("shp.prj_unread"))
         return None
     epsg = crs.to_epsg()
     return f"EPSG:{epsg}" if epsg is not None else crs.to_wkt()
@@ -416,7 +415,7 @@ def _check_token(token: CancelToken) -> None:
 
 
 def _records(
-    reader: Any, shp: Path, count: int, declared: str | None, messages: list[str], token: CancelToken
+    reader: Any, shp: Path, count: int, declared: str | None, messages: list[MessageRef], token: CancelToken
 ) -> _Parsed:
     """The features of the first `count` records of an open reader. Each record's vertices are counted against
     the limits before its rings are built; the closing vertices of rings do not count (T-150 B)."""
@@ -457,38 +456,34 @@ def _records(
         parsed.raws.append(raw)
         parsed.counts[geometry.value] = parsed.counts.get(geometry.value, 0) + 1
     if nulls:
-        parsed.messages.append(f"{nulls} null shape(s) skipped")
+        parsed.messages.append(warned("shp.null_shapes", count=nulls))
     if deleted:
-        parsed.messages.append(f"{deleted} deleted record(s) skipped")
+        parsed.messages.append(warned("shp.deleted_records", count=deleted))
     for reason, number in skips.items():
-        parsed.messages.append(f"{number} skipped: {reason}")
+        parsed.messages.append(warned("shp.skipped", count=number, reason=reason))
     if orientation:
-        parsed.messages.append(
-            "ring orientation disagrees with its nesting in some records: rings are read by containment, "
-            "so an exterior may run counter-clockwise"
-        )
+        parsed.messages.append(warned("shp.ring_orientation"))
     if dropped:
-        parsed.messages.append(
-            f"{dropped} attribute value(s) dropped: nested or non-finite values, names over 64 characters, "
-            "or attributes past the first 32 of a feature"
-        )
+        parsed.messages.append(warned("geojson.attributes_dropped", count=dropped))
     return parsed
 
 
 @contextmanager
-def _captured(messages: list[str], shp: Path) -> Iterator[None]:
+def _captured(messages: list[MessageRef], shp: Path) -> Iterator[None]:
     """Warnings from pyshp, recorded as notes without the folder of the file, and not printed. The capture is
     process-wide, and imports run in worker threads, so it holds a lock (T-150 B)."""
     with _WARNINGS_LOCK, warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         yield
     for item in caught:
-        note_text = f"the reader reported: {_scrubbed(str(item.message), shp)}"
-        if note_text not in messages:
-            messages.append(note_text)
+        note_ref = warned("shp.library_note", text=_scrubbed(str(item.message), shp))
+        if all(held.message != note_ref.message for held in messages):
+            messages.append(note_ref)
 
 
-def _read(shp: Path, encoding: str, declared: str | None, messages: list[str], token: CancelToken) -> _Parsed:
+def _read(
+    shp: Path, encoding: str, declared: str | None, messages: list[MessageRef], token: CancelToken
+) -> _Parsed:
     """The features read with `encoding`. The three files are opened here, so a refused file can be deleted at
     once. Text that does not decode raises `_Undecodable`."""
     pyshp = _pyshp()
@@ -517,15 +512,9 @@ def _read(shp: Path, encoding: str, declared: str | None, messages: list[str], t
             found = shx_shapes
         count = min(found, records)
         if shx_shapes is None and found > records:
-            messages.append(
-                f"the .shp holds more than {records} shape(s) and the .dbf {records} record(s): "
-                f"the first {count} are read"
-            )
+            messages.append(warned("shp.more_shapes", records=records, count=count))
         elif found != records:
-            messages.append(
-                f"the .shp holds {found} shape(s) and the .dbf {records} record(s): "
-                f"the first {count} are read"
-            )
+            messages.append(warned("shp.counts_differ", shapes=found, records=records, count=count))
         with _captured(messages, shp):
             try:
                 reader = pyshp.Reader(
@@ -558,7 +547,7 @@ def _parse_document(shp: Path, token: CancelToken | None = None) -> _Parsed:
     token = default_token(name) if token is None else token
     if _sibling(shp, ".dbf") is None:
         raise ValueError(f"'{name}' has no .dbf beside it, and a shapefile needs one for its attributes")
-    messages: list[str] = []
+    messages: list[MessageRef] = []
     prj = _sibling(shp, ".prj")
     declared = _declared_crs(prj, name, messages) if prj is not None else None
     cpg = _sibling(shp, ".cpg")
@@ -577,9 +566,7 @@ def _parse_document(shp: Path, token: CancelToken | None = None) -> _Parsed:
             f"the attribute text of '{name}' is neither UTF-8 nor {FALLBACK_ENCODING}, and no .cpg names its "
             "encoding"
         ) from None
-    parsed.messages.append(
-        f"the attribute text is not UTF-8 and no .cpg names its encoding: it is read as {FALLBACK_ENCODING}"
-    )
+    parsed.messages.append(warned("shp.fallback_encoding", fallback=FALLBACK_ENCODING))
     return parsed
 
 
@@ -625,7 +612,7 @@ class ShapefileReader:
         parsed = _parse_file(Path(path), token)
         warnings_out = tuple(parsed.messages)
         if not parsed.raws:
-            warnings_out = (*warnings_out, "no feature of the file can be read")
+            warnings_out = (*warnings_out, warned("vector.no_feature"))
         return InspectReport(
             format_id=FORMAT_ID,
             kind=SourceKind.BUILDINGS,
@@ -634,7 +621,7 @@ class ShapefileReader:
             counts=parsed.counts,
             suggested=ImportSettings(horizontal_crs=parsed.declared_crs),
             licence_hint=None,
-            warnings=warnings_out,
+            **reported(warnings_out),
         )
 
     def read(
@@ -649,5 +636,5 @@ class ShapefileReader:
         skipped: dict[str, int] = {}
         features = build_features(parsed.raws, transform, clip_polygon, skipped)
         for reason, count in skipped.items():
-            note(f"{count} feature(s) skipped: a feature {reason}")
+            note(warned("vector.features_skipped", count=count, reason=reason))
         return [ImportedObject(feature.key, feature_hash(feature), feature) for feature in features]

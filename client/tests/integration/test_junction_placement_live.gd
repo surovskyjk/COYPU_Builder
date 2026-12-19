@@ -58,7 +58,14 @@ var _waited_ms := 0.0
 var _timings := {}  # the waits of the placement now, in ms
 
 
+## T-250 (F186): a refused request (a frame table among them) shows its error in the run's log, so the cause of a refusal
+## between two commits shows in the next full run.
+func _print_refusal(code: String, message: String) -> void:
+	print("T-250 F186: a request was refused: %s: %s" % [code, message])
+
+
 func before() -> void:
+	EventBus.backend_error.connect(_print_refusal)
 	Backend.start()
 	var elapsed := 0.0
 	while Backend.state() != Backend.State.READY and elapsed < _READY_TIMEOUT_SEC:
@@ -112,6 +119,8 @@ func before() -> void:
 
 
 func after() -> void:
+	if EventBus.backend_error.is_connected(_print_refusal):
+		EventBus.backend_error.disconnect(_print_refusal)
 	Backend.shutdown()
 	Origin.clear_base_point()
 	Session.selection().clear()

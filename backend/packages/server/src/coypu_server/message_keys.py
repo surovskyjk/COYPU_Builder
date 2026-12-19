@@ -207,6 +207,11 @@ MESSAGES: Final[dict[str, str]] = {
     "session.read_only_runs_program": (
         "this connection is read-only; '{method}' runs a program on the backend's machine"
     ),
+    # T-250: Detect and an IFC file that holds alignments only (F208, F213)
+    "import.ifc_alignments_only": (
+        "{name} holds {count} IFC alignment(s) and no product, so it is not a model: "
+        "use Import IFC alignments… to import them"
+    ),
 }
 
 

@@ -22,6 +22,7 @@ import numpy as np
 
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject
 from coypu_io_gis.sources.runner import note
+from coypu_io_gis.sources.warned import warned
 from coypu_io_gis.vector.dxf import (
     CHECK_EVERY,
     MAX_POINTS,
@@ -35,6 +36,7 @@ from coypu_io_gis.vector.dxf import (
 )
 from coypu_kernel.terrain import TerrainPoints
 from coypu_model.sources import ImportSettings
+from coypu_protocol.messages import MessageRef
 
 BREAKLINE_STEP_M = 1.0  # a breakline is densified to this step, in metres
 MIN_POINTS = 3  # a survey with fewer points cannot make a surface
@@ -84,7 +86,9 @@ def _digest(pending: Pending, points: np.ndarray) -> str:
 
 
 class _Survey:
-    def __init__(self, drawing, settings: ImportSettings, batch: Batch, token, messages: list[str]) -> None:
+    def __init__(
+        self, drawing, settings: ImportSettings, batch: Batch, token, messages: list[MessageRef]
+    ) -> None:
         self.drawing = drawing
         self.batch = batch
         self.token = token
@@ -149,9 +153,7 @@ class _Survey:
         name = str(entity.dxf.get("name", ""))
         if name not in self.missing_attribute:
             self.missing_attribute.add(name)
-            self.messages.append(
-                f"the block '{name}' has no attribute '{attribute}' with a number; its Z gives the height"
-            )
+            self.messages.append(warned("survey.no_height_attribute", block=name, attribute=attribute))
         return z * scale
 
     def _breakline(self, key: str, entity, scale: float, vertices: list[tuple[float, float, float]]) -> None:
@@ -171,7 +173,7 @@ def read_survey(
     from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
 
     token = default_token(Path(path).name)
-    messages: list[str] = []
+    messages: list[MessageRef] = []
     name = Path(path).name
     drawing = load_drawing(path, messages, token)
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
@@ -187,11 +189,8 @@ def read_survey(
     for message in messages:
         note(message)
     if collector.breaklines:
-        note(
-            f"{name}: {collector.breaklines} breakline(s) add their vertices to the surface; they are not "
-            "enforced as constraints, so a triangle may cross them"
-        )
+        note(warned("survey.breaklines", name=name, count=collector.breaklines))
     if survey.skipped:
         listed = ", ".join(f"{kind} ({count})" for kind, count in sorted(survey.skipped.items()))
-        note(f"{name}: the entities of these types are not part of the survey: {listed}")
+        note(warned("survey.types_not_read", name=name, listed=listed))
     return collector.objects

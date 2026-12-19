@@ -173,6 +173,34 @@ func test_files_inspect_set_the_crs_and_import_a_source() -> void:
 	assert_array(Array(dialog.result_texts())).contains(["Imported \"C2 without a CRS\""])
 
 
+## T-250 (F214): the result page shows each warning of the import through Messages. The raster's resolution warning comes
+## keyed from the backend; with a catalogue that translates its key, the page shows the translated template filled with the
+## import's own values, and not the English.
+func test_the_result_page_shows_a_translated_warning_from_its_template() -> void:
+	if not _samples_written:
+		fail("the sample files could not be written by tools/write_import_samples.py")
+		return
+	var catalogue := Translation.new()
+	catalogue.locale = "qq"
+	catalogue.add_message("raster.resolution", "QQ cell {x} by {y}")
+	TranslationServer.add_translation(catalogue)
+	var locale_before := TranslationServer.get_locale()
+	TranslationServer.set_locale("qq")
+	var dialog := _dialog()
+	dialog.prepare([])
+	dialog.set_files(PackedStringArray([_sample(_TERRAIN_5514)]))
+	await _import_as_5514(dialog, "T-250 translated warning")
+	var texts := Array(dialog.result_texts())
+	TranslationServer.set_locale(locale_before)
+	TranslationServer.remove_translation(catalogue)
+	assert_int(dialog.step()).is_equal(ImportDialog.STEP_RESULT)
+	var translated := texts.filter(func(text: Variant) -> bool: return String(text).begins_with("QQ cell "))
+	assert_array(translated).append_failure_message(str(texts)).has_size(1)
+	assert_str(String(translated[0]) if not translated.is_empty() else "").is_equal("QQ cell 2 by 2")
+	var english := texts.filter(func(text: Variant) -> bool: return String(text).begins_with("resolution: cell size"))
+	assert_array(english).is_empty()
+
+
 func test_a_second_run_as_a_reimport_keeps_the_guids() -> void:
 	if not _samples_written:
 		fail("the sample files could not be written by tools/write_import_samples.py")

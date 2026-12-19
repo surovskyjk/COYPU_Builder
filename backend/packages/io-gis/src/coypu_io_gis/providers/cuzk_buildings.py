@@ -24,20 +24,20 @@ from pathlib import Path
 from typing import Any, cast
 
 from coypu_document import cache as provider_cache
+from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling, wfs
 from coypu_io_gis.sources.registry import InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context
+from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.vector.packed import ParsedFile
 from coypu_kernel.cancel import CancelToken
 from coypu_model.context import MAX_FEATURES
 from coypu_model.sources import ImportSettings, SourceKind
+from coypu_protocol.messages import MessageRef
 
 PROVIDER_ID = "cuzk-buildings"
 TITLE = "ČÚZK buildings (RÚIAN, INSPIRE)"
-DESCRIPTION = (
-    "Building outlines from the national register of buildings, fetched in 2 km boxes. Storey counts are "
-    "mostly absent from the data. Czech Republic only."
-)
+DESCRIPTION = GIS_MESSAGES["cuzk.buildings_description"]
 ENDPOINT = "https://services.cuzk.gov.cz/wfs/inspire-bu-wfs.asp"
 ALLOWED_SCHEMES: tuple[str, ...] = ("https",)
 ALLOWED_HOSTS: tuple[str, ...] = ("services.cuzk.gov.cz",)  # this host and its subdomains (T-154 B)
@@ -207,12 +207,20 @@ class CuzkBuildingsProvider:
                 floors_attribute=FLOORS,
             ),
             licence_hint=LICENCE,
-            warnings=(
-                f"{len(boxes)} box(es) of {BOX_EDGE_M:g} m: at least {requests} request(s); an answer of "
-                f"{FULL_AT} features is cut off and its box is halved up to {wfs.MAX_SPLITS} times",
-                "the server is shared, so the requests run one at a time",
-                "where the data has no storey count, the height comes from DMP 1G minus DMR 5G, else 9 m",
-                DESCRIPTION,
+            **reported(
+                [
+                    warned(
+                        "cuzk.buildings_boxes",
+                        boxes=len(boxes),
+                        edge=BOX_EDGE_M,
+                        requests=requests,
+                        full_at=FULL_AT,
+                        splits=wfs.MAX_SPLITS,
+                    ),
+                    warned("cuzk.buildings_shared_server"),
+                    warned("cuzk.buildings_heights"),
+                    warned("cuzk.buildings_description"),
+                ]
             ),
         )
 
@@ -261,22 +269,25 @@ class CuzkBuildingsProvider:
             session.close()
         features: dict[str, dict[str, Any]] = {}
         totals: dict[str, int] = {}  # each counted line, summed over the answers
-        notes: dict[str, None] = {}  # the reader's other messages, each once, however many boxes repeat them
+        notes: dict[str, MessageRef] = {}  # the reader's other messages by English, each once, for every box
         for _path, parsed in answers:
             own_lines: set[str] = set()
             for counted, count in parsed.counts.items():
                 if counted.startswith(SKIP_PREFIX) or counted in COUNT_LINES:
                     totals[counted] = totals.get(counted, 0) + count
-                    own_lines.add(count_line(counted, count))
-            notes.update(dict.fromkeys(m for m in parsed.messages if m not in own_lines))
+                    own_lines.add(count_line(counted, count).message)
+            for message in parsed.messages:
+                if message.message not in own_lines:
+                    notes.setdefault(message.message, message)
             for raw in unpack_raws(parsed.packed):
                 # first seen wins: a building in two boxes is kept as the first box gave it
                 key = KEY_PREFIX + raw.key
                 if key not in features:
                     features[key] = _feature(raw)
         for counted, total in totals.items():
-            notes[count_line(counted, total)] = None
-        for message in notes:
+            line = count_line(counted, total)
+            notes[line.message] = line
+        for message in notes.values():
             fetch_note(message)
         name = _write(cache, boxes, list(features.values()))
         cache.touch([name])

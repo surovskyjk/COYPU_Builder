@@ -15,8 +15,8 @@ extends Node3D
 ## The look (T-245): every instance carries its set, 0 for today's trees and 1 for a woodland's extra set. Each cell draws its trees of
 ## set 0 in a node of their own, the node a reply without the extra set gives (its buffer, bounds and range centre alike), and its trees
 ## of set 1 in a second node after all of them. [method apply_look] shows or hides the second nodes and swaps each drawn node's material
-## between today's and its opaque variant ([method ContextMaterials.material_for]). It adds and removes no node. A tree of a set that is
-## not drawn is not picked.
+## between today's and the presentation look's ([method ContextMaterials.drawn_material]: its procedural family, T-250, or else its
+## opaque variant). It adds and removes no node. A tree of a set that is not drawn is not picked.
 
 ## The margin the quick reject box of a surface is grown by: a flat wall or roof must not make its box zero-thick.
 const AABB_MARGIN_M := 0.5
@@ -413,7 +413,7 @@ func set_instance_sets(sets: Array) -> void:
 			var node := MultiMeshInstance3D.new()
 			node.name = "%s_%d_%d" % [String(entry["name"]).capitalize(), key.x, key.y] + ("_extra" if tree_set != 0 else "")
 			node.multimesh = multimesh
-			node.material_override = ContextMaterials.material_for(String(entry["model"]), _opaque)
+			node.material_override = ContextMaterials.drawn_material(String(entry["model"]), _opaque)
 			node.set_meta(SET_META, tree_set)
 			node.visible = tree_set == 0 or _extra_drawn
 			node.set_instance_shader_parameter("selected_object", -1)
@@ -434,18 +434,19 @@ func set_instance_sets(sets: Array) -> void:
 		_cell_of[String(entry["name"])] = cell_of
 
 
-## Applies the look's choice to the tile (T-245): the opaque variant of each drawn node's material or today's, and the extra tree set
-## drawn or not. Only the materials and the extra set's nodes' `visible` change; no node is added or removed.
+## Applies the look's choice to the tile (T-245): each drawn node's material for the presentation look without the fade
+## ([method ContextMaterials.drawn_material]) or today's, and the extra tree set drawn or not. Only the materials and the extra set's
+## nodes' `visible` change; no node is added or removed.
 func apply_look(opaque: bool, extra_drawn: bool) -> void:
 	_opaque = opaque
 	_extra_drawn = extra_drawn
 	for surface: Dictionary in _surfaces:
 		var drawn := _instances.get(String(surface["name"])) as MeshInstance3D
 		if drawn != null:
-			drawn.material_override = ContextMaterials.material_for(String(surface["material"]), opaque)
+			drawn.material_override = ContextMaterials.drawn_material(String(surface["material"]), opaque)
 	for entry: Dictionary in _instance_sets:
 		for node: MultiMeshInstance3D in _instance_nodes.get(String(entry["name"]), []):
-			node.material_override = ContextMaterials.material_for(String(entry["model"]), opaque)
+			node.material_override = ContextMaterials.drawn_material(String(entry["model"]), opaque)
 			if int(node.get_meta(SET_META, 0)) != 0:
 				node.visible = extra_drawn
 
