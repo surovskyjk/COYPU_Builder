@@ -124,10 +124,10 @@ sekund po začátku dráhy. U jiné dráhy se přehrávaná jízda posouvá od m
 pokračuje chybějícími snímky. Pokud se dráha mezitím změnila nebo se liší velikost, snímková frekvence či vzhled,
 vykreslení se odmítne; zvolte jinou složku výsledků, nebo starou složku smažte.
 
-Řadu obrázků PNG převeďte na videosoubor nástrojem pro video podle svého výběru. COYPU Builder video sám
-nekóduje.
+Řadu obrázků PNG převeďte na video MP4 příkazem **Encode to MP4** ([kapitola 29](29-offline-rendering.md)),
+který použije Blender nebo FFmpeg, nebo nástrojem pro video podle svého výběru.
 
 ---
 
-Předchozí: [Připomínky k revizi](27-review-topics.md) · [Obsah](index.md) · Další: [Prohlídka ve virtuální
-realitě](30-vr-review.md)
+Předchozí: [Připomínky k revizi](27-review-topics.md) · [Obsah](index.md) · Další: [Vykreslování v
+Blenderu](29-offline-rendering.md)

@@ -148,6 +148,8 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "review.export_bcf",  # T-229 B: the archive is built and written on a worker thread, under the token
         "report.export",  # T-213: the report is built and written on a worker thread, under the token
         "import.ifc_alignments",  # T-223 B: the file is read on a worker thread, under the request's token
+        "render.offline",  # T-236 A: Blender runs as a child process; a cancel kills its process tree
+        "render.encode",  # T-236 A: Blender or FFmpeg runs as a child process, killed with its tree on cancel
     }
     assert set(JOB_METHODS) == expected
     specs = {spec.name: spec for spec in METHODS}

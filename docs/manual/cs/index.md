@@ -80,6 +80,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     přechod do pohledu, import a export souborů BCF i s otevřenými zjištěními kontrol
 28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, režim Output, snímky,
     panoramata 360°, kamerové dráhy a jejich náhled, video jako řada obrázků PNG
+29. [Vykreslování v Blenderu](29-offline-rendering.md) — instalace Blenderu, podporované verze, fotorealistické
+    snímky, panoramata a kamerové dráhy, kódování do MP4, soukromí
 30. [Prohlídka ve virtuální realitě](30-vr-review.md) — spuštění v režimu VR, běhové prostředí OpenXR, vstup do VR
     a odchod z něj, nastavení pohodlí, záznam časování snímků, práce bez brýlí
 

@@ -25,6 +25,7 @@ from websockets.exceptions import ConnectionClosed
 from coypu_document import store as project_store
 from coypu_kernel import ids
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
+from coypu_kernel.messages import keyed
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame, pack_blobs
 from coypu_protocol.messages import (
@@ -66,6 +67,8 @@ from coypu_server.handlers import (
     session_hello_result,
     settle_working,
 )
+from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
+from coypu_server.message_keys import refusal
 from coypu_server.session import (
     MAX_EXECUTING,
     Connection,
@@ -801,8 +804,9 @@ async def _stop_writer(conn: Connection) -> None:
 
 def _refused_to_read(spec: MethodSpec, params: dict[str, Any] | None) -> ProtocolError | None:
     """The refusal of a read-scope connection's call, or None when it may proceed. A read connection may not
-    change state, write a file, or fetch from the network: a network call is one whose `provider` is set
-    (T-146, Part C, item 5; ADR 0010, decision 3). `session.hello` and `session.ping` are never refused."""
+    change state, write a file, run a program (`process_run`, T-236), or fetch from the network: a network
+    call is one whose `provider` is set (T-146, Part C, item 5; ADR 0010, decision 3). `session.hello` and
+    `session.ping` are never refused."""
     if spec.mutates:
         return ProtocolError(
             ErrorCode.FORBIDDEN, f"this connection is read-only; '{spec.name}' changes state"
@@ -810,6 +814,10 @@ def _refused_to_read(spec: MethodSpec, params: dict[str, Any] | None) -> Protoco
     if "file_write" in spec.effects:
         return ProtocolError(
             ErrorCode.FORBIDDEN, f"this connection is read-only; '{spec.name}' writes a file"
+        )
+    if "process_run" in spec.effects:
+        return refusal(
+            ErrorCode.FORBIDDEN, keyed(SERVER_MESSAGES, "session.read_only_runs_program", method=spec.name)
         )
     if "network" in spec.effects and isinstance(params, dict) and params.get("provider") is not None:
         return ProtocolError(
@@ -879,7 +887,7 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
                 continue
             refusal = _refused_to_read(METHOD_SPECS[envelope.method], envelope.params)
             if conn.scope == "read" and refusal is not None:
-                _send(conn, _error_frame(envelope.id, envelope.method, refusal.code, refusal.message))
+                _send(conn, _refusal_frame(envelope.id, envelope.method, refusal))
                 continue
             locked = read_only_refusal(
                 conn.session, envelope.method, MUTATES[envelope.method], envelope.params

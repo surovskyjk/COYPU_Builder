@@ -75,6 +75,9 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "generator.preview": "a binary display read: a preview of a generator, which changes nothing",
     "generator.mesh": "a binary display read: a generator's mesh for the client",
     "assembly.preview": "a binary display read: a preview of an assembly, which changes nothing",
+    # T-236 A: the offline render and its encode write files through the user's own Blender or FFmpeg
+    "render.offline": "a file write: pictures rendered by the user's Blender, not part of the build",
+    "render.encode": "a file write: a video encoded by the user's Blender or FFmpeg, not part of the build",
 }
 """The methods a recipe may not name, each with its reason (ADR 0028 §4 and the T-231 contract A2): the
 session control, the file writes (exports go under `exports`), the client's own events, and the binary reads

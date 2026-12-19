@@ -357,6 +357,45 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `report.unknown_section` | `section`, `sections` | `'{section}' is not a report section; the sections are {sections}` |
 | `report.xlsx_unavailable` | — | `XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra xlsx` |
 
+## coypu_io_render
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `render.bad_camera` | `index` | `the camera of output {index} is not a finite position, a unit rotation and a field of view between 1 and 170 degrees` |
+| `render.bad_fps` | `fps` | `{fps} frames a second is not allowed: use 1 to 120` |
+| `render.bad_frames` | `first`, `last`, `count` | `the frames {first} to {last} are outside the path's {count} frames` |
+| `render.bad_kind` | `kind` | `'{kind}' is not an output kind; use still, panorama or path` |
+| `render.bad_poses` | `name`, `reason` | `the pose array {name} cannot be written: {reason}` |
+| `render.bad_quality` | `limit` | `the quality needs 1 to {limit} samples and the device AUTO, GPU or CPU` |
+| `render.bad_result` | `reason` | `Blender's report of what it wrote cannot be read: {reason}` |
+| `render.bad_schema` | `found`, `expected` | `the file's schema is {found}, not {expected}` |
+| `render.bad_size` | `width`, `height`, `limit` | `{width} × {height} pixels is outside 16 to {limit} pixels a side` |
+| `render.bad_suffix` | `path`, `suffix` | `{path} must end in {suffix}` |
+| `render.blender_failed` | `code` | `Blender ended with the exit code {code}` |
+| `render.blender_missing` | `places` | `Blender was not found; looked in: {places}` |
+| `render.blender_no_version` | `path`, `reason` | `{path} did not report a Blender version: {reason}` |
+| `render.blender_not_found_at` | `path` | `there is no Blender at {path}` |
+| `render.blender_too_old` | `version` | `Blender {version} is too old: the bridge needs Blender 4.2 or newer` |
+| `render.cannot_start` | `program`, `reason` | `{program} could not be started: {reason}` |
+| `render.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `render.encoder_unavailable` | `encoder` | `the encoder {encoder} is not available` |
+| `render.ffmpeg_failed` | `code` | `FFmpeg ended with the exit code {code}` |
+| `render.ffmpeg_missing` | `places` | `FFmpeg is not configured; looked in: {places}` |
+| `render.ffmpeg_no_version` | `path`, `reason` | `{path} did not report an FFmpeg version: {reason}` |
+| `render.ffmpeg_not_found_at` | `path` | `there is no FFmpeg at {path}` |
+| `render.frames_gap` | `folder`, `frame` | `the frame sequence in {folder} has no frame {frame}` |
+| `render.missing_field` | `kind`, `index`, `field` | `the {kind} output {index} needs {field}` |
+| `render.no_encoder` | — | `no encoder is available: install Blender or configure FFmpeg` |
+| `render.no_frames` | `folder` | `{folder} holds no frame_000000.png sequence` |
+| `render.no_outputs` | — | `the render asks for no output` |
+| `render.no_result` | — | `Blender ended without reporting what it wrote` |
+| `render.not_blender` | `path` | `{path} is not a Blender executable: its name must be blender` |
+| `render.not_ffmpeg` | `path` | `{path} is not an FFmpeg executable: its name must be ffmpeg` |
+| `render.output_exists` | `path` | `{path} exists; allow overwriting to replace it` |
+| `render.output_invalid` | `path`, `why` | `the output {path} is not valid: {why}` |
+| `render.script_failed` | — | `the bridge script failed inside Blender; the job log holds its last lines` |
+| `render.silent` | `seconds` | `the renderer printed nothing for {seconds} s and was stopped` |
+
 ## coypu_model
 
 | Key | Arguments | English template |
@@ -483,6 +522,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `scene.sun.bad_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
 | `scene.sun.naive_time` | `time` | `the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z` |
 | `scene.sun.no_location` | — | `the project has no CRS or base point, so it has no place for the sun` |
+| `session.read_only_runs_program` | `method` | `this connection is read-only; '{method}' runs a program on the backend's machine` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |
 | `sheet.fields` | `limit` | `a sheet holds at most {limit} user fields` |

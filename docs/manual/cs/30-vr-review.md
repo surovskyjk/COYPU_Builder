@@ -171,4 +171,4 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --xr-mock
 
 ---
 
-Předchozí: [Prezentace a výstupy](28-presentation-and-output.md) · [Obsah](index.md)
+Předchozí: [Vykreslování v Blenderu](29-offline-rendering.md) · [Obsah](index.md)

@@ -67,8 +67,9 @@ ordered after: a request pipelined before `session.hello` gets `E_NO_SESSION`, o
 connection may join that session with `join: "app"`: it then shares the app's project, and every change it
 makes is seen by the app and by the other connections, which get `project.state`. Its `scope` is `"read"` or
 `"full"`. A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
-that writes a file (its `effects` lists `file_write`), and every call to the network: a method whose `effects`
-lists `network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
+that writes a file (its `effects` lists `file_write`), every method that runs a program on the backend's
+machine (its `effects` lists `process_run`), and every call to the network: a method whose `effects` lists
+`network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
 never refused. The write order, the off-loop gate and the imagery gate are shared by all the connections of
 one session. When the app connection closes, each joined connection gets `session.ended`, then `E_NO_SESSION`
 under the id of each of its requests still in flight, and `E_NO_SESSION` for every later request except

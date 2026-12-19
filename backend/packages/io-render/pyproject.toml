@@ -1,0 +1,22 @@
+[project]
+name = "coypu-io-render"
+version = "0.1.0"
+description = "The Blender bridge (ADR 0025 §7 and §8): discovery of Blender and FFmpeg, the render job file, the child process with its progress and its cancel, the output checks, the encode to MP4 and the bridge script Blender runs. Not pure."
+requires-python = ">=3.13,<3.14"
+dependencies = ["msgspec>=0.19", "coypu-kernel", "coypu-io-mesh"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/coypu_io_render"]
+
+[tool.uv.sources]
+coypu-kernel = { workspace = true }
+coypu-io-mesh = { workspace = true }
+
+[tool.coypu]
+import_name = "coypu_io_render"
+tier = 5
+pure = false

@@ -120,6 +120,10 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     "camera_path.list": FeatureHandler("coypu_server.camera_path_views", "handle_camera_path_list"),
     "camera_path.bake": FeatureHandler("coypu_server.camera_path_views", "handle_camera_path_bake"),
+    # T-236 A: the Blender bridge (ADR 0025 §7): its status, a read; the offline render and the encode, jobs
+    "render.status": FeatureHandler("coypu_server.render_commands", "handle_render_status"),
+    "render.offline": FeatureHandler("coypu_server.render_commands", "handle_render_offline"),
+    "render.encode": FeatureHandler("coypu_server.render_commands", "handle_render_encode"),
 }
 
 

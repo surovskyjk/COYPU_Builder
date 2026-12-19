@@ -7,8 +7,10 @@ third-party modules its pyproject declares (optional extras included), and only 
 lower tier. A pure package does no I/O: it imports no stdlib I/O module, opens no file, and uses only the
 third-party modules PINNED allows it. An extra-only dependency may not be imported at module level. A job
 target may name only a package in JOB_PACKAGES, which must be a set of workspace packages. The graph of
-imports must be acyclic. When tools/check_deps_client.py exists, its main([]) is run and its violations and
-exit code are folded into this check (ADR 0012, decision 3).
+imports must be acyclic. A module below a folder of HOST_MODULES may also import the modules its host program
+provides (the Blender bridge: `bpy`, `mathutils`), and nothing else beyond its package's declarations. When
+tools/check_deps_client.py exists, its main([]) is run and its violations and exit code are folded into this
+check (ADR 0012, decision 3).
 
 Exit 0 when every rule holds. Otherwise exit 1 and list each violation as file:line, the import, and the rule
 broken. The graph is printed as package -> packages on every run. Standard library only.
@@ -62,6 +64,11 @@ IO_MODULES = frozenset(
     }
 )
 FILE_METHODS = frozenset({"open", "read_bytes", "read_text", "write_bytes", "write_text"})
+# The architect's exemptions for code another program runs: a folder (below a package's src/) and the modules
+# that program's Python provides there. The Blender bridge runs inside Blender (T-236, ADR 0025 §7).
+HOST_MODULES: dict[str, frozenset[str]] = {
+    "coypu_io_render/bridge/": frozenset({"bpy", "mathutils"}),
+}
 
 
 @dataclass(frozen=True)
@@ -91,6 +98,7 @@ PINNED: dict[str, Pin] = {
     "coypu_io_ifc": Pin(4, False),
     "coypu_io_model": Pin(4, False),
     "coypu_io_coypu": Pin(5, False),
+    "coypu_io_render": Pin(5, False),
     "coypu_io_gis": Pin(6, False),
     "coypu_server": Pin(7, False),
     "coypu_cli": Pin(8, False),
@@ -215,6 +223,11 @@ def imports_and_file_access(tree: ast.AST) -> Iterator[tuple[ast.AST, str, str, 
     return walk(tree, False)
 
 
+def host_modules(module: str) -> frozenset[str]:
+    """The modules a host program provides to `module`, a path below a package's src/ folder."""
+    return frozenset().union(*(names for folder, names in HOST_MODULES.items() if module.startswith(folder)))
+
+
 def check_package(
     package: Package, packages: dict[str, Package], root: Path, edges: dict[str, set[str]]
 ) -> list[str]:
@@ -232,6 +245,7 @@ def check_package(
 
     for path in sorted(package.src.rglob("*.py")):
         where = path.relative_to(root).as_posix()
+        hosted = host_modules(path.relative_to(package.src.parent).as_posix())
         try:
             tree = ast.parse(path.read_bytes(), filename=str(path))
         except SyntaxError as exc:
@@ -242,6 +256,8 @@ def check_package(
             if kind == "call":
                 if package.pin.pure:
                     problems.append(f"{line}: a pure package does no file access")
+                continue
+            if name in hosted:
                 continue
             problems += check_import(package, packages, edges, name, lazy, line)
     return problems

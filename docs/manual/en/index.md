@@ -84,6 +84,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     viewpoint, importing and exporting BCF files with the open check issues
 28. [Presentation and output](28-presentation-and-output.md) — the presentation look, the sun, the Output mode,
     stills, 360° panoramas, camera paths and their preview, video as a PNG sequence
+29. [Offline rendering with Blender](29-offline-rendering.md) — installing Blender, the supported versions,
+    photoreal stills, panoramas and camera paths, encoding to MP4, privacy
 30. [Reviewing in VR](30-vr-review.md) — starting in VR mode, the OpenXR runtime, Enter VR and Leave VR, the
     comfort settings, the frame-timing log, working without a headset
 

@@ -100,8 +100,8 @@ class MethodSpec(msgspec.Struct, frozen=True):
     blobs: tuple[BlobSpec, ...] = ()
     errors: tuple[ErrorCode, ...] = ()
     # What a call can do outside the session (T-146, Part C): "file_write" writes a file the user named;
-    # "network" fetches from the network when its `provider` param is set. A read-scope connection is refused
-    # such a call (ADR 0010, decision 3).
+    # "network" fetches from the network when its `provider` param is set; "process_run" runs a program on
+    # the backend's machine (T-236). A read-scope connection is refused such a call (ADR 0010, decision 3).
     effects: tuple[str, ...] = ()
 
 

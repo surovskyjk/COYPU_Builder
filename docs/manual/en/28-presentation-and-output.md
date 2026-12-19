@@ -125,9 +125,10 @@ seconds after the path's start. With another path, a run being played moves on f
 again goes on with the missing frames. If the path has changed since, or the size, frame rate or look differ, the
 render is refused; choose another results folder, or delete the old folder.
 
-Turn the PNG sequence into a video file with a video tool of your choice. COYPU Builder does not encode video
-itself.
+Turn the PNG sequence into an MP4 video with **Encode to MP4** ([chapter 29](29-offline-rendering.md)), which
+uses Blender or FFmpeg, or with a video tool of your choice.
 
 ---
 
-Previous: [Review topics](27-review-topics.md) · [Contents](index.md) · Next: [Reviewing in VR](30-vr-review.md)
+Previous: [Review topics](27-review-topics.md) · [Contents](index.md) · Next: [Offline rendering with
+Blender](29-offline-rendering.md)

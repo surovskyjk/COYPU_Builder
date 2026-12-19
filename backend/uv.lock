@@ -18,6 +18,7 @@ members = [
     "coypu-io-landxml",
     "coypu-io-mesh",
     "coypu-io-model",
+    "coypu-io-render",
     "coypu-io-reports",
     "coypu-kernel",
     "coypu-kinematics",
@@ -187,6 +188,7 @@ dependencies = [
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
     { name = "coypu-io-model" },
+    { name = "coypu-io-render" },
     { name = "coypu-io-reports" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
@@ -243,6 +245,7 @@ requires-dist = [
     { name = "coypu-io-mesh", extras = ["gis"], marker = "extra == 'gis'", editable = "packages/io-mesh" },
     { name = "coypu-io-model", editable = "packages/io-model" },
     { name = "coypu-io-model", extras = ["ifc"], marker = "extra == 'ifc'", editable = "packages/io-model" },
+    { name = "coypu-io-render", editable = "packages/io-render" },
     { name = "coypu-io-reports", editable = "packages/io-reports" },
     { name = "coypu-io-reports", extras = ["xlsx"], marker = "extra == 'xlsx'", editable = "packages/io-reports" },
     { name = "coypu-kernel", editable = "packages/kernel" },
@@ -580,6 +583,23 @@ requires-dist = [
 provides-extras = ["ifc"]
 
 [[package]]
+name = "coypu-io-render"
+version = "0.1.0"
+source = { editable = "packages/io-render" }
+dependencies = [
+    { name = "coypu-io-mesh" },
+    { name = "coypu-kernel" },
+    { name = "msgspec" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "coypu-io-mesh", editable = "packages/io-mesh" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
+    { name = "msgspec", specifier = ">=0.19" },
+]
+
+[[package]]
 name = "coypu-io-reports"
 version = "0.1.0"
 source = { editable = "packages/io-reports" }
@@ -719,6 +739,7 @@ dependencies = [
     { name = "coypu-io-landxml" },
     { name = "coypu-io-mesh" },
     { name = "coypu-io-model" },
+    { name = "coypu-io-render" },
     { name = "coypu-io-reports" },
     { name = "coypu-kernel" },
     { name = "coypu-kinematics" },
@@ -749,6 +770,7 @@ requires-dist = [
     { name = "coypu-io-landxml", editable = "packages/io-landxml" },
     { name = "coypu-io-mesh", editable = "packages/io-mesh" },
     { name = "coypu-io-model", editable = "packages/io-model" },
+    { name = "coypu-io-render", editable = "packages/io-render" },
     { name = "coypu-io-reports", editable = "packages/io-reports" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "coypu-kinematics", editable = "packages/kinematics" },

@@ -175,6 +175,10 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "camera_path.run_without_trainset": "the run {id} names no trainset, so a camera cannot ride it",
     "camera_path.run_without_alignment": "the run {id} names no alignment, so a camera cannot ride it",
+    # T-236 A: a read connection may not make the backend run a program (`process_run`)
+    "session.read_only_runs_program": (
+        "this connection is read-only; '{method}' runs a program on the backend's machine"
+    ),
 }
 
 

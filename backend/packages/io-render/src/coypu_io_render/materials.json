@@ -1,0 +1,107 @@
+{
+  "schema": "coypu/render_families/1",
+  "note": "The Blender bridge's material families (ADR 0025 section 6, T-236): each family's procedural noise, the scale in cycles per metre and the strength as a share of the brightness. The families and their name patterns are the presentation look's, client/addons/coypu_viewport/view_looks/presentation_materials.json; backend/tests/test_material_families.py fails when the two drift apart. The base colour, roughness and metallic come from shared/materials.json. The values are synthetic.",
+  "families": {
+    "ballast": {
+      "patterns": [
+        "ballast"
+      ],
+      "noise_scale": 8.0,
+      "noise_strength": 0.3
+    },
+    "concrete": {
+      "patterns": [
+        "concrete",
+        "building_wall",
+        "ifc_wall",
+        "ifc_slab",
+        "ifc_column",
+        "ifc_other"
+      ],
+      "noise_scale": 2.0,
+      "noise_strength": 0.1
+    },
+    "steel": {
+      "patterns": [
+        "steel",
+        "copper",
+        "barrier",
+        "signal_head",
+        "mesh",
+        "ifc_railing"
+      ],
+      "noise_scale": 1.0,
+      "noise_strength": 0.06
+    },
+    "asphalt": {
+      "patterns": [
+        "asphalt",
+        "pavement",
+        "building_roof"
+      ],
+      "noise_scale": 4.0,
+      "noise_strength": 0.12
+    },
+    "grass": {
+      "patterns": [
+        "grass",
+        "foliage",
+        "shrub",
+        "canopy",
+        "canopy_edge",
+        "canopy_top",
+        "ifc_geographic"
+      ],
+      "noise_scale": 2.0,
+      "noise_strength": 0.25
+    },
+    "gravel": {
+      "patterns": [
+        "gravel"
+      ],
+      "noise_scale": 8.0,
+      "noise_strength": 0.4
+    },
+    "water": {
+      "patterns": [
+        "water",
+        "watercourse"
+      ],
+      "noise_scale": 0.5,
+      "noise_strength": 0.05
+    },
+    "timber": {
+      "patterns": [
+        "wood",
+        "bark",
+        "sleeper",
+        "sleepers",
+        "timber",
+        "bearer"
+      ],
+      "noise_scale": 4.0,
+      "noise_strength": 0.2
+    },
+    "rail_steel": {
+      "patterns": [
+        "rail",
+        "rail_left",
+        "rail_right",
+        "stock",
+        "switch_blade",
+        "closure",
+        "crossing_nose",
+        "wing",
+        "check",
+        "through"
+      ],
+      "noise_scale": 1.0,
+      "noise_strength": 0.04
+    }
+  },
+  "fallback": [
+    "rubber",
+    "insulator",
+    "tree_*"
+  ]
+}

@@ -599,7 +599,7 @@ def _refused_to_read_by_the_rule(spec, params: dict[str, Any] | None) -> bool:
         return False
     if spec.name in APP_ONLY:
         return True
-    if spec.mutates or "file_write" in spec.effects:
+    if spec.mutates or "file_write" in spec.effects or "process_run" in spec.effects:
         return True
     return "network" in spec.effects and isinstance(params, dict) and params.get("provider") is not None
 
@@ -608,7 +608,10 @@ def test_every_method_has_a_read_scope_decision():
     refused = {
         spec.name
         for spec in METHODS
-        if ((spec.mutates or "file_write" in spec.effects) and spec.name not in ALWAYS_ANSWERED)
+        if (
+            (spec.mutates or "file_write" in spec.effects or "process_run" in spec.effects)
+            and spec.name not in ALWAYS_ANSWERED
+        )
         or spec.name in APP_ONLY
     }
     allowed = {spec.name for spec in METHODS} - refused
@@ -642,6 +645,45 @@ async def test_a_read_connection_is_refused_a_network_import_only_when_it_names_
         assert _code(online) == ErrorCode.FORBIDDEN.value
         local = await read.call("import.inspect", {"path": str(KRALUPY_XML)})
         assert not (local.type == "err" and local.error.code == ErrorCode.FORBIDDEN.value)
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_read_connection_may_not_make_the_backend_run_a_program(server_url, monkeypatch, tmp_path):
+    """T-236 A: `render.status` runs the program its `blender_path` or `ffmpeg_path` names, with `--version`,
+    and the render jobs run Blender or FFmpeg (`process_run`). A read connection is refused all three before
+    anything is looked for, and a full connection is answered."""
+    from coypu_server import render_commands
+
+    looked: list[str | None] = []
+
+    def find(explicit):
+        looked.append(explicit)
+        return render_commands.discovery.BlenderInfo(found=False, path=None, version=None, supported=False)
+
+    monkeypatch.setattr(render_commands, "find_blender", find)
+    monkeypatch.setattr(render_commands, "find_ffmpeg", lambda explicit: find(explicit))
+    program = str(tmp_path / "anywhere" / "blender")
+    calls = {
+        "render.status": {"blender_path": program, "ffmpeg_path": program},
+        "render.offline": {"spec": {"outputs": []}, "blender_path": program},
+        "render.encode": {"frames_dir": str(tmp_path), "fps": 30, "path": str(tmp_path / "v.mp4")},
+    }
+    stack: list = []
+    try:
+        await _app(server_url, stack)
+        read = await _connect(server_url, {"join": "app", "scope": "read"}, stack)
+        for method, params in calls.items():
+            refused = await read.call(method, params)
+            assert _code(refused) == ErrorCode.FORBIDDEN.value, method
+        status = await read.call("render.status", {"blender_path": program})
+        assert status.error.key == "session.read_only_runs_program"
+        assert status.error.args == {"method": "render.status"}
+        assert looked == []
+        full = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
+        answered = await full.call("render.status", {"blender_path": program})
+        assert answered.type == "res", answered.error
+        assert looked[0] == program
     finally:
         await _close_all(stack)
 

@@ -41,8 +41,9 @@ ordered after: a request pipelined before `session.hello` gets `E_NO_SESSION`, o
 connection may join that session with `join: "app"`: it then shares the app's project, and every change it
 makes is seen by the app and by the other connections, which get `project.state`. Its `scope` is `"read"` or
 `"full"`. A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
-that writes a file (its `effects` lists `file_write`), and every call to the network: a method whose `effects`
-lists `network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
+that writes a file (its `effects` lists `file_write`), every method that runs a program on the backend's
+machine (its `effects` lists `process_run`), and every call to the network: a method whose `effects` lists
+`network`, with its `provider` param set. Its reads still work. `session.hello` and `session.ping` are
 never refused. The write order, the off-loop gate and the imagery gate are shared by all the connections of
 one session. When the app connection closes, each joined connection gets `session.ended`, then `E_NO_SESSION`
 under the id of each of its requests still in flight, and `E_NO_SESSION` for every later request except
@@ -3337,6 +3338,85 @@ Bake a camera path into a pose table at `fps` (24, 25, 30, 50 or 60): frame k is
 | `fov_deg` | `<f4` | `(n,)` | The vertical field of view [degrees]. |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `render.status`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `process_run`
+
+The Blender and the FFmpeg the backend would use: found or not, the path, the version, and why not (`render.blender_missing` with the places looked in, `render.blender_too_old` for a Blender older than 4.2). Blender is looked for at `blender_path`, then `COYPU_BLENDER`, then on `PATH`, then in the platform's install folders; FFmpeg at `ffmpeg_path`, then `COYPU_FFMPEG`, then on `PATH`. Only a program named blender or ffmpeg is run, with `--version`; a read-scope connection is refused it.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `blender_path` | `str | None` | `None` |
+| `ffmpeg_path` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `blender` | `BlenderInfoDTO` | required |
+| `ffmpeg` | `FfmpegInfoDTO` | required |
+
+**Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_BUSY`
+
+### `render.offline`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`, `process_run`
+
+Render stills, panoramas and camera paths through Blender (ADR 0025 §7). The backend exports the variant's scene as `gltf.export` does, takes the sun from `scene.sun` and each path's poses from `camera_path.bake`, writes a `coypu/render_job/1` file into a job folder under its cache, and runs `blender --background --factory-startup` with the bridge script. Blender's progress comes as `job.progress` (loading, rendering, writing). A run that prints nothing for 120 s is stopped with `render.silent`; a failing script is `render.script_failed`. Every output is checked (`render.output_invalid`) and then moved to its target; an existing target is refused with `render.output_exists` unless `overwrite`. The job folder is deleted after a success unless `keep_job_folder`. Nothing leaves the machine, and the document is not changed. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `spec` | `RenderSpecDTO` | required |
+| `blender_path` | `str | None` | `None` |
+| `overwrite` | `bool` | `False` |
+| `keep_job_folder` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `outputs` | `tuple[RenderedOutputDTO, ...]` | required |
+| `blender_version` | `str` | required |
+| `elapsed_s` | `float` | required |
+| `job_folder` | `str | None` | `None` |
+
+**Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_CANCELLED`, `E_DEADLINE`
+
+### `render.encode`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`, `process_run`
+
+Encode a frame_%06d.png sequence to an MP4 at `fps`: through Blender when it is found, else through a configured FFmpeg (`-framerate <fps> -i frame_%06d.png -c:v libx264 -pix_fmt yuv420p -crf 18`), or through the `encoder` named. With neither it is refused with `render.no_encoder`; an existing `path` without `overwrite` with `render.output_exists`. The video is checked: an `ftyp` box and one sample per frame. It needs no project. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `frames_dir` | `str` | required |
+| `fps` | `int` | required |
+| `path` | `str` | required |
+| `overwrite` | `bool` | `False` |
+| `encoder` | `str | None` | `None` |
+| `blender_path` | `str | None` | `None` |
+| `ffmpeg_path` | `str | None` | `None` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `frames` | `int` | required |
+| `encoder` | `str` | required |
+| `elapsed_s` | `float` | required |
+
+**Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `entity.set_status`
 
