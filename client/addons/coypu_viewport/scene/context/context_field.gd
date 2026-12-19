@@ -24,6 +24,10 @@ extends Node3D
 ##
 ## Layers: one layer per kind in `Session.layers()` ([constant KINDS]), defined here. A hidden kind's tiles are not drawn and are
 ## not requested.
+##
+## The look (T-245): [ViewLook] decides, from the view's look and mode, whether the tiles take the opaque variant of their materials
+## (so the buildings and trees cast shadows) and whether they draw the woodlands' extra tree set. The field applies that choice to every
+## attached tile and to each tile as it attaches, on every view change. A switch sends no request and adds or removes no node.
 
 const KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 const CONTEXT_TITLES := {"buildings": "Buildings", "vegetation": "Vegetation", "water": "Water", "models": "Models"}
@@ -76,6 +80,8 @@ var _sources_dirty := false           # the attached sources changed: the attrib
 var _select_wait: Dictionary = {}
 var _refresh_elapsed_s := 0.0
 const SELECTION_REFRESH_S := 0.25
+var _opaque := false                  # T-245: the tiles take the opaque variant of their materials
+var _extra_trees := false             # T-245: the tiles draw the extra tree set
 
 
 ## Backoff before the retry after the `streak`-th consecutive `E_BUSY`: 0.1 s, doubling, capped at 2 s.
@@ -185,6 +191,8 @@ func _ready() -> void:
 	EventBus.sources_changed.connect(_on_sources_changed)
 	EventBus.source_list_changed.connect(_on_source_list_changed)
 	EventBus.terrain_listed.connect(_on_terrain_listed)
+	EventBus.view_changed.connect(_on_view_look_changed)
+	_on_view_look_changed()
 	_run_listing()
 	_run_fetch_lane()
 	_run_fetch_lane()
@@ -788,6 +796,7 @@ static func instance_specs_of(result: Dictionary, blobs: Dictionary) -> Array:
 			"model": String(set_info.get("model", "")),
 			"transforms": blobs.get("%s.transforms" % set_name, PackedFloat32Array()),
 			"object_index": blobs.get("%s.object_index" % set_name, PackedInt32Array()),
+			"set": blobs.get("%s.set" % set_name, PackedByteArray()),
 		})
 	return specs
 
@@ -832,7 +841,8 @@ static func build_split_job(job: Dictionary) -> void:
 ## The parts of one tile (T-246) as the one answer they make: the objects in part order, and per surface (by name, in the order the
 ## names first appear) the positions and normals end to end, the indices moved by the vertices before them, and the object ranges
 ## moved by the indices before them, so every object keeps its own triangles. A part without a surface gives its objects empty ranges
-## there. Instance sets are joined the same way, their object indices moved by the objects before them.
+## there. Instance sets are joined the same way, their object indices moved by the objects before them, and their `set` bytes
+## (T-245) end to end, a part without them giving set 0 to its instances; a tile none of whose parts has them gets none.
 static func merge_parts(results: Array, blobs: Array) -> Dictionary:
 	var names: Array[String] = []
 	var materials := {}
@@ -862,9 +872,12 @@ static func merge_parts(results: Array, blobs: Array) -> Dictionary:
 		ranges[surface_name] = PackedInt32Array([0])
 	var transforms := {}
 	var owners := {}
+	var sets := {}
+	var has_sets := {}
 	for set_name in set_names:
 		transforms[set_name] = PackedFloat32Array()
 		owners[set_name] = PackedInt32Array()
+		sets[set_name] = PackedByteArray()
 	var thinned := false
 	var skipped := 0
 	for at in results.size():
@@ -919,6 +932,16 @@ static func merge_parts(results: Array, blobs: Array) -> Dictionary:
 			var merged_transforms: PackedFloat32Array = transforms[set_name]
 			merged_transforms.append_array(part_blobs.get("%s.transforms" % set_name, PackedFloat32Array()))
 			transforms[set_name] = merged_transforms
+			var part_sets: PackedByteArray = part_blobs.get("%s.set" % set_name, PackedByteArray())
+			if part_sets.size() == part_owners.size() and not part_sets.is_empty():
+				has_sets[set_name] = true
+			else:
+				part_sets = PackedByteArray()
+				part_sets.resize(part_owners.size())
+				part_sets.fill(0)
+			var merged_sets: PackedByteArray = sets[set_name]
+			merged_sets.append_array(part_sets)
+			sets[set_name] = merged_sets
 	var surfaces: Array = []
 	for surface_name in names:
 		surfaces.append({"name": surface_name, "material": materials[surface_name]})
@@ -931,6 +954,8 @@ static func merge_parts(results: Array, blobs: Array) -> Dictionary:
 		instances.append({"name": set_name, "model": models[set_name]})
 		merged_blobs["%s.transforms" % set_name] = transforms[set_name]
 		merged_blobs["%s.object_index" % set_name] = owners[set_name]
+		if has_sets.has(set_name):
+			merged_blobs["%s.set" % set_name] = sets[set_name]
 	var first: Dictionary = results[0] if not results.is_empty() else {}
 	var result := {
 		"kind": first.get("kind", ""),
@@ -980,6 +1005,7 @@ func _install(job: Dictionary) -> void:
 	fresh.thinned = bool(job.get("thinned", false))
 	fresh.set_built(job["built"])
 	fresh.set_instance_sets(job.get("instances", []))
+	fresh.apply_look(_opaque, _extra_trees)
 	add_child(fresh)
 	if _tiles.has(key):
 		(_tiles[key] as ContextTile).queue_free()
@@ -1001,6 +1027,31 @@ static func _extent_of(value: Variant) -> Array:
 	if bounds.size() != 4:
 		return []
 	return [float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3])]
+
+
+## The look's choice for the context (T-245, see [method ViewLook.apply_context]): the opaque variant of the materials, and the extra
+## tree set drawn. Applied to every attached tile at once, and to each tile that attaches later. A repeat of the same choice does nothing.
+func set_look_state(opaque: bool, extra_trees: bool) -> void:
+	if opaque == _opaque and extra_trees == _extra_trees:
+		return
+	_opaque = opaque
+	_extra_trees = extra_trees
+	for tile: ContextTile in _tiles.values():
+		tile.apply_look(opaque, extra_trees)
+
+
+## Whether the tiles take the opaque variant of their materials (T-245).
+func opaque_materials() -> bool:
+	return _opaque
+
+
+## Whether the tiles draw the woodlands' extra tree set (T-245).
+func extra_trees_drawn() -> bool:
+	return _extra_trees
+
+
+func _on_view_look_changed() -> void:
+	ViewLook.apply_context(self, Session.view())
 
 
 ## The base point moved (T-166 B2): the tiles are placed against it, so the listing is read again.

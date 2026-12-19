@@ -5202,11 +5202,11 @@ msgstr ""
 msgid "Snapped to an attach point"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:103
+#: client/addons/coypu_viewport/scene/context/context_field.gd:109
 msgid "Some buildings could not be shown: %s %s too dense or took too long to build. Import a smaller area or fewer sources."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:32
+#: client/addons/coypu_viewport/scene/context/context_field.gd:36
 msgid "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
 msgstr ""
 
@@ -6194,7 +6194,7 @@ msgstr ""
 msgid "The note on “%s”:"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:437
+#: client/addons/coypu_viewport/scene/context/context_field.gd:445
 msgid "The object is not in a loaded tile, so it cannot be selected yet."
 msgstr ""
 
@@ -7622,11 +7622,11 @@ msgstr ""
 msgid "those tiles show without imagery."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:102
+#: client/addons/coypu_viewport/scene/context/context_field.gd:108
 msgid "tile is"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:102
+#: client/addons/coypu_viewport/scene/context/context_field.gd:108
 msgid "tiles are"
 msgstr ""
 
@@ -7738,7 +7738,7 @@ msgstr ""
 msgid "{width} × {height} px"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:84
+#: client/addons/coypu_viewport/scene/context/context_field.gd:90
 msgid "© OpenStreetMap contributors"
 msgstr ""
 

@@ -11,6 +11,10 @@ spacing) in absolute project metres, and its jitter, size factor and yaw come fr
 feature's GUID and the cell index (`cell_trees`). A tree therefore keeps its place when the band moves, and
 the layout does not depend on the tile it is baked in. Shapely decides which candidates lie in the band, in
 `coypu_io_mesh/vegetation.py`.
+
+A woodland also has an extra set of trees (T-245), which the presentation look draws beside today's set: the
+same grid shifted by half a cell in E and in N (`extra_grid_span`, `extra_cell_trees`), with salts of its own
+for the jitter, the size and the yaw. Each tree carries its set, SET_TODAY or SET_EXTRA.
 """
 
 from __future__ import annotations
@@ -52,6 +56,15 @@ SALT_SIZE = 3
 SALT_CELL_YAW = 4
 SALT_POINT_YAW = 5
 SALT_ROW_YAW = 6
+# The extra set's own streams (T-245).
+SALT_EXTRA_JITTER_E = 7
+SALT_EXTRA_JITTER_N = 8
+SALT_EXTRA_SIZE = 9
+SALT_EXTRA_YAW = 10
+
+SET_TODAY = 0  # the set of every tree before T-245, and of every authored tree
+SET_EXTRA = 1  # a woodland's extra set (T-245): the presentation look draws it, the others do not
+EXTRA_SHIFT = 0.5  # the extra set's grid is the world grid shifted by this share of a cell, in E and in N
 
 _GOLDEN_GAMMA = 0x9E3779B97F4A7C15  # splitmix64's increment and two multipliers
 _MIX_A = 0xBF58476D1CE4E5B9
@@ -177,13 +190,41 @@ def cell_trees(guid: str, i: np.ndarray, j: np.ndarray, spacing: float) -> tuple
 
     The candidates depend on the GUID, the spacing and the cell index only. They do not depend on the band,
     so the trees that a moved track keeps stay where they are."""
-    centre_e = (np.asarray(i, dtype=np.float64) + 0.5) * spacing
-    centre_n = (np.asarray(j, dtype=np.float64) + 0.5) * spacing
-    offset_e = (2.0 * seeded_units(guid, SALT_JITTER_E, i, j) - 1.0) * JITTER * spacing
-    offset_n = (2.0 * seeded_units(guid, SALT_JITTER_N, i, j) - 1.0) * JITTER * spacing
+    salts = (SALT_JITTER_E, SALT_JITTER_N, SALT_SIZE, SALT_CELL_YAW)
+    return _candidates(guid, i, j, spacing, 0.5, salts)
+
+
+def extra_grid_span(
+    min_e: float, min_n: float, max_e: float, max_n: float, spacing: float
+) -> tuple[int, int, int, int]:
+    """The cells of the extra set's grid (T-245) that cover a box, as (i0, j0, columns, rows). The grid is the
+    world grid of `spacing` shifted by EXTRA_SHIFT of a cell in E and in N: its cell (i, j) spans E from
+    (i + EXTRA_SHIFT) x spacing to (i + 1 + EXTRA_SHIFT) x spacing, and the same in N."""
+    shift = EXTRA_SHIFT * spacing
+    return grid_span(min_e - shift, min_n - shift, max_e - shift, max_n - shift, spacing)
+
+
+def extra_cell_trees(guid: str, i: np.ndarray, j: np.ndarray, spacing: float) -> tuple[np.ndarray, ...]:
+    """The candidate trees of the extra set's cells (i, j) (T-245, see `extra_grid_span`), as `cell_trees`
+    gives today's: each cell's centre moved by its seeded jitter, with its seeded size factor and yaw, from
+    the extra set's own salts. Returns (east, north, factor, yaw), float64."""
+    salts = (SALT_EXTRA_JITTER_E, SALT_EXTRA_JITTER_N, SALT_EXTRA_SIZE, SALT_EXTRA_YAW)
+    return _candidates(guid, i, j, spacing, 0.5 + EXTRA_SHIFT, salts)
+
+
+def _candidates(
+    guid: str, i: np.ndarray, j: np.ndarray, spacing: float, centre: float, salts: tuple[int, int, int, int]
+) -> tuple[np.ndarray, ...]:
+    """The candidates of the cells (i, j) of a grid whose cell centre is (i + centre) x spacing, with the
+    jitter, size and yaw of the four salts (east, north, size, yaw)."""
+    salt_e, salt_n, salt_size, salt_yaw = salts
+    centre_e = (np.asarray(i, dtype=np.float64) + centre) * spacing
+    centre_n = (np.asarray(j, dtype=np.float64) + centre) * spacing
+    offset_e = (2.0 * seeded_units(guid, salt_e, i, j) - 1.0) * JITTER * spacing
+    offset_n = (2.0 * seeded_units(guid, salt_n, i, j) - 1.0) * JITTER * spacing
     low, high = SIZE_FACTOR_RANGE
-    factor = low + (high - low) * seeded_units(guid, SALT_SIZE, i, j)
-    yaw = 2.0 * math.pi * seeded_units(guid, SALT_CELL_YAW, i, j)
+    factor = low + (high - low) * seeded_units(guid, salt_size, i, j)
+    yaw = 2.0 * math.pi * seeded_units(guid, salt_yaw, i, j)
     return centre_e + offset_e, centre_n + offset_n, factor, yaw
 
 

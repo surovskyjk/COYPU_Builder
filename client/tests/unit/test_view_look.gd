@@ -143,6 +143,25 @@ func test_switching_engineering_presentation_engineering_restores_every_owned_pr
 	assert_that(shown["sky"]).is_not_null()
 
 
+## T-245, criterion 6 (F188): the presentation look owns the background colour. Entered from engineering and from VR it gives the same
+## colour, whatever was there before, and each look it is left for writes its own back.
+func test_presentation_gives_the_same_background_from_every_look_and_each_look_left_restores_its_own() -> void:
+	var parts := _scene()
+	var env: Environment = parts[0].environment
+	var entered := []
+	for before: StringName in [ViewState.ENGINEERING, ViewState.VR]:
+		ViewLook.apply(before, parts[0], parts[1], parts[2])
+		var own := env.background_color
+		env.background_color = Color(0.7, 0.2, 0.2, 1)
+		ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])
+		entered.append(env.background_color)
+		ViewLook.apply(before, parts[0], parts[1], parts[2])
+		assert_that(env.background_color).override_failure_message(String(before)).is_equal(own)
+	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+	assert_that(entered[0]).is_equal(ViewLook.PRESENTATION_BACKGROUND)
+	assert_that(entered[1]).is_equal(entered[0])
+
+
 func test_both_looks_set_the_same_properties() -> void:
 	var parts := _scene()
 	ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])

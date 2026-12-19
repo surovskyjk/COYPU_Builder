@@ -5166,23 +5166,31 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "`user`), and the `foot_y` and `roof_y` levels. An object with an override also holds "
             "`computed_height_m` and `computed_rule`, the height and rule the building has without it. Blobs "
             "are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and "
-            "`<surface>.object_ranges`, and `<instances>.transforms` and `<instances>.object_index`. "
+            "`<surface>.object_ranges`, and `<instances>.transforms`, `<instances>.object_index` and "
+            "`<instances>.set`. "
             "Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy "
             "of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` "
             "counts a canopy top that could not be made, and each canopy part left out past 1 000 parts "
             "of a woodland) and its trees inside the band, less 6 m either side of the track: single trees "
             "from points (one per point; a MultiPoint is one object) and tree rows from lines, as the "
             "instance sets `tree_broadleaf`, `tree_conifer` and `shrub`. An object is a woodland, a tree "
-            "or a row, and `object_index` names it. A tree's transform carries its height on the y axis "
+            "or a row, and `object_index` names it. Each instance carries its `set` (T-245): 0 for the trees "
+            "every look draws, and 1 for a woodland's extra set, which only the presentation look draws: the "
+            "same grid shifted by half a cell, placed after set 0, which it never changes, and only in what "
+            "the cap leaves (a tile whose set 0 was widened or cut has none); points and rows have no extra "
+            "set. The instances of set 0 come first in each instance set. "
+            "A tree's transform carries its height on the y axis "
             "and its crown radius on the x and z axes. The summary of a woodland adds `height_m`, "
-            "`height_rule`, `inputs`, `area_m2` and `trees`; of a tree, `height_m`, `height_rule`, "
+            "`height_rule`, `inputs`, `area_m2` and `trees` (its trees of set 0); of a tree, `height_m`, "
+            "`height_rule`, "
             "`crown_m` and `trees` (taken from its first point); of a row, `length_m` and `trees`. "
             "A point or a row refused at the cap keeps its object with `trees` 0; a refused point has "
             '`height_m` 0.0 and `height_rule` "", and a row has no height keys. A woodland with no valid '
             "footprint has no object and counts in `skipped`, as do the points and rows refused at the cap. "
             "`thinned` is "
             "true when the tile's candidates were widened or cut by a stride, or when an authored tree was "
-            f"refused at the cap of {MAX_TREES_PER_TILE:,} (MAX_TREES_PER_TILE). "
+            f"refused at the cap of {MAX_TREES_PER_TILE:,} (MAX_TREES_PER_TILE). The cap counts both sets; "
+            "an extra set cut to fit it does not make the tile `thinned`. "
             "Water (`water`) is a `water` "
             "surface of flat areas, at `level_y` (the level without its 5 cm lift; `level_rule` `shore`, "
             "`anchor` or `none`, which is the project base height), with `inputs` (`terrain` `bare` or "
@@ -5323,6 +5331,13 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "The object each instance belongs to: its woodland, its tree or its row.",
             ),
             BlobSpec(
+                "tree_broadleaf.set",
+                "<u1",
+                "(k,)",
+                "The set of each broadleaf instance (T-245): 0 for every look, 1 for a woodland's extra set, "
+                "which the presentation look alone draws. Set 0 comes first.",
+            ),
+            BlobSpec(
                 "tree_conifer.transforms",
                 "<f4",
                 "(k, 12)",
@@ -5335,6 +5350,12 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "The object each conifer instance belongs to, as `tree_broadleaf.object_index`.",
             ),
             BlobSpec(
+                "tree_conifer.set",
+                "<u1",
+                "(k,)",
+                "The set of each conifer instance, as `tree_broadleaf.set`.",
+            ),
+            BlobSpec(
                 "shrub.transforms",
                 "<f4",
                 "(k, 12)",
@@ -5345,6 +5366,12 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "<i4",
                 "(k,)",
                 "The object each shrub instance belongs to, as `tree_broadleaf.object_index`.",
+            ),
+            BlobSpec(
+                "shrub.set",
+                "<u1",
+                "(k,)",
+                "The set of each shrub instance, as `tree_broadleaf.set`.",
             ),
         ),
         errors=(

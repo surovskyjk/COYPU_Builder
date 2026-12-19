@@ -11,6 +11,12 @@ extends Node3D
 ## carries the index of its object in UV2.x (-1 for a vertex no object owns), so [method set_selected_object] can tint one object. A tree
 ## is bounded by a vertical cylinder of its transform, and a ray that meets the cylinder is tested against the drawn shape of its model
 ## ([method TreeModels.proxy_hit]).
+##
+## The look (T-245): every instance carries its set, 0 for today's trees and 1 for a woodland's extra set. Each cell draws its trees of
+## set 0 in a node of their own, the node a reply without the extra set gives (its buffer, bounds and range centre alike), and its trees
+## of set 1 in a second node after all of them. [method apply_look] shows or hides the second nodes and swaps each drawn node's material
+## between today's and its opaque variant ([method ContextMaterials.material_for]). It adds and removes no node. A tree of a set that is
+## not drawn is not picked.
 
 ## The margin the quick reject box of a surface is grown by: a flat wall or roof must not make its box zero-thick.
 const AABB_MARGIN_M := 0.5
@@ -22,6 +28,10 @@ const CLUSTER_CELL_M := 32.0
 ## The side of a tree cell (T-155 Part C): an instance set is drawn as one `MultiMeshInstance3D` per 256 m cell of the tile's grid, so
 ## each node's bounds stay small and its distance culling is per cell. A cell's centre is within about 181 m of every tree it draws.
 const CELL_M := 256.0
+
+## The meta a tree cell's node keeps its tree set under (T-245): 0 for today's trees, 1 for the extra set, which [method apply_look]
+## shows or hides.
+const SET_META := &"coypu_tree_set"
 
 var kind := ""
 var tx := 0
@@ -43,6 +53,8 @@ var _cell_members: Dictionary = {}      # instance set name -> Array (per cell n
 var _cell_of: Dictionary = {}           # instance set name -> PackedInt32Array: each instance index's cell node, in _instance_nodes order
 var _cell_centres: Dictionary = {}      # instance set name -> Array of Vector3: each cell node's centre, tile-local (for the range culling)
 var _tested_instances := 0              # instances the last pick tested against its ray
+var _opaque := false                    # T-245: the drawn nodes take the opaque variant of their material
+var _extra_drawn := false               # T-245: the extra tree set (set 1) is drawn and picked
 
 
 ## Worker entry point (any thread). `job["surfaces"]` holds the raw arrays of each surface; `job["built"]` is set to the surfaces
@@ -112,17 +124,61 @@ static func _checked_instances(spec: Dictionary, object_count: int) -> Dictionar
 			Vector3(flat[at + 6], flat[at + 7], flat[at + 8]),
 		)
 		transforms.append(Transform3D(basis, Vector3(flat[at + 9], flat[at + 10], flat[at + 11])))
+	var sets := _sets_of(spec, owners.size())
+	if sets.size() != owners.size():
+		return {}
 	var cylinders := _cylinders_of(flat, owners.size())
 	return {
 		"name": String(spec["name"]),
 		"model": model,
 		"transforms": transforms,
 		"object_index": owners,
-		"cells": _cells_of(flat, owners, _buffer_of(flat, owners)),
+		"sets": sets,
+		"cells": _cells_by_set(_cells_of(flat, owners, _buffer_of(flat, owners)), sets),
 		"cylinders": cylinders,
 		"aabb": _aabb_of(cylinders),
 		"clusters": _clusters_of(cylinders),
 	}
+
+
+## The set of each instance of `spec` (T-245): its `set` blob, one byte an instance, or all 0 when it has none (a reply from before the
+## extra set). A blob of another length, or a value other than 0 and 1, gives an empty array, which refuses the instance set.
+static func _sets_of(spec: Dictionary, count: int) -> PackedByteArray:
+	var raw: Variant = spec.get("set", PackedByteArray())
+	var sets: PackedByteArray = raw if raw is PackedByteArray else PackedByteArray()
+	if sets.is_empty():
+		sets.resize(count)
+		sets.fill(0)
+		return sets
+	if sets.size() != count:
+		return PackedByteArray()
+	for value: int in sets:
+		if value > 1:
+			return PackedByteArray()
+	return sets
+
+
+## The cells of [method _cells_of] split by tree set (T-245): each cell's instances of set 0, as a cell of their own in the set's order,
+## then each cell's instances of set 1 the same way. Every cell carries its `set`. Without set 1 the cells are those of [method _cells_of].
+static func _cells_by_set(cells: Array[Dictionary], sets: PackedByteArray) -> Array[Dictionary]:
+	var today: Array[Dictionary] = []
+	var extra: Array[Dictionary] = []
+	for cell: Dictionary in cells:
+		var members: Array = cell["members"]
+		var buffer: PackedFloat32Array = cell["buffer"]
+		var parts := [[], []]
+		var buffers := [PackedFloat32Array(), PackedFloat32Array()]
+		for at: int in members.size():
+			var tree_set := int(sets[int(members[at])])
+			(parts[tree_set] as Array).append(members[at])
+			buffers[tree_set] = (buffers[tree_set] as PackedFloat32Array) + buffer.slice(16 * at, 16 * at + 16)
+		for tree_set: int in 2:
+			var part: Array = parts[tree_set]
+			if part.is_empty():
+				continue
+			var split := {"key": cell["key"], "count": part.size(), "buffer": buffers[tree_set], "members": part, "set": tree_set}
+			(today if tree_set == 0 else extra).append(split)
+	return today + extra
 
 
 ## The tree cells of an instance set (T-155 Part C): its instances grouped by the [constant CELL_M] cell of their position on the tile's
@@ -353,10 +409,13 @@ func set_instance_sets(sets: Array) -> void:
 			multimesh.instance_count = int(cell["count"])
 			multimesh.mesh = mesh
 			multimesh.buffer = cell["buffer"]
+			var tree_set := int(cell.get("set", 0))
 			var node := MultiMeshInstance3D.new()
-			node.name = "%s_%d_%d" % [String(entry["name"]).capitalize(), key.x, key.y]
+			node.name = "%s_%d_%d" % [String(entry["name"]).capitalize(), key.x, key.y] + ("_extra" if tree_set != 0 else "")
 			node.multimesh = multimesh
-			node.material_override = ContextMaterials.for_key(String(entry["model"]))
+			node.material_override = ContextMaterials.material_for(String(entry["model"]), _opaque)
+			node.set_meta(SET_META, tree_set)
+			node.visible = tree_set == 0 or _extra_drawn
 			node.set_instance_shader_parameter("selected_object", -1)
 			apply_range(node, ContextMaterials.range_of(String(entry["model"])))
 			add_child(node)
@@ -373,6 +432,41 @@ func set_instance_sets(sets: Array) -> void:
 			for i: int in (entry["cells"][index]["members"] as Array):
 				cell_of[i] = index
 		_cell_of[String(entry["name"])] = cell_of
+
+
+## Applies the look's choice to the tile (T-245): the opaque variant of each drawn node's material or today's, and the extra tree set
+## drawn or not. Only the materials and the extra set's nodes' `visible` change; no node is added or removed.
+func apply_look(opaque: bool, extra_drawn: bool) -> void:
+	_opaque = opaque
+	_extra_drawn = extra_drawn
+	for surface: Dictionary in _surfaces:
+		var drawn := _instances.get(String(surface["name"])) as MeshInstance3D
+		if drawn != null:
+			drawn.material_override = ContextMaterials.material_for(String(surface["material"]), opaque)
+	for entry: Dictionary in _instance_sets:
+		for node: MultiMeshInstance3D in _instance_nodes.get(String(entry["name"]), []):
+			node.material_override = ContextMaterials.material_for(String(entry["model"]), opaque)
+			if int(node.get_meta(SET_META, 0)) != 0:
+				node.visible = extra_drawn
+
+
+## Whether the tile's nodes take the opaque variant of their materials (T-245).
+func opaque() -> bool:
+	return _opaque
+
+
+## Whether the tile draws and picks the extra tree set (T-245).
+func extra_drawn() -> bool:
+	return _extra_drawn
+
+
+## The number of instances of the instance set `set_name` in tree set `tree_set` (0 today's, 1 the extra set); 0 for a set the tile does
+## not hold (T-245).
+func set_count(set_name: String, tree_set: int) -> int:
+	for entry: Dictionary in _instance_sets:
+		if String(entry["name"]) == set_name:
+			return (entry["sets"] as PackedByteArray).count(tree_set)
+	return 0
 
 
 ## The colour variation of instance `index`: a deterministic value in [0, 1), so a woodland's trees keep one shade each.
@@ -562,6 +656,7 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 			var node := nodes[index] as MultiMeshInstance3D
 			culled.append(range_culls(node.visibility_range_end, node.visibility_range_end_margin, centres[index], local_from))
 		var cell_of: PackedInt32Array = _cell_of.get(String(entry["name"]), PackedInt32Array())
+		var sets: PackedByteArray = entry.get("sets", PackedByteArray())
 		# The clusters the ray crosses, nearest first. A cluster's box is a lower bound for its trees, and a hit counts only when nearer
 		# than the best, so a cluster entered at or beyond the best hit so far holds no hit that counts, and the loop stops there.
 		var order: Array[Vector2] = []
@@ -576,6 +671,8 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 				break
 			var members: PackedInt32Array = clusters[int(crossed.y)]["members"]
 			for i: int in members:
+				if not _extra_drawn and i < sets.size() and sets[i] != 0:
+					continue
 				_tested_instances += 1
 				var cell: int = cell_of[i] if i < cell_of.size() else -1
 				if cell >= 0 and cell < culled.size() and culled[cell]:

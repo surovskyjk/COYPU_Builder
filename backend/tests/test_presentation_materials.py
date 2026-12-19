@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from coypu_io_mesh import buildings, junction_mesh, track, vegetation, water
+from coypu_io_mesh import buildings, junction_mesh, models, track, vegetation, water
 
 REPO = Path(__file__).resolve().parents[2]
 TABLE = REPO / "client" / "addons" / "coypu_viewport" / "view_looks" / "presentation_materials.json"
@@ -118,3 +118,22 @@ def test_the_explicit_fallback_names_keep_their_engineering_material():
     for name in ("rubber", "insulator", "tree_broadleaf", "tree_conifer"):
         assert any(fnmatch.fnmatchcase(name, p) for p in table["fallback"]), name
         assert _family_of(name, table) is None, name
+
+
+def test_every_ifc_model_family_maps_to_a_procedural_family_and_the_client_test_lists_them():
+    """T-245, criterion 5: each material key of `coypu_io_mesh.models.FAMILIES` resolves to a family, never to
+    the fallback, and the client's test lists exactly these keys."""
+    table = _table()
+    keys = [key for _name, key in models.FAMILIES]
+    assert {key: _family_of(key, table) for key in keys} == {
+        "ifc_wall": "concrete",
+        "ifc_slab": "concrete",
+        "ifc_column": "concrete",
+        "ifc_railing": "steel",
+        "ifc_geographic": "grass",
+        "ifc_other": "concrete",
+    }
+    client_test = REPO / "client" / "tests" / "unit" / "test_presentation_materials.gd"
+    listed = re.search(r"const MODEL_FAMILY_KEYS := \[([^\]]*)\]", client_test.read_text(encoding="utf-8"))
+    assert listed is not None
+    assert re.findall(r'"([a-z_]+)"', listed.group(1)) == keys

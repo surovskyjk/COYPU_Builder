@@ -512,6 +512,9 @@ func _capture_shot(shot: Dictionary) -> void:
 		entry["orbit_distance_m"] = orbit.distance()
 		# The camera looks at the focus, so it is above it when its view direction points downward.
 		entry["camera_above_focus"] = -orbit.camera().global_transform.basis.z.y < 0.0
+	# T-245: the context-shadow check reads the shot's own picture and moves nothing.
+	if shot.get("context_shadow", false):
+		await _check_context_shadow(String(shot["name"]), image)
 	# The checks move the camera to each target's pose and back, so they run before the frame timing, which then times the shot's own pose.
 	if shot.get("context_checks", false):
 		await _run_context_checks(shot, viewport)
@@ -1236,6 +1239,252 @@ func _mast_mesh() -> CylinderMesh:
 	material.albedo_color = Color(0.85, 0.1, 0.1)
 	cylinder.material = material
 	return cylinder
+
+
+# --- T-245: the context-shadow check ---------------------------------------------------------------------------------------------
+
+## The context-shadow check (T-245, criterion 1): the ground's mean luma on a chosen building's shadow side is at most this share of
+## the luma on its sun side.
+const CONTEXT_SHADOW_RATIO_MAX := 0.6
+## The ground windows' half side, in pixels of the picture (an 11 x 11 window).
+const CONTEXT_SHADOW_WINDOW_PX := 5
+## The least distance of a ground sample from the footprint's box, and from the far end of the shadow (m).
+const CONTEXT_SHADOW_GAP_M := 2.0
+## Where the shadow samples are tried, nearest the middle of the shadow first: shares of the shadow's length beyond the footprint.
+const CONTEXT_SHADOW_DEPTHS: Array[float] = [0.5, 0.35, 0.65, 0.2, 0.8]
+## Where the sun samples are tried: metres beyond the footprint, in each of [constant CONTEXT_SHADOW_SUN_DIRECTIONS] directions around it,
+## the sun side first.
+const CONTEXT_SHADOW_SUN_DEPTHS_M: Array[float] = [3.0, 6.0, 10.0, 15.0, 25.0]
+const CONTEXT_SHADOW_SUN_DIRECTIONS := 8
+## The lateral offsets tried at each depth: shares of the footprint's width across the sun's direction.
+const CONTEXT_SHADOW_LATERAL: Array[float] = [0.0, -0.25, 0.25]
+## A sample's rays start this far above the ground, so the ground itself is not hit.
+const CONTEXT_SHADOW_LIFT_M := 0.2
+## How far above and below a building's foot the ground under a sample is looked for on the terrain (m).
+const CONTEXT_SHADOW_GROUND_SPAN_M := 150.0
+## How many of the nearest buildings a failed check traces point by point in its details.
+const CONTEXT_SHADOW_TRACED := 6
+## The buildings tried, nearest the camera first, and how many are tried between two frames, so the app keeps serving its connection.
+const CONTEXT_SHADOW_MAX_BUILDINGS := 150
+const CONTEXT_SHADOW_BUILDINGS_PER_FRAME := 8
+## The height the downward ray over a sample starts from: a sample under a roof, a crown or on water is not chosen.
+const CONTEXT_SHADOW_PROBE_M := 80.0
+## The sun's least elevation for the check, in degrees: a lower sun casts shadows past the frame.
+const CONTEXT_SHADOW_MIN_ELEVATION_DEG := 3.0
+
+
+## The context-shadow check (T-245, criterion 1). Of the buildings of the attached building tiles in front of the camera, nearest first,
+## it chooses the first with a usable ground sample on each side: one inside its shadow, one in the sun near it. A sample stands on the
+## displayed terrain, found by a vertical ray through its tiles' height grids ([method XrPointingCollision.heightfield_hit]); it is usable
+## when it lies on the picture, the camera sees it with no context object in front, no roof, crown or water covers it, and the ray from it
+## towards the sun meets a building first (the shadow sample: in a block, a neighbour's shadow may overlap this one's) or nothing (the
+## sun sample); the rays go through the context picker, which sees the drawn buildings and trees. The shadow sample is tried at several
+## depths into the building's shadow and lateral offsets, the sun sample at several distances around the footprint, the sun side first. The check then compares the
+## picture's mean luma in a window at each sample. The rays are render-space, in the field's frame; the pixels come from the camera's
+## own projection. A failure lists how many buildings each reason turned away.
+func _check_context_shadow(shot_name: String, image: Image) -> void:
+	var field: ContextField = _main.context_field()
+	var camera: Camera3D = _main.camera_manager().active_camera()
+	var light := _main.world_viewport().get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if field == null or camera == null or light == null:
+		_record_check("context_shadow", shot_name, false, {"error": "no context field, camera or sun light"})
+		return
+	var to_field := field.global_transform.basis.inverse()
+	var sun := (to_field * light.global_transform.basis.z).normalized()
+	var elevation := rad_to_deg(asin(clampf(sun.y, -1.0, 1.0)))
+	var away := Vector3(-sun.x, 0.0, -sun.z)
+	if elevation < CONTEXT_SHADOW_MIN_ELEVATION_DEG or away.length() < 1e-6:
+		_record_check("context_shadow", shot_name, false, {"error": "the sun is too low or overhead", "elevation_deg": elevation})
+		return
+	away = away.normalized()
+	var terrain: Array = []
+	var terrain_field := _terrain_field()
+	if terrain_field != null:
+		for key: Vector3i in terrain_field.attached_keys():
+			var terrain_tile := terrain_field.tile_at(key)
+			if terrain_tile != null and terrain_tile.is_visible_in_tree():
+				terrain.append(terrain_tile)
+	var probe := {"field": field, "camera": camera, "view": Rect2(_view_region(image)), "viewport_size": Vector2(_main.world_viewport().size),
+		"eye": field.to_local(camera.global_position), "sun": sun, "away": away, "elevation_deg": elevation, "terrain": terrain}  # fmt: skip
+	var candidates: Array = []
+	for key: Vector3i in field.attached_keys():
+		var tile := field.tile_at(key)
+		if tile == null or tile.kind != "buildings" or not tile.visible:
+			continue
+		for box: Dictionary in building_boxes(tile.surface_named("walls")):
+			var centre := tile.position + (box["centre"] as Vector3)
+			if camera.is_position_behind(field.to_global(centre)):
+				continue
+			candidates.append({"key": key, "tile": tile, "box": box, "centre": centre, "distance": centre.distance_to(probe["eye"])})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
+	var rejected := {}
+	var traced: Array = []
+	var tries := mini(candidates.size(), CONTEXT_SHADOW_MAX_BUILDINGS)
+	for tried: int in tries:
+		if tried > 0 and tried % CONTEXT_SHADOW_BUILDINGS_PER_FRAME == 0:
+			await get_tree().process_frame
+		var candidate: Dictionary = candidates[tried]
+		var trace: Array = []
+		var sampled := _shadow_samples(candidate, probe, trace)
+		if sampled.has("rejected"):
+			rejected[sampled["rejected"]] = int(rejected.get(sampled["rejected"], 0)) + 1
+			if traced.size() < CONTEXT_SHADOW_TRACED:
+				var box: Dictionary = candidate["box"]
+				traced.append({"building": String((candidate["tile"] as ContextTile).object_summary(int(box["object"])).get("id", "")),
+					"distance_m": candidate["distance"], "height_m": box["height"], "points": trace})  # fmt: skip
+			continue
+		var shadow_luma := window_luma(image, sampled["shadow_px"], CONTEXT_SHADOW_WINDOW_PX)
+		var sun_luma := window_luma(image, sampled["sun_px"], CONTEXT_SHADOW_WINDOW_PX)
+		var ratio := shadow_luma / sun_luma if sun_luma > 0.0 else INF
+		var tile: ContextTile = candidate["tile"]
+		var box: Dictionary = candidate["box"]
+		_record_check("context_shadow", shot_name, ratio <= CONTEXT_SHADOW_RATIO_MAX, {
+			"building": String(tile.object_summary(int(box["object"])).get("id", "")), "distance_m": candidate["distance"],
+			"height_m": box["height"], "elevation_deg": elevation, "shadow_depth_m": sampled["shadow_depth_m"],
+			"sun_depth_m": sampled["sun_depth_m"], "caster": sampled.get("caster", ""),
+			"shadow_px": [sampled["shadow_px"].x, sampled["shadow_px"].y], "sun_px": [sampled["sun_px"].x, sampled["sun_px"].y],
+			"shadow_luma": shadow_luma, "sun_luma": sun_luma, "ratio": ratio, "ratio_max": CONTEXT_SHADOW_RATIO_MAX,
+			"buildings_tried": tried + 1, "rejected": rejected,
+		})  # fmt: skip
+		return
+	_record_check("context_shadow", shot_name, false, {"error": "no building with usable ground samples",
+		"buildings_tried": tries, "rejected": rejected, "elevation_deg": elevation, "away": [away.x, away.z],
+		"view": [-camera.global_basis.z.x, -camera.global_basis.z.z], "traced": traced})  # fmt: skip
+
+
+## The two ground samples of `candidate` (see [method _check_context_shadow]): `{shadow_px, sun_px, shadow_depth_m, sun_depth_m, caster}`,
+## the pixels in the picture, the depths beyond the footprint and the building whose shadow the first lies in, or `{rejected}`, the
+## reason the last sample tried on the failing side was not usable. `trace` gets one line per sample turned away.
+func _shadow_samples(candidate: Dictionary, probe: Dictionary, trace: Array) -> Dictionary:
+	var box: Dictionary = candidate["box"]
+	var shadow_m := float(box["height"]) / tan(deg_to_rad(float(probe["elevation_deg"])))
+	if shadow_m < 3.0 * CONTEXT_SHADOW_GAP_M:
+		return {"rejected": "short shadow"}
+	var away: Vector3 = probe["away"]
+	var across := Vector3(-away.z, 0.0, away.x)
+	var size: Vector3 = box["size"]
+	var width := absf(across.x) * size.x + absf(across.z) * size.z
+	var centre: Vector3 = candidate["centre"]
+	var out := {}
+	for side: String in ["shadow", "sun"]:
+		var tries: Array[Vector3] = []  # (depth, lateral share, direction angle from the shadow's direction)
+		if side == "shadow":
+			for share: float in CONTEXT_SHADOW_DEPTHS:
+				var depth := clampf(share * shadow_m, CONTEXT_SHADOW_GAP_M, shadow_m - CONTEXT_SHADOW_GAP_M)
+				for lateral: float in CONTEXT_SHADOW_LATERAL:
+					tries.append(Vector3(depth, lateral, 0.0))
+		else:
+			for depth: float in CONTEXT_SHADOW_SUN_DEPTHS_M:
+				for k: int in CONTEXT_SHADOW_SUN_DIRECTIONS:
+					var turn := floorf((k + 1) / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+					tries.append(Vector3(depth, 0.0, PI + turn * TAU / CONTEXT_SHADOW_SUN_DIRECTIONS))
+		var reason := ""
+		for attempt: Vector3 in tries:
+			var depth := attempt.x
+			var lateral := attempt.y
+			var direction := away.rotated(Vector3.UP, attempt.z)
+			var reach := 0.5 * (absf(direction.x) * size.x + absf(direction.z) * size.z) + depth
+			var plan := centre + direction * reach + across * (lateral * width)
+			var ground := ground_under(plan, probe["terrain"], probe["field"])
+			if is_nan(ground.y):
+				reason = "no terrain"
+				continue
+			var tested := _ground_sample(ground, side == "shadow", candidate, probe)
+			if tested.has("rejected"):
+				reason = tested["rejected"]
+				trace.append("%s %.0f/%.1f/%.0f %s" % [side, depth, lateral, rad_to_deg(attempt.z), tested.get("trace", reason)])
+				continue
+			out["%s_px" % side] = tested["pixel"]
+			out["%s_depth_m" % side] = depth
+			if tested.has("caster"):
+				out["caster"] = tested["caster"]
+			break
+		if not out.has("%s_px" % side):
+			return {"rejected": "%s side: %s" % [side, reason]}
+	return out
+
+
+## The point of the displayed terrain under (or over) `plan`, in the frame of `field` (the context field): `plan` with the terrain's height,
+## found by a vertical segment through the shown terrain tiles' height grids; its y is NaN where no tile has ground.
+static func ground_under(plan: Vector3, terrain: Array, field: Node3D) -> Vector3:
+	for item: Variant in terrain:
+		var tile := item as TerrainTile
+		if tile == null or not is_instance_valid(tile):
+			continue
+		var at := field.to_local(tile.global_position)
+		var top := plan + Vector3.UP * CONTEXT_SHADOW_GROUND_SPAN_M - at
+		var bottom := plan + Vector3.DOWN * CONTEXT_SHADOW_GROUND_SPAN_M - at
+		var hit := XrPointingCollision.heightfield_hit(tile.heights, tile.edge_m, top, bottom)
+		if not hit.is_empty():
+			return (hit["position"] as Vector3) + at
+	return Vector3(plan.x, NAN, plan.z)
+
+
+## One ground sample of the context-shadow check: `{pixel}` when it is usable, or `{rejected}` with the reason.
+func _ground_sample(ground: Vector3, in_shadow: bool, candidate: Dictionary, probe: Dictionary) -> Dictionary:
+	var field: ContextField = probe["field"]
+	var camera: Camera3D = probe["camera"]
+	var view: Rect2 = probe["view"]
+	var seen := field.to_global(ground)
+	if camera.is_position_behind(seen):
+		return {"rejected": "behind the camera"}
+	var pixel := view.position + camera.unproject_position(seen) * view.size / (probe["viewport_size"] as Vector2)
+	if not view.grow(-float(CONTEXT_SHADOW_WINDOW_PX + 1)).has_point(pixel):
+		return {"rejected": "off the picture"}
+	var eye: Vector3 = probe["eye"]
+	var to_ground := ground - eye
+	var in_front := field.pick_ray(eye, to_ground.normalized())
+	if not in_front.is_empty() and float(in_front["t"]) < to_ground.length() - 0.5:
+		var blocker: Dictionary = in_front.get("info", {})
+		return {"rejected": "hidden", "trace": "hidden px %d,%d by %s %s at %.1f of %.1f m" % [roundi(pixel.x), roundi(pixel.y),
+			blocker.get("kind", ""), String(blocker.get("id", "")).left(8), float(in_front["t"]), to_ground.length()]}  # fmt: skip
+	if not field.pick_ray(ground + Vector3.UP * CONTEXT_SHADOW_PROBE_M, Vector3.DOWN).is_empty():
+		return {"rejected": "covered"}
+	var towards_sun := field.pick_ray(ground + Vector3.UP * CONTEXT_SHADOW_LIFT_M, probe["sun"])
+	if not in_shadow:
+		return {"rejected": "shaded"} if not towards_sun.is_empty() else {"pixel": Vector2i(roundi(pixel.x), roundi(pixel.y))}
+	if towards_sun.is_empty():
+		return {"rejected": "unshaded"}
+	var caster: Dictionary = towards_sun.get("info", {})
+	if String(caster.get("kind", "")) != "buildings":
+		return {"rejected": "shaded by %s" % caster.get("kind", "")}
+	return {"pixel": Vector2i(roundi(pixel.x), roundi(pixel.y)), "caster": String(caster.get("id", ""))}
+
+
+## The boxes of the buildings of a tile's `walls` surface (T-245), tile-local: per building with walls, `{object, centre, size, height}`,
+## where the centre is the middle of its plan box at its lowest wall vertex (its foot) and the height is its walls' span.
+static func building_boxes(walls: Dictionary) -> Array[Dictionary]:
+	var boxes: Array[Dictionary] = []
+	if walls.is_empty():
+		return boxes
+	var positions: PackedVector3Array = walls["positions"]
+	var indices: PackedInt32Array = walls["indices"]
+	var ranges: PackedInt32Array = walls["object_ranges"]
+	for object: int in maxi(ranges.size() - 1, 0):
+		if ranges[object + 1] <= ranges[object]:
+			continue
+		var low := positions[indices[ranges[object]]]
+		var high := low
+		for corner: int in range(ranges[object], ranges[object + 1]):
+			low = low.min(positions[indices[corner]])
+			high = high.max(positions[indices[corner]])
+		var size := high - low
+		boxes.append({"object": object, "centre": Vector3((low.x + high.x) * 0.5, low.y, (low.z + high.z) * 0.5), "size": size,
+			"height": size.y})  # fmt: skip
+	return boxes
+
+
+## The mean Rec. 709 luma (0..1, of the 8-bit gamma-encoded values, as [method luma_stats]) of the square window of half side `half` around
+## `centre`, clipped to the image; 0 for a window wholly outside it.
+static func window_luma(image: Image, centre: Vector2i, half: int) -> float:
+	var sum := 0.0
+	var count := 0
+	for y in range(maxi(centre.y - half, 0), mini(centre.y + half + 1, image.get_height())):
+		for x in range(maxi(centre.x - half, 0), mini(centre.x + half + 1, image.get_width())):
+			var colour := image.get_pixel(x, y)
+			sum += 0.2126 * colour.r8 / 255.0 + 0.7152 * colour.g8 / 255.0 + 0.0722 * colour.b8 / 255.0
+			count += 1
+	return sum / count if count > 0 else 0.0
 
 
 ## Poses the shell for a shot or perf block: `ui` "hidden" hides the chrome; "visible" applies `preset` and

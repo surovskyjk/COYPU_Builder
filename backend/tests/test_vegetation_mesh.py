@@ -340,7 +340,8 @@ def test_with_no_alignment_every_wood_is_canopy_and_no_wood_gets_a_tree():
 
 def test_the_tree_count_is_within_10_percent_of_the_band_area_over_the_spacing_squared():
     mesh = _build([_draped(_square(WOOD, "w"), "w")], _context(alignments=[_straight_alignment()]))
-    trees = sum(len(instance.transforms) for instance in mesh.instances)
+    # Today's set (T-245): the extra set, which only the presentation look draws, is not in the count.
+    trees = sum(int((instance.set_index == veg.SET_TODAY).sum()) for instance in mesh.instances)
     expected = 600.0 * 300.0 / veg.TREE_SPACING_M**2
     assert trees == _wood_object(mesh)["trees"]
     assert trees == pytest.approx(expected, rel=0.10)

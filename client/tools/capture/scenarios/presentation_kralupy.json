@@ -57,7 +57,8 @@
       },
       "look": "presentation",
       "overlays": false,
-      "sun_utc": "2026-06-21T05:00:00Z"
+      "sun_utc": "2026-06-21T05:00:00Z",
+      "context_shadow": true
     },
     {
       "name": "presentation_noon_orbit",

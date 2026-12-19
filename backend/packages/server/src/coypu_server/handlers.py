@@ -4994,6 +4994,7 @@ def _bake_mesh(
         )
         blobs[f"{instance_set.name}.transforms"] = instance_set.transforms
         blobs[f"{instance_set.name}.object_index"] = instance_set.object_index
+        blobs[f"{instance_set.name}.set"] = instance_set.sets()
     result = ContextMeshResult(
         kind=kind.value,
         tx=tx,

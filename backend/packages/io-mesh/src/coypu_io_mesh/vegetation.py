@@ -13,6 +13,15 @@ The authored trees (points and rows) are admitted first, nearest to the track fi
 kept or refused whole. The woodland trees take what is left of the tile's cap: the spacing widens, then the
 trees are thinned by a uniform stride. A tile over the cap reports `thinned`.
 
+A woodland also gets an extra set of trees (T-245), which the presentation look draws and the others do not:
+the shifted grid of `domain/vegetation` (`extra_cell_trees`), at the woodland's own spacing. It is placed
+after today's set, so today's set never changes, and it fills only what the cap leaves: a tile whose trees
+were widened or cut to fit holds none, and one where the extra set does not fit whole cuts it by a uniform
+stride, as today's (that alone does not report `thinned`, which stays the engineering look's). Every instance
+carries its set (`InstanceSet.set_index`), and the extra set's instances come after every one of today's, so
+the arrays of today's set are a prefix of each instance set's arrays. Points and rows have no extra set, and
+a woodland's `trees` counts today's set.
+
 Triangles are clockwise seen from outside, which is Godot's front face, as in `coypu_io_mesh/buildings.py`.
 Shapely is imported when first used. A woodland whose footprint cannot be made is counted in `skipped`
 (F79); one whose canopy top cannot be made keeps its skirt and is counted in `roofless`. The builder
@@ -100,6 +109,7 @@ class _Block:
     height: np.ndarray  # (k,) the height, NaN where a single tree's rule decides it at finish
     yaw: np.ndarray  # (k,)
     model: str
+    set_index: int = veg.SET_TODAY  # T-245: SET_EXTRA for a woodland's extra set
 
 
 def build_vegetation(draped: Sequence[DrapedFeature], context: MeshContext) -> ContextMesh:
@@ -354,11 +364,40 @@ class _Bake:
             scale *= math.sqrt(total / budget) * 1.01
             placed = self._place_all(scale)
             total = sum(len(block) for block in placed)
+        widened = scale != 1.0
         if total > budget:
             self.thinned = True
             placed = _stride(placed, budget)
         for woodland, block in zip(self.woodlands, placed, strict=True):
             self._add_woodland_trees(woodland, block)
+        if not widened and total <= budget:
+            self._place_extra(budget - total)
+
+    def _place_extra(self, remaining: int) -> None:
+        """The woodlands' extra set (T-245), once today's set is placed whole at its own spacing: the shifted
+        grid at the same spacing, cut by a uniform stride to the `remaining` trees the cap leaves."""
+        if remaining <= 0:
+            return
+        placed = [self._place(woodland, 1.0, extra=True) for woodland in self.woodlands]
+        total = sum(len(block) for block in placed)
+        if total == 0:
+            return
+        if total > remaining:
+            placed = _stride(placed, remaining)
+        for woodland, block in zip(self.woodlands, placed, strict=True):
+            if len(block):
+                self.blocks.append(
+                    _Block(
+                        kind="wood",
+                        owner=woodland.index,
+                        positions=block[:, 0:2],
+                        attr=np.full(len(block), math.nan),
+                        height=woodland.height_m * block[:, 2],
+                        yaw=block[:, 3],
+                        model=woodland.model,
+                        set_index=veg.SET_EXTRA,
+                    )
+                )
 
     def _fit_candidates(self) -> float:
         """The spacing multiplier at which the woodlands' grid cells fit MAX_CANDIDATES_PER_TILE."""
@@ -373,18 +412,20 @@ class _Bake:
     def _place_all(self, scale: float) -> list[np.ndarray]:
         return [self._place(woodland, scale) for woodland in self.woodlands]
 
-    def _place(self, woodland: _Woodland, scale: float) -> np.ndarray:
+    def _place(self, woodland: _Woodland, scale: float, extra: bool = False) -> np.ndarray:
         """The trees of a woodland's inside-band part at spacing times `scale`: (k, 4) of E, N, size factor,
-        yaw."""
+        yaw. With `extra`, the trees of its extra set's grid (T-245)."""
         shapely = import_module("shapely")
         spacing = woodland.spacing_m * scale
-        i0, j0, columns, rows = veg.grid_span(*woodland.inside.bounds, spacing)
+        span = veg.extra_grid_span if extra else veg.grid_span
+        candidates = veg.extra_cell_trees if extra else veg.cell_trees
+        i0, j0, columns, rows = span(*woodland.inside.bounds, spacing)
         total = columns * rows
         kept = []
         for start in range(0, total, DEADLINE_STRIDE):
             check_deadline(self.context)
             flat = np.arange(start, min(start + DEADLINE_STRIDE, total), dtype=np.int64)
-            east, north, factor, yaw = veg.cell_trees(
+            east, north, factor, yaw = candidates(
                 woodland.guid, i0 + flat % columns, j0 + flat // columns, spacing
             )
             inside = shapely.contains_xy(woodland.inside, east, north)
@@ -569,10 +610,14 @@ class _Bake:
             owner = np.concatenate(
                 [np.full(len(block.positions), block.owner) for block in self.blocks]
             ).astype(np.int64)
+            sets = np.concatenate(
+                [np.full(len(block.positions), block.set_index) for block in self.blocks]
+            ).astype(np.uint8)
         else:
             positions = np.zeros((0, 2), dtype=np.float64)
             attr = height = yaw = np.zeros(0, dtype=np.float64)
             model = owner = np.zeros(0, dtype=np.int64)
+            sets = np.zeros(0, dtype=np.uint8)
         count = len(positions)
         rule = np.full(count, "", dtype=object)
         singles = np.isnan(height)
@@ -600,6 +645,7 @@ class _Bake:
                         model=name,
                         transforms=np.ascontiguousarray(transforms[chosen], dtype=np.float32),
                         object_index=np.ascontiguousarray(owner[chosen], dtype=np.int32),
+                        set_index=np.ascontiguousarray(sets[chosen], dtype=np.uint8),
                     )
                 )
         surfaces = (

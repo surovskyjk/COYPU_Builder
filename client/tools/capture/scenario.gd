@@ -75,6 +75,8 @@ const _SHOT_KEYS: Array[String] = [
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
 	"mast_present", "pick_context", "wait_settled",
+	# T-245: the context-shadow check.
+	"context_shadow",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -780,6 +782,12 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["wait_settled"] = raw["wait_settled"]
 			else:
 				_errors.append("%s: wait_settled must be true or false, got %s" % [label, JSON.stringify(raw["wait_settled"])])
+		# T-245: the context-shadow check (criterion 1): a building the driver chooses casts a shadow on the ground of the shot's picture.
+		if raw.has("context_shadow"):
+			if raw["context_shadow"] is bool:
+				shot["context_shadow"] = raw["context_shadow"]
+			else:
+				_errors.append("%s: context_shadow must be true or false, got %s" % [label, JSON.stringify(raw["context_shadow"])])
 		if raw.has("settle_frames"):
 			var frames: Variant = _integer(label + ": settle_frames", raw["settle_frames"])
 			if frames != null:

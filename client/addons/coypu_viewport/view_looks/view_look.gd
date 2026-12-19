@@ -13,6 +13,11 @@ extends RefCounted
 ## values it sets that the desktop looks leave to the user's settings (MSAA, TAA, the shading rate, the render scale, glow, fog and the
 ## directional shadow's atlas) are read when the VR look is entered and written back when it is left, so engineering and
 ## presentation stay exactly as they were.
+##
+## The context (T-245): the presentation look draws the context buildings and trees with the opaque variant of their materials while
+## the x-ray fade is off, so they cast shadows (F175), and draws the woodlands' extra tree set; engineering and VR draw today's
+## materials and today's trees ([method apply_context]). The background colour is owned by every look (F188): presentation writes its
+## own, so it gives the same frame from whichever look it is entered, and the look it leaves to writes its own back.
 
 ## The layer the editing overlays draw on: the ghosts, handles and gizmos already set their `layers` to it (see GhostLine.RENDER_LAYER).
 ## A camera without this bit draws none of them. The overlays' own `visible` is never written (T-234).
@@ -24,6 +29,9 @@ const FINISHED_GROUND_LAYER := "corridor.top"
 const GROUND_PARAM := &"coypu_presentation_ground"
 
 const ENGINEERING_BACKGROUND := Color(0.09, 0.1, 0.12, 1)
+## The presentation look's background colour (T-245, F188). The physical sky covers the frame, so the colour is not drawn; it is the
+## clear colour the capture measures the scene against, and it is engineering's so those measures do not move.
+const PRESENTATION_BACKGROUND := Color(0.09, 0.1, 0.12, 1)
 const ENGINEERING_ATLAS := 2048
 const PRESENTATION_ATLAS := 4096
 const PRESENTATION_SHADOW_MODE := DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -322,6 +330,7 @@ static func _limit_vegetation(node: MultiMeshInstance3D) -> void:
 
 static func _apply_presentation(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
 	environment.background_mode = Environment.BG_SKY
+	environment.background_color = PRESENTATION_BACKGROUND
 	environment.sky = _sky()
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = PRESENTATION_AMBIENT_COLOUR
@@ -338,6 +347,24 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 	sun.light_angular_distance = PRESENTATION_SOFT_SHADOW
 	_set_shadow_reach(sun, PRESENTATION_SHADOW_MAX_M, PRESENTATION_SHADOW_SPLITS)
 	viewport.positional_shadow_atlas_size = PRESENTATION_ATLAS
+
+
+## Whether the context draws with the opaque variant of its materials (T-245, F175): in the presentation look, while the x-ray fade
+## is off. X-ray fades the context and Diagnostics draws it see-through, both through ALPHA, so either mode keeps today's materials.
+static func context_opaque(look: StringName, mode: StringName) -> bool:
+	return look == ViewState.PRESENTATION and mode != ViewState.XRAY and mode != ViewState.DIAGNOSTICS
+
+
+## Whether the context draws the woodlands' extra tree set (T-245, ADR 0025 §3): the presentation look does; engineering and VR draw
+## today's set alone.
+static func draws_extra_trees(look: StringName) -> bool:
+	return look == ViewState.PRESENTATION
+
+
+## Applies the view's look and mode to the context field `field` (T-245): its opaque materials and its extra tree set. The field calls
+## it on every view change; it sends no request and adds or removes no node.
+static func apply_context(field: ContextField, view: ViewState) -> void:
+	field.set_look_state(context_opaque(view.look(), view.mode()), draws_extra_trees(view.look()))
 
 
 ## Sets the directional shadow's reach and its three split fractions (T-234, round 5).

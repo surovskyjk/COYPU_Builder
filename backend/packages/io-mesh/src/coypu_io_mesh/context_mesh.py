@@ -76,6 +76,15 @@ class InstanceSet:
     model: str  # a key the client maps to a mesh, e.g. "tree_broadleaf"
     transforms: np.ndarray  # float32 (k, 12): a 3x4 basis-and-origin per instance, tile-local Godot axes
     object_index: np.ndarray  # int32 (k,): the object each instance belongs to
+    # uint8 (k,): each instance's set (T-245), 0 for today's trees and 1 for a woodland's extra set; None is
+    # all 0. The instances of set 0 come first, in today's order.
+    set_index: np.ndarray | None = None
+
+    def sets(self) -> np.ndarray:
+        """Each instance's set as uint8 (k,), the wire's `<name>.set` blob: all 0 when `set_index` is None."""
+        if self.set_index is None:
+            return np.zeros(len(self.transforms), dtype=np.uint8)
+        return np.ascontiguousarray(self.set_index, dtype=np.uint8)
 
 
 @dataclass(frozen=True, eq=False)

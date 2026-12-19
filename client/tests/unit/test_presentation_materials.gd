@@ -50,3 +50,17 @@ func test_a_fallback_name_keeps_its_engineering_material() -> void:
 func test_the_water_family_is_mapped_for_both_water_keys() -> void:
 	assert_that(PresentationMaterials.family_of("water")).is_equal(&"water")
 	assert_that(PresentationMaterials.family_of("watercourse")).is_equal(&"water")
+
+
+## T-245, criterion 5: the material keys of the IFC context models (`coypu_io_mesh.models.FAMILIES`, one per class family) each resolve to
+## a procedural family in presentation, as the other context keys do. The backend's test_presentation_materials checks this list against
+## FAMILIES.
+const MODEL_FAMILY_KEYS := ["ifc_wall", "ifc_slab", "ifc_column", "ifc_railing", "ifc_geographic", "ifc_other"]
+
+
+func test_every_ifc_model_family_resolves_to_a_procedural_family() -> void:
+	assert_array(ContextMaterials.MODEL_COLOURS.keys()).contains_exactly_in_any_order(MODEL_FAMILY_KEYS)
+	for key: String in MODEL_FAMILY_KEYS:
+		var family := PresentationMaterials.family_of(key)
+		assert_bool(FAMILIES.has(String(family))).override_failure_message("%s maps to '%s'" % [key, family]).is_true()
+		assert_object(PresentationMaterials.for_name(key)).override_failure_message(key).is_not_null()

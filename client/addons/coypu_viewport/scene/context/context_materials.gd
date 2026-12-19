@@ -11,6 +11,13 @@ extends RefCounted
 ## The products of an imported IFC model (T-226) take the material of their class family ([constant MODEL_COLOURS]).
 ## The water keys are answered by [WaterMaterial], and a tree model by the tree shader below, which reads the colour variation
 ## each instance carries in its custom data.
+##
+## The opaque variant (T-245, F175). A material that writes ALPHA is drawn in the transparent pass, which casts no shadow, so each
+## surface and tree material has a twin that writes none ([method opaque_for_key]): the same colour, variation and selection tint,
+## without the x-ray fade and the Diagnostics opacity. The context field uses it while the presentation look draws with the fade
+## off ([method ViewLook.context_opaque]), and today's material otherwise. Its code is the same in both flavours: it has nothing to
+## hash and nothing to cover, so under MSAA the pair is (the coverage flavour, the opaque variant) and without it (the hash flavour,
+## the opaque variant). The water keeps its one material.
 
 const BUILDING_WALL := "building_wall"
 const BUILDING_ROOF := "building_roof"
@@ -129,6 +136,9 @@ void fragment() {
 static var _cache: Dictionary = {}
 static var _shader: Shader = null
 static var _tree_shader: Shader = null
+static var _opaque_cache: Dictionary = {}
+static var _opaque_shader: Shader = null
+static var _opaque_tree_shader: Shader = null
 
 
 ## The material of `key`, made on first use, or null for a key with no material.
@@ -143,10 +153,41 @@ static func for_key(key: String) -> Material:
 	return material
 
 
-static func _make(key: String) -> Material:
+## The opaque variant of `key`'s material (T-245): made on first use and kept, or null for a key with no material. A water key has no
+## opaque variant, and answers its one material.
+static func opaque_for_key(key: String) -> Material:
+	if _opaque_cache.has(key):
+		return _opaque_cache[key]
+	if key == WaterMaterial.WATER or key == WaterMaterial.WATERCOURSE:
+		return WaterMaterial.for_key(key)
+	var material := _make(key, true)
+	if material != null:
+		_opaque_cache[key] = material
+	return material
+
+
+## The material of `key`: the opaque variant when `opaque`, else today's (T-245).
+static func material_for(key: String, opaque: bool) -> Material:
+	return opaque_for_key(key) if opaque else for_key(key)
+
+
+## The code of the opaque variant of a context shader (T-245): `code` without its depth mode and without the lines that compute and
+## write ALPHA (from the world position to ALPHA_HASH_SCALE), so the material is drawn in the opaque pass and casts a shadow.
+static func opaque_code(code: String) -> String:
+	var out := code.replace("render_mode depth_draw_always;\n", "")
+	var start := out.find("\tvec3 world = (INV_VIEW_MATRIX")
+	var tail := "\tALPHA_HASH_SCALE = 1.0;\n"
+	var end := out.find(tail)
+	if start < 0 or end < start:
+		push_error("ContextMaterials: no alpha lines in a context shader")
+		return out
+	return out.substr(0, start) + out.substr(end + tail.length())
+
+
+static func _make(key: String, opaque := false) -> Material:
 	if TREE_KEYS.has(key):
 		var tree := ShaderMaterial.new()
-		tree.shader = _shared_tree_shader()
+		tree.shader = _shared_opaque_tree_shader() if opaque else _shared_tree_shader()
 		tree.set_shader_parameter("albedo_colour", TREE_COLOURS[key])
 		tree.set_shader_parameter("roughness", ROUGHNESS)
 		tree.set_shader_parameter("select_colour", SELECT_COLOUR)
@@ -155,7 +196,7 @@ static func _make(key: String) -> Material:
 	if colour == null:
 		return null
 	var material := ShaderMaterial.new()
-	material.shader = _shared_shader()
+	material.shader = _shared_opaque_shader() if opaque else _shared_shader()
 	material.set_shader_parameter("albedo_colour", colour)
 	material.set_shader_parameter("roughness", ROUGHNESS)
 	material.set_shader_parameter("select_colour", SELECT_COLOUR)
@@ -195,6 +236,20 @@ static func _shared_tree_shader() -> Shader:
 		_tree_shader = Shader.new()
 		_tree_shader.code = TerrainMaterial.flavour(TREE_CODE, TerrainMaterial.coverage_on())
 	return _tree_shader
+
+
+static func _shared_opaque_shader() -> Shader:
+	if _opaque_shader == null:
+		_opaque_shader = Shader.new()
+		_opaque_shader.code = opaque_code(SHADER_CODE)
+	return _opaque_shader
+
+
+static func _shared_opaque_tree_shader() -> Shader:
+	if _opaque_tree_shader == null:
+		_opaque_tree_shader = Shader.new()
+		_opaque_tree_shader.code = opaque_code(TREE_CODE)
+	return _opaque_tree_shader
 
 
 ## Switches the context shaders, the trees' and the water's to the flavour for MSAA on or off, as the terrain and the sleepers switch

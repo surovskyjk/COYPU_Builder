@@ -190,6 +190,32 @@ func test_merged_parts_keep_every_products_triangles_and_a_part_without_a_surfac
 			assert_float(Vector2(p.x, p.z).distance_to(Vector2(_centre(ids[object]).x, _centre(ids[object]).z))).is_less(_EDGE_M)
 
 
+## Architect, P4-6 merge: the instance sets' `set` bytes (T-245) are joined end to end with their owners, a part without them gives
+## set 0 to its instances, and a tile none of whose parts has them gets none.
+func test_merged_parts_join_the_instance_sets_set_bytes_and_a_part_without_them_gives_set_zero() -> void:
+	var one := PackedFloat32Array()
+	one.resize(12)
+	one.fill(0.0)
+	var two := one.duplicate()
+	two.append_array(one)
+	var results := [
+		{"objects": [{"id": "a"}, {"id": "b"}], "surfaces": [], "instances": [{"name": "tree", "model": "m"}]},
+		{"objects": [{"id": "c"}], "surfaces": [], "instances": [{"name": "tree", "model": "m"}]},
+	]
+	var with_sets := [
+		{"tree.transforms": two, "tree.object_index": PackedInt32Array([0, 1]), "tree.set": PackedByteArray([0, 1])},
+		{"tree.transforms": one, "tree.object_index": PackedInt32Array([0])},
+	]
+	var blobs: Dictionary = ContextField.merge_parts(results, with_sets)["blobs"]
+	assert_array(Array(blobs["tree.object_index"])).is_equal([0, 1, 2])
+	assert_array(Array(blobs["tree.set"])).is_equal([0, 1, 0])
+	var without_sets := [
+		{"tree.transforms": two, "tree.object_index": PackedInt32Array([0, 1])},
+		{"tree.transforms": one, "tree.object_index": PackedInt32Array([0])},
+	]
+	assert_bool((ContextField.merge_parts(results, without_sets)["blobs"] as Dictionary).has("tree.set")).is_false()
+
+
 func test_a_tile_answered_in_two_parts_is_drawn_whole_as_one_tile() -> void:
 	_parts = _split(1500, 2)
 	var key := _field_over_tile()

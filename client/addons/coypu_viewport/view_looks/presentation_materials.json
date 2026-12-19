@@ -26,7 +26,11 @@
       "variation": 0.1,
       "patterns": [
         "concrete",
-        "building_wall"
+        "building_wall",
+        "ifc_wall",
+        "ifc_slab",
+        "ifc_column",
+        "ifc_other"
       ]
     },
     "steel": {
@@ -44,7 +48,8 @@
         "copper",
         "barrier",
         "signal_head",
-        "mesh"
+        "mesh",
+        "ifc_railing"
       ]
     },
     "asphalt": {
@@ -79,7 +84,8 @@
         "shrub",
         "canopy",
         "canopy_edge",
-        "canopy_top"
+        "canopy_top",
+        "ifc_geographic"
       ]
     },
     "gravel": {

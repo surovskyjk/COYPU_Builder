@@ -1661,3 +1661,65 @@ func test_the_output_scenario_parses_its_videos_and_a_bad_video_is_refused() -> 
 			% base), "duration_s")
 	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "follow_run", "speed": 1}]}}' % [base, good]), "unknown key")
 	assert_array(Array(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "along_track"}]}}' % [base, good]).errors())).is_empty()
+
+
+## T-245: the context-shadow check is a shot key of the morning orbit of `presentation_kralupy`, a bool and nothing else.
+func test_the_presentation_scenario_checks_the_context_shadow_of_its_morning_orbit() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/presentation_kralupy.json"))
+	assert_array(Array(scenario.errors())).is_empty()
+	var checked: Array[String] = []
+	for shot: Dictionary in scenario.shots:
+		if bool(shot.get("context_shadow", false)):
+			checked.append(String(shot["name"]))
+	assert_array(checked).is_equal(["presentation_morning_orbit"])
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "context_shadow": "yes"}'), "context_shadow")
+
+
+## T-245: a building's box is its walls' plan box at its foot and their height; a building with no walls has none.
+func test_the_building_boxes_are_the_walls_plan_boxes_at_their_foot() -> void:
+	var positions := PackedVector3Array([
+		Vector3(0.0, 2.0, 0.0), Vector3(4.0, 2.0, 0.0), Vector3(4.0, 8.0, -6.0), Vector3(0.0, 8.0, -6.0),
+		Vector3(10.0, 1.0, 10.0), Vector3(12.0, 1.0, 10.0), Vector3(12.0, 4.0, 10.0),
+	])
+	var walls := {"positions": positions, "indices": PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6]), "object_ranges": PackedInt32Array([0, 6, 6, 9])}
+	var boxes := CaptureDriver.building_boxes(walls)
+	assert_int(boxes.size()).is_equal(2)
+	assert_int(int(boxes[0]["object"])).is_equal(0)
+	assert_vector(boxes[0]["centre"]).is_equal(Vector3(2.0, 2.0, -3.0))
+	assert_vector(boxes[0]["size"]).is_equal(Vector3(4.0, 6.0, 6.0))
+	assert_float(float(boxes[0]["height"])).is_equal(6.0)
+	assert_int(int(boxes[1]["object"])).is_equal(2)
+	assert_array(CaptureDriver.building_boxes({})).is_empty()
+
+
+## T-245: the window's luma is the mean of its pixels' Rec. 709 luma, clipped to the image.
+func test_the_window_luma_is_the_mean_luma_of_the_window_clipped_to_the_image() -> void:
+	var image := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	image.fill(Color8(255, 255, 255))
+	image.fill_rect(Rect2i(0, 0, 4, 8), Color8(0, 0, 0))
+	assert_float(CaptureDriver.window_luma(image, Vector2i(6, 4), 1)).is_equal_approx(1.0, 1e-6)
+	assert_float(CaptureDriver.window_luma(image, Vector2i(1, 4), 1)).is_equal_approx(0.0, 1e-6)
+	assert_float(CaptureDriver.window_luma(image, Vector2i(4, 4), 1)).is_equal_approx(2.0 / 3.0, 1e-6)
+	assert_float(CaptureDriver.window_luma(image, Vector2i(7, 7), 1)).is_equal_approx(1.0, 1e-6)
+	assert_float(CaptureDriver.window_luma(image, Vector2i(40, 40), 1)).is_equal(0.0)
+
+
+## T-245: the context-shadow check stands its samples on the displayed terrain: the height of the tile's grid under the point, in the
+## field's frame (the tile's corner is its origin, its rows run north); NaN off every tile.
+func test_the_ground_under_a_sample_is_the_terrain_tiles_height() -> void:
+	var frame: Node3D = auto_free(Node3D.new())
+	add_child(frame)
+	frame.position = Vector3(10.0, 0.0, 0.0)
+	var tile: TerrainTile = auto_free(TerrainTile.new())
+	frame.add_child(tile)
+	tile.position = Vector3(-100.0, 0.0, 50.0)
+	tile.edge_m = 256.0
+	var heights := PackedFloat32Array()
+	heights.resize(HeightfieldMesh.SAMPLES)
+	heights.fill(7.5)
+	tile.heights = heights
+	var ground := CaptureDriver.ground_under(Vector3(-20.0, 30.0, -40.0), [tile], frame)
+	assert_vector(ground).is_equal_approx(Vector3(-20.0, 7.5, -40.0), Vector3(1e-4, 1e-4, 1e-4))
+	assert_float(CaptureDriver.ground_under(Vector3(-20.0, 0.0, -40.0), [tile], frame).y).is_equal_approx(7.5, 1e-4)
+	assert_bool(is_nan(CaptureDriver.ground_under(Vector3(500.0, 0.0, -40.0), [tile], frame).y)).is_true()
+	assert_bool(is_nan(CaptureDriver.ground_under(Vector3(-20.0, 0.0, 80.0), [tile], frame).y)).is_true()
