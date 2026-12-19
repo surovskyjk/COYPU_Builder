@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal
 
 import msgspec
 
+from coypu_model.context_models import MAX_DRAWN_TRIANGLES  # T-246: a product too large to draw
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
@@ -1138,9 +1139,10 @@ class ContextTileResult(msgspec.Struct, frozen=True):
 
 
 class ContextMeshParams(msgspec.Struct, frozen=True):
-    kind: str  # "buildings" | "vegetation" | "water"
+    kind: str  # "buildings" | "vegetation" | "water" | "models"
     tx: int
     ty: int
+    part: int = 0  # T-246: the part of a split models tile, 0 to `parts` - 1
 
 
 class MeshSurfaceInfo(msgspec.Struct, frozen=True):
@@ -1167,6 +1169,8 @@ class ContextMeshResult(msgspec.Struct, frozen=True):
     skipped: int = 0  # the features the builder did not turn into geometry
     roofless: int = 0  # the objects whose roof could not be made; their walls are kept
     thinned: bool = False  # the tile's trees were cut to the cap of MAX_TREES_PER_TILE (vegetation, T-152)
+    part: int = 0  # T-246: which part of the tile this answer is
+    parts: int = 1  # T-246: how many parts the tile is answered in; more than 1 only for a dense models tile
 
 
 # --- imagery.tiles / imagery.tile ------------------------------------------------------------------------
@@ -5183,7 +5187,15 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "a `watercourse` surface of ribbons, cut where they leave the terrain (flat at the base height "
             "with no terrain), with `width_m` (`width_rule` `attribute` or "
             "`default`) and `length_m`; each object is in the ranges of both surfaces, empty where it is not "
-            "drawn. A kind with no "
+            "drawn. Models (`models`): each product's triangles, flat shaded, on one surface per class "
+            "family (`walls`, `slabs`, `columns`, `railings`, `geographic` and `others`); an object summary "
+            "holds `id`, `source_id`, `global_id`, `ifc_class`, `name` and `container`. A models tile whose "
+            "frame would pass 15 MiB is answered in `parts` (T-246): ask for `part` 0, then for each part "
+            "up to `parts` - 1, and draw them as one tile. Each part holds whole products in the order of "
+            "their GlobalIds and stays under the limit. A product of more than "
+            f"{MAX_DRAWN_TRIANGLES:,} triangles (MAX_DRAWN_TRIANGLES) is left out of every part and counted "
+            "in part 0's `skipped`. Every other kind is one part: `part` 0 and "
+            "`parts` 1, and any other `part` is refused with `E_BAD_PARAMS`. A kind with no "
             "builder is refused with `E_BAD_PARAMS`, and so is a frame over 15 MiB, and a bake that runs "
             "past 20 s (the refusal is cached, so a repeat is refused without baking). The bake runs off the "
             "event loop and is cached until the terrain, the context sources or the alignments change."

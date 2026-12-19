@@ -34,11 +34,18 @@ const HEIGHT_MODE_CHOICES := [null, "file", "drape", "flat"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
-const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water"]
-## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value).
+const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water", "models"]
+## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value). An IFC model
+## (`models`, T-246) is not one: its file says what it holds, and its products are objects, not features.
 const VECTOR_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 ## "Import as" on step 1: the empty kind is Detect, which sends no `kind` to `import.inspect`.
-const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water"]
+const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water", "models"]
+## The backend key of the inspection's warning for an IFC model without a map conversion (io-ifc, T-226): such a model is
+## placed at an insertion point the user gives (T-246).
+const NO_MAP_CONVERSION_KEY := "ifc.no_map_conversion"
+## The largest coordinate of an insertion point, and the largest turn, as `coypu_model/sources.py` checks them.
+const INSERTION_MAX_M := 1.0e8
+const ROTATION_MAX_DEG := 360.0
 ## The counts of a multi-table file (a GeoPackage) are `layer:<name>`; a file with one table shows no layer checklist.
 const LAYER_COUNT_PREFIX := "layer:"
 
@@ -49,6 +56,7 @@ const INSPECT_TIMEOUT_SEC := 300.0
 const IMPORT_TIMEOUT_SEC := 1800.0
 const CORRIDOR_DEFAULT_M := 250.0
 const UNIT_SUFFIX := "m"
+const DEGREE_SUFFIX := "°"
 const RESOLUTION_DEFAULT_M := 1.0
 const NODATA_DEFAULT := -9999.0
 ## The backend keys of the warning for a source with no declared CRS (io-gis `import.no_crs`, and `import.no_crs_files` when
@@ -104,13 +112,13 @@ static func clip_titles() -> Array[String]:
 
 
 static func kind_titles() -> Array[String]:
-	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water")]
+	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models")]
 
 
 static func import_as_titles() -> Array[String]:
 	return [
 		TranslationServer.translate("Detect from the files"), TranslationServer.translate("Terrain (heights)"), TranslationServer.translate("Imagery (orthophoto)"),
-		TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"),
+		TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"),
 	]
 
 
@@ -130,6 +138,7 @@ static func format_labels() -> Dictionary:
 		"geojson": TranslationServer.translate("GeoJSON"),
 		"shapefile": TranslationServer.translate("Shapefile"),
 		"osm-xml": TranslationServer.translate("OSM XML"),
+		"ifc": TranslationServer.translate("IFC model"),
 	}
 
 
@@ -259,6 +268,13 @@ var _flat_row: Control
 var _flat_height: NumberField
 var _label_attribute: LineEdit
 var _height_attribute: LineEdit
+var _model_box: VBoxContainer
+var _model_crs_note: Label
+var _insertion_row: Control
+var _insertion: Array[NumberField] = []
+var _insertion_note: Label
+var _rotation_row: Control
+var _rotation: NumberField
 var _unit: NumberField
 var _clip: OptionButton
 var _corridor_box: VBoxContainer
@@ -426,7 +442,28 @@ static func normalised_settings(raw: Dictionary) -> Dictionary:
 		"nodata": _number_or_null(raw.get("nodata")),
 		"near_band_m": float(raw.get("near_band_m", NEAR_BAND_DEFAULT_M)),
 		"tree_spacing_m": float(raw.get("tree_spacing_m", TREE_SPACING_DEFAULT_M)),
-	}
+	}.merged(_insertion_settings(raw))
+
+
+## The insertion of an IFC model (T-246), kept only when `raw` holds it: a re-import sends back the point and the turn its source
+## was imported with. The point is three floats or null.
+static func _insertion_settings(raw: Dictionary) -> Dictionary:
+	var kept := {}
+	if raw.has("insertion_point"):
+		var point: Variant = raw["insertion_point"]
+		kept["insertion_point"] = [float(point[0]), float(point[1]), float(point[2])] if point is Array and (point as Array).size() == 3 else null
+	if raw.has("insertion_rotation_deg"):
+		kept["insertion_rotation_deg"] = float(raw["insertion_rotation_deg"])
+	return kept
+
+
+## Whether an inspection report of an IFC model says the file has a map conversion: the report then carries no
+## [constant NO_MAP_CONVERSION_KEY] warning (T-246). Only a `models` report is asked.
+static func has_map_conversion(report: Dictionary) -> bool:
+	for ref: Variant in report.get("warning_refs", []):
+		if ref is Dictionary and String((ref as Dictionary).get("key", "")) == NO_MAP_CONVERSION_KEY:
+			return false
+	return true
 
 
 static func _coordinate_text(value: float) -> String:
@@ -900,6 +937,8 @@ func reason_for_step(step_number: int) -> String:
 				return tr("Keep at least one point class")
 			if not _layer_checks.is_empty() and _checked_layer_names().is_empty():
 				return tr("Keep at least one layer")
+			if _needs_insertion() and not _insertion_given():
+				return tr("Enter the insertion point: the file has no map conversion, so the model is placed there")
 			var blocked := _number_reason()
 			if not blocked.is_empty():
 				return blocked
@@ -938,6 +977,8 @@ func _number_reason() -> String:
 		reason = number_reason(_near_band, "the near band", tr("The near band must be from 0 to 1000 m"))
 	if reason.is_empty() and _row_tree_spacing.visible:
 		reason = number_reason(_tree_spacing, "the tree spacing", tr("The tree spacing must be from 3 to 30 m"))
+	if reason.is_empty() and _needs_insertion():
+		reason = number_reason(_rotation, "the rotation", tr("The rotation must be from -360 to 360°"))
 	return reason
 
 
@@ -1942,6 +1983,8 @@ func _on_horizontal_changed(code: String) -> void:
 		return
 	_settings["horizontal_crs"] = _text_or_null(code)
 	_refresh_bbox_prefill()
+	if _model_box.visible:
+		_refresh_insertion_note()
 	_refresh_buttons()
 
 
@@ -2050,6 +2093,149 @@ func _populate_dxf() -> void:
 	_label_attribute.text = "" if label == null else String(label)
 	var height: Variant = _settings.get("height_attribute")
 	_height_attribute.text = "" if height == null else String(height)
+
+
+## The placement of an IFC model (T-246): the CRS of its map conversion when it has one, else the insertion point (east, north
+## and height, in the coordinate system of the Horizontal CRS row, which the project's fills) and the rotation in degrees. Shown for a
+## `models` import only.
+func _build_model_rows() -> Control:
+	_model_box = VBoxContainer.new()
+	_model_box.name = "ModelOptions"
+	_model_box.add_theme_constant_override(&"separation", 8)
+	_model_crs_note = _wrapped_label("", &"MutedLabel")
+	_model_crs_note.name = "ModelCrsNote"
+	_model_box.add_child(_model_crs_note)
+	var point := HBoxContainer.new()
+	point.name = "InsertionPoint"
+	point.add_theme_constant_override(&"separation", 12)
+	_insertion.clear()
+	var captions := insertion_captions()
+	for index in 3:
+		var field := _number_field("Insertion%d" % index, -INSERTION_MAX_M, false, 1.0)
+		field.maximum = INSERTION_MAX_M
+		field.value_edited.connect(_on_insertion_changed)
+		field.text_changed.connect(_on_insertion_typed)
+		_insertion.append(field)
+		point.add_child(_field_column("InsertionField%d" % index, captions[index], _with_unit(field, UNIT_SUFFIX), []))
+	_insertion_note = _note("")
+	_insertion_row = _row(tr("Insertion point"), point, [_insertion_note])
+	_model_box.add_child(_insertion_row)
+	_rotation = _number_field("InsertionRotation", -ROTATION_MAX_DEG, false, 1.0)
+	_rotation.maximum = ROTATION_MAX_DEG
+	_rotation.value_edited.connect(_on_rotation_changed)
+	_rotation_row = _row(tr("Rotation"), _with_unit(_rotation, DEGREE_SUFFIX),
+			[_note(tr("The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."))])
+	_model_box.add_child(_rotation_row)
+	_model_box.visible = false
+	return _model_box
+
+
+static func insertion_captions() -> Array[String]:
+	return [TranslationServer.translate("East"), TranslationServer.translate("North"), TranslationServer.translate("Height")]
+
+
+## The model rows of the settings page, from `_settings` and the report: hidden unless the import is a `models` one. A model with
+## a map conversion states the CRS the inspection found, sends no insertion point and hides the fields; one without shows them,
+## empty until the user (or a re-import's stored point) fills them, and takes the project's CRS when the file gives none.
+func _populate_model() -> void:
+	var model := _kind == "models"
+	_model_box.visible = model
+	if not model:
+		_settings.erase("insertion_point")
+		_settings.erase("insertion_rotation_deg")
+		_rotation_row.visible = false
+		return
+	var placed := has_map_conversion(_report)
+	_model_crs_note.visible = placed
+	_insertion_row.visible = not placed
+	_rotation_row.visible = not placed
+	if placed:
+		var declared: Variant = _report.get("declared_crs")
+		if declared != null:
+			_model_crs_note.text = tr("Placed by the file's map conversion, in %s.") % String(declared)
+		else:
+			_model_crs_note.text = tr("Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above.")
+		_settings.erase("insertion_point")
+		_settings.erase("insertion_rotation_deg")
+		return
+	if _text_of(_settings, "horizontal_crs").is_empty() and not Session.crs().is_empty():
+		_settings["horizontal_crs"] = Session.crs()
+		_horizontal.set_code(Session.crs())
+	var point: Variant = _settings.get("insertion_point")
+	for index in 3:
+		if point is Array:
+			_insertion[index].set_value(float(point[index]))
+		else:
+			_clear_number(_insertion[index])
+	if not _settings.has("insertion_point"):
+		_settings["insertion_point"] = null
+	_rotation.set_value(float(_settings.get("insertion_rotation_deg", 0.0)))
+	_settings["insertion_rotation_deg"] = _rotation.value()
+	_refresh_insertion_note()
+
+
+## Empties a number field: its text is gone and it holds no value until one is typed.
+static func _clear_number(field: NumberField) -> void:
+	field.text = ""
+	field.text_changed.emit("")
+
+
+func _refresh_insertion_note() -> void:
+	var crs := _text_of(_settings, "horizontal_crs")
+	_insertion_note.text = tr("Where the model's origin goes, as east, north and height in %s. The file has no map conversion to place it.") % (crs if not crs.is_empty() else tr("the project's coordinate system"))
+
+
+## Whether the import needs an insertion point: a `models` import of a file without a map conversion.
+func _needs_insertion() -> bool:
+	return _kind == "models" and not _report.is_empty() and not has_map_conversion(_report)
+
+
+## Whether the three coordinates of the insertion point hold a value.
+func _insertion_given() -> bool:
+	for field: NumberField in _insertion:
+		if not field.is_valid():
+			return false
+	return true
+
+
+func _on_insertion_changed(_value: float) -> void:
+	if _populating:
+		return
+	_settings["insertion_point"] = [_insertion[0].value(), _insertion[1].value(), _insertion[2].value()] if _insertion_given() else null
+	_refresh_buttons()
+
+
+## Text that is no number (or none) takes the point back to null, so the settings never keep a coordinate the field no longer shows.
+func _on_insertion_typed(_text: String) -> void:
+	_on_insertion_changed(0.0)
+
+
+func _on_rotation_changed(value: float) -> void:
+	if _populating:
+		return
+	_settings["insertion_rotation_deg"] = value
+
+
+## The model rows of the settings page (T-246): the box, the three insertion fields (east, north, height), the rotation and the
+## note that states the map conversion's CRS.
+func model_box() -> Control:
+	return _model_box
+
+
+func insertion_fields() -> Array[NumberField]:
+	return _insertion
+
+
+func insertion_row() -> Control:
+	return _insertion_row
+
+
+func rotation_field() -> NumberField:
+	return _rotation
+
+
+func model_crs_note() -> Label:
+	return _model_crs_note
 
 
 ## The near band the vegetation import sends (`near_band_m`), as typed. Only a vegetation import shows the field.
@@ -2265,6 +2451,7 @@ func _populate_settings() -> void:
 	_order_note.text = auto_order_text(_format_id)
 	_unit.set_value(float(_settings["linear_unit_m"]))
 	_populate_dxf()
+	_populate_model()
 	_populate_clip()
 	_populate_download()
 	_attribution_row.visible = _provider_id.is_empty()
@@ -2805,6 +2992,7 @@ func _build_settings_page() -> Control:
 	_linear_row = _row(tr("Linear unit"), _with_unit(_unit, UNIT_SUFFIX), [_note(tr("Metres per source unit: 1 for metres, 0.3048 for feet."))])
 	form.add_child(_linear_row)
 	form.add_child(_build_dxf_rows())
+	form.add_child(_build_model_rows())
 	form.add_child(_build_layers_row())
 
 	form.add_child(_build_clip_row())

@@ -29,6 +29,10 @@ MAX_TEXT_CHARS: Final = 256  # a class, a name or a container name
 MAX_CONTAINERS: Final = 16
 MAX_PRODUCT_TRIANGLES: Final = 2_000_000  # a product over this is skipped and counted (contract 3)
 MAX_SOURCE_TRIANGLES: Final = 20_000_000  # a source over this is refused (contract 3)
+# A product over this is imported but not drawn (T-246, contract 3): its flat-shaded mesh, 84 bytes a
+# triangle, would not fit one frame of `context.mesh` (15 MiB). `coypu_server/context.py` splits a dense tile
+# into parts of whole products, and a test checks that a product of this many triangles fits a part alone.
+MAX_DRAWN_TRIANGLES: Final = 180_000
 
 
 def _text(value: object, field: str) -> None:

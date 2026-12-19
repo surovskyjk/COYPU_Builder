@@ -722,6 +722,26 @@ func test_an_import_dialog_block_is_read_and_its_files_expand() -> void:
 	assert_str(String(scenario.shots[0]["import_dialog"]["files"][0])).is_equal("/opt/samples/a.tif")
 
 
+## T-246: an import dialog block may give an IFC model's insertion point and rotation; a point that is not three numbers is refused.
+func test_an_import_dialog_block_reads_the_insertion_point_and_rotation_of_a_model() -> void:
+	var scenario := _shot(
+		'{"name": "a", "camera": "orbit", "ui": "visible", "dialog": "import", "import_dialog": {"step": "settings", "files": ["m.ifc"], "settings": {"insertion_point": [-746412.5, -1025105.25, 182], "insertion_rotation_deg": 15}}}'
+	)
+	assert_array(scenario.errors()).is_empty()
+	var settings: Dictionary = scenario.shots[0]["import_dialog"]["settings"]
+	assert_array(settings["insertion_point"]).is_equal([-746412.5, -1025105.25, 182.0])
+	assert_float(float(settings["insertion_rotation_deg"])).is_equal(15.0)
+	var visible := '"ui": "visible", "dialog": "import", '
+	_assert_error_mentions(
+		_shot('{"name": "a", "camera": "orbit", %s"import_dialog": {"step": "settings", "files": ["m.ifc"], "settings": {"insertion_point": [1, 2]}}}' % visible),
+		"insertion_point must be [E, N, H]"
+	)
+	_assert_error_mentions(
+		_shot('{"name": "a", "camera": "orbit", %s"import_dialog": {"step": "settings", "files": ["m.ifc"], "settings": {"insertion_rotation_deg": "north"}}}' % visible),
+		"insertion_rotation_deg must be a number"
+	)
+
+
 func test_an_import_dialog_block_needs_the_import_dialog_and_a_consistent_step() -> void:
 	var visible := '"ui": "visible", "dialog": "import", '
 	_assert_error_mentions(

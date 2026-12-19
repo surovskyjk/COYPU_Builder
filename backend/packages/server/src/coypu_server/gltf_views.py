@@ -161,16 +161,19 @@ async def _wire_layers(
         listing, _blobs = await handlers.handle_context_tiles(session, {})
         for tile in listing["tiles"]:
             entity = f"{tile['kind']} {tile['tx']}/{tile['ty']}"
-            try:
-                reply, blobs = await handlers.handle_context_mesh(
-                    session, {"kind": tile["kind"], "tx": tile["tx"], "ty": tile["ty"]}
-                )
-            except ProtocolError as exc:
-                layers["context"].append(
-                    scene_export.WireReply(entity, refused=_refusal_reason("context", exc))
-                )
-                continue
-            layers["context"].append(scene_export.WireReply(entity, reply, blobs))
+            part, parts = 0, 1
+            while part < parts:  # a dense models tile is answered in parts (T-246), each its own reply
+                place = {"kind": tile["kind"], "tx": tile["tx"], "ty": tile["ty"], "part": part}
+                try:
+                    reply, blobs = await handlers.handle_context_mesh(session, place)
+                except ProtocolError as exc:
+                    layers["context"].append(
+                        scene_export.WireReply(entity, refused=_refusal_reason("context", exc))
+                    )
+                    break
+                layers["context"].append(scene_export.WireReply(entity, reply, blobs))
+                parts = int(reply.get("parts", 1))
+                part += 1
     if "structures" in plan.layers:
         listing, _blobs = handlers.handle_structure_list(session, {})
         for structure in listing["structures"]:

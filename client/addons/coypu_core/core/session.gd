@@ -570,9 +570,13 @@ func fetch_context_tiles() -> IpcEnvelope:
 
 ## Coroutine. `context.mesh` for one listed tile (T-155): on `res`, `result` holds the surfaces, the objects and the origin, and
 ## `blobs` the arrays. A tile the backend refuses (`E_BAD_PARAMS`) is the caller's to mark, and is not reported. The other
-## errors are as for [method fetch_context_tiles].
-func fetch_context_mesh(kind: String, tx: int, ty: int) -> IpcEnvelope:
-	var envelope := await _context_request("context.mesh", {"kind": kind, "tx": tx, "ty": ty})
+## errors are as for [method fetch_context_tiles]. `part` asks for a later part of a tile the backend answers in `parts` (T-246);
+## part 0 sends no `part`.
+func fetch_context_mesh(kind: String, tx: int, ty: int, part: int = 0) -> IpcEnvelope:
+	var params := {"kind": kind, "tx": tx, "ty": ty}
+	if part > 0:
+		params["part"] = part
+	var envelope := await _context_request("context.mesh", params)
 	_report_context_failure(envelope)
 	return envelope
 

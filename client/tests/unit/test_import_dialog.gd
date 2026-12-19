@@ -1996,18 +1996,19 @@ func _vector_backend(report: IpcEnvelope) -> FakeBackend:
 	return backend
 
 
-func test_the_three_context_kinds_are_offered_as_kinds_and_as_import_choices() -> void:
-	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water"])
-	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water"])
-	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water"])
+func test_the_context_kinds_and_models_are_offered_as_kinds_and_as_import_choices() -> void:
+	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water", "models"])
+	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water", "Models"])
+	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water", "models"])
 	var backend := _backend()
 	var dialog := _dialog(backend)
 	dialog.prepare([])
 	var choice := dialog.import_as_choice()
-	assert_int(choice.item_count).is_equal(6)
+	assert_int(choice.item_count).is_equal(7)
 	assert_str(choice.get_item_text(3)).is_equal("Buildings")
 	assert_str(choice.get_item_text(4)).is_equal("Vegetation")
 	assert_str(choice.get_item_text(5)).is_equal("Water")
+	assert_str(choice.get_item_text(6)).is_equal("Models")
 
 
 func test_a_geopackage_with_two_tables_shows_a_layer_checklist_with_every_layer_ticked() -> void:
@@ -2854,3 +2855,146 @@ func test_job_ids_are_unique_and_in_the_wire_alphabet() -> void:
 		assert_object(pattern.search(job_id)).is_not_null()
 		seen[job_id] = true
 	assert_int(seen.size()).is_equal(50)
+
+
+# --- T-246: an IFC model's placement ------------------------------------------------------------------------------------------
+
+const _FILE_IFC := "/tmp/coypu_test/model.ifc"
+const _INSERTION_REASON := "Enter the insertion point: the file has no map conversion, so the model is placed there"
+
+
+static func _formats_with_ifc() -> IpcEnvelope:
+	return _res({
+		"readers": [
+			{"format_id": "las", "kinds": ["terrain"], "suffixes": [".las", ".laz", ".zip"]},
+			{"format_id": "ifc", "kinds": ["models"], "suffixes": [".ifc"]},
+		],
+		"providers": [],
+	})
+
+
+## An IFC model's report as the backend gives it: with a map conversion to `declared` (null for one without an EPSG code), or,
+## when `placed` is false, without one and with the warning keyed `ifc.no_map_conversion`.
+static func _ifc_report(placed: bool, declared: Variant = "EPSG:5514") -> IpcEnvelope:
+	var refs: Array = [] if placed else [{"key": "ifc.no_map_conversion", "message": "the file has no map conversion"}]
+	return _res({
+		"format_id": "ifc",
+		"kind": "models",
+		"declared_crs": declared if placed else null,
+		"extent": [-746900.0, -1025200.0, -746500.0, -1025000.0] if placed else [-10.0, -5.0, 10.0, 5.0],
+		"counts": {"products": 5, "IfcWall": 3, "IfcSlab": 2},
+		"suggested_settings": {
+			"horizontal_crs": declared if placed else null, "vertical_crs": null, "coordinate_order": "auto", "linear_unit_m": 1.0,
+			"clip": null, "point_classes": null, "display_resolution_m": null, "nodata": null, "layers": null,
+			"insertion_point": null, "insertion_rotation_deg": 0.0,
+		},
+		"licence_hint": null,
+		"warnings": refs.map(func(ref: Dictionary) -> String: return ref["message"]),
+		"warning_refs": refs,
+	})
+
+
+func _ifc_backend(report: IpcEnvelope) -> FakeBackend:
+	var backend := _backend()
+	backend.reply("import.formats", [_formats_with_ifc()])
+	backend.reply("import.inspect", [report])
+	backend.reply("import.run", [_run_ok()])
+	return backend
+
+
+func test_a_georeferenced_model_states_its_crs_and_imports_with_no_insertion_fields() -> void:
+	var backend := _ifc_backend(_ifc_report(true))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_IFC]))
+	assert_bool(dialog.model_box().visible).is_true()
+	assert_bool(dialog.insertion_row().visible).is_false()
+	assert_bool(dialog.rotation_field().is_visible_in_tree()).is_false()
+	assert_bool(dialog.model_crs_note().visible).is_true()
+	assert_str(dialog.model_crs_note().text).is_equal("Placed by the file's map conversion, in EPSG:5514.")
+	assert_bool(dialog.primary_button().disabled).is_false()
+	await dialog.go_next()
+	var sent := backend.params_of("import.run")[0] as Dictionary
+	assert_str(String(sent["kind"])).is_equal("models")
+	var settings: Dictionary = sent["settings"]
+	assert_bool(settings.has("insertion_point")).append_failure_message("a placed model sends no insertion point").is_false()
+	assert_bool(settings.has("insertion_rotation_deg")).is_false()
+	assert_str(String(settings["horizontal_crs"])).is_equal("EPSG:5514")
+
+
+func test_a_model_whose_map_conversion_has_no_epsg_code_asks_for_the_crs_above() -> void:
+	var backend := _ifc_backend(_ifc_report(true, null))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_IFC]))
+	assert_bool(dialog.insertion_row().visible).is_false()
+	assert_str(dialog.model_crs_note().text).is_equal(
+		"Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above.")
+	_assert_disabled_with_reason(dialog, "Choose a coordinate system for this data")
+
+
+func test_a_local_model_keeps_import_disabled_until_its_insertion_point_is_given_and_imports_at_it() -> void:
+	var backend := _ifc_backend(_ifc_report(false))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_IFC]))
+	assert_bool(dialog.model_box().visible).is_true()
+	assert_bool(dialog.insertion_row().visible).is_true()
+	assert_bool(dialog.model_crs_note().visible).is_false()
+	# The point is in the project's coordinate system: the dialog takes it as the import's CRS.
+	assert_str(dialog.horizontal_picker().code()).is_equal("EPSG:5514")
+	var fields := dialog.insertion_fields()
+	assert_int(fields.size()).is_equal(3)
+	for field: NumberField in fields:
+		assert_str(field.text).is_empty()
+	assert_float(dialog.rotation_field().value()).is_equal(0.0)
+	_assert_disabled_with_reason(dialog, _INSERTION_REASON)
+	_type(fields[0], "-746412.125")
+	_assert_disabled_with_reason(dialog, _INSERTION_REASON)
+	_type(fields[1], "-1025100.5")
+	_assert_disabled_with_reason(dialog, _INSERTION_REASON)
+	_type(fields[2], "x")
+	_assert_disabled_with_reason(dialog, _INSERTION_REASON)
+	_type(fields[2], "182.75")
+	assert_bool(dialog.primary_button().disabled).is_false()
+	_type(dialog.rotation_field(), "400")
+	_assert_disabled_with_reason(dialog, "The rotation must be from -360 to 360°")
+	_type(dialog.rotation_field(), "12.5")
+	assert_bool(dialog.primary_button().disabled).is_false()
+	await dialog.go_next()
+	assert_int(backend.count("import.run")).is_equal(1)
+	var settings: Dictionary = (backend.params_of("import.run")[0] as Dictionary)["settings"]
+	var point: Array = settings["insertion_point"]
+	assert_int(point.size()).is_equal(3)
+	assert_float(float(point[0])).is_equal_approx(-746412.125, 1e-6)
+	assert_float(float(point[1])).is_equal_approx(-1025100.5, 1e-6)
+	assert_float(float(point[2])).is_equal_approx(182.75, 1e-6)
+	assert_float(float(settings["insertion_rotation_deg"])).is_equal_approx(12.5, 1e-9)
+	assert_str(String(settings["horizontal_crs"])).is_equal("EPSG:5514")
+
+
+func test_clearing_a_coordinate_of_the_insertion_point_disables_import_again() -> void:
+	var backend := _ifc_backend(_ifc_report(false))
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_IFC]))
+	var fields := dialog.insertion_fields()
+	_type(fields[0], "1.0")
+	_type(fields[1], "2.0")
+	_type(fields[2], "3.0")
+	assert_bool(dialog.primary_button().disabled).is_false()
+	_type(fields[1], "")
+	_assert_disabled_with_reason(dialog, _INSERTION_REASON)
+	assert_bool(dialog.settings_snapshot()["insertion_point"] == null).is_true()
+
+
+func test_another_kind_hides_the_model_rows_and_sends_no_insertion() -> void:
+	var report := _las_report("EPSG:5514")
+	(report.result["suggested_settings"] as Dictionary).merge({"insertion_point": null, "insertion_rotation_deg": 0.0}, true)
+	var backend := _backend()
+	backend.reply("import.inspect", [report])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog)
+	assert_bool(dialog.model_box().visible).is_false()
+	assert_bool(dialog.primary_button().disabled).is_false()
+	await dialog.go_next()
+	var settings: Dictionary = (backend.params_of("import.run")[0] as Dictionary)["settings"]
+	assert_bool(settings.has("insertion_point")).is_false()
+	assert_bool(settings.has("insertion_rotation_deg")).is_false()

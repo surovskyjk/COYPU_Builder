@@ -490,6 +490,7 @@ def test_the_codec_module_uses_no_pickle_marshal_or_eval():
         "msgspec",
         "numpy",
         "coypu_document",
+        "coypu_io_mesh",  # T-246: the class families of a model product (a pure workspace package)
         "coypu_kernel",
         "coypu_model",
     }

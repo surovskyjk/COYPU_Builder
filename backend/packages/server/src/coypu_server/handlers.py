@@ -435,6 +435,7 @@ from coypu_server.context import (
     listed_digest,
     mesh_bytes_estimate,
     mesh_context,
+    mesh_parts,
 )
 from coypu_server.context_import import reader_available, refuse_draped_models, taken_ids
 from coypu_server.design_cache import evaluation_of
@@ -4956,8 +4957,12 @@ def _bake_mesh(
     ty: int,
     alignments: list[Alignment],
     settings: dict[str, ImportSettings],
+    part: int = 0,
+    parts: int = 1,
+    left_out: int = 0,
 ) -> BakedMesh | MeshRefusal:
-    """The mesh of one kind on one tile, as `context.mesh` answers it. Runs in a worker thread: the drape, the
+    """The mesh of one kind on one tile, as `context.mesh` answers it: one part of `parts` (T-246), with
+    `left_out` products counted as skipped. Runs in a worker thread: the drape, the
     surface sampling and the extrusion are all in the builder, which stops past MESH_BAKE_DEADLINE_S (the
     deadline starts here, and its MeshBakeTimeout propagates). A whole frame over the limit is a refusal,
     not an error, so that it is cached like a deadline refusal."""
@@ -4996,9 +5001,11 @@ def _bake_mesh(
         surfaces=tuple(surfaces),
         instances=tuple(instances),
         objects=tuple(dict(summary) for summary in mesh.objects),
-        skipped=mesh.skipped,
+        skipped=mesh.skipped + left_out,
         roofless=mesh.roofless,
         thinned=mesh.thinned,
+        part=part,
+        parts=parts,
     )
     body = msgspec.to_builtins(result)
     size = frame_size(body, blobs, method="context.mesh")
@@ -5074,7 +5081,8 @@ async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -
     alignments = [entry.alignment for entry in project.alignments.values()]
     token = alignment_token(project.alignment_stamp())
     mesh_name = f"mesh.{kind.value}@{token}" if kind.value in ALIGNMENT_KINDS else f"mesh.{kind.value}"
-    key = (mesh_name, req.tx, req.ty)
+    # T-246: a dense models tile is answered in parts, each cached under its own key; part 0 keeps the key
+    key = (mesh_name if req.part == 0 else f"{mesh_name}#{req.part}", req.tx, req.ty)
     name = f"context mesh {kind.value} {req.tx}/{req.ty}"
     built = cache.get_tile(key)  # the cache first: a warm answer looks up no feature and sizes nothing
     if isinstance(built, MeshRefusal):
@@ -5082,7 +5090,15 @@ async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -
     if built is None:
         index = await _context_index(session, project, cache)
         entry = index.tiles.get((kind.value, req.tx, req.ty))
-        items = list(entry.items(kind)) if entry is not None else []
+        split = mesh_parts(kind, list(entry.items(kind)) if entry is not None else [])
+        if not 0 <= req.part < len(split.parts):
+            raise refusal(
+                ErrorCode.BAD_PARAMS,
+                keyed(SERVER_MESSAGES, "context.mesh_part", name=name, parts=len(split.parts), part=req.part),
+            )
+        items = list(split.parts[req.part])
+        if len(split.parts) > 1:
+            name = f"{name} part {req.part}"
         estimate = mesh_bytes_estimate([item.feature for item in items])
         if estimate > MAX_FRAME_BYTES:
             raise ProtocolError(
@@ -5093,7 +5109,19 @@ async def handle_context_mesh(session: Session, params: dict[str, Any] | None) -
         terrain = await _ensure_terrain(session, project)
         settings = {source_id: entry.dataset.settings for source_id, entry in project.sources.items()}
         bake = partial(
-            _bake_mesh, kind, builder, items, terrain.stack, base, req.tx, req.ty, alignments, settings
+            _bake_mesh,
+            kind,
+            builder,
+            items,
+            terrain.stack,
+            base,
+            req.tx,
+            req.ty,
+            alignments,
+            settings,
+            part=req.part,
+            parts=len(split.parts),
+            left_out=split.left_out if req.part == 0 else 0,
         )
         built = await _mesh_baked(session, cache, key, name, bake)
     return built.body, built.blobs

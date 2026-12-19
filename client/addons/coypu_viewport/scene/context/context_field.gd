@@ -12,6 +12,8 @@ extends Node3D
 ##   [constant MAX_REQUESTS] are in flight. `E_BUSY` and `E_TIMEOUT` wait out an exponential backoff.
 ## - A finished reply goes to a `WorkerThreadPool` task ([method ContextTile.build_job]); the `ArrayMesh`es and the nodes are made
 ##   on the main thread when the field attaches the tile.
+## - A dense models tile is answered in parts (T-246): the first answer gives `parts`, the lane asks for the others one by one, and the
+##   worker task merges them ([method merge_parts]) into the one tile they make, so a pick sees one tile as it would unsplit.
 ##
 ## The listing gives each tile its origin, edge and digest (`ContextTileInfo`, the backend's fingerprint of the tile's mesh). A tile is
 ## refetched only when its digest differs from the one it was drawn with, so a re-list that changes one source fetches only the tiles
@@ -38,6 +40,8 @@ const MAX_CONTEXT_TILES := 96
 const MAX_REQUESTS := 2
 const BUSY_BACKOFF_START_SEC := 0.1
 const BUSY_BACKOFF_MAX_SEC := 2.0
+## The most parts a tile is asked for (T-246): a 512 m tile of 20 000 products takes two; a reply that claims more is cut here.
+const MAX_PARTS := 64
 const IDLE_POLL_SEC := 0.05
 
 ## The tiles the field may attach at once, per kind (a test lowers it).
@@ -640,7 +644,10 @@ func _fetch(key: Vector3i) -> void:
 	if _closing or not is_inside_tree():
 		return
 	var code := String(envelope.error.get("code", ""))
-	if envelope.type == "res":
+	if envelope.type == "res" and part_count(envelope.result) > 1:
+		_busy_streak = 0
+		await _fetch_parts(key, envelope, revision)
+	elif envelope.type == "res":
 		_pending.erase(key)
 		_busy_streak = 0
 		if revision == _revision:
@@ -658,6 +665,48 @@ func _fetch(key: Vector3i) -> void:
 			_refuse(key)
 		else:
 			_refused[key] = true
+
+
+## The number of parts a `context.mesh` answer says its tile has (T-246): 1 when it says none, at most [constant MAX_PARTS].
+static func part_count(result: Dictionary) -> int:
+	return clampi(int(result.get("parts", 1)), 1, MAX_PARTS)
+
+
+## The rest of a tile answered in parts (T-246), after its `first` answer: parts 1 to `parts` - 1, asked for one by one in this lane.
+## `E_BUSY` and `E_TIMEOUT` wait out the backoff and ask for the same part again; any other failure ends the tile as a failed first
+## answer would. A new listing meanwhile drops the parts. All parts in hand go to one worker job.
+func _fetch_parts(key: Vector3i, first: IpcEnvelope, revision: int) -> void:
+	var parts := part_count(first.result)
+	var answers: Array[IpcEnvelope] = [first]
+	while answers.size() < parts:
+		if _closing or not is_inside_tree():
+			return
+		if revision != _revision:
+			_pending.erase(key)
+			return
+		var envelope := await Session.fetch_context_mesh(kind_of(key), key.y, key.z, answers.size())
+		if _closing or not is_inside_tree():
+			return
+		var code := String(envelope.error.get("code", ""))
+		if envelope.type == "res":
+			_busy_streak = 0
+			answers.append(envelope)
+		elif code == "E_BUSY" or code == "E_TIMEOUT":
+			var delay := busy_backoff_sec(_busy_streak)
+			_busy_streak += 1
+			await get_tree().create_timer(delay).timeout
+		else:
+			_pending.erase(key)
+			if code == "E_NOT_FOUND":
+				relist()
+			elif code == "E_BAD_PARAMS":
+				_refuse(key)
+			else:
+				_refused[key] = true
+			return
+	_pending.erase(key)
+	if revision == _revision:
+		_start_split_job(key, answers, revision)
 
 
 ## The refusal of a tile: marked, not requested again until the next listing. The building tiles refused in a listing are counted on
@@ -692,28 +741,8 @@ func _report_status() -> void:
 
 
 func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
-	var specs: Array = []
-	for surface: Variant in envelope.result.get("surfaces", []):
-		var info: Dictionary = surface
-		var surface_name := String(info.get("name", ""))
-		specs.append({
-			"name": surface_name,
-			"material": String(info.get("material", "")),
-			"positions": envelope.blobs.get("%s.positions" % surface_name, PackedVector3Array()),
-			"normals": envelope.blobs.get("%s.normals" % surface_name, PackedVector3Array()),
-			"indices": envelope.blobs.get("%s.indices" % surface_name, PackedInt32Array()),
-			"object_ranges": envelope.blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()),
-		})
-	var instance_specs: Array = []
-	for instance_set: Variant in envelope.result.get("instances", []):
-		var set_info: Dictionary = instance_set
-		var set_name := String(set_info.get("name", ""))
-		instance_specs.append({
-			"name": set_name,
-			"model": String(set_info.get("model", "")),
-			"transforms": envelope.blobs.get("%s.transforms" % set_name, PackedFloat32Array()),
-			"object_index": envelope.blobs.get("%s.object_index" % set_name, PackedInt32Array()),
-		})
+	var specs := surface_specs(envelope.result, envelope.blobs)
+	var instance_specs := instance_specs_of(envelope.result, envelope.blobs)
 	var job := {
 		"key": key,
 		"revision": revision,
@@ -729,6 +758,194 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 	_pending[key] = true
 	var task_id := WorkerThreadPool.add_task(ContextTile.build_job.bind(job))
 	_jobs[task_id] = job
+
+
+## The surfaces of one `context.mesh` answer as the worker job takes them: name, material and the four arrays of each.
+static func surface_specs(result: Dictionary, blobs: Dictionary) -> Array:
+	var specs: Array = []
+	for surface: Variant in result.get("surfaces", []):
+		var info: Dictionary = surface
+		var surface_name := String(info.get("name", ""))
+		specs.append({
+			"name": surface_name,
+			"material": String(info.get("material", "")),
+			"positions": blobs.get("%s.positions" % surface_name, PackedVector3Array()),
+			"normals": blobs.get("%s.normals" % surface_name, PackedVector3Array()),
+			"indices": blobs.get("%s.indices" % surface_name, PackedInt32Array()),
+			"object_ranges": blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()),
+		})
+	return specs
+
+
+## The instance sets of one `context.mesh` answer as the worker job takes them.
+static func instance_specs_of(result: Dictionary, blobs: Dictionary) -> Array:
+	var specs: Array = []
+	for instance_set: Variant in result.get("instances", []):
+		var set_info: Dictionary = instance_set
+		var set_name := String(set_info.get("name", ""))
+		specs.append({
+			"name": set_name,
+			"model": String(set_info.get("model", "")),
+			"transforms": blobs.get("%s.transforms" % set_name, PackedFloat32Array()),
+			"object_index": blobs.get("%s.object_index" % set_name, PackedInt32Array()),
+		})
+	return specs
+
+
+## A job for a tile answered in parts (T-246): the parts' results and blobs, merged on the worker by [method build_split_job].
+func _start_split_job(key: Vector3i, answers: Array[IpcEnvelope], revision: int) -> void:
+	var results: Array = []
+	var blobs: Array = []
+	for answer: IpcEnvelope in answers:
+		results.append(answer.result)
+		blobs.append(answer.blobs)
+	var job := {
+		"key": key,
+		"revision": revision,
+		"digest": String(_listed[key]["digest"]) if _listed.has(key) else "",
+		"anchor": Origin.anchor_of(answers[0].result.get("origin", [0.0, 0.0, 0.0])),
+		"part_results": results,
+		"part_blobs": blobs,
+		"built": [],
+	}
+	_pending[key] = true
+	var task_id := WorkerThreadPool.add_task(ContextField.build_split_job.bind(job))
+	_jobs[task_id] = job
+
+
+## Worker entry point (any thread) for a tile answered in parts: merges them ([method merge_parts]), then builds the tile as
+## [method ContextTile.build_job] builds one answer.
+static func build_split_job(job: Dictionary) -> void:
+	var merged := merge_parts(job["part_results"], job["part_blobs"])
+	var result: Dictionary = merged["result"]
+	var blobs: Dictionary = merged["blobs"]
+	job["objects"] = result.get("objects", [])
+	job["object_count"] = (result.get("objects", []) as Array).size()
+	job["surfaces"] = surface_specs(result, blobs)
+	job["instance_specs"] = instance_specs_of(result, blobs)
+	job["thinned"] = bool(result.get("thinned", false))
+	job.erase("part_results")
+	job.erase("part_blobs")
+	ContextTile.build_job(job)
+
+
+## The parts of one tile (T-246) as the one answer they make: the objects in part order, and per surface (by name, in the order the
+## names first appear) the positions and normals end to end, the indices moved by the vertices before them, and the object ranges
+## moved by the indices before them, so every object keeps its own triangles. A part without a surface gives its objects empty ranges
+## there. Instance sets are joined the same way, their object indices moved by the objects before them.
+static func merge_parts(results: Array, blobs: Array) -> Dictionary:
+	var names: Array[String] = []
+	var materials := {}
+	var set_names: Array[String] = []
+	var models := {}
+	for result: Dictionary in results:
+		for surface: Variant in result.get("surfaces", []):
+			var surface_name := String((surface as Dictionary).get("name", ""))
+			if not names.has(surface_name):
+				names.append(surface_name)
+				materials[surface_name] = String((surface as Dictionary).get("material", ""))
+		for instance_set: Variant in result.get("instances", []):
+			var set_name := String((instance_set as Dictionary).get("name", ""))
+			if not set_names.has(set_name):
+				set_names.append(set_name)
+				models[set_name] = String((instance_set as Dictionary).get("model", ""))
+	var objects: Array = []
+	var merged_blobs := {}
+	var positions := {}
+	var normals := {}
+	var indices := {}
+	var ranges := {}
+	for surface_name in names:
+		positions[surface_name] = PackedVector3Array()
+		normals[surface_name] = PackedVector3Array()
+		indices[surface_name] = PackedInt32Array()
+		ranges[surface_name] = PackedInt32Array([0])
+	var transforms := {}
+	var owners := {}
+	for set_name in set_names:
+		transforms[set_name] = PackedFloat32Array()
+		owners[set_name] = PackedInt32Array()
+	var thinned := false
+	var skipped := 0
+	for at in results.size():
+		var result: Dictionary = results[at]
+		var part_blobs: Dictionary = blobs[at]
+		var part_objects: Array = result.get("objects", [])
+		var object_offset := objects.size()
+		objects.append_array(part_objects)
+		thinned = thinned or bool(result.get("thinned", false))
+		skipped += int(result.get("skipped", 0))
+		var present := {}
+		for surface: Variant in result.get("surfaces", []):
+			present[String((surface as Dictionary).get("name", ""))] = true
+		for surface_name in names:
+			var index_offset: int = (indices[surface_name] as PackedInt32Array).size()
+			var merged_ranges: PackedInt32Array = ranges[surface_name]
+			var part_ranges: PackedInt32Array = part_blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()) if present.has(surface_name) else PackedInt32Array()
+			if part_ranges.size() == part_objects.size() + 1:
+				for i in range(1, part_ranges.size()):
+					merged_ranges.append(part_ranges[i] + index_offset)
+			else:
+				for i in part_objects.size():
+					merged_ranges.append(index_offset)
+			ranges[surface_name] = merged_ranges
+			if not present.has(surface_name):
+				continue
+			var vertex_offset: int = (positions[surface_name] as PackedVector3Array).size()
+			var part_indices: PackedInt32Array = part_blobs.get("%s.indices" % surface_name, PackedInt32Array())
+			var moved := PackedInt32Array()
+			moved.resize(part_indices.size())
+			for i in part_indices.size():
+				moved[i] = part_indices[i] + vertex_offset
+			# A packed array read from a Dictionary is a copy: each is appended to and stored back.
+			var merged_indices: PackedInt32Array = indices[surface_name]
+			merged_indices.append_array(moved)
+			indices[surface_name] = merged_indices
+			var merged_positions: PackedVector3Array = positions[surface_name]
+			merged_positions.append_array(part_blobs.get("%s.positions" % surface_name, PackedVector3Array()))
+			positions[surface_name] = merged_positions
+			var merged_normals: PackedVector3Array = normals[surface_name]
+			merged_normals.append_array(part_blobs.get("%s.normals" % surface_name, PackedVector3Array()))
+			normals[surface_name] = merged_normals
+		for set_name in set_names:
+			var part_owners: PackedInt32Array = part_blobs.get("%s.object_index" % set_name, PackedInt32Array())
+			var moved_owners := PackedInt32Array()
+			moved_owners.resize(part_owners.size())
+			for i in part_owners.size():
+				moved_owners[i] = part_owners[i] + object_offset
+			var merged_owners: PackedInt32Array = owners[set_name]
+			merged_owners.append_array(moved_owners)
+			owners[set_name] = merged_owners
+			var merged_transforms: PackedFloat32Array = transforms[set_name]
+			merged_transforms.append_array(part_blobs.get("%s.transforms" % set_name, PackedFloat32Array()))
+			transforms[set_name] = merged_transforms
+	var surfaces: Array = []
+	for surface_name in names:
+		surfaces.append({"name": surface_name, "material": materials[surface_name]})
+		merged_blobs["%s.positions" % surface_name] = positions[surface_name]
+		merged_blobs["%s.normals" % surface_name] = normals[surface_name]
+		merged_blobs["%s.indices" % surface_name] = indices[surface_name]
+		merged_blobs["%s.object_ranges" % surface_name] = ranges[surface_name]
+	var instances: Array = []
+	for set_name in set_names:
+		instances.append({"name": set_name, "model": models[set_name]})
+		merged_blobs["%s.transforms" % set_name] = transforms[set_name]
+		merged_blobs["%s.object_index" % set_name] = owners[set_name]
+	var first: Dictionary = results[0] if not results.is_empty() else {}
+	var result := {
+		"kind": first.get("kind", ""),
+		"tx": first.get("tx", 0),
+		"ty": first.get("ty", 0),
+		"origin": first.get("origin", [0.0, 0.0, 0.0]),
+		"surfaces": surfaces,
+		"instances": instances,
+		"objects": objects,
+		"skipped": skipped,
+		"thinned": thinned,
+		"part": 0,
+		"parts": 1,
+	}
+	return {"result": result, "blobs": merged_blobs}
 
 
 func _poll_jobs() -> void:

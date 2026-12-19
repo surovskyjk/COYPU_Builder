@@ -1316,6 +1316,7 @@ _PRODUCT_TYPES: dict[SourceKind, frozenset[str]] = {
     SourceKind.IMAGERY: frozenset({payload_codec.IMAGERY_RASTER}),
     **{kind: frozenset({payload_codec.CONTEXT_FEATURES}) for kind in CONTEXT_KINDS},
     SourceKind.BASEMAP: frozenset({payload_codec.BASEMAP_ITEMS}),
+    SourceKind.MODELS: frozenset({payload_codec.CONTEXT_PRODUCTS}),
 }
 
 NO_READING = "the project file keeps no stored reading of it"

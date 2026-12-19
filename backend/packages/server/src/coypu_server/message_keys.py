@@ -162,6 +162,8 @@ MESSAGES: Final[dict[str, str]] = {
     "estimate.no_quantities": (
         "no quantities are held for the variant '{variant}'; compute its quantities before an estimate"
     ),
+    # T-246: a dense models tile is answered in parts
+    "context.mesh_part": "{name} is answered in {parts} part(s), so it has no part {part}",
 }
 
 

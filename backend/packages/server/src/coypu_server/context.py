@@ -7,6 +7,10 @@ relative to the tile's south-west corner, float32, with the bare-ground terrain 
 models are ignored, F57). A tile's features are ordered polygons first, then lines, then points, so each kind
 of feature is one run of parts: the polygons' parts are contiguous, and `polygon_offsets` names them.
 
+A tile of model products whose mesh would not fit one frame of `context.mesh` is answered in parts (T-246,
+`mesh_parts`): whole products in key order, each part under the frame limit. A product too large for any part
+is left out and counted as skipped.
+
 The module is pure apart from the terrain stack it samples. Its functions run in worker threads or on the
 event loop as the handlers call them, and never read a project's mutable state except through the snapshot
 the handlers pass in.
@@ -28,7 +32,7 @@ from coypu_kernel.crs import BasePoint, points_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_model.context import ContextFeature, GeometryType
-from coypu_model.context_models import CONTEXT_OBJECT_KINDS, ContextProduct
+from coypu_model.context_models import CONTEXT_OBJECT_KINDS, MAX_DRAWN_TRIANGLES, ContextProduct
 from coypu_model.sources import ImportSettings, SourceKind
 
 MAX_FRAME_BYTES = 15 * 1024 * 1024  # a frame over this is refused: the client's receive buffer is 16 MiB
@@ -52,6 +56,10 @@ MESH_BAKE_DEADLINE_S = 20  # a tile's mesh bake is refused past this, checked be
 # A model product's share of the frame of `context.mesh` (T-226): each triangle is baked with its own three
 # vertices, for flat shading, at 24 bytes each (a position and a normal), and three 4-byte indices.
 MESH_BYTES_PER_TRIANGLE = 84
+# The share of a part's frame kept free of its products' estimates (T-246): the JSON header beyond the object
+# summaries, the surface list and the blob framing of `context.mesh`, a few kilobytes in all.
+PART_HEADER_BYTES = 64 * 1024
+PART_BUDGET_BYTES = MAX_FRAME_BYTES - PART_HEADER_BYTES
 CONTEXT_ORDER = tuple(sorted(kind.value for kind in CONTEXT_OBJECT_KINDS))
 _GEOMETRY_RANK = {GeometryType.POLYGON: 0, GeometryType.LINE: 1, GeometryType.POINT: 2}
 Member = ContextFeature | ContextProduct
@@ -419,3 +427,54 @@ def mesh_context(
         settings=settings,
         deadline=deadline,
     )
+
+
+@dataclass(frozen=True, eq=False)
+class MeshParts:
+    """The parts `context.mesh` answers a tile in (T-246): per part, its members in the order they are baked;
+    and the model products left out because no part could hold one of them."""
+
+    parts: tuple[tuple[ContextItem, ...], ...]
+    left_out: int = 0
+
+
+def product_estimate(product: ContextProduct) -> int:
+    """The share of one product in `mesh_bytes_estimate`: its baked triangles and its object summary."""
+    return MESH_BYTES_PER_TRIANGLE * product.triangle_count + MESH_BYTES_PER_FEATURE
+
+
+def mesh_parts(kind: SourceKind, items: Sequence[ContextItem]) -> MeshParts:
+    """The parts of one tile's mesh (T-246, contract 3). Every kind but the models is one part of all its
+    members. A model product over `MAX_DRAWN_TRIANGLES` is left out of every part. The rest are one part, in
+    the tile's order, while their estimate fits `PART_BUDGET_BYTES`; otherwise they are cut into parts of
+    whole products, in the order of their keys (the GlobalId, then the object id), each part closed before the
+    product that would take it over the budget. A product of `MAX_DRAWN_TRIANGLES` fits a part alone."""
+    if kind != SourceKind.MODELS:
+        return MeshParts((tuple(items),))
+    drawn = [
+        item
+        for item in items
+        if not (
+            isinstance(item.feature, ContextProduct) and item.feature.triangle_count > MAX_DRAWN_TRIANGLES
+        )
+    ]
+    left_out = len(items) - len(drawn)
+    sizes = [
+        product_estimate(item.feature) if isinstance(item.feature, ContextProduct) else MESH_BYTES_PER_FEATURE
+        for item in drawn
+    ]
+    if sum(sizes) <= PART_BUDGET_BYTES:
+        return MeshParts((tuple(drawn),), left_out)
+    order = sorted(range(len(drawn)), key=lambda index: (drawn[index].feature.key, drawn[index].id))
+    parts: list[tuple[ContextItem, ...]] = []
+    current: list[ContextItem] = []
+    used = 0
+    for index in order:
+        if current and used + sizes[index] > PART_BUDGET_BYTES:
+            parts.append(tuple(current))
+            current, used = [], 0
+        current.append(drawn[index])
+        used += sizes[index]
+    if current:
+        parts.append(tuple(current))
+    return MeshParts(tuple(parts), left_out)

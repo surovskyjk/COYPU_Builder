@@ -1343,7 +1343,7 @@ func _drive_import_dialog(shot_name: String, block: Dictionary) -> void:
 		return
 	var files := PackedStringArray()
 	for path: Variant in block["files"]:
-		files.append(String(path))
+		files.append(_dialog_file(String(path)))
 	dialog.set_files(files)
 	await _advance_dialog(shot_name, dialog, ImportDialog.STEP_INSPECT, "import.inspect")
 	if String(block["step"]) == "report":
@@ -1356,6 +1356,7 @@ func _drive_import_dialog(shot_name: String, block: Dictionary) -> void:
 		dialog.horizontal_picker().set_code(String(settings["horizontal_crs"]))
 	if settings.has("clip"):
 		dialog.choose_clip(ImportDialog.CLIP_NONE)
+	_type_insertion(dialog, settings)
 	if block.get("crs_query") != null:
 		var field := dialog.horizontal_picker().line_edit()
 		field.text = String(block["crs_query"])
@@ -1365,6 +1366,26 @@ func _drive_import_dialog(shot_name: String, block: Dictionary) -> void:
 		await _frames(2)
 	if String(block["step"]) == "result":
 		await _advance_dialog(shot_name, dialog, ImportDialog.STEP_RESULT, "import.run")
+
+
+# T-246: a repository file in an import dialog block, and the placement of an IFC model typed into the dialog.
+## A dialog file as the dialog is given it: a repository-relative path (a test fixture) made absolute, a variable's path as it is.
+func _dialog_file(path: String) -> String:
+	return _resolve_path(path)
+
+
+## Types the insertion point and the rotation of `settings` into the dialog's fields, as a user does.
+func _type_insertion(dialog: ImportDialog, settings: Dictionary) -> void:
+	if settings.has("insertion_point"):
+		var point: Array = settings["insertion_point"]
+		var fields := dialog.insertion_fields()
+		for index in mini(fields.size(), 3):
+			fields[index].text = NumberField.exact_text(float(point[index]))
+			fields[index].text_changed.emit(fields[index].text)
+	if settings.has("insertion_rotation_deg"):
+		var rotation := dialog.rotation_field()
+		rotation.text = NumberField.exact_text(float(settings["insertion_rotation_deg"]))
+		rotation.text_changed.emit(rotation.text)
 
 
 ## Presses the dialog's primary button once and waits while it is busy, at most the timeout of `method`. Records a problem

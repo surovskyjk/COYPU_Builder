@@ -24,7 +24,21 @@
   "shots": [
     {"name": "context_ifc_orbit", "camera": "orbit", "time_s": 880.0, "settle_frames": 60, "orbit_view": {"yaw": 0.0, "pitch": 0.6, "distance_m": 120.0}},
     {"name": "context_ifc_orbit_side", "camera": "orbit", "time_s": 880.0, "settle_frames": 60, "orbit_view": {"yaw": 1.2, "pitch": 0.6, "distance_m": 120.0}},
-    {"name": "context_ifc_wayside", "camera": "wayside", "time_s": 880.0, "focus_station_m": 14940.0, "settle_frames": 60},
+    {
+      "name": "context_ifc_dialog",
+      "camera": "orbit",
+      "time_s": 880.0,
+      "settle_frames": 60,
+      "orbit_view": {"yaw": 0.0, "pitch": 0.6, "distance_m": 120.0},
+      "ui": "visible",
+      "preset": "engineering",
+      "dialog": "import",
+      "import_dialog": {
+        "step": "settings",
+        "files": ["backend/tests/fixtures/ifc/context_ifc4_local.ifc"],
+        "settings": {"insertion_point": [-746412.5, -1025105.25, 182.0], "insertion_rotation_deg": 15.0}
+      }
+    },
     {"name": "context_ifc_picked", "camera": "orbit", "time_s": 880.0, "settle_frames": 60, "orbit_view": {"yaw": 0.0, "pitch": 0.6, "distance_m": 120.0}, "ui": "visible", "preset": "engineering", "pick_context": "models"}
   ]
 }

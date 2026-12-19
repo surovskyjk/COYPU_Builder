@@ -80,15 +80,15 @@ msgstr ""
 msgid "%s   %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1689
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1730
 msgid "%s  %s s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2637 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:476 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:295 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:302
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2824 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:476 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:295 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:302
 msgid "%s %%"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:391 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1563 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2696 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:626
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:407 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1604 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2883 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:626
 msgid "%s %s"
 msgstr ""
 
@@ -96,11 +96,11 @@ msgstr ""
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:116 client/addons/coypu_checks/issue_list.gd:294 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:283 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2169 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:977 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2327 client/addons/coypu_systems/rule_dialog.gd:597
+#: client/addons/coypu_checks/checks_group.gd:116 client/addons/coypu_checks/issue_list.gd:294 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:283 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2355 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:977 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2327 client/addons/coypu_systems/rule_dialog.gd:597
 msgid "%s (%s)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2606
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2793
 msgid "%s (accuracy not stated)"
 msgstr ""
 
@@ -186,7 +186,7 @@ msgid_plural "%s corners"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_core/core/session.gd:1538
+#: client/addons/coypu_core/core/session.gd:1542
 msgid "%s data of %s"
 msgstr ""
 
@@ -216,13 +216,13 @@ msgstr ""
 msgid "%s exists. Replace it?"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2628 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1006
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2815 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1006
 msgid "%s feature"
 msgid_plural "%s features"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2553
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2740
 msgid "%s file"
 msgid_plural "%s files"
 msgstr[0] ""
@@ -274,7 +274,7 @@ msgstr ""
 msgid "%s pictures were not PNG files of at most 15 MiB and were left out."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2616
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2803
 msgid "%s point"
 msgid_plural "%s points"
 msgstr[0] ""
@@ -298,7 +298,7 @@ msgid_plural "%s runs computed, from the results kept in this session."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2619
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2806
 msgid "%s sheet"
 msgid_plural "%s sheets"
 msgstr[0] ""
@@ -310,7 +310,7 @@ msgid_plural "%s sources"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2625
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2812
 msgid "%s tile"
 msgid_plural "%s tiles"
 msgstr[0] ""
@@ -348,11 +348,11 @@ msgstr ""
 msgid "%s · %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2457
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2644
 msgid "%s · %s %% of the sample"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1313
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1354
 msgid "%s · %s %s"
 msgstr ""
 
@@ -368,7 +368,7 @@ msgstr ""
 msgid "%s · your change"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2613
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2800
 msgid "%s × %s pixels, %s band(s)"
 msgstr ""
 
@@ -396,7 +396,7 @@ msgstr ""
 msgid "%s, %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2607
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2794
 msgid "%s, accurate to %s m"
 msgstr ""
 
@@ -412,7 +412,7 @@ msgstr ""
 msgid "%s, offset %s, height %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1564
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1605
 msgid "%s. %s"
 msgstr ""
 
@@ -516,7 +516,7 @@ msgstr ""
 msgid "(none)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2621
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2808
 msgid ", %s MB to download"
 msgstr ""
 
@@ -528,7 +528,7 @@ msgstr ""
 msgid ", cant %s mm"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2850
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3038
 msgid "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
 msgstr ""
 
@@ -608,7 +608,7 @@ msgstr ""
 msgid "A due date is written as year-month-day, as 2027-03-31"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:361
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:377
 msgid "A file could not be found — choose it again"
 msgstr ""
 
@@ -668,11 +668,11 @@ msgstr ""
 msgid "A platform along a track range, its edge at the rule pack's offset and height in the canted track plane."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1203
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1244
 msgid "A re-import keeps the kind of its source, so Import as cannot change it."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2770
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2957
 msgid "A re-import keeps the settings of its source. Change them here only if the files now need it."
 msgstr ""
 
@@ -716,7 +716,7 @@ msgstr ""
 msgid "A value with its unit, such as 8 m. Empty removes the parameter."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2564
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2751
 msgid "A vector file does not say what it holds. Change this under Import as on the Source step."
 msgstr ""
 
@@ -824,7 +824,7 @@ msgstr ""
 msgid "Add widening row"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:289 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2585 client/addons/coypu_shell/ui/variants/compare_dialog.gd:229
+#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:289 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2772 client/addons/coypu_shell/ui/variants/compare_dialog.gd:229
 msgid "Added"
 msgstr ""
 
@@ -918,7 +918,7 @@ msgstr ""
 msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1226
+#: client/addons/coypu_core/core/session.gd:1230
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -930,7 +930,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:913 client/addons/coypu_core/core/session.gd:1226
+#: client/addons/coypu_core/core/session.gd:917 client/addons/coypu_core/core/session.gd:1230
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -946,11 +946,11 @@ msgstr ""
 msgid "An attribution is at most 500 characters, with no line breaks or control characters."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2396
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2583
 msgid "An online source is always clipped: a corridor or a box, not the whole file."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:889
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:926
 msgid "An online source is cut to a corridor around an alignment — import an alignment first"
 msgstr ""
 
@@ -1050,7 +1050,7 @@ msgstr ""
 msgid "Assistant"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2379
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2566
 msgid "At inspection, the clip needed %s MB to download. The import is refused above this limit."
 msgstr ""
 
@@ -1080,11 +1080,11 @@ msgstr ""
 msgid "Attaches by {own}; points: {points}"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1989 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1995
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2032 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2038
 msgid "Attribute name"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2556 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2592 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2930 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:419 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:421
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2743 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2779 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3118 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:419 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:421
 msgid "Attribution"
 msgstr ""
 
@@ -1096,11 +1096,11 @@ msgstr ""
 msgid "Attribution: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:99
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107
 msgid "Auto"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:385
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:401
 msgid "Auto reads %s as %s."
 msgstr ""
 
@@ -1108,11 +1108,11 @@ msgstr ""
 msgid "Auto rebuild"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1978
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
 msgid "Automatic"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1982
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2025
 msgid "Automatic drapes the base map on the terrain when the project has terrain and the file has no Z."
 msgstr ""
 
@@ -1132,7 +1132,7 @@ msgstr ""
 msgid "BCF written: %s topics and %s check issues, %s pictures, to %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1379
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1420
 msgid "Backend busy, retrying…"
 msgstr ""
 
@@ -1200,7 +1200,7 @@ msgstr ""
 msgid "Bloss"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:111
 msgid "Bounding box"
 msgstr ""
 
@@ -1208,11 +1208,11 @@ msgstr ""
 msgid "Box"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2430
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2617
 msgid "Box in the project's coordinate system (%s)."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2428
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2615
 msgid "Box in the project's coordinate system."
 msgstr ""
 
@@ -1220,7 +1220,7 @@ msgstr ""
 msgid "Bridge"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:155
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:164
 msgid "Bridge Deck"
 msgstr ""
 
@@ -1228,7 +1228,7 @@ msgstr ""
 msgid "Browse…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:388 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2979
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:388 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3167
 msgid "Buffer half-width"
 msgstr ""
 
@@ -1260,7 +1260,7 @@ msgstr ""
 msgid "Build the corridor of this design from its sections."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:146 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:32
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:155 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:32
 msgid "Building"
 msgstr ""
 
@@ -1272,7 +1272,7 @@ msgstr ""
 msgid "Building the corridor…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:113 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:39 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:49 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:66 client/addons/coypu_shell/ui/shell/ui_shell.gd:151
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:121 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:39 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:49 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:66 client/addons/coypu_shell/ui/shell/ui_shell.gd:151
 msgid "Buildings"
 msgstr ""
 
@@ -1388,7 +1388,7 @@ msgstr ""
 msgid "Change %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:291 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2586 client/addons/coypu_shell/ui/variants/compare_dialog.gd:233
+#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:291 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2773 client/addons/coypu_shell/ui/variants/compare_dialog.gd:233
 msgid "Changed"
 msgstr ""
 
@@ -1416,7 +1416,7 @@ msgstr ""
 msgid "Check the network of the active mode, derived from its tracks and junctions, and list what is wrong."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1559 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1561
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1600 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1602
 msgid "Check the server in Settings, under OpenStreetMap server."
 msgstr ""
 
@@ -1440,7 +1440,7 @@ msgstr ""
 msgid "Choose a CSV file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:898
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:935
 msgid "Choose a coordinate system for this data"
 msgstr ""
 
@@ -1468,11 +1468,11 @@ msgstr ""
 msgid "Choose a single alignment to limit the station range."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1329
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1370
 msgid "Choose a source to refresh it: features that match keep their identifiers, and the source keeps its id."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1330 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2914
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1371 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3102
 msgid "Choose a source to refresh it: objects that match keep their identifiers, and the source keeps its id."
 msgstr ""
 
@@ -1484,11 +1484,11 @@ msgstr ""
 msgid "Choose an item in the library first."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2674 client/tests/integration/test_pseudolocale.gd:41
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2861 client/tests/integration/test_pseudolocale.gd:41
 msgid "Choose files to import"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1213 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2704
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1254 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2891
 msgid "Choose files to import, or an online source. Several files of one format, such as the sheets of one survey, form one source."
 msgstr ""
 
@@ -1496,7 +1496,7 @@ msgstr ""
 msgid "Choose how to start."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:890
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:927
 msgid "Choose one or more files, or an online source, first"
 msgstr ""
 
@@ -1516,7 +1516,7 @@ msgstr ""
 msgid "Choose the file to start from"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1211
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1252
 msgid "Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey."
 msgstr ""
 
@@ -1540,7 +1540,7 @@ msgstr ""
 msgid "Choose…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2649
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2836
 msgid "Chosen: %s"
 msgstr ""
 
@@ -1616,11 +1616,11 @@ msgstr ""
 msgid "Click to see where the terrain, imagery, buildings, vegetation and water come from."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3022 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:721
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3210 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:721
 msgid "Clip"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1650 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:43 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2385 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39
+#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1691 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:43 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2385 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39
 msgid "Close"
 msgstr ""
 
@@ -1752,7 +1752,7 @@ msgstr ""
 msgid "Context object"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:226 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2801 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:719
+#: client/addons/coypu_alignment/csv_design_dialog.gd:226 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2988 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:719
 msgid "Coordinate order"
 msgstr ""
 
@@ -1780,7 +1780,7 @@ msgstr ""
 msgid "Copy this result as text."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:78 client/addons/coypu_shell/ui/top_bar/ribbon.gd:959 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:131
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:111 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:78 client/addons/coypu_shell/ui/top_bar/ribbon.gd:959 client/addons/coypu_viewport/scene/corridor/corridor_surfaces.gd:131
 msgid "Corridor"
 msgstr ""
 
@@ -1808,7 +1808,7 @@ msgstr ""
 msgid "Could not change “%s”: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2560
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2747
 msgid "Counts"
 msgstr ""
 
@@ -1828,7 +1828,7 @@ msgstr ""
 msgid "Created"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:140
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:149
 msgid "Created, never classified"
 msgstr ""
 
@@ -1892,7 +1892,7 @@ msgstr ""
 msgid "Data sources"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2558 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:716
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2745 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:716
 msgid "Declared CRS"
 msgstr ""
 
@@ -2028,11 +2028,11 @@ msgstr ""
 msgid "Details ▾"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:112
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:120
 msgid "Detect from the files"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1203 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2738
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1244 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2925
 msgid "Detect reads the files and finds their kind. Choose a kind only when that is wrong."
 msgstr ""
 
@@ -2056,7 +2056,7 @@ msgstr ""
 msgid "Direction: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3057 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:723
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3245 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:723
 msgid "Display resolution"
 msgstr ""
 
@@ -2096,11 +2096,11 @@ msgstr ""
 msgid "Down"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2716
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2903
 msgid "Download a source from one of the online services listed below"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2904
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3092
 msgid "Download limit"
 msgstr ""
 
@@ -2120,7 +2120,7 @@ msgstr ""
 msgid "Drainage gradient"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1978
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
 msgid "Drape on the terrain"
 msgstr ""
 
@@ -2136,7 +2136,7 @@ msgstr ""
 msgid "Draw design"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1974
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2017
 msgid "Drawing unit"
 msgstr ""
 
@@ -2164,7 +2164,7 @@ msgstr ""
 msgid "E"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:401
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:417
 msgid "E %s to %s, N %s to %s"
 msgstr ""
 
@@ -2200,7 +2200,11 @@ msgstr ""
 msgid "Earthworks and drainage"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:99
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2134
+msgid "East"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107
 msgid "East-North"
 msgstr ""
 
@@ -2228,7 +2232,7 @@ msgstr ""
 msgid "Edit the whole section file: its components, links and daylight rules."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2589 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:717
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2776 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:717
 msgid "Effective CRS"
 msgstr ""
 
@@ -2256,15 +2260,15 @@ msgstr ""
 msgid "Enter VR"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:907
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:946
 msgid "Enter a box whose minimum is below its maximum"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:960
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1001
 msgid "Enter a number for %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:934
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:973
 msgid "Enter a number for no data"
 msgstr ""
 
@@ -2276,7 +2280,7 @@ msgstr ""
 msgid "Enter a positive number."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:909
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:948
 msgid "Enter a station range whose From is smaller than To"
 msgstr ""
 
@@ -2294,6 +2298,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:123 client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:127
 msgid "Enter the height in metres, as a number."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:941
+msgid "Enter the insertion point: the file has no map conversion, so the model is placed there"
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:135
@@ -2344,11 +2352,11 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3029
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3217
 msgid "Every class is kept unless you untick it. Shares come from a sample of the points."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3038
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3226
 msgid "Every layer is read unless you untick it."
 msgstr ""
 
@@ -2420,7 +2428,7 @@ msgstr ""
 msgid "Exporting…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2559
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2746
 msgid "Extent"
 msgstr ""
 
@@ -2456,11 +2464,11 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2553
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2740
 msgid "Files"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2710
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2897
 msgid "Files…"
 msgstr ""
 
@@ -2500,11 +2508,11 @@ msgstr ""
 msgid "Flagged: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1978
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
 msgid "Flat"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1985
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2028
 msgid "Flat height"
 msgstr ""
 
@@ -2532,11 +2540,11 @@ msgstr ""
 msgid "Foot elevation"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1998
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2041
 msgid "For a survey: the block attribute that gives a block's height. Blank uses the block's Z."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:398 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2551
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:398 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2738
 msgid "Format"
 msgstr ""
 
@@ -2568,7 +2576,7 @@ msgstr ""
 msgid "From station [m]"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1978
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
 msgid "From the file's Z"
 msgstr ""
 
@@ -2588,19 +2596,19 @@ msgstr ""
 msgid "Generator: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:130
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:138
 msgid "GeoJSON"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:129
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:137
 msgid "GeoPackage"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:124
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:132
 msgid "GeoTIFF raster"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:134
 msgid "Georeferenced image"
 msgstr ""
 
@@ -2652,7 +2660,7 @@ msgstr ""
 msgid "Gradients"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:339 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:142
+#: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:339 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:151
 msgid "Ground"
 msgstr ""
 
@@ -2688,7 +2696,7 @@ msgstr ""
 msgid "Heavy rail"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:241 client/addons/coypu_library/library_editor.gd:853 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/top_bar/ribbon.gd:323 client/addons/coypu_shell/ui/top_bar/ribbon.gd:324
+#: client/addons/coypu_alignment/design_inspector_section.gd:241 client/addons/coypu_library/library_editor.gd:853 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2134 client/addons/coypu_shell/ui/top_bar/ribbon.gd:323 client/addons/coypu_shell/ui/top_bar/ribbon.gd:324
 msgid "Height"
 msgstr ""
 
@@ -2700,7 +2708,7 @@ msgstr ""
 msgid "Height [m]"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1997
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2040
 msgid "Height attribute"
 msgstr ""
 
@@ -2712,7 +2720,7 @@ msgstr ""
 msgid "Height: %s"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:177 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1981 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:429 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:431
+#: client/addons/coypu_profile/bands_strip.gd:177 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2024 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:429 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:431
 msgid "Heights"
 msgstr ""
 
@@ -2760,11 +2768,11 @@ msgstr ""
 msgid "High"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:156
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:165
 msgid "High Noise"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:145
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:154
 msgid "High Vegetation"
 msgstr ""
 
@@ -2792,7 +2800,7 @@ msgstr ""
 msgid "Horizontal %s, rise %s, grade %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2786
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2973
 msgid "Horizontal CRS"
 msgstr ""
 
@@ -2812,15 +2820,19 @@ msgstr ""
 msgid "How the 3D view draws the scene, its look (engineering or presentation) and the editing overlays. The panels and the ribbon do not change."
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:141
+msgid "IFC model"
+msgstr ""
+
 #: client/addons/coypu_library/model_import_dialog.gd:201
 msgid "IFC models"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
 msgid "Imagery"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:112
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:120
 msgid "Imagery (orthophoto)"
 msgstr ""
 
@@ -2832,7 +2844,7 @@ msgstr ""
 msgid "Imagery warnings"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_review/review_group.gd:90 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:95 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1648 client/addons/coypu_shell/ui/top_bar/ribbon.gd:222 client/addons/coypu_shell/ui/top_bar/ribbon.gd:314 client/addons/coypu_shell/ui/top_bar/ribbon.gd:334
+#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_review/review_group.gd:90 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1689 client/addons/coypu_shell/ui/top_bar/ribbon.gd:222 client/addons/coypu_shell/ui/top_bar/ribbon.gd:314 client/addons/coypu_shell/ui/top_bar/ribbon.gd:334
 msgid "Import"
 msgstr ""
 
@@ -2872,11 +2884,11 @@ msgstr ""
 msgid "Import an alignment to see its ground profile"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2739
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2926
 msgid "Import as"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:322 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1197 client/tests/integration/test_pseudolocale.gd:36
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:338 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1238 client/tests/integration/test_pseudolocale.gd:36
 msgid "Import data"
 msgstr ""
 
@@ -2916,7 +2928,7 @@ msgstr ""
 msgid "Imported"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:410
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:426
 msgid "Imported 1 %s source \"%s\" (%s %s added)"
 msgstr ""
 
@@ -2960,11 +2972,15 @@ msgstr ""
 msgid "Inputs"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2121
+msgid "Insertion point"
+msgstr ""
+
 #: client/addons/coypu_cross_section/cross_section_view.gd:327
 msgid "Inside a structure: no earthworks."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:95
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103
 msgid "Inspect"
 msgstr ""
 
@@ -3046,11 +3062,11 @@ msgstr ""
 msgid "Junctions"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:902
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:939
 msgid "Keep at least one layer"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:900
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:937
 msgid "Keep at least one point class"
 msgstr ""
 
@@ -3074,7 +3090,7 @@ msgstr ""
 msgid "Kilometrage"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:484 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2557 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2732 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2958 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:410 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:460 client/addons/coypu_shell/ui/variants/compare_dialog.gd:95
+#: client/addons/coypu_library/model_import_dialog.gd:484 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2744 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2919 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3146 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:410 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:460 client/addons/coypu_shell/ui/variants/compare_dialog.gd:95
 msgid "Kind"
 msgstr ""
 
@@ -3086,11 +3102,11 @@ msgstr ""
 msgid "L %s / %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:123
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:131
 msgid "LAS point cloud"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1991
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2034
 msgid "Label attribute"
 msgstr ""
 
@@ -3106,7 +3122,7 @@ msgstr ""
 msgid "LandXML file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:125
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:133
 msgid "LandXML surface"
 msgstr ""
 
@@ -3122,7 +3138,7 @@ msgstr ""
 msgid "Last side %s, %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3038 client/addons/coypu_shell/ui/shell/ui_shell.gd:292
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3226 client/addons/coypu_shell/ui/shell/ui_shell.gd:292
 msgid "Layers"
 msgstr ""
 
@@ -3170,7 +3186,7 @@ msgstr ""
 msgid "Library: drag onto a point"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2561 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2591 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2937 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:423 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:425
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2748 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2778 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3125 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:423 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:425
 msgid "Licence"
 msgstr ""
 
@@ -3178,7 +3194,7 @@ msgstr ""
 msgid "Licence (required)"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:273 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1799
+#: client/addons/coypu_library/library_panel.gd:273 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1840
 msgid "Licence: %s"
 msgstr ""
 
@@ -3210,7 +3226,7 @@ msgstr ""
 msgid "Linear"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2805 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:720
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2992 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:720
 msgid "Linear unit"
 msgstr ""
 
@@ -3246,11 +3262,11 @@ msgstr ""
 msgid "Low"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:147
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:156
 msgid "Low Point (noise)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:143
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:152
 msgid "Low Vegetation"
 msgstr ""
 
@@ -3302,11 +3318,11 @@ msgstr ""
 msgid "Material"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:118
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126
 msgid "Max E"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:118
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126
 msgid "Max N"
 msgstr ""
 
@@ -3358,7 +3374,7 @@ msgstr ""
 msgid "Measure ended."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:144
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:153
 msgid "Medium Vegetation"
 msgstr ""
 
@@ -3370,11 +3386,11 @@ msgstr ""
 msgid "Metres"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1975
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2018
 msgid "Metres per drawing unit. 0 reads the unit the file declares."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2805
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2992
 msgid "Metres per source unit: 1 for metres, 0.3048 for feet."
 msgstr ""
 
@@ -3382,11 +3398,11 @@ msgstr ""
 msgid "Millimetres"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:118
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126
 msgid "Min E"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:118
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126
 msgid "Min N"
 msgstr ""
 
@@ -3434,7 +3450,7 @@ msgstr ""
 msgid "Model product"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:42 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:52 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:72 client/addons/coypu_shell/ui/shell/ui_shell.gd:153
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:121 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:42 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:52 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:72 client/addons/coypu_shell/ui/shell/ui_shell.gd:153
 msgid "Models"
 msgstr ""
 
@@ -3478,11 +3494,11 @@ msgstr ""
 msgid "N, E"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1220 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2830 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:365 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:385 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:409 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:504 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1220 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3018 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:365 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:385 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:409 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:504 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
 msgid "Name"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2850
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3038
 msgid "Near band"
 msgstr ""
 
@@ -3518,7 +3534,7 @@ msgstr ""
 msgid "New…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1652
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1693
 msgid "Next"
 msgstr ""
 
@@ -3550,7 +3566,7 @@ msgstr ""
 msgid "No components"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2568
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2755
 msgid "No coordinate system declared — choose one in Settings"
 msgstr ""
 
@@ -3558,7 +3574,7 @@ msgstr ""
 msgid "No corridor is built for this design yet."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3071
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3259
 msgid "No data"
 msgstr ""
 
@@ -3566,7 +3582,7 @@ msgstr ""
 msgid "No design within reach"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1317
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1358
 msgid "No earlier source of this kind and format"
 msgstr ""
 
@@ -3698,15 +3714,15 @@ msgstr ""
 msgid "Nobody"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:338 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:117
+#: client/addons/coypu_alignment/design_inspector_section.gd:338 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:111 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:117
 msgid "None"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2558
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2745
 msgid "None declared"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2603
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2790
 msgid "None needed"
 msgstr ""
 
@@ -3714,11 +3730,15 @@ msgstr ""
 msgid "Normal"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2134
+msgid "North"
+msgstr ""
+
 #: client/addons/coypu_plan/plan_annotations.gd:80
 msgid "North up"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:99
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107
 msgid "North-East"
 msgstr ""
 
@@ -3734,7 +3754,7 @@ msgstr ""
 msgid "Not chosen"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2629
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2816
 msgid "Not counted"
 msgstr ""
 
@@ -3750,7 +3770,7 @@ msgstr ""
 msgid "Not found in the project: an IFC GlobalId from a BCF file that names no object of this project"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:399
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:415
 msgid "Not known"
 msgstr ""
 
@@ -3762,7 +3782,7 @@ msgstr ""
 msgid "Not placed"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2592
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2779
 msgid "Not recorded"
 msgstr ""
 
@@ -3774,7 +3794,7 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1799 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2561 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2591
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1840 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2748 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2778
 msgid "Not stated"
 msgstr ""
 
@@ -3794,7 +3814,7 @@ msgstr ""
 msgid "Note…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2645 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2720
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2832 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2907
 msgid "Nothing chosen yet."
 msgstr ""
 
@@ -3810,7 +3830,7 @@ msgstr ""
 msgid "Nothing is selected: select objects in the view to attach them."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:363
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:379
 msgid "Nothing of this data lies inside the clip — widen the clip or choose none"
 msgstr ""
 
@@ -3818,11 +3838,11 @@ msgstr ""
 msgid "Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1457
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1498
 msgid "Nothing was changed: the source is as it was."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1452
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1493
 msgid "Nothing was sent to the backend, so the project is unchanged."
 msgstr ""
 
@@ -3838,7 +3858,7 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:132
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:140
 msgid "OSM XML"
 msgstr ""
 
@@ -3886,11 +3906,11 @@ msgstr ""
 msgid "One point's station, offset and height above the top of rail, cant included, on the chosen design."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2715
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2902
 msgid "Online source"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2643
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2830
 msgid "Online source: %s"
 msgstr ""
 
@@ -3898,7 +3918,7 @@ msgstr ""
 msgid "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2984
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3172
 msgid "Only part of the alignment"
 msgstr ""
 
@@ -3950,11 +3970,11 @@ msgstr ""
 msgid "Open issues: %s errors, %s warnings, %s info. Show the issue list."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:359
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:375
 msgid "Open or create a project first"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:884
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:921
 msgid "Open or create a project first — imported data belongs to a project"
 msgstr ""
 
@@ -4178,6 +4198,14 @@ msgstr ""
 msgid "Placed"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2155
+msgid "Placed by the file's map conversion, in %s."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2157
+msgid "Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above."
+msgstr ""
+
 #: client/addons/coypu_library/object_inspector_section.gd:143 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:355
 msgid "Placed object"
 msgstr ""
@@ -4226,11 +4254,11 @@ msgstr ""
 msgid "Point %d on %s: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2634
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2821
 msgid "Point class"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3029 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:722
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3217 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:722
 msgid "Point classes"
 msgstr ""
 
@@ -4334,7 +4362,7 @@ msgstr ""
 msgid "Radius %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:149
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:158
 msgid "Rail"
 msgstr ""
 
@@ -4350,23 +4378,23 @@ msgstr ""
 msgid "Range picked: %s to %s."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3071
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3259
 msgid "Rasters only: cells that hold this value have no height."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3057
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3245
 msgid "Rasters only: the cell size the display tiles aim for."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1648
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1689
 msgid "Re-import"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2915
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3103
 msgid "Re-import of"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1197
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1238
 msgid "Re-import “%s”"
 msgstr ""
 
@@ -4426,7 +4454,7 @@ msgstr ""
 msgid "Recentre"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2793
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2980
 msgid "Recorded only — heights are not transformed."
 msgstr ""
 
@@ -4486,7 +4514,7 @@ msgstr ""
 msgid "Remove “%s” from the project?\n\nIts data leaves the project. To get it back, import it again, or reopen the project file without saving."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:292 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2588 client/addons/coypu_shell/ui/variants/compare_dialog.gd:231
+#: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:292 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2775 client/addons/coypu_shell/ui/variants/compare_dialog.gd:231
 msgid "Removed"
 msgstr ""
 
@@ -4574,7 +4602,7 @@ msgstr ""
 msgid "Request"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2786
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2973
 msgid "Required. The coordinate system the data is in, found by code or name."
 msgstr ""
 
@@ -4598,7 +4626,7 @@ msgstr ""
 msgid "Resolved"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:95
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103
 msgid "Result"
 msgstr ""
 
@@ -4646,7 +4674,7 @@ msgstr ""
 msgid "Road"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:150
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:159
 msgid "Road Surface"
 msgstr ""
 
@@ -4658,7 +4686,7 @@ msgstr ""
 msgid "Roof elevation"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1258
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1258 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2126
 msgid "Rotation"
 msgstr ""
 
@@ -4894,7 +4922,7 @@ msgstr ""
 msgid "Set the density; Enter places the objects."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3051
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3239
 msgid "Set the display resolution"
 msgstr ""
 
@@ -4902,7 +4930,7 @@ msgstr ""
 msgid "Sets the project's sun time; the presentation look then shows the sun at that time"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:95 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:42 client/addons/coypu_shell/ui/top_bar/ribbon.gd:396
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:42 client/addons/coypu_shell/ui/top_bar/ribbon.gd:396
 msgid "Settings"
 msgstr ""
 
@@ -4910,11 +4938,11 @@ msgstr ""
 msgid "Settings…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:131
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:139
 msgid "Shapefile"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2634
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2821
 msgid "Share of the sampled points"
 msgstr ""
 
@@ -4994,7 +5022,7 @@ msgstr ""
 msgid "Show this region's section in the form below."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2319 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2929
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2506 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3117
 msgid "Shown in Data sources."
 msgstr ""
 
@@ -5098,15 +5126,15 @@ msgstr ""
 msgid "Snapped to an attach point"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:99
+#: client/addons/coypu_viewport/scene/context/context_field.gd:103
 msgid "Some buildings could not be shown: %s %s too dense or took too long to build. Import a smaller area or fewer sources."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:30
+#: client/addons/coypu_viewport/scene/context/context_field.gd:32
 msgid "Some trees are not drawn: a tile's tree budget is full. A wider tree spacing at import uses fewer trees, so all of them fit."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:367
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:383
 msgid "Something went wrong in the backend — the log has the details"
 msgstr ""
 
@@ -5114,7 +5142,7 @@ msgstr ""
 msgid "Sound"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:95 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2555 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:345 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:467 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:488
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2742 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:345 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:467 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:488
 msgid "Source"
 msgstr ""
 
@@ -5254,7 +5282,7 @@ msgstr ""
 msgid "Stopping the compute…"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:373 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1430 client/addons/coypu_shell/ui/shell/project_files.gd:903 client/tests/integration/test_job_cancel_live.gd:107 client/tests/integration/test_job_cancel_live.gd:207 client/tests/unit/test_file_workflow.gd:1425 client/tests/unit/test_import_dialog.gd:2719 client/tests/unit/test_import_dialog.gd:2786 client/tests/unit/test_model_import_dialog.gd:258 client/tests/unit/test_model_import_dialog.gd:263
+#: client/addons/coypu_library/model_import_dialog.gd:373 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1471 client/addons/coypu_shell/ui/shell/project_files.gd:903 client/tests/integration/test_job_cancel_live.gd:107 client/tests/integration/test_job_cancel_live.gd:207 client/tests/unit/test_file_workflow.gd:1425 client/tests/unit/test_import_dialog.gd:2720 client/tests/unit/test_import_dialog.gd:2787 client/tests/unit/test_model_import_dialog.gd:258 client/tests/unit/test_model_import_dialog.gd:263
 msgid "Stopping…"
 msgstr ""
 
@@ -5298,7 +5326,7 @@ msgstr ""
 msgid "Such as CC-BY-4.0 or CC0-1.0"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2319 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2320
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2506 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2507
 msgid "Suggested from the file names; check it."
 msgstr ""
 
@@ -5354,15 +5382,15 @@ msgstr ""
 msgid "Temporal anti-aliasing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
 msgid "Terrain"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:112
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:120
 msgid "Terrain (heights)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2957
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3145
 msgid "Terrain is a height surface; imagery is a picture laid on it."
 msgstr ""
 
@@ -5450,7 +5478,7 @@ msgstr ""
 msgid "The assembly would contain itself through the part {part}. An assembly cannot be a part of itself."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:356
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:372
 msgid "The backend did not accept those settings — check them and try again."
 msgstr ""
 
@@ -5458,7 +5486,7 @@ msgstr ""
 msgid "The backend did not accept those settings. Check the values and try again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:371
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:387
 msgid "The backend did not answer in time — try again, or import fewer files"
 msgstr ""
 
@@ -5506,7 +5534,7 @@ msgstr ""
 msgid "The backend is not connected."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:369
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:385
 msgid "The backend is not running — wait for it to reconnect, then try again"
 msgstr ""
 
@@ -5514,7 +5542,7 @@ msgstr ""
 msgid "The backend is not running, so nothing was exported. Wait for it to reconnect, then try again."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1782
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1823
 msgid "The backend lists no online sources."
 msgstr ""
 
@@ -5526,7 +5554,7 @@ msgstr ""
 msgid "The backend restarted, so the project was closed. Changes since the last save are lost."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:365
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:381
 msgid "The backend stayed busy — try again in a moment."
 msgstr ""
 
@@ -5538,7 +5566,7 @@ msgstr ""
 msgid "The bearer spacing {spacing} m must be positive."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1992
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2035
 msgid "The block attribute whose value labels a point. Blank for none."
 msgstr ""
 
@@ -5546,11 +5574,11 @@ msgstr ""
 msgid "The buffer half-width must be between %s and %s m."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:950
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:991
 msgid "The buffer must be above 0"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:949
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:990
 msgid "The buffer must be at most 5000 m"
 msgstr ""
 
@@ -5598,7 +5626,7 @@ msgstr ""
 msgid "The construction stage the object is built or removed in."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2979
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3167
 msgid "The corridor around the alignments, in metres."
 msgstr ""
 
@@ -5666,7 +5694,7 @@ msgstr ""
 msgid "The direction {direction} is neither +1 nor −1."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:932
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:971
 msgid "The display resolution must be above 0"
 msgstr ""
 
@@ -5678,7 +5706,7 @@ msgstr ""
 msgid "The distance between two points: its length, horizontal length, rise and grade."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:936
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:975
 msgid "The download limit must be above 0 MB"
 msgstr ""
 
@@ -5842,11 +5870,11 @@ msgstr ""
 msgid "The import failed in the backend. Its log has the details."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:372
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:388
 msgid "The import failed — try again; if it repeats, check the backend log"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:911 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1073 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1093
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:950 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1114 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1134
 msgid "The import is running"
 msgstr ""
 
@@ -5854,11 +5882,11 @@ msgstr ""
 msgid "The import is running, so “%s” cannot be fetched yet."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1445
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1486
 msgid "The import is taking longer than expected — it may still finish; check the data sources before importing again"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1455
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1496
 msgid "The import may still finish. The source list is read again at the next project change."
 msgstr ""
 
@@ -5866,7 +5894,7 @@ msgstr ""
 msgid "The import reads glTF (.gltf, .glb), OBJ (.obj) and IFC (.ifc) files. Choose one of those."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1362 client/tests/unit/test_import_dialog.gd:2735
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1403 client/tests/unit/test_import_dialog.gd:2736
 msgid "The import was stopped; nothing was imported"
 msgstr ""
 
@@ -5874,15 +5902,15 @@ msgstr ""
 msgid "The inputs are incomplete: name a track range, a side, and for a crossing its road, one range per track."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2378
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2565
 msgid "The inspection did not count the download."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:895
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:932
 msgid "The inspection failed — go back and choose other files"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:893
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:930
 msgid "The inspection is still running"
 msgstr ""
 
@@ -5970,7 +5998,7 @@ msgstr ""
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:919
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:958
 msgid "The linear unit must be above 0"
 msgstr ""
 
@@ -6050,7 +6078,7 @@ msgstr ""
 msgid "The name of the new stage:"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2830
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3018
 msgid "The name the source has in the project. Leave it empty for no name."
 msgstr ""
 
@@ -6062,7 +6090,7 @@ msgstr ""
 msgid "The name, the description, the licence and the attribution are edited in the Text tab."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:938
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:977
 msgid "The near band must be from 0 to 1000 m"
 msgstr ""
 
@@ -6082,23 +6110,23 @@ msgstr ""
 msgid "The note on “%s”:"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:433
+#: client/addons/coypu_viewport/scene/context/context_field.gd:437
 msgid "The object is not in a loaded tile, so it cannot be selected yet."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1208
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1249
 msgid "The online source is fetched again with the request it was made with, so its area and download limit stay as they were."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2732
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2919
 msgid "The online source supplies several kinds of data. Choose the one to import."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2494
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2681
 msgid "The online source supplies this kind of data."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1782
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1823
 msgid "The online sources could not be listed — the backend did not answer."
 msgstr ""
 
@@ -6114,7 +6142,7 @@ msgstr ""
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2396 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3021
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2583 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3209
 msgid "The part of the file that is imported. None imports everything the file holds."
 msgstr ""
 
@@ -6142,7 +6170,7 @@ msgstr ""
 msgid "The project has no alignments to export. Import an alignment first."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:886 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1547
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:923 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1588
 msgid "The project has no coordinate system yet — import an alignment first"
 msgstr ""
 
@@ -6226,6 +6254,10 @@ msgstr ""
 msgid "The road does not cross the track within the range, or runs along it."
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:981
+msgid "The rotation must be from -360 to 360°"
+msgstr ""
+
 #: client/addons/coypu_alignment/derived_track_section.gd:236
 msgid "The row applies to curves whose radius is at most this, in metres."
 msgstr ""
@@ -6304,7 +6336,7 @@ msgstr ""
 msgid "The snapshot is %s MiB, more than the %s MiB a topic holds, so it was not sent."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2851
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3039
 msgid "The spacing of the trees in a woodland, from 3 to 30 m."
 msgstr ""
 
@@ -6376,7 +6408,7 @@ msgstr ""
 msgid "The template “%s” gives no spacing: enter one."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2320 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2936
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2507 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3124
 msgid "The terms the data is shared under."
 msgstr ""
 
@@ -6436,8 +6468,12 @@ msgstr ""
 msgid "The tracks “{main}” and “{second}” do not cross near {station}."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:940
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:979
 msgid "The tree spacing must be from 3 to 30 m"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2127
+msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:121
@@ -6552,7 +6588,7 @@ msgstr ""
 msgid "This family cannot be bent onto the curve of radius {radius} m."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:353
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:369
 msgid "This file declares no coordinate system — choose one"
 msgstr ""
 
@@ -6564,15 +6600,15 @@ msgstr ""
 msgid "This kind of rule is not available yet."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1608
+#: client/addons/coypu_core/core/session.gd:1612
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2496 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2955
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2683 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3143
 msgid "This reader takes only one kind. To import these files as the other kind, go back to the Source step."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2498
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2685
 msgid "This reader takes several kinds. To import these files as another kind, go back to the Source step and choose it under Import as."
 msgstr ""
 
@@ -6688,7 +6724,7 @@ msgstr ""
 msgid "Tram"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2590 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:718
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2777 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:718
 msgid "Transformation"
 msgstr ""
 
@@ -6700,15 +6736,15 @@ msgstr ""
 msgid "Transition %s %%"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:153
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:162
 msgid "Transmission Tower"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3063
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3251
 msgid "Treat a value as no data"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2851
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3039
 msgid "Tree spacing"
 msgstr ""
 
@@ -6788,11 +6824,11 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2587
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2774
 msgid "Unchanged"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:141
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:150
 msgid "Unclassified"
 msgstr ""
 
@@ -6896,7 +6932,7 @@ msgstr ""
 msgid "Variants…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:113 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:33 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:40 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:50 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:68 client/addons/coypu_shell/ui/shell/ui_shell.gd:152
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:121 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:33 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:40 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:50 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:68 client/addons/coypu_shell/ui/shell/ui_shell.gd:152
 msgid "Vegetation"
 msgstr ""
 
@@ -6904,7 +6940,7 @@ msgstr ""
 msgid "Vehicles"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2793
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2980
 msgid "Vertical CRS"
 msgstr ""
 
@@ -6972,7 +7008,7 @@ msgstr ""
 msgid "Warnings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:107 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:113 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:148 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:34 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:41 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:51 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:70 client/addons/coypu_shell/ui/shell/ui_shell.gd:152
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:121 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:157 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:34 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:41 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:51 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:70 client/addons/coypu_shell/ui/shell/ui_shell.gd:152
 msgid "Water"
 msgstr ""
 
@@ -7006,6 +7042,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:110
 msgid "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2185
+msgid "Where the model's origin goes, as east, north and height in %s. The file has no map conversion to place it."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:2369
@@ -7056,11 +7096,11 @@ msgstr ""
 msgid "Wire %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:152
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:161
 msgid "Wire - Conductor (Phase)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:151
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:160
 msgid "Wire - Guard (Shield)"
 msgstr ""
 
@@ -7068,7 +7108,7 @@ msgstr ""
 msgid "Wire spacing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:154
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:163
 msgid "Wire-structure Connector"
 msgstr ""
 
@@ -7220,7 +7260,7 @@ msgstr ""
 msgid "exit"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1546
+#: client/addons/coypu_core/core/session.gd:1550
 msgid "fetched at %s UTC"
 msgstr ""
 
@@ -7340,7 +7380,7 @@ msgstr ""
 msgid "none"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:411
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:427
 msgid "object"
 msgid_plural "objects"
 msgstr[0] ""
@@ -7454,6 +7494,10 @@ msgstr ""
 msgid "the item's own"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2185
+msgid "the project's coordinate system"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:160 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:166
 msgid "the track"
 msgstr ""
@@ -7462,11 +7506,11 @@ msgstr ""
 msgid "those tiles show without imagery."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:98
+#: client/addons/coypu_viewport/scene/context/context_field.gd:102
 msgid "tile is"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:98
+#: client/addons/coypu_viewport/scene/context/context_field.gd:102
 msgid "tiles are"
 msgstr ""
 
@@ -7566,15 +7610,15 @@ msgstr ""
 msgid "{width} × {height} px"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:80
+#: client/addons/coypu_viewport/scene/context/context_field.gd:84
 msgid "© OpenStreetMap contributors"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:127
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:135
 msgid "ČÚZK orthophoto service (.wmts)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:128
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:136
 msgid "ČÚZK orthophoto sheet"
 msgstr ""
 
@@ -7582,7 +7626,7 @@ msgstr ""
 msgid "Δ %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1188 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1310 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2912
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1229 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1351 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3100
 msgid "— none —"
 msgstr ""
 
@@ -7594,7 +7638,7 @@ msgstr ""
 msgid "“%s” cannot be fetched again: its stored request cannot be read. Nothing was changed."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1103
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1144
 msgid "“%s” cannot be fetched: its stored request cannot be read"
 msgstr ""
 

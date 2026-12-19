@@ -10,8 +10,8 @@ where `data` is the raw form, compressed with zlib when the flag `ZLIB` is set. 
 
 The header lists each array by its dtype and shape. The arrays are little-endian, C-order bytes, laid end to
 end in the header's order. A product holds payloads of one type: the terrain and imagery payloads one entry
-each, and the context features and the base-map records (T-200) in columns, so a source of many features is a
-few products.
+each, and the context features, the base-map records (T-200) and the IFC model products (T-246) in columns,
+so a source of many features is a few products.
 
 Decoding checks, before anything is allocated: the raw length against what zlib can give from the data and
 against `MAX_RAW_BYTES`; each dtype against the one its field takes, from a fixed set; each shape's rank and
@@ -31,10 +31,14 @@ import msgspec
 import numpy as np
 
 from coypu_document import codec as document_codec
+from coypu_io_mesh.models import FAMILIES, family_of
 from coypu_kernel.imagery import ImageryRaster
+from coypu_kernel.messages import render
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_model.basemap import BaseMapLayer, BaseMapPoint, BaseMapPolyline, BaseMapText
 from coypu_model.context import MAX_ATTRIBUTES, ContextFeature, GeometryType
+from coypu_model.context_models import ContextProduct
+from coypu_model.message_keys import MESSAGES as MODEL_MESSAGES
 
 CODEC = 1
 """The version of this encoding, as a source's reading record names it."""
@@ -59,6 +63,7 @@ TERRAIN_TIN = "terrain-tin"
 IMAGERY_RASTER = "imagery-raster"
 CONTEXT_FEATURES = "context-features"
 BASEMAP_ITEMS = "basemap-items"
+CONTEXT_PRODUCTS = "context-products"
 
 
 class ProductRefused(ValueError):
@@ -106,7 +111,23 @@ class _BaseMap(msgspec.Struct, tag_field="layout", tag="basemap", frozen=True):
     arrays: list[_Array]
 
 
-_Header = _Objects | _Features | _BaseMap
+class _Products(msgspec.Struct, tag_field="layout", tag="products", frozen=True):
+    """IFC model products in columns (T-246): per product its object key, its own key (its GlobalId) when that
+    differs (else None), its IFC class, its name, its containers (outermost first) and the material key of its
+    class family (`coypu_io_mesh.models.FAMILIES`), and five arrays for all of them (`_PRODUCT_ARRAYS`): the
+    vertices in float64 world coordinates, (n, 3), where each product's vertices start, the triangles, (m, 3),
+    where each product's triangles start, and the anchors, (k, 2)."""
+
+    keys: list[str]
+    names: list[str | None]
+    classes: list[str]
+    labels: list[str]
+    containers: list[list[str]]
+    families: list[str]
+    arrays: list[_Array]
+
+
+_Header = _Objects | _Features | _BaseMap | _Products
 _DECODER = msgspec.msgpack.Decoder(_Header)
 
 
@@ -154,7 +175,15 @@ _GEOMETRY_CODE = {geometry: code for code, geometry in enumerate(_GEOMETRIES)}
 _BASEMAP_ARRAYS = (_Field("vertices", "<f8", 2), _Field("vertex_starts", "<i8", 1))
 _BASEMAP_TYPES = (BaseMapLayer, BaseMapPolyline, BaseMapPoint, BaseMapText)
 _BASEMAP_CODE = {cls: code for code, cls in enumerate(_BASEMAP_TYPES)}
-_COLUMNS = frozenset({CONTEXT_FEATURES, BASEMAP_ITEMS})
+_PRODUCT_ARRAYS = (
+    _Field("vertices", "<f8", 2),
+    _Field("vertex_starts", "<i8", 1),
+    _Field("triangles", "<i4", 2),
+    _Field("triangle_starts", "<i8", 1),
+    _Field("anchors", "<f8", 2),
+)
+_FAMILY_KEYS = frozenset(material for _name, material in FAMILIES)
+_COLUMNS = frozenset({CONTEXT_FEATURES, BASEMAP_ITEMS, CONTEXT_PRODUCTS})
 PRODUCT_TYPES = frozenset({*_LAYOUTS, *_COLUMNS})
 
 
@@ -167,7 +196,14 @@ def payload_type(payload: object) -> str | None:
         return CONTEXT_FEATURES
     if type(payload) in _BASEMAP_CODE:
         return BASEMAP_ITEMS
+    if type(payload) is ContextProduct:
+        return CONTEXT_PRODUCTS
     return None
+
+
+def family_key(ifc_class: str) -> str:
+    """The material key of the class family an IFC class is drawn with (`coypu_io_mesh.models.FAMILIES`)."""
+    return FAMILIES[family_of(ifc_class)][1]
 
 
 def product_id(data: bytes) -> str:
@@ -285,6 +321,33 @@ def _basemap_raw(items: Sequence[tuple[str, object]]) -> tuple[_BaseMap, list[by
     return header, chunks
 
 
+def _products_raw(items: Sequence[tuple[str, object]]) -> tuple[_Products, list[bytes]]:
+    products: list[ContextProduct] = [payload for _key, payload in items]  # type: ignore[misc]
+    columns = {
+        "vertices": np.concatenate([p.vertices for p in products]).reshape(-1, 3),
+        "vertex_starts": _starts([len(p.vertices) for p in products]),
+        "triangles": np.concatenate([p.triangles for p in products]).reshape(-1, 3),
+        "triangle_starts": _starts([len(p.triangles) for p in products]),
+        "anchors": np.array([p.anchor for p in products], dtype=np.float64).reshape(-1, 2),
+    }
+    specs: list[_Array] = []
+    chunks: list[bytes] = []
+    for field in _PRODUCT_ARRAYS:
+        spec, data = _array_bytes(columns[field.name], field)
+        specs.append(spec)
+        chunks.append(data)
+    header = _Products(
+        keys=[key for key, _payload in items],
+        names=[None if p.key == key else p.key for (key, _payload), p in zip(items, products, strict=True)],
+        classes=[p.ifc_class for p in products],
+        labels=[p.name for p in products],
+        containers=[list(p.container) for p in products],
+        families=[family_key(p.ifc_class) for p in products],
+        arrays=specs,
+    )
+    return header, chunks
+
+
 def encode_product(kind: str, items: Sequence[tuple[str, object]], level: int = LEVEL) -> bytes:
     """One product of payloads of type `kind`, each with its object key. `level` 0 stores it uncompressed.
     Raises `TypeError` or `ValueError` for a payload the codec cannot keep (an attribute value of another
@@ -293,6 +356,8 @@ def encode_product(kind: str, items: Sequence[tuple[str, object]], level: int = 
         header, chunks = _features_raw(items)
     elif kind == BASEMAP_ITEMS:
         header, chunks = _basemap_raw(items)
+    elif kind == CONTEXT_PRODUCTS:
+        header, chunks = _products_raw(items)
     elif kind in _LAYOUTS:
         header, chunks = _objects_raw(kind, items)
     else:
@@ -310,6 +375,9 @@ def _nbytes(payload: object, kind: str) -> int:
         return int(feature.coords.nbytes + feature.parts.nbytes + feature.polygons.nbytes) + 64
     if kind == BASEMAP_ITEMS:
         return int(_basemap_vertices(payload).nbytes) + 64
+    if kind == CONTEXT_PRODUCTS:
+        product: ContextProduct = payload  # type: ignore[assignment]
+        return int(product.vertices.nbytes + product.triangles.nbytes) + 64
     return sum(
         int(value.nbytes)
         for field in _LAYOUTS[kind].arrays
@@ -319,8 +387,8 @@ def _nbytes(payload: object, kind: str) -> int:
 
 def batches(items: Sequence[tuple[str, object]]) -> Iterator[tuple[str, list[tuple[str, object]]]]:
     """The payloads grouped into products, in order: consecutive payloads of one type, closed at
-    `BATCH_RAW_BYTES` of arrays (or `BATCH_FEATURES` features or base-map records). Raises `ValueError` for a
-    payload type the codec does not keep."""
+    `BATCH_RAW_BYTES` of arrays (or `BATCH_FEATURES` features, base-map records or model products). Raises
+    `ValueError` for a payload type the codec does not keep."""
     current: list[tuple[str, object]] = []
     kind: str | None = None
     size = 0
@@ -433,6 +501,10 @@ def decode_product(data: bytes, kind: str) -> list[tuple[str, object]]:
             if kind != BASEMAP_ITEMS:
                 raise ProductRefused("the product holds another type than its record states")
             return _decode_basemap(header, raw, start, available)
+        if isinstance(header, _Products):
+            if kind != CONTEXT_PRODUCTS:
+                raise ProductRefused(_refusal("reading.products_type"))
+            return _decode_products(header, raw, start, available)
         if header.type != kind or kind not in _LAYOUTS:
             raise ProductRefused("the product holds another type than its record states")
         return _decode_objects(header, raw, start, available)
@@ -619,4 +691,48 @@ def _decode_basemap(header: _BaseMap, raw: bytes, start: int, available: int) ->
         else:
             raise ProductRefused("a payload of the product is not valid")
         payloads.append((key, payload))
+    return payloads
+
+
+def _refusal(key: str) -> str:
+    """The sentence of a keyed refusal of a model product (T-246)."""
+    return render(MODEL_MESSAGES, key, {})
+
+
+def _decode_products(header: _Products, raw: bytes, start: int, available: int) -> list[tuple[str, object]]:
+    """The model products of a product (T-246), each built through `ContextProduct`'s constructor, so its own
+    checks run: the key, the texts and containers, finite vertices, triangles that index them and a finite
+    anchor. Each product's material family must be the one its class takes now; a reading made under another
+    family table is refused, and the source is read again."""
+    count = len(header.keys)
+    lists = (header.names, header.classes, header.labels, header.containers, header.families)
+    if any(len(column) != count for column in lists):
+        raise ProductRefused(_refusal("reading.products_lists"))
+    (offsets,) = _laid_out([(header.arrays, _PRODUCT_ARRAYS)], start, available)
+    columns = {
+        field.name: _array(raw, offset, spec)
+        for field, spec, offset in zip(_PRODUCT_ARRAYS, header.arrays, offsets, strict=True)
+    }
+    vertices, triangles, anchors = columns["vertices"], columns["triangles"], columns["anchors"]
+    if vertices.shape[1:] != (3,) or triangles.shape[1:] != (3,) or anchors.shape != (count, 2):
+        raise ProductRefused(_refusal("reading.products_columns"))
+    vertex_starts, triangle_starts = columns["vertex_starts"], columns["triangle_starts"]
+    _check_starts(vertex_starts, len(vertices), count)
+    _check_starts(triangle_starts, len(triangles), count)
+    vertex_at, triangle_at, anchor_list = vertex_starts.tolist(), triangle_starts.tolist(), anchors.tolist()
+    payloads: list[tuple[str, object]] = []
+    for index, (key, name) in enumerate(zip(header.keys, header.names, strict=True)):
+        ifc_class = header.classes[index]
+        if not isinstance(ifc_class, str) or header.families[index] != family_key(ifc_class):
+            raise ProductRefused(_refusal("reading.products_family"))
+        product = ContextProduct(
+            key=key if name is None else name,
+            ifc_class=ifc_class,
+            name=header.labels[index],
+            container=tuple(header.containers[index]),
+            vertices=vertices[vertex_at[index] : vertex_at[index + 1]],
+            triangles=triangles[triangle_at[index] : triangle_at[index + 1]],
+            anchor=(anchor_list[index][0], anchor_list[index][1]),
+        )
+        payloads.append((key, product))
     return payloads

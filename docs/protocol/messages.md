@@ -343,12 +343,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `context.models_not_draped` | — | `a model's products are not draped outlines: context.tile serves buildings, vegetation and water, and context.mesh serves models` |
 | `context.product_anchor` | — | `a context product's anchor must be a finite (E, N) pair` |
 | `context.product_containers` | `limit` | `a context product names at most {limit} containers` |
+| `context.product_frame_too_large` | `count`, `limit` | `{count} products of the model have more than {limit} triangles each, more than one context mesh frame holds: they are imported but not drawn` |
 | `context.product_key` | `limit` | `a context product's key must be a GlobalId of 1 to {limit} characters` |
 | `context.product_text` | `field`, `limit` | `a context product's {field} must be text of at most {limit} characters` |
 | `context.product_triangles` | `count` | `a context product's triangles must be an (m, 3) array of indices of its {count} vertices` |
 | `context.product_vertices` | — | `a context product's vertices must be a non-empty (n, 3) array of finite numbers` |
 | `import.insertion_point` | `limit` | `the insertion point must be three finite numbers, east, north and height, each within {limit} m` |
 | `import.insertion_rotation` | — | `the insertion rotation must be a finite angle from -360 to 360 degrees` |
+| `reading.products_columns` | — | `the product's columns do not have one entry per payload` |
+| `reading.products_family` | — | `a payload of the product is not drawn with the family its class takes` |
+| `reading.products_lists` | — | `the product's lists do not have one entry per payload` |
+| `reading.products_type` | — | `the product holds another type than its record states` |
 
 ## coypu_server
 
@@ -360,6 +365,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `build.output_suffix` | `suffix`, `path` | `the project file must end in {suffix}, got '{path}'` |
 | `build.step_failed` | `index`, `line`, `method`, `message` | `step {index} (line {line}), {method}: {message}` |
 | `build.time` | `text` | `--time must be an ISO 8601 date and time, got '{text}'` |
+| `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |

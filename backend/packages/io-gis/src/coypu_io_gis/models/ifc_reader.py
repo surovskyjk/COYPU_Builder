@@ -17,8 +17,10 @@ float64 and the triangles as int32. Nothing is unpickled. A keyed refusal of the
 plain arguments, and only the keys of `CHILD_KEYS` are accepted.
 
 A product over `MAX_PRODUCT_TRIANGLES` is skipped and counted (`ifc.product_too_large`); a source over
-`MAX_SOURCE_TRIANGLES` is refused (`ifc.source_too_large`). Each product's id is its expanded GlobalId when
-that id is free, else the UUID version 5 of the source id and the GlobalId (`object_ids`, contract 4).
+`MAX_SOURCE_TRIANGLES` is refused (`ifc.source_too_large`). A product over `MAX_DRAWN_TRIANGLES` is imported,
+counted in the warning `context.product_frame_too_large` and left out of its tile's mesh (T-246). Each
+product's id is its expanded GlobalId when that id is free, else the UUID version 5 of the source id and the
+GlobalId (`object_ids`, contract 4).
 """
 
 from __future__ import annotations
@@ -45,12 +47,14 @@ from coypu_io_ifc.message_keys import MESSAGES as IFC_MESSAGES
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import MessageError, render
 from coypu_model.context_models import (
+    MAX_DRAWN_TRIANGLES,
     MAX_PRODUCT_TRIANGLES,
     MAX_SOURCE_TRIANGLES,
     ContextProduct,
     anchor_of,
     product_hash,
 )
+from coypu_model.message_keys import MESSAGES as MODEL_MESSAGES
 from coypu_model.sources import ImportSettings, SourceKind
 
 if TYPE_CHECKING:
@@ -532,10 +536,10 @@ def place(points: np.ndarray, georeference: Georeference | None, settings: Impor
 # --- the reader ---------------------------------------------------------------------------------------------
 
 
-def _keyed(key: str, **args: Any) -> tuple[str, MessageRef]:
+def _keyed(key: str, table: Mapping[str, str] = IFC_MESSAGES, **args: Any) -> tuple[str, MessageRef]:
     from coypu_protocol.messages import MessageRef  # the parent's only: a child needs no protocol
 
-    message = render(IFC_MESSAGES, key, args)
+    message = render(table, key, args)
     return message, MessageRef(key=key, args=dict(args), message=message)
 
 
@@ -544,7 +548,9 @@ class IfcReader:
     A file with a map conversion is placed by it; any other needs an insertion point and a rotation."""
 
     format_id = FORMAT_ID
-    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
+    # What this reader makes of a file; bump it when that changes (T-181). 2: the products are kept (T-246),
+    # so a project saved before reads its models once more and stores them.
+    READING_VERSION = 2
     kinds = frozenset({SourceKind.MODELS})
     suffixes = (".ifc",)
     native_order = "EN"
@@ -624,6 +630,12 @@ class IfcReader:
             if clip_polygon is not None and not _inside(clip_polygon, built.anchor):
                 continue
             objects.append(ImportedObject(built.key, product_hash(built), built))
+        undrawn = sum(1 for item in objects if item.payload.triangle_count > MAX_DRAWN_TRIANGLES)
+        if undrawn:
+            found = _keyed(
+                "context.product_frame_too_large", MODEL_MESSAGES, count=undrawn, limit=MAX_DRAWN_TRIANGLES
+            )
+            note(found[0])
         return objects
 
     @staticmethod

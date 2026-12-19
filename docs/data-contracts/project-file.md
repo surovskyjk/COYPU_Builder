@@ -172,8 +172,9 @@ its source unavailable, with the reason
 - `codec` is the payload codec's version (`coypu_io_gis/sources/payload_codec.py`).
 - `products` lists the source's parse products in order. Each `blob` names a `blob` row with `dtype` `|u1`, `shape`
   `[<length>]` and the product's bytes, named by its content (`arr:` and the SHA-256 of the bytes), as every array
-  is. `type` is one of `terrain-points`, `terrain-grid`, `terrain-tin`, `imagery-raster`, `context-features` and
-  `basemap-items` (a DXF base map's layers, lines, points and texts, T-200).
+  is. `type` is one of `terrain-points`, `terrain-grid`, `terrain-tin`, `imagery-raster`, `context-features`,
+  `basemap-items` (a DXF base map's layers, lines, points and texts, T-200) and `context-products` (an IFC model's
+  products, T-246).
 
 A product is `COYPUPR1` (8 bytes), a flag byte (0 raw, 1 zlib), the raw length (8 bytes, little-endian), then the
 raw form, compressed when the flag says so: a header length (4 bytes, little-endian), the header (msgpack of a
@@ -182,7 +183,11 @@ end. A terrain or imagery product holds whole payloads; context features are hel
 coordinates, parts and polygons with their start offsets, anchors), at most 50 000 features or 64 MiB of arrays in
 one product, so an open can stop between products. Base-map records are held in columns too (type, layer, colour,
 text, numbers, and the vertices with their start offsets), and each is built through its own constructor.
-The codec never uses pickle, marshal or eval. Decoding refuses a
+IFC model products are held in columns as well (T-246): the object key, the GlobalId when it differs, the class,
+the name, the containers and the material key of the class family, then the float64 world vertices and the int32
+triangles with their start offsets, and the anchors. Each product is built through `ContextProduct`'s
+constructor, and a stored family that is not the one its class takes now refuses the product, so a reading made
+under another family table is read again. The codec never uses pickle, marshal or eval. Decoding refuses a
 product before any array is made when: its raw length is over 1 GiB or over what zlib can give from its data; a
 dtype is not the one its field takes, from the fixed set `<f8`, `<i4`, `<i8`, `|u1`, `|b1` (an object dtype is never
 read); a shape has the wrong rank or a negative or non-integer size; or the arrays do not fill the bytes after the

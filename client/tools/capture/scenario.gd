@@ -24,7 +24,7 @@ const FOCUS_REGIONS: Array[String] = ["view", "layers", "inspector", "bottom"]
 ## T-136 Part C2: the steps of an `import_dialog` block, and the keys each part of it takes.
 const IMPORT_STEPS: Array[String] = ["online", "report", "settings", "result"]
 const _IMPORT_DIALOG_KEYS: Array[String] = ["step", "files", "settings", "crs_query", "provider"]
-const _IMPORT_SETTINGS_KEYS: Array[String] = ["horizontal_crs", "clip"]
+const _IMPORT_SETTINGS_KEYS: Array[String] = ["horizontal_crs", "clip", "insertion_point", "insertion_rotation_deg"]
 const DEFAULT_UI := "hidden"
 const DEFAULT_PRESET := "engineering"
 
@@ -1010,6 +1010,26 @@ func _read_import_settings(label: String, raw: Dictionary, target: Dictionary) -
 			target["clip"] = "none"
 		else:
 			_errors.append('%s: import_dialog settings clip must be "none", got %s' % [label, JSON.stringify(raw["clip"])])
+	_read_insertion_settings(label, raw, target)
+
+
+# T-246: the placement of an IFC model without a map conversion, typed into the dialog's insertion fields.
+## The insertion point `[E, N, H]` and the rotation in degrees of an `import_dialog` block's settings, when it gives them.
+func _read_insertion_settings(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("insertion_point"):
+		var point: Variant = raw["insertion_point"]
+		if point is Array and (point as Array).size() == 3:
+			var values: Array = []
+			for index in 3:
+				values.append(_number("%s: insertion_point[%d]" % [label, index], point[index]))
+			if not values.has(null):
+				target["insertion_point"] = values
+		else:
+			_errors.append("%s: insertion_point must be [E, N, H]" % label)
+	if raw.has("insertion_rotation_deg"):
+		var rotation: Variant = _number("%s: insertion_rotation_deg" % label, raw["insertion_rotation_deg"])
+		if rotation != null:
+			target["insertion_rotation_deg"] = rotation
 
 
 ## `[dx, dy]` in pixels as a [Vector2], or null after recording why it is not one.

@@ -192,7 +192,9 @@ and `import.run` answer `E_BAD_PARAMS` with the key `ifc.unavailable`.
   order of an IFC model is `EN`.
 - **Caps.** A file over 512 MiB is refused with `ifc.file_too_large`. A product over 2 M triangles is skipped and
   counted in the warning `ifc.product_too_large`, and a source over 20 M triangles stops with
-  `ifc.source_too_large`.
+  `ifc.source_too_large`. A product over 180 000 triangles (`MAX_DRAWN_TRIANGLES`) is imported but never drawn: its
+  mesh would not fit one frame of `context.mesh`. The import counts such products in the warning
+  `context.product_frame_too_large`, and each tile leaves them out and counts them in `skipped` (T-246).
 - **Work.** A file over 1 MiB is opened and meshed in a child process (`jobs.run_job`), so a cancel ends it within the
   job poll and the server keeps answering. The child's reply is a checked frame (`ifc.child_reply` when it is
   malformed). `import.run` reuses the inspection of the request's parse scope.
@@ -203,6 +205,23 @@ and `import.run` answer `E_BAD_PARAMS` with the key `ifc.unavailable`.
   roofs, columns and beams, railings and members, geographic elements, others; materials `ifc_wall` to
   `ifc_other`). The object summary gives `global_id`, `ifc_class`, `name` and `container`. `context.tile`, the
   draped outlines, refuses the kind with `context.models_not_draped`.
+- **Dense tiles** (T-246). A models tile whose mesh would pass 15 MiB, the frame limit, is answered in parts
+  (`coypu_server/context.py`, `mesh_parts`). Each part holds whole products in the order of their GlobalIds (then
+  their object ids) and stays under the limit less 64 KiB for the header. `context.mesh` takes `part` (0 by
+  default) and answers `part` and `parts`; the client asks for part 0, then for each further part, and draws them
+  as one tile, so a pick finds the same product as in an unsplit tile. A tile that fits is one part, in its own
+  order, and so is every tile of the other kinds.
+- **Stored reading** (T-246). The products are kept in the project file as `context-products`
+  (`payload_codec`, see the project-file contract), with their keys, class, name, containers, anchor, float64
+  triangles and family. The reader's `READING_VERSION` is 2, so a project saved before reads its models once more,
+  with the warning that its reading version changed, or that the project file keeps no stored reading of it, and
+  the next save stores them. A project holding an IFC source then opens without reading the IFC file.
+- **The import dialog** (T-246). "Import data…" offers the kind Models, under Import as and as the reader's kind.
+  When the inspection reports `ifc.no_map_conversion`, the Settings step shows the insertion point (E, N and H in
+  the project's coordinate system, which it takes as the import's horizontal CRS) and the rotation in degrees, and
+  Import stays disabled until the three coordinates are entered, so the dialog never places a model at the origin.
+  The point is sent as `insertion_point`, the rotation as `insertion_rotation_deg`. A model with a map conversion
+  hides the fields and states the CRS the inspection found.
 - **Never re-exported.** `ifc.export` leaves out every context source, so no product of an IFC context source
   reaches an export.
 

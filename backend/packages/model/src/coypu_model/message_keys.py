@@ -21,6 +21,16 @@ MESSAGES: Final[dict[str, str]] = {
         "a context product's triangles must be an (m, 3) array of indices of its {count} vertices"
     ),
     "context.product_anchor": "a context product's anchor must be a finite (E, N) pair",
+    # T-246: a product too large for one frame of context.mesh is imported and left out of its tile.
+    "context.product_frame_too_large": (
+        "{count} products of the model have more than {limit} triangles each, more than one context mesh "
+        "frame holds: they are imported but not drawn"
+    ),
+    # T-246: a stored reading of model products that fails a check is read again (payload_codec)
+    "reading.products_type": "the product holds another type than its record states",
+    "reading.products_lists": "the product's lists do not have one entry per payload",
+    "reading.products_columns": "the product's columns do not have one entry per payload",
+    "reading.products_family": "a payload of the product is not drawn with the family its class takes",
     "context.models_not_draped": (
         "a model's products are not draped outlines: context.tile serves buildings, vegetation and water, "
         "and context.mesh serves models"
