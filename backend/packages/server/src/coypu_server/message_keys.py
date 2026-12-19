@@ -145,6 +145,18 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.pick_viewport": "the sheet has no viewport '{id}'",
     "drawing.pick_kind": "a pick reads a plan viewport, not a {kind} viewport",
     "drawing.pick_not_composed": "the sheet '{id}' must be composed before a point on it can be picked",
+    # T-220: drawing sets and the export (ADR 0023 §2 and §9, ADR 0010)
+    "drawing.set_alignment": "the variant holds no design with the id '{id}' to draw a set of",
+    "drawing.set_changed": "the project changed while the set was planned; generate it again",
+    "drawing.export_format": "the format '{format}' is not pdf, dxf or svg",
+    "drawing.export_no_sheets": "give the sheets to export: sheet_ids, or a sheet_set_id with sheets",
+    "drawing.export_both": "give sheet_ids or sheet_set_id, not both",
+    "drawing.export_duplicate": "the sheet '{id}' is named twice",
+    "drawing.export_suffix": "a {format} export is written to a {expected} file, not '{path}'",
+    "drawing.export_no_folder": "no such folder: '{path}'",
+    "drawing.export_is_folder": "'{path}' is a folder; give a file name",
+    "drawing.export_overwrite": "'{path}' exists; set overwrite to replace it",
+    "drawing.export_time": "the time '{time}' is not an ISO 8601 date and time",
     # the scene's sun (T-234, ADR 0025 §2): the project's place and the time of `scene.sun`
     "scene.sun.no_location": "the project has no CRS or base point, so it has no place for the sun",
     "scene.sun.naive_time": "the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z",

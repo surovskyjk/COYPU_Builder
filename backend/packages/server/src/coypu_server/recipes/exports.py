@@ -62,6 +62,31 @@ def _report(session: Any, options: ReportOptions) -> dict[str, Any]:
     return session.call("report.export", params)
 
 
+class DrawingsOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`drawings`: sheets written as one PDF, one DXF or one SVG per sheet (`drawing.export`, T-220, which
+    runs `drawing_export.export_sheets`): the sheets of `sheet_set_id`, or every sheet of the active
+    variant's sets when it is null. `format` defaults to the path's suffix, and `time` fixes every date in
+    the files that are written."""
+
+    path: str
+    format: str | None = None
+    sheet_set_id: str | None = None
+    time: str | None = None
+
+
+def _drawings(session: Any, options: DrawingsOptions) -> dict[str, Any]:
+    chosen = options.format or options.path.rsplit(".", 1)[-1].lower()
+    params: dict[str, Any] = {"path": options.path, "format": chosen, "overwrite": True}
+    if options.time is not None:
+        params["time"] = options.time
+    if options.sheet_set_id is not None:
+        params["sheet_set_id"] = options.sheet_set_id
+    else:
+        sets = session.call("sheet_set.list", {})["sets"]
+        params["sheet_ids"] = [sheet["id"] for item in sets for sheet in item["sheets"]]
+    return session.call("drawing.export", params)
+
+
 @dataclass(frozen=True)
 class ExportSpec:
     """One row of the export table: the option type a recipe's export is checked against, and the function
@@ -75,6 +100,7 @@ class ExportSpec:
 EXPORTS: Final[dict[str, ExportSpec]] = {
     "landxml": ExportSpec("landxml", LandxmlOptions, _landxml),
     "report": ExportSpec("report", ReportOptions, _report),  # T-213
+    "drawings": ExportSpec("drawings", DrawingsOptions, _drawings),  # T-220
 }
 """The export kinds a recipe may name and the CLI's `export` may run. A row per export task (T-231 A)."""
 

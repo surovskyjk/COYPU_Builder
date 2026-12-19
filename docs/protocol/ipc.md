@@ -2651,6 +2651,62 @@ The dimension anchor at a paper position of a plan viewport. The point is snappe
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
+### `drawing.generate_set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name or a held hash) over `[s_from, s_to]` of the design `alignment`: the cover, the plan strips (and the stage plans), the profiles, the cross-sections, the details and the schematic the definition names, numbered and titled as it says. The set and all its sheets are one history entry, so one undo removes them. The set definition, the templates and the style are embedded by hash. More than 500 sheets is refused with `drawing.set_too_large`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `drawing_set` | `str` | required |
+| `alignment` | `str` | required |
+| `s_from` | `float` | required |
+| `s_to` | `float` | required |
+| `name` | `str | None` | `None` |
+| `variant` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `sheet_ids` | `tuple[str, ...]` | required |
+| `issues` | `tuple[DrawingIssueDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `drawing.export`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write sheets (`sheet_ids`, or every sheet of `sheet_set_id`) as one PDF, one DXF release 2018 at true scale, or one SVG per sheet (ADR 0023 §9). `path` is absolute, outside the repository and in an existing folder; every file the writer would make (the SVG per sheet, the DXF's images) is checked before anything is written, and an existing one is refused unless `overwrite`. A job: progress phases `composing` and `writing`, the cache serving current compositions; a cancel leaves no file. `time` fixes every date in the files. It changes nothing in the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `format` | `str` | required |
+| `sheet_ids` | `tuple[str, ...]` | `()` |
+| `sheet_set_id` | `str | None` | `None` |
+| `overwrite` | `bool` | `False` |
+| `time` | `str | None` | `None` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `files` | `tuple[str, ...]` | required |
+| `sheets` | `int` | required |
+| `unplaced` | `int` | required |
+| `issues` | `tuple[DrawingExportIssueDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `review.list`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

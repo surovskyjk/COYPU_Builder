@@ -379,6 +379,16 @@ class DrawingView(Protocol):
         """The platforms of the sheet's variant."""
         ...
 
+    # T-220: the set members.
+    def crs_bounds(self) -> Box | None:
+        """The box (E0, N0, E1, N1) of the variant's tracks in the project CRS, which the DXF's local regions
+        sit beside (`layout_regions`); None without a track."""
+        ...
+
+    def stage_names(self) -> Mapping[str, str]:
+        """The name of each construction stage by its id (a set's `{stage}`)."""
+        ...
+
 
 @dataclass(frozen=True, eq=False)
 class ViewContent:

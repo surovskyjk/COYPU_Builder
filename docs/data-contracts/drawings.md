@@ -343,7 +343,7 @@ parameters are in `docs/protocol/messages.md`. Readings the implementation makes
 - A sheet's number defaults to one more than the set's largest. A taken number is refused with `sheet.number_taken`.
 - Positions are contiguous from 0. An insert, a delete or a reorder renumbers the sheets whose position moves.
 - `drawing.import_definition` stores a definition by the SHA-256 of its text, and refuses it with the loader's key, its
-  line and its column. A `drawing_set/1` is checked for its schema and its name only; its layout is read by T-220.
+  line and its column. A `drawing_set/1` is checked by its loader (T-220).
 - `viewport.set` takes null as unchanged. `clear_stage` and `clear_vertical` remove those members.
 
 ## The composed sheet on the wire (contract 16)
@@ -678,7 +678,79 @@ composer at its own scale; `views/callouts.py` marks it on its parent.
   sheet of another variant reports `drawing.schematic_unavailable`. The platforms are read from the sheet's
   variant.
 
+## Drawing sets (T-220, ADR 0023 §2)
+
+A `coypu/drawing_set/1` file (`coypu_drafting/sets.py`, example `catalogue/drawing_set_default.yaml`, the built-in
+`default`) lays out a set: `name`, `style`, `numbering {prefix, start, digits}` and `sheets`, a list of series. Each
+series has `kind`, `template` and `title`, a template over `{set}`, `{from}`, `{to}`, `{stage}`, `{label}` and `{n}`
+(no format specs). The members by kind:
+
+- `cover`: none. One sheet with one legend viewport over the drawing area.
+- `plan`: `scale` (required), `overlap_m` (0), `extend_m` (0), `orientation` (`along_alignment`, `north_up` or an
+  angle in degrees), `layers`, `statuses`, `options` and `per_stage` (false).
+- `profile`: `scale`, `vertical_scale` (both required), `bands` (all seven rows) and `options`.
+- `cross_sections`: `scale`, `spacing_m` (both required), `include` (`structure_ends`, `region_changes`) and
+  `options`.
+- `detail`: `scale`, `at` (`platforms` or `junctions`; both required), `base` (`plan`) and `margin_m` (10).
+- `schematic`: `options`. One sheet.
+
+A refusal is `<file>:<line>:<column>: <message>` with a `drawing_set.*` key: `schema` (the top level), `kind`,
+`member_missing`, `member_unknown` (a member of another kind), `member_value` and `title_field`.
+
+`plan_set(view, definition, alignment_id, s_from, s_to, definitions, metrics) -> SetPlan` is pure and deterministic.
+
+- **Plan strips** cover `[s_from − extend_m, s_to + extend_m]` cut to the alignment, and abut: each starts where the
+  last ended. Each is the longest strip, found by bisection to 1 m, whose centreline and corridor band (the widest
+  daylight offset of the design's sections in the strip, plus 10 m, each side) fit the drawing area in the plan
+  view's own frame, with `overlap_m` at the paper scale left free at each end. A strip that cannot hold 1 m reports
+  `drawing.strip_too_small {station, scale}` and is 1 m long.
+- **Stage plans**: `per_stage` repeats the strips once per stage, in stage order, each viewport filtered
+  `StageFilter(stage, "up_to")`; `{stage}` is the stage's name.
+- **Profiles** abut over `[s_from, s_to]`, each as long as the profile area's width at the scale.
+- **Cross-sections**: the stations the cross-section view takes for the range (`viewport_stations`: the multiples
+  of `spacing_m`, and the `include` stations), merged as the view merges them. One cell size (`cell_mm`) and one
+  window (`side_m`) are fixed for the whole series, and the sheets are filled in station order. A station with no
+  section reports `drawing.section_missing`, a design with no corridor `drawing.sections_unavailable`.
+- **Details**: the platforms (their station range on the track, their outline and position) or the junctions are
+  clustered when their boxes are closer than 50 m. Each cluster is one detail sheet, `north_up`, its box the
+  cluster's bounds plus `margin_m`; a box larger than the drawing area at the scale is cut to it and reported
+  `drawing.detail_too_large {label, scale}`. Labels are A, B, … in station order. With a plan series, the detail's
+  `parent` is the plan strip holding its centre, and the plan draws its callout.
+- **Numbering**: sheets are numbered `start`, `start + 1`, … in series order; `{n}` and the sheet's field
+  `sheet.code` are the number formatted `prefix` + zero-padded to `digits`. `{from}` and `{to}` are displayed
+  chainages (chainage breaks and the style's number format).
+
+`drawing.generate_set {drawing_set, alignment, s_from, s_to, name?, variant?}` plans the set on a worker thread and
+writes it as one command: one sheet set (named `name`, or the definition's), its sheets, and the set definition, the
+templates and the style embedded by hash. One undo removes all of it. `drawing_set` is a built-in name or the hash
+of a held `drawing_set/1` (imported with `drawing.import_definition`). The answer is `{sheet_set_id, sheet_ids,
+issues}`. More than 500 sheets is refused with `drawing.set_too_large`; a design the variant does not hold with
+`drawing.set_alignment`; a project changed while the plan ran with `drawing.set_changed`.
+
+## The export (T-220, ADR 0023 §9)
+
+`drawing.export {job_id?, sheet_ids | sheet_set_id, format, path, overwrite, time?}` is a job that writes sheets as
+one PDF, one DXF, or one SVG per sheet (`<stem>-<n>.svg`). `export_sheets(state, sheet_ids, format, path, *,
+overwrite, time, cancel, progress) -> ExportResult` does the work on the worker thread.
+
+- **Path rules** (ADR 0010), each refused before any file is written: a relative path
+  (`output.path_not_absolute`), a path inside the repository (`output.path_in_repository`), a missing folder
+  (`drawing.export_no_folder`), a folder (`drawing.export_is_folder`), a suffix other than the format's
+  (`drawing.export_suffix`), and without `overwrite` any file the export would write that exists, the DXF's image
+  files and every SVG included (`drawing.export_overwrite`).
+- **Composing**: a sheet whose current composition is cached is served by the cache; the others are composed and
+  stored in it, so a second export of the same sheets composes nothing. Progress reports `composing`, then
+  `writing`.
+- **DXF**: the model regions are `layout_regions` beside the project's extent (`crs_bounds`: the tracks' bounds,
+  joined with every plan's model bounds); each layout is named by its sheet's `sheet.code`, or its number.
+- **Time**: `time` (ISO 8601) fixes every date in the files, so the same sheets and time give the same bytes.
+- **Answer**: `{files, sheets, unplaced, issues[{sheet_id, key, args}]}`; `unplaced` counts the labels the
+  placer left out over all sheets.
+- **Cancel**: `job.cancel` ends it with `E_CANCELLED` within 0.5 s; the files are staged beside their targets and
+  renamed only at the end, so a cancel leaves no file.
+- The export table's `drawings` row (recipes) runs it: a set's sheets, or every set's of the active variant.
+
 ## What is not here
 
-- The PDF and SVG writers (T-219 B) and the drawing-set layout (T-220) are later parts; this page describes the
-  model they read, the DXF writer, and the sheet rows and the commands that hold them.
+- The client's dialogs for sets and exports (T-221 A), and a sheet index on the cover. This page describes the
+  model, the writers, the sheet rows and the commands that hold them, the sets and the export.

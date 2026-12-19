@@ -41,6 +41,7 @@ from coypu_drafting.definitions import (
     load_drawing_style,
     load_sheet_template,
 )
+from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, load_drawing_set
 from coypu_drafting.view import (
     DetailInfo,
     NetworkJunction,
@@ -215,7 +216,8 @@ def definition_of(text: str) -> DefinitionRecord:
 
 
 def _set_definition(definition: Any, text: str) -> DefinitionRecord:
-    """A `drawing_set/1` file: the schema, and a name. Its layout is checked when T-220 reads it."""
+    """A `drawing_set/1` file, read whole by `coypu_drafting.sets.load_drawing_set` (T-220): a refusal is
+    its keyed `drawing_set.*` sentence with its line and column."""
     if definition.schema.major != 1:
         raise _refuse(
             ErrorCode.BAD_PARAMS,
@@ -225,7 +227,25 @@ def _set_definition(definition: Any, text: str) -> DefinitionRecord:
     name = definition.data.get("name")
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= MAX_SET_NAME:
         raise _refuse(ErrorCode.BAD_PARAMS, "drawing.set_name")
+    load_drawing_set(text, source="the imported definition")
     return record_of(SET_DEFINITION, name.strip(), DEFINITION_VERSION, text)
+
+
+@functools.lru_cache(maxsize=64)
+def drawing_set_of(digest: str, text: str) -> DrawingSet:
+    """A held `drawing_set/1`, parsed once per digest."""
+    return load_drawing_set(text, source=f"{SET_DEFINITION} {digest[:12]}")
+
+
+@functools.cache
+def builtin_set_record(name: str) -> DefinitionRecord | None:
+    """The record of a built-in drawing set by its name (`default`); None when no built-in has that name."""
+    filename = BUILTIN_SETS.get(name)
+    if filename is None:
+        return None
+    text = read_catalogue(filename)
+    parsed = load_drawing_set(text, source=filename)
+    return record_of(SET_DEFINITION, parsed.name, DEFINITION_VERSION, text)
 
 
 def held_definition(project: ProjectState, digest: str, kind: str) -> DefinitionRecord | None:
@@ -484,7 +504,7 @@ def content_key(project: ProjectState, variant_id: str) -> str:
                 "variant_name": names.get(variant_id, ""),
                 "project": project.name,
                 "rows": rows,
-                "terrain": project.terrain.revision,
+                "terrain": project.terrain_cache().revision,  # current before `imagery_cache` reads it
                 "context": repr(project.context.fingerprint),
                 "imagery": repr(_imagery_identity(project)),
                 "corridors": repr(_corridor_builds(project, variant_id)),
@@ -530,6 +550,7 @@ class SnapshotView:
         profiles: Mapping[str, tuple[ProfileStructure, ...]] | None = None,
         networks: Mapping[str, SchematicNetwork | None] | None = None,
         platforms: tuple[SchematicPlatform, ...] = (),
+        stage_names: Mapping[str, str] | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -549,7 +570,9 @@ class SnapshotView:
         self._profiles = dict(profiles or {})
         self._networks = dict(networks or {})
         self._platforms = platforms
+        self._stage_names = dict(stage_names or {})
         self._by_id = {track.id: track for track in tracks}
+        self._crs_bounds: tuple[float, float, float, float] | None = None
 
     def project_fields(self) -> Mapping[str, str]:
         return {"project.name": self._project_name}
@@ -625,6 +648,45 @@ class SnapshotView:
 
     def schematic_platforms(self) -> tuple[SchematicPlatform, ...]:
         return self._platforms
+
+    # T-220: the set members.
+    def crs_bounds(self) -> tuple[float, float, float, float] | None:
+        if self._crs_bounds is None:
+            self._crs_bounds = tracks_bounds(self._tracks)
+        return self._crs_bounds
+
+    def stage_names(self) -> Mapping[str, str]:
+        return self._stage_names
+
+
+BOUNDS_STEP_M: Final = 10.0
+"""The station step of the track samples whose box is a view's CRS bounds."""
+
+
+def tracks_bounds(tracks: tuple[PlanTrack, ...]) -> tuple[float, float, float, float] | None:
+    """The box (E0, N0, E1, N1) of the tracks' centrelines, sampled every `BOUNDS_STEP_M` and at both ends;
+    None without a track."""
+    boxes = []
+    for track in tracks:
+        start, end = track.alignment.station_start, track.alignment.station_end
+        count = max(2, int(np.ceil((end - start) / BOUNDS_STEP_M)) + 1)
+        points = np.asarray(
+            track.alignment.horizontal.point(np.linspace(start, end, count)), dtype=np.float64
+        )
+        boxes.append((*points.min(axis=0), *points.max(axis=0)))
+    if not boxes:
+        return None
+    array = np.asarray(boxes, dtype=np.float64)
+    return (
+        float(array[:, 0].min()),
+        float(array[:, 1].min()),
+        float(array[:, 2].max()),
+        float(array[:, 3].max()),
+    )
+
+
+def stage_names_of(project: ProjectState) -> dict[str, str]:
+    return {stage.id: stage.name for stage in project.stages}
 
 
 PLAN_CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
@@ -999,8 +1061,6 @@ def section_tracks_of(
     its sweep when the sweep is current (`sections.current`); a cold or stale sweep gives none, and the
     composer evaluates its stations. A design with no sections, or whose regions cannot be swept, is left
     out."""
-    from coypu_server import sections as corridor_sections
-
     ids = sorted(
         {
             viewport.target.alignment_id
@@ -1011,24 +1071,36 @@ def section_tracks_of(
     )
     found: dict[str, SectionTrack] = {}
     for design_id in ids:
-        entry = project.design_entry(design_id)
-        if entry is None or entry.row.variant_id != variant_id or not entry.section_regions:
-            continue
-        try:
-            design = corridor_sections.corridor_design(project, entry, heights)
-        except (ProtocolError, Infeasible):
-            continue
-        build = corridor_sections.current(project, design_id, variant_id)
-        found[design_id] = SectionTrack(
-            id=design_id,
-            lineage=entry.lineage,
-            status=entry.status,
-            stage=entry.row.stage_id,
-            design=design,
-            structures=_section_structures(project, design_id, variant_id),
-            cached=() if build is None else tuple(build.corridor.sections),
-        )
+        track = section_track_of(project, variant_id, design_id, heights)
+        if track is not None:
+            found[design_id] = track
     return found
+
+
+def section_track_of(
+    project: ProjectState, variant_id: str, design_id: str, heights: Any | None
+) -> SectionTrack | None:
+    """One design's section track (see `section_tracks_of`); None when the variant does not hold it, it has
+    no sections, or its regions cannot be swept."""
+    from coypu_server import sections as corridor_sections
+
+    entry = project.design_entry(design_id)
+    if entry is None or entry.row.variant_id != variant_id or not entry.section_regions:
+        return None
+    try:
+        design = corridor_sections.corridor_design(project, entry, heights)
+    except (ProtocolError, Infeasible):
+        return None
+    build = corridor_sections.current(project, design_id, variant_id)
+    return SectionTrack(
+        id=design_id,
+        lineage=entry.lineage,
+        status=entry.status,
+        stage=entry.row.stage_id,
+        design=design,
+        structures=_section_structures(project, design_id, variant_id),
+        cached=() if build is None else tuple(build.corridor.sections),
+    )
 
 
 # --- the network and platform members (T-218 B) ---
@@ -1197,6 +1269,7 @@ def prepare(
         platforms=schematic_platforms_of(project, row.variant_id)
         if any(viewport.kind == SCHEMATIC_VIEW for viewport in record.viewports)
         else (),
+        stage_names=stage_names_of(project),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(
@@ -1207,6 +1280,34 @@ def prepare(
         definitions=definitions,
         variant_id=row.variant_id,
         missing=missing_targets(project, row.variant_id, record),
+    )
+
+
+def set_view(
+    project: ProjectState, variant_id: str, alignment_id: str, *, terrain: Any | None = None
+) -> SnapshotView:
+    """What a set's plan reads (T-220, `coypu_drafting.sets.plan_set`), on the event loop: the variant's
+    tracks, corridors, junctions, objects and platforms, the stages, the chainage breaks of `alignment_id`,
+    and its section track on the bare ground of `terrain` (the handler awaits it)."""
+    tracks, corridors, junctions = plan_members(project, variant_id)
+    stages = tuple(stage.id for stage in sorted(project.stages, key=lambda item: item.order))
+    stack = getattr(terrain, "stack", None)
+    ground = None if stack is None else (lambda e, n: stack.heights_and_source(e, n, bare_ground=True))
+    section = section_track_of(project, variant_id, alignment_id, ground)
+    return SnapshotView(
+        project.name,
+        _variant_name(project, variant_id),
+        SetLayout(sheet_set_id="", name="", fields={}, sheets=()),
+        _breaks_of(project, frozenset({alignment_id})),
+        tracks=tracks,
+        corridors=corridors,
+        junctions=junctions,
+        stages=stages,
+        objects=plan_objects_of(project, variant_id),
+        sections={} if section is None else {alignment_id: section},
+        ground=ground,
+        platforms=schematic_platforms_of(project, variant_id),
+        stage_names=stage_names_of(project),
     )
 
 

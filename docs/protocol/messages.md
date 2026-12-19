@@ -136,6 +136,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
 | `drawing.detail_base_unknown` | `base` | `the detail base {base} is not plan or cross_section; it is drawn as a plan` |
 | `drawing.detail_target` | `base` | `a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit` |
+| `drawing.detail_too_large` | `label`, `scale` | `detail {label} is larger than its sheet at 1:{scale}; it is cut to the sheet around its centre` |
 | `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
 | `drawing.dimension_unmeasurable` | `dimension` | `dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
@@ -155,10 +156,21 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.section_missing` | `station` | `no section is assigned at station {station:g} m; it is not drawn` |
 | `drawing.sections_overflow` | `count`, `first_station` | `{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet` |
 | `drawing.sections_unavailable` | `id` | `the design {id} has no sections to draw: assign its sections first` |
+| `drawing.set_too_large` | `limit` | `the set would have more than {limit} sheets: draw a shorter range` |
+| `drawing.strip_too_small` | `station`, `scale` | `at station {station:g} m not even 1 m of the track fits a plan sheet at 1:{scale}; the strip is cut` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
+| `drawing_set.alignment_unknown` | `id` | `the alignment {id} is not a track of the variant` |
+| `drawing_set.kind` | `kind`, `allowed` | `the sheet series kind {kind} is not one of {allowed}` |
+| `drawing_set.member_missing` | `kind`, `member` | `a {kind} series needs its member {member}` |
+| `drawing_set.member_unknown` | `kind`, `member` | `a {kind} series has no member {member}` |
+| `drawing_set.member_value` | `member`, `kind`, `detail` | `the member {member} of a {kind} series is not valid: {detail}` |
+| `drawing_set.range_empty` | `s_from`, `s_to`, `start`, `end` | `the range {s_from:g} to {s_to:g} m holds no part of the alignment's {start:g} to {end:g} m` |
+| `drawing_set.reference_unknown` | `ref` | `the template or style {ref} is neither built in nor held by the project` |
+| `drawing_set.schema` | `detail` | `{detail}` |
+| `drawing_set.title_field` | `kind`, `field` | `the title of a {kind} series names the field {field}, which a title cannot use` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
 | `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
 | `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |
@@ -436,11 +448,22 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
 | `drawing.definition_unknown` | `ref` | `no template or style has the reference '{ref}'` |
+| `drawing.export_both` | — | `give sheet_ids or sheet_set_id, not both` |
+| `drawing.export_duplicate` | `id` | `the sheet '{id}' is named twice` |
+| `drawing.export_format` | `format` | `the format '{format}' is not pdf, dxf or svg` |
+| `drawing.export_is_folder` | `path` | `'{path}' is a folder; give a file name` |
+| `drawing.export_no_folder` | `path` | `no such folder: '{path}'` |
+| `drawing.export_no_sheets` | — | `give the sheets to export: sheet_ids, or a sheet_set_id with sheets` |
+| `drawing.export_overwrite` | `path` | `'{path}' exists; set overwrite to replace it` |
+| `drawing.export_suffix` | `format`, `expected`, `path` | `a {format} export is written to a {expected} file, not '{path}'` |
+| `drawing.export_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
 | `drawing.face` | `face` | `the face '{face}' is not regular or bold` |
 | `drawing.pick_kind` | `kind` | `a pick reads a plan viewport, not a {kind} viewport` |
 | `drawing.pick_not_composed` | `id` | `the sheet '{id}' must be composed before a point on it can be picked` |
 | `drawing.pick_point` | — | `a pick needs a finite paper point and a snap radius above zero` |
 | `drawing.pick_viewport` | `id` | `the sheet has no viewport '{id}'` |
+| `drawing.set_alignment` | `id` | `the variant holds no design with the id '{id}' to draw a set of` |
+| `drawing.set_changed` | — | `the project changed while the set was planned; generate it again` |
 | `drawing.set_name` | — | `a drawing set's name is 1 to 200 characters` |
 | `drawing.too_large` | `points`, `limit` | `the drawing has {points} points, more than the {limit} it may hold` |
 | `envelope.alignment_ids_empty` | — | `alignment_ids must not be empty` |

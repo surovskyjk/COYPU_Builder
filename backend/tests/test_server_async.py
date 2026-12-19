@@ -457,6 +457,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "camera_path.create",  # T-235 B: the camera paths' commands
         "camera_path.set",
         "camera_path.delete",
+        "drawing.generate_set",  # T-220: a drawing set in one command
     }
     for spec in METHODS:
         handler = app_module._handler_of(spec.name)  # the table or the feature module, as the app dispatches

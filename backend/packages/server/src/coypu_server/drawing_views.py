@@ -425,6 +425,18 @@ def compose_wire(prepared: Prepared, cancel: CancelToken | None) -> Composition:
     return _wire(composed, prepared, style, metrics, cancel)
 
 
+def composition_of(
+    prepared: Prepared, composed: ComposedSheet, cancel: CancelToken | None
+) -> Composition | None:
+    """The cache's entry for a sheet composed elsewhere (T-220, `drawing.export`): its wire answer and blobs
+    as `drawing.compose` sends them; None for a sheet over the point budget, which the cache does not hold."""
+    style = prepared.definitions.style(prepared.sheet.style)
+    try:
+        return _wire(composed, prepared, style, load_font_metrics(), cancel)
+    except ProtocolError:
+        return None
+
+
 def _cached(composition: Composition) -> HandlerResult:
     return {**composition.result, "cached": True}, composition.blobs
 

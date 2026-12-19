@@ -113,4 +113,27 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.profile_bands_dropped": (
         "the band rows need {needed:.1f} mm of the {available:.1f} mm frame; they are left out"
     ),
+    # T-220: the drawing set file and its plan.
+    "drawing_set.schema": "{detail}",
+    "drawing_set.kind": "the sheet series kind {kind} is not one of {allowed}",
+    "drawing_set.member_missing": "a {kind} series needs its member {member}",
+    "drawing_set.member_unknown": "a {kind} series has no member {member}",
+    "drawing_set.member_value": "the member {member} of a {kind} series is not valid: {detail}",
+    "drawing_set.title_field": (
+        "the title of a {kind} series names the field {field}, which a title cannot use"
+    ),
+    "drawing_set.reference_unknown": (
+        "the template or style {ref} is neither built in nor held by the project"
+    ),
+    "drawing_set.alignment_unknown": "the alignment {id} is not a track of the variant",
+    "drawing_set.range_empty": (
+        "the range {s_from:g} to {s_to:g} m holds no part of the alignment's {start:g} to {end:g} m"
+    ),
+    "drawing.set_too_large": "the set would have more than {limit} sheets: draw a shorter range",
+    "drawing.strip_too_small": (
+        "at station {station:g} m not even 1 m of the track fits a plan sheet at 1:{scale}; the strip is cut"
+    ),
+    "drawing.detail_too_large": (
+        "detail {label} is larger than its sheet at 1:{scale}; it is cut to the sheet around its centre"
+    ),
 }

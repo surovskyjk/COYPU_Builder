@@ -48,6 +48,7 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "alignment.envelope": "a file write: an export, named under `exports`",
     "design.export_landxml": "a file write: an export, named under `exports`",
     "design.export_csv": "a file write: an export, named under `exports`",
+    "drawing.export": "a file write: an export, named under `exports`",  # T-220
     "history.goto": "moves the history cursor: a recipe is a forward run of commands",
     "history.undo": "moves the history cursor: a recipe is a forward run of commands",
     "history.redo": "moves the history cursor: a recipe is a forward run of commands",

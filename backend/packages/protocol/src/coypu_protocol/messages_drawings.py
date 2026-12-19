@@ -380,6 +380,47 @@ class DrawingPickResult(msgspec.Struct, frozen=True):
     paper: tuple[float, float]  # the snapped paper point (the click when nothing was snapped)
 
 
+# --- T-220: drawing sets and the export ---------------------------------------------------------------------
+
+
+class DrawingGenerateSetParams(msgspec.Struct, frozen=True):
+    drawing_set: str  # a built-in set's name (`default`) or the SHA-256 of a held `drawing_set/1`
+    alignment: str  # the design the set draws
+    s_from: float  # absolute stations, metres
+    s_to: float
+    name: str | None = None  # the set's name; null is the definition's name
+    variant: str | None = None  # the variant the set is made in; null is the active variant
+
+
+class DrawingGenerateSetResult(msgspec.Struct, frozen=True):
+    sheet_set_id: str
+    sheet_ids: tuple[str, ...]  # in the set's order
+    issues: tuple[DrawingIssueDTO, ...]  # what the plan met (a strip cut, a detail cut, no sections)
+
+
+class DrawingExportParams(msgspec.Struct, frozen=True):
+    path: str  # absolute, outside the repository, in an existing folder
+    format: str  # "pdf", "dxf" or "svg"
+    sheet_ids: tuple[str, ...] = ()  # the sheets in this order; empty takes the sheets of `sheet_set_id`
+    sheet_set_id: str | None = None
+    overwrite: bool = False  # True replaces existing files
+    time: str | None = None  # ISO 8601: fixes every date in the files; null is now
+    job_id: str | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+
+
+class DrawingExportIssueDTO(msgspec.Struct, frozen=True):
+    sheet_id: str
+    key: str
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+
+
+class DrawingExportResult(msgspec.Struct, frozen=True):
+    files: tuple[str, ...]  # every file written: the target, the SVG per sheet, the DXF's images
+    sheets: int
+    unplaced: int  # the labels the sheets could not place, over all sheets
+    issues: tuple[DrawingExportIssueDTO, ...]
+
+
 _WRITE_ERRORS = (
     ErrorCode.NO_SESSION,
     ErrorCode.NO_PROJECT,
@@ -622,6 +663,41 @@ DRAWINGS_METHODS: tuple[MethodSpec, ...] = (
         params=DrawingPickParams,
         result=DrawingPickResult,
         errors=(*_READ_ERRORS, ErrorCode.INTERNAL),
+    ),
+    # T-220: drawing sets and the export
+    MethodSpec(
+        name="drawing.generate_set",
+        summary=(
+            "Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name or a held "
+            "hash) over `[s_from, s_to]` of the design `alignment`: the cover, the plan strips (and the "
+            "stage plans), the profiles, the cross-sections, the details and the schematic the definition "
+            "names, numbered and titled as it says. The set and all its sheets are one history entry, so one "
+            "undo removes them. The set definition, the templates and the style are embedded by hash. More "
+            "than 500 sheets is refused with `drawing.set_too_large`."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DrawingGenerateSetParams,
+        result=DrawingGenerateSetResult,
+        errors=(*_WRITE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="drawing.export",
+        summary=(
+            "Write sheets (`sheet_ids`, or every sheet of `sheet_set_id`) as one PDF, one DXF release 2018 "
+            "at true scale, or one SVG per sheet (ADR 0023 §9). `path` is absolute, outside the repository "
+            "and in an existing folder; every file the writer would make (the SVG per sheet, the DXF's "
+            "images) is checked before anything is written, and an existing one is refused unless "
+            "`overwrite`. A job: progress phases `composing` and `writing`, the cache serving current "
+            "compositions; a cancel leaves no file. `time` fixes every date in the files. It changes "
+            "nothing in the document."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=False,
+        params=DrawingExportParams,
+        result=DrawingExportResult,
+        effects=("file_write",),
+        errors=(*_READ_ERRORS, ErrorCode.BUSY, ErrorCode.INTERNAL),
     ),
 )
 """The drawings' method table (T-215 B), joined to the registry through `messages.FEATURE_METHODS`."""

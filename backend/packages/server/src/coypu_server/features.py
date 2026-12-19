@@ -124,6 +124,11 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "render.status": FeatureHandler("coypu_server.render_commands", "handle_render_status"),
     "render.offline": FeatureHandler("coypu_server.render_commands", "handle_render_offline"),
     "render.encode": FeatureHandler("coypu_server.render_commands", "handle_render_encode"),
+    # T-220: drawing sets, one command, and the export job (ADR 0023 §2 and §9)
+    "drawing.generate_set": FeatureHandler(
+        "coypu_server.drawing_sets", "handle_drawing_generate_set", command=True
+    ),
+    "drawing.export": FeatureHandler("coypu_server.drawing_export", "handle_drawing_export"),
 }
 
 
