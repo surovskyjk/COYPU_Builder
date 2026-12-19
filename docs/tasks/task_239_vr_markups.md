@@ -149,3 +149,18 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
   shapes.
 - The mutant table.
 - **Verify first** (unconfirmed for Godot 4.7): reading layer 0 of an XR viewport's texture into an `Image`.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- The viewpoint's position is `XrRig.head_position64()`, the rig's float64 anchor plus the head, because a
+  float32 render position cannot hold 1 mm at 15 km.
+- The aspect is kept in the client's camera, not on the wire.
+- The categories are `issue`, `comment` and `question`, sent as the topic types Issue, Comment and Question.
+- A component is sent only for an entity id the backend knows; a topic is made without a picture when none can be
+  read.
+- The markup tool sends `review.create` itself, with origin `vr`.
+- Markup and Measure switch each other off. Markers read each new or changed topic once and show only in VR.
+- Layer 0 of an XR viewport's texture is the left eye, read with `RenderingServer.texture_2d_layer_get`.
+- `tools/run_client_tests.py` builds `kralupy_smoke` twice when the markup suite runs (F241).

@@ -136,6 +136,7 @@ Do složky `<checkout>` se nic nezapisuje kromě dvou složek, které vytvoří 
 | Mezipaměť stažených online dat, jedna složka na zdroj | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |
 | Mezipaměť seznamů mapových listů ČÚZK pro nástroje příkazové řádky | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
 | Pracovní kopie souborů importovaných do otevřeného projektu | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
+| Pracovní složky offline renderů, jedna na běh, po chybě ponechaná kvůli logu | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
 
 Vaše vlastní projekty (`.coypub`) jsou běžné soubory, které uložíte, kam chcete. Platí jediné pravidlo:
 projektový soubor i exportovanou obálku je nutné uložit **mimo** složku `<checkout>`; backend cestu uvnitř

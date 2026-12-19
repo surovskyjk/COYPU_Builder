@@ -203,3 +203,16 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
   and 12; the mutant table.
 - **Verify first:** Blender's glTF importer axis rule and its equirectangular camera settings in the oldest
   supported release (4.2 LTS). Name the API calls used in the bridge script.
+
+## As built, Part A (2026-12-19)
+
+The review accepted these readings of the contract, and these decisions:
+
+- **A read-scope connection is refused `render.status`, `render.offline` and `render.encode`.** They declare the
+  new effect `process_run`, because they run a program, at a path the client may give (ADR 0010, decision 3).
+- The bridge imports `bpy` and `mathutils` plainly. `tools/check_deps.py` allows them under
+  `coypu_io_render/bridge/` only, and a test refuses them anywhere else.
+- `materials.json` copies the presentation look's families and their name patterns; `test_material_families.py`
+  fails when the two drift apart.
+- A bridge run has no wall-clock limit; a cancel kills its process tree.
+- The real-Blender test passed on Blender 5.0. The Blender 4.2 paths and FFmpeg ran against fakes only (F230).

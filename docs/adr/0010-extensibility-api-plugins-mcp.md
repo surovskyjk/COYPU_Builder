@@ -48,6 +48,8 @@ to drive (imports, envelope export, terrain), and client mods need the M4 UI she
      `E_FORBIDDEN` when:
      - the method `mutates`;
      - its `MethodSpec.effects` lists `file_write`;
+     - its effects list `process_run`: the call runs a program on the backend's machine (added 2026-12-19,
+       T-236 A);
      - its effects list `network` and the call uses the network (today, a non-null `provider`).
 
      The scope belongs to the connection and cannot be changed after the hello.

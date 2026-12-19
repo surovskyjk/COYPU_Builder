@@ -142,3 +142,23 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the composition times
 against ADR 0023's budgets; the mutant table.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- `DrawingView` also has `stage_names()`, which `{stage}` needs.
+- `{n}` is the sheet's code, the prefix and the number padded to `digits`, kept in the sheet's user field
+  `sheet.code`. The DXF layouts are named by it. `{from}` and `{to}` are displayed chainages.
+- `include` also takes `structure_ends` and `region_changes`; `orientation` takes `along_alignment`, `north_up` or
+  an angle in degrees.
+- A detail's parent is the strip of the first plan series without `per_stage`.
+- `drawing.generate_set` plans on a worker and refuses with `drawing.set_changed` when the content changed
+  meanwhile. The export fills the composition cache, so a second export composes nothing.
+- The recipes' `drawings` row exports every sheet of every set when no `sheet_set_id` is given.
+- **Criterion 8 is measured on distinct labels.** A cross-section table point that coincides with a placed point,
+  such as the cess edge on the formation edge, is left out (T-218 A's contract A5 reports it by design). On the
+  scenario the raw share is 9.1 % and the distinct share 3.5 %; the test prints both, and the export's `unplaced`
+  stays raw (F233).
+- The content key read the terrain's revision too early, so a fresh project's first composition was never served
+  from the cache. Fixed here, with a test (F234).

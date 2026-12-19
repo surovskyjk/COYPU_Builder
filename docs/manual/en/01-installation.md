@@ -135,6 +135,7 @@ Nothing is written into `<checkout>` except the two folders the set-up creates (
 | Cache of downloaded online data, one folder per source | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |
 | Cache of the ČÚZK sheet lists used by the command-line tools | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
 | Working copies of the files imported into the open project | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
+| Working folders of offline renders, one per run, kept after a failure for its log | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
 
 Your own projects (`.coypub`) are ordinary files that you save where you like. One rule applies: a project
 file and an exported envelope must be saved **outside** `<checkout>`; the backend refuses a path inside the

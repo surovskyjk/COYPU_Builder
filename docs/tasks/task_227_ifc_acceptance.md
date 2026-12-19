@@ -155,3 +155,26 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract, and these decisions:
+
+- **The IFC entries are one menu button on the Model tab, "IFC ▾",** with "Export IFC…" and "Import IFC
+  alignments…" (`Ribbon.CMD_IFC_MENU`; `UiShell` owns the menu, as it owns Recent). Two buttons made the Model tab
+  1351 px wide at 1280 px in engineering, over its 1256 px. The commands `CMD_IFC_EXPORT` and
+  `CMD_IFC_IMPORT_ALIGNMENTS` keep their ids and have no buttons of their own.
+- Criterion 2's "no change" means no GlobalId is removed or renamed. A new stage or override may add its own
+  entities, checked by path. A PI move may change the ids of what is placed along the design, the array's
+  regenerated members included (F250). Two exports are byte-identical when written to the same file name.
+- **Criterion 5 holds for absolute and site placements only.** Products with an `IfcLinearPlacement` come back
+  moved, up to metres (F247); the cross-check is a strict xfail with the gaps per class in its message. It counts
+  every non-feature element with a body, and parses in process, because the child parse of the 81 MB export
+  passes its deadline (F248).
+- **The class override offers the class's enumeration only,** `USERDEFINED` included. The backend refuses other
+  text, and the protocol summary now says so. Keeping the user's text as `ObjectType` is F249.
+- `validate()` turns a file ifcopenshell cannot parse into `ifc.cannot_read`. `ifc.validate` passes the
+  alignments of a file the backend wrote and has not seen change to layer 3 (F197).
+- **Two fixes at the integration.** The `ifc_export` capture waits for the Inspector's WBS row (T-214 B) before
+  it scrolls to the IFC section, since the row arrives later and pushed the Apply button out of view. T-231 B's
+  recipe-export tests give their stand-in for `validate` the expected alignments, its new third argument.

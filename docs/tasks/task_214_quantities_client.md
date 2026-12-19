@@ -158,3 +158,18 @@ The review accepted these readings of the contract:
   1280 px.
 - Criterion 3's live unpriced count is 0 on Kralupy without a corridor on terrain. A unit test covers a non-zero
   count.
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- Breakpoints are kept per project in the user settings (`[quantities]`, up to 64 projects and 64 stations), and
+  sent only while `range` is a grouping key.
+- The side-card placer is `SideCards` in `coypu_shell`, with `SideCards.Column` (LEFT, RIGHT): Godot has a global
+  `Side`. The docked view keeps the larger of 560 px and the timeline's least width.
+- **Compare with** sits at the top of the Compare tab, so the Quantities tab fits its docked card at 1280 px.
+- The export also sends the shown variant; Alt+arrows send one `wbs.move` per step; the WBS editor reads the tree
+  again after an undo from the shell.
+- A grouping whose read was superseded by an event's read waits for `read_settled`, so `set_grouping` returns with
+  the grouped answer (F242).
+- At 1280 × 800 in engineering with three cards in the left column, the quantities card is 195 px tall (F244).

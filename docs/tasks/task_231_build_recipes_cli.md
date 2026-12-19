@@ -176,3 +176,18 @@ Landed with batch P4-1 (4d47300):
   its copy of the fixture moved in from Part B; a test keeps the copy equal to the original.
 - The kernel's own keys (`IDS_MESSAGES`) are developer errors and are not on the messages page.
 - Left for Part B: seeded ids of a command that adds no history entry (F147).
+
+## As built, Part B (2026-12-19)
+
+The review accepted these readings of the contract:
+
+- The quantities export's flag is `--report`, from the export table, as every flag is. The new rows `ifc`, `gltf`
+  and `bcf` give `--ifc`, `--gltf` and `--bcf` (F181). An export whose validation finds faults exits 3.
+- Contract 7 gains three reference forms: `$s<seq>#<n>`, the n-th id a step made, for a seeded build only;
+  `$variant/$row`, a variant's copy of a design row; and `$base`, the Base variant.
+- **The seeded id key uses the params the journal keeps** (`id_scope.py`): an import's paths, its query and every
+  `job_id` are left out, so the app's import and the recipe's import mint the same ids (F236).
+- History entries record their variant, in the column ADR 0014 §4 already had.
+- F147 is closed by a test: a command that adds no entry keeps none of its ids.
+- The canonical dump leaves out the project's name, which a save takes from the file's name.
+- Every method that writes a file is in `RECIPE_EXCLUDED`, and a test keeps it so.

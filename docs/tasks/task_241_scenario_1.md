@@ -163,7 +163,8 @@ scenario adds is `new`, so quantities price only the new work, and drawings and 
      model space, equals the recipe's value within 1 mm, and in each plan viewport it measures that value
      times 1000/N within 0.01 mm of paper;
    - every SVG parses as XML;
-   - the share of labels reported `unplaced` is in the report, and is under 5 %.
+   - the share of labels reported `unplaced` is in the report, and is under 5 %. (Amended 2026-12-19: the
+     share of distinct labels, as T-220 criterion 8 measures it; the raw share is reported too.)
 7. IFC:
    - the file passes T-227's three validation layers;
    - it holds one `IfcRailway`, the existing and second tracks' and the siding's alignments, two `IfcBridge`s

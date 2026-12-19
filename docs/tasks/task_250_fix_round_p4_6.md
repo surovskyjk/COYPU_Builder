@@ -144,3 +144,18 @@ and `xray_kralupy` under the lock.
 ## Report back
 
 Deviations first; the criterion numbers; which importers gained keys; the mutant table.
+
+## As built (2026-12-19)
+
+The review accepted these readings of the contract, and these decisions:
+
+- Import warnings are keyed across the importers (`coypu_io_gis/sources/warned.py`). Merged-file warnings keep
+  the inner key and gain a `files` argument; nested English arguments stay text.
+- `review.create`'s description follows the same rule as `review.update`'s.
+- Contract 5 applies the families to context nodes, with three exceptions: tree models keep their shader, the
+  X-ray and Diagnostics fades keep theirs, and **water keeps `WaterMaterial`**, whose waves and reflections the
+  water family would lose. Other meshes are F243.
+- **`xray_kralupy` still fails with `${COYPU_DATA}` set, on the base too.** Contract 6 is met; the cause is
+  draping the online orthophoto through one imagery lane (F218).
+- Contract 9's gate is the backend's `COYPU_TEST_HOLD_INSPECT=1`, which holds `import.inspect` after its parse
+  until a cancel, with a 120 s guard.
