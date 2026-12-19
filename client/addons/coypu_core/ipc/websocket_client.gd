@@ -51,12 +51,14 @@ func next_request_id() -> String:
 
 
 ## Encodes and sends a `req` envelope, with its [param blobs] (see [method IpcEnvelope.encode]); returns the
-## request id so the caller can match the `res`/`err` reply from [signal envelope_received].
+## request id so the caller can match the `res`/`err` reply from [signal envelope_received]. Returns an empty id when the
+## peer refuses or fails the send (F203): nothing went out, so no reply will come.
 func send_request(method: String, params: Dictionary = {}, blobs: Dictionary = {}) -> String:
 	var id := next_request_id()
 	var err := _peer.send(IpcEnvelope.encode(id, "req", method, params, blobs), WebSocketPeer.WRITE_MODE_BINARY)
 	if err != OK:
-		push_error("IPC: send(%s) failed: %s" % [method, error_string(err)])
+		push_warning("IPC: send(%s) failed: %s" % [method, error_string(err)])
+		return ""
 	return id
 
 

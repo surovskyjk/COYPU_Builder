@@ -176,15 +176,19 @@ func shutdown() -> void:
 ## locally synthesised 'err' envelope with code "E_TIMEOUT" / "E_DISCONNECTED" so that callers have
 ## exactly one failure shape to handle and never await forever. The envelope's id tells whether the request left the client: an
 ## "E_DISCONNECTED" with an empty id was never sent (not connected); one lost after it went out carries the request's id (T-156 B2, fix round 2).
+## A request is not sent while the connection is known lost (RECONNECTING, FAILED), even if the old socket still reads open, and a send
+## the socket refuses or fails is answered at once (F203, T-248): neither waits out `timeout_sec`.
 ## `timeout_sec` lets a long call (an import) wait longer.
 ## [param blobs] are sent with the request as `<u1` blobs (T-146, Part B: a capture's parts).
 func request(
 		method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC, blobs: Dictionary = {}
 ) -> IpcEnvelope:
-	if not _client.is_open():
+	if not _client.is_open() or _state == State.RECONNECTING or _state == State.FAILED:
 		return _error_envelope("", method, "E_DISCONNECTED", "not connected to backend")
 
 	var request_id := _client.send_request(method, params, blobs)
+	if request_id.is_empty():
+		return _error_envelope("", method, "E_DISCONNECTED", "the request could not be sent to the backend")
 	var waker := _Waker.new()
 	var pending := {"resolved": false, "envelope": null, "method": method, "waker": waker, "timed_out": false}
 	_pending_requests[request_id] = pending

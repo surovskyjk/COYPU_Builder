@@ -15,10 +15,13 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import connect
 
+from coypu_io_bcf import BcfArchive, BcfComment, BcfTopic, write_bcf
 from coypu_server.app import serve
 from fixtures.synthetic.project_wire import Client
 
 TABLES = ("entity", "file_body", "project_setting")
+BCF_TOPIC = "5e0c7a2d-41b8-4f6a-9c3e-7d2a1b0f4e21"
+BCF_COMMENT = "5e0c7a2d-41b8-4f6a-9c3e-7d2a1b0f4e22"
 PIER = {
     "kind": "perspective",
     "position": [10.0, 2.0, 3.0],
@@ -169,6 +172,54 @@ async def test_a_comment_keeps_its_line_breaks(server_url, project_file):
         assert got["comments"][-1]["text"] == text
 
 
+async def test_a_comment_keeps_its_tabs(server_url, project_file):
+    """F205 (T-248 contract 4): a tab is as harmless as a line break, so a comment may hold one. The comment
+    is stored with it, through a save and a reopen, and read back with it."""
+    text = "Pier\t3\tcover 35 mm\nPier\t4\tcover 40 mm"
+    async with _session(server_url, project_file) as client:
+        topic = await _base(client)
+        await _call(client, "k", "review.comment", {"id": topic, "text": text})
+        assert (await _call(client, "g", "review.get", {"id": topic}))["comments"][-1]["text"] == text
+        await _call(client, "s", "project.save")
+    async with _session(server_url, project_file) as client:
+        assert (await _call(client, "g", "review.get", {"id": topic}))["comments"][-1]["text"] == text
+
+
+async def test_an_imported_comment_with_a_tab_is_saved_again_unchanged(server_url, project_file, tmp_path):
+    """F205: the text of a BCF comment that holds a tab, as the import keeps it, is a comment the app takes
+    as it stands."""
+    archive = BcfArchive(
+        topics=(
+            BcfTopic(
+                guid=BCF_TOPIC,
+                title="Drainage inlet",
+                topic_type="Issue",
+                status="Open",
+                created="2026-12-11T10:00:00Z",
+                created_author="outside@example.test",
+                comments=(
+                    BcfComment(
+                        guid=BCF_COMMENT,
+                        date="2026-12-11T10:05:00Z",
+                        author="outside@example.test",
+                        text="inlet\t12\nlevel\t180.25",
+                    ),
+                ),
+            ),
+        )
+    )
+    path = tmp_path / "outside.bcf"
+    write_bcf(archive, path)
+    async with _session(server_url, project_file) as client:
+        await _call(client, "i", "review.import_bcf", {"path": str(path)})
+        (row,) = (await _call(client, "l", "review.list"))["topics"]
+        imported = (await _call(client, "g", "review.get", {"id": row["id"]}))["comments"][0]["text"]
+        assert imported == "inlet\t12\nlevel\t180.25"
+        await _call(client, "k", "review.comment", {"id": row["id"], "text": imported})
+        comments = (await _call(client, "g", "review.get", {"id": row["id"]}))["comments"]
+        assert [comment["text"] for comment in comments] == [imported, imported]
+
+
 async def test_a_topic_is_listed_in_every_variant_and_never_compared(server_url, project_file):
     async with _session(server_url, project_file) as client:
         topic = await _base(client)
@@ -221,7 +272,7 @@ REFUSALS = [
     ("review.comment", {"id": "TOPIC", "text": "   "}, "review.bad_text"),
     ("review.comment", {"id": "TOPIC", "text": "one\x07two"}, "review.bad_text"),
     ("review.comment", {"id": "TOPIC", "text": "one\r\ntwo"}, "review.bad_text"),
-    ("review.comment", {"id": "TOPIC", "text": "one\ttwo"}, "review.bad_text"),
+    ("review.comment", {"id": "TOPIC", "text": "one\x0btwo"}, "review.bad_text"),
     ("review.update", {"id": "TOPIC", "fields": {"title": "x\x07"}}, "review.bad_title"),
     ("review.update", {"id": "missing", "fields": {}}, "review.id_not_entity"),
     ("review.update", {"id": "00000000-0000-4000-8000-000000000000", "fields": {}}, "review.unknown_topic"),

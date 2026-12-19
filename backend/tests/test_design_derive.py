@@ -298,6 +298,22 @@ def test_a_parabolic_vertical_curve_keeps_its_vpi_kind():
     assert kinds == ["circular", "parabolic", "circular"]
 
 
+def test_the_kralupy_derive_and_build_round_trip_keeps_every_vertical_curve_kind(kralupy):
+    """T-248 contract 1: every Kralupy curve is a ParaCurve, and the design built from the derived VPIs keeps
+    each curve's kind at its station."""
+    source = {round(float(c.station), 3): c.kind for c in kralupy.alignment.vertical.curves}
+    assert set(source.values()) == {"parabolic"}
+    result = derive(kralupy.alignment)
+    assert result.design is not None
+    assert {v.kind for v in result.design.vpis[1:-1]} == {"parabolic"}
+    built = evaluate(result.design).vertical
+    assert len(built.curves) == len(source)
+    for curve in built.curves:
+        station = min(source, key=lambda s: abs(s - curve.station))
+        assert abs(station - curve.station) < 1e-3
+        assert curve.kind == source[station]
+
+
 @pytest.mark.parametrize("last_heading", [0.0, 0.5])
 def test_two_arcs_turning_opposite_ways_name_the_reverse_curve(last_heading):
     first = CircularArc(500.0, 0.0, 0.0, 300.0, 1.0 / 400.0)

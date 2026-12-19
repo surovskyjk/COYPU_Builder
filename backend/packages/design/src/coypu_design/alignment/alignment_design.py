@@ -503,8 +503,11 @@ def _finish(design: AlignmentDesign, h: _Horizontal) -> Evaluation:
     stations = [v.station for v in design.vpis]
     heights = [v.height for v in design.vpis]
     radii = [v.radius for v in design.vpis]
+    kinds = [v.kind for v in design.vpis]
     s1 = h.horizontal.station_end if h.horizontal is not None else None
-    vertical, vissues = vertical_design.build_vertical(stations, heights, radii, design.station_start, s1)
+    vertical, vissues = vertical_design.build_vertical(
+        stations, heights, radii, design.station_start, s1, kinds
+    )
     issues.extend(
         Issue("VPI", i, error.message, key=error.key, args=error.message_args) for i, error in vissues
     )

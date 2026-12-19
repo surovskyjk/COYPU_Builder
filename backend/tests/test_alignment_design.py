@@ -500,3 +500,70 @@ def test_the_vertical_overlap_sentence_gives_the_half_length_sum_and_a_remedy():
     text = str(next(error for index, error in issues if index == 1))
     assert "their half lengths total 525.0 m across a 100.0 m gap" in text
     assert "reduce a radius" in text
+
+
+# --- T-248 contract 1: every vertical curve is built with its VPI's kind -----------------------------------
+
+
+def _curve_kinds(vertical):
+    return [curve.kind for curve in sorted(vertical.curves, key=lambda curve: curve.station)]
+
+
+def test_build_vertical_builds_each_curve_with_its_vpis_kind():
+    from coypu_design.alignment.vertical_design import build_vertical
+
+    args = ([0.0, 400.0, 800.0, 1200.0], [0.0, 4.0, 1.0, 0.0], [None, 4000.0, 4000.0, None], 0.0, 1200.0)
+    profile, issues = build_vertical(*args, ["circular", "parabolic", "circular", "circular"])
+    assert issues == []
+    assert _curve_kinds(profile) == ["parabolic", "circular"]
+    default, _ = build_vertical(*args)
+    assert _curve_kinds(default) == ["circular", "circular"]
+    for given, built in zip(
+        sorted(default.curves, key=lambda c: c.station),
+        sorted(profile.curves, key=lambda c: c.station),
+        strict=True,
+    ):
+        assert built.length == pytest.approx(given.length, abs=1e-12)
+
+
+def test_a_design_with_a_parabolic_and_a_circular_vpi_builds_curves_of_those_kinds():
+    vpis = [VPI(0.0, 0.0), VPI(400.0, 4.0, 4000.0, "parabolic"), VPI(800.0, 1.0, 4000.0), VPI(1200.0, 0.0)]
+    pis = [PI(0.0, 0.0, None), PI(1300.0, 0.0, None)]
+    vertical = evaluate(_design(pis, vpis)).vertical
+    assert _curve_kinds(vertical) == ["parabolic", "circular"]
+    circular = _design(pis, [VPI(v.station, v.height, v.radius) for v in vpis])
+    same = evaluate(circular).vertical
+    for s in np.linspace(0.0, 1200.0, 241):
+        assert vertical.elevation(s) == pytest.approx(same.elevation(s), abs=1e-12)
+
+
+def test_the_ifc_export_records_each_vertical_curves_vpi_kind(tmp_path):
+    """Both kinds are written as `PARABOLICARC`, the parabola the kernel evaluates (ifc-mapping.md), and each
+    segment's `COYPU_Design.VerticalCurveKind` names its VPI's kind; the reader restores both."""
+    pytest.importorskip("ifcopenshell")
+    from dataclasses import replace
+
+    import ifcopenshell
+
+    from coypu_io_ifc import alignment_import
+    from test_ifc_alignment_export import H0, _export, _kind_of, _layout, _segments
+    from test_ifc_alignment_export import _design as ifc_design
+
+    vpis = (
+        VPI(500.0, H0),
+        VPI(900.0, H0 + 4.0, 4000.0, "parabolic"),
+        VPI(1300.0, H0 + 1.0, 4000.0, "circular"),
+        VPI(1700.0, H0),
+    )
+    alignment = evaluate(replace(ifc_design(cant=False), vpis=vpis))
+    path = _export(tmp_path, alignment)
+    file = ifcopenshell.open(str(path))
+    curves = [
+        s
+        for s in _segments(file, _layout(file, "IfcAlignmentVertical"))
+        if s.DesignParameters.PredefinedType != "CONSTANTGRADIENT"
+    ]
+    assert [s.DesignParameters.PredefinedType for s in curves] == ["PARABOLICARC", "PARABOLICARC"]
+    assert [_kind_of(file, s) for s in curves] == ["parabolic", "circular"]
+    (imported,) = alignment_import.read_alignments(path)
+    assert _curve_kinds(imported.alignment.vertical) == ["parabolic", "circular"]

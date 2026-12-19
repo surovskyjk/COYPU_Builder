@@ -113,9 +113,10 @@ def _step_mismatch(got: str, want: str) -> str | None:
     each real may differ by `FIXTURE_FLOAT_RELATIVE` of its size (and as much absolutely near zero)."""
     got_text, want_text = _STEP_REAL.split(got), _STEP_REAL.split(want)
     if got_text != want_text:
-        line = next(
-            i for i, (a, b) in enumerate(zip(got.splitlines(), want.splitlines(), strict=False)) if a != b
-        )
+        got_lines, want_lines = got.splitlines(), want.splitlines()
+        line = next((i for i, (a, b) in enumerate(zip(got_lines, want_lines, strict=False)) if a != b), None)
+        if line is None:
+            return f"text differs: {len(got_lines)} lines against {len(want_lines)}"
         return f"text differs at line {line + 1}"
     for a, b in zip(_STEP_REAL.findall(got), _STEP_REAL.findall(want), strict=True):
         x, y = float(a), float(b)
@@ -139,6 +140,14 @@ def test_the_fixture_comparison_allows_only_the_last_bits_of_a_real():
     assert _step_mismatch(line.replace("#7=", "#8="), line) is not None
     assert _step_mismatch(line.replace("POINT", "POINTS"), line) is not None
     assert _step_mismatch(line.replace(",0.))", ",0.,1.))"), line) is not None
+
+
+def test_a_text_with_an_extra_last_line_gives_the_line_counts():
+    text = "#7=IFCCARTESIANPOINT((1.,2.,0.));\n#8=IFCDIRECTION((1.,0.));\n"
+    extra = text + "#9=IFCDIRECTION((0.,1.));\n"
+    assert _step_mismatch(extra, text) == "text differs: 3 lines against 2"
+    assert _step_mismatch(text, extra) == "text differs: 2 lines against 3"
+    assert _step_mismatch(text.replace("#8=", "#6="), text) == "text differs at line 2"
 
 
 def test_the_fixture_headers_name_only_samples_and_the_generator():

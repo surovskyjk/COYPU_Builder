@@ -78,7 +78,8 @@ MESSAGES: Final[dict[str, str]] = {
     "wbs.unknown_entity": "'{id}' is not a design row of the project",
     "review.bad_title": "a title is 1 to {limit} characters, with no control character",
     "review.bad_description": "a description is at most {limit} characters",
-    "review.bad_text": "a comment is 1 to {limit} characters, with no control character but line breaks",
+    "review.bad_text": "a comment is 1 to {limit} characters, with no control character "
+    "but tabs and line breaks",
     "review.bad_word": "'{field}' is 1 to {limit} characters, with no control character",
     "review.bad_label": "a label is 1 to {limit} characters, with no control character",
     "review.bad_labels": "a topic takes at most {limit} labels",

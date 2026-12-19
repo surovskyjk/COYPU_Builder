@@ -12,6 +12,8 @@ extends GdUnitTestSuite
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
+## A request on a dead backend fails fast (F203, T-248): far below `Backend.REQUEST_TIMEOUT_SEC`, which a refused send never waits for.
+const _FAST_FAILURE_SEC := 5.0
 
 var _run_id := ""
 var _alignment_id := ""
@@ -159,4 +161,4 @@ func test_fetch_run_table_after_backend_killed_resolves_without_hanging() -> voi
 	).is_true()
 	assert_float(elapsed_sec).append_failure_message(
 		"took %.2fs to resolve — looks like it hung instead of failing fast" % elapsed_sec
-	).is_less(Backend.REQUEST_TIMEOUT_SEC)
+	).is_less(_FAST_FAILURE_SEC)

@@ -19,7 +19,8 @@
   COYPU_DATA is not set (printed as "skipped: COYPU_DATA is not set"); 1 the capture failed (see the errors it
   prints); 2 it did not finish within -TimeoutS and the process tree was killed; 3 the capture finished but a
   backend process it started was still alive (it is killed here); 4 the capture finished but Godot wrote an ERROR: line to its
-  stderr (T-144 B review item 2), which the summary names.
+  stderr (T-144 B review item 2), which the summary names; 5 the capture finished but a line of godot_stdout.log or
+  godot_stderr.log holds SCRIPT ERROR (a script that failed to parse or to run, F199, T-248), and the first such line is printed.
   A scenario that names ${COYPU_DATA} gets a copy with the variable expanded from the environment, in a temporary
   folder that is deleted afterwards. A scenario that names ${COYPU_CAPTURE_SAMPLES} gets the synthetic import samples
   (tools/write_import_samples.py) written to a temporary folder, which is set as that variable for the run and deleted
@@ -313,6 +314,23 @@ if ($engineErrors.Count -gt 0) {
     if ($exitCode -eq 0) { $exitCode = 4 }
 } else {
     Write-Host "no ERROR: line in godot_stderr.log"
+}
+
+# Script errors (F199, T-248): Godot reports a script that fails to parse or to run on its own output, which the driver never sees, so
+# a SCRIPT ERROR line in either log fails the scenario.
+$scriptErrors = @()
+foreach ($log in @($stdoutLog, $stderrLog)) {
+    if (Test-Path -LiteralPath $log) {
+        $scriptErrors += @(Select-String -LiteralPath $log -Pattern 'SCRIPT ERROR' -SimpleMatch -CaseSensitive | ForEach-Object {
+            "{0}:{1}: {2}" -f (Split-Path $log -Leaf), $_.LineNumber, $_.Line.Trim()
+        })
+    }
+}
+if ($scriptErrors.Count -gt 0) {
+    Write-Host ("SCRIPT ERRORS: {0} SCRIPT ERROR line(s) in Godot's logs; first: {1}" -f $scriptErrors.Count, $scriptErrors[0])
+    if ($exitCode -eq 0) { $exitCode = 5 }
+} else {
+    Write-Host "no SCRIPT ERROR line in godot_stdout.log or godot_stderr.log"
 }
 
 $manifestPath = Join-Path $Out "manifest.json"

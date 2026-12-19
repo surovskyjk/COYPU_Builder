@@ -359,10 +359,11 @@ track) is still composed; its issues carry `drawing.target_missing`, with the vi
 
 A composition is cached by the sheet record's hash, the template and style hashes, the set layout digest, and the
 content key. The content key is the SHA-256 of the variant's rows other than sheet sets and sheets, with their names,
-the terrain revision and the context fingerprint. The digest of those rows is memoised per history position. So an edit
-on one sheet recomposes only that sheet, and an undo finds the earlier answer again. The cache keeps 64 compositions,
-least recently used first. A newer request for a sheet cancels the request in flight. `sheet_set.list` marks a sheet
-`stale` when no composition with its current key is cached.
+the terrain revision, the context fingerprint, the imagery, and the corridor builds of the variant's designs (each
+build's document revision, request and terrain revision: `corridor.build` changes no row, F195). The digest of those
+rows is memoised per history position. So an edit on one sheet recomposes only that sheet, and an undo finds the
+earlier answer again. The cache keeps 64 compositions, least recently used first. A newer request for a sheet cancels
+the request in flight. `sheet_set.list` marks a sheet `stale` when no composition with its current key is cached.
 
 ## The plan view (T-216 A)
 

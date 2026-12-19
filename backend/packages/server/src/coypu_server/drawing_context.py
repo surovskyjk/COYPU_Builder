@@ -417,9 +417,22 @@ def _imagery_identity(project: ProjectState) -> tuple:
     return (cache.fingerprint, tuple(sorted(cache.tiles)))
 
 
+def _corridor_builds(project: ProjectState, variant_id: str) -> tuple:
+    """The corridor builds of a variant's designs (T-248, F195): each design's id with the document revision
+    its build was made at, the build's request and its terrain revision. A plan draws a corridor's feature
+    lines from its build, and `corridor.build` changes no row, so a new build must change the key."""
+    builds = []
+    for design_id, build in sorted(project.corridors.items()):
+        row = project.design.get(design_id)
+        if row is None or row.variant_id != variant_id:
+            continue
+        builds.append((design_id, build.corridor.revision, build.request, build.terrain_revision))
+    return tuple(builds)
+
+
 def content_key(project: ProjectState, variant_id: str) -> str:
-    """The content key of a variant (contract 17): its rows, its names and the terrain and context revisions.
-    The rows' digest is memoised per history position; the rest is read now."""
+    """The content key of a variant (contract 17): its rows, its names, the terrain and context revisions,
+    and its corridor builds. The rows' digest is memoised per history position; the rest is read now."""
     rows = project.drawings.rows_digest(
         (project.history_cursor, project.cursor_revision),
         variant_id,
@@ -436,6 +449,7 @@ def content_key(project: ProjectState, variant_id: str) -> str:
                 "terrain": project.terrain.revision,
                 "context": repr(project.context.fingerprint),
                 "imagery": repr(_imagery_identity(project)),
+                "corridors": repr(_corridor_builds(project, variant_id)),
             }
         )
     )

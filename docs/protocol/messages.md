@@ -416,7 +416,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `review.bad_parts` | `max`, `part`, `parts` | `a snapshot has 1 to {max} parts, and part {part} of {parts} is not one of them` |
 | `review.bad_pin` | — | `a pin is three finite numbers: easting, northing and height` |
 | `review.bad_stage` | `limit` | `a stage is at most {limit} characters` |
-| `review.bad_text` | `limit` | `a comment is 1 to {limit} characters, with no control character but line breaks` |
+| `review.bad_text` | `limit` | `a comment is 1 to {limit} characters, with no control character but tabs and line breaks` |
 | `review.bad_title` | `limit` | `a title is 1 to {limit} characters, with no control character` |
 | `review.bad_word` | `field`, `limit` | `'{field}' is 1 to {limit} characters, with no control character` |
 | `review.bcf_not_found` | `path` | `no BCF archive at {path}` |

@@ -1,4 +1,4 @@
-"""Vertical design from VPIs: grade lines through the VPIs with circular vertical curves by radius.
+"""Vertical design from VPIs: grade lines through the VPIs with vertical curves by radius, of each VPI's kind.
 
 A circular vertical curve of radius R between grades g1 and g2 has length L = R |g2 − g1|. The domain's
 `VerticalAlignment` evaluates it as the parabola of that same length (the convention the LandXML reader uses
@@ -45,8 +45,13 @@ def build_vertical(
     radii: list[float | None],
     station_start: float,
     station_end: float | None,
+    kinds: list[str] | None = None,
 ) -> tuple[VerticalAlignment | None, list[tuple[int, MessageError]]]:
-    """(profile, issues). `issues` pairs a VPI index with a sentence. The profile is None if any is."""
+    """(profile, issues). `issues` pairs a VPI index with a sentence. The profile is None if any is.
+
+    `kinds` gives each VPI's curve kind, "circular" or "parabolic", one per VPI; None builds every curve
+    circular. A parabolic curve has the length a circular one of the VPI's radius would have, and no radius
+    of its own, as the LandXML and IFC readers give a ParaCurve."""
     issues: list[tuple[int, MessageError]] = []
     n = len(stations)
     if n < 2:
@@ -92,7 +97,10 @@ def build_vertical(
         if length <= 0.0:
             continue
         lengths[i] = length
-        curves.append(VerticalCurve(stations[i], length, "circular", r))
+        if kinds is not None and kinds[i] == "parabolic":
+            curves.append(VerticalCurve(stations[i], length, "parabolic", None))
+        else:
+            curves.append(VerticalCurve(stations[i], length, "circular", r))
     for i in range(n - 1):
         span = stations[i + 1] - stations[i]
         half = lengths[i] / 2.0 + lengths[i + 1] / 2.0
