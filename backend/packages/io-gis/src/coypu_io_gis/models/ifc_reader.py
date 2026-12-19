@@ -8,12 +8,13 @@ file with neither is refused with `ifc.insertion_required`, and never placed at 
 then go through the import's `CrsTransform`, which applies the coordinate order, the Křovák sign rule and any
 CRS change; heights are not transformed, as for every source.
 
-ifcopenshell holds the GIL for a whole open or tessellation (ADR 0003's addendum), so a file over
-`PROCESS_BYTES` is read in a child process (`coypu_io_gis/jobs.py`), and a smaller one in the
-calling thread. Either way the work returns the same bytes, in a fixed form that `decode_reply` checks before
-it builds anything from them: the magic `CIF1`, a 4-byte little-endian header length, a UTF-8 JSON header,
-then (for a read) the vertices as float64 and the triangles as int32. Nothing is unpickled. A keyed refusal of
-the child crosses as its key and plain arguments, and only the keys of `CHILD_KEYS` are accepted.
+ifcopenshell's tessellation holds the GIL for long stretches (ADR 0003's addendum); its open releases it
+(measured for T-223 B). The tessellation is the long part of a context read, so a file over `PROCESS_BYTES` is
+read in a child process (`coypu_io_gis/jobs.py`), and a smaller one in the calling thread. Either way the work
+returns the same bytes, in a fixed form that `decode_reply` checks before it builds anything from them: the
+magic `CIF1`, a 4-byte little-endian header length, a UTF-8 JSON header, then (for a read) the vertices as
+float64 and the triangles as int32. Nothing is unpickled. A keyed refusal of the child crosses as its key and
+plain arguments, and only the keys of `CHILD_KEYS` are accepted.
 
 A product over `MAX_PRODUCT_TRIANGLES` is skipped and counted (`ifc.product_too_large`); a source over
 `MAX_SOURCE_TRIANGLES` is refused (`ifc.source_too_large`). Each product's id is its expanded GlobalId when

@@ -126,6 +126,12 @@ on wave 12, on master since 2026-12-15: T-208 C (the method map), T-208 D (`coyp
 - **Packages.** The task that creates a package adds its `PINNED` line in `tools/check_deps.py`, with the tier of
   ADR 0012. `tools/check_deps.py` runs whenever a package or an addon changes.
 - **Timing budgets.** Timing tests use `backend/tests/timing_budget.py` or `client/tests/helpers/timing_budget.gd`.
+- **GPU memory.** No test, probe or capture allocates GPU memory beyond the budget its spec documents. A new size
+  is tried only once the spec's estimate for it is under the budget. A 15360 × 8640 render target with 4× MSAA
+  hung the GPU and ended a session (F200).
+- **Client text from the backend.** A backend message reaches the screen only through a `Messages` call
+  (`Messages.text`, `Messages.of_error`), even when the text was already translated. `test_message_keys.py`
+  checks every addon, so a client task runs it too (F192).
 
 ## Adding methods
 

@@ -79,3 +79,26 @@ the lock.
 ## Report back
 
 Deviations first; the stage table before and after; the criterion numbers; the mutant table.
+
+## As built (2026-12-18)
+
+- The stage clock is a `ContextVar` in `coypu_io_ifc.stages`. `COYPU_IFC_STAGE_LOG` names the log the test reads.
+- The shares, declared after the first measurement, in seconds:
+
+  | Stage | Share |
+  |---|---|
+  | read | 3 |
+  | main track: rails build, entities | 1, 3.5 |
+  | main track: corridor build, entities | 16, 0.5 |
+  | parallel track: rails build, entities | 1, 1.5 |
+  | parallel track: corridor build, entities | 2, 0.5 |
+  | alignments, junctions | 0.5, 0.5 |
+  | write | 9 |
+  | rest | 6 |
+  | total | 45 |
+
+- Memory is the child's peak working set over its working set at the start, plus the parent's `tracemalloc`
+  peak, measured in a run of its own.
+- The file is not byte-identical to Part A's. Every Part A criterion holds (the lobe areas within 9.95e-9).
+- On Kralupy under the lock: a median of 37.9 s, about 1.14 GB, a file of 102.2 MB.
+- The earthwork datum takes about 5.7 s of the main corridor's 20.7 s: the next target (F202).

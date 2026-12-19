@@ -134,3 +134,14 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the composition times
 against ADR 0023's budgets; the mutant table.
+
+## As built (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- Bands are spaced by their text boxes. Hidden lines are dashed.
+- Heights are labelled at their steps, and each VPI has its label.
+- Styled frames come from one registry.
+- `profile_bands_dropped` reports the bands a sheet leaves out. The `viewport_overflow` sentence says "view".
+- The profile and the cross-section (T-218 A) share one `cut` and one `fill` hatch, with the pen
+  `profile_cut_fill`, and one `label.datum`.

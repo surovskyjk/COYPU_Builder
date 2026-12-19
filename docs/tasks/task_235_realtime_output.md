@@ -138,6 +138,11 @@ What exists:
    - **Resume**: frames that exist are skipped when the manifest matches. A mismatch is refused with
      `output.video_resume_mismatch` unless `overwrite` is given.
    - The result is the PNG sequence. Encoding is T-236's `render.encode`, offered by T-236 B.
+9. **Part A's open ends** (Part B; added 2026-12-18).
+   - The Output mode's panel and the Measure panel never overlap: when both are open, the one opened later is
+     placed beside the other, inside the view.
+   - A terrain source counts as settled where it has no tile to load, so the view settles with the camera
+     outside the terrain's extent. Today `wait_settled` times out there, naming the terrain.
 
 ## Acceptance criteria
 
@@ -183,7 +188,10 @@ What exists:
 11. **Budgets.**
     - Baking 36 000 frames takes at most 1 s.
     - Video runs at 2 frames per second or more at 1 920 × 1 080 on the target PC, with the view settled.
-12. **Mutants**, each killed by a named test:
+12. **Part A's open ends.**
+    - With the Output mode and Measure both open, in engineering at 1280 × 800, their rectangles are disjoint.
+    - `wait_settled` returns within 2 s with the camera over a place outside the terrain's extent.
+13. **Mutants**, each killed by a named test:
     - uniform instead of centripetal Catmull-Rom;
     - linear interpolation of quaternions without normalising;
     - one settled frame accepted instead of two;
@@ -210,3 +218,19 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 - Deviations first. The still and video timings, the supersampling outcome at 7 680 × 4 320, the mutant table.
 - **Verify first** (unconfirmed for Godot 4.7): the largest `SubViewport` the target GPU allocates with the
   presentation look, and reading an offscreen `SubViewport`'s texture in a windowed run.
+
+## As built, Part A (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- Five streaming sources count what they still load. `ViewSettle.register()` returns whether it took the
+  source. A source that enters the scene later registers itself when it is added.
+- A capture switches the look for its own duration. TAA gets 12 frames to settle. The panorama's faces are drawn
+  with TAA off. A capture waits for drawn frames, not process frames.
+- A panorama's seam is measured as the step across a face border minus the largest step inside a face.
+- Files are written as `.part` and renamed when complete.
+- The edge comparison moves the scenario's mast onto the camera's line of sight first.
+- A still's memory is estimated as (56 + 17 × samples) bytes per pixel. A still over 5 GiB is refused before
+  anything is allocated (F200).
+- The Output entry is on the Animate tab, after the Runs group: the Home tab has no room at 1280 px (F187).
+- A failed item's text is read through `Messages.text` (F192).

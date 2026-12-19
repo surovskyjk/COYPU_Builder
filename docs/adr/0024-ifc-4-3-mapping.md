@@ -229,7 +229,10 @@ What exists:
   cant, stationing and breaks) by their own method, `import.ifc_alignments`, modelled on `import.landxml` (an
   alignment is not a context source kind). A design is derived from it (ADR 0015), and a re-import gives a
   change report (D43). A segment type outside our elements (for example a sine or a cosine
-  transition, N6) refuses the file with a keyed message naming the segment, never an approximation.
+  transition, N6) refuses the file with a keyed message naming the segment, never an approximation. The file
+  is read on a worker thread: ifcopenshell releases the GIL while it opens a file, and the event loop's longest
+  gap was about 18 ms while a 15 MB file opened in 2 s (T-223 B). A context model's tessellation holds the GIL
+  for long stretches, so a context read over 1 MiB goes to a child process (below).
 - **IFC 4.x context models** (IFC4 and IFC 4.3; IFC2X3 on a best-effort basis) are read as a context source
   through the import framework: one context object per product with its GlobalId as its key, its mesh through
   ifcopenshell's geometry, placed by the file's `IfcMapConversion` when it has one, or by an insertion point and

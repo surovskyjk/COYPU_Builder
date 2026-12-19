@@ -108,6 +108,10 @@ composers for details, and draws a schematic with no model space.
      - platforms as rectangles beside their lane on their side, with `label.schematic_platform` (`{name}`, `{from}`,
        `{to}`);
      - track names at the left ends.
+10. **B — Another variant's sheet** (F194; added 2026-12-18).
+    - `sections.corridor_design` reads the clearances of the sheet's own variant, not the active one's.
+    - A section sheet of another variant is drawn with that variant's clearances and is served from the cache
+      as the active variant's is.
 
 ## Acceptance criteria
 
@@ -137,7 +141,9 @@ composers for details, and draws a schematic with no model space.
    - a second run gives the same drawing.
 9. **B — Labels.** A junction's chainage text equals the style's format of `displayed_station` at its station.
 10. **B — Crowding.** 40 junctions in 200 m on an A3 give the crowding issue and no overlapping symbols.
-11. **Mutants:**
+11. **B — Another variant.** A section sheet of a variant that is not active shows that variant's clearances, and
+    a second compose of it is a cache hit.
+12. **Mutants:**
     - A: sections drawn at `x = +y` (mirrored); cut and fill polygons down to the formation instead of the top
       surface; a cell datum not rounded;
     - B: lanes chosen without the overlap check; x positions in link order instead of abscissa order; a detail
@@ -166,3 +172,17 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the composition times
 against ADR 0023's budgets; the mutant table.
+
+## As built, Part A (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- The point table keeps the daylight points first, then the formation edges, then the rest by |y|.
+- The cut and fill polygons are bounded by the top surface, the earthwork datum.
+- Of two stations within 0.5 m, the named one wins. The automatic cell size is taken over all stations.
+- A cold cache is evaluated in one batch on the worker thread. Its cost grows with the number of stations (F196).
+- List options also accept comma-separated text on the wire. `section_missing` is reported off the track too.
+- The profile (T-217) and the cross-section share one `cut` and one `fill` hatch, with the pen
+  `profile_cut_fill`.
+- A section sheet of another variant reads the active variant's clearances (F194); contract 10 fixes it in
+  Part B.

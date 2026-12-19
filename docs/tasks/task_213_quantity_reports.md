@@ -126,3 +126,19 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- `io-reports` writes CSV with the standard library and XLSX with openpyxl 3.1.5 and et-xmlfile 2.0.0, behind
+  the `xlsx` extra. CI and `CLAUDE.md` sync it.
+- `build_sections` takes a keyword-only `ReportInfo`. A report section may hold several tables. A comparison is
+  B − A.
+- `report.cannot_write` is an `E_INTERNAL` error. The folder mode writes CSV only. The recipes' `EXPORTS` table
+  has a `report` row.
+- A CSV text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'`
+  (`text_guarded_from_formulas`), so no spreadsheet program reads it as a formula. Criterion 2's round trip
+  holds for every other text.
+- openpyxl writes a float with `%.16g`, which can lose its last bit. The writer bypasses that, and
+  `test_a_float_keeps_its_last_bit` guards it.

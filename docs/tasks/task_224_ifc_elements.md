@@ -40,7 +40,9 @@ track chunk. §6 asks for one backend function that both sides follow.
   - `coypu_io_ifc/elements_objects.py`, `elements_structures.py`, `quantity_sets.py` (with `QTO_MAP`);
   - the view gains objects, poses, item meshes, structures and `quantities()`;
   - tests: `backend/tests/test_ifc_elements_objects.py`, `test_ifc_elements_structures.py`,
-    `test_ifc_quantity_sets.py`.
+    `test_ifc_quantity_sets.py`;
+  - `coypu_server/review_bcf.py`: a BCF component's GlobalId and its resolution (contract 8), with its tests in
+    `backend/tests/test_bcf_issues.py` and `test_bcf_import_merge.py` (added 2026-12-19, F180).
 - **Docs (both):** the element sections, path templates and `QTO_MAP` in `docs/data-contracts/ifc-mapping.md`.
 
 ## Contract
@@ -94,7 +96,9 @@ track chunk. §6 asks for one backend function that both sides follow.
        (to 1 mm).
    - Paths: `junction/<id>/rail/<index>`, `junction/<id>/bearers`.
 5. **B — Objects and assemblies.**
-   - **Class:** an object takes `global_id(object id)` and its effective class (T-222).
+   - **Class:** an object takes the GlobalId of its `guid` and its effective class (T-222). (Amended 2026-12-19:
+     ADR 0024 §4 derives an object's GlobalId from its `guid`, not its id, so an array slot that keeps its GUID
+     keeps its GlobalId. The contract said its id; F180.)
    - **Container:**
      - a platform item goes in its platform part, an `IfcRailwayPart` (`USERDEFINED`, `PLATFORM`);
      - an item of a track-element class goes in the track's `TRACK` part;
@@ -139,6 +143,13 @@ track chunk. §6 asks for one backend function that both sides follow.
    - **Which set:** `QTO_MAP` maps a code to `(set, quantity)` in the class's base quantity set. A test checks each
      entry against ifcopenshell's 4.3 templates. Codes without an entry go to `COYPU_Quantities` under their code.
    - **Values:** quantities are `IfcQuantityLength`, `Area`, `Volume`, `Weight` or `Count`, by dimension, in SI.
+8. **B — BCF components** (added 2026-12-19, F180). A BCF topic names a component by the GlobalId the IFC
+   export writes for it.
+   - `review_bcf.component_global_id` gives an object the GlobalId of its `guid`, as the export does.
+   - Its resolver maps every GlobalId the export writes back to the entity that owns it: Part A's element paths
+     (rails, sleepers, courses, earthworks, junction rails and bearers) to their track or junction, and Part B's
+     objects, assemblies and structures to their own ids.
+   - A GlobalId the project does not hold stays unresolved, as today.
 
 ## Acceptance criteria
 
@@ -169,17 +180,21 @@ track chunk. §6 asks for one backend function that both sides follow.
 7. **B — Quantities.** For every entity and code, the sum of the exported values equals the record's value to
    1e-9 relative. Every `QTO_MAP` entry exists in the templates. A code without an entry appears in
    `COYPU_Quantities`.
-8. **Budget.** Elements of the Kralupy fixture (both tracks, two junctions, 300 objects, a bridge): at most 60 s
+8. **B — BCF components.** For each element kind in the Kralupy export, a BCF topic naming one of its GlobalIds
+   resolves on import to the entity that owns it. A placed object's GlobalId in an exported topic equals its
+   GlobalId in the IFC file, and it survives regenerating the array that holds it.
+9. **Budget.** Elements of the Kralupy fixture (both tracks, two junctions, 300 objects, a bridge): at most 60 s
    as a job and 2 GB, ADR 0024 §12's budget; Part A's share at most 45 s and 1.6 GB. (Amended 2026-12-16: 30 s
    and 1.5 GB were set before the element count was known, about 250 000 entities and 160 MB for Kralupy.)
    Part A landed at about 82 s, every other criterion met; T-247 brings it within its share (amended 2026-12-16).
-9. **Mutants:**
+10. **Mutants:**
    - A: sleeper stations accumulated (`s += spacing`);
    - A: an excluded range treated as open;
    - A: a remainder under 25 m kept as its own piece;
    - B: the distance expression given the station;
    - B: a split record put whole on the first piece;
-   - B: a mast's GlobalId taken from its slot index alone.
+   - B: a mast's GlobalId taken from its slot index alone;
+   - B: a BCF component's GlobalId taken from an object's id instead of its `guid`.
 
    Each must be killed by a named test.
 

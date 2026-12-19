@@ -113,3 +113,18 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- `SnapshotUpload.MAX_BYTES` is 15 MiB, the backend's own cap (32 parts of 512 KiB).
+- The capture has two scenarios, `review_topics` (1280 × 800) and `review_topics_1600` (1600 × 900).
+- `OrbitCamera.look_from(eye, forward)` lets Go to viewpoint restore the exact eye and direction.
+- A comment keeps its line breaks; every other control character is refused (F182). A tab is still refused, but
+  T-248 allows it (F205).
+- The list's columns are Title, the comment count, Type, Priority and Modified. A generated object is named
+  "<name> at km x.xxx".
+- An unresolved GlobalId is shown greyed with a tooltip (F180).
+- The selection is single, so Add topic attaches one object. The orbit rig cannot roll, or look straight up or
+  down in perspective. The plan view shows only top-down orthogonal cameras (F207).

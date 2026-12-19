@@ -29,7 +29,8 @@ and sends commands. No quantity, sum or amount is computed in GDScript: the clie
   - `quantities_panel.gd`: the dock panel with the grouping bar, the filter bar, the table and the estimate tab;
   - `quantities_editor.gd`: the node `main.gd` adds, as `SystemsEditor` is.
 - **A — `client/addons/coypu_shell/ui/top_bar/ribbon.gd`**: the `QUANTITIES_GROUP` id on the Review tab, after
-  Checks (the minimal edit); **`client/scene/main.gd`**: adds the editor.
+  T-230's Topics group, which follows Checks (the minimal edit; amended 2026-12-19); **`client/scene/main.gd`**:
+  adds the editor.
 - **B — `coypu_quantities/`:** `wbs_editor.gd`, `breakpoints_bar.gd`, `compare_view.gd`, `report_export_dialog.gd`.
 - **B — the Inspector:** a WBS row in the inspector section `coypu_quantities` contributes (effective code and its
   reason; a picker that sends `entity.set_wbs`).

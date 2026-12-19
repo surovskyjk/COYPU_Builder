@@ -159,3 +159,18 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built, Part B (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- New keys `ifc.input_not_absolute` and `ifc.import_no_crs`. `ifc.no_map_conversion` has a new sentence.
+- `validate(..., expected=)` gives layer 3 the alignments a file must hold.
+- An import's result carries `breaks`, `replaced`, `warnings` and the kinds of change. A re-import matches by
+  the GlobalId, stored as `StoredAlignment.ifc_global_id`.
+- The file is read on a worker thread: `ifcopenshell.open` releases the GIL (measured), so the event loop keeps
+  answering (ADR 0024 §12).
+- Re-deriving a design from an imported profile may add a VPI at the horizontal end (Kralupy: 13 against 12). The
+  round trip allows it.
+- ifcopenshell 0.8.5 raises `ZeroDivisionError` for a cant ramp on the centreline; the fixture avoids it (F198).
+- A built design loses its VPIs' kinds, so the export writes every vertical curve as circular (F193; T-248).

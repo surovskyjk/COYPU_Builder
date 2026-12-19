@@ -81,6 +81,10 @@ D16 asks for review-only VR: a cab ride, a walkthrough with teleport, a table-to
    - Each body is placed through `Origin`, under an identity node (`PointingSpace`) that is never scaled, and
      carries `entity_id` and `kind` as metadata.
    - Faces are prepared on a worker thread. The main thread spends at most 2 ms per frame on it.
+   - (Amended 2026-12-18, as built in Part A: each mesh keeps the vertex and index arrays it uploaded as
+     metadata (`MeshFaces`), because `Mesh.surface_get_arrays` is a GPU readback on Forward+, about 11 ms at
+     the 99th percentile, and is never called per frame. What those arrays cost in memory is measured in
+     Part B, criterion 9.)
    - Bodies beyond 400 m are freed.
 4. **The cab ride** (`CAB`, enabled only while a run is bound; otherwise disabled with `xr.cab_no_run`).
    - Each frame the origin's transform is the lead car's body transform (float64, T-233 B), times the cab's eye
@@ -179,7 +183,8 @@ D16 asks for review-only VR: a cab ride, a walkthrough with teleport, a table-to
    - In Table at 1:500, the same within 50 mm.
    - An origin shift between A and B changes nothing.
 9. **On the target PC, with the stereo mock** (recorded, not gated): the Kralupy route in Walk and Table, with
-   the monitor's log in the report. T-240 sets the gate.
+   the monitor's log in the report, and the memory the pointing collision's kept faces hold on Kralupy (F204).
+   T-240 sets the gate.
 10. **Mutants**, each killed by a named test:
     - a teleport that lands the XR origin, not the head, on the target;
     - a table gesture that applies pitch;
@@ -209,3 +214,17 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 - **Verify first** (unconfirmed for Godot 4.7): pushing input into a `SubViewport` on a quad in XR; the
   physics engine's cost for trimesh shapes of corridor chunks; `HeightMapShape3D` with a cell size other than
   1 m.
+
+## As built, Part A (2026-12-18)
+
+The review accepted these readings of the contract:
+
+- Streaming and level of detail follow `lod_viewpoint`, which in VR is the head.
+- The desktop camera is given through `set_camera_source(view_camera)`.
+- The pick dispatcher is `main.gd`'s `pick_ray`, over the static `pick_ray_in`, which a test runs without the
+  scene.
+- The pointing collision is on render layer 20. A ray cast in the frame a body is placed needs
+  `PhysicsServer3D.body_set_state`.
+- Recentre does nothing outside the cab. The panel's Table, Measure and Markup entries are disabled until their
+  parts land.
+- `FrameTimingMonitor.live()` walks every sample (F204).

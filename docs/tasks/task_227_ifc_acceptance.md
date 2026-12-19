@@ -56,7 +56,9 @@ alignments.
    Its expected product counts per class are a table in the test, written from this definition, not from a run.
 2. **`coypu-builder-backend ifc validate <file> [--json]`** runs the three layers of ADR 0024 §10 and prints the
    keyed report (text, or JSON with `--json`). Exit codes follow ADR 0028 §2: 0 valid, 3 findings, 2 a usage or
-   file error. T-241, T-242 and T-243 run it on the scenario files.
+   file error. T-241, T-242 and T-243 run it on the scenario files. (Amended 2026-12-18: `ifc.export`'s own
+   validation runs layers 1 and 2 only. It gains layer 3, with the exported alignments as the expected ones, so
+   that an export reports what `ifc validate` reports (F197).)
 3. **The export dialog.**
    - **Fields:**
      - an absolute path ending in `.ifc`, with a file picker;
