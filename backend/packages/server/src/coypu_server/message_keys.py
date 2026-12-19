@@ -164,6 +164,17 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     # T-246: a dense models tile is answered in parts
     "context.mesh_part": "{name} is answered in {parts} part(s), so it has no part {part}",
+    # T-235 B: the camera paths (ADR 0025 §4); the spec's own refusals are the design package's
+    "camera_path.unknown": "no camera path has the id {id}",
+    "camera_path.unknown_alignment": (
+        "the camera path names the alignment {id}, which the variant does not hold"
+    ),
+    "camera_path.unknown_run": "the camera path names the run {id}, which the project does not hold",
+    "camera_path.missing_source": (
+        "the camera path {id} rides an alignment or a run that is gone; choose another one for it"
+    ),
+    "camera_path.run_without_trainset": "the run {id} names no trainset, so a camera cannot ride it",
+    "camera_path.run_without_alignment": "the run {id} names no alignment, so a camera cannot ride it",
 }
 
 

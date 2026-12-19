@@ -287,7 +287,7 @@ static func default_commands() -> Array[Dictionary]:
 		{
 			"id": CMD_OUTPUT, "group": OUTPUT_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Output"),
 			"short": TranslationServer.translate("Output"), "icon": "output_render", "check": true,
-			"tip": TranslationServer.translate("Render stills and 360° panoramas of the view in the presentation look, once the view has settled."),
+			"tip": TranslationServer.translate("Render stills, 360° panoramas and camera-path videos of the view, once the view has settled."),
 		},
 		{
 			"id": CMD_LIBRARY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Library"),

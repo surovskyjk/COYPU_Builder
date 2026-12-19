@@ -175,6 +175,34 @@ func test_a_terrain_field_without_terrain_to_show_is_settled_for_the_view() -> v
 	assert_bool(ViewSettle.terrain_settled(field)).is_false()
 
 
+## T-235 B, contract 9: a selected tile that has nothing to load (listed, but it built no mesh or was refused) counts as done for the
+## view, so the view settles with the camera over a place outside the terrain's extent; a selected tile still to fetch does not.
+func test_a_selected_terrain_tile_with_nothing_to_load_counts_as_settled_for_the_view() -> void:
+	var field := TerrainField.new()
+	auto_free(field)
+	var camera: Camera3D = auto_free(Camera3D.new())
+	var shown := Vector3i(1, 0, 0)
+	var empty := Vector3i(0, 3, 4)
+	var tile: TerrainTile = auto_free(TerrainTile.new())
+	field.set("_revision", 2)
+	field.set("_camera", camera)
+	field.set("_relist_wanted", false)
+	field.set("_imagery_relist_wanted", false)
+	field.set("_lists", {0: {Vector2i(3, 4): {"edge_m": 250.0}}, 1: {Vector2i(0, 0): {"edge_m": 500.0}}})
+	field.set("_imagery_lists", {})
+	var selected: Array[Vector3i] = [shown, empty]
+	field.set("_selected", selected)
+	field.set("_tiles", {shown: tile})
+	assert_bool(ViewSettle.terrain_settled(field)).append_failure_message("a tile still to fetch").is_false()
+	field.set("_failed", {empty: true})
+	assert_bool(ViewSettle.terrain_settled(field)).is_true()
+	assert_array(field.empty_selected()).is_equal([empty])
+	# the field's own `settled()` still waits for every selected tile, as the capture driver's terrain wait expects
+	assert_bool(field.settled()).is_false()
+	field.set("_pending", {Vector3i(0, 2, 4): true})
+	assert_bool(ViewSettle.terrain_settled(field)).append_failure_message("a fetch in flight").is_false()
+
+
 ## The track corridor counts its builds in flight: it is not settled while one waits for its frames.
 func test_the_track_corridor_is_not_settled_while_a_build_runs() -> void:
 	var corridor := TrackCorridor.new()

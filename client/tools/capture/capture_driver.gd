@@ -4073,6 +4073,108 @@ func _capture_output() -> void:
 		_check_edge_pair(block["edge_pair"], results)
 	if not (block["colour_cube"] as Dictionary).is_empty():
 		await _check_colour_cube(block["colour_cube"], mode.panorama())
+	await _capture_videos(block, mode)
+
+
+## T-235 B: the output block's videos and its panel check. Each video is a camera path made for the capture through `camera_path.create`
+## and written by the Output mode's [VideoWriter] into `<name>/` in the capture folder; a second write of it must resume with nothing
+## left to write. The check `output_video` records the frame count, the rate and the sizes; `output_panels` the two panels' rectangles.
+func _capture_videos(block: Dictionary, mode: OutputMode) -> void:
+	for video: Dictionary in block.get("videos", []):
+		var video_name := String(video["name"])
+		var path_id := await _make_capture_path(video)
+		if path_id.is_empty():
+			_record_check("output_video", video_name, false, {"outcome": "no camera path"})
+			continue
+		var fps := int(video["fps"])
+		var spec := {
+			"path_id": path_id, "fps": fps, "width": int(video["width"]), "height": int(video["height"]),
+			"look": String(video.get("look", "presentation")), "folder": _out_dir.path_join(video_name),
+		}
+		var result: Dictionary = await mode.video().write(spec)
+		var expected := floori(float(video["duration_s"]) * fps + 1e-9) + 1
+		var details := {"outcome": "written" if result.get("ok", false) else String(result.get("key", "")),
+			"message": String(result.get("message", "")), "frame_count": result.get("frame_count"), "expected_frames": expected,
+			"frames_per_s": result.get("frames_per_s"), "render_s": result.get("render_s")}
+		var passed := bool(result.get("ok", false)) and int(result.get("frame_count", -1)) == expected
+		if passed:
+			for k: int in [0, expected - 1]:
+				var image := Image.load_from_file(String(spec["folder"]).path_join(VideoWriter.frame_name(k)))
+				passed = passed and image != null and image.get_size() == Vector2i(int(spec["width"]), int(spec["height"]))
+			var bound := float(video.get("min_frames_per_s", 0.0)) / _timing_scale()
+			details["min_frames_per_s"] = bound
+			passed = passed and float(result.get("frames_per_s", 0.0)) >= bound
+			var again: Dictionary = await mode.video().write(spec)
+			details["resumed"] = {"written": again.get("written"), "skipped": again.get("skipped")}
+			passed = passed and bool(again.get("ok", false)) and int(again.get("written", -1)) == 0 and int(again.get("skipped", -1)) == expected
+		_manifest_output.append({"name": video_name, "kind": "video", "spec": spec.duplicate(), "result": result.duplicate()})
+		(_manifest_output.back()["spec"] as Dictionary).erase("folder")
+		(_manifest_output.back()["result"] as Dictionary).erase("folder")
+		(_manifest_output.back()["result"] as Dictionary).erase("path")
+		_record_check("output_video", video_name, passed, details)
+	if bool(block.get("panels_disjoint", false)):
+		await _check_output_panels(mode)
+
+
+## Coroutine: a camera path for the capture's `video` entry, its id or "".
+func _make_capture_path(video: Dictionary) -> String:
+	var duration := float(video["duration_s"])
+	var spec := {"name": "Capture %s" % String(video["name"]), "kind": String(video["kind"])}
+	var playback: PlaybackController = _main.get("_playback")
+	if spec["kind"] == "follow_run":
+		if playback == null or not playback.is_bound():
+			return ""
+		var t_from := minf(playback.time(), maxf(0.0, playback.duration() - duration))
+		spec["follow_run"] = {"run_id": playback.run_table().run_id(), "view": "cab", "t_from": t_from, "t_to": t_from + duration}
+	else:
+		if Session.alignments().is_empty():
+			return ""
+		var alignment: Dictionary = Session.alignments()[0]
+		var speed := 20.0
+		var start := float(alignment["station_start"]) + 100.0
+		if playback != null and playback.is_bound() and playback.alignment_id() == String(alignment["alignment_id"]):
+			start = playback.lead_station()
+		start = minf(start, float(alignment["station_end"]) - speed * duration - 60.0)
+		spec["along_track"] = {"alignment_id": String(alignment["alignment_id"]), "s_from": start, "s_to": start + speed * duration,
+			"speed_mps": speed}
+	var created := await Backend.request("camera_path.create", {"spec": spec}, 60.0)
+	if created.type != "res":
+		_errors.append("output %s: camera_path.create failed: %s" % [String(video["name"]), Messages.of_error(created.error)])
+		return ""
+	return String(created.result.get("id", ""))
+
+
+## T-235 B, contract 9: the Output mode and the Measure panel open together, in both orders, do not overlap and lie inside the view.
+func _check_output_panels(mode: OutputMode) -> void:
+	var measure: MeasureEditor = _main.measure_editor()
+	var view := Rect2(Vector2.ZERO, Vector2((_main.world_viewport() as SubViewport).size))
+	var ribbon: Ribbon = (_main.get("_shell") as UiShell).ribbon()
+	var was_open := mode.is_open()
+	var details := {"view": [view.size.x, view.size.y]}
+	var passed := true
+	for output_first: bool in [true, false]:
+		if was_open or mode.is_open():
+			ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = false
+			await _frames(2)
+		if output_first:
+			ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = true
+			await _frames(2)
+			measure.start()
+		else:
+			measure.start()
+			await _frames(2)
+			ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = true
+		await _frames(3)
+		var output_rect := mode.get_global_rect()
+		var measure_rect := measure.panel().get_global_rect()
+		var key := "output_first" if output_first else "measure_first"
+		details[key] = {"output": [output_rect.position.x, output_rect.position.y, output_rect.size.x, output_rect.size.y],
+			"measure": [measure_rect.position.x, measure_rect.position.y, measure_rect.size.x, measure_rect.size.y]}
+		passed = passed and not output_rect.intersects(measure_rect) and view.encloses(output_rect) and view.encloses(measure_rect)
+		measure.end_tool()
+		ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = false
+		await _frames(2)
+	_record_check("output_panels", "output_measure", passed, details)
 
 
 ## T-235 A, criterion 2: the edge energy along the mast's silhouette in a plain and a supersampled still of one size, the camera that took

@@ -1420,10 +1420,12 @@ func _read_measure(raw: Dictionary) -> void:
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.
-const _OUTPUT_KEYS: Array[String] = ["stills", "panoramas", "edge_pair", "colour_cube"]
+const _OUTPUT_KEYS: Array[String] = ["stills", "panoramas", "edge_pair", "colour_cube", "videos", "panels_disjoint"]
 const _OUTPUT_STILL_KEYS: Array[String] = ["name", "width", "height", "supersample", "look", "max_render_s", "may_refuse"]
 const _OUTPUT_PANORAMA_KEYS: Array[String] = ["name", "width", "look"]
 const _COLOUR_CUBE_KEYS: Array[String] = ["width", "tolerance", "seam_max"]
+## T-235 B: the keys of the output block's videos.
+const _OUTPUT_VIDEO_KEYS: Array[String] = ["name", "kind", "duration_s", "fps", "width", "height", "look", "min_frames_per_s"]
 
 
 ## T-235 A: `output` makes real-time outputs from the view the last shot left, through the Output mode's [RealtimeStill] and [Panorama360]:
@@ -1483,7 +1485,47 @@ func _read_output(raw: Dictionary) -> void:
 			block["colour_cube"] = cube
 		else:
 			_errors.append("output: colour_cube must be an object")
+	_read_output_videos(raw, block, names)
 	output = block
+
+
+## T-235 B: `videos`, each a camera path made for the capture and written as a PNG sequence by the Output mode's [VideoWriter]: `name`,
+## `kind` (`along_track`, on the first alignment from the train's place, or `follow_run`, in the cab of the run being played),
+## `duration_s`, `fps`, `width`, `height`, `look`, and `min_frames_per_s`, the slowest rate the frames may be written at (scaled by
+## `COYPU_TIMING_SCALE`). `panels_disjoint` opens the Measure panel and the Output mode together and checks that they do not overlap.
+func _read_output_videos(raw: Dictionary, block: Dictionary, names: Dictionary) -> void:
+	block["videos"] = []
+	block["panels_disjoint"] = bool(raw.get("panels_disjoint", false))
+	if not raw.has("videos"):
+		return
+	if not (raw["videos"] is Array):
+		_errors.append("output: videos must be an array")
+		return
+	for value: Variant in raw["videos"]:
+		if not (value is Dictionary):
+			_errors.append("output: each of videos must be an object")
+			continue
+		var entry: Dictionary = value
+		_reject_unknown_keys("output videos", entry, _OUTPUT_VIDEO_KEYS)
+		var entry_name := String(entry.get("name", ""))
+		if entry_name.is_empty() or names.has(entry_name):
+			_errors.append("output: each of videos needs a name of its own, got %s" % JSON.stringify(entry.get("name")))
+			continue
+		names[entry_name] = true
+		var good := true
+		if not ["along_track", "follow_run"].has(String(entry.get("kind", ""))):
+			_errors.append("output %s: kind must be along_track or follow_run" % entry_name)
+			good = false
+		for field: String in ["fps", "width", "height"]:
+			var number: Variant = _integer("output %s: %s" % [entry_name, field], entry.get(field))
+			good = good and number != null and number > 0
+		var duration: Variant = _number("output %s: duration_s" % entry_name, entry.get("duration_s"))
+		good = good and duration != null and duration > 0.0
+		if entry.has("look") and not (entry["look"] is String and ["presentation", "engineering"].has(entry["look"])):
+			_errors.append("output %s: look must be presentation or engineering" % entry_name)
+			good = false
+		if good:
+			(block["videos"] as Array).append(entry.duplicate())
 
 
 ## T-230: `review_topics` places a catenary mast array `mast_offset_m` past the start of the design derived from the first import, adds

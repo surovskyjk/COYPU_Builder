@@ -49,6 +49,7 @@ from coypu_design.sections.surfaces import changed_chunks, surface_chunks, surfa
 from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
 from coypu_document import cache as provider_cache
 from coypu_document import (
+    camera_path_rows,
     coypub,
     definitions,
     design_tables,
@@ -5764,8 +5765,9 @@ def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> H
     req = _convert(params, VariantCompareParams)
     _variant_of(project, req.a)
     _variant_of(project, req.b)
-    rows_a = _design_rows_of(project, req.a)
-    rows_b = _design_rows_of(project, req.b)
+    # T-235 B: a camera path is a variant's view of the design, not a part of it, so it is not compared
+    rows_a = tuple(row for row in _design_rows_of(project, req.a) if row.kind != camera_path_rows.KIND)
+    rows_b = tuple(row for row in _design_rows_of(project, req.b) if row.kind != camera_path_rows.KIND)
     try:
         diffs = variants.compare(rows_a, rows_b)
     except ValueError as exc:

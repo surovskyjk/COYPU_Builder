@@ -85,10 +85,11 @@ func wait_settled(timeout_s: float = DEFAULT_TIMEOUT_S) -> Dictionary:
 	return {"ok": false, "pending": []}
 
 
-## Whether the terrain field `field` has settled for real-time output: [method TerrainField.settled], or nothing in flight and no terrain
-## to show (a listing without tiles, or no listing in a project without terrain).
+## Whether the terrain field `field` has settled for real-time output: [method TerrainField.settled_where_loadable] (every selected tile
+## shown, or with nothing to load: the camera outside the terrain's extent, T-235 B), or nothing in flight and no terrain to show (a listing
+## without tiles, or no listing in a project without terrain).
 static func terrain_settled(field: TerrainField) -> bool:
-	if field.settled():
+	if field.settled_where_loadable():
 		return true
 	if field.pending_count() > 0:
 		return false

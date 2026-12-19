@@ -10,7 +10,7 @@ The classes:
   run tables, and the ghosts and previews);
 - `none`: the blob carries no world position (speeds, heights, images, an item's own frame, an assembly's
   frame);
-- `f64`: float64 relative to the base point (none yet).
+- `f64`: float64 relative to the base point (`camera_path.bake`'s positions, T-235 B).
 """
 
 from __future__ import annotations
@@ -67,6 +67,7 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "drawing.font": "none",  # the font file's bytes
     "review.snapshot": "none",  # T-229 A: PNG bytes
     "review.attach_snapshot": "none",
+    "camera_path.bake": "f64",  # T-235 B: a camera path's poses, float64 relative to the base point
 }
 
 # The far object of the precision checks: about 15 km from the base point, to the north-east.

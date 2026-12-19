@@ -108,6 +108,18 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "drawing.pick": FeatureHandler("coypu_server.drawing_views", "handle_drawing_pick"),
     # T-213: the quantity and cost reports (ADR 0027 §8)
     "report.export": FeatureHandler("coypu_server.report_jobs", "handle_report_export"),
+    # T-235 B: the camera paths, three commands and two reads (ADR 0025 §4)
+    "camera_path.create": FeatureHandler(
+        "coypu_server.camera_path_commands", "handle_camera_path_create", command=True
+    ),
+    "camera_path.set": FeatureHandler(
+        "coypu_server.camera_path_commands", "handle_camera_path_set", command=True
+    ),
+    "camera_path.delete": FeatureHandler(
+        "coypu_server.camera_path_commands", "handle_camera_path_delete", command=True
+    ),
+    "camera_path.list": FeatureHandler("coypu_server.camera_path_views", "handle_camera_path_list"),
+    "camera_path.bake": FeatureHandler("coypu_server.camera_path_views", "handle_camera_path_bake"),
 }
 
 

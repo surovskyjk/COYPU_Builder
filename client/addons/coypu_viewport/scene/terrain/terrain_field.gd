@@ -206,7 +206,28 @@ func build_stats() -> Dictionary:
 ## True when nothing is in flight on either lane and every selected tile is attached and, with the Imagery layer on,
 ## draped with the current imagery (or known to have none). The capture driver waits for it before a shot.
 func settled() -> bool:
-	if _revision < 0 or _camera == null or not _selection_attached():
+	return _settled(false)
+
+
+## T-235 B: [method settled], except that a selected tile with nothing to load counts as done. Such a tile is listed but built no mesh
+## (no valid height in it) or was refused, and is not asked for again before the next listing, so waiting for it waits for ever. This
+## is what the view's settling reads ([method ViewSettle.terrain_settled]): with the camera outside the terrain's extent the selection
+## holds such tiles.
+func settled_where_loadable() -> bool:
+	return _settled(true)
+
+
+## The selected tiles that have nothing to load (see [method settled_where_loadable]).
+func empty_selected() -> Array[Vector3i]:
+	var empty: Array[Vector3i] = []
+	for key in _selected:
+		if _failed.has(key) and not _tiles.has(key):
+			empty.append(key)
+	return empty
+
+
+func _settled(gaps_done: bool) -> bool:
+	if _revision < 0 or _camera == null or not _selection_attached(gaps_done):
 		return false
 	if _listing or _relist_wanted or _imagery_relist_wanted:
 		return false
@@ -217,6 +238,8 @@ func settled() -> bool:
 	if not _imagery_visible():
 		return true
 	for key in _selected:
+		if not _tiles.has(key):
+			continue  # a tile with nothing to load, which only `gaps_done` lets through
 		var tile: TerrainTile = _tiles[key]
 		if tile.has_imagery() and tile.imagery_revision == _imagery_revision:
 			continue
@@ -897,11 +920,11 @@ func _imagery_visible() -> bool:
 	return Session.layers().is_visible(IMAGERY_LAYER_ID)
 
 
-func _selection_attached() -> bool:
+func _selection_attached(gaps_done: bool = false) -> bool:
 	if _selected.is_empty():
 		return false
 	for key in _selected:
-		if not _tiles.has(key):
+		if not _tiles.has(key) and not (gaps_done and _failed.has(key)):
 			return false
 	return true
 

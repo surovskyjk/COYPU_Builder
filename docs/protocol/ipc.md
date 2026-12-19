@@ -3220,6 +3220,121 @@ Write the quantity and cost report of `variant` (null: the active variant) as CS
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 
+### `camera_path.create`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a camera path to the active variant: its spec is checked, its duration derived, and it is stored as a design row, copied into a new variant. Returns its id and the revision. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `spec` | `CameraPathSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `camera_path.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a camera path's spec; the spec is checked as `camera_path.create` checks it. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `spec` | `CameraPathSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `camera_path.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a camera path. One history entry; undo restores its row byte for byte.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `camera_path.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the active variant's camera paths: id, name, kind, duration and spec, by name. A path whose alignment or run is gone is kept and listed; baking it is refused with `camera_path.missing_source`.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `paths` | `tuple[CameraPathDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `camera_path.bake`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Bake a camera path into a pose table at `fps` (24, 25, 30, 50 or 60): frame k is the pose at k / fps seconds, and the frame count is floor(duration_s * fps) + 1, at most 36 000. Positions are float64 in Godot axes relative to the base point; rotations are quaternions (x, y, z, w) in Godot axes for a camera looking down -Z. The client and the Blender bridge read this table and never evaluate a spline. A path whose alignment or run is gone is kept and listed; baking it is refused with `camera_path.missing_source`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `fps` | `int` | `30` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+| `fps` | `int` | required |
+| `frame_count` | `int` | required |
+| `duration_s` | `float` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `position` | `<f8` | `(n, 3)` | The camera's position, Godot axes relative to the base point [m]. |
+| `rotation` | `<f4` | `(n, 4)` | The camera's orientation, a unit quaternion (x, y, z, w) in Godot axes; the camera looks down -Z. |
+| `fov_deg` | `<f4` | `(n,)` | The vertical field of view [degrees]. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

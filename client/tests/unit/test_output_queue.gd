@@ -390,6 +390,50 @@ func test_render_asks_for_a_folder_first_then_queues_the_item_in_it() -> void:
 	assert_bool(FileAccess.file_exists(path)).is_true()
 
 
+## T-235 B, contract 9: the panel goes to the top right when it is free, and beside or under a rectangle over the view otherwise (the
+## Measure panel opened first), never over it and always inside the view.
+func test_the_panel_keeps_clear_of_the_rectangles_over_the_view_and_stays_inside_it() -> void:
+	var bounds := Vector2(1000.0, 760.0)
+	var box := Vector2(300.0, 520.0)
+	assert_vector(OutputMode.free_corner(bounds, box, [])).is_equal(Vector2(bounds.x - box.x - OutputMode.MARGIN_PX, OutputMode.MARGIN_PX))
+	for rects: Array in [
+		[Rect2(660.0, 12.0, 328.0, 400.0)],
+		[Rect2(12.0, 12.0, 328.0, 400.0), Rect2(600.0, 0.0, 400.0, 60.0)],
+		[Rect2(400.0, 100.0, 200.0, 200.0)],
+	]:
+		var blocked: Array[Rect2] = []
+		for rect: Rect2 in rects:
+			blocked.append(rect)
+		var at := OutputMode.free_corner(bounds, box, blocked)
+		var rect := Rect2(at, box)
+		assert_bool(Rect2(Vector2.ZERO, bounds).encloses(rect)).append_failure_message("%s in %s" % [rect, blocked]).is_true()
+		for other in blocked:
+			assert_bool(rect.intersects(other)).append_failure_message("%s over %s" % [rect, other]).is_false()
+
+
+## T-235 B: a video is queued into its path's own folder in the results folder (the same for each render, so a render resumes), with no
+## file path the queue would remove; without a chosen path nothing is queued.
+func test_a_video_render_queues_the_paths_folder() -> void:
+	var settings := UserSettings.new("")
+	var mode := _mode(settings)
+	var folder := OS.get_user_data_dir()
+	mode.set_folder(folder)
+	var specs: Array[Dictionary] = []
+	mode.queue().set_runner(OutputMode.KIND_VIDEO, func(spec: Dictionary) -> Dictionary:
+		specs.append(spec)
+		return {"ok": true, "path": spec["folder"]}, Callable())
+	assert_str(mode.render(OutputMode.KIND_VIDEO)).is_empty()
+	var spec := {"path_id": "p-1", "fps": 25, "width": 1280, "height": 720, "look": "engineering"}
+	var queued := mode.render(OutputMode.KIND_VIDEO, spec)
+	await _until_idle(mode.queue())
+	assert_str(queued.get_base_dir()).is_equal(folder)
+	assert_str(queued.get_file()).ends_with("_video_p-1")
+	assert_int(specs.size()).is_equal(1)
+	assert_bool(specs[0].has("path")).is_false()
+	assert_str(String(specs[0]["folder"])).is_equal(queued)
+	assert_str(OutputMode.video_folder_name("Line 9", "Base", "Over the bridge")).is_equal("Line_9_Base_video_Over_the_bridge")
+
+
 # --- through the GPU (windowed) -----------------------------------------------------------------------------------------------------
 ## gdUnit's command-line runner minimizes its window, and a minimized window draws nothing: a render test shows it for its run.
 func _show_window() -> void:

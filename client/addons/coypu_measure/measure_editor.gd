@@ -24,6 +24,9 @@ var _pick_y := 0.0
 var _pick_y_set := false
 var _pointer_screen := Vector2.ZERO
 var _mode: StringName = MeasureText.DISTANCE
+## T-235 B, contract 9: more rectangles over the view the panel keeps clear of, `() -> Array[Rect2]` in the view's pixels (the scene
+## passes the Output mode's panel while it is open).
+var _extra_blocked := Callable()
 var _project_id := ""
 
 
@@ -363,7 +366,15 @@ func view_blocked() -> Array[Rect2]:
 	var ribbon := _shell.ribbon().get_global_rect().intersection(view)
 	if ribbon.has_area():
 		blocked.append(Rect2(ribbon.position - view.position, ribbon.size))
+	if _extra_blocked.is_valid():
+		for rect: Rect2 in _extra_blocked.call():
+			blocked.append(rect)
 	return blocked
+
+
+## T-235 B, contract 9 (see [member _extra_blocked]). An invalid Callable removes them.
+func set_extra_blocked(source: Callable) -> void:
+	_extra_blocked = source
 
 
 func _refresh_ribbon() -> void:

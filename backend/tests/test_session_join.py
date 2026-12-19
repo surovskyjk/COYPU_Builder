@@ -545,6 +545,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "review.get",  # T-229 A
         "review.snapshot",  # T-229 A
         "scene.sun",  # T-234: the sun of the project's place, read only
+        "camera_path.list",  # T-235 B: the camera paths are read, never changed
+        "camera_path.bake",  # T-235 B: a path's pose table, read only
         "variant.compare",
         "entity.props_schema",
         "entity.get",

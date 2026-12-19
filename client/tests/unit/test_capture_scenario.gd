@@ -1644,3 +1644,20 @@ func test_an_output_block_with_bad_entries_is_refused() -> void:
 	_assert_error_mentions(Scenario.parse('{%s, "output": {"panoramas": [{"name": "p", "width": 64, "size": 1}]}}' % base), "unknown key")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "wait_settled": 1}'), "wait_settled")
 	assert_bool(Scenario.parse('{%s}' % base).has_output()).is_false()
+
+
+## T-235 B: the output scenario's videos and its panel check parse; a video of an unknown kind, without a duration or with an unknown key is
+## refused.
+func test_the_output_scenario_parses_its_videos_and_a_bad_video_is_refused() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/output_kralupy.json"))
+	var videos: Array = scenario.output["videos"]
+	assert_array(videos.map(func(video: Dictionary) -> String: return String(video["kind"]))).is_equal(["along_track", "follow_run"])
+	assert_float(float(videos[0]["min_frames_per_s"])).is_equal(2.0)
+	assert_bool(bool(scenario.output["panels_disjoint"])).is_true()
+	var base := '"project": "p", "shots": [{"name": "a", "camera": "orbit"}]'
+	var good := '"name": "v", "duration_s": 2, "fps": 30, "width": 1920, "height": 1080'
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "orbit"}]}}' % [base, good]), "kind")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{"name": "v", "kind": "follow_run", "fps": 30, "width": 4, "height": 4}]}}'
+			% base), "duration_s")
+	_assert_error_mentions(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "follow_run", "speed": 1}]}}' % [base, good]), "unknown key")
+	assert_array(Array(Scenario.parse('{%s, "output": {"videos": [{%s, "kind": "along_track"}]}}' % [base, good]).errors())).is_empty()

@@ -8,6 +8,26 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `camera_path.bad_fps` | `fps`, `choices` | `{fps} is not a frame rate a camera path is baked at: {choices}` |
+| `camera_path.bad_kind` | `kind` | `'{kind}' is not a camera path kind: keyframes, along_track or follow_run` |
+| `camera_path.bad_name` | `limit` | `a camera path's name is 1 to {limit} characters with no control character` |
+| `camera_path.bad_view` | `view` | `'{view}' is not a follow-run view: cab or chase` |
+| `camera_path.empty_range` | `s` | `the camera path starts and ends at station {s:.3f} m; give two stations` |
+| `camera_path.empty_time_range` | `t_from`, `t_to` | `the run's time from {t_from:g} s to {t_to:g} s is empty; give a later end` |
+| `camera_path.first_time` | `t` | `the first keyframe is at {t:g} s; it must be at 0 s` |
+| `camera_path.fov_range` | `name`, `low`, `high` | `the camera path's '{name}' is not a field of view from {low:g}° to {high:g}°` |
+| `camera_path.keyframe_count` | `low`, `high`, `count` | `a camera path holds {low} to {high} keyframes, not {count}` |
+| `camera_path.negative_time` | `t` | `the run's time {t:g} s is before the run starts` |
+| `camera_path.not_flag` | `name` | `the camera path's '{name}' is not true or false` |
+| `camera_path.not_list` | `name` | `the camera path's '{name}' is not a list` |
+| `camera_path.not_number` | `name` | `the camera path's '{name}' is not a finite number within 1e8` |
+| `camera_path.not_positive` | `name`, `value` | `the camera path's '{name}' is {value:g}; it must be above 0` |
+| `camera_path.not_record` | `name` | `the camera path's '{name}' is not a record` |
+| `camera_path.not_text` | `name` | `the camera path's '{name}' is not a non-empty text` |
+| `camera_path.not_vector` | `name` | `the camera path's '{name}' is not a list of three numbers` |
+| `camera_path.station_outside` | `station`, `start`, `end` | `the station {station:.3f} m is outside the alignment, which runs from {start:.3f} m to {end:.3f} m` |
+| `camera_path.time_order` | `index`, `t`, `previous` | `keyframe {index} at {t:g} s is not after the keyframe before it at {previous:g} s` |
+| `camera_path.too_many_frames` | `count`, `fps`, `limit` | `the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it` |
 | `contours.step_not_positive` | `interval`, `step` | `the contour interval {interval:g} m and the grid step {step:g} m must both be positive` |
 | `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
@@ -67,6 +87,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `camera_path.row_shape` | — | `a camera path row holds no camera path record` |
 | `review.bad_id` | — | `a review topic's id is not a UUID` |
 | `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
 | `review.bad_sha` | — | `a snapshot is not a SHA-256` |
@@ -365,6 +386,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `build.output_suffix` | `suffix`, `path` | `the project file must end in {suffix}, got '{path}'` |
 | `build.step_failed` | `index`, `line`, `method`, `message` | `step {index} (line {line}), {method}: {message}` |
 | `build.time` | `text` | `--time must be an ISO 8601 date and time, got '{text}'` |
+| `camera_path.missing_source` | `id` | `the camera path {id} rides an alignment or a run that is gone; choose another one for it` |
+| `camera_path.run_without_alignment` | `id` | `the run {id} names no alignment, so a camera cannot ride it` |
+| `camera_path.run_without_trainset` | `id` | `the run {id} names no trainset, so a camera cannot ride it` |
+| `camera_path.unknown` | `id` | `no camera path has the id {id}` |
+| `camera_path.unknown_alignment` | `id` | `the camera path names the alignment {id}, which the variant does not hold` |
+| `camera_path.unknown_run` | `id` | `the camera path names the run {id}, which the project does not hold` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |

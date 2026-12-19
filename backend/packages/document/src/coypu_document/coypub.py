@@ -40,6 +40,7 @@ from coypu_design.cost.schema import KIND as PRICELIST_KIND
 from coypu_design.wbs.schema import KIND as WBS_KIND
 from coypu_document import cache as provider_cache
 from coypu_document import (
+    camera_path_rows,  # noqa: F401  (T-235 B: registers the camera path's design table)
     codec,
     design_codec,
     junction_rows,

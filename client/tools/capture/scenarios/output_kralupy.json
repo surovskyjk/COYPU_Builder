@@ -123,6 +123,29 @@
       "width": 1024,
       "tolerance": 0.1,
       "seam_max": 0.00784313725490196
-    }
+    },
+    "videos": [
+      {
+        "name": "video_along_track",
+        "kind": "along_track",
+        "duration_s": 3.0,
+        "fps": 30,
+        "width": 1920,
+        "height": 1080,
+        "look": "presentation",
+        "min_frames_per_s": 2.0
+      },
+      {
+        "name": "video_cab",
+        "kind": "follow_run",
+        "duration_s": 2.0,
+        "fps": 30,
+        "width": 1920,
+        "height": 1080,
+        "look": "presentation",
+        "min_frames_per_s": 2.0
+      }
+    ],
+    "panels_disjoint": true
   }
 }

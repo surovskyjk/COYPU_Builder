@@ -329,6 +329,7 @@ func _ready() -> void:
 	wire_look()
 	wire_xr(bool(args.get("xr_mock", false)))
 	wire_output()
+	wire_camera_paths()
 	wire_review()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
@@ -452,6 +453,82 @@ func view_settle() -> ViewSettle:
 
 func output_mode() -> OutputMode:
 	return _output_mode
+
+
+# --- T-235 B: camera paths and video, and Part A's open ends (contract 9). ---
+
+var _path_camera: Camera3D  # the camera the view shows and streams around while a path is previewed or written
+var _path_camera_follow := true  # the camera manager's own follow, put back afterwards
+
+
+## The Output mode's video and camera paths get the playback, the binding of a path's run and the hand-over of the view's camera; the
+## Output mode and the Measure panel keep clear of each other, the one opened later beside the other (contract 9).
+func wire_camera_paths() -> void:
+	_output_mode.setup_video(_world as SubViewport, Callable(self, "view_camera"), _view_settle, func() -> PlaybackController: return _playback,
+			_bind_run_for_path, use_path_camera)
+	_output_mode.set_blocked_source(_output_blocked)
+	_measure_editor.set_extra_blocked(_measure_extra_blocked)
+
+
+## The view shows `camera` and its terrain, context and track stream around it (a path's preview or a video's capture camera); null gives
+## the view its own camera back. The render origin follows the path camera alone meanwhile ([method VideoWriter.PathTable.pose_camera]).
+func use_path_camera(camera: Camera3D) -> void:
+	if camera != null:
+		if _path_camera == null:
+			_path_camera_follow = _camera_manager.follow_enabled
+		_path_camera = camera
+		_camera_manager.follow_enabled = false
+		_camera_manager.lod_viewpoint = func() -> Vector3:
+			return _path_camera.global_position if is_instance_valid(_path_camera) else view_camera().global_position
+		_terrain.set_camera(camera)
+		_context.set_camera(camera)
+		if camera.get_viewport() == _world:
+			camera.current = true
+		return
+	if _path_camera == null:
+		return
+	_path_camera = null
+	_camera_manager.follow_enabled = _path_camera_follow
+	_camera_manager.lod_viewpoint = Callable()
+	view_camera().current = true
+	_follow_view_camera()
+
+
+func path_camera() -> Camera3D:
+	return _path_camera
+
+
+## Coroutine: binds the run `run_id` to the playback as the run picker does, and answers whether it is bound.
+func _bind_run_for_path(run_id: String) -> bool:
+	if not _bound_run_is(run_id):
+		await _on_run_chosen(run_id)
+	return _bound_run_is(run_id)
+
+
+func _bound_run_is(run_id: String) -> bool:
+	return _playback != null and _playback.is_bound() and _playback.run_table() != null and _playback.run_table().run_id() == run_id
+
+
+## What the Output mode keeps clear of: the panels and the ribbon over the view, and the Measure panel while it shows.
+func _output_blocked() -> Array[Rect2]:
+	var blocked: Array[Rect2] = []
+	blocked.append_array(_shell.view_exclusions())
+	var view := _shell.view_rect()
+	var ribbon := _shell.ribbon().get_global_rect().intersection(view)
+	if ribbon.has_area():
+		blocked.append(Rect2(ribbon.position - view.position, ribbon.size))
+	var panel := _measure_editor.panel()
+	if panel.is_visible_in_tree():
+		blocked.append(Rect2(panel.position, panel.size))
+	return blocked
+
+
+## What the Measure panel keeps clear of besides the shell's panels: the Output mode while it is open.
+func _measure_extra_blocked() -> Array[Rect2]:
+	var blocked: Array[Rect2] = []
+	if _output_mode.is_open():
+		blocked.append(Rect2(_output_mode.position, _output_mode.size))
+	return blocked
 
 
 # --- T-238 A: VR's pointing collision and its pick dispatcher. ---

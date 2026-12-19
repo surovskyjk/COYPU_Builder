@@ -48,7 +48,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:533
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:556
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -92,7 +92,7 @@ msgstr ""
 msgid "%s %s"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:949
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:972
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
@@ -158,7 +158,7 @@ msgstr[1] ""
 msgid "%s and %s more files"
 msgstr ""
 
-#: client/scene/main.gd:615
+#: client/scene/main.gd:692
 msgid "%s at %s"
 msgstr ""
 
@@ -552,7 +552,7 @@ msgstr ""
 msgid "2027-03-31"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:178 client/addons/coypu_output/output_mode.gd:211
+#: client/addons/coypu_output/output_mode.gd:307 client/addons/coypu_output/output_mode.gd:355
 msgid "360° panorama"
 msgstr ""
 
@@ -578,6 +578,10 @@ msgstr ""
 
 #: client/addons/coypu_cross_section/section_parameter_form.gd:230
 msgid "A built-in section is read only: duplicate it to edit it."
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:230
+msgid "A camera path keeps at least two keyframes."
 msgstr ""
 
 #: client/addons/coypu_cross_section/section_parameter_form.gd:231
@@ -768,6 +772,10 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
+#: client/addons/coypu_output/camera_path_editor.gd:476
+msgid "Add a keyframe at the playhead from the current view."
+msgstr ""
+
 #: client/addons/coypu_alignment/parallel_track_dialog.gd:40
 msgid "Add a parallel track"
 msgstr ""
@@ -790,6 +798,10 @@ msgstr ""
 
 #: client/addons/coypu_review/review_panel.gd:725
 msgid "Add comment"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:475
+msgid "Add keyframe"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:253
@@ -904,6 +916,10 @@ msgstr[1] ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:485
 msgid "Along a track"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:178 client/addons/coypu_output/camera_path_editor.gd:450
+msgid "Along the track"
 msgstr ""
 
 #: client/addons/coypu_measure/measure_tool.gd:426
@@ -1336,7 +1352,11 @@ msgstr ""
 msgid "Camera held at the object. Press %s to follow the train again."
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/output_mode.gd:252 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:47 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:878 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75
+#: client/addons/coypu_output/output_mode.gd:374
+msgid "Camera paths"
+msgstr ""
+
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/output_mode.gd:441 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:47 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:878 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75
 msgid "Cancel"
 msgstr ""
 
@@ -1440,6 +1460,10 @@ msgstr ""
 msgid "Choose a CSV file"
 msgstr ""
 
+#: client/addons/coypu_output/output_mode.gd:246
+msgid "Choose a camera path first."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:935
 msgid "Choose a coordinate system for this data"
 msgstr ""
@@ -1462,6 +1486,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/widgets/crs_picker.gd:197
 msgid "Choose a result"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:188
+msgid "Choose a run to follow first."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:95
@@ -1520,7 +1548,7 @@ msgstr ""
 msgid "Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:235
+#: client/addons/coypu_output/output_mode.gd:424
 msgid "Choose the folder the stills and panoramas are written to."
 msgstr ""
 
@@ -1536,7 +1564,7 @@ msgstr ""
 msgid "Choose where to write the PIs, the VPIs, or both."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_output/output_mode.gd:234
+#: client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_output/output_mode.gd:423
 msgid "Choose…"
 msgstr ""
 
@@ -1908,7 +1936,7 @@ msgstr ""
 msgid "Deflection %s°"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:328 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:124 client/addons/coypu_structures/structure_inspector_section.gd:84
+#: client/addons/coypu_cross_section/section_regions_panel.gd:328 client/addons/coypu_output/camera_path_editor.gd:460 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:124 client/addons/coypu_structures/structure_inspector_section.gd:84
 msgid "Delete"
 msgstr ""
 
@@ -1918,6 +1946,10 @@ msgstr ""
 
 #: client/addons/coypu_junctions/junction_inspector_section.gd:229
 msgid "Delete junction"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:461
+msgid "Delete the camera path."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/stages_dialog.gd:73
@@ -2252,7 +2284,7 @@ msgstr ""
 msgid "Engineering"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:274
+#: client/addons/coypu_output/output_mode.gd:463
 msgid "Engineering look"
 msgstr ""
 
@@ -2524,6 +2556,14 @@ msgstr ""
 msgid "Flip hand"
 msgstr ""
 
+#: client/addons/coypu_output/camera_path_editor.gd:155 client/tests/unit/test_camera_path_preview.gd:195
+msgid "Fly-through"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:449
+msgid "Fly-through from the view"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/dock_panel.gd:120 client/addons/coypu_shell/ui/shell/dock_panel.gd:218
 msgid "Fold"
 msgstr ""
@@ -2550,6 +2590,10 @@ msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:337 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:91
 msgid "Formation"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:390
+msgid "Frames per second."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:417
@@ -2828,7 +2872,7 @@ msgstr ""
 msgid "IFC models"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:968
 msgid "Imagery"
 msgstr ""
 
@@ -2950,6 +2994,10 @@ msgstr ""
 
 #: client/addons/coypu_review/review_panel.gd:270
 msgid "In progress"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:195
+msgid "In the cab"
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:471
@@ -3274,6 +3322,10 @@ msgstr ""
 msgid "MSAA %s×"
 msgstr ""
 
+#: client/addons/coypu_output/camera_path_editor.gd:447
+msgid "Make a camera path."
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:1144
 msgid "Make an editable design from the selected imported alignment. The import itself is kept."
 msgstr ""
@@ -3370,7 +3422,7 @@ msgstr ""
 msgid "Measure distances, paths, areas and offsets in the 3D or the plan view, snapped to tracks, structure ends and objects. Esc cancels, a second Esc leaves."
 msgstr ""
 
-#: client/addons/coypu_measure/measure_editor.gd:319
+#: client/addons/coypu_measure/measure_editor.gd:322
 msgid "Measure ended."
 msgstr ""
 
@@ -3494,7 +3546,7 @@ msgstr ""
 msgid "N, E"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1220 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3018 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:365 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:385 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:409 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:504 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1220 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_output/camera_path_editor.gd:456 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3018 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:365 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:385 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:409 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:504 client/addons/coypu_shell/ui/variants/variants_dialog.gd:64
 msgid "Name"
 msgstr ""
 
@@ -3506,7 +3558,7 @@ msgstr ""
 msgid "Network"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:57 client/addons/coypu_shell/ui/top_bar/ribbon.gd:190 client/addons/coypu_shell/ui/variants/variants_dialog.gd:79
+#: client/addons/coypu_output/camera_path_editor.gd:445 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:57 client/addons/coypu_shell/ui/top_bar/ribbon.gd:190 client/addons/coypu_shell/ui/variants/variants_dialog.gd:79
 msgid "New"
 msgstr ""
 
@@ -3750,7 +3802,7 @@ msgstr ""
 msgid "Not available yet: this version does not place this kind."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:280
+#: client/addons/coypu_output/output_mode.gd:469
 msgid "Not chosen"
 msgstr ""
 
@@ -4038,7 +4090,7 @@ msgstr ""
 msgid "Other track"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:189 client/addons/coypu_shell/ui/top_bar/ribbon.gd:288 client/addons/coypu_shell/ui/top_bar/ribbon.gd:289
+#: client/addons/coypu_output/output_mode.gd:318 client/addons/coypu_shell/ui/top_bar/ribbon.gd:288 client/addons/coypu_shell/ui/top_bar/ribbon.gd:289
 msgid "Output"
 msgstr ""
 
@@ -4144,6 +4196,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_editor.gd:211
 msgid "Picking the range cancelled."
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:321
+msgid "Pictures"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:298 client/addons/coypu_shell/ui/top_bar/ribbon.gd:299 client/addons/coypu_systems/rule_dialog.gd:74
@@ -4286,11 +4342,11 @@ msgstr ""
 msgid "Presentation"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:273
+#: client/addons/coypu_output/output_mode.gd:462
 msgid "Presentation look"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1008
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1008 client/addons/coypu_output/camera_path_editor.gd:491
 msgid "Preview"
 msgstr ""
 
@@ -4474,7 +4530,7 @@ msgstr ""
 msgid "Remark"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:14 client/addons/coypu_systems/rule_dialog.gd:560
+#: client/addons/coypu_output/camera_path_editor.gd:480 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:14 client/addons/coypu_systems/rule_dialog.gd:560
 msgid "Remove"
 msgstr ""
 
@@ -4496,6 +4552,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:13
 msgid "Remove source"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:481
+msgid "Remove the keyframe nearest the playhead."
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1296
@@ -4530,23 +4590,23 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:206 client/addons/coypu_output/output_mode.gd:220
+#: client/addons/coypu_output/output_mode.gd:350 client/addons/coypu_output/output_mode.gd:364 client/addons/coypu_output/output_mode.gd:396
 msgid "Render"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:221
+#: client/addons/coypu_output/output_mode.gd:365
 msgid "Render a level 360° panorama from the current camera's position, facing its heading."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:201
+#: client/addons/coypu_output/output_mode.gd:345
 msgid "Render at twice the size and reduce, for smoother edges. A size the graphics card cannot hold is refused."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:290
-msgid "Render stills and 360° panoramas of the view in the presentation look, once the view has settled."
+msgid "Render stills, 360° panoramas and camera-path videos of the view, once the view has settled."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:207
+#: client/addons/coypu_output/output_mode.gd:351
 msgid "Render the still from the current view once the view has settled."
 msgstr ""
 
@@ -4558,7 +4618,7 @@ msgstr ""
 msgid "Rendering was cancelled."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:310
+#: client/addons/coypu_output/output_mode.gd:499
 msgid "Rendering {name}…"
 msgstr ""
 
@@ -4630,7 +4690,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:225 client/addons/coypu_output/output_mode.gd:288
+#: client/addons/coypu_output/output_mode.gd:414 client/addons/coypu_output/output_mode.gd:477
 msgid "Results folder"
 msgstr ""
 
@@ -5018,6 +5078,10 @@ msgstr ""
 msgid "Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."
 msgstr ""
 
+#: client/addons/coypu_output/camera_path_editor.gd:492
+msgid "Show the view from the camera path at the playhead."
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_regions_panel.gd:268
 msgid "Show this region's section in the form below."
 msgstr ""
@@ -5246,7 +5310,7 @@ msgstr ""
 msgid "Step back to the assembly's text before the last change (Ctrl+Z)."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:178 client/addons/coypu_output/output_mode.gd:192
+#: client/addons/coypu_output/output_mode.gd:304 client/addons/coypu_output/output_mode.gd:336
 msgid "Still"
 msgstr ""
 
@@ -5270,7 +5334,7 @@ msgstr ""
 msgid "Stop the compute in progress. The runs stay as they were."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:253
+#: client/addons/coypu_output/output_mode.gd:442
 msgid "Stop the output being rendered and drop the ones waiting. No partial file is left."
 msgstr ""
 
@@ -5342,7 +5406,7 @@ msgstr ""
 msgid "Sun time (UTC)"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:200
+#: client/addons/coypu_output/output_mode.gd:344
 msgid "Supersample 2×"
 msgstr ""
 
@@ -5382,7 +5446,7 @@ msgstr ""
 msgid "Temporal anti-aliasing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:945
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:151 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:968
 msgid "Terrain"
 msgstr ""
 
@@ -5588,6 +5652,10 @@ msgstr ""
 
 #: client/addons/coypu_xr/xr_rig.gd:218
 msgid "The cab needs a run. Load a run with a trainset on the desktop first."
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:438
+msgid "The camera paths of the active variant."
 msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:666
@@ -5826,6 +5894,10 @@ msgstr ""
 msgid "The formation or side drain is flat for longer than the maximum"
 msgstr ""
 
+#: client/addons/coypu_output/video_writer.gd:286
+msgid "The frames in {folder} were made from another version of the camera path or with other settings. Choose another folder or overwrite them."
+msgstr ""
+
 #: client/addons/coypu_checks/checks_session.gd:674
 msgid "The grade from VPI {vpi} to VPI {vpi_next} is above the maximum"
 msgstr ""
@@ -6018,7 +6090,7 @@ msgstr ""
 msgid "The link {link} starts at {node}, which is not in the network."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:275
+#: client/addons/coypu_output/output_mode.gd:464
 msgid "The look the output is drawn in. The view takes it while the output renders."
 msgstr ""
 
@@ -6138,7 +6210,7 @@ msgstr ""
 msgid "The output settings are not valid: {field}"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:215
+#: client/addons/coypu_output/output_mode.gd:359
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr ""
 
@@ -6152,6 +6224,10 @@ msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1246
 msgid "The part's turn about the z axis of its attach point [°]."
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:468
+msgid "The path's time. Click to move the playhead; the marks are its keyframes."
 msgstr ""
 
 #: client/addons/coypu_output/realtime_still.gd:317
@@ -6286,6 +6362,10 @@ msgstr ""
 msgid "The rule's default is %s."
 msgstr ""
 
+#: client/addons/coypu_output/video_writer.gd:125
+msgid "The run that camera path {path} follows cannot be played."
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:307
 msgid "The run was cancelled; the previous result stays."
 msgstr ""
@@ -6380,7 +6460,7 @@ msgstr ""
 msgid "The station {station} lies inside the junction “{junction}” on this leg."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:197
+#: client/addons/coypu_output/output_mode.gd:341
 msgid "The still's size in pixels."
 msgstr ""
 
@@ -6396,7 +6476,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:643
+#: client/scene/main.gd:720
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -6508,7 +6588,11 @@ msgstr ""
 msgid "The vertical radius at VPI {vpi} is below the minimum"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:113
+#: client/addons/coypu_output/output_mode.gd:384
+msgid "The video's frame size in pixels."
+msgstr ""
+
+#: client/addons/coypu_viewport/view/view_settle.gd:114
 msgid "The view did not settle in time; still loading: {names}"
 msgstr ""
 
@@ -6542,6 +6626,10 @@ msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:200
 msgid "There is already a part named {part}. Choose another name."
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:166
+msgid "There is no alignment to ride along."
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:141
@@ -6816,7 +6904,7 @@ msgstr ""
 msgid "Type a speed above 0 and at most %s km/h, or leave the field empty for none."
 msgstr ""
 
-#: client/addons/coypu_measure/measure_editor.gd:294
+#: client/addons/coypu_measure/measure_editor.gd:297
 msgid "Typed: length %s m, angle %s°"
 msgstr ""
 
@@ -6962,6 +7050,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:243
 msgid "Vertical radius"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:306 client/addons/coypu_output/output_mode.gd:322 client/addons/coypu_output/output_mode.gd:376
+msgid "Video"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:427 client/addons/coypu_shell/ui/shell/ui_shell.gd:453 client/addons/coypu_shell/ui/top_bar/ribbon.gd:971
@@ -7120,6 +7212,10 @@ msgstr ""
 msgid "With the current view"
 msgstr ""
 
+#: client/addons/coypu_output/camera_path_editor.gd:451
+msgid "With the run, in the cab"
+msgstr ""
+
 #: client/addons/coypu_review/review_panel.gd:714
 msgid "Write a comment. Ctrl+Enter sends it."
 msgstr ""
@@ -7136,11 +7232,15 @@ msgstr ""
 msgid "Write the assembly's text to a .yaml file, to share it or keep it outside the project."
 msgstr ""
 
+#: client/addons/coypu_output/output_mode.gd:397
+msgid "Write the chosen camera path's frames as PNG pictures, each once the view has settled. A second render of the path goes on where the last one stopped."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:229
 msgid "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:318
+#: client/addons/coypu_output/output_mode.gd:507
 msgid "Written: {file}"
 msgstr ""
 
@@ -7220,7 +7320,7 @@ msgstr ""
 msgid "b = {value} m is shorter than the tangent length {tangent} m."
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:128
+#: client/addons/coypu_viewport/view/view_settle.gd:129
 msgid "base map"
 msgstr ""
 
@@ -7232,11 +7332,11 @@ msgstr ""
 msgid "computed %s%s"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:126
+#: client/addons/coypu_viewport/view/view_settle.gd:127
 msgid "context"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:132
+#: client/addons/coypu_viewport/view/view_settle.gd:133
 msgid "corridor"
 msgstr ""
 
@@ -7284,11 +7384,11 @@ msgstr ""
 msgid "ground"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:947
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:970
 msgid "has"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:947
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:970
 msgid "have"
 msgstr ""
 
@@ -7320,7 +7420,7 @@ msgstr ""
 msgid "its reference"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:138
+#: client/addons/coypu_viewport/view/view_settle.gd:139
 msgid "junctions"
 msgstr ""
 
@@ -7344,11 +7444,11 @@ msgstr ""
 msgid "left"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:946
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:969
 msgid "level"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:946
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:969
 msgid "levels"
 msgstr ""
 
@@ -7386,7 +7486,7 @@ msgid_plural "objects"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:134
+#: client/addons/coypu_viewport/view/view_settle.gd:135
 msgid "objects"
 msgstr ""
 
@@ -7410,7 +7510,7 @@ msgstr ""
 msgid "plan view"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:140
+#: client/addons/coypu_viewport/view/view_settle.gd:141
 msgid "platform sections"
 msgstr ""
 
@@ -7442,7 +7542,7 @@ msgstr ""
 msgid "service roads"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:948
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:971
 msgid "showing coarser levels."
 msgstr ""
 
@@ -7462,7 +7562,7 @@ msgstr ""
 msgid "structure end"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:136
+#: client/addons/coypu_viewport/view/view_settle.gd:137
 msgid "structures"
 msgstr ""
 
@@ -7474,7 +7574,7 @@ msgstr ""
 msgid "surface model only"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/view_settle.gd:124
+#: client/addons/coypu_viewport/view/view_settle.gd:125
 msgid "terrain"
 msgstr ""
 
@@ -7502,7 +7602,7 @@ msgstr ""
 msgid "the track"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:948
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:971
 msgid "those tiles show without imagery."
 msgstr ""
 
@@ -7526,7 +7626,7 @@ msgstr ""
 msgid "top of rail"
 msgstr ""
 
-#: client/addons/coypu_measure/measure_text.gd:59 client/addons/coypu_viewport/view/view_settle.gd:130
+#: client/addons/coypu_measure/measure_text.gd:59 client/addons/coypu_viewport/view/view_settle.gd:131
 msgid "track"
 msgstr ""
 
@@ -7570,8 +7670,16 @@ msgstr ""
 msgid "{by} is attached to {part}. Remove {by} first, or attach it elsewhere."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:329
+#: client/addons/coypu_output/output_mode.gd:518
 msgid "{done} of {total} done"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:388
+msgid "{fps} fps"
+msgstr ""
+
+#: client/addons/coypu_output/camera_path_editor.gd:409
+msgid "{name} ({duration} s)"
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:519
@@ -7606,7 +7714,11 @@ msgstr ""
 msgid "{ref} is not an item or an assembly of the library."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:174
+#: client/addons/coypu_output/camera_path_editor.gd:307
+msgid "{time} s"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:298
 msgid "{width} × {height} px"
 msgstr ""
 

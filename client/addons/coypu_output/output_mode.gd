@@ -7,12 +7,19 @@ extends PanelContainer
 ## A Render adds an item to the [OutputQueue] with the file name `<project>_<variant>_<kind>_<yyyymmdd-hhmmss>.png` in the results
 ## folder; without a folder it asks for one first. The still is made by [RealtimeStill] and the panorama by [Panorama360], which wait for
 ## the view to settle. The panel lives in the 3D view, which has no theme of the app's, so it draws its own dark card.
+##
+## Part B: a Video tab with the camera paths ([CameraPathEditor]) and the video's settings. A video is a PNG sequence written by
+## [VideoWriter] into the folder `<project>_<variant>_video_<path>` in the results folder, so a second Render of the same path resumes
+## it. The panel keeps clear of the Measure panel and the panels over the view ([method set_blocked_source], contract 9).
 
 ## An output ended: the queue's result (`{ok: true, path, ...}` or a refusal).
 signal rendered(kind: String, result: Dictionary)
 
 const KIND_STILL := "still"
 const KIND_PANORAMA := "panorama"
+const KIND_VIDEO := "video"
+const TAB_PICTURES := 0
+const TAB_VIDEO := 1
 const STILL_SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(3840, 2160), Vector2i(7680, 4320)]
 const PANORAMA_WIDTHS: Array[int] = [4096, 8192]
 const WIDTH_PX := 300.0
@@ -24,6 +31,8 @@ var _settings: UserSettings
 var _queue := OutputQueue.new()
 var _still := RealtimeStill.new()
 var _panorama := Panorama360.new()
+var _video := VideoWriter.new()
+var _paths := CameraPathEditor.new()
 var _dialog_parent: Node
 var _folder_dialog: FileDialog
 var _pending_kind := ""  # the output whose Render waits for a folder to be chosen
@@ -40,6 +49,15 @@ var _progress := ProgressBar.new()
 var _progress_label := Label.new()
 var _cancel := Button.new()
 var _status := Label.new()
+var _tabs := TabBar.new()
+var _pictures := VBoxContainer.new()
+var _video_box := VBoxContainer.new()
+var _video_size := OptionButton.new()
+var _video_fps := OptionButton.new()
+var _video_look := OptionButton.new()
+var _video_render := Button.new()
+## T-235 B, contract 9: `() -> Array[Rect2]`, the rectangles over the view (in its pixels) the panel keeps clear of.
+var _blocked_source := Callable()
 ## Test seam: what the file names take as the time (`Time.get_datetime_dict_from_system()` when invalid).
 var _clock := Callable()
 
@@ -54,11 +72,14 @@ func _init() -> void:
 	_queue.name = "Queue"
 	_still.name = "Still"
 	_panorama.name = "Panorama"
+	_video.name = "Video"
 	add_child(_queue)
 	add_child(_still)
 	add_child(_panorama)
+	add_child(_video)
 	_queue.set_runner(KIND_STILL, Callable(_still, "capture"), Callable(_still, "cancel"))
 	_queue.set_runner(KIND_PANORAMA, Callable(_panorama, "capture"), Callable(_panorama, "cancel"))
+	_queue.set_runner(KIND_VIDEO, Callable(_video, "write"), Callable(_video, "cancel"))
 	_queue.item_started.connect(_on_item_started)
 	_queue.item_finished.connect(_on_item_finished)
 	_queue.progress_changed.connect(_on_progress)
@@ -73,7 +94,36 @@ func setup(world: SubViewport, camera_source: Callable, settle: ViewSettle, sett
 	_dialog_parent = dialog_parent
 	_still.setup(world, camera_source, settle)
 	_panorama.setup(world, camera_source, settle)
+	_video.setup(world, camera_source, settle)
+	_paths.setup(camera_source)
 	_refresh_folder()
+
+
+## T-235 B: wires the video and the camera paths to the playback (`() -> PlaybackController`), to binding a run (a coroutine
+## `(run_id) -> bool`) and to the view following another camera (`(camera: Camera3D) -> void`, null for the view's own).
+func setup_video(world: SubViewport, camera_source: Callable, settle: ViewSettle, playback_source: Callable, bind_run: Callable,
+		use_camera: Callable) -> void:
+	_video.setup(world, camera_source, settle, playback_source, bind_run, use_camera)
+	_paths.setup(camera_source, use_camera, playback_source)
+
+
+func video() -> VideoWriter:
+	return _video
+
+
+func camera_paths() -> CameraPathEditor:
+	return _paths
+
+
+## T-235 B, contract 9 (see [member _blocked_source]).
+func set_blocked_source(source: Callable) -> void:
+	_blocked_source = source
+
+
+## The tab shown: [constant TAB_PICTURES] or [constant TAB_VIDEO].
+func show_tab(tab: int) -> void:
+	_tabs.current_tab = tab
+	_on_tab(tab)
 
 
 func queue() -> OutputQueue:
@@ -102,18 +152,58 @@ func set_open(on: bool) -> void:
 	visible = on
 	if on:
 		_refresh_folder()
-		place_in(get_parent_area_size())
+		place_in(get_parent_area_size(), _blocked())
+		if _tabs.current_tab == TAB_VIDEO:
+			_paths.refresh()
+	else:
+		_paths.stop_preview()
 
 
-## Places the panel at the top right of a view `bounds` big, clear of the rectangles in `blocked`.
+## Places the panel again where it is clear of what is over the view now (a panel opened or closed beside it).
+func replace() -> void:
+	if visible:
+		place_in(get_parent_area_size(), _blocked())
+
+
+## Places the panel in a view `bounds` big, clear of the rectangles in `blocked`: at the top right when that is free, else at the
+## free corner nearest it ([method free_corner]).
 func place_in(bounds: Vector2, blocked: Array[Rect2] = []) -> void:
 	reset_size()
-	var box := get_combined_minimum_size()
-	var at := Vector2(maxf(MARGIN_PX, bounds.x - box.x - MARGIN_PX), MARGIN_PX)
+	position = free_corner(bounds, get_combined_minimum_size(), blocked)
+
+
+## The top-left corner for a box of `box` in a view of `bounds`, a margin from its edges and clear of each of `blocked`: the highest
+## of the corners beside or under them, the rightmost first. A box that fits nowhere goes to the top right, under the blocks there.
+static func free_corner(bounds: Vector2, box: Vector2, blocked: Array[Rect2]) -> Vector2:
+	var right := maxf(MARGIN_PX, bounds.x - box.x - MARGIN_PX)
+	var xs: Array[float] = [right, MARGIN_PX]
+	var ys: Array[float] = [MARGIN_PX]
 	for rect in blocked:
-		if rect.grow(MARGIN_PX - 1.0).intersects(Rect2(at, box)):
-			at.y = maxf(at.y, rect.end.y + MARGIN_PX)
-	position = at
+		xs.append_array([rect.position.x - box.x - MARGIN_PX, rect.end.x + MARGIN_PX])
+		ys.append(rect.end.y + MARGIN_PX)
+	ys.sort()
+	xs.sort()
+	xs.reverse()
+	for y in ys:
+		for x in xs:
+			var at := Rect2(Vector2(x, y), box)
+			if x < MARGIN_PX - 0.5 or y < MARGIN_PX - 0.5 or at.end.x > bounds.x - MARGIN_PX + 0.5 or at.end.y > bounds.y - MARGIN_PX + 0.5:
+				continue
+			if blocked.all(func(rect: Rect2) -> bool: return not rect.grow(MARGIN_PX - 1.0).intersects(at)):
+				return at.position
+	var fallback := Vector2(right, MARGIN_PX)
+	for rect in blocked:
+		if rect.grow(MARGIN_PX - 1.0).intersects(Rect2(fallback, box)):
+			fallback.y = maxf(fallback.y, rect.end.y + MARGIN_PX)
+	return fallback
+
+
+func _blocked() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _blocked_source.is_valid():
+		for rect: Rect2 in _blocked_source.call():
+			out.append(rect)
+	return out
 
 
 ## The spec of the still as the panel's settings give it, without its path.
@@ -122,6 +212,17 @@ func still_spec() -> Dictionary:
 	return {
 		"width": size.x, "height": size.y, "supersample": 2 if _supersample.button_pressed else 1,
 		"look": RealtimeStill.LOOKS[maxi(0, _still_look.selected)],
+	}
+
+
+## The spec of the video of the chosen camera path as the panel's settings give it, without its folder; `{}` when no path is chosen.
+func video_spec() -> Dictionary:
+	if _paths.selected_id().is_empty():
+		return {}
+	var size: Vector2i = VideoWriter.SIZES[maxi(0, _video_size.selected)]
+	return {
+		"path_id": _paths.selected_id(), "fps": VideoWriter.FPS_CHOICES[maxi(0, _video_fps.selected)], "width": size.x,
+		"height": size.y, "look": RealtimeStill.LOOKS[maxi(0, _video_look.selected)],
 	}
 
 
@@ -138,12 +239,35 @@ func render(kind: String, spec: Dictionary = {}) -> String:
 		_pending_kind = kind
 		_open_folder_dialog()
 		return ""
-	var full := spec.duplicate() if not spec.is_empty() else (still_spec() if kind == KIND_STILL else panorama_spec())
-	var time: Dictionary = _clock.call() if _clock.is_valid() else Time.get_datetime_dict_from_system()
+	var full := spec.duplicate() if not spec.is_empty() else _spec_of(kind)
 	var project := String(Session.project_state().get("name", "")) if Session.project_state().get("name") is String else ""
+	if kind == KIND_VIDEO:
+		if full.is_empty():
+			_status.text = tr("Choose a camera path first.")
+			return ""
+		var path_name := String(_paths.selected_entry().get("name", "")) if String(full["path_id"]) == _paths.selected_id() else ""
+		full["folder"] = folder.path_join(video_folder_name(project, Session.active_variant_name(), path_name if not path_name.is_empty() else String(full["path_id"])))
+		_queue.add(kind, full, _kind_title(kind))
+		return String(full["folder"])
+	var time: Dictionary = _clock.call() if _clock.is_valid() else Time.get_datetime_dict_from_system()
 	full["path"] = OutputQueue.free_path(folder, project, Session.active_variant_name(), kind, time)
 	_queue.add(kind, full, _kind_title(kind))
 	return String(full["path"])
+
+
+## The folder of a camera path's video in the results folder: `<project>_<variant>_video_<path>`, the same for each render of the path, so
+## a render resumes the last one (T-235 B).
+static func video_folder_name(project: String, variant: String, path_name: String) -> String:
+	return "%s_%s_video_%s" % [OutputQueue.safe_name(project, "project"), OutputQueue.safe_name(variant, "variant"), OutputQueue.safe_name(path_name, "path")]
+
+
+func _spec_of(kind: String) -> Dictionary:
+	match kind:
+		KIND_STILL:
+			return still_spec()
+		KIND_VIDEO:
+			return video_spec()
+	return panorama_spec()
 
 
 func cancel() -> void:
@@ -175,7 +299,12 @@ static func size_text(width: int, height: int) -> String:
 
 
 func _kind_title(kind: String) -> String:
-	return tr("Still") if kind == KIND_STILL else tr("360° panorama")
+	match kind:
+		KIND_STILL:
+			return tr("Still")
+		KIND_VIDEO:
+			return tr("Video")
+	return tr("360° panorama")
 
 
 func _build() -> void:
@@ -188,7 +317,22 @@ func _build() -> void:
 	title.theme_type_variation = &"PanelTitle"
 	title.text = tr("Output")
 	column.add_child(title)
+	_tabs.name = "Tabs"
+	_tabs.add_tab(tr("Pictures"))
+	_tabs.add_tab(tr("Video"))
+	_tabs.tab_changed.connect(_on_tab)
+	column.add_child(_tabs)
+	_pictures.name = "Pictures"
+	_pictures.add_theme_constant_override(&"separation", 4)
+	column.add_child(_pictures)
+	_build_video()
+	column.add_child(_video_box)
+	_build_pictures()
+	_build_rest(column)
 
+
+func _build_pictures() -> void:
+	var column := _pictures
 	column.add_child(_heading(tr("Still")))
 	_still_size.name = "StillSize"
 	for size in STILL_SIZES:
@@ -222,6 +366,51 @@ func _build() -> void:
 	_panorama_render.pressed.connect(func() -> void: render(KIND_PANORAMA))
 	column.add_child(_panorama_render)
 
+
+func _build_video() -> void:
+	_video_box.name = "VideoBox"
+	_video_box.visible = false
+	_video_box.add_theme_constant_override(&"separation", 4)
+	_video_box.add_child(_heading(tr("Camera paths")))
+	_video_box.add_child(_paths)
+	_video_box.add_child(_heading(tr("Video")))
+	var row := HBoxContainer.new()
+	row.name = "VideoRow"
+	_video_size.name = "VideoSize"
+	for size in VideoWriter.SIZES:
+		_video_size.add_item(size_text(size.x, size.y))
+	_video_size.select(1)
+	_video_size.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_video_size.tooltip_text = tr("The video's frame size in pixels.")
+	row.add_child(_video_size)
+	_video_fps.name = "VideoFps"
+	for fps in VideoWriter.FPS_CHOICES:
+		_video_fps.add_item(Messages.fill(tr("{fps} fps"), {"fps": fps}))
+	_video_fps.select(VideoWriter.FPS_CHOICES.find(VideoWriter.DEFAULT_FPS))
+	_video_fps.tooltip_text = tr("Frames per second.")
+	row.add_child(_video_fps)
+	_video_box.add_child(row)
+	_fill_looks(_video_look, "VideoLook")
+	_video_box.add_child(_video_look)
+	_video_render.name = "RenderVideo"
+	_video_render.text = tr("Render")
+	_video_render.tooltip_text = tr("Write the chosen camera path's frames as PNG pictures, each once the view has settled. A second render of the path goes on where the last one stopped.")
+	_video_render.pressed.connect(func() -> void: render(KIND_VIDEO))
+	_video_box.add_child(_video_render)
+
+
+func _on_tab(tab: int) -> void:
+	_pictures.visible = tab == TAB_PICTURES
+	_video_box.visible = tab == TAB_VIDEO
+	if tab == TAB_VIDEO:
+		_paths.refresh()
+	else:
+		_paths.stop_preview()
+	if visible:
+		place_in(get_parent_area_size(), _blocked())
+
+
+func _build_rest(column: VBoxContainer) -> void:
 	column.add_child(_heading(tr("Results folder")))
 	var folder_row := HBoxContainer.new()
 	folder_row.name = "FolderRow"
