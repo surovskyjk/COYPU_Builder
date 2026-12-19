@@ -285,3 +285,68 @@ async def test_a_cancel_while_the_topics_are_built_leaves_no_file(server_url, tm
     assert reply.type == "err" and reply.error.code == ErrorCode.CANCELLED, reply
     assert not out.exists()
     assert not list(tmp_path.glob("*.part"))
+
+
+# --- T-224 B, contract 8: an object's component is the GlobalId of its guid ------------------------------
+
+
+async def _masts(wire: Wire, generator_id: str) -> dict[str, dict[str, Any]]:
+    """The array's masts by slot, as `object.list` sends them."""
+    objects = (await wire.ok("object.list", {"generator": generator_id}))["objects"]
+    return {item["slot"]: item for item in objects}
+
+
+async def test_an_objects_global_id_in_a_topic_is_the_ifc_files_and_survives_regenerating_its_array(tmp_path):
+    """Mutant B: a BCF component's GlobalId taken from an object's id instead of its guid."""
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    from test_design_variants import SIMPLE
+
+    wire = Wire()
+    await wire.ok("project.new", {"crs": "EPSG:5514"})
+    design_id = (await wire.ok("design.create", {**SIMPLE, "name": "Main"}))["design_id"]
+    spec = {"kind": "array", "alignment": design_id, "s_from": 100.0, "s_to": 600.0, "spacing": 50.0}
+    made = await wire.ok(
+        "generator.create", {"kind": "array", "ref": "catenary_mast_h", "spec": spec, "name": "masts"}
+    )
+    masts = await _masts(wire, made["generator_id"])
+    slot, mast = sorted(masts.items())[2]
+    assert uuid.UUID(mast["id"]) != uuid.UUID(mast["guid"])
+    camera = {
+        "kind": "perspective",
+        "position": [0.0, -50.0, 20.0],
+        "direction": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0],
+        "field_of_view": 50.0,
+    }
+    topic = await wire.ok(
+        "review.create",
+        {
+            "title": "Mast",
+            "components": [mast["id"]],
+            "viewpoint": {"camera": camera, "selected": [mast["id"]]},
+        },
+    )
+    topic_guid = (await wire.ok("review.get", {"id": topic["id"]}))["guid"]
+
+    async def exported(name: str) -> tuple[set[str], str]:
+        bcf, ifc = tmp_path / f"{name}.bcf", tmp_path / f"{name}.ifc"
+        await _export(wire, bcf)
+        await wire.ok("ifc.export", {"path": str(ifc), "options": {"time": TIME}})
+        (written,) = [item for item in read_bcf(bcf).topics if item.guid == topic_guid]
+        model = ifcopenshell.open(str(ifc))
+        (product,) = [
+            item
+            for item in model.by_type("IfcElement")
+            if item.Name == mast["name"] and item.GlobalId in set(written.viewpoints[0].selected)
+        ]
+        return set(written.viewpoints[0].selected), product.GlobalId
+
+    selected, in_file = await exported("before")
+    assert selected == {in_file} == {global_id(mast["guid"])}
+    mapping = (await wire.ok("ifc.mapping", {"ids": [mast["id"]]}))["entries"]
+    assert mapping[0]["global_id"] == in_file
+    await wire.ok("generator.set", {"id": made["generator_id"], "spec": {**spec, "s_to": 800.0}})
+    after = await _masts(wire, made["generator_id"])
+    assert after[slot]["guid"] == mast["guid"] and len(after) > len(masts)
+    selected_after, in_file_after = await exported("after")
+    assert selected_after == {in_file_after} == {in_file}

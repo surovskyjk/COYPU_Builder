@@ -62,12 +62,29 @@ MAPPING: Final[tuple[MapRow, ...]] = (
     MapRow("retaining_wall", "wall", "IfcWall", "RETAININGWALL", "track"),
     MapRow("contact_wire", "wire", "IfcCableSegment", "CONTACTWIRESEGMENT", "lineside"),
     MapRow("terrain", "terrain", "IfcGeographicElement", "TERRAIN", "site"),
+    # T-224 B: an object that places an assembly (an item's object takes its item's declared class), a
+    # structure by its family's kind, a bridge's elements by their part, and the parts that hold the objects
+    MapRow("object", "assembly", "IfcElementAssembly", None, "lineside"),
+    MapRow("structure", "tunnel", "IfcRailwayPart", USERDEFINED, "railway"),
+    MapRow("structure", "culvert", "IfcPipeSegment", "CULVERT", "track"),
+    MapRow("structure", "wall", "IfcWall", "RETAININGWALL", "track"),
+    MapRow("bridge_element", "deck", "IfcSlab", None, "bridge"),
+    MapRow("bridge_element", "pier", "IfcColumn", "PIERSTEM", "bridge"),
+    MapRow("bridge_element", "abutment", "IfcWall", None, "bridge"),
+    MapRow("bridge_element", "foundation", "IfcFooting", None, "bridge"),
+    MapRow("lineside", "lineside", "IfcRailwayPart", "LINESIDE", "railway"),
+    MapRow("lineside", "roadside", "IfcRoadPart", "ROADSIDE", "road"),
+    MapRow("platform", "platform", "IfcRailwayPart", USERDEFINED, "railway"),
 )
 """The first cut of ADR 0024 §3.
 
 Two rows differ from the ADR text, as the schema requires. A tunnel's lining has no PredefinedType in IFC 4.3,
 so its row names none and its object type carries the text. A contact wire is `CONTACTWIRESEGMENT`, the 4.3
-name, where ADR 0024 §3 wrote CONTACTWIRE."""
+name, where ADR 0024 §3 wrote CONTACTWIRE.
+
+T-224 B's rows: a tunnel's part and a platform's part are `USERDEFINED`, with `TUNNEL` and `PLATFORM` as their
+object types (`PART_OBJECT_TYPES`), which their class's enumeration lacks. A track's lineside part is its
+roadside part for a road design."""
 
 _BY_KEY: Final[Mapping[tuple[str, str], MapRow]] = {(row.kind, row.role): row for row in MAPPING}
 
@@ -141,3 +158,48 @@ def course_type(code: str) -> Pair:
         if code.startswith(prefix):
             return predefined, None
     return USERDEFINED, code
+
+
+# --- objects, assemblies and structures (T-224 B, contracts 5 and 6)
+# --------------------------------------------------------------
+
+TRACK_ELEMENT_CLASSES: Final = frozenset({"IfcRail", "IfcTrackElement", "IfcCourse"})
+"""The classes of an item that goes in its track's `TRACK` part; any other track-anchored object goes in the
+track's lineside part (T-224 B contract 5)."""
+WIRE_CLASS: Final = "IfcCableSegment"
+WIRE_TYPE: Final = "CONTACTWIRESEGMENT"
+"""A wire span's type when its item names the class and no type: a contact wire (the 4.3 name of ADR 0024's
+CONTACTWIRE)."""
+PART_OBJECT_TYPES: Final[Mapping[tuple[str, str], str]] = {
+    ("structure", "tunnel"): "TUNNEL",
+    ("platform", "platform"): "PLATFORM",
+}
+"""The object type of a part whose row is `USERDEFINED` (T-224 B contracts 5 and 6)."""
+TUNNEL_LINING: Final = "TUNNEL_LINING"
+"""The object type of a tunnel's lining, an `IfcBuiltElement`, which has no predefined type in 4.3."""
+ASSEMBLY_CLASS: Final = "IfcElementAssembly"
+ASSEMBLY_TYPES: Final[Mapping[str, str]] = {"catenary_mast_assembly": "MAST"}
+"""The predefined type of an assembly instance by the assembly's name. The assembly language has no `ifc`
+member, so the starter assemblies' types are kept here; any other assembly is `USERDEFINED` with its name as
+the object type."""
+
+
+def assembly_ifc(name: str) -> Pair:
+    """The class and type an instance of the assembly `name` declares, as an item's `ifc` member would."""
+    return ASSEMBLY_CLASS, ASSEMBLY_TYPES.get(name, name)
+
+
+def object_class(
+    role: str, item_ifc: Pair | None, override: Pair | None
+) -> tuple[str, str | None, str] | None:
+    """The class and type of a placed object or part, by its `role` (`item` or `assembly`): the override,
+    then what its item declares (for an assembly, what `assembly_ifc` gives), then the table. A wire span
+    that names no type is a contact wire. Returns the class, the type and where they came from, as
+    `effective_class` does; None when nothing names a class, so the object is unmapped."""
+    resolved = effective_class("object", role, item_ifc, override)
+    if resolved is None:
+        return None
+    ifc_class, predefined, source = resolved
+    if source == "item" and ifc_class == WIRE_CLASS and predefined is None:
+        predefined = WIRE_TYPE
+    return ifc_class, predefined, source

@@ -62,6 +62,9 @@ SHARES_S = {
 longer Kralupy track, or `parallel`. `rest` is the time outside the child's stages: the parent's snapshot and
 payload, the child's start, and the spatial structure. The first track's rails also pay for the first use of
 the meshing modules, and which track is first depends on its id."""
+PART_B_STAGES = ("objects", "structures", "quantities")
+"""T-224 B's stages, timed against the whole export's budget in `test_ifc_elements_structures`. Part A's
+sample is the job's time less theirs."""
 
 
 # --- the stage clock ----------------------------------------------------------------------------------------
@@ -305,8 +308,13 @@ def test_the_kralupy_export_as_a_job_is_within_its_budget_and_each_stage_within_
                 memory.append(parent_peak + child)
                 continue
             memory.append(child)
-            times_ms.append(elapsed * 1000.0)
-            named = {_role_name(name, roles): seconds for name, seconds in table["stages"]}
+            part_b = sum(seconds for name, seconds in table["stages"] if name in PART_B_STAGES)
+            times_ms.append((elapsed - part_b) * 1000.0)
+            named = {
+                _role_name(name, roles): seconds
+                for name, seconds in table["stages"]
+                if name not in PART_B_STAGES
+            }
             named["rest"] = elapsed - sum(seconds for _name, seconds in table["stages"])
             tables.append(named)
     finally:

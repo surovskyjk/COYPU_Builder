@@ -32,6 +32,17 @@ same project and the same design give the same GlobalIds on every export.
 | the nesting of referents under the alignment | `rel/nests/<alignment GlobalId>/referents` |
 | the reference of an alignment to its track part | `rel/referenced/<alignment GlobalId>` |
 | the stationing set of a referent | `pset/<referent GlobalId>/Pset_Stationing` |
+| a placed object (T-224 B) | `global_id(object guid)` (the GlobalId of its `guid`, not its id) |
+| a part of an assembly instance | `part/<object id>/<part key>` |
+| a track's lineside part (its roadside part on a road design) | `part/lineside/<design id>` |
+| a platform's part | `part/platform/<generator id>` |
+| a bridge | `global_id(structure id)` |
+| a part of a bridge | `part/bridge/<structure id>/<deck\|pier\|abutment\|foundation>` |
+| an element of a bridge part | `bridge/<structure id>/<part>/<index>` |
+| a tunnel's part, a culvert, a retaining wall | `global_id(structure id)` |
+| a piece of a tunnel's lining | `tunnel/<structure id>/lining/<index>` |
+| the parts an assembly aggregates | `rel/aggregates/<assembly GlobalId>/parts` |
+| a quantity set of a product | `qto/<product GlobalId>/<set name>` |
 
 ## Spatial structure
 
@@ -76,6 +87,17 @@ entities that later tasks export. `MAPPING` in `mapping.py` is the table the val
 | retaining_wall | wall | IfcWall | RETAININGWALL | track |
 | contact_wire | wire | IfcCableSegment | CONTACTWIRESEGMENT | lineside |
 | terrain | terrain | IfcGeographicElement | TERRAIN | site |
+| object | assembly | IfcElementAssembly | (none) | lineside |
+| structure | tunnel | IfcRailwayPart | USERDEFINED (`TUNNEL`) | railway |
+| structure | culvert | IfcPipeSegment | CULVERT | track |
+| structure | wall | IfcWall | RETAININGWALL | track |
+| bridge_element | deck | IfcSlab | (none) | bridge |
+| bridge_element | pier | IfcColumn | PIERSTEM | bridge |
+| bridge_element | abutment | IfcWall | (none) | bridge |
+| bridge_element | foundation | IfcFooting | (none) | bridge |
+| lineside | lineside | IfcRailwayPart | LINESIDE | railway |
+| lineside | roadside | IfcRoadPart | ROADSIDE | road |
+| platform | platform | IfcRailwayPart | USERDEFINED (`PLATFORM`) | railway |
 
 Two rows differ from ADR 0024 §3, as the 4.3 schema requires. `IfcBuiltElement` has no PredefinedType, so the tunnel
 lining names none and its object type carries the text. A contact wire is `CONTACTWIRESEGMENT`, the schema's name,
@@ -482,3 +504,113 @@ The products are contained in their design's part by `IfcRelContainedInSpatialSt
   ends), so the strip's area is its depth times its width exactly.
 - Sections are lofted as built, every section.
 - The split lobes that have no partner on the next section are capped at their own section (unchanged).
+
+## Objects, structures and quantity sets (T-224 B)
+
+The code is `elements_objects.py`, `elements_structures.py` and `quantity_sets.py`; the server's side is
+`coypu_server/ifc_elements.py`, which poses the objects, lays out the structures and gives the quantities.
+
+### Objects and assemblies
+
+A placed object is one product with the GlobalId of its `guid` (ADR 0024 §4), so an array slot that keeps its GUID
+keeps its GlobalId. Its class is the first of its override, its item's declared class and the table. A wire span
+whose item names `IfcCableSegment` and no type is a contact wire (`CONTACTWIRESEGMENT`). An item that names no
+class is unmapped. An object that places an assembly is an `IfcElementAssembly` with the type of its assembly
+(`ASSEMBLY_TYPES`: `catenary_mast_assembly` is `MAST`; any other is `USERDEFINED` with the assembly's name, since
+the assembly language has no `ifc` member). It aggregates one product per flattened part, of the part's item's
+class (`IfcBuildingElementProxy` when the item names none), with the path `part/<object id>/<part key>`; the key
+is the part's path of names (`mast`, `a.mast`), or its index when it has none or repeats one.
+
+| Object | Container |
+|---|---|
+| a section of a platform rule (`example_platform`) | the platform's part, `IfcRailwayPart` `USERDEFINED` with object type `PLATFORM` |
+| a track-anchored item of class `IfcRail`, `IfcTrackElement` or `IfcCourse` | its track's `TRACK` part |
+| any other track-anchored object | its track's lineside part, `IfcRailwayPart` `LINESIDE` (`IfcRoadPart` `ROADSIDE` on a road design) |
+| a world-anchored object, or one whose track is not in the file | the site |
+
+A track-anchored object (`LrsAnchor`) has an `IfcLinearPlacement` on its track's 3D curve (the alignment's
+`Curve3D` item: the `IfcSegmentedReferenceCurve` when the track has cant, else the `IfcGradientCurve`). Its
+`IfcAxis2PlacementLinear` has an `IfcPointByDistanceExpression` at `DistanceAlong` = station − the alignment's
+start, with `OffsetLateral`, `OffsetVertical` and `OffsetLongitudinal` the object's origin in the kernel's track
+frame there (left, up, tangent; `coypu_kernel.lrs.frames`, the track's pivot). Its `Axis` and `RefDirection` are
+the object's z and x axes in that frame, so they carry its yaw and its roll relative to the track (ADR 0022): a
+`track_plane` object has the frame's roll and a `level` one has none. The `CartesianPosition` is the object's
+world pose in model coordinates. A world-anchored object has an `IfcLocalPlacement` relative to the site's, which
+is at the model origin. An assembly's part is placed relative to its assembly by its transform in the assembly's
+frame. An object with no pose (its definition or its track is missing) is counted as deferred.
+
+Every part of the same item with the same parameters shares one `IfcRepresentationMap`, keyed by the placement
+cache's mesh key, and is drawn by an `IfcMappedItem`. The item meshes are float64 in the item's frame (an
+imported model's mesh is its float32 blob), wound counter-clockwise from outside. A platform section is drawn as
+the app draws it, swept along its track (`rule_meshes.object_mesh`), in its object's frame.
+
+`COYPU_Design` gives a generated object's generator (its id) and its slot. A generator writes no product of its own
+and is not counted; the objects it made are written.
+
+### Structures
+
+| Structure | Products |
+|---|---|
+| bridge | `IfcBridge` (`global_id(structure id)`) aggregated by the site; one `IfcBridgePart` per part that holds an element, `DECK` (usage `LONGITUDINAL`), `PIER`, `ABUTMENT`, `FOUNDATION`, which contain one `IfcSlab` (the deck), one `IfcColumn` `PIERSTEM` per pier, one `IfcWall` per abutment and one `IfcFooting` per foundation |
+| tunnel | an `IfcRailwayPart` (an `IfcRoadPart` on a road design), `USERDEFINED` with object type `TUNNEL`, aggregated by its track's facility, containing one `IfcBuiltElement` per lining piece with object type `TUNNEL_LINING` |
+| culvert | `IfcPipeSegment` `CULVERT`, in its track's part |
+| retaining wall | `IfcWall` `RETAININGWALL`, in its track's part |
+
+A pier runs from the deck's soffit down to the ground under it, and its foundation from that ground down to the
+pier's foot (`coypu_design.structures.mesh.bridge_parts`); together they are the box `structure_mesh` draws. A pier
+with no ground under it has neither. A tunnel's lining is cut into the pieces of the track rule (`chunk_span`: at
+most 250 m, none under 25 m) over its crown's range. Each element is placed at the mean of its vertices and its body
+is a face set relative to it, in float64. `COYPU_Design.ReferenceTrack` of a bridge, a tunnel, a culvert and a wall
+is the GlobalId of its track's design. A structure that is not laid out (its family or its track is missing, it has
+left its track, or it is an imported model) is counted as deferred.
+
+### Quantity sets
+
+The export reads T-211's records of the exported variant (`IfcExportView.quantities()`): the project's held result
+for the current history position, else the engine's run in the export job on facts taken at the job's start. The
+engine measures the active variant only, so the export of another variant writes no quantity sets and warns
+`ifc.no_quantities`.
+
+| Record | Product |
+|---|---|
+| of an entity with one product (an object, a junction, a bridge, a tunnel, a culvert, a wall) | that product (a junction's assembly, a tunnel's part) |
+| a ranged `earthworks.cut`, `earthworks.fill`, `earthworks.topsoil` or `layer.<code>.volume` of a track | split at the track's corridor pieces with `split`; each part on the piece's body of its class (`earthworks/<design>/<kind>/<key>`, `course/<design>/<code>/<key>`), or on the track's part when the piece has no such body (a junction's or a structure's span) |
+| any other record of a track | the track's `TRACK` part |
+
+A record goes into the base quantity set its code names in `QTO_MAP` when that set applies to its product's class
+and type in ifcopenshell's 4.3 templates, and no other code of the product holds that quantity; otherwise it goes to
+`COYPU_Quantities` under its code. The records of one code on one product are summed. A length, area, volume, mass
+and count are an `IfcQuantityLength`, `Area`, `Volume`, `Weight` and `Count` (a count that is not whole an
+`IfcQuantityNumber`), in SI.
+
+| Code | Set | Quantity |
+|---|---|---|
+| `earthworks.cut`, `earthworks.topsoil` | `Qto_EarthworksCutBaseQuantities` | `UndisturbedVolume` |
+| `earthworks.fill` | `Qto_EarthworksFillBaseQuantities` | `CompactedVolume` |
+| `layer.*.volume` | `Qto_CourseBaseQuantities` | `Volume` |
+| `track.length`, `structure.tunnel.length` | `Qto_FacilityPartBaseQuantities` | `Length` |
+| `structure.culvert.length` | `Qto_PipeSegmentBaseQuantities` | `Length` |
+| `structure.wall.length` | `Qto_WallBaseQuantities` | `Length` |
+| `structure.wall.face_area` | `Qto_WallBaseQuantities` | `GrossSideArea` |
+
+### BCF components
+
+A BCF topic names a component by the GlobalId the export writes for it (`review_bcf.component_global_id`): an
+object's is its `guid`'s, any other entity's its id's. On import a GlobalId resolves to the entity whose id or
+whose object `guid` it is, then to the entity that owns the path it was made from (`ifc_elements.export_paths`):
+a track's part, lineside part, rails, sleepers, courses and earthworks to its design; a junction's part, rails and
+bearers to the junction; an assembly's parts to its object; a platform's part to its generator; a bridge's parts
+and elements and a tunnel's lining to the structure. The piece keys and indices are bounded supersets of what an
+export writes, so the table does not need the junctions solved. Any other GlobalId stays unresolved.
+
+### Decisions (T-224 B)
+
+- The tunnel and platform part rows are `USERDEFINED` with `TUNNEL` and `PLATFORM` as object types: neither is in
+  `IfcRailwayPartTypeEnum`, so the literal rows would fail the table's test. `IfcBuiltElement` passes layer 1, so
+  the lining is not a proxy.
+- The rows the contract names by product (a bridge's slab, column, wall and footing; the lineside and platform
+  parts; an assembly instance; a tunnel, culvert and wall structure) are added to `MAPPING` with the kind of the
+  entity that writes them, so the table stays the one source of the classes.
+- `catenary_mast_assembly` is typed `MAST` in `ASSEMBLY_TYPES`: the assembly language has no `ifc` member.
+- A count is an integer in IFC 4.3 (`IfcCountMeasure`); a count record that is not whole would lose its value, so
+  it is an `IfcQuantityNumber`.

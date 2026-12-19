@@ -262,6 +262,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.no_ground_host` | `product` | `the cut {product} has no existing ground to void` |
 | `ifc.no_horizontal_layout` | `alignment` | `{alignment} has no horizontal layout with a segment of any length` |
 | `ifc.no_map_conversion` | — | `the IFC model has no map conversion, so it carries no georeferencing and no CRS of its own` |
+| `ifc.no_quantities` | `variant` | `the quantities are computed for the active variant only, so the export of {variant} writes no quantity sets` |
 | `ifc.no_stationing` | `alignment` | `{alignment} has no station referent, so its start station is taken as 0` |
 | `ifc.no_terrain` | — | `the project has no terrain, so the export writes none` |
 | `ifc.no_vertical_layout` | `alignment` | `{alignment} has no vertical layout, so its height is the map conversion's` |

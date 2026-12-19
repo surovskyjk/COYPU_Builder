@@ -2,7 +2,8 @@
 
 The export reads the project, the variant, its entities and the cursor revision, and nothing else. The server
 implements `IfcExportView` over the session's document, on a worker thread at the job's start (ADR 0013 §8).
-`io-ifc` never opens a project file. A later task adds its reads as new members.
+`io-ifc` never opens a project file. A later task adds its reads as new members. A view written before a
+member was added may lack it: the export reads `item_meshes` and `quantities` only when the view has them.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from coypu_design.quantities.records import QuantityResult
 from coypu_io_ifc.mapping import Pair
 from coypu_kernel.geometry.alignment import Alignment
 
@@ -89,6 +91,70 @@ class JunctionPart:
     bearers: tuple[BoxPose, ...]
 
 
+@dataclass(frozen=True, eq=False)
+class ItemMesh:
+    """An item's mesh for one set of parameters, in the item's own frame (x forward, y left, z up, metres):
+    `vertices` (n, 3) float64 and `triangles` (m, 3) indices, counter-clockwise from outside. Its key is the
+    placement cache's mesh key, the SHA-256 of the item's hash and its parameters, so the objects that share
+    an item and its parameters share one key (T-224 B contract 5)."""
+
+    key: str
+    vertices: np.ndarray
+    triangles: np.ndarray
+
+
+@dataclass(frozen=True, eq=False)
+class ObjectPose:
+    """Where a placed object stands (T-224 B contract 5). `world` (4, 4) maps the object's frame to absolute
+    project coordinates (E, N, H).
+
+    A track-anchored object also names its `track` (the design id) and gives its linear placement: the
+    `distance` along the alignment from its start (not the station), the `lateral`, `vertical` and
+    `longitudinal` offsets of its origin in the track frame at that distance (tangent, left, up), and
+    `relative` (3, 3), the object's axes in that frame (its yaw and roll relative to the track, ADR 0022).
+    A world-anchored object has none of them."""
+
+    world: np.ndarray
+    track: str | None = None
+    distance: float = 0.0
+    lateral: float = 0.0
+    vertical: float = 0.0
+    longitudinal: float = 0.0
+    relative: np.ndarray | None = None
+
+
+@dataclass(frozen=True, eq=False)
+class ObjectPart:
+    """One item an object places: the object's own item, or one flattened part of its assembly. `key` is the
+    part's path of names (`mast`, `a.mast`; empty for an item), `local` (4, 4) its transform in the object's
+    frame, `mesh_key` the key of its `ItemMesh`, and `item_ifc` the class its item declares. `world_mesh`
+    is a body of its own in absolute project coordinates, when the app draws it swept along the track (a
+    platform section) instead of as its item's mesh."""
+
+    key: str
+    name: str
+    local: np.ndarray
+    mesh_key: str | None
+    item_ifc: Pair | None = None
+    world_mesh: WorldMesh | None = None
+
+
+@dataclass(frozen=True, eq=False)
+class StructureBodies:
+    """The bodies of a structure (T-224 B contract 6), each a `WorldMesh` in absolute project coordinates.
+
+    A bridge gives its `deck`, its `piers` (each from the deck's soffit to the ground), its `abutments` and
+    its `foundations` (each from the ground under a pier to the pier's foot). A tunnel gives its lining by
+    piece as `(piece key, mesh)` in `lining`. A culvert or a wall gives its one `body`."""
+
+    deck: WorldMesh | None = None
+    piers: tuple[WorldMesh, ...] = ()
+    abutments: tuple[WorldMesh, ...] = ()
+    foundations: tuple[WorldMesh, ...] = ()
+    lining: tuple[tuple[str, WorldMesh], ...] = ()
+    body: WorldMesh | None = None
+
+
 @dataclass(frozen=True)
 class ProjectInfo:
     """The project: its id and name, its CRS as `EPSG:<code>` (None when it has none), its height system's
@@ -152,6 +218,12 @@ class EntityInfo:
     `track_pieces` (a track design's rails and sleepers, cut at its junctions) and `corridor_pieces` (its
     courses and earthworks, also cut at its structures) and `junction_part` (a junction) are called once, on
     the export's worker thread, and give the element geometry (T-224 A); None means the entity has none.
+
+    A placed object (T-224 B) has its `pose`, its `parts` (one for an item, every flattened part for an
+    assembly; `role` is `item` or `assembly`) and, when a platform rule generated it, its `platform` (the
+    generator's id). A structure has its `track` (the design it stands on), `role` its family's kind
+    (`bridge`, `tunnel`, `culvert`, `wall`), its `stations` range, and `structure_bodies`, called once like
+    the pieces; None means it was not laid out.
     """
 
     id: str
@@ -177,6 +249,12 @@ class EntityInfo:
     track_pieces: Callable[[], Iterable[TrackPiece]] | None = None
     corridor_pieces: Callable[[], Iterable[TrackPiece]] | None = None
     junction_part: Callable[[], JunctionPart] | None = None
+    pose: ObjectPose | None = None
+    parts: tuple[ObjectPart, ...] = ()
+    platform: str | None = None
+    track: str | None = None
+    stations: tuple[float, float] | None = None
+    structure_bodies: Callable[[], StructureBodies] | None = None
 
 
 class IfcExportView(Protocol):
@@ -201,4 +279,14 @@ class IfcExportView(Protocol):
         """The terrain inside the corridor of the variant's track designs, widened by `buffer_m`, cut into
         tiles (T-225 contract 6). None when the project has no terrain; an empty sequence when no track is
         there."""
+        ...
+
+    def item_meshes(self) -> Mapping[str, ItemMesh]:
+        """The meshes the objects' parts name, by their key (T-224 B contract 5)."""
+        ...
+
+    def quantities(self) -> QuantityResult | None:
+        """T-211's quantity records of the exported variant at the job's revision (T-224 B contract 7), from
+        the project's cache or computed in the job; None when the variant has none, because the quantities
+        are computed for the active variant only."""
         ...

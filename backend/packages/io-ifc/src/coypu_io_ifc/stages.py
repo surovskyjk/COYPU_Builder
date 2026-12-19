@@ -31,6 +31,11 @@ SCHEDULE: Final = "schedule"
 TERRAIN: Final = "terrain"
 RAILS: Final = "rails"
 CORRIDOR: Final = "corridor"
+OBJECTS: Final = "objects"
+STRUCTURES: Final = "structures"
+QUANTITIES: Final = "quantities"
+"""T-224 B's stages: the placed objects, the structures' bodies and products, and the quantity sets (with
+the records, when the job computes them)."""
 
 T = TypeVar("T")
 

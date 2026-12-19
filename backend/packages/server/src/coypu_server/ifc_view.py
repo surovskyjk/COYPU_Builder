@@ -2,8 +2,9 @@
 
 `snapshot_of` reads the project on the event loop and copies what an export reads into frozen values, so the
 export runs on a worker thread against the state at the job's start (ADR 0013 §8). Designs take their role
-from their mode: a road design is a carriageway, every other design a track. Other design rows (objects,
-structures) are listed with no role, so an export reports them as unmapped until a later task maps them.
+from their mode: a road design is a carriageway, every other design a track. The objects and the structures
+(T-224 B) take their poses, parts and layouts from `ifc_elements`; any other design row is listed with no
+role, so an export reports it as unmapped.
 
 The geometry of the elements (T-224 A) is computed when the export asks for it, on its worker thread: the
 snapshot keeps only what it needs (the alignments, the corridor's sections and the junctions' solved
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
@@ -23,6 +24,7 @@ import numpy as np
 
 from coypu_design.alignment.alignment_design import Infeasible
 from coypu_design.junctions import FamilyError, JunctionInfeasible
+from coypu_design.quantities.records import QuantityResult
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.track import (
     SLEEPER_DROP_M,
@@ -39,6 +41,7 @@ from coypu_io_ifc.view import (
     BoxPose,
     BreakInfo,
     EntityInfo,
+    ItemMesh,
     JunctionPart,
     JunctionRail,
     ProjectInfo,
@@ -56,6 +59,7 @@ from coypu_kernel.lrs import frames
 from coypu_kernel.sampling import bake_stations
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_protocol.spec import ErrorCode
+from coypu_server import ifc_elements
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.ifc_terrain import terrain_tiles as clip_terrain
@@ -68,6 +72,8 @@ Křovák, EPSG:5514, is the Czech Baltic height, Bpv. A project has no height sy
 export gives this one.
 """
 JUNCTION_KIND = "junction"
+STRUCTURE_KIND = "structure"
+OBJECT_KIND = "object"
 NO_ROLE = ""
 SLEEPER_SPACING_M = 0.6
 """The sleeper pitch the export uses, the same as the client's (`coypu_design.track.DEFAULT_SPACING_M`)."""
@@ -85,6 +91,8 @@ class SnapshotIfcView:
     items: tuple[EntityInfo, ...]
     stage_infos: tuple[StageInfo, ...] = ()
     stack: TerrainStack | None = None
+    meshes: Mapping[str, ItemMesh] = field(default_factory=dict)
+    quantity: ifc_elements.QuantitySource | None = None
 
     def project(self) -> ProjectInfo:
         return self.project_info
@@ -108,6 +116,12 @@ class SnapshotIfcView:
             item.alignment for item in self.items if item.role == "track" and item.alignment is not None
         ]
         return clip_terrain(self.stack, alignments, buffer_m)
+
+    def item_meshes(self) -> Mapping[str, ItemMesh]:
+        return self.meshes
+
+    def quantities(self) -> QuantityResult | None:
+        return None if self.quantity is None else self.quantity.quantities()
 
 
 def preferred_variant_id(project: ProjectState) -> str:
@@ -423,10 +437,13 @@ def _entity(
     project: ProjectState,
     row: Any,
     solves: dict[str, JunctionSolve] | None = None,
+    extra: Mapping[str, Any] | None = None,
 ) -> EntityInfo:
     name, mode, role = row.kind, None, NO_ROLE
     geometry: dict[str, Any] = {}
-    elements: dict[str, Any] = {}
+    elements: dict[str, Any] = dict(extra or {})
+    name = elements.pop("name", name)
+    role = elements.pop("role", role)
     if row.kind == migrations.ALIGNMENT_DESIGN_KIND:
         entry = project.design_entry(row.id)
         if entry is not None:
@@ -470,10 +487,14 @@ def _stage_infos(project: ProjectState) -> tuple[StageInfo, ...]:
 
 
 def snapshot_of(
-    project: ProjectState, variant_id: str | None, stack: TerrainStack | None = None
+    project: ProjectState,
+    variant_id: str | None,
+    stack: TerrainStack | None = None,
+    heights: Any = None,
 ) -> SnapshotIfcView:
     """The export's view of `variant_id`, default the preferred variant, with the terrain `stack` the job
-    reads (None when the export takes no terrain).
+    reads (None when the export takes no terrain) and the bare ground `heights` the structures and the
+    quantities are laid out on (None without terrain).
 
     Refuses a variant the project lacks.
     """
@@ -489,7 +510,14 @@ def snapshot_of(
     name = "Base" if variant is None else variant.name
     rows = [row for row in project.design.values() if row.variant_id == chosen]
     solves = _solve_junctions(project, chosen)
-    items = tuple(_entity(project, row, solves) for row in sorted(rows, key=lambda row: row.id))
+    objects = ifc_elements.object_fields(project, chosen)
+    extra = dict(objects.fields)
+    for row in rows:
+        if row.kind == STRUCTURE_KIND:
+            extra[row.id] = ifc_elements.structure_fields(project, row, heights)
+    items = tuple(
+        _entity(project, row, solves, extra.get(row.id)) for row in sorted(rows, key=lambda row: row.id)
+    )
     return SnapshotIfcView(
         project_info=_project_info(project),
         variant_info=VariantInfo(chosen, name),
@@ -497,10 +525,27 @@ def snapshot_of(
         items=items,
         stage_infos=_stage_infos(project),
         stack=stack,
+        meshes=objects.meshes,
+        quantity=ifc_elements.quantity_source(project, chosen, heights),
     )
+
+
+def needs_heights(project: ProjectState, variant_id: str | None) -> bool:
+    """Whether the export of `variant_id` reads the bare ground: the variant has a structure to lay out, or it
+    is the active variant and its quantities are not held for the current history position."""
+    from coypu_server import quantity_jobs
+
+    chosen = variant_id or preferred_variant_id(project)
+    if any(row.kind == STRUCTURE_KIND and row.variant_id == chosen for row in project.design.values()):
+        return True
+    active = chosen == project.active_variant_id()
+    return active and quantity_jobs._cache_key(project) not in project.quantity_results
 
 
 def entity_of(project: ProjectState, row_id: str) -> EntityInfo | None:
     """The export's view of one design row, or None when the project has no such row."""
     row = project.design.get(row_id)
-    return None if row is None else _entity(project, row)
+    if row is None:
+        return None
+    extra = ifc_elements.object_identity(project, row) if row.kind == OBJECT_KIND else None
+    return _entity(project, row, extra=extra)

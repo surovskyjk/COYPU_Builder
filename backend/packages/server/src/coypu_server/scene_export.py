@@ -9,9 +9,9 @@ The export adds no geometry of its own. Each layer's meshes come from the builde
 - objects: each placed object's item mesh (`object.mesh`) at its float64 pose (`object.instances`), so objects
   that share an item and its parameters share one mesh.
 
-Entities carry their identity in `extras`: the entity id, the IFC GlobalId (T-222's function), the kind,
-status, stage, WBS code and lineage. Layers outside `LAYERS` (context, corridors, structures, systems) are not
-written.
+Entities carry their identity in `extras`: the entity id, the IFC GlobalId (T-222's function; an object's is
+its `guid`'s, as the IFC export writes it, T-224 B), the kind, status, stage, WBS code and lineage. Layers
+outside `LAYERS` (context, corridors, structures, systems) are not written.
 
 Precision (ADR 0026 §3). Terrain tiles and objects are float64 until the writer narrows them, after the node's
 origin is subtracted or, for an object, as the item's own small frame. A track chunk and a junction keep the
@@ -29,6 +29,7 @@ from typing import Any, Final
 import numpy as np
 
 from coypu_design.placement.item import Item
+from coypu_document import placement_rows
 from coypu_document.design_tables import DesignRow
 from coypu_io_ifc.guid import global_id
 from coypu_io_mesh import gltf_scene as gltf
@@ -161,7 +162,9 @@ def _entity_extras(project: ProjectState, row: DesignRow) -> dict[str, Any]:
     wbs = next((node.code for node in project.wbs if node.id == row.wbs_id), "") if row.wbs_id else ""
     return {
         "id": str(uuid.UUID(row.id)),
-        "global_id": global_id(row.id),
+        "global_id": global_id(
+            placement_rows.object_of(row.data).guid if row.kind == placement_rows.OBJECT_KIND else row.id
+        ),
         "kind": row.kind,
         "status": row.status or "",
         "stage": stage,

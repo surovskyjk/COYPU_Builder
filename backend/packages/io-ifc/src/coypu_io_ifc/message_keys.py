@@ -115,4 +115,9 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.alignment_roundtrip": (
         "{alignment}: the {layout} segment {index} does not read back with its type and parameters"
     ),
+    # T-224 B: the quantity sets
+    "ifc.no_quantities": (
+        "the quantities are computed for the active variant only, so the export of {variant} writes no "
+        "quantity sets"
+    ),
 }

@@ -5,11 +5,13 @@
 document; `coypu_kernel.bcf_camera` converts them. A project without a base point uses (0, 0, 0).
 
 **Components** are IFC GlobalIds in the file and entity ids in the document. An entity's GlobalId is
-`coypu_io_ifc.guid.global_id` of its id, as the IFC export writes it. On import a GlobalId is resolved with
-`entity_id_of` to an entity of the project, then against the parts the IFC export generates for each design
-(`part/track/<design id>`); one that resolves to neither is kept in the topic's `unresolved_global_ids`. A BCF
-topic has no components of its own, so on export a topic's components and its unresolved GlobalIds join the
-selection of its first viewpoint, and on import a topic's components are the union of its viewpoints'
+`coypu_io_ifc.guid.global_id` of its id, and an object's that of its `guid` (T-224 B contract 8), as the IFC
+export writes them. On import a GlobalId is resolved with `entity_id_of` to an entity of the project or to the
+object with that `guid`, then against every path the IFC export writes for an entity
+(`ifc_elements.export_paths`: a design's part and pieces, a junction's rails and bearers, an assembly's parts,
+a structure's parts and elements); one that resolves to none is kept in the topic's `unresolved_global_ids`.
+A BCF topic has no components of its own, so on export a topic's components and its unresolved GlobalIds join
+the selection of its first viewpoint, and on import a topic's components are the union of its viewpoints'
 selections. A topic with components and no viewpoint writes no components.
 
 **Check issues** (ADR 0021) become topics only on export. A topic's GUID is a UUID v5 of the issue id in
@@ -35,7 +37,7 @@ import hashlib
 import math
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,11 +46,11 @@ from typing import Any, Final
 import msgspec
 
 from coypu_design.alignment.alignment_design import Infeasible
-from coypu_document import coypub, migrations
+from coypu_document import coypub
 from coypu_document.recorder import ENTITY
 from coypu_io_bcf import BcfArchive, BcfComment, BcfTopic, BcfViewpoint, read_bcf, write_bcf
 from coypu_io_bcf import BcfCamera as FileCamera
-from coypu_io_ifc.guid import entity_id_of, global_id, global_id_for_path
+from coypu_io_ifc.guid import entity_id_of, global_id
 from coypu_kernel import bcf_camera
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint
@@ -62,7 +64,7 @@ from coypu_protocol.messages_review import (
     ReviewImportBcfResult,
 )
 from coypu_protocol.spec import ErrorCode
-from coypu_server import commands, handlers
+from coypu_server import commands, handlers, ifc_elements
 from coypu_server.check_view import message_of
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.design_cache import evaluation_of
@@ -95,8 +97,6 @@ UP_M: Final = 20.0
 FIELD_OF_VIEW_DEG: Final = 60.0
 OUTPUT_SUFFIXES: Final = (".bcf", ".bcfzip")
 PROGRESS_PHASE: Final = "topics"
-PART_PATH: Final = "part/track/{id}"
-"""The path of a design's part in the IFC export (`coypu_io_ifc.spatial.add_part`)."""
 _ONE_LINE = re.compile(r"[\s\x00-\x1f\x7f]+")
 _MULTI_LINE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")  # every control character but tab and line feed
 
@@ -129,9 +129,12 @@ def issue_viewpoint_guid(issue_id: str) -> str:
     return str(uuid.uuid5(ISSUE_NAMESPACE, f"{issue_id}/viewpoint"))
 
 
-def component_global_id(entity_id: str) -> str:
-    """The IFC GlobalId of an entity, as the IFC export writes it (ADR 0024 §4)."""
-    return global_id(entity_id)
+def component_global_id(entity_id: str, guids: Mapping[uuid.UUID, str] | None = None) -> str:
+    """The IFC GlobalId of an entity, as the IFC export writes it (ADR 0024 §4): an object's is its `guid`'s,
+    found in `guids` (`ifc_elements.object_guids`), and any other entity's its id's."""
+    key = _uuid(entity_id)
+    guid = None if key is None or guids is None else guids.get(key)
+    return global_id(entity_id if guid is None else guid)
 
 
 # --- cameras --------------------------------------------------------------------------------------------
@@ -271,8 +274,10 @@ def _issue_camera_of(project: ProjectState, issue: Any) -> Camera | None:
     return issue_camera(alignment, issue.s_from, issue.s_to)
 
 
-def _issue_plan(project: ProjectState, issue: Any) -> _IssuePlan:
-    components = tuple(component_global_id(item) for item in issue.objects if _uuid(item) is not None)
+def _issue_plan(
+    project: ProjectState, issue: Any, guids: Mapping[uuid.UUID, str] | None = None
+) -> _IssuePlan:
+    components = tuple(component_global_id(item, guids) for item in issue.objects if _uuid(item) is not None)
     message = message_of(issue)
     return _IssuePlan(
         issue_id=issue.id,
@@ -285,13 +290,19 @@ def _issue_plan(project: ProjectState, issue: Any) -> _IssuePlan:
     )
 
 
-def topic_to_bcf(topic: ReviewTopic, snapshots: dict[str, bytes], base: BasePoint) -> BcfTopic:
+def topic_to_bcf(
+    topic: ReviewTopic,
+    snapshots: dict[str, bytes],
+    base: BasePoint,
+    guids: Mapping[uuid.UUID, str] | None = None,
+) -> BcfTopic:
     """A document topic as a BCF topic: its fields, its viewpoints with their cameras in engineering
-    coordinates and their components as GlobalIds, its snapshots' bytes and its comments."""
-    extra = (*(component_global_id(item) for item in topic.components), *topic.unresolved_global_ids)
+    coordinates and their components as GlobalIds (an object's from its `guid` in `guids`), its snapshots'
+    bytes and its comments."""
+    extra = (*(component_global_id(item, guids) for item in topic.components), *topic.unresolved_global_ids)
     viewpoints = []
     for index, viewpoint in enumerate(topic.viewpoints):
-        selected = tuple(component_global_id(item) for item in viewpoint.selected)
+        selected = tuple(component_global_id(item, guids) for item in viewpoint.selected)
         if index == 0:
             selected = (*selected, *extra)
         snapshot = None if viewpoint.snapshot is None else snapshots.get(viewpoint.snapshot)
@@ -300,7 +311,7 @@ def topic_to_bcf(topic: ReviewTopic, snapshots: dict[str, bytes], base: BasePoin
                 guid=viewpoint.guid,
                 camera=to_file_camera(viewpoint.camera, base),
                 selected=tuple(dict.fromkeys(selected)),
-                visible=tuple(component_global_id(item) for item in viewpoint.visible),
+                visible=tuple(component_global_id(item, guids) for item in viewpoint.visible),
                 snapshot=snapshot,
             )
         )
@@ -370,8 +381,9 @@ async def handle_review_export_bcf(session: Session, params: dict[str, Any] | No
     path = _check_target(req.path, req.overwrite)
     topics = _chosen_topics(project, req.topics)
     guids = {uuid.UUID(topic.guid) for topic in topics}
+    objects = ifc_elements.object_guids(project)
     plans = [
-        _issue_plan(project, issue)
+        _issue_plan(project, issue, objects)
         for issue in _chosen_issues(project, req)
         if uuid.UUID(issue_topic_guid(issue.id)) not in guids  # a topic the project holds wins
     ]
@@ -388,7 +400,7 @@ async def handle_review_export_bcf(session: Session, params: dict[str, Any] | No
         written: list[BcfTopic] = []
         for index, topic in enumerate(topics):
             token.check()
-            written.append(topic_to_bcf(topic, snapshots, base))
+            written.append(topic_to_bcf(topic, snapshots, base, objects))
             report_progress(PROGRESS_PHASE, index + 1, total)
         for index, plan in enumerate(plans):
             token.check()
@@ -453,24 +465,34 @@ def _guid_text(text: str) -> str:
 
 
 class _Resolver:
-    """GlobalIds to entity ids: an entity's own GlobalId (`entity_id_of`), then the part the IFC export
-    generates for each design (`global_id_for_path`)."""
+    """GlobalIds to entity ids: an entity's own GlobalId (`entity_id_of`), an object's `guid`, then every path
+    the IFC export writes for an entity (`ifc_elements.export_paths`, built on the first GlobalId that needs
+    it)."""
 
     def __init__(self, project: ProjectState) -> None:
+        self.project = project
         self.rows = {uuid.UUID(row_id): row_id for row_id in project.design if _uuid(row_id) is not None}
-        namespace = str(uuid.UUID(project.project_id))
-        self.parts = {
-            global_id_for_path(namespace, PART_PATH.format(id=uuid.UUID(row.id))): row.id
-            for row in project.design.values()
-            if row.kind == migrations.ALIGNMENT_DESIGN_KIND and _uuid(row.id) is not None
-        }
+        active = project.active_variant_id()
+        self.guids: dict[uuid.UUID, str] = {}
+        for row_uuid, guid in ifc_elements.object_guids(project).items():
+            key = _uuid(guid)
+            row_id = self.rows[row_uuid]
+            if key is not None and (key not in self.guids or project.design[row_id].variant_id == active):
+                self.guids[key] = row_id  # a guid copied into another variant resolves to the active one
+        self._paths: dict[str, str] | None = None
+
+    def paths(self) -> dict[str, str]:
+        if self._paths is None:
+            self._paths = ifc_elements.export_paths(self.project)
+        return self._paths
 
     def entity(self, global_id_text: str) -> str | None:
         try:
-            found = self.rows.get(entity_id_of(global_id_text))
+            key = entity_id_of(global_id_text)
         except MessageError:
-            found = None
-        return found if found is not None else self.parts.get(global_id_text)
+            key = None
+        found = None if key is None else self.guids.get(key) or self.rows.get(key)
+        return found if found is not None else self.paths().get(global_id_text)
 
     def split(self, global_ids: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """The entity ids the GlobalIds resolve to, and the GlobalIds that resolve to none."""

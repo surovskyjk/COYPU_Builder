@@ -22,7 +22,7 @@ from coypu_io_ifc import schema_table
 from coypu_io_ifc.errors import refuse
 from coypu_io_ifc.export import EXPORT_JOB_TARGET, ExportOptions, decode_report
 from coypu_io_ifc.guid import global_id
-from coypu_io_ifc.mapping import effective_class
+from coypu_io_ifc.mapping import effective_class, object_class
 from coypu_io_ifc.validate import validate
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import MessageError
@@ -30,7 +30,7 @@ from coypu_protocol import messages_ifc as wire
 from coypu_protocol.spec import ErrorCode, MessageRef
 from coypu_server import handlers
 from coypu_server.errors import ProtocolError
-from coypu_server.ifc_view import canonical_id, entity_of, snapshot_of
+from coypu_server.ifc_view import OBJECT_KIND, canonical_id, entity_of, needs_heights, snapshot_of
 from coypu_server.session import Session, current_job
 
 
@@ -89,6 +89,11 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         stack = (await handlers._ensure_terrain(session, project)).stack
         if stack is not None and not stack.surfaces:
             stack = None
+    heights = None
+    if needs_heights(
+        project, req.variant
+    ):  # the structures' layouts and the quantities stand on it (T-224 B)
+        heights = await handlers._structure_heights(session, project)
     token = _token()
 
     def work() -> Any:
@@ -96,7 +101,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         # built and written in a child process (ADR 0003 addendum), which a cancel terminates
         from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs time at start-up (ADR 0012)
 
-        view = snapshot_of(project, req.variant, stack)
+        view = snapshot_of(project, req.variant, stack, heights)
         directory = Path(tempfile.mkdtemp(prefix="coypu-ifc-"))  # private to this export, removed below
         temporary = out_path.with_name(f"{out_path.stem}-{uuid.uuid4().hex}.ifc.tmp")
         try:
@@ -176,14 +181,17 @@ def handle_ifc_mapping(session: Session, params: dict[str, Any] | None) -> handl
                 args={"id": entity_id},
             )
         role = view.role
-        resolved = effective_class(view.kind, role, view.item_ifc, view.override)
+        if view.kind == OBJECT_KIND:  # an object resolves as the export writes it (T-224 B)
+            resolved = object_class(role, view.item_ifc, view.override)
+        else:
+            resolved = effective_class(view.kind, role, view.item_ifc, view.override)
         entries.append(
             wire.IfcMappingEntryDTO(
                 id=view.id,
                 ifc_class=None if resolved is None else resolved[0],
                 predefined_type=None if resolved is None else resolved[1],
                 source=None if resolved is None else resolved[2],
-                global_id=global_id(view.id),
+                global_id=view.global_id or global_id(view.id),
             )
         )
     return msgspec.to_builtins(wire.IfcMappingResult(entries=tuple(entries))), {}

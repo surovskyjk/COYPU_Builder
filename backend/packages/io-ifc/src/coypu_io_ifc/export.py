@@ -6,7 +6,12 @@ same in two exports of an unchanged project. The file goes to a temporary file b
 renamed on success: a cancelled or failed export leaves nothing. An entity whose kind has no mapping row, and
 no item or override that names a class, is counted as unmapped (`ifc.unmapped`); one whose class is known but
 whose products the export does not write yet is counted as deferred (`ifc.deferred`). Neither is left out
-without a word.
+without a word. A generator is no product: the objects it generated are written, and it is not counted.
+
+T-224 B adds the placed objects (`elements_objects`), the structures (`elements_structures`) and the quantity
+sets (`quantity_sets`), each in a stage of its own. An object with no pose and a structure that was not laid
+out are counted as deferred. A view without `item_meshes` or `quantities` (one written before T-224 B) writes
+its objects without bodies and no quantity sets.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,9 +33,12 @@ import numpy as np
 from coypu_io_ifc import (
     alignment_export,
     elements_junction,
+    elements_objects,
+    elements_structures,
     elements_track,
     mapping,
     payload,
+    quantity_sets,
     schedule,
     schema_table,
     spatial,
@@ -39,7 +48,7 @@ from coypu_io_ifc import terrain as terrain_module
 from coypu_io_ifc.errors import MESSAGES, refuse
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.psets import PropertyWriter
-from coypu_io_ifc.view import EntityInfo, IfcExportView
+from coypu_io_ifc.view import EntityInfo, IfcExportView, TrackPiece
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.messages import MessageError
 
@@ -47,6 +56,9 @@ DEFAULT_APPLICATION: Final = "COYPU Builder"
 SLEEPER_OPTIONS: Final = ("instances", "none")
 DESIGN_KIND: Final = "alignment_design"
 JUNCTION_KIND: Final = "junction"
+OBJECT_KIND: Final = "object"
+GENERATOR_KIND: Final = "generator"
+STRUCTURE_KIND: Final = "structure"
 
 
 @dataclass(frozen=True)
@@ -174,6 +186,9 @@ def export(
     base = np.array(origin, dtype=np.float64)
     sleepers = options.sleepers == "instances"
     ground = elements_track.Ground(skeleton)
+    products: dict[str, Any] = {}
+    curves: dict[str, Any] = {}
+    ranges: dict[str, list[quantity_sets.PieceRange]] = {}
     for entity in sorted(designs, key=lambda e: (_design_role(e), _part_gid(skeleton, e))):
         token.check()
         resolved = mapping.effective_class(
@@ -185,21 +200,32 @@ def export(
         ifc_class, predefined, _source = resolved
         design = replace(entity, reference_track=_reference_gid(entity.reference_track))
         part = _write_part(skeleton, writer, design, ifc_class, predefined, variant.name, revision)
+        key = str(uuid.UUID(entity.id))
+        products[key] = part
         if design.alignment is not None:
             with clock.stage(stages.ALIGNMENTS):
-                alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
+                aligned = alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
+            curves[key] = _curve_3d(aligned)
         for kind, pieces in ((stages.RAILS, design.track_pieces), (stages.CORRIDOR, design.corridor_pieces)):
             if pieces is None:
                 continue
             build = stages.build_stage(design.id, kind)
             started, built = time.perf_counter(), clock.spent(build)
-            elements_track.write_track(
-                skeleton, design, part, clock.timed(build, pieces()), base, sleepers, writer, ground
-            )
+            stream = clock.timed(build, pieces())
+            if kind == stages.CORRIDOR:
+                stream = _noting(stream, ranges.setdefault(key, []))
+            elements_track.write_track(skeleton, design, part, stream, base, sleepers, writer, ground)
             spent = time.perf_counter() - started - (clock.spent(build) - built)
             clock.add(stages.entities_stage(design.id, kind), spent)
+    meshes = view.item_meshes() if hasattr(view, "item_meshes") else {}
+    objects = elements_objects.ObjectWriter(skeleton, writer, base, meshes, curves, variant.name, revision)
+    structures = elements_structures.StructureWriter(skeleton, writer, base, variant.name, revision)
     for entity in entities:
-        if entity.kind == DESIGN_KIND:
+        if entity.kind in (DESIGN_KIND, GENERATOR_KIND):
+            continue
+        token.check()
+        if entity.kind == OBJECT_KIND:
+            _write_object(entity, objects, products, tally, clock)
             continue
         resolved = mapping.effective_class(entity.kind, entity.role, entity.item_ifc, entity.override)
         if resolved is None:
@@ -210,14 +236,32 @@ def export(
                 elements_junction.write_junction(
                     skeleton, entity, entity.junction_part(), resolved[0], written, base, writer
                 )
+            products[str(uuid.UUID(entity.id))] = file.by_guid(global_id(entity.id))
+        elif entity.kind == STRUCTURE_KIND and entity.structure_bodies is not None:
+            with clock.stage(stages.STRUCTURES):
+                bodies = entity.structure_bodies()
+                product = structures.write(entity, bodies, (resolved[0], resolved[1]))
+            if product is None:
+                tally.deferred[entity.kind] += 1
+            else:
+                products[str(uuid.UUID(entity.id))] = product
         else:
             tally.deferred[entity.kind] += 1
+    extra: list[Keyed] = []
+    if hasattr(view, "quantities"):
+        token.check()
+        with clock.stage(stages.QUANTITIES):
+            result = view.quantities()
+            if result is None:
+                args = {"variant": variant.name}
+                extra.append(Keyed("ifc.no_quantities", args, MESSAGES["ifc.no_quantities"].format(**args)))
+            else:
+                quantity_sets.write(skeleton, result, products, ranges)
     stage_infos = tuple(sorted(view.stages(), key=lambda stage: (stage.order, stage.id)))
     if stage_infos:
         token.check()
         with clock.stage(stages.SCHEDULE):
             schedule.write(skeleton, schedule.stage_works(file, stage_infos, entities), stamp, variant.name)
-    extra: list[Keyed] = []
     if options.terrain:
         token.check()
         tiles = view.terrain_tiles(options.terrain_buffer_m)
@@ -258,6 +302,43 @@ def _write_part(
         part.ObjectType = object_type
     writer.attach(part, entity, ifc_class, written, variant_name, revision)
     return part
+
+
+def _write_object(
+    entity: EntityInfo,
+    objects: elements_objects.ObjectWriter,
+    products: dict[str, Any],
+    tally: _Tally,
+    clock: stages.StageClock,
+) -> None:
+    resolved = mapping.object_class(entity.role, entity.item_ifc, entity.override)
+    if resolved is None:
+        tally.unmapped[entity.kind] += 1
+        return
+    if not schema_table.is_product_class(resolved[0]):
+        raise refuse("ifc.not_product", ifc_class=resolved[0])
+    with clock.stage(stages.OBJECTS):
+        product = objects.write(entity, resolved[0], resolved[1])
+    if product is None:
+        tally.deferred[entity.kind] += 1
+    else:
+        products[str(uuid.UUID(entity.id))] = product
+
+
+def _curve_3d(alignment: Any) -> Any | None:
+    """The 3D curve of an exported alignment: the item of its `Curve3D` representation."""
+    shape = alignment.Representation
+    for representation in () if shape is None else shape.Representations:
+        if representation.RepresentationType == "Curve3D" and representation.Items:
+            return representation.Items[0]
+    return None
+
+
+def _noting(pieces: Iterable[TrackPiece], into: list[quantity_sets.PieceRange]) -> Iterator[TrackPiece]:
+    """The pieces as they come, each one's key and range noted in `into` for the quantity sets."""
+    for piece in pieces:
+        into.append(quantity_sets.PieceRange(piece.key, float(piece.station_from), float(piece.station_to)))
+        yield piece
 
 
 def _reference_gid(reference: str | None) -> str | None:

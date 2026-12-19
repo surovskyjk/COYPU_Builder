@@ -493,6 +493,7 @@ name = "coypu-io-ifc"
 version = "0.1.0"
 source = { editable = "packages/io-ifc" }
 dependencies = [
+    { name = "coypu-design" },
     { name = "coypu-kernel" },
     { name = "numpy" },
 ]
@@ -504,6 +505,7 @@ ifc = [
 
 [package.metadata]
 requires-dist = [
+    { name = "coypu-design", editable = "packages/design" },
     { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "ifcopenshell", marker = "extra == 'ifc'", specifier = ">=0.8" },
     { name = "numpy", specifier = ">=2.2" },

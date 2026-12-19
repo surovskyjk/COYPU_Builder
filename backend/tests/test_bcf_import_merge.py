@@ -41,7 +41,7 @@ from coypu_io_bcf import (
     to_bytes,
     write_bcf,
 )
-from coypu_io_ifc.guid import global_id, global_id_for_path
+from coypu_io_ifc.guid import entity_id_of, global_id, global_id_for_path
 from coypu_kernel.crs import BasePoint
 from coypu_kernel.messages import MessageError
 from coypu_server.review_bcf import from_file_camera
@@ -471,3 +471,72 @@ def test_two_hundred_topics_with_a_mebibyte_snapshot_each_write_and_read_within_
     assert path.stat().st_size >= TOPICS_BUDGET * SNAPSHOT_BYTES
     assert_median_within_budget(writes, BUDGET_S * 1000.0, "write of 200 topics with 1 MiB snapshots")
     assert_median_within_budget(reads, BUDGET_S * 1000.0, "read of 200 topics with 1 MiB snapshots")
+
+
+# --- T-224 B, contract 8: every element of the IFC export resolves on import --------------------------------
+
+ELEMENTS_TOPIC = "7d5ac1b4-0f6e-4c55-9d3e-2b1f8a6c0e21"
+ELEMENTS_VIEWPOINT = "7d5ac1b4-0f6e-4c55-9d3e-2b1f8a6c0e22"
+ELEMENT_KINDS = (
+    "IfcAlignment",
+    "IfcCourse",
+    "IfcEarthworksCut",
+    "IfcRail",
+    "IfcBridge",
+    "IfcBridgePart",
+    "IfcColumn",
+    "IfcFooting",
+    "IfcSlab",
+    "IfcWall",
+    "IfcPipeSegment",
+    "IfcBuiltElement",
+    "IfcElementAssembly",
+    "IfcCableSegment",
+    "IfcRailwayPart",
+)
+
+
+def test_every_global_id_of_the_ifc_export_resolves_to_its_entity_on_import(tmp_path):
+    """Every product of the export that names its entity, of every element kind (a track's parts, corridor
+    pieces, a junction, a bridge's parts and elements, a tunnel's lining, a culvert, a wall, objects, an
+    assembly's parts, the platform and lineside parts), resolves to that entity, through the wire."""
+    ifcopenshell = pytest.importorskip("ifcopenshell")
+    element_util = pytest.importorskip("ifcopenshell.util.element")
+    from ifc_b_support import build, export_file
+
+    (tmp_path / "model").mkdir()
+    built = build(tmp_path / "model", seeded=4)
+    try:
+        ifc = tmp_path / "elements.ifc"
+        export_file(built, ifc)
+        model = ifcopenshell.open(str(ifc))
+        expected: dict[str, str] = {}
+        kinds: set[str] = set()
+        for product in model.by_type("IfcProduct"):
+            entity = element_util.get_psets(product).get("COYPU_Identity", {}).get("EntityId")
+            if product.is_a(
+                "IfcAlignment"
+            ):  # an alignment's GlobalId is its design's id's, with no identity set
+                entity = str(entity_id_of(product.GlobalId))
+            if entity is None:
+                continue
+            expected[product.GlobalId] = str(uuid.UUID(entity))
+            kinds.update(kind for kind in ELEMENT_KINDS if product.is_a(kind))
+        assert kinds == set(ELEMENT_KINDS)
+        camera = BcfCamera("perspective", (1.0, 2.0, 3.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 60.0)
+        viewpoint = BcfViewpoint(guid=ELEMENTS_VIEWPOINT, camera=camera, selected=tuple(sorted(expected)))
+        topic = BcfTopic(
+            ELEMENTS_TOPIC, "Elements", "Issue", "Open", "2026-12-11T10:00:00Z", "o", viewpoints=(viewpoint,)
+        )
+        path = tmp_path / "elements.bcf"
+        write_bcf(BcfArchive(topics=(topic,)), path)
+        answer = built.call("review.import_bcf", {"path": str(path)})
+        assert answer["unresolved_components"] == 0
+        (summary,) = [
+            item for item in built.call("review.list", {})["topics"] if item["guid"] == ELEMENTS_TOPIC
+        ]
+        imported = built.call("review.get", {"id": summary["id"]})
+        assert imported["unresolved_global_ids"] == []
+        assert {str(uuid.UUID(item)) for item in imported["components"]} == set(expected.values())
+    finally:
+        built.close()

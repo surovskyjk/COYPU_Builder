@@ -213,3 +213,56 @@ def structure_mesh(
     if family.kind == WALL:
         return _finish(_wall(params, alignment, layout))
     return _finish([])
+
+
+# --- the parts of a structure, one body each (T-224 B contract 6) -------------------------------------------
+
+
+@dataclass(frozen=True, eq=False)
+class BridgeParts:
+    """A bridge's bodies one by one, as the IFC export writes them: its deck, each pier from the soffit down
+    to the ground, each abutment's wall, and under each pier its foundation, from the ground down to the
+    pier's foot. A pier with no ground under it has neither. The pier and its foundation together are the
+    box `structure_mesh` draws."""
+
+    deck: StructureMesh
+    piers: tuple[StructureMesh, ...]
+    abutments: tuple[StructureMesh, ...]
+    foundations: tuple[StructureMesh, ...]
+
+
+def bridge_parts(
+    family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout
+) -> BridgeParts:
+    """The bodies of a bridge laid out by `layout`, in the order `structure_mesh` draws them."""
+    stations = np.array([s for s, _h in layout.soffit])
+    formation = alignment.vertical.elevation(stations) - params["formation_depth_m"]
+    deck = _finish([_sweep(alignment, stations, family.deck, formation)])
+    piers, foundations = [], []
+    half = (0.5 * family.pier_width_m, 0.5 * family.pier_length_m)
+    for pier in layout.piers:
+        if not (math.isfinite(pier.bottom_h) and math.isfinite(pier.ground_h)):
+            continue
+        centre, along = _frame(alignment, pier.station)
+        piers.append(_finish([_box(centre, along, half, pier.ground_h, pier.top_h)]))
+        foundations.append(_finish([_box(centre, along, half, pier.bottom_h, pier.ground_h)]))
+    width = max(y for y, _z in family.deck) - min(y for y, _z in family.deck)
+    abutments = []
+    for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
+        if not math.isfinite(face.bottom_h):
+            continue
+        centre, along = _frame(alignment, face.station)
+        centre = centre + sign * 0.5 * ABUTMENT_THICKNESS_M * along
+        wall_half = (0.5 * ABUTMENT_THICKNESS_M, 0.5 * width)
+        abutments.append(_finish([_box(centre, along, wall_half, face.bottom_h, face.top_h)]))
+    return BridgeParts(deck, tuple(piers), tuple(abutments), tuple(foundations))
+
+
+def tunnel_lining(
+    family: StructureFamily, alignment: Alignment, layout: Layout, lo: float, hi: float
+) -> StructureMesh:
+    """The lining of a tunnel from station `lo` to `hi`: its profile swept along the track at the crown's
+    stations inside the range, and at both ends."""
+    crown = np.array([s for s, _h in layout.crown])
+    stations = np.unique(np.concatenate([[lo], crown[(crown > lo) & (crown < hi)], [hi]]))
+    return _finish([_sweep(alignment, stations, family.profile, alignment.vertical.elevation(stations))])

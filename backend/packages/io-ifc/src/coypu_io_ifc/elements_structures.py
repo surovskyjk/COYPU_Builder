@@ -1,0 +1,248 @@
+"""The structures of an IFC export (ADR 0024 §3, T-224 B contract 6).
+
+- **Bridge.** An `IfcBridge` with the structure's GlobalId, aggregated by the site. It aggregates one
+  `IfcBridgePart` per part that holds an element, `DECK`, `PIER`, `ABUTMENT` and `FOUNDATION` (path
+  `part/bridge/<id>/<part>`), which contain, in order, an `IfcSlab`, an `IfcColumn` (`PIERSTEM`) per pier, an
+  `IfcWall` per abutment and an `IfcFooting` per foundation (paths `bridge/<id>/<part>/<index>`).
+  `COYPU_Design.ReferenceTrack` names its track's alignment, by the alignment's GlobalId.
+- **Tunnel.** A part of its track's facility, an `IfcRailwayPart` (an `IfcRoadPart` on a road design),
+  `USERDEFINED` with the object type `TUNNEL` and the structure's GlobalId. Its lining is one
+  `IfcBuiltElement` per 250 m piece of its range, with the object type `TUNNEL_LINING` (path
+  `tunnel/<id>/lining/<piece>`).
+- **Culvert** (`IfcPipeSegment`, `CULVERT`) and **retaining wall** (`IfcWall`, `RETAININGWALL`), with the
+  structure's GlobalId, in their track's part.
+
+Each element's local placement is at the mean of its body's vertices, and its body is tessellated relative to
+it, in float64 (ADR 0024 §6). A structure that was not laid out writes nothing, and the export counts it as
+deferred.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import replace
+from typing import Any, Final
+
+import numpy as np
+
+from coypu_io_ifc import mapping, spatial
+from coypu_io_ifc.elements_track import (
+    body_context,
+    contain,
+    face_set,
+    identify,
+    placement,
+    product_shape,
+    shape,
+)
+from coypu_io_ifc.guid import global_id
+from coypu_io_ifc.psets import PropertyWriter
+from coypu_io_ifc.view import EntityInfo, StructureBodies, WorldMesh
+
+BRIDGE: Final = "bridge"
+TUNNEL: Final = "tunnel"
+CULVERT: Final = "culvert"
+WALL: Final = "wall"
+BRIDGE_PARTS: Final = ("deck", "pier", "abutment", "foundation")
+"""A bridge's parts, in the order they are written."""
+PART_USAGE: Final = {
+    "deck": "LONGITUDINAL",
+    "pier": "NOTDEFINED",
+    "abutment": "NOTDEFINED",
+    "foundation": "NOTDEFINED",
+}
+"""How each bridge part runs (`IfcFacilityUsageEnum`): the deck along the track, the others not said."""
+
+
+def bridge_part_path(structure_id: str, part: str) -> str:
+    return f"part/bridge/{uuid.UUID(structure_id)}/{part}"
+
+
+def bridge_element_path(structure_id: str, part: str, index: int) -> str:
+    return f"bridge/{uuid.UUID(structure_id)}/{part}/{index}"
+
+
+def lining_path(structure_id: str, piece: str) -> str:
+    return f"tunnel/{uuid.UUID(structure_id)}/lining/{piece}"
+
+
+def _element(
+    skeleton: spatial.Skeleton,
+    ifc_class: str,
+    gid: str,
+    name: str,
+    mesh: WorldMesh,
+    base: np.ndarray,
+    predefined: tuple[str | None, str | None] = (None, None),
+) -> Any:
+    file = skeleton.file
+    model = np.asarray(mesh.vertices, dtype=np.float64) - base
+    origin = model.mean(axis=0)
+    faces = face_set(file, model - origin, mesh.triangles, None)
+    body = product_shape(file, shape(file, body_context(file), [faces], "Tessellation"))
+    element = file.create_entity(
+        ifc_class,
+        GlobalId=gid,
+        Name=name,
+        ObjectType=predefined[1],
+        ObjectPlacement=placement(file, origin),
+        Representation=body,
+    )
+    if predefined[0] is not None:
+        element.PredefinedType = predefined[0]
+    return element
+
+
+def _bridge_elements(bodies: StructureBodies) -> dict[str, Sequence[WorldMesh]]:
+    return {
+        "deck": () if bodies.deck is None else (bodies.deck,),
+        "pier": bodies.piers,
+        "abutment": bodies.abutments,
+        "foundation": bodies.foundations,
+    }
+
+
+def _present(meshes: Sequence[WorldMesh]) -> list[tuple[int, WorldMesh]]:
+    return [(index, mesh) for index, mesh in enumerate(meshes) if len(mesh.triangles)]
+
+
+class StructureWriter:
+    """Writes the structures of one export into its file."""
+
+    def __init__(
+        self,
+        skeleton: spatial.Skeleton,
+        writer: PropertyWriter,
+        base: np.ndarray,
+        variant_name: str,
+        revision: int,
+    ) -> None:
+        self.skeleton = skeleton
+        self.writer = writer
+        self.base = base
+        self.variant_name = variant_name
+        self.revision = revision
+
+    def _track_part(self, entity: EntityInfo) -> Any | None:
+        if entity.track is None:
+            return None
+        return self.skeleton.parts.get(f"part/track/{uuid.UUID(entity.track)}")
+
+    def _attach(self, product: Any, entity: EntityInfo, ifc_class: str, predefined: str | None) -> None:
+        reference = None if entity.track is None else global_id(entity.track)
+        design = replace(entity, reference_track=reference)
+        self.writer.attach(product, design, ifc_class, predefined, self.variant_name, self.revision)
+
+    def write(
+        self, entity: EntityInfo, bodies: StructureBodies, resolved: tuple[str, str | None]
+    ) -> Any | None:
+        """The products of one structure; returns the one its quantities go on, or None when it has nothing
+        to write. `resolved` is its class and type (the table's, or the user's override for a culvert or a
+        wall)."""
+        if entity.role == BRIDGE:
+            return self._bridge(entity, bodies)
+        if entity.role == TUNNEL:
+            return self._tunnel(entity, bodies)
+        if entity.role in (CULVERT, WALL):
+            return self._element_on_track(entity, bodies, resolved)
+        return None
+
+    def _bridge(self, entity: EntityInfo, bodies: StructureBodies) -> Any | None:
+        groups = {part: _present(meshes) for part, meshes in _bridge_elements(bodies).items()}
+        if not any(groups.values()):
+            return None
+        file = self.skeleton.file
+        bridge = file.create_entity(
+            "IfcBridge", GlobalId=global_id(entity.id), Name=entity.name, CompositionType="ELEMENT"
+        )
+        spatial.aggregate(self.skeleton, self.skeleton.site, bridge)
+        self._attach(bridge, entity, "IfcBridge", None)
+        for part_name in BRIDGE_PARTS:
+            elements = groups[part_name]
+            if not elements:
+                continue
+            row = mapping.row_of(BRIDGE, part_name)
+            element_row = mapping.row_of("bridge_element", part_name)
+            assert row is not None and element_row is not None
+            part = file.create_entity(
+                row.ifc_class,
+                GlobalId=self.skeleton.gid(bridge_part_path(entity.id, part_name)),
+                Name=f"{entity.name} {part_name}",
+                CompositionType="ELEMENT",
+                UsageType=PART_USAGE[part_name],
+                PredefinedType=row.predefined_type,
+            )
+            spatial.aggregate(self.skeleton, bridge, part)
+            identify(self.writer, part, entity.id)
+            made = []
+            for index, mesh in elements:
+                element = _element(
+                    self.skeleton,
+                    element_row.ifc_class,
+                    self.skeleton.gid(bridge_element_path(entity.id, part_name, index)),
+                    f"{entity.name} {part_name} {index}",
+                    mesh,
+                    self.base,
+                    (element_row.predefined_type, None),
+                )
+                identify(self.writer, element, entity.id)
+                made.append(element)
+            contain(self.skeleton, part, made)
+        return bridge
+
+    def _tunnel(self, entity: EntityInfo, bodies: StructureBodies) -> Any | None:
+        track = self._track_part(entity)
+        if track is None:
+            return None
+        road = track.is_a("IfcRoadPart")
+        facility = self.skeleton.road if road else self.skeleton.railway
+        row = mapping.row_of("structure", TUNNEL)
+        assert row is not None and facility is not None
+        file = self.skeleton.file
+        ifc_class = "IfcRoadPart" if road else row.ifc_class
+        part = file.create_entity(
+            ifc_class,
+            GlobalId=global_id(entity.id),
+            Name=entity.name,
+            ObjectType=mapping.PART_OBJECT_TYPES[("structure", TUNNEL)],
+            CompositionType="ELEMENT",
+            UsageType=spatial.USAGE_OF_PART,
+            PredefinedType=row.predefined_type,
+        )
+        spatial.aggregate(self.skeleton, facility, part)
+        self._attach(part, entity, ifc_class, row.predefined_type)
+        lining = mapping.row_of("tunnel", "lining")
+        assert lining is not None
+        made = []
+        for key, mesh in bodies.lining:
+            if not len(mesh.triangles):
+                continue
+            element = _element(
+                self.skeleton,
+                lining.ifc_class,
+                self.skeleton.gid(lining_path(entity.id, key)),
+                f"{entity.name} lining {key}",
+                mesh,
+                self.base,
+                (None, mapping.TUNNEL_LINING),
+            )
+            identify(self.writer, element, entity.id)
+            made.append(element)
+        contain(self.skeleton, part, made)
+        return part
+
+    def _element_on_track(
+        self, entity: EntityInfo, bodies: StructureBodies, resolved: tuple[str, str | None]
+    ) -> Any | None:
+        if bodies.body is None or not len(bodies.body.triangles):
+            return None
+        ifc_class, predefined = resolved
+        written = mapping.written_type(ifc_class, predefined)
+        element = _element(
+            self.skeleton, ifc_class, global_id(entity.id), entity.name, bodies.body, self.base, written
+        )
+        self._attach(element, entity, ifc_class, written[0])
+        container = self._track_part(entity) or self.skeleton.site
+        contain(self.skeleton, container, [element])
+        return element
