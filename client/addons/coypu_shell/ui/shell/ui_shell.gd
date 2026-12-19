@@ -183,6 +183,7 @@ var _overlay: Control
 
 var _ribbon: Ribbon
 var _panels := {}                  # panel id -> DockPanel
+var _side_cards := SideCards.new()  # the other addons' cards beside the Layers and the Inspector panels (T-214 B, contract 10)
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
 var _profile_h := PROFILE_H        # the Profile tab's height; taller while a design is edited (T-175)
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
@@ -376,6 +377,7 @@ func _ready() -> void:
 	EventBus.status_message.connect(show_message)
 	EventBus.backend_error.connect(_on_backend_error)
 	resized.connect(_queue_relayout)
+	_side_cards.changed.connect(_relayout)
 
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
@@ -630,6 +632,11 @@ func status_bar() -> Control:
 
 func ribbon() -> Ribbon:
 	return _ribbon
+
+
+## The placer of the side cards (T-214 B, contract 10): an addon adds its card to it and shows it there, and every layout places it.
+func side_cards() -> SideCards:
+	return _side_cards
 
 
 ## The one [DockPanel] of `id` (&"layers", &"inspector", &"timeline"), docked or floating alike.
@@ -1786,16 +1793,23 @@ func _relayout() -> void:
 	if _preset.panel_mode == UiPreset.PanelMode.DOCKED:
 		var ribbon_h := ribbon_min.y
 		var middle_h := height - ribbon_h - status_h
-		var centre_w := width - DOCK_LEFT_W - DOCK_RIGHT_W
+		# A side card may widen its column while it is shown (T-214 B, contract 10); the view keeps the placer's least width, and the
+		# bottom panel under it its own.
+		var view_min := maxf(SideCards.DOCKED_VIEW_MIN_W, _panels[PANEL_TIMELINE].get_combined_minimum_size().x)
+		var left_w := _side_cards.docked_width(SideCards.Column.LEFT, DOCK_LEFT_W, width - DOCK_RIGHT_W - view_min)
+		var right_w := _side_cards.docked_width(SideCards.Column.RIGHT, DOCK_RIGHT_W, width - left_w - view_min)
+		var centre_w := width - left_w - right_w
 		var bottom_h := minf(_bottom_height(false), maxf(middle_h - VIEW_MIN_H, PROFILE_MIN_H))
 		_set_rect(_ribbon_slot, Rect2(0.0, 0.0, width, ribbon_h))
-		_set_rect(_left_slot, Rect2(0.0, ribbon_h, DOCK_LEFT_W, middle_h))
+		_set_rect(_left_slot, Rect2(0.0, ribbon_h, left_w, middle_h))
 		var issues_h := floorf(middle_h * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0
-		_set_rect(_right_slot, Rect2(width - DOCK_RIGHT_W, ribbon_h, DOCK_RIGHT_W, middle_h - issues_h))
+		_set_rect(_right_slot, Rect2(width - right_w, ribbon_h, right_w, middle_h - issues_h))
 		if _issues_panel.visible:
-			_set_rect(_issues_panel, Rect2(width - DOCK_RIGHT_W, ribbon_h + middle_h - issues_h, DOCK_RIGHT_W, issues_h))
-		_set_rect(_bottom_slot, Rect2(DOCK_LEFT_W, height - status_h - bottom_h, centre_w, bottom_h))
-		inner = Rect2(DOCK_LEFT_W, ribbon_h, centre_w, middle_h - bottom_h)
+			_set_rect(_issues_panel, Rect2(width - right_w, ribbon_h + middle_h - issues_h, right_w, issues_h))
+		_set_rect(_bottom_slot, Rect2(left_w, height - status_h - bottom_h, centre_w, bottom_h))
+		inner = Rect2(left_w, ribbon_h, centre_w, middle_h - bottom_h)
+		_side_cards.place_docked(SideCards.Column.LEFT, _left_slot, _panels[PANEL_LAYERS], _opacity, _preset.corner_radius_px)
+		_side_cards.place_docked(SideCards.Column.RIGHT, _right_slot, _panels[PANEL_INSPECTOR], _opacity, _preset.corner_radius_px)
 		ribbon_bottom = ribbon_h
 		legend_left = inner.position.x + FLOAT_MARGIN
 		legend_bottom = inner.end.y - FLOAT_MARGIN
@@ -1814,6 +1828,9 @@ func _relayout() -> void:
 		_set_rect(_panels[PANEL_TIMELINE], Rect2(pill_x, bottom - pill_h, width - 2.0 * pill_x, pill_h))
 		if _issues_panel.visible:
 			_set_rect(_issues_panel, Rect2(width - FLOAT_MARGIN - card_w, bottom - issues_card_h, card_w, issues_card_h))
+		# The side cards: one column right of the Layers card and one left of the Inspector card, above the pill (T-214 B, contract 10).
+		_side_cards.place_floating(_floating_layer, FLOAT_MARGIN + card_w + SideCards.GAP_PX, width - FLOAT_MARGIN - card_w - SideCards.GAP_PX,
+			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px)
 		inner = Rect2(0.0, ribbon_bottom, width, height - ribbon_bottom - status_h)
 		# The floating Layers card fills the left column down to the timeline pill, so the legend sits right of it, above the pill.
 		legend_left = FLOAT_MARGIN + card_w + FLOAT_MARGIN

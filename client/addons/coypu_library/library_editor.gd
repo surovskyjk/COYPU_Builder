@@ -4,7 +4,7 @@ extends Node
 ## objects, their gizmo and their Inspector section. `main.gd` adds it beside the alignment editor and connects the ribbon to
 ## [method on_command].
 ##
-## The library panel docks below the Layers panel in the Engineering preset, and opens as a pop-over under the ribbon in the Sandbox
+## The library panel docks below the Layers panel in the Engineering preset, and is a card right of the Layers card in the Sandbox
 ## one. The tools read the pointer in the 3D view: its hit is the nearest placed object under it, else the horizontal plane at the
 ## height of the camera's focus when the tool starts (the client has no terrain ray cast); the backend snaps it to a track, a height
 ## reference and an attach point,
@@ -21,7 +21,6 @@ const LAYER_ID := "objects"
 ## The share of the left dock the Layers panel keeps while the library is open below it.
 const DOCK_SPLIT := 0.45
 const POPOVER_SIZE := Vector2(320.0, 460.0)
-const POPOVER_MARGIN := 12.0
 const PLACE := &"place"
 const ARRAY := &"array"
 const SCATTER := &"scatter"
@@ -149,7 +148,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.bind(_catalogue, _thumbnails)
 	if _shell != null:
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
-		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+		_shell.side_cards().add(PANEL_ID, _dock, SideCards.Column.LEFT, {"order": 0, "keep": DOCK_SPLIT, "size": POPOVER_SIZE})
 	Backend.document_changed.connect(_on_document_changed)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.selection_changed.connect(_on_selection_changed)
@@ -797,46 +796,12 @@ func _show_section() -> void:
 	_section.show_object(object, _catalogue.entry(String(object.get("ref", ""))), generator)
 
 
-## Puts the panel where the preset wants it: docked below the Layers panel, or as a pop-over under the Library button.
+## The shell's placer puts the panel beside the Layers panel (T-214 B, contract 10): docked below it, or in the floating column of cards
+## right of the Layers card.
 func _place_panel() -> void:
 	if _shell == null:
 		return
-	var layers := _shell.panel(UiShell.PANEL_LAYERS)
-	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
-	var target := layers.get_parent() as Control
-	if _dock.get_parent() != target:
-		if _dock.get_parent() != null:
-			_dock.reparent(target, false)
-		else:
-			target.add_child(_dock)
-	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
-	_dock.visible = _panel_shown
-	if floating:
-		layers.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_KEEP_SIZE)
-		var button := _shell.ribbon().button(Ribbon.CMD_LIBRARY)
-		var at := Vector2(POPOVER_MARGIN, POPOVER_MARGIN)
-		if button != null:
-			at = button.get_global_rect().position + Vector2(0.0, button.size.y + POPOVER_MARGIN) - target.get_global_rect().position
-		var limit := target.size - POPOVER_SIZE - Vector2(POPOVER_MARGIN, POPOVER_MARGIN)
-		_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		_dock.position = Vector2(clampf(at.x, POPOVER_MARGIN, maxf(limit.x, POPOVER_MARGIN)), maxf(at.y, POPOVER_MARGIN))
-		_dock.size = POPOVER_SIZE
-		return
-	if _panel_shown:
-		layers.anchor_top = 0.0
-		layers.anchor_bottom = DOCK_SPLIT
-		layers.offset_top = 0.0
-		layers.offset_bottom = 0.0
-		_dock.anchor_left = 0.0
-		_dock.anchor_right = 1.0
-		_dock.anchor_top = DOCK_SPLIT
-		_dock.anchor_bottom = 1.0
-		_dock.offset_left = 0.0
-		_dock.offset_right = 0.0
-		_dock.offset_top = 0.0
-		_dock.offset_bottom = 0.0
-	else:
-		layers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shell.side_cards().set_shown(PANEL_ID, _panel_shown)
 
 
 func _refresh_ribbon() -> void:

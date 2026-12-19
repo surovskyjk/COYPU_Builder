@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
-## Quantities against the real backend (T-214 A, acceptance criteria 1 to 4). The Kralupy LandXML is imported into a new project, its
-## longest alignment is derived into a design, 50 catenary masts are placed on it as one array, the example WBS template is applied and the
-## example price list is active. A [QuantitiesEditor] without the shell computes and shows them; the backend and its answers are real.
-## `after()` shuts the backend down and drops the Session's caches (F189).
+## Quantities against the real backend (T-214 A, acceptance criteria 1 to 4; T-214 B, criteria 5 to 7). The Kralupy LandXML is imported
+## into a new project, its longest alignment is derived into a design, 50 catenary masts are placed on it as one array, the example WBS
+## template is applied and the example price list is active. A [QuantitiesEditor] without the shell computes and shows them; the backend
+## and its answers are real. Part B's tests run last, in order: the WBS, the station ranges, the export, and the comparison with a new
+## variant that holds a turnout. `after()` shuts the backend down and drops the Session's caches (F189).
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
@@ -15,11 +16,14 @@ const _SPACING_M := 20.0
 const _WAIT_SEC := 60.0
 const _STALE_BUDGET_MS := 200.0
 const _KEYS: Array[String] = ["wbs:1", "track"]
+const _TURNOUT := "heavy_rail_turnout_r300_1in9"
+const _TURNOUT_STATION := 5000.0
 
 var _design_id := ""
 var _masts: Array[String] = []
 var _list := ""
 var _editor: QuantitiesEditor
+var _station_range := Vector2.ZERO
 
 
 func before() -> void:
@@ -50,6 +54,7 @@ func before() -> void:
 	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
 	if stations.size() < 4:
 		return
+	_station_range = Vector2(float(stations[0]), float(stations[stations.size() - 1]))
 	var s_from := ceilf(float(stations[0]) / 10.0) * 10.0 + 500.0
 	var spec := {"kind": "array", "alignment": design, "s_from": s_from, "s_to": s_from + _SPACING_M * float(_MASTS - 1), "spacing": _SPACING_M,
 		"offset_y": 3.5}
@@ -261,3 +266,189 @@ func test_the_masts_row_selects_all_50_masts_and_one_mast_highlights_the_row() -
 	assert_object(panel.find_row(labels, _MAST_CODE).get_custom_bg_color(QuantitiesPanel.COL_CODE)).is_equal(QuantitiesPanel.HIGHLIGHT_COLOUR)
 	assert_array(Array(_editor.session().group_by())).is_equal(_KEYS)
 	assert_int(_editor.session().record_reads()).is_equal(reads + 1)
+
+
+# --- Part B ---------------------------------------------------------------------------------------------------------
+
+## Acceptance criterion 5: a node created in the WBS editor and the first mast assigned to it, then both undone, restore `wbs.list` and
+## the mast's effective code; the Inspector's row shows the backend's reason, `rule <n>` before and `explicit` while assigned.
+func test_b_a_new_node_assigned_and_undone_restores_the_list_and_the_reason() -> void:
+	if not _ready_or_skip():
+		return
+	var mast := _masts[0]
+	var listed := await Backend.request("wbs.list", {})
+	var effective := await Backend.request("wbs.effective", {"ids": [mast]})
+	assert_str(effective.type).append_failure_message(str(effective.error)).is_equal("res")
+	var before: Dictionary = (effective.result["items"] as Array)[0]
+	assert_str(String(before["why"])).starts_with("rule ")
+	var row := WbsInspectorSection.new()
+	add_child(row)
+	auto_free(row)
+	_editor.set("_wbs_section", row)
+	await _editor.read_wbs_row(mast)
+	assert_str(row.why()).is_equal(String(before["why"]))
+	assert_str(row.code_label().text).is_equal(String(before["code"]))
+	var dialog := _editor.wbs_editor()
+	await dialog.open()
+	assert_int(dialog.codes().size()).is_equal((listed.result["nodes"] as Array).size())
+	dialog.begin(WbsEditor.MODE_ADD)
+	var code := dialog.code_field().text
+	dialog.name_field().text = "Live test node"
+	var made := await dialog.apply_form()
+	assert_str(made.type).append_failure_message(str(made.error)).is_equal("res")
+	_editor.set("_entities", PackedStringArray([mast]))
+	var assigned := await dialog.assign_selection()
+	assert_str(assigned.type).append_failure_message(str(assigned.error)).is_equal("res")
+	assert_int(int(assigned.result["changed"])).is_equal(1)
+	await _editor.read_wbs_row(mast)
+	assert_str(row.why()).is_equal("explicit")
+	assert_str(row.code_label().text).is_equal(code)
+	print("T-214 B live WBS: the mast went from %s (%s) to %s (explicit)" % [before["code"], before["why"], code])
+	assert_str((await dialog.undo()).type).is_equal("res")
+	assert_str((await dialog.undo()).type).is_equal("res")
+	var after_list := await Backend.request("wbs.list", {})
+	assert_array(after_list.result["nodes"]).is_equal(listed.result["nodes"])
+	var after_effective := await Backend.request("wbs.effective", {"ids": [mast]})
+	assert_dict((after_effective.result["items"] as Array)[0]).is_equal(before)
+	await _editor.read_wbs_row(mast)
+	assert_str(row.why()).is_equal(String(before["why"]))
+	dialog.hide()
+	_editor.set("_wbs_section", null)
+
+
+## Acceptance criterion 6, the ranges: two breakpoints split the design's track length into three rows, whose backend sums equal the
+## unsplit total; the panel shows the three under the code.
+func test_b_two_breakpoints_split_the_track_into_three_rows_that_sum_to_the_total() -> void:
+	if not _ready_or_skip():
+		return
+	await _compute()
+	await _editor.session().set_grouping(PackedStringArray(["code", "range"]))
+	var unsplit := 0.0
+	for item: Dictionary in _editor.session().result()["total"]:
+		if String(item["code"]) == "track.length":
+			unsplit = float(item["value"])
+	assert_float(unsplit).is_greater(0.0)
+	var span := _station_range.y - _station_range.x
+	var stations := PackedFloat64Array([roundf(_station_range.x + span / 3.0), roundf(_station_range.x + 2.0 * span / 3.0)])
+	await _editor.set_breakpoints(_design_id, stations)
+	var answer := _editor.session().result()
+	var parts: Array[float] = []
+	for group: Dictionary in answer["groups"]:
+		if String((group["labels"] as Array)[0]) != "track.length":
+			continue
+		for item: Dictionary in group["sums"]:
+			parts.append(float(item["value"]))
+	print("T-214 B live ranges at %s: %s, unsplit %.6f" % [str(stations), str(parts), unsplit])
+	assert_int(parts.size()).is_equal(3)
+	var summed := 0.0
+	for part: float in parts:
+		summed = summed + part
+	assert_float(summed).is_equal_approx(unsplit, 1e-9 * unsplit)
+	var level := _editor.panel().find_row(PackedStringArray(["track.length"]), "")
+	assert_object(level).is_not_null()
+	if level != null:
+		assert_int(level.get_child_count()).is_equal(3)
+	await _editor.set_breakpoints(_design_id, PackedFloat64Array())
+	assert_object(_editor.session().breakpoint_params()).is_null()
+
+
+## Acceptance criterion 7: the dialog writes CSV and XLSX to a temporary folder; writing again over the CSV asks first and sends nothing,
+## the backend itself refuses without `overwrite`, and Replace writes it.
+func test_b_the_report_is_written_in_both_formats_and_never_overwritten_unasked() -> void:
+	if not _ready_or_skip():
+		return
+	await _compute()
+	await _editor.session().set_grouping(PackedStringArray(_KEYS))
+	var folder := ProjectSettings.globalize_path("user://t214b_live_report")
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	var dialog := _editor.export_dialog()
+	_editor.open_export()
+	for format: int in [0, 1]:
+		dialog.format_choice().select(format)
+		dialog.format_choice().item_selected.emit(format)
+		dialog.path_field().text = folder.path_join("quantities." + ReportExportDialog.FORMATS[format])
+		var written := await dialog.submit()
+		assert_object(written).is_not_null()
+		if written == null:
+			return
+		assert_str(written.type).append_failure_message(str(written.error)).is_equal("res")
+		var files: Array = written.result.get("files", [])
+		assert_int(files.size()).is_greater(0)
+		for file: Dictionary in files:
+			assert_bool(FileAccess.file_exists(String(file["path"]))).append_failure_message(String(file["path"])).is_true()
+			assert_int(int(file["bytes"])).is_greater(0)
+		assert_bool(dialog.open_folder_button().visible).is_true()
+		print("T-214 B live report %s: %s" % [ReportExportDialog.FORMATS[format], str(files)])
+	var csv := folder.path_join("quantities.csv")
+	var sent := dialog.requests()
+	dialog.format_choice().select(0)
+	dialog.format_choice().item_selected.emit(0)
+	dialog.path_field().text = csv
+	dialog.path_field().text_changed.emit(csv)
+	assert_object(await dialog.submit()).is_null()
+	assert_int(dialog.requests()).is_equal(sent)
+	assert_bool(dialog.overwrite_dialog().visible).is_true()
+	var refused := await Backend.request("report.export", dialog.params(csv, false))
+	assert_str(refused.type).is_equal("err")
+	assert_str(String(refused.error.get("key", ""))).is_equal(ReportExportDialog.OVERWRITE_REFUSED)
+	var replaced := await dialog.confirm_overwrite()
+	assert_str(replaced.type).append_failure_message(str(replaced.error)).is_equal("res")
+	dialog.hide()
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+
+
+## Acceptance criterion 6, the comparison: a new variant with a turnout placed in it, compared from the first, marks the turnout's count
+## as in B only. Runs last: it leaves the second variant in the project.
+func test_b_a_turnout_added_in_a_new_variant_is_marked_only_in_b() -> void:
+	if not _ready_or_skip():
+		return
+	var base := await Backend.request("variant.list", {})
+	var variant_a := String(base.result.get("active", ""))
+	var created := await Backend.request("variant.create", {"name": "With a turnout"})
+	assert_str(created.type).append_failure_message(str(created.error)).is_equal("res")
+	var variant_b := String(created.result.get("id", ""))
+	assert_str((await Backend.request("variant.activate", {"id": variant_b})).type).is_equal("res")
+	await Session.fetch_variants()
+	var info := await Backend.request("project.get", {})
+	var main := ""
+	for entry: Dictionary in info.result.get("alignments", []):
+		if bool(entry.get("design", false)):
+			main = String(entry["alignment_id"])
+	assert_str(main).is_not_empty()
+	var station := _TURNOUT_STATION if _station_range.x < _TURNOUT_STATION and _TURNOUT_STATION < _station_range.y \
+		else (_station_range.x + _station_range.y) / 2.0
+	var placed := await Backend.request("junction.place", {"family": _TURNOUT,
+		"placement": {"main": main, "station": station, "hand": "left", "direction": 1}})
+	assert_str(placed.type).append_failure_message(str(placed.error)).is_equal("res")
+	await _compute()
+	assert_str((await Backend.request("variant.activate", {"id": variant_a})).type).is_equal("res")
+	await Session.fetch_variants()
+	assert_str(Session.active_variant_id()).is_equal(variant_a)
+	await _compute()
+	await _editor.session().set_grouping(PackedStringArray())
+	assert_str(_editor.session().variant_id()).is_equal(variant_a)
+	await _editor.panel().choose_compare(variant_b)
+	assert_bool(await _until(func() -> bool: return not _editor.session().comparison().is_empty() \
+		or not _editor.session().compare_error().is_empty())).is_true()
+	assert_dict(_editor.session().compare_error()).is_empty()
+	var found := _editor.session().comparison()
+	assert_str(String(found["variant_a"])).is_equal(variant_a)
+	assert_str(String(found["variant_b"])).is_equal(variant_b)
+	var turnout := {}
+	for item: Dictionary in found["total"]:
+		if String(item["code"]) == "junction.count":
+			turnout = item
+	print("T-214 B live comparison: junction.count %s" % str(turnout))
+	assert_float(float(turnout.get("a", -1.0))).is_equal(0.0)
+	assert_float(float(turnout.get("b", 0.0))).is_equal(1.0)
+	var view := _editor.panel().compare_view()
+	var row := view.find_row("code", PackedStringArray(), "junction.count")
+	assert_object(row).is_not_null()
+	if row != null:
+		assert_str(String(row.get_metadata(QuantitiesCompareView.COL_CHANGE))).is_equal(CompareDialog.STATE_ADDED)
+		assert_str(row.get_text(QuantitiesCompareView.COL_CHANGE)).is_equal(CompareDialog.filter_text(CompareDialog.STATE_ADDED))
+	await _editor.panel().choose_compare("")

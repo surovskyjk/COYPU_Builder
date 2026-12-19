@@ -267,7 +267,8 @@ func test_the_addon_adds_no_quantity_or_amount() -> void:
 				continue
 			if (accumulates.search(line) != null and money_words.search(line) != null) or parses.search(line) != null:
 				hits.append("%s:%d: %s" % [file, number + 1, line.strip_edges()])
-	assert_int(scripts).append_failure_message("the addon's scripts were not found").is_equal(4)
+	# Part A's four and Part B's five: the WBS editor, the breakpoints bar, the comparison, the export dialog and the Inspector row.
+	assert_int(scripts).append_failure_message("the addon's scripts were not found").is_equal(9)
 	assert_array(Array(hits)).append_failure_message("arithmetic on a quantity or an amount: %s" % ", ".join(hits)).is_empty()
 
 
@@ -526,20 +527,17 @@ func test_the_panel_docks_under_the_layers_and_is_a_focus_region() -> void:
 	assert_float(dock.get_global_rect().position.x).is_greater_equal(layers.get_global_rect().end.x)
 	assert_bool(dock.get_global_rect().intersects(layers.get_global_rect())).is_false()
 	assert_bool(Rect2(Vector2.ZERO, host.size).encloses(dock.get_global_rect())).is_true()
-	# The card leaves the room left of the Inspector's card free, where the review panel's card floats.
+	# The card stays left of the Inspector's card.
 	var inspector := shell.panel(UiShell.PANEL_INSPECTOR)
-	assert_float(dock.get_global_rect().end.x).is_less_equal(
-		inspector.get_global_rect().position.x - QuantitiesEditor.FLOATING_INSPECTOR_SIDE_PX + 0.5)
-	# Another card shown right of it, as the review panel's is: the card narrows to stay clear of it.
+	assert_float(dock.get_global_rect().end.x).is_less_equal(inspector.get_global_rect().position.x - SideCards.GAP_PX + 0.5)
+	# Another card shown beside the Inspector, as the review panel's is: the placer narrows both columns, so they stay clear.
 	var other := DockPanel.create(&"other_card", "Other", "")
-	layers.get_parent().add_child(other)
-	other.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	other.position = Vector2(layers.get_rect().end.x + 8.0 + 360.0, layers.position.y)
-	other.size = Vector2(380.0, 400.0)
-	editor.show_panel(true)
+	shell.side_cards().add(&"other_card", other, SideCards.Column.RIGHT, {"size": Vector2(600.0, 400.0), "min_size": Vector2(300.0, 160.0)})
+	shell.side_cards().set_shown(&"other_card", true)
 	await get_tree().process_frame
 	assert_bool(dock.get_global_rect().intersects(other.get_global_rect())).is_false()
 	assert_float(dock.size.x).is_greater_equal(QuantitiesEditor.FLOATING_MIN_WIDTH_PX)
+	shell.side_cards().remove(&"other_card")
 	other.queue_free()
 	editor.show_panel(false)
 	await get_tree().process_frame

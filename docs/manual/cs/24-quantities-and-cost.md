@@ -17,19 +17,24 @@ Karta **Review** má za skupinou **Topics** (připomínky) skupinu **Quantities*
 | **Compute quantities** (spočítat výměry) | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Cancel** (zrušit) s postupem a stisk výpočet zruší; předchozí výměry zůstanou. |
 | Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její popisek říká „Quantities are out of date: compute again“ (výměry jsou zastaralé: spočítejte je znovu). |
 | **Table** (tabulka) | Otevře nebo zavře panel výměr. |
+| **▾** | Nabídka s položkami **Work breakdown…** (editor WBS) a **Export report…** (export sestavy). |
 
 Ve stylu Sandbox je tlačítko kratší a zní **Compute**. Výběr ceníku je jeden krok historie, takže výměry také
 zastará, a jedno Ctrl+Z vrátí předchozí ceník.
 
 ## Panel výměr
 
-**Table** nebo **Compute quantities** otevře panel pod panelem **Layers** (vrstvy); ve stylu Sandbox plave vpravo
-od karty Layers. Horní část má lišty, dolní dvě karty.
+**Table** nebo **Compute quantities** otevře panel pod panelem **Layers** (vrstvy) a levý sloupec se po dobu, kdy
+je panel otevřený, rozšíří; ve stylu Sandbox plave vpravo od karty Layers. Panely, které se otevírají vedle
+panelů Layers a Inspector (knihovna, výměry, připomínky k revizi a příčný řez), sdílejí svůj sloupec: žádný
+nezakrývá jiný. Horní část panelu má lišty, dolní tři karty.
 
 - **Group by** (seskupit podle). Až tři klíče, každý v rozbalovacím seznamu: WBS (všechny úrovně, nebo úroveň 1,
   2 či 3), kolej, úsek staničení, stav, etapa, druh dopravy a kód. **None** (žádný) seskupování ukončí.
 - **Filtry.** Štítky stavů, etap a druhů dopravy ponechají jen výměry, které jmenují; štítky jednoho druhu se
   sčítají, štítky různých druhů se navzájem zužují. Seznam kolejí ponechá výměry jedné koleje.
+- **Úseky staničení.** Je-li **Station range** (úsek staničení) mezi klíči, ukáže se nad kartami lišta
+  zlomových bodů (viz níže).
 - **Zastaralé.** Řádek pod lištami opakuje tečku skupiny.
 
 ### Karta Quantities
@@ -48,6 +53,30 @@ terén.
 Rozpočet podle seskupení: mezisoučet každé skupiny s řádky ceníku pod ním, **Priced total** (oceněno celkem),
 přirážky ceníku (například rezerva v procentech) a **Total** (celkem). Oddíl **Unpriced** (neoceněno) vypisuje
 kódy, které ceník neoceňuje; jejich počet je v názvu karty, například **Estimate · 2 unpriced**.
+
+### Karta Compare
+
+**Compare with** (porovnat s) nahoře na kartě vybere jinou variantu projektu; **None** porovnání ukončí. Tabulka
+má výměry zobrazené varianty (**A**) a vybrané varianty (**B**), seskupené jako v panelu. Sloupce
+jsou **Code** (kód), **A**, **B**, **Difference** (rozdíl B − A, jak jej spočítal backend) a **Change** (změna), a
+je-li aktivní ceník, také **ΔAmount**, částka B bez částky A. Pod každým kódem jsou jeho dvojice: objekt a jeho
+kopie v druhé variantě. **Change** označí řádek tak, jak dialog porovnání označí objekt: **Added** (přidáno), je-li
+jen v B, **Removed** (odebráno), je-li jen v A, **Changed** (změněno), nebo **The same** (beze změny). Je-li
+některá strana zastaralá, říká to řádek nad tabulkou; spočítejte tu variantu znovu.
+
+### Úseky staničení
+
+Je-li **Station range** mezi klíči, lze výměry rozdělit ve staničeních jedné koleje:
+
+- **Ranges on** (úseky na) vybere kolej.
+- Napište staničení v metrech a stiskněte **Add** (přidat), nebo stiskněte **At cursor** (u kurzoru) a přidá se
+  staničení, na které kurzor naposledy ukázal na té koleji v profilu nebo v pohledu.
+- Každý zlomový bod je štítek se staničením v km; jeho stisk bod odebere.
+
+Délka nebo plocha se dělí v poměru délek úseků, objem po řezech a umístěný objekt připadne úseku, ve kterém leží,
+takže součet úseků je celek. Výměry jiných kolejí padnou do **No station** (bez staničení). Zlomové body jsou
+vaše, ne projektu: Builder je drží pro každý projekt ve vašem nastavení a do souboru projektu ani do jeho
+historie se nikdy nedostanou.
 
 ### Prázdný panel
 
@@ -73,6 +102,45 @@ vrátí klávesy tam, kde byly, než je panel převzal. Ovládací prvky skupiny
 Ceník oceňuje kódy výměr v jedné měně; dodaný příklad je smyšlený a v EUR. Členění stavby (WBS), podle kterého
 seskupují klíče WBS, pochází ze šablony WBS použité na projekt; prvky, které šablona nezařadí, se ukazují jako
 **Unassigned** (nezařazeno).
+
+## Editor WBS
+
+**▾ › Work breakdown…** otevře WBS projektu jako strom s počtem objektů přiřazených ke každému uzlu.
+
+- **Add** (přidat) přidá uzel vedle vybraného (nebo nahoru), **Add under** (přidat pod) uzel pod něj. Formulář
+  pod stromem navrhne nejbližší volný kód; napište název a stiskněte **Create** (vytvořit).
+- **Rename** (přejmenovat; také F2 nebo dvojklik) změní kód nebo název vybraného uzlu; kódy pod ním se změní s
+  ním.
+- **Přesun.** Přetáhněte uzel na jiný a zařadí se pod něj, nebo mezi dva a zařadí se vedle nich. Klávesnicí:
+  **Alt+šipka nahoru** a **Alt+šipka dolů** jej přesunou na nejbližší volný kód před svým nebo za ním,
+  **Alt+šipka vpravo** jej zařadí pod uzel před ním a **Alt+šipka vlevo** vedle jeho rodiče.
+- **Delete** (smazat; také klávesa Delete) odstraní uzel a uzly pod ním. Jsou-li k nim přiřazeny objekty, Builder
+  řekne kolik a nabídne **Move its objects to** (přesunout jeho objekty do): vyberte uzel a stiskněte **Move and
+  delete** (přesunout a smazat).
+- **Apply template ▾** (použít šablonu) použije dodaný příklad (smyšlený) nebo soubor šablony WBS: uzly, které
+  projekt nemá, se přidají a pravidla šablony zařadí objekty.
+- **Assign selection** (přiřadit výběr) přiřadí vybrané objekty (objekty vybraného řádku panelu výměr, nebo
+  objekt vybraný v pohledu) vybranému uzlu. **Clear assignment** (zrušit přiřazení) je vrátí pravidlům šablony.
+
+Každá z těchto akcí je jeden krok historie: Ctrl+Z ji vrátí, i v editoru.
+
+**Inspector** umístěného objektu, odbočky nebo návrhu má řádek **WBS**: uzel, pod který objekt patří, a proč
+(*assigned here*, přiřazeno zde; *by the template's rule n*, podle pravidla šablony n; nebo *no node*, žádný
+uzel). Jeho seznam objekt přiřadí jinému uzlu, nebo **By the template's rules** (podle pravidel šablony).
+
+## Export sestavy
+
+**▾ › Export report…**, nebo **Export report…** pod tabulkou, zapíše výměry a rozpočet do souboru:
+
+- **Format**: **CSV**, jeden soubor se všemi oddíly, nebo **XLSX (Excel)**, jeden sešit s listem pro každý oddíl.
+- **Sections** (oddíly): Summary, Quantities, Estimate, Unpriced, Comparison a Records; zpočátku jsou zaškrtnuté
+  Quantities a Estimate. Comparison potřebuje variantu vybranou v **Compare with**.
+- **Group by** a **Compare with** se převezmou z panelu.
+- **File** (soubor): napište cestu nebo stiskněte **Browse…** (procházet).
+
+Existující soubor se nahradí, jen když to potvrdíte. Po zápisu dialog vypíše soubory a jejich velikosti a nabídne
+**Open folder** (otevřít složku). Popisky sestavy jsou v jazyce aplikace. XLSX potřebuje podporu tabulek v
+backendu; bez ní to dialog řekne a CSV funguje dál.
 
 ---
 

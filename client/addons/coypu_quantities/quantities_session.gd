@@ -14,6 +14,13 @@ extends Node
 ## - **Records** (`include_records`) are asked only for a selection (contract A4): once per result, variant and filters, on the first row
 ##   or view selection, and kept until one of them changes.
 ## - **Compute** is the job `quantities.compute`, with its progress; one at a time, and Cancel ends it.
+## - **Station ranges** (T-214 B, contract 7): with `range` among the keys and breakpoints set on one track, every read sends them as
+##   `breakpoints`, the records' read included. They are the user's: the editor keeps them per project in the user settings and sets
+##   them when a project opens; the document never holds them.
+## - **Comparison** (contract 8): with a variant to compare with, `quantities.compare` is read after each read, the shown variant as
+##   `a` and the other as `b`, priced with the active list when there is one.
+## - **The WBS** (contract 6): `wbs.list` is read with the names, and [method send] is the path the WBS editor, the report dialog and
+##   the Inspector's WBS row send their requests through.
 ##
 ## A test fakes the requests through [method set_request_override].
 
@@ -27,6 +34,14 @@ signal estimate_changed()
 signal pricelists_changed()
 ## A computation started, moved on or ended.
 signal compute_changed()
+## The comparison, or its refusal, changed.
+signal compare_changed()
+## The WBS tree was read again.
+signal wbs_changed()
+## The station-range breakpoints changed.
+signal breakpoints_changed()
+## The latest read has settled: its answer or its refusal is held, or a reset dropped it.
+signal read_settled()
 
 ## The grouping keys of the engine, in the order the grouping bar lists them (ADR 0027 §4). The WBS key takes a depth as `wbs:<n>`.
 const KEYS: Array[String] = ["wbs", "track", "range", "status", "stage", "mode", "code"]
@@ -45,6 +60,8 @@ const BUILTIN := "builtin"
 const NO_PROJECT_CODES: Array[String] = ["E_NO_PROJECT", "E_NO_SESSION"]
 ## The record field each key reads.
 const FIELDS := {"wbs": "wbs_code", "track": "track_id", "status": "status", "stage": "stage_id", "mode": "mode", "code": "code"}
+## The shipped example WBS template, read from the backend's package data beside the client, as the backend itself is found.
+const EXAMPLE_WBS_RELATIVE := "../backend/packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml"
 
 var _request := Callable()
 var _results := {}  # variant id -> the quantities.get answer
@@ -63,12 +80,22 @@ var _job_id := ""
 var _progress := Vector2i(0, -1)
 var _last_error := ""
 var _generation := 0
+var _settled_generation := 0
 var _refresh_queued := false
 var _lists_queued := false
 var _records := {}  # the records' key -> Array[Dictionary]
 var _reads := 0
 var _record_reads := 0
 var _estimate_reads := 0
+var _breakpoint_track := ""
+var _breakpoint_stations := PackedFloat64Array()
+var _compare_with := ""
+var _compare := {}
+var _compare_error := {}
+var _compare_reads := 0
+var _compare_generation := 0
+var _wbs_nodes: Array[Dictionary] = []
+var _wbs_template := ""
 
 
 func _init() -> void:
@@ -216,11 +243,22 @@ func set_filters(chosen: Array[Dictionary]) -> void:
 # --- reads ----------------------------------------------------------------------------------------------------------
 
 ## Coroutine. `quantities.get` of the active variant with the grouping and the filters, then the estimates when a list is active.
+## A read that a newer one supersedes (an event's read starting while a grouping's is out) returns when the newest has settled, so
+## the answer held then is the one asked for.
 func refresh() -> void:
 	_generation += 1
 	var generation := _generation
+	await _read(generation)
+	if generation == _generation:
+		_settled_generation = generation
+		read_settled.emit()
+	while _settled_generation < _generation:
+		await read_settled
+
+
+func _read(generation: int) -> void:
 	_reads += 1
-	var envelope := await _call("quantities.get", {"group_by": Array(_group_by), "filters": _filters.duplicate(true)})
+	var envelope := await _call("quantities.get", _get_params({"group_by": Array(_group_by), "filters": _filters.duplicate(true)}))
 	if generation != _generation or envelope == null:
 		return
 	if envelope.type != "res":
@@ -246,6 +284,8 @@ func refresh() -> void:
 	if was == null or bool(was) != stale:
 		stale_changed.emit(variant, stale)
 	await _read_estimates(generation)
+	if generation == _generation:
+		await _read_compare()
 
 
 func _read_estimates(generation: int) -> void:
@@ -304,8 +344,12 @@ func refresh_names() -> void:
 	var wbs_reply := await _call("wbs.list", {})
 	if wbs_reply != null and wbs_reply.type == "res":
 		_wbs_names.clear()
-		for node: Dictionary in _dictionaries(wbs_reply.result.get("nodes", [])):
+		_wbs_nodes = _dictionaries(wbs_reply.result.get("nodes", []))
+		for node: Dictionary in _wbs_nodes:
 			_wbs_names[String(node.get("code", ""))] = String(node.get("name", ""))
+		var template: Variant = wbs_reply.result.get("template_name")
+		_wbs_template = String(template) if template != null else ""
+		wbs_changed.emit()
 	result_changed.emit(variant_id())
 
 
@@ -314,6 +358,135 @@ func refresh_all() -> void:
 	await refresh_pricelists()
 	await refresh_names()
 	await refresh()
+
+
+# --- station ranges (T-214 B, contract 7) --------------------------------------------------------------------------
+
+## Sets the breakpoints: `stations` on the design `track`, kept in order, each once. Read again when `range` is among the keys.
+func set_breakpoints(track: String, stations: PackedFloat64Array) -> void:
+	var kept := PackedFloat64Array()
+	for station: float in stations:
+		if is_finite(station) and not kept.has(station):
+			kept.append(station)
+	kept.sort()
+	if track == _breakpoint_track and kept == _breakpoint_stations:
+		return
+	_breakpoint_track = track
+	_breakpoint_stations = kept
+	breakpoints_changed.emit()
+	if uses_ranges():
+		await refresh()
+
+
+func breakpoint_track() -> String:
+	return _breakpoint_track
+
+
+func breakpoint_stations() -> PackedFloat64Array:
+	return _breakpoint_stations
+
+
+## Whether `range` is among the grouping keys: the breakpoints bar is shown and the breakpoints are sent.
+func uses_ranges() -> bool:
+	return _group_by.has("range")
+
+
+## The `breakpoints` a read sends (`QuantityBreakpointsDTO`), or null: none while `range` is not a key, no track is chosen or no station
+## is set.
+func breakpoint_params() -> Variant:
+	if not uses_ranges() or _breakpoint_track.is_empty() or _breakpoint_stations.is_empty():
+		return null
+	return {"track": _breakpoint_track, "stations": Array(_breakpoint_stations)}
+
+
+func _get_params(params: Dictionary) -> Dictionary:
+	var split: Variant = breakpoint_params()
+	if split != null:
+		params["breakpoints"] = split
+	return params
+
+
+# --- the comparison (T-214 B, contract 8) ---------------------------------------------------------------------------
+
+## Compares the shown variant with `variant` ("" for no comparison), and reads the comparison.
+func set_compare_with(variant: String) -> void:
+	if variant == _compare_with:
+		return
+	_compare_with = variant
+	_compare = {}
+	_compare_error = {}
+	compare_changed.emit()
+	await _read_compare()
+
+
+## The variant the shown one is compared with, or "".
+func compare_with() -> String:
+	return _compare_with
+
+
+## The `quantities.compare` answer, or an empty dictionary.
+func comparison() -> Dictionary:
+	return _compare
+
+
+## The refusal of the last `quantities.compare` (`quantities.compare_missing` when a side holds no result), or an empty dictionary.
+func compare_error() -> Dictionary:
+	return _compare_error
+
+
+func compare_reads() -> int:
+	return _compare_reads
+
+
+func _read_compare() -> void:
+	_compare_generation += 1
+	var generation := _compare_generation
+	if _compare_with.is_empty() or not has_result():
+		var had := not _compare.is_empty() or not _compare_error.is_empty()
+		_compare = {}
+		_compare_error = {}
+		if had:
+			compare_changed.emit()
+		return
+	_compare_reads += 1
+	var envelope := await _call("quantities.compare", {"variant_a": variant_id(), "variant_b": _compare_with, "group_by": Array(_group_by),
+		"filters": _filters.duplicate(true), "with_amounts": not active_pricelist().is_empty()})
+	if generation != _compare_generation or envelope == null:
+		return
+	_compare = envelope.result if envelope.type == "res" else {}
+	_compare_error = {} if envelope.type == "res" else envelope.error
+	compare_changed.emit()
+
+
+# --- the WBS (T-214 B, contract 6) ----------------------------------------------------------------------------------
+
+## The nodes of `wbs.list`, in its order: `{id, parent_id, code, name, explicit}`.
+func wbs_nodes() -> Array[Dictionary]:
+	return _wbs_nodes
+
+
+## The name of the active WBS template, or "".
+func wbs_template_name() -> String:
+	return _wbs_template
+
+
+## The node with `id`, or an empty dictionary.
+func wbs_node(id: String) -> Dictionary:
+	for node: Dictionary in _wbs_nodes:
+		if String(node.get("id", "")) == id:
+			return node
+	return {}
+
+
+## The absolute path of the shipped example WBS template, beside the client as the backend is.
+static func example_wbs_path() -> String:
+	return ProjectSettings.globalize_path("res://").path_join(EXAMPLE_WBS_RELATIVE).simplify_path()
+
+
+## Coroutine. Sends `method` with `params` through the session's path (the test seam included), for the WBS editor, the report dialog
+## and the Inspector's WBS row.
+func send(method: String, params: Dictionary, timeout_sec: float = Backend.REQUEST_TIMEOUT_SEC) -> IpcEnvelope:
+	return await _call(method, params, timeout_sec)
 
 
 # --- records and the selection --------------------------------------------------------------------------------------
@@ -326,7 +499,7 @@ func records() -> Array[Dictionary]:
 	if _records.has(key):
 		return _records[key]
 	_record_reads += 1
-	var envelope := await _call("quantities.get", {"group_by": [], "filters": _filters.duplicate(true), "include_records": true})
+	var envelope := await _call("quantities.get", _get_params({"group_by": [], "filters": _filters.duplicate(true), "include_records": true}))
 	if envelope == null or envelope.type != "res":
 		return []
 	var kept: Array[Dictionary] = []
@@ -340,7 +513,7 @@ func records() -> Array[Dictionary]:
 
 func _records_key() -> String:
 	var shown := result()
-	return "%s|%s|%s" % [variant_id(), str(shown.get("history_position")), JSON.stringify(_filters)]
+	return "%s|%s|%s|%s" % [variant_id(), str(shown.get("history_position")), JSON.stringify(_filters), JSON.stringify(breakpoint_params())]
 
 
 ## Coroutine. The entities of the row `labels` (one per grouping key) and `code` ("" for a group row: every code of it), each once,
@@ -786,6 +959,7 @@ func import_pricelist(path: String) -> IpcEnvelope:
 ## Forgets the project's answers (a project switch).
 func reset() -> void:
 	_generation += 1
+	_settled_generation = _generation
 	_results.clear()
 	_stale.clear()
 	_variant = ""
@@ -795,11 +969,20 @@ func reset() -> void:
 	_pricelists = {}
 	_stages.clear()
 	_wbs_names.clear()
+	_wbs_nodes.clear()
+	_wbs_template = ""
+	_compare_with = ""
+	_compare_generation += 1
+	_compare = {}
+	_compare_error = {}
 	_read_error = {}
 	_project_known = false
 	result_changed.emit("")
 	estimate_changed.emit()
 	pricelists_changed.emit()
+	compare_changed.emit()
+	wbs_changed.emit()
+	read_settled.emit()
 
 
 func _call(method: String, params: Dictionary, timeout_sec: float = Backend.REQUEST_TIMEOUT_SEC) -> IpcEnvelope:

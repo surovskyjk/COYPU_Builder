@@ -2,8 +2,8 @@ class_name QuantitiesGroup
 extends BoxContainer
 ## The Quantities group of the ribbon's Review tab (T-214 A, contract 2), added through [method Ribbon.add_group] after the Topics group:
 ## the **Price list** dropdown (the project's lists, the examples, "Import price list…" and "None"), **Compute quantities** (Cancel with
-## the run's progress while it goes), the stale marker (a dot, shown while the held result is out of date) and **Table**, which shows
-## the panel. In the docked ribbon the dropdown sits above the buttons; in the compact one all sit in one row. None of its controls takes
+## the run's progress while it goes), the stale marker (a dot, shown while the held result is out of date), **Table**, which shows
+## the panel, and the menu **▾** with **Work breakdown…** and **Export report…** (T-214 B). In the docked ribbon the dropdown sits above the buttons; in the compact one all sit in one row. None of its controls takes
 ## the keyboard focus, as the ribbon's do not (T-162). The group owns no behaviour: each control emits its signal, and the editor acts.
 
 signal compute_requested()
@@ -11,6 +11,10 @@ signal panel_requested()
 ## A list was chosen: its hash, or "" for None.
 signal pricelist_chosen(digest: String)
 signal import_requested()
+## The menu's **Work breakdown…** (T-214 B).
+signal wbs_requested()
+## The menu's **Export report…** (T-214 B).
+signal export_requested()
 
 const LIST_W := 150.0
 const DOT_PX := 9.0
@@ -18,11 +22,14 @@ const DOT_COLOUR := Color(0.95, 0.62, 0.1)
 const NONE_ID := 0
 const IMPORT_ID := 1
 const FIRST_LIST_ID := 10
+const MENU_WBS := 0
+const MENU_EXPORT := 1
 
 var _session: QuantitiesSession
 var _list := OptionButton.new()
 var _compute := Button.new()
 var _table := Button.new()
+var _menu := MenuButton.new()
 var _dot := _Dot.new()
 var _buttons := HBoxContainer.new()
 var _list_ids := {}
@@ -74,9 +81,14 @@ func stale_marker() -> Control:
 	return _dot
 
 
+## The menu **▾**: Work breakdown… and Export report….
+func menu_button() -> MenuButton:
+	return _menu
+
+
 ## The windows the group opens: the shell counts them as open dialogs.
 func windows() -> Array[Window]:
-	return [_list.get_popup()]
+	return [_list.get_popup(), _menu.get_popup()]
 
 
 ## Whether the panel is shown: Table is pressed while it is.
@@ -168,6 +180,20 @@ func _build() -> void:
 	_dot.visible = false
 	_buttons.add_child(_dot)
 	_buttons.move_child(_dot, 1)
+	_menu.name = "Menu"
+	_menu.text = "▾"
+	_menu.flat = false
+	_menu.theme_type_variation = &"RibbonButton"
+	_menu.focus_mode = Control.FOCUS_NONE
+	_menu.tooltip_text = tr("More\nThe work breakdown structure and the report export.")
+	_menu.get_popup().add_item(tr("Work breakdown…"), MENU_WBS)
+	_menu.get_popup().add_item(tr("Export report…"), MENU_EXPORT)
+	_menu.get_popup().id_pressed.connect(func(id: int) -> void:
+		if id == MENU_WBS:
+			wbs_requested.emit()
+		elif id == MENU_EXPORT:
+			export_requested.emit())
+	_buttons.add_child(_menu)
 	_refresh_compute()
 
 

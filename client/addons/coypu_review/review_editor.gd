@@ -21,7 +21,7 @@ const REGION_ORDER := 5
 ## The share of the right column the Inspector keeps above the docked panel.
 const DOCK_SPLIT := 0.38
 const FLOATING_SIZE := Vector2(380.0, 600.0)
-const FLOATING_GAP_PX := 8.0
+const FLOATING_MIN_WIDTH_PX := 300.0
 const FLOATING_MIN_HEIGHT_PX := 240.0
 const COMPARE_SHARE := 0.3
 const COMPARE_MIN_W := 200.0
@@ -107,7 +107,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	if _main != null and _main.has_method(&"camera_manager"):
 		_camera_manager = _main.call(&"camera_manager")
 	if _shell != null:
-		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+		_shell.side_cards().add(PANEL_ID, _dock, SideCards.Column.RIGHT, {"order": 0, "keep": DOCK_SPLIT, "size": FLOATING_SIZE,
+			"min_size": Vector2(FLOATING_MIN_WIDTH_PX, FLOATING_MIN_HEIGHT_PX)})
 		_shell.focus_regions().register(REGION, _dock, REGION_ORDER)
 		if _shell.settings() != null:
 			_session.set_author(_shell.settings().review_author())
@@ -224,60 +225,12 @@ func _restore_focus() -> bool:
 	return false
 
 
+## The shell's placer puts the card beside the Inspector (T-214 B, contract 10): docked under it, floating in the column of cards left of it.
 func _place_panel() -> void:
 	if _shell == null:
 		_dock.visible = _panel_shown
 		return
-	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR)
-	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
-	var target := inspector.get_parent() as Control
-	if _dock.get_parent() != target:
-		if _dock.get_parent() != null:
-			_dock.reparent(target, false)
-		else:
-			target.add_child(_dock)
-	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
-	_dock.visible = _panel_shown
-	if not inspector.item_rect_changed.is_connected(_on_inspector_moved):
-		inspector.item_rect_changed.connect(_on_inspector_moved)
-	if floating:
-		_place_card(inspector, target)
-		return
-	if not _panel_shown:
-		if is_equal_approx(inspector.anchor_bottom, DOCK_SPLIT):
-			inspector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		return
-	inspector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inspector.anchor_bottom = DOCK_SPLIT
-	inspector.offset_bottom = 0.0
-	_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_dock.anchor_top = DOCK_SPLIT
-	_dock.offset_top = 0.0
-
-
-## The floating card: left of the Inspector's card, left of any other card already there, and clear of the bottom panel.
-func _place_card(inspector: Control, target: Control) -> void:
-	var card := Vector2(FLOATING_SIZE.x, minf(FLOATING_SIZE.y, inspector.size.y))
-	var left := inspector.position.x
-	var bottom := _shell.panel(UiShell.PANEL_TIMELINE)
-	for child: Node in target.get_children():
-		var other := child as DockPanel
-		if other == null or other == _dock or other == inspector or other == bottom or not other.visible:
-			continue
-		if other.position.x < left and other.get_rect().end.x > left - card.x - FLOATING_GAP_PX:
-			left = other.position.x
-	var spot := Vector2(maxf(left - card.x - FLOATING_GAP_PX, FLOATING_GAP_PX), inspector.position.y)
-	var below := bottom.get_rect()
-	if bottom.visible and bottom.get_parent() == target and below.position.x < spot.x + card.x and below.end.x > spot.x:
-		card.y = clampf(below.position.y - FLOATING_GAP_PX - spot.y, FLOATING_MIN_HEIGHT_PX, card.y)
-	_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_dock.position = spot
-	_dock.size = card
-
-
-func _on_inspector_moved() -> void:
-	if _panel_shown and _shell != null and _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING:
-		_place_panel()
+	_shell.side_cards().set_shown(PANEL_ID, _panel_shown)
 
 
 # --- Add topic ------------------------------------------------------------------------------------------------------

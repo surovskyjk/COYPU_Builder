@@ -11,6 +11,9 @@ extends VBoxContainer
 ##   subtotal, and the Total row ends the table with the result's total per code.
 ## - **The estimate** lists the lines by group with each group's subtotal, the priced total, the adjustments and the total, then the
 ##   unpriced codes; their count is in the tab's title.
+## - **Station ranges** (T-214 B): while "station range" is a key, the breakpoints bar ([BreakpointsBar]) sits above the tabs.
+## - **Compare with…** (T-214 B) chooses another variant; the **Compare** tab ([QuantitiesCompareView]) shows the comparison.
+## - **Export report…** (T-214 B) asks the editor for the export dialog.
 ##
 ## Selecting a row emits [signal row_selected]; Enter on it, or Select in view, emits [signal select_in_view_requested]. The editor
 ## resolves the row's entities. Rows the view's selection falls in are highlighted ([method highlight_rows]) without changing the
@@ -18,6 +21,8 @@ extends VBoxContainer
 
 signal row_selected(labels: PackedStringArray, code: String)
 signal select_in_view_requested()
+## **Export report…** was pressed (T-214 B).
+signal export_requested()
 
 const COL_CODE := 0
 const COL_DESCRIPTION := 1
@@ -35,6 +40,8 @@ const TRACK_W := 96.0
 const TABLE_MIN_H := 160.0
 const TAB_QUANTITIES := 0
 const TAB_ESTIMATE := 1
+const TAB_COMPARE := 2
+const COMPARE_W := 120.0
 const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
 const STALE_COLOUR := Color(0.95, 0.62, 0.1)
 const MUTED_COLOUR := Color(0.7, 0.72, 0.76)
@@ -60,6 +67,11 @@ var _rebuilds := 0
 var _filling := false
 var _restoring := false
 var _filter_signature := ""
+var _breakpoints := BreakpointsBar.new()
+var _compare_row := HBoxContainer.new()
+var _compare_choice := OptionButton.new()
+var _compare_view := QuantitiesCompareView.new()
+var _export := Button.new()
 
 
 func _init() -> void:
@@ -76,7 +88,11 @@ func setup(session: QuantitiesSession) -> void:
 	session.estimate_changed.connect(refresh)
 	session.pricelists_changed.connect(refresh)
 	session.stale_changed.connect(func(_variant: String, _stale_now: bool) -> void: _refresh_stale())
+	session.compare_changed.connect(_fill_compare_choice)
 	EventBus.alignments_changed.connect(_fill_filters)
+	EventBus.variants_changed.connect(_fill_compare_choice)
+	_breakpoints.setup(session)
+	_compare_view.setup(session)
 	refresh()
 
 
@@ -124,6 +140,22 @@ func footer_label() -> Label:
 	return _footer
 
 
+func breakpoints_bar() -> BreakpointsBar:
+	return _breakpoints
+
+
+func compare_choice() -> OptionButton:
+	return _compare_choice
+
+
+func compare_view() -> QuantitiesCompareView:
+	return _compare_view
+
+
+func export_button() -> Button:
+	return _export
+
+
 ## The chip of the filter `key` (status, stage or mode) for `value`, or null.
 func chip(key: String, value: String) -> Button:
 	return _chip_buttons.get("%s=%s" % [key, value])
@@ -131,7 +163,7 @@ func chip(key: String, value: String) -> Button:
 
 ## The windows the panel opens: the dropdowns' popups.
 func windows() -> Array[Window]:
-	var found: Array[Window] = [_track.get_popup()]
+	var found: Array[Window] = [_track.get_popup(), _compare_choice.get_popup(), _breakpoints.track_choice().get_popup()]
 	for button: OptionButton in _keys:
 		found.append(button.get_popup())
 	return found
@@ -270,6 +302,40 @@ func _track_entries() -> Array:
 	return entries
 
 
+# --- the comparison (T-214 B, contract 8) ---------------------------------------------------------------------------
+
+## Chooses the variant `variant` to compare with ("" for none), as the dropdown does; the Compare tab comes to the front.
+func choose_compare(variant: String) -> void:
+	if _session == null:
+		return
+	if not variant.is_empty():
+		_tabs.current_tab = TAB_COMPARE
+	await _session.set_compare_with(variant)
+
+
+func _fill_compare_choice() -> void:
+	if _session == null:
+		return
+	_filling = true
+	var chosen := _session.compare_with()
+	_compare_choice.clear()
+	_compare_choice.add_item(tr("None"))
+	_compare_choice.set_item_metadata(0, "")
+	_compare_choice.select(0)
+	for variant: Dictionary in Session.variants():
+		var other := String(variant.get("id", ""))
+		if other.is_empty() or other == _session.variant_id():
+			continue
+		_compare_choice.add_item(String(variant.get("name", other.left(8))))
+		_compare_choice.set_item_metadata(_compare_choice.item_count - 1, other)
+		if other == chosen:
+			_compare_choice.select(_compare_choice.item_count - 1)
+	_compare_choice.disabled = _compare_choice.item_count < 2
+	_compare_choice.tooltip_text = tr("Compare with\nSet another variant's quantities beside these, on the Compare tab.") if _compare_choice.item_count > 1 \
+		else tr("Compare with\nThe project has one variant: create another to compare with.")
+	_filling = false
+
+
 # --- the table ------------------------------------------------------------------------------------------------------
 
 ## Rebuilds both tabs from the session, keeping the selected row and the highlight.
@@ -282,6 +348,8 @@ func refresh() -> void:
 	var selected := selected_row()
 	_fill_table()
 	_fill_estimate()
+	_fill_compare_choice()
+	_breakpoints.refresh()
 	_refresh_stale()
 	if not selected.is_empty():
 		var item := find_row(PackedStringArray(selected.get("labels", [])), String(selected.get("code", "")), bool(selected.get("total", false)))
@@ -704,6 +772,28 @@ func _build() -> void:
 	_stale.visible = false
 	add_child(_stale)
 
+	_compare_row.name = "CompareRow"
+	_compare_row.add_theme_constant_override(&"separation", 4)
+	var compare_caption := Label.new()
+	compare_caption.name = "Caption"
+	compare_caption.text = tr("Compare with")
+	compare_caption.theme_type_variation = &"MutedLabel"
+	_compare_row.add_child(compare_caption)
+	_compare_choice.name = "CompareWith"
+	_compare_choice.clip_text = true
+	_compare_choice.fit_to_longest_item = false
+	_compare_choice.custom_minimum_size.x = COMPARE_W
+	_compare_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_compare_choice.add_item(tr("None"))
+	_compare_choice.set_item_metadata(0, "")
+	_compare_choice.item_selected.connect(func(index: int) -> void:
+		if not _filling:
+			choose_compare(String(_compare_choice.get_item_metadata(index))))
+	_compare_row.add_child(_compare_choice)
+
+	add_child(_breakpoints)
+	_breakpoints.visible = false
+
 	_tabs.name = "Tabs"
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tabs.custom_minimum_size.y = TABLE_MIN_H
@@ -735,6 +825,11 @@ func _build() -> void:
 	actions.name = "Actions"
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	quantities.add_child(actions)
+	_export.name = "ExportReport"
+	_export.text = tr("Export report…")
+	_export.tooltip_text = tr("Export report…\nWrite the quantities and the estimate to a CSV file or an Excel workbook.")
+	_export.pressed.connect(export_requested.emit)
+	actions.add_child(_export)
 	_select.name = "SelectInView"
 	_select.text = tr("Select in view")
 	_select.tooltip_text = tr("Select in view (Enter)\nSelect the row's objects and frame them in the view.")
@@ -754,6 +849,14 @@ func _build() -> void:
 	estimate.add_child(_estimate)
 	_estimate_empty.name = "Empty"
 	estimate.add_child(_estimate_empty)
+
+	# The choice sits on the Compare tab, so the Quantities tab keeps the height it had beside the review card (T-214 A's capture).
+	var compare := VBoxContainer.new()
+	compare.name = "Compare"
+	_tabs.add_child(compare)
+	_tabs.set_tab_title(TAB_COMPARE, tr("Compare"))
+	compare.add_child(_compare_row)
+	compare.add_child(_compare_view)
 
 
 func _on_row_selected() -> void:

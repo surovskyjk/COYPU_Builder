@@ -180,6 +180,28 @@ func test_an_older_reply_is_dropped() -> void:
 	assert_int(int(session.result()["history_position"])).is_equal(12)
 
 
+## A read that a newer one supersedes returns only when the newest has settled (the live suite once read a grouping's answer too early,
+## when a `quantities.updated` read started while the grouping's was out).
+func test_a_grouping_superseded_by_an_event_s_read_returns_with_the_grouped_answer() -> void:
+	var session := _session()
+	await session.refresh()
+	assert_array(session.result()["keys"]).is_empty()
+	var calls := {"n": 0}
+	session.set_request_override(func(method: String, params: Dictionary) -> IpcEnvelope:
+		calls["n"] = int(calls["n"]) + 1
+		var first: bool = calls["n"] == 1
+		if first:
+			session.refresh()
+		var answer: IpcEnvelope = await _fake(method, params)
+		if not first:
+			for frame in 10:
+				await get_tree().process_frame
+		return answer)
+	await session.set_grouping(PackedStringArray(["wbs"]))
+	assert_int(int(calls["n"])).is_equal(2)
+	assert_array(session.result()["keys"]).is_equal(["wbs"])
+
+
 func test_no_project_empties_the_session() -> void:
 	var session := _session()
 	await session.refresh()

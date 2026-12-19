@@ -27,6 +27,9 @@ extends RefCounted
 ## vignette.
 ##
 ## The Output mode's results folder (T-235) is in `[output]`: an absolute path, chosen once and kept.
+##
+## The quantities' station-range breakpoints (T-214 B) are in `[quantities]`, per project: one track and its stations, at most
+## [constant BREAKPOINT_PROJECTS_MAX] projects. They are the user's view of the quantities, never part of a project.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -56,6 +59,10 @@ const OUTPUT_SECTION := "output"
 ## T-230: the review topics' section; its `author` is the name a topic or a comment carries.
 const REVIEW_SECTION := "review"
 const REVIEW_AUTHOR_MAX := 200
+const QUANTITIES_SECTION := "quantities"
+const BREAKPOINT_PROJECTS_MAX := 64
+const BREAKPOINTS_MAX := 64
+const _BREAKPOINTS_KEY_PREFIX := "breakpoints_"
 ## The snap turn's angles in degrees (T-237), and the default.
 const XR_SNAP_CHOICES: Array[int] = [15, 30, 45]
 const XR_SNAP_DEFAULT := 30
@@ -93,6 +100,7 @@ var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
 var _review_author := ""  # T-230: `review.author`, the name a review topic or comment carries
+var _breakpoints := {}  # T-214 B: project id -> {"track": String, "stations": PackedFloat64Array}
 
 
 ## The Diagnostics limits every mode starts with (T-144 C, the user's values of 2026-12-03). A user's saved values still win.
@@ -526,6 +534,42 @@ static func clean_author(author: String) -> String:
 	return line.strip_edges().left(REVIEW_AUTHOR_MAX)
 
 
+## The station-range breakpoints kept for the project `project_id` (T-214 B): `{track, stations}`, or an empty dictionary.
+func quantity_breakpoints(project_id: String) -> Dictionary:
+	var kept: Variant = _breakpoints.get(project_id)
+	return (kept as Dictionary).duplicate(true) if kept is Dictionary else {}
+
+
+## Keeps the breakpoints of `project_id`: the design `track` and its `stations`, finite and at most [constant BREAKPOINTS_MAX]; no
+## stations or no track forget them. An id that is not a project id is ignored. Emits [signal changed] only on a real change. The
+## caller saves.
+func set_quantity_breakpoints(project_id: String, track: String, stations: PackedFloat64Array) -> void:
+	if not is_project_key(project_id):
+		return
+	var kept := PackedFloat64Array()
+	for station: float in stations:
+		if is_finite(station) and kept.size() < BREAKPOINTS_MAX:
+			kept.append(station)
+	var next := {} if track.is_empty() or kept.is_empty() else {"track": track, "stations": kept}
+	if quantity_breakpoints(project_id) == next:
+		return
+	if next.is_empty():
+		_breakpoints.erase(project_id)
+	elif _breakpoints.has(project_id) or _breakpoints.size() < BREAKPOINT_PROJECTS_MAX:
+		_breakpoints[project_id] = next
+	changed.emit()
+
+
+## Whether `key` may name a project in the file: letters, digits and dashes, as a project's id is.
+static func is_project_key(key: String) -> bool:
+	if key.is_empty() or key.length() > 64:
+		return false
+	for character in key:
+		if not (character == "-" or (character >= "0" and character <= "9") or (character.to_lower() >= "a" and character.to_lower() <= "z")):
+			return false
+	return true
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -562,6 +606,10 @@ func save() -> bool:
 		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
 	if not _review_author.is_empty():
 		config.set_value(REVIEW_SECTION, "author", _review_author)
+	for project_id: String in _breakpoints:
+		var kept: Dictionary = _breakpoints[project_id]
+		config.set_value(QUANTITIES_SECTION, _BREAKPOINTS_KEY_PREFIX + project_id,
+			JSON.stringify({"track": kept["track"], "stations": Array(kept["stations"])}))
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -621,6 +669,9 @@ func _load() -> void:
 				var folder: Variant = str_to_var(value) if value.begins_with("\"") else null
 				if folder is String and (folder as String).is_absolute_path():
 					_output_folder = folder
+			continue
+		if section == QUANTITIES_SECTION:
+			_load_breakpoints(key, value)
 			continue
 		if section == REVIEW_SECTION:
 			if key == "author":
@@ -712,6 +763,21 @@ func _load_recent(key: String, value: String) -> void:
 	if not (path is String) or not (path as String).is_absolute_path() or _recent.has(path) or _recent.size() >= RECENT_MAX:
 		return
 	_recent.append(path)
+
+
+## One `breakpoints_<project id>` line of the `[quantities]` section (T-214 B): a quoted JSON object with a track and its stations.
+func _load_breakpoints(key: String, value: String) -> void:
+	if not key.begins_with(_BREAKPOINTS_KEY_PREFIX):
+		return
+	var text: Variant = str_to_var(value) if value.begins_with("\"") else null
+	var parsed: Variant = JSON.parse_string(text) if text is String else null
+	if not parsed is Dictionary or not (parsed as Dictionary).get("track") is String or not (parsed as Dictionary).get("stations") is Array:
+		return
+	var stations := PackedFloat64Array()
+	for station: Variant in (parsed as Dictionary)["stations"]:
+		if station is float or station is int:
+			stations.append(float(station))
+	set_quantity_breakpoints(key.trim_prefix(_BREAKPOINTS_KEY_PREFIX), String(parsed["track"]), stations)
 
 
 ## One `favourite_<n>` line of the `[library]` section (T-193): a quoted SHA-256, kept once and up to [constant FAVOURITES_MAX].

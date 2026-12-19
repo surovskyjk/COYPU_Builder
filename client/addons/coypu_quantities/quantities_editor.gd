@@ -1,13 +1,17 @@
 class_name QuantitiesEditor
 extends Node
-## Quantities and cost in the app (T-214 A, ADR 0027): the Review tab's Quantities group ([QuantitiesGroup]), the Quantities dock panel
-## with its grouping, filters, table and estimate ([QuantitiesPanel]), and the selection both ways. `main.gd` adds it beside the other
-## editors, as it adds [SystemsEditor], and puts its group on the ribbon after the Topics group.
+## Quantities and cost in the app (T-214, ADR 0027): the Review tab's Quantities group ([QuantitiesGroup]), the Quantities dock panel
+## with its grouping, filters, table, estimate and comparison ([QuantitiesPanel]), and the selection both ways. Part B adds the WBS editor
+## ([WbsEditor]), the station-range breakpoints ([BreakpointsBar]), the report export ([ReportExportDialog]) and the Inspector's WBS row
+## ([WbsInspectorSection]). `main.gd` adds it beside the other editors, as it adds [SystemsEditor], and puts its group on the ribbon after
+## the Topics group.
 ##
-## - **The panel** docks in the left column under the Layers panel, which keeps the top of it, as the library's panel does; the right
-##   column is the Inspector's, the review panel's and the cross-section card's. In the floating style it is a card right of the Layers
-##   card, clear of the bottom pill. It is a focus region of the shell: Tab moves between the grouping bar, the filters and the table,
-##   the arrows move in the table, Enter selects in view, and Escape returns the focus to where it came from.
+## - **The panel** is a side card of the shell's placer ([SideCards]), on the Layers side after the library's: docked, it takes the
+##   lower part of the left column, which widens while it is shown; floating, it is a card in the column right of the Layers card. It is
+##   a focus region of the shell: Tab moves between the grouping bar, the filters and the table, the arrows move in the table, Enter
+##   selects in view, and Escape returns the focus to where it came from.
+## - **Breakpoints** are the user's, kept per project in the user settings ([method UserSettings.set_quantity_breakpoints]) and given to
+##   the session when a project opens; the document never holds them.
 ## - **Selection both ways.** Selecting a row selects its entities, from the records the session asks for once per result: all of them
 ##   are marked in the view, and the first the view knows becomes the shell's selection. "Select in view" (Enter) frames them. Selecting
 ##   an entity in a view highlights the rows that hold it, and the grouping stays.
@@ -20,14 +24,14 @@ const REGION := &"quantities"
 const REGION_ORDER := 6
 ## The share of the left column the Layers panel keeps above the docked panel.
 const DOCK_SPLIT := 0.4
+## The docked left column's width while the panel is shown, so that the table's columns read (contract 10).
+const DOCKED_WIDTH_PX := 440.0
+## The place among the Layers side's cards: after the library's.
+const CARD_ORDER := 1
 const FLOATING_SIZE := Vector2(530.0, 560.0)
-const FLOATING_GAP_PX := 8.0
 const FLOATING_MIN_HEIGHT_PX := 240.0
-## The floating card narrows to this width, at the least, to stay clear of another card right of it (the review panel's).
+## The floating card narrows to this width, at the least, when the cards beside the Inspector need the room.
 const FLOATING_MIN_WIDTH_PX := 300.0
-## The room the card leaves left of the Inspector's card, where the review panel's card floats, so that the two never overlap
-## whichever opens first.
-const FLOATING_INSPECTOR_SIDE_PX := 396.0
 const PRICE_LIST_PATTERNS := "*.yaml, *.yml"
 const MARK_RADIUS_PX := 9.0
 const MARK_COLOUR := Color(0.95, 0.62, 0.1, 0.95)
@@ -50,6 +54,10 @@ var _selection_generation := 0
 var _framed: Array[PackedFloat64Array] = []
 var _return_focus: Control
 var _last_message := ""
+var _wbs_editor := WbsEditor.new()
+var _export_dialog := ReportExportDialog.new()
+var _wbs_section: WbsInspectorSection
+var _settings: UserSettings
 
 
 func _init() -> void:
@@ -80,13 +88,24 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_group.import_requested.connect(func() -> void: _import_dialog.popup_centered_ratio(0.6))
 	_panel.row_selected.connect(func(labels: PackedStringArray, code: String) -> void: select_row(labels, code))
 	_panel.select_in_view_requested.connect(func() -> void: select_in_view())
+	_panel.breakpoints_bar().breakpoints_edited.connect(func(track: String, stations: PackedFloat64Array) -> void:
+		set_breakpoints(track, stations))
+	_panel.export_requested.connect(open_export)
+	_group.wbs_requested.connect(func() -> void: open_wbs_editor())
+	_group.export_requested.connect(open_export)
+	_wbs_editor.setup(_session)
+	_wbs_editor.set_selection_source(selection_for_wbs)
+	_export_dialog.setup(_session)
 	_import_dialog.name = "ImportPriceList"
 	_import_dialog.title = tr("Import price list")
 	_import_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_import_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_import_dialog.filters = PackedStringArray(["%s ; %s" % [PRICE_LIST_PATTERNS, tr("Price lists")]])
 	_import_dialog.file_selected.connect(func(path: String) -> void: import_file(path))
-	(_shell as Node if _shell != null else self as Node).add_child(_import_dialog)
+	var host := _shell as Node if _shell != null else self as Node
+	host.add_child(_import_dialog)
+	host.add_child(_wbs_editor)
+	host.add_child(_export_dialog)
 	_dock = DockPanel.create(PANEL_ID, tr("Quantities"), "")
 	_dock.placeholder_label().visible = false
 	_dock.body().add_child(_panel)
@@ -99,8 +118,11 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	if _main != null and _main.has_method(&"camera_manager"):
 		_camera_manager = _main.call(&"camera_manager")
 	if _shell != null:
-		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+		_shell.side_cards().add(PANEL_ID, _dock, SideCards.Column.LEFT, {"order": CARD_ORDER, "keep": DOCK_SPLIT, "size": FLOATING_SIZE,
+			"min_size": Vector2(FLOATING_MIN_WIDTH_PX, FLOATING_MIN_HEIGHT_PX), "docked_width": DOCKED_WIDTH_PX})
 		_shell.focus_regions().register(REGION, _dock, REGION_ORDER)
+		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
+		_settings = _shell.settings()
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.project_changed.connect(_on_project_changed)
 
@@ -144,9 +166,29 @@ func marks() -> Control:
 	return _marks
 
 
+func wbs_editor() -> WbsEditor:
+	return _wbs_editor
+
+
+func export_dialog() -> ReportExportDialog:
+	return _export_dialog
+
+
+## The Inspector's WBS row while the Inspector shows a design object, or null.
+func wbs_section() -> WbsInspectorSection:
+	return _wbs_section if is_instance_valid(_wbs_section) else null
+
+
+## The user settings the breakpoints are kept in: the shell's, or a test's.
+func set_settings(settings: UserSettings) -> void:
+	_settings = settings
+
+
 ## The windows the editor opens: while one is shown the keys are its own.
 func windows() -> Array[Window]:
 	var found: Array[Window] = [_import_dialog]
+	found.append_array(_wbs_editor.windows())
+	found.append_array(_export_dialog.windows())
 	found.append_array(_group.windows())
 	found.append_array(_panel.windows())
 	return found
@@ -208,64 +250,12 @@ func _restore_focus() -> bool:
 	return false
 
 
+## The placer places the card on each layout (contract 10); without a shell (a test's editor) it is only shown or hidden.
 func _place_panel() -> void:
 	if _shell == null:
 		_dock.visible = _panel_shown
 		return
-	var layers := _shell.panel(UiShell.PANEL_LAYERS)
-	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
-	var target := layers.get_parent() as Control
-	if _dock.get_parent() != target:
-		if _dock.get_parent() != null:
-			_dock.reparent(target, false)
-		else:
-			target.add_child(_dock)
-	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
-	_dock.visible = _panel_shown
-	if not layers.item_rect_changed.is_connected(_on_layers_moved):
-		layers.item_rect_changed.connect(_on_layers_moved)
-	if floating:
-		_place_card(layers, target)
-		return
-	if not _panel_shown:
-		if is_equal_approx(layers.anchor_bottom, DOCK_SPLIT):
-			layers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		return
-	layers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layers.anchor_bottom = DOCK_SPLIT
-	layers.offset_bottom = 0.0
-	_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_dock.anchor_top = DOCK_SPLIT
-	_dock.offset_top = 0.0
-
-
-## The floating card: right of the Layers card, at its top, narrowed to stay clear of any other card shown right of it, and clear of
-## the bottom panel.
-func _place_card(layers: Control, target: Control) -> void:
-	var card := Vector2(FLOATING_SIZE.x, minf(FLOATING_SIZE.y, layers.size.y))
-	var spot := Vector2(layers.position.x + layers.size.x + FLOATING_GAP_PX, layers.position.y)
-	var bottom := _shell.panel(UiShell.PANEL_TIMELINE)
-	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR)
-	if inspector.visible and inspector.get_parent() == target and inspector.position.x > spot.x:
-		card.x = clampf(inspector.position.x - FLOATING_INSPECTOR_SIDE_PX - FLOATING_GAP_PX - spot.x, FLOATING_MIN_WIDTH_PX, card.x)
-	for child: Node in target.get_children():
-		var other := child as DockPanel
-		if other == null or other == _dock or other == layers or other == bottom or other == inspector or not other.visible:
-			continue
-		if other.position.x > spot.x and other.position.x < spot.x + card.x + FLOATING_GAP_PX:
-			card.x = maxf(other.position.x - FLOATING_GAP_PX - spot.x, FLOATING_MIN_WIDTH_PX)
-	var below := bottom.get_rect()
-	if bottom.visible and bottom.get_parent() == target and below.position.x < spot.x + card.x and below.end.x > spot.x:
-		card.y = clampf(below.position.y - FLOATING_GAP_PX - spot.y, FLOATING_MIN_HEIGHT_PX, card.y)
-	_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_dock.position = spot
-	_dock.size = card
-
-
-## Only the floating card follows the Layers card: docked, the split is anchored and moves by itself.
-func _on_layers_moved() -> void:
-	if _panel_shown and _shell != null and _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING:
-		_place_panel()
+	_shell.side_cards().set_shown(PANEL_ID, _panel_shown)
 
 
 # --- the group's commands -------------------------------------------------------------------------------------------
@@ -305,6 +295,81 @@ func import_file(path: String) -> IpcEnvelope:
 	else:
 		_report(envelope)
 	_group.refresh()
+	return envelope
+
+
+# --- Part B: the WBS, the ranges, the export and the Inspector row --------------------------------------------------
+
+## Coroutine. Opens the WBS editor and reads the tree.
+func open_wbs_editor() -> void:
+	await _wbs_editor.open()
+
+
+## Opens the export dialog with the panel's grouping and comparison.
+func open_export() -> void:
+	_export_dialog.open()
+
+
+## The selected objects **Assign selection** sends: the entities of the panel's selected row, or the view's selection.
+func selection_for_wbs() -> PackedStringArray:
+	if not _entities.is_empty():
+		return _entities
+	var selected := Session.selection().id()
+	return PackedStringArray([selected]) if not selected.is_empty() else PackedStringArray()
+
+
+## Coroutine. Sets the breakpoints and keeps them for the project in the user settings, never in the document (contract 7).
+func set_breakpoints(track: String, stations: PackedFloat64Array) -> void:
+	if _settings != null and not Session.project_id().is_empty():
+		_settings.set_quantity_breakpoints(Session.project_id(), track, stations)
+		_settings.save()
+	await _session.set_breakpoints(track, stations)
+
+
+## The breakpoints kept for the open project go to the session; with none kept, the session holds none.
+func _restore_breakpoints() -> void:
+	var kept := {}
+	if _settings != null and not Session.project_id().is_empty():
+		kept = _settings.quantity_breakpoints(Session.project_id())
+	_session.set_breakpoints(String(kept.get("track", "")), PackedFloat64Array(kept.get("stations", PackedFloat64Array())))
+
+
+## The Inspector was rebuilt: a design object's subject gets the WBS row, read from `wbs.effective`.
+func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
+	_wbs_section = null
+	if not [InspectorPanel.SUBJECT_OBJECT, InspectorPanel.SUBJECT_JUNCTION, InspectorPanel.SUBJECT_ALIGNMENT].has(kind) or id.is_empty():
+		return
+	var content := _shell.inspector_panel().content() if _shell != null else null
+	if content == null:
+		return
+	_wbs_section = WbsInspectorSection.new()
+	_wbs_section.assign_requested.connect(func(entity_id: String, node_id: String) -> void: assign_wbs(entity_id, node_id))
+	content.add_child(_wbs_section)
+	read_wbs_row(id)
+
+
+## Coroutine. Reads the effective WBS node of `entity_id` into the Inspector's row, when the row still shows it.
+func read_wbs_row(entity_id: String) -> Dictionary:
+	if _session.wbs_nodes().is_empty() and _session.has_project():
+		await _session.refresh_names()
+	var envelope := await _session.send("wbs.effective", {"ids": [entity_id]})
+	var found := {}
+	if envelope != null and envelope.type == "res":
+		var items: Array = envelope.result.get("items", [])
+		found = items[0] if not items.is_empty() and items[0] is Dictionary else {}
+	var row := wbs_section()
+	if row != null and (row.entity_id() == entity_id or row.entity_id().is_empty()):
+		row.show_effective(entity_id, found, _session.wbs_nodes())
+	return found
+
+
+## Coroutine. The Inspector row's picker: `entity.set_wbs` for the one object, then the row is read again.
+func assign_wbs(entity_id: String, node_id: String) -> IpcEnvelope:
+	var envelope := await _session.send("entity.set_wbs", {"ids": [entity_id], "wbs_id": node_id if not node_id.is_empty() else null})
+	var row := wbs_section()
+	if row != null:
+		row.show_message(Messages.of_error(envelope.error) if envelope != null and envelope.type != "res" else "")
+	await read_wbs_row(entity_id)
 	return envelope
 
 
@@ -412,6 +477,7 @@ func _on_project_changed() -> void:
 	_framed = []
 	_panel.highlight_rows([])
 	_marks.queue_redraw()
+	_restore_breakpoints()
 
 
 func _report(envelope: IpcEnvelope) -> void:

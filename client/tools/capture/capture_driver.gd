@@ -4113,12 +4113,15 @@ func _capture_quantities() -> void:
 		return
 	for preset: String in block["presets"]:
 		await _quantities_in_preset(preset, editor, int(block["mast_count"]))
+	await _quantities_part_b(editor, design, table)
 	editor.show_panel(false)
 	_main.review_editor().show_panel(false)
+	_main.library_editor().show_panel(false)
 	await _frames(2)
 
 
-## Coroutine. One preset of the quantities: the panel beside the review panel with the masts' row selected, then the Estimate tab.
+## Coroutine. One preset of the quantities: the panel beside the review panel with the masts' row selected, then the library dock opened
+## as well (T-214 B, criterion 9: the three side cards placed together), then the Estimate tab.
 func _quantities_in_preset(preset: String, editor: QuantitiesEditor, masts: int) -> void:
 	_shell.apply_preset(StringName(preset))
 	_shell.set_chrome_visible(true)
@@ -4150,6 +4153,24 @@ func _quantities_in_preset(preset: String, editor: QuantitiesEditor, masts: int)
 		and fits and row != null and editor.selected_entities().size() == masts and total != null and total.get_child_count() > 0 \
 		and not editor.session().is_stale(), details)
 	await _shot_png("quantities_%s_table" % preset, "quantities")
+	_main.library_editor().show_panel(true)
+	await _frames(6)
+	var cards := {"quantities": editor.dock().get_global_rect(), "library": _main.library_editor().dock().get_global_rect(),
+		"review": _main.review_editor().dock().get_global_rect()}
+	var apart := true
+	var names: Array = cards.keys()
+	for index in names.size():
+		var rect: Rect2 = cards[names[index]]
+		apart = apart and rect.has_area() and window.grow(0.5).encloses(rect) and _main.library_editor().dock().is_visible_in_tree()
+		for other_index in range(index + 1, names.size()):
+			apart = apart and not rect.grow(-0.5).intersects((cards[names[other_index]] as Rect2).grow(-0.5))
+	var card_details := {}
+	for name: String in names:
+		card_details[name] = [(cards[name] as Rect2).position, (cards[name] as Rect2).size]
+	_record_check("quantities", "quantities_%s_side_cards" % preset, apart, card_details)
+	await _shot_png("quantities_%s_side_cards" % preset, "quantities")
+	_main.library_editor().show_panel(false)
+	await _frames(2)
 	panel.tabs().current_tab = QuantitiesPanel.TAB_ESTIMATE
 	await _frames(6)
 	var estimate_total := panel.estimate_row("total")
@@ -4159,6 +4180,40 @@ func _quantities_in_preset(preset: String, editor: QuantitiesEditor, masts: int)
 		"tab": panel.tabs().get_tab_title(QuantitiesPanel.TAB_ESTIMATE)})
 	await _shot_png("quantities_%s_estimate" % preset, "quantities")
 	panel.tabs().current_tab = QuantitiesPanel.TAB_QUANTITIES
+
+
+## Coroutine. T-214 B in the last preset: the station ranges with two breakpoints (the bar above the table), then the WBS editor and the
+## export dialog, each a shot.
+func _quantities_part_b(editor: QuantitiesEditor, design: String, table: AlignmentTable) -> void:
+	var panel := editor.panel()
+	var preset := String(_shell.preset().id)
+	var span := table.station_end() - table.station_start()
+	var stations := PackedFloat64Array([roundf(table.station_start() + span / 3.0), roundf(table.station_start() + 2.0 * span / 3.0)])
+	await editor.session().set_grouping(PackedStringArray(["code", "range"]))
+	await editor.set_breakpoints(design, stations)
+	await _frames(6)
+	var level := panel.find_row(PackedStringArray(["track.length"]), "")
+	_record_check("quantities", "quantities_%s_ranges" % preset, panel.breakpoints_bar().is_visible_in_tree() \
+		and panel.breakpoints_bar().chips().size() == 2 and level != null and level.get_child_count() == 3,
+		{"chips": panel.breakpoints_bar().chips().size(), "ranges": level.get_child_count() if level != null else -1})
+	await _shot_png("quantities_%s_ranges" % preset, "quantities")
+	await editor.set_breakpoints(design, PackedFloat64Array())
+	await editor.session().set_grouping(PackedStringArray(["wbs:1", "track"]))
+	await editor.open_wbs_editor()
+	await _frames(6)
+	var dialog := editor.wbs_editor()
+	_record_check("quantities", "quantities_%s_wbs_editor" % preset, dialog.visible and dialog.codes().size() > 0,
+		{"nodes": dialog.codes().size(), "size": dialog.size})
+	await _shot_png("quantities_%s_wbs_editor" % preset, "quantities")
+	dialog.hide()
+	editor.open_export()
+	await _frames(6)
+	var report := editor.export_dialog()
+	_record_check("quantities", "quantities_%s_export" % preset, report.visible and report.chosen_sections().size() == 2,
+		{"sections": Array(report.chosen_sections()), "size": report.size})
+	await _shot_png("quantities_%s_export" % preset, "quantities")
+	report.hide()
+	await _frames(2)
 
 
 ## The first row under `item` whose code is `code`.

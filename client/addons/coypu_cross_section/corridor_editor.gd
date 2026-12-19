@@ -21,9 +21,8 @@ signal volumes_read(design_id: String, stale: bool)
 
 const PANEL_ID := &"cross_section"
 const DOCK_SPLIT := 0.5
-## The cross-section's card when the panels float (the Sandbox style), and its gap to the Inspector's card.
+## The cross-section's card when the panels float (the Sandbox style).
 const FLOATING_SIZE := Vector2(460.0, 360.0)
-const FLOATING_GAP_PX := 8.0
 ## The least height of the floating card, kept even when the bottom panel reaches higher: its header, its footer and a section a few
 ## metres high at the scale its width gives. At 1280 x 720 the Profile tab's edit height leaves it 132 px.
 const FLOATING_MIN_HEIGHT_PX := 120.0
@@ -96,7 +95,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	if _shell != null:
 		_band.setup(_shell.profile_panel().strip(), Callable(_shell.profile_panel(), "design_id"))
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
-		_shell.preset_changed.connect(func(_id: StringName) -> void: _place_panel())
+		_shell.side_cards().add(PANEL_ID, _dock, SideCards.Column.RIGHT, {"order": 1, "keep": DOCK_SPLIT, "size": FLOATING_SIZE,
+			"min_size": Vector2(SideCards.DEFAULT_MIN.x, FLOATING_MIN_HEIGHT_PX), "placed": Callable(self, "_on_card_placed")})
 		if _shell.settings() != null:
 			_view.auto_rebuild_box().set_pressed_no_signal(_shell.settings().corridor_auto_rebuild())
 	_set_request_on_parts()
@@ -513,61 +513,33 @@ func _on_card_fold() -> void:
 	_place_panel()
 
 
-## Docked, the cross-section panel takes the lower half of the Inspector's column. Floating, it is a card left of the Inspector's, at its
-## top, and ends above the bottom panel (which grows when the Profile tab is open): a floating card is see-through, so one laid over
-## another panel would mix the two panels' text. The shell sets a floating card's rect on every layout, so the card follows both.
+## The shell's placer puts the panel beside the Inspector (T-214 B, contract 10): docked, under it in the Inspector's column; floating, in
+## the column of cards left of the Inspector's card, ending above the bottom panel (which grows when the Profile tab is open): a floating
+## card is see-through, so one laid over another panel would mix the two panels' text. The shell places the cards on every layout, so the
+## card follows both.
 func _place_panel() -> void:
 	if _shell == null:
 		_dock.visible = _panel_shown
 		return
-	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR)
-	var bottom := _shell.panel(UiShell.PANEL_TIMELINE)
-	for neighbour: Control in [inspector, bottom]:
-		if not neighbour.item_rect_changed.is_connected(_on_inspector_moved):
-			neighbour.item_rect_changed.connect(_on_inspector_moved)
-	var floating := _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING
-	var target := inspector.get_parent() as Control
-	if _dock.get_parent() != target:
-		if _dock.get_parent() != null:
-			_dock.reparent(target, false)
-		else:
-			target.add_child(_dock)
-	_dock.apply_style(floating, _shell.panel_opacity(), _shell.preset().corner_radius_px)
-	_dock.visible = _panel_shown
 	if not _dock.collapse_pressed.is_connected(_on_card_fold):
 		_dock.collapse_pressed.connect(_on_card_fold)
-	_dock.set_collapsible(floating and _panel_shown)
+	_shell.side_cards().set_shown(PANEL_ID, _panel_shown)
+
+
+## After the placer: a floating card too short for its section folds to its header (T-199 item 15), unless the header's control said
+## otherwise; docked, the card is never folded.
+func _on_card_placed(rect: Rect2, floating: bool, shown: bool) -> void:
+	_dock.set_collapsible(floating and shown)
 	if not floating:
 		_user_fold = -1
 		_dock.set_collapsed(false)
-	if floating:
-		var at := inspector.position
-		var card := Vector2(FLOATING_SIZE.x, minf(FLOATING_SIZE.y, inspector.size.y))
-		var spot := Vector2(maxf(at.x - card.x - FLOATING_GAP_PX, FLOATING_GAP_PX), at.y)
-		var below := bottom.get_rect()
-		if bottom.visible and bottom.get_parent() == target and below.position.x < spot.x + card.x and below.end.x > spot.x:
-			card.y = clampf(below.position.y - FLOATING_GAP_PX - spot.y, FLOATING_MIN_HEIGHT_PX, card.y)
-		var folded := _user_fold == 1 or (_user_fold == -1 and card.y < FLOATING_COLLAPSE_BELOW_PX)
-		_dock.set_collapsed(folded)
-		if folded:
-			card.y = _dock.header_height()
-		_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		_dock.position = spot
-		_dock.size = card
 		return
-	inspector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if not _panel_shown:
+	if not shown:
 		return
-	inspector.anchor_bottom = DOCK_SPLIT
-	inspector.offset_bottom = 0.0
-	_dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_dock.anchor_top = DOCK_SPLIT
-	_dock.offset_top = 0.0
-
-
-func _on_inspector_moved() -> void:
-	if _panel_shown and _shell != null and _shell.preset().panel_mode == UiPreset.PanelMode.FLOATING:
-		_place_panel()
+	var folded := _user_fold == 1 or (_user_fold == -1 and rect.size.y < FLOATING_COLLAPSE_BELOW_PX)
+	_dock.set_collapsed(folded)
+	if folded:
+		_dock.size = Vector2(rect.size.x, _dock.header_height())
 
 
 func _refresh_ribbon() -> void:

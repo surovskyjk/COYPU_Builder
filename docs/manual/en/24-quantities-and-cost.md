@@ -18,19 +18,24 @@ The **Review** tab holds the **Quantities** group after the **Topics** group:
 | **Compute quantities** | Measures the design of the active variant. While it runs the button reads **Cancel** with its progress, and a press cancels it; the previous quantities stay. |
 | The dot | Shown when the quantities are out of date: an edit, an undo or a new price list came after the last computation. Its tooltip says "Quantities are out of date: compute again". |
 | **Table** | Opens or closes the Quantities panel. |
+| **▾** | A menu with **Work breakdown…**, the WBS editor, and **Export report…**, the report export. |
 
 In the Sandbox style the button is shorter and reads **Compute**. Choosing a price list is one step of the
 history, so it makes the quantities out of date too, and one Ctrl+Z goes back to the previous list.
 
 ## The Quantities panel
 
-**Table** or **Compute quantities** opens the panel under the **Layers** panel; in the Sandbox style it floats
-right of the Layers card. Its top part has the bars, its lower part two tabs.
+**Table** or **Compute quantities** opens the panel under the **Layers** panel, and the left column widens while it
+is open; in the Sandbox style it floats right of the Layers card. The panels that open beside the Layers and the
+Inspector panels (the library, the quantities, the review topics and the cross-section) share their column: none
+covers another. The panel's top part has the bars, its lower part three tabs.
 
 - **Group by.** Up to three keys, each a dropdown: WBS (all levels, or level 1, 2 or 3), track, station range,
   status, stage, mode and code. **None** ends the grouping there.
 - **Filters.** The status, stage and mode chips each keep only the quantities they name; chips of one kind add
   up, chips of different kinds narrow each other. The track list keeps one track's quantities.
+- **Station ranges.** While **Station range** is one of the keys, a bar of breakpoints shows above the tabs (see
+  below).
 - **Out of date.** A line under the bars repeats the group's dot.
 
 ### The Quantities tab
@@ -50,6 +55,30 @@ The estimate of the grouping: each group's subtotal with the price list's lines 
 the list's adjustments (for example a contingency as a percentage), and the **Total**. The **Unpriced** section
 lists the codes the price list does not price; their number is in the tab's title, for example **Estimate · 2
 unpriced**.
+
+### The Compare tab
+
+**Compare with**, at the top of the tab, picks another variant of the project; **None** ends the comparison. The
+table holds the quantities of the shown variant (**A**) and of the chosen one (**B**), grouped as the panel groups
+them. The columns are **Code**, **A**, **B**, **Difference** (B − A, as the backend computes it) and
+**Change**, and with a price list active **ΔAmount**, the amount of B less the amount of A. Under each code are its
+pairs: an object and its copy in the other variant. **Change** marks a row as the Compare dialog marks an object:
+**Added** when it is only in B, **Removed** when it is only in A, **Changed**, or **The same**. A side that is out
+of date is said above the table; compute that variant again.
+
+### Station ranges
+
+With **Station range** among the keys, the quantities can be cut at stations of one track:
+
+- **Ranges on** chooses the track.
+- Type a station in metres and press **Add**, or press **At cursor** to add the station the cursor last pointed
+  at on that track in the profile or the view.
+- Each breakpoint is a chip with its station in km; press it to remove it.
+
+A length or an area is split in proportion to the length of each range, a volume section by section, and a
+placed object goes to the range that holds it, so the ranges add up to the total. Records on other tracks fall in
+**No station**. The breakpoints are yours, not the project's: Builder keeps them per project in your settings and
+they never enter the project file or its history.
 
 ### Empty panel
 
@@ -76,6 +105,44 @@ keyboard focus.
 A price list prices quantity codes in one currency; the shipped example is synthetic and in EUR. The work
 breakdown structure (WBS) that the WBS keys group by comes from a WBS template applied to the project; elements
 the template does not place are shown as **Unassigned**.
+
+## The WBS editor
+
+**▾ › Work breakdown…** opens the project's WBS as a tree, with the number of objects assigned to each node.
+
+- **Add** adds a node beside the selected one (or at the top), **Add under** a node under it. The form under the
+  tree suggests the next free code; type a name and press **Create**.
+- **Rename** (or F2, or a double click) changes the selected node's code or name; the codes under it follow.
+- **Move.** Drag a node onto another to put it under it, or between two to put it beside them. With the
+  keyboard: **Alt+Up** and **Alt+Down** move it to the nearest free code before or after its own, **Alt+Right**
+  puts it under the node before it, and **Alt+Left** beside its parent.
+- **Delete** (or the Delete key) removes the node and the nodes under it. While objects are assigned to them,
+  Builder says how many and offers **Move its objects to**: choose a node and press **Move and delete**.
+- **Apply template ▾** applies the shipped example (made up) or a WBS template file: the nodes the project lacks
+  are added and the template's rules place the objects.
+- **Assign selection** assigns the selected objects (the objects of the Quantities panel's selected row, or the
+  object selected in the view) to the selected node. **Clear assignment** leaves them to the template's rules
+  again.
+
+Each of these is one step of the history: Ctrl+Z, in the editor too, undoes it.
+
+The **Inspector** of a placed object, a junction or a design has a **WBS** row: the node the object falls under,
+and why (*assigned here*, *by the template's rule n*, or *no node*). Its list assigns the object to another
+node, or to **By the template's rules**.
+
+## Exporting a report
+
+**▾ › Export report…**, or **Export report…** under the table, writes the quantities and the estimate to a file:
+
+- **Format**: **CSV**, one file with every section, or **XLSX (Excel)**, one workbook with a sheet per section.
+- **Sections**: Summary, Quantities, Estimate, Unpriced, Comparison and Records; Quantities and Estimate are
+  ticked at first. Comparison needs a variant chosen in **Compare with**.
+- **Group by** and **Compare with** are the panel's.
+- **File**: type the path or press **Browse…**.
+
+An existing file is replaced only after you confirm it. When the report is written, the dialog lists the files
+and their sizes, with **Open folder**. The labels of the report are in the app's language. XLSX needs the backend's
+spreadsheet support; without it the dialog says so, and CSV still works.
 
 ---
 
