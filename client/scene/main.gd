@@ -413,6 +413,7 @@ func wire_xr(mock: bool) -> void:
 	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
 	wire_xr_review()
 	wire_xr_table()
+	wire_xr_markup()
 
 
 func xr_session() -> XrSession:
@@ -556,6 +557,63 @@ func stream_camera() -> Camera3D:
 	if _xr != null and _xr.is_in_vr():
 		return _xr.rig().stream_camera()
 	return _camera_manager.active_camera()
+
+
+# --- T-239: VR markups. ---
+
+var _xr_markup: XrMarkupTool
+var _xr_topics: XrTopicMarkers
+
+
+## VR's markups (T-239, ADR 0026 §4): the markup tool and the topics' markers under the world node, the left eye's picture from the 3D
+## view (the mirror when its layer cannot be read), the review topics' session, and the names of what a markup is made on. The review
+## editor is made after VR is wired, so the session is reached when it is needed. The markers follow it while in VR.
+func wire_xr_markup() -> void:
+	var snapshot := EyeSnapshot.new()
+	snapshot.setup(_world as SubViewport, _xr.mirror())
+	_xr_markup = XrMarkupTool.new()
+	_world_node.add_child(_xr_markup)
+	_xr_markup.setup(_xr.rig(), snapshot, review_session, xr_markup_entity)
+	_xr_topics = XrTopicMarkers.new()
+	_world_node.add_child(_xr_topics)
+	_xr_topics.set_rig(_xr.rig())
+	_xr_topics.set_component_source(review_component)
+	_xr.entered.connect(func() -> void:
+		_xr_topics.bind_session(review_session())
+		_xr_topics.set_shown(true))
+	_xr.left.connect(func() -> void:
+		_xr_markup.set_on(false)
+		_xr_topics.set_shown(false))
+
+
+func xr_markup() -> XrMarkupTool:
+	return _xr_markup
+
+
+func xr_topic_markers() -> XrTopicMarkers:
+	return _xr_topics
+
+
+## The review topics' session (T-230), or null before the review editor is made.
+func review_session() -> ReviewSession:
+	return _review_editor.session() if _review_editor != null else null
+
+
+## What a markup names its entity by (T-239): `name`, and `station` (metres) when it is placed on a track, else null; empty for an id
+## the project does not hold.
+func xr_markup_entity(entity_id: String) -> Dictionary:
+	var layer := _library_editor.layer() if _library_editor != null else null
+	if layer != null and not layer.object(entity_id).is_empty():
+		var entry := layer.object(entity_id)
+		var placement: Variant = entry.get("placement")
+		var on_track := placement is Dictionary and (placement as Dictionary).get("s") is float
+		return {"name": String(entry.get("name", "")), "station": float(placement["s"]) if on_track else null}
+	var component := review_component(entity_id)
+	if component.is_empty():
+		return {}
+	return {"name": String(component.get("name", "")), "station": null}
+
+# --- end T-239 ---
 
 
 # --- T-238 A: VR's pointing collision and its pick dispatcher. ---

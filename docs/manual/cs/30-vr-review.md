@@ -4,8 +4,10 @@
 
 COYPU Builder umí zobrazit svůj 3D pohled v brýlích pro virtuální realitu (VR), takže můžete stát u koleje
 ve skutečném měřítku. Toto sestavení obsahuje pohled brýlí do 3D scény, ovladače, nastavení pohodlí,
-záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině, chůzi podél trati, model scény na stole
-a měření. Prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše počítače.
+záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině, chůzi podél trati, model scény na stole,
+měření a poznámky. Poznámka je jediné, co VR do projektu přidá: stane se z ní připomínka k revizi, stejně jako
+z **Add topic** na ploše počítače. Jinak prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše
+počítače.
 
 ## Co potřebujete
 
@@ -69,8 +71,9 @@ Panel nad levým zápěstím nabízí ovládání prohlídky:
 - **Číselná klávesnice** a **Go** (přejít): napište staničení v kilometrech, například 13,45, a stiskněte **Go**.
   V kabině se tam přesune vlak, při chůzi se ocitnete vedle koleje v tomto místě.
 - **Cab**, **Walk** a **Table** (kabina, chůze, stůl): kde stojíte, nebo model na stole (viz dále). **Cab** je
-  šedé, dokud na ploše počítače není načtena jízda se soupravou. **Markup** (poznámky) přijde v dalším sestavení.
+  šedé, dokud na ploše počítače není načtena jízda se soupravou.
 - **Measure** (měřit): zapíná a vypíná měření (viz dále).
+- **Markup** (poznámka): zapíná a vypíná poznámky (viz dále).
 - **1:200** až **1:5 000**: měřítko modelu na stole, vedle nich měřítko, které právě platí. Fungují jen u stolu.
 - **Clear** (smazat) a výsledek měření: změřená vzdálenost, její vodorovná část a výškový rozdíl.
 - **Recentre** (vycentrovat): v kabině vrátí vaše oči do místa očí strojvedoucího, pohledem dopředu.
@@ -122,6 +125,38 @@ ukazuje s přesností na milimetr vzdálenost z A do B, její vodorovnou část 
 když je B níž). Třetí stisk začne nové měření od nového bodu A a **Clear** měření smaže. Měřit lze v kabině, při
 chůzi i u stolu; body zůstávají na svém místě ve scéně, i když se pohybujete. Dalším stiskem **Measure** měření
 vypnete; výsledek zůstane, dokud nestisknete **Clear** nebo neopustíte VR.
+
+## Poznámky
+
+Poznámkou označíte něco, na co se má někdo podívat, přímo tam, kde to vidíte. Stane se z ní připomínka k revizi
+v projektu, stejně jako z **Add topic** na ploše počítače (viz [Připomínky k revizi](27-review-topics.md)), takže
+je v seznamu připomínek a do souboru BCF se zapíše jako každá jiná.
+
+1. Stiskněte na panelu **Markup**. Poznámky a měření se střídají: zapnutí jednoho vypne druhé.
+2. Ukažte pravou rukou na danou věc, například na stožár, a stiskněte spoušť. Tam, kde paprsek věc zasáhl, se
+   objeví červený špendlík a panel ukáže stránku poznámky. Builder si v tu chvíli zapamatuje, na co jste ukázali,
+   místo špendlíku, kde byla vaše hlava a kam se dívala, a obraz, který vidělo vaše levé oko.
+3. Na stránce zvolte **Issue**, **Comment** nebo **Question** (problém, komentář, dotaz) a jeden z krátkých textů:
+   **Check the clearance** (ověřit volný prostor), **Check the position** (ověřit polohu), **Check the height**
+   (ověřit výšku), **Something is missing here** (tady něco chybí), **Conflict with another element** (kolize
+   s jiným prvkem), **This looks wrong** (tohle nevypadá dobře) nebo **Note for later** (na později). Cokoli
+   delšího dopište později na ploše počítače.
+4. Stiskněte **Save** (uložit). Nejdřív se odešle obraz, potom vznikne připomínka. Jejím názvem je druh, text
+   a to, na co jste ukázali, se staničením, stojí-li to na koleji, například „Issue: Check the clearance, catenary
+   at km 4.250“. Jejím pohledem je pohled vaší hlavy v okamžiku stisku spouště, i když jste se mezitím pohnuli,
+   a jejím obrázkem je obraz levého oka, nejvýš 1 920 pixelů široký. Jako autor se uvede jméno uložené na ploše
+   počítače jako **vaše jméno**.
+
+**Cancel** (zrušit) odstraní špendlík a nic nevytvoří. Když se obraz nebo připomínku vytvořit nepodaří, špendlík
+zmizí, stránka řekne proč a nic nezůstane napůl hotové; **Close** (zavřít) stránku skryje. Bod na terénu nebo na
+okolí vytvoří připomínku bez připojeného objektu; špendlík se přesto zachová. Po každé poznámce zůstanou poznámky
+zapnuté pro další.
+
+Každá připomínka projektu se ve VR ukazuje jako značka: barevná koule na tyčce, červená pro problém, modrá pro
+komentář, žlutá pro dotaz a šedá pro jiný druh, nad ní její název. Připomínka stojí na svém špendlíku, má-li ho,
+jinak na svém prvním objektu; připomínka bez obojího značku nemá. Připomínka vytvořená, změněná nebo smazaná na
+ploše počítače, vrácením kroku nebo importem souboru BCF se ukáže hned. U stolu si špendlíky i značky zachovají
+svou velikost v místnosti. Špendlík se ukládá v projektu, ne v BCF, který pro něj nemá místo.
 
 ## Pohodlí
 

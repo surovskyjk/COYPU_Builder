@@ -4,8 +4,10 @@
 
 COYPU Builder can show its 3D view in a VR headset, so you can stand beside the track at its true scale. This
 build has the headset's view of the 3D scene, the controllers, the comfort settings, a frame-timing log, a panel
-on your wrist, a pointer, riding in the cab, walking along the line, a model of the scene on a table, and
-measuring. Nothing in the project changes when you review it in VR, and the 2D panels stay on the desktop.
+on your wrist, a pointer, riding in the cab, walking along the line, a model of the scene on a table,
+measuring, and markups. A markup is the one thing VR adds to the project: it becomes a review topic, as Add topic
+does on the desktop. Nothing else in the project changes when you review it in VR, and the 2D panels stay on the
+desktop.
 
 ## What you need
 
@@ -68,8 +70,9 @@ The panel above your left wrist has the controls of a review:
 - **The number pad** and **Go**: type a chainage in kilometres, such as 13.45, and press **Go**. In the cab the
   train moves there; in the walk you stand beside the track there.
 - **Cab**, **Walk** and **Table**: where you stand, or the model on the table (below). **Cab** is greyed out until
-  a run with a trainset is loaded on the desktop. **Markup** comes in a later build.
+  a run with a trainset is loaded on the desktop.
 - **Measure**: switches measuring on and off (below).
+- **Markup**: switches markups on and off (below).
 - **1:200** to **1:5 000**: the model's scale on the table, with the scale in use beside them. They work on the
   table only.
 - **Clear** and the measurement: the distance you measured, its horizontal part and the height difference.
@@ -123,6 +126,35 @@ height of B above A (negative when B is lower). A third pull starts a new measur
 **Clear** removes it. Measuring works in the cab, in the walk and on the table; the points stay where they are
 in the scene while you move. Press **Measure** again to stop measuring; the measurement stays until you press
 **Clear** or leave VR.
+
+## Markups
+
+A markup marks something you want looked at, where you see it. It becomes a review topic of the project, the
+same as **Add topic** on the desktop (see [Review topics](27-review-topics.md)), so it is in the topic list and
+goes out in a BCF file like any other.
+
+1. Press **Markup** on the panel. Markup and Measure take turns: one switches the other off.
+2. Point at the thing with the right hand, a mast for example, and pull the trigger. A red pin appears where the
+   ray met it, and the panel shows the markup's page. Builder keeps, at that moment, what you pointed at, the
+   pin's place, where your head was and where it looked, and the picture your left eye saw.
+3. On the page, choose **Issue**, **Comment** or **Question**, and one of the short texts: **Check the
+   clearance**, **Check the position**, **Check the height**, **Something is missing here**, **Conflict with
+   another element**, **This looks wrong** or **Note for later**. Write anything longer on the desktop later.
+4. Press **Save**. The picture is sent first, then the topic is made. Its title is the category, the text and what
+   you pointed at, with its chainage when it stands on a track, for example "Issue: Check the clearance, catenary
+   at km 4.250". Its view is your head's at the moment of the trigger, even if you have moved since, and its
+   picture is your left eye's, at most 1 920 pixels wide. Its author is the name kept in **Your name** on the
+   desktop.
+
+**Cancel** removes the pin and makes nothing. If the picture or the topic cannot be made, the pin goes, the page
+says why, and nothing is left half-made; **Close** hides the page. A point on the ground or on the context makes a
+topic with no object attached; the pin is still kept. Markup stays on after each markup, for the next one.
+
+Every review topic of the project shows in VR as a marker: a coloured ball on a stem, red for an issue, blue for
+a comment, yellow for a question and grey for another type, with its title above it. A topic stands at its pin
+when it has one, otherwise at its first object; a topic with neither has no marker. A topic made, changed or
+deleted on the desktop, by an undo or by importing a BCF file, shows at once. On the table the pins and the markers
+keep their size in the room. The pin is kept in the project, not in BCF, which has no place for it.
 
 ## Comfort
 

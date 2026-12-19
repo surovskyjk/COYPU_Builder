@@ -27,6 +27,22 @@ def _load_runner():
 
 
 runner = _load_runner()
+REAL_BUILD = runner.build_smoke_projects
+
+
+@pytest.fixture(autouse=True)
+def _no_smoke_builds(monkeypatch, tmp_path):
+    """A run whose suites include the markup suite would build the kralupy_smoke projects (T-239): here the
+    build is a fake that records its calls and answers a folder, unless a test replaces it."""
+    builds: list = []
+
+    def fake(root, env):
+        builds.append(root)
+        return tmp_path / "smoke-fake", ""
+
+    monkeypatch.setattr(runner, "build_smoke_projects", fake)
+    return builds
+
 
 BASE_ENV = {
     "PATH": "/usr/bin",
@@ -378,3 +394,94 @@ def test_fail_fast_restores_gdunits_default_of_ending_a_file_at_its_first_failur
 def test_an_unknown_order_is_refused(tmp_path):
     with pytest.raises(SystemExit):
         runner.main(["--root", str(tmp_path), "--order", "sideways", "-a", "tests"])
+
+
+# --- T-239: the kralupy_smoke builds ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("args", "needed"),
+    [
+        (["-a", "tests"], True),
+        (["-a", "tests/integration"], True),
+        (["-a", "tests/integration/test_vr_markup_bcf.gd"], True),
+        (["-a", "tests/unit"], False),
+        (["-a", "tests/integration/test_review_live.gd"], False),
+        (["-c"], False),
+    ],
+)
+def test_the_smoke_builds_are_needed_only_for_the_markup_suite(args, needed):
+    assert runner.needs_smoke_projects(args) is needed
+
+
+def test_a_run_of_the_markup_suite_names_the_built_projects(monkeypatch, tmp_path, _no_smoke_builds, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    assert runner.main(["--root", str(tmp_path / "run"), "-a", "tests/integration"]) == 0
+    assert len(_no_smoke_builds) == 1
+    assert calls[0][1][runner.SMOKE_VARIABLE] == str(tmp_path / "smoke-fake")
+    assert f"{runner.SMOKE_VARIABLE}=" in capsys.readouterr().out
+
+
+def test_a_run_without_the_markup_suite_builds_nothing(monkeypatch, tmp_path, _no_smoke_builds):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path / "run"), "-a", "tests/unit"])
+    assert _no_smoke_builds == []
+    assert runner.SMOKE_VARIABLE not in calls[0][1]
+
+
+def test_a_failed_build_leaves_the_variable_unset_and_says_why(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.delenv(runner.SMOKE_VARIABLE, raising=False)
+    monkeypatch.setattr(runner, "build_smoke_projects", lambda root, env: (None, "the build of a exited 1"))
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path / "run"), "-a", "tests"])
+    assert runner.SMOKE_VARIABLE not in calls[0][1]
+    assert "the build of a exited 1" in capsys.readouterr().out
+
+
+class _Done:
+    def __init__(self, code: int, stderr: bytes = b"") -> None:
+        self.returncode = code
+        self.stderr = stderr
+
+
+def test_the_builds_run_the_cli_through_uv_with_a_deadline(monkeypatch, tmp_path):
+    commands: list = []
+
+    def fake_run(command, **kwargs):
+        commands.append((command, kwargs))
+        return _Done(0)
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    monkeypatch.setattr(runner, "find_uv", lambda: "uv-here")
+    folder, failure = REAL_BUILD(tmp_path, {"PATH": "/usr/bin"})
+    assert failure == ""
+    assert folder == tmp_path / "smoke"
+    assert len(commands) == len(runner.SMOKE_PROJECTS) == 2
+    for (command, kwargs), name in zip(commands, runner.SMOKE_PROJECTS, strict=True):
+        assert command[:3] == ["uv-here", "run", "--no-sync"]
+        assert command[command.index("coypu-builder-backend") + 1] == "build"
+        assert command[command.index("-o") + 1] == str(tmp_path / "smoke" / name)
+        assert str(runner.SMOKE_RECIPE) in command
+        assert kwargs["timeout"] == runner.BUILD_DEADLINE_S
+
+
+def test_a_build_past_its_deadline_or_failing_is_reported(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "find_uv", lambda: "uv-here")
+
+    def late(command, **kwargs):
+        raise runner.subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(runner.subprocess, "run", late)
+    folder, failure = REAL_BUILD(tmp_path, {})
+    assert folder is None and "deadline" in failure
+    monkeypatch.setattr(runner.subprocess, "run", lambda command, **kwargs: _Done(1, b"step 1/9\nboom"))
+    folder, failure = REAL_BUILD(tmp_path, {})
+    assert folder is None and "exited 1" in failure and "boom" in failure
+    monkeypatch.setattr(runner, "find_uv", lambda: None)
+    assert REAL_BUILD(tmp_path, {})[0] is None

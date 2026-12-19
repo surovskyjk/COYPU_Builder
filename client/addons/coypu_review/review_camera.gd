@@ -41,6 +41,21 @@ static func from_godot(camera: Camera3D) -> Dictionary:
 	return world
 
 
+## The world camera of a stored pose (T-239): [method from_godot]'s conversion, from a pose kept rather than a live camera. `position`
+## is base-relative in float64 (Godot axes), so a shift of the render origin since the pose was kept changes nothing; `basis` gives the
+## view's direction (−Z) and up (+Y); `fov_deg` is the vertical field of view. `aspect` (width over height) is kept as `aspect`; the
+## wire's `CameraDTO` has no field for it, so [method to_wire] leaves it out.
+static func from_pose(position: PackedFloat64Array, basis: Basis, fov_deg: float, aspect: float) -> Dictionary:
+	return {
+		"kind": PERSPECTIVE,
+		"position": Origin.from_render64(Origin.diff64(position, Origin.render_origin())),
+		"direction": world_vector(-basis.z.normalized()),
+		"up": world_vector(basis.y.normalized()),
+		"fov_deg": fov_deg,
+		"aspect": aspect,
+	}
+
+
 ## Applies the world camera `world` to `camera`: its pose, its projection and its lens.
 static func to_godot(world: Dictionary, camera: Camera3D) -> void:
 	var position: PackedFloat64Array = world["position"]

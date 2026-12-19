@@ -24,6 +24,11 @@ Every other argument goes to gdUnit4's command line; `--ignoreHeadlessMode` is a
 `--` is dropped, so `-- -a tests` works too.
 The Godot binary is `$GODOT`, else `tools/godot/Godot_v4.7.2-stable_win64_console.exe`, else `godot` on PATH.
 
+When the suites include `tests/integration/test_vr_markup_bcf.gd` (T-239), the runner first builds T-231 A's
+`kralupy_smoke` recipe twice into the run root, by the CLI through `uv run`, each build with a deadline of
+`BUILD_DEADLINE_S`, and names their folder in `COYPU_TEST_SMOKE_PROJECTS`. A build that fails or runs out
+of time is reported and leaves the variable unset, so that suite fails and says why.
+
 The exit code is gdUnit4's. The output is streamed as it arrives, and gdUnit4's Overall Summary is printed
 again at the end, with the wall time and the root. Exit code 2 means the suite could not be started, or that
 gdUnit4 ran no tests (no Overall Summary, or 0 test cases): the runner then fails rather than pass an empty
@@ -59,6 +64,13 @@ PORT_WAIT_SEC = "60"
 EXIT_NOT_STARTED = 2
 SUMMARY_HEADER = "Overall Summary:"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+BACKEND = REPO_ROOT / "backend"
+SMOKE_RECIPE = BACKEND / "tests" / "fixtures" / "recipes" / "kralupy_smoke" / "recipe.yaml"
+SMOKE_SUITE = "tests/integration/test_vr_markup_bcf.gd"
+SMOKE_VARIABLE = "COYPU_TEST_SMOKE_PROJECTS"
+SMOKE_PROJECTS = ("kralupy_smoke_a.coypub", "kralupy_smoke_b.coypub")
+SMOKE_TIME = "2026-12-15T10:00:00Z"
+BUILD_DEADLINE_S = 300
 
 
 def find_godot() -> str | None:
@@ -141,6 +153,75 @@ def gdunit_command(godot: str, gdunit_args: Sequence[str], report_dir: Path | No
     if HEADLESS_FLAG not in args:
         args.append(HEADLESS_FLAG)
     return [godot, "--headless", "--path", str(CLIENT), "-s", GDUNIT_TOOL, *args]
+
+
+def needs_smoke_projects(gdunit_args: Sequence[str], client: Path | None = None) -> bool:
+    """Whether the suites the `-a` values name include the one that opens the `kralupy_smoke` builds: the
+    file itself, or a directory that holds it."""
+    client = CLIENT if client is None else client
+    suite = (client / SMOKE_SUITE).resolve()
+    args = list(gdunit_args)
+    for index, arg in enumerate(args[:-1]):
+        if arg not in ADD_FLAGS:
+            continue
+        named = (client / args[index + 1]).resolve()
+        if named == suite or (named.is_dir() and suite.is_relative_to(named)):
+            return True
+    return False
+
+
+def find_uv() -> str | None:
+    """`uv` on PATH, else its WinGet link (CLAUDE.md)."""
+    found = shutil.which("uv")
+    if found:
+        return found
+    local = os.environ.get("LOCALAPPDATA", "")
+    link = Path(local) / "Microsoft" / "WinGet" / "Links" / "uv.exe" if local else None
+    return str(link) if link is not None and link.is_file() else None
+
+
+def build_smoke_projects(root: Path, env: Mapping[str, str]) -> tuple[Path | None, str]:
+    """Builds the `kralupy_smoke` recipe twice under `root`, by the CLI through `uv run`, each build with a
+    deadline. Returns the folder and "", or None and why it failed."""
+    uv = find_uv()
+    if uv is None:
+        return None, "no uv to build the kralupy_smoke projects with"
+    folder = root / "smoke"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in SMOKE_PROJECTS:
+        command = [
+            uv,
+            "run",
+            "--no-sync",
+            "--project",
+            str(BACKEND),
+            "coypu-builder-backend",
+            "build",
+            str(SMOKE_RECIPE),
+            "-o",
+            str(folder / name),
+            "--time",
+            SMOKE_TIME,
+            "--force",
+        ]
+        try:
+            done = subprocess.run(
+                command,
+                cwd=str(BACKEND),
+                env=dict(env),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=BUILD_DEADLINE_S,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return None, f"the build of {name} ran past its {BUILD_DEADLINE_S} s deadline"
+        except OSError as exc:
+            return None, f"the build of {name} could not start: {exc}"
+        if done.returncode != 0:
+            tail = done.stderr.decode("utf-8", errors="replace").strip().splitlines()[-3:]
+            return None, f"the build of {name} exited {done.returncode}: {' / '.join(tail)}"
+    return folder, ""
 
 
 def make_root(parent: str | None) -> Path:
@@ -252,6 +333,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         env = environment_for(os.environ, root)
         say(f"run_client_tests: root {root}; {HOME_VARIABLE}={env[HOME_VARIABLE]}")
         say(f"run_client_tests: {PORT_WAIT_VARIABLE}={PORT_WAIT_SEC}")
+        if needs_smoke_projects(gdunit_args):
+            built = time.monotonic()
+            folder, failure = build_smoke_projects(root, env)
+            if folder is None:
+                say(f"run_client_tests: {failure}; {SMOKE_VARIABLE} is not set")
+            else:
+                env[SMOKE_VARIABLE] = str(folder)
+                say(f"run_client_tests: {SMOKE_VARIABLE}={folder} ({time.monotonic() - built:.1f} s)")
         code, output = run_suite(gdunit_command(godot, gdunit_args, root / "reports"), env)
         ran = True
     except OSError as exc:

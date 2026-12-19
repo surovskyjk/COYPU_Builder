@@ -7,7 +7,7 @@ extends Control
 ## - the playback: Play or Pause, slower and faster, with the current rate;
 ## - the station jump: a number pad that types a chainage in km, and Go;
 ## - the viewpoint: Cab, Walk and Table;
-## - the tools: Measure and Markup (Markup comes with T-239);
+## - the tools: Measure and Markup (T-239), whose page ([XrMarkupPanel]) covers the panel while a markup is made;
 ## - the table's scale: the presets 1:200 to 1:5 000 and the scale in use, enabled in the table-top (T-238 B);
 ## - the measurement: Clear and the distance with its horizontal part and its height difference (T-238 B);
 ## - Recentre and Leave VR;
@@ -28,6 +28,8 @@ signal measure_pressed()
 signal clear_pressed()
 ## A scale preset was pressed: 1 : `denominator`.
 signal scale_chosen(denominator: int)
+## Markup was pressed: it switches markups on or off (T-239).
+signal markup_pressed()
 
 const SIZE_PX := Vector2i(1024, 768)
 const FONT_PX := 30
@@ -55,6 +57,8 @@ var _scale_shown := -1.0
 var _scale_enabled := true
 var _measuring := false
 var _measure_marked := false
+var _markup := false
+var _markup_page := XrMarkupPanel.new()
 
 
 func _init() -> void:
@@ -110,10 +114,7 @@ func _init() -> void:
 	_button(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
 	_button(views, "Table", tr("Table"), viewpoint_pressed.emit.bind(TABLE))
 	_button(views, "Measure", tr("Measure"), measure_pressed.emit)
-	_button(views, "Markup", tr("Markup"), Callable())
-	var markup: Button = _buttons["Markup"]
-	markup.disabled = true
-	markup.tooltip_text = tr("Comes in a later build.")
+	_button(views, "Markup", tr("Markup"), markup_pressed.emit)
 
 	var scales := _strip(rows, "Scales")
 	for preset: int in TableGesture.PRESETS:
@@ -132,6 +133,8 @@ func _init() -> void:
 	_button(session, "LeaveVr", tr("Leave VR"), leave_pressed.emit)
 
 	_timing = _label(rows, "Timing")
+	# The markup page covers the controls while a markup is made (T-239).
+	add_child(_markup_page)
 	set_rate(1.0)
 	set_timing({})
 	set_table_scale(TableGesture.DEFAULT_DENOMINATOR, false)
@@ -229,6 +232,21 @@ func set_measuring(on: bool, readout: String) -> void:
 
 func is_measuring() -> bool:
 	return _measuring
+
+
+## Marks Markup while markups are on (T-239).
+func set_markup(on: bool) -> void:
+	_markup = on
+	(_buttons["Markup"] as Button).add_theme_color_override(&"font_color", HIGHLIGHT if on else Color.WHITE)
+
+
+func is_markup_on() -> bool:
+	return _markup
+
+
+## The markup page (T-239), hidden until a markup is pinned.
+func markup_page() -> XrMarkupPanel:
+	return _markup_page
 
 
 func readout_text() -> String:
