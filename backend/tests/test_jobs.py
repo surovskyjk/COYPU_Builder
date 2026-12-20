@@ -180,6 +180,34 @@ def test_a_child_that_ends_without_a_result_is_a_reader_failure():
         jobs.run_job("coypu_io_gis.job_probes:exit_without_result", (), 60.0)
 
 
+class _PeekMeetsClosedPipe:
+    """A receiver whose poll raises `BrokenPipeError` once the child has ended, as Windows' `PeekNamedPipe`
+    does when it meets the pipe just as the child closes it (a CI run on Windows, 2026-12-20)."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+
+    def poll(self, timeout: float) -> bool:
+        try:
+            self._inner.poll(60.0)
+        except BrokenPipeError:
+            pass
+        raise BrokenPipeError(109, "The pipe has been ended")
+
+    def __getattr__(self, name: str):
+        return getattr(self._inner, name)
+
+
+def test_a_poll_that_meets_the_ended_childs_closed_pipe_is_a_child_without_a_result(monkeypatch):
+    await_reply = jobs._await_reply
+    monkeypatch.setattr(
+        jobs, "_await_reply", lambda receiver, token: await_reply(_PeekMeetsClosedPipe(receiver), token)
+    )
+    with pytest.raises(ReaderFailure, match="ended without a result"):
+        jobs.run_job("coypu_io_gis.job_probes:exit_without_result", (), 60.0)
+    assert _job_children() == []
+
+
 def test_a_result_over_the_cap_is_a_clean_refusal(monkeypatch):
     monkeypatch.setattr(jobs, "MAX_RESULT_BYTES", 1000)
     with pytest.raises(ReaderFailure, match="returned a result over 1000 bytes"):

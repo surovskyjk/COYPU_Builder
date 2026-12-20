@@ -433,10 +433,15 @@ def _reap(process: Any, *, force: bool) -> None:
 
 def _await_reply(receiver: Any, token: CancelToken) -> None:
     """Waits until the child has a reply or has ended. The token is checked before each wait, so an expired
-    deadline or a cancel is seen within `_POLL_S`, whether or not the child has answered yet."""
+    deadline or a cancel is seen within `_POLL_S`, whether or not the child has answered yet.
+    On Windows a poll can meet the pipe just as the ended child closes it, and raises `BrokenPipeError`. That
+    too means the child has ended: the read that follows tells a reply from none."""
     while True:
         check_deadline(token)
-        if receiver.poll(_POLL_S):
+        try:
+            if receiver.poll(_POLL_S):
+                return
+        except BrokenPipeError:
             return
 
 
