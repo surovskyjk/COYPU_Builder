@@ -1,7 +1,7 @@
 # COYPU Builder MCP server
 
-`coypu-builder-mcp` lets an AI assistant read a COYPU Builder project through the Model Context Protocol
-(MCP). It is a separate stdio process and a client of the backend's IPC protocol (ADR 0010, decision 6). It
+`coypu-builder-mcp` lets an AI assistant read and author a COYPU Builder project through the Model Context
+Protocol (MCP). It is a separate stdio process and a client of the backend's IPC protocol (ADR 0010, decision 6). It
 adds no backend method and no second API. Every tool wraps one protocol method, and every such method is
 **experimental**: its tool description says so, and it may change with a release note.
 
@@ -10,43 +10,264 @@ when the server starts with `--allow-writes`.
 
 ## What the server offers
 
-### Read-only tools
+### Tools
 
-These are listed in every session. The exception is `project_open` and `project_new` in a session joined to the
-app's project: there they are write tools (see below).
+The tool table is generated from the protocol's method registry (ADR 0028 §4). Every method is a tool, named
+after it with `.` replaced by `_`, unless it is excluded below; the screenshot tool, `view_screenshot`, keeps
+its own name. A tool's schema is the method's parameter type, and its description is the method's summary, or
+a text written for an assistant where the method needs one. The description also says when the method writes
+files or runs a program, and names the method and its stability.
 
-| Tool | Method | What it returns |
-|---|---|---|
-| `project_get` | `project.get` | The open project: CRS, base point, alignments, name, path, unsaved changes |
-| `source_list` | `source.list` | The data sources of the project, with kind, name, format, object count, licence |
-| `source_get` | `source.get` | One source's dataset record, by `source_id` |
-| `run_list` | `run.list` | The kinematic runs, with stations, durations, stop counts and warnings |
-| `run_get` | `run.get` | One run's summary and stops, by `run_id`; its sampled columns are listed, not sent |
-| `alignment_ground_profile` | `alignment.ground_profile` | The ground line's scalars and cut and fill volumes; its arrays are listed, not sent |
-| `catalogue_vehicles` | `catalogue.vehicles` | The vehicle specifications of the built-in catalogue |
-| `crs_search` | `crs.search` | Coordinate reference systems, by EPSG code or name words |
-| `import_formats` | `import.formats` | The file formats the importer reads, with readers and online providers |
-| `import_inspect` | `import.inspect` | A file's metadata, without importing it. Its `provider` and `query` arguments need `--allow-writes` |
-| `plugins_list` | `plugins.list` | The backend's reader and provider plugins, with their load state; the home folder shows as `~` |
-| `view_screenshot` | `view.capture` | A PNG image of the app's 3D view, or of the whole window with `include_ui`. It needs the app running (see below) |
-| `project_open` | `project.open` | Opens a saved `.coypub` file as the assistant's private working project; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
-| `project_new` | `project.new` | Replaces the assistant's private working project with an empty one; it never changes the app's open project or a file of yours. With the app running it needs `--allow-writes` and replaces the app's project |
+A tool **writes** when its method changes the project, writes a file or runs a program on the backend's
+machine (`mutates`, or the effects `file_write` or `process_run`): the same rule that refuses such a call to a
+read-only connection (ADR 0010, decision 3). Write tools are listed and callable only with `--allow-writes`.
+Two methods change state and are still read tools: `project_open` and `project_new` replace only the
+assistant's private project in a private session. In a session joined to the app's they replace the app's
+project, so there they are write tools. A tool whose method deletes or removes (`*.delete`, `*.remove`)
+carries the destructive hint.
 
-### Write tools (need `--allow-writes`)
+`import_inspect` is a read tool, but its `provider` and `query` arguments reach the network and need
+`--allow-writes`. `job_cancel` cancels a request of this session by its `job_id`. The server sends one
+request at a time and waits for its answer, so a cancel reaches the backend only after the request it names
+has ended: it cannot stop the assistant's own job yet.
 
-| Tool | Method | Note |
-|---|---|---|
-| `project_save` | `project.save` | Saves the open project |
-| `import_run` | `import.run` | Imports terrain, imagery or provider data as a source |
-| `import_landxml` | `import.landxml` | Imports the alignments of a LandXML file |
-| `import_coypu` | `import.coypu` | Imports a COYPU `.coypu` bundle |
-| `source_update` | `source.update` | Renames a source or changes its attribution, licence, flags |
-| `source_remove` | `source.remove` | Removes a source from the open project; destructive |
-| `alignment_update` | `alignment.update` | Renames an alignment or changes its profile flag |
-| `alignment_envelope` | `alignment.envelope` | Writes the corridor envelope to a file outside the repository |
-| `trainset_create` | `trainset.create` | Creates a trainset from a catalogue specification |
+**Long descriptions.** A tool's description is at most 1 000 characters. A longer summary is cut at the end of
+a sentence and marked "Cut here"; the method's whole summary, with its parameters and errors, is in the
+protocol reference, [docs/protocol/ipc.md](protocol/ipc.md), under the method's name.
 
-Binary display data (terrain and imagery tiles, frame tables, track meshes) is not exposed.
+The exposed tools, regenerated by `tools/gen_mcp_doc.py` (its `--check` is a CI gate):
+
+<!-- mcp-tools:begin (generated by tools/gen_mcp_doc.py; do not hand-edit) -->
+| Tool | Method | Writes | Stability |
+|---|---|---|---|
+| `job_cancel` | `job.cancel` | no | experimental |
+| `project_new` | `project.new` | no; yes, destructive, in a joined session | experimental |
+| `project_get` | `project.get` | no | experimental |
+| `project_open` | `project.open` | no; yes, destructive, in a joined session | experimental |
+| `import_inspect` | `import.inspect` | no | experimental |
+| `source_list` | `source.list` | no | experimental |
+| `source_get` | `source.get` | no | experimental |
+| `source_changes` | `source.changes` | no | experimental |
+| `context_overrides` | `context.overrides` | no | experimental |
+| `plugins_list` | `plugins.list` | no | experimental |
+| `crs_search` | `crs.search` | no | experimental |
+| `import_formats` | `import.formats` | no | experimental |
+| `alignment_ground_profile` | `alignment.ground_profile` | no | experimental |
+| `alignment_bands` | `alignment.bands` | no | experimental |
+| `kinematics_compute` | `kinematics.compute` | no | experimental |
+| `run_list` | `run.list` | no | experimental |
+| `run_get` | `run.get` | no | experimental |
+| `catalogue_vehicles` | `catalogue.vehicles` | no | experimental |
+| `trainset_get` | `trainset.get` | no | experimental |
+| `view_screenshot` | `view.capture` | no | experimental |
+| `history_list` | `history.list` | no | experimental |
+| `variant_list` | `variant.list` | no | experimental |
+| `variant_compare` | `variant.compare` | no | experimental |
+| `wbs_list` | `wbs.list` | no | experimental |
+| `wbs_effective` | `wbs.effective` | no | experimental |
+| `ifc_validate` | `ifc.validate` | no | experimental |
+| `ifc_mapping` | `ifc.mapping` | no | experimental |
+| `ifc_classes` | `ifc.classes` | no | experimental |
+| `sheet_set_list` | `sheet_set.list` | no | experimental |
+| `sheet_get` | `sheet.get` | no | experimental |
+| `drawing_templates` | `drawing.templates` | no | experimental |
+| `review_list` | `review.list` | no | experimental |
+| `review_get` | `review.get` | no | experimental |
+| `quantities_compute` | `quantities.compute` | no | experimental |
+| `quantities_get` | `quantities.get` | no | experimental |
+| `quantities_compare` | `quantities.compare` | no | experimental |
+| `scene_sun` | `scene.sun` | no | experimental |
+| `pricelist_list` | `pricelist.list` | no | experimental |
+| `estimate_get` | `estimate.get` | no | experimental |
+| `camera_path_list` | `camera_path.list` | no | experimental |
+| `entity_props_schema` | `entity.props_schema` | no | experimental |
+| `entity_get` | `entity.get` | no | experimental |
+| `stage_list` | `stage.list` | no | experimental |
+| `alignment_list` | `alignment.list` | no | experimental |
+| `alignment_get` | `alignment.get` | no | experimental |
+| `design_get` | `design.get` | no | experimental |
+| `design_parallel_default` | `design.parallel_default` | no | experimental |
+| `design_reference_station` | `design.reference_station` | no | experimental |
+| `template_list` | `template.list` | no | experimental |
+| `section_list` | `section.list` | no | experimental |
+| `section_get_text` | `section.get_text` | no | experimental |
+| `corridor_build` | `corridor.build` | no | experimental |
+| `corridor_section` | `corridor.section` | no | experimental |
+| `corridor_volumes` | `corridor.volumes` | no | experimental |
+| `catalogue_list` | `catalogue.list` | no | experimental |
+| `rule_list` | `rule.list` | no | experimental |
+| `object_list` | `object.list` | no | experimental |
+| `object_get` | `object.get` | no | experimental |
+| `structure_list` | `structure.list` | no | experimental |
+| `structure_get` | `structure.get` | no | experimental |
+| `rules_list` | `rules.list` | no | experimental |
+| `checks_run` | `checks.run` | no | experimental |
+| `checks_issues` | `checks.issues` | no | experimental |
+| `junction_families` | `junction.families` | no | experimental |
+| `junction_list` | `junction.list` | no | experimental |
+| `junction_get` | `junction.get` | no | experimental |
+| `network_get` | `network.get` | no | experimental |
+| `topology_validate` | `topology.validate` | no | experimental |
+| `assembly_edit` | `assembly.edit` | no | experimental |
+| `assembly_format` | `assembly.format` | no | experimental |
+| `measure_points` | `measure.points` | no | experimental |
+| `project_save` | `project.save` | yes | experimental |
+| `import_landxml` | `import.landxml` | yes | experimental |
+| `import_coypu` | `import.coypu` | yes | experimental |
+| `import_kinematics` | `import.kinematics` | yes | experimental |
+| `import_run` | `import.run` | yes | experimental |
+| `source_update` | `source.update` | yes | experimental |
+| `source_remove` | `source.remove` | yes, destructive | experimental |
+| `context_override` | `context.override` | yes | experimental |
+| `alignment_envelope` | `alignment.envelope` | yes | experimental |
+| `alignment_update` | `alignment.update` | yes | experimental |
+| `trainset_create` | `trainset.create` | yes | experimental |
+| `history_goto` | `history.goto` | yes | experimental |
+| `history_undo` | `history.undo` | yes | experimental |
+| `history_redo` | `history.redo` | yes | experimental |
+| `variant_create` | `variant.create` | yes | experimental |
+| `variant_rename` | `variant.rename` | yes | experimental |
+| `variant_set_note` | `variant.set_note` | yes | experimental |
+| `variant_set_preferred` | `variant.set_preferred` | yes | experimental |
+| `variant_delete` | `variant.delete` | yes, destructive | experimental |
+| `variant_activate` | `variant.activate` | yes | experimental |
+| `wbs_create` | `wbs.create` | yes | experimental |
+| `wbs_update` | `wbs.update` | yes | experimental |
+| `wbs_move` | `wbs.move` | yes | experimental |
+| `wbs_delete` | `wbs.delete` | yes, destructive | experimental |
+| `wbs_apply_template` | `wbs.apply_template` | yes | experimental |
+| `entity_set_wbs` | `entity.set_wbs` | yes | experimental |
+| `project_set_setting` | `project.set_setting` | yes | experimental |
+| `ifc_export` | `ifc.export` | yes | experimental |
+| `entity_set_ifc` | `entity.set_ifc` | yes | experimental |
+| `import_ifc_alignments` | `import.ifc_alignments` | yes | experimental |
+| `sheet_set_create` | `sheet_set.create` | yes | experimental |
+| `sheet_set_set` | `sheet_set.set` | yes | experimental |
+| `sheet_set_delete` | `sheet_set.delete` | yes, destructive | experimental |
+| `sheet_create` | `sheet.create` | yes | experimental |
+| `sheet_set` | `sheet.set` | yes | experimental |
+| `sheet_delete` | `sheet.delete` | yes, destructive | experimental |
+| `sheet_reorder` | `sheet.reorder` | yes | experimental |
+| `viewport_add` | `viewport.add` | yes | experimental |
+| `viewport_set` | `viewport.set` | yes | experimental |
+| `viewport_delete` | `viewport.delete` | yes, destructive | experimental |
+| `drawing_import_definition` | `drawing.import_definition` | yes | experimental |
+| `drawing_generate_set` | `drawing.generate_set` | yes | experimental |
+| `drawing_export` | `drawing.export` | yes | experimental |
+| `review_create` | `review.create` | yes | experimental |
+| `review_update` | `review.update` | yes | experimental |
+| `review_comment` | `review.comment` | yes | experimental |
+| `review_delete` | `review.delete` | yes, destructive | experimental |
+| `review_import_bcf` | `review.import_bcf` | yes | experimental |
+| `review_export_bcf` | `review.export_bcf` | yes | experimental |
+| `gltf_export` | `gltf.export` | yes | experimental |
+| `history_export_recipe` | `history.export_recipe` | yes | experimental |
+| `pricelist_import` | `pricelist.import` | yes | experimental |
+| `pricelist_set_active` | `pricelist.set_active` | yes | experimental |
+| `report_export` | `report.export` | yes | experimental |
+| `camera_path_create` | `camera_path.create` | yes | experimental |
+| `camera_path_set` | `camera_path.set` | yes | experimental |
+| `camera_path_delete` | `camera_path.delete` | yes, destructive | experimental |
+| `render_status` | `render.status` | yes | experimental |
+| `render_offline` | `render.offline` | yes | experimental |
+| `render_encode` | `render.encode` | yes | experimental |
+| `entity_set_status` | `entity.set_status` | yes | experimental |
+| `entity_set_stage` | `entity.set_stage` | yes | experimental |
+| `entity_set_props` | `entity.set_props` | yes | experimental |
+| `stage_create` | `stage.create` | yes | experimental |
+| `stage_update` | `stage.update` | yes | experimental |
+| `stage_reorder` | `stage.reorder` | yes | experimental |
+| `stage_delete` | `stage.delete` | yes, destructive | experimental |
+| `design_create` | `design.create` | yes | experimental |
+| `design_derive` | `design.derive` | yes | experimental |
+| `design_edit` | `design.edit` | yes | experimental |
+| `design_delete` | `design.delete` | yes, destructive | experimental |
+| `design_add_parallel` | `design.add_parallel` | yes | experimental |
+| `design_set_spacing_rule` | `design.set_spacing_rule` | yes | experimental |
+| `design_set_parallel_extent` | `design.set_parallel_extent` | yes | experimental |
+| `design_detach` | `design.detach` | yes | experimental |
+| `design_set_line_speed` | `design.set_line_speed` | yes | experimental |
+| `design_export_landxml` | `design.export_landxml` | yes | experimental |
+| `design_create_from_points` | `design.create_from_points` | yes | experimental |
+| `design_import_csv` | `design.import_csv` | yes | experimental |
+| `design_export_csv` | `design.export_csv` | yes | experimental |
+| `section_assign` | `section.assign` | yes | experimental |
+| `section_update_parameters` | `section.update_parameters` | yes | experimental |
+| `section_replace_text` | `section.replace_text` | yes | experimental |
+| `section_duplicate` | `section.duplicate` | yes | experimental |
+| `catalogue_import` | `catalogue.import` | yes | experimental |
+| `object_place` | `object.place` | yes | experimental |
+| `object_move` | `object.move` | yes | experimental |
+| `object_set` | `object.set` | yes | experimental |
+| `object_delete` | `object.delete` | yes, destructive | experimental |
+| `generator_create` | `generator.create` | yes | experimental |
+| `generator_set` | `generator.set` | yes | experimental |
+| `generator_delete` | `generator.delete` | yes, destructive | experimental |
+| `structure_place` | `structure.place` | yes | experimental |
+| `structure_set` | `structure.set` | yes | experimental |
+| `structure_delete` | `structure.delete` | yes, destructive | experimental |
+| `rules_import` | `rules.import` | yes | experimental |
+| `rules_set_active` | `rules.set_active` | yes | experimental |
+| `checks_note` | `checks.note` | yes | experimental |
+| `junction_family_import` | `junction.family_import` | yes | experimental |
+| `junction_place` | `junction.place` | yes | experimental |
+| `junction_set` | `junction.set` | yes | experimental |
+| `junction_delete` | `junction.delete` | yes, destructive | experimental |
+| `model_import` | `model.import` | yes | experimental |
+| `model_make_item` | `model.make_item` | yes | experimental |
+<!-- mcp-tools:end -->
+
+### Methods that are not tools
+
+Each method the server does not expose is listed with its reason (`coypu_mcp/exclusions.py`):
+
+- `session`: session control and connection state, which the server itself handles;
+- `client_event`: methods only the app sends, for the ghosts it draws while the user drags or points, and the
+  pick on a sheet it has composed. Each command checks its own arguments and refuses with the same key;
+- `binary_display`: reads whose whole answer is display data for the app (frame tables, meshes, tiles, sheet
+  compositions, images). A read that returns a summary with its arrays stays a tool and lists the arrays under
+  `blobs_omitted`, as `run_get` does;
+- `internal`: methods of stability `internal`, which only the app may call.
+
+A new method is placed by its own task: excluded with a reason, or listed by regenerating this page. Until then
+`backend/tests/test_mcp_coverage.py` fails and names it.
+
+<!-- mcp-excluded:begin (generated by tools/gen_mcp_doc.py; do not hand-edit) -->
+| Method | Reason |
+|---|---|
+| `alignment.frame_table` | `binary_display` |
+| `alignment.track_mesh` | `binary_display` |
+| `assembly.preview` | `client_event` |
+| `basemap.get` | `binary_display` |
+| `camera_path.bake` | `binary_display` |
+| `context.mesh` | `binary_display` |
+| `context.tile` | `binary_display` |
+| `context.tiles` | `binary_display` |
+| `corridor.surface_mesh` | `binary_display` |
+| `design.preview` | `client_event` |
+| `drawing.compose` | `binary_display` |
+| `drawing.font` | `binary_display` |
+| `drawing.pick` | `client_event` |
+| `generator.mesh` | `binary_display` |
+| `generator.preview` | `client_event` |
+| `imagery.tile` | `binary_display` |
+| `imagery.tiles` | `binary_display` |
+| `junction.mesh` | `binary_display` |
+| `junction.preview` | `client_event` |
+| `object.instances` | `binary_display` |
+| `object.mesh` | `binary_display` |
+| `object.preview` | `client_event` |
+| `review.attach_snapshot` | `internal` |
+| `review.snapshot` | `binary_display` |
+| `session.hello` | `session` |
+| `session.ping` | `session` |
+| `speeds.get` | `binary_display` |
+| `structure.mesh` | `binary_display` |
+| `structure.preview` | `client_event` |
+| `terrain.tile` | `binary_display` |
+| `terrain.tiles` | `binary_display` |
+| `view.capture_result` | `internal` |
+<!-- mcp-excluded:end -->
 
 ### Resources
 
@@ -55,9 +276,18 @@ Binary display data (terrain and imagery tiles, frame tables, track meshes) is n
 | `coypu://project` | The `project.get` result |
 | `coypu://alignments` | The alignments list from `project.get` |
 | `coypu://sources` | The `source.list` result |
+| `coypu://designs` | Each design of `project.get`: id, name, mode, status, station range, length, the track it follows (`derived_from`) and its derived tracks, from one `design.get` per design |
+| `coypu://issues` | The open issues of the newest check run (`checks.issues`; open means not accepted): id, severity, check, family, message, station range, objects and arguments |
+| `coypu://review-topics` | The open review topics (`review.list`, with one `review.get` per topic for its components): id, GUID, title, status, priority, components |
+| `coypu://quantities` | The newest quantities of the active variant grouped by WBS level 1 (`quantities.get` with `group_by: ["wbs:1"]`), with `stale` |
+| `coypu://guide/authoring` | The authoring guide, as markdown |
 
-Each resource is JSON and is read live on every request. A resource over the size limit is cut and served as
-plain text, with the same notice as a tool result.
+Each resource is read live on every request; all but the guide are JSON. A resource over the size limit is
+cut and served as plain text, with the same notice as a tool result. A resource whose data does not exist
+yet answers one plain line that says so: `coypu://issues` before the first check run, and
+`coypu://quantities` before the first quantities of the active variant. A review topic is open unless its
+status is `Resolved` or `Closed`, compared without case: BCF statuses are text, and these two are the ones
+that end a topic in the app.
 
 ### Results and limits
 
@@ -121,8 +351,9 @@ unsaved-changes marker, and the read tools answer from the same project. Without
 read-only. Every write tool is refused, and so are `project_open` and `project_new`, which would replace the
 project the user has open. The backend refuses a change over that join too, whatever the tool table lists, so
 the read-only join cannot write the project even when the table is bypassed. The write tools and those two
-tools need `--allow-writes`, and with it the assistant can change the project open in the app. Undo does not
-exist yet, so the change cannot be reverted from the app.
+tools need `--allow-writes`, and with it the assistant can change the project open in the app. Every command
+of the assistant is one entry of the project's history, with the origin `mcp`, so the user sees it in the
+app's history and can undo it there.
 
 The app follows the assistant's changes as it follows its own. Its title and unsaved-changes marker follow every
 change. A change inside the open project, such as an import, a rename or a source change, refreshes the app's
@@ -290,4 +521,7 @@ Put the entry in `~/.gemini/config/mcp_config.json`, or in a workspace file `.ag
 - The tool descriptions name each method as experimental. Nothing here promotes a method to `stable`.
 - The `mcp` extra is needed: `uv sync --extra gis --extra mcp` in the backend folder installs it. The server
   is not in the default install. Without the extra, `coypu-builder-mcp` prints one line and exits.
-- The server does not see the project open in the app. Each session works on its own private project.
+- With the app running, the server shares the project open in the app (the joined session above);
+  without it, each session works on its own private project.
+- The authoring guide is the resource `coypu://guide/authoring`; its examples are run by
+  `backend/tests/test_mcp_authoring_flow.py`.

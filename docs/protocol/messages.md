@@ -520,6 +520,14 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `render.script_failed` | — | `the bridge script failed inside Blender; the job log holds its last lines` |
 | `render.silent` | `seconds` | `the renderer printed nothing for {seconds} s and was stopped` |
 
+## coypu_mcp
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `mcp.resource.no_check_run` | — | `No check run has finished in this project yet: run checks_run, then read this resource again.` |
+| `mcp.resource.no_quantities` | — | `No quantities have been computed for the active variant yet: run quantities_compute, then read this resource again.` |
+| `mcp.resource.unknown` | `uri` | `There is no resource {uri}.` |
+
 ## coypu_model
 
 | Key | Arguments | English template |

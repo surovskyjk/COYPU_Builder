@@ -216,7 +216,7 @@ PENDING: dict[str, int] = {
     "backend/packages/kinematics/src/coypu_kinematics/speeds.py": 4,
     "backend/packages/mcp/src/coypu_mcp/link.py": 10,
     "backend/packages/mcp/src/coypu_mcp/server.py": 1,
-    "backend/packages/mcp/src/coypu_mcp/tools.py": 3,
+    "backend/packages/mcp/src/coypu_mcp/tools.py": 2,
     "backend/packages/model/src/coypu_model/basemap.py": 8,
     "backend/packages/model/src/coypu_model/buildings.py": 1,
     "backend/packages/model/src/coypu_model/context.py": 20,

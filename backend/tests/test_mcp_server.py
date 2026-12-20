@@ -202,7 +202,9 @@ def _leaks(secret: str, text: str) -> bool:
 async def test_without_writes_the_list_is_exactly_the_read_table(runtime_root):
     async with mcp_client(allow_writes=False) as (client, _session):
         listed = await client.list_tools()
-    assert [tool.name for tool in listed.tools] == READ_NAMES
+    names = [tool.name for tool in listed.tools]
+    assert names == [spec.tool for spec in tools.READ_TOOLS]  # T-232: generated from the registry
+    assert set(READ_NAMES) <= set(names)
     for tool in listed.tools:
         assert tool.annotations.read_only_hint is True, tool.name
         # project_open may fetch the project's online sources again, so it is open-world.
@@ -217,14 +219,16 @@ async def test_without_writes_the_list_is_exactly_the_read_table(runtime_root):
 async def test_with_writes_both_tables_are_listed_with_their_annotations(runtime_root):
     async with mcp_client(allow_writes=True) as (client, _session):
         listed = await client.list_tools()
-    assert [tool.name for tool in listed.tools] == READ_NAMES + WRITE_NAMES
+    names = [tool.name for tool in listed.tools]
+    assert names == [spec.tool for spec in tools.READ_TOOLS + tools.WRITE_TOOLS]
+    assert set(READ_NAMES + WRITE_NAMES) <= set(names)
     by_name = {tool.name: tool for tool in listed.tools}
-    for name in WRITE_NAMES:
-        assert by_name[name].annotations.read_only_hint is False, name
+    for spec in tools.WRITE_TOOLS:
+        assert by_name[spec.tool].annotations.read_only_hint is False, spec.tool
     assert by_name["source_remove"].annotations.destructive_hint is True
-    for name in WRITE_NAMES:
-        if name != "source_remove":
-            assert by_name[name].annotations.destructive_hint is not True, name
+    for spec in tools.WRITE_TOOLS:
+        if spec.tool not in tools.DESTRUCTIVE_WRITES:
+            assert by_name[spec.tool].annotations.destructive_hint is not True, spec.tool
 
 
 async def test_every_schema_is_valid_json_schema_and_has_no_reference(runtime_root):
@@ -247,8 +251,8 @@ def test_the_table_maps_to_the_protocol_and_says_when_a_method_is_experimental()
         assert spec.tool == spec.method.replace(".", "_") or spec.tool in tools.IMAGE_TOOLS, spec.tool
         assert by_method[spec.method].stability is Stability.EXPERIMENTAL, spec.tool
         assert spec.summary.endswith(tools.EXPERIMENTAL_SUFFIX), spec.tool
-    assert [spec.tool for spec in tools.READ_TOOLS] == READ_NAMES
-    assert [spec.tool for spec in tools.WRITE_TOOLS] == WRITE_NAMES
+    assert set(READ_NAMES) <= {spec.tool for spec in tools.READ_TOOLS}
+    assert set(WRITE_NAMES) <= {spec.tool for spec in tools.WRITE_TOOLS}
     assert all(spec.writes for spec in tools.WRITE_TOOLS)
     assert not any(spec.writes for spec in tools.READ_TOOLS)
 
@@ -431,7 +435,7 @@ async def test_the_three_resources_list_and_read_as_json(runtime_root):
     async with mcp_client() as (client, session):
         await new_project(session)
         listed = await client.list_resources()
-        assert [resource.uri for resource in listed.resources] == [
+        assert [resource.uri for resource in listed.resources][:3] == [
             "coypu://project",
             "coypu://alignments",
             "coypu://sources",

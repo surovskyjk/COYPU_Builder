@@ -1,8 +1,8 @@
 """`coypu-builder-mcp`: the MCP server over stdio (ADR 0010, decision 6; T-146).
 
-It is a client of the IPC protocol. Its tools and resources are the curated table in `tools.py`, and its
-backend is attached or spawned by `link.py`. stdout belongs to MCP's transport: every diagnostic goes to
-stderr.
+It is a client of the IPC protocol. Its tools are the table `tools.py` generates from the method registry,
+its resources are in `resources.py`, and its backend is attached or spawned by `link.py`. stdout belongs to
+MCP's transport: every diagnostic goes to stderr.
 """
 
 from __future__ import annotations
@@ -15,18 +15,16 @@ import logging
 import os
 import signal
 import sys
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from typing import Any
 
 import anyio
 from mcp import types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.shared.exceptions import MCPError
 
-from coypu_mcp import __version__, tools
+from coypu_mcp import __version__, resources, tools
 from coypu_mcp.link import (
     REDACTOR,
     BackendError,
@@ -40,65 +38,19 @@ from coypu_mcp.link import (
 
 SERVER_NAME = "coypu-builder-mcp"
 INSTRUCTIONS = (
-    "Access to a COYPU Builder backend's project: its alignments, runs and data sources. When the app is "
-    "running, this session shares the project open in the app, read-only unless the server runs with "
-    "--allow-writes. Otherwise it is a private session with no project: begin with project_open (a saved "
-    ".coypub file) or project_new. Every tool wraps an experimental IPC method. Write tools exist only when "
-    "the server runs with --allow-writes."
+    "Access to a COYPU Builder backend's project: its designs, sections, objects, junctions, structures, "
+    "checks, quantities, review topics and exports. When the app is running, this session shares the "
+    "project open in the app, read-only unless the server runs with --allow-writes. Otherwise it is a "
+    "private session with no project: begin with project_open (a saved .coypub file) or project_new. Every "
+    "tool wraps an experimental IPC method. Write tools exist only when the server runs with "
+    "--allow-writes; each command is one undoable step the user sees in the app's history. Read the "
+    "resource coypu://guide/authoring before authoring."
 )
 STOP_GRACE_S = 5.0  # a stop signal waits this long for the session to end before exiting
 NO_APP_REFUSAL = (
     "no app is attached to this session, so there is no view to capture: start the COYPU Builder app, which "
     "shares its open project with this session"
 )
-RESOURCE_MIME = "application/json"
-RESOURCE_CUT_MIME = "text/plain"  # a resource cut at the size limit is no longer JSON
-
-
-@dataclass(frozen=True)
-class ResourceSpec:
-    uri: str
-    name: str
-    description: str
-    method: str
-    select: Callable[[dict[str, Any]], Any]
-
-
-def _whole(result: dict[str, Any]) -> Any:
-    return result
-
-
-def _alignments(result: dict[str, Any]) -> Any:
-    return result.get("alignments", [])
-
-
-RESOURCES: tuple[ResourceSpec, ...] = (
-    ResourceSpec(
-        "coypu://project",
-        "project",
-        "The open project: name, path, CRS, base point, alignments and whether it has unsaved changes.",
-        "project.get",
-        _whole,
-    ),
-    ResourceSpec(
-        "coypu://alignments",
-        "alignments",
-        "The alignments of the open project, from project.get.",
-        "project.get",
-        _alignments,
-    ),
-    ResourceSpec(
-        "coypu://sources",
-        "sources",
-        "The data sources of the open project, from source.list.",
-        "source.list",
-        _whole,
-    ),
-)
-
-
-def _resource_named(uri: str) -> ResourceSpec | None:
-    return next((spec for spec in RESOURCES if spec.uri == uri), None)
 
 
 def _refusal(text: str) -> types.CallToolResult:
@@ -206,23 +158,6 @@ def _screenshot(reply: Reply) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text), image], is_error=False)
 
 
-async def read_resource(session: BackendSession, uri: str) -> types.ReadResourceResult:
-    spec = _resource_named(uri)
-    if spec is None:
-        raise MCPError(code=types.INVALID_PARAMS, message=f"unknown resource '{uri}'")
-    try:
-        reply = await session.request(spec.method, None)
-    except BackendError as exc:
-        raise MCPError(code=types.INTERNAL_ERROR, message=exc.message) from None
-    payload = json.dumps(spec.select(reply.result), sort_keys=True, indent=2, ensure_ascii=False)
-    full = REDACTOR.apply(payload)
-    text = tools.cut_text(full, None)
-    mime = RESOURCE_MIME if text == full else RESOURCE_CUT_MIME
-    return types.ReadResourceResult(
-        contents=[types.TextResourceContents(uri=spec.uri, mime_type=mime, text=text)]
-    )
-
-
 def build_server(*, allow_writes: bool, session: BackendSession) -> Server[BackendSession]:
     """The MCP server. `session` is the backend it talks to; the server's lifespan closes it on exit.
     Its join scope must match the flag: "full" with --allow-writes, else "read"."""
@@ -246,16 +181,10 @@ def build_server(*, allow_writes: bool, session: BackendSession) -> Server[Backe
         return await call_tool(ctx.lifespan_context, allow_writes, params.name, params.arguments)
 
     async def on_list_resources(ctx: Any, params: Any) -> types.ListResourcesResult:
-        resources = [
-            types.Resource(
-                uri=spec.uri, name=spec.name, description=spec.description, mime_type=RESOURCE_MIME
-            )
-            for spec in RESOURCES
-        ]
-        return types.ListResourcesResult(resources=resources)
+        return types.ListResourcesResult(resources=resources.listing())
 
     async def on_read_resource(ctx: Any, params: types.ReadResourceRequestParams) -> types.ReadResourceResult:
-        return await read_resource(ctx.lifespan_context, str(params.uri))
+        return await resources.read_resource(ctx.lifespan_context, str(params.uri))
 
     return Server(
         SERVER_NAME,
