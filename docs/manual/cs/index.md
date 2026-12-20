@@ -76,6 +76,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     přichytávání, zadaná délka a úhel, kopírování výsledků
 24. [Výkaz výměr a náklady](24-quantities-and-cost.md) — výpočet výměr, panel výměr s jeho seskupením a filtry,
     ceníky a rozpočet, výběr objektů řádku v pohledu
+25. [Výkresy](25-drawings.md) — karta Drawings, stránka listů a seznam listů, přibližování a posun listu, vytvoření
+    sady podle definice sady výkresů, export PDF, DXF a SVG, import šablon
 26. [IFC](26-ifc.md) — export IFC 4.3 a jeho volby, ověření a `ifc validate`, třída IFC objektu a její přepsání,
     import os IFC a jejich nový import, modely IFC jako kontext
 27. [Připomínky k revizi](27-review-topics.md) — přidání připomínky z pohledu, panel připomínek, komentáře,

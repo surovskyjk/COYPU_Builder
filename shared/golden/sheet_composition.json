@@ -1,0 +1,839 @@
+{
+  "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): `composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
+  "composition": {
+    "sheet_id": "sheet-golden",
+    "digest": "78a5e09f8959135f90b20b5f8662c32c290354b4a8c8f5f62aa36d0972537221",
+    "content_key": "content-golden",
+    "cached": false,
+    "paper": [
+      841.0,
+      594.0
+    ],
+    "layers": [
+      {
+        "name": "frame",
+        "pen": "frame",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "title_block",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "legend",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "annotation",
+        "pen": "text",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "annotation.dimension",
+        "pen": "text",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "annotation.match_line",
+        "pen": "match_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "track",
+        "pen": "thick",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "structure",
+        "pen": "normal",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "context",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": 2000
+      },
+      {
+        "name": "ground",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "track.axis",
+        "pen": "thick",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "track.rail",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": 4000
+      },
+      {
+        "name": "corridor.top",
+        "pen": "corridor_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "corridor.formation",
+        "pen": "corridor_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "corridor.ballast_toe",
+        "pen": "corridor_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "corridor.ballast_shoulder",
+        "pen": "corridor_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "corridor.daylight",
+        "pen": "corridor_line",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.stock",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.switch_blade",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.closure",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.crossing_nose",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.wing",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.check",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.rail.through",
+        "pen": "rail",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "junction.bearer",
+        "pen": "bearer",
+        "protect": false,
+        "plot": true,
+        "max_n": 500
+      },
+      {
+        "name": "object",
+        "pen": "object",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "structure.deck",
+        "pen": "normal",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "structure.tunnel",
+        "pen": "normal",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "structure.wall",
+        "pen": "normal",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "structure.pier",
+        "pen": "normal",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "terrain.contour",
+        "pen": "contour_grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "terrain.contour_index",
+        "pen": "contour_index_grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "basemap",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "context.buildings",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": 4000
+      },
+      {
+        "name": "context.vegetation",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": 4000
+      },
+      {
+        "name": "context.water",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": 4000
+      },
+      {
+        "name": "xsec.cut",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.fill",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.area",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.datum",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.table",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.ground",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.axis",
+        "pen": "xsec_axis",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.top",
+        "pen": "thick",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.formation",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.ditch",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.slope",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.berm",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.link.wall",
+        "pen": "thick",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "xsec.point",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.grid",
+        "pen": "profile_grid",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.cut",
+        "pen": "profile_cut_fill",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.fill",
+        "pen": "profile_cut_fill",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.ground",
+        "pen": "profile_ground",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.tangent",
+        "pen": "profile_tangent",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.structure",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.design",
+        "pen": "profile_design",
+        "protect": true,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "profile.band",
+        "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "annotation.callout",
+        "pen": "callout",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "schematic.track",
+        "pen": "schematic_track",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "schematic.platform",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "schematic.symbol",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      }
+    ],
+    "pens": [
+      {
+        "name": "bearer",
+        "width_mm": 0.25,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "callout",
+        "width_mm": 0.35,
+        "colour": "#000000",
+        "linetype": "dashed",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "contour_grey",
+        "width_mm": 0.13,
+        "colour": "#808080",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "contour_index_grey",
+        "width_mm": 0.25,
+        "colour": "#808080",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "corridor_line",
+        "width_mm": 0.25,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "frame",
+        "width_mm": 0.7,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "grey",
+        "width_mm": 0.18,
+        "colour": "#808080",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "match_line",
+        "width_mm": 0.35,
+        "colour": "#000000",
+        "linetype": "dash_dot",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "normal",
+        "width_mm": 0.25,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "object",
+        "width_mm": 0.25,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "profile_cut_fill",
+        "width_mm": 0.13,
+        "colour": "#808080",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "profile_design",
+        "width_mm": 0.5,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "profile_grid",
+        "width_mm": 0.13,
+        "colour": "#b0b0b0",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "profile_ground",
+        "width_mm": 0.25,
+        "colour": "#606060",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "profile_tangent",
+        "width_mm": 0.18,
+        "colour": "#000000",
+        "linetype": "dashed",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "rail",
+        "width_mm": 0.35,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "removal",
+        "width_mm": 0.25,
+        "colour": "#c00000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "schematic_track",
+        "width_mm": 0.5,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "round",
+        "join": "round"
+      },
+      {
+        "name": "text",
+        "width_mm": 0.13,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "thick",
+        "width_mm": 0.5,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "thin",
+        "width_mm": 0.13,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "xsec_axis",
+        "width_mm": 0.18,
+        "colour": "#000000",
+        "linetype": "dash_dot",
+        "cap": "butt",
+        "join": "miter"
+      }
+    ],
+    "viewports": [
+      {
+        "id": "plan-a",
+        "kind": "plan",
+        "rect": [
+          40.0,
+          300.0,
+          400.0,
+          200.0
+        ],
+        "scale_n": 1000,
+        "vertical_n": null
+      },
+      {
+        "id": "plan-b",
+        "kind": "plan",
+        "rect": [
+          480.0,
+          300.0,
+          200.0,
+          120.0
+        ],
+        "scale_n": 200,
+        "vertical_n": null
+      }
+    ],
+    "paths": [
+      {
+        "layer": "frame",
+        "colour": "#000000",
+        "width_mm": 0.7,
+        "viewport": null,
+        "closed": true,
+        "filled": false,
+        "count": 4,
+        "key": null
+      },
+      {
+        "layer": "track",
+        "colour": "#000000",
+        "width_mm": 0.5,
+        "viewport": "plan-a",
+        "closed": false,
+        "filled": false,
+        "count": 2,
+        "key": "track:axis"
+      },
+      {
+        "layer": "structure",
+        "colour": "#000000",
+        "width_mm": 0.25,
+        "viewport": "plan-a",
+        "closed": true,
+        "filled": false,
+        "count": 4,
+        "key": "piece:object"
+      },
+      {
+        "layer": "structure",
+        "colour": "#000000",
+        "width_mm": 0.25,
+        "viewport": "plan-b",
+        "closed": true,
+        "filled": false,
+        "count": 4,
+        "key": "piece:object"
+      }
+    ],
+    "texts": [
+      {
+        "text": "P\u0159\u00ed\u010dn\u00fd \u0159ez km 6,360",
+        "origin": [
+          60.0,
+          200.0
+        ],
+        "em_mm": 4.901960784313726,
+        "rotation": 0.0,
+        "face": "regular",
+        "colour": "#000000",
+        "viewport": null,
+        "key": "text:flat",
+        "anchor": null
+      },
+      {
+        "text": "\u017dLU\u0164OU\u010cK\u00dd K\u016e\u0147",
+        "origin": [
+          275.67253403038603,
+          133.0677796277938
+        ],
+        "em_mm": 7.002801120448179,
+        "rotation": 0.5235987755982988,
+        "face": "bold",
+        "colour": "#000000",
+        "viewport": null,
+        "key": "text:rotated",
+        "anchor": null
+      }
+    ],
+    "images": [
+      {
+        "viewport": "plan-a",
+        "quad": [
+          -175.5470171002184,
+          -156.6153758019184,
+          929.05880704271,
+          312.2619783852101,
+          655.5470171002185,
+          956.6153758019184,
+          -449.05880704271,
+          487.7380216147899
+        ],
+        "blob": "image_0"
+      }
+    ],
+    "unplaced": [],
+    "issues": []
+  },
+  "points": [
+    [
+      20.0,
+      10.0
+    ],
+    [
+      831.0,
+      10.0
+    ],
+    [
+      831.0,
+      584.0
+    ],
+    [
+      20.0,
+      584.0
+    ],
+    [
+      -220.25242614746094,
+      204.63442993164062
+    ],
+    [
+      583.0330810546875,
+      871.5170288085938
+    ],
+    [
+      324.1496276855469,
+      470.48291015625
+    ],
+    [
+      351.7647705078125,
+      482.2048645019531
+    ],
+    [
+      345.5130615234375,
+      496.93292236328125
+    ],
+    [
+      317.8979187011719,
+      485.21099853515625
+    ],
+    [
+      1000.748046875,
+      712.4146118164062
+    ],
+    [
+      1138.8238525390625,
+      771.0242919921875
+    ],
+    [
+      1107.5653076171875,
+      844.6646728515625
+    ],
+    [
+      969.4895629882812,
+      786.0549926757812
+    ]
+  ],
+  "images": [
+    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAAAFUlEQVR42mM4cekOSYhhVMOoBuwIALYO2JAMgwRGAAAAAElFTkSuQmCC"
+  ],
+  "svg": {
+    "texts": [
+      {
+        "text": "P\u0159\u00ed\u010dn\u00fd \u0159ez km 6,360",
+        "x": 60.0,
+        "y": 394.0,
+        "rotate_deg": 0.0
+      },
+      {
+        "text": "\u017dLU\u0164OU\u010cK\u00dd K\u016e\u0147",
+        "x": 275.6725,
+        "y": 460.9322,
+        "rotate_deg": -30.0
+      }
+    ],
+    "images": [
+      {
+        "matrix": [
+          1104.6058,
+          -468.8774,
+          273.5118,
+          644.3534,
+          -449.0588,
+          106.262
+        ]
+      }
+    ]
+  }
+}

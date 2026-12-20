@@ -8,9 +8,12 @@ are pinned to the backend's float64 reference.
 from __future__ import annotations
 
 import base64
+import html
 import json
+import re
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -866,6 +869,165 @@ def sleepers() -> dict:
     }
 
 
+SHEET_TEXTS = (
+    "Příčný řez km 6,360",
+    "ŽLUŤOUČKÝ KŮŇ ÚPĚL ĎÁBELSKÉ ÓDY",
+    "Příliš žluťoučký kůň",
+    "Odvodňovací příkop vpravo",
+    "Kolej č. 1, nástupiště č. 2",
+    "Mostní objekt ev. č. 7",
+    "Výhybka č. 14 – odbočná větev",
+    "Nivelační bod ŘÍČANY",
+    "Ústí tunelu, pražský portál",
+    "Šířka koruny pražce 2,60 m",
+    "Čáry vlečky: ěščřžýáíéůú",
+    "ĚŠČŘŽÝÁÍÉŮÚĎŤŇÓ",
+    "Úroveň temene kolejnice",
+    "Sklonovník ‰ – 2,5 ‰",
+    "Kilometrovník 6,4 (ţ ĺ ľ ŕ)",
+    "Zastávka Nelahozeves zámek",
+    "Přejezd P 1234, závory",
+    "Výška trolejového drátu 5,50 m",
+    "Opěrná zeď – úsek ď/ť/ň",
+    "Ligatury fi fl ffi: official, řešení",
+)
+SHEET_TEXT_HEIGHTS_MM = (1.8, 2.5, 3.5, 5.0, 7.0)
+
+
+def _drawing_fixtures():
+    """`tests/drawing_fixtures.py` builds the hand-made composed sheets of the drawing writers' tests; the
+    golden reuses it through a `sys.path` insert, as [_build_tram_loop] does, so the golden sheet never drifts
+    from it."""
+    tests_dir = str(BACKEND_TESTS)
+    if tests_dir not in sys.path:
+        sys.path.insert(0, tests_dir)
+    import drawing_fixtures
+
+    return drawing_fixtures
+
+
+def sheet_text() -> dict:
+    """T-221 A, criterion 2: the backend's width of 20 strings with Czech letters in both faces, at the em
+    size of their cap height, as `coypu_drafting.text` measures them (the sum of the advances, no kerning).
+    The client's canvas must give the same widths within 0.05 mm."""
+    from coypu_drafting.text import em_mm, text_width
+    from coypu_io_drawings.fonts import FONT_FAMILY, load_font_metrics
+
+    metrics = load_font_metrics()
+    cases = []
+    for index, text in enumerate(SHEET_TEXTS):
+        height = SHEET_TEXT_HEIGHTS_MM[index % len(SHEET_TEXT_HEIGHTS_MM)]
+        for face in ("regular", "bold"):
+            cases.append(
+                {
+                    "text": text,
+                    "face": face,
+                    "height_mm": height,
+                    "em_mm": em_mm(metrics.faces[face], height),
+                    "width_mm": text_width(metrics, text, height, face),
+                }
+            )
+    return {
+        "source_note": "Text widths of the drawing composer (T-221 A, criterion 2): "
+        "em_mm = height * UPM / cap height, width = the sum of the advances at em_mm, no kerning.",
+        "family": FONT_FAMILY,
+        "tolerance_mm": 0.05,
+        "cases": cases,
+    }
+
+
+def _svg_items(svg: str) -> dict:
+    texts = []
+    pattern = re.compile(
+        r'<text x="([-0-9.]+)" y="([-0-9.]+)"[^>]*?'
+        r'(?: transform="rotate\(([-0-9.]+) [^)]*\)")?>([^<]*)</text>'
+    )
+    for x, y, angle, text in pattern.findall(svg):
+        texts.append(
+            {"text": html.unescape(text), "x": float(x), "y": float(y), "rotate_deg": float(angle or 0.0)}
+        )
+    images = [
+        {"matrix": [float(value) for value in match.split()]}
+        for match in re.findall(r'<image [^>]*transform="matrix\(([^)]*)\)"', svg)
+    ]
+    return {"texts": texts, "images": images}
+
+
+def sheet_composition() -> dict:
+    """T-221 A, criterion 1: a small synthetic plan sheet as `drawing.compose` sends it, with two plan
+    viewports, a base-map image in the first, Czech texts on the paper (one rotated), and the SVG writer's
+    placement of its texts and its image on the same paper, y down. The client's draw list must hold one entry
+    per path, text and image with the coordinates as received, and place the rotated text and the image as the
+    SVG does."""
+    from types import SimpleNamespace
+
+    from coypu_drafting.model import Text
+    from coypu_io_drawings.fonts import load_font_metrics
+    from coypu_io_drawings.svg import write_svg
+    from coypu_server.drawing_views import _wire
+
+    fx = _drawing_fixtures()
+    metrics = load_font_metrics()
+    track = fx._polyline(
+        [(fx.PLAN_E - 500.0, fx.PLAN_N), (fx.PLAN_E + 500.0, fx.PLAN_N + 300.0)], "track:axis", "track"
+    )
+    first = fx._plan_viewport(
+        "plan-a", (40.0, 300.0, 400.0, 200.0), 1000, [fx._base_map(), track, fx._piece()]
+    )
+    second = fx._plan_viewport("plan-b", (480.0, 300.0, 200.0, 120.0), 200, [fx._piece()])
+    texts = (
+        Text(
+            text="Příčný řez km 6,360",
+            anchor=(60.0, 200.0),
+            height_mm=3.5,
+            rotation_rad=0.0,
+            justify="bl",
+            role="field",
+            face="regular",
+            layer="annotation",
+            key="text:flat",
+        ),
+        Text(
+            text="ŽLUŤOUČKÝ KŮŇ",
+            anchor=(300.0, 150.0),
+            height_mm=5.0,
+            rotation_rad=float(np.radians(30.0)),
+            justify="mc",
+            role="label",
+            face="bold",
+            layer="annotation",
+            key="text:rotated",
+        ),
+    )
+    composed = fx._composed("sheet-golden", [first, second], texts)
+    prepared = SimpleNamespace(
+        sheet_id="sheet-golden",
+        key=("", "", "", "", "", "content-golden"),
+        view=SimpleNamespace(plan_tracks=lambda: ()),
+    )
+    composition = _wire(composed, prepared, fx.style(), metrics, None)
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "sheet.svg"
+        write_svg([composed], target, metrics=metrics)
+        svg = target.read_text(encoding="utf-8")
+    points = np.asarray(composition.blobs["points"], dtype=np.float32)
+    images = [
+        base64.b64encode(np.asarray(composition.blobs[image["blob"]], dtype=np.uint8).tobytes()).decode(
+            "ascii"
+        )
+        for image in composition.result["images"]
+    ]
+    return {
+        "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): "
+        "`composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, "
+        "and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
+        "composition": composition.result,
+        "points": [[float(x), float(y)] for x, y in points.tolist()],
+        "images": images,
+        "svg": _svg_items(svg),
+    }
+
+
 def main() -> None:
     GOLDEN.mkdir(parents=True, exist_ok=True)
     payloads = (
@@ -880,6 +1042,8 @@ def main() -> None:
         ("ifc_axes.json", ifc_axes()),
         ("bcf_camera.json", bcf_camera()),
         ("sleepers.json", sleepers()),
+        ("sheet_text.json", sheet_text()),
+        ("sheet_composition.json", sheet_composition()),
     )
     for name, payload in payloads:
         (GOLDEN / name).write_text(json.dumps(payload, indent=2), encoding="utf-8", newline="\n")

@@ -117,5 +117,4 @@ objects are shown in the view, but never exported.
 
 ---
 
-Previous: [Quantities and cost](24-quantities-and-cost.md) · [Contents](index.md) · Next: [Review
-topics](27-review-topics.md)
+Previous: [Drawings](25-drawings.md) · [Contents](index.md) · Next: [Review topics](27-review-topics.md)

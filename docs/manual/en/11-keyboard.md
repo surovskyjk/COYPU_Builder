@@ -76,6 +76,10 @@ These work in any region, except while a text field has the focus or a dialog or
 | Ctrl+E | Export the envelope |
 | Ctrl+, | Settings |
 | M | The measure tool (see [Measuring](23-measure.md)) |
+| Ctrl+Shift+P | Shows the Sheets page, or the 3D view again (see [Drawings](25-drawings.md)) |
+
+On the Sheets page, Ctrl+0 frames the whole sheet, and Ctrl+= and Ctrl+- zoom in and out. The mouse wheel zooms
+about the pointer, and the middle button, or Space with the left button, pans the sheet.
 
 While a dialog or a menu is open, F6 does not move the focus, and the view keys do nothing. Close the dialog
 or menu first.

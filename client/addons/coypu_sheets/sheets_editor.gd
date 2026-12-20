@@ -1,0 +1,162 @@
+class_name SheetsEditor
+extends Node
+## The Sheets feature (T-221 A): the node `main.gd` adds. It holds the [SheetsSession], adds the [SheetsPage] to the shell as the page
+## `sheets` ([method UiShell.add_view_page]), and routes the Drawings group's commands from the ribbon's `command_invoked`:
+## - **Sheets** shows the page in the 3D view's place, or the view again; its check follows the page shown;
+## - **Generate set…** opens the [SetGenerationDialog], then shows the first sheet of the set;
+## - **New sheet** opens the page's New sheet dialog for the current set;
+## - **Export…** opens the [DrawingExportDialog] with the list's selection and its set;
+## - **Import template…** opens the [TemplateImport]'s file dialog.
+
+const PAGE_ID := &"sheets"
+const COMMANDS: Array[StringName] = [
+	Ribbon.CMD_SHEETS, Ribbon.CMD_SHEETS_GENERATE, Ribbon.CMD_SHEETS_NEW_SHEET, Ribbon.CMD_SHEETS_EXPORT, Ribbon.CMD_SHEETS_IMPORT_TEMPLATE,
+]
+
+var _shell: UiShell
+var _session := SheetsSession.new()
+var _page := SheetsPage.new()
+var _generate := SetGenerationDialog.new()
+var _export := DrawingExportDialog.new()
+var _import := TemplateImport.new()
+
+
+func _init() -> void:
+	name = "SheetsEditor"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for node: Variant in [_page, _generate, _export]:
+			if is_instance_valid(node) and not (node as Node).is_inside_tree():
+				(node as Node).free()
+
+
+## `main` and `world` are taken as the other editors take them; the sheets need neither.
+func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
+	_shell = shell
+	add_child(_session)
+	add_child(_import)
+	_page.setup(_session)
+	_page.sheet_requested.connect(show_sheet)
+	_generate.setup(_session)
+	_generate.generated.connect(_on_generated)
+	_export.exported.connect(func(_files: PackedStringArray, summary: String) -> void: EventBus.status_message.emit(summary))
+	_import.imported.connect(func(_result: Dictionary, summary: String) -> void: EventBus.status_message.emit(summary))
+	# A design made while the Generate set dialog is open is offered at once.
+	EventBus.alignments_changed.connect(_on_alignments_changed)
+	var host := _shell as Node if _shell != null else self as Node
+	host.add_child(_generate)
+	host.add_child(_export)
+	_import.setup(_session, host)
+	if _shell != null:
+		_shell.add_view_page(PAGE_ID, _page)
+		_page.set_free_area(_page_free_area)
+		_shell.view_page_changed.connect(_on_view_page_changed)
+	else:
+		add_child(_page)
+
+
+func session() -> SheetsSession:
+	return _session
+
+
+func page() -> SheetsPage:
+	return _page
+
+
+func generation_dialog() -> SetGenerationDialog:
+	return _generate
+
+
+func export_dialog() -> DrawingExportDialog:
+	return _export
+
+
+func template_import() -> TemplateImport:
+	return _import
+
+
+## The windows this feature opens; while one is shown it holds the keys.
+func windows() -> Array[Window]:
+	var found: Array[Window] = [_generate, _export]
+	found.append_array(_import.windows())
+	found.append_array(_page.windows())
+	return found
+
+
+func is_page_shown() -> bool:
+	return _shell != null and _shell.shown_view_page() == PAGE_ID
+
+
+## Shows the Sheets page (`on`) in the 3D view's place, or the 3D view again.
+func show_page(on: bool) -> void:
+	if _shell == null:
+		_session.set_page_shown(on)
+		return
+	_shell.show_view_page(PAGE_ID if on else UiShell.WORLD_PAGE)
+
+
+## Shows `sheet_id` on the page, showing the page first.
+func show_sheet(sheet_id: String) -> void:
+	if sheet_id.is_empty():
+		return
+	_page.show_sheet(sheet_id)
+	if is_page_shown() or _shell == null:
+		_session.show_sheet(sheet_id)
+		return
+	# Showing the page composes the shown sheet, so the sheet is only chosen here: one compose, not one cancelled by the next.
+	_session.show_sheet(sheet_id, false)
+	show_page(true)
+
+
+func on_command(id: StringName) -> void:
+	match id:
+		Ribbon.CMD_SHEETS:
+			show_page(not is_page_shown())
+		Ribbon.CMD_SHEETS_GENERATE:
+			_generate.open(Session.alignments(), _active_alignment())
+		Ribbon.CMD_SHEETS_NEW_SHEET:
+			if not is_page_shown():
+				show_page(true)
+			_page.open_new_sheet("")
+		Ribbon.CMD_SHEETS_EXPORT:
+			var set_id := _page.sheet_list().current_set()
+			_export.open(_page.sheet_list().selected_sheet_ids(), set_id, String(_session.sheet_set(set_id).get("name", "")))
+		Ribbon.CMD_SHEETS_IMPORT_TEMPLATE:
+			_import.open()
+
+
+## The page's area that no panel or card covers: the shell's free view rectangle, in the page's own pixels.
+func _page_free_area() -> Rect2:
+	if _shell == null:
+		return Rect2()
+	var free := _shell.free_view_rect()
+	var origin := _shell.view_rect().position - _page.get_global_rect().position
+	return Rect2(free.position + origin, free.size)
+
+
+## The selected alignment, when the selection is one: the dialog chooses it first.
+func _active_alignment() -> String:
+	var selection := Session.selection()
+	return selection.id() if selection.kind() == SelectionState.KIND_ALIGNMENT else ""
+
+
+func _on_generated(result: Dictionary) -> void:
+	var ids: Array = result.get("sheet_ids", [])
+	if not ids.is_empty():
+		show_sheet(String(ids[0]))
+
+
+func _on_alignments_changed() -> void:
+	if _generate.visible:
+		_generate.update_alignments(Session.alignments())
+
+
+func _on_view_page_changed(id: StringName) -> void:
+	var shown := id == PAGE_ID
+	_session.set_page_shown(shown)
+	if _shell.ribbon() != null:
+		_shell.ribbon().set_checked(Ribbon.CMD_SHEETS, shown)
+	if shown and not _page.shown_sheet().is_empty():
+		_page.show_sheet(_page.shown_sheet())

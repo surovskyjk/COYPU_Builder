@@ -125,6 +125,7 @@ var _view_settle: ViewSettle  # whether the view has settled, over every streami
 var _output_mode: OutputMode  # the Output mode: stills and panoramas (T-235 A)
 var _review_editor: ReviewEditor  # the review topics (T-230)
 var _quantities_editor: QuantitiesEditor  # the quantities and the estimate (T-214 A)
+var _sheets_editor: SheetsEditor  # the Sheets page and the Drawings tab (T-221 A)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -340,6 +341,7 @@ func _ready() -> void:
 	wire_camera_paths()
 	wire_review()
 	wire_quantities()
+	wire_sheets()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -780,6 +782,22 @@ func quantities_editor() -> QuantitiesEditor:
 	return _quantities_editor
 
 # --- end T-214 A ---
+
+# --- T-221 A ---
+
+## The drawing sheets (T-221 A, ADR 0023 §1): the editor beside the others, its Sheets page in the 3D view's place, and the Drawings
+## tab's commands from the ribbon, as the alignment editor takes its own.
+func wire_sheets() -> void:
+	_sheets_editor = SheetsEditor.new()
+	add_child(_sheets_editor)
+	_sheets_editor.setup(self, _world as SubViewport, _shell)
+	_shell.ribbon().command_invoked.connect(_sheets_editor.on_command)
+
+
+func sheets_editor() -> SheetsEditor:
+	return _sheets_editor
+
+# --- end T-221 A ---
 
 
 ## A review topic's component (T-230): its selection kind, its name and its place (base-relative, float64, or null when unknown); empty

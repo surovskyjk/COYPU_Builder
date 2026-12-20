@@ -71,10 +71,12 @@ const OUTPUT_GROUP := &"output"
 ## alignments… (the Home tab has no room at 1280 px, F187, and two labelled buttons took the Model tab past it). [UiShell] owns the
 ## menu, as it owns the Recent menu.
 const IFC_GROUP := &"ifc"
+## The Sheets group (T-221 A): the Sheets page's toggle, Generate set…, New sheet, Export… and Import template…, on the Drawings tab.
+const SHEETS_GROUP := &"sheets"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
 	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
-	OUTPUT_GROUP,
+	OUTPUT_GROUP, SHEETS_GROUP,
 	&"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
@@ -93,7 +95,9 @@ const TAB_MODEL := &"model"
 ## The Junctions tab (T-188, D25): the family picker, the placement tools and the topology check.
 const TAB_JUNCTIONS := &"junctions"
 const TAB_ANIMATE := &"animate"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_ANIMATE]
+## The Drawings tab (T-221 A): the sheets of the project, last in the ribbon.
+const TAB_DRAWINGS := &"drawings"
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_ANIMATE, TAB_DRAWINGS]
 ## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
 ## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
 const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
@@ -132,6 +136,12 @@ const CMD_IFC_MENU := &"ifc.menu"
 ## The IFC menu's entries. They are not ribbon buttons: [UiShell]'s IFC menu routes them as commands.
 const CMD_IFC_EXPORT := &"ifc.export"
 const CMD_IFC_IMPORT_ALIGNMENTS := &"ifc.import_alignments"
+## The Drawings group's commands (T-221 A). [SheetsEditor] routes them; Sheets is a check button that shows or hides the Sheets page.
+const CMD_SHEETS := &"sheets.page"
+const CMD_SHEETS_GENERATE := &"sheets.generate_set"
+const CMD_SHEETS_NEW_SHEET := &"sheets.new_sheet"
+const CMD_SHEETS_EXPORT := &"sheets.export"
+const CMD_SHEETS_IMPORT_TEMPLATE := &"sheets.import_template"
 const CMD_JUNCTION_TURNOUT := &"junction.turnout"
 const CMD_JUNCTION_CROSSOVER := &"junction.crossover"
 const CMD_JUNCTION_SCISSORS := &"junction.scissors"
@@ -381,6 +391,32 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_TOPOLOGY_VALIDATE, "group": TOPOLOGY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Validate topology"),
 			"full": TranslationServer.translate("Validate the topology"), "short": TranslationServer.translate("Validate"), "icon": "topology_validate",
 			"tip": TranslationServer.translate("Check the network of the active mode, derived from its tracks and junctions, and list what is wrong."),
+		},
+		{
+			"id": CMD_SHEETS, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Sheets"),
+			"short": TranslationServer.translate("Sheets"), "icon": "sheets_page", "action": "sheets_toggle", "check": true,
+			"tip": TranslationServer.translate("Show the project's drawing sheets in place of the 3D view, or go back to the view."),
+		},
+		{
+			"id": CMD_SHEETS_GENERATE, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Generate set…"),
+			"short": TranslationServer.translate("Generate"), "icon": "sheets_generate", "action": "sheets_generate_set",
+			"tip": TranslationServer.translate("Generate a sheet set of an alignment's drawings from a drawing set definition."),
+		},
+		{
+			"id": CMD_SHEETS_NEW_SHEET, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("New sheet"),
+			"short": TranslationServer.translate("New sheet"), "icon": "sheet_new", "action": "sheets_new_sheet",
+			"tip": TranslationServer.translate("Add an empty sheet to the selected sheet set, with a template and a style."),
+		},
+		{
+			"id": CMD_SHEETS_EXPORT, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Export…"),
+			"full": TranslationServer.translate("Export drawings…"), "short": TranslationServer.translate("Export"), "icon": "drawing_export",
+			"action": "sheets_export",
+			"tip": TranslationServer.translate("Export the selected sheets or the whole set as PDF, DXF or SVG files."),
+		},
+		{
+			"id": CMD_SHEETS_IMPORT_TEMPLATE, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Import template…"),
+			"short": TranslationServer.translate("Template"), "icon": "template_import", "action": "sheets_import_template",
+			"tip": TranslationServer.translate("Import a sheet template, a drawing style or a drawing set definition from a file."),
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
@@ -651,6 +687,8 @@ static func tab_title(tab: StringName) -> String:
 			return TranslationServer.translate("Junctions")
 		TAB_ANIMATE:
 			return TranslationServer.translate("Animate")
+		TAB_DRAWINGS:
+			return TranslationServer.translate("Drawings")
 		_:
 			return TranslationServer.translate("Home")
 
@@ -987,6 +1025,7 @@ static func group_titles() -> Dictionary:
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
+		SHEETS_GROUP: TranslationServer.translate("Sheets", "ribbon group"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
 		TOPOLOGY_GROUP: TranslationServer.translate("Network"),
 		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),

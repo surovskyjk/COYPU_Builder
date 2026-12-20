@@ -150,6 +150,7 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_IFC_MENU,
 		Ribbon.CMD_JUNCTION_IMPORT_FAMILY, Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_CROSSOVER, Ribbon.CMD_JUNCTION_SCISSORS,
 		Ribbon.CMD_JUNCTION_DIAMOND, Ribbon.CMD_JUNCTION_SLIP, Ribbon.CMD_TOPOLOGY_VALIDATE, Ribbon.CMD_OUTPUT,
+		Ribbon.CMD_SHEETS, Ribbon.CMD_SHEETS_GENERATE, Ribbon.CMD_SHEETS_NEW_SHEET, Ribbon.CMD_SHEETS_EXPORT, Ribbon.CMD_SHEETS_IMPORT_TEMPLATE,
 	])
 	for id in ids:
 		var command_button := ribbon.button(id)

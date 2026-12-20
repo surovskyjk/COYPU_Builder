@@ -257,6 +257,9 @@ func _capture_all() -> void:
 	# T-227
 	if _scenario.has_ifc_export():
 		await _capture_ifc_export()
+	# T-221 A
+	if _scenario.has_sheets():
+		await _capture_sheets()
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -4376,6 +4379,120 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 	await _frames(2)
 
 # --- end T-227 ---
+
+
+# --- T-221 A: the Sheets page ---
+
+## T-221 A: the Sheets page (scenario `sheets`, see [method CaptureScenario._read_sheets]). A design is derived from the first import and
+## the built-in example drawing set generated over it through the Generate set dialog. In each preset the set's first plan sheet and its
+## profile sheet are pictured on the page, each with its composition time; in the first preset the Generate set and Export dialogs too.
+## Nothing is written: the Export dialog is only shown.
+func _capture_sheets() -> void:
+	var block: Dictionary = _scenario.sheets
+	var wait_s := float(block["wait_s"])
+	var design := await _derive_first_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("sheets: no imported alignment could be derived into a design")
+		return
+	Session.selection().clear()
+	var editor: SheetsEditor = _main.sheets_editor()
+	var presets: Array = block["presets"]
+	_shell.apply_preset(StringName(presets[0]))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_DRAWINGS)
+	var dialog := editor.generation_dialog()
+	editor.on_command(Ribbon.CMD_SHEETS_GENERATE)
+	# The derived design reaches Session.alignments() with the project info that follows the derive; the open dialog takes it then.
+	await _wait_until(func() -> bool: return SetGenerationDialog.designs_of(Session.alignments()).any(
+		func(entry: Dictionary) -> bool: return String(entry.get("alignment_id", "")) == design), wait_s)
+	dialog.prepare(Session.alignments(), design)
+	await _wait_until(func() -> bool: return dialog.set_choice().item_count > 0, wait_s)
+	await _frames(10)
+	for index in dialog.set_choice().item_count:
+		if String(dialog.set_choice().get_item_metadata(index)) == SetGenerationDialog.BUILTIN_SET:
+			dialog.set_choice().select(index)
+	await _frames(4)
+	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
+	_record_check("sheets", "sheets_generate_dialog", dialog.visible and window.encloses(rect) and dialog.set_choice().selected >= 0 \
+		and dialog.alignment_choice().item_count > 0, {"dialog": [rect.position, rect.size], "set": dialog.set_choice().text,
+		"from": dialog.from_station_text(), "to": dialog.to_station_text()})
+	await _shot_png("sheets_generate_dialog", "sheets")
+	var started := Time.get_ticks_msec()
+	var outcome: Dictionary = await dialog.run()
+	var generate_ms := Time.get_ticks_msec() - started
+	await _frames(4)
+	_record_check("sheets", "sheets_generated", bool(outcome.get("ok", false)), {"message": String(outcome.get("message", "")),
+		"sheets": ((outcome.get("result", {}) as Dictionary).get("sheet_ids", []) as Array).size(), "ms": generate_ms})
+	await _shot_png("sheets_generated", "sheets")
+	dialog.hide()
+	if not bool(outcome.get("ok", false)):
+		_errors.append("sheets: the set was refused: %s" % String(outcome.get("message", "")))
+		return
+	var set_id := String(outcome["result"]["sheet_set_id"])
+	var plan := ""
+	var profile := ""
+	for sheet_id: Variant in outcome["result"]["sheet_ids"]:
+		var title := String(editor.session().sheet(String(sheet_id)).get("title", ""))
+		if plan.is_empty() and title.begins_with("Plan "):
+			plan = String(sheet_id)
+		if profile.is_empty() and title.begins_with("Profile "):
+			profile = String(sheet_id)
+	if plan.is_empty() or profile.is_empty():
+		_errors.append("sheets: the set holds no plan sheet or no profile sheet")
+		return
+	for preset: String in presets:
+		_shell.apply_preset(StringName(preset))
+		_shell.set_chrome_visible(true)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_DRAWINGS)
+		for pair: Array in [["plan", plan], ["profile", profile]]:
+			await _sheet_shot(editor, preset, String(pair[0]), String(pair[1]), wait_s)
+		if preset == presets[0]:
+			var export := editor.export_dialog()
+			editor.on_command(Ribbon.CMD_SHEETS_EXPORT)
+			export.prepare(PackedStringArray([plan]), set_id, editor.session().sheet_set(set_id).get("name", ""))
+			# A fictional folder: the dialog is only shown, and the picture names no folder of this machine.
+			export.path_field().text = "/projects/drawings/kralupy.pdf"
+			export.format_check("svg").button_pressed = true
+			await _frames(4)
+			rect = Rect2(Vector2(export.position), Vector2(export.size))
+			_record_check("sheets", "sheets_export_dialog", export.visible and window.encloses(rect) and not export.note_text().is_empty(),
+				{"dialog": [rect.position, rect.size], "note": export.note_text()})
+			await _shot_png("sheets_export_dialog", "sheets")
+			export.hide()
+			await _frames(2)
+	editor.show_page(false)
+	await _frames(4)
+	_record_check("sheets", "sheets_world_back", _shell.view_container().is_visible_in_tree() and not editor.page().visible, {})
+
+
+## Coroutine. One sheet on the page in one preset: shown, waited for until its composition is drawn with the fonts, then pictured. The
+## check holds the composition time, what the page hides, and that the paper lies inside the free part of the view.
+func _sheet_shot(editor: SheetsEditor, preset: String, kind: String, sheet_id: String, wait_s: float) -> void:
+	var session := editor.session()
+	var canvas := editor.page().canvas()
+	var started := Time.get_ticks_msec()
+	editor.show_sheet(sheet_id)
+	var drawn := await _wait_until(func() -> bool: return session.fonts_loaded() and not session.composition(sheet_id).is_empty() \
+		and canvas.composition() == session.composition(sheet_id), wait_s)
+	var compose_ms := Time.get_ticks_msec() - started
+	canvas.fit()
+	await _frames(6)
+	var view := _shell.view_rect()
+	var free := Rect2(_shell.free_view_rect().position + view.position, _shell.free_view_rect().size)
+	var paper := Rect2(canvas.get_global_rect().position + canvas.pan(), canvas.paper_size() * canvas.zoom())
+	var world: SubViewport = null
+	for child: Node in _shell.view_container().get_children():
+		if child is SubViewport:
+			world = child
+	var details := {"sheet": String(session.sheet(sheet_id).get("title", "")), "compose_ms": compose_ms, "unplaced": session.unplaced_count(sheet_id),
+		"paper": [paper.position, paper.size], "free": [free.position, free.size], "list_w": editor.page().side_panel().size.x,
+		"fit_area": editor.page().canvas_fit_area().size, "issues": editor.page().strip().issue_lines().size()}
+	_record_check("sheets", "sheets_%s_%s" % [preset, kind], drawn and editor.is_page_shown() and not _shell.view_container().visible \
+		and world != null and world.render_target_update_mode == SubViewport.UPDATE_DISABLED and free.grow(0.5).encloses(paper), details)
+	await _shot_png("sheets_%s_%s" % [preset, kind], "sheets")
+
+# --- end T-221 A ---
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

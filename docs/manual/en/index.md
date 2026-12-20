@@ -80,6 +80,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     snapping, typed lengths and angles, copying the results
 24. [Quantities and cost](24-quantities-and-cost.md) — computing the quantities, the Quantities panel and its
     grouping and filters, price lists and the estimate, selecting a row's objects in the view
+25. [Drawings](25-drawings.md) — the Drawings tab, the Sheets page and its sheet list, zooming and panning a sheet,
+    generating a set from a drawing set definition, exporting PDF, DXF and SVG, importing templates
 26. [IFC](26-ifc.md) — exporting IFC 4.3 and its options, the validation and `ifc validate`, the IFC class of an
     object and its override, importing IFC alignments and re-importing them, IFC models as context
 27. [Review topics](27-review-topics.md) — adding a topic from the view, the review panel, comments, going to a

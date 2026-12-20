@@ -120,5 +120,4 @@ zadáte. Objekty kontextu se v pohledu zobrazují, ale nikdy se neexportují.
 
 ---
 
-Předchozí: [Výkaz výměr a náklady](24-quantities-and-cost.md) · [Obsah](index.md) · Další: [Připomínky k
-revizi](27-review-topics.md)
+Předchozí: [Výkresy](25-drawings.md) · [Obsah](index.md) · Další: [Připomínky k revizi](27-review-topics.md)

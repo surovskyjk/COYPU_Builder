@@ -75,6 +75,10 @@ Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole 
 | Ctrl+E | Exportovat obálku |
 | Ctrl+, | Nastavení |
 | M | Nástroj měření (viz [Měření](23-measure.md)) |
+| Ctrl+Shift+P | Ukáže stránku listů, nebo opět 3D pohled (viz [Výkresy](25-drawings.md)) |
+
+Na stránce listů Ctrl+0 ukáže celý list a Ctrl+= a Ctrl+- přibližují a oddalují. Kolečko myši přibližuje kolem
+ukazatele a prostřední tlačítko, nebo mezerník s levým tlačítkem, list posouvá.
 
 Dokud je otevřený dialog nebo nabídka, F6 zaostření nepřesune a klávesy pohledu nedělají nic. Nejdřív
 dialog nebo nabídku zavřete.

@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -153,6 +153,8 @@ var review_topics: Dictionary = {}
 var quantities: Dictionary = {}
 ## T-227: the IFC export's pictures (see [method _read_ifc_export]); empty when the file has none.
 var ifc_export: Dictionary = {}
+## T-221 A: the Sheets page's pictures (see [method _read_sheets]); empty when the file has none.
+var sheets: Dictionary = {}
 
 ## T-235 A: the real-time output block (see [method _read_output]); empty when the file has none.
 var output: Dictionary = {}
@@ -349,6 +351,10 @@ func has_quantities() -> bool:
 
 func has_ifc_export() -> bool:
 	return not ifc_export.is_empty()
+
+
+func has_sheets() -> bool:
+	return not sheets.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -577,6 +583,13 @@ func _read(root: Dictionary) -> void:
 			_read_ifc_export(root["ifc_export"] as Dictionary)
 		else:
 			_errors.append("ifc_export must be an object")
+
+	# T-221 A
+	if root.has("sheets"):
+		if root["sheets"] is Dictionary:
+			_read_sheets(root["sheets"] as Dictionary)
+		else:
+			_errors.append("sheets must be an object")
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -1141,7 +1154,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
 ## integration 7 Review; T-188 Junctions).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "animate"]
+const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "animate", "drawings"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
 const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
 const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
@@ -1164,6 +1177,8 @@ const _REVIEW_TOPICS_KEYS: Array[String] = ["presets", "mast_offset_m", "distanc
 const _QUANTITIES_KEYS: Array[String] = ["presets", "mast_offset_m", "mast_count", "spacing_m", "distance_m"]
 ## The keys of an `ifc_export` block (T-227).
 const _IFC_EXPORT_KEYS: Array[String] = ["presets", "mast_station_m", "mast_offset_m", "distance_m"]
+## The keys of a `sheets` block (T-221 A).
+const _SHEETS_KEYS: Array[String] = ["presets", "wait_s"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 ## The keys of a `double_track_section` block (T-180).
 const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
@@ -1661,6 +1676,32 @@ func _read_ifc_export(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	ifc_export = block
+
+
+## T-221 A: `sheets` derives a design from the first import and generates the built-in example drawing set over it through the
+## Generate set dialog. In each preset it pictures the set's first plan sheet and its profile sheet on the Sheets page, each sheet waited
+## for up to `wait_s` seconds, and in the first preset the Generate set and Export dialogs. Nothing is written.
+func _read_sheets(raw: Dictionary) -> void:
+	_reject_unknown_keys("sheets", raw, _SHEETS_KEYS)
+	var block := {"presets": PRESETS.duplicate(), "wait_s": 60.0}
+	if raw.has("presets"):
+		var presets: Array[String] = []
+		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():
+			for preset: Variant in raw["presets"]:
+				if preset is String and PRESETS.has(preset):
+					presets.append(preset)
+				else:
+					_errors.append("sheets: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+		else:
+			_errors.append("sheets: presets must be a non-empty array")
+		block["presets"] = presets
+	if raw.has("wait_s"):
+		var value: Variant = _number("sheets: wait_s", raw["wait_s"])
+		if value != null and value <= 0.0:
+			_errors.append("sheets: wait_s must be positive, got %s" % str(raw["wait_s"]))
+		elif value != null:
+			block["wait_s"] = value
+	sheets = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

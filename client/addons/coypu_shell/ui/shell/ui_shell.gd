@@ -25,6 +25,8 @@ signal sun_time_chosen(utc: String)
 signal diagnostics_changed()
 ## The user picked a run on the timeline's run picker (T-146 D): the scene binds the playback to it.
 signal run_chosen(run_id: String)
+## The page shown in the 3D view's place changed (T-221 A): `id` is a page of [method add_view_page], or [constant WORLD_PAGE].
+signal view_page_changed(id: StringName)
 
 ## The group of the shell: a placement card finds the free area of the 3D view through it (T-199 item 19).
 const UI_SHELL_GROUP := &"ui_shell"
@@ -111,6 +113,8 @@ const REGION_INSPECTOR := &"inspector"
 const REGION_BOTTOM := &"bottom"
 ## The issue list (T-190): a region of its own while it is shown, after the bottom dock.
 const REGION_ISSUES := &"issues"
+## The 3D view as a page of [method show_view_page] (T-221 A).
+const WORLD_PAGE := &"world"
 const PANEL_ISSUES := &"issues"
 ## The issue list's share of the right column when docked, and its card's width and greatest height when floating (T-190).
 const ISSUES_DOCK_SHARE := 0.5
@@ -227,6 +231,9 @@ var _ifc_import: IfcAlignmentImport
 var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
+var _legend_on := false  # whether the Diagnostics state wants the legend; a page in the view's place hides it (T-221 A)
+var _view_pages := {}  # page id -> Control: the pages that take the 3D view's place (T-221 A)
+var _shown_page: StringName = WORLD_PAGE
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
 var _run_compute: RunCompute          # the Animate tab's Compute runs (T-170 B2)
@@ -539,6 +546,61 @@ func world_root() -> Node:
 
 func view_container() -> SubViewportContainer:
 	return _view_container
+
+
+## Adds `control` as the page `id` (T-221 A): a page covers the 3D view's rectangle while it is shown ([method show_view_page]), under
+## the ribbon, the panels and the cards that float over the view. Adding an id again replaces its page. `&"world"` is the 3D view.
+func add_view_page(id: StringName, control: Control) -> void:
+	if id == WORLD_PAGE or control == null:
+		push_error("UiShell.add_view_page: '%s' cannot be a page" % id)
+		return
+	_view_pages[id] = control
+	if control.get_parent() == null:
+		add_child(control)
+	elif control.get_parent() != self:
+		control.reparent(self, false)
+	move_child(control, _view_container.get_index() + 1)
+	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	control.visible = id == _shown_page
+	_queue_relayout()
+
+
+## Shows the page `id` in the 3D view's place, or the 3D view itself for [constant WORLD_PAGE] (T-221 A). While a page is shown the 3D
+## view is hidden and its [SubViewport] renders nothing; every overlay drawn over the view (the base-map labels, the readouts, the Output
+## and Measure panels, the Diagnostics legend, the side cards floating over the view) is hidden with it; the view's keys do not act; and the
+## page is the view's focus region. An unknown id does nothing.
+func show_view_page(id: StringName) -> void:
+	if id != WORLD_PAGE and not _view_pages.has(id):
+		push_error("UiShell.show_view_page: no page '%s'" % id)
+		return
+	if id == _shown_page:
+		return
+	_shown_page = id
+	var world := id == WORLD_PAGE
+	for page_id: StringName in _view_pages:
+		(_view_pages[page_id] as Control).visible = page_id == id
+	_view_container.visible = world
+	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if world else SubViewport.UPDATE_DISABLED
+	_diagnostics_legend.visible = world and _legend_on
+	if _focus != null:
+		_focus.register(REGION_VIEW, _view_container if world else _view_pages[id] as Control, 0)
+	_relayout()
+	if _focus != null:
+		_focus.focus(REGION_VIEW)
+	view_page_changed.emit(id)
+
+
+## The page shown in the 3D view's place: a page id of [method add_view_page], or [constant WORLD_PAGE] (T-221 A).
+func shown_view_page() -> StringName:
+	return _shown_page
+
+
+func view_page(id: StringName) -> Control:
+	return _view_pages.get(id) as Control
+
+
+func _world_shown() -> bool:
+	return _shown_page == WORLD_PAGE
 
 
 ## The keyboard focus regions of the shell (T-162): the view, Layers, the Inspector and the bottom dock.
@@ -906,7 +968,10 @@ func _on_view_changed() -> void:
 ## The Diagnostics legend (T-144 C): shown in Diagnostics only, with the quantity, the scale, the range of the drawn alignment and the
 ## limit in use (0 for none). Its place follows the 3D view at the next relayout.
 func show_diagnostics_legend(on: bool, quantity: StringName, scale: StringName, value_range: Vector2, limit: float) -> void:
+	_legend_on = on
 	_diagnostics_legend.show_state(on, quantity, scale, value_range, limit)
+	if not _world_shown():
+		_diagnostics_legend.visible = false
 	_queue_relayout()
 
 
@@ -1845,6 +1910,7 @@ func _relayout() -> void:
 	var height := size.y
 	if not _chrome_visible:
 		_set_rect(_view_container, Rect2(0.0, 0.0, width, height))
+		_place_view_pages(Rect2(0.0, 0.0, width, height))
 		_place_diagnostics_legend(FLOAT_MARGIN, height - FLOAT_MARGIN)
 		return
 
@@ -1897,6 +1963,11 @@ func _relayout() -> void:
 		# The side cards: one column right of the Layers card and one left of the Inspector card, above the pill (T-214 B, contract 10).
 		_side_cards.place_floating(_floating_layer, FLOAT_MARGIN + card_w + SideCards.GAP_PX, width - FLOAT_MARGIN - card_w - SideCards.GAP_PX,
 			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px)
+		# The side cards float over the 3D view, so a page in the view's place hides them until the view is back (T-221 A).
+		if not _world_shown():
+			for side: SideCards.Column in [SideCards.Column.LEFT, SideCards.Column.RIGHT]:
+				for card: Dictionary in _side_cards.shown(side):
+					(card["dock"] as DockPanel).visible = false
 		inner = Rect2(0.0, ribbon_bottom, width, height - ribbon_bottom - status_h)
 		# The floating Layers card fills the left column down to the timeline pill, so the legend sits right of it, above the pill.
 		legend_left = FLOAT_MARGIN + card_w + FLOAT_MARGIN
@@ -1904,7 +1975,15 @@ func _relayout() -> void:
 	# Data-driven: the preset says whether the view fills the window; otherwise it takes what the docks leave.
 	var view_rect := Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner
 	_set_rect(_view_container, view_rect)
+	_place_view_pages(view_rect)
 	_place_diagnostics_legend(legend_left, legend_bottom)
+
+
+## Every page of [method add_view_page] takes the 3D view's rectangle, shown or not, so a page shown later is already in place (T-221 A).
+func _place_view_pages(rect: Rect2) -> void:
+	for page: Control in _view_pages.values():
+		if is_instance_valid(page):
+			_set_rect(page, rect)
 
 
 ## The issue list (T-190): its panel, hidden until the Checks group's count button shows it. Docked, it takes the lower half of the right
@@ -2309,15 +2388,18 @@ func _modal_open() -> bool:
 
 
 ## The view keys (T-162): the transport keys, V and the camera keys act only while the view has the focus, and no dialog, menu or text field
-## holds the keyboard.
+## holds the keyboard. A page in the view's place (T-221 A) takes the view's focus region, and the view keys do not act on it.
 func _view_keys_allowed() -> bool:
-	return _focus != null and _focus.current() == REGION_VIEW and shortcuts_allowed()
+	return _focus != null and _world_shown() and _focus.current() == REGION_VIEW and shortcuts_allowed()
 
 
 ## The keys that act on the selected source, Delete and Ctrl+Shift+D (T-162): they act while the view or the Layers panel has the focus, where
-## the selection is the one the user sees, and no dialog, menu or text field holds the keyboard.
+## the selection is the one the user sees, and no dialog, menu or text field holds the keyboard. The view counts only while it is shown
+## (T-221 A).
 func _source_keys_allowed() -> bool:
-	return _focus != null and [REGION_VIEW, REGION_LAYERS].has(_focus.current()) and shortcuts_allowed()
+	if _focus == null or not shortcuts_allowed():
+		return false
+	return _focus.current() == REGION_LAYERS or (_focus.current() == REGION_VIEW and _world_shown())
 
 
 func _on_file_busy_changed(busy: bool) -> void:
