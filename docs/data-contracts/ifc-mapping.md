@@ -533,11 +533,20 @@ A track-anchored object (`LrsAnchor`) has an `IfcLinearPlacement` on its track's
 `IfcAxis2PlacementLinear` has an `IfcPointByDistanceExpression` at `DistanceAlong` = station − the alignment's
 start, with `OffsetLateral`, `OffsetVertical` and `OffsetLongitudinal` the object's origin in the kernel's track
 frame there (left, up, tangent; `coypu_kernel.lrs.frames`, the track's pivot). Its `Axis` and `RefDirection` are
-the object's z and x axes in that frame, so they carry its yaw and its roll relative to the track (ADR 0022): a
-`track_plane` object has the frame's roll and a `level` one has none. The `CartesianPosition` is the object's
-world pose in model coordinates. A world-anchored object has an `IfcLocalPlacement` relative to the site's, which
-is at the model origin. An assembly's part is placed relative to its assembly by its transform in the assembly's
-frame. An object with no pose (its definition or its track is missing) is counted as deferred.
+the object's z and x axes in the frame of the placement's `PlacementRelTo`, the model's world frame here, as it
+has none. So they carry the object's yaw and its roll (ADR 0022) as world directions: a `track_plane` object has
+the frame's roll and a `level` one has none. The `CartesianPosition` is the object's world pose in model
+coordinates. A world-anchored object has an `IfcLocalPlacement` relative to the site's, which is at the model
+origin. An assembly's part is placed relative to its assembly by its transform in the assembly's frame. An object
+with no pose (its definition or its track is missing) is counted as deferred.
+
+The standard's page for `IfcAxis2PlacementLinear`
+(https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcAxis2PlacementLinear.htm) is ambiguous
+here: its definition calls the axes relative to the curve, while its default `Axis` is defined in world terms (a
+vertical plane, a positive z). The export follows ifcopenshell 0.8's evaluation, which reads given directions in
+the parent frame and takes the curve's tangent frame only for omitted ones; the acceptance cross-check
+(`test_ifc_acceptance.py`) and `test_ifc_linear_placement.py` prove it (T-251). A reader's caveat: ifcopenshell
+0.8.5 takes an omitted `Axis` as world z when a `RefDirection` is given. The export always writes both.
 
 Every part of the same item with the same parameters shares one `IfcRepresentationMap`, keyed by the placement
 cache's mesh key, and is drawn by an `IfcMappedItem`. The item meshes are float64 in the item's frame (an

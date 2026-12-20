@@ -1,7 +1,8 @@
 """Every reader that takes a token checks it while it reads (T-163 contract 2, F87).
 
 An expired deadline refuses the read with its name, a cancel raises `Cancelled`, and the default deadline is
-`jobs.PARSE_DEADLINE_S` from the call.
+`jobs.PARSE_DEADLINE_S` from the call. A parse that knows its file's size takes the larger of that and a time
+per MiB (T-251 contract 4), in this thread and in a child alike.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from coypu_io_gis.vector.inspire_bu import InspireBuReader
 from coypu_io_landxml import reader as landxml_reader
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_model.sources import ImportSettings
+from timing_budget import timing_scale
 
 FIXTURE = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
 # a refusal may come a little after its deadline (one check) but never seconds after it
@@ -332,4 +334,131 @@ def test_a_cancel_of_the_callers_token_ends_a_job_child_within_a_second(tmp_path
     thread.join(timeout=10.0)
     assert not thread.is_alive()
     assert time.monotonic() - cancelled_at < 1.0
+    assert len(outcome) == 1 and isinstance(outcome[0], Cancelled)
+
+
+# --- T-251 contract 4: a deadline that follows the file's size ----------------------------------------------
+
+DEFAULT_LIMIT = "coypu_io_gis.job_probes:default_limit"
+
+
+def test_a_large_file_gets_the_per_mib_deadline_and_a_small_one_keeps_the_constant(monkeypatch):
+    from coypu_kernel import cancel
+
+    monkeypatch.setattr(cancel, "PARSE_S_PER_MIB", 0.5)
+    assert cancel.parse_deadline_s(400 * cancel.MIB) == pytest.approx(200.0)
+    assert cancel.parse_deadline_s(400 * cancel.MIB + cancel.MIB - 1) == pytest.approx(200.0)
+    assert cancel.parse_deadline_s(10 * cancel.MIB) == cancel.PARSE_DEADLINE_S
+    assert cancel.parse_deadline_s(1000) == cancel.PARSE_DEADLINE_S
+    assert cancel.parse_deadline_s(0) == cancel.PARSE_DEADLINE_S
+
+
+def test_a_file_under_a_mib_keeps_a_shortened_floor_as_it_is(monkeypatch):
+    """The tests that shorten `jobs.PARSE_DEADLINE_S` to -1 or 0 refuse a small file with that limit."""
+    from coypu_kernel import cancel
+
+    monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", -1.0)
+    assert jobs.deadline_of(cancel.MIB - 1) == -1.0
+    assert jobs.deadline_of(4 * cancel.MIB) == pytest.approx(4 * cancel.PARSE_S_PER_MIB)
+
+
+def test_the_fixtures_81_MB_export_has_more_than_the_constant():
+    from coypu_kernel import cancel
+
+    assert cancel.parse_deadline_s(81_000_000) > 1.5 * 210.0
+    assert cancel.parse_deadline_s(81_000_000) > cancel.PARSE_DEADLINE_S
+
+
+def test_a_large_file_goes_to_its_child_with_the_size_deadline(tmp_path, monkeypatch):
+    from coypu_kernel import cancel
+
+    path = tmp_path / "large.geojson"
+    path.write_bytes(b" " * (3 * cancel.MIB))
+    seen: list[float] = []
+
+    def spy(target, args, deadline_s, label=None, token=None):
+        seen.append(deadline_s)
+        return "parsed"
+
+    monkeypatch.setattr(cancel, "PARSE_S_PER_MIB", 50.0)
+    monkeypatch.setattr(jobs, "PROCESS_PARSE_BYTES", 1)
+    monkeypatch.setattr(jobs, "run_job", spy)
+    assert jobs.run_parse("coypu_io_gis.vector.geojson:parse_file", path) == "parsed"
+    assert seen == [pytest.approx(150.0)]
+
+
+def test_a_large_file_parsed_in_this_thread_takes_the_size_deadline(tmp_path, monkeypatch):
+    from coypu_kernel import cancel
+
+    path = tmp_path / "large.geojson"
+    path.write_bytes(b" " * (3 * cancel.MIB))
+    seen: list[float | None] = []
+
+    def target(_path, *, token):
+        seen.append(token.remaining_s())
+        return "parsed"
+
+    monkeypatch.setattr(cancel, "PARSE_S_PER_MIB", 50.0)
+    monkeypatch.setattr(jobs, "_resolve", lambda _target: target)
+    assert jobs.run_parse("coypu_io_gis.vector.geojson:parse_file", path) == "parsed"
+    assert seen[0] is not None and 140.0 < seen[0] <= 150.0
+
+
+def test_the_ifc_context_reader_gives_its_child_the_size_deadline(tmp_path, monkeypatch):
+    pytest.importorskip("ifcopenshell")
+    from coypu_io_gis.models import ifc_reader
+    from coypu_kernel import cancel
+
+    path = tmp_path / "large.ifc"
+    path.write_bytes(b" " * (3 * cancel.MIB))
+    seen: list[float] = []
+
+    class Seen(Exception):
+        pass
+
+    def spy(target, args, deadline_s, label=None, token=None):
+        seen.append(deadline_s)
+        raise Seen
+
+    monkeypatch.setattr(cancel, "PARSE_S_PER_MIB", 50.0)
+    monkeypatch.setattr(jobs, "run_job", spy)
+    with pytest.raises(Seen):
+        ifc_reader._run(ifc_reader.READ_TARGET, path, False)
+    assert seen == [pytest.approx(150.0)]
+
+
+def test_a_child_makes_its_own_parse_token_with_its_parents_deadline():
+    remaining = jobs.run_job(DEFAULT_LIMIT, (), 900.0)
+    assert jobs.PARSE_DEADLINE_S < remaining <= 900.0
+    assert jobs.run_job(DEFAULT_LIMIT, (), 30.0) <= jobs.PARSE_DEADLINE_S
+
+
+def test_a_cancel_still_ends_a_child_with_a_size_deadline_within_a_second(tmp_path):
+    from coypu_kernel import cancel
+
+    deadline = jobs.deadline_of(400 * cancel.MIB)
+    assert deadline > 10 * jobs.PARSE_DEADLINE_S
+    report = _sleeping_child_report(tmp_path)
+    token = CancelToken(label="the import")
+    outcome: list[BaseException | None] = []
+
+    def run() -> None:
+        try:
+            jobs.run_job("coypu_io_gis.job_probes:sleep_and_report", (str(report),), deadline, token=token)
+        except BaseException as exc:  # the outcome is the point of the test
+            outcome.append(exc)
+        else:
+            outcome.append(None)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    waited_until = time.monotonic() + 30.0
+    while not report.exists() and time.monotonic() < waited_until:
+        time.sleep(0.05)
+    assert report.exists(), "the job child never started"
+    cancelled_at = time.monotonic()
+    token.cancel()
+    thread.join(timeout=10.0)
+    assert not thread.is_alive()
+    assert time.monotonic() - cancelled_at < 1.0 * timing_scale()
     assert len(outcome) == 1 and isinstance(outcome[0], Cancelled)

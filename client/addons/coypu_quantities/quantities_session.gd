@@ -60,8 +60,8 @@ const BUILTIN := "builtin"
 const NO_PROJECT_CODES: Array[String] = ["E_NO_PROJECT", "E_NO_SESSION"]
 ## The record field each key reads.
 const FIELDS := {"wbs": "wbs_code", "track": "track_id", "status": "status", "stage": "stage_id", "mode": "mode", "code": "code"}
-## The shipped example WBS template, read from the backend's package data beside the client, as the backend itself is found.
-const EXAMPLE_WBS_RELATIVE := "../backend/packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml"
+## The name of the example WBS template the backend ships, which `wbs.apply_template`'s `builtin` names (T-251).
+const EXAMPLE_WBS := "example"
 
 var _request := Callable()
 var _results := {}  # variant id -> the quantities.get answer
@@ -476,11 +476,6 @@ func wbs_node(id: String) -> Dictionary:
 		if String(node.get("id", "")) == id:
 			return node
 	return {}
-
-
-## The absolute path of the shipped example WBS template, beside the client as the backend is.
-static func example_wbs_path() -> String:
-	return ProjectSettings.globalize_path("res://").path_join(EXAMPLE_WBS_RELATIVE).simplify_path()
 
 
 ## Coroutine. Sends `method` with `params` through the session's path (the test seam included), for the WBS editor, the report dialog

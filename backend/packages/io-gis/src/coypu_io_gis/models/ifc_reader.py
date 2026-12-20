@@ -491,9 +491,9 @@ def decode_reply(payload: bytes, name: str) -> InspectReply | ReadReply:
 
 def _run(target: str, path: Path, *args: Any) -> InspectReply | ReadReply:
     """`target(path, *args)`: in a child process for a file over `PROCESS_BYTES`, else in this thread under a
-    parse token (a child of the job's, so a cancel reaches it)."""
+    parse token (a child of the job's, so a cancel reaches it). Both take the deadline of the file's size
+    (`jobs.deadline_of`, T-251)."""
     from coypu_io_gis import jobs
-    from coypu_kernel.cancel import PARSE_DEADLINE_S
 
     if not context_import.available():
         raise refuse("ifc.unavailable")
@@ -502,11 +502,11 @@ def _run(target: str, path: Path, *args: Any) -> InspectReply | ReadReply:
     if size > context_import.MAX_CONTEXT_BYTES:
         raise refuse("ifc.file_too_large", name=path.name, size=size, limit=context_import.MAX_CONTEXT_BYTES)
     if size > PROCESS_BYTES:
-        payload = jobs.run_job(target, (str(path), *args), PARSE_DEADLINE_S)
+        payload = jobs.run_job(target, (str(path), *args), jobs.deadline_of(size))
     else:
         module_name, _separator, attribute = target.partition(":")
         work = getattr(import_module(module_name), attribute)
-        payload = work(str(path), *args, token=jobs.default_token(path.name))
+        payload = work(str(path), *args, token=jobs.default_token(path.name, size))
     if not isinstance(payload, bytes):
         raise refuse("ifc.child_reply", name=path.name)
     return decode_reply(payload, path.name)

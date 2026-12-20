@@ -112,7 +112,8 @@ class ObjectPose:
     `distance` along the alignment from its start (not the station), the `lateral`, `vertical` and
     `longitudinal` offsets of its origin in the track frame at that distance (tangent, left, up), and
     `relative` (3, 3), the object's axes in that frame (its yaw and roll relative to the track, ADR 0022).
-    A world-anchored object has none of them."""
+    A world-anchored object has none of them. The export writes the linear placement's Axis and
+    RefDirection from `world`, not from `relative` (T-251)."""
 
     world: np.ndarray
     track: str | None = None

@@ -14,9 +14,10 @@ object, or one whose track is not in the file, goes in the site.
 **Placement.** A track-anchored object has an `IfcLinearPlacement` on its track's 3D alignment curve: an
 `IfcAxis2PlacementLinear` whose location is an `IfcPointByDistanceExpression` (the distance along the
 alignment from its start, and the lateral, vertical and longitudinal offsets in the track frame there) and
-whose axes are the object's relative to that frame (its yaw and roll, ADR 0022), with its world pose as the
-`CartesianPosition`. A world-anchored object has an `IfcLocalPlacement` relative to the site. An assembly's
-part is placed relative to its assembly by its transform in the assembly's frame.
+whose Axis and RefDirection are the object's z and x axes in the world frame (the placement has no
+`PlacementRelTo`), as ifcopenshell 0.8 evaluates them (T-251, docs/data-contracts/ifc-mapping.md), with its
+world pose as the `CartesianPosition`. A world-anchored object has an `IfcLocalPlacement` relative to the
+site. An assembly's part is placed relative to its assembly by its transform in the assembly's frame.
 
 **Geometry.** The parts that place the same item with the same parameters share one `IfcRepresentationMap`
 (keyed by the placement cache's mesh key), placed by one `IfcMappedItem` each. A platform section the app
@@ -178,7 +179,10 @@ class ObjectWriter:
         return self._site_placement
 
     def placement(self, entity: EntityInfo) -> Any:
-        """The object's placement: linear on its track's curve, or local to the site (see the module)."""
+        """The object's placement: linear on its track's curve, or local to the site (see the module).
+
+        A linear placement's Axis and RefDirection are the object's z and x axes in the frame of the
+        placement's PlacementRelTo, the world here: it has no PlacementRelTo."""
         pose = entity.pose
         assert pose is not None
         file = self.file
@@ -189,7 +193,6 @@ class ObjectWriter:
             return file.create_entity(
                 "IfcLocalPlacement", PlacementRelTo=self.site_placement(), RelativePlacement=cartesian
             )
-        relative = np.asarray(pose.relative, dtype=np.float64)
         expression = file.create_entity(
             "IfcPointByDistanceExpression",
             DistanceAlong=file.createIfcLengthMeasure(float(pose.distance)),
@@ -201,8 +204,8 @@ class ObjectWriter:
         linear = file.create_entity(
             "IfcAxis2PlacementLinear",
             Location=expression,
-            Axis=direction(file, relative[:, 2]),
-            RefDirection=direction(file, relative[:, 0]),
+            Axis=direction(file, world[:3, 2]),
+            RefDirection=direction(file, world[:3, 0]),
         )
         return file.create_entity("IfcLinearPlacement", RelativePlacement=linear, CartesianPosition=cartesian)
 

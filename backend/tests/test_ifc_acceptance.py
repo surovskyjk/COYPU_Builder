@@ -9,6 +9,7 @@
   as its expected ones (F197).
 - Cross-check (marked `slow`): the export imported as IFC context in the same CRS gives one context object
   per element product with a body, and each one's mesh lies within 1e-6 m of the backend's mesh.
+  `test_ifc_linear_placement.py` guards the linear placements' frame in the default run.
 - Budgets (marked `slow`, run under the machine lock): the export as a job within 60 s, the validation
   within 120 s, the peak memory within 2 GB.
 """
@@ -35,7 +36,6 @@ from coypu_io_ifc.validate import ALIGNMENT_LAYER, validate
 from coypu_server import ifc_views
 from quantity_support import CATENARY_S_FROM, CATENARY_S_TO, CATENARY_SPACING_M, CRS
 from test_ifc_export_job import TIME, FixedView
-from test_ifc_guid_stability import _in_process
 from timing_budget import assert_median_within_budget, measuring, timing_scale
 
 ifcopenshell = pytest.importorskip("ifcopenshell")
@@ -244,19 +244,11 @@ def _largest_gap(a: np.ndarray, b: np.ndarray) -> float:
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "F-2 of T-227: the context reader places a product on an IfcAxis2PlacementLinear in another frame "
-        "than the export (masts, footings, slabs, cable segments up to 60 m and more off); absolute and site "
-        "placements match to 1e-10 m. Criterion 5 holds for those and is open for the linear ones."
-    ),
-)
 def test_the_export_read_as_ifc_context_gives_each_product_and_its_backend_mesh(plain, monkeypatch):
-    """The parse runs in this process: in a child it has `PARSE_DEADLINE_S` (120 s), which the fixture's
-    81 MB file does not meet on this machine (a finding of T-227); the meshes are what this test checks. The
-    failure message is the per-class table of the products over the tolerance and the five largest gaps."""
-    from coypu_io_gis import jobs
+    """The parse runs in a child process, as in the app, with the deadline of the file's size (T-251
+    contract 4, F248). A linear placement's directions are read in the world frame, as ifcopenshell
+    evaluates them (T-251 contract 1). The failure message is the per-class table of the products over the
+    tolerance and the five largest gaps; a pass prints the largest gap per class."""
     from coypu_io_gis.models import register_model_readers
     from coypu_io_gis.sources import registry
     from coypu_io_gis.sources.runner import run_import
@@ -264,7 +256,6 @@ def test_the_export_read_as_ifc_context_gives_each_product_and_its_backend_mesh(
     from coypu_model.sources import ImportSettings, SourceKind
 
     monkeypatch.setattr(registry, "_READERS", {})
-    monkeypatch.setattr(jobs, "run_job", _in_process)
     register_model_readers()
     outcome = run_import(plain.path, SourceKind.MODELS, ImportSettings(), ProjectCRS(CRS), {})
     products = {record.key: outcome.payloads[record.id] for record in outcome.dataset.objects}
@@ -277,12 +268,14 @@ def test_the_export_read_as_ifc_context_gives_each_product_and_its_backend_mesh(
     assert set(left) <= {"IfcElementAssembly", "IfcGeographicElement"}, left
     compared = 0
     over = []
+    widest: dict[str, float] = {}
     for gid, product in products.items():
         mesh = plain.meshes.get(gid)
         if mesh is None:
             continue
         gap = _largest_gap(np.asarray(product.vertices, dtype=np.float64), mesh)
         compared += 1
+        widest[product.ifc_class] = max(widest.get(product.ifc_class, 0.0), gap)
         if gap > MESH_TOLERANCE_M:
             over.append((gid, product.ifc_class, gap))
     by_class = Counter(ifc_class for _gid, ifc_class, _gap in over)
@@ -296,6 +289,7 @@ def test_the_export_read_as_ifc_context_gives_each_product_and_its_backend_mesh(
     )
     unmatched = Counter(products[gid].ifc_class for gid in set(products) - set(plain.meshes))
     print(f"\ncompared {compared} of {len(products)} context products; no backend mesh: {dict(unmatched)}")
+    print(f"largest gap per class (m): { {name: f'{gap:.3e}' for name, gap in sorted(widest.items())} }")
     assert set(unmatched) <= {"IfcTrackElement"}, unmatched
     assert compared >= len(products) - sum(unmatched.values())
 

@@ -15,9 +15,10 @@ reply, so a child that has been taken over can send only bytes that are refused 
 arguments travel the other way through multiprocessing's own pickling, which is the trusted direction: the
 parent writes them.
 
-The child receives only its arguments: no token, no session state, and no network connection. It is always
-joined: a finished child exits at once, and a child that outlives its deadline is terminated, then killed. A
-child also ends when its parent does, so a backend that is killed leaves no job behind it.
+The child receives only its arguments and its deadline: no token, no session state, and no network
+connection. It is always joined: a finished child exits at once, and a child that outlives its deadline is
+terminated, then killed. A child also ends when its parent does, so a backend that is killed leaves no job
+behind it. A parse's deadline follows its file's size (`deadline_of`, T-251).
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded
+from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded, parse_deadline_s
 from coypu_kernel.messages import KEY_PATTERN
 from coypu_protocol.messages import MessageRef
 
@@ -342,6 +343,13 @@ def _name_of(args: tuple) -> str:
 
 
 _JOB_TOKEN: ContextVar[CancelToken | None] = ContextVar("coypu_job_token", default=None)
+_CHILD_DEADLINE_S: ContextVar[float | None] = ContextVar("coypu_child_deadline_s", default=None)
+
+
+def deadline_of(size_bytes: int) -> float:
+    """The deadline of a parse of a file of `size_bytes` (T-251 contract 4): `cancel.parse_deadline_s` with
+    this module's `PARSE_DEADLINE_S` as its floor, read at the call, so a test may shorten it."""
+    return parse_deadline_s(size_bytes, PARSE_DEADLINE_S)
 
 
 def current_token() -> CancelToken | None:
@@ -361,14 +369,20 @@ def job_scope(token: CancelToken | None) -> Iterator[None]:
         _JOB_TOKEN.reset(reset)
 
 
-def default_token(name: str) -> CancelToken:
+def default_token(name: str, size_bytes: int | None = None) -> CancelToken:
     """The token a parse takes when its caller gives none: `PARSE_DEADLINE_S` from now, named for the file
-    (T-163 contract 2). Under a job it is a child of the job's token, so the job's cancel reaches it. The
-    limit is read when the token is made, so a test may shorten it."""
+    (T-163 contract 2), or `deadline_of(size_bytes)` when the caller gives the file's size (T-251). In a
+    child process of `run_job` the limit is at least the parent's deadline for the child, so a large file's
+    parse is not cut short inside the child. Under a job it is a child of the job's token, so the job's cancel
+    reaches it. The limit is read when the token is made, so a test may shorten it."""
+    limit = PARSE_DEADLINE_S if size_bytes is None else deadline_of(size_bytes)
+    inherited = _CHILD_DEADLINE_S.get()
+    if inherited is not None:
+        limit = max(limit, inherited)
     job = current_token()
     if job is None:
-        return CancelToken(PARSE_DEADLINE_S, name)
-    return job.child(PARSE_DEADLINE_S, name)
+        return CancelToken(limit, name)
+    return job.child(limit, name)
 
 
 def check_deadline(token: CancelToken) -> None:
@@ -381,8 +395,10 @@ def check_deadline(token: CancelToken) -> None:
         raise ValueError(str(exc)) from None
 
 
-def _child(target: str, args: tuple, sender: Any) -> None:
+def _child(target: str, args: tuple, sender: Any, deadline_s: float | None = None) -> None:
     threading.Thread(target=_watch_parent, daemon=True).start()
+    if deadline_s is not None:
+        _CHILD_DEADLINE_S.set(float(deadline_s))  # the parent's limit for this child (`default_token`)
     try:
         result = _resolve(target)(*args)
     except ValueError as exc:
@@ -450,7 +466,7 @@ def run_job(
     receiver, sender = context.Pipe(duplex=False)
     # not a daemon: a daemonic process may not start children, and the readers of a large file start the
     # repair worker (T-163). The child ends with its parent through its own watch (`_watch_parent`).
-    process = context.Process(target=_child, args=(target, args, sender), daemon=False)
+    process = context.Process(target=_child, args=(target, args, sender, deadline_s), daemon=False)
     answered = False
     try:
         process.start()
@@ -484,9 +500,9 @@ def run_parse(
     """`target(*args, token=...)` for `args` = `(path)` or `(path, label)`: in a child process when the file
     is over `PROCESS_PARSE_BYTES`, else in this thread.
     The parse takes a token (T-163 contract 2): the caller's, or `default_token`, and in both cases its
-    deadline is at most `PARSE_DEADLINE_S` from now. The thread path hands the token to the target, which
-    checks it as it reads. The child path ends the child on the token instead, and the child makes its own
-    default token.
+    deadline is at most `deadline_of` the file's size from now (T-251). The thread path hands the token to
+    the target, which checks it as it reads. The child path ends the child on the token instead, and the
+    child makes its own default token, with at least the same limit.
     A file over `limit_bytes`, the reader's byte cap, is refused before any child starts (T-151 B, S4). The
     refusals name `label` when one is given, else the file's name, so a caller can keep a cache file's name
     out of a message the user reads."""
@@ -497,12 +513,13 @@ def run_parse(
     if limit_bytes is not None and size > limit_bytes:
         raise ValueError(f"'{shown}' is {size} bytes, more than the limit of {limit_bytes} bytes")
     args = (path,) if label is None else (path, label)
+    limit = deadline_of(size)
     if size > PROCESS_PARSE_BYTES:
         if token is None:
-            return run_job(target, args, PARSE_DEADLINE_S, label)
-        return run_job(target, args, PARSE_DEADLINE_S, label, token)
+            return run_job(target, args, limit, label)
+        return run_job(target, args, limit, label, token)
     if token is None:
-        token = default_token(shown)
+        token = default_token(shown, size)
     else:
-        token = token.child(PARSE_DEADLINE_S, shown)
+        token = token.child(limit, shown)
     return _resolve(target)(*args, token=token)

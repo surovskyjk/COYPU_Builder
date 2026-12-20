@@ -14,6 +14,22 @@ import weakref
 
 # The default deadline of one parse or read, counted from its start (T-163): the one constant for all of them.
 PARSE_DEADLINE_S = 120.0
+# The time a parse may take per whole MiB of its file (T-251, F248). The fixture's 81 MB IFC export (77 MiB)
+# took 100 s in a child on a quiet machine, and about 210 s in process under a full suite's load, 2.7 s per
+# MiB: this is twice the slower, for a slower machine.
+PARSE_S_PER_MIB = 5.5
+MIB = 1024 * 1024
+
+
+def parse_deadline_s(size_bytes: int, floor_s: float | None = None) -> float:
+    """The deadline of a parse of a file of `size_bytes`: the larger of `floor_s` (by default
+    `PARSE_DEADLINE_S`, read at the call) and `PARSE_S_PER_MIB` per whole MiB of the file. A file under one
+    MiB keeps the floor as it is, so a shortened floor, negative or zero, stays a small file's deadline."""
+    floor = PARSE_DEADLINE_S if floor_s is None else float(floor_s)
+    whole = max(0, int(size_bytes)) // MIB
+    if whole == 0:
+        return floor
+    return max(floor, PARSE_S_PER_MIB * whole)
 
 
 def _limit_of(deadline_s: float, label: str) -> float:

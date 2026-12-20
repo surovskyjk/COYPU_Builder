@@ -17,7 +17,8 @@ import re
 from collections import Counter, deque
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
-from typing import Any
+from importlib import resources
+from typing import Any, Final
 
 import msgspec
 
@@ -162,6 +163,21 @@ def node_dto(node: WbsRecord, counts: Mapping[str, int]) -> WbsNodeDTO:
     )
 
 
+WBS_PACKAGE: Final = "coypu_design.wbs"
+CATALOGUE: Final = "catalogue"
+BUILTIN_TEMPLATES: Final = {"example": "example_wbs.yaml"}
+"""The templates the backend ships, by the name `wbs.apply_template`'s `builtin` gives (T-251 contract 3)."""
+
+
+def builtin_template_text(name: str) -> str:
+    """The text of the built-in template `name`, read from `coypu_design.wbs`'s package data; an unknown name
+    is refused with `wbs.builtin_unknown`."""
+    file = BUILTIN_TEMPLATES.get(name)
+    if file is None:
+        raise _refuse(ErrorCode.NOT_FOUND, "wbs.builtin_unknown", name=name)
+    return (resources.files(WBS_PACKAGE) / CATALOGUE / file).read_bytes().decode("utf-8")
+
+
 def _load(text: str) -> WbsTemplate:
     try:
         return load_template(text)
@@ -233,10 +249,12 @@ def _wbs_delete(session: Session, project: ProjectState, req: WbsDeleteParams) -
 def _wbs_apply_template(
     session: Session, project: ProjectState, req: WbsApplyTemplateParams
 ) -> CommandOutcome:
-    if (req.text is None) == (req.hash is None):
+    if sum(field is not None for field in (req.text, req.hash, req.builtin)) != 1:
         raise _refuse(ErrorCode.BAD_PARAMS, "wbs.apply_one_of")
     if req.text is not None:
         text = req.text
+    elif req.builtin is not None:
+        text = builtin_template_text(req.builtin)
     else:
         held = project.definitions.get(req.hash or "")
         if held is None or held.kind != KIND:

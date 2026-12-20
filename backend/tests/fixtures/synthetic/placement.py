@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_server import handlers
+from coypu_server.app import _handler_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import Session
 from fixtures.synthetic.project_wire import KRALUPY_COYPU
@@ -20,9 +20,13 @@ TABLES = ("entity", "blob", "variant", "source_dataset", "source_file", "definit
 
 
 async def call(session: Session, method: str, params: dict[str, Any] | None = None):
-    """The reply and blobs of one handler, awaited when it is a coroutine. A refusal raises
-    `ProtocolError`."""
-    outcome = handlers.DISPATCH[method](session, params)
+    """The reply and blobs of one handler, awaited when it is a coroutine. The handler is found as the server
+    finds it, in `DISPATCH` and then in the feature map (T-251 contract 5); a method neither names raises
+    `KeyError`. A refusal raises `ProtocolError`."""
+    handler = _handler_of(method)
+    if handler is None:
+        raise KeyError(method)
+    outcome = handler(session, params)
     if inspect.isawaitable(outcome):
         outcome = await outcome
     return outcome

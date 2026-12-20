@@ -86,3 +86,13 @@ def held_ifc_read(path: str, needs_georeference: bool, *, token: object = None) 
     from coypu_io_gis.models.ifc_reader import read_job
 
     return read_job(path, needs_georeference, token=token)
+
+
+def default_limit() -> float:
+    """The seconds left on a parse token the child makes itself (`jobs.default_token`): the probe of the
+    deadline a child's own reader takes (T-251)."""
+    from coypu_io_gis.jobs import default_token
+
+    remaining = default_token("probe").remaining_s()
+    assert remaining is not None
+    return remaining

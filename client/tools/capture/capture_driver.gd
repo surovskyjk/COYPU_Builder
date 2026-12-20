@@ -27,8 +27,13 @@ extends Node
 
 const _OVER_60HZ_MS := 16.7
 const _OVER_30HZ_MS := 33.3
-## A shot of a scene that imports terrain waits this long at most for the terrain to settle (T-135 Part B).
+## A shot waits this long at most for the context, a source's change or the ground profile (T-135 Part B).
 const TERRAIN_SETTLE_TIMEOUT_S := 60.0
+## A shot's terrain wait fails when no tile was listed, attached or draped for this long (T-251, F218): the imagery lane drapes one
+## tile at a time, so a far orbit settles only as fast as it, often past a fixed limit.
+const TERRAIN_STALL_S := 30.0
+## The hang guard of a shot's terrain wait, however it progresses (T-251). `COYPU_TIMING_SCALE` does not scale it.
+const TERRAIN_WAIT_GUARD_S := 300.0
 ## The MultiMesh readback compares this many instances of each cell node with the tile's data, exactly (T-155 Part C).
 const READBACK_SAMPLES := 50
 ## The selection check passes when the selected pixel is at least this much nearer the selection colour, in RGB distance (0..1 units).
@@ -963,8 +968,8 @@ func _imports_terrain() -> bool:
 
 
 ## T-135 Part B: a shot of a scene that imports terrain waits until the terrain field has settled, every selected tile
-## attached and draped with the current imagery, or with nothing to load ([method terrain_done]). Records a failure after
-## [constant TERRAIN_SETTLE_TIMEOUT_S].
+## attached and draped with the current imagery, or with nothing to load ([method terrain_done]). T-251: the wait follows progress
+## ([method await_terrain]), and its failure is recorded with what it still waits for.
 func _wait_for_terrain(shot_name: String) -> void:
 	if not _imports_terrain():
 		return
@@ -972,14 +977,40 @@ func _wait_for_terrain(shot_name: String) -> void:
 	if field == null:
 		_errors.append("shot '%s': the scene has no terrain field to wait for" % shot_name)
 		return
-	var deadline := Time.get_ticks_msec() + int(TERRAIN_SETTLE_TIMEOUT_S * 1000.0)
-	while not terrain_done(field):
-		if Time.get_ticks_msec() > deadline:
-			_errors.append("shot '%s': the terrain did not settle within %.0f s (%s)" % [shot_name, TERRAIN_SETTLE_TIMEOUT_S,
-				terrain_wait_state(field)])
-			return
-		await get_tree().process_frame
+	var failed := await await_terrain(field, Time.get_ticks_msec, func() -> void: await get_tree().process_frame)
+	if not failed.is_empty():
+		_errors.append("shot '%s': %s" % [shot_name, failed])
+		return
 	await _frames(3)
+
+
+## Coroutine (T-251, F218). Waits until [method terrain_done], calling `step` (a coroutine: one frame in the capture) between looks,
+## with `now_ms` as the clock. Returns "" once done, else why the wait failed, with [method terrain_wait_state]: no tile listed,
+## attached or draped for [constant TERRAIN_STALL_S], or [constant TERRAIN_WAIT_GUARD_S] in all.
+static func await_terrain(field: TerrainField, now_ms: Callable, step: Callable) -> String:
+	var started := int(now_ms.call())
+	var progressed := started
+	var progress := terrain_progress(field)
+	while not terrain_done(field):
+		var now := int(now_ms.call())
+		var seen := terrain_progress(field)
+		if seen != progress:
+			progress = seen
+			progressed = now
+		if now - started > int(TERRAIN_WAIT_GUARD_S * 1000.0):
+			return "the terrain did not settle within %.0f s in all (%s)" % [TERRAIN_WAIT_GUARD_S, terrain_wait_state(field)]
+		if now - progressed > int(TERRAIN_STALL_S * 1000.0):
+			return "the terrain did not settle: no tile listed, attached or draped for %.0f s (%s)" % [TERRAIN_STALL_S,
+				terrain_wait_state(field)]
+		await step.call()
+	return ""
+
+
+## What a terrain wait counts as progress (T-251): the terrain and imagery listings' revisions, the tiles built and attached, and the
+## imagery drapes. Any change of them is progress.
+static func terrain_progress(field: TerrainField) -> Array:
+	return [field.revision(), field.imagery_revision(), int(field.build_stats().get("count", 0)), field.attached_count(),
+		field.imagery_drapes()]
 
 
 ## T-142: selects the source a shot names (`select_source`), or clears the selection. The Layers panel shows the row it selects.
@@ -4084,8 +4115,7 @@ func _capture_quantities() -> void:
 	if placed.type != "res":
 		_errors.append("quantities: the mast array was refused: %s" % str(placed.error))
 		return
-	var template := ProjectSettings.globalize_path("res://").path_join("../backend/packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml")
-	var applied := await Backend.request("wbs.apply_template", {"text": FileAccess.get_file_as_string(template.simplify_path())})
+	var applied := await Backend.request("wbs.apply_template", {"builtin": QuantitiesSession.EXAMPLE_WBS})
 	if applied.type != "res":
 		_errors.append("quantities: the example WBS template was refused: %s" % str(applied.error))
 		return

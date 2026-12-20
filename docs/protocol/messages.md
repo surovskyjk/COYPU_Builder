@@ -683,9 +683,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.unknown_variant` | `id` | `unknown variant_id '{id}'` |
 | `sheet.unknown_viewport` | `id` | `unknown viewport_id '{id}'` |
 | `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
-| `wbs.apply_one_of` | — | `give the template's text or its hash, not both and not neither` |
+| `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |
 | `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
 | `wbs.bad_name` | — | `a name is 1 to 200 characters` |
+| `wbs.builtin_unknown` | `name` | `the backend ships no WBS template named '{name}'` |
 | `wbs.code_taken` | `code` | `the code '{code}' is already used in the tree` |
 | `wbs.definition` | `line`, `column`, `message` | `the WBS template does not load (line {line}, column {column}): {message}` |
 | `wbs.in_use` | `count` | `{count} design rows use the node or its descendants: reassign them to another node first` |

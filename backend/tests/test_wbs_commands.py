@@ -304,6 +304,53 @@ def test_apply_template_refuses_both_or_neither_of_text_and_hash():
     _refused(lambda: _run("wbs.apply_template", _project(), WbsApplyTemplateParams()), "wbs.apply_one_of")
 
 
+def test_apply_template_by_builtin_name_applies_the_example_the_backend_ships():
+    """T-251 contract 3: the client names the example; the backend reads it from its package."""
+    project = _project()
+    result, keys = _run("wbs.apply_template", project, WbsApplyTemplateParams(builtin="example"))
+    assert result["created"] == 13
+    by_text = _project()
+    expected, _keys = _run(
+        "wbs.apply_template", by_text, WbsApplyTemplateParams(text=EXAMPLE.read_text(encoding="utf-8"))
+    )
+    assert result["hash"] == expected["hash"]
+    assert [(node.code, node.name) for node in project.wbs] == [
+        (node.code, node.name) for node in by_text.wbs
+    ]
+    assert project.settings[project_settings.ACTIVE_WBS] == project_settings.canonical_text(result["hash"])
+    assert (DEFINITION, result["hash"]) in keys
+
+
+def test_apply_template_refuses_an_unknown_builtin_name_before_it_changes_the_project():
+    project = _project()
+    refused = _refused(
+        lambda: _run("wbs.apply_template", project, WbsApplyTemplateParams(builtin="nonexistent")),
+        "wbs.builtin_unknown",
+        ErrorCode.NOT_FOUND,
+    )
+    assert refused.message_args == {"name": "nonexistent"}
+    assert refused.message == "the backend ships no WBS template named 'nonexistent'"
+    assert project.wbs == ()
+    assert project.definitions == {}
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"text": "unused", "builtin": "example"},
+        {"hash": "0" * 64, "builtin": "example"},
+        {"text": "unused", "hash": "0" * 64, "builtin": "example"},
+    ],
+    ids=["text-and-builtin", "hash-and-builtin", "all-three"],
+)
+def test_apply_template_refuses_builtin_beside_another_field(fields):
+    project = _project()
+    _refused(
+        lambda: _run("wbs.apply_template", project, WbsApplyTemplateParams(**fields)), "wbs.apply_one_of"
+    )
+    assert project.wbs == ()
+
+
 def test_apply_template_refuses_an_invalid_template_before_it_changes_the_project():
     project = _project()
     _refused(

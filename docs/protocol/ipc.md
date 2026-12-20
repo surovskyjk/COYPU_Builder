@@ -2004,7 +2004,7 @@ Delete a node and its descendants. Refused with `wbs.in_use` (count) while desig
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Apply a `coypu/wbs/1` template, given as `text` or by `hash` of a template the project holds: it is embedded by hash, made active, and the nodes it names that the project lacks are created; existing nodes are kept. One history entry; undoable.
+Apply a `coypu/wbs/1` template, given as `text`, by `hash` of a template the project holds, or by `builtin`, the name of a template the backend ships (`example`): it is embedded by hash, made active, and the nodes it names that the project lacks are created; existing nodes are kept. One history entry; undoable.
 
 **Params**
 
@@ -2012,6 +2012,7 @@ Apply a `coypu/wbs/1` template, given as `text` or by `hash` of a template the p
 |---|---|---|
 | `text` | `str | None` | `None` |
 | `hash` | `str | None` | `None` |
+| `builtin` | `str | None` | `None` |
 
 **Result**
 

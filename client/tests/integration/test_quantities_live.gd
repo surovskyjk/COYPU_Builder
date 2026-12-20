@@ -8,7 +8,6 @@ extends GdUnitTestSuite
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.xml"
-const _WBS_RELATIVE_PATH := "../backend/packages/design/src/coypu_design/wbs/catalogue/example_wbs.yaml"
 const _MAST := "catenary_mast_h"
 const _MAST_CODE := "item.catenary_mast_h.count"
 const _MASTS := 50
@@ -62,8 +61,7 @@ func before() -> void:
 		return
 	for item: Variant in (await Backend.request("object.list", {})).result.get("objects", []):
 		_masts.append(String(item.get("id", "")))
-	var template := FileAccess.get_file_as_string(root.path_join(_WBS_RELATIVE_PATH).simplify_path())
-	if (await Backend.request("wbs.apply_template", {"text": template})).type != "res":
+	if (await Backend.request("wbs.apply_template", {"builtin": QuantitiesSession.EXAMPLE_WBS})).type != "res":
 		return
 	var lists := await Backend.request("pricelist.list", {})
 	var builtin: Array = lists.result.get("builtin", [])

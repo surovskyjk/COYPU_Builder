@@ -340,15 +340,14 @@ func test_delete_in_use_offers_move_its_objects_to_and_does_both_in_one_command(
 
 # --- templates, assignment and undo (acceptance criterion 5) --------------------------------------------------------
 
-func test_the_example_template_is_read_from_the_backend_s_package_data() -> void:
-	var path := QuantitiesSession.example_wbs_path()
-	assert_bool(FileAccess.file_exists(path)).append_failure_message(path).is_true()
-	assert_str(path.get_file()).is_equal("example_wbs.yaml")
+## Mutant: the editor reads the example from a file again. It names the template the backend ships, and sends no text (T-251).
+func test_the_example_template_is_named_for_the_backend_to_read() -> void:
 	var dialog := await _wbs(_editor())
 	var applied := await dialog.apply_example()
 	assert_str(applied.type).is_equal("res")
-	var sent: Dictionary = _commands()[-1]["params"]
-	assert_str(String(sent["text"])).is_equal(FileAccess.get_file_as_string(path))
+	var sent: Dictionary = _commands()[-1]
+	assert_str(sent["method"]).is_equal("wbs.apply_template")
+	assert_dict(sent["params"]).is_equal({"builtin": "example"})
 	assert_str(dialog.status_text()).contains("Example")
 	dialog.hide()
 

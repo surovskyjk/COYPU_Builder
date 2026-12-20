@@ -93,7 +93,8 @@ def test_the_seeded_objects_cartesian_position_is_their_world_pose(kralupy):
 
 def test_the_distance_expression_on_the_exported_alignment_gives_the_same_pose(kralupy):
     """Mutant B: the distance expression given the station. A quarter of the objects stand on the parallel
-    track, whose stations start at 4 000 m."""
+    track, whose stations start at 4 000 m. The placement's Axis and RefDirection are the object's world axes
+    (T-251 contract 1)."""
     built, file = kralupy
     read = alignments_of(file)
     by_curve = {}
@@ -124,9 +125,8 @@ def test_the_distance_expression_on_the_exported_alignment_gives_the_same_pose(k
             point = point + origin
         world = _world(built, object_id)
         assert np.max(np.abs(point - world[:3, 3])) <= POSITION_TOLERANCE_M, object_id
-        axes = np.column_stack([frame.tangent[0], frame.left[0], frame.up[0]])
-        assert np.allclose(axes @ _vector(relative.Axis), world[:3, 2], rtol=0.0, atol=1e-8)
-        assert np.allclose(axes @ _vector(relative.RefDirection), world[:3, 0], rtol=0.0, atol=1e-8)
+        assert np.allclose(_vector(relative.Axis), world[:3, 2], rtol=0.0, atol=AXIS_TOLERANCE)
+        assert np.allclose(_vector(relative.RefDirection), world[:3, 0], rtol=0.0, atol=AXIS_TOLERANCE)
     assert off_start >= 40
 
 

@@ -62,11 +62,12 @@ class WbsDeleteResult(msgspec.Struct, frozen=True):
 
 
 class WbsApplyTemplateParams(msgspec.Struct, frozen=True):
-    """Exactly one of `text` (a `coypu/wbs/1` file) and `hash` (a template the project already holds) is
-    given."""
+    """Exactly one of `text` (a `coypu/wbs/1` file), `hash` (a template the project already holds) and
+    `builtin` (the name of a template the backend ships: `example`) is given."""
 
     text: str | None = None
     hash: str | None = None
+    builtin: str | None = None
 
 
 class WbsApplyTemplateResult(msgspec.Struct, frozen=True):
@@ -186,11 +187,10 @@ WBS_METHODS: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="wbs.apply_template",
         summary=(
-            "Apply a `coypu/wbs/1` template, given as `text` or by `hash` of a template the project holds: "
-            "it is "
-            "embedded by hash, made active, and the nodes it names that the project lacks are created; "
-            "existing "
-            "nodes are kept. One history entry; undoable."
+            "Apply a `coypu/wbs/1` template, given as `text`, by `hash` of a template the project holds, or "
+            "by `builtin`, the name of a template the backend ships (`example`): it is embedded by hash, "
+            "made active, and the nodes it names that the project lacks are created; existing nodes are "
+            "kept. One history entry; undoable."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

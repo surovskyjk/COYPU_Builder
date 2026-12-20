@@ -33,7 +33,6 @@ from coypu_io_model import ifc_elements, mesh_blob
 from coypu_io_model.errors import ModelError
 from coypu_io_model.job import format_of
 from coypu_io_model.mesh_blob import MeshBlob
-from coypu_kernel.cancel import PARSE_DEADLINE_S
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import placement_commands
@@ -119,7 +118,7 @@ def parse_in_worker(path: Path, req: wire.ModelImportParams) -> bytes:
     try:
         from coypu_io_gis import jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
 
-        result = jobs.run_job(MODEL_IMPORT_TARGET, args, PARSE_DEADLINE_S, path.name)
+        result = jobs.run_job(MODEL_IMPORT_TARGET, args, jobs.deadline_of(path.stat().st_size), path.name)
     except ReaderFailure as exc:
         raise ProtocolError(
             ErrorCode.INTERNAL,

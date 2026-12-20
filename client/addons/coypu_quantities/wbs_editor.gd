@@ -475,13 +475,9 @@ func _offer_targets(id: String) -> void:
 
 # --- templates and the assignment -----------------------------------------------------------------------------------
 
-## Coroutine. Applies the shipped example template.
+## Coroutine. Applies the example template the backend ships, by its name (T-251): the backend reads it from its own package.
 func apply_example() -> IpcEnvelope:
-	var path := QuantitiesSession.example_wbs_path()
-	if not FileAccess.file_exists(path):
-		_show_status(tr("The example template was not found beside the backend"), true)
-		return null
-	return await apply_file(path)
+	return await _apply({"builtin": QuantitiesSession.EXAMPLE_WBS})
 
 
 ## Coroutine. Applies the `coypu/wbs/1` template in the file at `path`.
@@ -490,7 +486,11 @@ func apply_file(path: String) -> IpcEnvelope:
 	if text.is_empty():
 		_show_status(tr("%s could not be read") % path.get_file(), true)
 		return null
-	var envelope := await _command("wbs.apply_template", {"text": text})
+	return await _apply({"text": text})
+
+
+func _apply(params: Dictionary) -> IpcEnvelope:
+	var envelope := await _command("wbs.apply_template", params)
 	if envelope != null and envelope.type == "res":
 		_show_status(tr("Template applied: %s, %s new nodes") % [String(envelope.result.get("name", "")),
 			Fmt.count(int(envelope.result.get("created", 0)))])
