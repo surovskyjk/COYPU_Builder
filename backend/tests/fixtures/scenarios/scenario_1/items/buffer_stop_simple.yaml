@@ -2,7 +2,10 @@
 # for this file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: buffer_stop_simple
-description: A plain buffer stop at the end of a track, a frame of two posts and a beam across the track.
+description: >-
+  A plain buffer stop at the end of a track, a frame of two posts and a beam across the track, with a
+  concrete block behind it. Its body starts at its anchor and reaches 1.3 m beyond it along the track, so
+  placed at a track's end it stands beyond the track.
 kind: equipment
 modes: [heavy_rail]
 parameters:
@@ -11,23 +14,23 @@ parameters:
 geometry:
   - box:
       size: [0.3 m, 0.3 m, height]
-    translation: [0, "-width / 2 + 0.15 m", 0]
+    translation: [0.2 m, "-width / 2 + 0.15 m", 0]
     material: steel
   - box:
       size: [0.3 m, 0.3 m, height]
-    translation: [0, "width / 2 - 0.15 m", 0]
+    translation: [0.2 m, "width / 2 - 0.15 m", 0]
     material: steel
   - box:
       size: [0.4 m, width, 0.4 m]
-    translation: [0, 0, "height - 0.4 m"]
+    translation: [0.2 m, 0, "height - 0.4 m"]
     material: steel
   - box:
       size: [1 m, "width + 0.4 m", 0.3 m]
-    translation: [0.6 m, 0, 0]
+    translation: [0.8 m, 0, 0]
     material: concrete
 attach_points:
   face:
-    translation: [-0.2, 0, "height - 0.2 m"]
+    translation: [0, 0, "height - 0.2 m"]
 anchoring: lrs
 height_ref: top_of_rail
 follows: track_plane

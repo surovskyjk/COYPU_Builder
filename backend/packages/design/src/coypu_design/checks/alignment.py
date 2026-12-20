@@ -9,8 +9,10 @@ has one. Otherwise:
   speed a straight permits.
 
 Each issue names its PI or VPI in `args`, the design whose stations it is on (`design`), and its station
-range. A violation is a value beyond its limit by more than `TOLERANCE`, so a value computed from the limit
-itself (the cant deficiency at the permitted speed) is not one.
+range. The element-length checks leave out a junction's generated legs, whose geometry is the family's, and
+report each in `not_checked` with the reason `junction_geometry` (T-252); every other check of a leg runs. A
+violation is a value beyond its limit by more than `TOLERANCE`, so a value computed from the limit itself (the
+cant deficiency at the permitted speed) is not one.
 """
 
 from __future__ import annotations
@@ -22,8 +24,8 @@ from typing import Final
 
 from coypu_design.alignment.alignment_design import Evaluation, _ramp_shapes
 from coypu_design.checks import speed as speeds
-from coypu_design.checks.issues import Issue
-from coypu_design.checks.registry import Check, Context, register
+from coypu_design.checks.issues import JUNCTION_GEOMETRY, Issue
+from coypu_design.checks.registry import Check, Context, register, view_leg
 from coypu_design.rules.pack import VELOCITY
 
 FAMILY: Final = "alignment"
@@ -326,7 +328,18 @@ def _vertical_radius(ctx: Context, design_id: str) -> Iterator[Issue]:
             yield d.issue("vertical_radius.min", s_from=a, s_to=b, value=value, limit=limit, unit="m", vpi=i)
 
 
+def _leg(ctx: Context, check: str, design_id: str) -> bool:
+    """Whether the design is a junction's generated leg, reported then as not checked by the element-length
+    check `check`: its geometry is the junction family's (ADR 0020, ADR 0021 §2)."""
+    if view_leg(ctx.view, design_id) is None:
+        return False
+    ctx.not_checked(check, check, JUNCTION_GEOMETRY, (design_id,))
+    return True
+
+
 def _curve_length(ctx: Context, design_id: str) -> Iterator[Issue]:
+    if _leg(ctx, "element_length.min_curve", design_id):
+        return
     d = _cached(ctx, design_id)
     for curve in d.curves:
         speed = d.curve_speed(curve)
@@ -345,6 +358,8 @@ def _curve_length(ctx: Context, design_id: str) -> Iterator[Issue]:
 
 
 def _straight_length(ctx: Context, design_id: str) -> Iterator[Issue]:
+    if _leg(ctx, "element_length.min_straight", design_id):
+        return
     d = _cached(ctx, design_id)
     for before, after in zip(d.curves, d.curves[1:], strict=False):
         if after.pi != before.pi + 1:

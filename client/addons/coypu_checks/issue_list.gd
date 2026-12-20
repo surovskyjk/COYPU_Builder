@@ -321,7 +321,7 @@ func _refresh_footer() -> void:
 	_footer_toggle.text = (tr("▾ Not checked (%s)") if _footer_open else tr("▸ Not checked (%s)")) % Fmt.count(missing.size())
 	var lines := PackedStringArray()
 	for entry: Dictionary in missing:
-		lines.append(tr("%s: the pack sets no limit") % ChecksSession.check_title(String(entry.get("check", ""))))
+		lines.append((tr("%s: a junction's legs, whose geometry is the family's") if String(entry.get("reason", "")) == "junction_geometry" else tr("%s: the pack sets no limit")) % ChecksSession.check_title(String(entry.get("check", ""))))
 	_footer.text = "\n".join(lines)
 	_footer.visible = _footer_open and _footer_toggle.visible
 

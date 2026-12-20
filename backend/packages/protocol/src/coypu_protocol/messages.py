@@ -3019,10 +3019,14 @@ class CheckIssueDTO(msgspec.Struct, frozen=True):
 
 
 class NotCheckedDTO(msgspec.Struct, frozen=True):
-    """A check that did not run because the active pack lacks a limit it needs: never a pass."""
+    """A check that did not run, never a pass. `reason` is `no_limit` when the active pack lacks the limit it
+    needs (or the build it reads, which `limit` then names), and `junction_geometry` for a junction's
+    generated legs, whose element lengths are the family's (T-252): `objects` names those legs."""
 
     check: str
     limit: str
+    reason: str = "no_limit"
+    objects: tuple[str, ...] = ()
 
 
 class CheckRangeDTO(msgspec.Struct, frozen=True):
@@ -6552,7 +6556,8 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         summary=(
             "The issues of the newest full check run, filtered by mode, family, severity and object, each "
             "with the user's note. `stale` is true until a run of the current revision finishes; "
-            "`not_checked` names the checks the active pack lacked a limit for, which never pass."
+            "`not_checked` names the checks that did not run, which never pass, each with its reason: a "
+            "limit the active pack lacked, or a junction's legs."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

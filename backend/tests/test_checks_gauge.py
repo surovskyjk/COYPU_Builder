@@ -11,6 +11,7 @@ import pytest
 
 from coypu_design.checks import issue_id, run
 from coypu_design.checks.clearance import CHECK, KEY
+from coypu_design.checks.issues import NotChecked
 from coypu_design.rules import load_pack
 from fixtures.synthetic.check_objects import (
     ARC_STATION,
@@ -147,7 +148,7 @@ def test_a_pack_without_clearance_min_reports_the_gauge_check_as_not_checked():
     ev = straight()
     result = run(view({"d": ev}, [upright("m", ev.alignment, 500.0, 1.0)]), load_pack(text))
     assert of(result, CHECK) == []
-    assert (CHECK, "clearance.min") in result.not_checked
+    assert NotChecked(CHECK, "clearance.min") in result.not_checked
 
 
 def test_a_pack_without_an_outline_reports_the_gauge_check_as_not_checked():
@@ -155,7 +156,7 @@ def test_a_pack_without_an_outline_reports_the_gauge_check_as_not_checked():
     ev = straight()
     result = run(view({"d": ev}, [upright("m", ev.alignment, 500.0, 1.0)]), load_pack(text))
     assert of(result, CHECK) == []
-    assert (CHECK, "gauge.default") in result.not_checked
+    assert NotChecked(CHECK, "gauge.default") in result.not_checked
 
 
 def _example_text() -> str:

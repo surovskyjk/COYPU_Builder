@@ -13,6 +13,7 @@ import pytest
 
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
 from coypu_design.checks import JunctionExtent, StaticView, checks, restrict, run
+from coypu_design.checks.issues import NotChecked
 from coypu_design.checks.junctions import transitions
 from coypu_design.rules import load_pack
 from coypu_kernel.geometry.cant import CantProfile
@@ -124,7 +125,7 @@ def test_a_pack_without_the_spacing_limit_reports_the_check_not_checked():
         view_of({"d": ev}, extents),
         pack_with(PACK.replace("  junction_spacing.min: 50 m\n", "  x_min_speed_kmh: 40 km/h\n")),
     )
-    assert ("junction.spacing", "junction_spacing.min") in result.not_checked
+    assert NotChecked("junction.spacing", "junction_spacing.min") in result.not_checked
     assert of(result, SPACING) == []
 
 

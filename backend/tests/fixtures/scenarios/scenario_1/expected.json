@@ -1,9 +1,9 @@
 {
   "counts": {
     "checks": {
-      "error": 43,
+      "error": 0,
       "info": 0,
-      "warning": 0
+      "warning": 4
     },
     "designs": 6,
     "generated_by_item": {
@@ -14,6 +14,7 @@
     },
     "ifc_products": {
       "IfcAlignment/None": 6,
+      "IfcAlignmentCant/None": 2,
       "IfcAlignmentHorizontal/None": 6,
       "IfcAlignmentVertical/None": 6,
       "IfcBridge/None": 2,
@@ -25,11 +26,11 @@
       "IfcCableSegment/CONTACTWIRESEGMENT": 213,
       "IfcColumn/COLUMN": 215,
       "IfcColumn/PIERSTEM": 8,
-      "IfcCourse/BALLASTBED": 39,
+      "IfcCourse/BALLASTBED": 81,
       "IfcDiscreteAccessory/INSULATOR": 430,
-      "IfcEarthworksCut/CUT": 16,
-      "IfcEarthworksCut/TOPSOILREMOVAL": 21,
-      "IfcEarthworksFill/EMBANKMENT": 14,
+      "IfcEarthworksCut/CUT": 39,
+      "IfcEarthworksCut/TOPSOILREMOVAL": 42,
+      "IfcEarthworksFill/EMBANKMENT": 20,
       "IfcElementAssembly/MAST": 215,
       "IfcElementAssembly/TURNOUTPANEL": 3,
       "IfcFooting/None": 8,
@@ -38,7 +39,7 @@
       "IfcMember/MEMBER": 215,
       "IfcRail/BLADE": 10,
       "IfcRail/CHECKRAIL": 10,
-      "IfcRail/RAIL": 100,
+      "IfcRail/RAIL": 142,
       "IfcRail/STOCKRAIL": 10,
       "IfcRail/USERDEFINED": 20,
       "IfcRailway/None": 1,
@@ -46,7 +47,7 @@
       "IfcRailwayPart/TRACK": 6,
       "IfcRailwayPart/TURNOUTTRACK": 3,
       "IfcRailwayPart/USERDEFINED": 2,
-      "IfcReferent/STATION": 6,
+      "IfcReferent/STATION": 7,
       "IfcSignal/None": 10,
       "IfcSite/None": 1,
       "IfcSlab/None": 4,
@@ -61,16 +62,16 @@
     },
     "sheets": 26,
     "structures": 2,
-    "unplaced_labels": 448
+    "unplaced_labels": 427
   },
   "money": {
-    "comparison_delta": "1319673.42",
-    "estimate_base": "11719548.86",
-    "estimate_variant_b": "13039222.28"
+    "comparison_delta": "1175937.80",
+    "estimate_base": "10856123.89",
+    "estimate_variant_b": "12032061.69"
   },
   "totals": {
-    "cut_m3": 105280.26804716198,
-    "fill_m3": 191287.21877559758,
-    "second_track_length_m": 4200.111039103802
+    "cut_m3": 109616.34882072195,
+    "fill_m3": 191287.1885212646,
+    "second_track_length_m": 4200.111089262478
   }
 }

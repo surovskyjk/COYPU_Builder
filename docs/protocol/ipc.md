@@ -5276,7 +5276,7 @@ Run every check on the active variant's designs against the active packs, in a w
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The issues of the newest full check run, filtered by mode, family, severity and object, each with the user's note. `stale` is true until a run of the current revision finishes; `not_checked` names the checks the active pack lacked a limit for, which never pass.
+The issues of the newest full check run, filtered by mode, family, severity and object, each with the user's note. `stale` is true until a run of the current revision finishes; `not_checked` names the checks that did not run, which never pass, each with its reason: a limit the active pack lacked, or a junction's legs.
 
 **Params**
 

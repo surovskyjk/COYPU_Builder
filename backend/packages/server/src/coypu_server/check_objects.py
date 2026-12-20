@@ -44,6 +44,7 @@ from coypu_design.checks.objects import (
 from coypu_design.placement.assembly import Instance
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
+from coypu_design.structures.family import deck_of
 from coypu_design.systems import platform as platforms
 from coypu_document.design_tables import DesignRow
 from coypu_document.placement_rows import OBJECT_KIND, ObjectRecord
@@ -232,7 +233,7 @@ def _structure(project: ProjectState, row: DesignRow, record: StructureRecord) -
     family = entry.family
     if family.kind == BRIDGE and family.deck:
         depth = float(params.get(FORMATION_DEPTH, 0.0))
-        polygon = tuple((float(y), float(z) - depth) for y, z in family.deck)
+        polygon = tuple((float(y), float(z) - depth) for y, z in deck_of(family, params))
     elif family.kind == TUNNEL and family.profile:
         polygon = _ring(family.profile, TUNNEL_LINING_M)
     else:

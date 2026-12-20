@@ -47,7 +47,7 @@ blocks 5 and 6 read its limits.
 |---|---|---|
 | 1 | 5 | `import.coypu` (the alignment, its trainsets and runs), the ground, the two items, and the rule pack |
 | 2 | 3 | `design.derive` of the existing track (status `existing`); the existing bridge, status `existing` |
-| 0 | 14 | the existing line's inputs, below |
+| 0 | 25 | the existing line's inputs, below |
 | 3 | 3 | the second track over the extent; the sections; the second track's speed |
 | 4 | 6 | two crossovers, the turnout, the siding, its section and the buffer stop |
 | 5 | 4 | the two platforms by rule, and a shelter on each |
@@ -66,8 +66,27 @@ as topics, and the second track as LandXML.
 
 ### Block 0: the existing line's inputs
 
-- **Speed:** `design.set_line_speed` 80 km/h on the existing design (and on the second track in block 3): the
-  example pack's 80 km/h band, whose `radius.min` of 250 m the fixture's curves of about 300 m meet.
+- **Speed:** `design.set_line_speed` 70 km/h on the existing design (and on the second track in block 3). It is
+  the highest of 80, 70 and 60 km/h at which every curve the second track follows meets `cant_deficiency.max`
+  with a cant within `cant.max`, `cant_ramp.max_gradient` over its transitions and `cant_excess.max` at
+  `x_min_speed_kmh`. At 80 km/h PIs 11 and 12 need more cant than their transitions take at 2 ‰.
+- **Cant:** `design.edit` `set_cant` on the existing design, which the second track takes its cant from. Each
+  curve's cant is the least, in 5 mm steps, that the product's checks accept at 70 km/h, found by building and
+  reading the issues: PI 4 30 mm, PI 10 25 mm, PI 11 60 mm and PI 12 65 mm. PI 5 takes 5 mm, the most its 3.33 m
+  transitions allow at 2 ‰, so its deficiency stays a condition of the existing line. Every other curve needs
+  none.
+- **Geometry:** the existing design is adjusted at its PIs 13 and 14, which the second track follows, so that
+  every element there is 20 m or more on both tracks (T-252). The fixture has a 3.36 m straight between them and a
+  19.94 m arc at PI 13. The adjustment moves the existing track by 10.7 mm at most, measured every 0.25 m along
+  it; PIs 12 and 15 and every other element stay as they are, but for the straights' lengths either side.
+
+  | PI | Moved | Radius (m) | Transitions (m) |
+  |---|---|---|---|
+  | 13 | 12 mm west, 2 mm south | 1703.3 to 1503.3 | 26.12 and 26.12 to 40.45 and none |
+  | 14 | 27 mm west, 3 mm north | 500.7 to 526.1 | 50.01 and 50.01 to 41.05 and 41.85 |
+
+  The straight between them is then 20.02 m (20.10 m on the second track) and PI 13's arc 20.41 m (20.33 m).
+  Neither radius needs cant at 70 km/h (38 and 110 mm of deficiency without it).
 - **Profile:** the fixture's VPIs at 16 381, 16 501, 16 601, 16 681 and 16 741 m dip into the valley. Their
   vertical curves are removed first (radius `null`), then the VPIs themselves, last first, since a VPI deleted
   first leaves its neighbours' curves overlapping. The VPIs at 16 281.45 m (180.32 m) and 16 841.50 m (175.17 m)
@@ -85,14 +104,18 @@ as topics, and the second track as LandXML.
   `right`), 100 m inside each end of the extent, on the straights above.
 - **Turnout and siding:** the turnout at 15 400 m on the second track, before the station, on the straight from
   14 786.8 to 16 011.2 m. The siding continues from its diverging leg for 250 m, falling 0.625 m, and ends at a
-  buffer stop at 248 m on the siding.
+  buffer stop. The siding is 249.99999999999517 m long, and the buffer stop stands at 249.99999999999 m, its end
+  less 5 pm, the margin a last-digit difference of another platform's arithmetic needs. Its body starts there and
+  reaches 1.3 m beyond the end, so the siding's gauge ends at the buffer stop.
 - **Station:** the stop at 15 758 m (from the `.coypu` file). The platforms are 160 m long and centred on it:
   15 678 to 15 838 m on the existing track (right side) and 15 669.015 to 15 829.015 m on the second track (left
   side). A shelter stands on each, at the stop, 3.7 m from the track axis. The stop of the second track's run is
   at 15 749.015 m, with a 30 s dwell.
 - **Bridges:** the existing bridge spans 16 640 to 16 760 m on the existing track, across the valley. The new
   bridge, on the second track, spans 16 608.837 to 16 789.048 m: the existing bridge's range mapped to the second
-  track (16 638.837 to 16 759.048 m) and one 30 m span more at each end.
+  track (16 638.837 to 16 759.048 m) and one 30 m span more at each end. Each deck reaches 4.5 m on its outer
+  side and 1.975 m towards the other track, midway between the tracks less 25 mm (`deck_left_m` on the existing
+  bridge, `deck_right_m` on the new one), so the two decks are 50 mm apart.
 - **Variant B:** the platforms 200 m towards the bridge (15 878 to 16 038 m, and 15 869.015 to 16 029.015 m on
   the second track), and the new bridge to 16 819.048 m.
 
@@ -106,32 +129,38 @@ to 16 900 m.
 
 ## The checks
 
-The final `checks.run` has no warning and no info. It does have 43 errors, all of which the spec's inputs or the
-products' current rules give. The limits are unchanged, so the test of zero errors is kept as a strict `xfail`.
-The other check tests pin the counts below.
+The final `checks.run` has four warnings, no error and no info. The limits are unchanged.
+
+### Warnings
+
+The warnings are the existing line's own conditions (ADR 0021 §2, amended 2026-12-20): findings of the alignment
+checks on the existing design alone, which the project finds and does not make. Each carries `existing: true`.
 
 | Check | Count | Where, and why |
 |---|---|---|
-| `cant_deficiency.max` | 13 | PIs 2, 4, 5, 8, 9, 10, 11, 12 and 14 of the existing track and PIs 1, 2, 3 and 5 of the second: 132 to 252 mm against 130 mm. The fixture has no cant, and 80 km/h on curves of about 300 m needs more than the pack's cant ramp allows on the fixture's transitions. An input (block 0's speed). |
-| `drainage.gradient` | 12 | the existing track, both sides: the formation is flatter than 2 ‰ for 366 to 1055 m, against 200 m. The fixture's own profile is flat there, and the bridge grade replaces the dip. An input. |
-| `track_spacing.min` | 7 | each crossover's connecting leg against both tracks, the turnout's diverging leg against the second track and the siding, and the siding against the second track (1.8 m where it leaves). The spacing check does not leave out a track's own junction legs. A product's rule. |
-| `element_length.min_straight` | 6 | the fixture's short straights (16.41, 4.54 and 3.36 m on the existing track, 3.47 m copied to the second) and each crossover's 2.99 m straight between its two turnouts, against 20 m. The fixture's geometry and the catalogue crossover. |
-| `element_length.min_curve` | 3 | the fixture's short arcs (3.51 and 19.94 m on the existing track, 19.86 m on the second), against 20 m. The fixture's geometry. |
-| `clash.objects` | 1 | the existing and the new bridge overlap by 2.0 m: the family's deck is 9 m wide and the tracks are 4 m apart. The spec's inputs. |
-| `clearance.gauge` | 1 | the buffer stop stands inside the siding's gauge at 247.8 m, as a buffer stop does. A product's rule. |
+| `element_length.min_straight` | 2 | the existing track's straights of 16.41 m (PIs 2 to 3) and 4.54 m (PIs 5 to 6), against 20 m. The fixture's geometry. |
+| `element_length.min_curve` | 1 | the existing track's arc of 3.51 m (PI 5), against 20 m. The fixture's geometry. |
+| `cant_deficiency.max` | 1 | PI 5 of the existing track (R 313.9 m): 179.2 mm against 130 mm at 70 km/h. Its 3.33 m transitions take only 5 mm of cant at the cant ramp's 2 ‰. The second track does not follow it. |
 
-The earthworks checks of the second track, the junction legs and the siding report `checks.corridor_not_built`:
-the existing design's double-track section sweeps the second track's earthworks.
+The second track's short elements, which it copied from the existing track at PIs 13 and 14, are removed by
+block 0's adjustment, so the second track has no error.
+
+The spacing check leaves out the tracks a junction joins (ADR 0021 §2): a crossover's legs against the two tracks,
+and the turnout's diverging leg against the second track and the siding. The siding is compared with the second
+track from where it reaches 4 m. The element-length checks do not check the junctions' legs, whose geometry is the
+junction family's; they list them as not checked (`junction_geometry`). The earthworks checks of the second track,
+the junction legs and the siding report `checks.corridor_not_built`: the existing design's double-track section
+sweeps the second track's earthworks.
 
 On real terrain the ground under the corridors changes, so the earthworks and drainage checks may report other
 values. The real-data test prints its checks.
 
 ## The drawings' labels
 
-The set places 1799 labels and leaves 448 unplaced (19.9 %). 183 of those are cross-section table points that
-coincide with a placed one, so 265 distinct labels are unplaced (12.8 %), against the spec's bar of 5 %. By sheet
-kind: the cross-sections 372 (their point tables, with both tracks' points in one window), the plans 54 (the key
-points and elements of the fixture's short straights and arcs at 1:1000 and 1:5000), the profile bands 21 and
+The set places 1813 labels and leaves 427 unplaced (19.1 %). 112 of those are cross-section table points that
+coincide with a placed one, so 315 distinct labels are unplaced (14.8 %), against the spec's bar of 5 %. By sheet
+kind: the cross-sections 371 (their point tables, with both tracks' points in one window), the plans 46 (the key
+points and elements of the fixture's short straights and arcs at 1:1000 and 1:5000), the profile bands 9 and
 the schematic 1. The bar is kept, so its test is a strict `xfail`; `expected.json` pins the unplaced count.
 
 ## What the scenario adds or changes, and why
@@ -149,3 +178,23 @@ the schematic 1. The bar is kept, so its test is a strict `xfail`; `expected.jso
   the `.coypu` file, and the second track's stop from block 11.
 - The full recipe names the siding's leg with `$turnout#2`, which needs a seeded build. So `--id-seed random` is
   tested on the reduced recipe (blocks 1, 2, 0 and 11), as is the existing design's run.
+- `items/buffer_stop_simple.yaml`: the buffer stop's geometry moved 0.2 m along the track, so its body starts at
+  its anchor and reaches 1.3 m beyond it (T-252). Placed at the siding's end, it stands beyond the siding.
+- The bridge family `bridge_beam_spans_max30` has two parameters, `deck_left_m` and `deck_right_m`, each 4.5 m by
+  default, the deck's own reach: a reach set below it scales that side of the deck across to it (T-252). The two
+  bridges set the side towards the other track to 1.975 m.
+- The double-track section `heavy_rail_ballasted_double` has a parameter `ditch_depth`, 0.5 m by default, the
+  depth its cut ditch had (T-252). The recipe assigns it in regions that deepen the ditch in a sawtooth where the
+  formation is flatter than 2 ‰ in cut on either side: from 0.5 m at each high point to the low point's depth,
+  each region blended over its whole length (`transition_m`), so the ditch falls at least 2.6 ‰. Elsewhere the
+  depth stays 0.5 m.
+
+  | Run (m) | High points (m) | Depth at the low points |
+  |---|---|---|
+  | 13 201 to 13 931 | 13 201, 13 383.5, 13 566, 13 748.5, 13 931 | 0.911 m |
+  | 14 388 to 14 803 | 14 388, 14 526.333, 14 664.667, 14 803 | 0.811 m |
+  | 15 824 to 16 273 | 15 824, 15 973.667, 16 123.333, 16 273 | 0.837 m |
+  | 16 850 to 17 400 | 16 850, 17 033.333, 17 216.667, 17 400 | 0.912 m |
+
+  The low points lie midway between the high points. The double track starts at 13 200 m with a 1 m region of
+  its own, since a transition cannot blend from the single-track section.

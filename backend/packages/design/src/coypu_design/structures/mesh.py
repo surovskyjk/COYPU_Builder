@@ -19,7 +19,7 @@ from typing import Final
 
 import numpy as np
 
-from coypu_design.structures.family import StructureFamily
+from coypu_design.structures.family import StructureFamily, deck_extent, deck_of
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.schema import BRIDGE, CULVERT, PIPE, TUNNEL, WALL
 from coypu_kernel.geometry.alignment import Alignment
@@ -122,22 +122,34 @@ def _frame(alignment: Alignment, station: float) -> tuple[np.ndarray, np.ndarray
 def _bridge(family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout):
     stations = np.array([s for s, _h in layout.soffit])
     formation = alignment.vertical.elevation(stations) - params["formation_depth_m"]
-    parts = [_sweep(alignment, stations, family.deck, formation)]
+    deck = deck_of(family, params)
+    parts = [_sweep(alignment, stations, deck, formation)]
     for pier in layout.piers:
         if not math.isfinite(pier.bottom_h):
             continue
         centre, along = _frame(alignment, pier.station)
         half = (0.5 * family.pier_width_m, 0.5 * family.pier_length_m)
         parts.append(_box(centre, along, half, pier.bottom_h, pier.top_h))
-    width = max(y for y, _z in family.deck) - min(y for y, _z in family.deck)
+    width, middle = _across(deck)
     for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
         if not math.isfinite(face.bottom_h):
             continue
         centre, along = _frame(alignment, face.station)
-        centre = centre + sign * 0.5 * ABUTMENT_THICKNESS_M * along
+        centre = _shifted(centre + sign * 0.5 * ABUTMENT_THICKNESS_M * along, along, middle)
         half = (0.5 * ABUTMENT_THICKNESS_M, 0.5 * width)
         parts.append(_box(centre, along, half, face.bottom_h, face.top_h))
     return parts
+
+
+def _across(deck: tuple[tuple[float, float], ...]) -> tuple[float, float]:
+    """A deck's width and the offset of its middle from the axis, left positive (T-252)."""
+    right, left = deck_extent(deck)
+    return left - right, 0.5 * (left + right)
+
+
+def _shifted(centre: np.ndarray, along: np.ndarray, offset: float) -> np.ndarray:
+    """`centre` moved `offset` across the track, left positive; unchanged for a deck centred on the axis."""
+    return centre if offset == 0.0 else centre + offset * np.array([-along[1], along[0]])
 
 
 def _tunnel(family: StructureFamily, alignment: Alignment, layout: Layout):
@@ -237,7 +249,8 @@ def bridge_parts(
     """The bodies of a bridge laid out by `layout`, in the order `structure_mesh` draws them."""
     stations = np.array([s for s, _h in layout.soffit])
     formation = alignment.vertical.elevation(stations) - params["formation_depth_m"]
-    deck = _finish([_sweep(alignment, stations, family.deck, formation)])
+    polyline = deck_of(family, params)
+    deck = _finish([_sweep(alignment, stations, polyline, formation)])
     piers, foundations = [], []
     half = (0.5 * family.pier_width_m, 0.5 * family.pier_length_m)
     for pier in layout.piers:
@@ -246,13 +259,13 @@ def bridge_parts(
         centre, along = _frame(alignment, pier.station)
         piers.append(_finish([_box(centre, along, half, pier.ground_h, pier.top_h)]))
         foundations.append(_finish([_box(centre, along, half, pier.bottom_h, pier.ground_h)]))
-    width = max(y for y, _z in family.deck) - min(y for y, _z in family.deck)
+    width, middle = _across(polyline)
     abutments = []
     for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
         if not math.isfinite(face.bottom_h):
             continue
         centre, along = _frame(alignment, face.station)
-        centre = centre + sign * 0.5 * ABUTMENT_THICKNESS_M * along
+        centre = _shifted(centre + sign * 0.5 * ABUTMENT_THICKNESS_M * along, along, middle)
         wall_half = (0.5 * ABUTMENT_THICKNESS_M, 0.5 * width)
         abutments.append(_finish([_box(centre, along, wall_half, face.bottom_h, face.top_h)]))
     return BridgeParts(deck, tuple(piers), tuple(abutments), tuple(foundations))

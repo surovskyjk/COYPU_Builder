@@ -22,7 +22,9 @@ flatter than `drainage_gradient.min` on one side gives one issue when it is long
 `drainage.flat_length.max`, valued at its length, with that side in its args.
 
 A section with no ground (flag 1) or inside a structure's cleared range (flag 32) has no earthworks to check,
-and breaks a run."""
+and breaks a run. So does a side that daylights in fill there (a `daylight.<side>.fill.<j>` link, ADR 0021 §2,
+T-252): that side drains over its slope. In cut, the side's ditch invert, or its formation edge where it has
+no ditch, is checked as before."""
 
 from __future__ import annotations
 
@@ -55,6 +57,7 @@ SLOPE_CODE: Final = "slope"
 FORMATION_CODES: Final = frozenset({"formation"})
 DITCH_CODES: Final = frozenset({"ditch"})
 SIDES: Final = ("L", "R")
+FILL_KIND: Final = "fill"
 SLOPE_TOLERANCE: Final = 1e-9  # a ratio: rise per run
 WIDTH_TOLERANCE_M: Final = 1e-3
 PER_MILLE: Final = 1000.0
@@ -192,10 +195,16 @@ def _ends_on(section: CrossSection, codes: frozenset[str], side: str) -> np.ndar
     return np.unique(np.asarray(picked, dtype=np.int64).ravel())
 
 
+def in_fill(section: CrossSection, side: str) -> bool:
+    """Whether the section daylights in fill on `side`: it has a fill daylight link there."""
+    return any(_kind_of(key) == FILL_KIND and _side_of(key) == side for key in section.link_key)
+
+
 def _level(section: CrossSection, side: str) -> float:
     """The drainage invert of one side of a section: the lowest point of its ditch on that side when it has
-    one, else of its formation edge on that side (NaN without either). The other side is never read."""
-    if section.flags & UNBUILT:
+    one, else of its formation edge on that side. NaN without either, and where the side is in fill, which
+    drains over its slope. The other side is never read."""
+    if section.flags & UNBUILT or in_fill(section, side):
         return math.nan
     for codes in (DITCH_CODES, FORMATION_CODES):
         ends = _ends_on(section, codes, side)

@@ -52,7 +52,10 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
   the common value; above the top band only the common value applies; for a mode the pack does not list the
   answer is "no limit".
 - **A missing limit is never a pass.** A check whose limit the pack does not define reports
-  `not_checked: (check, limit)`, and no issue.
+  `not_checked: (check, limit, reason, objects)` with the reason `no_limit` and no objects, and no issue. The
+  element-length checks report a junction's generated legs, whose geometry is the junction family's, with the
+  reason `junction_geometry` and the legs as the objects (T-252). One entry stands for each check, limit and
+  reason, with the objects of every report of it.
 - **The hash** of a pack is the SHA-256 of its UTF-8 text. The document stores the text of every pack it uses
   (definition kind `rules`), and the active pack per mode (the `rules_setting` row) by hash.
 
@@ -137,7 +140,11 @@ the range lies on one arc, and the straight speed otherwise.
 boxes lie within `track_spacing.max_search_m`. The lower id of an underived pair, or the derived design, is
 sampled every 5 m and at every key point of either design; each sample takes the perpendicular foot on the
 other design and the limit of its own speed. A run of samples below the limit, less a 1 mm tolerance, is one
-issue whose value is the least spacing and whose range runs between the last samples that met it.
+issue whose value is the least spacing and whose range runs between the last samples that met it. A junction's
+generated legs are not paired with the tracks the junction joins, with its other legs, or with a design that
+continues from one of its legs. A design that continues from a leg is paired with the junction's tracks and
+compared only from the first sample where its spacing reaches the limit or stops growing (at most 1e-3 m per m,
+over a step of at least 0.5 m), so a siding that turns parallel too close is an issue from there (T-252).
 
 **Objects (T-203).** The object checks read `DocumentView.objects()`: placed and generated objects as world
 boxes (each item's local bounds, kept by mesh key beside its mesh, placed by the object's pose), a platform
@@ -161,7 +168,7 @@ the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`
 **Earthworks and drainage (T-203 Part B).** They read the design's current corridor build (`corridor.build`,
 T-179): the sections, their daylight links (`daylight.<side>.<cut|fill>.<j>`, code `slope`) and their formation
 links (code `formation`). A design with no current build, or a stale one, reports `not_checked` with the reason
-`checks.corridor_not_built` and never passes. The `not_checked` pair does not name the design, so one design
+`checks.corridor_not_built` and never passes. The `not_checked` entry does not name the design, so one design
 without a build gives it for the whole run.
 - **Slope convention.** A slope is its rise per run, `rise / run` in the section's own plane: a section file's
   `1:1.5` (rises 1 m in 1.5 m) is 0.667, and a pack's `cut_slope.max: 1:2` is 0.5. A slope is steeper than its
@@ -174,7 +181,9 @@ without a build gives it for the whole run.
   its `ditch` links when it has a ditch, else of its `formation` links on that side. The sides are never mixed.
   Between neighbouring sections a side's level changes at `|Δh| / Δs` per mille; a run of gaps below
   `drainage_gradient.min` that is longer than `drainage.flat_length.max` is one issue on that side, valued at its
-  length, with `side` in its args. A section with no ground or inside a structure's cleared range breaks a run.
+  length, with `side` in its args. A section with no ground or inside a structure's cleared range breaks a run,
+  and so does a side that daylights in fill there (a `daylight.<side>.fill.<j>` link), since fill drains over
+  its slope (ADR 0021, 2026-12-20).
 - **Junctions.** The junction checks read each junction's extent on its tracks, from its record (a crossover is
   on both of its tracks). Spacing is the gap from the end of one junction to the start of the next on one
   track; a junction in a transition overlaps a clothoid, cubic parabola or Bloss curve, a cant ramp (an interval
@@ -194,7 +203,9 @@ without a build gives it for the whole run.
 The id stays the same while the issue stays in its 10 m bucket: an edit elsewhere, or a shift of less than the
 bucket, keeps it, and with it the issue's note. When two issues of one check and objects start in one bucket,
 the later ones in station order hash their bucket as `<bucket>#1`, `<bucket>#2`, so every id is unique. Every
-issue is `error` today.
+issue is an `error`, except an existing condition (ADR 0021 §2, T-252): an issue of a check that reads only
+alignment designs, all of whose objects are `existing` designs, is a `warning` with `existing: true` in its
+`args`, and the same id, key, value and limit.
 
 A **note** (`checks.note`) is an `issue_note` entity keyed by the issue id: up to 2000 characters of text and
 an `accepted` flag. An empty, unaccepted note removes it. Notes are undoable and survive every rerun.

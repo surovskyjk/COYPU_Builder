@@ -427,7 +427,8 @@ async def test_a_family_change_live_check_with_the_memo_gives_the_spacing_issues
     """Integration 8 with T-196: the junction commands run the live checks, and the spacing check keeps each
     pair's samples in the project's memo. A family change regenerates the leg 17.8 m shorter; the live check
     of `junction.set`, run with the memo `junction.place` filled, gives the spacing issues, ids and values of
-    a run without the memo on the same span, against the main track and against the parallel one."""
+    a run without the memo on the same span: the leg against the parallel track. The main track, which the
+    turnout joins, is not compared with its leg (ADR 0021 §2, amended 2026-12-20, T-252)."""
     session, design, _parallel = await kralupy_tracks(tmp_path / "k.coypub")
     imported = await ok(session, "rules.import", {"text": _spacing_pack()})
     await ok(session, "rules.set_active", {"mode": "heavy_rail", "hash": imported["hash"]})
@@ -451,7 +452,8 @@ async def test_a_family_change_live_check_with_the_memo_gives_the_spacing_issues
     ((reply, full),) = runs
     got = [issue for issue in reply["issues_in_span"] if issue["check"] == "track_spacing.min"]
     want = [issue for issue in full.issues if issue.check == "track_spacing.min"]
-    assert sum(leg_id in issue["objects"] for issue in got) == 2  # beside the main track and the parallel one
+    assert sum(leg_id in issue["objects"] for issue in got) == 1  # beside the parallel track
+    assert not [issue for issue in got if sorted(issue["objects"]) == sorted([leg_id, design])]
     assert [issue["id"] for issue in got] == [issue.id for issue in want]
     for a, b in zip(got, want, strict=True):
         assert (a["s_from"], a["s_to"], a["value"]) == pytest.approx((b.s_from, b.s_to, b.value), abs=1e-6)

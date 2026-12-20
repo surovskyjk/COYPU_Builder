@@ -17,6 +17,7 @@ from coypu_design.alignment.derive import derive
 from coypu_design.alignment.parallel import SpacingRule, WideningRow, derive_parallel_full
 from coypu_design.checks import StaticView, issue_id, restrict, run
 from coypu_design.checks.alignment import curves
+from coypu_design.checks.issues import NotChecked
 from coypu_design.rules import load_pack
 from coypu_kernel.modes import Mode
 
@@ -74,8 +75,8 @@ def test_the_4_m_derived_track_against_4_2_m_gives_one_issue_over_the_whole_run(
     assert (issue.args["design"], issue.args["other"]) == ("b", "a")
     assert issue.id == issue_id("track_spacing.min", ["a", "b"], issue.s_from)
     # the pack names no other limit, so the alignment checks are reported, never passed; spacing was run
-    assert ("track_spacing.min", "track_spacing.min") not in result.not_checked
-    assert ("radius.min", "radius.min") in result.not_checked
+    assert NotChecked("track_spacing.min", "track_spacing.min") not in result.not_checked
+    assert NotChecked("radius.min", "radius.min") in result.not_checked
     assert elapsed < FULL_BUDGET_S
 
 
@@ -141,8 +142,8 @@ def test_a_pack_without_a_spacing_limit_reports_the_pair_not_checked():
     text = "schema: coypu/rules/1\nname: none\nmodes: [heavy_rail]\ncommon:\n  cant.max: 150 mm\n"
     result = run(StaticView({"a": a, "b": b}), load_pack(text))
     assert result.issues == ()
-    assert ("track_spacing.min", "track_spacing.min") in result.not_checked
-    assert ("cant.max", "cant.max") not in result.not_checked
+    assert NotChecked("track_spacing.min", "track_spacing.min") in result.not_checked
+    assert NotChecked("cant.max", "cant.max") not in result.not_checked
 
 
 # --- span-local runs and cancelling --------------------------------------------------------------------

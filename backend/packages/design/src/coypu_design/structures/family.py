@@ -8,7 +8,9 @@ the shapes its kind needs:
 - a bridge: `max_span_m` (the spans are equal and as few as fit), `abutment_length_m`, `foundation_depth_m`
   (below the ground), `formation_depth_m` (rail top to the formation on the deck), an optional `max_spans`;
   `deck`, a closed polyline `(y, z)` relative to the formation at the axis, whose lowest point is the soffit;
-  and `pier`, its `width_m` along the track and `length_m` across it;
+  and `pier`, its `width_m` along the track and `length_m` across it. The optional `deck_left_m` and
+  `deck_right_m` (T-252) are how far the deck reaches left and right of the axis: `deck_of` scales the
+  polyline's points on that side across to it, and every reader of a placed deck reads it there;
 - a tunnel: `portal_length_m`, `cover_m` (the ground needed above the crown); `profile`, a closed polyline
   `(y, z)` relative to the top of rail, whose highest point is the crown;
 - a culvert: `skew_deg` (the angle of its centre line from square across the track, -60 to 60),
@@ -41,6 +43,8 @@ UNKNOWN_PARAMETER: Final = "structure.unknown_parameter"
 PARAMETER: Final = "structure.parameter"
 SHAPE: Final = "structure.shape"
 MAX_SKEW_DEG: Final = 60.0
+DECK_LEFT: Final = "deck_left_m"
+DECK_RIGHT: Final = "deck_right_m"
 
 
 class StructureError(ValueError):
@@ -91,7 +95,11 @@ REQUIRED: Final[Mapping[str, Mapping[str, Rule]]] = {
 }
 """The parameters each kind needs, with the values it accepts."""
 OPTIONAL: Final[Mapping[str, Mapping[str, Rule]]] = {
-    BRIDGE: {"max_spans": Rule(low=1.0, whole=True)},
+    BRIDGE: {
+        "max_spans": Rule(low=1.0, whole=True),
+        DECK_LEFT: Rule(low=0.0, strict=True),
+        DECK_RIGHT: Rule(low=0.0, strict=True),
+    },
     TUNNEL: {},
     CULVERT: {},
     WALL: {},
@@ -231,3 +239,39 @@ def resolve(family: StructureFamily, overrides: Mapping[str, float] | None = Non
         values[name] = float(value)
         _check_parameter(family.kind, name, values[name])
     return values
+
+
+def deck_extent(deck: tuple[tuple[float, float], ...]) -> tuple[float, float]:
+    """The across extent of a deck polyline: its rightmost and leftmost `y`."""
+    across = [y for y, _z in deck]
+    return min(across), max(across)
+
+
+def deck_of(
+    family: StructureFamily, params: Mapping[str, float] | None = None
+) -> tuple[tuple[float, float], ...]:
+    """A placed bridge's deck polyline (T-252): the family's, with each side reaching as far as `deck_left_m`
+    (left of the axis) and `deck_right_m` (right of it) in `params`. The points of a side are scaled across,
+    so the deck keeps its shape and its depth. A side the parameters leave out, or give the polyline's own
+    reach, keeps the family's points as they are."""
+    deck = family.deck
+    if not deck or not params or (DECK_LEFT not in params and DECK_RIGHT not in params):
+        return deck
+    right_own, left_own = deck_extent(deck)
+    left = float(params.get(DECK_LEFT, left_own))
+    right = float(params.get(DECK_RIGHT, -right_own))
+    left_scale = left / left_own if left_own > 0.0 and left != left_own else None
+    right_scale = right / -right_own if right_own < 0.0 and right != -right_own else None
+    if left_scale is None and right_scale is None:
+        return deck
+    return tuple(
+        (
+            y * left_scale
+            if y > 0.0 and left_scale is not None
+            else y * right_scale
+            if y < 0.0 and right_scale is not None
+            else y,
+            z,
+        )
+        for y, z in deck
+    )

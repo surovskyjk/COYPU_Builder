@@ -14,6 +14,15 @@ The spacing is the distance's size. A sample is below the limit when it is more 
 under `track_spacing.min` at the speed of the sampled track there. Each run of counted samples below the limit
 gives one issue, from its first sample to its last, with the smallest spacing as its value.
 
+**The tracks a junction joins (ADR 0021 §2, T-252).** A junction's generated leg is not paired with the tracks
+the junction joins (the tracks of its extents), with its other legs, or with a design that continues from one
+of its legs. A design that continues from a leg is paired with the junction's tracks, and is sampled itself:
+its samples are compared only from where the spacing first reaches the limit, or stops growing, whichever
+comes first. The spacing stops growing at the first sample, at least `GROWTH_STEP_M` past the one before it,
+whose spacing grows by no more than `GROWTH_RATE` per metre since that one; the comparison starts at that one.
+So a siding that runs on parallel too close is still an issue, from where it turns parallel. Such a pair is
+measured whole, on a span too.
+
 On a span, the samples near the span are measured first, then more outwards while a run continues, so a run
 crossing the span's ends gives the same issue as a full run.
 
@@ -38,7 +47,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import Evaluation
 from coypu_design.checks import speed as speeds
 from coypu_design.checks.issues import Issue
-from coypu_design.checks.registry import Check, Context, register
+from coypu_design.checks.registry import Check, Context, register, view_continues, view_leg
 from coypu_kernel.geometry.cant import CantProfile
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
@@ -60,6 +69,8 @@ SAME_M: Final = 1e-9  # two stations or positions closer than this are the same
 SAME_CANT_MM: Final = 1e-9
 SAME_HEADING: Final = 1e-12  # rad
 SAME_CURVATURE: Final = 1e-14  # 1/m
+GROWTH_RATE: Final = 1e-3  # m per m: a spacing that grows by no more than this has stopped growing
+GROWTH_STEP_M: Final = 0.5  # the least station step over which the growth is measured
 
 
 def _box(ctx: Context, design_id: str, ev: Evaluation) -> tuple[float, float, float, float]:
@@ -84,12 +95,48 @@ def _near(a: tuple[float, float, float, float], b: tuple[float, float, float, fl
 
 
 def sampled_side(ctx: Context, a: str, b: str) -> str:
-    """Which track of a pair is sampled: the derived one, else the one with the lower id."""
+    """Which track of a pair is sampled: the derived one, else the one that continues from a leg of a
+    junction the other is a track of, else the one with the lower id."""
     if ctx.view.reference(a) == b:
         return a
     if ctx.view.reference(b) == a:
         return b
+    if leaves(ctx, a, b):
+        return a
+    if leaves(ctx, b, a):
+        return b
     return min(a, b)
+
+
+def _junction_tracks(ctx: Context, junction: str) -> set[str]:
+    """The tracks a junction joins: those of its extents."""
+    return {extent.track for extent in ctx.junctions() if extent.id == junction}
+
+
+def _joins(ctx: Context, leg: str, other: str) -> bool:
+    """Whether `leg` is a junction's generated leg and `other` a track that junction joins, another of its
+    legs, or a design that continues from one of its legs."""
+    view = ctx.view
+    junction = view_leg(view, leg)
+    if junction is None:
+        return False
+    if other in _junction_tracks(ctx, junction) or view_leg(view, other) == junction:
+        return True
+    continued = view_continues(view, other)
+    return continued is not None and view_leg(view, continued) == junction
+
+
+def junction_joins(ctx: Context, a: str, b: str) -> bool:
+    """Whether a junction joins the two designs, so they are not paired (T-252)."""
+    return _joins(ctx, a, b) or _joins(ctx, b, a)
+
+
+def leaves(ctx: Context, design_id: str, other: str) -> bool:
+    """Whether `design_id` continues from a generated leg of a junction that `other` is a track of: it leaves
+    `other` there."""
+    leg = view_continues(ctx.view, design_id)
+    junction = None if leg is None else view_leg(ctx.view, leg)
+    return junction is not None and other in _junction_tracks(ctx, junction)
 
 
 def search_distance(ctx: Context, mode: str) -> float:
@@ -112,6 +159,8 @@ def partners(ctx: Context, design_id: str) -> list[str]:
             continue
         other_ev = view.evaluation(other)
         if other_ev is None or sampled_side(ctx, design_id, other) != design_id:
+            continue
+        if junction_joins(ctx, design_id, other):
             continue
         linked = view.reference(design_id) == other
         if linked or _near(_box(ctx, design_id, ev), _box(ctx, other, other_ev), gap):
@@ -326,6 +375,8 @@ class _Pair:
         linked = view.reference(sampled_id) == other_id
         self.search = math.inf if linked else search_distance(ctx, self.mode)
         self.line_speed = view.line_speed_kmh(sampled_id)
+        self.leaves = leaves(ctx, sampled_id, other_id)
+        self._start: int | None = None
         pack = ctx.pack(self.mode)
         self.inputs = (
             self.mode,
@@ -485,10 +536,20 @@ class _Pair:
             samples.feet.copy(),
         )
 
+    def start(self) -> int:
+        """The first sample compared: 0, or for a design that leaves the other track at a junction the
+        sample where the spacing reaches the limit or stops growing (every sample is measured then)."""
+        if not self.leaves:
+            return 0
+        if self._start is None:
+            self._start = _compared_from(self.samples)
+        return self._start
+
     def below(self, i: int) -> bool:
         samples = self.samples
         return bool(
-            samples.counted[i]
+            i >= self.start()
+            and samples.counted[i]
             and not math.isnan(samples.limit[i])
             and samples.spacing[i] < samples.limit[i] - TOLERANCE_M
         )
@@ -543,6 +604,7 @@ class _Pair:
         limit = samples.limit[lo:hi]
         with np.errstate(invalid="ignore"):
             below = counted & ~np.isnan(limit) & (samples.spacing[lo:hi] < limit - TOLERANCE_M)
+        below &= np.arange(lo, hi) >= self.start()
         edges = np.diff(np.concatenate([[0], below.astype(np.int8), [0]]))
         for first, after in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True):
             i, j = lo + int(first), lo + int(after) - 1
@@ -560,6 +622,26 @@ class _Pair:
             )
 
 
+def _compared_from(samples: _Samples) -> int:
+    """The first sample of a leaving design that is compared: where its spacing first reaches the limit, or
+    the sample after which it stops growing; past the last sample when neither happens."""
+    previous: int | None = None
+    for i in range(len(samples.stations)):
+        spacing, limit = samples.spacing[i], samples.limit[i]
+        if not samples.counted[i] or math.isnan(spacing) or math.isnan(limit):
+            continue
+        if spacing >= limit - TOLERANCE_M:
+            return i
+        if previous is not None:
+            step = float(samples.stations[i] - samples.stations[previous])
+            if step < GROWTH_STEP_M:
+                continue
+            if (spacing - samples.spacing[previous]) / step <= GROWTH_RATE:
+                return previous
+        previous = i
+    return len(samples.stations)
+
+
 def _merged(regions: list[tuple[int, int]]) -> list[tuple[int, int]]:
     out: list[tuple[int, int]] = []
     for lo, hi in sorted(regions):
@@ -575,7 +657,7 @@ def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
         if not ctx.names(design_id, (design_id, other)):
             continue
         pair = _Pair(ctx, design_id, other)
-        if ctx.memo is not None:  # every sample is measured, and the run keeps the issues that meet its span
+        if ctx.memo is not None or pair.leaves:  # every sample is measured; the run keeps those in its span
             pair.measure_all()
             yield from pair.issues(0, len(pair.samples.stations))
             continue

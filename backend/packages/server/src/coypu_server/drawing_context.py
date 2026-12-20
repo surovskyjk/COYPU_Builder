@@ -22,6 +22,7 @@ from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible
 from coypu_design.alignment.bands import Bands, Heights, compute_bands
 from coypu_design.earthworks import section_line
 from coypu_design.placement.item import DrawingMember, Item
+from coypu_design.structures.family import deck_extent, deck_of
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
 from coypu_design.structures.schema import BRIDGE, TUNNEL, WALL
@@ -746,11 +747,11 @@ def plan_objects_of(project: ProjectState, variant_id: str) -> tuple[PlanObject,
     return tuple(out)
 
 
-def _rect_su(station: float, half_s: float, half_y: float) -> np.ndarray:
-    """A rectangle about (station, 0) in the track's (s, y): half_s along the track, half_y across it, as the
+def _rect_su(station: float, half_s: float, half_y: float, y: float = 0.0) -> np.ndarray:
+    """A rectangle about (station, y) in the track's (s, y): half_s along the track, half_y across it, as the
     convex hull of its corners (the composer draws hulls of (s, y) point sets)."""
     corners = [
-        (station + sa * half_s, sb * half_y)
+        (station + sa * half_s, sb * half_y if y == 0.0 else y + sb * half_y)
         for sa, sb in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))
     ]
     return np.array(corners, dtype=np.float64)
@@ -770,20 +771,20 @@ def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
     }
     out: list[PlanStructure] = []
     if family.kind == BRIDGE:
+        right, left = deck_extent(deck_of(family, item.params))
         soffit = np.array([s for s, _h in layout.soffit], dtype=np.float64)
         if len(soffit) >= 2:
-            ys = [y for y, _z in family.deck]
-            lines = tuple(np.column_stack([soffit, np.full(len(soffit), y)]) for y in (min(ys), max(ys)))
+            lines = tuple(np.column_stack([soffit, np.full(len(soffit), y)]) for y in (right, left))
             out.append(PlanStructure(kind="deck", lines=lines, parts=(), **base))
         parts: list[np.ndarray] = []
         for pier in layout.piers:
             if np.isfinite(pier.bottom_h):
                 parts.append(_rect_su(pier.station, 0.5 * family.pier_width_m, 0.5 * family.pier_length_m))
-        width = max(y for y, _z in family.deck) - min(y for y, _z in family.deck)
+        width, middle = left - right, 0.5 * (left + right)
         for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
             if np.isfinite(face.bottom_h):
                 centre = face.station + sign * 0.5 * ABUTMENT_THICKNESS_M
-                parts.append(_rect_su(centre, 0.5 * ABUTMENT_THICKNESS_M, 0.5 * width))
+                parts.append(_rect_su(centre, 0.5 * ABUTMENT_THICKNESS_M, 0.5 * width, middle))
         if parts:
             out.append(PlanStructure(kind="pier", lines=(), parts=tuple(parts), **base))
     elif family.kind == TUNNEL:

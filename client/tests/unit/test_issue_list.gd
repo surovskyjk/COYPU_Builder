@@ -157,6 +157,17 @@ func test_a_check_the_pack_lacks_is_listed_as_not_checked() -> void:
 	assert_array(list.shown()).is_empty()
 
 
+## T-252: a check that left out a junction's generated legs says so in the footer, not that the pack lacks a limit.
+func test_a_check_that_left_out_a_junctions_legs_says_so() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var entry := {"check": "vertical_radius.min", "limit": "vertical_radius.min", "reason": "junction_geometry", "objects": ["leg"]}
+	_result(checks, [], 7, false, [entry])
+	list.footer_toggle().pressed.emit()
+	assert_str(list.footer_text()).is_equal("Minimum vertical radius: a junction's legs, whose geometry is the family's")
+
+
 ## With no pack active the list says so, offers the four example packs, says they carry made-up values and that the project's own pack
 ## governs; pressing one sends one `rules.set_active` of its hash.
 func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:

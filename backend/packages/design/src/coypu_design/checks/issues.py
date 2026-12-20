@@ -13,13 +13,29 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, NamedTuple
 
 BUCKET_M: Final = 10.0
 ID_HEX: Final = 16
+NO_LIMIT: Final = "no_limit"
+JUNCTION_GEOMETRY: Final = "junction_geometry"
+EXISTING_ARG: Final = "existing"
 
 Severity = Literal["error", "warning", "info"]
 SEVERITIES: Final = ("error", "warning", "info")
+
+
+class NotChecked(NamedTuple):
+    """A check that did not run, never a pass: its id, the limit it needed, why (`no_limit`: the active pack
+    lacks the limit, or the build it reads, which the limit then names; `junction_geometry`: the objects are a
+    junction's generated legs, whose geometry is the family's, ADR 0021 §2) and the objects it left out (none
+    for a missing limit)."""
+
+    check: str
+    limit: str
+    reason: str = NO_LIMIT
+    objects: tuple[str, ...] = ()
+
 
 SpanRange = tuple[str, float, float]
 """A station range of one design: (design id, s_from, s_to), absolute metres."""
@@ -92,11 +108,12 @@ class Issue:
 
 @dataclass(frozen=True)
 class CheckResult:
-    """What one run found. `not_checked` pairs a check id with the limit it lacked (never a pass); `pack_hash`
-    names the pack each mode was checked against; `span` is the ranges of a live run, None for a full run."""
+    """What one run found. `not_checked` names each check that did not run, with the limit it needed and why
+    (`NotChecked`, never a pass); `pack_hash` names the pack each mode was checked against; `span` is the
+    ranges of a live run, None for a full run."""
 
     issues: tuple[Issue, ...]
-    not_checked: tuple[tuple[str, str], ...] = ()
+    not_checked: tuple[NotChecked, ...] = ()
     revision: int | None = None
     pack_hash: Mapping[str, str] = field(default_factory=dict)
     span: tuple[SpanRange, ...] | None = None

@@ -30,7 +30,7 @@ Each kind needs these parameters and shapes. A placement may override any parame
 
 | Kind | Parameters | Shapes |
 |---|---|---|
-| `bridge` | `max_span_m` > 0; `abutment_length_m`, `foundation_depth_m` (below the ground), `formation_depth_m` (top of rail to the formation on the deck), each ≥ 0; optional `max_spans`, a whole number ≥ 1 | `deck`: a closed polyline `(y, z)` relative to the formation at the axis, whose lowest point is the soffit; `pier`: `width_m` along the track, `length_m` across it |
+| `bridge` | `max_span_m` > 0; `abutment_length_m`, `foundation_depth_m` (below the ground), `formation_depth_m` (top of rail to the formation on the deck), each ≥ 0; optional `max_spans`, a whole number ≥ 1; optional `deck_left_m` and `deck_right_m` > 0, how far the placed deck reaches left and right of the axis (its points on that side scaled across, T-252) | `deck`: a closed polyline `(y, z)` relative to the formation at the axis, whose lowest point is the soffit; `pier`: `width_m` along the track, `length_m` across it |
 | `tunnel` | `portal_length_m`, `cover_m` (the ground needed above the crown), each ≥ 0 | `profile`: a closed polyline `(y, z)` relative to the top of rail, whose highest point is the crown |
 | `culvert` | `skew_deg` in −60…60 (the angle of its centre line from square across the track); `extension_m` ≥ 0 (beyond each embankment toe) | `opening`: `shape: box` with `width_m` and `height_m`, or `shape: pipe` with `diameter_m` |
 | `wall` | `side` 1 (left) or −1 (right); `freeboard_m` ≥ 0 (above the retained ground); `thickness_m` > 0 | none |

@@ -5,7 +5,7 @@ the corridor, `junctions` the junction extents."""
 
 from coypu_design.checks import alignment, spacing  # isort: skip  (the registration order)
 from coypu_design.checks import clash, clearance, objects
-from coypu_design.checks.issues import CheckResult, Issue, issue_id
+from coypu_design.checks.issues import CheckResult, Issue, NotChecked, issue_id
 from coypu_design.checks.objects import Box, CheckObject, JunctionExtent, SweptProfile
 from coypu_design.checks.registry import Check, DocumentView, StaticView, checks, register, restrict, run
 from coypu_design.checks.speed import permitted_speed
@@ -18,6 +18,7 @@ __all__ = [
     "DocumentView",
     "Issue",
     "JunctionExtent",
+    "NotChecked",
     "StaticView",
     "SweptProfile",
     "alignment",

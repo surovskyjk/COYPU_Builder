@@ -17,6 +17,7 @@ from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, Tr
 from coypu_design.checks import clash as clash_check
 from coypu_design.checks import clearance as gauge_check
 from coypu_design.checks import issue_id, restrict, run
+from coypu_design.checks.issues import NotChecked
 from coypu_design.checks.objects import BoxArrays, box_arrays, box_penetration
 from coypu_kernel.modes import Mode
 from fixtures.synthetic.check_objects import boxed, example_pack, of, straight, upright, view
@@ -302,7 +303,7 @@ def test_a_pack_without_clash_tolerance_reports_the_clash_check_as_not_checked()
     b = upright("mast-b", ev.alignment, 500.2, 3.0)
     result = run(view({"d": ev}, [a, b]), pack)
     assert of(result, CLASH) == []
-    assert (CLASH, TOLERANCE_LIMIT) in result.not_checked
+    assert NotChecked(CLASH, TOLERANCE_LIMIT) in result.not_checked
 
 
 def test_a_document_without_objects_misses_no_object_limit():
@@ -315,4 +316,4 @@ def test_a_document_without_objects_misses_no_object_limit():
         assert line in text
         text = text.replace(line, "")
     result = run(view({"d": ev}, []), load_pack(text))
-    assert {check for check, _limit in result.not_checked} & {CLASH, GAUGE} == set()
+    assert {check for check, *_rest in result.not_checked} & {CLASH, GAUGE} == set()

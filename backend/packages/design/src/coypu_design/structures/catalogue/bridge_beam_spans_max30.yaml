@@ -15,6 +15,9 @@ parameters:
   abutment_length_m: 10
   foundation_depth_m: 4
   formation_depth_m: 0.8
+  # how far the deck reaches left and right of the axis: its polyline's own reach below
+  deck_left_m: 4.5
+  deck_right_m: 4.5
 deck:
   - [-4.5, 0]
   - [4.5, 0]

@@ -16,6 +16,7 @@ import pytest
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
 from coypu_design.checks import StaticView, checks, run
 from coypu_design.checks.earthworks import CORRIDOR_NOT_BUILT
+from coypu_design.checks.issues import NotChecked
 from coypu_design.earthworks import station_grid
 from coypu_design.rules import load_pack
 from coypu_design.sections.evaluate import CorridorDesign
@@ -188,8 +189,8 @@ def test_a_design_without_a_corridor_build_is_reported_not_checked_and_never_pas
     ev, section, heights = CUT_STEEP
     result = run(view_of(ev), pack_of({**BASE, "cut_slope.max": "1:2"}))
     assert result.issues == ()
-    assert ("earthworks.cut_slope", CORRIDOR_NOT_BUILT) in result.not_checked
-    assert ("drainage.gradient", CORRIDOR_NOT_BUILT) in result.not_checked
+    assert NotChecked("earthworks.cut_slope", CORRIDOR_NOT_BUILT) in result.not_checked
+    assert NotChecked("drainage.gradient", CORRIDOR_NOT_BUILT) in result.not_checked
     assert CORRIDOR_NOT_BUILT == "checks.corridor_not_built"
 
 
@@ -198,7 +199,7 @@ def test_a_pack_without_the_slope_limit_reports_it_not_checked():
     corridor = built(ev, section, heights)
     limits = {name: value for name, value in BASE.items() if name != "cut_slope.max"}
     result = run(view_of(ev, corridor), pack_of({**limits, "fill_slope.max": "1:1.25"}))
-    assert ("earthworks.cut_slope", "cut_slope.max") in result.not_checked
+    assert NotChecked("earthworks.cut_slope", "cut_slope.max") in result.not_checked
     assert of(result, "earthworks.cut_slope") == []
 
 
@@ -212,7 +213,7 @@ def test_the_earthworks_checks_do_not_run_on_a_span():
     live = run(view_of(ev, corridor), pack_of({**BASE, "cut_slope.max": "1:2"}), span=(("d", 0.0, 500.0),))
     assert of(full, "earthworks.cut_slope")
     assert live.issues == ()
-    assert not any(check.startswith(("earthworks.", "drainage.")) for check, _limit in live.not_checked)
+    assert not any(check.startswith(("earthworks.", "drainage.")) for check, *_rest in live.not_checked)
 
 
 def test_the_earthworks_and_drainage_checks_are_registered_in_their_family():

@@ -19,17 +19,19 @@ from typing import Final
 from coypu_design.quantities.context import Context
 from coypu_design.quantities.records import REASON_NO_GROUND, NotMeasured, Quantity
 from coypu_design.quantities.view import KIND_STRUCTURE, StructureFact
+from coypu_design.structures.family import deck_extent, deck_of
 from coypu_design.structures.schema import BRIDGE, CULVERT, TUNNEL, WALL
 
 COUNT_DIMENSION: Final = "count"
 
 
 def deck_width(fact: StructureFact) -> float:
-    """The across extent of the deck polygon of a bridge family; 0 without a deck."""
-    if not fact.family.deck:
+    """The across extent of a placed bridge's deck polygon (`structures.deck_of`); 0 without a deck."""
+    deck = deck_of(fact.family, fact.params)
+    if not deck:
         return 0.0
-    across = [y for y, _z in fact.family.deck]
-    return max(across) - min(across)
+    right, left = deck_extent(deck)
+    return left - right
 
 
 def wall_face_area(rows: Sequence) -> float:

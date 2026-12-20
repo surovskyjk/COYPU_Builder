@@ -546,6 +546,10 @@ msgstr ""
 msgid "%s: a default; the source gives no height"
 msgstr ""
 
+#: client/addons/coypu_checks/issue_list.gd:324
+msgid "%s: a junction's legs, whose geometry is the family's"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:627
 msgid "%s: at the project's base height: no terrain lies under it"
 msgstr ""

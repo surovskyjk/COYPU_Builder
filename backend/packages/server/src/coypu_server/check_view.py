@@ -215,6 +215,21 @@ class SessionView:
         """The junctions' extents on their tracks, taken with the view (T-203 Part B)."""
         return self.junction_extents
 
+    def status(self, design_id: str) -> str:
+        """The design's status as its entry, taken with the view, holds it (T-252)."""
+        entry = self.entries.get(design_id)
+        return "" if entry is None else entry.status
+
+    def junction_leg(self, design_id: str) -> str | None:
+        """The junction whose generated leg the design is (T-187), or None (T-252)."""
+        entry = self.entries.get(design_id)
+        return None if entry is None or entry.generated is None else entry.generated.junction
+
+    def continues_from(self, design_id: str) -> str | None:
+        """The generated leg the design continues from (T-187), or None (T-252)."""
+        entry = self.entries.get(design_id)
+        return None if entry is None or entry.continues is None else entry.continues.leg
+
 
 def current_corridor(project: ProjectState, design_id: str) -> Corridor | None:
     """The corridor of a design from its current build (T-179), or None. The sections module imports
@@ -373,7 +388,10 @@ def issue_dto(issue: Issue, notes: Mapping[str, coypub.IssueNote]) -> wire.Check
 
 
 def not_checked_dtos(result: CheckResult) -> tuple[wire.NotCheckedDTO, ...]:
-    return tuple(wire.NotCheckedDTO(check=check, limit=limit) for check, limit in result.not_checked)
+    return tuple(
+        wire.NotCheckedDTO(check=item.check, limit=item.limit, reason=item.reason, objects=item.objects)
+        for item in result.not_checked
+    )
 
 
 # --- the live checks --------------------------------------------------------------------------------------

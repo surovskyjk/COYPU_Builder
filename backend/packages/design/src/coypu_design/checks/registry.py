@@ -10,6 +10,12 @@ after a commit), only the span-local checks run, and the result holds only the i
 meets the span. A check computes each issue from the whole design, never from the span alone, so a live run
 gives exactly the issues of a full run that meet its span.
 
+**Existing conditions (T-252).** An issue of a check that reads only alignment designs (`Check.reads` is
+`{"alignment_design"}`), all of whose objects are `existing` designs, is a `warning` with `existing: true` in
+its args: the project finds that geometry and did not make it. Any other check, and an issue that names a
+design of any other status, keeps its severity. The rule is applied here, where `run` collects a check's
+issues, so the live checks and the full run agree.
+
 `DocumentView` is what a check reads: the designs by id, their evaluations, their mode, the reference of a
 derived track, and a design's line speed when it has one, and the objects (T-203): placed and generated
 objects, structures and platforms as `objects.CheckObject`, numbers only. The server implements it over the
@@ -27,7 +33,15 @@ import numpy as np
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation
 from coypu_design.alignment.parallel import cross_stations
-from coypu_design.checks.issues import CheckResult, Issue, SpanRange, issue_id
+from coypu_design.checks.issues import (
+    EXISTING_ARG,
+    NO_LIMIT,
+    CheckResult,
+    Issue,
+    NotChecked,
+    SpanRange,
+    issue_id,
+)
 from coypu_design.checks.objects import CheckObject, JunctionExtent
 from coypu_design.checks.speed import DEFICIENCY
 from coypu_design.rules.pack import RulePack
@@ -37,6 +51,9 @@ if TYPE_CHECKING:
 
 OVERLAP_EPS_M: Final = 1e-6
 DESIGN_ARG: Final = "design"
+EXISTING: Final = "existing"
+NEW: Final = "new"
+ALIGNMENT_ONLY: Final = frozenset({"alignment_design"})
 
 
 class DocumentView(Protocol):
@@ -78,11 +95,26 @@ class DocumentView(Protocol):
         """The junctions' stations on their tracks, in a fixed order (T-203 Part B)."""
         ...
 
+    def status(self, design_id: str) -> str:
+        """The design's status at the revision checked: `existing`, `new`, `modified` or `to_be_removed`
+        (T-252)."""
+        ...
+
+    def junction_leg(self, design_id: str) -> str | None:
+        """The junction whose generated leg the design is, by id; None for a design that is not a leg
+        (T-252)."""
+        ...
+
+    def continues_from(self, design_id: str) -> str | None:
+        """The generated leg the design continues from (T-187), by design id; None when it continues from none
+        (T-252)."""
+        ...
+
 
 @dataclass(frozen=True)
 class StaticView:
     """A `DocumentView` over evaluations held in memory, and the objects as a field (T-203; empty by default,
-    so a view of designs alone checks no object)."""
+    so a view of designs alone checks no object). A design without a status is `new` (T-252)."""
 
     evaluations: Mapping[str, Evaluation]
     references: Mapping[str, str] = field(default_factory=dict)
@@ -91,9 +123,21 @@ class StaticView:
     objects: Sequence[CheckObject] = ()
     corridors: Mapping[str, Corridor] = field(default_factory=dict)
     junction_extents: Sequence[JunctionExtent] = ()
+    statuses: Mapping[str, str] = field(default_factory=dict)
+    legs: Mapping[str, str] = field(default_factory=dict)  # a generated leg's design id -> its junction's id
+    continuations: Mapping[str, str] = field(default_factory=dict)  # a design id -> the leg it continues
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
+
+    def status(self, design_id: str) -> str:
+        return self.statuses.get(design_id, NEW)
+
+    def junction_leg(self, design_id: str) -> str | None:
+        return self.legs.get(design_id)
+
+    def continues_from(self, design_id: str) -> str | None:
+        return self.continuations.get(design_id)
 
     def corridor(self, design_id: str) -> Corridor | None:
         return self.corridors.get(design_id)
@@ -140,6 +184,24 @@ def view_junctions(view: DocumentView) -> tuple[JunctionExtent, ...]:
     return tuple(found)
 
 
+def view_status(view: DocumentView, design_id: str) -> str:
+    """A design's status in a view; `new` for a view that holds no status."""
+    found = getattr(view, "status", None)
+    return NEW if found is None else str(found(design_id))
+
+
+def view_leg(view: DocumentView, design_id: str) -> str | None:
+    """The junction whose generated leg a design is, or None; none for a view that holds no legs."""
+    found = getattr(view, "junction_leg", None)
+    return None if found is None else found(design_id)
+
+
+def view_continues(view: DocumentView, design_id: str) -> str | None:
+    """The leg a design continues from, or None; none for a view that holds no continuations."""
+    found = getattr(view, "continues_from", None)
+    return None if found is None else found(design_id)
+
+
 class Context:
     """What a check reads while it runs: the view, the pack of each mode, the span, and where it reports the
     limits it lacked. `checkpoint` raises when the run is cancelled."""
@@ -155,7 +217,7 @@ class Context:
         self.view = view
         self.packs = packs
         self.span = span
-        self.missing: set[tuple[str, str]] = set()
+        self.missing: set[NotChecked] = set()
         self.cache: dict[object, object] = {}
         # What a check keeps from one run to the next (T-196): the caller holds it, the checks read and
         # refresh it. A check must give the same issues with it as without it.
@@ -190,8 +252,12 @@ class Context:
             self.cache[key] = view_junctions(self.view)
         return self.cache[key]  # type: ignore[return-value]
 
-    def not_checked(self, check: str, name: str) -> None:
-        self.missing.add((check, name))
+    def not_checked(
+        self, check: str, name: str, reason: str = NO_LIMIT, objects: tuple[str, ...] = ()
+    ) -> None:
+        """Report `check` as not run: for want of the limit `name` (`no_limit`), or for `reason` on
+        `objects`."""
+        self.missing.add(NotChecked(check, name, reason, tuple(objects)))
 
     def limit(self, check: str, name: str, mode: str, speed_kmh: float | None) -> float | None:
         """The limit `name` at `speed_kmh`, or None after reporting the check as not checked: for the limit
@@ -346,6 +412,23 @@ def _order(issue: Issue) -> tuple:
     return (str(issue.args.get(DESIGN_ARG, "")), s, issue.check, issue.s_to or 0.0, issue.id)
 
 
+def _merged_missing(missing: set[NotChecked]) -> tuple[NotChecked, ...]:
+    """One entry per check, limit and reason, with the objects of every report of it, sorted."""
+    objects: dict[tuple[str, str, str], set[str]] = {}
+    for item in missing:
+        objects.setdefault((item.check, item.limit, item.reason), set()).update(item.objects)
+    return tuple(NotChecked(*key, tuple(sorted(ids))) for key, ids in sorted(objects.items()))
+
+
+def _as_found(view: DocumentView, issue: Issue) -> Issue:
+    """An issue of a check that reads only alignment designs, all of whose objects are `existing` designs, as
+    the existing condition it is (ADR 0021 §2, T-252): a `warning` with `existing` in its args. Its id, key,
+    value and limit are unchanged; any other issue is returned as it is."""
+    if not issue.objects or any(view_status(view, item) != EXISTING for item in issue.objects):
+        return issue
+    return replace(issue, severity="warning", args={**issue.args, EXISTING_ARG: True})
+
+
 def run(
     view: DocumentView,
     pack: RulePack | Mapping[str, RulePack] | None,
@@ -378,13 +461,15 @@ def run(
                             ctx.not_checked(check.id, name)
                     continue
                 own = _unique(sorted(check.fn(ctx, design_id), key=_order))
+                if check.reads == ALIGNMENT_ONLY:
+                    own = [_as_found(view, issue) for issue in own]
                 found.extend(issue for issue in own if ctx.meets_span(issue))
         if progress is not None:
             progress(done, len(ids))
     found.sort(key=_order)
     return CheckResult(
         issues=tuple(_unique(found)),
-        not_checked=tuple(sorted(ctx.missing)),
+        not_checked=_merged_missing(ctx.missing),
         revision=view.revision,
         pack_hash={mode: item.hash for mode, item in sorted(packs.items())},
         span=ranges,

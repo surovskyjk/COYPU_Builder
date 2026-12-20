@@ -339,39 +339,41 @@ def test_the_cli_builds_the_recipe_within_its_limit(first, second_build):
 
 # --- criterion 3: the checks --------------------------------------------------------------------------------
 
-# The errors the spec's inputs leave (the README lists them with their reasons): the checks' limits stay.
-KNOWN_ERRORS = {
-    "cant_deficiency.max": 13,
-    "drainage.gradient": 12,
-    "track_spacing.min": 7,
-    "element_length.min_straight": 6,
-    "element_length.min_curve": 3,
-    "clash.objects": 1,
-    "clearance.gauge": 1,
-}
+TABLE_ROW = re.compile(r"^\| `(?P<check>[a-z_.]+)` \| (?P<count>\d+) \|", re.MULTILINE)
 
 
 def _issues(opened: Opened) -> list[dict[str, Any]]:
     return opened.call("checks.issues")["issues"]
 
 
-def test_the_checks_have_no_warning_and_only_the_errors_the_readme_lists(opened):
-    """Criterion 3: the checks' warnings are the README's (none), and the errors are those the README lists
-    with their reasons (the spec's inputs fail the limits; the limits are not loosened)."""
+def _readme_checks(heading: str) -> dict[str, int]:
+    """The checks a table of the README's "The checks" lists under `heading`, with their counts."""
+    readme = (SCENARIOS / NAME / "README.md").read_bytes().decode("utf-8")
+    section = readme.split("\n## The checks\n", 1)[1].split("\n## ", 1)[0]
+    table = section.split(f"\n### {heading}\n", 1)[1].split("\n### ", 1)[0]
+    return {match["check"]: int(match["count"]) for match in TABLE_ROW.finditer(table)}
+
+
+def test_the_checks_warnings_are_the_existing_lines_conditions_the_readme_lists(opened):
+    """Criterion 3: the warnings are exactly the README's list, and each is a condition of the existing line
+    (`existing: true`, ADR 0021 §2, 2026-12-20); there is no info."""
     issues = _issues(opened)
     by_severity = Counter(issue["severity"] for issue in issues)
-    assert by_severity["warning"] == 0
-    errors = Counter(issue["check"] for issue in issues if issue["severity"] == "error")
-    print(f"checks: {dict(by_severity)}; errors by check: {dict(errors)}")
-    assert dict(errors) == KNOWN_ERRORS
-    readme = (SCENARIOS / NAME / "README.md").read_bytes().decode("utf-8")
-    for check in KNOWN_ERRORS:
-        assert f"`{check}`" in readme, check
+    warnings = [issue for issue in issues if issue["severity"] == "warning"]
+    print(f"checks: {dict(by_severity)}; warnings by check: {dict(Counter(i['check'] for i in warnings))}")
+    listed = _readme_checks("Warnings")
+    assert listed, "the README lists no warning"
+    assert dict(Counter(issue["check"] for issue in warnings)) == listed
+    assert all(issue["args"].get("existing") for issue in warnings)
+    existing = {designs[MAIN] for designs in opened.designs.values()}  # the existing design in each variant
+    assert all(len(issue["objects"]) == 1 and issue["objects"][0] in existing for issue in warnings)
+    assert by_severity["info"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="the spec's inputs leave errors; see the README and KNOWN_ERRORS")
 def test_the_final_checks_have_zero_errors(opened):
-    """Criterion 3 as the spec words it: kept, and expected to fail, until the inputs or the checks change."""
+    """Criterion 3 as the spec words it: the final run has no error, with the limits unchanged."""
+    errors = [issue for issue in _issues(opened) if issue["severity"] == "error"]
+    assert errors == []
     assert opened.checks["counts_by_severity"]["error"] == 0
 
 
