@@ -1,0 +1,23 @@
+  # The real ground (T-241 contract 1, `assemble_scenario(..., real=True)` puts these two steps in place of the
+  # synthetic ground): the detailed terrain clipped to the stretch's box with the synthetic ground's 300 m
+  # margin, and the generic landscape 2000 m around that box. The files go to each provider's cache in the
+  # user's folder, never into the repository; attribution and licence come from the providers.
+  - import.run:
+      provider: cuzk-dmr5g
+      query:
+        clip: {type: bbox, min_e: -747846.0, min_n: -1026330.0, max_e: -744976.0, max_n: -1023648.0}
+        max_total_mb: 500
+      kind: terrain
+      settings:
+        horizontal_crs: EPSG:5514
+        vertical_crs: EPSG:5705
+      name: detailed terrain
+  - import.run:
+      provider: copernicus-glo30
+      query:
+        clip: {type: bbox, min_e: -749546.0, min_n: -1028030.0, max_e: -743276.0, max_n: -1021948.0}
+      kind: terrain
+      settings:
+        horizontal_crs: EPSG:4326
+        vertical_crs: EPSG:3855
+      name: generic landscape

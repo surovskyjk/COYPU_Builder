@@ -14,7 +14,7 @@ import subprocess
 import sys
 import textwrap
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,7 @@ import pytest
 import shapely
 from websockets.asyncio.client import connect
 
+from coypu_document.coypub import use_clock
 from coypu_io_gis import config
 from coypu_io_gis.config import UserConfig, config_path, load_user_config
 from coypu_io_gis.envelope import EnvelopeOptions, corridor_envelope
@@ -481,6 +482,15 @@ def test_the_record_carries_provenance(tmp_path):
     assert d.name == "Kralupy test"
     assert d.kind is SourceKind.TERRAIN and d.format_id == "synthetic-xyz"
     assert _import(path).dataset.name == "terrain"
+
+
+def test_a_fixed_document_clock_dates_the_import(tmp_path):
+    """T-241: a build's `--time` fixes the import's date too, so two builds of one recipe give the same
+    canonical dump."""
+    fixed = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    with use_clock(lambda: fixed):
+        stamp = _import(_file(tmp_path)).dataset.imported_at
+    assert stamp == "2026-12-19T12:00:00+00:00"
 
 
 # --- criterion 6: clip --------------------------------------------------------------------------------------

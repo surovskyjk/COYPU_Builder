@@ -1,0 +1,479 @@
+schema: coypu/build/1
+project:
+  name: scenario_1
+  crs: EPSG:5514
+  base_point: auto
+steps:
+  # block 1: the project and its data
+  - import.coypu:
+      path:
+        file: kralupy_neratovice_092.coypu
+    as: coypu
+  # terrain:begin
+  - import.run:
+      path:
+        file: synthetic_ground.xml
+      kind: terrain
+      format_id: landxml-surface
+      settings:
+        horizontal_crs: EPSG:5514
+      name: synthetic ground
+      attribution: synthetic scenario terrain
+      licence: CC0-1.0
+  # terrain:end
+  - catalogue.import:
+      text:
+        file: items/buffer_stop_simple.yaml
+  - catalogue.import:
+      text:
+        file: items/shelter_simple.yaml
+  # the example heavy-rail rule pack (block 9's), active from here: the rules of blocks 5 and 6 read its limits
+  - rules.set_active:
+      mode: heavy_rail
+      hash: 4a844968eda0334409a2347222167d9560e74969b2612abe0f9c6326b94982f5
+  # block 2: the existing line
+  - design.derive:
+      alignment_id: $coypu
+    as: main
+  # block 0: the inputs of the existing line, on its design (so after block 2's derive)
+  - design.set_line_speed:
+      design_id: $main.design_id
+      line_speed_kmh: 80.0
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 5
+        radius: null
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 6
+        radius: null
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 7
+        radius: null
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 8
+        radius: null
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 9
+        radius: null
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: delete_vpi
+        index: 9
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: delete_vpi
+        index: 8
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: delete_vpi
+        index: 7
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: delete_vpi
+        index: 6
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: delete_vpi
+        index: 5
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 4
+        radius: 4000.0
+  - design.edit:
+      design_id: $main.design_id
+      edit:
+        kind: set_vertical_radius
+        index: 5
+        radius: 4000.0
+  - entity.set_status:
+      ids: [$main.design_id]
+      status: existing
+  # block 2, continued: the existing bridge, on the existing design
+  - structure.place:
+      alignment_id: $main.design_id
+      s_from: 16640.0
+      s_to: 16760.0
+      family: bridge_beam_spans_max30
+      name: Existing bridge
+    as: old_bridge
+  - entity.set_status:
+      ids: [$old_bridge.structure_id]
+      status: existing
+  # block 3: the second track
+  - design.add_parallel:
+      reference_id: $main.design_id
+      side: 1
+      rule:
+        d: 4.0
+      name: Track 2
+      extent:
+        station_from: 13200.0
+        station_to: 17400.0
+    as: second
+  - section.assign:
+      design_id: $main.design_id
+      regions:
+        - station_from: 13000.0
+          station_to: 13200.0
+          section_ref: 4e181337c08450b2bab3d868f1b15148d96edcc9be1d449842b7b471f67db41d
+          bindings: {}
+          parameter_overrides: {}
+        - station_from: 13200.0
+          station_to: 17400.0
+          section_ref: 9c4babff44632ea9283900a398acd04b3401c80f26f7cc17b77969320aac0e16
+          bindings:
+            other_track: $second.design_id
+          parameter_overrides: {}
+        - station_from: 17400.0
+          station_to: 17600.0
+          section_ref: 4e181337c08450b2bab3d868f1b15148d96edcc9be1d449842b7b471f67db41d
+          bindings: {}
+          parameter_overrides: {}
+  - design.set_line_speed:
+      design_id: $second.design_id
+      line_speed_kmh: 80.0
+  # block 4: the junctions
+  - junction.place:
+      family: heavy_rail_crossover_r300_1in9
+      placement:
+        main: $main.design_id
+        station: 13300.0
+        hand: left
+        direction: 1
+        second: $second.design_id
+    as: crossover_a
+  - junction.place:
+      family: heavy_rail_crossover_r300_1in9
+      placement:
+        main: $main.design_id
+        station: 17300.0
+        hand: right
+        direction: -1
+        second: $second.design_id
+    as: crossover_b
+  - junction.place:
+      family: heavy_rail_turnout_r300_1in9
+      placement:
+        main: $second.design_id
+        station: 15400.0
+        hand: left
+        direction: 1
+    as: turnout
+  - design.create:
+      name: Siding
+      pis:
+        - e: -746472.7068884927
+          n: -1025072.2701896775
+        - e: -746389.577576289
+          n: -1025308.0444831289
+      vpis:
+        - station: 0.0
+          height: 179.5245228466045
+        - station: 250.0
+          height: 178.8995228466045
+      continues:
+        leg: $turnout#2
+        end: end
+    as: siding
+  - section.assign:
+      design_id: $siding.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 250.0
+          section_ref: 4e181337c08450b2bab3d868f1b15148d96edcc9be1d449842b7b471f67db41d
+          bindings: {}
+          parameter_overrides: {}
+  - object.place:
+      ref: buffer_stop_simple
+      placement:
+        kind: lrs
+        alignment_id: $siding.design_id
+        s: 248.0
+      name: Buffer stop
+    as: buffer_stop
+  # block 5: the station
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_platform
+        inputs:
+          tracks:
+            - design: $main.design_id
+              s_from: 15678.0
+              s_to: 15838.0
+          side: -1
+      name: Platform 1
+    as: platform_1
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_platform
+        inputs:
+          tracks:
+            - design: $second.design_id
+              s_from: 15669.015
+              s_to: 15829.015
+          side: 1
+      name: Platform 2
+    as: platform_2
+  - object.place:
+      ref: shelter_simple
+      placement:
+        kind: lrs
+        alignment_id: $main.design_id
+        s: 15758.0
+        y: -3.7
+        z: 0.5
+      name: Shelter 1
+    as: shelter_1
+  - object.place:
+      ref: shelter_simple
+      placement:
+        kind: lrs
+        alignment_id: $second.design_id
+        s: 15749.015
+        y: 3.7
+        z: 0.5
+      name: Shelter 2
+    as: shelter_2
+  # block 6: the systems
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_catenary
+        inputs:
+          tracks:
+            - design: $main.design_id
+              s_from: 13000.0
+              s_to: 17600.0
+          side: -1
+      parameters:
+        mast_offset: 7.0
+      name: Catenary 1
+    as: catenary_1
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_catenary
+        inputs:
+          tracks:
+            - design: $second.design_id
+              s_from: 13200.0
+              s_to: 17400.111
+          side: 1
+      parameters:
+        mast_offset: 7.0
+      name: Catenary 2
+    as: catenary_2
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_signals
+        inputs:
+          tracks:
+            - design: $main.design_id
+              s_from: 13000.0
+              s_to: 17600.0
+            - design: $second.design_id
+              s_from: 13200.0
+              s_to: 17400.111
+          side: -1
+      name: Signals
+    as: signals
+  # block 7: the new bridge
+  - structure.place:
+      alignment_id: $second.design_id
+      s_from: 16608.837
+      s_to: 16789.048
+      family: bridge_beam_spans_max30
+      name: New bridge
+    as: new_bridge
+  # the corridors, swept once every section, junction and structure is in place
+  - corridor.build:
+      design_id: $main.design_id
+      station_from: 13000.0
+      station_to: 17600.0
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $siding.design_id
+      spacing_m: 5.0
+  # block 8: the stages
+  - stage.create:
+      name: Stage 1
+      planned_start: "2027-04-01"
+      planned_end: "2027-10-31"
+    as: stage_1
+  - stage.create:
+      name: Stage 2
+      planned_start: "2027-11-01"
+      planned_end: "2028-06-30"
+    as: stage_2
+  - entity.set_stage:
+      ids:
+        - $second.design_id
+        - $new_bridge.structure_id
+      stage_id: $stage_1
+  - entity.set_stage:
+      ids:
+        - $crossover_a.junction_id
+        - $crossover_b.junction_id
+        - $turnout.junction_id
+        - $siding.design_id
+        - $buffer_stop.object_id
+        - $platform_1.generator_id
+        - $platform_2.generator_id
+        - $shelter_1.object_id
+        - $shelter_2.object_id
+        - $catenary_1.generator_id
+        - $catenary_2.generator_id
+        - $signals.generator_id
+      stage_id: $stage_2
+  # block 9: the WBS, the prices and the drawing set
+  - wbs.apply_template:
+      text:
+        file: example_wbs.yaml
+  - pricelist.import:
+      text:
+        file: prices.yaml
+    as: prices
+  - pricelist.set_active:
+      hash: $prices.hash
+  - drawing.import_definition:
+      text:
+        file: drawing_set.yaml
+    as: drawing_set
+  - drawing.generate_set:
+      drawing_set: $drawing_set.hash
+      alignment: $main.design_id
+      s_from: 13000.0
+      s_to: 17600.0
+    as: sheets
+  # block 10: variant B
+  - variant.create:
+      name: Variant B
+      note: The platforms 200 m towards the bridge, and the new bridge one span longer.
+    as: variant_b
+  - variant.activate:
+      id: $variant_b
+  - generator.set:
+      id: $variant_b/$platform_1.generator_id
+      spec:
+        kind: rule
+        rule: example_platform
+        inputs:
+          tracks:
+            - design: $variant_b/$main.design_id
+              s_from: 15878.0
+              s_to: 16038.0
+          side: -1
+  - generator.set:
+      id: $variant_b/$platform_2.generator_id
+      spec:
+        kind: rule
+        rule: example_platform
+        inputs:
+          tracks:
+            - design: $variant_b/$second.design_id
+              s_from: 15869.015
+              s_to: 16029.015
+          side: 1
+  - structure.set:
+      id: $variant_b/$new_bridge.structure_id
+      s_to: 16819.048
+  - variant.activate:
+      id: $base
+  # block 11: the kinematics
+  - kinematics.compute:
+      alignment_id: $main.design_id
+      mode: design
+  - kinematics.compute:
+      alignment_id: $second.design_id
+      stops:
+        - station_m: 15749.015
+          dwell_s: 30.0
+          name: Track 2 stop
+      mode: design
+  # the results the exports read, at the final history position
+  - variant.activate:
+      id: $variant_b
+  - corridor.build:
+      design_id: $variant_b/$main.design_id
+      station_from: 13000.0
+      station_to: 17600.0
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $variant_b/$siding.design_id
+      spacing_m: 5.0
+  - quantities.compute: {}
+  - variant.activate:
+      id: $base
+  - quantities.compute: {}
+  - checks.run: {}
+exports:
+  - ifc:
+      path: exports/scenario_1.ifc
+      variant: $base
+      terrain: false
+      time: "2026-12-19T12:00:00"
+  - report:
+      path: exports/quantities.csv
+      sections: [summary, quantities, estimate, unpriced]
+  - report:
+      path: exports/quantities.xlsx
+      sections: [summary, quantities, estimate, unpriced]
+  - report:
+      path: exports/comparison.csv
+      sections: [compare]
+      compare_with: $variant_b
+  - drawings:
+      path: exports/drawings.pdf
+      sheet_set_id: $sheets.sheet_set_id
+      time: "2026-12-19T12:00:00"
+  - drawings:
+      path: exports/drawings.dxf
+      sheet_set_id: $sheets.sheet_set_id
+      time: "2026-12-19T12:00:00"
+  - drawings:
+      path: exports/drawings.svg
+      sheet_set_id: $sheets.sheet_set_id
+      time: "2026-12-19T12:00:00"
+  - gltf:
+      path: exports/scenario_1.glb
+      box: [-747800.0, -1026200.0, -745000.0, -1023750.0]
+  - bcf:
+      path: exports/issues.bcf
+      include_open_issues: true
+  - landxml:
+      path: exports/track_2.xml
+      design_ids: [$second.design_id]

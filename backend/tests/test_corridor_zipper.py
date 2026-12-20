@@ -17,6 +17,7 @@ from coypu_io_mesh.corridor_solids import (
     _RUN_SCALE,
     Ring,
     _chain_tables,
+    _lerp,
     _zip_strips,
     _zipper,
     loft,
@@ -174,3 +175,31 @@ def test_strips_zipped_together_are_each_strip_zipped_alone_and_every_other_one_
     expected = np.vstack([tris if k % 2 == 0 else tris[:, [0, 2, 1]] for k, tris in enumerate(alone)])
     assert np.array_equal(_zip_strips(strips, flip_odd=True), expected)
     assert np.array_equal(_zip_strips(strips), np.vstack(alone))
+
+
+def _on_outline(point: np.ndarray, outline: np.ndarray) -> float:
+    """The distance from `point` to the closed outline."""
+    start = outline
+    end = np.roll(outline, -1, axis=0)
+    edge = end - start
+    t = np.clip(np.sum((point - start) * edge, axis=1) / np.sum(edge * edge, axis=1), 0.0, 1.0)
+    return float(np.min(np.hypot(*(start + t[:, None] * edge - point).T)))
+
+
+def test_a_ring_between_rings_of_seven_and_eleven_vertices_follows_both_outlines() -> None:
+    """T-241: a piece that ends between two sections whose lobes have different vertex counts (a lobe that
+    gains a ground point) takes its end ring at the larger count, each point at the same place along both
+    outlines, instead of failing. At the ends it lies on each ring's own outline."""
+    a, b = _ring(STATION_A, SEVEN), _ring(STATION_B, ELEVEN)
+    for t in (0.0, 0.3, 1.0):
+        ring = _lerp(a, b, t)
+        assert ring.world.shape == (len(ELEVEN), 3) and ring.outline.shape == (len(ELEVEN), 2)
+        assert np.allclose(ring.world[:, 0], STATION_A + t * (STATION_B - STATION_A), rtol=0.0, atol=1e-12)
+        assert ring.lo == pytest.approx((1.0 - t) * a.lo + t * b.lo)
+        assert ring.hi == pytest.approx((1.0 - t) * a.hi + t * b.hi)
+    assert np.allclose(_lerp(a, b, 1.0).world, b.world, rtol=0.0, atol=1e-12)
+    start = _lerp(a, b, 0.0)
+    assert max(_on_outline(point, a.outline) for point in start.world[:, 1:]) <= 1e-12
+    assert max(_on_outline(point, a.outline) for point in start.outline) <= 1e-12
+    same = _lerp(a, _ring(STATION_B, SEVEN), 0.5)
+    assert same.world.shape == (len(SEVEN), 3) and same.outline is a.outline

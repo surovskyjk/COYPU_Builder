@@ -1,0 +1,52 @@
+# A small item of COYPU Builder's scenario 1: original and procedural. Its values are round examples made up
+# for this file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: shelter_simple
+description: A plain platform shelter, four posts under a flat roof, along its local x axis.
+kind: furniture
+modes: [heavy_rail]
+parameters:
+  length: 6 m
+  depth: 2 m
+  height: 2.5 m
+geometry:
+  - cylinder:
+      radius: 0.05 m
+      height: height
+      segments: 12
+    translation: ["-length / 2 + 0.2 m", "-depth / 2 + 0.2 m", 0]
+    material: steel
+  - cylinder:
+      radius: 0.05 m
+      height: height
+      segments: 12
+    translation: ["length / 2 - 0.2 m", "-depth / 2 + 0.2 m", 0]
+    material: steel
+  - cylinder:
+      radius: 0.05 m
+      height: height
+      segments: 12
+    translation: ["-length / 2 + 0.2 m", "depth / 2 - 0.2 m", 0]
+    material: steel
+  - cylinder:
+      radius: 0.05 m
+      height: height
+      segments: 12
+    translation: ["length / 2 - 0.2 m", "depth / 2 - 0.2 m", 0]
+    material: steel
+  - box:
+      size: [length, depth, 0.1 m]
+    translation: [0, 0, height]
+    material: steel
+  - box:
+      size: ["length - 0.4 m", 0.02 m, "height - 0.5 m"]
+    translation: [0, "depth / 2 - 0.2 m", 0.3 m]
+    material: mesh
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcBuildingElementProxy
+  predefined_type: ELEMENT

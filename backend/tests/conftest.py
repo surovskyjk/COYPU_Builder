@@ -150,16 +150,36 @@ def pytest_configure(config):
         "markers",
         "slow: a long test (a 100 MB save, T-166 B1; a long walk's further seeds, T-200); run with -m slow",
     )
+    config.addinivalue_line(
+        "markers",
+        "scenario: a scenario's full build and its checks (T-241); run with -m scenario, as CI does",
+    )
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--update-expected",
+        action="store_true",
+        default=False,
+        help="write a scenario's expected.json from its build instead of comparing with it (T-241)",
+    )
+
+
+def _selected(marker: str, expression: str) -> bool:
+    return marker in expression and f"not {marker}" not in expression
 
 
 def pytest_collection_modifyitems(config, items):
-    """Network and slow tests run only when `-m` selects them; CI never does."""
+    """Network, slow and scenario tests run only when `-m` selects them. CI runs the scenarios in a step of
+    their own, and never the network or slow tests."""
     expression = config.getoption("markexpr") or ""
-    if "network" in expression and "not network" not in expression:
+    if _selected("network", expression):
         return
     kept, deselected = [], []
     for item in items:
-        if item.get_closest_marker("slow") and not ("slow" in expression and "not slow" not in expression):
+        if item.get_closest_marker("slow") and not _selected("slow", expression):
+            deselected.append(item)
+        elif item.get_closest_marker("scenario") and not _selected("scenario", expression):
             deselected.append(item)
         elif item.get_closest_marker("network"):
             deselected.append(item)

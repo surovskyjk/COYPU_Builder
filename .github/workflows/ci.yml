@@ -26,6 +26,7 @@ jobs:
       - run: uv run ruff check . ../tools
       - run: uv run ruff format --check . ../tools
       - run: uv run pytest -q
+      - run: uv run pytest -q -m scenario   # the scenarios' full builds (T-241)
       - run: uv run python ../tools/gen_protocol_docs.py --check
       - run: uv run python ../tools/gen_messages_doc.py --check
       - run: uv run python ../tools/check_deps.py

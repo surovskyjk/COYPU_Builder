@@ -16,7 +16,6 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -26,7 +25,7 @@ import numpy as np
 
 from coypu_document import cache as provider_cache
 from coypu_document import codec as document_codec
-from coypu_document.coypub import StoredReading
+from coypu_document.coypub import StoredReading, now_iso
 from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased_inputs, oversize, quoted
 from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
@@ -899,7 +898,7 @@ def _import_read(
         transformation_accuracy_m=transform.accuracy_m,
         licence=licence or report.licence_hint or UNKNOWN_LICENCE,
         attribution=attribution,
-        imported_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        imported_at=now_iso(),  # the build's clock, when a recipe fixes it (`--time`, T-241)
         tool_version=f"coypu-builder {__version__}",
         objects=reconciliation.objects,
     )

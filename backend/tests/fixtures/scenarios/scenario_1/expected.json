@@ -1,0 +1,76 @@
+{
+  "counts": {
+    "checks": {
+      "error": 43,
+      "info": 0,
+      "warning": 0
+    },
+    "designs": 6,
+    "generated_by_item": {
+      "catenary_mast_assembly": 215,
+      "contact_wire": 213,
+      "platform_section": 2,
+      "signal_post": 10
+    },
+    "ifc_products": {
+      "IfcAlignment/None": 6,
+      "IfcAlignmentHorizontal/None": 6,
+      "IfcAlignmentVertical/None": 6,
+      "IfcBridge/None": 2,
+      "IfcBridgePart/ABUTMENT": 2,
+      "IfcBridgePart/DECK": 2,
+      "IfcBridgePart/FOUNDATION": 2,
+      "IfcBridgePart/PIER": 2,
+      "IfcBuildingElementProxy/ELEMENT": 2,
+      "IfcCableSegment/CONTACTWIRESEGMENT": 213,
+      "IfcColumn/COLUMN": 215,
+      "IfcColumn/PIERSTEM": 8,
+      "IfcCourse/BALLASTBED": 39,
+      "IfcDiscreteAccessory/INSULATOR": 430,
+      "IfcEarthworksCut/CUT": 16,
+      "IfcEarthworksCut/TOPSOILREMOVAL": 21,
+      "IfcEarthworksFill/EMBANKMENT": 14,
+      "IfcElementAssembly/MAST": 215,
+      "IfcElementAssembly/TURNOUTPANEL": 3,
+      "IfcFooting/None": 8,
+      "IfcFooting/PAD_FOOTING": 215,
+      "IfcGeographicElement/TERRAIN": 1,
+      "IfcMember/MEMBER": 215,
+      "IfcRail/BLADE": 10,
+      "IfcRail/CHECKRAIL": 10,
+      "IfcRail/RAIL": 100,
+      "IfcRail/STOCKRAIL": 10,
+      "IfcRail/USERDEFINED": 20,
+      "IfcRailway/None": 1,
+      "IfcRailwayPart/LINESIDE": 2,
+      "IfcRailwayPart/TRACK": 6,
+      "IfcRailwayPart/TURNOUTTRACK": 3,
+      "IfcRailwayPart/USERDEFINED": 2,
+      "IfcReferent/STATION": 6,
+      "IfcSignal/None": 10,
+      "IfcSite/None": 1,
+      "IfcSlab/None": 4,
+      "IfcTrackElement/SLEEPER": 3,
+      "IfcTrackElement/VEHICLESTOP": 1,
+      "IfcWall/None": 4
+    },
+    "junctions": 3,
+    "objects_by_item": {
+      "buffer_stop_simple": 1,
+      "shelter_simple": 2
+    },
+    "sheets": 26,
+    "structures": 2,
+    "unplaced_labels": 448
+  },
+  "money": {
+    "comparison_delta": "1319673.42",
+    "estimate_base": "11719548.86",
+    "estimate_variant_b": "13039222.28"
+  },
+  "totals": {
+    "cut_m3": 105280.26804716198,
+    "fill_m3": 191287.21877559758,
+    "second_track_length_m": 4200.111039103802
+  }
+}

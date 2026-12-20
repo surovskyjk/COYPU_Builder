@@ -333,17 +333,20 @@ async def history_cursor(wire: Wire) -> int:
 # -----------------------------------------------------------------------------------
 
 
-def write_synthetic_ground(path: Path, bbox: tuple[float, float, float, float]) -> Path:
+def write_synthetic_ground(
+    path: Path, bbox: tuple[float, float, float, float], *, height: Any = None
+) -> Path:
     """The repository's synthetic terrain (`fixtures/synthetic/terrain.py`) as a LandXML TIN surface over
     `bbox` (E0, N0, E1, N1) with a margin. Its heights are the analytic surface, so a cut and a fill are known
-    in closed form; the file is written into the test's folder, never the repository."""
+    in closed form; the file is written into the test's folder, never the repository. `height(e, n)` replaces
+    the surface, as scenario 1's ground with its valley does (T-241)."""
     from fixtures.synthetic.terrain import surface
 
     e0, n0, e1, n1 = bbox
     es = np.arange(e0 - GROUND_MARGIN_M, e1 + GROUND_MARGIN_M + GROUND_CELL_M, GROUND_CELL_M)
     ns = np.arange(n0 - GROUND_MARGIN_M, n1 + GROUND_MARGIN_M + GROUND_CELL_M, GROUND_CELL_M)
     grid_e, grid_n = np.meshgrid(es, ns)
-    heights = surface(grid_e, grid_n)
+    heights = (surface if height is None else height)(grid_e, grid_n)
     rows, cols = grid_e.shape
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',

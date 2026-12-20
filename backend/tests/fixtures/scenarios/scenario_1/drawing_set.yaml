@@ -1,0 +1,52 @@
+# Scenario 1's drawing set: T-220's example set (drawing_set_default), synthetic, with the changes the
+# scenario's contract 4 asks for: every sheet on A1 (the cover and the schematic were A3), and the stage plans
+# at 1:5000, one sheet per stage. The plans extend 0 m, since the set is generated over the extent plus 200 m
+# at each end, so the profiles cover the same range. The cross-sections show a window of 13 m each side of the
+# existing track, which holds both tracks, so that nine fit a sheet. Its scales, spacings and titles are round
+# example values.
+schema: coypu/drawing_set/1
+name: "Scenario 1 drawings"
+style: neutral
+numbering: {prefix: "D-", start: 1, digits: 3}
+sheets:
+  - kind: cover
+    template: a1_landscape
+    title: "{set}"
+  - kind: plan
+    template: a1_landscape
+    title: "Plan {from} to {to}"
+    scale: 1000
+    overlap_m: 20
+    extend_m: 0
+    orientation: along_alignment
+  - kind: plan
+    template: a1_landscape
+    title: "{stage}: {from} to {to}"
+    scale: 5000
+    overlap_m: 0
+    extend_m: 0
+    orientation: along_alignment
+    per_stage: true
+  - kind: profile
+    template: a1_landscape
+    title: "Profile {from} to {to}"
+    scale: 1000
+    vertical_scale: 100
+    bands: [stations, horizontal, cant, gradient, ground, design, difference]
+  - kind: cross_sections
+    template: a1_landscape
+    title: "Sections {from} to {to}"
+    scale: 100
+    spacing_m: 100
+    include: [structure_ends]
+    options: {side_m: "13,13"}
+  - kind: detail
+    template: a1_landscape
+    title: "Detail {label} at {from}"
+    scale: 200
+    at: platforms
+    base: plan
+    margin_m: 10
+  - kind: schematic
+    template: a1_landscape
+    title: "Schematic {from} to {to}"

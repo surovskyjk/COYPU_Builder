@@ -565,9 +565,43 @@ def pair_by_index(a: Sequence[Ring], b: Sequence[Ring]) -> list[tuple[int, int]]
     return [(i, i) for i in range(min(len(a), len(b)))]
 
 
+def _fractions(ring: Ring) -> np.ndarray:
+    """Each point's place along the ring's closed outline, a fraction of its length from the first point."""
+    closed = np.vstack([ring.outline, ring.outline[:1]])
+    along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(closed, axis=0).T))])
+    return along[:-1] / along[-1] if along[-1] > 0.0 else np.zeros(len(ring.outline))
+
+
+def _at_fractions(ring: Ring, fractions: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The ring's world points and outline points at `fractions` of its closed outline's length."""
+    own = np.append(_fractions(ring), 1.0)
+    index = np.clip(np.searchsorted(own, fractions, side="right") - 1, 0, len(ring.outline) - 1)
+    span = own[index + 1] - own[index]
+    weight = np.where(span > 0.0, (fractions - own[index]) / np.where(span > 0.0, span, 1.0), 0.0)[:, None]
+    world = np.vstack([ring.world, ring.world[:1]])
+    outline = np.vstack([ring.outline, ring.outline[:1]])
+    return (
+        world[index] + weight * (world[index + 1] - world[index]),
+        outline[index] + weight * (outline[index + 1] - outline[index]),
+    )
+
+
 def _lerp(a: Ring, b: Ring, t: float) -> Ring:
+    """The ring a fraction `t` of the way from `a` to `b`. Two rings of different point counts (a lobe that
+    gains a ground point between two sections, T-241) are first taken at the points of the one with more, by
+    their place along each outline."""
+    if len(a.world) == len(b.world):
+        return Ring(
+            (1.0 - t) * a.world + t * b.world,
+            (1.0 - t) * a.lo + t * b.lo,
+            (1.0 - t) * a.hi + t * b.hi,
+            a.outline,
+        )
+    fractions = _fractions(a if len(a.world) > len(b.world) else b)
+    a_world, a_outline = _at_fractions(a, fractions)
+    b_world, _ = _at_fractions(b, fractions)
     return Ring(
-        (1.0 - t) * a.world + t * b.world, (1.0 - t) * a.lo + t * b.lo, (1.0 - t) * a.hi + t * b.hi, a.outline
+        (1.0 - t) * a_world + t * b_world, (1.0 - t) * a.lo + t * b.lo, (1.0 - t) * a.hi + t * b.hi, a_outline
     )
 
 
