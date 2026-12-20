@@ -22,9 +22,10 @@ Without Blender everything else in COYPU Builder works as before.
    - the usual install folders: on Windows `%ProgramFiles%\Blender Foundation\Blender <version>\` (the newest
      version first), the same under `%LOCALAPPDATA%\Programs` and Steam's folder; on macOS `/Applications`; on
      Linux `/usr/bin`, `/usr/local/bin`, Snap, Flatpak and `/opt`.
-3. If you installed Blender elsewhere, set its path in **Settings…**: choose the program file itself,
-   `blender.exe` on Windows. A path that names no Blender is reported as such; COYPU Builder does not then pick
-   another Blender on its own.
+3. If you installed Blender elsewhere, set its path in **Settings…**, under **Rendering**: type it, or press
+   **Choose…** beside it and choose the program file itself, `blender.exe` on Windows. A path that names no Blender
+   is reported as such; COYPU Builder does not then pick another Blender on its own. Empty the field to let COYPU
+   Builder look for Blender again. The path is kept in this computer's settings, never in a project.
 
 COYPU Builder runs only a program whose file is named `blender`, so the setting cannot start another program.
 
@@ -36,8 +37,10 @@ used unless you choose FFmpeg.
 
 ## Rendering
 
-The Output mode's **Offline** section shows whether Blender was found, its version and its path, and why it
-cannot be used when it cannot (not found, with the places looked in, or too old).
+The Output mode's third tab, **Offline**, shows whether Blender was found, its version and its path, and why it
+cannot be used when it cannot (not found, with the places looked in, too old, or a path in the settings that names
+no Blender). **Check again** looks once more; **Settings…** opens the settings at the paths of Blender and FFmpeg.
+The renders are offered only while a supported Blender is found; otherwise their tooltips say why.
 
 Choose the quality:
 - **Draft**: 64 samples per pixel, for a quick look;
@@ -47,14 +50,23 @@ Choose the device: **Automatic** uses a graphics card Blender can use and the pr
 **CPU** choose one.
 
 Then render:
-- a **still** from the current view, at the size you choose;
-- a **panorama** from the current position: an equirectangular 360° picture twice as wide as it is high, its
-  centre looking where the view looks;
-- a **camera path**: its frames, or a range of them, as a PNG sequence `frame_000000.png`, `frame_000001.png`, …,
-  at the path's frame rate.
+- a **still** from the current view, at the size you choose: 1920 × 1080, 3840 × 2160 or 7680 × 4320 pixels;
+- a **panorama** from the current position: an equirectangular 360° picture twice as wide as it is high, 4096 or
+  8192 pixels wide, its centre looking where the view looks;
+- a **camera path**, the one chosen on the **Video** tab: its frames at the frame size and rate you choose here,
+  **All frames** or the frames from one number to another (counted from 0), as a PNG sequence
+  `frame_000000.png`, `frame_000001.png`, ….
 
-While Blender works, the progress shows what it is doing (loading the scene, rendering, writing) and how far it
-is. **Cancel** stops Blender at once, with any program it started; nothing is written to your results.
+The outputs go to the results folder of [chapter 28](28-presentation-and-output.md), which is asked for first if
+none is chosen. A still is named `<project>_<variant>_offline-still_<yyyymmdd-hhmmss>.png` and a panorama
+`<project>_<variant>_offline-panorama_<yyyymmdd-hhmmss>.png`. A camera path's frames go into the folder
+`<project>_<variant>_offline-video_<path>`, the same for each render of the path, so a range rendered later joins
+the frames already there.
+
+While Blender works, the progress shows what it is doing (collecting and writing the scene, then loading it,
+rendering, writing) and how far it is. It sits under the progress of the real-time outputs, so you see it whichever
+tab is open; one offline render runs at a time, and real-time outputs can be made beside it. **Cancel** on its row
+stops Blender at once, with any program it started; nothing is written to your results.
 
 Blender renders into a work folder first. COYPU Builder checks every picture (it exists, it has the size asked
 for) and only then puts it where you asked, so a failed or cancelled render never leaves a half-written picture
@@ -73,10 +85,12 @@ presentation look.
 
 ## Encode to MP4
 
-**Encode to MP4** turns a finished PNG sequence, such as a camera path's video from chapter 28, into an MP4
-video (H.264) at the sequence's frame rate. It uses Blender, or FFmpeg when Blender is missing or when you choose
-it. It is offered only when one of them is found; otherwise its tooltip says why. The frames must be an unbroken
-sequence; a missing frame is named. An existing video is not replaced unless you allow it.
+**Encode to MP4** turns a finished PNG sequence into an MP4 video (H.264) at the sequence's frame rate: the last
+one finished in this session, either a camera path's video from chapter 28 or a camera path rendered on the
+**Offline** tab. It is on both the **Video** and the **Offline** tab. The video is written beside the frames'
+folder, as `<folder>.mp4`. It uses Blender, or FFmpeg when Blender is missing or when you tick **Use FFmpeg**. It
+is offered only when one of them is found; otherwise its tooltip says why. The frames must be an unbroken sequence;
+a missing frame is named. An existing video is not replaced unless you allow it.
 
 ## When something goes wrong
 

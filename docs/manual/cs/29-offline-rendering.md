@@ -22,9 +22,11 @@ všechno ostatní v COYPU Builderu jako dřív.
    - obvyklé instalační složky: ve Windows `%ProgramFiles%\Blender Foundation\Blender <verze>\` (nejnovější verze
      první), totéž pod `%LOCALAPPDATA%\Programs` a složka Steamu; v macOS `/Applications`; v Linuxu `/usr/bin`,
      `/usr/local/bin`, Snap, Flatpak a `/opt`.
-3. Pokud jste Blender nainstalovali jinam, zadejte jeho cestu v **Settings…**: zvolte přímo programový soubor,
-   ve Windows `blender.exe`. Cesta, která nejmenuje Blender, se tak ohlásí; COYPU Builder pak sám nevybere jiný
-   Blender.
+3. Pokud jste Blender nainstalovali jinam, zadejte jeho cestu v **Settings…**, v části **Rendering**
+   (vykreslování): napište ji, nebo stiskněte vedle **Choose…** (zvolit) a zvolte přímo programový soubor, ve
+   Windows `blender.exe`. Cesta, která nejmenuje Blender, se tak ohlásí; COYPU Builder pak sám nevybere jiný
+   Blender. Vyprázdněte pole a COYPU Builder bude Blender hledat znovu sám. Cesta se ukládá do nastavení tohoto
+   počítače, nikdy do projektu.
 
 COYPU Builder spouští jen program, jehož soubor se jmenuje `blender`, takže nastavením nelze spustit jiný
 program.
@@ -37,8 +39,11 @@ oba, použije se Blender, pokud nezvolíte FFmpeg.
 
 ## Vykreslování
 
-Oddíl **Offline** režimu Output ukazuje, zda byl Blender nalezen, jeho verzi a cestu, a když jej nelze použít,
-proč (nenalezen, i s místy, kde se hledal, nebo příliš starý).
+Třetí karta režimu Output, **Offline**, ukazuje, zda byl Blender nalezen, jeho verzi a cestu, a když jej nelze
+použít, proč (nenalezen, i s místy, kde se hledal, příliš starý, nebo cesta v nastavení, která nejmenuje
+Blender). **Check again** (zkontrolovat znovu) hledá ještě jednou; **Settings…** otevře nastavení u cest
+k Blenderu a FFmpegu. Vykreslení se nabízejí, jen dokud je nalezen podporovaný Blender; jinak jejich popisky
+řeknou proč.
 
 Zvolte kvalitu:
 - **Draft** (náčrt): 64 vzorků na pixel, pro rychlý pohled;
@@ -48,15 +53,23 @@ Zvolte zařízení: **Automatic** (automaticky) použije grafickou kartu, kterou
 procesor; **GPU** a **CPU** zvolí jedno z nich.
 
 Pak vykreslete:
-- **snímek** z aktuálního pohledu ve zvolené velikosti;
-- **panorama** z aktuální polohy: ekvirektangulární obrázek 360°, dvakrát širší než vyšší, jehož střed hledí
-  tam, kam hledí pohled;
-- **kamerovou dráhu**: její snímky, nebo jejich rozsah, jako řadu obrázků PNG `frame_000000.png`,
-  `frame_000001.png`, …, se snímkovou frekvencí dráhy.
+- **snímek** z aktuálního pohledu ve zvolené velikosti: 1920 × 1080, 3840 × 2160 nebo 7680 × 4320 pixelů;
+- **panorama** z aktuální polohy: ekvirektangulární obrázek 360°, dvakrát širší než vyšší, široký 4096 nebo
+  8192 pixelů, jehož střed hledí tam, kam hledí pohled;
+- **kamerovou dráhu**, tu zvolenou na kartě **Video**: její snímky ve velikosti a frekvenci zvolené zde,
+  **All frames** (všechny snímky) nebo snímky od jednoho čísla po druhé (počítáno od 0), jako řadu obrázků PNG
+  `frame_000000.png`, `frame_000001.png`, ….
 
-Zatímco Blender pracuje, průběh ukazuje, co dělá (načítá scénu, vykresluje, zapisuje) a jak daleko je.
-**Cancel** (zrušit) Blender ihned zastaví i s každým programem, který spustil; do vašich výsledků se nic
-nezapíše.
+Výstupy se ukládají do složky výsledků z [kapitoly 28](28-presentation-and-output.md); není-li zvolena, COYPU
+Builder se na ni nejprve zeptá. Snímek se jmenuje `<projekt>_<varianta>_offline-still_<rrrrmmdd-hhmmss>.png`
+a panorama `<projekt>_<varianta>_offline-panorama_<rrrrmmdd-hhmmss>.png`. Snímky kamerové dráhy přijdou do
+složky `<projekt>_<varianta>_offline-video_<dráha>`, stejné pro každé vykreslení dráhy, takže rozsah vykreslený
+později se připojí ke snímkům, které tam už jsou.
+
+Zatímco Blender pracuje, průběh ukazuje, co dělá (sbírá a zapisuje scénu, pak ji načítá, vykresluje, zapisuje)
+a jak daleko je. Stojí pod průběhem výstupů v reálném čase, takže je vidět na každé kartě; najednou běží jedno
+vykreslení offline a výstupy v reálném čase lze dělat vedle něj. **Cancel** (zrušit) na jeho řádku Blender ihned
+zastaví i s každým programem, který spustil; do vašich výsledků se nic nezapíše.
 
 Blender kreslí nejprve do pracovní složky. COYPU Builder zkontroluje každý obrázek (existuje a má požadovanou
 velikost) a teprve pak jej uloží tam, kam jste chtěli, takže selhané nebo zrušené vykreslování nikdy nenechá ve
@@ -74,10 +87,12 @@ dřevo dostanou jemnou proměnlivost odstínu jako v prezentačním vzhledu.
 
 ## Kódování do MP4
 
-**Encode to MP4** (kódovat do MP4) převede hotovou řadu obrázků PNG, například video kamerové dráhy z kapitoly
-28, na video MP4 (H.264) se snímkovou frekvencí řady. Použije Blender, nebo FFmpeg, když Blender chybí nebo když
-jej zvolíte. Nabízí se jen tehdy, když je nalezen jeden z nich; jinak jeho popisek řekne proč. Snímky musí tvořit
-nepřerušenou řadu; chybějící snímek se jmenuje. Existující video se nenahradí, pokud to nepovolíte.
+**Encode to MP4** (kódovat do MP4) převede hotovou řadu obrázků PNG na video MP4 (H.264) se snímkovou frekvencí
+řady: poslední dokončenou v tomto sezení, buď video kamerové dráhy z kapitoly 28, nebo kamerovou dráhu
+vykreslenou na kartě **Offline**. Je na kartě **Video** i na kartě **Offline**. Video se zapíše vedle složky se
+snímky jako `<složka>.mp4`. Použije Blender, nebo FFmpeg, když Blender chybí nebo když zaškrtnete **Use FFmpeg**
+(použít FFmpeg). Nabízí se jen tehdy, když je nalezen jeden z nich; jinak jeho popisek řekne proč. Snímky musí
+tvořit nepřerušenou řadu; chybějící snímek se jmenuje. Existující video se nenahradí, pokud to nepovolíte.
 
 ## Když se něco nepovede
 

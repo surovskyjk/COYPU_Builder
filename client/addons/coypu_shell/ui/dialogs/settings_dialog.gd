@@ -3,6 +3,9 @@ extends AcceptDialog
 ## "Settings..." (T-140): the interface style and the translucency of floating panels. Changes apply as they
 ## are made (the shell listens to the two signals) and are stored by the shell through [UserSettings]; the
 ## window only has a Close button.
+##
+## T-236 B: the Rendering block also holds the program files of Blender and FFmpeg, which offline rendering uses. They are kept in the
+## settings bound with [method bind_programs].
 
 signal preset_selected(id: StringName)
 signal opacity_changed(value: float)
@@ -16,6 +19,12 @@ signal diagnostics_limit_changed(mode: String, key: String, value: float)
 ## The user kept an OpenStreetMap (Overpass) server address that [method UserSettings.overpass_refusal] accepts (T-154 C). An empty
 ## address is the default server.
 signal overpass_endpoint_changed(endpoint: String)
+## The user kept a program's path (T-236 B): `program` is [constant PROGRAM_BLENDER] or [constant PROGRAM_FFMPEG], `path` an absolute
+## path, or "" to let the backend look for the program itself.
+signal program_path_changed(program: String, path: String)
+
+const PROGRAM_BLENDER := "blender"
+const PROGRAM_FFMPEG := "ffmpeg"
 
 const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
 ## The visible part of the settings body: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
@@ -36,6 +45,11 @@ var _bold_font: FontVariation  # the bold of the marked row's name (T-144 C)
 var _body: ScrollContainer  # the settings, scrolled when the window is short (T-154 C)
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
+var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
+var _program_refusal: Label  # T-236 B: why a typed program path is not kept
+var _program_dialog: FileDialog  # T-236 B: picks a program file
+var _program_picking := ""  # the program whose file the dialog picks
+var _program_settings: UserSettings  # T-236 B: the settings the program paths are kept in ([method bind_programs])
 
 
 func _init() -> void:
@@ -142,6 +156,41 @@ func show_overpass(endpoint: String) -> void:
 	_overpass_field.text = endpoint
 	_overpass_refusal.text = ""
 	_overpass_refusal.visible = false
+
+
+## Shows the paths of Blender and FFmpeg without emitting anything (T-236 B). An empty path shows the field's hint: the backend looks for
+## the program itself.
+func show_programs(blender: String, ffmpeg: String) -> void:
+	(_program_fields[PROGRAM_BLENDER] as LineEdit).text = blender
+	(_program_fields[PROGRAM_FFMPEG] as LineEdit).text = ffmpeg
+	_program_refusal.text = ""
+	_program_refusal.visible = false
+
+
+## Keeps the program paths in `settings` (T-236 B): the dialog shows them each time it opens, and a path the user keeps is set and
+## saved at once. The Output mode binds the shell's settings here, so the shell's own wiring stays as it is.
+func bind_programs(settings: UserSettings) -> void:
+	_program_settings = settings
+	if not about_to_popup.is_connected(_on_programs_popup):
+		about_to_popup.connect(_on_programs_popup)
+	if not program_path_changed.is_connected(_keep_program):
+		program_path_changed.connect(_keep_program)
+	_on_programs_popup()
+
+
+## The path field of `program` ([constant PROGRAM_BLENDER] or [constant PROGRAM_FFMPEG]), for the dialog's tests.
+func program_field(program: String) -> LineEdit:
+	return _program_fields.get(program) as LineEdit
+
+
+## The Label that says why a typed program path is not kept (T-236 B), for the dialog's tests.
+func program_refusal_label() -> Label:
+	return _program_refusal
+
+
+## Scrolls the Blender path into view of the body (T-236 B): the Output mode's Settings… button opens the dialog there.
+func show_programs_row() -> void:
+	_body.ensure_control_visible.call_deferred(_program_fields[PROGRAM_BLENDER])
 
 
 ## The Overpass server address field (T-154 C), for the dialog's tests.
@@ -374,6 +423,103 @@ func _build_rendering(grid: GridContainer) -> void:
 	taa_note.text = tr("Smooths shimmering edges further. It can blur motion.")
 	grid.add_child(Control.new())
 	grid.add_child(taa_note)
+	_build_programs(grid)
+
+
+## The programs of offline rendering (T-236 B), in the Rendering block: Blender's and FFmpeg's program files, each with a Choose…
+## button. A path is kept on Enter, when its field loses focus, or when a file is chosen; an empty field lets the backend look for the
+## program itself.
+func _build_programs(grid: GridContainer) -> void:
+	var rows := {
+		PROGRAM_BLENDER: [tr("Blender"), tr("Look for Blender in the usual places")],
+		PROGRAM_FFMPEG: [tr("FFmpeg"), tr("Look for FFmpeg on the PATH")],
+	}
+	for program: String in [PROGRAM_BLENDER, PROGRAM_FFMPEG]:
+		var label := Label.new()
+		label.text = String(rows[program][0])
+		grid.add_child(label)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 8)
+		var field := LineEdit.new()
+		field.name = "%sPath" % program.capitalize()
+		field.placeholder_text = String(rows[program][1])
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		field.keep_editing_on_text_submit = true
+		field.text_submitted.connect(func(_typed: String) -> void: _commit_program(program, field.text))
+		field.focus_exited.connect(func() -> void: _commit_program(program, field.text))
+		row.add_child(field)
+		var choose := Button.new()
+		choose.name = "%sChoose" % program.capitalize()
+		choose.text = tr("Choose…")
+		choose.tooltip_text = tr("Choose the program's file.")
+		choose.pressed.connect(func() -> void: _pick_program(program))
+		row.add_child(choose)
+		grid.add_child(row)
+		_program_fields[program] = field
+	_program_refusal = Label.new()
+	_program_refusal.name = "ProgramRefusal"
+	_program_refusal.theme_type_variation = &"ErrorLabel"
+	_program_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_program_refusal.custom_minimum_size = Vector2(520, 0)
+	_program_refusal.visible = false
+	grid.add_child(Control.new())
+	grid.add_child(_program_refusal)
+	var note := Label.new()
+	note.theme_type_variation = &"HintLabel"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(520, 0)
+	note.text = tr("Offline rendering uses Blender 4.2 or newer, and encoding to MP4 uses Blender or FFmpeg. Only a program whose file is named blender or ffmpeg is run. Leave a field empty to let COYPU Builder look for the program.")
+	grid.add_child(Control.new())
+	grid.add_child(note)
+
+
+## Keeps a typed program path when it is absolute or empty, and says why when it is not (the last path stays).
+func _commit_program(program: String, typed: String) -> void:
+	var path := typed.strip_edges()
+	var refused := not path.is_empty() and not path.is_absolute_path()
+	_program_refusal.text = tr("A program's path must be a full path, such as the one Choose… gives.") if refused else ""
+	_program_refusal.visible = refused
+	if refused:
+		_body.ensure_control_visible.call_deferred(_program_refusal)
+		return
+	program_path_changed.emit(program, path)
+
+
+func _pick_program(program: String) -> void:
+	if _program_dialog == null:
+		_program_dialog = FileDialog.new()
+		_program_dialog.name = "ProgramDialog"
+		_program_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_program_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_program_dialog.file_selected.connect(_on_program_file)
+		add_child(_program_dialog)
+	_program_picking = program
+	var blender := program == PROGRAM_BLENDER
+	_program_dialog.title = tr("Blender's program file") if blender else tr("FFmpeg's program file")
+	var current := (_program_fields[program] as LineEdit).text.strip_edges()
+	if current.is_absolute_path():
+		_program_dialog.current_dir = current.get_base_dir()
+	_program_dialog.popup_centered_ratio(0.6)
+
+
+func _on_program_file(path: String) -> void:
+	(_program_fields[_program_picking] as LineEdit).text = path
+	_commit_program(_program_picking, path)
+
+
+func _on_programs_popup() -> void:
+	if _program_settings != null:
+		show_programs(_program_settings.blender_path(), _program_settings.ffmpeg_path())
+
+
+func _keep_program(program: String, path: String) -> void:
+	if _program_settings == null:
+		return
+	if program == PROGRAM_BLENDER:
+		_program_settings.set_blender_path(path)
+	else:
+		_program_settings.set_ffmpeg_path(path)
+	_program_settings.save()
 
 
 ## The Diagnostics limits (T-144 C), one block per alignment mode in the same grid: a mode heading, then the three limits. A value of 0

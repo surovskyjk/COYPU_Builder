@@ -84,7 +84,7 @@ msgstr ""
 msgid "%s  %s s"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:660 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2827 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:476 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:295 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:302
+#: client/addons/coypu_quantities/quantities_panel.gd:660 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2827 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:622 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:295 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:302
 msgid "%s %%"
 msgstr ""
 
@@ -128,7 +128,7 @@ msgstr ""
 msgid "%s (does not load)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:133
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:147
 msgid "%s (in use)"
 msgstr ""
 
@@ -608,6 +608,10 @@ msgstr ""
 msgid "'%s' re-imported: no changes."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:392
+msgid "'{kind}' is not an output kind."
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_regions_panel.gd:350
 msgid "(none)"
 msgstr ""
@@ -644,7 +648,7 @@ msgstr ""
 msgid "1:%s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:72
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:86
 msgid "2026-06-21T11:00:00Z"
 msgstr ""
 
@@ -652,7 +656,7 @@ msgstr ""
 msgid "2027-03-31"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:316 client/addons/coypu_output/output_mode.gd:364
+#: client/addons/coypu_output/output_mode.gd:336 client/addons/coypu_output/output_mode.gd:386
 msgid "360° panorama"
 msgstr ""
 
@@ -744,7 +748,7 @@ msgstr ""
 msgid "A licence is at most 120 characters, with no line breaks or control characters."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:481
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:627
 msgid "A light theme with a ribbon and docked panels around the 3D view."
 msgstr ""
 
@@ -778,6 +782,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:44
 msgid "A platform along a track range, its edge at the rule pack's offset and height in the canted track plane."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:480
+msgid "A program's path must be a full path, such as the one Choose… gives."
 msgstr ""
 
 #: client/addons/coypu_quantities/breakpoints_bar.gd:120
@@ -828,7 +836,7 @@ msgstr ""
 msgid "A track snap rounds the station to this step; 0 keeps the station under the pointer."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:388
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:534
 msgid "A value is kept on Enter or when its field loses focus."
 msgstr ""
 
@@ -1036,6 +1044,10 @@ msgstr ""
 msgid "All families"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:849
+msgid "All frames"
+msgstr ""
+
 #: client/addons/coypu_library/library_panel.gd:207
 msgid "All kinds"
 msgstr ""
@@ -1122,6 +1134,10 @@ msgstr ""
 msgid "An attribution is at most 500 characters, with no line breaks or control characters."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:277 client/addons/coypu_output/offline_section.gd:310 client/addons/coypu_output/offline_section.gd:725 client/addons/coypu_output/offline_section.gd:748
+msgid "An offline job is running. Wait for it, or cancel it."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2583
 msgid "An online source is always clipped: a corridor or a box, not the whole file."
 msgstr ""
@@ -1134,7 +1150,7 @@ msgstr ""
 msgid "Animate"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:341
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:390
 msgid "Anti-aliasing"
 msgstr ""
 
@@ -1312,12 +1328,16 @@ msgstr ""
 msgid "Auto rebuild"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
+#: client/addons/coypu_output/offline_section.gd:803 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2021
 msgid "Automatic"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2025
 msgid "Automatic drapes the base map on the terrain when the project has terrain and the file has no Z."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:806
+msgid "Automatic uses a graphics card Blender can use, and the processor otherwise."
 msgstr ""
 
 #: client/addons/coypu_measure/measure_panel.gd:92
@@ -1406,6 +1426,30 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:270
 msgid "Blank: choose the CRS, then draw the design"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:763 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:434
+msgid "Blender"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:532
+msgid "Blender is loading the scene…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:494
+msgid "Blender was not found. Looked in: {places}"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:469
+msgid "Blender {version}"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:495
+msgid "Blender {version} is too old: offline rendering needs Blender 4.2 or newer."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:498
+msgid "Blender's program file"
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:344
@@ -1528,6 +1572,10 @@ msgstr ""
 msgid "COYPU run"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:805
+msgid "CPU"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:288 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:402
 msgid "CRS"
 msgstr ""
@@ -1576,11 +1624,23 @@ msgstr ""
 msgid "Camera held at the object. Press %s to follow the train again."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:383
+#: client/addons/coypu_output/offline_section.gd:824
+msgid "Camera path"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:713
+msgid "Camera path: none chosen"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:717
+msgid "Camera path: {name}"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:405
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/output_mode.gd:450 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:887 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/offline_section.gd:915 client/addons/coypu_output/output_mode.gd:477 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:887 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -1588,7 +1648,7 @@ msgstr ""
 msgid "Cancel %s/%s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:337 client/tests/unit/test_ifc_export_dialog.gd:293
+#: client/addons/coypu_output/offline_section.gd:568 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:337 client/tests/unit/test_ifc_export_dialog.gd:293
 msgid "Cancelled: nothing was written."
 msgstr ""
 
@@ -1664,6 +1724,10 @@ msgstr ""
 msgid "Check"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:779
+msgid "Check again"
+msgstr ""
+
 #: client/addons/coypu_checks/checks_group.gd:130
 msgid "Check every design against the active rule packs"
 msgstr ""
@@ -1708,8 +1772,16 @@ msgstr ""
 msgid "Choose a CSV file"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:255
+#: client/addons/coypu_output/output_mode.gd:275
 msgid "Choose a camera path first."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:380 client/addons/coypu_output/offline_section.gd:735
+msgid "Choose a camera path in the Video tab first."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:714
+msgid "Choose a camera path on the Video tab."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:293 client/tests/unit/test_ifc_section.gd:177
@@ -1820,12 +1892,16 @@ msgstr ""
 msgid "Choose the files that refresh this source. They keep its kind and format, such as the sheets of one survey."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:433
+#: client/addons/coypu_output/output_mode.gd:460
 msgid "Choose the folder the stills and panoramas are written to."
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:311
 msgid "Choose the model's file first."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:454
+msgid "Choose the program's file."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:96
@@ -1844,7 +1920,7 @@ msgstr ""
 msgid "Choose where to write the report: an absolute path"
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_output/output_mode.gd:432
+#: client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_output/output_mode.gd:459 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:453
 msgid "Choose…"
 msgstr ""
 
@@ -1940,7 +2016,7 @@ msgstr ""
 msgid "Clip"
 msgstr ""
 
-#: client/addons/coypu_quantities/wbs_editor.gd:67 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1691 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:43 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2474 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39 client/addons/coypu_xr/markup_panel.gd:101
+#: client/addons/coypu_quantities/wbs_editor.gd:67 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1691 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/ui_shell.gd:2474 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:39 client/addons/coypu_xr/markup_panel.gd:101
 msgid "Close"
 msgstr ""
 
@@ -1978,6 +2054,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/widgets/crs_picker.gd:45
 msgid "Code or name, for example 5514 or Krovak"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:528
+msgid "Collecting the scene…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:203
@@ -2408,11 +2488,15 @@ msgstr ""
 msgid "Detect reads the files and finds their kind. Choose a kind only when that is wrong."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:801
+msgid "Device"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:970
 msgid "Diagnostics"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:383
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:529
 msgid "Diagnostics limits"
 msgstr ""
 
@@ -2482,6 +2566,14 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3095
 msgid "Download limit"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:800
+msgid "Draft for a quick look, Final for the picture you show. Final takes about eight times as long."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:798
+msgid "Draft: 64 samples"
 msgstr ""
 
 #: client/addons/coypu_quantities/wbs_editor.gd:666
@@ -2636,6 +2728,26 @@ msgstr ""
 msgid "Empty: the definition's default, {default}. A value with its unit, or an expression of the assembly's parameters."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:166 client/addons/coypu_output/offline_section.gd:879 client/addons/coypu_output/offline_section.gd:893
+msgid "Encode to MP4"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:742 client/addons/coypu_output/offline_section.gd:743
+msgid "Encode with FFmpeg even when Blender is there."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:753
+msgid "Encode {folder} at {fps} fps to {file}."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:541
+msgid "Encoding frame {done} of {total}…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:542
+msgid "Encoding…"
+msgstr ""
+
 #: client/addons/coypu_measure/measure_panel.gd:93
 msgid "Ends"
 msgstr ""
@@ -2644,7 +2756,7 @@ msgstr ""
 msgid "Engineering"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:472
+#: client/addons/coypu_output/output_mode.gd:501
 msgid "Engineering look"
 msgstr ""
 
@@ -2884,6 +2996,22 @@ msgstr ""
 msgid "Extent"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:435
+msgid "FFmpeg"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:499
+msgid "FFmpeg was not found. Looked in: {places}"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:477
+msgid "FFmpeg {version}"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:498
+msgid "FFmpeg's program file"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:990
 msgid "Family"
 msgstr ""
@@ -2938,6 +3066,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/parallel_track_dialog.gd:92
 msgid "Fill both stations of the extent, or leave both empty for the whole length."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:799
+msgid "Final: 512 samples, denoised"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:608
@@ -3016,7 +3148,7 @@ msgstr ""
 msgid "Formation"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:399
+#: client/addons/coypu_output/offline_section.gd:843 client/addons/coypu_output/output_mode.gd:421
 msgid "Frames per second."
 msgstr ""
 
@@ -3058,6 +3190,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:101
 msgid "Furniture"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:804
+msgid "GPU"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:504
@@ -3176,7 +3312,7 @@ msgstr ""
 msgid "Haul %s m³"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:550 client/addons/coypu_library/library_panel.gd:334 client/addons/coypu_quantities/quantities_session.gd:763 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:435 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:61 client/addons/coypu_systems/systems_text.gd:66
+#: client/addons/coypu_checks/checks_session.gd:550 client/addons/coypu_library/library_panel.gd:334 client/addons/coypu_quantities/quantities_session.gd:763 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:581 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:61 client/addons/coypu_systems/systems_text.gd:66
 msgid "Heavy rail"
 msgstr ""
 
@@ -3260,7 +3396,7 @@ msgstr ""
 msgid "High Vegetation"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:358
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:407
 msgid "Higher settings use more video memory."
 msgstr ""
 
@@ -3300,7 +3436,7 @@ msgstr ""
 msgid "How do you want to start?"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:254
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:303
 msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 msgstr ""
 
@@ -3520,7 +3656,7 @@ msgstr ""
 msgid "Inspector"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:208
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:257
 msgid "Interface style"
 msgstr ""
 
@@ -3634,7 +3770,7 @@ msgstr ""
 msgid "Kept for your next topics and comments. Without a name they carry \"unknown\"."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:305
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:354
 msgid "Kept in this computer's settings, never in a project. A key in the address is stored as typed."
 msgstr ""
 
@@ -3818,8 +3954,28 @@ msgstr ""
 msgid "Look"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:780
+msgid "Look for Blender and FFmpeg again, with the paths in Settings…."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:434
+msgid "Look for Blender in the usual places"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:435
+msgid "Look for FFmpeg on the PATH"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:271
 msgid "Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:510
+msgid "Looking for Blender and FFmpeg…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:261 client/addons/coypu_output/offline_section.gd:464 client/addons/coypu_output/offline_section.gd:767
+msgid "Looking for Blender…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:545
@@ -3838,7 +3994,11 @@ msgstr ""
 msgid "Low Vegetation"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:454
+#: client/addons/coypu_output/offline_section.gd:654
+msgid "MP4 video"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:600
 msgid "MSAA %s×"
 msgstr ""
 
@@ -3898,11 +4058,11 @@ msgstr ""
 msgid "Max N"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:445
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:591
 msgid "Max cant (mm)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:447
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:593
 msgid "Max gradient (‰)"
 msgstr ""
 
@@ -3978,7 +4138,7 @@ msgstr ""
 msgid "Min N"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:446
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:592
 msgid "Min radius (m)"
 msgstr ""
 
@@ -4010,7 +4170,7 @@ msgstr ""
 msgid "Minimum vertical radius"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_session.gd:730 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:399 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:413
+#: client/addons/coypu_quantities/quantities_session.gd:730 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:545 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:413
 msgid "Mode"
 msgstr ""
 
@@ -4182,12 +4342,20 @@ msgstr ""
 msgid "No earlier source of this kind and format"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:517
+msgid "No encoder: install Blender 4.2 or newer, or set FFmpeg's path in Settings…"
+msgstr ""
+
 #: client/addons/coypu_junctions/family_picker.gd:79
 msgid "No family"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:467 client/tests/unit/test_ifc_export_dialog.gd:194
 msgid "No findings: the file is valid."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:759
+msgid "No frame sequence yet."
 msgstr ""
 
 #: client/addons/coypu_quantities/wbs_editor.gd:358
@@ -4382,7 +4550,7 @@ msgstr ""
 msgid "Not available yet: this version does not place this kind."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:478
+#: client/addons/coypu_output/output_mode.gd:507
 msgid "Not chosen"
 msgstr ""
 
@@ -4490,6 +4658,10 @@ msgstr ""
 msgid "Nothing was sent to the backend, so the project is unchanged."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:328 client/addons/coypu_output/offline_section.gd:557
+msgid "Nothing was written: the file is kept."
+msgstr ""
+
 #: client/addons/coypu_library/library_editor.gd:824
 msgid "Now: %s"
 msgstr ""
@@ -4522,8 +4694,28 @@ msgstr ""
 msgid "Objects"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:453
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:599
 msgid "Off"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:352
+msgid "Offline"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:653
+msgid "Offline camera path"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:651
+msgid "Offline panorama"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:471
+msgid "Offline rendering uses Blender 4.2 or newer, and encoding to MP4 uses Blender or FFmpeg. Only a program whose file is named blender or ffmpeg is run. Leave a field empty to let COYPU Builder look for the program."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:649
+msgid "Offline still"
 msgstr ""
 
 #: client/addons/coypu_measure/measure_text.gd:24 client/addons/coypu_measure/measure_text.gd:150 client/addons/coypu_systems/systems_text.gd:114
@@ -4670,7 +4862,7 @@ msgstr ""
 msgid "OpenStreetMap data"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:267
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:316
 msgid "OpenStreetMap server (Overpass)"
 msgstr ""
 
@@ -4706,7 +4898,7 @@ msgstr ""
 msgid "Other track"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:327 client/addons/coypu_shell/ui/top_bar/ribbon.gd:300 client/addons/coypu_shell/ui/top_bar/ribbon.gd:301
+#: client/addons/coypu_output/output_mode.gd:347 client/addons/coypu_shell/ui/top_bar/ribbon.gd:300 client/addons/coypu_shell/ui/top_bar/ribbon.gd:301
 msgid "Output"
 msgstr ""
 
@@ -4738,8 +4930,12 @@ msgstr ""
 msgid "PIs file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:228
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:277
 msgid "Panel translucency"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:822
+msgid "Panorama"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:265
@@ -4818,7 +5014,7 @@ msgstr ""
 msgid "Picking the range cancelled."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:330
+#: client/addons/coypu_output/output_mode.gd:350
 msgid "Pictures"
 msgstr ""
 
@@ -4974,7 +5170,7 @@ msgstr ""
 msgid "Presentation"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:471
+#: client/addons/coypu_output/output_mode.gd:500
 msgid "Presentation look"
 msgstr ""
 
@@ -5036,6 +5232,10 @@ msgstr ""
 
 #: client/addons/coypu_measure/measure_panel.gd:92
 msgid "Put the point on the track's axis: offset 0."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:796
+msgid "Quality"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_editor.gd:109 client/addons/coypu_quantities/quantities_panel.gd:804 client/addons/coypu_quantities/report_export_dialog.gd:306
@@ -5278,27 +5478,43 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:359 client/addons/coypu_output/output_mode.gd:373 client/addons/coypu_output/output_mode.gd:405
+#: client/addons/coypu_output/offline_section.gd:812 client/addons/coypu_output/offline_section.gd:820 client/addons/coypu_output/offline_section.gd:874 client/addons/coypu_output/output_mode.gd:381 client/addons/coypu_output/output_mode.gd:395 client/addons/coypu_output/output_mode.gd:427
 msgid "Render"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:374
+#: client/addons/coypu_output/offline_section.gd:727
+msgid "Render a 360° panorama from the current position through Blender, its centre facing the view's heading."
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:396
 msgid "Render a level 360° panorama from the current camera's position, facing its heading."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:354
+#: client/addons/coypu_output/offline_section.gd:726
+msgid "Render a still from the current view through Blender."
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:376
 msgid "Render at twice the size and reduce, for smoother edges. A size the graphics card cannot hold is refused."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:851
+msgid "Render every frame of the path, or only the frames from and to the numbers given."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:302
 msgid "Render stills, 360° panoramas and camera-path videos of the view, once the view has settled."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:360
+#: client/addons/coypu_output/offline_section.gd:728
+msgid "Render the chosen camera path's frames through Blender, as frame_000000.png and on, at the frame rate chosen."
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:382
 msgid "Render the still from the current view once the view has settled."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:335
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:384
 msgid "Rendering"
 msgstr ""
 
@@ -5306,8 +5522,16 @@ msgstr ""
 msgid "Rendering was cancelled."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:508
+#: client/addons/coypu_output/offline_section.gd:535
+msgid "Rendering {done} of {total}…"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:540
 msgid "Rendering {name}…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:536
+msgid "Rendering…"
 msgstr ""
 
 #: client/addons/coypu_checks/issue_list.gd:197
@@ -5326,7 +5550,7 @@ msgstr ""
 msgid "Reopen…"
 msgstr ""
 
-#: client/addons/coypu_quantities/report_export_dialog.gd:362 client/addons/coypu_review/bcf_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:464 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:628
+#: client/addons/coypu_output/offline_section.gd:619 client/addons/coypu_quantities/report_export_dialog.gd:362 client/addons/coypu_review/bcf_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:464 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:628
 msgid "Replace"
 msgstr ""
 
@@ -5350,6 +5574,10 @@ msgstr ""
 msgid "Replace the imported alignments?"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:618
+msgid "Replace?"
+msgstr ""
+
 #: client/addons/coypu_alignment/csv_design_dialog.gd:104
 msgid "Replaced the PIs and VPIs from CSV"
 msgstr ""
@@ -5370,7 +5598,7 @@ msgstr ""
 msgid "Required. The coordinate system the data is in, found by code or name."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:284 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:146
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:333 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:146
 msgid "Reset"
 msgstr ""
 
@@ -5394,7 +5622,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:423 client/addons/coypu_output/output_mode.gd:486
+#: client/addons/coypu_output/output_mode.gd:450 client/addons/coypu_output/output_mode.gd:515
 msgid "Results folder"
 msgstr ""
 
@@ -5698,11 +5926,11 @@ msgstr ""
 msgid "Server %s, protocol %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:556 client/addons/coypu_library/library_panel.gd:340 client/addons/coypu_quantities/quantities_session.gd:769 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:438 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:64 client/addons/coypu_systems/systems_text.gd:72
+#: client/addons/coypu_checks/checks_session.gd:556 client/addons/coypu_library/library_panel.gd:340 client/addons/coypu_quantities/quantities_session.gd:769 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:584 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:64 client/addons/coypu_systems/systems_text.gd:72
 msgid "Service road"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:77
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:91
 msgid "Set"
 msgstr ""
 
@@ -5722,19 +5950,23 @@ msgstr ""
 msgid "Set the display resolution"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:785
+msgid "Set the paths of Blender and FFmpeg."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:141
 msgid "Set this class and type on the selected objects, in one step you can undo."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:78
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:92
 msgid "Sets the project's sun time; the presentation look then shows the sun at that time"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:42 client/addons/coypu_shell/ui/top_bar/ribbon.gd:413
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:56 client/addons/coypu_shell/ui/top_bar/ribbon.gd:413
 msgid "Settings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:413
+#: client/addons/coypu_output/offline_section.gd:784 client/addons/coypu_shell/ui/top_bar/ribbon.gd:413
 msgid "Settings…"
 msgstr ""
 
@@ -5898,11 +6130,11 @@ msgstr ""
 msgid "Slopes"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:356
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:405
 msgid "Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:374
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:423
 msgid "Smooths shimmering edges further. It can blur motion."
 msgstr ""
 
@@ -6026,6 +6258,10 @@ msgstr ""
 msgid "Start of the history"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:662
+msgid "Starting…"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:440
 msgid "State"
 msgstr ""
@@ -6070,12 +6306,16 @@ msgstr ""
 msgid "Step back to the assembly's text before the last change (Ctrl+Z)."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:313 client/addons/coypu_output/output_mode.gd:345
+#: client/addons/coypu_output/offline_section.gd:814 client/addons/coypu_output/output_mode.gd:333 client/addons/coypu_output/output_mode.gd:367
 msgid "Still"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:746
 msgid "Stop"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:916
+msgid "Stop Blender at once. Nothing is written to the results folder."
 msgstr ""
 
 #: client/addons/coypu_cross_section/corridor_editor.gd:338
@@ -6098,7 +6338,7 @@ msgstr ""
 msgid "Stop the export or the validation."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:451
+#: client/addons/coypu_output/output_mode.gd:478
 msgid "Stop the output being rendered and drop the ones waiting. No partial file is left."
 msgstr ""
 
@@ -6162,19 +6402,19 @@ msgstr ""
 msgid "Summary"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:62
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:76
 msgid "Sun"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:102
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:116
 msgid "Sun at %s: elevation %s°, grid azimuth %s°"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:68
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:82
 msgid "Sun time (UTC)"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:353
+#: client/addons/coypu_output/output_mode.gd:375
 msgid "Supersample 2×"
 msgstr ""
 
@@ -6226,7 +6466,7 @@ msgstr ""
 msgid "Template: %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:364
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:413
 msgid "Temporal anti-aliasing"
 msgstr ""
 
@@ -6274,7 +6514,7 @@ msgstr ""
 msgid "That value is refused: give a number with its unit, such as 8 m, or an expression of the assembly's parameters, such as mast_height + 0.5 m. The old value stays."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:479
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:625
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
 msgstr ""
 
@@ -6690,6 +6930,10 @@ msgstr ""
 msgid "The fill slope is steeper than the maximum"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:865
+msgid "The first frame, counted from 0."
+msgstr ""
+
 #: client/addons/coypu_library/model_import_dialog.gd:468 client/addons/coypu_library/model_import_dialog.gd:471
 msgid "The format's own"
 msgstr ""
@@ -6704,6 +6948,10 @@ msgstr ""
 
 #: client/addons/coypu_output/video_writer.gd:286
 msgid "The frames in {folder} were made from another version of the camera path or with other settings. Choose another folder or overwrite them."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:837
+msgid "The frames' size in pixels."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:511
@@ -6842,6 +7090,10 @@ msgstr ""
 msgid "The kind of item: the library's filter and the Objects layer group it."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:867
+msgid "The last frame."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:957
 msgid "The layer could not be shown or hidden. Try again."
 msgstr ""
@@ -6882,7 +7134,7 @@ msgstr ""
 msgid "The licence may have at most {licence_limit} characters and the attribution at most {attribution_limit}."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:386
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:532
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr ""
 
@@ -6906,7 +7158,7 @@ msgstr ""
 msgid "The link {link} starts at {node}, which is not in the network."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:473
+#: client/addons/coypu_output/output_mode.gd:502
 msgid "The look the output is drawn in. The view takes it while the output renders."
 msgstr ""
 
@@ -7042,7 +7294,7 @@ msgstr ""
 msgid "The output settings are not valid: {field}"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:368
+#: client/addons/coypu_output/offline_section.gd:818 client/addons/coypu_output/output_mode.gd:390
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr ""
 
@@ -7084,6 +7336,10 @@ msgstr ""
 
 #: client/addons/coypu_quantities/quantities_panel.gd:667
 msgid "The priced total and the adjustments, as the backend sums them"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:484
+msgid "The program cannot be used ({key})."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:419
@@ -7146,7 +7402,7 @@ msgstr ""
 msgid "The properties of the selected object, such as an alignment, a station or a vehicle, will show here for review and editing."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:298
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:347
 msgid "The public server is shared by everyone: use it gently, and keep to a few imports at a time."
 msgstr ""
 
@@ -7252,27 +7508,27 @@ msgid_plural "The selected topics (%s)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:345
+#: client/addons/coypu_shell/settings/user_settings.gd:348
 msgid "The server address has no host."
 msgstr ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:329 client/addons/coypu_shell/settings/user_settings.gd:332
+#: client/addons/coypu_shell/settings/user_settings.gd:332 client/addons/coypu_shell/settings/user_settings.gd:335
 msgid "The server address holds a character that is not allowed."
 msgstr ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:334
+#: client/addons/coypu_shell/settings/user_settings.gd:337
 msgid "The server address holds a fragment."
 msgstr ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:343
+#: client/addons/coypu_shell/settings/user_settings.gd:346
 msgid "The server address holds user information."
 msgstr ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:326
+#: client/addons/coypu_shell/settings/user_settings.gd:329
 msgid "The server address is longer than %s characters."
 msgstr ""
 
-#: client/addons/coypu_shell/settings/user_settings.gd:341
+#: client/addons/coypu_shell/settings/user_settings.gd:344
 msgid "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
 msgstr ""
 
@@ -7328,7 +7584,7 @@ msgstr ""
 msgid "The station {station} lies inside the junction “{junction}” on this leg."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:350
+#: client/addons/coypu_output/offline_section.gd:810 client/addons/coypu_output/output_mode.gd:372
 msgid "The still's size in pixels."
 msgstr ""
 
@@ -7348,7 +7604,7 @@ msgstr ""
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:87
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:101
 msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
 msgstr ""
 
@@ -7476,7 +7732,7 @@ msgstr ""
 msgid "The vertical radius at VPI {vpi} is below the minimum"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:393
+#: client/addons/coypu_output/output_mode.gd:415
 msgid "The video's frame size in pixels."
 msgstr ""
 
@@ -7516,8 +7772,20 @@ msgstr ""
 msgid "There is already a part named {part}. Choose another name."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:496
+msgid "There is no Blender at {path}. Check its path in Settings…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:500
+msgid "There is no FFmpeg at {path}. Check its path in Settings…"
+msgstr ""
+
 #: client/addons/coypu_output/camera_path_editor.gd:166
 msgid "There is no alignment to ride along."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:312
+msgid "There is no finished frame sequence to encode."
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:141
@@ -7540,6 +7808,10 @@ msgstr ""
 msgid "There is no snapshot to send."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:363
+msgid "There is no view to render from."
+msgstr ""
+
 #: client/addons/coypu_review/review_editor.gd:241
 msgid "There is no view to take a topic from"
 msgstr ""
@@ -7554,6 +7826,10 @@ msgstr ""
 
 #: client/addons/coypu_alignment/alignment_editor.gd:1126
 msgid "This alignment cannot be expressed as a design."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:624
+msgid "This already exists:\n\n{path}\n\nReplace it?"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:274 client/tests/unit/test_history_panel.gd:176
@@ -7728,7 +8004,7 @@ msgstr ""
 msgid "Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:552 client/addons/coypu_library/library_panel.gd:336 client/addons/coypu_quantities/quantities_session.gd:765 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:436 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:62 client/addons/coypu_systems/systems_text.gd:68
+#: client/addons/coypu_checks/checks_session.gd:552 client/addons/coypu_library/library_panel.gd:336 client/addons/coypu_quantities/quantities_session.gd:765 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:582 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:62 client/addons/coypu_systems/systems_text.gd:68
 msgid "Tram"
 msgstr ""
 
@@ -7764,7 +8040,7 @@ msgstr ""
 msgid "Treetops and rooftops, not bare ground. Earthworks ignore it."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:554 client/addons/coypu_library/library_panel.gd:338 client/addons/coypu_quantities/quantities_session.gd:767 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:437 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:63 client/addons/coypu_systems/systems_text.gd:70
+#: client/addons/coypu_checks/checks_session.gd:554 client/addons/coypu_library/library_panel.gd:338 client/addons/coypu_quantities/quantities_session.gd:767 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:583 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:63 client/addons/coypu_systems/systems_text.gd:70
 msgid "Trolleybus"
 msgstr ""
 
@@ -7904,6 +8180,10 @@ msgstr ""
 msgid "Use %s"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:888
+msgid "Use FFmpeg"
+msgstr ""
+
 #: client/addons/coypu_alignment/parallel_track_dialog.gd:318
 msgid "Use cursor"
 msgstr ""
@@ -8008,7 +8288,7 @@ msgstr ""
 msgid "Vertical radius"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:315 client/addons/coypu_output/output_mode.gd:331 client/addons/coypu_output/output_mode.gd:385
+#: client/addons/coypu_output/output_mode.gd:335 client/addons/coypu_output/output_mode.gd:351 client/addons/coypu_output/output_mode.gd:407
 msgid "Video"
 msgstr ""
 
@@ -8204,6 +8484,14 @@ msgstr ""
 msgid "Work breakdown…"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:543
+msgid "Working…"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:746
+msgid "Write a camera path's frames first: a video of the Video tab, or a camera path rendered here. The last one finished is offered."
+msgstr ""
+
 #: client/addons/coypu_review/review_panel.gd:714
 msgid "Write a comment. Ctrl+Enter sends it."
 msgstr ""
@@ -8224,7 +8512,7 @@ msgstr ""
 msgid "Write the assembly's text to a .yaml file, to share it or keep it outside the project."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:406
+#: client/addons/coypu_output/output_mode.gd:428
 msgid "Write the chosen camera path's frames as PNG pictures, each once the view has settled. A second render of the path goes on where the last one stopped."
 msgstr ""
 
@@ -8240,11 +8528,19 @@ msgstr ""
 msgid "Writes the IFC 4.3 file of a variant: its georeferencing, its spatial structure, the alignments, the track, the structures and the placed objects. The file is then checked offline."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:538
+msgid "Writing the pictures…"
+msgstr ""
+
 #: client/addons/coypu_quantities/report_export_dialog.gd:197
 msgid "Writing the report…"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:516
+#: client/addons/coypu_output/offline_section.gd:530
+msgid "Writing the scene for Blender…"
+msgstr ""
+
+#: client/addons/coypu_output/output_mode.gd:548 client/addons/coypu_output/output_mode.gd:588
 msgid "Written: {file}"
 msgstr ""
 
@@ -8654,6 +8950,10 @@ msgstr ""
 msgid "timed out waiting for the backend to report its port (waited %s s)"
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:870
+msgid "to"
+msgstr ""
+
 #: client/addons/coypu_systems/rule_dialog.gd:547
 msgid "to km"
 msgstr ""
@@ -8714,12 +9014,20 @@ msgstr ""
 msgid "{by} is attached to {part}. Remove {by} first, or attach it elsewhere."
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:527
+#: client/addons/coypu_output/output_mode.gd:563
 msgid "{done} of {total} done"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:397
+#: client/addons/coypu_output/offline_section.gd:340
+msgid "{folder}, {fps} fps"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:841 client/addons/coypu_output/output_mode.gd:419
 msgid "{fps} fps"
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:637 client/addons/coypu_output/offline_section.gd:662
+msgid "{job}: {step}"
 msgstr ""
 
 #: client/addons/coypu_output/camera_path_editor.gd:409
@@ -8746,6 +9054,22 @@ msgstr ""
 msgid "{parameter} is not a parameter name: small letters, digits and _."
 msgstr ""
 
+#: client/addons/coypu_output/offline_section.gd:498
+msgid "{path} did not report a Blender version ({reason})."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:502
+msgid "{path} did not report an FFmpeg version ({reason})."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:497
+msgid "{path} is not Blender: the program's file must be named blender."
+msgstr ""
+
+#: client/addons/coypu_output/offline_section.gd:501
+msgid "{path} is not FFmpeg: the program's file must be named ffmpeg."
+msgstr ""
+
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1229
 msgid "{point} by {own}"
 msgstr ""
@@ -8762,7 +9086,7 @@ msgstr ""
 msgid "{time} s"
 msgstr ""
 
-#: client/addons/coypu_output/output_mode.gd:307
+#: client/addons/coypu_output/output_mode.gd:327
 msgid "{width} × {height} px"
 msgstr ""
 

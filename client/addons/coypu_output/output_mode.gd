@@ -11,6 +11,10 @@ extends PanelContainer
 ## Part B: a Video tab with the camera paths ([CameraPathEditor]) and the video's settings. A video is a PNG sequence written by
 ## [VideoWriter] into the folder `<project>_<variant>_video_<path>` in the results folder, so a second Render of the same path resumes
 ## it. The panel keeps clear of the Measure panel and the panels over the view ([method set_blocked_source], contract 9).
+##
+## T-236 B: an Offline tab ([OfflineSection]) renders through Blender, the user's own program. Its one job runs beside the real-time queue:
+## the job's progress row sits under the queue's, so both show whichever tab is open, each with its own Cancel. "Encode to MP4" offers the
+## last finished frame sequence, a video of the Video tab or an offline camera path, from the Video tab and from the Offline tab.
 
 ## An output ended: the queue's result (`{ok: true, path, ...}` or a refusal).
 signal rendered(kind: String, result: Dictionary)
@@ -20,6 +24,9 @@ const KIND_PANORAMA := "panorama"
 const KIND_VIDEO := "video"
 const TAB_PICTURES := 0
 const TAB_VIDEO := 1
+const TAB_OFFLINE := 2
+## The pending folder request of an offline output carries this before its kind.
+const OFFLINE_PENDING := "offline:"
 const STILL_SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(3840, 2160), Vector2i(7680, 4320)]
 const PANORAMA_WIDTHS: Array[int] = [4096, 8192]
 const WIDTH_PX := 300.0
@@ -33,6 +40,7 @@ var _still := RealtimeStill.new()
 var _panorama := Panorama360.new()
 var _video := VideoWriter.new()
 var _paths := CameraPathEditor.new()
+var _offline := OfflineSection.new()
 ## The video's and the camera paths' hooks from [method setup_video], kept so a later [method setup] passes them on (T-250, F222).
 var _playback_source := Callable()
 var _bind_run := Callable()
@@ -60,6 +68,7 @@ var _video_size := OptionButton.new()
 var _video_fps := OptionButton.new()
 var _video_look := OptionButton.new()
 var _video_render := Button.new()
+var _video_encode: Button
 ## T-235 B, contract 9: `() -> Array[Rect2]`, the rectangles over the view (in its pixels) the panel keeps clear of.
 var _blocked_source := Callable()
 ## Test seam: what the file names take as the time (`Time.get_datetime_dict_from_system()` when invalid).
@@ -101,6 +110,12 @@ func setup(world: SubViewport, camera_source: Callable, settle: ViewSettle, sett
 	_panorama.setup(world, camera_source, settle)
 	_video.setup(world, camera_source, settle, _playback_source, _bind_run, _use_camera)
 	_paths.setup(camera_source, _use_camera, _playback_source)
+	var shell := dialog_parent as UiShell
+	if shell != null and shell.settings_dialog() != null:
+		shell.settings_dialog().bind_programs(settings)
+	var open_settings := Callable(self, "_open_program_settings") if shell != null else Callable()
+	_offline.setup(settings, camera_source, _paths, func() -> String: return _settings.output_folder() if _settings != null else "",
+			_ask_offline_folder, open_settings, dialog_parent)
 	_refresh_folder()
 
 
@@ -124,12 +139,17 @@ func camera_paths() -> CameraPathEditor:
 	return _paths
 
 
+## The Offline tab (T-236 B).
+func offline() -> OfflineSection:
+	return _offline
+
+
 ## T-235 B, contract 9 (see [member _blocked_source]).
 func set_blocked_source(source: Callable) -> void:
 	_blocked_source = source
 
 
-## The tab shown: [constant TAB_PICTURES] or [constant TAB_VIDEO].
+## The tab shown: [constant TAB_PICTURES], [constant TAB_VIDEO] or [constant TAB_OFFLINE].
 func show_tab(tab: int) -> void:
 	_tabs.current_tab = tab
 	_on_tab(tab)
@@ -329,6 +349,7 @@ func _build() -> void:
 	_tabs.name = "Tabs"
 	_tabs.add_tab(tr("Pictures"))
 	_tabs.add_tab(tr("Video"))
+	_tabs.add_tab(tr("Offline"))
 	_tabs.tab_changed.connect(_on_tab)
 	column.add_child(_tabs)
 	_pictures.name = "Pictures"
@@ -336,6 +357,7 @@ func _build() -> void:
 	column.add_child(_pictures)
 	_build_video()
 	column.add_child(_video_box)
+	column.add_child(_offline)
 	_build_pictures()
 	_build_rest(column)
 
@@ -406,11 +428,16 @@ func _build_video() -> void:
 	_video_render.tooltip_text = tr("Write the chosen camera path's frames as PNG pictures, each once the view has settled. A second render of the path goes on where the last one stopped.")
 	_video_render.pressed.connect(func() -> void: render(KIND_VIDEO))
 	_video_box.add_child(_video_render)
+	_video_encode = _offline.make_encode_button()
+	_video_box.add_child(_video_encode)
 
 
 func _on_tab(tab: int) -> void:
 	_pictures.visible = tab == TAB_PICTURES
 	_video_box.visible = tab == TAB_VIDEO
+	_offline.visible = tab == TAB_OFFLINE
+	if tab == TAB_OFFLINE and not _offline.has_status():
+		_offline.refresh_status()
 	if tab == TAB_VIDEO:
 		_paths.refresh()
 	else:
@@ -453,6 +480,8 @@ func _build_rest(column: VBoxContainer) -> void:
 	_cancel.pressed.connect(cancel)
 	progress_row.add_child(_cancel)
 	column.add_child(progress_row)
+	column.add_child(_offline.progress_box())
+	_offline.finished.connect(_on_offline_finished)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size = Vector2(WIDTH_PX - 20.0, 0.0)
@@ -501,7 +530,10 @@ func _on_folder_chosen(path: String) -> void:
 	if not _pending_kind.is_empty():
 		var kind := _pending_kind
 		_pending_kind = ""
-		render(kind)
+		if kind.begins_with(OFFLINE_PENDING):
+			_offline.render(kind.trim_prefix(OFFLINE_PENDING))
+		else:
+			render(kind)
 
 
 func _on_item_started(_index: int, item: Dictionary) -> void:
@@ -518,6 +550,10 @@ func _on_item_finished(_index: int, item: Dictionary, result: Dictionary) -> voi
 		var args: Dictionary = result.get("args", {})
 		_status.text = Messages.text(String(result.get("key", "")), args, String(result.get("message", "")))
 	EventBus.status_message.emit(_status.text)
+	if String(item.get("kind", "")) == KIND_VIDEO and bool(result.get("ok", false)):
+		# The sequence's own rate is the fps it was written at; `frames_per_s` is how fast it was rendered, not its rate.
+		var spec: Dictionary = item.get("spec", {})
+		_offline.offer_sequence(String(result.get("folder", result.get("path", ""))), int(spec.get("fps", VideoWriter.DEFAULT_FPS)))
 	rendered.emit(String(item.get("kind", "")), result)
 
 
@@ -531,3 +567,27 @@ func _on_idle() -> void:
 	_progress_label.visible = false
 	_progress.visible = false
 	_cancel.visible = false
+
+
+## An offline output asks for the results folder first, as the Pictures tab does, and renders once one is chosen.
+func _ask_offline_folder(kind: String) -> void:
+	_pending_kind = OFFLINE_PENDING + kind
+	_open_folder_dialog()
+
+
+func _open_program_settings() -> void:
+	var shell := _dialog_parent as UiShell
+	if shell == null:
+		return
+	shell.open_settings()
+	shell.settings_dialog().show_programs_row()
+
+
+func _on_offline_finished(_kind: String, result: Dictionary) -> void:
+	if bool(result.get("ok", false)):
+		_status.text = Messages.fill(tr("Written: {file}"), {"file": String(result.get("path", "")).get_file()})
+	else:
+		_status.text = Messages.text(String(result.get("key", "")), result.get("args", {}), String(result.get("message", "")))
+	EventBus.status_message.emit(_status.text)
+	if visible:
+		place_in(get_parent_area_size(), _blocked())

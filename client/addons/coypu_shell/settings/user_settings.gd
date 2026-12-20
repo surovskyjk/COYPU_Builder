@@ -26,7 +26,8 @@ extends RefCounted
 ## The comfort settings of VR (T-237) are in `[xr]`: the snap turn's angle (one of [constant XR_SNAP_CHOICES]), smooth turning and the
 ## vignette.
 ##
-## The Output mode's results folder (T-235) is in `[output]`: an absolute path, chosen once and kept.
+## The Output mode's results folder (T-235) is in `[output]`: an absolute path, chosen once and kept. The paths of Blender and FFmpeg
+## (T-236 B) are kept there too, each an absolute path or nothing; with nothing, the backend looks for the program itself.
 ##
 ## The quantities' station-range breakpoints (T-214 B) are in `[quantities]`, per project: one track and its stations, at most
 ## [constant BREAKPOINT_PROJECTS_MAX] projects. They are the user's view of the quantities, never part of a project.
@@ -99,6 +100,8 @@ var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
+var _blender_path := ""  # T-236 B: Blender's program file, or "" to let the backend look for it
+var _ffmpeg_path := ""  # T-236 B: FFmpeg's program file, or "" to let the backend look for it
 var _review_author := ""  # T-230: `review.author`, the name a review topic or comment carries
 var _breakpoints := {}  # T-214 B: project id -> {"track": String, "stations": PackedFloat64Array}
 
@@ -511,6 +514,35 @@ func set_output_folder(path: String) -> void:
 	changed.emit()
 
 
+## The Blender program file the user chose (T-236 B), an absolute path, or "" to let the backend look for Blender.
+func blender_path() -> String:
+	return _blender_path
+
+
+## Keeps the Blender path (T-236 B): an absolute path, or "" to clear it. Any other text is ignored; emits [signal changed] only on a
+## real change. The caller saves.
+func set_blender_path(path: String) -> void:
+	var kept := path.strip_edges()
+	if (not kept.is_empty() and not kept.is_absolute_path()) or kept == _blender_path:
+		return
+	_blender_path = kept
+	changed.emit()
+
+
+## The FFmpeg program file the user chose (T-236 B), an absolute path, or "" to let the backend look for FFmpeg.
+func ffmpeg_path() -> String:
+	return _ffmpeg_path
+
+
+## Keeps the FFmpeg path (T-236 B), as [method set_blender_path] keeps Blender's.
+func set_ffmpeg_path(path: String) -> void:
+	var kept := path.strip_edges()
+	if (not kept.is_empty() and not kept.is_absolute_path()) or kept == _ffmpeg_path:
+		return
+	_ffmpeg_path = kept
+	changed.emit()
+
+
 ## The name a review topic or comment carries (T-230, `review.author`); empty until the user gives one, and the backend then writes
 ## "unknown".
 func review_author() -> String:
@@ -604,6 +636,10 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
 	if not _output_folder.is_empty():
 		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
+	if not _blender_path.is_empty():
+		config.set_value(OUTPUT_SECTION, "blender", _blender_path)
+	if not _ffmpeg_path.is_empty():
+		config.set_value(OUTPUT_SECTION, "ffmpeg", _ffmpeg_path)
 	if not _review_author.is_empty():
 		config.set_value(REVIEW_SECTION, "author", _review_author)
 	for project_id: String in _breakpoints:
@@ -665,10 +701,15 @@ func _load() -> void:
 			_load_xr(key, value)
 			continue
 		if section == OUTPUT_SECTION:
+			var kept: Variant = str_to_var(value) if value.begins_with("\"") else null
+			if not kept is String or not (kept as String).is_absolute_path():
+				continue
 			if key == "folder":
-				var folder: Variant = str_to_var(value) if value.begins_with("\"") else null
-				if folder is String and (folder as String).is_absolute_path():
-					_output_folder = folder
+				_output_folder = kept
+			elif key == "blender":
+				_blender_path = kept
+			elif key == "ffmpeg":
+				_ffmpeg_path = kept
 			continue
 		if section == QUANTITIES_SECTION:
 			_load_breakpoints(key, value)
