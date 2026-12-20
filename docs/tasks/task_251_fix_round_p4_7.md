@@ -107,3 +107,23 @@ gates, the client tests touched, and the captures `xray_kralupy` (with `${COYPU_
 
 Deviations first; what the standard and ifcopenshell say (contract 1's first step); the criterion numbers; the
 cross-check's largest gap per class before and after; the mutant table.
+
+## As built (2026-12-20)
+
+- **Contract 1, the frame.**
+  - buildingSMART's definition says the directions of `IfcAxis2PlacementLinear` are relative to the curve,
+    while its default `Axis` is given in world terms.
+  - ifcopenshell 0.8.5 reads a given `Axis` and `RefDirection` in the frame of the placement's
+    `PlacementRelTo`. It takes the curve's frame only for an omitted direction.
+  - The architect chose ifcopenshell's reading. The export sets no `PlacementRelTo` and writes the object's world
+    axes, and `ifc-mapping.md` records the reading and why.
+  - The cross-check passes, with the largest gap 2e-7 m. `test_ifc_linear_placement.py` guards the frame in the
+    default run, on a track with no cant (F266).
+- **Contract 4.** The deadline is the larger of `PARSE_DEADLINE_S` and 5.5 s per whole MiB, twice the slowest
+  measured rate, so the fixture's 81 MB export gets 424 s. A child process takes its parent's deadline, so a
+  reader inside it does not cut a large parse at 120 s. Readers that parse in the thread without a size keep
+  120 s (F265).
+- **Contract 3.** `QuantitiesSession.example_wbs_path()` is removed. The capture's `quantities` scenario and
+  `test_quantities_live.gd` send `builtin: "example"` too.
+- **Contract 2.** A wait fails after 30 s with no change in the listings, the build and attach counts or the
+  drapes, or at 300 s. `xray_kralupy` passes with `${COYPU_DATA}` set; the base fails it.

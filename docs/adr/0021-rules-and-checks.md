@@ -72,6 +72,21 @@ question O6).
 
    A check whose limit the pack lacks is skipped, and the issue list reports it as `not checked`. It is never
    treated as passing.
+   - **Existing conditions (amended 2026-12-20, T-252).** A finding of a check that reads only alignment
+     designs, all of whose objects are `existing` designs, is a `warning` with `existing: true` in its args.
+     The project did not design that geometry: it finds the condition and does not make it.
+     - A check that reads anything else keeps its severity: corridors, earthworks, drainage, objects,
+       structures and junctions. So does a finding that names a `new` design.
+     - The rule applies where a check's issues are collected, so the live checks and the full run agree.
+   - **Tracks a junction joins (amended 2026-12-20, T-252).**
+     - A junction's generated legs are not compared with the designs the junction joins.
+     - A design that continues from a leg is compared with the leg's other track only from where their
+       spacing reaches `track_spacing.min` or stops growing. A siding that runs on too close is still an issue.
+     - The element-length checks leave out the legs, whose geometry is the junction family's (ADR 0020), and
+       report them `not checked` with `junction_geometry`.
+   - **Drainage in fill (amended 2026-12-20, T-252).** A side whose section daylights in fill at a station
+     drains over its slope, so that station breaks a flat run, as a structure's cleared range does. In cut, the
+     side's ditch invert, or its formation edge where it has no ditch, is checked as before.
 3. **An issue is derived data, never edited.** It holds:
    - `id`: a stable hash of the check, the object ids and the station bucket, so it survives re-runs and can
      become a BCF topic;

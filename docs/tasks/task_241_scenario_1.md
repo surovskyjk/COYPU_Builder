@@ -219,3 +219,26 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations first; every measured time and count against its limit; the warnings and findings, each
 with its severity; for real-data runs, the provider versions and the cache state.
+
+## As built, Part A (2026-12-20)
+
+- **Two criteria are open.** With the spec's inputs, criterion 3 gives 43 errors (F253) and criterion 6 a
+  distinct unplaced share of 12.8 % (F254). Both are strict `xfail`s, with the exact errors and the unplaced
+  count pinned. T-252 and T-253 close them.
+- **The recipe** has 65 steps.
+  - Block 0 runs after block 2's `design.derive`, since it edits that design.
+  - The rule pack is made active in block 1, since blocks 5 and 6 read its limits.
+  - The terrain is imported with `import.run` (`landxml-surface`).
+  - Block 11 runs the trainsets the `.coypu` file brings; the catalogue's cannot run on this project.
+  - The second track has no corridor of its own: the existing design's double-track section sweeps it.
+- **Inputs beyond the spec:**
+  - `prices.yaml`: the example list with the four prices the scenario needs;
+  - `real_terrain.yaml`: the two provider imports;
+  - the cross-sections' window `side_m: "13,13"`, which gives 26 sheets.
+- **The random-seed control** builds blocks 1, 2, 0 and 11 only. The full recipe names the siding's leg as
+  `$turnout#2`, which a random seed refuses (F261).
+- **Two product fixes.**
+  - `corridor_solids._lerp` blends rings of different point counts. The IFC export crashed where a fill lobe
+    gains ground points between two sections (F263).
+  - An import's `imported_at` comes from the document clock, which a recipe's `--time` fixes (F264).
+- **Measured:** the CLI build's median is 72.6 s of 5 min on the target PC.
