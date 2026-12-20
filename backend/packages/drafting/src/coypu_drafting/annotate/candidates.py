@@ -27,11 +27,14 @@ Side = Literal["left", "right"]
 
 @dataclass(frozen=True)
 class Candidate:
-    """A label position: its offset from the request's anchor, its rotation and its justification."""
+    """A label position: its offset from the request's anchor, its rotation and its justification.
+    `leader_from`, when set, is where this position's leader starts, as an offset from the anchor (a run's
+    label on the inner side of the axis starts its leader beyond the rails there, T-253)."""
 
     offset_mm: tuple[float, float]
     rotation_rad: float
     justify: str
+    leader_from: tuple[float, float] | None = None
 
 
 DIRECTIONS: Final = (

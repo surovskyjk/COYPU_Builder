@@ -71,6 +71,13 @@ _LABEL_KEY: Final = "^[a-z][a-z0-9_.]*$"
 _SYMBOL_NAME: Final = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
 """A symbol's name: dotted words, such as `schematic.turnout` (T-218 B)."""
 _COLOUR: Final = "^#[0-9a-fA-F]{6}$"
+TABLE_REST: Final = "*"
+"""In `cross_section.table_codes`, every code the list does not name, as T-218 A's table took them."""
+DEFAULT_TABLE_CODES: Final = ("track_axis", "formation_edge", "ditch_bottom", "daylight")
+"""The codes a cross-section's point table lists where the style does not say (T-253): each track's axis, the
+formation edges, the ditch bottoms and the daylight points, in priority order. `track_axis` and
+`ditch_bottom` name points that have no code of their own (`views/cross_section.py`)."""
+_TABLE_CODE: Final = "^(\\*|[a-z][a-z0-9_]{0,31})$"
 _MM: Final = {"type": "number", "minimum": 0}
 _POSITIVE: Final = {"type": "number", "exclusiveMinimum": 0}
 _POINT: Final = {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
@@ -422,6 +429,21 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                 },
             },
         },
+        # T-253: the codes a cross-section's point table lists, in priority order.
+        "cross_section": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "table_codes": {
+                    "type": "array",
+                    "uniqueItems": True,
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {"type": "string", "pattern": _TABLE_CODE},
+                    "default": list(DEFAULT_TABLE_CODES),
+                },
+            },
+        },
         # T-217: the profile view's band rows and their heights in paper millimetres.
         "profile": {
             "type": "object",
@@ -655,6 +677,9 @@ class DrawingStyle:
     """The plan's chainage ticks (`plan.chainage`); the defaults where the style does not say."""
     profile: ProfileStyle = field(default_factory=ProfileStyle)
     """The profile's band row heights (`profile.bands`, T-217); the defaults where the style does not say."""
+    table_codes: tuple[str, ...] = DEFAULT_TABLE_CODES
+    """The codes a cross-section's point table lists, in priority order (`cross_section.table_codes`,
+    T-253); `DEFAULT_TABLE_CODES` where the style does not say."""
 
     def layer(self, name: str) -> Layer:
         for layer in self.layers:
@@ -1033,6 +1058,7 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         plan_corridor_codes=corridor_codes,
         chainage=_chainage_style(data.get("plan", {}).get("chainage", {})),
         profile=_profile_style(data.get("profile", {})),
+        table_codes=tuple(data.get("cross_section", {}).get("table_codes", DEFAULT_TABLE_CODES)),
     )
 
 

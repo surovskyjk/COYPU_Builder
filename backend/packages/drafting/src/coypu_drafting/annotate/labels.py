@@ -10,11 +10,12 @@ takes the first candidate whose box lies inside its viewport's frame and overlap
 - the frames of the other viewports.
 
 A request with `leader` and no free candidate then tries 3, 6 and 9 mm from its anchor in the eight
-directions. A leader runs from the anchor to the box's nearest corner, and is drawn whenever that corner is
-more than `LEADER_MIN_MM` from the anchor. The leader crosses no protected path and no box: a path that
-passes through the anchor itself, and an obstacle that holds the anchor (an object's own symbol), are not
-counted as crossed; a box placed later avoids the leaders placed before it. A request with no free
-position is reported as unplaced; a hidden request is counted as hidden and never placed.
+directions. A leader runs from the anchor (or from the candidate's `leader_from`) to the box's nearest corner,
+and is drawn whenever that corner is more than `LEADER_MIN_MM` from where it starts. The leader crosses no
+protected path and no box: a path that passes through the anchor itself, and an obstacle that holds the anchor
+(an object's own symbol), are not counted as crossed; a box placed later avoids the leaders placed before it.
+A request with no free position is reported as unplaced; a hidden request is counted as hidden and never
+placed.
 
 Every overlap is the separating-axis test on the rotated shapes, and a uniform grid of `CELL_MM` cells keeps
 the tests local. Keys are unique on a sheet: a duplicate is a programming error and asserts.
@@ -373,12 +374,20 @@ def _try(
         return None
     corner: Point | None = None
     if request.leader:
-        nearest = _nearest_corner(points, request.anchor)
-        if math.hypot(nearest[0] - request.anchor[0], nearest[1] - request.anchor[1]) > LEADER_MIN_MM:
-            if not anchor_inside or not scene.leader_free(request.anchor, nearest, box, request.viewport_id):
+        start = _leader_start(request, candidate)
+        nearest = _nearest_corner(points, start)
+        if math.hypot(nearest[0] - start[0], nearest[1] - start[1]) > LEADER_MIN_MM:
+            if not anchor_inside or not scene.leader_free(start, nearest, box, request.viewport_id):
                 return None
             corner = nearest
     return box, corner
+
+
+def _leader_start(request: LabelRequest, candidate: Candidate) -> Point:
+    """Where a candidate's leader starts: the request's anchor, or the candidate's own `leader_from`."""
+    if candidate.leader_from is None:
+        return request.anchor
+    return (request.anchor[0] + candidate.leader_from[0], request.anchor[1] + candidate.leader_from[1])
 
 
 def place_labels(
@@ -428,8 +437,9 @@ def place_labels(
         scene.placed.add(box)
         texts.append(_text(request, candidate, measure.height))
         if corner is not None:
-            leaders.append((request.anchor, corner, request.key))
-            scene.leaders.add(Shape((request.anchor, corner)))
+            start = _leader_start(request, candidate)
+            leaders.append(((float(start[0]), float(start[1])), corner, request.key))
+            scene.leaders.add(Shape((start, corner)))
     return Placement(
         texts=tuple(texts),
         leaders=tuple(leaders),

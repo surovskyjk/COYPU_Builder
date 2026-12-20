@@ -721,7 +721,7 @@ def _coincident(opened: Opened, composed: dict[str, Any]) -> int:
                 groups[(int(mm), code)] += 1
         for (mm, code), count in groups.items():
             (section,) = sections_at(track, np.array([mm / 1000.0]))
-            drawn = [index for (at, index) in placed if at == mm]
+            drawn = [index for (at, index) in placed if at == mm and index < len(section.code)]
             left_out = [
                 index
                 for index, name in enumerate(section.code)
@@ -793,12 +793,9 @@ def test_the_share_of_unplaced_labels_is_reported(labels):
     assert labels.placed > 0 and 0.0 <= labels.distinct <= labels.share
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the double-track sections' point tables and the plans' key points crowd: see the README",
-)
 def test_the_share_of_distinct_unplaced_labels_is_under_five_percent(labels):
-    """Criterion 6's bar (amended 2026-12-19: distinct labels). Kept, and expected to fail on this set."""
+    """Criterion 6's bar (amended 2026-12-19: distinct labels). It holds since T-253: the point table lists
+    the codes the style names, and a run of short elements has one label."""
     assert labels.distinct < UNPLACED_BAR
 
 

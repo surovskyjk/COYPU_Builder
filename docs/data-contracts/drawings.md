@@ -145,6 +145,8 @@ dimension:
 plan:
   corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
   chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
+cross_section:  # optional (T-253); the built-in styles leave it out and take this default
+  table_codes: [track_axis, formation_edge, ditch_bottom, daylight]
 ```
 
 - The Czech style (`drawing_style_neutral_cs.yaml`) has the same keys and layers, a decimal comma and Czech label
@@ -163,6 +165,12 @@ plan:
   `cant` and `gradient` 12, `ground`, `design` and `difference` 16 where the style does not say.
 - Statuses (`new`, `existing`, `modified`, `to_be_removed`) each give a colour, a width factor, an optional linetype
   and an optional marker. The legend lists the statuses the sheet uses.
+- `cross_section.table_codes` (T-253) names the points a cross-section's point table lists, in priority order: 1 to
+  64 distinct names, each a section point code (lower case, digits and `_`, up to 32 characters) or `*`, which
+  stands for every code the list does not name. `track_axis` and `ditch_bottom` name points that carry no code of
+  their own (see the cross-section view). The default, in the reader and the schema, is `[track_axis,
+  formation_edge, ditch_bottom, daylight]` (`DEFAULT_TABLE_CODES`), so the built-in style files are unchanged and
+  keep their digests; `[daylight, formation_edge, "*"]` gives T-218 A's table, which lists every code.
 
 ### Label templates
 
@@ -443,6 +451,16 @@ every label of the sheet. Every geometry is the kernel's or the bands' (T-175), 
   (priority 20). Each element boundary gets a key-point tick and `label.key_point`, its kind named by the style's
   `key_point.<kind>` text, read along the tick outside the curve first, with a leader (priority 30). Keys:
   `element:<viewport>:<mm>` and `key_point:<viewport>:<mm>`.
+- **Runs of short elements** (T-253): consecutive key points closer along the alignment than the grouping threshold
+  form a run. A run gets one label, `key_point_group:<viewport>:<mm of its first key point>` (priority 25, after the
+  element labels beside it), instead of the labels of its key points and of the elements between them: their texts
+  in station order, each key point's then its element's, joined by `; `. No value is lost. Each key point keeps its
+  tick. The label reads along the axis; its leader starts beyond the rails at the run's middle station, outside the
+  curve, and the label tries rows 4 mm apart there, then the same rows on the other side, where its leader starts
+  beyond the other rail (a candidate's `leader_from`). The threshold comes from the label's height: across the
+  axis a key-point label takes its cap height, the 0.5 mm placement allowance and the face's descender at that
+  height, plus the 1 mm gap to its neighbour (5.03 mm for 2.5 mm labels), and a run starts below two such rooms:
+  10.05 mm on paper, so 10.05 m at 1:1000 and 50.3 m at 1:5000.
 - **Objects** (`annotate/objects.py`, contract B11): an object whose item's `drawing.label` is set is labelled at
   its position (priority 50, point candidates, leader). The template's fields are `{name}`, `{item}` and the
   object's parameters (`{height:.1f}`); another field gives `drawing.object_label_field` and no label.
@@ -577,11 +595,18 @@ measures every section at true scale.
   the displayed chainage, `{section}` the section's title, `{region}` its number from 1). A structure section (flag
   32) gets `label.xsec_structure` (`{kind}`, `{name}`, of the structure whose cleared range holds it) and no
   earthworks; a section with no ground (flag 1) gets `label.xsec_no_ground`.
-- **Point table** (contract A5): two rows under the section, `band.offset.title` and `band.height.title`, with
-  vertical texts at each coded point's x, in the style's length and height formats. They are placed in the order:
-  daylight points, formation edges, then the rest by growing |y|. A point whose texts would overlap a row title or
-  a point placed before it, or leave the cell, is left out and reported in `unplaced` as
-  `xsec:<station in mm>:<code>`. Text keys are `xsec:<station in mm>:<point index>:offset|height`.
+- **Point table** (contract A5; T-253): two rows under the section, `band.offset.title` and `band.height.title`,
+  with vertical texts at the x of each point the style's `cross_section.table_codes` names, in the style's length
+  and height formats. They are placed in the list's order, a code's points by index; `*` takes every code the list
+  does not name, at its place, by growing |y|. Two names need no code of their own: `track_axis` is the
+  alignment's axis (offset 0) and each bound target's axis (`CrossSection.targets`), at the centre of its track
+  plane, and `ditch_bottom` is the middle of each side's ditch bottom (the ends of its `ditch` links at their
+  lowest height), at that height. A named point whose texts read the same as a point listed before it gives no
+  entry, so a cess edge on its formation edge is listed once; a point `*` takes is always its own entry. A coded
+  point the list does not name keeps its `xsec.point` tick, has no entry and is not reported. A point whose texts
+  would overlap a row title or a point placed before it, or leave the cell, is left out and reported in
+  `unplaced` as `xsec:<station in mm>:<code>`. Text keys are `xsec:<station in mm>:<point index>:offset|height`; a
+  track axis's index follows the section's points, and a ditch bottom's is its first point's.
 - **Areas** (contract A5, option `areas`, default true): the cut and fill between the ground and the earthworks'
   top surface (`earthwork_datum`: the formation's upper envelope between the daylight starts and the daylight
   paths). Each lobe is split at the exact crossings, over the same pieces the engine integrates, so the polygons

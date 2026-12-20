@@ -39,7 +39,15 @@ from drafting_support import SET_ID, definitions, metrics, sheet
 GAUGE_MM = 1435.0
 LEADER_START_MM = 0.05
 """A leader is checked from this far along it, as the placement leaves a path through its anchor."""
-LABEL_PREFIXES = ("chainage:", "key_point:", "element:", "object:", "match_line:", "dim:")
+LABEL_PREFIXES = (
+    "chainage:",
+    "key_point:",
+    "key_point_group:",
+    "element:",
+    "object:",
+    "match_line:",
+    "dim:",
+)
 
 
 def neutral_style() -> DrawingStyle:

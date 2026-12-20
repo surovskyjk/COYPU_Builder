@@ -32,16 +32,21 @@ height), `xsec.point` (a tick at each coded point), the title `label.xsec_title`
 `label.xsec_structure` with no earthworks, for a section with no ground `label.xsec_no_ground`. Everything is
 clipped to the window `side_m`, so no cell draws into its neighbour.
 
-**Point table and areas** (contract A5). Two rows under the section, `band.offset.title` and
-`band.height.title`, hold vertical texts at each coded point's x. They are placed in the order: daylight
-points, formation edges, then the rest by growing |y|; a point whose texts would overlap one placed before
-it (or the row's title, or leave the cell) is left out and reported in `unplaced` as
-`xsec:<station in mm>:<code>`. With `areas`, the cut and fill between the ground and the earthworks' top
-surface (`earthwork_datum`: the formation's upper envelope and the daylight slopes) are hatched `cut` and
-`fill` on `xsec.cut` and `xsec.fill`, with `label.xsec_areas`; each lobe is split at the exact crossings, so
-the polygons have the section's `cut_area` and `fill_area`. Each of the section's `areas` (T-211 A) is
-outlined on `xsec.area.<code>` (fallback `xsec.area`) and labelled `label.xsec_layer_area` with the record's
-area (`polygon_areas`).
+**Point table and areas** (contract A5; T-253 contract 1). Two rows under the section, `band.offset.title` and
+`band.height.title`, hold vertical texts at the x of each point the style's `cross_section.table_codes` names
+(`table_entries`), in its order, a code's points by index; `*` names every other code, at its place, by
+growing |y|. Besides the section's codes, `track_axis` names the alignment's axis and each target's
+(`CrossSection.targets`), at the centre of the track plane, and `ditch_bottom` the middle of each side's ditch
+bottom (`derived_points`). The default (`DEFAULT_TABLE_CODES`) is the track axes, the formation edges, the
+ditch bottoms and the daylight points; `[daylight, formation_edge, "*"]` is T-218 A's table. A named point
+whose texts read as those of a point before it gives no entry. A coded point the style does not name keeps its
+tick and has no entry. A point whose texts would overlap one placed before it (or the row's title, or leave
+the cell) is left out and reported in `unplaced` as `xsec:<station in mm>:<code>`. With `areas`, the cut and
+fill between the ground and the earthworks' top surface (`earthwork_datum`: the formation's upper envelope and
+the daylight slopes) are hatched `cut` and `fill` on `xsec.cut` and `xsec.fill`, with `label.xsec_areas`; each
+lobe is split at the exact crossings, so the polygons have the section's `cut_area` and `fill_area`. Each of
+the section's `areas` (T-211 A) is outlined on `xsec.area.<code>` (fallback `xsec.area`) and labelled
+`label.xsec_layer_area` with the record's area (`polygon_areas`).
 
 **Dimensions** (contract A6) whose track anchors name the target track at a cell's station resolve
 `TrackPoint(s, y, h)` in that cell, through T-216 B's engine; any other gives
@@ -70,7 +75,7 @@ from coypu_drafting.annotate.candidates import point_candidates
 from coypu_drafting.annotate.common import LABEL_GAP_MM, LABEL_ROLE, Annotation, joined
 from coypu_drafting.annotate.dimensions import DimensionEngine, section_point
 from coypu_drafting.annotate.labels import LabelRequest
-from coypu_drafting.definitions import DrawingStyle
+from coypu_drafting.definitions import TABLE_REST, DrawingStyle
 from coypu_drafting.formats import format_number, style_label
 from coypu_drafting.model import (
     AlignmentRange,
@@ -97,6 +102,7 @@ from coypu_drafting.view import (
     register_view,
 )
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.lrs import frames
 from coypu_kernel.messages import MessageError
 
 KIND: Final = "cross_section"
@@ -121,6 +127,15 @@ AREA_PRIORITY: Final = 40
 INCLUDE_KINDS: Final = ("structure_ends", "region_changes")
 DAYLIGHT: Final = "daylight"
 FORMATION_EDGE: Final = "formation_edge"
+TRACK_AXIS: Final = "track_axis"
+"""The table's name for each track's axis, which no section point carries (T-253)."""
+DITCH_BOTTOM: Final = "ditch_bottom"
+"""The table's name for each ditch's bottom, whose points carry no code (T-253)."""
+DITCH_LINK: Final = "ditch"
+EVERY_CODE: Final = (DAYLIGHT, FORMATION_EDGE, TABLE_REST)
+"""T-218 A's table: daylight points, formation edges, then every other code by growing |y|."""
+LEVEL_TOL_M: Final = 1e-9
+"""A ditch point this close to the ditch's lowest height is on its bottom."""
 
 GROUND: Final = "xsec.ground"
 LINK: Final = "xsec.link"
@@ -544,14 +559,94 @@ def _table_values(style: DrawingStyle, y: float, h: float) -> tuple[str, str]:
     )
 
 
+def _no_axis(_station: float) -> float:
+    return math.nan
+
+
+def axis_height_of(track: SectionTrack) -> Callable[[float], float]:
+    """The height of the alignment's axis at a station: the centre of its track plane, as the sections are
+    built on it (`frames` with the design's pivot)."""
+    design = track.design
+
+    def height(station: float) -> float:
+        return float(frames(design.alignment, np.array([station]), design.pivot).origin[0, 2])
+
+    return height
+
+
+def derived_points(section: CrossSection, axis_height: float) -> list[tuple[int, str, float, float]]:
+    """The points the table names that carry no code (T-253), as (index, name, y, H):
+    - `track_axis`: the alignment's axis at offset 0 and `axis_height`, and each target's axis at its crossing
+      and the centre of its track plane (`CrossSection.targets`), indexed after the section's points;
+    - `ditch_bottom`: on each side, the middle of the ditch's bottom (the ends of its links at its lowest
+      height: two for a flat bottom, one for a V) at that height, indexed by the bottom's first point.
+    A point that is not finite is left out."""
+    count = len(section.code)
+    out: list[tuple[int, str, float, float]] = []
+    axes = [(0.0, axis_height)] + [(float(t[2]), float(t[3])) for t in section.targets]
+    for k, (y, h) in enumerate(axes):
+        if math.isfinite(y) and math.isfinite(h):
+            out.append((count + k, TRACK_AXIS, y, h))
+    offset = np.asarray(section.offset, dtype=np.float64)
+    height = np.asarray(section.height, dtype=np.float64)
+    links = np.asarray(section.links, dtype=np.int64).reshape(-1, 2)
+    sides: dict[str, set[int]] = {}
+    for k, (a, b) in enumerate(links.tolist()):
+        if k < len(section.link_code) and section.link_code[k] == DITCH_LINK:
+            parts = section.link_key[k].split(".") if k < len(section.link_key) else []
+            sides.setdefault(parts[1] if len(parts) > 1 else "", set()).update((a, b))
+    for side in sorted(sides):
+        ends = [i for i in sorted(sides[side]) if math.isfinite(offset[i]) and math.isfinite(height[i])]
+        if not ends:
+            continue
+        lowest = min(float(height[i]) for i in ends)
+        bottom = [i for i in ends if float(height[i]) <= lowest + LEVEL_TOL_M]
+        middle = (min(float(offset[i]) for i in bottom) + max(float(offset[i]) for i in bottom)) / 2.0
+        out.append((bottom[0], DITCH_BOTTOM, middle, lowest))
+    return out
+
+
+def table_entries(
+    section: CrossSection,
+    side: tuple[float, float],
+    style: DrawingStyle,
+    axis_height: float = math.nan,
+) -> list[tuple[int, str, float, float]]:
+    """The points a section's table lists (contract A5, T-253 contract 1), in table order: the coded points
+    within the window whose code the style's `table_codes` names, or every other code where it names `*`, and
+    the named points without a code of their own (`derived_points`). A point of a named code whose offset and
+    height read as those of a point before it gives no entry of its own; a point `*` takes is its own entry,
+    as in T-218 A's table."""
+    codes = style.table_codes
+    rest = TABLE_REST in codes
+    left, right = side
+    points = [p for p in _coded(section, side) if p[1] in codes or (rest and p[1] not in codes)]
+    points += [p for p in derived_points(section, axis_height) if p[1] in codes and -right <= p[2] <= left]
+    out: list[tuple[int, str, float, float]] = []
+    seen: set[tuple[str, str]] = set()
+    for point in table_order(points, codes):
+        texts = _table_values(style, point[2], point[3])
+        if point[1] in codes and texts in seen:
+            continue
+        seen.add(texts)
+        out.append(point)
+    return out
+
+
 def table_row_mm(
-    sections: Sequence[CrossSection], side: tuple[float, float], style: DrawingStyle, metrics: FontMetrics
+    sections: Sequence[CrossSection],
+    side: tuple[float, float],
+    style: DrawingStyle,
+    metrics: FontMetrics,
+    axis_height: Callable[[float], float] = _no_axis,
 ) -> float:
     """The height of a point table row: the longest value text plus a pad at each end, in whole mm."""
     role = style.text_roles[_role(style, TABLE_ROLE)]
     widest = role.height_mm
+    axes = TRACK_AXIS in style.table_codes
     for section in sections:
-        for _index, _code, y, h in _coded(section, side):
+        height = axis_height(section.station) if axes else math.nan
+        for _index, _code, y, h in table_entries(section, side, style, height):
             for text in _table_values(style, y, h):
                 widest = max(widest, text_width(metrics, text, role.height_mm, role.face))
     return float(math.ceil(widest + 2.0 * TABLE_PAD_MM - FIT_EPS))
@@ -564,13 +659,14 @@ def section_layout(
     metrics: FontMetrics,
     placed: Sequence[tuple[float, CrossSection]],
     elevation: Callable[[float], float],
+    axis_height: Callable[[float], float] = _no_axis,
 ) -> SectionLayout:
     """The grid of `placed` (station, section) pairs in station order (contracts A2 and A3)."""
     sections = [section for _station, section in placed]
     side = _pair(_option(viewport, "side_m")) or default_side(sections)
     left, right = side
     point_table = _flag(_option(viewport, "point_table", True), True)
-    row_mm = table_row_mm(sections, side, style, metrics) if point_table else 0.0
+    row_mm = table_row_mm(sections, side, style, metrics, axis_height) if point_table else 0.0
     table_mm = 2.0 * row_mm
     scale = 1000.0 / transform.scale_n
     width_mm = (left + right) * scale
@@ -644,14 +740,19 @@ def _overlap(a: tuple[float, float, float, float], b: tuple[float, float, float,
     )
 
 
-def table_order(points: Sequence[tuple[int, str, float, float]]) -> list[tuple[int, str, float, float]]:
-    """The order the point table takes its points (contract A5): daylight points, formation edges, then the
-    rest by growing |y|."""
+def table_order(
+    points: Sequence[tuple[int, str, float, float]], codes: Sequence[str] = EVERY_CODE
+) -> list[tuple[int, str, float, float]]:
+    """The order the point table takes its points (contract A5, T-253 contract 1): by the place of each code
+    in `codes`, a code's points by index; the codes `*` stands for at its place, by growing |y|. The default
+    is T-218 A's order: daylight points, formation edges, then the rest by growing |y|."""
+    rest = codes.index(TABLE_REST) if TABLE_REST in codes else len(codes)
 
     def rank(point: tuple[int, str, float, float]) -> tuple[int, float, int]:
         index, code, y, _h = point
-        kind = 0 if code == DAYLIGHT else 1 if code == FORMATION_EDGE else 2
-        return (kind, abs(y) if kind == 2 else 0.0, index)
+        if code in codes:
+            return (codes.index(code), 0.0, index)
+        return (rest, abs(y), index)
 
     return sorted(points, key=rank)
 
@@ -948,7 +1049,8 @@ class _Cell:
             blocked[name] = [_box(item, metrics)]
         spec = style.text_roles[_role(style, TABLE_ROLE)]
         transform = self.ctx.transform
-        for index, code, y, h in table_order(_coded(cell.section, self.layout.side_m)):
+        axis = axis_height_of(self.track)(cell.station) if TRACK_AXIS in style.table_codes else math.nan
+        for index, code, y, h in table_entries(cell.section, self.layout.side_m, style, axis):
             px = float(transform.to_paper(cell.model(np.array([y]), np.array([h])))[0, 0])
             values = _table_values(style, y, h)
             items = [
@@ -1053,7 +1155,7 @@ def cross_section_layout(
     def elevation(station: float) -> float:
         return float(alignment.vertical.elevation(np.array([station]))[0])
 
-    layout = section_layout(viewport, transform, style, metrics, placed, elevation)
+    layout = section_layout(viewport, transform, style, metrics, placed, elevation, axis_height_of(track))
     if layout.overflow:
         issues.append(
             DrawingIssue(

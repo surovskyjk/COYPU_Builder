@@ -10,6 +10,7 @@ data only; nothing is fetched.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import math
 import time
 
@@ -22,6 +23,7 @@ from coypu_design.quantities.measures_track import polygon_areas
 from coypu_design.sections.evaluate import Clearance, CorridorDesign, SectionRegion, section_at
 from coypu_design.sections.sweep import displayed_grid
 from coypu_drafting.compose import compose_sheet
+from coypu_drafting.definitions import DrawingDefinitions
 from coypu_drafting.formats import format_number
 from coypu_drafting.model import (
     AlignmentRange,
@@ -38,11 +40,12 @@ from coypu_drafting.text import text_box
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import SectionStructure, SectionTrack
 from coypu_drafting.views import cross_section as xs
+from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
 from coypu_io_drawings.fonts import load_font_metrics
 from coypu_server import handlers
 from coypu_server.drawing_context import prepare, sections_on_sheet
 from coypu_server.session import TerrainCache
-from drafting_support import StubView, definitions, metrics, sheet
+from drafting_support import StubView, metrics, sheet
 from test_corridor_sweep import Ground, kralupy_double_track, rolling
 from test_document_edits import Wire
 from test_sections import builtin, straight
@@ -61,9 +64,22 @@ BRIDGE = SectionStructure(
 )
 
 
+EVERY_CODE_KEY = 'cross_section:\n  table_codes: [daylight, formation_edge, "*"]\n'
+"""T-253: the table T-218 A drew, which names every code; the tests of T-218 A's table run with it."""
+
+
+@functools.lru_cache(maxsize=1)
+def every_code_definitions() -> DrawingDefinitions:
+    catalogue = builtin_definitions()
+    catalogue.add_builtin(
+        "every_code", read_catalogue("drawing_style_neutral.yaml") + EVERY_CODE_KEY, is_style=True
+    )
+    return catalogue
+
+
 def style():
-    catalogue = definitions()
-    return catalogue.style(catalogue.builtin["neutral"])
+    catalogue = every_code_definitions()
+    return catalogue.style(catalogue.builtin["every_code"])
 
 
 def tilted(e, n):
@@ -154,7 +170,9 @@ def layout_of(view: SectionView, vp: Viewport) -> xs.SectionLayout:
 
 
 def compose(view: SectionView, vp: Viewport) -> ComposedSheet:
-    return compose_sheet(view, sheet(viewports=(vp,)), definitions(), metrics())
+    catalogue = every_code_definitions()
+    record = dataclasses.replace(sheet(viewports=(vp,)), style=catalogue.builtin["every_code"])
+    return compose_sheet(view, record, catalogue, metrics())
 
 
 def cell_of_key(layout: xs.SectionLayout, key: str) -> xs.SectionCell:

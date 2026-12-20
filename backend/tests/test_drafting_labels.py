@@ -158,6 +158,35 @@ def test_an_offset_candidate_is_drawn_with_a_leader() -> None:
     assert len(placement.leaders) == 1
 
 
+def test_a_candidates_leader_from_starts_its_leader_beyond_a_protected_path() -> None:
+    """T-253: a candidate's `leader_from` moves its leader's start off the anchor, so a label across a
+    protected path from its anchor is placed with a leader that does not cross the path."""
+    protected = {"v1": [np.array([(50.0, 95.0), (150.0, 95.0)])]}
+    below = Candidate((0.0, -20.0), 0.0, "tl")
+
+    def placed(candidate: Candidate):
+        request = LabelRequest(
+            key="a",
+            viewport_id="v1",
+            text="Label",
+            role=ROLE,
+            face="regular",
+            anchor=(100.0, 100.0),
+            candidates=(candidate,),
+            leader=True,
+        )
+        return place_labels([request], [], {"v1": _frame()}, metrics(), _style(), protected=protected)
+
+    without = placed(below)
+    assert without.texts[0].anchor != (100.0, 80.0)  # its leader would cross the path: another place
+    started = placed(Candidate((0.0, -20.0), 0.0, "tl", (0.0, -10.0)))
+    assert started.texts[0].anchor == (100.0, 80.0)
+    assert started.texts[0].label_anchor == (100.0, 100.0)
+    ((start, corner, key),) = started.leaders
+    assert start == (100.0, 90.0) and key == "a"
+    assert corner[1] < start[1] < 95.0  # from beyond the path, away from it
+
+
 def test_seeded_requests_in_three_frames_place_inside_and_deterministically() -> None:
     rng = np.random.default_rng(20261215)
     frames = {

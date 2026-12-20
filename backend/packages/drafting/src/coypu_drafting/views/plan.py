@@ -282,6 +282,7 @@ class PlanComposer:
                     style,
                     viewport.id,
                     track.gauge_mm,
+                    ctx.metrics,
                 )
             )
             parts.append(

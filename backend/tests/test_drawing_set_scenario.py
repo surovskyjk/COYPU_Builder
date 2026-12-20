@@ -234,7 +234,7 @@ def _coincident(exported: Exported) -> int:
                 groups[(int(mm), code)] += 1
         for (mm, code), count in groups.items():
             (section,) = sections_at(track, np.array([mm / 1000.0]))
-            drawn = [index for (at, index) in placed if at == mm]
+            drawn = [index for (at, index) in placed if at == mm and index < len(section.code)]
             left_out = [
                 index
                 for index, name in enumerate(section.code)

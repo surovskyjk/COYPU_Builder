@@ -157,11 +157,33 @@ values. The real-data test prints its checks.
 
 ## The drawings' labels
 
-The set places 1813 labels and leaves 427 unplaced (19.1 %). 112 of those are cross-section table points that
-coincide with a placed one, so 315 distinct labels are unplaced (14.8 %), against the spec's bar of 5 %. By sheet
-kind: the cross-sections 371 (their point tables, with both tracks' points in one window), the plans 46 (the key
-points and elements of the fixture's short straights and arcs at 1:1000 and 1:5000), the profile bands 9 and
-the schematic 1. The bar is kept, so its test is a strict `xfail`; `expected.json` pins the unplaced count.
+The set places 1564 labels and leaves 35 unplaced: 2.2 %, raw and distinct, as none of them coincides with a
+placed point. That is 2.8 points under the spec's bar of 5 %, which its test holds. By sheet kind, placed and
+unplaced:
+
+| Sheet kind | Placed | Unplaced | Raw share | Distinct share |
+|---|---|---|---|---|
+| plan | 228 | 16 | 6.6 % | 6.6 % |
+| profile | 588 | 9 | 1.5 % | 1.5 % |
+| cross_section | 735 | 9 | 1.2 % | 1.2 % |
+| detail | 5 | 0 | 0 % | 0 % |
+| schematic | 8 | 1 | 11.1 % | 11.1 % |
+
+Two rules of T-253 brought it there from 1799 placed and 448 unplaced (19.9 % raw; 183 of them coincided with a
+placed point, so 12.8 % distinct):
+
+- The cross-sections' point tables list the codes the drawing style names: by default the track axes, the
+  formation edges, the ditch bottoms and the daylight points (`cross_section.table_codes`). They had listed every
+  coded point of both tracks, and left 372 out (27.8 % raw, 16.3 % distinct). The 9 left are daylight points
+  near a cell's edge or its row titles, as T-253 found them.
+- On the plans, a run of key points closer than two key-point labels need on paper (10.05 m at 1:1000, 50.3 m at
+  1:5000) has one label holding its stations and its elements' values. The plans had left 54 out (18.1 %), the
+  key points and elements of the short straights and arcs. Of the 16 left, 14 are key points and elements at
+  1:1000 between km 16.0 and km 17.2, most of them by the bridges, whose deck outlines no leader crosses, and 2
+  are the label of one run (km 16.997 to km 17.198) on the two 1:5000 stage plans.
+
+The profile bands' 9 (21 before T-252 changed the geometry and the sections) and the schematic's 1 are not
+T-253's. `expected.json` pins the unplaced count.
 
 ## What the scenario adds or changes, and why
 

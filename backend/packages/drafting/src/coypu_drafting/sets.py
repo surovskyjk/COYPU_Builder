@@ -63,6 +63,7 @@ from coypu_drafting.views.cross_section import (
     HEIGHT_MARGIN_M,
     ROUND_MM,
     TITLE_MM,
+    axis_height_of,
     cell_heights,
     default_side,
     sections_at,
@@ -755,7 +756,11 @@ def section_series(
     cell = section_pair(options.get("cell_mm"))
     if cell is None:
         point_table = section_flag(options.get("point_table", True), True)
-        row_mm = table_row_mm(sections, side, style, metrics) if point_table else 0.0
+        row_mm = (
+            table_row_mm(sections, side, style, metrics, axis_height_of(section_track))
+            if point_table
+            else 0.0
+        )
         span = 0.0
         for section in sections:
             heights = cell_heights(section, side)
