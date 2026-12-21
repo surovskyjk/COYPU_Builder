@@ -44,6 +44,23 @@ def _no_smoke_builds(monkeypatch, tmp_path):
     return builds
 
 
+REAL_SCENARIO_BUILD = runner.build_scenario_1
+
+
+@pytest.fixture(autouse=True)
+def _no_scenario_builds(monkeypatch, tmp_path):
+    """A run whose suites include the scenario 1 review would build scenario 1 (T-241 B): here the build is a
+    fake that records its calls and answers a folder, unless a test replaces it."""
+    builds: list = []
+
+    def fake(root, env):
+        builds.append(root)
+        return tmp_path / "scenario-fake", ""
+
+    monkeypatch.setattr(runner, "build_scenario_1", fake)
+    return builds
+
+
 BASE_ENV = {
     "PATH": "/usr/bin",
     "LOCALAPPDATA": "/real/local",
@@ -485,3 +502,97 @@ def test_a_build_past_its_deadline_or_failing_is_reported(monkeypatch, tmp_path)
     assert folder is None and "exited 1" in failure and "boom" in failure
     monkeypatch.setattr(runner, "find_uv", lambda: None)
     assert REAL_BUILD(tmp_path, {})[0] is None
+
+
+# --- T-241 B: scenario 1's built project ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("args", "needed"),
+    [
+        (["-a", "tests"], True),
+        (["-a", "tests/integration"], True),
+        (["-a", "tests/integration/test_scenario_1_review.gd"], True),
+        (["-a", "tests/unit"], False),
+        (["-a", "tests/integration/test_vr_markup_bcf.gd"], False),
+        (["-c"], False),
+    ],
+)
+def test_the_scenario_build_is_needed_only_for_the_scenario_review(args, needed):
+    assert runner.needs_scenario_1(args) is needed
+
+
+def test_a_run_of_the_scenario_review_names_the_built_folder(
+    monkeypatch, tmp_path, _no_scenario_builds, capsys
+):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    args = ["--root", str(tmp_path / "run"), "-a", "tests/integration/test_scenario_1_review.gd"]
+    assert runner.main(args) == 0
+    assert len(_no_scenario_builds) == 1
+    assert calls[0][1][runner.SCENARIO_1_VARIABLE] == str(tmp_path / "scenario-fake")
+    assert f"{runner.SCENARIO_1_VARIABLE}=" in capsys.readouterr().out
+
+
+def test_a_run_without_the_scenario_review_builds_no_scenario(
+    monkeypatch, tmp_path, _no_scenario_builds, _no_smoke_builds
+):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.delenv(runner.SCENARIO_1_VARIABLE, raising=False)
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path / "run"), "-a", "tests/integration/test_vr_markup_bcf.gd"])
+    assert _no_scenario_builds == []
+    assert len(_no_smoke_builds) == 1
+    assert runner.SCENARIO_1_VARIABLE not in calls[0][1]
+
+
+def test_a_failed_scenario_build_leaves_the_variable_unset_and_says_why(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.delenv(runner.SCENARIO_1_VARIABLE, raising=False)
+    monkeypatch.setattr(
+        runner, "build_scenario_1", lambda root, env: (None, "the build of scenario 1 exited 1")
+    )
+    calls: list = []
+    monkeypatch.setattr(runner, "run_suite", _fake_suite(calls, 0))
+    runner.main(["--root", str(tmp_path / "run"), "-a", "tests"])
+    assert runner.SCENARIO_1_VARIABLE not in calls[0][1]
+    assert "the build of scenario 1 exited 1" in capsys.readouterr().out
+
+
+def test_the_scenario_build_runs_the_sample_writer_through_uv_with_a_deadline(monkeypatch, tmp_path):
+    commands: list = []
+
+    def fake_run(command, **kwargs):
+        commands.append((command, kwargs))
+        return _Done(0)
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    monkeypatch.setattr(runner, "find_uv", lambda: "uv-here")
+    folder, failure = REAL_SCENARIO_BUILD(tmp_path, {"PATH": "/usr/bin"})
+    assert failure == ""
+    assert folder == tmp_path / runner.SCENARIO_1_FOLDER
+    assert len(commands) == 1
+    command, kwargs = commands[0]
+    assert command[:3] == ["uv-here", "run", "--no-sync"]
+    assert command[-2:] == [str(runner.SCENARIO_1_SCRIPT), str(tmp_path / runner.SCENARIO_1_FOLDER)]
+    assert runner.SCENARIO_1_SCRIPT.is_file()
+    assert kwargs["timeout"] == runner.SCENARIO_1_DEADLINE_S
+    assert kwargs["env"] == {"PATH": "/usr/bin"}
+
+
+def test_a_scenario_build_past_its_deadline_or_failing_is_reported(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "find_uv", lambda: "uv-here")
+
+    def late(command, **kwargs):
+        raise runner.subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(runner.subprocess, "run", late)
+    folder, failure = REAL_SCENARIO_BUILD(tmp_path, {})
+    assert folder is None and "deadline" in failure
+    monkeypatch.setattr(runner.subprocess, "run", lambda command, **kwargs: _Done(1, b"assembled\nboom"))
+    folder, failure = REAL_SCENARIO_BUILD(tmp_path, {})
+    assert folder is None and "exited 1" in failure and "boom" in failure
+    monkeypatch.setattr(runner, "find_uv", lambda: None)
+    assert REAL_SCENARIO_BUILD(tmp_path, {})[0] is None

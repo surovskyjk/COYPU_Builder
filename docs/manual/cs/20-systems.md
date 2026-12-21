@@ -22,7 +22,7 @@ to jedna nabídka **Systems ▾**.
 | **Catenary** | Stožáry a trolejový vodič v každém poli podél úseku koleje, v roztečích podle mezí balíčku |
 | **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
 | **Trolleybus wires** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
-| **Signals** | V tomto sestavení není k dispozici: tlačítko je šedé a jeho popisek uvádí proč |
+| **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
 | **Level crossing** | Vozovku přejezdu v místě, kde silnice kříží kolej, a závoru na každé straně |
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.

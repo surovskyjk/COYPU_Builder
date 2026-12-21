@@ -26,7 +26,8 @@
   (tools/write_import_samples.py) written to a temporary folder, which is set as that variable for the run and deleted
   afterwards; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/history_variants.coypub also gets that project
   (tools/write_history_sample.py) in the same folder; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/exit_*.coypub
-  gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder.
+  gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder; a scenario whose project is
+  ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there.
 .PARAMETER Scenario
   A scenario name (client/tools/capture/scenarios/<name>.json) or a path to a scenario file.
 .PARAMETER Out
@@ -208,6 +209,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
         if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/exit_')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_exit_tour_samples.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_exit_tour_samples.py failed (exit $LASTEXITCODE)" }
+        }
+        # T-241 B: scenario 1's built project, assembled and built by the CLI, for the tutorial's captures.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scenario_1_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_scenario_1_sample.py failed (exit $LASTEXITCODE)" }
         }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue

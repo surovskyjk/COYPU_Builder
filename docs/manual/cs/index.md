@@ -88,6 +88,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     snímky, panoramata a kamerové dráhy, kódování do MP4, soukromí
 30. [Prohlídka ve virtuální realitě](30-vr-review.md) — spuštění v režimu VR, běhové prostředí OpenXR, vstup do VR
     a odchod z něj, nastavení pohodlí, záznam časování snímků, práce bez brýlí
+31. [Zdvoukolejnění úseku trati](31-doubling-a-section.md) — návod: druhá kolej, spojky, výhybka a vlečka,
+    zastávka, trakční vedení a návěstidla, nový most, etapy, ceny, výkresy, varianta, jízdy a kontroly
 
 ---
 

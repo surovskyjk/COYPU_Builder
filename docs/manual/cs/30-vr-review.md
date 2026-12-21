@@ -206,4 +206,5 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --xr-mock
 
 ---
 
-Předchozí: [Vykreslování v Blenderu](29-offline-rendering.md) · [Obsah](index.md)
+Předchozí: [Vykreslování v Blenderu](29-offline-rendering.md) · [Obsah](index.md) · Další: [Zdvoukolejnění
+úseku trati](31-doubling-a-section.md)

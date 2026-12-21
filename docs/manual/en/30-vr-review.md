@@ -203,4 +203,5 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --xr-mock
 
 ---
 
-Previous: [Offline rendering with Blender](29-offline-rendering.md) · [Contents](index.md)
+Previous: [Offline rendering with Blender](29-offline-rendering.md) · [Contents](index.md) · Next: [Doubling
+a section of line](31-doubling-a-section.md)

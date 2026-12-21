@@ -92,6 +92,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     photoreal stills, panoramas and camera paths, encoding to MP4, privacy
 30. [Reviewing in VR](30-vr-review.md) — starting in VR mode, the OpenXR runtime, Enter VR and Leave VR, the
     comfort settings, the frame-timing log, working without a headset
+31. [Doubling a section of line](31-doubling-a-section.md) — a tutorial: a second track, crossovers, a turnout
+    and siding, a station, catenary and signals, a new bridge, stages, prices, drawings, a variant, runs and checks
 
 ---
 

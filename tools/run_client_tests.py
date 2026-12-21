@@ -29,6 +29,11 @@ When the suites include `tests/integration/test_vr_markup_bcf.gd` (T-239), the r
 `BUILD_DEADLINE_S`, and names their folder in `COYPU_TEST_SMOKE_PROJECTS`. A build that fails or runs out
 of time is reported and leaves the variable unset, so that suite fails and says why.
 
+When the suites include `tests/integration/test_scenario_1_review.gd` (T-241 B), the runner first writes
+scenario 1's built project into the run root with `tools/write_scenario_1_sample.py`, through `uv run`, with a
+deadline of `SCENARIO_1_DEADLINE_S`, and names its folder in `COYPU_TEST_SCENARIO_1`. A run that does not
+select that suite builds nothing. A failure is reported as the smoke builds' is.
+
 The exit code is gdUnit4's. The output is streamed as it arrives, and gdUnit4's Overall Summary is printed
 again at the end, with the wall time and the root. Exit code 2 means the suite could not be started, or that
 gdUnit4 ran no tests (no Overall Summary, or 0 test cases): the runner then fails rather than pass an empty
@@ -71,6 +76,11 @@ SMOKE_VARIABLE = "COYPU_TEST_SMOKE_PROJECTS"
 SMOKE_PROJECTS = ("kralupy_smoke_a.coypub", "kralupy_smoke_b.coypub")
 SMOKE_TIME = "2026-12-15T10:00:00Z"
 BUILD_DEADLINE_S = 300
+SCENARIO_1_SUITE = "tests/integration/test_scenario_1_review.gd"
+SCENARIO_1_VARIABLE = "COYPU_TEST_SCENARIO_1"
+SCENARIO_1_SCRIPT = REPO_ROOT / "tools" / "write_scenario_1_sample.py"
+SCENARIO_1_FOLDER = "scenario_1"
+SCENARIO_1_DEADLINE_S = 1200  # the hang guard of the assembly and the build, unscaled
 
 
 def find_godot() -> str | None:
@@ -155,11 +165,11 @@ def gdunit_command(godot: str, gdunit_args: Sequence[str], report_dir: Path | No
     return [godot, "--headless", "--path", str(CLIENT), "-s", GDUNIT_TOOL, *args]
 
 
-def needs_smoke_projects(gdunit_args: Sequence[str], client: Path | None = None) -> bool:
-    """Whether the suites the `-a` values name include the one that opens the `kralupy_smoke` builds: the
-    file itself, or a directory that holds it."""
+def selects_suite(gdunit_args: Sequence[str], suite_path: str, client: Path | None = None) -> bool:
+    """Whether the suites the `-a` values name include `suite_path` (client-relative): the file itself, or a
+    directory that holds it."""
     client = CLIENT if client is None else client
-    suite = (client / SMOKE_SUITE).resolve()
+    suite = (client / suite_path).resolve()
     args = list(gdunit_args)
     for index, arg in enumerate(args[:-1]):
         if arg not in ADD_FLAGS:
@@ -168,6 +178,16 @@ def needs_smoke_projects(gdunit_args: Sequence[str], client: Path | None = None)
         if named == suite or (named.is_dir() and suite.is_relative_to(named)):
             return True
     return False
+
+
+def needs_smoke_projects(gdunit_args: Sequence[str], client: Path | None = None) -> bool:
+    """Whether the suites the `-a` values name include the one that opens the `kralupy_smoke` builds."""
+    return selects_suite(gdunit_args, SMOKE_SUITE, client)
+
+
+def needs_scenario_1(gdunit_args: Sequence[str], client: Path | None = None) -> bool:
+    """Whether the suites the `-a` values name include the one that reviews scenario 1's built project."""
+    return selects_suite(gdunit_args, SCENARIO_1_SUITE, client)
 
 
 def find_uv() -> str | None:
@@ -221,6 +241,45 @@ def build_smoke_projects(root: Path, env: Mapping[str, str]) -> tuple[Path | Non
         if done.returncode != 0:
             tail = done.stderr.decode("utf-8", errors="replace").strip().splitlines()[-3:]
             return None, f"the build of {name} exited {done.returncode}: {' / '.join(tail)}"
+    return folder, ""
+
+
+def build_scenario_1(root: Path, env: Mapping[str, str]) -> tuple[Path | None, str]:
+    """Writes scenario 1's built project under `root` with `tools/write_scenario_1_sample.py`, through
+    `uv run`, with a deadline. Returns the folder and "", or None and why it failed."""
+    uv = find_uv()
+    if uv is None:
+        return None, "no uv to build scenario 1 with"
+    folder = root / SCENARIO_1_FOLDER
+    command = [
+        uv,
+        "run",
+        "--no-sync",
+        "--project",
+        str(BACKEND),
+        "python",
+        "-X",
+        "utf8",
+        str(SCENARIO_1_SCRIPT),
+        str(folder),
+    ]
+    try:
+        done = subprocess.run(
+            command,
+            cwd=str(BACKEND),
+            env=dict(env),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=SCENARIO_1_DEADLINE_S,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, f"the build of scenario 1 ran past its {SCENARIO_1_DEADLINE_S} s deadline"
+    except OSError as exc:
+        return None, f"the build of scenario 1 could not start: {exc}"
+    if done.returncode != 0:
+        tail = done.stderr.decode("utf-8", errors="replace").strip().splitlines()[-3:]
+        return None, f"the build of scenario 1 exited {done.returncode}: {' / '.join(tail)}"
     return folder, ""
 
 
@@ -341,6 +400,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 env[SMOKE_VARIABLE] = str(folder)
                 say(f"run_client_tests: {SMOKE_VARIABLE}={folder} ({time.monotonic() - built:.1f} s)")
+        if needs_scenario_1(gdunit_args):
+            built = time.monotonic()
+            folder, failure = build_scenario_1(root, env)
+            if folder is None:
+                say(f"run_client_tests: {failure}; {SCENARIO_1_VARIABLE} is not set")
+            else:
+                env[SCENARIO_1_VARIABLE] = str(folder)
+                say(f"run_client_tests: {SCENARIO_1_VARIABLE}={folder} ({time.monotonic() - built:.1f} s)")
         code, output = run_suite(gdunit_command(godot, gdunit_args, root / "reports"), env)
         ran = True
     except OSError as exc:

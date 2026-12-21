@@ -20,7 +20,6 @@ const _PROJECT_A := "kralupy_smoke_a.coypub"
 const _PROJECT_B := "kralupy_smoke_b.coypub"
 const _READY_TIMEOUT_SEC := 60.0
 const _OPEN_TIMEOUT_SEC := 120.0
-const _POLL_STEP_SEC := 0.05
 const _WAIT_SEC := 30.0
 const _DT := 1.0 / 90.0
 const _GENERATOR_NAME := "catenary"
@@ -55,11 +54,7 @@ func before() -> void:
 		return
 	_folder = projects
 	Backend.start()
-	var elapsed := 0.0
-	while Backend.state() != Backend.State.READY and elapsed < _READY_TIMEOUT_SEC:
-		await get_tree().create_timer(_POLL_STEP_SEC).timeout
-		elapsed += _POLL_STEP_SEC
-	if Backend.state() != Backend.State.READY:
+	if not await LiveMarkup.wait_ready(_READY_TIMEOUT_SEC):
 		return
 	if not await _open(_PROJECT_A):
 		return
@@ -86,8 +81,8 @@ func before() -> void:
 	var count := float(points.size())
 	_mast_at = PackedFloat64Array([sum[0] / count, sum[1] / count, sum[2] / count])
 	_foot = PackedFloat64Array([_mast_at[0], lowest, _mast_at[2]])
-	_left = _noise(2400, 1350)
-	_right = _noise(2400, 1350)
+	_left = LiveMarkup.noise(2400, 1350)
+	_right = LiveMarkup.noise(2400, 1350)
 	_ready_ok = true
 	print("T-239 live: mast %s at %.3f m from the base point, %d attach points" % [_mast_id.left(8), Origin.length64(_mast_at),
 		points.size()])
@@ -141,7 +136,7 @@ func after_test() -> void:
 	Origin.bind_world(null)
 	MockXRInterface.unregister()
 	Origin.shift_to(0.0, 0.0, 0.0)
-	await _clear_topics()
+	await LiveMarkup.clear_topics()
 
 
 func _ready_or_fail() -> bool:
@@ -152,40 +147,11 @@ func _ready_or_fail() -> bool:
 
 
 func _open(file_name: String) -> bool:
-	var opened := await Backend.request("project.open", {"path": _folder.path_join(file_name)}, _OPEN_TIMEOUT_SEC)
-	if opened.type != "res":
-		push_warning("T-239 live: %s did not open: %s" % [file_name, opened.error])
+	var base := await LiveMarkup.open_project(_folder.path_join(file_name), _OPEN_TIMEOUT_SEC)
+	if base.is_empty():
 		return false
-	var project := await Backend.request("project.get", {})
-	var base: Dictionary = project.result.get("base_point", {}) if project.result.get("base_point") != null else {}
-	_base = PackedFloat64Array([float(base.get("easting", 0.0)), float(base.get("northing", 0.0)), float(base.get("height", 0.0))])
-	if not Origin.is_at(_base[0], _base[1], _base[2]):
-		Origin.set_base_point(_base[0], _base[1], _base[2])
+	_base = base
 	return true
-
-
-func _clear_topics() -> void:
-	var listed := await Backend.request("review.list", {})
-	var ids: Array = []
-	for item: Variant in listed.result.get("topics", []):
-		ids.append(String(item.get("id", "")))
-	if not ids.is_empty():
-		await Backend.request("review.delete", {"ids": ids})
-
-
-static func _noise(width: int, height: int) -> Image:
-	return Image.create_from_data(width, height, false, Image.FORMAT_RGB8, Crypto.new().generate_random_bytes(width * height * 3))
-
-
-static func _sha256(bytes: PackedByteArray) -> String:
-	var hashing := HashingContext.new()
-	hashing.start(HashingContext.HASH_SHA256)
-	hashing.update(bytes)
-	return hashing.finish().hex_encode()
-
-
-static func _distance(a: Variant, b: Variant) -> float:
-	return sqrt((float(a[0]) - float(b[0])) ** 2 + (float(a[1]) - float(b[1])) ** 2 + (float(a[2]) - float(b[2])) ** 2)
 
 
 ## The pick seam: the ray (render space, world-node frame) against a sphere about the mast's attach points, solved in float64.
@@ -214,26 +180,11 @@ func _head_truth() -> Dictionary:
 
 ## Markup on, the ray at the mast, the trigger, a category and a text: the page is ready for Save.
 func _mark_the_mast(category: String, text_key: String) -> void:
-	_rig.panel().ui().button("Markup").pressed.emit()
-	var hand := _rig.tracking_to_world() * _AIM_AT
-	var local := (_rig.basis.inverse() * (Origin.local_of(_mast_at) - hand)).normalized()
-	var aim := Transform3D(Basis.looking_at(local, Vector3.UP), _AIM_AT)
-	_mock.set_hand(XrInput.RIGHT, aim, aim)
-	_rig.advance(_DT)
-	_mock.set_button(XrInput.RIGHT, &"trigger_click", true)
-	_rig.advance(_DT)
-	_tool.update()
-	_mock.set_button(XrInput.RIGHT, &"trigger_click", false)
-	_rig.advance(_DT)
-	_tool.update()
-	var page := _rig.panel().ui().markup_page()
-	page.button_of(category).pressed.emit()
-	page.button_of(text_key).pressed.emit()
+	LiveMarkup.mark(_rig, _mock, _tool, _mast_at, _AIM_AT, _DT, category, text_key)
 
 
 func _save() -> String:
-	_rig.panel().ui().markup_page().button("Save").pressed.emit()
-	return await _tool.finished
+	return await LiveMarkup.save(_rig, _tool)
 
 
 func _until(condition: Callable) -> bool:
@@ -269,17 +220,17 @@ func test_a_markup_on_a_mast_is_a_vr_topic() -> void:
 	assert_array(topic["components"]).contains_exactly([_mast_id])
 	assert_str(String(topic["description"])).is_equal(XrMarkupTool.text_of("markup.check_clearance"))
 	assert_str(String(topic["author"])).is_equal(_AUTHOR)
-	assert_float(_distance(topic["pin"], pending["pin"])).is_less(1e-6)
+	assert_float(LiveMarkup.distance(topic["pin"], pending["pin"])).is_less(1e-6)
 	var viewpoint: Dictionary = (topic["viewpoints"] as Array)[0]
 	assert_array(viewpoint["selected"]).contains_exactly([_mast_id])
 	var camera: Dictionary = viewpoint["camera"]
-	print("T-239 live: the topic's camera is off the head at the trigger by %.9f m" % _distance(camera["position"], truth["position"]))
-	assert_float(_distance(camera["position"], truth["position"])).is_less(_MM)
-	assert_float(_distance(camera["direction"], truth["direction"])).is_less(1e-6)
+	print("T-239 live: the topic's camera is off the head at the trigger by %.9f m" % LiveMarkup.distance(camera["position"], truth["position"]))
+	assert_float(LiveMarkup.distance(camera["position"], truth["position"])).is_less(_MM)
+	assert_float(LiveMarkup.distance(camera["direction"], truth["direction"])).is_less(1e-6)
 	var sha := String(viewpoint["snapshot"])
 	var fetched := await Backend.request("review.snapshot", {"sha256": sha})
 	var png: PackedByteArray = fetched.blobs.get("png", PackedByteArray())
-	assert_str(_sha256(png)).is_equal(sha)
+	assert_str(LiveMarkup.sha256(png)).is_equal(sha)
 	var decoded := Image.new()
 	assert_int(decoded.load_png_from_buffer(png)).is_equal(OK)
 	var expected := _left.duplicate() as Image
@@ -360,7 +311,7 @@ func test_z_the_markup_opens_as_a_bcf_issue_on_the_mast_in_a_fresh_project() -> 
 	assert_array(viewpoint["selected"]).contains_exactly([_mast_id])
 	assert_str(String(viewpoint["snapshot"])).is_equal(String(made_viewpoint["snapshot"]))
 	var camera: Dictionary = viewpoint["camera"]
-	assert_float(_distance(camera["position"], (made_viewpoint["camera"] as Dictionary)["position"])).is_less(_MM)
+	assert_float(LiveMarkup.distance(camera["position"], (made_viewpoint["camera"] as Dictionary)["position"])).is_less(_MM)
 	print("T-239 live: the BCF topic on mast %s opened in the fresh build, %d unresolved" % [_mast_id.left(8),
 		int(imported.result["unresolved_components"])])
 	DirAccess.remove_absolute(path)

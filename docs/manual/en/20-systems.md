@@ -21,7 +21,7 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 | **Catenary** | Masts and a contact wire per span along a track range, spaced by the pack's span limits |
 | **Platform** | A platform along a track range, its edge at the pack's offset and height in the canted track plane |
 | **Trolleybus wires** | Poles and a pair of trolleybus wires along a road range |
-| **Signals** | Not available in this build: the button is greyed out and its tooltip says why |
+| **Signals** | A signal post before each turnout on a track range, the pack's approach distance back from its toe |
 | **Level crossing** | The deck where a road crosses a track, and a barrier on each side |
 
 A button is greyed out when no rule of its kind is in the project or among the examples; its tooltip gives
