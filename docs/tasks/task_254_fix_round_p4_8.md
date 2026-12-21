@@ -141,3 +141,17 @@ The reviews of batch P4-8's first wave found these defects. The cause of each is
 - The `output_kralupy`, `sheets` and `sheets_1600` captures under the lock, each exit 0; look at the new shot.
 - The real Blender run of criterion 1, under the lock, with a deadline of 60 minutes. Download or install
   nothing: Blender 5.0 is already on this PC, and FFmpeg stays absent.
+
+## Added after the spec (2026-12-21)
+
+Two defects found after the spec was written, given to the worker as items 12 and 13:
+
+12. **The CLI's streams (F289).** The CLI's entry point makes stdout and stderr UTF-8 for every command when
+    they are not a console, so `inspect` no longer fails when its output goes to a file or a pipe. A test runs
+    it as a subprocess whose output is a pipe and whose environment has no `PYTHONUTF8`.
+13. **A vertical curve with no change of grade (F291).** `design.derive` keeps a VPI whose curve joins two
+    equal grades without that curve, with a note in its report, instead of refusing the alignment. Its
+    rebuild-and-compare step proves the profile unchanged within `h_tol`. Mutant: the curve kept with an
+    infinite radius.
+
+F290, the COYPU import's refusals, is T-255's.
