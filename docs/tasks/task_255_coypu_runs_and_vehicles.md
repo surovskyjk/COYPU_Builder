@@ -133,3 +133,30 @@ COYPU's own semantics are the reference: `scenario_matrix.py`, `stops_model.py`,
 The Phase 4 conventions in `docs/tasks/README.md` apply. The gates and the hygiene set; the targeted backend runs
 of the COYPU import, the compute, the protocol and the exact sets; the client unit and integration suites of
 `coypu_shell` and `coypu_core`; the captures of criterion 6, each exit 0.
+
+## As built (2026-12-21)
+
+- **The wire.** `directions` are the ints 1 and −1. `coypu.scenarios` also lists what the dialog needs, so it
+  makes no other call:
+  - the vehicles, with their source, archive index, permitted tiers and whether each runs its own profile;
+  - the tiers (TTP only when the published line speed is kept);
+  - the patterns, the active pattern and the design tier.
+- **The runs.** A computed run's `name` is the vehicle's name; its tier and pattern are fields. A recompute
+  replaces only the runs of the same five (ADR 0013's amendment), so stale runs of other tiers or patterns stay
+  listed.
+- **TTP.** `engine_adapter` puts TTP in its run tiers with its storage keys. Every vehicle is permitted on it.
+  The published line speed is copied into the engines' storage, and `has_published_speed` gates the tier.
+  `engines` is unchanged.
+- **Kept with the project.** The engine sources keep each vehicle's archive index, the scenario cells and the
+  imported runs' tiers and patterns. A project saved with them reads as damaged in an older build (F311).
+- **The client.**
+  - The ribbon's Compute runs opens the dialog; a second press while a compute runs cancels it.
+  - The picker groups by vehicle with headed sections (an OptionButton has no submenus). It does so only when a
+    vehicle has two or more runs with a tier, so legacy and CSV runs stay flat in the project's order.
+  - A Filter menu appears above 12 runs.
+- **Criteria.**
+  - 2: the compute on an archive without runs equals the compute on the fixture, bit for bit.
+  - 4: Builder's origin-to-destination times equal COYPU's in the four cells of a synthetic matrix, 0.0 s.
+    The reverse cells' COYPU times come from the shared engines under COYPU's rule, as COYPU itself cannot
+    run here.
+- **Findings:** F311 to F313.

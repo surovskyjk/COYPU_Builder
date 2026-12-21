@@ -146,3 +146,30 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations first; every measured time and count against its limit; the warnings and findings, each
 with its severity; for real-data runs, the provider versions and the cache state.
+
+## As built (2026-12-21)
+
+- **The build.** The recipe and its inputs are in `backend/tests/fixtures/scenarios/scenario_2/`. The CLI
+  builds the scenario in 58 s to 71 s against a synthetic sheet service (`fixtures/synthetic/cuzk_service.py`).
+  The terrain reader finds the service through the test-only hook `COYPU_TEST_SHEET_FEEDS`, which takes a
+  loopback http address only. The ground under Track 1 differs from the analytic surface by 0.4 mm at most.
+- **Byte-identical dumps.** The canonical dump leaves out a provider source's `fetched_at`, as ADR 0028 already
+  leaves out times.
+- **The checks.** ADR 0021's amendment "A diamond's tracks" leaves a diamond's two designs, and a leg one of
+  them continues from, out of the spacing check near the crossing. The check finds a diamond as a junction
+  with no generated leg whose extents lie on two designs (F322). The final checks give no error, no warning
+  and no info.
+- **No host but loopback.**
+  - The backend tests run behind `backend/tests/network_guard.py`: proxies to a closed loopback port, and a
+    socket and event-loop guard. A test marked `network` lifts it.
+  - `tools/run_client_tests.py` gives the backends it starts the same proxies.
+  - `tools/capture.ps1` closes the network for every capture except `terrain_kralupy` and `xray_kralupy`, which
+    import from live services and are named in it.
+  - A capture's window opens on the screen `COYPU_CAPTURE_SCREEN` names, checked before anything is set.
+- **The project for the captures.** `tools/write_scenario_2_sample.py` builds scenario 2 for the
+  `tutorial_tram_*` captures, within 900 s. It starts the synthetic sheet service as a detached process on
+  127.0.0.1, writes the service's address beside the project for `capture.ps1`, and leaves it running for the
+  app. The service ends once the project file is gone, at once when a failed build writes the stop file, or after
+  an hour. The script refuses an output folder inside the repository.
+- **Chapter 32**, a tutorial in both languages, with seven images.
+- **Findings:** F300 and F301 (closed here), F302 to F310, F321 and F322.

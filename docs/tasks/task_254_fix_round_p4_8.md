@@ -155,3 +155,26 @@ Two defects found after the spec was written, given to the worker as items 12 an
     infinite radius.
 
 F290, the COYPU import's refusals, is T-255's.
+
+## As built (2026-12-21)
+
+- **1, long frames.** A frame starts at a `rendering` progress line whose `done` is below its `total`, and ends
+  at the next progress line. Its silence limit is the job's remaining deadline, at most `FRAME_SILENCE_MAX_S`
+  (3600 s), taken when the frame starts. A camera off the track converges in about 30 s at any sample count
+  (F318). A camera inside a mast rendered 512 samples in 483.5 s and completed.
+- **2, the masts** stand 3.5 m to the right of the track (`side: -1`, `offset_y: 3.5`).
+- **3, the Offline tab.** The shot key `output_tab` opens the Output panel on a tab and records what
+  `render.status` says. The shot uses the presentation look: an engineering-look shot before the others ends
+  the capture with engine errors (F314).
+- **5, English on issues.** `message` is a required field of both drawing issue DTOs. The Export dialog does
+  not show its issues yet (F315).
+- **6, the plan sheet.** The diagonal is the plan's match line, drawn across the frame as B13 says. Nothing
+  changed (F319).
+- **8, one parse per text.** `coypu_server/section_memo.py` keeps 64 parses per project, by the SHA-256 of the
+  section's text. Scenario 1's build median went from 147 s to 90 s in interleaved runs.
+- **9, track chunks.** The folded remainder is in `docs/data-contracts/track-mesh.md`. The corridor surfaces
+  may have the same problem (F316).
+- **11, a station at a track's end** reuses `EDGE_TOLERANCE_M`, 1 µm.
+- **12 and 13.** The CLI reconfigures stdout and stderr to UTF-8 when they are not a console. A VPI whose curve
+  has no change of grade is kept without the curve, with a note.
+- **Findings:** F314 to F318, F320.

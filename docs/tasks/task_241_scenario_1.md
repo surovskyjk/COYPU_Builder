@@ -242,3 +242,16 @@ with its severity; for real-data runs, the provider versions and the cache state
     gains ground points between two sections (F263).
   - An import's `imported_at` comes from the document clock, which a recipe's `--time` fixes (F264).
 - **Measured:** the CLI build's median is 72.6 s of 5 min on the target PC.
+
+## As built, Part B (2026-12-21)
+
+- **The review in the app.** `client/tests/integration/test_scenario_1_review.gd` has three cases: the
+  presentation look and back, a VR teleport onto a platform of Track 2, and a markup on the new bridge that
+  names the bridge's IFC GlobalId in the BCF topic and in the IFC export.
+- **The built project.** `tools/write_scenario_1_sample.py` builds scenario 1 with the CLI at a fixed time,
+  within 900 s, and refuses an output folder inside the repository. `tools/run_client_tests.py` builds it only
+  when the selected suite needs it (`COYPU_TEST_SCENARIO_1`, within 1200 s), and `capture.ps1` builds it for a
+  capture that opens it.
+- **Chapter 31**, a tutorial in both languages, with seven images. A shared test helper,
+  `client/tests/helpers/live_markup.gd`, aims a markup at a point in the live view.
+- **Findings:** F293 (fixed in chapter 20 at the integration), F294 to F299.
