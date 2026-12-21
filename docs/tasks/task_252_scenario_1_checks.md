@@ -74,8 +74,11 @@ ADR 0021 is amended on 2026-12-20 with the two rules this task builds (contracts
        track has such a cant. The second track takes its cant from the existing one, as it does now.
    - **The second track's short elements.** Block 0 adjusts the existing design around the two elements the
      second track inherits, so that the second track meets `element_length.min_straight` and `.min_curve`.
-     The adjustment moves the existing track by at most 10 mm anywhere; report the largest move. If no
-     adjustment within 10 mm exists, stop at that point and report the elements and the moves needed.
+     The adjustment moves the existing track by at most 15 mm anywhere; report the largest move. If no
+     adjustment within 15 mm exists, stop at that point and report the elements and the moves needed.
+     (Amended 2026-12-20: the cap was 10 mm, and the best move found was 10.21 mm. The architect raised it, and
+     required clean geometry: a changed transition is removed or at least 20 m long, and no element of either
+     track is made shorter than 20 m.)
    - **The bridges.** The decks of the two bridges must not overlap; never change `clash.tolerance`.
      - Use the family's own parameters if they allow it, such as a deck width or an eccentric deck. Each deck
        reaches the line midway between the tracks, less 25 mm.
@@ -145,3 +148,22 @@ the gates.
 Deviations first; the criterion numbers; the scenario's inputs as chosen (the line speed, the cants by curve, the
 existing track's largest move, the bridges' parameters, the buffer stop's station, the ditch high points); the
 warnings with their reasons; the mutant table.
+
+## As built (2026-12-21)
+
+- **The rules.** Existing conditions, the tracks a junction joins and drainage in fill, as ADR 0021's amendment
+  says. Not-checked entries carry a `reason` and their `objects`, one entry per check, limit and reason.
+  "Stops growing" means a growth under 1 mm per metre over at least 0.5 m of stations.
+- **Bridges.** A bridge family has `deck_left_m` and `deck_right_m`, 4.5 m each by default. The two bridges'
+  decks are 1.975 m wide on their facing sides, 50 mm apart.
+- **The inputs.**
+  - Line speed 70 km/h on both tracks: at 80 km/h two curves cannot reach the cant-deficiency limit within the
+    cant ramp.
+  - Cant on the existing line's curves at PIs 4, 5, 10, 11 and 12: 30, 5, 25, 60 and 65 mm.
+  - The existing track is moved 10.7 mm at most, at PIs 13 and 14: new radii 1503.3 m and 526.1 m, PI 13's
+    exit transition removed, every element at least 20 m.
+  - The double-track section's `ditch_depth` (0.5 m by default) varies in a sawtooth over the four flat cut runs.
+  - The buffer stop stands at `s: 249.99999999999`, as the siding is a hair shorter than 250 m (F281).
+- **Result.** The final checks give 0 errors and 4 warnings, all on the existing line.
+- **Findings** for T-254: the section parse per call (F278), an empty glTF chunk (F279), the not-built reason
+  (F280) and the station at a track's end (F281).

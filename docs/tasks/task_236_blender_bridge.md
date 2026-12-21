@@ -216,3 +216,16 @@ The review accepted these readings of the contract, and these decisions:
   fails when the two drift apart.
 - A bridge run has no wall-clock limit; a cancel kills its process tree.
 - The real-Blender test passed on Blender 5.0. The Blender 4.2 paths and FFmpeg ran against fakes only (F230).
+
+## As built, Part B (2026-12-21)
+
+- **The Offline tab** is the Output mode's third tab. Its render job's progress row sits under the real-time
+  queue's.
+- **The program paths** are user settings, absolute or empty. `SettingsDialog.bind_programs` is wired from
+  `OutputMode.setup`.
+- **Output names** are `<project>_<variant>_offline-still_<time>.png` and `…offline-panorama…`, and a camera
+  path's frames go to `<project>_<variant>_offline-video_<path>`, which a later range joins. Encode writes
+  `<folder>.mp4` beside the frames.
+- **Criterion 12.** A final still of `kralupy_smoke`, 1920 × 1080 at 512 samples on CPU, took 34 s through
+  Blender 5.0. An earlier camera sat inside a mast (F269), and a frame over 120 s was stopped as silent (F268).
+  T-254 fixes both.

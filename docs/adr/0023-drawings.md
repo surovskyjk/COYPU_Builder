@@ -141,6 +141,11 @@ the DXF must show the same thing.
 - **Cross-section.** The model frame is `(y, H)` at 1:1 around the section's axis. It shows the ground, the
   design section by link code, daylight, the offsets and heights of coded points, and the cut and fill areas.
   Sections are laid out in a grid on the sheet, in station order.
+  - **The point table (amended 2026-12-20, T-253).** The table under a section lists the codes the style names
+    in `cross_section.table_codes`, in that order. The default, which lives in the reader, is the track axes,
+    the formation edges, the ditch bottoms and the daylight points. `*` stands for every other coded point, by
+    growing offset. Two named points whose texts read the same give one entry. A code the style does not name
+    keeps its tick on the section and has no entry.
 - **Detail.** A plan or a cross-section viewport at a larger scale over a small box or a station, for example a
   turnout at 1:200 or a platform edge at 1:50.
 - **Schematic.** A track schematic, not to scale: tracks as straight lines in topological order from the
@@ -176,6 +181,11 @@ the DXF must show the same thing.
 - **Label placement** is rule-based and deterministic: each label has candidate positions in priority order,
   and the first that does not overlap an earlier label or a protected line is used. A label with no free
   position is left out and counted in the composition's `unplaced` report, never drawn over another.
+- **Runs of short elements (amended 2026-12-20, T-253).** On a plan, a chain of key points each closer along the
+  alignment than two key-point labels need on paper (2 × the room of one label, 10.05 mm: 10.05 m at 1:1000,
+  50.3 m at 1:5000) has one group label. It holds the run's key-point and element texts in station order, and
+  its leader starts at the run's middle station. The ticks stay. A group label ranks between element labels
+  and key-point labels.
 - **Text metrics** come from the one bundled font: the composer and every writer use the same advance widths,
   so a title-block field that fits in the composer fits in the PDF.
 

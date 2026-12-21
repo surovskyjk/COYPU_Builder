@@ -188,3 +188,19 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the composition times
 against ADR 0023's budgets; the mutant table.
+
+## As built, Part A (2026-12-21)
+
+- **Contract changes.**
+  - `drawing.templates` lists no built-in set yet (F272), so the generation dialog offers it by its name
+    `default`, labelled "Example drawing set (built-in)".
+  - The sheet list selects several rows, for an export of the selection.
+  - `SetGenerationDialog.update_alignments()` follows `alignments_changed` while the dialog is open.
+  - The issues strip reads an issue's `message`, when it has one, through `Messages`.
+- **Goldens.** `shared/golden/sheet_composition.json` and `sheet_text.json` come from `tools/make_golden.py`,
+  and both suites read them. The canvas's text widths match the composer's within 0.03 mm.
+- **Keys.** `sheets_toggle` is Ctrl+Shift+P, and fit and zoom are Ctrl+0, Ctrl+= and Ctrl+-.
+- **Times.** An A1 sheet of 200 000 points draws first in 48 ms of 500 and pans at 6.9 ms a frame. Kralupy's
+  plan sheet composes in 67 ms. An export is cancelled in 7 ms. The example set of 50 sheets is written as SVG
+  and PDF in 3.5 s.
+- **Captures.** `sheets` and `sheets_1600`.

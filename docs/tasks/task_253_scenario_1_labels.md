@@ -103,3 +103,15 @@ the hygiene set; the gates.
 
 Deviations first; the criterion numbers; the style key and its default codes; the grouping threshold and how you
 chose it; the shares before and after for both sets, by sheet kind; the mutant table.
+
+## As built (2026-12-21)
+
+- **The style key** is `cross_section.table_codes`, with the default `[track_axis, formation_edge, ditch_bottom,
+  daylight]` in the reader and the schema. The built-in style files are unchanged, and so are their hashes.
+  `[daylight, formation_edge, "*"]` gives T-218 A's table.
+- **A ditch bottom** is one point per side, at the middle of the ditch's lowest links.
+- **The grouping threshold** is 2 × one key-point label's room along the axis (5.026 mm), 10.05 mm on paper.
+  A group label tries 12 rows 4 mm apart outside the curve, then the other side, where its leader starts beyond
+  the other rail.
+- **Result.** On the landed tree, with T-252's geometry, scenario 1 leaves 35 of 1599 labels unplaced (2.2 %,
+  none coincident). Kralupy leaves 2.5 %, from 3.5 %. The Kralupy export takes about 20 s of 60.

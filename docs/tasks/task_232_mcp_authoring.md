@@ -133,3 +133,22 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
 
 Deviations from the contract first, each with its reason; files changed outside the deliverables;
 each acceptance criterion with its evidence (a test name or a measured number); the mutant table.
+
+## As built (2026-12-21)
+
+- **Writes.** A tool needs `--allow-writes` when its method mutates, writes a file or runs a program, the rule
+  that refuses it to a read-scope connection. `project.open` and `project.new` stay read tools in a private
+  session, through the named set `PRIVATE_SESSION_READS`.
+- **Coverage.** 207 methods: 175 tools (71 read, 104 write, 14 of them destructive) and 32 excluded in
+  `coypu_mcp/exclusions.py`: `binary_display` 21, `client_event` 7, `session` 2, `internal` 2.
+- **Descriptions.** A description holds its summary once and is at most 1 000 characters, cut at a sentence's
+  end with a pointer to `docs/mcp.md`. `tools/list` is about 58 000 characters without `--allow-writes` and
+  189 000 with it (F277).
+- **The list.** `tools/gen_mcp_doc.py` writes the generated lists of `docs/mcp.md`; its `--check` is a CI step.
+- **Resources and guide.** The resources live in `resources.py`; the guide is
+  `coypu_mcp/guide/authoring.md`, whose examples a test runs end to end.
+- **The guide names no product.** A test checks it against a list of general software names only: the engine,
+  the operating systems, the AI tools, the GIS and office programs. Four company names were taken out of that
+  list at the integration, because the repository names no vendor or line owner, not even as a name a text must
+  not contain.
+- **`job_cancel`** cannot stop the assistant's own job yet (F276); its text says so.
