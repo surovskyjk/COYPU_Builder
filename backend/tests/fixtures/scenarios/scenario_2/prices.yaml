@@ -1,0 +1,299 @@
+# Scenario 2's price list: T-212's synthetic example list (example_prices_eur), unchanged, with the prices
+# the scenario needs added at its end. So the scenario's estimate has no unpriced line. Like the example,
+# its prices are made up for testing and demonstration: round numbers, not taken from any published price
+# list, tender or catalogue, and they name no supplier.
+#
+# A synthetic example price list shipped with COYPU Builder. Its prices are made up for testing and
+# demonstration: they are round numbers, not taken from any published price list, tender or catalogue, and
+# they name no supplier. Your own price list governs your project: import it and make it active before you
+# rely on an estimate.
+#
+# It prices every code the built-in measures and the starter items produce, except two left unpriced on
+# purpose, so that the unpriced section of an estimate is never empty in the demonstrations: the side slopes'
+# surface (surface.slope.area) and the ditches' surface (surface.ditch.area).
+schema: coypu/pricelist/1
+name: Scenario 2 prices (synthetic, EUR)
+description: Round, made-up unit prices for testing and demonstration only.
+currency: EUR
+decimals: 2
+items:
+  # earthworks and layers, per cubic metre
+  - code: EW-CUT
+    name: Excavation
+    unit: m3
+    unit_price: "12.00"
+    match: {quantity: earthworks.cut}
+  - code: EW-FILL
+    name: Embankment fill
+    unit: m3
+    unit_price: "15.00"
+    match: {quantity: earthworks.fill}
+  - code: EW-TOPSOIL
+    name: Topsoil strip
+    unit: m3
+    unit_price: "5.00"
+    match: {quantity: earthworks.topsoil}
+  - code: LY-BALLAST
+    name: Ballast
+    unit: m3
+    unit_price: "40.00"
+    match: {quantity: "layer.ballast*"}
+  - code: LY-SLAB
+    name: Track slab
+    unit: m3
+    unit_price: "250.00"
+    match: {quantity: layer.slab.volume}
+  - code: LY-GRASS
+    name: Grass track bed
+    unit: m3
+    unit_price: "30.00"
+    match: {quantity: layer.grass.volume}
+  - code: LY-CARRIAGEWAY
+    name: Carriageway layers
+    unit: m3
+    unit_price: "120.00"
+    match: {quantity: layer.carriageway.volume}
+  - code: LY-OTHER
+    name: Other layers
+    unit: m3
+    unit_price: "50.00"
+    match: {quantity: "layer.*"}
+  # surfaces, per square metre
+  - code: SF-FORMATION
+    name: Formation
+    unit: m2
+    unit_price: "3.00"
+    match: {quantity: surface.formation.area}
+  - code: SF-TOP
+    name: Finished surface
+    unit: m2
+    unit_price: "2.00"
+    match: {quantity: surface.top.area}
+  - code: SF-BERM
+    name: Berms
+    unit: m2
+    unit_price: "4.00"
+    match: {quantity: surface.berm.area}
+  # the track and the sections' own quantities
+  - code: TR-LENGTH
+    name: Track setting out
+    unit: m
+    unit_price: "20.00"
+    match: {quantity: track.length}
+  - code: SC-RAIL
+    name: Rail
+    unit: m
+    unit_price: "100.00"
+    match: {quantity: section.rail_length}
+  - code: SC-SLEEPER
+    name: Sleeper
+    unit: pcs
+    unit_price: "60.00"
+    match: {quantity: section.sleepers}
+  - code: SC-SLAB-PANEL
+    name: Slab panel
+    unit: pcs
+    unit_price: "500.00"
+    match: {quantity: section.slab_panels}
+  - code: SC-VERGE
+    name: Verge
+    unit: m
+    unit_price: "10.00"
+    match: {quantity: section.verge_length}
+  - code: SC-CARRIAGEWAY
+    name: Carriageway
+    unit: m
+    unit_price: "200.00"
+    match: {quantity: section.carriageway_length}
+  - code: SC-KERB
+    name: Kerb unit
+    unit: pcs
+    unit_price: "50.00"
+    match: {quantity: section.kerb_count}
+  # junctions
+  - code: JN-UNIT
+    name: Junction
+    unit: pcs
+    unit_price: "50000.00"
+    match: {quantity: junction.count}
+  - code: JN-RAIL
+    name: Junction rail
+    unit: m
+    unit_price: "150.00"
+    match: {quantity: "junction.rail.*"}
+  - code: JN-BEARER
+    name: Bearer
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: junction.bearer.count}
+  - code: JN-BEARER-LENGTH
+    name: Bearer length
+    unit: m
+    unit_price: "10.00"
+    match: {quantity: junction.bearer.length}
+  # structures
+  - code: ST-BRIDGE
+    name: Bridge
+    unit: m
+    unit_price: "20000.00"
+    match: {quantity: structure.bridge.length}
+  - code: ST-BRIDGE-DECK
+    name: Bridge deck
+    unit: m2
+    unit_price: "1500.00"
+    match: {quantity: structure.bridge.deck_area}
+  - code: ST-PIER
+    name: Pier
+    unit: pcs
+    unit_price: "30000.00"
+    match: {quantity: structure.bridge.pier.count}
+  - code: ST-PIER-HEIGHT
+    name: Pier height
+    unit: m
+    unit_price: "2000.00"
+    match: {quantity: structure.bridge.pier.height}
+  - code: ST-TUNNEL
+    name: Tunnel
+    unit: m
+    unit_price: "50000.00"
+    match: {quantity: structure.tunnel.length}
+  - code: ST-PORTAL
+    name: Tunnel portal
+    unit: pcs
+    unit_price: "200000.00"
+    match: {quantity: structure.tunnel.portal.count}
+  - code: ST-CULVERT
+    name: Culvert
+    unit: m
+    unit_price: "3000.00"
+    match: {quantity: structure.culvert.length}
+  - code: ST-WALL
+    name: Retaining wall
+    unit: m
+    unit_price: "1000.00"
+    match: {quantity: structure.wall.length}
+  - code: ST-WALL-FACE
+    name: Wall face
+    unit: m2
+    unit_price: "400.00"
+    match: {quantity: structure.wall.face_area}
+  # the starter items: their own quantities, then their counts
+  - code: IT-MAST-STEEL
+    name: Mast steel
+    unit: m
+    unit_price: "300.00"
+    match: {quantity: item.catenary_mast_h.steel_length}
+  - code: IT-WIRE
+    name: Contact wire
+    unit: m
+    unit_price: "40.00"
+    match: {quantity: item.contact_wire.wire_length}
+  - code: IT-CONCRETE
+    name: Foundation concrete
+    unit: m3
+    unit_price: "180.00"
+    match: {quantity: item.foundation_block.concrete_volume}
+  - code: IT-PLATFORM-EDGE
+    name: Platform edge
+    unit: m
+    unit_price: "600.00"
+    match: {quantity: item.platform_section.edge_length}
+  - code: IT-BARRIER-ARM
+    name: Barrier arm
+    unit: pcs
+    unit_price: "4000.00"
+    match: {quantity: item.barrier_arm.count}
+  - code: IT-BENCH
+    name: Bench
+    unit: pcs
+    unit_price: "800.00"
+    match: {quantity: item.bench.count}
+  - code: IT-BOLLARD
+    name: Bollard
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.bollard.count}
+  - code: IT-CANTILEVER
+    name: Cantilever
+    unit: pcs
+    unit_price: "1500.00"
+    match: {quantity: item.cantilever_simple.count}
+  - code: IT-MAST
+    name: Catenary mast
+    unit: pcs
+    unit_price: "2500.00"
+    match: {quantity: item.catenary_mast_h.count}
+  - code: IT-WIRE-RUN
+    name: Contact wire run
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.contact_wire.count}
+  - code: IT-CROSSING-DECK
+    name: Crossing deck
+    unit: pcs
+    unit_price: "6000.00"
+    match: {quantity: item.crossing_deck.count}
+  - code: IT-FENCE
+    name: Fence panel
+    unit: pcs
+    unit_price: "150.00"
+    match: {quantity: item.fence_panel.count}
+  - code: IT-FOUNDATION
+    name: Foundation block
+    unit: pcs
+    unit_price: "700.00"
+    match: {quantity: item.foundation_block.count}
+  - code: IT-INSULATOR
+    name: Insulator
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.insulator_simple.count}
+  - code: IT-PLATFORM-BLOCK
+    name: Platform edge block
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.platform_edge_block.count}
+  - code: IT-PLATFORM
+    name: Platform section
+    unit: pcs
+    unit_price: "5000.00"
+    match: {quantity: item.platform_section.count}
+  - code: IT-SIGNAL
+    name: Signal post
+    unit: pcs
+    unit_price: "8000.00"
+    match: {quantity: item.signal_post.count}
+  - code: IT-TRAM-POLE
+    name: Tram pole bracket
+    unit: pcs
+    unit_price: "1200.00"
+    match: {quantity: item.tram_pole_bracket.count}
+  - code: IT-TREE
+    name: Tree
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tree_simple.count}
+  - code: IT-TROLLEY-POLE
+    name: Trolleybus pole
+    unit: pcs
+    unit_price: "1800.00"
+    match: {quantity: item.trolleybus_pole.count}
+  # scenario 2's additions: the two surfaces the example leaves unpriced, and the scenario's buffer stop
+  - code: SF-SLOPE
+    name: Side slopes
+    unit: m2
+    unit_price: "2.00"
+    match: {quantity: surface.slope.area}
+  - code: SF-DITCH
+    name: Ditches
+    unit: m2
+    unit_price: "5.00"
+    match: {quantity: surface.ditch.area}
+  - code: IT-BUFFER-STOP
+    name: Buffer stop
+    unit: pcs
+    unit_price: "15000.00"
+    match: {quantity: item.buffer_stop_simple.count}
+adjustments:
+  - {code: ADJ-SITE, name: Site setup, percent: 10, applies_to: subtotal}
+  - {code: ADJ-CONTINGENCY, name: Contingency, percent: 15, applies_to: running}

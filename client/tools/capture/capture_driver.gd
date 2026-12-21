@@ -429,6 +429,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		rig.set_view(float(view["yaw"]), float(view["pitch"]), float(view["distance_m"]))
 	if shot.has("orbit_zoom_notches") or shot.has("orbit_drag_px"):
 		await _drive_orbit(shot.get("orbit_zoom_notches", 0), shot.get("orbit_drag_px", Vector2.ZERO))
+	if shot.has("focus_design"):
+		await _focus_design_for_shot(shot["focus_design"], String(shot["name"]))
 	var probe: bool = shot.get("mast_at_focus", false)
 	var probe_offset := float(shot.get("mast_offset_e_m", PROBE_OFFSET_E_M))
 	if probe:
@@ -452,6 +454,10 @@ func _capture_shot(shot: Dictionary) -> void:
 	if shot.get("dialog", "") == "data_sources":
 		await _ensure_data_sources_popover(String(shot["name"]), Vector2i(shot.get("dialog_offset_px", Vector2.ZERO)))
 	await _start_compute_for_shot(shot, String(shot["name"]))
+	if shot.has("panel"):
+		await _show_panel_for_shot(String(shot["panel"]), String(shot["name"]))
+	if shot.has("sheet"):
+		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]))
 	var picker := _shell.timeline_bar().run_picker()
 	if shot.get("run_picker", "") == "open":
 		picker.show_popup()
@@ -5305,3 +5311,86 @@ func _press_compute_runs() -> void:
 	dialog.run_compute()
 	await _frames(1)
 	dialog.hide()
+
+
+# --- T-242: the tutorial of chapter 32 ---
+
+## The longest a T-242 shot waits for the Sheets page's list and its sheet's composition.
+const _TUTORIAL_SHEET_WAIT_S := 120.0
+
+
+## T-242: a shot's `focus_design` holds the orbit camera over a station of a design the project names: `name`, `station_m`, and the view's
+## `yaw`, `pitch` (radians) and `distance_m`. The point is the design's own frame table's, base-relative and float64 (T-233), so the
+## shot does not depend on the alignment the camera follows. It runs after the shot's camera mode is set, which would release the hold.
+func _focus_design_for_shot(block: Dictionary, shot_name: String) -> void:
+	var id := _alignment_selected_by(String(block["name"]), shot_name)
+	if id.is_empty():
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(id, 1.0)
+	if table == null:
+		_errors.append("shot '%s': the design '%s' has no frame table" % [shot_name, String(block["name"])])
+		return
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(table.position64_at(float(block["station_m"])))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(float(block["yaw"]), float(block["pitch"]), float(block["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("shot '%s': the camera did not come to rest over '%s'" % [shot_name, String(block["name"])])
+
+
+## T-242: a shot's `sheet` shows the Sheets page with the first sheet of the project's sets whose title begins with it, composed and fitted
+## as [method _sheet_shot] shows one. The page stays shown, so such a shot is its scenario's last.
+func _show_sheet_for_shot(prefix: String, shot_name: String) -> void:
+	var editor: SheetsEditor = _main.sheets_editor()
+	var session := editor.session()
+	editor.show_page(true)
+	if not await _wait_until(func() -> bool: return not session.sets().is_empty(), _TUTORIAL_SHEET_WAIT_S):
+		_errors.append("shot '%s': the Sheets page lists no set" % shot_name)
+		return
+	var found := ""
+	for entry: Dictionary in session.sets():
+		for sheet_id: String in session.sheet_ids(String(entry.get("id", ""))):
+			if found.is_empty() and String(session.sheet(sheet_id).get("title", "")).begins_with(prefix):
+				found = sheet_id
+	if found.is_empty():
+		_errors.append("shot '%s': no sheet's title begins with '%s'" % [shot_name, prefix])
+		return
+	var canvas := editor.page().canvas()
+	editor.show_sheet(found)
+	var drawn := await _wait_until(func() -> bool: return session.fonts_loaded() and not session.composition(found).is_empty() \
+		and canvas.composition() == session.composition(found), _TUTORIAL_SHEET_WAIT_S)
+	if not drawn:
+		_errors.append("shot '%s': the sheet '%s' was not composed" % [shot_name, String(session.sheet(found).get("title", ""))])
+		return
+	canvas.fit()
+	await _frames(6)
+
+
+## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `quantities` and `estimate` open the quantities panel on
+## that tab, grouped by stage and then by WBS, computing first when the project holds no result.
+func _show_panel_for_shot(panel_name: String, shot_name: String) -> void:
+	if panel_name == "checks":
+		var checks := _shell.checks()
+		var run := await checks.run_checks()
+		if run == null or run.type != "res":
+			_errors.append("shot '%s': the checks failed: %s" % [shot_name, str(run.error) if run != null else "no reply"])
+			return
+		await _wait_until(func() -> bool: return not checks.is_stale(), _TUTORIAL_SHEET_WAIT_S)
+		_shell.show_issue_list(true)
+		await _frames(10)
+		return
+	var editor: QuantitiesEditor = _main.quantities_editor()
+	editor.show_panel(true)
+	if not editor.session().has_result():
+		var computed := await editor.compute()
+		if computed == null or computed.type != "res":
+			_errors.append("shot '%s': the quantities failed: %s" % [shot_name, str(computed.error) if computed != null else "no reply"])
+			return
+	await editor.session().set_grouping(PackedStringArray(["stage", "wbs:1"]))
+	await editor.session().refresh_names()
+	if not await _wait_until(func() -> bool: return editor.session().has_result() and not editor.session().estimate().is_empty(), \
+			_TUTORIAL_SHEET_WAIT_S):
+		_errors.append("shot '%s': the quantities panel shows no estimate" % shot_name)
+		return
+	editor.panel().tabs().current_tab = QuantitiesPanel.TAB_ESTIMATE if panel_name == "estimate" else QuantitiesPanel.TAB_QUANTITIES
+	await _frames(10)

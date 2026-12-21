@@ -94,6 +94,9 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     comfort settings, the frame-timing log, working without a headset
 31. [Doubling a section of line](31-doubling-a-section.md) — a tutorial: a second track, crossovers, a turnout
     and siding, a station, catenary and signals, a new bridge, stages, prices, drawings, a variant, runs and checks
+32. [A tram line from a blank project](32-a-tram-line.md) — a tutorial: a double tram track with a stop, a turnout
+    to a branch over a crossing, a cross street, the overhead line, a trolleybus link and a service road, then the
+    stages, the estimate, the drawings and the checks
 
 ---
 

@@ -1,0 +1,35 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "imports": [],
+  "shots": [
+    {
+      "name": "tutorial_tram_overview_3d",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 600.0,
+        "yaw": 0.0,
+        "pitch": 0.9,
+        "distance_m": 900.0
+      },
+      "wait_settled": true,
+      "ribbon_tab": "construct"
+    }
+  ],
+  "plan_view": {
+    "preset": "engineering",
+    "view_sizes_m": [
+      1600.0
+    ],
+    "focus_station_m": 100.0,
+    "edit_view_size_m": 1600.0
+  }
+}

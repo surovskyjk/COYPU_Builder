@@ -1,20 +1,30 @@
-"""The ČÚZK sheet service of the provider tests: a local feed, its sheets, and the helpers that build them."""
+"""The ČÚZK sheet service of the provider tests: a local feed, its sheets, and the helpers that build them.
+
+`synthetic_sheet_service(box)` is the service a scenario builds against (T-242): it publishes, as the real
+provider serves them, the sheets of a fixed 500 m grid that a box touches, each one a LAZ file in a ZIP of
+points sampled from `terrain.surface` at a mean spacing of 2 m over the sheet's whole outline. It runs on the
+loopback host for as long as its `with` block. Its `url` is the value of the test-only hook
+`COYPU_TEST_SHEET_FEEDS`, which points the `cuzk-dmr5g` provider of a backend started in the block at it."""
 
 from __future__ import annotations
 
 import hashlib
 import io
+import math
 import threading
 import time
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler
+from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import laspy
 import numpy as np
 
-from coypu_io_gis.cuzk_atom import CuzkDataset
+from coypu_io_gis.cuzk_atom import TEST_SHEET_FEEDS, CuzkDataset
 from coypu_kernel.crs import ProjectCRS
 from fixtures.synthetic.terrain import sample_irregular
 
@@ -246,10 +256,15 @@ def _outline(box) -> str:
     return " ".join(f"{float(la)!r} {float(lo)!r}" for lo, la in zip(lon, lat, strict=True))
 
 
-def _publish(state: State, bodies: dict[str, bytes], dataset: CuzkDataset = CuzkDataset.DMR5G) -> None:
+def _publish(
+    state: State,
+    bodies: dict[str, bytes],
+    dataset: CuzkDataset = CuzkDataset.DMR5G,
+    outlines: dict[str, tuple[float, float, float, float]] | None = None,
+) -> None:
     entries = []
     for code, body in bodies.items():
-        polygon = _outline(SHEET_BOXES[code])
+        polygon = _outline((outlines or SHEET_BOXES)[code])
         feed_path, file_path = f"/{dataset.value}/feeds/{code}.xml", f"/{dataset.value}/files/{code}.zip"
         entries.append(
             _entry_xml(
@@ -270,3 +285,90 @@ def _publish(state: State, bodies: dict[str, bytes], dataset: CuzkDataset = Cuzk
 
 def _file_gets(state: State) -> list:
     return [r for r in state.requests("GET") if "/files/" in r.path]
+
+
+# --- the scenarios' sheet service (T-242) -------------------------------------------------------------------
+
+SCENARIO_SHEET_M = 500.0  # the synthetic sheets' grid, aligned to round coordinates
+SCENARIO_SPACING_M = 2.0  # the mean spacing of a sheet's points
+SCENARIO_DATE = date(2026, 1, 19)  # every LAZ header's creation date: a sheet's bytes are the same every run
+SCENARIO_ZIP_TIME = (2026, 1, 19, 12, 0, 0)
+
+
+def sheet_grid(box: tuple[float, float, float, float]) -> dict[str, tuple[float, float, float, float]]:
+    """The outline of every sheet of the scenario grid that `box` (min E, min N, max E, max N) touches, by
+    its code `E<e>N<n>`: the magnitudes, in metres, of its outline's minimum E and minimum N."""
+    step = SCENARIO_SHEET_M
+    columns = range(math.floor(box[0] / step), math.ceil(box[2] / step))
+    rows = range(math.floor(box[1] / step), math.ceil(box[3] / step))
+    return {
+        f"E{abs(round(column * step))}N{abs(round(row * step))}": (
+            column * step,
+            row * step,
+            (column + 1) * step,
+            (row + 1) * step,
+        )
+        for column in columns
+        for row in rows
+    }
+
+
+def _laz_bytes(points: np.ndarray) -> bytes:
+    """One sheet's points as a LAZ file, with a fixed header date, so its bytes do not change by day."""
+    header = laspy.LasHeader(point_format=6, version="1.4")
+    header.scales = [1e-3] * 3
+    header.offsets = [float(np.round(points[:, 0].mean())), float(np.round(points[:, 1].mean())), 150.0]
+    header.creation_date = SCENARIO_DATE
+    las = laspy.LasData(header)
+    las.x, las.y, las.z = points[:, 0], points[:, 1], points[:, 2]
+    las.classification = np.full(len(points), 2, dtype=np.uint8)
+    buffer = io.BytesIO()
+    las.write(buffer, do_compress=True)
+    return buffer.getvalue()
+
+
+def _scenario_zip(code: str, outline: tuple[float, float, float, float], seed: int) -> bytes:
+    """A ČÚZK-style sheet of the scenario grid: a ZIP holding `<code>.laz`, its time stamp fixed."""
+    laz = _laz_bytes(sample_irregular(outline, SCENARIO_SPACING_M, seed=seed))
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr(zipfile.ZipInfo(f"{code}.laz", date_time=SCENARIO_ZIP_TIME), laz)
+    return buffer.getvalue()
+
+
+@dataclass(frozen=True)
+class SheetFeeds:
+    """A running synthetic sheet service: `url`, the value of `COYPU_TEST_SHEET_FEEDS`; the outline of each
+    sheet it publishes; and its state, whose log records every request."""
+
+    url: str
+    sheets: dict[str, tuple[float, float, float, float]]
+    state: State
+
+    def environment(self) -> dict[str, str]:
+        """The environment a backend started in the service's lifetime needs to read its sheets."""
+        return {TEST_SHEET_FEEDS: self.url}
+
+
+@contextmanager
+def synthetic_sheet_service(box: tuple[float, float, float, float]) -> Iterator[SheetFeeds]:
+    """The DMR 5G sheets of the scenario grid that `box` touches, served on the loopback host for the
+    lifetime of the `with` block. Each sheet holds the points of `terrain.surface` at a mean spacing of 2 m
+    over its whole outline, as a real sheet holds its whole map sheet."""
+    sheets = sheet_grid(box)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.state = State()
+    thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+    try:
+        httpd.state.base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        bodies = {
+            code: _scenario_zip(code, outline, seed) for seed, (code, outline) in enumerate(sheets.items(), 1)
+        }
+        _publish(httpd.state, bodies, CuzkDataset.DMR5G, outlines=sheets)
+        thread.start()
+        yield SheetFeeds(httpd.state.base, sheets, httpd.state)
+    finally:
+        if thread.is_alive():
+            httpd.shutdown()
+            thread.join(timeout=5)
+        httpd.server_close()

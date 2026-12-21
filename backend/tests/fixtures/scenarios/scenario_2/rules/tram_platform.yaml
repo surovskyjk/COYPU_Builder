@@ -1,0 +1,18 @@
+# Scenario 2's tram platform rule: the example platform rule of COYPU Builder (example_platform), unchanged
+# but for its name and its mode, so that it runs on a tram track and reads the tram rule pack's platform
+# limits. Its values are round, plausible numbers made up for the example, not taken from any standard or
+# rule book.
+schema: coypu/layout/1
+name: tram_platform
+description: One tram platform section swept along a track's station range. An example, not a standard.
+kind: platform
+mode: light_rail_tram
+parameters:
+  width: 4 m
+places:
+  section: platform_section
+limits:
+  - platform.edge_offset_m
+  - platform.height_above_rail_m
+licence: CC0-1.0
+attribution: COYPU Builder project

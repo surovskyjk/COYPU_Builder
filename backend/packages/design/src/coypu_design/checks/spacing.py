@@ -23,6 +23,18 @@ whose spacing grows by no more than `GROWTH_RATE` per metre since that one; the 
 So a siding that runs on parallel too close is still an issue, from where it turns parallel. Such a pair is
 measured whole, on a span too.
 
+**A diamond's tracks (ADR 0021 §2, T-242).** A diamond is a junction with no generated leg whose extents
+lie on two designs, leaving out a leg another of them continues from: a crossing over the join of a leg and
+the design that continues from it has an extent on each. A crossover and a slip have legs, and the view holds
+no junction kind. The two designs are paired, sampled on the one that continues from a leg if only one does,
+and compared only from where, going away from the crossing point on each side, the spacing reaches the limit
+or stops growing, by the same walk as a leaving design's. The crossing point is the closest counted sample
+inside the diamond's extent on the sampled track; the true crossing lies between it and a neighbour, so it is
+left out and each walk starts at a neighbour. A leg that one of them continues from is paired with the other,
+sampled on the leg, and is compared in the same way from the end where the design meets it, going along the
+leg, past its closest sample inside the diamond's extent when it has one there. This is done only when the
+design's own exclusion reaches that end, so the leg and the design are walked as one track.
+
 On a span, the samples near the span are measured first, then more outwards while a run continues, so a run
 crossing the span's ends gives the same issue as a full run.
 
@@ -105,6 +117,15 @@ def sampled_side(ctx: Context, a: str, b: str) -> str:
         return a
     if leaves(ctx, b, a):
         return b
+    if diamond(ctx, a, b) is not None:
+        continues_a = view_continues(ctx.view, a) is not None
+        if continues_a != (view_continues(ctx.view, b) is not None):
+            return a if continues_a else b
+        return min(a, b)
+    if crossing_continuation(ctx, a, b) is not None:
+        return a
+    if crossing_continuation(ctx, b, a) is not None:
+        return b
     return min(a, b)
 
 
@@ -137,6 +158,88 @@ def leaves(ctx: Context, design_id: str, other: str) -> bool:
     leg = view_continues(ctx.view, design_id)
     junction = None if leg is None else view_leg(ctx.view, leg)
     return junction is not None and other in _junction_tracks(ctx, junction)
+
+
+def _diamonds(ctx: Context) -> dict[frozenset[str], str]:
+    """The diamonds, by the two designs each crosses: the junctions with no generated leg whose extents lie on
+    two tracks, leaving out a leg another of them continues from (a crossing over the join of a leg and the
+    design that continues from it has an extent on each)."""
+    key = ("spacing.diamonds",)
+    found = ctx.cache.get(key)
+    if found is None:
+        view = ctx.view
+        tracks: dict[str, set[str]] = {}
+        for extent in ctx.junctions():
+            tracks.setdefault(extent.id, set()).add(extent.track)
+        with_legs = {view_leg(view, design_id) for design_id in view.design_ids()}
+        found = {}
+        for junction, on in tracks.items():
+            crossed = on - {view_continues(view, design_id) for design_id in on}
+            if junction not in with_legs and len(crossed) == 2:
+                found[frozenset(crossed)] = junction
+        ctx.cache[key] = found
+    return found  # type: ignore[return-value]
+
+
+def diamond(ctx: Context, a: str, b: str) -> str | None:
+    """The diamond that crosses `a` with `b`, or None."""
+    return _diamonds(ctx).get(frozenset((a, b)))
+
+
+def _continuations(ctx: Context) -> dict[str, tuple[str, ...]]:
+    """The designs that continue from each leg, by the leg's id."""
+    key = ("spacing.continuations",)
+    found = ctx.cache.get(key)
+    if found is None:
+        found = {}
+        for design_id in ctx.view.design_ids():
+            leg = view_continues(ctx.view, design_id)
+            if leg is not None:
+                found[leg] = (*found.get(leg, ()), design_id)
+        ctx.cache[key] = found
+    return found  # type: ignore[return-value]
+
+
+def crossing_continuation(ctx: Context, leg: str, other: str) -> str | None:
+    """The design that continues from generated leg `leg` and that a diamond crosses with `other`, or None."""
+    if view_leg(ctx.view, leg) is None:
+        return None
+    for design_id in _continuations(ctx).get(leg, ()):
+        if diamond(ctx, design_id, other) is not None:
+            return design_id
+    return None
+
+
+def _ends(ev: Evaluation) -> np.ndarray:
+    h = ev.alignment.horizontal
+    return h.point(np.array([float(h.stations[0]), float(h.station_end)]))
+
+
+def _meets_at(ctx: Context, leg: str, design_id: str) -> tuple[bool, bool]:
+    """Where `design_id` meets the leg it continues from, as the nearest pair of their ends: whether at the
+    leg's end (else its start), and at the design's start (else its end)."""
+    leg_ev, design_ev = ctx.view.evaluation(leg), ctx.view.evaluation(design_id)
+    assert leg_ev is not None and design_ev is not None
+    gaps = np.linalg.norm(_ends(leg_ev)[:, None, :] - _ends(design_ev)[None, :, :], axis=2)
+    i, j = np.unravel_index(int(np.argmin(gaps)), gaps.shape)
+    return bool(i == 1), bool(j == 0)
+
+
+def _chain_open(ctx: Context, leg: str, design_id: str, other: str) -> bool:
+    """Whether the exclusion of the diamond pair (`design_id`, `other`) reaches the end where `design_id`
+    meets `leg`, so the leg's own exclusion goes on from there. False when the pair is sampled on `other`."""
+    key = ("spacing.chain", design_id, other)
+    found = ctx.cache.get(key)
+    if found is None:
+        found = False
+        if sampled_side(ctx, design_id, other) == design_id:
+            pair = _Pair(ctx, design_id, other)
+            pair.measure_all()
+            compared = pair.compared()
+            at_start = _meets_at(ctx, leg, design_id)[1]
+            found = not bool(compared[0] if at_start else compared[-1])
+        ctx.cache[key] = found
+    return found  # type: ignore[return-value]
 
 
 def search_distance(ctx: Context, mode: str) -> float:
@@ -376,7 +479,13 @@ class _Pair:
         self.search = math.inf if linked else search_distance(ctx, self.mode)
         self.line_speed = view.line_speed_kmh(sampled_id)
         self.leaves = leaves(ctx, sampled_id, other_id)
-        self._start: int | None = None
+        self.diamond = None if self.leaves else diamond(ctx, sampled_id, other_id)
+        self.continuation = (
+            None if self.leaves or self.diamond else crossing_continuation(ctx, sampled_id, other_id)
+        )
+        # every sample is measured before the compared ones are known
+        self.exempt = self.leaves or self.diamond is not None or self.continuation is not None
+        self._compared: np.ndarray | None = None
         pack = ctx.pack(self.mode)
         self.inputs = (
             self.mode,
@@ -536,19 +645,56 @@ class _Pair:
             samples.feet.copy(),
         )
 
-    def start(self) -> int:
-        """The first sample compared: 0, or for a design that leaves the other track at a junction the
-        sample where the spacing reaches the limit or stops growing (every sample is measured then)."""
-        if not self.leaves:
-            return 0
-        if self._start is None:
-            self._start = _compared_from(self.samples)
-        return self._start
+    def compared(self) -> np.ndarray:
+        """Which samples are compared: every one, but where the pair leaves a junction or crosses at a diamond
+        (every sample is measured then), those before the spacing reaches the limit or stops growing."""
+        if self._compared is None:
+            n = len(self.samples.stations)
+            compared = np.ones(n, bool)
+            if self.leaves:
+                compared[_excluded(self.samples, np.arange(n))] = False
+            elif self.diamond is not None:
+                anchor = self._crossing(self.diamond)
+                compared[anchor] = False
+                compared[_excluded(self.samples, np.arange(anchor + 1, n))] = False
+                compared[_excluded(self.samples, np.arange(anchor - 1, -1, -1))] = False
+            elif self.continuation is not None and _chain_open(
+                self.ctx, self.id, self.continuation, self.other
+            ):
+                at_end = _meets_at(self.ctx, self.id, self.continuation)[0]
+                order = np.arange(n - 1, -1, -1) if at_end else np.arange(n)
+                junction = diamond(self.ctx, self.continuation, self.other)
+                closest = None if junction is None else self._closest_inside(junction)
+                first = 0 if closest is None else int(np.flatnonzero(order == closest)[0])
+                compared[order[: first + 1]] = False
+                compared[_excluded(self.samples, order[first + 1 :])] = False
+            self._compared = compared
+        return self._compared
+
+    def _closest_inside(self, junction: str) -> int | None:
+        """The closest counted sample inside the junction's extent on the sampled track, or None."""
+        samples = self.samples
+        extent = next((e for e in self.ctx.junctions() if e.id == junction and e.track == self.id), None)
+        if extent is None:
+            return None
+        stations = samples.stations
+        inside = np.flatnonzero((stations >= extent.s_from) & (stations <= extent.s_to) & samples.counted)
+        return int(inside[np.argmin(samples.spacing[inside])]) if inside.size else None
+
+    def _crossing(self, junction: str) -> int:
+        """The sample at a diamond's crossing point: the closest counted one inside its extent on the sampled
+        track, else the one nearest the extent's middle. The true crossing lies between it and a neighbour, so
+        the walks away from it start at its neighbours."""
+        found = self._closest_inside(junction)
+        if found is not None:
+            return found
+        extent = next(e for e in self.ctx.junctions() if e.id == junction and e.track == self.id)
+        return int(np.argmin(np.abs(self.samples.stations - 0.5 * (extent.s_from + extent.s_to))))
 
     def below(self, i: int) -> bool:
         samples = self.samples
         return bool(
-            i >= self.start()
+            self.compared()[i]
             and samples.counted[i]
             and not math.isnan(samples.limit[i])
             and samples.spacing[i] < samples.limit[i] - TOLERANCE_M
@@ -604,7 +750,7 @@ class _Pair:
         limit = samples.limit[lo:hi]
         with np.errstate(invalid="ignore"):
             below = counted & ~np.isnan(limit) & (samples.spacing[lo:hi] < limit - TOLERANCE_M)
-        below &= np.arange(lo, hi) >= self.start()
+        below &= self.compared()[lo:hi]
         edges = np.diff(np.concatenate([[0], below.astype(np.int8), [0]]))
         for first, after in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True):
             i, j = lo + int(first), lo + int(after) - 1
@@ -622,24 +768,31 @@ class _Pair:
             )
 
 
-def _compared_from(samples: _Samples) -> int:
-    """The first sample of a leaving design that is compared: where its spacing first reaches the limit, or
-    the sample after which it stops growing; past the last sample when neither happens."""
+def _compared_from(samples: _Samples, order: np.ndarray) -> int:
+    """Walking the samples in `order`, away from where the two tracks meet: the position of the first one
+    compared, where the spacing first reaches the limit, or the sample after which it stops growing;
+    `len(order)` when neither happens."""
     previous: int | None = None
-    for i in range(len(samples.stations)):
+    for k, i in enumerate(order):
         spacing, limit = samples.spacing[i], samples.limit[i]
         if not samples.counted[i] or math.isnan(spacing) or math.isnan(limit):
             continue
         if spacing >= limit - TOLERANCE_M:
-            return i
+            return k
         if previous is not None:
-            step = float(samples.stations[i] - samples.stations[previous])
+            back = order[previous]
+            step = abs(float(samples.stations[i] - samples.stations[back]))
             if step < GROWTH_STEP_M:
                 continue
-            if (spacing - samples.spacing[previous]) / step <= GROWTH_RATE:
+            if (spacing - samples.spacing[back]) / step <= GROWTH_RATE:
                 return previous
-        previous = i
-    return len(samples.stations)
+        previous = k
+    return len(order)
+
+
+def _excluded(samples: _Samples, order: np.ndarray) -> np.ndarray:
+    """The samples of `order` walked before the first compared one."""
+    return order[: _compared_from(samples, order)]
 
 
 def _merged(regions: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -657,7 +810,7 @@ def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
         if not ctx.names(design_id, (design_id, other)):
             continue
         pair = _Pair(ctx, design_id, other)
-        if ctx.memo is not None or pair.leaves:  # every sample is measured; the run keeps those in its span
+        if ctx.memo is not None or pair.exempt:  # every sample is measured; the run keeps those in its span
             pair.measure_all()
             yield from pair.issues(0, len(pair.samples.stations))
             continue

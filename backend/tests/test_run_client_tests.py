@@ -103,6 +103,17 @@ def test_local_app_data_and_the_rest_of_the_environment_are_left_alone(monkeypat
     assert BASE_ENV["APPDATA"] == "/real/roaming"  # the base mapping is not changed
 
 
+def test_the_godot_process_reaches_no_host_but_loopback(tmp_path):
+    # T-242: the backends the client starts inherit these, so none of them fetches from a real service. A
+    # proxy of the caller's own is replaced, not kept.
+    base = {**BASE_ENV, "HTTPS_PROXY": "http://proxy.example:8080", "NO_PROXY": "*"}
+    env = runner.environment_for(base, tmp_path)
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        assert env[name] == "http://127.0.0.1:9", name
+    for name in ("NO_PROXY", "no_proxy"):
+        assert env[name].split(",") == ["localhost", "127.0.0.1", "::1"], name
+
+
 def test_the_gdunit_command_adds_the_headless_flag_once(tmp_path):
     command = runner.gdunit_command("godot", ["-a", "tests/unit"])
     assert command[:6] == ["godot", "--headless", "--path", str(runner.CLIENT), "-s", runner.GDUNIT_TOOL]

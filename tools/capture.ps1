@@ -28,6 +28,8 @@
   (tools/write_history_sample.py) in the same folder; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/exit_*.coypub
   gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder; a scenario whose project is
   ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there.
+  COYPU_CAPTURE_SCREEN, when set to a screen index (Godot numbers the screens from 0), opens the capture's window on
+  that screen, so a capture can run on another monitor than the one in use.
 .PARAMETER Scenario
   A scenario name (client/tools/capture/scenarios/<name>.json) or a path to a scenario file.
 .PARAMETER Out
@@ -49,6 +51,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# COYPU_CAPTURE_SCREEN is checked first, before anything is written or set, so a bad value changes nothing.
+if ($env:COYPU_CAPTURE_SCREEN -and $env:COYPU_CAPTURE_SCREEN -notmatch '^\d+$') {
+    throw "COYPU_CAPTURE_SCREEN must be a screen index, not '$($env:COYPU_CAPTURE_SCREEN)'"
+}
 $root = Split-Path $PSScriptRoot -Parent
 $client = Join-Path $root "client"
 
@@ -189,6 +195,32 @@ if ($scenarioText.Contains('${COYPU_DATA}')) {
     [System.IO.File]::WriteAllText($captureScenarioPath, $scenarioText.Replace('${COYPU_DATA}', $dataFolder), (New-Object System.Text.UTF8Encoding $false))
 }
 
+# T-242: a capture reaches no host but loopback. An open reads a provider source again from its service (F58), so a run could
+# otherwise fetch real data. The proxy variables name a closed loopback port and exempt only the loopback hosts (Windows
+# variables ignore case, so this covers http_proxy and the rest too). They are put back in the samples block's catch and in
+# the finally block below. The only exceptions are these scenarios, by file base name: terrain_kralupy and xray_kralupy
+# import copernicus-glo30 and cuzk-ortho-wmts from the live services.
+$NetworkScenarios = @('terrain_kralupy', 'xray_kralupy')
+# Puts back the proxy variables the block below replaced; nothing when it replaced none.
+function Restore-ProxyVariables([hashtable]$before) {
+    if (-not $before) { return }
+    foreach ($name in $before.Keys) {
+        if ($before[$name]) { Set-Item -Path "Env:$name" -Value $before[$name] }
+        else { Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue }
+    }
+}
+$proxyBefore = $null
+if ($NetworkScenarios -contains $scenarioName) {
+    Write-Host "network: open ($scenarioName imports from live services)"
+} else {
+    $proxyBefore = @{ HTTP_PROXY = $env:HTTP_PROXY; HTTPS_PROXY = $env:HTTPS_PROXY; ALL_PROXY = $env:ALL_PROXY; NO_PROXY = $env:NO_PROXY }
+    $env:HTTP_PROXY = "http://127.0.0.1:9"
+    $env:HTTPS_PROXY = "http://127.0.0.1:9"
+    $env:ALL_PROXY = "http://127.0.0.1:9"
+    $env:NO_PROXY = "localhost,127.0.0.1,::1"
+    Write-Host "network: loopback only"
+}
+
 # T-136 Part C2: a scenario that names ${COYPU_CAPTURE_SAMPLES} gets the synthetic import samples written into a temporary
 # folder outside the repository. The variable is set for the Godot process only; the folder and the variable are removed in
 # the finally block below. The folder is never printed.
@@ -215,14 +247,26 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scenario_1_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_scenario_1_sample.py failed (exit $LASTEXITCODE)" }
         }
+        # T-242: scenario 2, built by the CLI against the synthetic sheet service, which the script leaves running for the app's
+        # backend until the samples folder is removed. The app reads it through the test-only hook COYPU_TEST_SHEET_FEEDS. The
+        # project's terrain is a provider source, which an open reads again; the network block above keeps other hosts closed.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scenario_2_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_scenario_2_sample.py failed (exit $LASTEXITCODE)" }
+            $env:COYPU_TEST_SHEET_FEEDS = [System.IO.File]::ReadAllText((Join-Path $samplesDir "scenario_2.feeds")).Trim()
+        }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
+        Restore-ProxyVariables $proxyBefore
         throw
     }
     $env:COYPU_CAPTURE_SAMPLES = $samplesDir
 }
 
-$argList = @("--path", (Quote $client), "--resolution", ("{0}x{1}" -f $resolution[0], $resolution[1]), "--")
+$argList = @("--path", (Quote $client), "--resolution", ("{0}x{1}" -f $resolution[0], $resolution[1]))
+# the window opens on the screen COYPU_CAPTURE_SCREEN names, when it is set (Godot numbers the screens from 0)
+if ($env:COYPU_CAPTURE_SCREEN) { $argList += @("--screen", $env:COYPU_CAPTURE_SCREEN) }
+$argList += "--"
 # T-182: a project in the samples folder (`${COYPU_CAPTURE_SAMPLES}/...`) is opened from there.
 if ($project -and $samplesDir) { $project = $project.Replace('${COYPU_CAPTURE_SAMPLES}', $samplesDir) }
 if ($project) {
@@ -282,7 +326,9 @@ try {
     if ($samplesDir) {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item Env:COYPU_CAPTURE_SAMPLES -ErrorAction SilentlyContinue
+        Remove-Item Env:COYPU_TEST_SHEET_FEEDS -ErrorAction SilentlyContinue
     }
+    Restore-ProxyVariables $proxyBefore
 
     # Backend processes this run's tree held that are still alive: the driver quits through Backend.shutdown(), so there must be none.
     # Give the OS a moment to reap a just-killed tree first.

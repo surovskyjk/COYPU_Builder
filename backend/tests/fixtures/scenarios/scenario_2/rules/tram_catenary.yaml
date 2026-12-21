@@ -1,0 +1,22 @@
+# Scenario 2's tram overhead line rule: the example catenary rule of COYPU Builder (example_catenary),
+# unchanged but for its name and its mode, so that it runs on a tram track and reads the tram rule pack's
+# span and stagger limits. Its values are round, plausible numbers made up for the example, not taken from
+# any standard or rule book.
+schema: coypu/layout/1
+name: tram_catenary
+description: Tram masts along a track by the span rule, and a contact wire per span. An example, not a standard.
+kind: catenary
+mode: light_rail_tram
+parameters:
+  mast_offset: 3 m
+  contact_height: 5.5 m
+places:
+  mast: catenary_mast_assembly
+  wire: contact_wire
+limits:
+  - catenary.stagger_m
+  - catenary.max_offset_m
+  - catenary.max_span_m
+  - catenary.min_span_m
+licence: CC0-1.0
+attribution: COYPU Builder project

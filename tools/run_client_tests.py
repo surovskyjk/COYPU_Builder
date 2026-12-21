@@ -11,6 +11,8 @@ user's folders:
 - the per-user folders of the client and of the backend it spawns go under `COYPU_BUILDER_HOME`;
 - `LOCALAPPDATA` is left alone, so `uv` is still found through its WinGet fallback;
 - the backend's port wait is 60 s (`COYPU_BUILDER_PORT_WAIT_SEC`);
+- the proxy variables point at a closed loopback port, loopback excepted (`BLOCKED_PROXY`), so a backend
+  the client starts reaches no host but loopback (T-242);
 - gdUnit4's reports go to `reports` under the root (`-rd`), so runs do not share `client/reports`.
 
 Options: `--root DIR` creates the run root inside DIR (default: the system temp folder); `--keep` keeps
@@ -66,6 +68,10 @@ ORDERS = ("default", "reverse", "shuffle")
 HOME_VARIABLE = "COYPU_BUILDER_HOME"
 PORT_WAIT_VARIABLE = "COYPU_BUILDER_PORT_WAIT_SEC"
 PORT_WAIT_SEC = "60"
+BLOCKED_PROXY = "http://127.0.0.1:9"
+PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
+NO_PROXY_VARIABLES = ("NO_PROXY", "no_proxy")
+LOOPBACK_HOSTS = "localhost,127.0.0.1,::1"
 EXIT_NOT_STARTED = 2
 SUMMARY_HEADER = "Overall Summary:"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
@@ -93,10 +99,13 @@ def find_godot() -> str | None:
 
 
 def environment_for(base: Mapping[str, str], root: Path) -> dict[str, str]:
-    """The environment of one run: `user://` and the per-user folders under `root`, the port wait at 60 s."""
+    """The environment of one run: `user://` and the per-user folders under `root`, the port wait at 60 s,
+    and the proxies at `BLOCKED_PROXY` but for loopback."""
     env = dict(base)
     env[HOME_VARIABLE] = str(root / "home")
     env[PORT_WAIT_VARIABLE] = PORT_WAIT_SEC
+    env.update(dict.fromkeys(PROXY_VARIABLES, BLOCKED_PROXY))
+    env.update(dict.fromkeys(NO_PROXY_VARIABLES, LOOPBACK_HOSTS))
     if sys.platform == "win32":
         env["APPDATA"] = str(root / "appdata")
     else:

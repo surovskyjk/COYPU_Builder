@@ -1757,3 +1757,41 @@ func test_the_ground_under_a_sample_is_the_terrain_tiles_height() -> void:
 	assert_float(CaptureDriver.ground_under(Vector3(-20.0, 0.0, -40.0), [tile], frame).y).is_equal_approx(7.5, 1e-4)
 	assert_bool(is_nan(CaptureDriver.ground_under(Vector3(500.0, 0.0, -40.0), [tile], frame).y)).is_true()
 	assert_bool(is_nan(CaptureDriver.ground_under(Vector3(-20.0, 0.0, 80.0), [tile], frame).y)).is_true()
+
+
+## T-242: the tutorial of chapter 32 is valid: at least six shots at 1280 by 800, opening scenario 2's project from the samples folder,
+## with its orbit shots over named designs, its panels and its sheet.
+func test_the_tram_tutorial_scenario_is_valid() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/tutorial_tram_1280.json"))
+	assert_array(scenario.errors()).is_empty()
+	assert_str(scenario.project).is_equal("${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub")
+	assert_int(scenario.resolution.x).is_equal(1280)
+	assert_int(scenario.resolution.y).is_equal(800)
+	assert_int(scenario.shots.size()).is_greater_equal(6)
+	var panels := PackedStringArray()
+	for shot in scenario.shots:
+		panels.append(String(shot.get("panel", "")))
+	assert_array(Array(panels)).contains(["checks", "estimate"])
+	assert_bool(scenario.shots[-1].has("sheet")).append_failure_message("the sheet shot leaves the page shown, so it is the last").is_true()
+
+
+## T-242: a shot's `focus_design` names a design, a station and an orbit view within the camera's range, on an orbit shot only; `panel`
+## is one of the tutorial's panels and `sheet` the start of a title.
+func test_the_tutorial_shot_keys_are_checked() -> void:
+	var good := _shot('{"name": "a", "camera": "orbit", "focus_design": {"name": "Track 1", "station_m": 300, "yaw": 0.5, "pitch": 0.6,'
+		+ ' "distance_m": 150}, "panel": "estimate", "sheet": "Plan "}')
+	assert_array(good.errors()).is_empty()
+	assert_dict(good.shots[0]["focus_design"]).is_equal({"name": "Track 1", "station_m": 300.0, "yaw": 0.5, "pitch": 0.6, "distance_m": 150.0})
+	assert_str(String(good.shots[0]["panel"])).is_equal("estimate")
+	assert_str(String(good.shots[0]["sheet"])).is_equal("Plan ")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "cab", "focus_design": {"name": "T", "station_m": 1, "yaw": 0, "pitch": 0.5,'
+		+ ' "distance_m": 50}}'), "focus_design is only for an orbit shot")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": {"name": "T", "station_m": 1, "yaw": 0, "pitch": 0.5,'
+		+ ' "distance_m": 0.1}}'), "distance_m")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": {"name": "T", "station_m": -1, "yaw": 0, "pitch": 0.5,'
+		+ ' "distance_m": 50}}'), "station_m")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": {"name": "T", "station_m": 1, "yaw": 0, "pitch": 0.5,'
+		+ ' "distance_m": 50, "roll": 1}}'), "unknown key 'roll'")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": "Track 1"}'), "focus_design must be an object")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "panel": "history"}'), "panel must be one of")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": ""}'), "sheet must be")

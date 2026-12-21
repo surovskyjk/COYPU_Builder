@@ -9,13 +9,22 @@ The ground is synthetic by default: the repository's analytic terrain (`fixtures
 LandXML TIN over the scenario's plan range, with a margin, written by `e2e.steps.write_synthetic_ground`. A
 scenario may add its own terms to it (scenario 1 adds a valley under its bridges). With `real=True` the
 recipe's terrain step is replaced by the provider imports of the scenario's `real_terrain.yaml`, whose files
-go to the provider cache."""
+go to the provider cache.
+
+A scenario may instead take its ground from a provider (scenario 2): its recipe imports `cuzk-dmr5g`, and with
+`real=False` the provider reads the repository's synthetic sheet service
+(`fixtures/synthetic/cuzk_service.py`), which `assemble_scenario` starts for the scenario's box unless a
+service is already named by the test-only hook `COYPU_TEST_SHEET_FEEDS`. It sets the hook for every backend
+started after it, and points this process's provider at the service too."""
 
 from __future__ import annotations
 
+import atexit
 import math
+import os
 import shutil
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -62,11 +71,15 @@ class Ground:
 @dataclass(frozen=True)
 class Scenario:
     """What a scenario's folder needs beside its own files: the fixtures copied from `fixtures/kralupy`, the
-    example definitions of the design package (`package`, `folder`, `name`), and its ground."""
+    example definitions of the design package (`package`, `folder`, `name`), and its ground: a synthetic
+    TIN (`ground`), or the box (min E, min N, max E, max N) of the synthetic sheet service its provider
+    import reads (`sheets`). `items` are files of another scenario's folder, copied to the same place."""
 
     fixtures: tuple[str, ...]
     definitions: tuple[tuple[str, str, str], ...]
-    ground: Ground
+    ground: Ground | None
+    sheets: tuple[float, float, float, float] | None = None
+    items: tuple[str, ...] = ()
 
 
 SCENARIO_1 = Scenario(
@@ -75,7 +88,27 @@ SCENARIO_1 = Scenario(
     ground=Ground(13_000.0, 17_600.0, Valley(station=16_700.0, depth=12.0, half_width=200.0)),
 )
 
-SCENARIOS_BY_NAME: dict[str, Scenario] = {"scenario_1": SCENARIO_1}
+SCENARIO_2_BOX = (-746000.0, -1026100.0, -744850.0, -1025100.0)  # the scenario's box, EPSG:5514
+SCENARIO_2_MARGIN_M = 200.0  # the terrain's margin around the box
+
+SCENARIO_2 = Scenario(
+    fixtures=(),
+    definitions=(),
+    ground=None,
+    sheets=(
+        SCENARIO_2_BOX[0] - SCENARIO_2_MARGIN_M,
+        SCENARIO_2_BOX[1] - SCENARIO_2_MARGIN_M,
+        SCENARIO_2_BOX[2] + SCENARIO_2_MARGIN_M,
+        SCENARIO_2_BOX[3] + SCENARIO_2_MARGIN_M,
+    ),
+    items=("items/buffer_stop_simple.yaml",),
+)
+
+SCENARIOS_BY_NAME: dict[str, Scenario] = {"scenario_1": SCENARIO_1, "scenario_2": SCENARIO_2}
+ITEMS_FROM = SCENARIOS / "scenario_1"  # the folder whose `items` a scenario copies (T-241's items)
+
+_SERVICES = ExitStack()  # the sheet services `assemble_scenario` started itself, closed when the process ends
+atexit.register(_SERVICES.close)
 
 
 def reference_alignment():
@@ -122,10 +155,26 @@ def _real_recipe(text: str, real_terrain: str) -> str:
     return text[:begin] + TERRAIN_BEGIN + real_terrain + text[end:]
 
 
+def serve_sheets(box: tuple[float, float, float, float]) -> str:
+    """The synthetic sheet service a scenario's provider import reads: the one `COYPU_TEST_SHEET_FEEDS`
+    already names, else one started for `box` for the rest of this process, which the hook then names. This
+    process's provider is pointed at it as well, as a backend reads the hook when it starts."""
+    from coypu_io_gis import cuzk_atom
+    from fixtures.synthetic.cuzk_service import synthetic_sheet_service
+
+    url = os.environ.get(cuzk_atom.TEST_SHEET_FEEDS)
+    if not url:
+        url = _SERVICES.enter_context(synthetic_sheet_service(box)).url
+        os.environ[cuzk_atom.TEST_SHEET_FEEDS] = url
+    cuzk_atom.use_test_sheet_feeds(url)
+    return url
+
+
 def assemble_scenario(name: str, dest: Path, *, real: bool = False) -> Path:
     """Copies the scenario `name` into `dest/name` with its inputs beside the recipe, and returns the
     recipe's path. `real` replaces the synthetic ground by the provider imports of the scenario's
-    `real_terrain.yaml`."""
+    `real_terrain.yaml`. A scenario whose ground comes from the sheet service has it served (`serve_sheets`)
+    unless `real` is set."""
     from e2e.steps import write_synthetic_ground
 
     scenario = SCENARIOS_BY_NAME[name]
@@ -133,6 +182,9 @@ def assemble_scenario(name: str, dest: Path, *, real: bool = False) -> Path:
     shutil.copytree(SCENARIOS / name, folder, dirs_exist_ok=True)
     for fixture in scenario.fixtures:
         shutil.copyfile(TRACK_FIXTURE / fixture, folder / fixture)
+    for item in scenario.items:
+        (folder / item).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ITEMS_FROM / item, folder / item)
     for package, subfolder, file_name in scenario.definitions:
         (folder / file_name).write_bytes((resources.files(package) / subfolder / file_name).read_bytes())
     (folder / EXPORTS_FOLDER).mkdir(exist_ok=True)
@@ -141,8 +193,10 @@ def assemble_scenario(name: str, dest: Path, *, real: bool = False) -> Path:
         text = recipe.read_bytes().decode("utf-8")
         terrain = (folder / REAL_TERRAIN).read_bytes().decode("utf-8")
         recipe.write_bytes(_real_recipe(text, terrain).encode("utf-8"))
-    else:
+    elif scenario.ground is not None:
         write_synthetic_ground(
             folder / GROUND, plan_box(scenario.ground), height=ground_height(scenario.ground)
         )
+    if scenario.sheets is not None and not real:
+        serve_sheets(scenario.sheets)
     return recipe

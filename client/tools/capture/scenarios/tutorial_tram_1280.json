@@ -1,0 +1,79 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "imports": [],
+  "shots": [
+    {
+      "name": "tutorial_tram_junction",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 315.0,
+        "yaw": -0.5,
+        "pitch": 0.8,
+        "distance_m": 140.0
+      },
+      "wait_settled": true,
+      "ribbon_tab": "junctions"
+    },
+    {
+      "name": "tutorial_tram_stop",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 790.0,
+        "yaw": 0.3,
+        "pitch": 0.35,
+        "distance_m": 60.0
+      },
+      "wait_settled": true,
+      "ribbon_tab": "model"
+    },
+    {
+      "name": "tutorial_tram_profile",
+      "camera": "orbit",
+      "settle_frames": 240,
+      "ui": "visible",
+      "preset": "engineering",
+      "bottom_tab": "profile",
+      "select_alignment": "Branch"
+    },
+    {
+      "name": "tutorial_tram_checks",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "review",
+      "panel": "checks"
+    },
+    {
+      "name": "tutorial_tram_estimate",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "review",
+      "panel": "estimate"
+    },
+    {
+      "name": "tutorial_tram_sheet",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet": "Detail"
+    }
+  ]
+}

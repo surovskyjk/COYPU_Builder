@@ -14,8 +14,10 @@ from coypu_io_mesh import repair
 from coypu_kernel.crs import ProjectCRS
 from coypu_protocol import paths
 from fixtures.synthetic.tram_loop import build_tram_loop
+from network_guard import NetworkGuard
 
 FIXTURES = Path(__file__).parent / "fixtures"
+NETWORK_GUARD = NetworkGuard()
 
 
 def _is_event(frame: object) -> bool:
@@ -154,6 +156,28 @@ def pytest_configure(config):
         "markers",
         "scenario: a scenario's full build and its checks (T-241); run with -m scenario, as CI does",
     )
+    if not _selected("network", config.getoption("markexpr") or ""):
+        NETWORK_GUARD.install()
+
+
+def pytest_unconfigure(config):
+    NETWORK_GUARD.remove()
+
+
+@pytest.fixture(autouse=True)
+def network_marker_lifts_the_guard(request) -> Iterator[None]:
+    """A run reaches no host but loopback unless it selects `network` (T-242, `network_guard`); a test marked
+    `network` is let through."""
+    if request.node.get_closest_marker("network") is None:
+        yield
+        return
+    with NETWORK_GUARD.lifted():
+        yield
+
+
+@pytest.fixture
+def network_guard() -> NetworkGuard:
+    return NETWORK_GUARD
 
 
 def pytest_addoption(parser):

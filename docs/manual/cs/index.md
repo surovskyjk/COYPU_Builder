@@ -90,6 +90,9 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     a odchod z něj, nastavení pohodlí, záznam časování snímků, práce bez brýlí
 31. [Zdvoukolejnění úseku trati](31-doubling-a-section.md) — návod: druhá kolej, spojky, výhybka a vlečka,
     zastávka, trakční vedení a návěstidla, nový most, etapy, ceny, výkresy, varianta, jízdy a kontroly
+32. [Tramvajová trať od prázdného projektu](32-a-tram-line.md) — návod: dvoukolejná tramvajová trať se zastávkou,
+    výhybka do odbočky přes křížení, příčná ulice, trolejové vedení, trolejbusová spojka a obslužná komunikace, pak
+    etapy, rozpočet, výkresy a kontroly
 
 ---
 

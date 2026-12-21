@@ -1,0 +1,41 @@
+# Scenario 2's drawing set over the tram line: T-220's example set (drawing_set_default), synthetic, with the
+# changes the scenario's contract 2 asks for: every sheet on A1, one plan series at 1:500 (no stage plans), the
+# profile at 1:500/1:50, cross-sections every 50 m, and a junction detail at 1:200 in place of the station
+# detail. The plans extend 0 m, since the set is generated over the whole tram line. Its scales, spacings and
+# titles are round example values.
+schema: coypu/drawing_set/1
+name: "Scenario 2 drawings"
+style: neutral
+numbering: {prefix: "D-", start: 1, digits: 3}
+sheets:
+  - kind: cover
+    template: a1_landscape
+    title: "{set}"
+  - kind: plan
+    template: a1_landscape
+    title: "Plan {from} to {to}"
+    scale: 500
+    overlap_m: 20
+    extend_m: 0
+    orientation: along_alignment
+  - kind: profile
+    template: a1_landscape
+    title: "Profile {from} to {to}"
+    scale: 500
+    vertical_scale: 50
+    bands: [stations, horizontal, cant, gradient, ground, design, difference]
+  - kind: cross_sections
+    template: a1_landscape
+    title: "Sections {from} to {to}"
+    scale: 100
+    spacing_m: 50
+  - kind: detail
+    template: a1_landscape
+    title: "Detail {label} at {from}"
+    scale: 200
+    at: junctions
+    base: plan
+    margin_m: 10
+  - kind: schematic
+    template: a1_landscape
+    title: "Schematic {from} to {to}"

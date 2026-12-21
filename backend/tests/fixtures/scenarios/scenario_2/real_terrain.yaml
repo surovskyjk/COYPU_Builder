@@ -1,0 +1,24 @@
+  # The real ground (T-242 contract 1, `assemble_scenario(..., real=True)` puts these two steps in place of the
+  # recipe's own terrain step, and starts no sheet service): the detailed terrain from the live provider,
+  # clipped to the box with its 200 m margin, and the generic landscape 2000 m around that clip for the
+  # surroundings. The files go to each provider's cache in the user's folder, never into the repository;
+  # attribution and licence come from the providers.
+  - import.run:
+      provider: cuzk-dmr5g
+      query:
+        clip: {type: bbox, min_e: -746200.0, min_n: -1026300.0, max_e: -744650.0, max_n: -1024900.0}
+        max_total_mb: 500
+      kind: terrain
+      settings:
+        horizontal_crs: EPSG:5514
+        vertical_crs: EPSG:5705
+      name: detailed terrain
+  - import.run:
+      provider: copernicus-glo30
+      query:
+        clip: {type: bbox, min_e: -748200.0, min_n: -1028300.0, max_e: -742650.0, max_n: -1022900.0}
+      kind: terrain
+      settings:
+        horizontal_crs: EPSG:4326
+        vertical_crs: EPSG:3855
+      name: generic landscape

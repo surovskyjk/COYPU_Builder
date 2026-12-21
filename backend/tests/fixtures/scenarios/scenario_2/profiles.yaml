@@ -1,0 +1,14 @@
+# Scenario 2's profile set: one longitudinal profile at 1:500/1:50 of each design the tram line's set does not
+# draw (the second track, the branch, the cross street, the trolleybus link and the service road), generated
+# once per design. Its scales and titles are round example values.
+schema: coypu/drawing_set/1
+name: "Scenario 2 profiles"
+style: neutral
+numbering: {prefix: "P-", start: 1, digits: 3}
+sheets:
+  - kind: profile
+    template: a1_landscape
+    title: "{set}: {from} to {to}"
+    scale: 500
+    vertical_scale: 50
+    bands: [stations, horizontal, cant, gradient, ground, design, difference]

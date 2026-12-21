@@ -84,6 +84,12 @@ question O6).
        spacing reaches `track_spacing.min` or stops growing. A siding that runs on too close is still an issue.
      - The element-length checks leave out the legs, whose geometry is the junction family's (ADR 0020), and
        report them `not checked` with `junction_geometry`.
+   - **A diamond's tracks (amended 2026-12-21, T-242).**
+     - The two designs a diamond crossing crosses are compared with each other only from where, going away
+       from the crossing point on each side, their spacing reaches `track_spacing.min` or stops growing.
+     - A junction leg that one of them continues from is compared with the other design in the same way,
+       along the leg and the design together.
+     - Two tracks that run on too close beyond that point are still an issue.
    - **Drainage in fill (amended 2026-12-20, T-252).** A side whose section daylights in fill at a station
      drains over its slope, so that station breaks a flat run, as a structure's cleared range does. In cut, the
      side's ditch invert, or its formation edge where it has no ditch, is checked as before.

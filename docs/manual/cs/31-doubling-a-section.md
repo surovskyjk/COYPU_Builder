@@ -217,4 +217,5 @@ stejným GlobalId, jaké mu dává export IFC.
 
 ---
 
-Předchozí: [Prohlídka ve virtuální realitě](30-vr-review.md) · [Obsah](index.md)
+Předchozí: [Prohlídka ve virtuální realitě](30-vr-review.md) · [Obsah](index.md) · Další: [Tramvajová trať
+od prázdného projektu](32-a-tram-line.md)

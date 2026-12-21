@@ -1,0 +1,68 @@
+{
+  "counts": {
+    "checks": {
+      "error": 0,
+      "info": 0,
+      "warning": 0
+    },
+    "designs": 7,
+    "generated_by_item": {
+      "catenary_mast_assembly": 84,
+      "contact_wire": 121,
+      "platform_section": 2,
+      "trolleybus_pole": 22
+    },
+    "ifc_products": {
+      "IfcAlignment/None": 7,
+      "IfcAlignmentHorizontal/None": 7,
+      "IfcAlignmentVertical/None": 7,
+      "IfcCableSegment/CONTACTWIRESEGMENT": 121,
+      "IfcColumn/COLUMN": 106,
+      "IfcCourse/USERDEFINED": 16,
+      "IfcDiscreteAccessory/INSULATOR": 168,
+      "IfcEarthworksFill/EMBANKMENT": 16,
+      "IfcElementAssembly/MAST": 84,
+      "IfcElementAssembly/TURNOUTPANEL": 2,
+      "IfcFooting/PAD_FOOTING": 84,
+      "IfcMember/MEMBER": 84,
+      "IfcRail/BLADE": 2,
+      "IfcRail/CHECKRAIL": 2,
+      "IfcRail/RAIL": 40,
+      "IfcRail/STOCKRAIL": 2,
+      "IfcRail/USERDEFINED": 4,
+      "IfcRailway/None": 1,
+      "IfcRailwayPart/LINESIDE": 3,
+      "IfcRailwayPart/TRACK": 4,
+      "IfcRailwayPart/TURNOUTTRACK": 2,
+      "IfcRailwayPart/USERDEFINED": 2,
+      "IfcReferent/STATION": 7,
+      "IfcRoad/None": 1,
+      "IfcRoadPart/CARRIAGEWAY": 3,
+      "IfcRoadPart/ROADSIDE": 1,
+      "IfcSite/None": 1,
+      "IfcSlab/None": 2,
+      "IfcTrackElement/SLEEPER": 2,
+      "IfcTrackElement/VEHICLESTOP": 1
+    },
+    "junctions": 2,
+    "objects_by_item": {
+      "buffer_stop_simple": 1
+    },
+    "sheets": 23,
+    "unplaced_labels": 10
+  },
+  "money": {
+    "estimate": "7314089.69"
+  },
+  "totals": {
+    "cut_m3": 0.0,
+    "fill_m3": 17264.246462009723,
+    "length_m.branch": 296.2207018616306,
+    "length_m.cross_street": 460.0003989432777,
+    "length_m.service_road": 404.9481175776234,
+    "length_m.track_1": 1165.0450033009408,
+    "length_m.track_2": 1164.8039288391685,
+    "length_m.trolleybus_link": 622.8265804705409,
+    "track_length_m": 4113.844730993182
+  }
+}

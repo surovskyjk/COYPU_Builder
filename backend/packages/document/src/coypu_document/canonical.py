@@ -8,9 +8,9 @@ rows by their key. A value is written so that the same content always gives the 
 - a blob's array and a file's body are written as their SHA-256.
 
 The dump leaves out what is not content: the `history` table (a build of a recipe has no undo, the app's
-history has), and the volatile fields: the times (`VOLATILE_COLUMNS`), the revision, which every undo and redo
-raises, and the lock, which is a file beside the project and not in it. A cache table would be left out too
-(`EXCLUDED_TABLES`); a project file holds none today.
+history has), and the volatile fields: the times (`VOLATILE_COLUMNS`, and `VOLATILE_KEYS` inside a JSON
+column), the revision, which every undo and redo raises, and the lock, which is a file beside the project and
+not in it. A cache table would be left out too (`EXCLUDED_TABLES`); a project file holds none today.
 """
 
 from __future__ import annotations
@@ -31,6 +31,12 @@ VOLATILE_COLUMNS: Final[dict[str, frozenset[str]]] = {
     "ifc_map": frozenset({"exported_at"}),
 }
 """The columns of each table the dump leaves out: the times a build cannot fix, and the revision."""
+
+VOLATILE_KEYS: Final[dict[tuple[str, str], frozenset[str]]] = {
+    ("source_dataset", "data"): frozenset({"fetched_at"}),
+}
+"""The keys of a JSON column's object the dump leaves out, by (table, column): a time a build cannot fix, such
+as when a provider's files were fetched, which the provider cache dates as it fetches them (T-242)."""
 
 HASHED_COLUMNS: Final[dict[str, frozenset[str]]] = {
     "blob": frozenset({"data"}),
@@ -91,9 +97,13 @@ def _value(table: str, column: str, value: Any) -> Any:
         return {"sha256": hashlib.sha256(value).hexdigest()}
     if isinstance(value, str) and value[:1] in ("{", "["):
         try:
-            return {"json": json.loads(value)}
+            decoded = json.loads(value)
         except ValueError:
             return value
+        left_out = VOLATILE_KEYS.get((table, column), frozenset())
+        if left_out and isinstance(decoded, dict):
+            decoded = {key: item for key, item in decoded.items() if key not in left_out}
+        return {"json": decoded}
     return value
 
 
@@ -103,4 +113,4 @@ def _encode(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=_SEPARATORS)
 
 
-__all__ = ["EXCLUDED_TABLES", "HASHED_COLUMNS", "VOLATILE_COLUMNS", "dump"]
+__all__ = ["EXCLUDED_TABLES", "HASHED_COLUMNS", "VOLATILE_COLUMNS", "VOLATILE_KEYS", "dump"]

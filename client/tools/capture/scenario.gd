@@ -66,6 +66,9 @@ const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets"]
+## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
+## Estimate tab, grouped by stage.
+const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
@@ -81,6 +84,8 @@ const _SHOT_KEYS: Array[String] = [
 	"output_tab",
 	# T-255: the compute dialog.
 	"compute_dialog",
+	# T-242: the tutorial of chapter 32.
+	"focus_design", "sheet", "panel",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -835,6 +840,19 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["context_shadow"] = raw["context_shadow"]
 			else:
 				_errors.append("%s: context_shadow must be true or false, got %s" % [label, JSON.stringify(raw["context_shadow"])])
+		# T-242: the orbit camera over a station of a named design, and a sheet shown on the Sheets page (see CaptureDriver).
+		if raw.has("focus_design"):
+			_read_focus_design(label, raw, shot)
+		if raw.has("panel"):
+			if TUTORIAL_PANELS.has(raw["panel"]):
+				shot["panel"] = raw["panel"]
+			else:
+				_errors.append("%s: panel must be one of %s, got %s" % [label, ", ".join(TUTORIAL_PANELS), JSON.stringify(raw["panel"])])
+		if raw.has("sheet"):
+			if raw["sheet"] is String and not (raw["sheet"] as String).is_empty():
+				shot["sheet"] = raw["sheet"]
+			else:
+				_errors.append("%s: sheet must be the start of a sheet's title, got %s" % [label, JSON.stringify(raw["sheet"])])
 		if raw.has("settle_frames"):
 			var frames: Variant = _integer(label + ": settle_frames", raw["settle_frames"])
 			if frames != null:
@@ -2204,3 +2222,24 @@ func _read_compute_dialog(label: String, raw: Dictionary, target: Dictionary) ->
 	if block.has("form") and not (block["form"] is Dictionary):
 		_errors.append("%s: compute_dialog.form must be an object" % label)
 	target["compute_dialog"] = block.duplicate(true)
+
+
+## T-242: a shot's `focus_design`, `{name, station_m, yaw, pitch, distance_m}`: the design named `name`, the station on it, and the
+## orbit view, its pitch and distance within the orbit camera's range. Only an orbit shot has one.
+func _read_focus_design(label: String, raw: Dictionary, shot: Dictionary) -> void:
+	var value: Variant = raw["focus_design"]
+	if raw.get("camera") != "orbit":
+		_errors.append("%s: focus_design is only for an orbit shot, and this shot's camera is %s" % [label, JSON.stringify(raw.get("camera"))])
+		return
+	if not (value is Dictionary) or not ((value as Dictionary).get("name") is String):
+		_errors.append("%s: focus_design must be an object with name, station_m, yaw, pitch and distance_m" % label)
+		return
+	var block: Dictionary = value
+	_reject_unknown_keys(label + ": focus_design", block, ["name", "station_m", "yaw", "pitch", "distance_m"])
+	var station: Variant = _non_negative("%s: focus_design station_m" % label, block.get("station_m"))
+	var view := {}
+	_read_orbit_view(label, {"yaw": block.get("yaw"), "pitch": block.get("pitch"), "distance_m": block.get("distance_m")}, view)
+	if station == null or not view.has("orbit_view"):
+		return
+	var orbit: Dictionary = view["orbit_view"]
+	shot["focus_design"] = {"name": block["name"], "station_m": station, "yaw": orbit["yaw"], "pitch": orbit["pitch"], "distance_m": orbit["distance_m"]}

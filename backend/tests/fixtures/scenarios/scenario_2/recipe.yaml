@@ -1,0 +1,435 @@
+schema: coypu/build/1
+project:
+  name: scenario_2
+  crs: EPSG:5514
+  base_point: [-745425.0, -1025600.0, 178.3]
+  template: tram
+steps:
+  # block 1: the project and its terrain
+  # terrain:begin
+  - import.run:
+      provider: cuzk-dmr5g
+      query:
+        clip: {type: bbox, min_e: -746200.0, min_n: -1026300.0, max_e: -744650.0, max_n: -1024900.0}
+        max_total_mb: 500
+      kind: terrain
+      settings:
+        horizontal_crs: EPSG:5514
+        vertical_crs: EPSG:5705
+      name: detailed terrain
+  # terrain:end
+  - catalogue.import:
+      text:
+        file: items/buffer_stop_simple.yaml
+  - catalogue.import:
+      text:
+        file: rules/tram_platform.yaml
+  - catalogue.import:
+      text:
+        file: rules/tram_catenary.yaml
+  # block 9's rule packs, active from here: the rules of blocks 5, 6 and 7 read their limits
+  - rules.set_active:
+      mode: light_rail_tram
+      hash: ef1baffb1545586825e41757834a93c31aed176f54bc91fc731b3846e0d89f32
+  - rules.set_active:
+      mode: trolleybus
+      hash: c9a3f012591dcde357e2e9cf8e0f8196e741fb8bb8cba16b1de63a0408d80523
+  - rules.set_active:
+      mode: road_service
+      hash: a700f8294e814239b859c2f0476ab2e305fbba63101b7e9826dd4c84d1662b64
+  # block 2: the tram line
+  - design.create_from_points:
+      name: Track 1
+      points: [[-745990.000, -1025700.000], [-745380.000, -1025720.000], [-745080.000, -1025540.000], [-744870.000, -1025530.000]]
+    as: track_1
+  - design.edit:
+      design_id: $track_1.design_id
+      edit: {kind: set_radius, index: 1, radius: 200.0}
+  - design.edit:
+      design_id: $track_1.design_id
+      edit:
+        kind: set_transition
+        index: 1
+        entry: {kind: clothoid, length: 20.0}
+        exit: {kind: clothoid, length: 20.0}
+  - design.edit:
+      design_id: $track_1.design_id
+      edit: {kind: set_radius, index: 2, radius: 200.0}
+  - design.edit:
+      design_id: $track_1.design_id
+      edit:
+        kind: set_transition
+        index: 2
+        entry: {kind: clothoid, length: 20.0}
+        exit: {kind: clothoid, length: 20.0}
+  - design.edit:
+      design_id: $track_1.design_id
+      edit: {kind: move_vpi, index: 0, height: 180.096}
+  - design.edit:
+      design_id: $track_1.design_id
+      edit: {kind: move_vpi, index: 1, height: 178.935}
+  - design.add_parallel:
+      reference_id: $track_1.design_id
+      side: 1
+      name: Track 2
+    as: track_2
+  - section.assign:
+      design_id: $track_1.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 900.0
+          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+        - station_from: 900.0
+          station_to: 1165.045003
+          section_ref: 97df8c6e51cd13602eee5630f361ef41e6031d5052712e221c7e8d30b1517a20
+  - section.assign:
+      design_id: $track_2.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 900.0
+          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+        - station_from: 900.0
+          station_to: 1164.803928
+          section_ref: 97df8c6e51cd13602eee5630f361ef41e6031d5052712e221c7e8d30b1517a20
+  # block 3: the cross street. No `tram_street_crossing` is placed where it crosses the tram line: the family
+  # takes tram designs only, and the cross street is a trolleybus design (`junction.mode_mismatch`, README)
+  - design.create_from_points:
+      name: Cross street
+      points: [[-745659.411, -1025805.360], [-745579.533, -1025352.348]]
+      template: trolleybus
+    as: street
+  - design.edit:
+      design_id: $street.design_id
+      edit: {kind: move_vpi, index: 0, height: 179.893}
+  - design.edit:
+      design_id: $street.design_id
+      edit: {kind: move_vpi, index: 1, height: 179.414}
+  - section.assign:
+      design_id: $street.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 460.000398
+          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+  # block 4: the street junction
+  - junction.place:
+      family: tram_turnout_r50_1in5
+      placement:
+        main: $track_1.design_id
+        station: 300.0
+        hand: left
+        direction: 1
+    as: turnout
+  - design.create:
+      name: Branch
+      mode: light_rail_tram
+      pis:
+        - {e: -745675.2989960556, n: -1025708.3558505303}
+        - {e: -745653.864165, n: -1025704.795015, radius: 30.0}
+        - {e: -745605.242676, n: -1025429.048845}
+      vpis:
+        - {station: 0.0, height: 179.78228719010067}
+        - {station: 296.0, height: 179.506}
+      continues:
+        leg: $turnout#2
+        end: end
+    as: branch
+  - junction.place:
+      family: tram_branch_crossing
+      placement:
+        main: $track_2.design_id
+        station: 318.0
+        second: $branch.design_id
+    as: crossing
+  - section.assign:
+      design_id: $branch.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 296.220701
+          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+  - object.place:
+      ref: buffer_stop_simple
+      placement:
+        kind: lrs
+        alignment_id: $branch.design_id
+        s: 296.220701  # the branch's end, to the micrometre below it
+      name: Buffer stop
+    as: buffer_stop
+  # block 5: the tram stop
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: tram_platform
+        inputs:
+          tracks:
+            - design: $track_1.design_id
+              s_from: 760.0
+              s_to: 820.0
+          side: -1
+      name: Platform 1
+    as: platform_1
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: tram_platform
+        inputs:
+          tracks:
+            - design: $track_2.design_id
+              s_from: 760.0
+              s_to: 820.0
+          side: 1
+      name: Platform 2
+    as: platform_2
+  # block 6: the overhead line
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: tram_catenary
+        inputs:
+          tracks:
+            - design: $track_1.design_id
+              s_from: 0.0
+              s_to: 300.0
+            - design: $track_1.design_id
+              s_from: 380.0
+              s_to: 1165.0
+          side: -1
+      parameters:
+        mast_offset: 6.0
+      name: Catenary 1
+    as: catenary_1
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: tram_catenary
+        inputs:
+          tracks:
+            - design: $track_2.design_id
+              s_from: 0.0
+              s_to: 290.0
+            - design: $track_2.design_id
+              s_from: 380.0
+              s_to: 1164.0
+          side: 1
+      parameters:
+        mast_offset: 6.0
+      name: Catenary 2
+    as: catenary_2
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: tram_catenary
+        inputs:
+          tracks:
+            - design: $branch.design_id
+              s_from: 40.0
+              s_to: 290.0
+          side: 1
+      parameters:
+        mast_offset: 6.0
+      name: Catenary 3
+    as: catenary_3
+  # block 7: the trolleybus link
+  - design.create_from_points:
+      name: Trolleybus link
+      points: [[-745578.665, -1025347.424], [-745280.000, -1025352.348], [-744990.000, -1025500.000]]
+      template: trolleybus
+    as: link
+  # the link's curve: a radius the trolleybus wires' spans can follow within the pack's offset limit
+  - design.edit:
+      design_id: $link.design_id
+      edit: {kind: set_radius, index: 1, radius: 150.0}
+  - design.edit:
+      design_id: $link.design_id
+      edit:
+        kind: set_transition
+        index: 1
+        entry: {kind: clothoid, length: 30.0}
+        exit: {kind: clothoid, length: 30.0}
+  - design.edit:
+      design_id: $link.design_id
+      edit: {kind: move_vpi, index: 0, height: 179.408}
+  - design.edit:
+      design_id: $link.design_id
+      edit: {kind: move_vpi, index: 1, height: 179.016}
+  - section.assign:
+      design_id: $link.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 622.826580
+          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+  - generator.create:
+      kind: rule
+      ref: ""
+      spec:
+        kind: rule
+        rule: example_trolleybus
+        inputs:
+          tracks:
+            - design: $link.design_id
+              s_from: 10.0
+              s_to: 622.826580
+          side: 1
+      name: Trolleybus wires
+    as: wires
+  # block 8: the service road
+  - design.create:
+      name: Service road
+      mode: road_service
+      pis:
+        - {e: -745659.411, n: -1025805.360}
+        - e: -745600.000
+          n: -1025950.000
+          radius: 100.0
+          entry: {kind: clothoid, length: 20.0}
+          exit: {kind: clothoid, length: 20.0}
+        - {e: -745400.000, n: -1026100.000}
+      vpis:
+        - {station: 0.0, height: 179.893}
+        - {station: 404.0, height: 179.925}
+    as: service
+  # the service road's one carriageway of 4.5 m: the closest the section's parameters allow (README)
+  - section.assign:
+      design_id: $service.design_id
+      regions:
+        - station_from: 0.0
+          station_to: 404.948117
+          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+          parameter_overrides: {lane_width: 2.25 m}
+  # the corridors, swept once every section and junction is in place
+  - corridor.build:
+      design_id: $track_1.design_id
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $track_2.design_id
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $branch.design_id
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $street.design_id
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $link.design_id
+      spacing_m: 5.0
+  - corridor.build:
+      design_id: $service.design_id
+      spacing_m: 5.0
+  # block 9: the stages, the WBS and the prices (the rule packs are active from block 1)
+  - stage.create:
+      name: Stage 1
+      planned_start: "2027-04-01"
+      planned_end: "2028-03-31"
+    as: stage_1
+  - stage.create:
+      name: Stage 2
+      planned_start: "2028-04-01"
+      planned_end: "2028-10-31"
+    as: stage_2
+  # Stage 1 builds the cross street with the tram line, since the branch runs along it (README)
+  - entity.set_stage:
+      ids:
+        - $track_1.design_id
+        - $track_2.design_id
+        - $street.design_id
+        - $turnout.junction_id
+        - $crossing.junction_id
+        - $branch.design_id
+        - $buffer_stop.object_id
+        - $platform_1.generator_id
+        - $platform_2.generator_id
+        - $catenary_1.generator_id
+        - $catenary_2.generator_id
+        - $catenary_3.generator_id
+      stage_id: $stage_1
+  - entity.set_stage:
+      ids:
+        - $link.design_id
+        - $wires.generator_id
+        - $service.design_id
+      stage_id: $stage_2
+  - wbs.apply_template:
+      builtin: example
+  - pricelist.import:
+      text:
+        file: prices.yaml
+    as: prices
+  - pricelist.set_active:
+      hash: $prices.hash
+  # the drawing set: the tram line's set, then one profile of each other design
+  - drawing.import_definition:
+      text:
+        file: drawing_set.yaml
+    as: drawing_set
+  - drawing.import_definition:
+      text:
+        file: profiles.yaml
+    as: profiles
+  - drawing.generate_set:
+      drawing_set: $drawing_set.hash
+      alignment: $track_1.design_id
+      s_from: 0.0
+      s_to: 1165.045003
+    as: sheets
+  - drawing.generate_set:
+      drawing_set: $profiles.hash
+      alignment: $track_2.design_id
+      s_from: 0.0
+      s_to: 1164.803928
+      name: Profile of Track 2
+  - drawing.generate_set:
+      drawing_set: $profiles.hash
+      alignment: $branch.design_id
+      s_from: 0.0
+      s_to: 296.220701
+      name: Profile of Branch
+  - drawing.generate_set:
+      drawing_set: $profiles.hash
+      alignment: $street.design_id
+      s_from: 0.0
+      s_to: 460.000398
+      name: Profile of Cross street
+  - drawing.generate_set:
+      drawing_set: $profiles.hash
+      alignment: $link.design_id
+      s_from: 0.0
+      s_to: 622.826580
+      name: Profile of Trolleybus link
+  - drawing.generate_set:
+      drawing_set: $profiles.hash
+      alignment: $service.design_id
+      s_from: 0.0
+      s_to: 404.948117
+      name: Profile of Service road
+  # the results the exports read, at the final history position
+  - quantities.compute: {}
+  - checks.run: {}
+exports:
+  - ifc:
+      path: exports/scenario_2.ifc
+      terrain: false
+      time: "2026-12-21T12:00:00"
+  - report:
+      path: exports/quantities.csv
+      sections: [summary, quantities, estimate, unpriced]
+  - report:
+      path: exports/quantities.xlsx
+      sections: [summary, quantities, estimate, unpriced]
+  - drawings:
+      path: exports/drawings.pdf
+      time: "2026-12-21T12:00:00"
+  - drawings:
+      path: exports/drawings.dxf
+      time: "2026-12-21T12:00:00"
+  - gltf:
+      path: exports/scenario_2.glb
+      box: [-746000.0, -1026100.0, -744850.0, -1025100.0]

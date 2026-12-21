@@ -23,6 +23,7 @@ from enum import StrEnum
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import numpy as np
@@ -81,6 +82,37 @@ SERVICE_FEEDS: dict[CuzkDataset, str] = {
     CuzkDataset.DMP1G: "https://atom.cuzk.gov.cz/DMP1G-SJTSK/DMP1G-SJTSK.xml",
     CuzkDataset.ORTOFOTO: "https://atom.cuzk.gov.cz/ORTOFOTO/ORTOFOTO.xml",
 }
+
+TEST_SHEET_FEEDS = "COYPU_TEST_SHEET_FEEDS"
+"""The test-only hook (T-242): the base URL of a synthetic sheet service on the loopback host, whose
+`DMR5G.xml` then stands for the DMR 5G service feed. Unset or empty, nothing changes."""
+TEST_FEED_HOSTS: tuple[str, ...] = ("127.0.0.1", "localhost")
+
+
+def use_test_sheet_feeds(url: str | None) -> None:
+    """Point the DMR 5G service feed at the synthetic service `url` and allow that loopback host over http.
+    A value that is not a bare `http://` URL on the loopback host is refused with a ValueError of the
+    variable's name and the value, so the hook cannot reach any other host. None or an empty text changes
+    nothing. The refusal is for whoever sets the variable, a test, so it carries no sentence of its own."""
+    global ALLOWED_SCHEMES, ALLOWED_HOSTS
+    if not url:
+        return
+    parts = urlsplit(url)
+    if (
+        parts.scheme != "http"
+        or parts.hostname not in TEST_FEED_HOSTS
+        or parts.username is not None
+        or parts.path.strip("/")
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError(TEST_SHEET_FEEDS, url)
+    SERVICE_FEEDS[CuzkDataset.DMR5G] = f"{url.rstrip('/')}/{CuzkDataset.DMR5G.value}.xml"
+    ALLOWED_SCHEMES = tuple(dict.fromkeys((*ALLOWED_SCHEMES, "http")))
+    ALLOWED_HOSTS = tuple(dict.fromkeys((parts.hostname, *ALLOWED_HOSTS)))
+
+
+use_test_sheet_feeds(os.environ.get(TEST_SHEET_FEEDS))  # test-only: read once, when the backend starts
 
 
 class CuzkError(RuntimeError):

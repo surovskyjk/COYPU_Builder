@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from coypu_document.canonical import EXCLUDED_TABLES, VOLATILE_COLUMNS, dump
+from coypu_document.canonical import EXCLUDED_TABLES, VOLATILE_COLUMNS, VOLATILE_KEYS, dump
 from coypu_kernel import ids
 from coypu_server.inproc import InProcessSession
 
@@ -110,6 +110,28 @@ def test_the_volatile_fields_are_left_out_and_nothing_else(built, tmp_path):
     changed = _copy(built, tmp_path / "changed")
     _execute(changed, ("update project set crs = ?", ("EPSG:4326",)))
     assert dump(changed) != dump(built)
+
+
+def test_a_sources_fetch_time_is_left_out_and_its_other_keys_are_not(built, tmp_path):
+    """T-242: a provider source's `fetched_at` is the time its files were fetched into the cache, which a
+    build cannot fix, so two builds that fetched at different times give one dump."""
+    assert VOLATILE_KEYS == {("source_dataset", "data"): frozenset({"fetched_at"})}
+    dumps = []
+    for index, (fetched, name) in enumerate(
+        (
+            ("2026-01-01T00:00:00+00:00", "a"),
+            ("2026-06-30T12:34:56+00:00", "a"),
+            ("2026-01-01T00:00:00+00:00", "b"),
+        )
+    ):
+        other = _copy(built, tmp_path / str(index))
+        data = json.dumps({"fetched_at": fetched, "name": name, "shown": True})
+        _execute(other, ("insert into source_dataset (id, data) values (?, ?)", ("s1", data)))
+        dumps.append(dump(other))
+        (row,) = [line["row"] for line in _lines(dumps[-1]) if line["table"] == "source_dataset"]
+        assert row["data"]["json"] == {"name": name, "shown": True}
+    assert dumps[0] == dumps[1]
+    assert dumps[0] != dumps[2]
 
 
 def test_one_project_saved_under_two_file_names_gives_one_dump(tmp_path):
