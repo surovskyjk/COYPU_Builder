@@ -335,7 +335,11 @@ class UnplacedDTO(msgspec.Struct, frozen=True):
 
 
 class DrawingIssueDTO(msgspec.Struct, frozen=True):
+    """A keyed drawing issue (ADR 0019 §2): `message` is the English of `key` with `args`, from the drawing
+    keys' table (T-254)."""
+
     key: str
+    message: str
     args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
     viewport_id: str | None = None
 
@@ -409,8 +413,11 @@ class DrawingExportParams(msgspec.Struct, frozen=True):
 
 
 class DrawingExportIssueDTO(msgspec.Struct, frozen=True):
+    """An issue of one exported sheet, keyed as `DrawingIssueDTO` is, with its English `message` (T-254)."""
+
     sheet_id: str
     key: str
+    message: str
     args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
 
 

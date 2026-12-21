@@ -8,8 +8,11 @@ script> -- <job file>`, reads its output and ends it:
   the job folder, with the user's home folder and name taken out;
 - a cancel of `token` (or its deadline) kills the process tree at once: the child runs in its own process
   group on POSIX, and `taskkill /T /F` ends it with its children on Windows;
-- a run that prints nothing, on stdout or stderr, for `silence_timeout_s` is killed and refused with
-  `render.silent`;
+- a run that prints nothing, on stdout or stderr, for its silence limit is killed and refused with
+  `render.silent`, which names the limit. Outside a frame the limit is `silence_timeout_s`. A frame renders
+  from a `rendering` progress line whose `done` is below its `total` (the bridge announces each frame so,
+  before it renders it) to the next progress line, and Blender prints nothing while Cycles samples it (F268):
+  its limit is the job's remaining deadline, at most `FRAME_SILENCE_MAX_S`, taken when the frame starts;
 - exit code 2 is `render.script_failed`, with the last 40 lines of stderr in the job log; any other non-zero
   code is `render.blender_failed`.
 
@@ -36,12 +39,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Final
 
+from coypu_io_render.job import FRAME_SILENCE_MAX_S
 from coypu_io_render.message_keys import MESSAGES
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import keyed
 
 BRIDGE_SCRIPT: Final = Path(__file__).resolve().parent / "bridge" / "coypu_blender_bridge.py"
 PROGRESS_PREFIX: Final = "COYPU_PROGRESS "
+RENDERING: Final = "rendering"
 RESULT_PREFIX: Final = "COYPU_RESULT "
 LOG_FILE: Final = "job.log"
 STDERR_TAIL: Final = 40
@@ -181,11 +186,13 @@ def run_process(
     silence_timeout_s: float,
     cwd: Path | None = None,
     program: str = "Blender",
+    silence_limit: Callable[[], float] | None = None,
 ) -> tuple[int, list[str]]:
     """Runs `argv` to its end and returns its exit code and the last lines of its stderr. Each line of output
     goes to `on_line(stream, text)` on this thread. Raises `Cancelled` (or `DeadlineExceeded`) when `token`
-    ends the run, and `render.silent` when it prints nothing for `silence_timeout_s`; in both cases the
-    process tree is killed first."""
+    ends the run, and `render.silent` when it prints nothing for its silence limit; in both cases the process
+    tree is killed first. The limit is `silence_limit()` when given, read at each poll, else
+    `silence_timeout_s`."""
     if token is not None:
         token.check()
     try:
@@ -233,9 +240,11 @@ def run_process(
                 exited_at = exited_at if exited_at is not None else now
                 if not open_streams or now - exited_at > EOF_GRACE_S:
                     break
-            elif now - last_output > silence_timeout_s:
-                kill_tree(process)
-                raise keyed(MESSAGES, "render.silent", seconds=round(silence_timeout_s, 3))
+            else:
+                limit = silence_limit() if silence_limit is not None else silence_timeout_s
+                if now - last_output > limit:
+                    kill_tree(process)
+                    raise keyed(MESSAGES, "render.silent", seconds=round(limit, 3))
     except BaseException:
         kill_tree(process)
         raise
@@ -267,14 +276,25 @@ def run_bridge(
     on_progress: ProgressFn | None,
     token: CancelToken | None,
     silence_timeout_s: float,
+    frame_silence_max_s: float = FRAME_SILENCE_MAX_S,
 ) -> BridgeResult:
     """Runs the bridge script on `job_path` with the program `argv` names (an argv prefix: `[blender]`, or
-    `[python, fake_blender.py]` in the tests). See the module's docstring for what it does with the run."""
+    `[python, fake_blender.py]` in the tests). See the module's docstring for what it does with the run;
+    `frame_silence_max_s` caps the silence limit of a frame."""
     started = time.perf_counter()
     folder = job_path.parent
     log_path = folder / LOG_FILE
     scrub = Scrubber()
     result: list[Any] = []
+    frame: list[float] = []  # the silence limit of the frame that renders now; empty outside a frame
+
+    def frame_limit() -> float:
+        remaining = token.remaining_s() if token is not None else None
+        return frame_silence_max_s if remaining is None else min(remaining, frame_silence_max_s)
+
+    def limit() -> float:
+        return frame[0] if frame else silence_timeout_s
+
     with open(log_path, "w", encoding="utf-8", newline="\n") as log:
 
         def on_line(stream: str, text: str) -> None:
@@ -287,6 +307,9 @@ def run_bridge(
                 except (ValueError, KeyError, TypeError):
                     log.write(f"[{stream}] {scrub(text)}\n")
                     return
+                frame.clear()
+                if phase == RENDERING and total is not None and done < total:
+                    frame.append(frame_limit())
                 if on_progress is not None:
                     on_progress(phase, done, total)
                 return
@@ -301,6 +324,7 @@ def run_bridge(
             token=token,
             silence_timeout_s=silence_timeout_s,
             cwd=folder,
+            silence_limit=limit,
         )
         if code == SCRIPT_FAILED_CODE:
             log.write(f"--- the last {len(tail)} lines of stderr ---\n")

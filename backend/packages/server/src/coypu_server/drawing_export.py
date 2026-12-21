@@ -46,6 +46,7 @@ from coypu_server.drawing_context import (
     Prepared,
     _base_of,
     composition_key_of,
+    issue_message,
     plan_members,
     prepare,
     sheet_of_row,
@@ -415,7 +416,9 @@ async def handle_drawing_export(session: Session, params: dict[str, Any] | None)
         sheets=result.sheets,
         unplaced=result.unplaced,
         issues=tuple(
-            wire.DrawingExportIssueDTO(sheet_id=sheet_id, key=issue.key, args=_issue_args(issue.args))
+            wire.DrawingExportIssueDTO(
+                sheet_id=sheet_id, key=issue.key, message=issue_message(issue), args=_issue_args(issue.args)
+            )
             for sheet_id, issue in result.issues
         ),
     )

@@ -16,12 +16,12 @@ import numpy as np
 import pytest
 
 from coypu_io_render import encode, job, outputs, process
-from coypu_kernel.cancel import Cancelled, CancelToken
+from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_kernel.messages import MessageError
 from coypu_protocol.discovery import pid_alive
 from fakes import PREFIX, end_recorded, launcher
 from fakes.fake_blender import mp4, png
-from timing_budget import assert_within_budget, measuring
+from timing_budget import assert_within_budget, measuring, timing_scale
 
 CANCEL_LIMIT_S = 2.0
 
@@ -257,6 +257,129 @@ def test_a_cancel_ends_the_fake_and_its_child_within_2_s(tmp_path, monkeypatch, 
         end_recorded(pids_file)
     print(f"{mode}: the tree ended {ended_in * 1000:.0f} ms after the cancel")
     assert not any(pid_alive(pid) for pid in pids), f"still alive {ended_in:.2f} s after the cancel"
+    assert ended_in < CANCEL_LIMIT_S
+    assert len(raised) == 1 and isinstance(raised[0], Cancelled)
+
+
+# --- T-254 contract 1: a frame's own silence limit (F268) ---------------------------------------------------
+
+LIMIT_S = 1.0 * timing_scale()
+"""The test's stand-in for `DEFAULT_SILENCE_S`, scaled so that the tests take seconds."""
+
+
+def _still_job(folder: Path) -> tuple[job.RenderJob, Path]:
+    folder.mkdir(parents=True, exist_ok=True)
+    camera = job.CameraSpec(position=(0.0, 2.0, 0.0), rotation=(0.0, 0.0, 0.0, 1.0), fov_deg=50.0)
+    render_job = job.RenderJob(
+        scene="scene.glb",
+        outputs=(job.StillOutput(camera=camera, width=32, height=18, path="out/still.png"),),
+    )
+    return render_job, job.write_job(folder, render_job)
+
+
+def test_a_frame_silent_for_three_times_the_limit_completes(tmp_path, monkeypatch):
+    """Criterion 1: Cycles prints nothing while it samples a frame; the frame's limit is the job's remaining
+    deadline, so a frame silent for 3 x the limit renders."""
+    monkeypatch.setenv("FAKE_BLENDER_MODE", "silent_frame")
+    monkeypatch.setenv("FAKE_BLENDER_SILENCE_S", f"{3.0 * LIMIT_S:.3f}")
+    render_job, job_path = _still_job(tmp_path / "job")
+    progress = Progress()
+    started = time.monotonic()
+    result = _run(job_path, progress, CancelToken(deadline_s=60.0 * timing_scale()), silence_s=LIMIT_S)
+    assert time.monotonic() - started >= 3.0 * LIMIT_S
+    assert [item.kind for item in outputs.check_outputs(render_job, job_path.parent, result)] == ["still"]
+    assert ("rendering", 1, 1) in progress.calls
+
+
+def test_a_run_silent_outside_a_frame_is_stopped_with_the_limit_outside_frames(tmp_path, monkeypatch):
+    """Criterion 1 and the mutant "the frame's limit applied outside frames too": after the still's last
+    `rendering` line (its `done` equals its `total`) no frame renders, so the run is stopped after the limit
+    outside frames, and `render.silent` names that limit."""
+    monkeypatch.setenv("FAKE_BLENDER_MODE", "silent_after_frame")
+    monkeypatch.setenv("FAKE_BLENDER_SILENCE_S", f"{3.0 * LIMIT_S:.3f}")
+    pids = tmp_path / "pids.txt"
+    monkeypatch.setenv("FAKE_BLENDER_PIDS", str(pids))
+    _render_job, job_path = _still_job(tmp_path / "job")
+    started = time.monotonic()
+    try:
+        with pytest.raises(MessageError) as failed:
+            _run(job_path, Progress(), CancelToken(deadline_s=60.0 * timing_scale()), silence_s=LIMIT_S)
+        elapsed = time.monotonic() - started
+    finally:
+        end_recorded(pids)
+    assert (failed.value.key, failed.value.message_args) == ("render.silent", {"seconds": round(LIMIT_S, 3)})
+    assert LIMIT_S <= elapsed < 3.0 * LIMIT_S
+
+
+def test_a_frame_past_its_own_limit_is_stopped_naming_the_frames_limit(tmp_path, monkeypatch):
+    """A frame's limit is the job's remaining deadline, at most the frame cap: past the cap the run is
+    stopped, and `render.silent` names the cap, not the limit outside frames."""
+    monkeypatch.setenv("FAKE_BLENDER_MODE", "silent_frame")
+    pids = tmp_path / "pids.txt"
+    monkeypatch.setenv("FAKE_BLENDER_PIDS", str(pids))
+    _render_job, job_path = _still_job(tmp_path / "job")
+    cap = 2.0 * LIMIT_S
+    try:
+        with pytest.raises(MessageError) as failed:
+            process.run_bridge(
+                PREFIX, job_path, Progress(), CancelToken(deadline_s=60.0 * timing_scale()), LIMIT_S, cap
+            )
+    finally:
+        end_recorded(pids)
+    assert (failed.value.key, failed.value.message_args) == ("render.silent", {"seconds": round(cap, 3)})
+    assert process.run_bridge.__defaults__ == (job.FRAME_SILENCE_MAX_S,)
+    assert job.FRAME_SILENCE_MAX_S == 3600.0
+
+
+def test_the_jobs_deadline_ends_a_silent_frame_as_before(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_BLENDER_MODE", "silent_frame")
+    pids = tmp_path / "pids.txt"
+    monkeypatch.setenv("FAKE_BLENDER_PIDS", str(pids))
+    _render_job, job_path = _still_job(tmp_path / "job")
+    try:
+        with pytest.raises(DeadlineExceeded):
+            _run(job_path, Progress(), CancelToken(deadline_s=3.0 * LIMIT_S), silence_s=LIMIT_S)
+    finally:
+        end_recorded(pids)
+    assert not any(pid_alive(int(pid)) for pid in pids.read_text(encoding="ascii").split())
+
+
+def test_a_cancel_during_a_silent_frame_ends_the_run_within_2_s(tmp_path, monkeypatch):
+    """Criterion 1: the fake is held inside a frame that stays silent for a minute when the cancel comes."""
+    monkeypatch.setenv("FAKE_BLENDER_MODE", "silent_frame")
+    pids_file = tmp_path / "pids.txt"
+    monkeypatch.setenv("FAKE_BLENDER_PIDS", str(pids_file))
+    _render_job, job_path = _still_job(tmp_path / "job")
+    token = CancelToken()
+    progress = Progress()
+    raised: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            _run(job_path, progress, token, silence_s=LIMIT_S)
+        except BaseException as exc:  # noqa: BLE001 - the test inspects what the run raised
+            raised.append(exc)
+
+    runner = threading.Thread(target=work, daemon=True)
+    runner.start()
+    try:
+        (pid,) = _wait_for_pids(pids_file, 1)
+        deadline = time.monotonic() + 20.0
+        while ("rendering", 0, 1) not in progress.calls and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert ("rendering", 0, 1) in progress.calls
+        time.sleep(2.0 * LIMIT_S)  # past the limit outside frames: the frame's own limit holds it
+        assert pid_alive(pid) and not raised
+        started = time.monotonic()
+        token.cancel()
+        while pid_alive(pid) and time.monotonic() - started < 10.0:
+            time.sleep(0.02)
+        ended_in = time.monotonic() - started
+        runner.join(10.0)
+    finally:
+        token.cancel()
+        end_recorded(pids_file)
+    assert not pid_alive(pid), f"still alive {ended_in:.2f} s after the cancel"
     assert ended_in < CANCEL_LIMIT_S
     assert len(raised) == 1 and isinstance(raised[0], Cancelled)
 

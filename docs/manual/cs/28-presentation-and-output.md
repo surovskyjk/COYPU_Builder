@@ -25,8 +25,8 @@ osvětluje jen obloha a stavový řádek to oznámí.
 ## Režim Output
 
 **Output** (výstup) na kartě **Animate** za skupinou **Runs** otevře režim výstupů: panel v pravém horním rohu
-3D pohledu. Má dvě karty, **Pictures** (snímky a panoramata) a **Video** (kamerové dráhy a video), a pod nimi
-složku výsledků a průběh výstupů.
+3D pohledu. Má tři karty, **Pictures** (snímky a panoramata), **Video** (kamerové dráhy a video) a **Offline**
+(vykreslení v Blenderu, [kapitola 29](29-offline-rendering.md)), a pod nimi složku výsledků a průběh výstupů.
 
 Panel se vyhýbá panelům nad pohledem. Je-li otevřen i panel měření, ten otevřený později se umístí vedle
 druhého, takže se nikdy nepřekrývají.

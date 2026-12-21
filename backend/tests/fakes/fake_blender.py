@@ -10,7 +10,11 @@ It runs as `python fake_blender.py <Blender's arguments>`, so it needs no execut
 - `bad_size`: every PNG one pixel wider than asked;
 - `spawn_child`: starts a child that ignores termination, then reports progress slowly for a minute;
 - `slow`: as `ok`, with 50 ms per frame;
-- `no_result`: as `ok`, without the `COYPU_RESULT` line.
+- `no_result`: as `ok`, without the `COYPU_RESULT` line;
+- `silent_frame`: as `ok`, with every frame silent for `FAKE_BLENDER_SILENCE_S` seconds (60 by default)
+  between its announcement and the next progress line, as Cycles is while it samples;
+- `silent_after_frame`: as `ok`, silent for `FAKE_BLENDER_SILENCE_S` seconds after each still's last
+  `rendering` line, outside any frame.
 
 Run with FFmpeg's arguments (`-version`, or `-framerate ... -i ... <output>`), it is a fake FFmpeg.
 
@@ -116,6 +120,7 @@ def run(job_path: Path, mode: str) -> int:
     job = json.loads(job_path.read_text(encoding="utf-8"))
     widen = 1 if mode == "bad_size" else 0
     delay = 0.05 if mode == "slow" else 0.0
+    silence = float(os.environ.get("FAKE_BLENDER_SILENCE_S", "60"))
     progress("loading", 0, 1)
     progress("loading", 1, 1)
     units = sum(
@@ -132,9 +137,13 @@ def run(job_path: Path, mode: str) -> int:
             width = output["width"]
             height = output["height"] if kind == "still" else width // 2
             progress("rendering", rendered, units)
+            if mode == "silent_frame":
+                time.sleep(silence)
             write(resolve(folder, output["path"]), png(width + widen, height))
             rendered += 1
             progress("rendering", rendered, units)
+            if mode == "silent_after_frame":
+                time.sleep(silence)
             reported.append({"path": output["path"], "kind": kind, "width": width, "height": height})
         elif kind == "frames":
             count = poses_count(resolve(folder, output["poses"]))
@@ -143,7 +152,7 @@ def run(job_path: Path, mode: str) -> int:
             frame_png = png(output["width"] + widen, output["height"])
             for frame in range(output["first"], output["last"] + 1):
                 progress("rendering", rendered, units)
-                time.sleep(delay)
+                time.sleep(silence if mode == "silent_frame" else delay)
                 write(target / f"frame_{frame:06d}.png", frame_png)
                 rendered += 1
             progress("rendering", rendered, units)

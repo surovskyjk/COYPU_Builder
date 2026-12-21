@@ -28,6 +28,8 @@ steps:
         s_from: 3900.0
         s_to: 6200.0
         spacing: 50.0
+        side: -1  # beside the track, on the right: the turnout at 5000 m diverges to the left
+        offset_y: 3.5
       parameters: {}
       name: catenary
     as: catenary

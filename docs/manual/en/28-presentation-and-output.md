@@ -25,8 +25,9 @@ alone lights the scene and the status bar says so.
 ## The Output mode
 
 **Output**, on the **Animate** tab after the **Runs** group, opens the Output mode: a panel at the top right of
-the 3D view. It has two tabs, **Pictures** (stills and panoramas) and **Video** (camera paths and video), and
-below them the results folder and the progress of the outputs.
+the 3D view. It has three tabs, **Pictures** (stills and panoramas), **Video** (camera paths and video) and
+**Offline** (rendering with Blender, [chapter 29](29-offline-rendering.md)), and below them the results folder
+and the progress of the outputs.
 
 The panel keeps clear of the panels over the view. When the Measure panel is open too, the one opened later is
 placed beside the other, so they never cover each other.

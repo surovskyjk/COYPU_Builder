@@ -10,9 +10,16 @@ from typing import Any
 
 from coypu_document import sheet_rows
 from coypu_drafting.definitions import BUILTIN_STYLES
+from coypu_drafting.sets import BUILTIN_SETS
 from coypu_io_drawings.catalogue import read_catalogue
 from coypu_protocol.spec import ErrorCode
-from coypu_server.drawing_context import STYLE_DEFINITION, TEMPLATE_DEFINITION, builtin_record
+from coypu_server.drawing_context import (
+    SET_DEFINITION,
+    STYLE_DEFINITION,
+    TEMPLATE_DEFINITION,
+    builtin_record,
+    builtin_set_record,
+)
 from fixtures.synthetic.placement import bend_session
 from test_document_edits import Wire
 
@@ -169,6 +176,24 @@ async def test_a_built_in_template_is_embedded_by_hash_on_first_use():
     assert sheet_rows.sheet_of(wire.project.design[sheet].data).template == digest
     listed = (await wire.ok("drawing.templates", {}))["templates"]
     assert any(item["hash"] == digest and item["builtin"] for item in listed)
+
+
+async def test_the_built_in_drawing_sets_are_listed_beside_the_templates_and_styles():
+    """T-254 contract 4 (F272): `drawing.templates` lists each built-in drawing set with `builtin: true`, by
+    the hash `drawing.generate_set` takes, once, whether or not the project holds a copy."""
+    wire, _ = await _wire()
+    expected = {builtin_set_record(name).sha256: builtin_set_record(name).name for name in BUILTIN_SETS}
+    assert expected
+
+    def sets_listed(listed: list[dict]) -> dict[str, str]:
+        found = [item for item in listed if item["kind"] == SET_DEFINITION and item["builtin"]]
+        assert len(found) == len({item["hash"] for item in found})
+        return {item["hash"]: item["name"] for item in found}
+
+    assert sets_listed((await wire.ok("drawing.templates", {}))["templates"]) == expected
+    record = builtin_set_record("default")
+    wire.project.definitions[record.sha256] = record
+    assert sets_listed((await wire.ok("drawing.templates", {}))["templates"]) == expected
 
 
 async def test_an_edited_built_in_style_imports_under_a_new_hash_and_a_sheet_set_uses_it():

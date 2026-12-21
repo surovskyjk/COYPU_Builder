@@ -35,7 +35,7 @@ from typing import Final
 import numpy as np
 
 from coypu_design.checks.clearance import band_speed
-from coypu_design.checks.issues import Issue
+from coypu_design.checks.issues import CORRIDOR_MISSING, Issue
 from coypu_design.checks.registry import Check, Context, register
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.sections.evaluate import CrossSection
@@ -67,7 +67,7 @@ def _built(ctx: Context, check: str, design_id: str) -> Corridor | None:
     """The design's corridor, or None after reporting the check as not checked for want of a build."""
     corridor = ctx.corridor(design_id)
     if corridor is None:
-        ctx.not_checked(check, CORRIDOR_NOT_BUILT)
+        ctx.not_checked(check, CORRIDOR_NOT_BUILT, CORRIDOR_MISSING)
     return corridor
 
 

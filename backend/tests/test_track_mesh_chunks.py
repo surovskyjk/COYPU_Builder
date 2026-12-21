@@ -27,7 +27,11 @@ from coypu_io_mesh.profiles import ballast_profile, rail_profile
 from coypu_io_mesh.sweep import sweep_profile, tube_indices
 from coypu_io_mesh.track import MeshChunk, bake_track_chunks, bake_track_mesh, track_mesh_layout
 from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
-from coypu_kernel.geometry.cant import RotationPivot
+from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.cant import CantProfile, RotationPivot
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
+from coypu_kernel.geometry.line import Line
+from coypu_kernel.geometry.vertical import VerticalAlignment
 from coypu_kernel.lrs import frames
 from coypu_kernel.sampling import bake_stations
 from coypu_server import handlers
@@ -73,6 +77,8 @@ def _reference_bake(alignment, chunk_length_m: float, spacing_m: float, pivot=No
     gauge_mm = alignment.cant.gauge_mm
     s0, s1 = alignment.station_start, alignment.station_end
     count = max(1, int(np.ceil((s1 - s0) / chunk_length_m)))
+    if count > 1 and (s1 - s0) - (count - 1) * chunk_length_m < spacing_m:
+        count -= 1
     boundaries = s0 + np.arange(count + 1, dtype=np.float64) * chunk_length_m
     boundaries[-1] = s1
     boundaries = np.clip(boundaries, s0, s1)
@@ -163,6 +169,37 @@ def test_chunks_come_in_the_order_asked_and_an_unknown_index_is_named(kralupy):
     ]
     with pytest.raises(IndexError, match="73, -1"):
         bake_track_chunks(layout, [3, 73, -1])
+
+
+def _straight(length_m: float) -> Alignment:
+    """A level straight of `length_m` from station 0, with no cant."""
+    horizontal = HorizontalAlignment((Line(0.0, 0.0, 0.0, length_m),), station_start=0.0)
+    vertical = VerticalAlignment(np.array([0.0, horizontal.station_end]), np.array([200.0, 200.0]))
+    cant = CantProfile(np.array([0.0, horizontal.station_end]), np.array([0.0, 0.0]))
+    return Alignment(horizontal, vertical, cant, name="straight")
+
+
+SPACING_M = 1.0  # the chunker's sampling step, `spacing_m`: a remainder shorter than it is folded
+
+
+@pytest.mark.parametrize(
+    ("length_m", "chunks", "last_m"),
+    [(250.0, 1, 250.0), (250.0 + 1e-10, 1, 250.0 + 1e-10), (250.0 + SPACING_M, 2, SPACING_M)],
+)
+def test_a_remainder_shorter_than_the_sampling_step_is_folded_into_the_last_chunk(length_m, chunks, last_m):
+    """T-254 contract 9 (F279): a track 1e-10 m longer than a chunk is one chunk of 250.0000000001 m, never a
+    second chunk of one ring with no triangle; a remainder of a full sampling step keeps its own chunk."""
+    alignment = _straight(length_m)
+    assert alignment.station_end == pytest.approx(length_m, abs=1e-12)
+    layout = track_mesh_layout(alignment, chunk_length_m=250.0, spacing_m=SPACING_M)
+    assert layout.chunk_count == chunks
+    s_lo, s_hi = layout.station_range(chunks - 1)
+    assert s_hi == alignment.station_end
+    assert s_hi - s_lo == pytest.approx(last_m, abs=1e-9)
+    baked = bake_track_mesh(alignment, chunk_length_m=250.0, spacing_m=SPACING_M)
+    assert len(baked) == chunks * len(SURFACES)
+    assert all(len(chunk.indices) > 0 for chunk in baked), [(c.chunk_index, c.surface) for c in baked]
+    assert _assert_each_chunk_alone_matches(alignment, 250.0, SPACING_M) == chunks
 
 
 # --- item 2: the layout bakes no geometry, and its counts are exact ----------------------------------------

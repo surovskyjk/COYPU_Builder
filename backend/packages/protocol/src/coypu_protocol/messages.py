@@ -3020,8 +3020,9 @@ class CheckIssueDTO(msgspec.Struct, frozen=True):
 
 class NotCheckedDTO(msgspec.Struct, frozen=True):
     """A check that did not run, never a pass. `reason` is `no_limit` when the active pack lacks the limit it
-    needs (or the build it reads, which `limit` then names), and `junction_geometry` for a junction's
-    generated legs, whose element lengths are the family's (T-252): `objects` names those legs."""
+    needs (or the build it reads, which `limit` then names), `junction_geometry` for a junction's generated
+    legs, whose element lengths are the family's (T-252): `objects` names those legs, and `corridor_not_built`
+    for a check that reads a corridor no design has built yet (T-254)."""
 
     check: str
     limit: str

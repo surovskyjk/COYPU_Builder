@@ -12,7 +12,10 @@
 Blender runs it as `blender --background --factory-startup --python-exit-code 2 --python <this file> -- <job
 file>`. It reads the job file (`coypu/render_job/1`), imports the scene's GLB, sets the materials, the sun and
 the sky, renders every still, frame sequence and panorama, encodes every PNG sequence, and prints:
-- `COYPU_PROGRESS {"phase", "done", "total"}` at least once per output and once per frame;
+- `COYPU_PROGRESS {"phase", "done", "total"}` at least once per output and once per frame. Each frame, a
+  still's and a panorama's included, is announced before it renders by a `rendering` line whose `done` is the
+  number of frames rendered so far, below its `total`; the parent allows a frame a longer silence until the
+  next progress line, since Blender prints nothing while Cycles samples (T-254);
 - one last line `COYPU_RESULT {"outputs": [...], "blender": "<version>"}`.
 
 Any error ends the script with an exception, so Blender exits with code 2. An error names its reason with a

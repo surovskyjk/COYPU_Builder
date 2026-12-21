@@ -43,6 +43,7 @@ from coypu_server.drawing_context import (
     content_key,
     drawing_set_of,
     embed_keys,
+    issue_message,
     parsed_of,
     set_view,
 )
@@ -204,7 +205,12 @@ def _generate(session: Session, project: ProjectState, job: _Generate) -> Comman
         sheet_set_id=set_row.id,
         sheet_ids=tuple(row.id for row in rows),
         issues=tuple(
-            wire.DrawingIssueDTO(key=issue.key, args=_issue_args(issue.args), viewport_id=issue.viewport_id)
+            wire.DrawingIssueDTO(
+                key=issue.key,
+                message=issue_message(issue),
+                args=_issue_args(issue.args),
+                viewport_id=issue.viewport_id,
+            )
             for issue in plan.issues
         ),
     )

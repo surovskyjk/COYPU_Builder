@@ -35,6 +35,8 @@ POSES_SCHEMA: Final = "coypu/render_poses/1"
 JOB_FILE: Final = "job.json"
 FRAME_PATTERN: Final = "frame_%06d.png"
 DEFAULT_SILENCE_S: Final = 120.0
+FRAME_SILENCE_MAX_S: Final = 3600.0
+"""The longest silence of one frame while it renders (T-254, F268): Cycles prints nothing while it samples."""
 POSE_ARRAYS: Final = (("position", "<f8", 3), ("rotation", "<f4", 4), ("fov_deg", "<f4", 0))
 
 Vec3 = tuple[float, float, float]

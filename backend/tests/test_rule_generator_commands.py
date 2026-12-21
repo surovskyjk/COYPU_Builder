@@ -299,6 +299,20 @@ async def test_a_deleted_design_flags_the_generator_and_undo_restores_it():
     assert placement_scene.alignment_of(session.project, design_id) is not None
 
 
+async def test_a_rule_generators_history_entry_names_its_rule_and_an_arrays_is_unchanged():
+    """T-254 contract 7 (F275): a rule generator has no `ref`, so its label names the rule; an array's label
+    stays "Create array of <ref>"."""
+    session, design_id = await bend_session()
+    await activate(session, "heavy_rail")
+    await _catenary(session, design_id)
+    entries = (await ok(session, "history.list", {}))["entries"]
+    assert entries[-1]["label"] == "Create rule example_catenary"
+    array = {"kind": "array", "alignment": design_id, "s_from": 100.0, "s_to": 900.0, "spacing": 50.0}
+    await ok(session, "generator.create", {"kind": "array", "ref": "signal_post", "spec": array})
+    entries = (await ok(session, "history.list", {}))["entries"]
+    assert entries[-1]["label"] == "Create array of signal_post"
+
+
 def test_a_rule_spec_round_trips_through_its_row_and_a_malformed_one_is_refused():
     spec = RuleSpec(
         "a" * 64, (TrackRange("rail", 10.0, 900.5), TrackRange("rail", 1000.0, 1200.0)), -1, "road"

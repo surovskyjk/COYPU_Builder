@@ -168,6 +168,17 @@ func test_a_check_that_left_out_a_junctions_legs_says_so() -> void:
 	assert_str(list.footer_text()).is_equal("Minimum vertical radius: a junction's legs, whose geometry is the family's")
 
 
+## T-254: a check that reads a corridor no design has built yet says so in the footer, not that the pack lacks a limit.
+func test_a_check_without_a_corridor_build_says_so() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var entry := {"check": "earthworks.cut_slope", "limit": "checks.corridor_not_built", "reason": "corridor_not_built", "objects": []}
+	_result(checks, [], 7, false, [entry])
+	list.footer_toggle().pressed.emit()
+	assert_str(list.footer_text()).is_equal("Maximum cut slope: no corridor of the design is built yet")
+
+
 ## With no pack active the list says so, offers the four example packs, says they carry made-up values and that the project's own pack
 ## governs; pressing one sends one `rules.set_active` of its hash.
 func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:

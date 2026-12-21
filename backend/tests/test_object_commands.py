@@ -15,7 +15,7 @@ from websockets.asyncio.client import connect
 
 from coypu_design.placement import errors
 from coypu_protocol.messages import ErrorCode
-from coypu_server import placement_catalogue
+from coypu_server import placement_catalogue, placement_scene
 from coypu_server.app import serve
 from coypu_server.context import tile_of
 from coypu_server.session import Session
@@ -185,6 +185,32 @@ async def test_refusals_carry_their_keys():
     assert session.project.revision == revision
     bad = await refused(session, "object.place", {"ref": "bollard", "placement": {**world, "e": math.inf}})
     assert bad.code == ErrorCode.BAD_PARAMS
+
+
+async def test_a_station_a_hair_past_either_end_is_placed_at_that_end_and_beyond_it_is_refused():
+    """T-254 contract 11 (F281): a station up to 1e-6 m past a track's end, as a sum of lengths gives it,
+    places the object at the end; one 2e-6 m past it is refused as before. `object.move` follows the same
+    rule."""
+    session, design_id = await bend_session()
+    alignment = placement_scene.alignment_of(session.project, design_id)
+    assert alignment is not None
+    start, end = alignment.station_start, alignment.station_end
+    for asked, placed in ((end + 5e-7, end), (start - 5e-7, start), (end, end)):
+        reply = await ok(session, "object.place", {"ref": "signal_post", "placement": _lrs(design_id, asked)})
+        held = await ok(session, "object.get", {"id": reply["object_id"]})
+        assert held["object"]["placement"]["s"] == placed, (asked, held["object"]["placement"])
+    revision = session.project.revision
+    for beyond in (end + 2e-6, start - 2e-6):
+        error = await refused(
+            session, "object.place", {"ref": "signal_post", "placement": _lrs(design_id, beyond)}
+        )
+        assert error.key == errors.STATION_RANGE
+    assert session.project.revision == revision
+    moved = await ok(session, "object.move", {"ids": [reply["object_id"]], "delta": {"ds": 5e-7}})
+    held = await ok(session, "object.get", {"id": moved["ids"][0]})
+    assert held["object"]["placement"]["s"] == end
+    error = await refused(session, "object.move", {"ids": [reply["object_id"]], "delta": {"ds": 2e-6}})
+    assert error.key == errors.STATION_RANGE
 
 
 async def test_a_project_reopens_bit_identically_without_the_catalogue(tmp_path, monkeypatch):

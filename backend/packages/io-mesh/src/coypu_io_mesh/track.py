@@ -145,9 +145,14 @@ class TrackMeshLayout:
         return tuple(runs)
 
 
-def _chunk_boundaries(alignment: Alignment, chunk_length_m: float) -> np.ndarray:
+def _chunk_boundaries(alignment: Alignment, chunk_length_m: float, spacing_m: float) -> np.ndarray:
+    """Every `chunk_length_m` from the start, the last boundary snapped to the end. A remainder shorter than
+    the sampling step `spacing_m` past the last full chunk is folded into that chunk (F279): a chunk of it
+    would hold a single station and no triangle."""
     s0, s1 = alignment.station_start, alignment.station_end
     n_chunks = max(1, int(np.ceil((s1 - s0) / chunk_length_m)))
+    if n_chunks > 1 and (s1 - s0) - (n_chunks - 1) * chunk_length_m < spacing_m:
+        n_chunks -= 1
     boundaries = s0 + np.arange(n_chunks + 1, dtype=np.float64) * chunk_length_m
     boundaries[-1] = s1
     return np.clip(boundaries, s0, s1)
@@ -208,7 +213,7 @@ def track_mesh_layout(
     gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
     pivot = pivot or alignment.cant.pivot
 
-    boundaries = _chunk_boundaries(alignment, chunk_length_m)
+    boundaries = _chunk_boundaries(alignment, chunk_length_m, spacing_m)
     ranges = merge_ranges(excluded, alignment.station_start, alignment.station_end)
     cuts = np.array(sorted({s for pair in ranges for s in pair}), dtype=np.float64)
     stations = _stations_with_boundaries(alignment, spacing_m, max_chord_error_m, boundaries, cuts)

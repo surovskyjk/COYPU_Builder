@@ -315,7 +315,7 @@ async def test_a_cached_answer_is_within_the_cached_budget():
     assert_within_budget(samples, CACHED_BUDGET_MS, "drawing.compose answered from the cache")
 
 
-async def test_a_deleted_target_is_reported_and_the_sheet_still_composes_and_keeps_its_id():
+async def test_a_deleted_target_is_reported_and_the_sheet_still_composes_and_keeps_its_id(tmp_path):
     wire, design_id = await _wire()
     plan, _legend = await _two_sheets(wire, design_id)
     intact, _ = await _compose(wire, plan)
@@ -324,8 +324,20 @@ async def test_a_deleted_target_is_reported_and_the_sheet_still_composes_and_kee
     await wire.ok("design.delete", {"design_id": design_id})
 
     composed, _ = await _compose(wire, plan)
+    english = f"viewport 'v1' names the design '{design_id}' the variant lacks"
     assert [issue for issue in composed["issues"] if issue["key"] == "drawing.target_missing"] == [
-        {"key": "drawing.target_missing", "args": {"id": design_id, "viewport": "v1"}, "viewport_id": "v1"}
+        {
+            "key": "drawing.target_missing",
+            "message": english,
+            "args": {"id": design_id, "viewport": "v1"},
+            "viewport_id": "v1",
+        }
+    ]
+    exported = await wire.ok(
+        "drawing.export", {"sheet_ids": [plan], "format": "svg", "path": str(tmp_path / "plan.svg")}
+    )
+    assert {"sheet_id": plan, "key": "drawing.target_missing", "message": english} in [
+        {name: issue[name] for name in ("sheet_id", "key", "message")} for issue in exported["issues"]
     ]
     assert composed["paths"] and len(composed["digest"]) == 64
     sheet = await wire.ok("sheet.get", {"sheet_id": plan})

@@ -38,7 +38,7 @@ func _init() -> void:
 
 
 ## The sentence of one drawing issue: the client's template for its key with its arguments, else the issue's English `message` when it
-## carries one (ADR 0019), else the key with the arguments as they came (the drawing issues of the wire carry no English yet).
+## carries one (ADR 0019; the backend fills it since T-254), else the key with the arguments as they came.
 static func issue_text(issue: Dictionary) -> String:
 	var key := String(issue.get("key", ""))
 	var args: Variant = issue.get("args")

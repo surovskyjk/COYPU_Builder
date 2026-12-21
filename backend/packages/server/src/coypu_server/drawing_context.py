@@ -42,6 +42,7 @@ from coypu_drafting.definitions import (
     load_drawing_style,
     load_sheet_template,
 )
+from coypu_drafting.message_keys import MESSAGES as DRAWING_MESSAGES
 from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, load_drawing_set
 from coypu_drafting.view import (
     DetailInfo,
@@ -69,7 +70,7 @@ from coypu_drafting.views.plan_layers import convex_hull
 from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
 from coypu_io_gis.imagery.basemap import basemap_png
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import keyed, render
 from coypu_model.context import GeometryType
 from coypu_model.sources import SourceKind
 from coypu_params.errors import DefinitionError
@@ -966,6 +967,14 @@ def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str
 
 
 TARGET_MISSING: Final = "drawing.target_missing"
+
+
+def issue_message(issue: model.DrawingIssue) -> str:
+    """The English of a drawing issue (ADR 0019 §2, T-254): its key's template in the drawing keys' table,
+    filled with its raw arguments. Every key an issue carries has a row there; a missing one is an error."""
+    return render(DRAWING_MESSAGES, issue.key, issue.args)
+
+
 SECTION_VIEW: Final = "cross_section"
 DETAIL_VIEW: Final = "detail"
 SCHEMATIC_VIEW: Final = "schematic"

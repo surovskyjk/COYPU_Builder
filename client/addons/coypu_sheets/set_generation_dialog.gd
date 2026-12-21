@@ -3,9 +3,8 @@ extends ConfirmationDialog
 ## "Generate set…" (T-221 A, contract 5): a sheet set of an alignment's drawings from a drawing set definition, with
 ## `drawing.generate_set`.
 ##
-## - The drawing set is a built-in or an imported one, from `drawing.templates`; the alignment is one of the active variant's designs.
-##   `drawing.templates` lists the built-in sheet templates and styles but no built-in drawing set, so the built-in set is offered first by
-##   its name, which `drawing.generate_set` takes ([constant BUILTIN_SET]), unless the list holds a built-in set itself.
+## - The drawing set is a built-in or an imported one, from `drawing.templates`, which lists the built-in sets first (T-254); each is
+##   offered by its hash. The alignment is one of the active variant's designs.
 ## - The range is entered as the alignment inspector enters stations: absolute metres, each end shown beside it as `Fmt.station` gives
 ##   it (D42). The default is the design's whole range. The client maps no chainage: the backend reads the stations as they are sent.
 ## - A set refused because the project changed while it was planned (`drawing.set_changed`) is shown, and Generate may be pressed again.
@@ -18,8 +17,6 @@ const WIDTH_PX := 600
 ## A set of 20 to 25 sheets is planned in seconds; the wait is a backstop.
 const GENERATE_TIMEOUT_SEC := 600.0
 const DRAWING_SET_KIND := "drawing_set"
-## The name of the built-in example drawing set, as `drawing.generate_set` takes it.
-const BUILTIN_SET := "default"
 const STATION_DECIMALS := 3
 const ISSUES_HEIGHT_PX := 140.0
 
@@ -28,6 +25,8 @@ var requester: Callable
 
 var _session: SheetsSession
 var _set_choice: OptionButton
+## The hashes of the built-in drawing sets offered in [member _set_choice].
+var _builtin_sets := PackedStringArray()
 var _alignment_choice: OptionButton
 var _from: NumberField
 var _to: NumberField
@@ -118,6 +117,14 @@ static func range_of(design: Dictionary) -> PackedFloat64Array:
 
 func set_choice() -> OptionButton:
 	return _set_choice
+
+
+## The index of the first built-in drawing set in [method set_choice], or -1 when none is offered.
+func builtin_set_index() -> int:
+	for index in _set_choice.item_count:
+		if String(_set_choice.get_item_metadata(index)) in _builtin_sets:
+			return index
+	return -1
 
 
 func alignment_choice() -> OptionButton:
@@ -258,14 +265,12 @@ func _fill_sets() -> void:
 		return
 	var kept := _metadata(_set_choice)
 	_set_choice.clear()
-	var listed := _session.templates(DRAWING_SET_KIND)
-	if not listed.any(func(entry: Dictionary) -> bool: return bool(entry.get("builtin", false))):
-		_set_choice.add_item(tr("Example drawing set (built-in)"))
-		_set_choice.set_item_metadata(0, BUILTIN_SET)
-	for entry: Dictionary in listed:
-		var label := String(entry.get("name", ""))
-		if not bool(entry.get("builtin", false)):
-			label = tr("%s, imported") % label
+	_builtin_sets.clear()
+	for entry: Dictionary in _session.templates(DRAWING_SET_KIND):
+		var label := tr("%s, imported") % String(entry.get("name", ""))
+		if bool(entry.get("builtin", false)):
+			label = tr("Example drawing set (built-in)")
+			_builtin_sets.append(String(entry.get("hash", "")))
 		_set_choice.add_item(label)
 		_set_choice.set_item_metadata(_set_choice.item_count - 1, String(entry.get("hash", "")))
 	for index in _set_choice.item_count:

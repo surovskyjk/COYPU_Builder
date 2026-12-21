@@ -298,6 +298,31 @@ def test_a_parabolic_vertical_curve_keeps_its_vpi_kind():
     assert kinds == ["circular", "parabolic", "circular"]
 
 
+def test_a_vertical_curve_with_no_change_of_grade_is_kept_as_a_vpi_without_its_curve():
+    """T-254 item 13 (F291): a curve between two equal grades has an infinite radius. The VPI is kept without
+    the curve and the report names it; the heights equal the source's within h_tol. A curve between two grades
+    that differ keeps its radius."""
+    h_tol = 1e-4
+    vertical = VerticalAlignment(
+        np.array([0.0, 400.0, 800.0, 1200.0]),
+        np.array([100.0, 102.0, 104.0, 100.0]),
+        curves=(VerticalCurve(400.0, 120.0, "circular", None), VerticalCurve(800.0, 150.0, "circular", None)),
+    )
+    _, _, radii, _ = vertical_design.derive_vpis(vertical)
+    assert radii[1] == math.inf and radii[2] is not None and math.isfinite(radii[2])
+    horizontal = HorizontalAlignment([Line(0.0, 0.0, 0.0, 1200.0)])
+    aln = Alignment(horizontal, vertical, CantProfile(np.array([0.0, 1200.0]), np.array([0.0, 0.0])))
+    result = derive(aln, h_tol=h_tol)
+    assert result.design is not None, result.unrepresented
+    assert [vpi.radius for vpi in result.design.vpis][:2] == [None, None]
+    assert result.design.vpis[2].radius == pytest.approx(radii[2], rel=1e-12)
+    assert result.max_deviation.height_m <= h_tol
+    rebuilt = evaluate(result.design)
+    s = np.linspace(0.0, 1200.0, 241)
+    assert np.max(np.abs(rebuilt.vertical.elevation(s) - vertical.elevation(s))) <= h_tol
+    assert result.notes == ("VPI 1 has a curve with no change of grade; kept as a VPI without a curve",)
+
+
 def test_the_kralupy_derive_and_build_round_trip_keeps_every_vertical_curve_kind(kralupy):
     """T-248 contract 1: every Kralupy curve is a ParaCurve, and the design built from the derived VPIs keeps
     each curve's kind at its station."""

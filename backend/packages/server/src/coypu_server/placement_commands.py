@@ -50,7 +50,8 @@ from coypu_server.session import ProjectState, Session
 
 NEW = "new"
 EDGE_TOLERANCE_M = 1e-6
-"""How far a remapped array end may lie past its track's end and still be taken as the end."""
+"""How far a remapped array end, or a placed object's station (F281), may lie past its track's end and still
+be taken as the end."""
 
 
 def rule_generators():
@@ -260,10 +261,11 @@ def _check_anchoring(placeable: Placeable, placement: Placement) -> None:
         )
 
 
-def _check_track(project: ProjectState, placement: Placement) -> None:
-    """An LRS placement names a design of the active variant, at a station on it."""
+def _on_track(project: ProjectState, placement: Placement) -> Placement:
+    """An LRS placement names a design of the active variant, at a station on it. A station up to
+    `EDGE_TOLERANCE_M` past either end is placed at that end (F281); the placement is returned with it."""
     if not isinstance(placement, LrsAnchor):
-        return
+        return placement
     entry = project.design_entry(placement.alignment_id)
     if entry is None or entry.variant_id != project.active_variant_id():
         raise refused(
@@ -276,7 +278,12 @@ def _check_track(project: ProjectState, placement: Placement) -> None:
     if alignment is None:
         raise refused(ErrorCode.BAD_PARAMS, errors.ALIGNMENT_MISSING, "the design cannot be built")
     start, end = alignment.station_start, alignment.station_end
-    if not (start <= placement.s <= end):
+    s = placement.s
+    if start - EDGE_TOLERANCE_M <= s < start:
+        s = start
+    elif end < s <= end + EDGE_TOLERANCE_M:
+        s = end
+    if not (start <= s <= end):
         raise refused(
             ErrorCode.BAD_PARAMS,
             errors.STATION_RANGE,
@@ -284,6 +291,7 @@ def _check_track(project: ProjectState, placement: Placement) -> None:
             start=start,
             end=end,
         )
+    return placement if s == placement.s else replace(placement, s=s)
 
 
 def _check_parameters(project: ProjectState, placeable: Placeable, parameters: Mapping[str, float]) -> None:
@@ -341,7 +349,7 @@ def _object_place(session: Session, project: ProjectState, req: wire.ObjectPlace
     placeable = library.placeable(req.ref)
     placement = placement_of(req.placement)
     _check_anchoring(placeable, placement)
-    _check_track(project, placement)
+    placement = _on_track(project, placement)
     parameters = parameters_of(req.parameters)
     flat = library.flattened(placeable.sha256, placeable.refs, dict(parameters))
     record = ObjectRecord(
@@ -409,7 +417,7 @@ def _object_move(session: Session, project: ProjectState, req: wire.ObjectMovePa
                 raise refused(ErrorCode.BAD_PARAMS, errors.MOVE, "every delta value must be a finite number")
         placeable = library.placeable(record.ref, dict(record.refs))
         _check_anchoring(placeable, placement)
-        _check_track(project, placement)
+        placement = _on_track(project, placement)
         overrides = record.overrides
         if record.generator is not None:
             overrides = tuple(sorted({*overrides, OVERRIDE_PLACEMENT}))
@@ -672,7 +680,15 @@ def prepare_generator(
     return PreparedGenerator(placeable, spec, parameters, slots)
 
 
-@command("generator.create", GeneratorRequest, lambda req: f"Create {req.params.kind} of {req.params.ref}")
+def _generator_create_label(req: GeneratorRequest) -> str:
+    """A rule generator has no `ref`: its label names its rule (F275)."""
+    params: wire.GeneratorCreateParams = req.params
+    if isinstance(params.spec, wire.RuleSpecDTO):
+        return f"Create rule {params.spec.rule}"
+    return f"Create {params.kind} of {params.ref}"
+
+
+@command("generator.create", GeneratorRequest, _generator_create_label)
 def _generator_create(session: Session, project: ProjectState, req: GeneratorRequest) -> CommandOutcome:
     params: wire.GeneratorCreateParams = req.params
     if isinstance(params.spec, wire.RuleSpecDTO):

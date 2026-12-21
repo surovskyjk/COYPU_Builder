@@ -454,6 +454,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	if shot.get("run_picker", "") == "open":
 		picker.show_popup()
 		await _frames(3)
+	if shot.has("output_tab"):
+		await _open_output_tab(String(shot["output_tab"]), String(shot["name"]))
 	await RenderingServer.frame_post_draw
 
 	var entry := {
@@ -485,6 +487,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	entry["diagnostics_scale"] = String(Session.view().scale())
 	var image := get_viewport().get_texture().get_image()
 	picker.get_popup().hide()
+	if shot.has("output_tab"):
+		await _close_output()
 	if shot.has("runs"):
 		entry["runs"] = _run_marks()
 		entry["status"] = _shell.status_message_text()
@@ -4408,9 +4412,8 @@ func _capture_sheets() -> void:
 	dialog.prepare(Session.alignments(), design)
 	await _wait_until(func() -> bool: return dialog.set_choice().item_count > 0, wait_s)
 	await _frames(10)
-	for index in dialog.set_choice().item_count:
-		if String(dialog.set_choice().get_item_metadata(index)) == SetGenerationDialog.BUILTIN_SET:
-			dialog.set_choice().select(index)
+	if dialog.builtin_set_index() >= 0:
+		dialog.set_choice().select(dialog.builtin_set_index())
 	await _frames(4)
 	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
@@ -5087,3 +5090,48 @@ static func _seam_differences(image: Image) -> Vector2:
 				else:
 					inside = maxf(inside, diff)
 	return Vector2(across, inside)
+
+
+# --- T-254: the Output panel on one of its tabs ---
+
+## The longest the capture waits for the Offline tab's `render.status` answer: the tab's own timeout, and a little more.
+const OUTPUT_STATUS_WAIT_S := OfflineSection.STATUS_TIMEOUT_S + 5.0
+
+
+## Coroutine. A shot's `output_tab`: the Output panel opened through the ribbon, as a click does, on the named tab. On the Offline tab the
+## capture waits for the backend's `render.status` answer, which says what Blender and FFmpeg this machine has, and records it in the
+## check `output_tab`; nothing is rendered.
+func _open_output_tab(tab: String, shot_name: String) -> void:
+	var mode: OutputMode = _main.output_mode()
+	var ribbon: Ribbon = _shell.ribbon()
+	if not mode.is_open():
+		ribbon.button(Ribbon.CMD_OUTPUT).button_pressed = true
+		await _frames(2)
+	mode.show_tab(Scenario.OUTPUT_TABS.find(tab))
+	var details := {"tab": tab}
+	var passed := mode.is_open()
+	if tab == "offline":
+		var offline := mode.offline()
+		var deadline := Time.get_ticks_msec() + int(OUTPUT_STATUS_WAIT_S * 1000.0)
+		while not offline.has_status() and Time.get_ticks_msec() < deadline:
+			await _frames(1)
+		var status := offline.status()
+		details["status_received"] = offline.has_status()
+		details["status_refused"] = status.has("error")
+		details["blender_usable"] = OfflineSection.blender_usable(status)
+		details["ffmpeg_usable"] = OfflineSection.ffmpeg_usable(status)
+		passed = passed and offline.visible and offline.has_status() and not status.has("error")
+	await _frames(4)
+	var rect := mode.get_global_rect()
+	details["panel"] = [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+	_record_check("output_tab", shot_name, passed, details)
+
+
+## Coroutine. Puts the Output panel back on its first tab and closes it through the ribbon, so what comes after this shot sees the panel
+## as before.
+func _close_output() -> void:
+	var mode: OutputMode = _main.output_mode()
+	mode.show_tab(OutputMode.TAB_PICTURES)
+	if mode.is_open():
+		_shell.ribbon().button(Ribbon.CMD_OUTPUT).button_pressed = false
+		await _frames(2)

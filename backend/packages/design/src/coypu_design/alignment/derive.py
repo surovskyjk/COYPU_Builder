@@ -64,7 +64,8 @@ class Derivation:
     station_drift: float = 0.0
     """The rebuilt design's end station minus the source's (m): the length gained or lost in derivation."""
     notes: tuple[str, ...] = ()
-    """Advisories that do not stop the derivation: an imported cubic parabola past its deflection limit."""
+    """Advisories that do not stop the derivation: a vertical curve with no change of grade, kept as a VPI
+    without a curve, and an imported cubic parabola past its deflection limit."""
 
 
 UNKNOWN = Deviation(math.inf, math.inf, math.inf, math.inf)
@@ -334,11 +335,7 @@ def derive(
 
     s0 = alignment.station_start
     stations, heights, radii, kinds = vertical_design.derive_vpis(alignment.vertical)
-    for i, r in enumerate(radii):
-        if r is not None and not math.isfinite(r):
-            unrepresented.append(f"VPI {i} has a curve with no change of grade, which a VPI cannot carry")
-    if unrepresented:
-        return Derivation(None, UNKNOWN, unrepresented)
+    radii, flat_curves = _without_flat_curves(radii)
 
     shape = AlignmentDesign(
         id=id if id is not None else new_id().hex,
@@ -367,7 +364,22 @@ def derive(
         return Derivation(None, UNKNOWN, [item.sentence for item in exc.items])
 
     result = _compare(alignment, rebuilt, design, pos_tol, sta_tol, sta_rel, h_tol)
-    return replace(result, notes=tuple(_cubic_limit_notes(design)))
+    return replace(result, notes=(*flat_curves, *_cubic_limit_notes(design)))
+
+
+def _without_flat_curves(radii: list[float | None]) -> tuple[list[float | None], list[str]]:
+    """A curve whose two grades are equal has an infinite radius: it is the straight grade itself (F291). Its
+    VPI is kept without the curve, and a note names it; the comparison that follows proves the profile
+    unchanged within `h_tol`."""
+    kept: list[float | None] = []
+    notes: list[str] = []
+    for i, r in enumerate(radii):
+        if r is not None and not math.isfinite(r):
+            kept.append(None)
+            notes.append(f"VPI {i} has a curve with no change of grade; kept as a VPI without a curve")
+        else:
+            kept.append(r)
+    return kept, notes
 
 
 def _cubic_limit_notes(design: AlignmentDesign) -> list[str]:

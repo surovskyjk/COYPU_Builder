@@ -42,6 +42,7 @@ from coypu_server.design_cache import EvaluationCache
 from coypu_server.drawing_cache import DrawingCache
 from coypu_server.junction_cache import JunctionCache
 from coypu_server.placement_cache import PlacementCache
+from coypu_server.section_memo import SectionMemo
 from coypu_server.track_mesh_cache import TrackMeshCache
 
 if TYPE_CHECKING:
@@ -549,6 +550,8 @@ class ProjectState:
     # What the checks keep from one run to the next (T-196): the spacing samples of each pair of tracks, with
     # the geometry they were measured on, so a live run measures only where an edit changed a track.
     check_memo: dict = field(default_factory=dict, repr=False)
+    # The parsed sections of the project's copies, by the SHA-256 of their text (T-254): derived, never saved.
+    section_parses: SectionMemo = field(default_factory=SectionMemo, repr=False)
     # The quantity results (T-211 B), newest last, by (variant, history position, WBS template hash): derived
     # data, never saved. An undo finds the result of the position it reaches again.
     quantity_results: dict = field(default_factory=dict, repr=False)

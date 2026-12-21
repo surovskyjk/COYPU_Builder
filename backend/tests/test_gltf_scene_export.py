@@ -296,6 +296,38 @@ async def test_the_export_is_byte_identical_twice_and_after_an_undo_and_redo(tmp
     assert placed.read_bytes() != first.read_bytes()
 
 
+@pytest.mark.parametrize("length_m", [250.0, 250.0 + 1e-10, 251.0])
+async def test_a_track_a_hair_longer_than_a_chunk_exports_with_no_empty_mesh(tmp_path, length_m):
+    """T-254 contract 9 (F279): a straight 250 m, 250 m + 1e-10 m and 251 m long exports, and every mesh of
+    the file has triangles. The chunker folds a remainder shorter than its sampling step (`TRACK_SPACING_M`,
+    1 m) into the last chunk."""
+    wire = Wire()
+    e0, n0 = -1000.0, -1000.0
+    await wire.ok(
+        "project.new", {"crs": "EPSG:5514", "base_point": {"easting": e0, "northing": n0, "height": 200.0}}
+    )
+    created = await wire.ok(
+        "design.create",
+        {
+            "name": "Straight",
+            "pis": [{"e": e0, "n": n0, "radius": None}, {"e": e0 + length_m, "n": n0, "radius": None}],
+            "vpis": [{"station": 0.0, "height": 200.0}, {"station": length_m, "height": 200.0}],
+        },
+    )
+    design_id = created["design_id"]
+    out = tmp_path / "straight.glb"
+    await _export(wire, out)
+    document = _check_structure(out.read_bytes())
+    chunks = [node for node in document["nodes"] if node.get("extras", {}).get("kind") == "track_chunk"]
+    assert len(chunks) == (2 if length_m > 250.0 + 0.5 else 1), design_id
+    counts = [
+        document["accessors"][primitive["indices"]]["count"]
+        for mesh in document["meshes"]
+        for primitive in mesh["primitives"]
+    ]
+    assert counts and min(counts) >= 3, counts
+
+
 async def test_refusals_carry_their_keys(tmp_path):
     wire, _design_id = await _bend()
     good = tmp_path / "good.glb"

@@ -1625,12 +1625,28 @@ func test_the_output_scenario_parses_its_output_block_and_its_settling_shot() ->
 	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/output_kralupy.json"))
 	assert_array(Array(scenario.errors())).is_empty()
 	assert_bool(scenario.has_output()).is_true()
-	assert_bool(bool(scenario.shots[0]["wait_settled"])).is_true()
+	var settling: Array = scenario.shots.filter(func(shot: Dictionary) -> bool: return String(shot["name"]) == "output_view")
+	assert_bool(bool(settling[0]["wait_settled"])).is_true()
 	var stills: Array = scenario.output["stills"]
 	assert_int(stills.size()).is_equal(6)
 	assert_int((scenario.output["panoramas"] as Array).size()).is_equal(1)
 	assert_array(scenario.output["edge_pair"]).is_equal(["still_1920_plain", "still_1920_supersampled"])
 	assert_float(float((scenario.output["colour_cube"] as Dictionary)["seam_max"])).is_equal_approx(2.0 / 255.0, 1e-9)
+
+
+## T-254, contract 3: the output scenario has a shot of the Output panel on its Offline tab, with the visible shell; `output_tab` names one
+## of the panel's tabs and needs the visible shell.
+func test_the_output_scenario_shows_the_offline_tab_and_a_bad_output_tab_is_refused() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/output_kralupy.json"))
+	assert_array(Array(scenario.errors())).is_empty()
+	var offline: Array = scenario.shots.filter(func(shot: Dictionary) -> bool: return String(shot["name"]) == "output_offline_tab")
+	assert_int(offline.size()).is_equal(1)
+	assert_str(String(offline[0]["output_tab"])).is_equal("offline")
+	assert_str(String(offline[0]["ui"])).is_equal("visible")
+	assert_array(Scenario.OUTPUT_TABS).is_equal(["pictures", "video", "offline"])
+	assert_int(Scenario.OUTPUT_TABS.find("offline")).is_equal(OutputMode.TAB_OFFLINE)
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "output_tab": "offline"}'), 'output_tab needs "ui": "visible"')
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "ui": "visible", "output_tab": "renders"}'), "output_tab must be one of")
 
 
 func test_an_output_block_with_bad_entries_is_refused() -> void:

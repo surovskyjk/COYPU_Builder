@@ -493,7 +493,7 @@ steps:
       placement:
         kind: lrs
         alignment_id: $siding.design_id
-        s: 249.99999999999  # the siding's end, 249.99999999999517 m, less 5 pm: the body stands beyond it
+        s: 250.0  # the siding's end (249.99999999999517 m): placement takes a station 1e-6 m past it as the end
       name: Buffer stop
     as: buffer_stop
   # block 5: the station

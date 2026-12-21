@@ -46,6 +46,22 @@
   "mast": true,
   "shots": [
     {
+      "name": "output_offline_tab",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "orbit_view": {
+        "yaw": 0.0,
+        "pitch": 0.35,
+        "distance_m": 90.0
+      },
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "ui": "visible",
+      "output_tab": "offline"
+    },
+    {
       "name": "output_view",
       "camera": "orbit",
       "time_s": 990.0,

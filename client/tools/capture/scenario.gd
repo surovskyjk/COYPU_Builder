@@ -77,6 +77,8 @@ const _SHOT_KEYS: Array[String] = [
 	"mast_present", "pick_context", "wait_settled",
 	# T-245: the context-shadow check.
 	"context_shadow",
+	# T-254: the Output panel open on one of its tabs.
+	"output_tab",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -741,6 +743,8 @@ func _read_shots(raw_shots: Array) -> void:
 		_read_ui(label, raw, shot, true)
 		if raw.has("ribbon_tab"):
 			_read_ribbon_tab(label, raw, shot)
+		if raw.has("output_tab"):
+			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
 		if raw.has("import_dialog"):
@@ -1155,6 +1159,8 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
 ## integration 7 Review; T-188 Junctions).
 const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "animate", "drawings"]
+## The tabs of the Output panel a shot's `output_tab` may name, in the panel's order (T-254).
+const OUTPUT_TABS: Array[String] = ["pictures", "video", "offline"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
 const _RUNS_KEYS: Array[String] = ["cancel", "await", "play", "edit", "compute"]
 const RUNS_COMPUTE_STEPS: Array[String] = ["in_progress", "done"]
@@ -1225,6 +1231,18 @@ func _read_ribbon_tab(label: String, raw: Dictionary, target: Dictionary) -> voi
 		_errors.append('%s: ribbon_tab needs "ui": "visible"' % label)
 		return
 	target["ribbon_tab"] = tab
+
+
+## T-254: a shot shows the Output panel open on one of its tabs. It needs the visible shell, whose ribbon opens the panel.
+func _read_output_tab(label: String, raw: Dictionary, target: Dictionary) -> void:
+	var tab: Variant = raw["output_tab"]
+	if not (tab is String) or not OUTPUT_TABS.has(tab):
+		_errors.append("%s: output_tab must be one of %s, got %s" % [label, ", ".join(OUTPUT_TABS), JSON.stringify(tab)])
+		return
+	if String(target.get("ui", DEFAULT_UI)) != "visible":
+		_errors.append('%s: output_tab needs "ui": "visible"' % label)
+		return
+	target["output_tab"] = tab
 
 
 ## T-174 round 2: the alignment drag of the capture. The design of the first imported alignment is made, a PI of it is dragged

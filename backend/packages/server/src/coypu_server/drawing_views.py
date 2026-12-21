@@ -26,6 +26,7 @@ from coypu_drafting.compose import compose_sheet
 from coypu_drafting.definitions import BUILTIN_STYLES, BUILTIN_TEMPLATES, DrawingStyle, SheetTemplate
 from coypu_drafting.hatch import hatch_lines
 from coypu_drafting.model import ComposedSheet, Image, Path, Symbol, Text, TrackPoint
+from coypu_drafting.sets import BUILTIN_SETS
 from coypu_drafting.text import FontMetrics, em_mm, text_origin
 from coypu_drafting.transform import ViewTransform
 from coypu_io_drawings.fonts import FONT_FAMILY, font_bytes, load_font_metrics
@@ -41,9 +42,11 @@ from coypu_server.drawing_context import (
     Prepared,
     SheetDefinitions,
     builtin_record,
+    builtin_set_record,
     composition_key,
     composition_key_of,
     content_key,
+    issue_message,
     parsed_of,
     plan_on_sheet,
     prepare,
@@ -383,7 +386,12 @@ def _wire(
             for item in composed.unplaced
         ),
         issues=tuple(
-            wire.DrawingIssueDTO(key=item.key, args=_issue_args(item.args), viewport_id=item.viewport_id)
+            wire.DrawingIssueDTO(
+                key=item.key,
+                message=issue_message(item),
+                args=_issue_args(item.args),
+                viewport_id=item.viewport_id,
+            )
             for item in composed.issues
         ),
     )
@@ -561,6 +569,12 @@ def handle_drawing_templates(session: Session, params: dict[str, Any] | None) ->
                 continue
             builtin_digests.add(record.sha256)
             found.append(_template_dto(record, True))
+    for name in BUILTIN_SETS:  # T-254 (F272): the built-in drawing sets, as the templates and styles
+        set_record = builtin_set_record(name)
+        if set_record is None:
+            continue
+        builtin_digests.add(set_record.sha256)
+        found.append(_template_dto(set_record, True))
     for digest in sorted(project.definitions):
         if digest not in builtin_digests:
             found.append(_template_dto(project.definitions[digest], False))

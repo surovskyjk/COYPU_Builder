@@ -115,7 +115,8 @@ def bake_track_mesh(
 convention as `lrs.frames`. Stations are `bake_stations(alignment, spacing_m, max_chord_error_m)` (the exact
 chord-error-refined set the frame table uses) **unioned with the exact chunk-boundary stations**
 (`station_start + i · chunk_length_m`, clamped, last one snapped to `station_end`) — the union guarantees
-every cut lands on a station that is actually sampled, not interpolated.
+every cut lands on a station that is actually sampled, not interpolated. A remainder shorter than `spacing_m`
+past the last full chunk is folded into that chunk (T-254), so no chunk is a single ring with no triangle.
 
 **Chunk boundaries are forced bit-identical.** After splitting the unioned station set at each boundary, the
 first and last station of every chunk's slice is overwritten with the boundary value itself (`chunk_stations[0]

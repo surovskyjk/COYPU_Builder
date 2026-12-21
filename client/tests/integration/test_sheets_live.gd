@@ -153,10 +153,7 @@ func test_the_example_set_is_generated_over_the_design_and_its_first_plan_sheet_
 	# The templates have arrived when the request logged for them has its answer.
 	assert_bool(await _wait_until(func() -> bool: return _log.any(func(entry: Array) -> bool:
 		return entry[0] == "drawing.templates" and entry[2] != null))).is_true()
-	var builtin := -1
-	for index in dialog.set_choice().item_count:
-		if String(dialog.set_choice().get_item_metadata(index)) == SetGenerationDialog.BUILTIN_SET:
-			builtin = index
+	var builtin := dialog.builtin_set_index()
 	assert_int(builtin).append_failure_message("the built-in example set is not offered").is_greater_equal(0)
 	dialog.set_choice().select(builtin)
 	assert_str(SetGenerationDialog._metadata(dialog.alignment_choice())).is_equal(_design_id)

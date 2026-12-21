@@ -275,7 +275,23 @@ async def _serve(port: int, parent_pid: int | None = None, deadline: ShutdownDea
         await loop.shutdown_default_executor(min(EXECUTOR_WAIT_S, deadline.remaining()))
 
 
+def utf8_streams() -> None:
+    """stdout and stderr write UTF-8 when they are a file or a pipe (F289): a legacy console code page lacks
+    characters the commands print (an arrow, a diacritic), and an output redirected on Windows would get that
+    code page. A console keeps its own encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            console = stream.isatty()
+        except (OSError, ValueError):
+            continue
+        if not console:
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_streams()
     args = build_parser().parse_args(argv)
     if args.command == "inspect":
         from coypu_cli.inspect import run_inspect

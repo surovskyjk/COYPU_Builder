@@ -104,9 +104,9 @@ as topics, and the second track as LandXML.
   `right`), 100 m inside each end of the extent, on the straights above.
 - **Turnout and siding:** the turnout at 15 400 m on the second track, before the station, on the straight from
   14 786.8 to 16 011.2 m. The siding continues from its diverging leg for 250 m, falling 0.625 m, and ends at a
-  buffer stop. The siding is 249.99999999999517 m long, and the buffer stop stands at 249.99999999999 m, its end
-  less 5 pm, the margin a last-digit difference of another platform's arithmetic needs. Its body starts there and
-  reaches 1.3 m beyond the end, so the siding's gauge ends at the buffer stop.
+  buffer stop. The siding is 249.99999999999517 m long, and the recipe places the buffer stop at 250 m: placement
+  takes a station up to 1e-6 m past a track's end as the end (T-254), so it stands at the siding's end. Its body
+  starts there and reaches 1.3 m beyond the end, so the siding's gauge ends at the buffer stop.
 - **Station:** the stop at 15 758 m (from the `.coypu` file). The platforms are 160 m long and centred on it:
   15 678 to 15 838 m on the existing track (right side) and 15 669.015 to 15 829.015 m on the second track (left
   side). A shelter stands on each, at the stop, 3.7 m from the track axis. The stop of the second track's run is

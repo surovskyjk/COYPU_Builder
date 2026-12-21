@@ -29,7 +29,7 @@ func _stub(method: String, params: Dictionary) -> IpcEnvelope:
 		return _replies[method]
 	if method == "drawing.templates":
 		return _envelope("res", {"templates": [
-			{"hash": "h-default", "kind": "drawing_set", "name": "default", "builtin": true},
+			{"hash": "h-default", "kind": "drawing_set", "name": "Track drawings (example)", "builtin": true},
 			{"hash": "h-mine", "kind": "drawing_set", "name": "Mine", "builtin": false},
 			{"hash": "h-sheet", "kind": "sheet", "name": "A1 landscape", "builtin": true},
 		]})
@@ -103,25 +103,28 @@ func test_the_drawing_sets_come_from_the_templates_with_the_imported_ones_marked
 	var dialog := await _dialog()
 	assert_int(dialog.set_choice().item_count).is_equal(2)
 	assert_str(String(dialog.set_choice().get_item_metadata(0))).is_equal("h-default")
-	assert_str(dialog.set_choice().get_item_text(0)).is_equal("default")
+	assert_str(dialog.set_choice().get_item_text(0)).is_equal("Example drawing set (built-in)")
+	assert_int(dialog.builtin_set_index()).is_equal(0)
 	assert_str(dialog.set_choice().get_item_text(1)).contains("Mine")
 	assert_str(dialog.set_choice().get_item_text(1)).is_not_equal("Mine")
 
 
-## `drawing.templates` lists no built-in drawing set, so the built-in example is offered first by the name `drawing.generate_set` takes.
-func test_the_built_in_example_set_is_offered_by_its_name_when_the_templates_list_none() -> void:
-	_replies["drawing.templates"] = _envelope("res", {"templates": [
-		{"hash": "h-mine", "kind": "drawing_set", "name": "Mine", "builtin": false},
-		{"hash": "h-sheet", "kind": "sheet", "name": "A1 landscape", "builtin": true},
-	]})
+## T-254: `drawing.templates` lists the built-in set, which is offered by its hash; no set is offered by a name the list does not hold.
+func test_the_listed_built_in_set_is_generated_by_its_hash_and_no_name_is_offered() -> void:
 	var dialog := await _dialog()
-	assert_int(dialog.set_choice().item_count).is_equal(2)
-	assert_str(String(dialog.set_choice().get_item_metadata(0))).is_equal(SetGenerationDialog.BUILTIN_SET)
 	assert_int(dialog.set_choice().selected).is_equal(0)
 	_replies["drawing.generate_set"] = _envelope("res", {"sheet_set_id": "set-1", "sheet_ids": ["s-1"], "issues": []})
 	var outcome: Dictionary = await dialog.run()
 	assert_bool(bool(outcome["ok"])).is_true()
-	assert_str(String(_methods("drawing.generate_set")[0]["params"]["drawing_set"])).is_equal("default")
+	assert_str(String(_methods("drawing.generate_set")[0]["params"]["drawing_set"])).is_equal("h-default")
+	_replies["drawing.templates"] = _envelope("res", {"templates": [
+		{"hash": "h-mine", "kind": "drawing_set", "name": "Mine", "builtin": false},
+		{"hash": "h-sheet", "kind": "sheet", "name": "A1 landscape", "builtin": true},
+	]})
+	var without := await _dialog()
+	assert_int(without.set_choice().item_count).is_equal(1)
+	assert_str(String(without.set_choice().get_item_metadata(0))).is_equal("h-mine")
+	assert_int(without.builtin_set_index()).is_equal(-1)
 
 
 func test_the_form_is_checked_before_anything_is_sent() -> void:

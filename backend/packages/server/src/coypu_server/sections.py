@@ -162,11 +162,11 @@ def section_list(project: ProjectState) -> dict[str, Any]:
 
 
 def section_by_ref(project: ProjectState, sha256: str) -> Section:
-    """The section with this SHA-256: the project's own copy first, else the catalogue's. Refused with
-    `E_NOT_FOUND` when neither holds it."""
+    """The section with this SHA-256: the project's own copy first, parsed once per text (T-254), else the
+    catalogue's. Refused with `E_NOT_FOUND` when neither holds it."""
     record = project.definitions.get(sha256)
     if record is not None:
-        listed = _load(record.name, PROJECT, record.text)
+        listed = project.section_parses.parsed(record.text, functools.partial(_load, record.name, PROJECT))
         if listed.section is None:
             raise ProtocolError(ErrorCode.INTERNAL, f"the project's section '{record.name}': {listed.error}")
         return listed.section
