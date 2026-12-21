@@ -403,7 +403,7 @@ def test_non_optimised_archives_are_unchanged(tmp_path):
         assert shown_stops == stops
         assert raws[0].elements == original.elements
         assert version == project.format_version
-        for (run, _trainset, _warning), old in zip(runs, reference, strict=True):
+        for (run, _vehicle_index), old in zip(runs, reference, strict=True):
             np.testing.assert_array_equal(run.station_m, old.station_m)
             np.testing.assert_array_equal(run.time_s, old.time_s)
             np.testing.assert_array_equal(run.speed_ms, old.speed_ms)

@@ -459,7 +459,7 @@ Import alignments from a LandXML file into the current project. A job (T-163): a
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run normalised and attached to a trainset where the vehicle name matches a catalogue entry, and its stops. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+Import a .coypu archive: its embedded LandXML alignment(s), its stops, one trainset per vehicle of the archive (linked to the catalogue entry its name matches, else a plain consist of its length, its rows kept for `kinematics.compute`), every saved kinematics run normalised and attached to its vehicle's trainset, and its scenario matrix for `coypu.scenarios` (T-255). A vehicle whose run arrays are absent or empty has no run, and one `coypu.runs_not_saved` warning names those vehicles; a run with some arrays missing or of different lengths refuses the archive. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -1357,7 +1357,7 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Compute the cant design, the permissible speeds of every tier and the vehicle runs of one alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). The vehicles are the project's trainsets (or `vehicle_ids`), both directions, the asked tiers (else the settings' design tier) and the project's stops (or `stops`). A vehicle certified below a tier's cant deficiency ceiling gets no run for it. The runs appear in `run.list` with `origin` "computed", and `speeds.get` serves the tiers. They replace the computed runs that earlier computes at the same history position made for the same alignment, trainset and direction; imported runs are never replaced, and an undo or a redo serves again the runs computed at the position it reaches (T-200). Derived data: nothing is journalled, the project stays clean, and the results are stale while the document is at another history position than the one the compute read. The same inputs are served from the session's cache. A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a tier that did not converge carries `speeds.unconverged`. An imported alignment that has not been edited is read from the source file's text the project keeps (T-170 B2c), so a compute after a save and a reopen reads the same bytes; one whose text the project does not keep is read from Builder's own LandXML, with the `kinematics.source_text_fallback` warning, whose `reason` arg says why (`saved_before`, `several_alignments`, `optimised`, `too_large`, `over_budget` or `damaged`). A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+Compute the cant design, the permissible speeds of every tier and the vehicle runs of one alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). The vehicles are the project's trainsets (or `vehicle_ids`), the asked `directions` (else both), the asked tiers (else the settings' design tier) and the stops of the stopping `pattern` (else the archive's active one) among the project's stops (or `stops`). `TTP` is the archive's published line speed, available when the kept settings carry it; it runs no cant design and every vehicle is permitted on it. A vehicle certified below a tier's cant deficiency ceiling gets no run for it and a `kinematics.not_certified` warning naming the pair; a vehicle on its own profile runs it on every tier, with `kinematics.own_profile`. The runs appear in `run.list` with `origin` "computed", their `tier` and `pattern`, and `speeds.get` serves the tiers. A run is identified by its alignment, trainset, direction, tier and pattern (T-255): a compute replaces the computed runs that earlier computes at the same history position made with the same five; imported runs are never replaced, and an undo or a redo serves again the runs computed at the position it reaches (T-200). Derived data: nothing is journalled, the project stays clean, and the results are stale while the document is at another history position than the one the compute read. The same inputs are served from the session's cache. A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a tier that did not converge carries `speeds.unconverged`. An imported alignment that has not been edited is read from the source file's text the project keeps (T-170 B2c), so a compute after a save and a reopen reads the same bytes; one whose text the project does not keep is read from Builder's own LandXML, with the `kinematics.source_text_fallback` warning, whose `reason` arg says why (`saved_before`, `several_alignments`, `optimised`, `too_large`, `over_budget` or `damaged`). A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -1369,6 +1369,8 @@ Compute the cant design, the permissible speeds of every tier and the vehicle ru
 | `tiers` | `tuple[str, ...] | None` | `None` |
 | `mode` | `str` | `'design'` |
 | `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
+| `directions` | `tuple[int, ...] | None` | `None` |
+| `pattern` | `str | None` | `None` |
 
 **Result**
 
@@ -3499,6 +3501,32 @@ Encode a frame_%06d.png sequence to an MP4 at `fps`: through Blender when it is 
 | `elapsed_s` | `float` | required |
 
 **Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `coypu.scenarios`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The scenarios of the COYPU archive that made an alignment (T-255): the cells of its scenario matrix, each with its vehicle, pattern, tier, direction, status and COYPU's `rawTotalRunS` and `rawOriginDestS`, and, where the document's history position serves a computed run with the cell's alignment, trainset, direction, tier and pattern, that run's id and its total and origin-to-destination times between the cell's stops. It also lists the project's trainsets with their source (`archive` or `catalogue`) and the tiers each is permitted on, the tiers a compute may take (`TTP` when the project keeps the published line speed) and the design tier it takes by default, the patterns and the active one. A read: it makes no run. An unknown alignment is refused with `coypu.scenarios.unknown_alignment`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `tiers` | `tuple[str, ...]` | required |
+| `patterns` | `tuple[str, ...]` | required |
+| `active_pattern` | `str` | required |
+| `design_tier` | `str` | `'I150'` |
+| `vehicles` | `tuple[ScenarioVehicleDTO, ...]` | `()` |
+| `cells` | `tuple[ScenarioCellDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
 ### `entity.set_status`
 

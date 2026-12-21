@@ -22,6 +22,8 @@ const COMPUTED_ORIGIN := "computed"
 const STALE_MODULATE := Color(1.0, 1.0, 1.0, 0.55)
 ## The picker's least width is its frame and its arrow, and this many digits of its font (T-146 D).
 const PICKER_SAMPLE := "888888"
+## With more runs than this the picker offers its filter by vehicle, tier and direction (T-255, contract 7).
+const FILTER_AFTER_RUNS := 12
 const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
 const _PICKER_TEXT_COLOURS: Array[StringName] = [
 	&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color",
@@ -51,7 +53,11 @@ var _to_end: Button
 var _rate: OptionButton
 var _loop: Button
 var _picker: OptionButton
-var _picker_run_ids := PackedStringArray()  # the run of each picker item, in item order
+var _picker_run_ids := PackedStringArray()  # the run of each picker item, in item order; "" for a vehicle's heading (T-255)
+var _listed_runs := 0  # the runs the picker lists, headings left out (T-255)
+var _filter: Dictionary = {}  # the picker's filter (T-255): trainset_id, tier, direction
+var _filter_button: MenuButton
+var _filter_items: Array[Dictionary] = []  # per filter menu item: its field and value; {} for a heading
 var _blank_arrow: Texture2D  # a picker with one run has no arrow: this transparent texture stands in for it
 var _time_label: Label
 var _station_label: Label
@@ -253,46 +259,264 @@ func _set_enabled(on: bool) -> void:
 
 ## Rebuilds the picker from the project's runs, while a run is bound (T-146 D): each item is a run's name, else its trainset's name, else
 ## "Run n", and its tooltip is the trainset's name. A computed run, and a stale one, carry their mark after the name and a sentence in the
-## tooltip (T-170 B2, [method run_mark]); the picker is subdued while its bound run is stale. A run that names no alignment or trainset is listed disabled, with the reason as its
-## tooltip (T-146 D review F1). The bound run is the selected item. Without a bound run the picker is empty. It is disabled unless two or more
-## runs are listed, and it has its frame and arrow only then. Rebuilding does not emit [signal run_chosen].
+## tooltip (T-170 B2, [method run_mark]); the picker is subdued while its bound run is stale. A run that names no alignment or trainset is
+## listed disabled, with the reason as its tooltip (T-146 D review F1). The bound run is the selected item. Without a bound run the picker is
+## empty. It is disabled unless two or more runs are listed, and it has its frame and arrow only then. Rebuilding does not emit
+## [signal run_chosen].
+##
+## T-255: a run with a tier reads its tier, pattern and direction ([method identity_text]). When a vehicle has two or more runs with a
+## tier ([method is_grouped]), the runs are grouped by vehicle under a heading with its name, each item its identity, and the closed picker reads the vehicle and the identity
+## of the bound run. With more than [constant FILTER_AFTER_RUNS] runs the filter beside the picker narrows them by vehicle, tier and
+## direction; the bound run is always listed. A run with a matching scenario cell gives COYPU's time beside Builder's in its tooltip.
 func refresh_picker() -> void:
 	if _picker == null:
 		return
 	_picker.clear()
 	_picker_run_ids = PackedStringArray()
+	_listed_runs = 0
 	var bound := _controller.run_table().run_id() if _has_run else ""
 	var selected := -1
+	var selected_text := ""
 	var bound_stale := false
-	if _has_run:
-		var runs := Session.runs()
+	var runs: Array[Dictionary] = Session.runs() if _has_run else ([] as Array[Dictionary])
+	var filtering := runs.size() > FILTER_AFTER_RUNS
+	if not filtering:
+		_filter = {}
+	_fill_filter_menu(runs, filtering)
+	var groups := run_groups(runs)
+	var grouped := is_grouped(runs, groups)
+	if not grouped and not runs.is_empty():
+		# a flat list keeps the project's order of runs
+		var every: Array[int] = []
 		for i in runs.size():
+			every.append(i)
+		groups = [{"trainset_id": "", "runs": every}]
+	for group: Dictionary in groups:
+		var heading_added := false
+		var heading := _group_heading(group, runs) if grouped else ""
+		for i: int in group["runs"]:
 			var summary: Dictionary = runs[i]
 			var run_id := _text_of(summary, "run_id")
-			var trainset_name := _trainset_name(_text_of(summary, "trainset_id"))
-			var label := _text_of(summary, "name").strip_edges()
-			if label.is_empty():
-				label = trainset_name if not trainset_name.is_empty() else tr("Run %s") % Fmt.count(i + 1)
-			var mark := run_mark(summary)
-			if not mark.is_empty():
-				label = tr("%s · %s") % [label, mark]
+			if run_id != bound and not passes_filter(summary, _filter):
+				continue
+			if grouped and not heading_added:
+				_picker.add_separator(heading)
+				_picker_run_ids.append("")
+				heading_added = true
+			var label := _item_label(summary, i, grouped)
 			var refusal := _unplayable_reason(summary)
+			var trainset_name := _trainset_name(_text_of(summary, "trainset_id"))
 			var tip := refusal if not refusal.is_empty() else trainset_name
 			var note := run_mark_tip(summary)
 			if not note.is_empty():
 				tip = note if tip.is_empty() else tr("%s\n%s") % [tip, note]
+			var times := scenario_tip(Session.scenario_cell(run_id))
+			if not times.is_empty():
+				tip = times if tip.is_empty() else tr("%s\n%s") % [tip, times]
+			var item := _picker.item_count
 			_picker.add_item(label)
-			_picker.get_popup().set_item_disabled(i, not refusal.is_empty())
-			_picker.get_popup().set_item_tooltip(i, tip)
+			_picker.get_popup().set_item_disabled(item, not refusal.is_empty())
+			_picker.get_popup().set_item_tooltip(item, tip)
 			_picker_run_ids.append(run_id)
+			_listed_runs += 1
 			if not bound.is_empty() and run_id == bound:
-				selected = i
+				selected = item
+				selected_text = tr("%s · %s") % [heading, label] if grouped else label
 				bound_stale = bool(summary.get("stale", false))
 	_picker.select(selected)
-	_picker.disabled = _picker.item_count < 2
+	if selected >= 0:
+		_picker.text = selected_text
+	_picker.disabled = _listed_runs < 2
 	# A stale bound run is shown subdued until a new compute finishes (T-170 B2, contract 6).
 	_picker.self_modulate = STALE_MODULATE if bound_stale else Color.WHITE
 	_style_picker()
+
+
+## The picker's item for the run at `index`: its name, else its trainset's name, else "Run n", then its identity, or its identity alone
+## in a vehicle's group, then its mark.
+func _item_label(summary: Dictionary, index: int, grouped: bool) -> String:
+	var identity := identity_text(summary)
+	var label := _text_of(summary, "name").strip_edges()
+	if label.is_empty():
+		var trainset_name := _trainset_name(_text_of(summary, "trainset_id"))
+		label = trainset_name if not trainset_name.is_empty() else tr("Run %s") % Fmt.count(index + 1)
+	if grouped and not identity.is_empty():
+		label = identity
+	elif not identity.is_empty():
+		label = tr("%s · %s") % [label, identity]
+	var mark := run_mark(summary)
+	if not mark.is_empty():
+		label = tr("%s · %s") % [label, mark]
+	return label
+
+
+## A vehicle group's heading: its trainset's name, else its first run's name, else "Run n".
+func _group_heading(group: Dictionary, runs: Array[Dictionary]) -> String:
+	var name := _trainset_name(String(group["trainset_id"]))
+	if not name.is_empty():
+		return name
+	var first: int = (group["runs"] as Array)[0]
+	name = _text_of(runs[first], "name").strip_edges()
+	return name if not name.is_empty() else tr("Run %s") % Fmt.count(first + 1)
+
+
+## The runs by vehicle (T-255): one group per trainset, in the order its first run is listed, each `{"trainset_id", "runs"}` with the
+## runs' indices in list order. A run without a trainset is a group of its own.
+static func run_groups(runs: Array[Dictionary]) -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	var by_trainset := {}
+	for i in runs.size():
+		var trainset_id := _text_of(runs[i], "trainset_id")
+		if trainset_id.is_empty() or not by_trainset.has(trainset_id):
+			var group := {"trainset_id": trainset_id, "runs": [i]}
+			groups.append(group)
+			if not trainset_id.is_empty():
+				by_trainset[trainset_id] = group
+		else:
+			((by_trainset[trainset_id] as Dictionary)["runs"] as Array).append(i)
+	return groups
+
+
+## Whether the picker groups `runs` by vehicle (T-255): when a vehicle has two or more runs with a tier, so that the runs of one vehicle
+## differ by their tier, pattern and direction. Runs without a tier (a CSV import, or a run read before T-255) stay one flat list.
+static func is_grouped(runs: Array[Dictionary], groups: Array[Dictionary]) -> bool:
+	for group: Dictionary in groups:
+		var with_tier := 0
+		for i: int in group["runs"]:
+			if not _text_of(runs[i], "tier").is_empty():
+				with_tier += 1
+		if with_tier >= 2:
+			return true
+	return false
+
+
+## A run's identity on the picker (T-255): "I130 · Os · forward", read from its `tier`, `pattern` and `direction`; "" for a run with no
+## tier (a CSV import). A run with no pattern reads its tier and direction.
+static func identity_text(summary: Dictionary) -> String:
+	var tier := _text_of(summary, "tier")
+	if tier.is_empty():
+		return ""
+	var parts := PackedStringArray([tier])
+	var pattern := _text_of(summary, "pattern")
+	if not pattern.is_empty():
+		parts.append(pattern)
+	parts.append(direction_text(int(summary.get("direction", 1))))
+	return HOVER_SEPARATOR.join(parts)
+
+
+## "forward" or "reverse".
+static func direction_text(direction: int) -> String:
+	if direction < 0:
+		return TranslationServer.translate("reverse")
+	return TranslationServer.translate("forward")
+
+
+## Whether a run passes the picker's filter (T-255): `filter` may hold a `trainset_id`, a `tier` and a `direction`, each "" or 0 for any.
+static func passes_filter(summary: Dictionary, filter: Dictionary) -> bool:
+	var trainset_id := String(filter.get("trainset_id", ""))
+	if not trainset_id.is_empty() and _text_of(summary, "trainset_id") != trainset_id:
+		return false
+	var tier := String(filter.get("tier", ""))
+	if not tier.is_empty() and _text_of(summary, "tier") != tier:
+		return false
+	var direction := int(filter.get("direction", 0))
+	return direction == 0 or int(summary.get("direction", 1)) == direction
+
+
+## The tooltip line of a run's scenario cell (T-255): COYPU's origin-to-destination time beside Builder's, or "" when the cell has not
+## both. The total times stand in when the cell has no origin and destination.
+static func scenario_tip(cell: Dictionary) -> String:
+	if cell.is_empty():
+		return ""
+	var coypu: Variant = cell.get("raw_origin_dest_s")
+	var builder: Variant = cell.get("origin_dest_s")
+	if (coypu is float or coypu is int) and (builder is float or builder is int):
+		return TranslationServer.translate("Origin to destination: COYPU %s, Builder %s") % [Fmt.duration(float(coypu)), Fmt.duration(float(builder))]
+	coypu = cell.get("raw_total_run_s")
+	builder = cell.get("total_run_s")
+	if (coypu is float or coypu is int) and (builder is float or builder is int):
+		return TranslationServer.translate("Whole run: COYPU %s, Builder %s") % [Fmt.duration(float(coypu)), Fmt.duration(float(builder))]
+	return ""
+
+
+## The filter menu beside the picker (T-255), shown with more than [constant FILTER_AFTER_RUNS] runs: a radio group per vehicle, tier and
+## direction, each with "All".
+func _fill_filter_menu(runs: Array[Dictionary], shown: bool) -> void:
+	if _filter_button == null:
+		return
+	_filter_button.visible = shown
+	var popup := _filter_button.get_popup()
+	popup.clear()
+	_filter_items.clear()
+	if not shown:
+		return
+	popup.add_separator(tr("Vehicle"))
+	_filter_items.append({})
+	_add_filter_item(popup, tr("All vehicles"), "trainset_id", "")
+	for group: Dictionary in run_groups(runs):
+		var trainset_id := String(group["trainset_id"])
+		if not trainset_id.is_empty():
+			_add_filter_item(popup, _group_heading(group, runs), "trainset_id", trainset_id)
+	popup.add_separator(tr("Tier"))
+	_filter_items.append({})
+	_add_filter_item(popup, tr("All tiers"), "tier", "")
+	var tiers := PackedStringArray()
+	for summary: Dictionary in runs:
+		var tier := _text_of(summary, "tier")
+		if not tier.is_empty() and not tiers.has(tier):
+			tiers.append(tier)
+	for tier: String in tiers:
+		_add_filter_item(popup, tier, "tier", tier)
+	popup.add_separator(tr("Direction"))
+	_filter_items.append({})
+	_add_filter_item(popup, tr("Both directions"), "direction", 0)
+	_add_filter_item(popup, direction_text(1), "direction", 1)
+	_add_filter_item(popup, direction_text(-1), "direction", -1)
+	var narrowed := not _filter.is_empty() and (
+		not String(_filter.get("trainset_id", "")).is_empty() or not String(_filter.get("tier", "")).is_empty() or int(_filter.get("direction", 0)) != 0)
+	_filter_button.text = tr("Filtered") if narrowed else tr("Filter")
+
+
+func _add_filter_item(popup: PopupMenu, text: String, field: String, value: Variant) -> void:
+	var item := popup.item_count
+	popup.add_radio_check_item(text)
+	var current: Variant = _filter.get(field, "" if field != "direction" else 0)
+	popup.set_item_checked(item, current == value)
+	_filter_items.append({"field": field, "value": value})
+
+
+func _on_filter_chosen(index: int) -> void:
+	if index < 0 or index >= _filter_items.size() or _filter_items[index].is_empty():
+		return
+	var chosen: Dictionary = _filter_items[index]
+	_filter[String(chosen["field"])] = chosen["value"]
+	refresh_picker()
+
+
+## Narrows the picker as the filter menu does (T-255): `filter` holds a `trainset_id`, a `tier` and a `direction`, each optional.
+func set_run_filter(filter: Dictionary) -> void:
+	_filter = filter.duplicate()
+	refresh_picker()
+
+
+## The filter the picker applies now (T-255).
+func run_filter() -> Dictionary:
+	return _filter.duplicate()
+
+
+## The filter menu beside the picker (T-255); hidden unless more than [constant FILTER_AFTER_RUNS] runs are listed.
+func run_filter_button() -> MenuButton:
+	return _filter_button
+
+
+## The run of each picker item, in item order; "" for a vehicle's heading (T-255).
+func picker_run_ids() -> PackedStringArray:
+	return PackedStringArray(_picker_run_ids)
+
+
+## The picker item of `run_id`, or -1 when it is not listed (T-255).
+func picker_item_of(run_id: String) -> int:
+	return _picker_run_ids.find(run_id) if not run_id.is_empty() else -1
 
 
 ## The picker's look (T-146 D). With fewer than two items it is flat: empty frames that start under the first transport icon, no arrow, and the
@@ -301,7 +525,7 @@ func refresh_picker() -> void:
 func _style_picker() -> void:
 	if _picker == null:
 		return
-	var flat := _picker.item_count < 2
+	var flat := _listed_runs < 2
 	# The readout's colour is the theme's Label colour, which the readout labels take with no override. It is read from the bar's own theme,
 	# not from a label, since a theme change reaches this bar before its labels have taken the new theme.
 	var readout_colour := get_theme_color(&"font_color", &"Label")
@@ -442,7 +666,7 @@ func _on_trainset_ready(_trainset_id: String) -> void:
 
 
 func _on_picker_selected(index: int) -> void:
-	if index >= 0 and index < _picker_run_ids.size():
+	if index >= 0 and index < _picker_run_ids.size() and not _picker_run_ids[index].is_empty():
 		run_chosen.emit(_picker_run_ids[index])
 
 
@@ -581,6 +805,18 @@ func _build() -> void:
 	_picker.item_selected.connect(_on_picker_selected)
 	_blank_arrow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
 	_scrub_row.add_child(_picker)
+	# T-255: the filter beside the picker, shown with more than FILTER_AFTER_RUNS runs
+	_filter_button = MenuButton.new()
+	_filter_button.name = "RunFilter"
+	_filter_button.text = tr("Filter")
+	_filter_button.tooltip_text = tr("Show only the runs of one vehicle, tier or direction")
+	_filter_button.flat = false
+	_filter_button.visible = false
+	_filter_button.focus_mode = Control.FOCUS_ALL
+	_filter_button.set_meta(UiShell.KEEPS_VIEW_FOCUS_META, true)
+	_filter_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_filter_button.get_popup().id_pressed.connect(_on_filter_chosen)
+	_scrub_row.add_child(_filter_button)
 	_show_play_state()
 
 	_scrub = TimelineScrub.new()

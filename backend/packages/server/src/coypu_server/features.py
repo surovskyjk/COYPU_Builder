@@ -133,6 +133,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "history.export_recipe": FeatureHandler(
         "coypu_server.recipes.export_recipe", "handle_history_export_recipe"
     ),
+    # T-255: the COYPU archive's scenarios, a read
+    "coypu.scenarios": FeatureHandler("coypu_server.coypu_views", "handle_coypu_scenarios"),
 }
 
 

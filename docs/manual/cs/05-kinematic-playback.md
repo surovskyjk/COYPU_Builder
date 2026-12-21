@@ -18,11 +18,18 @@ Projekt programu COYPU může obsahovat několik jízd; **Inspector** (inspektor
 položkou **Contents** (obsah; například *1 alignment · 2 runs · 0 sources*). Okno přehrává **první jízdu**
 projektu, a to na první trase. Ostatní jízdy zůstávají v projektu a ukládají se s ním.
 
-Vlak se sestaví z vestavěného katalogu vozidel aplikace Builder podle názvu vozidla, který COYPU u jízdy
-uložil. Katalog obsahuje tři vozidla: *DMU BR 650 (CD 840)*, *Generic BEMU* a *Generic low-floor tram*.
-Vozidla se vykreslují jako jednoduché skříně podle svých rozměrů, ne jako podrobné modely. Pokud vozidlo
-první jízdy v katalogu není, vlak se nesestaví a časová osa zůstane prázdná (viz
+Každé vozidlo projektu COYPU se stane vlakem projektu, pojmenovaným tak, jak ho pojmenoval COYPU, ať pro
+něj COYPU jízdu uložil, nebo ne. Vlak se vykreslí podle vestavěného katalogu vozidel aplikace Builder, shoduje-li
+se název s některým jeho vozidlem: *DMU BR 650 (CD 840)*, *Generic BEMU* a *Generic low-floor tram*. Jiné
+vozidlo se vykreslí jako obecná souprava jeho délky. Vozidla se vykreslují jako jednoduché skříně podle svých
+rozměrů, ne jako podrobné modely. Výpočetní jádra počítají vozidlo vždy s jízdními daty, která pro ně COYPU
+uložil, takže vykreslení jeho jízdy nemění (viz také
 [Řešení problémů](10-troubleshooting.md#po-open-run-zůstane-časová-osa-prázdná)).
+
+Otevře se i projekt COYPU uložený bez jízd: přijde jeho trasa, zastavení, nastavení i vozidla a stavový
+řádek uvede *the archive saved no run for …, so they come without runs; compute them with Compute runs*
+(archiv pro tato vozidla neuložil žádnou jízdu; vypočtěte je příkazem Compute runs). Projekt, který uložil
+jen část jízdy, se odmítne, protože takové jízdě nelze věřit.
 
 ## Výpočet jízd
 
@@ -31,20 +38,42 @@ Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry
 (animace); ve stylu Sandbox se jmenuje **Compute**.
 
 1. Vyberte trasu na panelu **Layers** (vrstvy). V projektu s jedinou trasou není výběr potřeba.
-2. Klikněte na **Compute runs**. Stavový řádek ukazuje průběh: *Computing runs: reading the inputs…* (čtení
-   vstupů), potom *Computing runs: the engines are running…* (výpočetní jádra běží). Po dobu výpočtu se
-   příkaz jmenuje **Stop computing** (zastavit výpočet).
-3. Po skončení výpočtu stavový řádek uvede, kolik jízd vzniklo, například *4 runs computed in 8.1 s*.
+2. Klikněte na **Compute runs**. Otevře se dialog **Compute runs** s názvem trasy a s tím, co se má počítat:
+   - **Vehicles** (vozidla): všechny vlaky projektu, u každého odkud pocházejí jeho jízdní data (*from the
+     archive*, z archivu, nebo *Builder catalogue*, katalog aplikace Builder). **All** (vše) a **None** (nic)
+     vyberou všechny vlaky nebo žádný. Popisek vlaku jmenuje stupně, na kterých smí jet;
+   - **Tiers** (stupně): stupně návrhu převýšení **I100**, **I130**, **I150** a **K**, vybraný je návrhový
+     stupeň podle nastavení projektu COYPU (bez nastavení I150). **TTP**, zveřejněná traťová rychlost, se
+     nabízí, nese-li ji projekt COYPU; na TTP výpočetní jádra nenavrhují převýšení a smí na něm jet každé
+     vozidlo;
+   - **Stopping pattern** (vzor zastavování): **Os** zastavuje ve všech zastaveních, **Sp** a **Ex** v těch,
+     která jejich vzor uvádí. Vybraný je vzor, který měl projekt COYPU aktivní;
+   - **Directions** (směry): **Forward** (tam) a **Reverse** (zpět), vybrané oba.
+3. Řádek pod volbami říká, kolik jízd volba dá, například *This makes 6 runs: 2 vehicles × 2 tiers × 2
+   directions, less 2 runs of vehicles on tiers they are not permitted on* (6 jízd: 2 vozidla × 2 stupně
+   × 2 směry, bez 2 jízd vozidel na stupních, na kterých jet nesmí). Řídí se každou změnou okamžitě.
+4. Klikněte na **Compute** (vypočítat). Dialog ukazuje průběh: *Computing runs: reading the inputs…* (čtení
+   vstupů), potom *Computing runs: the engines are running…* (výpočetní jádra běží), a vedle něj **Cancel**
+   (zrušit). Po dobu výpočtu se příkaz na pásu karet jmenuje **Stop computing** (zastavit výpočet).
+5. Po skončení výpočtu se dialog zavře a stavový řádek uvede, kolik jízd vzniklo, například *4 runs computed
+   in 8.1 s*.
 
-Výpočet zastavíte kliknutím na **Stop computing**. Výpočetní jádra se ihned zastaví a jízdy zůstanou, jak
-byly.
+![Dialog Compute runs nad tratí Kralupy po předvolbě The archive's scenarios: dvě vozidla z archivu, ze stupňů I100 až K vybraný I150, vzor Os a směr Forward, a řádek This makes 2 runs: 2 vehicles × 1 tier × 1 direction](../img/05-compute-dialog.png)
+
+Výpočet zastavíte kliknutím na **Cancel** v dialogu nebo na **Stop computing** na pásu karet. Výpočetní
+jádra se ihned zastaví, jízdy zůstanou, jak byly, a dialog to oznámí.
+
+Obsahuje-li projekt COYPU matici scénářů (jízdy, které dávkový výpočet COYPU spočítal pro každé vozidlo,
+stupeň, vzor a směr), vyplní **The archive's scenarios** (scénáře archivu) volbu podle ní: vozidla, stupně,
+vzor a směry matice. Výpočet pak dá jízdy, které matice jmenuje.
 
 Co výpočetní jádra počítají:
 
-- dovolené rychlosti trasy pro stupně návrhu převýšení, s návrhovým stupněm podle nastavení projektu
-  COYPU (bez nastavení I150);
-- pro každé vozidlo projektu jízdu v obou směrech na tomto stupni. Vozidlo schválené pro menší převýšení,
-  než stupeň připouští, na něm jízdu nedostane.
+- dovolené rychlosti trasy pro vybrané stupně návrhu převýšení;
+- pro každé vybrané vozidlo jízdu na každém vybraném stupni v každém vybraném směru se zastaveními podle
+  vzoru. Vozidlo schválené pro menší převýšení, než stupeň připouští, na něm jízdu nedostane a stavový řádek
+  takové dvojice spočítá. Vozidlo s vlastním rychlostním profilem v COYPU jede tento profil na každém stupni
+  a jeho jízda to uvádí v upozornění.
 
 Vozidla a nastavení jsou ta z otevřeného projektu COYPU, takže jízda vypočtená z otevřeného projektu COYPU
 odpovídá tomu, co vypočte COYPU. Vypočte se i vozidlo z vlastního katalogu aplikace Builder, jeho jízdy
@@ -79,9 +108,24 @@ názvem:
 
 Popisek značky říká totéž celou větou.
 
-Výpočet nahradí dřívější vypočtené jízdy týchž vozidel a směrů; importované jízdy zůstanou. Jízdy patří ke
-kroku historie, v němž byly vypočteny: vrácení kroku vrátí jízdy vypočtené před poslední změnou, opět se
-značkou **computed**, a opakování kroku vrátí ty novější.
+Jízdu určuje její trasa, vozidlo, směr, stupeň a vzor. Výpočet nahradí jen dřívější vypočtené jízdy se
+stejnou pěticí; importované jízdy zůstanou, stejně jako jízdy ostatních stupňů a vzorů. Jízdy patří ke kroku
+historie, v němž byly vypočteny: vrácení kroku vrátí jízdy vypočtené před poslední změnou, opět se značkou
+**computed**, a opakování kroku vrátí ty novější.
+
+### Jízdy seskupené podle vozidla
+
+Má-li vozidlo více jízd, uvádí je výběr pod nadpisem s názvem vozidla a každá jízda čte svůj stupeň, vzor
+a směr, například *I130 · Os · forward*, a potom svou značku. Zavřený výběr čte vozidlo a jízdu, například
+*DMU BR 650 (CD 840) · I130 · Os · forward*. Jízda, kterou nelze přehrát, je šedá a důvod uvádí její
+popisek. Jízdu přehrajete jejím výběrem; nadpis nepřehraje nic.
+
+![Otevřený výběr jízdy nad tratí Kralupy: jízdy každého vozidla pod jeho názvem, každá se stupněm, vzorem a směrem, vypočtené se značkou computed](../img/05-run-picker-groups.png)
+
+Při více než 12 jízdách zúží **Filter** (filtr) vedle výběru seznam na jedno vozidlo, jeden stupeň nebo jeden
+směr; přehrávaná jízda je uvedena vždy. Obsahuje-li matice scénářů projektu COYPU vozidlo, stupeň, vzor
+a směr jízdy, dává popisek jízdy čas COYPU vedle času aplikace Builder, například *Origin to destination:
+COYPU 18:42.1, Builder 18:42.1* (z výchozího do cílového zastavení).
 
 ### Pás Speeds v profilu
 

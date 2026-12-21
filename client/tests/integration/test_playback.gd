@@ -570,9 +570,15 @@ func test_a_first_run_that_cannot_play_does_not_hide_the_playable_one() -> void:
 	var main = await _open_main_with(_coypu_with_unlisted_first_vehicle())
 	if main == null:
 		return
-	var listed := Session.runs().duplicate()
-	assert_str(_run_field(listed[0], "trainset_id")).append_failure_message("the first run still names a trainset").is_empty()
+	# T-255: a vehicle no catalogue entry matches is a trainset of its own now, so its run plays; a run that names no trainset comes
+	# from a runs list that has lost it, as here
+	var listed := Session.runs().duplicate(true)
+	assert_str(_run_field(listed[0], "trainset_id")).append_failure_message("the unlisted vehicle has no trainset").is_not_empty()
 	assert_str(_run_field(listed[1], "trainset_id")).is_not_empty()
+	listed[0]["trainset_id"] = null
+	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": listed})
+	for _frame in 2:
+		await get_tree().process_frame
 	var bar: TimelineBar = main.shell().timeline_bar()
 	assert_bool(await _await_run(main, String(listed[1]["run_id"]))).append_failure_message("the playable run is not bound").is_true()
 	var picker := bar.run_picker()

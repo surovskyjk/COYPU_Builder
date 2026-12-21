@@ -565,6 +565,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `camera_path.unknown_alignment` | `id` | `the camera path names the alignment {id}, which the variant does not hold` |
 | `camera_path.unknown_run` | `id` | `the camera path names the run {id}, which the project does not hold` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
+| `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
+| `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
@@ -607,6 +609,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects` |
 | `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
+| `kinematics.bad_directions` | `directions` | `directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}` |
+| `kinematics.bad_pattern` | `patterns`, `pattern` | `pattern must be one of {patterns}, not '{pattern}'` |
+| `kinematics.no_published_speed` | — | `the tier TTP is the archive's published line speed, and this project keeps none: import a COYPU archive that carries it` |
+| `kinematics.not_certified` | `vehicle`, `tier` | `{vehicle} is certified below the cant deficiency of tier {tier}, so it has no run on that tier` |
+| `kinematics.own_profile` | `profile`, `tier` | `runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
 | `pricelist.cannot_read` | `name`, `reason` | `cannot read the price list '{name}': {reason}` |

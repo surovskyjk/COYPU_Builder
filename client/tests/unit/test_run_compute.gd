@@ -55,10 +55,17 @@ func _make_shell() -> UiShell:
 
 
 ## The request seam: records the call and waits until the test releases it with `_reply`.
-func _pending_request(alignment_id: String, job_id: String) -> IpcEnvelope:
-	_requests.append([alignment_id, job_id])
+func _pending_request(alignment_id: String, job_id: String, choices: Dictionary = {}) -> IpcEnvelope:
+	_requests.append([alignment_id, job_id, choices])
 	await _released
 	return _reply
+
+
+## T-255: the `coypu.scenarios` read the compute dialog makes when it opens: one vehicle on I150.
+static func _scenarios(_alignment_id: String) -> Dictionary:
+	return {"alignment_id": _ALIGNMENT_A, "tiers": ["I100", "I130", "I150", "K"], "patterns": ["Os", "Sp", "Ex"], "active_pattern": "Os",
+		"design_tier": "I150", "vehicles": [{"trainset_id": "t1", "name": "Train", "source": "archive", "vehicle_index": 0,
+		"permitted_tiers": ["I100", "I130", "I150", "K"], "own_profile": false}], "cells": []}
 
 
 func _cancel(job_id: String) -> IpcEnvelope:
@@ -114,21 +121,29 @@ func test_without_an_alignment_to_compute_nothing_is_sent_and_the_status_says_so
 
 # --- the command, the progress and the cancel ------------------------------------------------------------------------------
 
-## Acceptance (the client's Compute runs): the ribbon command starts the job on the alignment, reads "Stop computing" while it runs, shows
-## the job's own progress and no other job's, and a second press cancels that job. The command reads "Compute runs" again after the reply.
+## Acceptance (the client's Compute runs): the ribbon command opens the compute dialog (T-255), whose Compute starts the job on the
+## alignment with the dialog's choice; the command reads "Stop computing" while it runs, shows the job's own progress and no other job's,
+## and a second press cancels that job. The command reads "Compute runs" again after the reply.
 func test_the_command_computes_shows_progress_and_a_second_press_cancels_the_job() -> void:
 	_alignments([_ALIGNMENT_A])
 	var shell := await _make_shell()
 	var compute := shell.run_compute()
 	compute.request_override = _pending_request
 	compute.cancel_override = _cancel
+	var dialog := compute.dialog()
+	dialog.requester = _scenarios
 	var ribbon := shell.ribbon()
 	var button := ribbon.button(Ribbon.CMD_RUNS_COMPUTE)
 	button.pressed.emit()
 	await get_tree().process_frame
+	assert_bool(dialog.visible).is_true()
+	assert_array(_requests).is_empty()
+	dialog.run_compute()
+	await get_tree().process_frame
 	assert_int(_requests.size()).is_equal(1)
 	var job: String = _requests[0][1]
 	assert_str(_requests[0][0]).is_equal(_ALIGNMENT_A)
+	assert_str(str(_requests[0][2])).is_equal(str({"vehicle_ids": ["t1"], "tiers": ["I150"], "pattern": "Os", "directions": [1, -1]}))
 	assert_str(compute.job_id()).is_equal(job)
 	assert_bool(compute.is_busy()).is_true()
 	assert_str(button.text).is_equal("Stop computing")
@@ -149,6 +164,8 @@ func test_the_command_computes_shows_progress_and_a_second_press_cancels_the_job
 	assert_str(button.text).is_equal("Compute runs")
 	assert_str(_messages[_messages.size() - 1]).is_equal("The compute was stopped; the runs are as they were.")
 	button.pressed.emit()
+	await get_tree().process_frame
+	dialog.run_compute()
 	await get_tree().process_frame
 	assert_int(_requests.size()).is_equal(2)
 	assert_str(_requests[1][1]).is_not_equal(job)
@@ -176,7 +193,11 @@ func test_the_outcome_counts_the_runs_and_names_the_child_seconds() -> void:
 	assert_str(RunCompute.outcome_text(_result([_run(), _run()], {"cached": true}))).is_equal(
 		"2 runs computed, from the results kept in this session.")
 	assert_str(RunCompute.outcome_text(_result([]))).is_equal(
-		"The engines made no run: no vehicle is certified for the design tier's cant.")
+		"The engines made no run: no chosen vehicle is permitted on the chosen tiers.")
+	# T-255: each pair of a vehicle and a tier that is not permitted is counted, by its key
+	var refused := {"key": "kinematics.not_certified", "message": "x", "args": {"vehicle": "B", "tier": "I150"}}
+	assert_str(RunCompute.outcome_text(_result([_run()], {"warning_refs": [refused, refused]}))).is_equal(
+		"1 run computed in 6.8 s. 2 vehicle and tier pairs are not permitted, so they made no run.")
 
 
 ## The warnings are recognised by their keys: the same reply with other English sentences gives the same line, and a sentence that names a

@@ -395,6 +395,8 @@ func _wait_for_scene() -> bool:
 
 
 func _capture_shot(shot: Dictionary) -> void:
+	if shot.has("compute_dialog"):
+		await _pose_compute_dialog(shot)  # T-255: first, since it may reopen the project
 	var timeline: TimelineState = _main.timeline()
 	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
@@ -590,7 +592,7 @@ func _drive_runs(shot: Dictionary, shot_name: String) -> void:
 			_errors.append("%s: the alignment could not be renamed" % shot_name)
 		await _until(func() -> bool: return _computed_all_stale(), "%s: the computed runs did not turn stale" % shot_name)
 	if String(block.get("compute", "")) == "done":
-		_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+		await _press_compute_runs()
 		await _frames(1)
 		await _until(func() -> bool: return not compute.is_busy(), "%s: the compute did not end" % shot_name)
 
@@ -600,7 +602,7 @@ func _drive_runs(shot: Dictionary, shot_name: String) -> void:
 func _start_compute_for_shot(shot: Dictionary, shot_name: String) -> void:
 	if not shot.has("runs") or String((shot["runs"] as Dictionary).get("compute", "")) != "in_progress":
 		return
-	_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	await _press_compute_runs()
 	var running := RunCompute.progress_text({"phase": "computing", "done": 0, "total": 1})
 	await _until(func() -> bool: return _shell.status_message_text() == running, "%s: the engines never started" % shot_name)
 	await _frames(2)
@@ -5135,3 +5137,171 @@ func _close_output() -> void:
 	if mode.is_open():
 		_shell.ribbon().button(Ribbon.CMD_OUTPUT).button_pressed = false
 		await _frames(2)
+
+
+# --- T-255: the compute dialog and the grouped run picker ------------------------------------------------------------------
+
+## The archive a `compute_dialog` shot with `archive_matrix` opens: the scenario's own COYPU archive with a scenario matrix written in.
+const COMPUTE_DIALOG_ARCHIVE := "user://capture_compute_dialog/archive_with_matrix.coypu"
+## COYPU's `batch_metrics.STOP_MATCH_TOLERANCE_M`.
+const COMPUTE_DIALOG_STOP_TOLERANCE_M := 2.0
+
+
+## T-255: a shot's `compute_dialog` block poses the compute dialog before the rest of the shot. Its steps, in this order: `archive_matrix`
+## reopens the scenario's COYPU archive with a scenario matrix written in ([method _write_matrix_archive]) the way Open COYPU run does;
+## the dialog is opened through the ribbon's Compute runs and waits for its vehicles; `preset` presses "The archive's scenarios"; `form`
+## sets the choice (`vehicle_ids` is not taken: the vehicles are the project's); `compute` presses Compute and waits until the compute
+## has ended and the dialog has closed; `close` closes a dialog left open by an earlier shot.
+func _pose_compute_dialog(shot: Dictionary) -> void:
+	var shot_name := String(shot["name"])
+	var block: Dictionary = shot["compute_dialog"]
+	if bool(block.get("archive_matrix", false)) and not await _open_matrix_archive(shot_name):
+		return
+	var dialog := _shell.run_compute().dialog()
+	if bool(block.get("close", false)):
+		dialog.hide()
+		await _frames(2)
+		return
+	if not dialog.visible:
+		_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+		await _until(func() -> bool: return dialog.visible and not dialog.vehicle_boxes().is_empty(), "%s: the compute dialog did not list the vehicles" % shot_name)
+	if bool(block.get("preset", false)):
+		if not dialog.preset_button().visible:
+			_errors.append("%s: the compute dialog offers no preset: the project has no scenario matrix" % shot_name)
+		dialog.apply_preset()
+	if block.has("form"):
+		var form: Dictionary = (block["form"] as Dictionary).duplicate(true)
+		form.erase("vehicle_ids")
+		if form.has("directions"):
+			var directions: Array[int] = []
+			for direction: Variant in form["directions"]:
+				directions.append(int(direction))
+			form["directions"] = directions
+		dialog.set_form(form)
+	if bool(block.get("compute", false)):
+		var reply := await dialog.run_compute()
+		if reply == null or reply.type != "res":
+			_errors.append("%s: the compute through the dialog failed: %s" % [shot_name, dialog.error_text()])
+		await _until(func() -> bool: return not _shell.run_compute().is_busy() and not dialog.visible, "%s: the compute did not end" % shot_name)
+		await _until(func() -> bool: return _computed_runs_listed() > 0, "%s: no computed run reached the picker" % shot_name)
+	await _frames(3)
+
+
+func _computed_runs_listed() -> int:
+	var count := 0
+	for summary: Dictionary in Session.runs():
+		if String(summary.get("origin", "")) == "computed":
+			count += 1
+	return count
+
+
+## Writes [constant COMPUTE_DIALOG_ARCHIVE] and opens it as a new project, as Open COYPU run does; the shots after it run on the reloaded
+## scene. Records a failure and returns false.
+func _open_matrix_archive(shot_name: String) -> bool:
+	var path := ProjectSettings.globalize_path(COMPUTE_DIALOG_ARCHIVE)
+	var problem := _write_matrix_archive(_resolve_path(_scenario.project), path)
+	if not problem.is_empty():
+		_errors.append("%s: %s" % [shot_name, problem])
+		return false
+	var files := _shell.project_files()
+	files.set_pick_override(func(_kind: StringName) -> String: return path)
+	# the scenario's project was imported and never saved, so the open asks about it: the capture discards it
+	files.set_prompt_override(func(_name: String) -> StringName: return UnsavedChangesDialog.CHOICE_DISCARD)
+	var old := _main
+	await files.open_coypu_run()
+	files.set_pick_override(Callable())
+	files.set_prompt_override(Callable())
+	return await _await_reloaded_main(old)
+
+
+## The COYPU archive at `source` rewritten to `target` (T-255): format 2 stop records, every stop in Os, and a scenario matrix of one
+## forward Os cell per vehicle on the 150 tier, each with COYPU's own times of the run the archive saved for it (`summarizeCell`). The
+## archive saved no reverse run, so the matrix has no reverse cell. Only the text of `project.json` around the new keys changes. Returns
+## "" or what went wrong.
+static func _write_matrix_archive(source: String, target: String) -> String:
+	var reader := ZIPReader.new()
+	if reader.open(source) != OK:
+		return "cannot read the archive %s" % source
+	var text := reader.read_file("project.json").get_string_from_utf8()
+	var assets := {}
+	for name in reader.get_files():
+		if name != "project.json":
+			assets[name] = reader.read_file(name)
+	reader.close()
+	# COYPU writes Python's JSON, whose non-finite numbers Godot's parser refuses; they are read as null here and written back unchanged.
+	var payload: Variant = JSON.parse_string(text.replace("-Infinity", "null").replace("Infinity", "null").replace("NaN", "null"))
+	if not payload is Dictionary:
+		return "the archive's project.json is not an object"
+	var storage: Dictionary = (payload as Dictionary)["calculationCache"]["dataStorage"]
+	var train_stops: Array = (payload as Dictionary)["stopsData"]["trainStops"]
+	var vehicles: Array = (payload as Dictionary)["vehicleConfiguration"]["settingsData"]["vehicles"]
+	var records: Array = []
+	for index in train_stops.size():
+		var row: Array = train_stops[index]
+		records.append({"stopId": "s%d" % (index + 1), "stopName": String(row[2]), "stationingKm": float(row[0]), "dwellTimeS": float(row[1]),
+			"stopInOs": true, "stopInSp": index in [0, 2, train_stops.size() - 1], "stopInEx": index in [0, train_stops.size() - 1]})
+	var cells: Array = []
+	for index in int(storage["num_vehicles"]):
+		var stations: Array = storage["kinematicsStationM_%d" % index]["values"]
+		var times: Array = storage["kinematicsTimeS_%d" % index]["values"]
+		var reached: Array = []
+		for record: Dictionary in records:
+			var at: Variant = _time_at_station(stations, times, float(record["stationingKm"]) * 1000.0)
+			if at != null:
+				reached.append([record, float(at)])
+		if reached.size() < 2:
+			return "vehicle %d's saved run reaches fewer than two stops" % index
+		var first: Array = reached[0]
+		var last: Array = reached[reached.size() - 1]
+		var arrival := maxf(0.0, float(last[1]) - float((last[0] as Dictionary)["dwellTimeS"]))
+		cells.append({"profileKey": "150", "vehicleIndex": index, "vehicleName": String(vehicles[index]["trainParam"][0][0]), "patternKey": "Os",
+			"direction": "forward", "status": "ok", "rawTotalRunS": float(times[times.size() - 1]), "rawOriginDestS": arrival - float(first[1]),
+			"originStopId": String((first[0] as Dictionary)["stopId"]), "destinationStopId": String((last[0] as Dictionary)["stopId"]), "sections": []})
+	var replaced := text
+	for step: Array in [
+		["\"formatVersion\": 1,", "\"formatVersion\": 2,"],
+		["\"stopsData\": {", "\"stopsData\": {\"activeStopPattern\": \"Os\", \"stopRecords\": %s," % JSON.stringify(records, "", false, true)],
+		["\"dataStorage\": {", "\"dataStorage\": {\"scenarioMatrix\": {\"cells\": %s}," % JSON.stringify(cells, "", false, true)],
+	]:
+		if replaced.count(String(step[0])) != 1:
+			return "the archive's project.json does not hold %s once" % String(step[0])
+		replaced = replaced.replace(String(step[0]), String(step[1]))
+	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+	var packer := ZIPPacker.new()
+	if packer.open(target) != OK:
+		return "cannot write %s" % target
+	packer.start_file("project.json")
+	packer.write_file(replaced.to_utf8_buffer())
+	packer.close_file()
+	for name: String in assets:
+		packer.start_file(name)
+		packer.write_file(assets[name])
+		packer.close_file()
+	packer.close()
+	return ""
+
+
+## The time of the sample nearest `station_m`, or null when no sample is within [constant COMPUTE_DIALOG_STOP_TOLERANCE_M] of it.
+static func _time_at_station(stations: Array, times: Array, station_m: float) -> Variant:
+	var best := -1
+	var best_gap := INF
+	for i in stations.size():
+		var gap := absf(float(stations[i]) - station_m)
+		if gap < best_gap:
+			best_gap = gap
+			best = i
+	if best < 0 or best_gap > COMPUTE_DIALOG_STOP_TOLERANCE_M:
+		return null
+	return times[best]
+
+
+## T-255: Compute runs opens the compute dialog, so a `runs` block that presses it then presses the dialog's Compute with its first choice,
+## and closes the dialog with its title bar's close, as a user who watches the view while the engines run does: the compute goes on, and the
+## ribbon's Stop computing still cancels it.
+func _press_compute_runs() -> void:
+	var dialog := _shell.run_compute().dialog()
+	_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	await _until(func() -> bool: return dialog.visible and not dialog.vehicle_boxes().is_empty(), "Compute runs: the dialog did not list the vehicles")
+	dialog.run_compute()
+	await _frames(1)
+	dialog.hide()

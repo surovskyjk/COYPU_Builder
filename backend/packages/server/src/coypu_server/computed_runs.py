@@ -7,10 +7,10 @@ project clean. The session keeps it by the hash of its inputs, so the same input
 are served again without running the engines, and publishes it stamped with the revision and the history
 position it read.
 
-A compute replaces the runs that earlier computes at the same history position made for the same alignment,
-trainset and direction; imported runs are never replaced (T-200). An undo or a redo serves the runs computed
-at the position it reaches. Runs computed at another position than the document's are stale (§8) until a new
-compute finishes.
+A computed run is identified by its alignment, trainset, direction, tier and stopping pattern (T-255). A
+compute replaces the runs that earlier computes at the same history position made with the same five;
+imported runs are never replaced (T-200). An undo or a redo serves the runs computed at the position it
+reaches. Runs computed at another position than the document's are stale (§8) until a new compute finishes.
 
 The inputs follow contract 2 and 3:
 - the text is the source file the import of the alignment read, while the alignment is the one that import
@@ -19,8 +19,8 @@ The inputs follow contract 2 and 3:
   `kinematics.source_text_fallback` warning that says why;
 - a COYPU vehicle runs on the raw rows its import kept, a Builder catalogue vehicle on `rows_from_spec`, and
   its runs carry the "not COYPU-comparable" warning;
-- the stops are the project's, in km as the archive stored them while they are the imported ones, else
-  `s_m / 1000`;
+- the stops are the project's stops of the compute's stopping pattern (a stop that lists no pattern is in
+  every one), in km as the archive stored them while they are the imported ones, else `s_m / 1000`;
 - the settings are the last imported archive's, else COYPU v0.4.0's defaults.
 
 The texts, the vehicle rows, the settings and the stop rows are the project's (T-170 B2c): the import that
@@ -34,7 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,8 +42,16 @@ import numpy as np
 
 from coypu_document import engine_sources as kept_sources
 from coypu_document import recorder
+from coypu_io_coypu.archive import DEFAULT_ACTIVE_PATTERN, PATTERN_KEYS, pattern_stop_rows
 from coypu_io_coypu.catalogue.vehicles import Catalogue, load_catalogue, resolve
-from coypu_io_coypu.engine_adapter import NOT_COYPU_COMPARABLE_WARNING, stops_from_builder
+from coypu_io_coypu.engine_adapter import (
+    NOT_COYPU_COMPARABLE_WARNING,
+    OWN_PROFILE_WARNING_PREFIX,
+    PUBLISHED_TIER,
+    has_published_speed,
+    stops_from_builder,
+    tier_of_plot,
+)
 from coypu_io_coypu.engine_job import (
     ENGINE_JOB_TARGET,
     EngineReplyError,
@@ -56,6 +64,7 @@ from coypu_io_coypu.vehicles import rows_from_spec
 from coypu_io_gis.sources import runner as source_runner
 from coypu_io_gis.sources.registry import ReaderFailure
 from coypu_io_landxml.writer import write_landxml
+from coypu_kernel.messages import keyed
 from coypu_kinematics.run import KinematicsRun, RunDirection, Stop
 from coypu_kinematics.speeds import CANT_DESIGN_MODES
 from coypu_kinematics.vehicle import CoypuVehicleRows
@@ -72,6 +81,7 @@ from coypu_protocol.messages import (
 from coypu_server import design_commands
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import (
     ComputedSet,
     EngineSources,
@@ -101,6 +111,8 @@ KEY_WARNING = "kinematics.warning"
 KEY_NO_VEHICLES = "kinematics.no_vehicles"
 KEY_NO_RESULT = "speeds.not_computed"
 KEY_SOURCE_FALLBACK = "kinematics.source_text_fallback"
+KEY_NOT_CERTIFIED = "kinematics.not_certified"
+KEY_OWN_PROFILE = "kinematics.own_profile"
 
 ENGINE_SOURCES_KEY = (recorder.ENTITY, kept_sources.ROW_ID)
 """The row group of the project's engine sources, which each import that keeps them records (T-170 B2c)."""
@@ -139,10 +151,12 @@ class ComputeInputs:
     trainset_ids: tuple[str, ...]
     settings_origin: str
     refs: tuple[MessageRef, ...]
+    pattern: str = DEFAULT_ACTIVE_PATTERN
 
     def key(self) -> str:
         """The SHA-256 of every input: the alignment, the text and its index, each vehicle's rows, the stops,
-        the settings, the mode, the tiers and the directions."""
+        the settings, the mode, the tiers, the directions and the stopping pattern, so another choice is
+        another entry and its runs have other ids (T-255)."""
         request = self.request
         digest = hashlib.sha256()
         for part in (
@@ -155,6 +169,7 @@ class ComputeInputs:
             request.mode.encode("ascii"),
             repr(request.tiers).encode("ascii"),
             repr(request.directions).encode("ascii"),
+            self.pattern.encode("ascii"),
         ):
             digest.update(len(part).to_bytes(8, "little"))
             digest.update(part)
@@ -275,13 +290,78 @@ def _vehicles(
     return rows, kept_ids, refs
 
 
-def _stops(project: ProjectState, stops: Sequence[Stop] | None) -> tuple[tuple[Any, ...], ...]:
-    """COYPU's stop rows: the archive's own km while the stops are the ones it became, else `s_m / 1000`."""
+def active_pattern(project: ProjectState) -> str:
+    """The stopping pattern a compute takes by default: the last imported archive's active one, else Os."""
+    pattern = (project.engine_sources.settings or {}).get("activeStopPattern")
+    return pattern if pattern in PATTERN_KEYS else DEFAULT_ACTIVE_PATTERN
+
+
+def in_pattern(stop: Stop, pattern: str) -> bool:
+    """Whether a stop is one of the pattern's: it lists the pattern, or it lists none (a stop no archive
+    classified is in every pattern)."""
+    return not stop.patterns or pattern in stop.patterns
+
+
+def _stops(project: ProjectState, stops: Sequence[Stop] | None, pattern: str) -> tuple[tuple[Any, ...], ...]:
+    """COYPU's stop rows: those `stops` names, else the project's stops of `pattern`. They are the archive's
+    own km while the stops are the ones it became: its `trainStops` for its active pattern, its stop records
+    of the pattern for another (`stops_model.patternTrainStops`). Otherwise they are `s_m / 1000`."""
     sources = project.engine_sources
-    chosen = project.stops if stops is None else tuple(stops)
-    if sources.stop_rows is not None and sources.stops is not None and chosen == sources.stops:
-        return sources.stop_rows
+    imported = sources.stop_rows is not None and sources.stops is not None
+    if stops is not None:
+        chosen = tuple(stops)
+        if imported and chosen == sources.stops:
+            return sources.stop_rows
+        return tuple(tuple(row) for row in stops_from_builder(chosen))
+    if imported and project.stops == sources.stops:
+        if pattern == active_pattern(project):
+            return sources.stop_rows
+        records = (sources.settings or {}).get("stopRecords")
+        if records:
+            return pattern_stop_rows(records, pattern)
+    chosen = tuple(stop for stop in project.stops if in_pattern(stop, pattern))
     return tuple(tuple(row) for row in stops_from_builder(chosen))
+
+
+def design_tier(settings: Mapping[str, Any] | None) -> str:
+    """The archive's design tier: the settings' `profileDefault`, else I150 (`request_tiers`' default)."""
+    try:
+        return request_tiers(None, settings)[0]
+    except ValueError:
+        return "I150"
+
+
+def imported_identity(
+    rows: CoypuVehicleRows | None, settings: Mapping[str, Any] | None
+) -> tuple[str | None, str | None]:
+    """The tier and the pattern of a run imported from a COYPU archive (contract 4): the tier its vehicle's
+    `speedLimitPlot` names, else the archive's design tier, and the archive's active pattern."""
+    tier = tier_of_plot(rows.speed_limit_plot if rows is not None else None) or design_tier(settings)
+    pattern = (settings or {}).get("activeStopPattern")
+    return tier, pattern if pattern in PATTERN_KEYS else DEFAULT_ACTIVE_PATTERN
+
+
+def _directions(directions: Sequence[int] | None) -> tuple[int, ...]:
+    if directions is None:
+        return DIRECTIONS
+    chosen = tuple(directions)
+    if not chosen or len(set(chosen)) != len(chosen) or not set(chosen) <= set(DIRECTIONS):
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(MESSAGES, "kinematics.bad_directions", directions=", ".join(str(d) for d in chosen)),
+        )
+    return tuple(direction for direction in DIRECTIONS if direction in chosen)
+
+
+def _pattern(project: ProjectState, pattern: str | None) -> str:
+    if pattern is None:
+        return active_pattern(project)
+    if pattern not in PATTERN_KEYS:
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(MESSAGES, "kinematics.bad_pattern", pattern=pattern, patterns=", ".join(PATTERN_KEYS)),
+        )
+    return pattern
 
 
 def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> ComputeInputs:
@@ -291,10 +371,14 @@ def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> Compu
             ErrorCode.BAD_PARAMS, f"mode must be one of {', '.join(CANT_DESIGN_MODES)}, not '{req.mode}'"
         )
     settings = project.engine_sources.settings
+    if req.tiers is not None and PUBLISHED_TIER in req.tiers and not has_published_speed(settings):
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(MESSAGES, "kinematics.no_published_speed"))
     try:
         tiers = request_tiers(req.tiers, settings)
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    directions = _directions(req.directions)
+    pattern = _pattern(project, req.pattern)
     text, index, text_refs = _alignment_text(project, req.alignment_id)
     rows, trainset_ids, refs = _vehicles(project, req.vehicle_ids)
     if not rows:
@@ -311,11 +395,11 @@ def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> Compu
     request = EngineRequest(
         landxml_text=text,
         vehicles=tuple(rows),
-        stops=_stops(project, stops),
+        stops=_stops(project, stops, pattern),
         settings=settings,
         mode=req.mode,
         tiers=tiers,
-        directions=DIRECTIONS,
+        directions=directions,
         alignment_index=index,
     )
     return ComputeInputs(
@@ -324,6 +408,7 @@ def compute_inputs(project: ProjectState, req: KinematicsComputeParams) -> Compu
         trainset_ids=tuple(trainset_ids),
         settings_origin=SETTINGS_DEFAULTS if settings is None else SETTINGS_ARCHIVE,
         refs=(*text_refs, *refs),
+        pattern=pattern,
     )
 
 
@@ -345,14 +430,34 @@ def _run_id(alignment_id: str, key: str, index: int) -> str:
     return f"computed-{digest}-{index}"
 
 
-def run_refs(run: KinematicsRun) -> tuple[MessageRef, ...]:
-    """A computed run's warnings as keyed messages (ADR 0019), parallel to its `warnings`."""
+def run_refs(run: KinematicsRun, tier: str = "") -> tuple[MessageRef, ...]:
+    """A computed run's warnings as keyed messages (ADR 0019), parallel to its `warnings`. `tier` is the run's
+    tier, which the own-profile warning names."""
     refs = []
     for text in run.warnings:
         if text == NOT_COYPU_COMPARABLE_WARNING:
             refs.append(_ref(KEY_NOT_COMPARABLE, text))
+        elif text.startswith(OWN_PROFILE_WARNING_PREFIX):
+            profile = text.split("'")[1] if text.count("'") >= 2 else ""
+            refs.append(_ref(KEY_OWN_PROFILE, text, profile=profile, tier=tier))
         else:
             refs.append(_ref(KEY_WARNING, text))
+    return tuple(refs)
+
+
+def not_certified_refs(result: EngineResult, names: Sequence[str]) -> tuple[MessageRef, ...]:
+    """One `kinematics.not_certified` warning per vehicle and tier the gate gave no run (contract 3), as
+    COYPU's matrix marks the cell "not certified". `names` are the vehicles' names by their index."""
+    refs = []
+    for index, tier in result.not_certified:
+        vehicle = names[index] if index < len(names) else ""
+        refs.append(
+            MessageRef(
+                key=KEY_NOT_CERTIFIED,
+                args={"vehicle": vehicle, "tier": tier},
+                message=keyed(MESSAGES, KEY_NOT_CERTIFIED, vehicle=vehicle, tier=tier).message,
+            )
+        )
     return tuple(refs)
 
 
@@ -403,6 +508,7 @@ def is_stale(project: ProjectState, computed: ComputedSet) -> bool:
 
 def computed_summary(project: ProjectState, computed: ComputedSet, index: int) -> RunSummary:
     run = computed.result.runs[index]
+    tier = computed.tier(index)
     return RunSummary(
         run_id=computed.run_ids[index],
         name=run.name,
@@ -415,10 +521,12 @@ def computed_summary(project: ProjectState, computed: ComputedSet, index: int) -
         sample_count=len(run.station_m),
         stop_count=len(run.stops),
         warnings=run.warnings,
-        warning_refs=run_refs(run),
+        warning_refs=run_refs(run, tier),
         stale=is_stale(project, computed),
         origin=COMPUTED_ORIGIN,
         revision=computed.revision,
+        tier=tier or None,
+        pattern=computed.pattern or None,
     )
 
 
@@ -462,10 +570,12 @@ def _publish(
         settings_origin=inputs.settings_origin,
         position=position,
         combos=frozenset(
-            (trainset_id, int(direction))
+            (trainset_id, int(direction), tier, inputs.pattern)
             for trainset_id in inputs.trainset_ids
             for direction in inputs.request.directions
+            for tier in inputs.request.tiers
         ),
+        pattern=inputs.pattern,
     )
     project.computed.publish(computed)
     return computed
@@ -508,6 +618,7 @@ async def compute(
         *inputs.refs,
         *speed_refs(result),
         *(_ref(KEY_REFUSED, text) for text in result.warnings),
+        *not_certified_refs(result, [rows.name for rows in inputs.request.vehicles]),
     )
     return KinematicsComputeResult(
         alignment_id=inputs.alignment_id,

@@ -28,7 +28,14 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_coypu.engine_adapter import build_data_storage, run_cant_design, run_vehicles
+from coypu_io_coypu.engine_adapter import (
+    PUBLISHED_TIER,
+    RUN_TIERS,
+    build_data_storage,
+    has_published_speed,
+    run_cant_design,
+    run_vehicles,
+)
 from coypu_kinematics.run import KinematicsRun, RunDirection, Stop
 from coypu_kinematics.speeds import CANT_DESIGN_MODES, CANT_DESIGN_TIERS, CantSpeedResult, TierSpeeds
 from coypu_kinematics.vehicle import CoypuVehicleRows
@@ -50,9 +57,9 @@ _LENGTH = struct.Struct("<I")
 _PRELUDE = len(_MAGIC) + _LENGTH.size
 _FLOAT = np.dtype("<f8")
 MAX_HEADER_BYTES = 16 * 1024 * 1024
-_HEADER_KEYS = frozenset({"engine_s", "mode", "speed_warnings", "tiers", "runs", "warnings"})
+_HEADER_KEYS = frozenset({"engine_s", "mode", "speed_warnings", "tiers", "runs", "warnings", "not_certified"})
 _TIER_KEYS = frozenset({"tier", "converged", "iteration_count", "count"})
-_RUN_KEYS = frozenset({"name", "direction", "vehicle_index", "warnings", "count", "forces", "stops"})
+_RUN_KEYS = frozenset({"name", "tier", "direction", "vehicle_index", "warnings", "count", "forces", "stops"})
 _STOP_KEYS = frozenset({"station_m", "dwell_s", "name", "stop_id", "patterns"})
 
 
@@ -80,12 +87,20 @@ class EngineRequest:
 @dataclass(frozen=True)
 class EngineResult:
     """What one compute gives: every tier of the cant design, the vehicle runs in SI units, the warnings of
-    the vehicles the engine refused, and the seconds the adapter and the engines took (`engine_s`)."""
+    the vehicles the engine refused, and the seconds the adapter and the engines took (`engine_s`).
+    `run_tiers` names each run's tier, parallel to `runs`; `not_certified` the (vehicle index, tier) pairs
+    the tier gate gave no run."""
 
     speeds: CantSpeedResult
     runs: tuple[KinematicsRun, ...]
     warnings: tuple[str, ...] = ()
     engine_s: float = 0.0
+    run_tiers: tuple[str, ...] = ()
+    not_certified: tuple[tuple[int, str], ...] = ()
+
+    def run_tier(self, index: int) -> str:
+        """The tier of run `index`; "" for a result made without tiers per run."""
+        return self.run_tiers[index] if index < len(self.run_tiers) else ""
 
 
 def compute(request: EngineRequest) -> EngineResult:
@@ -108,6 +123,8 @@ def compute(request: EngineRequest) -> EngineResult:
         runs=vehicle_runs.runs,
         warnings=vehicle_runs.warnings,
         engine_s=time.perf_counter() - started,
+        run_tiers=vehicle_runs.tiers,
+        not_certified=vehicle_runs.not_certified,
     )
 
 
@@ -136,11 +153,12 @@ def encode_result(result: EngineResult) -> bytes:
         )
         sections.extend(_section(getattr(tier, name)) for name in TIER_ARRAYS)
     runs = []
-    for run in result.runs:
+    for index, run in enumerate(result.runs):
         forces = [getattr(run, name) is not None for name in RUN_FORCES]
         runs.append(
             {
                 "name": run.name,
+                "tier": result.run_tier(index),
                 "direction": int(run.direction),
                 "vehicle_index": int(run.vehicle_index),
                 "warnings": [str(text) for text in run.warnings],
@@ -169,6 +187,7 @@ def encode_result(result: EngineResult) -> bytes:
         "tiers": tiers,
         "runs": runs,
         "warnings": [str(text) for text in result.warnings],
+        "not_certified": [[int(index), str(tier)] for index, tier in result.not_certified],
     }
     text = json.dumps(header, separators=(",", ":"), allow_nan=False).encode("ascii")
     return b"".join((_MAGIC, _LENGTH.pack(len(text)), text, *sections))
@@ -288,10 +307,14 @@ def decode_result(payload: bytes) -> EngineResult:
     if type(runs_obj) is not list:
         raise _malformed("its runs are not a list")
     runs: list[KinematicsRun] = []
+    run_tiers: list[str] = []
     for obj in runs_obj:
         entry = _keys(obj, _RUN_KEYS, "a run")
         if type(entry["name"]) is not str:
             raise _malformed("a run's name is not a text")
+        if entry["tier"] not in ("", *RUN_TIERS):
+            raise _malformed("a run's tier is unknown")
+        run_tiers.append(entry["tier"])
         if type(entry["direction"]) is not int or entry["direction"] not in (1, -1):
             raise _malformed("a run's direction is not 1 or -1")
         forces = entry["forces"]
@@ -324,6 +347,16 @@ def decode_result(payload: bytes) -> EngineResult:
             )
         )
     reader.finish()
+    pairs = header["not_certified"]
+    if type(pairs) is not list or any(
+        type(pair) is not list
+        or len(pair) != 2
+        or type(pair[0]) is not int
+        or pair[0] < 0
+        or pair[1] not in RUN_TIERS
+        for pair in pairs
+    ):
+        raise _malformed("its uncertified pairs are not vehicle indices and tiers")
     engine_s = _number(header["engine_s"], "its engine time")
     speeds = CantSpeedResult(
         mode=mode, tiers=tuple(tiers), warnings=_texts(header["speed_warnings"], "its speed warnings")
@@ -333,19 +366,23 @@ def decode_result(payload: bytes) -> EngineResult:
         runs=tuple(runs),
         warnings=_texts(header["warnings"], "its warnings"),
         engine_s=engine_s,
+        run_tiers=tuple(run_tiers),
+        not_certified=tuple((pair[0], pair[1]) for pair in pairs),
     )
 
 
 def request_tiers(tiers: Sequence[str] | None, settings: Mapping[str, Any] | None) -> tuple[str, ...]:
     """The tiers of a compute: those asked for, else the settings' `profileDefault` (COYPU's design tier),
-    else I150. An unknown tier is a `ValueError`."""
+    else I150. An unknown tier is a `ValueError`, and so is `TTP` when the settings carry no published line
+    speed."""
     if tiers is None:
         chosen = list((settings or {}).get("profileDefault") or ["I150"])
     else:
         chosen = list(tiers)
     if not chosen:
         raise ValueError("at least one speed tier is needed")
+    known = (*((PUBLISHED_TIER,) if has_published_speed(settings) else ()), *CANT_DESIGN_TIERS)
     for tier in chosen:
-        if tier not in CANT_DESIGN_TIERS:
-            raise ValueError(f"unknown speed tier {tier!r}; expected one of {', '.join(CANT_DESIGN_TIERS)}")
+        if tier not in known:
+            raise ValueError(f"unknown speed tier {tier!r}; expected one of {', '.join(known)}")
     return tuple(dict.fromkeys(str(tier) for tier in chosen))

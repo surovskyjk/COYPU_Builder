@@ -213,6 +213,25 @@ MESSAGES: Final[dict[str, str]] = {
         "{name} holds {count} IFC alignment(s) and no product, so it is not a model: "
         "use Import IFC alignments… to import them"
     ),
+    # T-255: newer COYPU archives, the compute's choices and the archive's scenarios
+    "coypu.runs_not_saved": (
+        "the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs"
+    ),
+    "kinematics.not_certified": (
+        "{vehicle} is certified below the cant deficiency of tier {tier}, so it has no run on that tier"
+    ),
+    "kinematics.own_profile": (
+        "runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply"
+    ),
+    "kinematics.no_published_speed": (
+        "the tier TTP is the archive's published line speed, and this project keeps none: import a COYPU "
+        "archive that carries it"
+    ),
+    "kinematics.bad_pattern": "pattern must be one of {patterns}, not '{pattern}'",
+    "kinematics.bad_directions": (
+        "directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}"
+    ),
+    "coypu.scenarios.unknown_alignment": "unknown alignment_id '{alignment_id}'",
 }
 
 

@@ -279,16 +279,17 @@ def test_a_vehicle_run_needs_the_cant_design_to_have_been_run_first():
         run_vehicles(storage, ["I100"], [RunDirection.FORWARD])
 
 
-def test_the_vehicle_runs_are_gated_by_tier_and_named_by_vehicle_and_tier():
+def test_the_vehicle_runs_are_gated_by_tier_named_by_vehicle_and_carry_their_tier():
     certified = vehicle("Certified", max_cd=150.0)
     limited = vehicle("Limited", max_cd=120.0)
     storage = storage_for([certified, limited])
     run_cant_design(storage, "design")
     result = run_vehicles(storage, ["I100", "I130"], [RunDirection.FORWARD])
-    names = [run.name for run in result.runs]
-    assert "Certified (I100)" in names and "Limited (I100)" in names
-    assert "Certified (I130)" in names
-    assert "Limited (I130)" not in names
+    pairs = [(run.name, tier) for run, tier in zip(result.runs, result.tiers, strict=True)]
+    assert ("Certified", "I100") in pairs and ("Limited", "I100") in pairs
+    assert ("Certified", "I130") in pairs
+    assert ("Limited", "I130") not in pairs
+    assert result.not_certified == ((1, "I130"),)
     assert result.warnings == (), "a gated vehicle is a gate decision, not a refusal, so it has no sentence"
 
 
@@ -317,8 +318,8 @@ def test_a_builder_catalogue_run_carries_the_not_comparable_warning_and_a_COYPU_
     storage = storage_for([comparable, catalogue])
     run_cant_design(storage, "design")
     runs = {run.name: run for run in run_vehicles(storage, ["I100"], [RunDirection.FORWARD]).runs}
-    assert NOT_COYPU_COMPARABLE_WARNING in runs["Catalogue (I100)"].warnings
-    assert NOT_COYPU_COMPARABLE_WARNING not in runs["Comparable (I100)"].warnings
+    assert NOT_COYPU_COMPARABLE_WARNING in runs["Catalogue"].warnings
+    assert NOT_COYPU_COMPARABLE_WARNING not in runs["Comparable"].warnings
 
 
 def test_a_run_has_its_arrays_in_SI_and_its_stops_from_the_storage():

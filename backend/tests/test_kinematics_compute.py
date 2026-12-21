@@ -121,13 +121,16 @@ def test_kralupy_computes_from_the_archives_own_inputs(kralupy_compute):
     assert reply["cached"] is False
     assert [tier["tier"] for tier in reply["tiers"]] == list(CANT_DESIGN_TIERS)
     assert all(tier["converged"] for tier in reply["tiers"])
-    # both archive vehicles are certified for 150 mm, so each runs I150 in both directions
-    assert sorted((run["name"], run["direction"]) for run in reply["runs"]) == sorted(
+    # both archive vehicles are certified for 150 mm, so each runs I150 in both directions, on the
+    # archive's active pattern; a run's name is its vehicle's, and its tier and pattern are its own (T-255)
+    assert sorted(
+        (run["name"], run["tier"], run["pattern"], run["direction"]) for run in reply["runs"]
+    ) == sorted(
         [
-            ("DMU BR 650 (CD 840) (I150)", 1),
-            ("DMU BR 650 (CD 840) (I150)", -1),
-            ("Generic BEMU (I150)", 1),
-            ("Generic BEMU (I150)", -1),
+            ("DMU BR 650 (CD 840)", "I150", "Os", 1),
+            ("DMU BR 650 (CD 840)", "I150", "Os", -1),
+            ("Generic BEMU", "I150", "Os", 1),
+            ("Generic BEMU", "I150", "Os", -1),
         ]
     )
     archive = read_coypu(KRALUPY_COYPU)
@@ -348,7 +351,7 @@ async def test_vehicle_ids_choose_the_trainsets_and_an_unknown_one_is_not_found(
         "kinematics.compute", {"alignment_id": alignment_id, "vehicle_ids": [ids[1]], "tiers": ["I130"]}
     )
     assert {run["trainset_id"] for run in reply["runs"]} == {ids[1]}
-    assert {run["name"] for run in reply["runs"]} == {"Gate Vehicle B (I130)"}
+    assert {(run["name"], run["tier"]) for run in reply["runs"]} == {("Gate Vehicle B", "I130")}
     message = await wire.refused(
         "kinematics.compute", {"alignment_id": alignment_id, "vehicle_ids": ["nope"]}, ErrorCode.NOT_FOUND
     )
@@ -478,8 +481,10 @@ async def _listed(wire: Wire) -> tuple[list[str], dict[str, bool]]:
 
 
 async def test_a_second_compute_replaces_the_first_and_one_undo_serves_the_first_again(tmp_path):
-    """Acceptance 3: two computes, with an edit between them, leave one set of computed runs; one undo serves
-    the first set again, current, and a redo the second. The imported run stays through all of it."""
+    """Acceptance 3: two computes, with an edit between them, leave one current set of computed runs; one undo
+    serves the first set again, current, and a redo the second. The imported run stays through all of it.
+    The second is of another tier, so it does not replace the first's runs (T-255): they stay, stale, while
+    the document is at the second's position, and the second's are stale at the first's."""
     wire, alignment_id, _ids = await _synthetic_wire(tmp_path)
     imported = await _imported_run(wire, alignment_id, tmp_path)
     first = await wire.ok("kinematics.compute", {"alignment_id": alignment_id, "tiers": ["I150"]})
@@ -489,26 +494,26 @@ async def test_a_second_compute_replaces_the_first_and_one_undo_serves_the_first
     second = await wire.ok("kinematics.compute", {"alignment_id": alignment_id, "tiers": ["I130"]})
     second_ids = {run["run_id"]: False for run in second["runs"]}
     assert first_ids.keys().isdisjoint(second_ids)
-    assert await _listed(wire) == ([imported], second_ids)
+    assert await _listed(wire) == ([imported], {**dict.fromkeys(first_ids, True), **second_ids})
     await wire.ok("history.undo")
-    assert await _listed(wire) == ([imported], first_ids)
+    assert await _listed(wire) == ([imported], {**first_ids, **dict.fromkeys(second_ids, True)})
     speeds = await wire.ok("speeds.get", {"alignment_id": alignment_id})
     assert (speeds["tiers"], speeds["stale"]) == (first["tiers"], False)
     got = await wire.ok("run.get", {"run_id": next(iter(first_ids))})
     assert (got["stale"], got["revision"]) == (False, first["revision"])
     await wire.ok("history.redo")
-    assert await _listed(wire) == ([imported], second_ids)
+    assert await _listed(wire) == ([imported], {**dict.fromkeys(first_ids, True), **second_ids})
     await wire.ok("alignment.update", {"alignment_id": alignment_id, "name": "renamed again"})
-    assert await _listed(wire) == ([imported], dict.fromkeys(second_ids, True))
+    assert await _listed(wire) == ([imported], dict.fromkeys([*first_ids, *second_ids], True))
 
 
 async def test_a_compute_replaces_only_its_own_trainsets_runs_at_one_history_position(tmp_path):
-    """The runs of a trainset that a compute was not for stay; the runs of the trainset it was for are
-    replaced, whatever their tier."""
+    """The runs of a trainset that a compute was not for stay, and so do the runs of its trainset on another
+    tier (T-255); the runs with its trainset, direction, tier and pattern are replaced."""
     wire, alignment_id, (a, b) = await _synthetic_wire(tmp_path)
 
-    async def compute(trainset_id: str, tier: str) -> set[str]:
-        params = {"alignment_id": alignment_id, "vehicle_ids": [trainset_id], "tiers": [tier]}
+    async def compute(trainset_id: str, tier: str, **more: Any) -> set[str]:
+        params = {"alignment_id": alignment_id, "vehicle_ids": [trainset_id], "tiers": [tier], **more}
         return {run["run_id"] for run in (await wire.ok("kinematics.compute", params))["runs"]}
 
     a_150 = await compute(a, "I150")
@@ -516,12 +521,17 @@ async def test_a_compute_replaces_only_its_own_trainsets_runs_at_one_history_pos
     assert set((await _listed(wire))[1]) == a_150 | b_130
     a_130 = await compute(a, "I130")
     listed = (await _listed(wire))[1]
-    assert set(listed) == b_130 | a_130 and not any(listed.values())
+    assert set(listed) == a_150 | b_130 | a_130 and not any(listed.values())
+    # other stops are another compute of the same five, so its runs replace a's I150 runs
+    a_150_again = await compute(a, "I150", stops=[{"station_m": 500.0, "dwell_s": 30.0, "name": "Halt"}])
+    assert a_150_again.isdisjoint(a_150)
+    listed = (await _listed(wire))[1]
+    assert set(listed) == b_130 | a_130 | a_150_again and not any(listed.values())
     summaries = {run["run_id"]: run for run in (await wire.ok("run.list"))["runs"]}
     assert sorted((summaries[i]["trainset_id"], summaries[i]["direction"]) for i in a_130) == sorted(
         [(a, 1), (a, -1)]
     )
-    assert len(wire.project.computed.sets) == 2  # the first compute had no run left, so it went
+    assert len(wire.project.computed.sets) == 3  # the first compute had no run left, so it went
 
 
 def _result(*, converged: bool) -> EngineResult:

@@ -127,7 +127,9 @@ class EngineSources:
     """COYPU's own inputs that the imports read, kept for `kinematics.compute` (T-170 B2): the alignments'
     source texts, the raw rows of each COYPU vehicle by the trainset made for it, the settings of the last
     imported `.coypu` archive, and its stop rows in km with the stops they became. `unkept` names why an
-    imported alignment's text is not kept.
+    imported alignment's text is not kept. `vehicle_indices` gives each archive trainset its vehicle's index
+    in the archive, `scenarios` the cells of each archive's scenario matrix by the alignment it made, as
+    plain dicts, and `run_identities` the tier and the stopping pattern of each run an archive saved (T-255).
 
     They are the document's (T-170 B2c): the import that keeps them records the `engine_sources` row, so they
     are saved, read back on open, and undone with their import (`stored` and `from_stored`). `damage` is the
@@ -140,6 +142,9 @@ class EngineSources:
     stop_rows: tuple[tuple[Any, ...], ...] | None = None
     stops: tuple[Stop, ...] | None = None  # the project stops `stop_rows` became when they were imported
     damage: str | None = None
+    vehicle_indices: dict[str, int] = field(default_factory=dict)
+    scenarios: dict[str, tuple[Mapping[str, Any], ...]] = field(default_factory=dict)
+    run_identities: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
     def stored(self) -> StoredEngineSources | None:
         """The record the project file holds; None when nothing is kept, so no row is written."""
@@ -150,6 +155,9 @@ class EngineSources:
             settings=self.settings,
             stop_rows=self.stop_rows,
             stops=self.stops,
+            vehicle_indices=dict(self.vehicle_indices),
+            scenarios=dict(self.scenarios),
+            run_identities=dict(self.run_identities),
         )
         return None if record.is_empty else record
 
@@ -165,7 +173,14 @@ class EngineSources:
             stop_rows=record.stop_rows,
             stops=record.stops,
             damage=record.damage,
+            vehicle_indices=dict(record.vehicle_indices),
+            scenarios=dict(record.scenarios),
+            run_identities=dict(record.run_identities),
         )
+
+
+RunIdentity = tuple[str | None, int, str, str]
+"""A computed run's identity on its alignment (T-255): its trainset, direction, tier and stopping pattern."""
 
 
 @dataclass(frozen=True)
@@ -175,9 +190,10 @@ class ComputedSet:
     (ADR 0013 §4).
 
     `position` is the history position the compute read, `(history_cursor, cursor_revision)`, the pair that
-    names a state of the document (T-166 B1). `combos` are the (trainset, direction) pairs the compute was
-    for, and `shown` the indices of the runs that a later compute at the same position has not replaced, None
-    for all of them (T-200)."""
+    names a state of the document (T-166 B1). A run is identified by its alignment, trainset, direction, tier
+    and stopping pattern (T-255): `combos` are the (trainset, direction, tier, pattern) a compute was for,
+    `pattern` the one stopping pattern of its runs, and `shown` the indices of the runs that a later compute
+    at the same position has not replaced, None for all of them (T-200)."""
 
     alignment_id: str
     key: str
@@ -187,19 +203,29 @@ class ComputedSet:
     trainset_ids: tuple[str | None, ...]
     settings_origin: str  # "defaults" or "archive"
     position: tuple[int, int] = (0, 0)
-    combos: frozenset[tuple[str | None, int]] = frozenset()
+    combos: frozenset[RunIdentity] = frozenset()
     shown: tuple[int, ...] | None = None
+    pattern: str = ""
 
     def indices(self) -> tuple[int, ...]:
         return tuple(range(len(self.run_ids))) if self.shown is None else self.shown
 
-    def combo(self, index: int) -> tuple[str | None, int]:
-        """The trainset and the direction of the run at `index`."""
-        return self.trainset_ids[index], int(self.result.runs[index].direction)
+    def tier(self, index: int) -> str:
+        """The tier of the run at `index`."""
+        return self.result.run_tier(index)
 
-    def covered(self) -> frozenset[tuple[str | None, int]]:
-        """The (trainset, direction) pairs this compute answers for: those it was for, a vehicle that got no
-        run for its tiers included, and those of its runs."""
+    def combo(self, index: int) -> RunIdentity:
+        """The trainset, the direction, the tier and the pattern of the run at `index`."""
+        return (
+            self.trainset_ids[index],
+            int(self.result.runs[index].direction),
+            self.tier(index),
+            self.pattern,
+        )
+
+    def covered(self) -> frozenset[RunIdentity]:
+        """The identities this compute answers for: those it was for, a vehicle that got no run for a tier
+        included, and those of its runs."""
         return self.combos | {self.combo(index) for index in self.indices()}
 
 
@@ -221,10 +247,10 @@ class ComputedRuns:
     computes, oldest first, at most `COMPUTED_SETS`.
 
     A compute belongs to the history position it read (T-200). At a position, `run.list` and `run.get` serve,
-    per alignment, trainset and direction, the runs of the newest compute made there for them (none, when its
-    vehicle got no run); where none was made there, those of the compute that read the newest revision, which
-    are stale. `speeds.get` serves the alignment's compute by the same rule. So an undo or a redo serves again
-    the runs computed at the position it reaches."""
+    per alignment and run identity (trainset, direction, tier and pattern, T-255), the runs of the newest
+    compute made there for them (none, when its vehicle got no run); where none was made there, those of the
+    compute that read the newest revision, which are stale. `speeds.get` serves the alignment's compute by the
+    same rule. So an undo or a redo serves again the runs computed at the position it reaches."""
 
     results: OrderedDict[str, EngineResult] = field(default_factory=OrderedDict)
     sets: list[ComputedSet] = field(default_factory=list)
@@ -243,8 +269,8 @@ class ComputedRuns:
 
     def publish(self, computed: ComputedSet) -> bool:
         """Adds `computed`, unless a compute of its alignment at its position read a newer revision. Returns
-        whether it did. It replaces the runs that the earlier computes at its position made for the trainsets
-        and directions it was for (T-200); an earlier compute left with no run goes. Computes at other
+        whether it did. It replaces the runs that the earlier computes at its position made for the identities
+        it was for (T-200, T-255); an earlier compute left with no run goes. Computes at other
         positions are kept: an undo or a redo serves them again."""
         same = [
             held
@@ -286,11 +312,11 @@ class ComputedRuns:
 
     def runs_at(self, position: tuple[int, int]) -> list[tuple[ComputedSet, int]]:
         """The computed runs served at `position`, as (compute, index), in compute order."""
-        chosen: dict[tuple[str, str | None, int], tuple[tuple[bool, int, int], int]] = {}
+        chosen: dict[tuple[str, *RunIdentity], tuple[tuple[bool, int, int], int]] = {}
         for order, computed in enumerate(self.sets):
             rank = _rank(order, computed, position)
-            for trainset_id, direction in computed.covered():
-                combo = (computed.alignment_id, trainset_id, direction)
+            for identity in computed.covered():
+                combo = (computed.alignment_id, *identity)
                 if combo not in chosen or rank > chosen[combo][0]:
                     chosen[combo] = (rank, order)
         return [

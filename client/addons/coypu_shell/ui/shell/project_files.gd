@@ -584,6 +584,7 @@ func _start_project(choice: Dictionary) -> void:
 			if imported.type != "res":
 				Session.set_pending_message(_message(imported))
 			else:
+				Session.set_pending_status(import_warnings_text(imported.result))  # T-255
 				await _derive_from(imported.result.get("alignments", []))
 	_reload()
 
@@ -745,7 +746,24 @@ func _open_run(path: String) -> void:
 	_hide_opening()
 	if imported.type != "res":
 		Session.set_pending_message(_message(imported))
+	else:
+		Session.set_pending_status(import_warnings_text(imported.result))
 	_reload()
+
+
+## T-255: the warnings of an import as one status line, each through Messages from its key and arguments (as T-250's import dialog
+## shows them), for example that the archive saved no run for some vehicles. "" when there is none.
+static func import_warnings_text(result: Dictionary) -> String:
+	var warnings: Array = result.get("warnings", [])
+	var refs: Array = result.get("warning_refs", [])
+	var lines := PackedStringArray()
+	for index in maxi(warnings.size(), refs.size()):
+		var ref: Dictionary = refs[index] if index < refs.size() and refs[index] is Dictionary else {}
+		if index < warnings.size():
+			lines.append(Messages.text(String(ref.get("key", "")), ref.get("args", {}), String(warnings[index])))
+		else:
+			lines.append(Messages.ref_text(ref))
+	return "; ".join(lines)
 
 
 ## Plain Save: a project that has a file saves to it (`project.save` without a path, which is the project's own file); one

@@ -66,6 +66,7 @@ def _assert_same(a, b) -> None:
     assert a.speeds.mode == b.speeds.mode
     assert a.speeds.warnings == b.speeds.warnings
     assert a.warnings == b.warnings
+    assert (a.run_tiers, a.not_certified) == (b.run_tiers, b.not_certified)
     for tier_a, tier_b in zip(a.speeds.tiers, b.speeds.tiers, strict=True):
         assert (tier_a.tier, tier_a.converged, tier_a.iteration_count) == (
             tier_b.tier,
@@ -101,18 +102,22 @@ def test_a_result_round_trips_through_the_reply_bit_for_bit(synthetic_result):
 
 
 def test_the_runs_cover_the_asked_tiers_both_directions_and_the_gating(synthetic_result):
-    names = sorted((run.name, int(run.direction)) for run in synthetic_result.runs)
-    # vehicle A (150 mm) runs I130 and I150; vehicle B (130 mm) runs I130 only
+    names = sorted(
+        (run.name, synthetic_result.run_tier(index), int(run.direction))
+        for index, run in enumerate(synthetic_result.runs)
+    )
+    # vehicle A (150 mm) runs I130 and I150; vehicle B (130 mm) runs I130 only, and its I150 pair is named
     assert names == sorted(
         [
-            ("Gate Vehicle A (I130)", 1),
-            ("Gate Vehicle A (I130)", -1),
-            ("Gate Vehicle A (I150)", 1),
-            ("Gate Vehicle A (I150)", -1),
-            ("Gate Vehicle B (I130)", 1),
-            ("Gate Vehicle B (I130)", -1),
+            ("Gate Vehicle A", "I130", 1),
+            ("Gate Vehicle A", "I130", -1),
+            ("Gate Vehicle A", "I150", 1),
+            ("Gate Vehicle A", "I150", -1),
+            ("Gate Vehicle B", "I130", 1),
+            ("Gate Vehicle B", "I130", -1),
         ]
     )
+    assert synthetic_result.not_certified == ((1, "I150"),)
     assert [tier.tier for tier in synthetic_result.speeds.tiers] == list(CANT_DESIGN_TIERS)
 
 

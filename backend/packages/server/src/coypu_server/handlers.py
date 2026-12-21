@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import copy
 import hmac
 import json
 import logging
@@ -84,7 +83,7 @@ from coypu_io_coypu.geometry import (
     simulated_stops_warning,
 )
 from coypu_io_coypu.kinematics_csv import read_kinematics_csv, read_stops_csv
-from coypu_io_coypu.vehicles import dynamics_from_coypu, merge_dynamics
+from coypu_io_coypu.vehicles import generic_spec
 from coypu_io_gis import crs_search
 from coypu_io_gis.catalogue import INSTALLED
 from coypu_io_gis.envelope import (
@@ -179,7 +178,7 @@ from coypu_kernel.terrain_surface import (
     stack_from_sources,
     surface_for_source,
 )
-from coypu_kinematics.run import Stop
+from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.table import StopTime, bake_run_table
 from coypu_kinematics.trainset_def import Trainset
 from coypu_kinematics.vehicle import CarSpec, CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
@@ -317,6 +316,7 @@ from coypu_protocol.messages import (
     LineageDiffDTO,
     LockHolderDTO,
     MeshSurfaceInfo,
+    MessageRef,
     ModelImportParams,
     ObjectPreviewParams,
     ObjectPreviewResult,
@@ -2253,7 +2253,10 @@ def _run_stale(project: ProjectState, entry: RunEntry) -> bool:
     return design is None or design.key != entry.attached_key
 
 
-def _run_summary(run_id: str, entry: RunEntry, stale: bool = False) -> RunSummary:
+def _run_summary(
+    run_id: str, entry: RunEntry, stale: bool = False, identity: tuple[str | None, str | None] = (None, None)
+) -> RunSummary:
+    """An imported run's summary; `identity` is the tier and the pattern an archive's run has (T-255)."""
     run = entry.run
     return RunSummary(
         run_id=run_id,
@@ -2268,6 +2271,8 @@ def _run_summary(run_id: str, entry: RunEntry, stale: bool = False) -> RunSummar
         stop_count=len(run.stops),
         warnings=run.warnings,
         stale=stale,
+        tier=identity[0],
+        pattern=identity[1],
     )
 
 
@@ -2282,17 +2287,22 @@ def _catalogue() -> Catalogue:
     return _catalogue_singleton
 
 
-def _trainset_for_vehicle(coypu_project: CoypuProject, index: int) -> tuple[Trainset | None, str | None]:
-    """A COYPU vehicle name that matches no catalogue entry is a normal outcome (`resolve()`'s contract,
-    T-113), not a reason to fail the whole import -- it comes back as a warning instead."""
-    matched = dynamics_from_coypu(coypu_project, index)
-    if matched is None:
-        return None, None
-    name, dynamics = matched
+def _trainset_for_vehicle(coypu_project: CoypuProject, index: int) -> Trainset:
+    """Every vehicle of an archive becomes a trainset, named as COYPU names it (T-255): the catalogue entry
+    its name matches gives the consist and the look, else a plain consist of its length (`generic_spec`).
+    Its rows, which the import keeps, drive the engines either way."""
+    name = coypu_project.vehicle_name(index) or f"Vehicle {index + 1}"
     spec = resolve(_catalogue(), name)
     if spec is None:
-        return None, f"vehicle {index} ('{name}') has no matching catalogue entry"
-    return Trainset.from_spec(merge_dynamics(spec, dynamics)), None
+        spec = generic_spec(name, _vehicle_length_m(coypu_project, index))
+    return Trainset.from_spec(spec, name=name)
+
+
+def _vehicle_length_m(coypu_project: CoypuProject, index: int) -> float | None:
+    try:
+        return float(coypu_project.vehicle_settings()[index]["trainParam"][0][3])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None
 
 
 async def handle_import_landxml(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -2358,14 +2368,18 @@ def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
 @dataclass(frozen=True)
 class _CoypuEngineSources:
     """COYPU's own inputs an archive holds for `kinematics.compute` (T-170 B2): the LandXML text of its one
-    alignment (None for several, or for an optimised archive, with the reason in `text_reason`), each run's
-    vehicle rows by run index, the settings, and the `trainStops` rows in km."""
+    alignment (None for several, or for an optimised archive, with the reason in `text_reason`), each
+    vehicle's rows by its index in the archive, the settings as the engines read them, the `trainStops` rows
+    in km, and the cells of its scenario matrix (T-255)."""
 
     text: bytes | None
     text_reason: str | None
     vehicle_rows: tuple[CoypuVehicleRows | None, ...]
     settings: dict[str, Any]
     stop_rows: tuple[tuple[Any, ...], ...] | None  # None for an optimised archive: its stops moved
+    scenarios: tuple[dict[str, Any], ...] = ()
+    unsaved: tuple[str, ...] = ()  # the names of the vehicles whose runs the archive did not save
+    trainsets: tuple[Trainset | None, ...] = ()  # the trainset made for each vehicle, by its index
 
 
 def _read_coypu_bundle(path: Path):
@@ -2382,10 +2396,11 @@ def _archive_vehicle_rows(coypu_project: CoypuProject, index: int) -> CoypuVehic
 
 def _read_coypu_bundle_with_sources(path: Path):
     """Blocking: everything `import.coypu` reads from the archive, with no project state touched.
-    Returns the LandXML alignments, the stops, per kinematics run its run, trainset and catalogue warning,
-    and the archive's format version, line and warnings only: the archive's raw assets and karto entry are
-    released on return.
-    An archive that is not a COYPU project is a bad parameter.
+    Returns the LandXML alignments, the stops, per vehicle of the archive its trainset and per saved run the
+    run with its vehicle's index, and the archive's format version, line and warnings only: the archive's
+    raw assets and karto entry are released on return.
+    An archive that is not a COYPU project is a bad parameter, and so is a run that cannot be read; a vehicle
+    whose runs the archive did not save has none (T-255).
 
     An optimised archive whose geometry passes the gates (T-129) imports COYPU's optimised alignment; its
     runs stay on the active chainage and its stops are mapped onto it.
@@ -2424,10 +2439,16 @@ def _read_coypu_bundle_with_sources(path: Path):
     warnings.extend(geometry_warnings)
 
     stops = _stops_from_coypu(coypu_project)
-    runs = []
-    for index, run in enumerate(coypu_project.kinematics_runs(stops=stops, on_active_chainage=on_active)):
-        trainset, warning = _trainset_for_vehicle(coypu_project, index)
-        runs.append((run, trainset, warning))
+    try:
+        saved = coypu_project.kinematics_runs(stops=stops, on_active_chainage=on_active)
+    except ValueError as exc:
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
+    count = max(coypu_project.vehicle_count, len(coypu_project.vehicle_settings()))
+    vehicles = [
+        _trainset_for_vehicle(coypu_project, index) if index < len(coypu_project.vehicle_settings()) else None
+        for index in range(count)
+    ]
+    runs = [(run, run.vehicle_index) for run in saved]
     shown_stops = coypu_project.map_stops_to_active(stops) if on_active else stops
     one_text = len(xml_texts) == 1 and len(raws) == 1
     sources = _CoypuEngineSources(
@@ -2435,9 +2456,15 @@ def _read_coypu_bundle_with_sources(path: Path):
         text_reason=None
         if one_text and not on_active
         else (kept_sources.OPTIMISED if on_active else kept_sources.SEVERAL_ALIGNMENTS),
-        vehicle_rows=tuple(_archive_vehicle_rows(coypu_project, index) for index in range(len(runs))),
-        settings=copy.deepcopy(dict(coypu_project.settings)),
+        vehicle_rows=tuple(_archive_vehicle_rows(coypu_project, index) for index in range(count)),
+        settings=coypu_project.engine_settings(),
         stop_rows=None if on_active else coypu_project.train_stop_rows(),
+        scenarios=tuple(cell.to_json() for cell in coypu_project.scenario_cells),
+        unsaved=tuple(
+            coypu_project.vehicle_name(index) or f"Vehicle {index + 1}"
+            for index in coypu_project.unsaved_vehicles()
+        ),
+        trainsets=tuple(vehicles),
     )
     return (
         raws,
@@ -2461,14 +2488,31 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     # the archive's files are imported part by part, and the parts are one history entry (T-166 B2)
     async with commands.group("Import COYPU project"):
-        result = await _import_coypu_parts(session, project, params, req, raws, stops, bundle)
+        result = await _import_coypu_parts(
+            session, project, params, req, raws, stops, (sources.trainsets, bundle)
+        )
         alignment_summaries, run_summaries, trainset_summaries, warnings = result
         check_job()
         # the archive's own inputs for `kinematics.compute` are a part of the same entry (T-170 B2c)
-        _keep_coypu_sources(project, sources, alignment_summaries, run_summaries, stops)
+        _keep_coypu_sources(project, sources, alignment_summaries, run_summaries)
+        identities = project.engine_sources.run_identities
+        run_summaries = [
+            msgspec.structs.replace(
+                summary, tier=identities[summary.run_id][0], pattern=identities[summary.run_id][1]
+            )
+            for summary in run_summaries
+        ]
         keys = {computed_runs.ENGINE_SOURCES_KEY}
         await _record_command(session, project, "import.coypu", params, "Import COYPU project", keys)
     warnings = [*archive_warnings, *warnings]
+    refs = [MessageRef(key="", message=text) for text in warnings]
+    if sources.unsaved:
+        # one keyed warning per archive names every vehicle it saved no run for (T-255)
+        not_saved = keyed(SERVER_MESSAGES, "coypu.runs_not_saved", vehicles=", ".join(sources.unsaved))
+        warnings.append(not_saved.message)
+        refs.append(
+            MessageRef(key=not_saved.key, args=dict(not_saved.message_args), message=not_saved.message)
+        )
     result = ImportCoypuResult(
         alignments=tuple(alignment_summaries),
         runs=tuple(run_summaries),
@@ -2477,6 +2521,7 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
         format_version=format_version,
         line=line,
         warnings=tuple(warnings),
+        warning_refs=tuple(refs),
     )
     return msgspec.to_builtins(result), {}
 
@@ -2486,21 +2531,32 @@ def _keep_coypu_sources(
     sources: _CoypuEngineSources,
     alignments: list[AlignmentSummary],
     runs: list[RunSummary],
-    stops: tuple[Stop, ...],
 ) -> None:
     """Keeps COYPU's own inputs of a completed `import.coypu` for `kinematics.compute` (T-170 B2): the text of
-    its alignment, each vehicle's rows by the trainset made for it, the settings, and the stop rows in km with
-    the stops they became. It runs inside the import's group, and the caller records the `engine_sources` row
-    with it, so they are saved with the import and undone with it (T-170 B2c)."""
+    its alignment, each vehicle's rows and index in the archive by the trainset made for it, the settings, the
+    stop rows in km with the stops they became, the cells of its scenario matrix by its alignment, and the
+    tier and the pattern of each imported run (T-255). It runs inside the import's group, and the caller
+    records the `engine_sources` row with it, so they are saved with the import and undone with it
+    (T-170 B2c)."""
     kept = project.engine_sources
     alignment_ids = [summary.alignment_id for summary in alignments]
     computed_runs.keep_source_text(project, alignment_ids, sources.text, sources.text_reason)
-    for summary, rows in zip(runs, sources.vehicle_rows, strict=False):
-        if summary.trainset_id is not None and rows is not None:
-            kept.vehicle_rows[summary.trainset_id] = rows
+    for index, trainset in enumerate(sources.trainsets):
+        if trainset is None:
+            continue
+        kept.vehicle_indices[trainset.id] = index
+        rows = sources.vehicle_rows[index] if index < len(sources.vehicle_rows) else None
+        if rows is not None:
+            kept.vehicle_rows[trainset.id] = rows
     kept.settings = sources.settings
     kept.stop_rows = sources.stop_rows
-    kept.stops = stops
+    kept.stops = project.stops
+    if sources.scenarios:
+        for alignment_id in alignment_ids:
+            kept.scenarios[alignment_id] = sources.scenarios
+    for summary in runs:
+        rows = kept.vehicle_rows.get(summary.trainset_id) if summary.trainset_id else None
+        kept.run_identities[summary.run_id] = computed_runs.imported_identity(rows, kept.settings)
 
 
 async def _import_coypu_parts(
@@ -2510,12 +2566,13 @@ async def _import_coypu_parts(
     req: ImportCoypuParams,
     raws: list[LandXmlAlignment],
     stops: tuple[Stop, ...],
-    bundle: list,
+    bundle: tuple[tuple[Trainset | None, ...], list[tuple[KinematicsRun, int]]],
 ) -> tuple[list[AlignmentSummary], list[RunSummary], list[TrainsetSummary], list[str]]:
     """The parts of a COYPU archive, each recorded with the groups it touched: its LandXML alignments with
-    the project's place, its stops, then its trainsets and runs. The caller's `commands.group` makes them one
-    entry. A cancel is seen between the parts (T-163 Part B): it leaves the group, which restores memory from
-    the working copy and records nothing."""
+    the project's place, its stops, then its trainsets, one per vehicle of the archive, and the saved runs
+    attached to their vehicles' trainsets (T-255). The caller's `commands.group` makes them one entry. A
+    cancel is seen between the parts (T-163 Part B): it leaves the group, which restores memory from the
+    working copy and records nothing."""
     label = "Import COYPU project"
     total = 3
     report_progress("storing", 0, total)
@@ -2540,14 +2597,14 @@ async def _import_coypu_parts(
     trainset_summaries = []
     trainsets: dict[str, Trainset] = {}
     runs: dict[str, RunEntry] = {}
-    for run, trainset, warning in bundle:  # memory takes the part only once all of it is made
-        if warning is not None:
-            warnings.append(warning)
-        trainset_id = None
+    vehicles, saved_runs = bundle
+    for trainset in vehicles:  # memory takes the part only once all of it is made
         if trainset is not None:
             trainsets[trainset.id] = trainset
-            trainset_id = trainset.id
             trainset_summaries.append(_trainset_summary(trainset))
+    for run, vehicle_index in saved_runs:
+        trainset = vehicles[vehicle_index] if vehicle_index < len(vehicles) else None
+        trainset_id = None if trainset is None else trainset.id
         run_id = str(new_id())
         entry = RunEntry(run=run, source="coypu", alignment_id=sole_alignment_id, trainset_id=trainset_id)
         runs[run_id] = entry
@@ -5463,8 +5520,10 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
 def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The imported runs, then the computed ones (T-170 B2)."""
     project = _require_project(session)
+    identities = project.engine_sources.run_identities
     summaries = tuple(
-        _run_summary(run_id, entry, _run_stale(project, entry)) for run_id, entry in project.runs.items()
+        _run_summary(run_id, entry, _run_stale(project, entry), identities.get(run_id, (None, None)))
+        for run_id, entry in project.runs.items()
     )
     summaries += computed_runs.computed_summaries(project)
     return msgspec.to_builtins(RunListResult(runs=summaries)), {}

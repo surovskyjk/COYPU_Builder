@@ -51,9 +51,25 @@ TIER_CANT_DEFICIENCY_MM = {"I100": 100.0, "I130": 130.0, "I150": 150.0, "K": 240
 """The cant deficiency ceiling each tier designs against, from COYPU's
 `profile_state.PROFILE_CANT_DEFICIENCY_MM`."""
 
+PUBLISHED_TIER = "TTP"
+"""COYPU's published line speed tier: the archive's `stationSpeedLimits` and `speedLimits`. It is not a cant
+design tier: it runs no cant design, and every vehicle is permitted on it
+(`profile_state.isProfilePermitted`)."""
+
+PUBLISHED_SPEED_KEYS = ("stationSpeedLimits", "speedLimits")
+"""The storage keys of `PUBLISHED_TIER` (`profile_state.PROFILE_STORAGE_KEYS["TTP"]`): COYPU keeps them beside
+`settingsData`, and Builder's kept settings carry them under the same keys."""
+
+RUN_TIERS = (PUBLISHED_TIER, *CANT_DESIGN_TIERS)
+"""Every tier a vehicle run may take, in COYPU's order (`profile_state.PROFILE_KEYS`)."""
+
 VEHICLE_OVERRIDE_KEYS = ("manualSpeedLimits", "unlimited")
 """A vehicle whose `speedLimitPlot` starts with one of these keeps its own profile and is not gated by a
 tier."""
+
+OWN_PROFILE_WARNING_PREFIX = "runs its own speed profile"
+OWN_PROFILE_WARNING = OWN_PROFILE_WARNING_PREFIX + " '{profile}' on every tier, so tier {tier} does not apply"
+"""The warning of a run of a vehicle pinned to its own profile, which COYPU permits on every tier."""
 
 SIMULATION_LANDXML_KEYS = ("stationHorizontal", "curvature", "stationVertical", "slope")
 """The LandXML arrays the vehicle engine reads (`simulation_runner.SIMULATION_LANDXML_KEYS`)."""
@@ -139,17 +155,43 @@ def is_profile_permitted(tier: str, vehicle: Mapping[str, Any]) -> bool:
     """True when the vehicle is certified for the tier's cant deficiency ceiling, or runs its own profile.
 
     COYPU's `profile_state.isProfilePermitted`. A vehicle certified for less than the ceiling gets no run for
-    the tier at all, because an uncertified train must not contribute a plausible-looking trajectory.
+    the tier at all, because an uncertified train must not contribute a plausible-looking trajectory. The
+    published line speed (`TTP`) has no ceiling, so every vehicle is permitted on it.
     """
-    if _is_overridden(vehicle):
+    if _checked_tier(tier) == PUBLISHED_TIER or _is_overridden(vehicle):
         return True
-    return _max_cant_deficiency(vehicle) >= TIER_CANT_DEFICIENCY_MM[_checked_tier(tier)]
+    return _max_cant_deficiency(vehicle) >= TIER_CANT_DEFICIENCY_MM[tier]
 
 
 def _checked_tier(tier: str) -> str:
-    if tier not in CANT_DESIGN_TIERS:
-        raise SettingsError(f"unknown speed tier {tier!r}; expected one of {CANT_DESIGN_TIERS}")
+    if tier not in RUN_TIERS:
+        raise SettingsError(f"unknown speed tier {tier!r}; expected one of {RUN_TIERS}")
     return tier
+
+
+def tier_storage_keys(tier: str) -> tuple[str, str]:
+    """The storage keys of a tier's stations and speeds (`profile_state.PROFILE_STORAGE_KEYS`)."""
+    if _checked_tier(tier) == PUBLISHED_TIER:
+        return PUBLISHED_SPEED_KEYS
+    key = TIER_PROFILE_KEYS[tier]
+    return f"stationSpeed{key}", f"speedLimits{key}"
+
+
+def tier_of_plot(plot: Sequence[str] | None) -> str | None:
+    """The tier whose storage keys a vehicle's `speedLimitPlot` names
+    (`profile_state.profileKeyFromStorageKeys`); None for its own profile or an unknown pair."""
+    pair = tuple(plot or ())
+    return next((tier for tier in RUN_TIERS if tier_storage_keys(tier) == pair), None)
+
+
+def has_published_speed(holder: Mapping[str, Any] | None) -> bool:
+    """True when `holder` (kept settings, or a `dataStorage`) carries both arrays of the published line speed
+    with values (`profile_state.hasProfileData` for `TTP`)."""
+    for key in PUBLISHED_SPEED_KEYS:
+        values = (holder or {}).get(key)
+        if values is None or len(values) == 0:
+            return False
+    return True
 
 
 def build_data_storage(
@@ -164,17 +206,25 @@ def build_data_storage(
 
     `stops` are COYPU's stop rows, `[station_km, dwell_s]` with an optional name. The station is in km, on the
     LandXML basis that COYPU stores. `settings` is COYPU's settings dict; `None` gives COYPU v0.4.0's
-    defaults.
+    defaults. The published line speed the settings carry (`PUBLISHED_SPEED_KEYS`) is moved beside
+    `settingsData`, where COYPU keeps it.
     """
     if not vehicles:
         raise SettingsError("at least one vehicle is needed to run the engines")
     settings_data = copy.deepcopy(dict(settings)) if settings is not None else default_settings()
+    published = {
+        key: np.asarray(settings_data.pop(key), dtype=float)
+        for key in PUBLISHED_SPEED_KEYS
+        if key in settings_data
+    }
     settings_data["vehicles"] = [coypu_vehicle_settings(rows) for rows in vehicles]
     settings_data["trainStops"] = [_stop_row(row) for row in stops]
-    return {
+    storage: dict[str, Any] = {
         "LandXML": parse_engine_inputs(landxml_text, alignment_index),
         "settingsData": settings_data,
     }
+    storage.update(published)
+    return storage
 
 
 def _stop_row(row: Sequence[Any]) -> list[Any]:
@@ -225,8 +275,10 @@ def run_cant_design(storage: dict[str, Any], mode: str) -> CantSpeedResult:
     return CantSpeedResult(mode=mode, tiers=tuple(tiers), warnings=tuple(warnings))
 
 
-def _simulation_base(storage: Mapping[str, Any]) -> dict[str, Any]:
-    # simulation_runner.buildSimulationStorage: only what the vehicle engine reads, deep copied
+def _simulation_base(storage: Mapping[str, Any], tiers: Sequence[str] = ()) -> dict[str, Any]:
+    """simulation_runner.buildSimulationStorage: only what the vehicle engine reads, deep copied. The arrays
+    of every cant design tier must be there, and the published line speed's too when `tiers` asks for `TTP`,
+    with values: an absent array would let the engine fall back to the vehicle's own top speed."""
     source_lxml = storage.get("LandXML", {}) or {}
     base: dict[str, Any] = {
         "settingsData": copy.deepcopy(storage["settingsData"]),
@@ -234,11 +286,19 @@ def _simulation_base(storage: Mapping[str, Any]) -> dict[str, Any]:
             key: copy.deepcopy(source_lxml[key]) for key in SIMULATION_LANDXML_KEYS if key in source_lxml
         },
     }
-    for tier in CANT_DESIGN_TIERS:
-        key = TIER_PROFILE_KEYS[tier]
-        for storage_key in (f"stationSpeed{key}", f"speedLimits{key}"):
-            if storage.get(storage_key) is None:
-                raise SettingsError(f"{storage_key} is missing; run the cant design before the vehicle runs")
+    needed = [key for tier in CANT_DESIGN_TIERS for key in tier_storage_keys(tier)]
+    if PUBLISHED_TIER in tiers:
+        needed.extend(PUBLISHED_SPEED_KEYS)
+    for storage_key in needed:
+        values = storage.get(storage_key)
+        published = storage_key in PUBLISHED_SPEED_KEYS
+        if values is None or (published and len(values) == 0):
+            remedy = "carry the published line speed" if published else "run the cant design"
+            raise SettingsError(f"{storage_key} is missing; {remedy} before the vehicle runs")
+        base[storage_key] = copy.deepcopy(values)
+    # the published line speed travels as COYPU's buildSimulationStorage carries it: when it is there
+    for storage_key in PUBLISHED_SPEED_KEYS:
+        if storage.get(storage_key) is not None:
             base[storage_key] = copy.deepcopy(storage[storage_key])
     return base
 
@@ -280,24 +340,25 @@ def vehicle_outcomes(
     COYPU's `runProfileEvaluation`: a fresh copy per tier and direction, the vehicle put on the tier's speed
     profile (a vehicle pinned to its own profile keeps it), the kinematics then the speed limit times. A
     vehicle not certified for a tier is a gate decision and runs nothing. The engine may refuse a certified
-    vehicle by writing no arrays, and then its warning is the reason.
+    vehicle by writing no arrays, and then its warning is the reason. The published line speed (`TTP`) needs
+    its two arrays in the storage; a run of a vehicle on its own profile says so in its warnings.
     """
     settings = storage["settingsData"]
     vehicles = list(settings.get("vehicles") or [])
     if not vehicles:
         raise SettingsError("at least one vehicle is needed to run the engines")
-    base = _simulation_base(storage)
+    base = _simulation_base(storage, tiers)
     stops = _reference_stops(settings)
     outcomes: list[VehicleOutcome] = []
     for tier in tiers:
-        key = TIER_PROFILE_KEYS[_checked_tier(tier)]
+        keys = list(tier_storage_keys(tier))
         for direction in directions:
             profile_storage = copy.deepcopy(base)
             profile_storage["settingsData"]["runReversed"] = direction == RunDirection.REVERSE
             for vehicle in profile_storage["settingsData"]["vehicles"]:
                 vehicle["runReversed"] = direction == RunDirection.REVERSE
                 if not _is_overridden(vehicle):
-                    vehicle["speedLimitPlot"] = [f"stationSpeed{key}", f"speedLimits{key}"]
+                    vehicle["speedLimitPlot"] = list(keys)
             calculator = vehicle_engine.VehicleCalculator(profile_storage)
             calculator.calculateKinematics()
             calculator.speedLimitsToTime()
@@ -313,12 +374,15 @@ def vehicle_outcomes(
                 if any(value is None for value in arrays.values()):
                     outcomes.append(VehicleOutcome(tier, direction, index, REFUSED, reason))
                     continue
+                notes = [reason] if reason else []
+                if _is_overridden(vehicle):
+                    notes.append(OWN_PROFILE_WARNING.format(profile=vehicle["speedLimitPlot"][0], tier=tier))
                 pass_ = VehiclePass(
                     tier=tier,
                     direction=direction,
                     vehicle_index=index,
                     arrays={name: np.array(value) for name, value in arrays.items()},
-                    warnings=(reason,) if reason else (),
+                    warnings=tuple(notes),
                     comparable_to_coypu=bool(vehicle.get("comparableToCoypu", True)),
                     vehicle_name=_vehicle_name(vehicle),
                     stops=stops,
@@ -337,10 +401,14 @@ def _reference_stops(settings: Mapping[str, Any]) -> tuple[Stop, ...]:
 
 @dataclass(frozen=True)
 class VehicleRuns:
-    """The vehicle runs in SI units, and one warning sentence for each vehicle the engine refused."""
+    """The vehicle runs in SI units, and one warning sentence for each vehicle the engine refused. `tiers`
+    names each run's tier, parallel to `runs`; `not_certified` the (vehicle index, tier) pairs the gate gave
+    no run, once per pair."""
 
     runs: tuple[KinematicsRun, ...]
     warnings: tuple[str, ...]
+    tiers: tuple[str, ...] = ()
+    not_certified: tuple[tuple[int, str], ...] = ()
 
 
 def run_vehicles(
@@ -350,17 +418,18 @@ def run_vehicles(
 ) -> VehicleRuns:
     """The vehicle runs in SI units: one per produced run, and a warning sentence per refused vehicle.
 
-    `vehicle_outcomes` decides which vehicles run. A produced run's `name` is the vehicle's catalogue name
-    with the tier in brackets, since a run carries no tier of its own. A run for a Builder catalogue vehicle
-    carries the "not COYPU-comparable" warning. A refused vehicle has no run, so its sentence names it, the
-    tier and the direction, and the engine's reason. A vehicle not certified for a tier is a gate decision,
-    which COYPU reports with the `profileNotCertified` warning, so it gets no sentence. The arrays are
-    normalised by `normalise_run`, which makes the time start at zero and takes the stops from the dwell
-    times.
+    `vehicle_outcomes` decides which vehicles run. A produced run's `name` is the vehicle's name, and its
+    tier is in `tiers`. A run for a Builder catalogue vehicle carries the "not COYPU-comparable" warning. A
+    refused vehicle has no run, so its sentence names it, the tier and the direction, and the engine's reason.
+    A vehicle not certified for a tier is a gate decision, which COYPU reports with the `profileNotCertified`
+    warning: it gets no sentence, and its pair is in `not_certified`. The arrays are normalised by
+    `normalise_run`, which makes the time start at zero and takes the stops from the dwell times.
     """
     vehicles = list(storage["settingsData"].get("vehicles") or [])
     runs: list[KinematicsRun] = []
+    run_tiers: list[str] = []
     warnings: list[str] = []
+    not_certified: dict[tuple[int, str], None] = {}
     for outcome in vehicle_outcomes(storage, tiers, directions):
         if outcome.status == REFUSED:
             name = _vehicle_name(vehicles[outcome.vehicle_index])
@@ -369,9 +438,14 @@ def run_vehicles(
                 f"{name} ({outcome.tier}, {direction}) was refused by the engine, which wrote no arrays "
                 f"(its reason: {outcome.reason or 'none given'}), so it has no run"
             )
+        elif outcome.status == NOT_CERTIFIED:
+            not_certified[(outcome.vehicle_index, outcome.tier)] = None
         elif outcome.pass_ is not None:
             runs.append(_run_from_pass(outcome.pass_))
-    return VehicleRuns(runs=tuple(runs), warnings=tuple(warnings))
+            run_tiers.append(outcome.tier)
+    return VehicleRuns(
+        runs=tuple(runs), warnings=tuple(warnings), tiers=tuple(run_tiers), not_certified=tuple(not_certified)
+    )
 
 
 def _run_from_pass(run_pass: VehiclePass) -> KinematicsRun:
@@ -386,7 +460,7 @@ def _run_from_pass(run_pass: VehiclePass) -> KinematicsRun:
         f_resistance_kn=arrays["kinematicsForceResistanceKN"],
         dwell_s=arrays["kinematicsDwellTimesS"],
         stops=run_pass.stops,
-        name=f"{run_pass.vehicle_name} ({run_pass.tier})",
+        name=run_pass.vehicle_name,
         vehicle_index=run_pass.vehicle_index,
     )
     warnings = list(run.warnings) + list(run_pass.warnings)

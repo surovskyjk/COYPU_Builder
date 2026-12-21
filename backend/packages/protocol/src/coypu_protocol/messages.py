@@ -16,6 +16,7 @@ from coypu_model.context_models import MAX_DRAWN_TRIANGLES  # T-246: a product t
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
 from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: the camera paths
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
+from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
@@ -1367,6 +1368,11 @@ class RunSummary(msgspec.Struct, frozen=True):
     stale: bool = False
     origin: str = "imported"  # "imported", or "computed" by `kinematics.compute` (T-170 B2)
     revision: int | None = None  # a computed run: the document revision its compute read; null when imported
+    # T-255: with the alignment, the trainset and the direction, a computed run's identity. A COYPU archive's
+    # imported run has its vehicle's tier (else the archive's design tier) and the archive's active pattern;
+    # a run imported from a CSV has neither.
+    tier: str | None = None  # TTP, I100, I130, I150 or K
+    pattern: str | None = None  # the stopping pattern of its stops: Os, Sp or Ex
 
 
 class RunListResult(msgspec.Struct, frozen=True):
@@ -1400,9 +1406,11 @@ class KinematicsComputeParams(msgspec.Struct, frozen=True):
     alignment_id: str  # an alignment or an alignment design
     vehicle_ids: tuple[str, ...] | None = None  # trainset ids; null is every trainset of the project
     stops: tuple[StopDTO, ...] | None = None  # null is the project's stops
-    tiers: tuple[str, ...] | None = None  # I100, I130, I150, K; null is the settings' design tier
+    tiers: tuple[str, ...] | None = None  # TTP, I100, I130, I150, K; null is the settings' design tier
     mode: str = "design"  # "design" or "asBuilt"
     job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+    directions: tuple[int, ...] | None = None  # T-255: 1 forward, -1 reverse; null is both
+    pattern: str | None = None  # T-255: Os, Sp or Ex; null is the archive's active pattern, else Os
 
 
 class SpeedTierSummary(msgspec.Struct, frozen=True):
@@ -4323,6 +4331,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     CAMERA_PATH_METHODS,
     # T-236 A: the Blender bridge: its status, the offline render and the encode (ADR 0025 §7)
     RENDER_METHODS,
+    # T-255: the COYPU archive's scenarios, a read
+    COYPU_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding
@@ -4481,8 +4491,13 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="import.coypu",
         summary=(
-            "Import a .coypu archive: its embedded LandXML alignment(s), every kinematics run normalised "
-            "and attached to a trainset where the vehicle name matches a catalogue entry, and its stops."
+            "Import a .coypu archive: its embedded LandXML alignment(s), its stops, one trainset per vehicle "
+            "of the archive (linked to the catalogue entry its name matches, else a plain consist of its "
+            "length, its rows kept for `kinematics.compute`), every saved kinematics run normalised and "
+            "attached to its vehicle's trainset, and its scenario matrix for `coypu.scenarios` (T-255). "
+            "A vehicle whose run arrays are absent or empty has no run, and one `coypu.runs_not_saved` "
+            "warning names those vehicles; a run with some arrays missing or of different lengths refuses "
+            "the archive."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -5492,13 +5507,19 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         summary=(
             "Compute the cant design, the permissible speeds of every tier and the vehicle runs of one "
             "alignment or alignment design with the shared COYPU engines, in a child process (T-170 B2). "
-            "The vehicles are the project's trainsets (or `vehicle_ids`), both directions, the asked tiers "
-            "(else the settings' design tier) and the project's stops (or `stops`). A vehicle certified "
-            "below a tier's cant deficiency ceiling gets no run for it. The runs appear in `run.list` with "
-            '`origin` "computed", and `speeds.get` serves the tiers. They replace the computed runs that '
-            "earlier computes at the same history position made for the same alignment, trainset and "
-            "direction; imported runs are never replaced, and an undo or a redo serves again the runs "
-            "computed at the position it reaches (T-200). Derived data: nothing is journalled, the project "
+            "The vehicles are the project's trainsets (or `vehicle_ids`), the asked `directions` (else "
+            "both), the asked tiers (else the settings' design tier) and the stops of the stopping "
+            "`pattern` (else the archive's active one) among the project's stops (or `stops`). `TTP` is the "
+            "archive's published line speed, available when the kept settings carry it; it runs no cant "
+            "design and every vehicle is permitted on it. A vehicle certified below a tier's cant "
+            "deficiency ceiling gets no run for it and a `kinematics.not_certified` warning naming the "
+            "pair; a vehicle on its own profile runs it on every tier, with `kinematics.own_profile`. The "
+            'runs appear in `run.list` with `origin` "computed", their `tier` and `pattern`, and '
+            "`speeds.get` serves the tiers. A run is identified by its alignment, trainset, direction, tier "
+            "and pattern (T-255): a compute replaces the computed runs that earlier computes at the same "
+            "history position made with the same five; imported runs are never replaced, and an undo or a "
+            "redo serves again the runs computed at the position it reaches (T-200). Derived data: nothing "
+            "is journalled, the project "
             "stays clean, and the results are stale while the document is at another history position than "
             "the one the compute read. The same inputs are served from the session's cache. "
             "A run of a Builder catalogue vehicle carries the `run.not_coypu_comparable` warning, and a "

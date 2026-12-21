@@ -16,11 +16,16 @@ A COYPU project can hold several runs; the **Inspector** shows their number unde
 *1 alignment · 2 runs · 0 sources*). The window plays the **first run** of the project, on the first
 alignment. The other runs are kept in the project and saved with it.
 
-The train is built from Builder's built-in vehicle catalogue, by the vehicle name that COYPU stored with the
-run. The catalogue holds three vehicles: *DMU BR 650 (CD 840)*, *Generic BEMU* and *Generic low-floor tram*.
-Vehicles are drawn as simple bodies from their dimensions, not as detailed models. If the vehicle of the first
-run is not in the catalogue, no train is built and the timeline stays empty (see
-[Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
+Every vehicle of the COYPU project becomes a train of the project, named as COYPU named it, whether COYPU
+saved a run for it or not. The train is drawn from Builder's built-in vehicle catalogue when the name matches
+one of its vehicles: *DMU BR 650 (CD 840)*, *Generic BEMU* and *Generic low-floor tram*. Any other vehicle is
+drawn as a generic consist of its length. Vehicles are drawn as simple bodies from their dimensions, not as
+detailed models. The engines always run a vehicle with the driving data COYPU stored for it, so the drawing
+does not change its runs (see also [Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
+
+A COYPU project saved without its runs opens too: its alignment, its stops, its settings and its vehicles
+come in, and the status bar says *the archive saved no run for …, so they come without runs; compute them
+with Compute runs*. A project that saved only part of a run is refused, because the run cannot be trusted.
 
 ## Computing runs
 
@@ -28,18 +33,41 @@ Builder can also compute runs itself, with the same engines COYPU uses. The comm
 the **Runs** group of the ribbon's **Animate** tab (in the Sandbox style it reads **Compute**).
 
 1. Select an alignment in the **Layers** panel. A project with one alignment needs no selection.
-2. Click **Compute runs**. The status bar shows the progress: *Computing runs: reading the inputs…*, then
-   *Computing runs: the engines are running…*. The command reads **Stop computing** while the engines run.
-3. When the compute ends, the status bar says how many runs it made, for example *4 runs computed in 8.1 s*.
+2. Click **Compute runs**. The **Compute runs** dialog opens with the alignment's name and what to compute:
+   - **Vehicles**: every train of the project, each with where its driving data comes from (*from the
+     archive* or *Builder catalogue*). **All** and **None** choose every train or none. The tooltip of a
+     train names the tiers it is permitted on;
+   - **Tiers**: the cant design tiers **I100**, **I130**, **I150** and **K**, with the design tier of the
+     COYPU project's settings chosen (I150 when there are none). **TTP**, the published line speed, is offered
+     when the COYPU project carries it; on TTP the engines run no cant design, and every vehicle is permitted;
+   - **Stopping pattern**: **Os** stops at every stop, **Sp** and **Ex** at the stops their pattern lists. The
+     pattern the COYPU project had active is chosen;
+   - **Directions**: **Forward** and **Reverse**, both chosen.
+3. The line under the choices says how many runs the choice makes, for example *This makes 6 runs: 2 vehicles
+   × 2 tiers × 2 directions, less 2 runs of vehicles on tiers they are not permitted on*. It follows every
+   change at once.
+4. Click **Compute**. The dialog shows the progress: *Computing runs: reading the inputs…*, then *Computing
+   runs: the engines are running…*, with **Cancel** beside it. The ribbon command reads **Stop computing**
+   while the engines run.
+5. When the compute ends, the dialog closes and the status bar says how many runs it made, for example *4 runs
+   computed in 8.1 s*.
 
-To stop a compute, click **Stop computing**. The engines stop at once, and the runs stay as they were.
+![The Compute runs dialog over the Kralupy line after The archive's scenarios: two vehicles from the archive, tier I150 of I100 to K, the Os pattern and Forward chosen, and the count line This makes 2 runs: 2 vehicles × 1 tier × 1 direction](../img/05-compute-dialog.png)
+
+To stop a compute, click **Cancel** in the dialog or **Stop computing** on the ribbon. The engines stop at
+once, the runs stay as they were, and the dialog says so.
+
+When the COYPU project holds a scenario matrix (the runs COYPU's batch computed for each vehicle, tier,
+pattern and direction), **The archive's scenarios** fills the choice from it: the matrix's vehicles, tiers,
+pattern and directions. Compute then makes the runs the matrix names.
 
 What the engines compute:
 
-- the permissible speeds of the alignment for the cant design tiers, with the design tier of the COYPU
-  project's settings (I150 when there are none);
-- for each vehicle of the project, a run in each direction on that tier. A vehicle certified for less cant
-  than the tier gets no run on it.
+- the permissible speeds of the alignment for the chosen cant design tiers;
+- for each chosen vehicle, a run on each chosen tier in each chosen direction, stopping as the pattern says.
+  A vehicle certified for less cant than a tier gets no run on it, and the status bar counts such pairs. A
+  vehicle with its own speed profile in COYPU runs that profile on every tier, and its run says so in a
+  warning.
 
 The vehicles and the settings are those of the COYPU project you opened, so a run computed from an opened
 COYPU project matches what COYPU computes. A vehicle from Builder's own catalogue is computed too, but its
@@ -72,9 +100,25 @@ after its name:
 
 The mark's tooltip says the same in a sentence.
 
-A compute replaces the earlier computed runs of the same vehicles and directions; the imported runs stay. The
-runs belong to the step of the history they were computed at: an undo brings back the runs computed before
-the last change, marked **computed** again, and a redo brings back the newer ones.
+A run is known by its alignment, its vehicle, its direction, its tier and its pattern. A compute replaces
+only the earlier computed runs with the same five; the imported runs stay, and so do the runs of the other
+tiers and patterns. The runs belong to the step of the history they were computed at: an undo brings back
+the runs computed before the last change, marked **computed** again, and a redo brings back the newer ones.
+
+### Runs grouped by vehicle
+
+When a vehicle has several runs, the picker lists the runs under a heading with the vehicle's name, and each
+run reads its tier, its pattern and its direction, for example *I130 · Os · forward*, then its mark. The
+closed picker reads the vehicle and the run, for example *DMU BR 650 (CD 840) · I130 · Os · forward*. A run
+that cannot be played is listed greyed out, with the reason as its tooltip. Choose a run to play it; a
+heading plays nothing.
+
+![The run picker open over the Kralupy line: the runs of each vehicle under its name, each reading its tier, pattern and direction, the computed ones marked computed](../img/05-run-picker-groups.png)
+
+With more than 12 runs, **Filter** beside the picker narrows the list to one vehicle, one tier or one
+direction; the run that plays is always listed. Where the COYPU project's scenario matrix holds a run's
+vehicle, tier, pattern and direction, the run's tooltip gives COYPU's time beside Builder's, for example
+*Origin to destination: COYPU 18:42.1, Builder 18:42.1*.
 
 ### The Speeds band in the profile
 

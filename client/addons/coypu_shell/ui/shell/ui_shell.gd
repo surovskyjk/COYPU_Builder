@@ -237,6 +237,7 @@ var _shown_page: StringName = WORLD_PAGE
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
 var _run_compute: RunCompute          # the Animate tab's Compute runs (T-170 B2)
+var _run_compute_dialog: RunComputeDialog  # its dialog (T-255)
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 ## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
 var _opacity_save_timer: Timer
@@ -389,6 +390,11 @@ func _ready() -> void:
 	_project_files.busy_changed.connect(_on_file_busy_changed)
 	_run_compute = RunCompute.new()
 	_run_compute.setup(_ribbon)
+	# T-255: the command opens the compute dialog
+	_run_compute_dialog = RunComputeDialog.new()
+	add_child(_run_compute_dialog)
+	_run_compute_dialog.setup(_run_compute)
+	_run_compute.set_dialog(_run_compute_dialog)
 
 	Backend.state_changed.connect(func(_state: Backend.State) -> void: _refresh_status())
 	EventBus.project_changed.connect(_refresh_status)
@@ -439,7 +445,7 @@ func _build_focus_model() -> void:
 	_segments.move_child(_view_indicator, 0)
 
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _run_compute_dialog]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -1426,6 +1432,7 @@ func chrome_rects() -> Array[Rect2]:
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
 	windows.append_array([_variants_dialog, _compare_dialog, _stages_dialog])
+	windows.append(_run_compute_dialog)
 	windows.append(_layers_panel.context_menu())
 	for window: Window in windows:
 		if window.visible:

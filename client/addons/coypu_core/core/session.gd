@@ -45,6 +45,8 @@ var _track_mesh_chunk_lists: Dictionary = {}
 
 ## trainset_id -> TrainsetDTO dictionary, as decoded from `trainset.create`/`trainset.get`.
 var _trainsets: Dictionary = {}
+## alignment_id -> `coypu.scenarios` result (T-255): the archive's scenario cells, the vehicles and the tiers a compute chooses from.
+var _scenarios: Dictionary = {}
 
 ## Test seam (T-135): `(method: String, params: Dictionary) -> IpcEnvelope or null`. When valid, it is asked
 ## first for every terrain request; a returned envelope is used instead of the backend, and `null` lets the
@@ -856,16 +858,56 @@ func import_coypu(path: String, params: Dictionary = {}) -> bool:
 
 
 ## Coroutine. `kinematics.compute` of `alignment_id` (T-170 B2): the shared engines run on it, with the project's vehicles, as a job
-## named `job_id` that [method cancel_job] stops. On success the runs are read again ([method fetch_runs]), so the computed runs reach
-## the picker. Returns the reply: the caller shows its outcome, and a cancelled or failed compute changes no run.
-func compute_runs(alignment_id: String, job_id: String) -> IpcEnvelope:
+## named `job_id` that [method cancel_job] stops. `choices` adds the compute's choices (T-255): `vehicle_ids`, `tiers`, `pattern` and
+## `directions`; an absent one is the backend's default. On success the archive's scenarios and then the runs are read again
+## ([method fetch_scenarios], [method fetch_runs]), so the computed runs reach the picker with their scenario cells. Returns the reply:
+## the caller shows its outcome, and a cancelled or failed compute changes no run.
+func compute_runs(alignment_id: String, job_id: String, choices: Dictionary = {}) -> IpcEnvelope:
 	var started := _project_id
-	var envelope := await Backend.request(
-		"kinematics.compute", {"alignment_id": alignment_id, "job_id": job_id}, COMPUTE_TIMEOUT_SEC
-	)
+	var params := {"alignment_id": alignment_id, "job_id": job_id}
+	params.merge(choices, true)
+	var envelope := await Backend.request("kinematics.compute", params, COMPUTE_TIMEOUT_SEC)
 	if envelope.type == "res" and _project_id == started:
+		await fetch_scenarios(alignment_id)
 		await fetch_runs()
 	return envelope
+
+
+## Coroutine. `coypu.scenarios` of `alignment_id` (T-255): the cells of the archive's scenario matrix with the computed runs that match
+## them, and the vehicles and tiers a compute chooses from. Keeps the result for [method scenarios] and returns it; an empty dictionary
+## when the read failed, with the reply's sentence under `error`.
+func fetch_scenarios(alignment_id: String) -> Dictionary:
+	var started := _project_id
+	var envelope := await Backend.request("coypu.scenarios", {"alignment_id": alignment_id})
+	if envelope.type != "res":
+		return {"error": Messages.of_error(envelope.error)}
+	if _project_id == started:
+		_scenarios[alignment_id] = envelope.result
+	return envelope.result
+
+
+## The last [method fetch_scenarios] result of `alignment_id`, or an empty dictionary.
+func scenarios(alignment_id: String) -> Dictionary:
+	return _scenarios.get(alignment_id, {})
+
+
+## The scenario cell whose computed run is `run_id` (T-255), from the kept [method scenarios]; an empty dictionary when none names it.
+func scenario_cell(run_id: String) -> Dictionary:
+	if run_id.is_empty():
+		return {}
+	for result: Variant in _scenarios.values():
+		for cell: Variant in (result as Dictionary).get("cells", []):
+			if cell is Dictionary and (cell as Dictionary).get("run_id") is String and String((cell as Dictionary)["run_id"]) == run_id:
+				return cell
+	return {}
+
+
+## Test seam: puts `result` as the kept `coypu.scenarios` of `alignment_id`, as [method fetch_scenarios] would.
+func set_scenarios(alignment_id: String, result: Dictionary) -> void:
+	if result.is_empty():
+		_scenarios.erase(alignment_id)
+	else:
+		_scenarios[alignment_id] = result
 
 
 ## A new `job_id` for a long request (T-163 Part B); see [method Backend.new_job_id].
@@ -1257,6 +1299,7 @@ func _drop_project_caches() -> void:
 	_alignment_tables.clear()
 	_run_tables.clear()
 	_trainsets.clear()
+	_scenarios.clear()
 	_track_mesh_pages.clear()
 	_track_mesh_chunk_lists.clear()
 	_clear_ground_profiles()

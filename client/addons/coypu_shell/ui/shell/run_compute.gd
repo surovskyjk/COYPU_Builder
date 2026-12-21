@@ -5,11 +5,14 @@ extends RefCounted
 ## [method toggle]. While the compute runs, the command reads "Stop computing" and a second press cancels the job, which ends the
 ## engines' child process. The progress and the outcome go to the status bar.
 ##
+## T-255: the command opens the [RunComputeDialog] given to [method set_dialog], which chooses the vehicles, tiers, pattern and directions
+## and starts the compute with them ([method compute]); without a dialog the command computes with the backend's defaults.
+##
 ## The outcome is read from the reply's codes and keys (`E_CANCELLED`, `E_EMPTY` with `kinematics.no_vehicles`, the warnings'
 ## `run.not_coypu_comparable` and `speeds.unconverged`), never from the backend's English sentences.
 ##
 ## [member request_override] and [member cancel_override] are test seams: nothing in the application sets them. Each replaces one call with
-## a Callable of the same shape: the request, `(alignment_id: String, job_id: String) -> IpcEnvelope`, and the cancel,
+## a Callable of the same shape: the request, `(alignment_id: String, job_id: String, choices: Dictionary) -> IpcEnvelope`, and the cancel,
 ## `(job_id: String) -> IpcEnvelope`.
 
 ## The compute started or ended.
@@ -21,6 +24,7 @@ const KEY_UNCONVERGED := "speeds.unconverged"
 const KEY_UNUSABLE := "kinematics.vehicle_unusable"
 const KEY_REFUSED := "kinematics.vehicle_refused"
 const KEY_SOURCE_FALLBACK := "kinematics.source_text_fallback"
+const KEY_NOT_CERTIFIED := "kinematics.not_certified"
 const EMPTY_CODE := "E_EMPTY"
 const PHASE_READING := "reading"
 const PHASE_COMPUTING := "computing"
@@ -29,6 +33,7 @@ var request_override: Callable
 var cancel_override: Callable
 
 var _ribbon: Ribbon
+var _dialog: RunComputeDialog
 var _job := ""
 var _stopping := false
 
@@ -47,10 +52,21 @@ func job_id() -> String:
 	return _job
 
 
-## The ribbon command: computes, or stops the compute in flight.
+## The dialog the command opens (T-255); null computes at once with the backend's defaults.
+func set_dialog(dialog: RunComputeDialog) -> void:
+	_dialog = dialog
+
+
+func dialog() -> RunComputeDialog:
+	return _dialog
+
+
+## The ribbon command: opens the compute dialog on the target alignment, or stops the compute in flight.
 func toggle() -> void:
 	if is_busy():
 		await cancel()
+	elif _dialog != null:
+		await _dialog.open_for(target_alignment())
 	else:
 		await compute()
 
@@ -67,15 +83,17 @@ static func target_alignment() -> String:
 	return ""
 
 
-## Coroutine. One compute, from the request to the outcome on the status bar. Without an alignment to compute it says so and sends
-## nothing.
-func compute() -> void:
+## Coroutine. One compute, from the request to the outcome on the status bar, with `choices` ([method Session.compute_runs]) on
+## `alignment_id`, else on [method target_alignment]. Without an alignment to compute it says so and sends nothing. Resolves to the
+## reply, or null when nothing was sent.
+func compute(choices: Dictionary = {}, alignment_id: String = "") -> IpcEnvelope:
 	if is_busy():
-		return
-	var alignment_id := target_alignment()
+		return null
+	if alignment_id.is_empty():
+		alignment_id = target_alignment()
 	if alignment_id.is_empty():
 		EventBus.status_message.emit(tr("Select an alignment to compute its runs."))
-		return
+		return null
 	var job := Backend.new_job_id()
 	_job = job
 	_stopping = false
@@ -83,13 +101,14 @@ func compute() -> void:
 	EventBus.status_message.emit(progress_text({}))
 	var envelope: IpcEnvelope
 	if request_override.is_valid():
-		envelope = await request_override.call(alignment_id, job)
+		envelope = await request_override.call(alignment_id, job, choices)
 	else:
-		envelope = await Session.compute_runs(alignment_id, job)
+		envelope = await Session.compute_runs(alignment_id, job, choices)
 	_job = ""
 	_stopping = false
 	_show_busy(false)
 	EventBus.status_message.emit(outcome_text(envelope))
+	return envelope
 
 
 ## Coroutine. Stops the compute in flight (`job.cancel`): the backend ends the engines' child, and the compute's reply says it was
@@ -147,7 +166,7 @@ static func outcome_text(envelope: IpcEnvelope) -> String:
 	var runs: Array = result.get("runs", [])
 	var text := ""
 	if runs.is_empty():
-		text = TranslationServer.translate("The engines made no run: no vehicle is certified for the design tier's cant.")
+		text = TranslationServer.translate("The engines made no run: no chosen vehicle is permitted on the chosen tiers.")
 	elif bool(result.get("cached", false)):
 		text = TranslationServer.translate_plural(
 			"%s run computed, from the results kept in this session.", "%s runs computed, from the results kept in this session.", runs.size()
@@ -160,6 +179,11 @@ static func outcome_text(envelope: IpcEnvelope) -> String:
 	var left_out := _count_keys(result.get("warning_refs", []), [KEY_UNUSABLE, KEY_REFUSED])
 	if left_out > 0:
 		notes.append(TranslationServer.translate_plural("%s vehicle was left out.", "%s vehicles were left out.", left_out) % Fmt.count(left_out))
+	var refused := _count_keys(result.get("warning_refs", []), [KEY_NOT_CERTIFIED])
+	if refused > 0:
+		notes.append(TranslationServer.translate_plural(
+			"%s vehicle and tier pair is not permitted, so it made no run.", "%s vehicle and tier pairs are not permitted, so they made no run.", refused
+		) % Fmt.count(refused))
 	if _count_keys(result.get("warning_refs", []), [KEY_UNCONVERGED]) > 0:
 		notes.append(TranslationServer.translate("A speed tier did not converge, so its speeds are provisional."))
 	if _count_keys(result.get("warning_refs", []), [KEY_SOURCE_FALLBACK]) > 0:

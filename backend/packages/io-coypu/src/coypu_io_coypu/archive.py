@@ -9,6 +9,7 @@ so a header that understates an entry's size cannot inflate past its limit.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 import math
@@ -44,6 +45,29 @@ LINE_CATEGORIES = ("", "regional", "national")
 PATTERN_KEYS = ("Os", "Sp", "Ex")
 DEFAULT_ACTIVE_PATTERN = "Os"
 DEFAULT_DWELL_S = 30.0
+
+RUN_ARRAY_PREFIXES = {
+    "station_m": "kinematicsStationM",
+    "time_s": "kinematicsTimeS",
+    "speed_ms": "kinematicsSpeedM",
+    "accel_ms2": "kinematicsAcceleration",
+    "f_trac_kn": "kinematicsForceTractionKN",
+    "f_brake_kn": "kinematicsForceBrakingKN",
+    "f_res_kn": "kinematicsForceResistanceKN",
+    "dwell_s": "kinematicsDwellTimesS",
+}
+"""A saved run's arrays by Builder's name, each stored as `<prefix>_<vehicle index>` in `dataStorage`."""
+
+PUBLISHED_SPEED_KEYS = ("stationSpeedLimits", "speedLimits")
+"""The published line speed (COYPU's `TTP` tier): its stations in km and its speeds in km/h, kept in
+`stopsData` (COYPU's `profile_state.PROFILE_STORAGE_KEYS["TTP"]`)."""
+
+SCENARIO_MATRIX_KEY = "scenarioMatrix"
+"""Where COYPU 0.4 keeps its scenario matrix: `calculationCache.dataStorage` (`scenario_matrix.py`)."""
+SCENARIO_TIERS = {"TTP": "TTP", "100": "I100", "130": "I130", "150": "I150", "K": "K"}
+"""COYPU's profile keys and Builder's tiers."""
+SCENARIO_DIRECTIONS = {"forward": 1, "reverse": -1}
+"""COYPU's direction keys and Builder's `RunDirection` values."""
 
 CHAINAGE_BASELINE_KEY = "chainageMapBaselineKm"
 CHAINAGE_ACTIVE_KEY = "chainageMapActiveKm"
@@ -96,6 +120,48 @@ class CoypuStopRecord:
             patterns=self.patterns,
         )
 
+    def to_json(self) -> dict[str, Any]:
+        """The record as COYPU's `stopRecords` hold it, with the fields the engines' stops are made of."""
+        return {
+            "stopId": self.stop_id,
+            "stopName": self.name,
+            "stationingKm": self.station_km,
+            "dwellTimeS": self.dwell_s,
+            **{f"stopIn{key}": key in self.patterns for key in PATTERN_KEYS},
+        }
+
+
+def pattern_stop_rows(records: Sequence[Any], pattern: str) -> tuple[tuple[Any, ...], ...]:
+    """COYPU's stop rows of one pattern, `[station km, dwell s, name]`, in the records' stored order
+    (`stops_model.patternTrainStops`). `records` are `stopRecords` dicts; one without a usable station is left
+    out, and one without a dwell takes the default, as the import reads them."""
+    parsed, _skipped = _stop_records(records)
+    return tuple(
+        (record.station_km, record.dwell_s, record.name) for record in parsed if pattern in record.patterns
+    )
+
+
+@dataclass(frozen=True)
+class CoypuScenarioCell:
+    """One cell of COYPU 0.4's scenario matrix (`scenario_matrix.summarizeCell`): a vehicle of the archive by
+    its index, a stopping pattern, a tier and a direction, with COYPU's outcome and summary times. The tier
+    and the direction are Builder's (`SCENARIO_TIERS`, `SCENARIO_DIRECTIONS`); a time COYPU did not give is
+    None."""
+
+    vehicle_index: int
+    vehicle_name: str
+    pattern: str
+    tier: str
+    direction: int
+    status: str
+    raw_total_run_s: float | None
+    raw_origin_dest_s: float | None
+    origin_stop_id: str | None
+    destination_stop_id: str | None
+
+    def to_json(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
 
 @dataclass
 class CoypuProject:
@@ -115,6 +181,8 @@ class CoypuProject:
     direction_labels: tuple[dict[str, str], ...] = ()
     karto: dict[str, Any] | None = None
     warnings: tuple[str, ...] = ()
+    published_speed: tuple[tuple[float, ...], tuple[float, ...]] | None = None  # (stations km, speeds km/h)
+    scenario_cells: tuple[CoypuScenarioCell, ...] = ()
 
     @property
     def epsg(self) -> int | None:
@@ -131,10 +199,50 @@ class CoypuProject:
         """(baseline_km, active_km) when the map must be applied to the runs, None otherwise."""
         return _applicable_chainage(_chainage_arrays(self.landxml_derived, self.landxml))
 
+    def vehicle_settings(self) -> tuple[dict[str, Any], ...]:
+        """The archive's vehicles as the engines see them: `settingsData.vehicles`, else COYPU's one legacy
+        vehicle made of the settings' own keys (`scenario_matrix.matrixVehicles`)."""
+        return archive_vehicles(self.settings)
+
+    def vehicle_name(self, index: int) -> str:
+        """COYPU's name of vehicle `index` (`trainParam[0][0]`), "" when it has none."""
+        vehicles = self.vehicle_settings()
+        if not (0 <= index < len(vehicles)):
+            return ""
+        return _vehicle_name(vehicles[index])
+
     def vehicle_rows(self, index: int) -> CoypuVehicleRows | None:
         """Vehicle `index`'s raw COYPU rows, in COYPU's units, for the shared engines. None when there is no
         vehicle."""
         return vehicle_rows_from_settings(self.settings, index)
+
+    def run_saved(self, index: int) -> bool:
+        """False when the archive saved no run for vehicle `index`: each of its run arrays is absent or empty,
+        as COYPU 0.3 and 0.4 leave a vehicle they did not compute. A run with any array holding values is
+        saved, whole or not; `kinematics_run` decides whether it can be read."""
+        for prefix in RUN_ARRAY_PREFIXES.values():
+            value = self.data_storage.get(f"{prefix}_{index}")
+            if value is not None and np.size(value) > 0:
+                return True
+        return False
+
+    def unsaved_vehicles(self) -> tuple[int, ...]:
+        """The indices of the vehicles whose runs the archive did not save, in order."""
+        count = max(self.vehicle_count, len(self.vehicle_settings()))
+        return tuple(index for index in range(count) if not self.run_saved(index))
+
+    def engine_settings(self) -> dict[str, Any]:
+        """The settings the engines read, as COYPU holds them in memory (`project_file.applyStopsData`): the
+        archive's `settingsData` with the stop records, the active pattern and the published line speed of
+        its `stopsData` beside them, under COYPU's own keys."""
+        settings = copy.deepcopy(dict(self.settings))
+        if self.stop_records:
+            settings["stopRecords"] = [record.to_json() for record in self.stop_records]
+        settings["activeStopPattern"] = self.active_stop_pattern
+        if self.published_speed is not None:
+            for key, values in zip(PUBLISHED_SPEED_KEYS, self.published_speed, strict=True):
+                settings[key] = list(values)
+        return settings
 
     def train_stop_rows(self) -> tuple[tuple[Any, ...], ...]:
         """The archive's `trainStops` as COYPU stores them: each row is (station in km, dwell in s, name)."""
@@ -150,16 +258,7 @@ class CoypuProject:
         return tuple(sorted(selected, key=lambda stop: stop.station_m))
 
     def kinematics(self, index: int) -> dict[str, np.ndarray]:
-        keys = {
-            "station_m": f"kinematicsStationM_{index}",
-            "time_s": f"kinematicsTimeS_{index}",
-            "speed_ms": f"kinematicsSpeedM_{index}",
-            "accel_ms2": f"kinematicsAcceleration_{index}",
-            "f_trac_kn": f"kinematicsForceTractionKN_{index}",
-            "f_brake_kn": f"kinematicsForceBrakingKN_{index}",
-            "f_res_kn": f"kinematicsForceResistanceKN_{index}",
-            "dwell_s": f"kinematicsDwellTimesS_{index}",
-        }
+        keys = {name: f"{prefix}_{index}" for name, prefix in RUN_ARRAY_PREFIXES.items()}
         return {
             name: np.asarray(self.data_storage[key]) for name, key in keys.items() if key in self.data_storage
         }
@@ -188,8 +287,15 @@ class CoypuProject:
         raw = self.kinematics(index)
         required = ("station_m", "time_s", "speed_ms", "accel_ms2")
         missing = [key for key in required if key not in raw]
-        if missing:
-            raise ValueError(f"vehicle {index}: archive kinematics is missing required arrays: {missing}")
+        stations = np.size(raw.get("station_m", ()))
+        uneven = sorted(key for key, values in raw.items() if np.size(values) != stations)
+        if missing or uneven:
+            # a partial run (T-255): some arrays saved, others absent or of other lengths
+            raise ValueError(
+                f"vehicle {index}: archive kinematics is missing required arrays: {missing}"
+                if missing
+                else f"vehicle {index}: archive kinematics arrays {uneven} differ in length from its stations"
+            )
         station_m = raw["station_m"]
         chainage = self.chainage_map
         if chainage is not None and not on_active_chainage:
@@ -218,9 +324,12 @@ class CoypuProject:
     def kinematics_runs(
         self, *, stops: Sequence[Stop] = (), on_active_chainage: bool = False
     ) -> tuple[KinematicsRun, ...]:
+        """The saved runs, each with its vehicle's index (`vehicle_index`); a vehicle without a saved run
+        (`run_saved`) has none, and a saved run that cannot be read refuses the archive."""
         return tuple(
             self.kinematics_run(i, stops=stops, on_active_chainage=on_active_chainage)
             for i in range(self.vehicle_count)
+            if self.run_saved(i)
         )
 
 
@@ -495,12 +604,22 @@ def _read_coypu(path: str | Path) -> CoypuProject:
         if karto_warning is not None:
             warnings.append(karto_warning)
 
+    data_storage = decode_value(cache.get("dataStorage", {}))
+    if not isinstance(data_storage, dict):
+        data_storage = {}
+    scenario_cells, skipped_cells = _scenario_cells(data_storage)
+    if skipped_cells:
+        warnings.append(
+            f"{skipped_cells} scenario matrix cell(s) without a known vehicle, tier, direction or pattern "
+            "skipped"
+        )
+
     return CoypuProject(
         format_version=format_version,
         metadata=metadata,
         landxml=landxml,
         landxml_derived=landxml_derived,
-        data_storage=decode_value(cache.get("dataStorage", {})),
+        data_storage=data_storage,
         settings=settings,
         stops=decode_value(stops_data.get("trainStops", [])),
         source_segments=decode_value(alignments.get("sourceSegments", [])),
@@ -512,16 +631,117 @@ def _read_coypu(path: str | Path) -> CoypuProject:
         direction_labels=direction_labels,
         karto=karto,
         warnings=tuple(warnings),
+        published_speed=_published_speed(stops_data),
+        scenario_cells=scenario_cells,
     )
+
+
+def _vehicle_name(vehicle: Any) -> str:
+    try:
+        return str(vehicle["trainParam"][0][0]).strip()
+    except (IndexError, KeyError, TypeError):
+        return ""
+
+
+def archive_vehicles(settings: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    """The vehicles of an archive's `settingsData`: its `vehicles` list, else the one legacy vehicle COYPU
+    makes of the settings' own keys when the list is absent or empty (`scenario_matrix.matrixVehicles`)."""
+    vehicles = settings.get("vehicles") or []
+    if vehicles:
+        return tuple(vehicle if isinstance(vehicle, dict) else {} for vehicle in vehicles)
+    if not settings.get("trainParam"):
+        return ()
+    v_init = settings.get("vInit") or [120]
+    return (
+        {
+            "trainInitialSpeed": settings.get("trainInitialSpeed", 0.0),
+            "trainFinalSpeed": settings.get("trainFinalSpeed", 0.0),
+            "trainMaxSpeed": settings.get("trainMaxSpeed", v_init[0]),
+            "trainBrakeDecel": settings.get("trainBrakeDecel", 0.45),
+            "trainRes": settings.get("trainRes", []),
+            "trainTrac": settings.get("trainTrac", []),
+            "trainParam": settings.get("trainParam", []),
+            "maxCantDeficiencyMm": settings.get("maxCantDeficiencyMm", DEFAULT_MAX_CANT_DEFICIENCY_MM),
+            "speedLimitPlot": settings.get("speedLimitPlot", ["stationSpeed150", "speedLimits150"]),
+            "runReversed": False,
+        },
+    )
+
+
+def _published_speed(stops_data: dict[str, Any]) -> tuple[tuple[float, ...], tuple[float, ...]] | None:
+    """The published line speed of `stopsData`, when both arrays hold values of one length; else None."""
+    arrays = []
+    for key in PUBLISHED_SPEED_KEYS:
+        values = decode_value(stops_data.get(key))
+        try:
+            array = np.asarray(values if values is not None else [], dtype=float).reshape(-1)
+        except (TypeError, ValueError):
+            return None
+        arrays.append(array)
+    stations, speeds = arrays
+    if stations.size == 0 or stations.size != speeds.size or not np.all(np.isfinite(stations)):
+        return None
+    return tuple(float(v) for v in stations), tuple(float(v) for v in speeds)
+
+
+def _optional_text(value: Any) -> str | None:
+    return None if value is None else str(value)
+
+
+def _scenario_cell(raw: Any) -> CoypuScenarioCell | None:
+    if not isinstance(raw, dict):
+        return None
+    index = raw.get("vehicleIndex")
+    tier = SCENARIO_TIERS.get(str(raw.get("profileKey")))
+    direction = SCENARIO_DIRECTIONS.get(str(raw.get("direction")))
+    pattern = raw.get("patternKey")
+    if (
+        type(index) is not int
+        or index < 0
+        or tier is None
+        or direction is None
+        or pattern not in PATTERN_KEYS
+    ):
+        return None
+    return CoypuScenarioCell(
+        vehicle_index=index,
+        vehicle_name=_text(raw.get("vehicleName")),
+        pattern=pattern,
+        tier=tier,
+        direction=direction,
+        status=_text(raw.get("status")),
+        raw_total_run_s=_finite(raw.get("rawTotalRunS")),
+        raw_origin_dest_s=_finite(raw.get("rawOriginDestS")),
+        origin_stop_id=_optional_text(raw.get("originStopId")),
+        destination_stop_id=_optional_text(raw.get("destinationStopId")),
+    )
+
+
+def _scenario_cells(data_storage: dict[str, Any]) -> tuple[tuple[CoypuScenarioCell, ...], int]:
+    """The cells of the archive's scenario matrix, and how many cells were skipped because they name no
+    known vehicle index, tier, direction or pattern. No matrix gives no cell."""
+    matrix = data_storage.get(SCENARIO_MATRIX_KEY)
+    if not isinstance(matrix, dict):
+        return (), 0
+    cells = []
+    skipped = 0
+    for raw in matrix.get("cells") or []:
+        cell = _scenario_cell(raw)
+        if cell is None:
+            skipped += 1
+        else:
+            cells.append(cell)
+    return tuple(cells), skipped
 
 
 def vehicle_rows_from_settings(settings: dict[str, Any], index: int) -> CoypuVehicleRows | None:
     """Vehicle `index`'s rows from a `.coypu` archive's `settingsData`, kept exactly as COYPU stores them.
+    The vehicles are `archive_vehicles`: the list, else COYPU's one legacy vehicle.
 
     Returns None when `index` has no vehicle, and raises when the entry has a `trainParam` but no speed or
     deceleration, as `dynamics_from_coypu` does.
     """
-    vehicles = settings.get("vehicles", [])
+    vehicles = archive_vehicles(settings)
     if not (0 <= index < len(vehicles)):
         return None
     entry = vehicles[index]

@@ -18,6 +18,7 @@ from __future__ import annotations
 import csv
 import dataclasses
 import io
+import math
 from pathlib import Path
 
 from coypu_io_coypu.archive import CoypuProject
@@ -28,7 +29,8 @@ from coypu_io_coypu.engine_defaults import (
     DEFAULT_ROT_MASS_FACTOR,
 )
 from coypu_io_coypu.engine_inputs import decode_coypu_text
-from coypu_kinematics.vehicle import CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
+from coypu_kernel.modes import Mode
+from coypu_kinematics.vehicle import CarSpec, CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
 
 KMH_TO_MS = 1.0 / 3.6
 
@@ -160,7 +162,7 @@ def dynamics_from_coypu(project: CoypuProject, index: int) -> tuple[str, Vehicle
     Returns `None` when `index` has no vehicle at all, not when a match to the geometry catalogue fails --
     that is `resolve()`'s concern, and a normal outcome.
     """
-    vehicles = project.settings.get("vehicles", [])
+    vehicles = project.vehicle_settings()
     if not (0 <= index < len(vehicles)):
         return None
     entry = vehicles[index]
@@ -206,6 +208,40 @@ def dynamics_from_coypu(project: CoypuProject, index: int) -> tuple[str, Vehicle
 
 def merge_dynamics(spec: VehicleSpec, dynamics: VehicleDynamics) -> VehicleSpec:
     return dataclasses.replace(spec, dynamics=dynamics)
+
+
+GENERIC_SPEC_KEY = "coypu_vehicle"
+"""The `spec_key` of a trainset made for an archive vehicle that no catalogue entry matches (T-255)."""
+GENERIC_CAR_MAX_M = 26.5
+"""A generic consist is cut into equal cars no longer than this."""
+GENERIC_LENGTH_M = 25.0
+"""The length of a generic consist whose vehicle states none."""
+
+
+def generic_spec(name: str, length_m: float | None) -> VehicleSpec:
+    """A consist of `length_m` in equal plain cars for an archive vehicle the catalogue does not hold, drawn
+    procedurally. Its rows, not this spec, drive the engines; only its length and look come from here."""
+    length = float(length_m) if length_m is not None and length_m > 0.0 else GENERIC_LENGTH_M
+    count = max(1, math.ceil(length / GENERIC_CAR_MAX_M))
+    car_m = length / count
+    car = CarSpec(
+        name=name,
+        length_m=car_m,
+        width_m=2.9,
+        height_m=4.0,
+        floor_height_m=1.1,
+        bogie_pivot_distance_m=0.7 * car_m,
+        bogie_wheelbase_m=2.5,
+        wheel_diameter_m=0.9,
+    )
+    return VehicleSpec(
+        key=GENERIC_SPEC_KEY,
+        name=name,
+        mode=Mode.HEAVY_RAIL,
+        gauge_mm=1435.0,
+        cars=(car,) * count,
+        provenance="an archive vehicle with no catalogue entry: plain cars of its length",
+    )
 
 
 def read_vehicle_csv_rows(path: str | Path) -> CoypuVehicleRows:

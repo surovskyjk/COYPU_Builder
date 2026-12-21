@@ -2,11 +2,13 @@
 `kinematics.compute`.
 
 They are the LandXML text each imported alignment was read from, with the alignment's index in it, the raw
-rows of each COYPU vehicle by the trainset made for it, the settings of the last imported `.coypu` archive,
-and its stop rows in km with the project stops they became. The project file holds them in one `entity` row of
-kind `engine_sources`, written by the import that kept them and undone with it. Each text, and the rest of the
-inputs as one JSON document, is a `|u1` blob named by its content, like a source's stored products (T-181): a
-change set names them and never carries them.
+rows of each COYPU vehicle by the trainset made for it with the vehicle's index in its archive, the
+settings of the last imported `.coypu` archive, its stop rows in km with the project stops they became, and
+the cells of each archive's scenario matrix by the alignment it made, and the tier and the stopping pattern
+of each run an archive saved (T-255). The project file holds them in
+one `entity` row of kind `engine_sources`, written by the import that kept them and undone with it. Each
+text, and the rest of the inputs as one JSON document, is a `|u1` blob named by its content, like a source's
+stored products (T-181): a change set names them and never carries them.
 
 A text stands for its alignment as the import made it: `alignment_key` is the content key of that alignment,
 so an edit of the alignment's geometry no longer matches it, and an undo back to the imported state matches it
@@ -85,6 +87,9 @@ class StoredEngineSources:
     stop_rows: tuple[tuple[Any, ...], ...] | None = None
     stops: tuple[Stop, ...] | None = None
     damage: str | None = None
+    vehicle_indices: Mapping[str, int] = field(default_factory=dict)
+    scenarios: Mapping[str, tuple[Mapping[str, Any], ...]] = field(default_factory=dict)
+    run_identities: Mapping[str, tuple[str | None, str | None]] = field(default_factory=dict)
 
     @property
     def is_empty(self) -> bool:
@@ -95,6 +100,9 @@ class StoredEngineSources:
             or self.settings is not None
             or self.stop_rows is not None
             or self.stops is not None
+            or self.vehicle_indices
+            or self.scenarios
+            or self.run_identities
         )
 
 
@@ -166,17 +174,28 @@ def _vehicle(value: Any) -> CoypuVehicleRows:
 
 
 def _inputs_json(stored: StoredEngineSources) -> dict[str, Any] | None:
-    if not stored.vehicle_rows and (stored.settings, stored.stop_rows, stored.stops) == (None, None, None):
+    rows = stored.vehicle_rows or stored.vehicle_indices or stored.scenarios or stored.run_identities
+    if not rows and stored.settings is None and stored.stop_rows is None and stored.stops is None:
         return None
     stops, stop_blobs = codec.encode(stored.stops)
     if stop_blobs:
         raise TypeError("the kept stops hold no arrays")
-    return {
+    inputs: dict[str, Any] = {
         "settings": None if stored.settings is None else dict(stored.settings),
         "stop_rows": None if stored.stop_rows is None else [list(row) for row in stored.stop_rows],
         "stops": stops,
         "vehicles": {trainset_id: _vehicle_json(rows) for trainset_id, rows in stored.vehicle_rows.items()},
     }
+    # written only when there are any, so a record without them reads as it did before T-255
+    if stored.vehicle_indices:
+        inputs["vehicle_indices"] = dict(stored.vehicle_indices)
+    if stored.scenarios:
+        inputs["scenarios"] = {
+            alignment_id: [dict(cell) for cell in cells] for alignment_id, cells in stored.scenarios.items()
+        }
+    if stored.run_identities:
+        inputs["run_identities"] = {run_id: list(pair) for run_id, pair in stored.run_identities.items()}
+    return inputs
 
 
 def encode(stored: StoredEngineSources) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
@@ -244,6 +263,32 @@ def _stop_rows(value: Any) -> tuple[tuple[Any, ...], ...] | None:
     return tuple(tuple(row) for row in value)
 
 
+_REQUIRED_INPUTS = frozenset({"settings", "stop_rows", "stops", "vehicles"})
+_KNOWN_INPUTS = _REQUIRED_INPUTS | {"vehicle_indices", "scenarios", "run_identities"}
+
+
+def _later_inputs_valid(inputs: dict[str, Any]) -> bool:
+    """Whether the inputs T-255 added, when a record has them, have their form: the vehicle indices by
+    trainset, the scenario cells by alignment, and the tier and the pattern by imported run."""
+    indices = inputs.get("vehicle_indices", {})
+    scenarios = inputs.get("scenarios", {})
+    identities = inputs.get("run_identities", {})
+    return (
+        isinstance(identities, dict)
+        and all(
+            isinstance(pair, list) and len(pair) == 2 and all(v is None or isinstance(v, str) for v in pair)
+            for pair in identities.values()
+        )
+        and isinstance(indices, dict)
+        and all(type(index) is int and index >= 0 for index in indices.values())
+        and isinstance(scenarios, dict)
+        and all(
+            isinstance(cells, list) and all(isinstance(cell, dict) for cell in cells)
+            for cells in scenarios.values()
+        )
+    )
+
+
 def _inputs(ref: Any, blobs: Mapping[str, np.ndarray]) -> dict[str, Any]:
     if ref is None:
         return {}
@@ -251,7 +296,11 @@ def _inputs(ref: Any, blobs: Mapping[str, np.ndarray]) -> dict[str, Any]:
         inputs = json.loads(_blob_bytes(ref, blobs).decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise EngineSourcesError("the kept inputs are not valid JSON") from exc
-    if not (isinstance(inputs, dict) and set(inputs) == {"settings", "stop_rows", "stops", "vehicles"}):
+    if not (
+        isinstance(inputs, dict)
+        and _REQUIRED_INPUTS <= set(inputs) <= _KNOWN_INPUTS
+        and _later_inputs_valid(inputs)
+    ):
         raise EngineSourcesError("the kept inputs do not have their fields")
     if inputs["settings"] is not None and not isinstance(inputs["settings"], dict):
         raise EngineSourcesError("the kept settings are not valid")
@@ -283,6 +332,11 @@ def decode(data: Any, blobs: Mapping[str, np.ndarray]) -> StoredEngineSources:
             settings=inputs.get("settings"),
             stop_rows=_stop_rows(inputs.get("stop_rows")),
             stops=stops,
+            vehicle_indices=dict(inputs.get("vehicle_indices", {})),
+            scenarios={key: tuple(cells) for key, cells in inputs.get("scenarios", {}).items()},
+            run_identities={
+                key: (pair[0], pair[1]) for key, pair in inputs.get("run_identities", {}).items()
+            },
         )
     except EngineSourcesError as exc:
         return StoredEngineSources(damage=str(exc))

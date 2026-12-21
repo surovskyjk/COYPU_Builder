@@ -48,10 +48,11 @@ deltas.
 4. **Derived data is never journalled.**
    - Frame tables, meshes, terrain tiles, runs, check results and quantities are recomputed from the document.
    - They are cached by the content hash of their inputs, so an undo that restores the inputs finds them again.
-   - **Computed runs (amended 2026-12-13, T-200).** A recompute replaces the earlier computed run of the same
-     alignment, trainset and direction at the same history position. Imported runs are never replaced. An
-     undo or a redo serves the runs computed at the position it reaches. A computed run is stale while the
-     document is at another history position than its compute read, until a new compute finishes.
+   - **Computed runs (amended 2026-12-13, T-200; 2026-12-21, T-255).** A recompute replaces the earlier
+     computed run of the same alignment, trainset, direction, tier and stopping pattern at the same history
+     position. Imported runs are never replaced. An undo or a redo serves the runs computed at the position it
+     reaches. A computed run is stale while the document is at another history position than its compute
+     read, until a new compute finishes.
 5. **The document revision** is an integer in `project`. Every commit, undo and redo increments it. Every
    derived result and every notification carries the revision it was computed from.
 6. **Ghosts are previews, not commands.**

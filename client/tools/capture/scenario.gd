@@ -79,6 +79,8 @@ const _SHOT_KEYS: Array[String] = [
 	"context_shadow",
 	# T-254: the Output panel open on one of its tabs.
 	"output_tab",
+	# T-255: the compute dialog.
+	"compute_dialog",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -747,6 +749,8 @@ func _read_shots(raw_shots: Array) -> void:
 			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
+		if raw.has("compute_dialog"):
+			_read_compute_dialog(label, raw, shot)
 		if raw.has("import_dialog"):
 			_read_import_dialog(label, raw, shot)
 		var camera := _read_camera(label, raw)
@@ -2178,3 +2182,25 @@ func _integer(label: String, value: Variant) -> Variant:
 		_errors.append("%s must be a whole number, got %s" % [label, str(value)])
 		return null
 	return int(number)
+
+
+## T-255: a shot's `compute_dialog` block (the compute dialog, posed before the shot): `archive_matrix`, `preset`, `compute` and `close`
+## are true or false, `form` is the dialog's choice (`tiers`, `pattern`, `directions`). It needs the visible shell.
+const _COMPUTE_DIALOG_KEYS: Array[String] = ["archive_matrix", "preset", "form", "compute", "close"]
+
+
+func _read_compute_dialog(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if String(target.get("ui", DEFAULT_UI)) != "visible":
+		_errors.append('%s: compute_dialog needs "ui": "visible"' % label)
+		return
+	if not (raw["compute_dialog"] is Dictionary):
+		_errors.append("%s: compute_dialog must be an object" % label)
+		return
+	var block: Dictionary = raw["compute_dialog"]
+	_reject_unknown_keys(label + ": compute_dialog", block, _COMPUTE_DIALOG_KEYS)
+	for flag: String in ["archive_matrix", "preset", "compute", "close"]:
+		if block.has(flag) and not (block[flag] is bool):
+			_errors.append("%s: compute_dialog.%s must be true or false, got %s" % [label, flag, JSON.stringify(block[flag])])
+	if block.has("form") and not (block["form"] is Dictionary):
+		_errors.append("%s: compute_dialog.form must be an object" % label)
+	target["compute_dialog"] = block.duplicate(true)
