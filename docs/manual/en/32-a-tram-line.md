@@ -3,11 +3,11 @@
 [Contents](index.md) · [Česky](../cs/32-a-tram-line.md)
 
 This chapter builds a tram line in a new project, block by block: a double track 1.165 km long with a stop, a
-turnout to a branch that crosses the other track, a cross street, the overhead line, a trolleybus link with its
-wires and a service road. Then it stages the work, prices it, draws it and exports it. The project is the
-repository's scenario 2, and every value below is the scenario's: coordinates in EPSG:5514 (S-JTSK / Krovak East
-North), stations in metres. The rules, the families, the sections and the prices it uses are the shipped examples:
-round numbers made up for trying Builder, not taken from any standard.
+turnout to a branch that crosses the other track, a cross street that both tracks cross, the overhead line, a
+trolleybus link with its wires and a service road. Then it stages the work, prices it, draws it and exports it.
+The project is the repository's scenario 2, and every value below is the scenario's: coordinates in EPSG:5514
+(S-JTSK / Krovak East North), stations in metres. The rules, the families, the sections and the prices it uses are
+the shipped examples: round numbers made up for trying Builder, not taken from any standard.
 
 The scenario is also a build recipe, `backend/tests/fixtures/scenarios/scenario_2/recipe.yaml`, which the
 command line builds in about a minute (see [Command-line tools](08-command-line-tools.md)). Its folder's
@@ -83,10 +83,17 @@ The cross street is a trolleybus design from (−745 659.411, −1 025 805.360) 
 trolleybus design in a tram project. The recipe draws it with `design.create_from_points` and
 `template: trolleybus`.
 
-The recipe places no `tram_street_crossing` where the street crosses the tram line. The family can place one:
-it crosses a trolleybus or road street with the tram's rails over the street's carriageway, as wide as the
-street's section makes it. Two streets crossing each other get no junction: the family's main track must be a
-tram track, so it refuses a road there with `junction.mode_mismatch`.
+Where each track crosses the street, place a street crossing: on the **Junctions** tab, choose
+`tram_street_crossing`, click **Diamond**, and place it on Track 1 at 347 m with the cross street as its second
+track, then on Track 2 at 347 m (see [Junctions](21-junctions.md)). Each lays its track's rails over the street's
+7.0 m carriageway, 3.535 m either side of the crossing at 81.9°. The street's strip in the 3D view is cut where
+the rails lie, 1.269 m either side of each crossing along the street, and each cut is drawn as a paved panel at
+the rails' head, so the rails show across the whole street. A street crossing has no switch and no frog, so the
+junction spacing check leaves it out; it is an error only where it overlaps another junction on its track. Two
+streets crossing each other get no junction: the family's main track must be a tram track, so it refuses a road
+there with `junction.mode_mismatch`.
+
+![The street crossings up close: Track 1 and Track 2 crossing the cross street, their rails over the paved panels where the street's strip is cut](../img/32-crossing.png)
 
 ## Block 4: the street junction
 
@@ -133,9 +140,11 @@ since the spacing check pairs designs of one mode.
 `template: trolleybus`. In the app, the radius and the transitions are then set as in block 2.
 
 The 3D view draws a road or a trolleybus street as a road: a grey carriageway strip as wide as its section's
-carriageway, on its profile, with no rails. A street with no section has its mode's default width. Once you
-build its corridor, the corridor's surfaces replace the strip. The streets are the **Road** layer of the Layers
-panel, so you can hide them apart from the tracks.
+carriageway, on its profile, with no rails. A street with no section, and an imported street, take the carriageway
+of their mode's section: the project's own section of that mode, else the shipped example, here `trolleybus_road`.
+Only a mode with no section that marks its carriageway's edges has a fixed width, 7.0 m for a trolleybus street
+and 6.0 m for a service road. Once you build its corridor, the corridor's surfaces replace the strip. The streets
+are the **Road** layer of the Layers panel, so you can hide them apart from the tracks.
 
 Click **Trolleybus wires**, choose the rule `example_trolleybus`, and pick the range from 10 m to the link's
 end, on the left. At the template's R 50 m the wires' spans would be shorter than the rule's 10 m.
@@ -168,7 +177,7 @@ section and junction is in place, at a spacing of 5 m. Every formation lies in f
    **No tool:** the dialog names a stage but has no dates. The recipe's `stage.create` gives Stage 1 the dates
    2027-04-01 to 2028-03-31 and Stage 2 the dates 2028-04-01 to 2028-10-31, which the IFC export writes as its
    tasks.
-2. Select the tram tracks, the branch, the cross street, the two junctions, the buffer stop, the platforms and
+2. Select the tram tracks, the branch, the cross street, the four junctions, the buffer stop, the platforms and
    the overhead line, and set their **Stage** to `Stage 1`. Set the link, its wires and the service road to
    `Stage 2`. The cross street is in Stage 1 because the branch runs beside it.
 3. On the **Review** tab, open **▾** and **Work breakdown…**, and apply the example template (see

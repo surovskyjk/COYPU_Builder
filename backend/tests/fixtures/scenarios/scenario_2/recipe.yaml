@@ -91,8 +91,8 @@ steps:
         - station_from: 900.0
           station_to: 1164.803928
           section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
-  # block 3: the cross street. No `tram_street_crossing` is placed where it crosses the tram line: the family
-  # crosses a street since T-265, but the scenario keeps the counts it was written with (README)
+  # block 3: the cross street, and a `tram_street_crossing` where each track of the tram line crosses it (T-270):
+  # the tram's rails over the street's carriageway, the strip cut there (README)
   - design.create_from_points:
       name: Cross street
       points: [[-745659.411, -1025805.360], [-745579.533, -1025352.348]]
@@ -110,6 +110,20 @@ steps:
         - station_from: 0.0
           station_to: 460.000398
           section_ref: ccec26f1f827c5b203a60ce007c16c6791b48bea7cbbe85bbc8de0b615163c26
+  - junction.place:
+      family: tram_street_crossing
+      placement:
+        main: $track_1.design_id
+        station: 347.0
+        second: $street.design_id
+    as: street_crossing_1
+  - junction.place:
+      family: tram_street_crossing
+      placement:
+        main: $track_2.design_id
+        station: 347.0
+        second: $street.design_id
+    as: street_crossing_2
   # block 4: the street junction
   - junction.place:
       family: tram_turnout_r50_1in5
@@ -343,6 +357,8 @@ steps:
         - $street.design_id
         - $turnout.junction_id
         - $crossing.junction_id
+        - $street_crossing_1.junction_id
+        - $street_crossing_2.junction_id
         - $branch.design_id
         - $buffer_stop.object_id
         - $platform_1.generator_id

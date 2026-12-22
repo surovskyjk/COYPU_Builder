@@ -18,22 +18,22 @@
       "IfcAlignmentVertical/None": 7,
       "IfcCableSegment/CONTACTWIRESEGMENT": 121,
       "IfcColumn/COLUMN": 106,
-      "IfcCourse/USERDEFINED": 16,
+      "IfcCourse/USERDEFINED": 18,
       "IfcDiscreteAccessory/INSULATOR": 168,
-      "IfcEarthworksFill/EMBANKMENT": 16,
+      "IfcEarthworksFill/EMBANKMENT": 18,
       "IfcElementAssembly/MAST": 84,
-      "IfcElementAssembly/TURNOUTPANEL": 2,
+      "IfcElementAssembly/TURNOUTPANEL": 4,
       "IfcFooting/PAD_FOOTING": 84,
       "IfcMember/MEMBER": 84,
       "IfcRail/BLADE": 2,
       "IfcRail/CHECKRAIL": 2,
-      "IfcRail/RAIL": 40,
+      "IfcRail/RAIL": 48,
       "IfcRail/STOCKRAIL": 2,
       "IfcRail/USERDEFINED": 4,
       "IfcRailway/None": 1,
       "IfcRailwayPart/LINESIDE": 3,
       "IfcRailwayPart/TRACK": 4,
-      "IfcRailwayPart/TURNOUTTRACK": 2,
+      "IfcRailwayPart/TURNOUTTRACK": 4,
       "IfcRailwayPart/USERDEFINED": 2,
       "IfcReferent/STATION": 7,
       "IfcRoad/None": 1,
@@ -41,10 +41,10 @@
       "IfcRoadPart/ROADSIDE": 1,
       "IfcSite/None": 1,
       "IfcSlab/None": 2,
-      "IfcTrackElement/SLEEPER": 2,
+      "IfcTrackElement/SLEEPER": 4,
       "IfcTrackElement/VEHICLESTOP": 1
     },
-    "junctions": 2,
+    "junctions": 4,
     "objects_by_item": {
       "buffer_stop_simple": 1
     },
@@ -52,7 +52,7 @@
     "unplaced_labels": 10
   },
   "money": {
-    "estimate": "7314089.69"
+    "estimate": "7451056.99"
   },
   "totals": {
     "cut_m3": 0.0,
