@@ -126,6 +126,23 @@ func test_each_viewports_items_sit_under_a_child_whose_clip_is_the_viewports_fra
 	assert_object(canvas.layer_node(SheetCanvas.PAPER_GROUP).get_parent()).is_same(canvas.paper_node())
 
 
+## F370: a composition shown again frees the old clips and their layers at once, so no layer is left an orphan until the frame ends.
+func test_a_new_composition_frees_the_old_clips_and_layers_at_once() -> void:
+	var held := _golden_held()
+	var canvas := _canvas(held)
+	var old: Array[Control] = []
+	for viewport: Dictionary in held["result"]["viewports"]:
+		old.append(canvas.clip_node(String(viewport["id"])))
+		old.append(canvas.layer_node(String(viewport["id"])))
+	old.append(canvas.layer_node(SheetCanvas.PAPER_GROUP))
+	var orphans_before := get_tree().root.get_orphan_node_ids().size()
+	canvas.set_composition(held)
+	for node: Control in old:
+		assert_bool(is_instance_valid(node)).is_false()
+	assert_int(get_tree().root.get_orphan_node_ids().size()).is_equal(orphans_before)
+	assert_int(canvas.paper_node().get_child_count()).is_equal((held["result"]["viewports"] as Array).size() + 1)
+
+
 func test_a_rotated_text_and_the_image_quad_sit_where_the_svg_writer_puts_them() -> void:
 	var golden := GoldenLoader.load_golden("sheet_composition")
 	var draw_list := SheetCanvas.build_draw_list(_golden_held())

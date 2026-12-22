@@ -406,9 +406,9 @@ func _load_textures() -> void:
 
 ## The paper node holds one clipped child per viewport, in the wire's order, and the paper's own items over them.
 func _rebuild_nodes() -> void:
+	# Freed at once: a clip removed and queued would leave its layer an orphan until the frame ends (F370).
 	for child: Node in _paper.get_children():
-		_paper.remove_child(child)
-		child.queue_free()
+		child.free()
 	_layers.clear()
 	_clips.clear()
 	if _list.is_empty():

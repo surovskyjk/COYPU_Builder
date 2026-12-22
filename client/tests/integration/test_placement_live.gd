@@ -23,6 +23,8 @@ const _GHOST_RATE_MIN := 30.0
 const _HOVER_SEC := 2.0
 const _FRAME_COST_LIMIT_MS := 4.0
 const _TREES := 5000
+## A hang guard, unscaled: on the Windows runner the commit of 5000 trees and their redraw once took longer than the other tests' 5 s.
+const _SCATTER_GUARD_SEC := 30.0
 
 var _design_id := ""
 var _stations := PackedFloat32Array()
@@ -227,9 +229,9 @@ func _new_ids(before: Array, generator: bool) -> Array:
 	return out
 
 
-func _wait_for_revision(revision: int) -> void:
+func _wait_for_revision(revision: int, guard_sec := 5.0) -> void:
 	var waited := 0.0
-	while _editor.layer().revision() < revision and waited < 5.0:
+	while _editor.layer().revision() < revision and waited < guard_sec:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 
@@ -459,8 +461,12 @@ func test_5000_trees_draw_one_multimesh_per_key_and_tile_within_4_ms() -> void:
 	var points := (_editor.scatter_tool().reply().get("slots", []) as Array).size()
 	assert_int(points).is_greater_equal(_TREES - 50)
 	var revision := _editor.layer().revision()
+	var committed_at := Time.get_ticks_msec()
 	_key(KEY_ENTER)
-	await _wait_for_revision(revision + 1)
+	await _wait_for_revision(revision + 1, _SCATTER_GUARD_SEC)
+	assert_int(_editor.layer().revision()).append_failure_message(
+		"the trees were not drawn within %.0f s: %s" % [_SCATTER_GUARD_SEC, _editor.scatter_tool().message()]).is_greater(revision)
+	print("T-193 live: %d trees committed and drawn in %d ms" % [points, Time.get_ticks_msec() - committed_at])
 	await _wait(0.5)
 	var trees := 0
 	var groups := 0
