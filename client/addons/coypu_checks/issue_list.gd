@@ -321,9 +321,22 @@ func _refresh_footer() -> void:
 	_footer_toggle.text = (tr("▾ Not checked (%s)") if _footer_open else tr("▸ Not checked (%s)")) % Fmt.count(missing.size())
 	var lines := PackedStringArray()
 	for entry: Dictionary in missing:
-		lines.append(_footer_line(String(entry.get("reason", ""))) % ChecksSession.check_title(String(entry.get("check", ""))))
+		lines.append(_footer_entry(entry))
 	_footer.text = "\n".join(lines)
 	_footer.visible = _footer_open and _footer_toggle.visible
+
+
+## One not-checked entry as the footer says it. T-261: a check without a corridor build names the designs the entry names.
+func _footer_entry(entry: Dictionary) -> String:
+	var title := ChecksSession.check_title(String(entry.get("check", "")))
+	var reason := String(entry.get("reason", ""))
+	var objects: Array = entry.get("objects", []) if entry.get("objects") is Array else []
+	if reason == "corridor_not_built" and not objects.is_empty():
+		var names := PackedStringArray()
+		for object_id: Variant in objects:
+			names.append(ChecksSession.object_name(String(object_id)))
+		return tr("%s: no corridor of %s is built yet") % [title, ", ".join(names)]
+	return _footer_line(reason) % title
 
 
 ## One reason a check did not run, as the footer says it, with `%s` for the check's title.

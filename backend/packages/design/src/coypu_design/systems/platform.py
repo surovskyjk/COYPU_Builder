@@ -7,6 +7,12 @@ curve the offset is perpendicular to the track. The section is anchored on the t
 follows an edit of its design (T-191). On the left its anchor is the range's first station, facing along the
 track; on the right it is the last station, turned by π, so the section's local +y always points away from the
 track. Its parameters are its `length` (the range's length) and its `width`. Slot key: `platform@<design>`.
+
+**Its own height and edge (T-261).** The rule's parameters `height_above_rail` and `edge_offset`, declared in
+the file or set by the generator, take the place of the pack's two limits, so platforms of different heights
+stand in one project; a rule that gives neither reads the pack. The section may be an assembly (a slab and a
+canopy): it is placed as one object, and takes `length` and `width`, and `height_above_rail` and
+`edge_offset` when its definition declares them.
 """
 
 from __future__ import annotations
@@ -30,9 +36,10 @@ TOLERANCE_M: Final = 1e-9
 def run(context: Context) -> RuleRun:
     check_tracks(context, single_per_design=True)
     spec = context.inputs.spec
-    edge = context.limits[layout.EDGE_OFFSET]
-    height = context.limits[layout.HEIGHT_ABOVE_RAIL]
+    edge = context.parameters.get("edge_offset", context.limits.get(layout.EDGE_OFFSET, 0.0))
+    height = context.parameters.get("height_above_rail", context.limits.get(layout.HEIGHT_ABOVE_RAIL, 0.0))
     width = context.parameters["width"]
+    extra = context.passed(ROLE, {"height_above_rail": height, "edge_offset": edge})
     slots: dict[str, ObjectSpec] = {}
     for track in spec.tracks:
         length = track.s_to - track.s_from
@@ -40,7 +47,7 @@ def run(context: Context) -> RuleRun:
             anchor = LrsAnchor(track.design, track.s_from, edge, height, 0.0)
         else:
             anchor = LrsAnchor(track.design, track.s_to, -edge, height, math.pi)
-        parameters = (("length", length), ("width", width))
+        parameters = tuple(sorted({"length": length, "width": width, **dict(extra)}.items()))
         slots[slot("platform", track.design)] = ObjectSpec(
             ROLE, context.rule.places[ROLE], anchor, parameters
         )

@@ -29,7 +29,7 @@ from functools import lru_cache
 from typing import Any
 
 from coypu_design.placement.generators import ArraySpec, ScatterSpec, SpacingRow, Spec
-from coypu_design.systems.engine import RuleSpec, TrackRange
+from coypu_design.systems.engine import OffsetRange, RuleSpec, TrackRange
 from coypu_document import design_tables
 from coypu_document.design_tables import DesignRow, DesignTable
 from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
@@ -139,27 +139,31 @@ class ObjectRecord:
     slot: str | None = None
     overrides: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()
+    text: str = ""
+    """What the object shows, such as a post's station (T-261). Written only when it is not empty, so the text
+    of every other object is unchanged."""
 
     def parameter_map(self) -> dict[str, float]:
         return dict(self.parameters)
 
 
 def object_text(record: ObjectRecord) -> str:
-    return canonical(
-        {
-            "guid": record.guid,
-            "ref": record.ref,
-            "ref_kind": record.ref_kind,
-            "name": record.name,
-            "placement": placement_value(record.placement),
-            "parameters": dict(record.parameters),
-            "refs": dict(record.refs),
-            "generator": record.generator,
-            "slot": record.slot,
-            "overrides": sorted(set(record.overrides)),
-            "flags": sorted(set(record.flags)),
-        }
-    )
+    value: dict[str, Any] = {
+        "guid": record.guid,
+        "ref": record.ref,
+        "ref_kind": record.ref_kind,
+        "name": record.name,
+        "placement": placement_value(record.placement),
+        "parameters": dict(record.parameters),
+        "refs": dict(record.refs),
+        "generator": record.generator,
+        "slot": record.slot,
+        "overrides": sorted(set(record.overrides)),
+        "flags": sorted(set(record.flags)),
+    }
+    if record.text:
+        value["text"] = record.text
+    return canonical(value)
 
 
 @lru_cache(maxsize=RECORD_CACHE)
@@ -186,6 +190,7 @@ def object_of(text: str) -> ObjectRecord:
         slot=None if slot is None else _text(slot, "slot"),
         overrides=_texts(value.get("overrides", []), "overrides"),
         flags=_texts(value.get("flags", []), "flags"),
+        text=_text(value.get("text", ""), "text") if value.get("text", "") != "" else "",
     )
 
 
@@ -194,13 +199,22 @@ GeneratorSpec = Spec | RuleSpec
 
 def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
     if isinstance(spec, RuleSpec):
-        return {
+        value: dict[str, Any] = {
             "kind": "rule",
             "rule": spec.rule,
             "tracks": [[track.design, float(track.s_from), float(track.s_to)] for track in spec.tracks],
             "side": int(spec.side),
             "road": spec.road,
         }
+        # T-261: written only when set, so a generator without them keeps its text
+        if spec.offsets:
+            value["offsets"] = [
+                [item.design, float(item.s_from), float(item.s_to), float(item.offset)]
+                for item in spec.offsets
+            ]
+        if spec.avoid:
+            value["avoid"] = True
+        return value
     if isinstance(spec, ArraySpec):
         spacing: Any = (
             float(spec.spacing)
@@ -226,21 +240,42 @@ def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
     }
 
 
-def _rule_spec(value: dict[str, Any]) -> RuleSpec:
-    tracks = value.get("tracks")
-    if not isinstance(tracks, list) or not all(isinstance(t, list) and len(t) == 3 for t in tracks):
-        raise PlacementRowError("the tracks are not a list of [design, s_from, s_to]")
+def _side(value: dict[str, Any]) -> int:
     side = value.get("side")
     if side not in (1, -1) or isinstance(side, bool):
         raise PlacementRowError("the side is 1 or -1")
+    return int(side)
+
+
+def _ranges(raw: Any, name: str, shape: str) -> list[list[Any]]:
+    width = shape.count(",") + 1
+    if not isinstance(raw, list) or not all(isinstance(t, list) and len(t) == width for t in raw):
+        raise PlacementRowError(f"the {name} are not a list of [{shape}]")
+    return raw
+
+
+def _rule_spec(value: dict[str, Any]) -> RuleSpec:
+    tracks = _ranges(value.get("tracks"), "tracks", "design, s_from, s_to")
+    side = _side(value)
     road = value.get("road")
+    offsets = _ranges(value.get("offsets", []), "offsets", "design, s_from, s_to, offset")
+    avoid = value.get("avoid", False)
+    if not isinstance(avoid, bool):
+        raise PlacementRowError("avoid is true or false")
     return RuleSpec(
         _text(value.get("rule"), "rule"),
         tuple(
             TrackRange(_text(t[0], "design"), _number(t[1], "s_from"), _number(t[2], "s_to")) for t in tracks
         ),
-        int(side),
+        side,
         None if road is None else _text(road, "road"),
+        tuple(
+            OffsetRange(
+                _text(t[0], "design"), _number(t[1], "s_from"), _number(t[2], "s_to"), _number(t[3], "offset")
+            )
+            for t in offsets
+        ),
+        avoid,
     )
 
 
@@ -260,9 +295,7 @@ def spec_of(value: Any) -> GeneratorSpec:
             )
         else:
             spacing = _number(raw, "spacing")
-        side = value.get("side")
-        if side not in (1, -1) or isinstance(side, bool):
-            raise PlacementRowError("the side is 1 or -1")
+        side = _side(value)
         return ArraySpec(
             _text(value.get("alignment"), "alignment"),
             _number(value.get("s_from"), "s_from"),
@@ -385,7 +418,8 @@ def copy_placement_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRo
     elif isinstance(spec, RuleSpec):
         tracks = tuple(replace(track, design=moved(track.design)) for track in spec.tracks)
         road = None if spec.road is None else moved(spec.road)
-        spec = replace(spec, tracks=tracks, road=road)
+        offsets = tuple(replace(item, design=moved(item.design)) for item in spec.offsets)
+        spec = replace(spec, tracks=tracks, road=road, offsets=offsets)
     return replace(copied, data=generator_text(replace(record_g, spec=spec)))
 
 

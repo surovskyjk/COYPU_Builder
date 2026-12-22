@@ -227,4 +227,5 @@ The recipe's exports, and where the app has them:
 
 ---
 
-Previous: [Doubling a section of line](31-doubling-a-section.md) · [Contents](index.md)
+Previous: [Doubling a section of line](31-doubling-a-section.md) · [Contents](index.md) · Next:
+[Catalogue packs and layout rules](33-catalogue-packs.md)

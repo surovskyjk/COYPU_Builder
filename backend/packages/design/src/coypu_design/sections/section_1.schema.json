@@ -34,6 +34,17 @@
       "maxProperties": 64,
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/expression" }
+    },
+    "other_track": {
+      "$comment": "T-261: a double-track section's other track: the target role, its side and the spacing parameter.",
+      "type": "object",
+      "required": ["target", "side", "spacing"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/identifier" },
+        "side": { "enum": ["left", "right"] },
+        "spacing": { "$ref": "#/$defs/name" }
+      }
     }
   },
   "$defs": {

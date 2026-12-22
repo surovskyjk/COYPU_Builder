@@ -44,6 +44,14 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
 - `quantities` (optional, T-211): name to expression, with `length` (the region's length in metres) and the
   section's parameters in scope. Each value must be a length, an area, a volume, a mass or a count (a
   dimensionless value). Up to 64 quantities.
+- `other_track` (optional, T-261): `{target, side, spacing}`. `target` is the role a component follows,
+  `side` (`left` or `right`) the side the other track lies on, and `spacing` the name of a length parameter,
+  the declared spacing. On the right, every component's `left` and `right` swap, so a section written with
+  the other track on the left serves both. At each station the swept section takes `spacing` from the bound
+  track's real offset (its `target` offset), so the parameters that depend on it follow the real track; a
+  region's override of `spacing` is the declared value the check compares with (`rules-and-checks.md`,
+  `earthworks.double_track`). The loader refuses a `target` no component follows, a `spacing` that is not a
+  parameter, and one that is not a length.
 
 The loader refuses, each with a sentence and a position:
 
@@ -67,7 +75,8 @@ its text.
 **Built-in sections** (`catalogue/*.yaml`) are synthetic examples:
 
 - `heavy_rail_ballasted_single`;
-- `heavy_rail_ballasted_double`, whose second track follows the role `other_track`;
+- `heavy_rail_ballasted_double`, whose second track follows the role `other_track` (it names no `other_track`
+  block, so its spacing stays its parameter);
 - `tram_embedded`;
 - `tram_grass`;
 - `trolleybus_road`.

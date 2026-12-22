@@ -129,6 +129,7 @@ const CMD_PLACE := &"model.place"
 const CMD_ARRAY := &"model.array"
 const CMD_SCATTER := &"model.scatter"
 const CMD_IMPORT_MODEL := &"model.import_model"
+const CMD_IMPORT_PACK := &"file.import_pack"
 const CMD_SNAP_TRACK := &"model.snap_track"
 const CMD_SNAP_HEIGHT := &"model.snap_height"
 const CMD_SNAP_ATTACH := &"model.snap_attach"
@@ -240,6 +241,7 @@ static func default_commands() -> Array[Dictionary]:
 			"route": &"shell", "icon_only": true,
 			"tip": TranslationServer.translate("Reopen one of the last eight project files."),
 		},
+
 		{
 			"id": CMD_IMPORT_SOURCES, "group": &"import", "label": TranslationServer.translate("Import…"), "full": TranslationServer.translate("Import terrain or imagery…"), "short": TranslationServer.translate("Import"),
 			"icon": "import_sources", "action": "shell_import_sources",
@@ -335,6 +337,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import model…"),
 			"short": TranslationServer.translate("Import"), "icon": "import_model",
 			"tip": TranslationServer.translate("Import a 3D model (glTF, GLB, OBJ or IFC) into the library, with its licence and attribution."),
+		},
+		{
+			"id": CMD_IMPORT_PACK, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import pack…"),
+			"short": TranslationServer.translate("Pack"), "icon": "import_pack",
+			"tip": TranslationServer.translate("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules and rule packs, into the project."),
 		},
 		{
 			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Track"),

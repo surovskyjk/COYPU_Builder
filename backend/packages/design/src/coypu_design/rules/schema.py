@@ -58,6 +58,8 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "platform.edge_offset_m": (LENGTH, "m"),
     "platform.height_above_rail_m": (LENGTH, "m"),
     "signals.approach_distance_m": (LENGTH, "m"),
+    "signals.main.approach_distance_m": (LENGTH, "m"),
+    "signals.shunting.approach_distance_m": (LENGTH, "m"),
     "crossing.barrier_distance_m": (LENGTH, "m"),
 }
 """Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns

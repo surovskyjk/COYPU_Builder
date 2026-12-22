@@ -80,9 +80,10 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `drainage.flat_length.max` | m | `drainage.gradient` (T-203 Part B) |
 | `junction_spacing.min` | m | `junction.spacing` (T-203 Part B) |
 | `catenary.stagger_m`, `catenary.max_offset_m`, `catenary.max_span_m`, `catenary.min_span_m` | m | the catenary and trolleybus layout rules (T-197, `systems.md`) |
-| `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197) |
+| `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197), when the rule's own `edge_offset` or `height_above_rail` has no value (T-261) |
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
 | `signals.approach_distance_m` | m | the signal layout rule (T-197 Part B) |
+| `signals.main.approach_distance_m`, `signals.shunting.approach_distance_m` | m | a signals rule that names its `signal_type` (T-261) |
 
 ### The example packs
 
@@ -133,6 +134,7 @@ the range lies on one arc, and the straight speed otherwise.
 | `earthworks.fill_slope` | earthworks | a fill slope's rise per run | a run of sections steeper than `fill_slope.max` (full run) |
 | `earthworks.formation` | earthworks | the width of the formation (its `formation` links) | a run narrower than `formation.min_width` (full run) |
 | `drainage.gradient` | earthworks | the flat run of the formation or a side drain | a run flatter than `drainage_gradient.min` longer than `drainage.flat_length.max` (full run) |
+| `earthworks.double_track` (T-261) | earthworks | the other track's real offset against the section's spacing | a run of sections more than 5 mm apart, a warning (full run, no pack limit) |
 | `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track | a gap below `junction_spacing.min` |
 | `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
 
@@ -168,8 +170,16 @@ the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`
 **Earthworks and drainage (T-203 Part B).** They read the design's current corridor build (`corridor.build`,
 T-179): the sections, their daylight links (`daylight.<side>.<cut|fill>.<j>`, code `slope`) and their formation
 links (code `formation`). A design with no current build, or a stale one, reports `not_checked` with the reason
-`checks.corridor_not_built` and never passes. The `not_checked` entry does not name the design, so one design
-without a build gives it for the whole run.
+`checks.corridor_not_built` and never passes. T-261: the `not_checked` entry names the design in its
+`objects`, one entry per design without a build. A design with no section regions of its own that another
+active design's section binds as its other track is reported under the design that owns the regions, named
+in `objects`, and only when that owner has no build; otherwise the owner's build covers it and it gives
+nothing (`DocumentView.bound_by`).
+- **Double track (T-261).** A section with an `other_track` (`sections.md`) places that track at its real
+  offset at each station. For each section, `earthworks.double_track` compares that offset with where the
+  section's `spacing` parameter would put it, on the named side: a run of sections where they differ by more
+  than 5 mm (`SPACING_TOLERANCE_M`) is one warning on the design, valued at the largest difference, with the
+  run's stations and `args {design, at, declared, role}`. It reads no pack limit.
 - **Slope convention.** A slope is its rise per run, `rise / run` in the section's own plane: a section file's
   `1:1.5` (rises 1 m in 1.5 m) is 0.667, and a pack's `cut_slope.max: 1:2` is 0.5. A slope is steeper than its
   limit when its rise per run is above the limit (by more than 1e-9). The formation template's `cut_slope` and

@@ -11,7 +11,8 @@ extends Node
 ## and returns the transforms the ghost draws. Every commit is one command, so Ctrl+Z undoes it; the objects layer patches what the
 ## command changed when `document.changed` names it, a follow after a track edit included. Import model… opens the
 ## [ModelImportDialog]; the item it makes is chosen in the library. New assembly… and Edit assembly… in the library open the
-## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library.
+## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library. Import pack…, on the Model tab and in the library, opens the
+## [PackImportDialog] (T-261).
 
 ## A commit's reply was drawn: its time from the click or the Enter to the patched layer [ms].
 signal commit_drawn(method: String, milliseconds: float)
@@ -62,6 +63,7 @@ var _snap_track := true
 var _snap_attach := false
 var _catalogue_loaded := false
 var _import_dialog: ModelImportDialog
+var _pack_dialog: PackImportDialog
 var _assembly_editor: AssemblyEditor
 
 
@@ -136,6 +138,12 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_import_dialog = ModelImportDialog.new()
 	(_shell if _shell != null else self as Node).add_child(_import_dialog)
 	_import_dialog.imported.connect(_on_model_imported)
+	_pack_dialog = PackImportDialog.new()
+	(_shell if _shell != null else self as Node).add_child(_pack_dialog)
+	_pack_dialog.imported.connect(_on_pack_imported)
+	_panel.import_pack_requested.connect(func() -> void:
+		end_tool()
+		_pack_dialog.open())
 	_panel.new_assembly_requested.connect(func() -> void: open_assembly_editor(""))
 	_panel.edit_assembly_requested.connect(func(sha: String) -> void:
 		open_assembly_editor(String(_catalogue.entry(sha).get("text", ""))))
@@ -216,6 +224,10 @@ func array_tool() -> ArrayTool:
 
 func scatter_tool() -> ScatterTool:
 	return _scatter
+
+
+func pack_dialog() -> PackImportDialog:
+	return _pack_dialog
 
 
 func import_dialog() -> ModelImportDialog:
@@ -320,6 +332,9 @@ func on_command(id: StringName) -> void:
 		Ribbon.CMD_IMPORT_MODEL:
 			end_tool()
 			_import_dialog.open()
+		Ribbon.CMD_IMPORT_PACK:
+			end_tool()
+			_pack_dialog.open()
 		Ribbon.CMD_SNAP_TRACK:
 			set_snap_track(not _snap_track)
 		Ribbon.CMD_SNAP_HEIGHT:
@@ -358,6 +373,13 @@ func _on_model_imported(item_sha256: String, _item_name: String) -> void:
 	await refresh_catalogue()
 	show_panel(true)
 	choose(item_sha256)
+
+
+## Coroutine. A pack was imported (T-261): the catalogue is read again and the library opens, and the status bar names what came in.
+func _on_pack_imported(result: Dictionary) -> void:
+	EventBus.status_message.emit(tr("Imported the pack %s: %s") % [String(result.get("name", "")), PackImportDialog.summary_lines(result)[0]])
+	await refresh_catalogue()
+	show_panel(true)
 
 
 ## Coroutine. The assembly editor saved an assembly into the project: the catalogue is read again and the assembly is chosen, so the

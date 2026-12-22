@@ -17,20 +17,39 @@ outside of the curve.
 **Supports** stand level above the track centre: moved `y` across in plan, `z` above the top of rail. A wire
 is one object per span, anchored at its first support and turned in plan to the next one (`heading_offset`),
 with its plan length and rise as parameters, so the item's swept tube runs exactly from support to support.
+
+**Offsets per range and objects avoided (T-261).** A support stands at the spec's offset for the station range
+that holds it (`RuleSpec.offsets`, the first range that holds it), else at the rule's. With `avoid`, a support
+that the march would put within `AVOID_MARGIN_M` of an obstacle on its track (a platform, by its station range
+and the band across it) is moved: back to the obstacle's start less the margin when the span it leaves stays
+at least `min_span`, else forward past its end plus the margin when the span stays within its bound. Each move
+is reported (`rule.mast_moved {design, from, to}`); a support that neither move frees is refused with
+`rule.mast_blocked {design, station}`. An obstacle longer than a span cannot be spanned: its masts take an
+offset beyond its edge instead. A support passes its definition the rule's `contact_height`, `system_height`,
+its own `stagger` and its `mast_offset`, those that the definition declares.
 """
 
 from __future__ import annotations
 
 import bisect
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
 
 from coypu_design.systems import layout
-from coypu_design.systems.engine import LEFT, Context, ObjectSpec, RuleRun, check_tracks, slot
+from coypu_design.systems.engine import (
+    LEFT,
+    Context,
+    NotPlaced,
+    ObjectSpec,
+    RuleRun,
+    RuleSpec,
+    check_tracks,
+    slot,
+)
 from coypu_design.systems.layout import RuleError
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
@@ -38,6 +57,8 @@ from coypu_kernel.lrs import frames
 from coypu_model.anchor import LrsAnchor
 
 TOLERANCE_M: Final = 1e-9
+AVOID_MARGIN_M: Final = 1.0
+"""How far a support keeps from an obstacle, along the track and across it."""
 MAX_ITERATIONS: Final = 64
 MAX_SUPPORTS: Final = 100_000
 CONSTANT_KINDS: Final = frozenset({"line", "arc"})
@@ -142,9 +163,30 @@ def span_at(curvature: Curvature, s: float, limits: SpanLimits, end: float) -> f
     return low
 
 
-def march(alignment: Alignment, s_from: float, s_to: float, limits: SpanLimits) -> list[float]:
+Blocked = Callable[[float], "tuple[float, float] | None"]
+"""The station window an obstacle blocks around a support at `s`, or None when `s` is free."""
+
+
+@dataclass(frozen=True)
+class Move:
+    """A support the march moved off an obstacle: its index among the supports, and where it was and is."""
+
+    index: int
+    s_from: float
+    s_to: float
+
+
+def march(
+    alignment: Alignment,
+    s_from: float,
+    s_to: float,
+    limits: SpanLimits,
+    blocked: Blocked | None = None,
+    moves: list[Move] | None = None,
+) -> list[float]:
     """The support stations over `[s_from, s_to]`: each span the fixed point at the support it leaves, the
-    last one cut at `s_to` and split or shortened so that no span is under `min_span`."""
+    last one cut at `s_to` and split or shortened so that no span is under `min_span`. With `blocked`, a
+    support the march puts in an obstacle is moved off it, and the move appended to `moves`."""
     if s_to - s_from < limits.min_span:
         raise RuleError(
             layout.RANGE_TOO_SHORT,
@@ -154,13 +196,30 @@ def march(alignment: Alignment, s_from: float, s_to: float, limits: SpanLimits) 
         )
     curvature = Curvature(alignment.horizontal)
     end = alignment.station_end
-    stations = [float(s_from)]
-    s = float(s_from)
+    first = float(s_from)
+    window = None if blocked is None else blocked(first)
+    if window is not None:
+        first = window[1]
+        if s_to - first < limits.min_span or blocked(first) is not None:  # type: ignore[misc]
+            raise _blocked(float(s_from))
+        _moved(moves, 0, s_from, first)
+    stations = [first]
+    s = first
     while True:
         span = span_at(curvature, s, limits, end)
         if s + span >= s_to:
             stations.append(float(s_to))
             break
+        if blocked is not None:
+            target = s + span
+            window = blocked(target)
+            if window is not None:
+                moved = _avoided(curvature, s, target, window, s_to, limits, blocked, end)
+                _moved(moves, len(stations), target, moved)
+                span = moved - s
+                if s + span >= s_to:
+                    stations.append(float(s_to))
+                    break
         if span < limits.min_span:
             raise RuleError(
                 layout.SPAN_BELOW_MIN,
@@ -176,6 +235,15 @@ def march(alignment: Alignment, s_from: float, s_to: float, limits: SpanLimits) 
             raise RuleError(
                 layout.INPUTS, f"a rule places at most {MAX_SUPPORTS} supports", limit=MAX_SUPPORTS
             )
+    if blocked is not None:
+        window = blocked(float(s_to))
+        if window is not None:
+            back = window[0]
+            if back - stations[-2] < limits.min_span - TOLERANCE_M or blocked(back) is not None:
+                raise _blocked(float(s_to))
+            _moved(moves, len(stations) - 1, float(s_to), back)
+            stations[-1] = back
+            return stations
     last = stations[-1] - stations[-2]
     if last >= limits.min_span or len(stations) < 3:
         return stations
@@ -185,13 +253,18 @@ def march(alignment: Alignment, s_from: float, s_to: float, limits: SpanLimits) 
     def fits(a: float, b: float) -> bool:
         return b - a <= span_bound(curvature, a, b - a, limits, end) + TOLERANCE_M
 
+    def free(at: float) -> bool:
+        return blocked is None or blocked(at) is None
+
     if total >= 2.0 * limits.min_span:
         middle = start + 0.5 * total
         if not fits(middle, s_to):
             middle = s_to - limits.min_span
-        if fits(middle, s_to):
+        if fits(middle, s_to) and free(middle):
+            _forget(moves, len(stations) - 2)
             return [*stations[:-2], middle, float(s_to)]
     elif fits(start, s_to):
+        _forget(moves, len(stations) - 2)
         return [*stations[:-2], float(s_to)]
     raise RuleError(
         layout.SPAN_BELOW_MIN,
@@ -199,6 +272,54 @@ def march(alignment: Alignment, s_from: float, s_to: float, limits: SpanLimits) 
         station=s_to,
         limit=limits.min_span,
     )
+
+
+def _blocked(station: float) -> RuleError:
+    return RuleError(
+        layout.MAST_BLOCKED,
+        f"the support at station {station:.3f} m stands in an object, and no move within the span rule "
+        "frees it",
+        station=station,
+    )
+
+
+def _forget(moves: list[Move] | None, index: int) -> None:
+    """Drop the moves of the supports from `index` on: the end's split placed them again."""
+    if moves:
+        moves[:] = [move for move in moves if move.index < index]
+
+
+def _moved(moves: list[Move] | None, index: int, was: float, now: float) -> None:
+    if moves is not None:
+        moves.append(Move(index, float(was), float(now)))
+
+
+def _avoided(
+    curvature: Curvature,
+    s: float,
+    target: float,
+    window: tuple[float, float],
+    s_to: float,
+    limits: SpanLimits,
+    blocked: Blocked,
+    end: float,
+) -> float:
+    """Where a support blocked at `target` goes: back to the window's start when the span from `s` stays at
+    least `min_span`, else forward past its end when the span stays within its bound (or reaches `s_to`)."""
+    back = window[0]
+    if back - s >= limits.min_span - TOLERANCE_M and blocked(back) is None:
+        return back
+    ahead = window[1]
+    for _ in range(8):
+        if ahead >= s_to:
+            return float(s_to)
+        if ahead - s > span_bound(curvature, s, ahead - s, limits, end) + TOLERANCE_M:
+            break
+        again = blocked(ahead)
+        if again is None:
+            return ahead
+        ahead = again[1]
+    raise _blocked(target)
 
 
 def staggers(alignment: Alignment, stations: Sequence[float], stagger: float) -> list[float]:
@@ -252,35 +373,108 @@ def chords(
     return out
 
 
+def offset_at(spec: RuleSpec, design: str, s: float, default: float) -> float:
+    """The support offset at station `s` of `design`: the first of the spec's ranges that holds it, else
+    `default` (T-261)."""
+    for item in spec.offsets:
+        if item.design == design and item.s_from - TOLERANCE_M <= s <= item.s_to + TOLERANCE_M:
+            return item.offset
+    return default
+
+
+def blocker(context: Context, design: str, ys: Callable[[float], Sequence[float]]) -> Blocked | None:
+    """The obstacles of `design` as a `Blocked`, when the spec asks to avoid them: a support at `s` whose
+    lateral positions `ys(s)` come within `AVOID_MARGIN_M` of an obstacle's band, inside its station range
+    widened by the margin, is blocked over that widened range; the widened range's ends are free."""
+    if not context.inputs.spec.avoid:
+        return None
+    mine = [item for item in context.inputs.obstacles if item.design == design]
+    if not mine:
+        return None
+    margin = AVOID_MARGIN_M
+
+    def blocked(s: float) -> tuple[float, float] | None:
+        for item in mine:
+            lo, hi = item.s_from - margin, item.s_to + margin
+            if not lo + TOLERANCE_M < s < hi - TOLERANCE_M:  # the widened range's ends are free
+                continue
+            y_lo, y_hi = min(item.y_from, item.y_to) - margin, max(item.y_from, item.y_to) + margin
+            if any(y_lo <= y <= y_hi for y in ys(s)):
+                return lo, hi
+        return None
+
+    return blocked
+
+
+def moved_report(design: str, role: str, first: int, moves: Sequence[Move]) -> list[NotPlaced]:
+    """Each move as a keyed report, `rule.mast_moved {design, from, to}`, under its support's slot key."""
+    return [
+        NotPlaced(
+            slot(role, design, first + move.index),
+            layout.MAST_MOVED,
+            f"the support at {move.s_from:.3f} m on '{design}' stood in an object and was moved to "
+            f"{move.s_to:.3f} m",
+            {"design": design, "from": move.s_from, "to": move.s_to},
+        )
+        for move in moves
+    ]
+
+
+def support_parameters(
+    context: Context, role: str, stagger: float, offset: float
+) -> tuple[tuple[str, float], ...]:
+    """What a support passes its definition (T-261): the rule's contact and system heights, its stagger and
+    its offset, those that the definition declares."""
+    values = {
+        "contact_height": context.parameters["contact_height"],
+        "stagger": stagger,
+        "mast_offset": offset,
+    }
+    if "system_height" in context.parameters:
+        values["system_height"] = context.parameters["system_height"]
+    return context.passed(role, values)
+
+
 def overhead(
     context: Context, support_role: str, support_offset: float, wires: Sequence[tuple[str, float]]
 ) -> RuleRun:
     """Supports and wires along each track range (catenary and trolleybus): the supports by the span rule on
-    the rule's side, `support_offset` from the track centre, and one wire per span for each `(suffix, dy)`,
-    `dy` across from the staggered line. The k of `<role>@<design>:<k>` counts along each design."""
+    the rule's side, `support_offset` from the track centre (or the spec's offset for the range that holds
+    the support), and one wire per span for each `(suffix, dy)`, `dy` across from the staggered line. The k of
+    `<role>@<design>:<k>` counts along each design."""
     check_tracks(context)
     rule, spec = context.rule, context.inputs.spec
     limits = SpanLimits.of(context.limits)
     height = context.parameters["contact_height"]
     turn = 0.0 if spec.side == LEFT else math.pi
     slots: dict[str, ObjectSpec] = {}
+    moved: list[NotPlaced] = []
     counts: dict[str, int] = {}
     ordered = sorted(spec.tracks, key=lambda track: (spec.designs().index(track.design), track.s_from))
     for track in ordered:
         alignment = context.alignment(track.design)
-        stations = march(alignment, track.s_from, track.s_to, limits)
+        design = track.design
+
+        def ys(s: float, design: str = design) -> tuple[float]:
+            return (spec.side * offset_at(spec, design, s, support_offset),)
+
+        moves: list[Move] = []
+        stations = march(alignment, track.s_from, track.s_to, limits, blocker(context, design, ys), moves)
         offsets = staggers(alignment, stations, limits.stagger)
-        first = counts.get(track.design, 0)
+        first = counts.get(design, 0)
+        moved.extend(moved_report(design, support_role, first, moves))
         for index, s in enumerate(stations):
-            anchor = LrsAnchor(track.design, s, spec.side * support_offset, 0.0, turn)
-            key = slot(support_role, track.design, first + index)
-            slots[key] = ObjectSpec(support_role, rule.places[support_role], anchor)
+            offset = offset_at(spec, design, s, support_offset)
+            anchor = LrsAnchor(design, s, spec.side * offset, 0.0, turn)
+            key = slot(support_role, design, first + index)
+            parameters = support_parameters(context, support_role, offsets[index], offset)
+            slots[key] = ObjectSpec(support_role, rule.places[support_role], anchor, parameters)
         for suffix, dy in wires:
-            spans = chords(alignment, track.design, stations, [y + dy for y in offsets], height)
+            spans = chords(alignment, design, stations, [y + dy for y in offsets], height)
             for index, chord in enumerate(spans):
                 parts: tuple[object, ...] = (first + index,) if not suffix else (first + index, suffix)
-                key = slot("wire", track.design, *parts)
+                key = slot("wire", design, *parts)
                 parameters = (("length", chord.length), ("rise", chord.rise))
                 slots[key] = ObjectSpec("wire", rule.places["wire"], chord.anchor, parameters)
-        counts[track.design] = first + len(stations)
-    return RuleRun(slots)
+        counts[design] = first + len(stations)
+    return RuleRun(slots, moved=moved)

@@ -37,13 +37,27 @@ class TrackRange:
 
 
 @dataclass(frozen=True)
+class OffsetRange:
+    """A support offset over a station range of a design (T-261): a catenary mast, or a portal's masts, stand
+    `offset` from the track centre there instead of the rule's `mast_offset`."""
+
+    design: str
+    s_from: float
+    s_to: float
+    offset: float
+
+
+@dataclass(frozen=True)
 class RuleSpec:
-    """A rule generator's spec: the layout rule it runs (its SHA-256) and the user's inputs."""
+    """A rule generator's spec: the layout rule it runs (its SHA-256) and the user's inputs. T-261 adds the
+    support offsets per station range, and the option that moves a support off the objects it stands in."""
 
     rule: str
     tracks: tuple[TrackRange, ...] = ()
     side: int = LEFT
     road: str | None = None
+    offsets: tuple[OffsetRange, ...] = ()
+    avoid: bool = False
 
     def designs(self) -> tuple[str, ...]:
         """Every design the rule reads, in the order it names them."""
@@ -62,6 +76,21 @@ class ObjectSpec:
     ref: str
     placement: Placement
     parameters: tuple[tuple[str, float], ...] = ()
+    text: str = ""
+    """The text the object shows, such as a post's station (T-261); empty for most."""
+
+
+@dataclass(frozen=True)
+class Obstacle:
+    """An object a support must not stand in (T-261): a station range of a design and the band across it, `y`
+    left positive, that it occupies."""
+
+    design: str
+    s_from: float
+    s_to: float
+    y_from: float
+    y_to: float
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -76,8 +105,12 @@ class NotPlaced:
 
 @dataclass(frozen=True)
 class RuleRun:
+    """The slots a run fills, the places it could not fill, and the supports it moved off an object (T-261),
+    each a keyed report like a place not filled."""
+
     slots: dict[str, ObjectSpec]
     not_placed: list[NotPlaced] = field(default_factory=list)
+    moved: list[NotPlaced] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -85,7 +118,9 @@ class RuleInputs:
     """What a run reads. `alignments` and `modes` hold each design the spec names; `limits` the active pack's
     value of each limit the rule reads, for its mode and speed band (None or absent: the pack lacks it);
     `parameters` the generator's overrides of the rule's parameters (SI); `network` the derived network of
-    T-187, which the signals read."""
+    T-187, which the signals read. T-261: `role_parameters` names the parameters each role's definition takes,
+    so a run passes a definition only those it declares; `obstacles` are the objects a support avoids when the
+    spec asks it to."""
 
     spec: RuleSpec
     alignments: Mapping[str, Alignment]
@@ -93,6 +128,8 @@ class RuleInputs:
     limits: Mapping[str, float | None]
     parameters: Mapping[str, float] = field(default_factory=dict)
     network: Any = None
+    role_parameters: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    obstacles: tuple[Obstacle, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -110,16 +147,27 @@ class Context:
             raise RuleError(layout.TRACK_MISSING, f"the design '{design}' is missing", design=design)
         return found
 
+    def passed(self, role: str, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
+        """The values of `values` that the role's definition takes, by name, sorted (T-261)."""
+        takes = self.inputs.role_parameters.get(role, frozenset())
+        return tuple(sorted((name, float(value)) for name, value in values.items() if name in takes))
+
 
 def slot(role: str, owner: str, *parts: object) -> str:
     """A slot key: `<role>@<owner>`, then `:<part>` for each part."""
     return f"{role}@{owner}" + "".join(f":{part}" for part in parts)
 
 
-def limits_of(rule: Layout, given: Mapping[str, float | None]) -> dict[str, float]:
-    """The limits the rule reads, each one the pack must define: `rule.limit_missing {name}` otherwise."""
+def limits_of(
+    rule: Layout, given: Mapping[str, float | None], parameters: Mapping[str, float] | None = None
+) -> dict[str, float]:
+    """The limits the rule reads, each one the pack must define: `rule.limit_missing {name}` otherwise. A
+    limit that a parameter with a value takes the place of (`KindSpec.covers`, T-261) is not read."""
     found: dict[str, float] = {}
+    covers = layout.KIND_SPECS[rule.kind].covers if rule.kind in layout.KIND_SPECS else {}
     for name in rule.limits:
+        if parameters is not None and covers.get(name) in parameters:
+            continue
         value = given.get(name)
         if value is None or not math.isfinite(value):
             raise RuleError(
@@ -175,7 +223,7 @@ Runner = Callable[[Context], RuleRun]
 
 
 def _runners() -> dict[str, Runner]:
-    from coypu_design.systems import catenary, crossings, platform, signals, trolleybus
+    from coypu_design.systems import catenary, crossings, platform, posts, signals, trolleybus
 
     return {
         layout.CATENARY: catenary.run,
@@ -183,6 +231,7 @@ def _runners() -> dict[str, Runner]:
         layout.TROLLEYBUS: trolleybus.run,
         layout.SIGNALS: signals.run,
         layout.CROSSING: crossings.run,
+        layout.POSTS: posts.run,
     }
 
 
@@ -196,5 +245,6 @@ def run_rule(rule: Layout, inputs: RuleInputs) -> RuleRun:
         raise RuleError(
             layout.NOT_AVAILABLE, f"the rule kind '{rule.kind}' is not available yet", kind=rule.kind
         )
-    context = Context(rule, inputs, limits_of(rule, inputs.limits), rule.values(inputs.parameters))
+    values = rule.values(inputs.parameters)
+    context = Context(rule, inputs, limits_of(rule, inputs.limits, values), values)
     return runners[rule.kind](context)

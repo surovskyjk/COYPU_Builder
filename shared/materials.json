@@ -147,6 +147,54 @@
       "roughness": 0.85
     },
     {
+      "name": "ObjectMaterial_sign_white",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"sign_white\"], roughness)",
+      "base_colour": [
+        0.92,
+        0.92,
+        0.9,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_sign_yellow",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"sign_yellow\"], roughness)",
+      "base_colour": [
+        0.95,
+        0.78,
+        0.1,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_sign_red",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"sign_red\"], roughness)",
+      "base_colour": [
+        0.78,
+        0.12,
+        0.1,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
+      "name": "ObjectMaterial_sign_black",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"sign_black\"], roughness)",
+      "base_colour": [
+        0.06,
+        0.06,
+        0.06,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.85
+    },
+    {
       "name": "ObjectMaterial_Default",
       "source": "client/addons/coypu_library/object_meshes.gd (DEFAULT_COLOUR, roughness)",
       "base_colour": [

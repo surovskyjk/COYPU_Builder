@@ -692,6 +692,8 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The formation is narrower than the minimum")
 		"check.drainage.gradient":
 			return TranslationServer.translate("The formation or side drain is flat for longer than the maximum")
+		"check.earthworks.double_track":
+			return TranslationServer.translate("The other track is not where the section's spacing puts it")
 		"check.junction.spacing":
 			return TranslationServer.translate("Two junctions on one track are closer than the minimum")
 		"check.junction.in_transition":
@@ -736,6 +738,8 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Minimum formation width")
 		"drainage.gradient":
 			return TranslationServer.translate("Drainage gradient")
+		"earthworks.double_track":
+			return TranslationServer.translate("Double-track spacing")
 		"junction.spacing":
 			return TranslationServer.translate("Junction spacing")
 		"junction.in_transition":

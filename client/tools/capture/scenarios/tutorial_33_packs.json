@@ -1,0 +1,25 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "tutorial_33_ribbon_model",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "model"
+    }
+  ],
+  "packs": {
+    "pack": "backend/tests/fixtures/synthetic/packs/basic",
+    "posts_length_m": 1200.0,
+    "post_view_m": 3.0
+  }
+}

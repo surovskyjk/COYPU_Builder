@@ -165,6 +165,7 @@ def object_dto(row: DesignRow, record: ObjectRecord) -> wire.ObjectDTO:
         flags=tuple(record.flags),
         status=row.status,
         variant_id=row.variant_id,
+        text=record.text,
     )
 
 

@@ -415,6 +415,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "section.replace_text",
         "section.duplicate",
         "catalogue.import",  # T-191: the placement commands
+        "catalogue.import_pack",  # T-261: a catalogue pack, one history entry
         "object.place",
         "object.move",
         "object.set",

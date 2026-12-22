@@ -13,7 +13,8 @@ extends Node3D
 ## placed at, so a large array or scatter is cut into nodes the renderer can cull, and every position stays within one tile of its
 ## origin. The kind
 ## is the object's catalogue kind; each kind has its own layer, `objects.<kind>`, under the `objects` layer (the Layers panel's
-## Objects group). An object with a flag (its station left its track) shows a marker, and the Inspector says why.
+## Objects group). An object with a flag (its station left its track) shows a marker, and the Inspector says why. An object with a
+## `text`, a post's station (T-261), shows it as a label above its first row, under its kind's root, so it hides with its kind.
 ##
 ## T-240: a pick with a reach ([method pick_ray]'s `max_m`, VR's pointer every frame) tests only the instances in the cells of
 ## [constant PICK_CELL_M] the ray's reach crosses, from an index of the instances' bounds built on the first such pick after a change.
@@ -29,6 +30,9 @@ const MARKER_LIFT_M := 1.5
 const MARKER_RADIUS_M := 0.6
 ## The plan cell of the bounded pick's index, metres.
 const PICK_CELL_M := 64.0
+const TEXT_LIFT_M := 2.3
+const TEXT_PIXEL_M := 0.005
+const TEXT_FONT_PX := 64
 
 var _request: Callable
 var _meshes: ObjectMeshes
@@ -39,6 +43,7 @@ var _objects := {}  # object id -> ObjectDTO dictionary
 var _generators := {}  # generator id -> GeneratorDTO dictionary
 var _rows := {}  # object id -> Array of [mesh_key, row]: row is the 12 floats of the instance, base-relative, in float64 (T-233)
 var _markers := {}  # object id -> MeshInstance3D
+var _texts := {}  # object id -> Label3D
 var _marker_mesh := SphereMesh.new()
 var _marker_material := StandardMaterial3D.new()
 var _patches := 0
@@ -190,6 +195,15 @@ func marker_count() -> int:
 	return _markers.size()
 
 
+## The label of the object's `text`, or null when it has none drawn.
+func text_label(object_id: String) -> Label3D:
+	return _texts.get(object_id) as Label3D
+
+
+func text_count() -> int:
+	return _texts.size()
+
+
 func has_marker(object_id: String) -> bool:
 	return _markers.has(object_id)
 
@@ -304,6 +318,7 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 		changed += 1
 	_revision = int(instances.result.get("revision", _revision))
 	_update_markers()
+	_update_texts()
 	_patches += 1
 	_last_changed = changed
 	_apply_visibility()
@@ -584,6 +599,31 @@ func _update_markers() -> void:
 			_markers[object_id] = marker
 		var first: PackedFloat64Array = (_rows[object_id] as Array)[0][1]
 		Origin.place(marker, Origin.offset64(PackedFloat64Array([first[3], first[7], first[11]]), Vector3.UP * MARKER_LIFT_M))
+
+
+func _update_texts() -> void:
+	for object_id: String in _texts.keys():
+		if String((_objects.get(object_id, {}) as Dictionary).get("text", "")).is_empty() or not _rows.has(object_id):
+			(_texts[object_id] as Node).queue_free()
+			_texts.erase(object_id)
+	for object_id: String in _objects:
+		var text := String((_objects[object_id] as Dictionary).get("text", ""))
+		if text.is_empty() or not _rows.has(object_id):
+			continue
+		var label: Label3D = _texts.get(object_id)
+		if label == null:
+			label = Label3D.new()
+			label.name = "Text_%s" % object_id.left(12)
+			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			label.pixel_size = TEXT_PIXEL_M
+			label.font_size = TEXT_FONT_PX
+			label.outline_size = 8
+			label.no_depth_test = false
+			_kind_root(_kind(object_id)).add_child(label)
+			_texts[object_id] = label
+		label.text = text
+		var first: PackedFloat64Array = (_rows[object_id] as Array)[0][1]
+		Origin.place(label, Origin.offset64(PackedFloat64Array([first[3], first[7], first[11]]), Vector3.UP * TEXT_LIFT_M))
 
 
 func _sorted_groups() -> Array:

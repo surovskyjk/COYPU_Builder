@@ -117,6 +117,11 @@ class DocumentView(Protocol):
         (T-252)."""
         ...
 
+    def bound_by(self, design_id: str) -> str | None:
+        """The design whose regions bind this one as a target, such as a double track's other track, when it
+        has no regions of its own; None otherwise (T-261)."""
+        ...
+
 
 @dataclass(frozen=True)
 class StaticView:
@@ -135,6 +140,7 @@ class StaticView:
     continuations: Mapping[str, str] = field(default_factory=dict)  # a design id -> the leg it continues
     imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments by id (T-256)
     kink_deg: float | None = None  # the kink threshold of the imports; None for the default (T-256)
+    owners: Mapping[str, str] = field(default_factory=dict)  # a bound design's id -> the design binding it
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
@@ -147,6 +153,9 @@ class StaticView:
 
     def continues_from(self, design_id: str) -> str | None:
         return self.continuations.get(design_id)
+
+    def bound_by(self, design_id: str) -> str | None:
+        return self.owners.get(design_id)
 
     def corridor(self, design_id: str) -> Corridor | None:
         return self.corridors.get(design_id)
@@ -225,6 +234,12 @@ def view_kink_deg(view: DocumentView) -> float | None:
     if callable(found):
         found = found()
     return None if found is None else float(found)
+
+
+def view_bound_by(view: DocumentView, design_id: str) -> str | None:
+    """The design whose regions bind this one, or None; none for a view that holds no bindings (T-261)."""
+    found = getattr(view, "bound_by", None)
+    return None if found is None else found(design_id)
 
 
 class Context:

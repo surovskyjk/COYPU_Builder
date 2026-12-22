@@ -58,6 +58,15 @@ their codes. The format is decided here, before P2.M3.
 4. **Targets.** A component offset may follow another alignment (`target: <role>`). The role is bound when the
    section is assigned, for example `other_track` to a derived parallel track (T-178). The offset is taken at
    the target's projected station, never at the reference station.
+   - **Double track (amended 2026-12-22, T-261).** A section may name its other track, `other_track:
+     {target, side, spacing}`: the role it follows, the side it lies on, and the length parameter that is
+     its spacing. On the right the section is mirrored, every component's `left` and `right` swapped, so one
+     file serves either side. The swept section takes `spacing` from the bound track's real offset at each
+     station, so every parameter that depends on it follows the real track. The declared spacing is no
+     longer the geometry but a check: `earthworks.double_track` warns where the real offset and the
+     declared one differ by more than 5 mm, with the run's stations. A design bound only as another's other
+     track has no regions of its own; the earthworks and drainage checks report it under the design that
+     owns the regions, named, and only when that design has no build.
 5. **Regions.**
    - **What a region holds.** A design holds `section_regions`, each with a station range, a section by
      hash, bindings and parameter overrides.

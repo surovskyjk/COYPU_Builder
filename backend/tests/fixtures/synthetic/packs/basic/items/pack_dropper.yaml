@@ -1,0 +1,24 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: pack_dropper
+description: A dropper hanging from a beam to the contact wire, its top at its attach point.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  length: 1.2 m
+geometry:
+  - cylinder:
+      radius: 0.02 m
+      height: length
+      segments: 8
+    translation: [0, 0, "-length"]
+    material: copper
+attach_points:
+  top:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

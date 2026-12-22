@@ -22,6 +22,10 @@ signal that would fall before its design's start (or past its end, against the s
 
 Slot key: `signal@<node>:<k>`, `k` the route's index in the node's routes, so it survives a re-solve that
 keeps the node's id (T-187 derives node ids from the junction's id and role).
+
+**Signal types (T-261).** A rule that names a `signal_type` (`main` or `shunting`) reads that type's approach
+limit, `signals.<type>.approach_distance_m`, in place of `signals.approach_distance_m`, so a main signal and a
+shunting signal stand at their own distances before the same toe. Each is its own rule and its own generator.
 """
 
 from __future__ import annotations
@@ -104,7 +108,7 @@ def run(context: Context) -> RuleRun:
     if not isinstance(network, Network):
         raise RuleError(layout.INPUTS, "the signals rule reads the derived network of its mode, and has none")
     spec = context.inputs.spec
-    distance = context.limits[layout.APPROACH_DISTANCE]
+    distance = context.limits[layout.approach_limit(context.rule)]
     offset = context.parameters["offset"]
     ref = context.rule.places[ROLE]
     links = {link.id: link for link in network.links}

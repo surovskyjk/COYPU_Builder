@@ -1,0 +1,18 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/layout/1
+name: pack_platform_high
+description: A high platform with a canopy, its own height and edge.
+kind: platform
+mode: heavy_rail
+parameters:
+  width: 4 m
+  height_above_rail: 0.76 m
+  edge_offset: 1.7 m
+places:
+  section: pack_platform_canopy
+limits:
+  - platform.edge_offset_m
+  - platform.height_above_rail_m
+licence: CC0-1.0
+attribution: COYPU Builder project

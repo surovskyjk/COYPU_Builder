@@ -28,7 +28,7 @@ lines, 25,000 nodes, depth 32, and no anchors or aliases.
 schema: coypu/layout/1
 name: example_catenary              # 1-80 characters
 description: Masts along a track ...  # optional
-kind: catenary                      # catenary, platform, trolleybus, signals or crossing
+kind: catenary                      # catenary, platform, trolleybus, signals, crossing or posts
 mode: heavy_rail                    # the mode whose active pack the rule reads
 parameters:                         # each one the kind declares, a length with its unit
   mast_offset: 3 m
@@ -47,11 +47,17 @@ attribution: COYPU Builder project
 
 | Kind | Modes | Roles | Parameters | Limits |
 |---|---|---|---|---|
-| `catenary` | rail | `mast`, `wire` | `mast_offset`, `contact_height` | the four `catenary.*` |
-| `platform` | rail | `section` | `width` | `platform.edge_offset_m`, `platform.height_above_rail_m` |
+| `catenary` | rail | `mast`, `wire`; optional `portal` | `mast_offset`, `contact_height`; optional `system_height` | the four `catenary.*` |
+| `platform` | rail | `section` | `width`; optional `edge_offset`, `height_above_rail` | `platform.edge_offset_m`, `platform.height_above_rail_m` |
 | `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
-| `signals` | rail | `signal` | `offset` | `signals.approach_distance_m` |
+| `signals` | rail | `signal` | `offset` | `signals.approach_distance_m`, or its type's (below) |
 | `crossing` | rail | `deck`, `barrier` | `road_width`, `barrier_offset` | `crossing.barrier_distance_m` |
+| `posts` (T-261) | all | `kilometre`; optional `hectometre` | `offset`; optional `kilometre_every`, `hectometre_every` | none |
+
+T-261: an optional role may be named in `places` or left out, and an optional parameter may be declared in
+the file or left out; a generator may set an optional parameter either way. A signals rule may name
+`signal_type: main` or `signal_type: shunting`: it then lists and reads `signals.<type>.approach_distance_m`
+in place of the untyped limit, and any other kind that names a type is refused with `rule.signal_type`.
 
 Rail modes are `heavy_rail` and `light_rail_tram`; road modes are `trolleybus` and `road_service`. A
 parameter missing from the file is refused; the values in the file are the defaults a generator overrides.
@@ -71,19 +77,26 @@ Refusals, each with its line and column where there is one:
 | `rule.parameter` | a parameter the kind does not declare, one missing, or a negative value |
 | `rule.role` | a role the kind does not place, or one missing |
 | `rule.unknown_limit` | a limit no rule pack holds, or one the kind does not read |
+| `rule.signal_type` | a rule of another kind than `signals` names a `signal_type` (T-261) |
 
 ## Runs
 
 `run_rule(rule, inputs)` reads `RuleInputs(spec, alignments, modes, limits, parameters, network=None)`:
 
-- `spec`: `RuleSpec(rule, tracks, side, road)`. `tracks` are `TrackRange(design, s_from, s_to)` in absolute
-  stations; `side` is 1 (left) or −1 (right); `road` is the road design of a crossing.
+- `spec`: `RuleSpec(rule, tracks, side, road, offsets, avoid)`. `tracks` are `TrackRange(design, s_from,
+  s_to)` in absolute stations; `side` is 1 (left) or −1 (right); `road` is the road design of a crossing.
+  T-261: `offsets` are `OffsetRange(design, s_from, s_to, offset)`, a support offset per station range, and
+  `avoid` moves a support off the obstacles on its track (both below).
 - `alignments` and `modes`: each design the spec names, evaluated, and its mode.
 - `limits`: the active pack's value of each limit the rule reads, at the pack's top speed band, or `None`.
 - `parameters`: the rule's parameters, with the generator's values over the file's.
+- T-261: `role_parameters`, the parameters each placed definition declares by role (a value is passed to a
+  definition only when it declares it; with no `role_parameters` none is passed, as before), and `obstacles`,
+  `Obstacle(design, s_from, s_to, y_from, y_to, name)`: the platforms placed on the rule's tracks.
 
-It returns `RuleRun(slots, not_placed)`: `ObjectSpec(role, ref, placement, parameters)` by slot key, and the
-slots it could not place, each `NotPlaced(slot, key, message, args)`. A run is deterministic. Refusals:
+It returns `RuleRun(slots, not_placed, moved)`: `ObjectSpec(role, ref, placement, parameters, text)` by slot
+key, the slots it could not place, each `NotPlaced(slot, key, message, args)`, and the supports `avoid` moved,
+each a `NotPlaced` with `rule.mast_moved {design, from, to}`. A run is deterministic. Refusals:
 
 | Key | When |
 |---|---|
@@ -96,6 +109,7 @@ slots it could not place, each `NotPlaced(slot, key, message, args)`. A run is d
 | `rule.inputs` | no track, a bad side, two platform ranges on one design, a crossing without a road |
 | `rule.no_intersection` | the road never crosses the rail's range, or runs parallel to it |
 | `rule.not_available {kind}` | a kind this build does not run (none now) |
+| `rule.mast_blocked {station}` | `avoid` finds no free place for a support (T-261) |
 
 Slot keys are semantic, never positional across kinds:
 
@@ -106,6 +120,8 @@ Slot keys are semantic, never positional across kinds:
 | platform | `platform@<design>` |
 | crossing | `deck@<rail>+<road>`, `barrier@<rail>+<road>:before`, `barrier@<rail>+<road>:after` |
 | signals | `signal@<node>:<k>` (`k` the route's index in the node's routes) |
+| catenary portal (T-261) | `portal@<first>:<k>`, `wire@<first>:<k>`, `wire@<second>:<k>` |
+| posts (T-261) | `kilometre@<design>:<m>`, `hectometre@<design>:<m>` (`m` the station in whole metres) |
 
 `k` counts along each design, over its ranges in station order, so a new mast renumbers only those after it.
 
@@ -174,13 +190,52 @@ is refused with `rule.inputs`.
   onto another design. When the toe has no link behind it (a turnout at its track's start), T-187 names the
   toe side `(design, "before" | "after")`, and the signal is not placed the same way.
 
+### Packs' layout rules (T-261)
+
+- **Platforms.** A platform takes its edge offset and its height above the rail from its own parameters
+  `edge_offset` and `height_above_rail` when it has them, and from the active pack's `platform.*` limits
+  when it does not, so platforms of different heights stand in one project under one pack. A parameter
+  that has a value replaces its limit (`KindSpec.covers`), and that limit is not read. Its `section` role may
+  place an assembly (a slab and a canopy); the section is passed `length` and `width`, and the edge offset
+  and height when it declares them.
+- **Portals.** A catenary rule that places a `portal` and runs on two track ranges spans both tracks: one
+  portal per support, marched along the first range, anchored on the first track's centre. The second
+  track's centre is where the section line across the first meets it (`track_offset`, left positive), and
+  the masts stand `mast_offset` beyond the outer track on each side (`left_y`, `right_y`). A portal is passed
+  `track_offset`, `left_y`, `right_y`, `mast_offset`, `contact_height`, `system_height`, `stagger` and
+  `stagger_b`, those it declares; a mast is passed `contact_height`, `system_height`, `stagger` and
+  `mast_offset` the same way. Each track gets its own contact wire per span. A section line that misses the
+  second track refuses the run with `rule.no_intersection`.
+- **Offsets per range.** A support at station `s` stands at the offset of the first of the spec's `offsets`
+  on its design that holds `s`, else at `mast_offset`. A range with `s_from ≥ s_to` or outside its design is
+  refused with `rule.station_range`.
+- **Avoid objects.** With `avoid`, a support the march puts within `AVOID_MARGIN_M` (1 m) of an obstacle,
+  along the track and across it, moves: back to the start of the obstacle's station range widened by the
+  margin when the span from the previous support stays at least `min_span`, else forward past its end when
+  the span stays within its bound. The widened range's ends are free. Each move is reported as
+  `rule.mast_moved {design, from, to}` in the reply's `moved`; a support with no free place refuses the run
+  with `rule.mast_blocked`.
+- **Signals by type.** A signals rule that names its `signal_type` stands its signals
+  `signals.<type>.approach_distance_m` before the points, so main and shunting signals of one project have
+  their own approach limits.
+- **Posts.** A posts rule places a kilometre post at every multiple of `kilometre_every` (1000 m) within each
+  track range, ends included to 1e-6 m, and a hectometre post at every other multiple of `hectometre_every`
+  (100 m) when it places hectometre posts. Each stands `offset` from the track centre on the rule's side,
+  turned by π on the right. Its board text is its station in kilometres with no trailing zero (`3` at 3000 m,
+  `3.1` at 3100 m), the object's `text`, which the client shows above the post; a post definition that
+  declares `station` is passed the station in metres. A spacing that is not positive is refused with
+  `rule.parameter`.
+
 ## Rule generators
 
 `generator.create {kind: "rule", ref: "", spec: {kind: "rule", rule, inputs: {tracks, side, road}},
 parameters}`. `rule` names a project or built-in rule by name or SHA-256 (the project's first); `ref` is
 empty or names the same rule. The row is a T-191 generator: `ref` is the rule's hash, `ref_kind` is `layout`,
 `spec` is `{"kind": "rule", "rule": <sha>, "tracks": [[design, s_from, s_to]], "side", "road"}`, and `refs`
-holds every definition the run's objects name. A refusal changes nothing.
+holds every definition the run's objects name. T-261: `inputs` may hold `offsets` (`[{design, s_from, s_to,
+offset}]`) and `avoid`; the row writes them as `"offsets": [[design, s_from, s_to, offset]]` and `"avoid":
+true` only when they are set, so an older row's text is unchanged. The reply's `moved` lists the supports
+`avoid` moved. An object row with a text (a post's board) writes `"text"`. A refusal changes nothing.
 
 A rule generator runs again in the same command when an input changes, and its slots are matched by key:
 

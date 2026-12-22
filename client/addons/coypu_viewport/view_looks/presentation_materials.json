@@ -163,6 +163,7 @@
   "fallback": [
     "rubber",
     "insulator",
-    "tree_*"
+    "tree_*",
+    "sign_*"
   ]
 }

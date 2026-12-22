@@ -3532,6 +3532,60 @@ The scenarios of the COYPU archive that made an alignment (T-255): the cells of 
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
+### `catalogue.inspect_pack`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of `sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' counts by kind, the files it ignores, the modes its rule packs cover, how many the project holds already, and each conflict: a project definition of the same kind and name with another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `counts` | `tuple[PackCountDTO, ...]` | required |
+| `conflicts` | `tuple[PackConflictDTO, ...]` | `()` |
+| `held` | `int` | `0` |
+| `ignored` | `tuple[str, ...]` | `()` |
+| `modes` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `catalogue.import_pack`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import a catalogue pack (T-261) as one undoable command: every file is schema-checked and the whole pack is refused on the first that does not load (`pack.invalid_file`, with its file and reason), or on an assembly part or a rule's role that names no definition; nothing is half imported. Each definition is copied into the project, sections and rule packs included, so the project opens elsewhere. Each conflict `catalogue.inspect_pack` names must have a choice in `conflicts`: `keep` the project's, `replace` it (every object, generator, region and active pack that names it names the pack's, and the old one is dropped) or `rename` the pack's to `<name>_<n>`, with the pack's references to it. With `activate`, each of the pack's rule packs becomes the active one of its modes, and the layout rules of those modes run again; two of the pack's rule packs for one mode refuse it.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `conflicts` | `dict[str, str]` | `{}` |
+| `activate` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `counts` | `tuple[PackCountDTO, ...]` | required |
+| `revision` | `int` | required |
+| `added` | `tuple[str, ...]` | `()` |
+| `kept` | `tuple[str, ...]` | `()` |
+| `replaced` | `tuple[str, ...]` | `()` |
+| `renamed` | `tuple[PackRenameDTO, ...]` | `()` |
+| `active` | `tuple[PackActiveDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
@@ -4810,6 +4864,7 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 | `deleted` | `int` | `0` |
 | `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
 | `checks` | `ChecksDTO | None` | `None` |
+| `moved` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
@@ -4859,6 +4914,7 @@ What `generator.create` would make, without making it (T-193's array and scatter
 | `slots` | `tuple[str, ...]` | `()` |
 | `groups` | `tuple[SlotGroupDTO, ...]` | `()` |
 | `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
+| `moved` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Blobs**
 
@@ -4894,6 +4950,7 @@ Change a generator's parameters or spec and run it again: its objects are matche
 | `deleted` | `int` | `0` |
 | `not_placed` | `tuple[NotPlacedDTO, ...]` | `()` |
 | `checks` | `ChecksDTO | None` | `None` |
+| `moved` | `tuple[NotPlacedDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 

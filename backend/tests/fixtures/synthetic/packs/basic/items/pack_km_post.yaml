@@ -1,0 +1,33 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: pack_km_post
+description: A kilometre post, a white board with a black cap on a steel post.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 1.5 m
+geometry:
+  - cylinder:
+      radius: 0.05 m
+      height: height
+      segments: 12
+    material: steel
+  - box:
+      size: [0.06 m, 0.5 m, 0.4 m]
+    translation: [0, 0, height]
+    material: sign_white
+  - box:
+      size: [0.07 m, 0.5 m, 0.06 m]
+    translation: [0, 0, "height + 0.4 m"]
+    material: sign_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign

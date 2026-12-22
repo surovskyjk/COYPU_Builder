@@ -239,6 +239,32 @@ MESSAGES: Final[dict[str, str]] = {
     "design.derive_tolerance": (
         "the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}"
     ),
+    # T-261: the catalogue packs
+    "pack.path_not_absolute": "the pack's path must be absolute, got '{path}'",
+    "pack.no_file": "no such folder or file: '{name}'",
+    "pack.not_a_pack": "'{name}' is neither a folder nor a ZIP",
+    "pack.cannot_read": "cannot read '{name}': {reason}",
+    "pack.unsafe_name": "the pack names a file outside itself: '{file}'",
+    "pack.too_many_files": "the pack holds more than {limit} definitions",
+    "pack.file_too_large": "the pack's file {file} holds more than {limit} bytes",
+    "pack.too_large": "the pack's definitions hold more than {limit} bytes",
+    "pack.empty": (
+        "'{name}' holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/ "
+        "or rules/"
+    ),
+    "pack.invalid_file": "the pack's file {file} does not load, so nothing was imported: {reason}",
+    "pack.duplicate": "the pack holds two different {kind} definitions named '{name}': {other} and {file}",
+    "pack.conflict_unknown": "the pack has no conflict '{id}'",
+    "pack.conflict_choice": "the conflict '{id}' is resolved by keep, replace or rename, not '{choice}'",
+    "pack.conflict_unresolved": (
+        "the project already holds '{id}' with another text: choose keep, replace or rename for each of the "
+        "{count} conflicts"
+    ),
+    "pack.replace_breaks": (
+        "replacing the definition of '{name}' breaks it, so nothing was imported: {reason}"
+    ),
+    "pack.too_many_rule_packs": "a project holds at most {limit} rule packs",
+    "pack.activate_twice": "the pack holds two rule packs for the mode '{mode}': make one active by hand",
 }
 
 

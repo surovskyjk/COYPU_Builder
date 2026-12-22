@@ -6,7 +6,7 @@ extends VBoxContainer
 ## the body of a dock panel in the Engineering preset and of a pop-over in the Sandbox one; [LibraryEditor] moves it.
 ##
 ## New assembly… and Edit assembly… (T-194) open the assembly editor: the second, and a right click on an assembly's row, edit the
-## chosen assembly's text.
+## chosen assembly's text. Import pack… (T-261) opens [PackImportDialog].
 
 ## A row was chosen: the item the tools place.
 signal entry_chosen(sha256: String)
@@ -16,6 +16,8 @@ signal entry_activated(sha256: String)
 signal new_assembly_requested()
 ## Edit assembly… was chosen for the assembly `sha256`.
 signal edit_assembly_requested(sha256: String)
+## Import pack… was pressed (T-261).
+signal import_pack_requested()
 
 const STAR_BUTTON := 1
 const MENU_EDIT_ASSEMBLY := 1
@@ -31,6 +33,7 @@ var _tree := Tree.new()
 var _empty := Label.new()
 var _new_assembly := Button.new()
 var _edit_assembly := Button.new()
+var _import_pack := Button.new()
 var _row_menu := PopupMenu.new()
 var _menu_sha := ""
 var _rows: Array[String] = []
@@ -101,6 +104,12 @@ func _init() -> void:
 	_edit_assembly.pressed.connect(func() -> void: edit_assembly_requested.emit(_chosen))
 	assemblies.add_child(_edit_assembly)
 	add_child(assemblies)
+	_import_pack.name = "ImportPack"
+	_import_pack.text = tr("Import pack…")
+	_import_pack.tooltip_text = tr("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules and rule packs, into the project.")
+	_import_pack.clip_text = true
+	_import_pack.pressed.connect(func() -> void: import_pack_requested.emit())
+	add_child(_import_pack)
 	_row_menu.name = "RowMenu"
 	_row_menu.add_item(tr("Edit assembly…"), MENU_EDIT_ASSEMBLY)
 	_row_menu.id_pressed.connect(func(id: int) -> void:
@@ -181,6 +190,10 @@ func new_assembly_button() -> Button:
 
 func edit_assembly_button() -> Button:
 	return _edit_assembly
+
+
+func import_pack_button() -> Button:
+	return _import_pack
 
 
 func row_menu() -> PopupMenu:

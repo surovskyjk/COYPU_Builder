@@ -1,0 +1,30 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: pack_platform_slab
+description: A platform slab extruded along the track from its edge, its top at the anchor's height.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 100 m
+  width: 3 m
+  depth: 1 m
+geometry:
+  - extrusion:
+      profile:
+        - [0, "-depth"]
+        - [width, "-depth"]
+        - [width, 0]
+        - [0, 0]
+      length: length
+    material: concrete
+attach_points:
+  start:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSlab

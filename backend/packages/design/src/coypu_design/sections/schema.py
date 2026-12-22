@@ -186,6 +186,27 @@ class DaylightDef:
     right: SideDef | None = None
 
 
+@dataclass(frozen=True)
+class OtherTrackDef:
+    """A double-track section's other track (T-261): the target role it is bound to, the side it lies on, and
+    the parameter that holds the spacing.
+
+    The section's one-sided components are written with the other track on the left; `side: right` mirrors
+    them, each `left` component placed on the right and each `right` one on the left (`both` stays). At each
+    station the spacing parameter takes the bound track's real offset, `|offset|` where the section line meets
+    it, so a component written with it follows the real spacing; the value the file or a region gives it is
+    then only checked against the real one (`earthworks.double_track`)."""
+
+    target: str
+    side: str
+    spacing: str
+
+    @property
+    def sign(self) -> int:
+        """+1 when the other track lies on the left, -1 on the right."""
+        return 1 if self.side == "left" else -1
+
+
 @dataclass(frozen=True, eq=False)
 class Section:
     """A loaded, checked section. `sha256` is the SHA-256 of its text, the key the project keeps it under (ADR
@@ -204,6 +225,14 @@ class Section:
     source: str
     areas: tuple[AreaDef, ...] = ()
     quantities: tuple[QuantityDef, ...] = ()
+    other_track: OtherTrackDef | None = None
+
+    def sides(self, component: ComponentDef) -> tuple[int, ...]:
+        """The instances of a component as the sweep places them: its own sides, mirrored when the section's
+        other track lies on the right (T-261)."""
+        if self.other_track is not None and self.other_track.sign < 0:
+            return tuple(-side for side in component.sides)
+        return component.sides
 
     @property
     def roles(self) -> frozenset[str]:
@@ -355,6 +384,7 @@ class _Compiler:
         daylight = self.daylight(data.get("daylight"), components, values)
         areas = self.areas(data.get("areas", []), components)
         quantities = self.quantities(data.get("quantities", {}), values)
+        other_track = self.other_track(data.get("other_track"), components, values)
         return Section(
             name=data["name"],
             title=data.get("title", data["name"]),
@@ -369,7 +399,33 @@ class _Compiler:
             source=self.source,
             areas=areas,
             quantities=quantities,
+            other_track=other_track,
         )
+
+    def other_track(
+        self, raw: dict[str, Any] | None, components: tuple[ComponentDef, ...], scope: Mapping[str, Quantity]
+    ) -> OtherTrackDef | None:
+        """The other track of a double-track section (T-261): its target must be a role a component follows,
+        and its spacing a length parameter of the section."""
+        if raw is None:
+            return None
+        target, spacing = raw["target"], raw["spacing"]
+        if all(component.target != target for component in components):
+            raise self.fail(
+                ("other_track", "target"),
+                f"no component follows the target '{target}' that other_track names",
+            )
+        value = scope.get(spacing)
+        if value is None:
+            raise self.fail(
+                ("other_track", "spacing"), f"other_track's spacing '{spacing}' is not a parameter"
+            )
+        if value.dimension != LENGTH:
+            raise self.fail(
+                ("other_track", "spacing"),
+                f"other_track's spacing '{spacing}' is {_dimension_name(value.dimension)}, not a length",
+            )
+        return OtherTrackDef(target, raw["side"], spacing)
 
     def areas(self, raw: list[dict[str, Any]], components: tuple[ComponentDef, ...]) -> tuple[AreaDef, ...]:
         """The areas, each a polygon of at least three point codes, every code held by the section as often as

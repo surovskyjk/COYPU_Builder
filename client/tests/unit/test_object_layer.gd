@@ -346,3 +346,20 @@ func test_a_group_whose_origin_changes_is_moved_even_when_its_rows_do_not() -> v
 	assert_int(layer.groups().size()).is_equal(1)
 	assert_object(layer.groups()[0]["node"]).is_same(node)
 	assert_vector(node.position).is_equal_approx(Vector3(16.0, 0.0, -8.0), Vector3(1e-4, 1e-4, 1e-4))
+
+
+## T-261: a post's `text`, its station, shows as a label above the object's first row, and goes when the text does.
+func test_an_object_with_a_text_shows_it_above_its_row_and_drops_it_when_the_text_goes() -> void:
+	var listed := {"objects": [{"id": "mast-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},
+		"flags": [], "parameters": {}, "name": "mast-1", "text": "1.2"}], "generators": []}
+	var layer := _layer()
+	layer.apply(listed, _instances([0.0, 0.0, 0.0]))
+	var label := layer.text_label("mast-1")
+	assert_object(label).is_not_null()
+	assert_str(label.text).is_equal("1.2")
+	assert_vector(label.position).is_equal_approx(Vector3(10.0, 1.0 + ObjectLayer.TEXT_LIFT_M, -5.0), Vector3(1e-4, 1e-4, 1e-4))
+	assert_int(layer.text_count()).is_equal(1)
+	(listed["objects"][0] as Dictionary).erase("text")
+	layer.apply(listed, _instances([0.0, 0.0, 0.0]))
+	assert_object(layer.text_label("mast-1")).is_null()
+	assert_int(layer.text_count()).is_equal(0)

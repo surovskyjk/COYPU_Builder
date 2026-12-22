@@ -179,6 +179,17 @@ func test_a_check_without_a_corridor_build_says_so() -> void:
 	assert_str(list.footer_text()).is_equal("Maximum cut slope: no corridor of the design is built yet")
 
 
+## T-261: an entry that names the design without a build, such as the owner of a double track's other track, names it in the footer.
+func test_a_check_without_a_corridor_build_names_its_design() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var entry := {"check": "earthworks.cut_slope", "limit": "checks.corridor_not_built", "reason": "corridor_not_built", "objects": [DESIGN_A]}
+	_result(checks, [], 7, false, [entry])
+	list.footer_toggle().pressed.emit()
+	assert_str(list.footer_text()).is_equal("Maximum cut slope: no corridor of Alpha is built yet")
+
+
 ## With no pack active the list says so, offers the four example packs, says they carry made-up values and that the project's own pack
 ## governs; pressing one sends one `rules.set_active` of its hash.
 func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:

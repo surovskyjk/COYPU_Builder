@@ -1,0 +1,57 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/section/1
+name: pack_double_right
+title: Synthetic double track, the other track on the right
+mode: heavy_rail
+note: >-
+  Synthetic. The one-sided components are written with the other track on the left; other_track's side
+  mirrors them to the right. The bed between the tracks reaches half the spacing, which follows the bound
+  track's real offset at each station.
+parameters:
+  track_spacing: 4 m
+  rail_head_half: 0.75 m
+  bed_depth: 0.6 m
+  outer_half: 3 m
+other_track:
+  target: other_track
+  side: right
+  spacing: track_spacing
+components:
+  - id: rails
+    side: both
+    plane: track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m
+  - id: bed_between
+    side: left
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -bed_depth
+      - code: bed_middle
+        dx: track_spacing / 2
+        dy: -bed_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: bed_outer
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -bed_depth
+      - code: bed_edge
+        dx: outer_half
+        dy: -bed_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: rails_2
+    side: both
+    plane: track
+    target: other_track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m

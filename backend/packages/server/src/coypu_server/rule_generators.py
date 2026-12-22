@@ -39,7 +39,18 @@ from coypu_design.placement import errors, follow
 from coypu_design.placement.assembly import is_sha256
 from coypu_design.placement.item import LRS
 from coypu_design.systems import CATALOGUE, layout
-from coypu_design.systems.engine import ObjectSpec, RuleInputs, RuleRun, RuleSpec, TrackRange, run_rule
+from coypu_design.systems import platform as platforms
+from coypu_design.systems.engine import (
+    NotPlaced,
+    ObjectSpec,
+    Obstacle,
+    OffsetRange,
+    RuleInputs,
+    RuleRun,
+    RuleSpec,
+    TrackRange,
+    run_rule,
+)
 from coypu_design.systems.layout import Layout, RuleError, load_layout
 from coypu_document import definitions, junction_rows, placement_rows
 from coypu_document.definitions import DefinitionRecord
@@ -54,6 +65,7 @@ from coypu_document.placement_rows import (
 )
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_kernel.ids import new_id
+from coypu_model.anchor import LrsAnchor
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import check_view, junction_network
@@ -210,6 +222,8 @@ def rule_dto(rule: Layout, source: str) -> wire.RuleDTO:
         licence=rule.licence,
         attribution=rule.attribution,
         description=rule.description,
+        signal_type=rule.signal_type,
+        optional=rule.optional,
     )
 
 
@@ -248,7 +262,20 @@ def spec_of(dto: wire.RuleSpecDTO, rule_sha: str) -> RuleSpec:
     for track in tracks:
         if not (math.isfinite(track.s_from) and math.isfinite(track.s_to)):
             raise refused(ErrorCode.BAD_PARAMS, layout.STATION_RANGE, "every station must be a finite number")
-    return RuleSpec(rule_sha, tracks, int(dto.inputs.side), dto.inputs.road)
+    offsets = tuple(
+        OffsetRange(str(item.design), float(item.s_from), float(item.s_to), float(item.offset))
+        for item in dto.inputs.offsets
+    )
+    for item in offsets:
+        values = (item.s_from, item.s_to, item.offset)
+        if not all(math.isfinite(value) for value in values) or item.s_from > item.s_to:
+            raise refused(
+                ErrorCode.BAD_PARAMS,
+                layout.STATION_RANGE,
+                "an offset range runs from s_from to s_to, finite numbers, with its finite offset",
+                design=item.design,
+            )
+    return RuleSpec(rule_sha, tracks, int(dto.inputs.side), dto.inputs.road, offsets, bool(dto.inputs.avoid))
 
 
 # --- a run --------------------------------------------------------------------------------------------------
@@ -287,13 +314,66 @@ def prepare(project: ProjectState, entry: RuleEntry, refs: Mapping[str, str] | N
     return Prepared(entry, roles, tuple(sorted(used.items())))
 
 
+def role_parameters(roles: Mapping[str, Placeable] | None) -> dict[str, frozenset[str]]:
+    """The parameters each role's definition declares (T-261), which a run passes it."""
+    if roles is None:
+        return {}
+    return {
+        role: frozenset(item.name for item in placeable.definition.parameters)
+        for role, placeable in roles.items()
+    }
+
+
+def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
+    """The platforms on `designs` (T-261): each object a platform rule placed there, by the station range its
+    section covers and the band across the track from its edge to its back."""
+    wanted = set(designs)
+    kinds: dict[str, str | None] = {}
+    found: list[Obstacle] = []
+    for _id, row in sorted(project.design.items()):
+        if row.kind != OBJECT_KIND:
+            continue
+        record = placement_rows.object_of(row.data)
+        anchor = record.placement
+        if record.generator is None or not isinstance(anchor, LrsAnchor) or anchor.alignment_id not in wanted:
+            continue
+        if record.generator not in kinds:
+            kinds[record.generator] = _generator_kind(project, record.generator)
+        if kinds[record.generator] != layout.PLATFORM:
+            continue
+        values = record.parameter_map()
+        s_from, s_to = platforms.extent(anchor, float(values.get("length", 0.0)))
+        sign = 1.0 if math.cos(anchor.heading_offset) >= 0.0 else -1.0
+        back = anchor.y + sign * float(values.get("width", 0.0))
+        found.append(Obstacle(anchor.alignment_id, s_from, s_to, anchor.y, back, record.name))
+    return tuple(found)
+
+
+def _generator_kind(project: ProjectState, generator_id: str) -> str | None:
+    row = project.design.get(generator_id)
+    if row is None or row.kind != GENERATOR_KIND:
+        return None
+    record = placement_rows.generator_of(row.data)
+    found = project.definitions.get(record.ref)
+    if found is None or found.kind != DEFINITION_KIND:
+        return None
+    return parsed(found).kind
+
+
 def inputs_of(
-    project: ProjectState, rule: Layout, spec: RuleSpec, parameters: Mapping[str, float], *, active_only: bool
+    project: ProjectState,
+    rule: Layout,
+    spec: RuleSpec,
+    parameters: Mapping[str, float],
+    *,
+    active_only: bool,
+    roles: Mapping[str, Placeable] | None = None,
 ) -> RuleInputs:
     """What a run reads: the designs the spec names (of the active variant when `active_only`), their modes,
     the active pack's value of each limit the rule reads, at the pack's top speed band, and for a signals rule
     the derived network of its mode. The network is derived from the rows as they are now, never from the
-    cache, which is keyed by the revision and so cannot see what the command has changed so far."""
+    cache, which is keyed by the revision and so cannot see what the command has changed so far. T-261: the
+    parameters each role's definition takes, and the platforms a support avoids when the spec asks it to."""
     alignments = {}
     modes = {}
     variant = project.active_variant_id()
@@ -322,7 +402,10 @@ def inputs_of(
         for name in rule.limits
     }
     network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
-    return RuleInputs(spec, alignments, modes, limits, dict(parameters), network)
+    obstacles = obstacles_of(project, spec.designs()) if spec.avoid else ()
+    return RuleInputs(
+        spec, alignments, modes, limits, dict(parameters), network, role_parameters(roles), obstacles
+    )
 
 
 def run_of(
@@ -332,9 +415,10 @@ def run_of(
     parameters: Mapping[str, float],
     *,
     active_only: bool = True,
+    roles: Mapping[str, Placeable] | None = None,
 ) -> RuleRun:
     """The rule's run on the project as it is now; a refusal is a `ProtocolError` with the rule's key."""
-    inputs = inputs_of(project, rule, spec, parameters, active_only=active_only)
+    inputs = inputs_of(project, rule, spec, parameters, active_only=active_only, roles=roles)
     try:
         return run_rule(rule, inputs)
     except RuleError as exc:
@@ -391,6 +475,7 @@ def regenerate(
             placement=placed,
             parameters=parameters,
             flags=placement._flags(clean, errors.ALIGNMENT_MISSING, False),
+            text=spec.text,
         )
         written = placement._put(project, row, placement_rows.object_text(changed))
         if written:
@@ -417,13 +502,18 @@ def _object(record: GeneratorRecord, generator_id: str, key: str, spec: ObjectSp
         refs=chosen.refs,
         generator=generator_id,
         slot=key,
+        text=spec.text,
     )
 
 
 def _not_placed(run: RuleRun) -> tuple[wire.NotPlacedDTO, ...]:
+    return _reports(run.not_placed)
+
+
+def _reports(items: Iterable[NotPlaced]) -> tuple[wire.NotPlacedDTO, ...]:
     return tuple(
         wire.NotPlacedDTO(slot=item.slot, key=item.key, message=item.message, args=dict(item.args))
-        for item in run.not_placed
+        for item in items
     )
 
 
@@ -436,6 +526,7 @@ def _reply(generator_id: str, project: ProjectState, counts: Counts, run: RuleRu
         created=counts.created,
         deleted=counts.deleted,
         not_placed=_not_placed(run),
+        moved=_reports(run.moved),
     )
     return msgspec.to_builtins(reply)
 
@@ -488,7 +579,7 @@ def preview_work(project: ProjectState, req: wire.GeneratorPreviewParams) -> tup
     spec = spec_of(dto, entry.record.sha256)
     parameters = _parameters(entry.layout, req.parameters)
     prepared = prepare(project, entry, None)
-    run = run_of(project, entry.layout, spec, dict(parameters))
+    run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     library = Library(project)
     flats = [
         library.flattened(
@@ -522,7 +613,11 @@ def preview_work(project: ProjectState, req: wire.GeneratorPreviewParams) -> tup
         first += len(held)
     rows = godot_rows(np.stack(stacked), base_of(project)) if stacked else np.zeros((0, 12), dtype="<f4")
     reply = wire.GeneratorPreviewResult(
-        seq=req.seq, slots=tuple(run.slots), groups=tuple(groups), not_placed=_not_placed(run)
+        seq=req.seq,
+        slots=tuple(run.slots),
+        groups=tuple(groups),
+        not_placed=_not_placed(run),
+        moved=_reports(run.moved),
     )
     return msgspec.to_builtins(reply), {"transforms": rows}
 
@@ -549,7 +644,7 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
     spec = spec_of(dto, entry.record.sha256)
     parameters = _parameters(entry.layout, params.parameters)
     prepared = prepare(project, entry, None)
-    run = run_of(project, entry.layout, spec, dict(parameters))
+    run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     keys = _add_definitions(project, prepared)
     record = GeneratorRecord(
         guid=str(new_id()),
@@ -581,7 +676,7 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
     raw = dict(record.parameters) if params.parameters is None else params.parameters
     parameters = _parameters(entry.layout, raw)
     prepared = prepare(project, entry, dict(record.refs) if same_rule else None)
-    run = run_of(project, entry.layout, spec, dict(parameters))
+    run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     keys = _add_definitions(project, prepared)
     flags = _clear_rule_flags(placement._flags(record.flags, errors.ALIGNMENT_MISSING, False))
     updated = replace(
@@ -626,7 +721,14 @@ def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set
             raise refused(ErrorCode.NOT_FOUND, layout.UNKNOWN_RULE, "the generator's rule is missing")
         entry = RuleEntry(record_def, parsed(record_def))
         prepared = prepare(project, entry, dict(record.refs))
-        run = run_of(project, entry.layout, record.spec, dict(record.parameters), active_only=False)
+        run = run_of(
+            project,
+            entry.layout,
+            record.spec,
+            dict(record.parameters),
+            active_only=False,
+            roles=prepared.roles,
+        )
     except ProtocolError as exc:
         flagged = replace(
             record, flags=tuple(sorted({*_clear_rule_flags(record.flags), exc.key or "rule.refused"}))

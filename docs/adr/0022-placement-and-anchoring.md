@@ -76,6 +76,23 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
    instances with per-object transforms: float32, relative to the base point, in Godot axes. A large array is
    one `MultiMesh` on the client.
 
+8. **Catalogue packs (amended 2026-12-22, T-261).** A pack is a folder or a ZIP holding any of `sections/`,
+   `items/`, `assemblies/`, `layouts/` and `rules/`. `catalogue.import_pack` reads and schema-checks every
+   file before it changes anything, refuses the whole pack at its first invalid file (naming the file and
+   the reason), and copies the pack into the project's catalogue as one undoable command, so a project
+   with an imported pack opens anywhere without the pack. A pack definition with the name and kind of a
+   project definition but another text is a conflict, resolved per id: keep the project's, replace it (the
+   project's objects and generators are re-pointed, their GUIDs kept), or rename the pack's (its dependants
+   in the pack follow the new name). Its rule packs may become active. `catalogue.inspect_pack` gives the
+   summary first: the counts by kind and the conflicts.
+9. **Layout rules read their objects' own values (T-261).** A rule passes a placed definition only the
+   parameters it declares, so one rule serves items and assemblies of different shapes: a platform its
+   height and edge offset (its own parameters, defaulting to the active pack, so platforms of different
+   heights stand in one project), a two-track portal the tracks' offset, the contact and system heights and
+   the stagger, a post its station. A support may move off the objects on its track and reports each move,
+   offsets may change per station range, signals read their type's approach limit, and posts carry their
+   board text as the object's `text`, which the client shows.
+
 ## Alternatives considered
 
 | Option | For | Against | Verdict |

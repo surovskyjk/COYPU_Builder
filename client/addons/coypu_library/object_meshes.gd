@@ -21,6 +21,11 @@ const COLOURS := {
 	"insulator": Color(0.42, 0.24, 0.16),
 	"mesh": Color(0.6, 0.64, 0.6),
 	"signal_head": Color(0.12, 0.12, 0.13),
+	# T-261: the sign materials a post's or a board's item names
+	"sign_white": Color(0.92, 0.92, 0.9),
+	"sign_yellow": Color(0.95, 0.78, 0.1),
+	"sign_red": Color(0.78, 0.12, 0.1),
+	"sign_black": Color(0.06, 0.06, 0.06),
 }
 
 var _request: Callable

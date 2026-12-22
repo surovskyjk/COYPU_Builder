@@ -189,8 +189,15 @@ def test_a_design_without_a_corridor_build_is_reported_not_checked_and_never_pas
     ev, section, heights = CUT_STEEP
     result = run(view_of(ev), pack_of({**BASE, "cut_slope.max": "1:2"}))
     assert result.issues == ()
-    assert NotChecked("earthworks.cut_slope", CORRIDOR_NOT_BUILT, "corridor_not_built") in result.not_checked
-    assert NotChecked("drainage.gradient", CORRIDOR_NOT_BUILT, "corridor_not_built") in result.not_checked
+    # T-261: the entry names the design without a build
+    assert (
+        NotChecked("earthworks.cut_slope", CORRIDOR_NOT_BUILT, "corridor_not_built", ("d",))
+        in result.not_checked
+    )
+    assert (
+        NotChecked("drainage.gradient", CORRIDOR_NOT_BUILT, "corridor_not_built", ("d",))
+        in result.not_checked
+    )
     assert CORRIDOR_NOT_BUILT == "checks.corridor_not_built"
     assert {entry.reason for entry in result.not_checked if entry.limit == CORRIDOR_NOT_BUILT} == {
         "corridor_not_built"

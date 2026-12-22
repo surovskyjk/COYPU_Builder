@@ -1511,6 +1511,26 @@ func test_the_systems_block_reads_its_fields_and_defaults_and_states_its_errors(
 	assert_bool(file.has_systems()).is_true()
 
 
+## T-261: the packs block reads its pack and lengths, with defaults, and states its errors; the chapter's scenario is valid and its pack
+## folder is in the repository.
+func test_the_packs_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "packs": {"pack": "a/b", "post_view_m": 8}}')
+	assert_bool(valid.has_packs()).is_true()
+	assert_str(String(valid.packs["pack"])).is_equal("a/b")
+	assert_float(float(valid.packs["posts_length_m"])).is_equal(1200.0)
+	assert_float(float(valid.packs["post_view_m"])).is_equal(8.0)
+	assert_array(Array(valid.errors())).is_empty()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_packs()).is_false()
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "packs": {"posts_length_m": 0, "extra": 1}}')
+	_assert_error_mentions(bad, "pack must name the pack's folder")
+	_assert_error_mentions(bad, "posts_length_m must be positive")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/tutorial_33_packs.json"))
+	assert_array(Array(file.errors())).is_empty()
+	var folder := ProjectSettings.globalize_path("res://").path_join("..").path_join(String(file.packs["pack"])).simplify_path()
+	assert_bool(DirAccess.dir_exists_absolute(folder.path_join("layouts"))).is_true()
+
+
 ## T-194: the assembly editor block reads its presets and orbit time, with defaults, and states its errors; the scenario file is valid.
 func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "assembly_editor": {"presets": ["sandbox"]}}')

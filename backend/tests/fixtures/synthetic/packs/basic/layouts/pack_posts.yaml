@@ -1,0 +1,15 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/layout/1
+name: pack_posts
+description: Kilometre and hectometre posts at round stations.
+kind: posts
+mode: heavy_rail
+parameters:
+  offset: 2.5 m
+places:
+  kilometre: pack_km_post
+  hectometre: pack_hm_post
+limits: []
+licence: CC0-1.0
+attribution: COYPU Builder project

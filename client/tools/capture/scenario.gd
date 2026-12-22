@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -152,6 +152,8 @@ var structures: Dictionary = {}
 
 ## T-198: the systems by rule pictures (see [method _read_systems]); empty when the file has none.
 var systems: Dictionary = {}
+## T-261: the catalogue pack's pictures (see [method _read_packs]); empty when the scenario has none.
+var packs: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -332,6 +334,10 @@ func has_structures() -> bool:
 
 func has_systems() -> bool:
 	return not systems.is_empty()
+
+
+func has_packs() -> bool:
+	return not packs.is_empty()
 
 
 func has_assembly_editor() -> bool:
@@ -550,6 +556,12 @@ func _read(root: Dictionary) -> void:
 			_read_systems(root["systems"] as Dictionary)
 		else:
 			_errors.append("systems must be an object")
+
+	if root.has("packs"):
+		if root["packs"] is Dictionary:
+			_read_packs(root["packs"] as Dictionary)
+		else:
+			_errors.append("packs must be an object")
 
 	if root.has("assembly_editor"):
 		if root["assembly_editor"] is Dictionary:
@@ -1212,6 +1224,8 @@ const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 ## The keys of a `systems` block (T-198).
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
+## The keys of a `packs` block (T-261).
+const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 ## The keys of a `review_topics` block (T-230).
@@ -1348,6 +1362,26 @@ func _read_alignment_drag(raw: Dictionary) -> void:
 		elif normal != null:
 			block["normal_s"] = normal
 	alignment_drag = block
+
+
+## T-261: `{pack, posts_length_m, post_view_m}`. The pack (a folder, relative to the repository) is chosen in Import pack… and its
+## summary shot, then imported with its rule packs active; a posts rule runs over `posts_length_m` of a design derived from the first
+## import, and a kilometre and a hectometre post are shot from `post_view_m`, their sign materials on the boards.
+func _read_packs(raw: Dictionary) -> void:
+	_reject_unknown_keys("packs", raw, _PACKS_KEYS)
+	var block := {"pack": "", "posts_length_m": 1200.0, "post_view_m": 6.0}
+	if raw.get("pack") is String and not String(raw["pack"]).is_empty():
+		block["pack"] = String(raw["pack"])
+	else:
+		_errors.append("packs: pack must name the pack's folder")
+	for key: String in ["posts_length_m", "post_view_m"]:
+		if raw.has(key):
+			var value: Variant = _number("packs: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("packs: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	packs = block
 
 
 ## T-198: `{presets, catenary_half_length_m, platform_half_length_m, cant_mm}`. A catenary picked with two clicks either side of the

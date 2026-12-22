@@ -1,0 +1,23 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/rules/1
+name: synthetic pack rules
+description: Synthetic limits for the pack tests, round values. Not a standard.
+modes:
+  - heavy_rail
+common:
+  catenary.stagger_m: 0.2 m
+  catenary.max_offset_m: 0.5 m
+  catenary.max_span_m: 60 m
+  catenary.min_span_m: 20 m
+  platform.edge_offset_m: 1.6 m
+  platform.height_above_rail_m: 0.3 m
+  signals.approach_distance_m: 100 m
+  signals.main.approach_distance_m: 200 m
+  signals.shunting.approach_distance_m: 50 m
+  track_spacing.min: 4 m
+  cut_slope.max: 1:1
+  fill_slope.max: 1:1
+  formation.min_width: 1 m
+  drainage_gradient.min: 0 ‰
+  drainage.flat_length.max: 10000 m

@@ -531,6 +531,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "catalogue.vehicles",
         "trainset.get",
         "import.inspect",
+        "catalogue.inspect_pack",  # T-261: a pack's summary, read from its files, never changed
         "view.capture",
         "variant.list",
         "wbs.list",  # T-210: the WBS tree is read, never changed

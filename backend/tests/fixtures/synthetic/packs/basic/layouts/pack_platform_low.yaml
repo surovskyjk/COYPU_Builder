@@ -1,0 +1,18 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/layout/1
+name: pack_platform_low
+description: A low platform slab, its own height and edge.
+kind: platform
+mode: heavy_rail
+parameters:
+  width: 3 m
+  height_above_rail: 0.55 m
+  edge_offset: 1.65 m
+places:
+  section: pack_platform_slab
+limits:
+  - platform.edge_offset_m
+  - platform.height_above_rail_m
+licence: CC0-1.0
+attribution: COYPU Builder project

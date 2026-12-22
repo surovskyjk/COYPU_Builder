@@ -1,0 +1,22 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/layout/1
+name: pack_portal_rule
+description: Portals across two tracks by the span rule, a contact wire over each track.
+kind: catenary
+mode: heavy_rail
+parameters:
+  mast_offset: 3 m
+  contact_height: 5.6 m
+  system_height: 1.4 m
+places:
+  mast: pack_mast
+  portal: pack_portal
+  wire: contact_wire
+limits:
+  - catenary.stagger_m
+  - catenary.max_offset_m
+  - catenary.max_span_m
+  - catenary.min_span_m
+licence: CC0-1.0
+attribution: COYPU Builder project

@@ -93,6 +93,9 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 32. [Tramvajová trať od prázdného projektu](32-a-tram-line.md) — návod: dvoukolejná tramvajová trať se zastávkou,
     výhybka do odbočky přes křížení, příčná ulice, trolejové vedení, trolejbusová spojka a obslužná komunikace, pak
     etapy, rozpočet, výkresy a kontroly
+33. [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) — import balíčku a jeho konflikty, nástupiště
+    různých výšek, portál nad dvěma kolejemi, stožáry mimo objekty, návěstidla podle druhu, kilometrovníky, barvy
+    značek a dvoukolejný řez
 
 ---
 

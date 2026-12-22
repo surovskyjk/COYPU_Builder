@@ -235,6 +235,20 @@ class SessionView:
         entry = self.entries.get(design_id)
         return None if entry is None or entry.continues is None else entry.continues.leg
 
+    def bound_by(self, design_id: str) -> str | None:
+        """The first design, by id, whose regions bind this one as a target, when this one has no regions
+        of its own (T-261); None otherwise."""
+        entry = self.entries.get(design_id)
+        if entry is None or entry.section_regions:
+            return None
+        for owner_id, owner in self.entries.items():
+            if owner_id == design_id:
+                continue
+            for region in owner.section_regions:
+                if any(bound == design_id for _role, bound in region.bindings):
+                    return owner_id
+        return None
+
 
 def current_corridor(project: ProjectState, design_id: str) -> Corridor | None:
     """The corridor of a design from its current build (T-179), or None. The sections module imports
@@ -339,6 +353,10 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "drainage.gradient": (
         "the formation or side drain is flat for {value:.1f} m, below {gradient_min:g} ‰ throughout, "
         "longer than the limit of {limit:g} m"
+    ),
+    "earthworks.double_track": (
+        "the other track at {at:.1f} m is {value:.3f} m from where the section's spacing of {declared:.3f} m "
+        "puts it, more than {limit:g} m"
     ),
     "junction.spacing": (
         "junction '{first}' and junction '{second}' are {value:.2f} m apart, "

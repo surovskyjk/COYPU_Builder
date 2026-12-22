@@ -21,6 +21,18 @@ mixed. Between two neighbouring sections a side's level falls or rises at `|Δh|
 flatter than `drainage_gradient.min` on one side gives one issue when it is longer than
 `drainage.flat_length.max`, valued at its length, with that side in its args.
 
+**Not built, and bound designs (T-261).** A design with no current build reports each check not checked with
+`checks.corridor_not_built`, naming the design. A design with no regions of its own that another design's
+regions bind as a target (a double track's other track) is swept in that design's corridor: its checks are
+the owner's, so it reports nothing of its own, and an owner without a build reports itself, by name.
+
+**Double track (T-261).** A section that names its other track records, at each station, the spacing its
+region declares and the bound track's real offset. Where the real offset differs from the declared spacing on
+the declared side by more than 5 mm, a run of such sections gives one warning, valued at the largest
+difference, with the declared spacing in its args (`earthworks.double_track`). A track bound on the other
+side differs by about twice the spacing. Sections where the line misses the bound track break a run. The check
+reads no limit; a design without a build gives no entry for it.
+
 A section with no ground (flag 1) or inside a structure's cleared range (flag 32) has no earthworks to check,
 and breaks a run. So does a side that daylights in fill there (a `daylight.<side>.fill.<j>` link, ADR 0021 §2,
 T-252): that side drains over its slope. In cut, the side's ditch invert, or its formation edge where it has
@@ -36,7 +48,7 @@ import numpy as np
 
 from coypu_design.checks.clearance import band_speed
 from coypu_design.checks.issues import CORRIDOR_MISSING, Issue
-from coypu_design.checks.registry import Check, Context, register
+from coypu_design.checks.registry import Check, Context, register, view_bound_by
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.sections.sweep import Corridor
@@ -52,6 +64,9 @@ FILL_LIMIT: Final = "fill_slope.max"
 FORMATION_LIMIT: Final = "formation.min_width"
 DRAINAGE_LIMIT: Final = "drainage_gradient.min"
 FLAT_LIMIT: Final = "drainage.flat_length.max"
+DOUBLE_TRACK_CHECK: Final = "earthworks.double_track"
+SPACING_TOLERANCE_M: Final = 0.005
+"""How far a double track's real offset may differ from the spacing its section declares (T-261)."""
 UNBUILT: Final = FLAG_NO_GROUND | FLAG_STRUCTURE
 SLOPE_CODE: Final = "slope"
 FORMATION_CODES: Final = frozenset({"formation"})
@@ -64,10 +79,12 @@ PER_MILLE: Final = 1000.0
 
 
 def _built(ctx: Context, check: str, design_id: str) -> Corridor | None:
-    """The design's corridor, or None after reporting the check as not checked for want of a build."""
+    """The design's corridor, or None after reporting the check as not checked for want of a build, naming
+    the design. A design another one's regions bind reports nothing of its own (T-261): the owner's build
+    sweeps it, and an owner without one reports itself."""
     corridor = ctx.corridor(design_id)
-    if corridor is None:
-        ctx.not_checked(check, CORRIDOR_NOT_BUILT, CORRIDOR_MISSING)
+    if corridor is None and view_bound_by(ctx.view, design_id) is None:
+        ctx.not_checked(check, CORRIDOR_NOT_BUILT, CORRIDOR_MISSING, (design_id,))
     return corridor
 
 
@@ -248,8 +265,48 @@ def _drainage(ctx: Context, design_id: str) -> Iterator[Issue]:
             )
 
 
+def _double_track(ctx: Context, design_id: str) -> Iterator[Issue]:
+    corridor = ctx.corridor(design_id)
+    if corridor is None:
+        return
+    stations = corridor.stations
+    diff = np.full(len(corridor.sections), np.nan)
+    declared = np.full(len(corridor.sections), np.nan)
+    roles: list[str] = [""] * len(corridor.sections)
+    for i, section in enumerate(corridor.sections):
+        other = section.other_track
+        if other is None or not math.isfinite(other[3]):
+            continue
+        role, sign, spacing, real = other
+        diff[i] = abs(real - sign * spacing)
+        declared[i] = spacing
+        roles[i] = role
+    wrong = np.nan_to_num(diff, nan=-math.inf) > SPACING_TOLERANCE_M + 1e-9
+    for first, last in _runs(wrong):
+        window = diff[first : last + 1]
+        at = first + int(np.argmax(window))
+        yield Issue.make(
+            DOUBLE_TRACK_CHECK,
+            FAMILY,
+            objects=(design_id,),
+            s_from=float(stations[first]),
+            s_to=float(stations[last]),
+            value=float(diff[at]),
+            limit=SPACING_TOLERANCE_M,
+            unit="m",
+            args={
+                "design": design_id,
+                "at": float(stations[at]),
+                "declared": float(declared[at]),
+                "role": roles[at],
+            },
+            severity="warning",
+        )
+
+
 _READS = frozenset({"alignment_design", "corridor"})
 CUT = register(Check(CUT_CHECK, FAMILY, _READS, (CUT_LIMIT,), False, _cut))
 FILL = register(Check(FILL_CHECK, FAMILY, _READS, (FILL_LIMIT,), False, _fill))
 FORMATION = register(Check(FORMATION_CHECK, FAMILY, _READS, (FORMATION_LIMIT,), False, _formation))
 DRAINAGE = register(Check(DRAINAGE_CHECK, FAMILY, _READS, (DRAINAGE_LIMIT, FLAT_LIMIT), False, _drainage))
+DOUBLE_TRACK = register(Check(DOUBLE_TRACK_CHECK, FAMILY, _READS, (), False, _double_track))

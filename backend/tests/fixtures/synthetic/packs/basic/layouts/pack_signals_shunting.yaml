@@ -1,0 +1,16 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/layout/1
+name: pack_signals_shunting
+description: A shunting signal before each facing turnout route.
+kind: signals
+mode: heavy_rail
+signal_type: shunting
+parameters:
+  offset: 2 m
+places:
+  signal: signal_post
+limits:
+  - signals.shunting.approach_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project

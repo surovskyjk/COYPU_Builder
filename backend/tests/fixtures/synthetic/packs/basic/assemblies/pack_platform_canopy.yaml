@@ -1,0 +1,24 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: pack_platform_canopy
+description: A platform slab with a canopy over it.
+parameters:
+  length: 100 m
+  width: 4 m
+parts:
+  - name: slab
+    item: pack_platform_slab
+    parameters:
+      length: length
+      width: width
+  - name: canopy
+    item: pack_canopy
+    parameters:
+      length: length
+      width: width
+    attach:
+      to: slab.start
+      point: base
+licence: CC0-1.0
+attribution: COYPU Builder project

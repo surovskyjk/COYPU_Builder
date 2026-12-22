@@ -97,6 +97,9 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 32. [A tram line from a blank project](32-a-tram-line.md) — a tutorial: a double tram track with a stop, a turnout
     to a branch over a crossing, a cross street, the overhead line, a trolleybus link and a service road, then the
     stages, the estimate, the drawings and the checks
+33. [Catalogue packs and layout rules](33-catalogue-packs.md) — importing a pack and its conflicts, platforms of
+    different heights, a portal over two tracks, masts that avoid objects, signals by type, kilometre posts, the
+    sign materials and a double-track section
 
 ---
 

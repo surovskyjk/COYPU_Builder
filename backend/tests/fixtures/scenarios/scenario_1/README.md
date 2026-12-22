@@ -148,9 +148,10 @@ block 0's adjustment, so the second track has no error.
 The spacing check leaves out the tracks a junction joins (ADR 0021 §2): a crossover's legs against the two tracks,
 and the turnout's diverging leg against the second track and the siding. The siding is compared with the second
 track from where it reaches 4 m. The element-length checks do not check the junctions' legs, whose geometry is the
-junction family's; they list them as not checked (`junction_geometry`). The earthworks checks of the second track,
-the junction legs and the siding report `checks.corridor_not_built`: the existing design's double-track section
-sweeps the second track's earthworks.
+junction family's; they list them as not checked (`junction_geometry`). The earthworks checks of the junction legs
+and the siding report `checks.corridor_not_built`, each naming its design. The second track reports nothing of its
+own: the existing design's double-track section binds it as its other track and sweeps its earthworks, so the
+existing design's build covers it (T-261).
 
 On real terrain the ground under the corridors changes, so the earthworks and drainage checks may report other
 values. The real-data test prints its checks.

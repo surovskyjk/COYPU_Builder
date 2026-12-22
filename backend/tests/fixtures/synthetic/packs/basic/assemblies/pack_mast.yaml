@@ -1,0 +1,25 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: pack_mast
+description: A mast as tall as its contact wire and system height ask, with a cantilever.
+parameters:
+  contact_height: 5.5 m
+  system_height: 1.2 m
+parts:
+  - name: foundation
+    item: foundation_block
+  - name: mast
+    item: catenary_mast_h
+    parameters:
+      height: contact_height + system_height + 0.5 m
+    attach:
+      to: foundation.top
+      point: base
+  - name: cantilever
+    item: cantilever_simple
+    attach:
+      to: mast.bracket
+      point: root
+licence: CC0-1.0
+attribution: COYPU Builder project

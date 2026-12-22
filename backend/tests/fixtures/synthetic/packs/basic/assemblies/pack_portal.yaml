@@ -1,0 +1,35 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: pack_portal
+description: A portal across two tracks, a dropper over each.
+parameters:
+  left_y: 7 m
+  right_y: -3 m
+  track_offset: 4 m
+  contact_height: 5.5 m
+  system_height: 1.2 m
+parts:
+  - name: frame
+    item: pack_portal_frame
+    parameters:
+      left_y: left_y
+      right_y: right_y
+      track_offset: track_offset
+      height: contact_height + system_height
+  - name: dropper_a
+    item: pack_dropper
+    parameters:
+      length: system_height
+    attach:
+      to: frame.over_a
+      point: top
+  - name: dropper_b
+    item: pack_dropper
+    parameters:
+      length: system_height
+    attach:
+      to: frame.over_b
+      point: top
+licence: CC0-1.0
+attribution: COYPU Builder project

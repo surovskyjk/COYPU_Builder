@@ -20,6 +20,7 @@ from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU arch
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
+from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
@@ -2594,13 +2595,26 @@ class RuleTrackDTO(msgspec.Struct, frozen=True):
     s_to: float
 
 
+class RuleOffsetDTO(msgspec.Struct, frozen=True):
+    """A support offset over a station range of a design (T-261): a catenary's masts there stand `offset`
+    from the track centre instead of the rule's `mast_offset`."""
+
+    design: str
+    s_from: float
+    s_to: float
+    offset: float
+
+
 class RuleInputsDTO(msgspec.Struct, frozen=True):
     """The user's inputs to a layout rule (T-197): the tracks with their ranges, the side (1 left, -1 right;
-    for a platform the side its edge lies on), and for a crossing the road design."""
+    for a platform the side its edge lies on), and for a crossing the road design. T-261: the support offsets
+    per station range, and `avoid`, which moves a support off the platforms on its track."""
 
     tracks: tuple[RuleTrackDTO, ...] = ()
     side: int = 1
     road: str | None = None
+    offsets: tuple[RuleOffsetDTO, ...] = ()
+    avoid: bool = False
 
 
 class RuleSpecDTO(msgspec.Struct, frozen=True, tag="rule", tag_field="kind"):
@@ -2655,6 +2669,7 @@ class GeneratorPreviewResult(msgspec.Struct, frozen=True):
     slots: tuple[str, ...] = ()  # the slot keys the run makes, in order
     groups: tuple[SlotGroupDTO, ...] = ()
     not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule's places it could not fill (T-198)
+    moved: tuple[NotPlacedDTO, ...] = ()  # the supports a rule moved off an object (T-261)
 
 
 class GeneratorRunResult(msgspec.Struct, frozen=True):
@@ -2666,6 +2681,7 @@ class GeneratorRunResult(msgspec.Struct, frozen=True):
     deleted: int = 0
     not_placed: tuple[NotPlacedDTO, ...] = ()  # a rule generator's places it could not fill
     checks: ChecksDTO | None = None  # the live checks on the objects it touched (T-203)
+    moved: tuple[NotPlacedDTO, ...] = ()  # the supports a rule moved off an object (T-261)
 
 
 class GeneratorMeshParams(msgspec.Struct, frozen=True):
@@ -2721,6 +2737,7 @@ class ObjectDTO(msgspec.Struct, frozen=True):
     flags: tuple[str, ...] = ()  # keys, e.g. "placement.station_outside"
     status: str | None = None
     variant_id: str = ""
+    text: str = ""  # what it shows, such as a post's station (T-261); empty for most
 
 
 class GeneratorDTO(msgspec.Struct, frozen=True):
@@ -2809,7 +2826,7 @@ class RuleDTO(msgspec.Struct, frozen=True):
     limits it reads. `available` is false for a kind this build knows but does not run yet (none now)."""
 
     name: str
-    kind: str  # "catenary", "platform", "trolleybus", "signals" or "crossing"
+    kind: str  # "catenary", "platform", "trolleybus", "signals", "crossing" or "posts"
     mode: str
     sha256: str
     source: str  # "builtin" or "project"
@@ -2820,6 +2837,8 @@ class RuleDTO(msgspec.Struct, frozen=True):
     licence: str = ""
     attribution: str = ""
     description: str = ""
+    signal_type: str = ""  # a signals rule's type, "main" or "shunting" (T-261): it reads that approach limit
+    optional: tuple[str, ...] = ()  # optional parameters a generator may set, the file not declaring them
 
 
 class RuleListParams(msgspec.Struct, frozen=True):
@@ -3058,7 +3077,8 @@ class NotCheckedDTO(msgspec.Struct, frozen=True):
     """A check that did not run, never a pass. `reason` is `no_limit` when the active pack lacks the limit it
     needs (or the build it reads, which `limit` then names), `junction_geometry` for a junction's generated
     legs, whose element lengths are the family's (T-252): `objects` names those legs, and `corridor_not_built`
-    for a check that reads a corridor no design has built yet (T-254)."""
+    for a check that reads a corridor no design has built yet (T-254): `objects` names the design (T-261), or
+    the design that owns the regions of a design bound only as its other track."""
 
     check: str
     limit: str
@@ -4373,6 +4393,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     RENDER_METHODS,
     # T-255: the COYPU archive's scenarios, a read
     COYPU_METHODS,
+    # T-261: the catalogue packs, a read and a command
+    PACK_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

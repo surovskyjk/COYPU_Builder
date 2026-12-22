@@ -1,0 +1,30 @@
+# A synthetic test pack of COYPU Builder (T-261): original, procedural, with round values made up for the
+# tests. It is not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: pack_canopy
+description: A flat roof over a platform on a row of columns down its middle.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 100 m
+  width: 4 m
+  clear_height: 3 m
+geometry:
+  - box:
+      size: [length, width, 0.2 m]
+    translation: ["length / 2", "width / 2", clear_height]
+    material: steel
+  - box:
+      size: [0.3 m, 0.3 m, clear_height]
+    translation: ["length / 2", "width / 2", 0]
+    material: steel
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRoof

@@ -21,6 +21,13 @@ points, and each side's daylight rule beyond them. Each side is classed cut or f
 point, walked outward to its daylight, and the areas are integrated from daylight to daylight, split at every
 crossing. A side that finds no ground within the reach is open: flag 2, and its areas run to the reach.
 
+**Double track (T-261).** A section that names its `other_track` mirrors its one-sided components when the
+other track lies on the right (`Section.sides`), and at each station its spacing parameter takes the bound
+track's real offset, `|offset|` where the section line meets that track, rounded to 1e-6 m: the template is
+resolved again for each distinct value, so a parallel track's sections share one. Each section records the
+spacing the region declares and the real offset (`CrossSection.other_track`), which the double-track check
+compares. Where the line misses the track the declared value stands.
+
 **Structures** (T-195) change the earthworks over their station ranges (`Clearance`, made by
 `coypu_design.structures.earthworks`). Strictly inside a `clear` range (a bridge between its abutments, a
 tunnel between its portals) a section has no earthworks: no daylight, no areas, flag 32 (`FLAG_STRUCTURE`).
@@ -220,6 +227,9 @@ class CrossSection:
     context: tuple
     frame: np.ndarray  # the frames it was built on: `frame_fingerprint`
     structure: tuple = ()  # what the structures did to it: `structure_state`
+    # T-261: a double-track section's other track: its role, the side it is declared on (+1 left, -1 right),
+    # the spacing the region declares and the real offset where the section line meets it (NaN for none)
+    other_track: tuple[str, int, float, float] | None = None
 
     def point(self, key: str) -> tuple[float, float]:
         index = self.key.index(key)
@@ -308,6 +318,52 @@ def _values(prepared: _Prepared, t: float) -> SectionValues:
     return blend(prepared.previous, prepared.values, t)
 
 
+SPACING_ROUND_M: Final = 1e-6
+"""A double-track section's real spacing is rounded to this before its template is resolved (T-261)."""
+
+
+def _spacing_targets(prepared: Sequence[_Prepared]) -> dict[int, str]:
+    """The bound alignment of each region whose section names its other track (T-261)."""
+    found: dict[int, str] = {}
+    for index, p in enumerate(prepared):
+        track = p.region.section.other_track
+        if track is not None:
+            bound = p.region.binding(track.target)
+            if bound is not None:
+                found[index] = bound
+    return found
+
+
+def _real_spacing(fr: _Frames, bound: str | None, row: int) -> float | None:
+    """The bound track's real spacing at a row, `|offset|` rounded to `SPACING_ROUND_M`; None for a region
+    with no other track, or where the section line misses it."""
+    if bound is None:
+        return None
+    offset = float(fr.targets[bound][row, 0])
+    if not math.isfinite(offset):
+        return None
+    return round(abs(offset) / SPACING_ROUND_M) * SPACING_ROUND_M
+
+
+def _declared(prepared: _Prepared) -> float | None:
+    track = prepared.region.section.other_track
+    return None if track is None else float(prepared.values.parameters[track.spacing])
+
+
+def _spaced(prepared: _Prepared, t: float, real: float | None) -> SectionValues:
+    """The region's values at a transition fraction, with the spacing parameter set to `real` when given."""
+    if real is None:
+        return _values(prepared, t)
+    region = prepared.region
+    track = region.section.other_track
+    assert track is not None
+    overrides = {**dict(region.parameter_overrides), track.spacing: f"{real:.9f} m"}
+    values = resolve(region.section, overrides)
+    if prepared.previous is None or t >= 1.0:
+        return values
+    return blend(prepared.previous, values, t)
+
+
 # --- the template of one section --------------------------------------------------------------------------
 
 
@@ -338,16 +394,24 @@ class _Template:
     owner: tuple[int, ...]  # the instance each point belongs to
     roles: tuple[tuple[str, str], ...]  # (role, alignment id) of the region's bindings
     context: tuple
+    other: tuple[str, int, float, str] | None = None  # T-261: role, side, declared spacing, bound alignment
 
 
-def _template(region: SectionRegion, values: SectionValues, context: tuple) -> _Template:
+def _template(
+    region: SectionRegion, values: SectionValues, context: tuple, declared: float | None = None
+) -> _Template:
     section = region.section
     bindings = dict(region.bindings)
     instances: list[_Instance] = []
     count = 0
     owner_frames: list[str | None] = []
+    other = None
+    if section.other_track is not None:
+        track = section.other_track
+        spacing = values.parameters[track.spacing] if declared is None else declared
+        other = (track.target, track.sign, float(spacing), bindings[track.target])
     for component, numbers in zip(section.components, values.components, strict=True):
-        for side in component.sides:
+        for side in section.sides(component):
             attach: int | None = None
             frame = None if component.target is None else bindings[component.target]
             if component.attach != AXIS:
@@ -380,6 +444,7 @@ def _template(region: SectionRegion, values: SectionValues, context: tuple) -> _
         owner=tuple(i for i, instance in enumerate(instances) for _ in range(len(instance.local))),
         roles=tuple((role, bindings[role]) for role in sorted(section.roles)),
         context=context,
+        other=other,
     )
 
 
@@ -1132,7 +1197,8 @@ def evaluate_sections(
     prepared = design.prepared
     total = len(work.stations)
     out: list[CrossSection] = []
-    templates: dict[tuple[int, float], _Template] = {}
+    templates: dict[tuple[int, float, float | None], _Template] = {}
+    spacings = _spacing_targets(prepared)
     skeletons: dict[tuple[int, bytes], _Skeleton] = {}
     rules: dict[DaylightValues, _Rule] = {}
     target_ids = sorted({alignment_id for p in prepared for _role, alignment_id in p.region.bindings})
@@ -1143,17 +1209,20 @@ def evaluate_sections(
         stations = work.stations[lo:hi]
         fr = _frames(design, stations, target_ids)
         prints = frame_fingerprint(fr, target_ids)
-        by_template: dict[tuple[int, float], list[int]] = {}
+        by_template: dict[tuple[int, float, float | None], list[int]] = {}
         for k in range(hi - lo):
-            key = (int(work.regions[lo + k]), float(work.transitions[lo + k]))
+            region = int(work.regions[lo + k])
+            real = _real_spacing(fr, spacings.get(region), k)
+            key = (region, float(work.transitions[lo + k]), real)
             by_template.setdefault(key, []).append(k)
         groups: list[_Group] = []
         for key, members in by_template.items():
             template = templates.get(key)
             if template is None:
                 p = prepared[key[0]]
+                context = (p.region.content_key, key[1]) + (() if key[2] is None else (key[2],))
                 template = templates[key] = _template(
-                    p.region, _values(p, key[1]), (p.region.content_key, key[1])
+                    p.region, _spaced(p, key[1], key[2]), context, _declared(p)
                 )
             rows = np.asarray(members, dtype=np.int64)
             positions, missing = _place(template, fr.main, fr.targets, rows)
@@ -1377,7 +1446,15 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
         context=template.context,
         frame=frame,
         structure=state,
+        other_track=_other_of(template, fr, row),
     )
+
+
+def _other_of(template: _Template, fr: _Frames, row: int) -> tuple[str, int, float, float] | None:
+    if template.other is None:
+        return None
+    role, sign, declared, bound = template.other
+    return (role, sign, declared, float(fr.targets[bound][row, 0]))
 
 
 _EMPTY = np.empty(0)

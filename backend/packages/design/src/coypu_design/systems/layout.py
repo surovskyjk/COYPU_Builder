@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.placement.errors import PlacementError
@@ -39,8 +39,9 @@ PLATFORM: Final = "platform"
 TROLLEYBUS: Final = "trolleybus"
 SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
-KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING)
-AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING})
+POSTS: Final = "posts"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS)
+AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS})
 """The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
 refused with `rule.not_available`."""
 
@@ -52,6 +53,9 @@ MIN_SPAN: Final = "catenary.min_span_m"
 EDGE_OFFSET: Final = "platform.edge_offset_m"
 HEIGHT_ABOVE_RAIL: Final = "platform.height_above_rail_m"
 APPROACH_DISTANCE: Final = "signals.approach_distance_m"
+SIGNAL_TYPES: Final = ("main", "shunting")
+"""The signal types a signals rule may name (T-261): each reads its own approach limit, `TYPED_APPROACH`."""
+TYPED_APPROACH: Final = "signals.{type}.approach_distance_m"
 BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
 
@@ -75,6 +79,9 @@ INPUTS = "rule.inputs"
 MODE = "rule.mode"
 NO_INTERSECTION = "rule.no_intersection"
 SIGNAL_BEFORE_START = "rule.signal_before_start"
+MAST_MOVED = "rule.mast_moved"
+MAST_BLOCKED = "rule.mast_blocked"
+SIGNAL_TYPE = "rule.signal_type"
 TRACK_MISSING = "rule.track_missing"
 UNKNOWN_RULE = "rule.unknown_rule"
 
@@ -85,12 +92,24 @@ class RuleError(PlacementError):
 
 @dataclass(frozen=True)
 class KindSpec:
-    """What a kind needs: the roles it places, its parameters by dimension, and the limits it reads."""
+    """What a kind needs: the roles it places, its parameters by dimension, and the limits it reads.
+
+    T-261: `optional_roles` may be named in `places` or left out; `optional_parameters` may be declared in
+    the file, and a generator may set them either way. `covers` maps a limit to the parameter that takes its
+    place: a run whose parameters give that parameter a value does not read the limit, so a platform's height
+    and edge offset come from its own parameters and default to the active rule pack."""
 
     roles: tuple[str, ...]
     parameters: Mapping[str, Dimension]
     limits: tuple[str, ...]
     modes: tuple[str, ...]
+    optional_roles: tuple[str, ...] = ()
+    optional_parameters: Mapping[str, Dimension] = field(default_factory=dict)
+    covers: Mapping[str, str] = field(default_factory=dict)
+
+    @property
+    def all_parameters(self) -> dict[str, Dimension]:
+        return {**self.parameters, **self.optional_parameters}
 
 
 KIND_SPECS: Final[Mapping[str, KindSpec]] = {
@@ -99,12 +118,16 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         parameters={"mast_offset": LENGTH, "contact_height": LENGTH},
         limits=SPAN_LIMITS,
         modes=RAIL_MODES,
+        optional_roles=("portal",),
+        optional_parameters={"system_height": LENGTH},
     ),
     PLATFORM: KindSpec(
         roles=("section",),
         parameters={"width": LENGTH},
         limits=(EDGE_OFFSET, HEIGHT_ABOVE_RAIL),
         modes=RAIL_MODES,
+        optional_parameters={"edge_offset": LENGTH, "height_above_rail": LENGTH},
+        covers={EDGE_OFFSET: "edge_offset", HEIGHT_ABOVE_RAIL: "height_above_rail"},
     ),
     TROLLEYBUS: KindSpec(
         roles=("pole", "wire"),
@@ -123,6 +146,14 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         parameters={"road_width": LENGTH, "barrier_offset": LENGTH},
         limits=(BARRIER_DISTANCE,),
         modes=RAIL_MODES,
+    ),
+    POSTS: KindSpec(
+        roles=("kilometre",),
+        parameters={"offset": LENGTH},
+        limits=(),
+        modes=MODES,
+        optional_roles=("hectometre",),
+        optional_parameters={"kilometre_every": LENGTH, "hectometre_every": LENGTH},
     ),
 }
 
@@ -153,6 +184,7 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         "description": {"type": "string", "maxLength": 400},
         "kind": {"type": "string", "minLength": 1, "maxLength": 64},
         "mode": {"enum": list(MODES)},
+        "signal_type": {"enum": list(SIGNAL_TYPES)},
         "parameters": {
             "type": "object",
             "maxProperties": MAX_PARAMETERS,
@@ -214,17 +246,21 @@ class Layout:
     sha256: str
     description: str = ""
     source: str = ""
+    signal_type: str = ""
+    optional: tuple[str, ...] = ()
+    """The optional parameters of its kind that the file does not declare: a generator may still set them."""
 
     @property
     def available(self) -> bool:
         return self.kind in AVAILABLE
 
     def values(self, overrides: Mapping[str, float] | None = None) -> dict[str, float]:
-        """Every parameter's value in SI: an override replaces its default. An unknown name, or a value that
-        is not a finite number, is refused with `rule.parameter`."""
+        """Every parameter's value in SI: an override replaces its default, and sets an optional parameter the
+        file does not declare. An unknown name, or a value that is not a finite number, is refused with
+        `rule.parameter`."""
         values = {item.name: item.default for item in self.parameters}
         for name, value in (overrides or {}).items():
-            if name not in values:
+            if name not in values and name not in self.optional:
                 raise RuleError(
                     PARAMETER, f"the rule '{self.name}' has no parameter '{name}'", parameter=name
                 )
@@ -294,16 +330,26 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
             f"a {kind} rule serves {list(spec.modes)}, not '{data['mode']}'",
             mode=data["mode"],
         )
+    signal_type = str(data.get("signal_type", ""))
+    if signal_type and kind != SIGNALS:
+        raise _at(
+            definition,
+            ("signal_type",),
+            SIGNAL_TYPE,
+            f"only a signals rule names a signal type, not a {kind} rule",
+            at_key=True,
+        )
+    allowed = spec.all_parameters
     parameters: list[RuleParameter] = []
     raw = data["parameters"]
     for name, value in raw.items():
         path = ("parameters", name)
-        if name not in spec.parameters:
+        if name not in allowed:
             raise _at(
                 definition,
                 path,
                 PARAMETER,
-                f"a {kind} rule has no parameter '{name}': its parameters are {sorted(spec.parameters)}",
+                f"a {kind} rule has no parameter '{name}': its parameters are {sorted(allowed)}",
                 parameter=name,
                 at_key=True,
             )
@@ -311,7 +357,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
             quantity = compile_expr(str(value)).evaluate({})
         except (ExpressionError, UnitError) as error:
             raise _at(definition, path, UNIT, f"{name}: {error}", parameter=name) from None
-        wanted = spec.parameters[name]
+        wanted = allowed[name]
         if quantity.dimension != wanted:
             raise _at(
                 definition,
@@ -334,12 +380,12 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         )
     places = dict(data["places"])
     for role in places:
-        if role not in spec.roles:
+        if role not in spec.roles and role not in spec.optional_roles:
             raise _at(
                 definition,
                 ("places", role),
                 ROLE,
-                f"a {kind} rule places {list(spec.roles)}, not '{role}'",
+                f"a {kind} rule places {list(spec.roles + spec.optional_roles)}, not '{role}'",
                 role=role,
                 at_key=True,
             )
@@ -362,7 +408,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
                 f"'{name}' is not a limit a rule pack holds",
                 limit=name,
             )
-    unread = [name for name in spec.limits if name not in limits]
+    unread = [name for name in reads(kind, signal_type) if name not in limits]
     if unread:
         raise _at(
             definition,
@@ -383,7 +429,23 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         sha256=text_hash(text),
         description=data.get("description", ""),
         source=definition.source,
+        signal_type=signal_type,
+        optional=tuple(sorted(set(spec.optional_parameters) - set(raw))),
     )
+
+
+def reads(kind: str, signal_type: str = "") -> tuple[str, ...]:
+    """The limits a rule of `kind` must list: its kind's, and for a signals rule that names a type, that
+    type's approach limit in place of the untyped one (T-261)."""
+    found = KIND_SPECS[kind].limits
+    if kind == SIGNALS and signal_type:
+        return (TYPED_APPROACH.format(type=signal_type),)
+    return found
+
+
+def approach_limit(rule: Layout) -> str:
+    """The approach limit a signals rule reads: its type's when it names one, else the untyped one."""
+    return TYPED_APPROACH.format(type=rule.signal_type) if rule.signal_type else APPROACH_DISTANCE
 
 
 def load_layout(text: str, *, source: str, known_limits: frozenset[str] | None = None) -> Layout:

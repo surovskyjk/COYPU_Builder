@@ -241,6 +241,8 @@ func _capture_all() -> void:
 		await _capture_structures_authoring()
 	if _scenario.has_systems():
 		await _capture_systems()
+	if _scenario.has_packs():
+		await _capture_packs()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
@@ -2702,6 +2704,76 @@ func _capture_model_import(library: LibraryEditor, model: String, positions: Pac
 ## range is picked with two clicks either side of the sharpest curve through the app's own input, its ghost shot while the end follows the
 ## pointer, then committed; a platform on that curve, with cant, is drawn swept; a mast's Inspector shows the flag of a pack lacking the
 ## stagger; and the ribbon's Systems group is shot in each preset.
+## T-261: the catalogue pack's pictures (see [method CaptureScenario._read_packs]). Import pack… is opened from the Model tab's command
+## on the repository's synthetic pack, its summary is shot, and the pack is imported with its rule packs active. Its posts rule then
+## runs over the start of a design derived from the first import, and the first kilometre and hectometre posts are shot close up without the
+## panels, their boards in the sign materials with their station above.
+func _capture_packs() -> void:
+	var block: Dictionary = _scenario.packs
+	var library: LibraryEditor = _main.library_editor()
+	var design_id := await _open_first_design(_main.alignment_editor(), "packs")
+	if design_id.is_empty():
+		return
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	library.on_command(Ribbon.CMD_IMPORT_PACK)
+	var dialog := library.pack_dialog()
+	await dialog.inspect(_repository_root().path_join(String(block["pack"])).simplify_path())
+	dialog.activate_box().button_pressed = true
+	await _frames(20)
+	await _shot_png("tutorial_33_pack_summary", "packs")
+	var summary := dialog.summary_label().text
+	_record_check("packs_summary", "tutorial_33_pack_summary", not summary.is_empty() and not dialog.error_label().visible,
+		{"summary": summary, "error": dialog.error_label().text})
+	var reply := [{}]
+	var on_imported := func(result: Dictionary) -> void: reply[0] = result
+	dialog.imported.connect(on_imported)
+	await dialog.import_pack()
+	dialog.imported.disconnect(on_imported)
+	if (reply[0] as Dictionary).is_empty():
+		_errors.append("packs: the pack was not imported: %s" % dialog.error_label().text)
+		dialog.hide()
+		return
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": design_id, "spacing_m": 5.0})
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	if positions.size() < 3:
+		_errors.append("packs: the design has no frame table")
+		return
+	var s_from := float(stations[0])
+	var s_to := minf(float(stations[stations.size() - 1]), s_from + float(block["posts_length_m"]))
+	var spec := {"kind": "rule", "rule": "pack_posts", "inputs": {"tracks": [{"design": design_id, "s_from": s_from, "s_to": s_to}], "side": 1}}
+	var made := await Backend.request("generator.create", {"kind": "rule", "ref": "", "spec": spec, "name": "Posts"})
+	if made == null or made.type != "res":
+		_errors.append("packs: the posts rule could not be placed: %s" % (str(made.error) if made != null else "no reply"))
+		return
+	await _wait_until(func() -> bool: return library.layer().text_count() > 0, 20.0)
+	var kilometre := floorf(s_from / 1000.0) * 1000.0 + 1000.0  # past the start, so its board reads more than 0
+	var hectometre := kilometre + 100.0 if kilometre + 100.0 <= s_to else ceilf(s_from / 100.0) * 100.0
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var camera := camera_manager.active_camera()
+	_shell.set_chrome_visible(false)  # the posts take the whole window
+	for shot: Array in [["tutorial_33_post_kilometre", kilometre], ["tutorial_33_post_hectometre", hectometre]]:
+		var row := _row_near(stations, float(shot[1]))
+		var tangent := (positions[mini(row + 1, positions.size() - 1)] - positions[maxi(row - 1, 0)]).normalized()
+		var left := Vector3(tangent.z, 0.0, -tangent.x)
+		var board := _beside(positions, row, 2.5) + Vector3.UP * 1.8
+		var forward := (tangent + left * 0.3 + Vector3.DOWN * 0.12).normalized()
+		camera_manager.fly_to(_f64(board))
+		rig.set_view(0.0, 0.1, float(block["post_view_m"]))
+		rig.look_from(_f64(board - forward * float(block["post_view_m"])), forward)
+		if not await _await_still_camera(camera):
+			_errors.append("packs: the camera did not come to rest")
+			return
+		await _frames(30)
+		await _shot_png(String(shot[0]), "packs")
+	_shell.set_chrome_visible(true)
+	_record_check("packs_posts", "tutorial_33_post_kilometre", library.layer().text_count() > 0,
+		{"texts": library.layer().text_count(), "kilometre": kilometre, "hectometre": hectometre})
+
+
 func _capture_systems() -> void:
 	var block: Dictionary = _scenario.systems
 	var systems: SystemsEditor = _main.systems_editor()

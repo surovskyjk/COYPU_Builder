@@ -127,6 +127,7 @@ Object:
 | `generator`, `slot` | the generator and slot key of a generated object, else null |
 | `overrides` | `placement`, `parameters`: what the user changed on a generated object; regeneration keeps it |
 | `flags` | `placement.station_outside` (its station left the track and is kept), `placement.alignment_missing` (its design was deleted) |
+| `text` | what the object shows, such as a post's station (T-261); written only when it is not empty, so every other row is unchanged |
 
 Generator:
 

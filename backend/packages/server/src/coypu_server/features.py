@@ -135,6 +135,11 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     # T-255: the COYPU archive's scenarios, a read
     "coypu.scenarios": FeatureHandler("coypu_server.coypu_views", "handle_coypu_scenarios"),
+    # T-261: the catalogue packs, a read and a command
+    "catalogue.inspect_pack": FeatureHandler("coypu_server.pack_views", "handle_catalogue_inspect_pack"),
+    "catalogue.import_pack": FeatureHandler(
+        "coypu_server.pack_commands", "handle_catalogue_import_pack", command=True
+    ),
 }
 
 

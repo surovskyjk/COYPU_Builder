@@ -669,6 +669,23 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `kinematics.own_profile` | `profile`, `tier` | `runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
+| `pack.activate_twice` | `mode` | `the pack holds two rule packs for the mode '{mode}': make one active by hand` |
+| `pack.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
+| `pack.conflict_choice` | `id`, `choice` | `the conflict '{id}' is resolved by keep, replace or rename, not '{choice}'` |
+| `pack.conflict_unknown` | `id` | `the pack has no conflict '{id}'` |
+| `pack.conflict_unresolved` | `id`, `count` | `the project already holds '{id}' with another text: choose keep, replace or rename for each of the {count} conflicts` |
+| `pack.duplicate` | `kind`, `name`, `other`, `file` | `the pack holds two different {kind} definitions named '{name}': {other} and {file}` |
+| `pack.empty` | `name` | `'{name}' holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/ or rules/` |
+| `pack.file_too_large` | `file`, `limit` | `the pack's file {file} holds more than {limit} bytes` |
+| `pack.invalid_file` | `file`, `reason` | `the pack's file {file} does not load, so nothing was imported: {reason}` |
+| `pack.no_file` | `name` | `no such folder or file: '{name}'` |
+| `pack.not_a_pack` | `name` | `'{name}' is neither a folder nor a ZIP` |
+| `pack.path_not_absolute` | `path` | `the pack's path must be absolute, got '{path}'` |
+| `pack.replace_breaks` | `name`, `reason` | `replacing the definition of '{name}' breaks it, so nothing was imported: {reason}` |
+| `pack.too_large` | `limit` | `the pack's definitions hold more than {limit} bytes` |
+| `pack.too_many_files` | `limit` | `the pack holds more than {limit} definitions` |
+| `pack.too_many_rule_packs` | `limit` | `a project holds at most {limit} rule packs` |
+| `pack.unsafe_name` | `file` | `the pack names a file outside itself: '{file}'` |
 | `pricelist.cannot_read` | `name`, `reason` | `cannot read the price list '{name}': {reason}` |
 | `pricelist.definition` | `line`, `column`, `message` | `the price list does not load (line {line}, column {column}): {message}` |
 | `pricelist.import_one_of` | — | `give the price list's path or its text, not both and not neither` |
