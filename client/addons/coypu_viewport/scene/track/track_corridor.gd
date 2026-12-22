@@ -329,6 +329,7 @@ static func charge_frame_budget(usec: int) -> void:
 	_roll_frame_budget()
 	_budget_used_usec += usec
 	_last_charge_usec = usec
+	StreamingClock.charge(usec)
 
 
 static func _roll_frame_budget() -> void:

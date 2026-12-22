@@ -18,6 +18,9 @@ extends Node
 ##
 ## T-238 B: entering hands the rig the desktop view's centre, where the table-top's model is centred when it is entered from no mode, and
 ## leaving clears the measurement.
+##
+## T-240: entering asks the interface for [constant TARGET_REFRESH_HZ] when its runtime lists that rate ([method request_refresh_rate]),
+## and logs the rate it got. A runtime that lists no rates cannot be asked: the rate is then the one set in the runtime's own settings.
 
 signal entered()
 signal left()
@@ -31,6 +34,8 @@ const NO_SESSION := "xr.no_session"
 ## On entering, the XR origin is placed this far below the desktop camera, so a standing head is about where the camera was.
 const EYE_HEIGHT_M := 1.6
 const OPENXR := "OpenXR"
+## The refresh rate VR asks the runtime for (ADR 0026 §5).
+const TARGET_REFRESH_HZ := 90.0
 
 var _cameras: CameraManager
 var _viewport: SubViewport
@@ -43,6 +48,7 @@ var _in_vr := false
 var _stored := {}
 var _reason := ""
 var _watched: XRInterface
+var _refresh := {}
 ## Test seam: the engine arguments [method vr_mode_requested] reads instead of the command line.
 var _args_seam: Variant = null
 var _args := PackedStringArray()
@@ -91,9 +97,10 @@ func bind_subject(trainset: TrainsetNode, playback: PlaybackController, table: A
 	_rig.bind_subject(trainset, playback, table)
 
 
-## The scene's pick dispatcher, `(origin, direction) -> Dictionary` (T-238 A, contract 2).
-func set_pick_ray(pick_ray: Callable) -> void:
-	_rig.set_pick_ray(pick_ray)
+## The scene's pick dispatcher, `(origin, direction) -> Dictionary` (T-238 A, contract 2), or with `takes_reach`
+## `(origin, direction, reach_m) -> Dictionary` (T-240).
+func set_pick_ray(pick_ray: Callable, takes_reach: bool = false) -> void:
+	_rig.set_pick_ray(pick_ray, takes_reach)
 
 
 func mirror() -> XrMirror:
@@ -200,11 +207,54 @@ func enter() -> bool:
 	_viewport.use_xr = true
 	Session.view().set_look(ViewState.VR)
 	_watch(xr_interface())
+	_refresh = request_refresh_rate(xr_interface())
+	print(refresh_rate_line(_refresh))
 	if _mirror != null:
 		_mirror.show_mirror(true)
 	_in_vr = true
 	entered.emit()
 	return true
+
+
+## What the last entry asked of the runtime's refresh rate: see [method request_refresh_rate]. Empty before the first entry.
+func refresh_report() -> Dictionary:
+	return _refresh.duplicate(true)
+
+
+## Asks `interface` for `target_hz` when its runtime lists that rate (OpenXR's `get_available_display_refresh_rates` and
+## `set_display_refresh_rate`, which the mock mirrors). Returns `{target_hz, available_hz, askable, asked, rate_hz}`: the rates listed,
+## whether the interface can be asked at all, whether the target was asked for, and the rate the interface reports right after. An
+## OpenXR runtime may take a frame or more to switch; the frame-timing log reads the rate again when a route ends.
+static func request_refresh_rate(interface: XRInterface, target_hz: float = TARGET_REFRESH_HZ) -> Dictionary:
+	var report := {"target_hz": target_hz, "available_hz": [], "askable": false, "asked": false, "rate_hz": 0.0}
+	if interface == null:
+		return report
+	var available: Array = []
+	if interface.has_method(&"get_available_display_refresh_rates"):
+		for rate: Variant in interface.call(&"get_available_display_refresh_rates"):
+			available.append(float(rate))
+	report["available_hz"] = available
+	report["askable"] = not available.is_empty() and interface.has_method(&"set_display_refresh_rate")
+	if bool(report["askable"]):
+		for rate: float in available:
+			if absf(rate - target_hz) < 0.5:
+				interface.call(&"set_display_refresh_rate", rate)
+				report["asked"] = true
+				break
+	if interface.has_method(&"get_display_refresh_rate"):
+		report["rate_hz"] = float(interface.call(&"get_display_refresh_rate"))
+	return report
+
+
+## The log line of a refresh report, for the app's output (English: a log, not the user's view).
+static func refresh_rate_line(report: Dictionary) -> String:
+	var listed: Array = report.get("available_hz", [])
+	if not bool(report.get("askable", false)):
+		return "XrSession: refresh rate %.1f Hz; the runtime lists no rates, so it is the runtime's own setting" % float(report.get("rate_hz", 0.0))
+	return "XrSession: refresh rate %.1f Hz; asked for %.1f Hz: %s; listed %s" % [
+		float(report.get("rate_hz", 0.0)), float(report.get("target_hz", 0.0)), "yes" if bool(report.get("asked", false)) else "not listed",
+		str(listed),
+	]
 
 
 ## Returns the 3D view to the desktop (contract 2): each step of [method enter] in reverse.

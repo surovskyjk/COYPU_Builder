@@ -24,6 +24,9 @@ extends Node3D
 ## size (vertices read, triangles shaped) at the rate measured so far, which rises at once with a slower sample and falls slowly. The
 ## time it spent is kept per frame ([method frame_times_usec]), and the time of each kind of step ([method step_times_usec]).
 ##
+## The budget is shared with the rest of the frame's streaming (T-240, ADR 0026 §5): what the terrain, the context and the track builds
+## have charged to [StreamingClock] before the step is taken from it, so the step's own work fits in what the frame has left.
+##
 ## The arrays are the ones the mesh's builder kept on the CPU ([MeshFaces]): the track's chunks, the structures' and the platforms'
 ## meshes keep theirs. A mesh without them is read back from the renderer, which on Forward+ copies it from the graphics card: with
 ## the track read back, the upkeep's p99 on the target PC was 11 ms a frame. Such a read's cost is predicted, so it runs alone.
@@ -67,6 +70,7 @@ var _frame_usec := PackedInt32Array()
 var _step_usec := {"scan": PackedInt32Array(), "read": PackedInt32Array(), "shape": PackedInt32Array(), "drop": PackedInt32Array()}
 var _read_rate := READ_USEC_PER_VERTEX
 var _worked := false
+var _shared_usec := 0  # the frame's streaming time charged before this step (T-240)
 var _shape_rate := SHAPE_USEC_PER_TRIANGLE
 var _closing := false
 
@@ -117,6 +121,7 @@ func _exit_tree() -> void:
 func step(viewpoint: Vector3) -> void:
 	var started := Time.get_ticks_usec()
 	_worked = false
+	_shared_usec = StreamingClock.frame_usec()
 	var passing := _pass_at < _pass_items.size()
 	if passing or _since_scan >= RESCAN_S or viewpoint.distance_to(_scanned_at) >= RESCAN_MOVE_M:
 		if not passing:
@@ -126,14 +131,17 @@ func step(viewpoint: Vector3) -> void:
 	_poll_jobs()
 	_attach(started)
 	_start_reads(started)
-	_record(Time.get_ticks_usec() - started)
+	var spent := Time.get_ticks_usec() - started
+	_record(spent)
+	StreamingClock.charge(spent)
 
 
-## Whether a step predicted to take `predicted_usec` fits in what is left of the frame's budget. A step larger than the whole budget
-## (one large mesh's read) still runs, alone, in a frame that has done nothing else yet.
+## Whether a step predicted to take `predicted_usec` fits in what is left of the frame's budget, after the streaming charged before this
+## step. A step larger than the whole budget (one large mesh's read) still runs, alone, in a frame in which this step has done nothing
+## else yet.
 func _fits(started: int, predicted_usec: float) -> bool:
 	var spent := float(Time.get_ticks_usec() - started)
-	return spent + predicted_usec <= float(FRAME_BUDGET_USEC - MARGIN_USEC) or (not _worked and spent < MARGIN_USEC)
+	return spent + predicted_usec <= float(FRAME_BUDGET_USEC - MARGIN_USEC - _shared_usec) or (not _worked and spent < MARGIN_USEC)
 
 
 ## The rate after a sample: a slower sample is taken at once, a faster one eases it down.

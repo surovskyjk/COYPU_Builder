@@ -1,0 +1,46 @@
+{
+  "format": "coypu/xr_route/1",
+  "name": "scenario_1",
+  "project": "${COYPU_DATA}/Scenarios/scenario_1/scenario_1.coypub",
+  "warmup_s": 10.0,
+  "segments": [
+    {
+      "kind": "cab",
+      "duration_s": 120.0,
+      "start_time_s": 850.0,
+      "rate": 1.0
+    },
+    {
+      "kind": "walk",
+      "duration_s": 60.0,
+      "teleports": [
+        {"at_s": 4.0, "station_m": 13300.0, "offset_m": 3.5},
+        {"at_s": 12.0, "station_m": 14500.0, "offset_m": 8.0},
+        {"at_s": 20.0, "station_m": 15758.0, "offset_m": 3.5},
+        {"at_s": 28.0, "station_m": 16700.0, "offset_m": 3.5},
+        {"at_s": 36.0, "station_m": 17550.0, "offset_m": 3.5}
+      ],
+      "snap_turns": {"at_s": 44.0, "every_s": 1.0, "count": 12, "deg": 30.0}
+    },
+    {
+      "kind": "table",
+      "duration_s": 30.0,
+      "denominator": 500.0,
+      "yaw_sweep": {"from_s": 2.0, "to_s": 14.0, "deg": 90.0},
+      "presets": [
+        {"at_s": 18.0, "denominator": 2000},
+        {"at_s": 24.0, "denominator": 500}
+      ]
+    }
+  ],
+  "thresholds": {
+    "gpu_ms_p99": 9.0,
+    "cpu_render_ms_p99": 9.0,
+    "cpu_main_ms_p99": 9.0,
+    "frame_ms_max": 22.2,
+    "draw_calls_max": 2500,
+    "primitives_max": 4000000,
+    "video_mem_mb_max": 4768,
+    "streaming_ms_p99": 2.0
+  }
+}

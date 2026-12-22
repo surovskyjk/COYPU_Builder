@@ -255,6 +255,14 @@ func settle_name() -> String:
 
 
 func _process(_delta: float) -> void:
+	var started := Time.get_ticks_usec()
+	_stream()
+	StreamingClock.charge(Time.get_ticks_usec() - started)
+
+
+## One frame of the streaming: the finished jobs attached, the selection, the queues, the eviction and the visibility (T-240: its time
+## is charged to [StreamingClock]).
+func _stream() -> void:
 	_frame += 1
 	_poll_jobs()
 	_attach_ready()

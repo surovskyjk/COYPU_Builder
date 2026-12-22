@@ -467,6 +467,7 @@ func _refresh_selected_object(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	var started := Time.get_ticks_usec()
 	_frame += 1
 	_poll_jobs()
 	_attach_ready()
@@ -478,6 +479,8 @@ func _process(_delta: float) -> void:
 	if _sources_dirty:
 		_sources_dirty = false
 		_publish_sources()
+	# T-240: the frame's streaming work, for the VR budget's 2 ms.
+	StreamingClock.charge(Time.get_ticks_usec() - started)
 
 
 ## Publishes the attached sources' credit to the Session: their names and attributions as the source list gives them now (F04).

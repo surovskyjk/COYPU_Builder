@@ -114,3 +114,10 @@ func test_the_value_of_an_equals_form_option_is_never_echoed() -> void:
 	await assert_error(
 		func() -> void: CliArgs.parse(PackedStringArray(["--no-such-option=s3cret-value-xyz"]))
 	).is_push_warning("CliArgs: unknown argument '--no-such-option'")
+
+
+## T-240: `--xr-route` takes the route file.
+func test_cli_parses_xr_route_with_its_file() -> void:
+	var result := CliArgs.parse(PackedStringArray(["--xr-mock", "--xr-route", "route.json", "--project", "p.coypub"]))
+	assert_str(String(result.get("xr_route", ""))).is_equal("route.json")
+	assert_bool(result.get("xr_mock", false)).is_true()

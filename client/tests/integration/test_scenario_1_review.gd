@@ -11,6 +11,8 @@ extends GdUnitTestSuite
 ## - A markup (T-239) on the new bridge, picked through the scene's pick dispatcher ([method Main.pick_ray_in]) over the pointing
 ##   collision of the structures and the platforms: the topic's component is the new bridge, not the existing one.
 ## - The BCF export: the topic's viewpoint selects the bridge by an IFC GlobalId, the one the recipe's IFC export gave the bridge.
+## - The VR route (T-240, contract 1): the scenario-1 route file, cut to a CI size, played on the project's own run: the segments in
+##   order for their durations, the five teleports on their spots beside the track within 1 cm, and the log of every segment.
 ##
 ## `after()` shuts the backend down and drops the Session's caches (F189).
 
@@ -35,6 +37,12 @@ const _INTO_BRIDGE_M := 25.0
 const _BELOW_AXIS_M := 0.3
 const _BEFORE_BRIDGE_M := 15.0
 const _AUTHOR := "Scenario reviewer"
+## The route (T-240) and its CI size: a short cab ride, the file's five teleports one a second and its turns, and a short table-top.
+const _ROUTE := "res://addons/coypu_xr/route/vr_route_scenario1.json"
+const _ROUTE_LOG_DIR := "user://t240_scenario_1_route"
+const _ROUTE_CAB_S := 4.0
+const _ROUTE_WALK_S := 9.0
+const _ROUTE_TABLE_S := 5.0
 
 var _ready_ok := false
 var _folder := ""
@@ -461,3 +469,122 @@ func test_c_a_markup_on_the_new_bridge_carries_its_ifc_global_id_to_bcf() -> voi
 	if selections.size() == 1:
 		print("T-241 B: the BCF topic's component %s, the IFC export's IfcBridge '%s' %s" % [str(selections[0]), _NEW_BRIDGE, in_ifc])
 		assert_array(Array(selections[0])).contains_exactly([in_ifc])
+
+
+# --- the VR route (T-240) --------------------------------------------------------------------------------------------
+
+## The scenario-1 route file at a CI size, played frame by frame on the project's run of the existing track: the cab from the file's start
+## time, the walk with the file's five stations and offsets, the file's full turn in snap turns, and the table-top with its sweep and
+## presets. Each teleport's floor point is on its spot beside the track within 1 cm, the farthest about 14 km from the base point.
+func test_d_the_vr_route_plays_on_the_projects_run() -> void:
+	if not _ready_or_fail():
+		return
+	assert_bool(await Session.fetch_runs()).is_true()
+	var summary := {}
+	for run: Dictionary in Session.runs():
+		if String(run.get("alignment_id", "")) != _track_id:
+			summary = run
+			break
+	assert_dict(summary).append_failure_message("scenario 1 has no run on the existing track").is_not_empty()
+	if summary.is_empty():
+		return
+	var table := await Session.fetch_alignment_table(String(summary["alignment_id"]))
+	var run := await Session.fetch_run_table(String(summary["run_id"]))
+	var dto: Variant = await Session.fetch_trainset(String(summary["trainset_id"]))
+	assert_bool(table != null and run != null and dto != null).is_true()
+	if table == null or run == null or dto == null:
+		return
+	var trainset := TrainsetNode.build(dto as Dictionary)
+	_world.add_child(trainset)
+	var playback := PlaybackController.new()
+	_world.add_child(playback)
+	playback.bind(table, run, trainset, TimelineState.new())
+	_session.bind_subject(trainset, playback, table)
+	var route: XrRoute = auto_free(XrRoute.new())
+	add_child(route)
+	route.setup(_session, playback)
+	route.set_manual(true)
+	route.set_log_dir(_ROUTE_LOG_DIR)
+	var loaded := XrRoute.load_file(_ROUTE)
+	assert_array(Array(loaded["errors"])).is_empty()
+	var planned := _ci_route(loaded["route"])
+	var kinds: Array[String] = []
+	route.segment_started.connect(func(_index: int, kind: String) -> void: kinds.append(kind))
+	Origin.auto_shift = true
+	_rig().active = false
+	assert_bool(route.play(planned)).is_true()
+	var limit := int((_ROUTE_CAB_S + _ROUTE_WALK_S + _ROUTE_TABLE_S + 1.0) / _DT)
+	var step := 0
+	while route.is_playing() and step < limit:
+		route.advance(_DT)
+		_rig().advance(_DT)
+		await get_tree().process_frame
+		step += 1
+	Origin.auto_shift = false
+	assert_bool(route.is_playing()).override_failure_message("the route did not end within its planned time").is_false()
+	assert_array(kinds).is_equal(XrRoute.KINDS)
+	var written := route.last_log()
+	assert_bool(FileAccess.file_exists(String(written.get("path", "")))).is_true()
+	var segments: Array = written["segments"]
+	assert_int(segments.size()).is_equal(3)
+	for segment: Dictionary in segments:
+		assert_float(float(segment["played_s"]) - float(segment["duration_s"])).is_between(-1e-6, _DT + 1e-6)
+		assert_bool(segment.has("series")).is_true()
+	var teleports: Array = []
+	for event: Dictionary in segments[1]["events"]:
+		if String(event.get("event", "")) == "teleport":
+			teleports.append(event)
+	assert_int(teleports.size()).is_equal(5)
+	var farthest := 0.0
+	for event: Dictionary in teleports:
+		var spot := _beside(table, float(event["station_m"]), float(event["offset_m"]))
+		var landed: Array = event["floor_point"]
+		var plan_miss := Vector2(float(landed[0]) - spot[0], float(landed[2]) - spot[2]).length()
+		assert_float(plan_miss).append_failure_message("the teleport at %.0f m missed its spot" % float(event["station_m"])) \
+				.is_less(_LANDING_TOLERANCE_M)
+		assert_float(float(event["error_m"])).is_less(_LANDING_TOLERANCE_M)
+		farthest = maxf(farthest, Vector2(spot[0], spot[2]).length())
+	print("T-240: the route's farthest teleport is %.0f m from the base point" % farthest)
+	assert_float(farthest).is_greater(13000.0)
+	_remove_route_logs()
+
+
+## The route file cut to the CI size: the segments' kinds, start time, rate, stations, offsets, turns, sweep and presets are the file's,
+## brought forward in time.
+func _ci_route(source: Dictionary) -> Dictionary:
+	var route := source.duplicate(true)
+	route["warmup_s"] = 0.0
+	var segments: Array = route["segments"]
+	segments[0]["duration_s"] = _ROUTE_CAB_S
+	var walk: Dictionary = segments[1]
+	walk["duration_s"] = _ROUTE_WALK_S
+	var teleports: Array = walk["teleports"]
+	for index in teleports.size():
+		teleports[index]["at_s"] = 0.5 + index
+	walk["snap_turns"]["at_s"] = 5.6
+	walk["snap_turns"]["every_s"] = 0.25
+	var table: Dictionary = segments[2]
+	table["duration_s"] = _ROUTE_TABLE_S
+	table["yaw_sweep"] = {"from_s": 0.5, "to_s": 2.5, "deg": float(table["yaw_sweep"]["deg"])}
+	var presets: Array = table["presets"]
+	for index in presets.size():
+		presets[index]["at_s"] = 3.0 + index
+	return route
+
+
+## The base-relative point `offset_m` to the right of `table`'s axis at `station_m`, in plan: the spot the test expects a teleport on.
+static func _beside(table: AlignmentTable, station_m: float, offset_m: float) -> PackedFloat64Array:
+	var centre := table.position64_at(station_m)
+	var ahead := table.position64_at(station_m + 0.5)
+	var behind := table.position64_at(station_m - 0.5)
+	var along := Vector2(ahead[0] - behind[0], ahead[2] - behind[2]).normalized()
+	return PackedFloat64Array([centre[0] - along.y * offset_m, centre[1], centre[2] + along.x * offset_m])
+
+
+func _remove_route_logs() -> void:
+	var dir := DirAccess.open(_ROUTE_LOG_DIR)
+	if dir == null:
+		return
+	for name in dir.get_files():
+		dir.remove(name)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_ROUTE_LOG_DIR))

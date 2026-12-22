@@ -12,7 +12,8 @@ extends Node3D
 ## long when nothing is hit.
 ##
 ## In the table-top (T-238 B) the tracking space maps into the world frame with the model's scale, so the ray is cast in the world
-## frame and its reach there is given to [method update]: the dispatcher answers within [constant MAX_M] of where it is asked, so a longer
+## frame and its reach there is given to [method update]. A dispatcher set as taking the reach as a third argument (`main.pick_ray`) is
+## asked once for the whole of it (T-240). Otherwise the dispatcher answers within [constant MAX_M] of where it is asked, so a longer
 ## reach is cast in pieces of that length, nearest first.
 
 const MAX_M := 200.0
@@ -20,6 +21,7 @@ const COLOUR := Color(0.9, 0.95, 1.0, 0.85)
 const PANEL_KIND := "panel"
 
 var _pick_ray := Callable()
+var _takes_reach := false
 var _collision: XrPointingCollision
 var _hit := {}
 var _on_panel := false
@@ -42,9 +44,10 @@ func _init() -> void:
 
 
 ## The scene's pick dispatcher: `(origin: Vector3, direction: Vector3) -> Dictionary`, render space relative to the world node, answering
-## as [method hit] does.
-func set_pick_ray(pick_ray: Callable) -> void:
+## as [method hit] does, or with `takes_reach` `(origin, direction, reach_m: float) -> Dictionary`, answering within the reach.
+func set_pick_ray(pick_ray: Callable, takes_reach: bool = false) -> void:
 	_pick_ray = pick_ray
+	_takes_reach = takes_reach
 
 
 func set_collision(collision: XrPointingCollision) -> void:
@@ -77,9 +80,13 @@ func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigge
 
 
 ## The scene hit of the ray from `origin` along `direction` (render space, world-node frame), within `reach_m`, with its position
-## taken to the base point in float64. A reach beyond [constant MAX_M] is cast in pieces of [constant MAX_M], nearest first.
+## taken to the base point in float64. A reach beyond [constant MAX_M] is cast in pieces of [constant MAX_M], nearest first, unless the
+## dispatcher takes the reach.
 func cast(origin: Vector3, direction: Vector3, reach_m: float = MAX_M) -> Dictionary:
 	var ray := direction.normalized()
+	if _pick_ray.is_valid() and _takes_reach:
+		var whole: Dictionary = _pick_ray.call(origin, ray, reach_m)
+		return whole if not whole.is_empty() and float(whole.get("distance", INF)) <= reach_m else {}
 	var start := 0.0
 	while start < reach_m:
 		var found := _cast_piece(origin + ray * start, ray, minf(MAX_M, reach_m - start))

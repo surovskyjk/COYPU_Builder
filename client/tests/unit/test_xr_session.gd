@@ -288,3 +288,36 @@ func test_the_vr_buttons_sit_in_the_view_group_and_the_home_tab_fits() -> void:
 		assert_float(width).append_failure_message("the Home tab is %.1f px wide in %s" % [width, preset]).is_less_equal(limit)
 	host.free()
 	get_window().size = window_size
+
+
+## T-240: entering asks the runtime for 90 Hz when it lists that rate, and the rate it got is reported (and logged).
+func test_entering_asks_for_90_hz_when_the_runtime_lists_it() -> void:
+	var mock := MockXRInterface.register(true)
+	mock.refresh_hz = 72.0
+	_pose_desktop()
+	assert_bool(_session.enter()).is_true()
+	var report := _session.refresh_report()
+	assert_bool(bool(report["askable"])).is_true()
+	assert_bool(bool(report["asked"])).is_true()
+	assert_float(float(report["rate_hz"])).is_equal(XrSession.TARGET_REFRESH_HZ)
+	assert_float(mock.get_display_refresh_rate()).is_equal(XrSession.TARGET_REFRESH_HZ)
+	assert_float(FrameTimingMonitor.refresh_rate()).is_equal(XrSession.TARGET_REFRESH_HZ)
+	assert_str(XrSession.refresh_rate_line(report)).contains("90.0 Hz")
+
+
+## T-240: a runtime that does not list 90 Hz keeps its rate, and one that lists none cannot be asked: its own setting holds.
+func test_a_runtime_without_90_hz_keeps_its_rate() -> void:
+	var mock := MockXRInterface.register(true)
+	mock.refresh_hz = 72.0
+	mock.available_rates_hz = [72.0, 120.0]
+	var report := XrSession.request_refresh_rate(mock)
+	assert_bool(bool(report["askable"])).is_true()
+	assert_bool(bool(report["asked"])).is_false()
+	assert_float(float(report["rate_hz"])).is_equal(72.0)
+	assert_array(report["available_hz"] as Array).is_equal([72.0, 120.0])
+	mock.available_rates_hz = []
+	report = XrSession.request_refresh_rate(mock)
+	assert_bool(bool(report["askable"])).is_false()
+	assert_bool(bool(report["asked"])).is_false()
+	assert_str(XrSession.refresh_rate_line(report)).contains("runtime's own setting")
+	assert_bool(bool(XrSession.request_refresh_rate(null)["askable"])).is_false()

@@ -266,9 +266,9 @@ func collision() -> XrPointingCollision:
 	return _collision
 
 
-## The scene's pick dispatcher (`main.pick_ray`), for the pointer.
-func set_pick_ray(pick_ray: Callable) -> void:
-	_pointer.set_pick_ray(pick_ray)
+## The scene's pick dispatcher (`main.pick_ray`), for the pointer; `takes_reach` when it takes the reach as a third argument (T-240).
+func set_pick_ray(pick_ray: Callable, takes_reach: bool = false) -> void:
+	_pointer.set_pick_ray(pick_ray, takes_reach)
 
 
 ## The run the cab rides and the panel's transport drives: the consist, its playback, and the frame table it runs on. Nulls unbind it;

@@ -1,0 +1,93 @@
+# The headset sessions (T-240, contract 3)
+
+The checklists of the two or three sessions with the user, after the proxy gate (ADR 0026 §6 and §7). Each
+session is under an hour. The user wears the headset. The worker runs the app, reads the logs and ticks the
+list. Nothing changes the user's system settings except the user: the active OpenXR runtime, the headset's
+refresh rate and the link are the user's to set.
+
+The results go to [vr_acceptance.md](vr_acceptance.md), one entry per run. Words stay generic: "the headset
+vendor's runtime", "the PC VR platform's runtime", "the cable link", "the wireless link". No device serials, no
+account names, and no screenshot that shows either.
+
+## Before each session
+
+- [ ] The proxy gate's last three runs are recorded in [vr_acceptance.md](vr_acceptance.md) and meet it, or the
+      architect has accepted the margin by which they miss.
+- [ ] The build is the one the record names: its version from the About dialog or the log's `version`.
+- [ ] `COYPU_DATA` points to the data folder; scenario 1's project opens on the desktop, with its terrain
+      fetched. The route file is `client/addons/coypu_xr/route/vr_route_scenario1.json`.
+- [ ] The laptop runs on mains power, with its power plan on performance, and nothing else heavy is running.
+- [ ] Builder is started in VR mode, `tools\run_dev.ps1 -VR`, with its console visible to the worker.
+- [ ] The worker knows where the logs land: `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`.
+
+## Session 1, the setup
+
+**Check first** (open questions from the proxy pass):
+- [ ] **The refresh rate over the cable.** On entering VR the console prints the `XrSession: refresh rate` line.
+      Note the rates the runtime lists, whether 90 Hz was asked for, and the rate read back. If the runtime lists
+      no rates, note it: the user sets 90 Hz in the runtime's own settings and the worker checks the line again.
+      Also note the rate the runtime's performance overlay shows; it must agree with the line.
+- [ ] **The table-top's known limits** (F227): far nodes anchored at the base point hidden when the focus is far
+      from it; visibility ranges and levels of detail acting as if near; shaders that use world positions
+      (terrain, water, sleepers, base-map lines) at the table's scale; flicker at the footprint's edge; Recentre
+      on the table. For each, note whether it shows and whether it matters.
+- [ ] **The table-top's cost.** The proxy found the table-top's main thread the slowest part (the pointer's pick);
+      watch the panel's timing at 1:500 and 1:2 000 while pointing at the model.
+
+**The setup:**
+- [ ] The active runtime is the headset vendor's, and the link is the cable link. The user confirms both.
+- [ ] Tracking: the floor height looks right standing and kneeling; Recentre faces the user forward and keeps the
+      floor.
+- [ ] Each mode once: the cab ride, the walk with one teleport, the table-top. The wrist panel is readable and
+      every button answers the pointer.
+- [ ] Comfort: a snap turn turns by the set angle and nothing else turns; the vignette narrows while the train
+      accelerates and can be turned off; the table stays level while it is moved, turned and scaled.
+- [ ] One route run: `--xr-route` with the route file, the runtime's performance overlay on. Record the log's
+      numbers against each threshold and the overlay's counts of reprojected, synthesized and dropped frames, as
+      the user reads them out.
+- [ ] The list of fixes: each item with what was seen, where, and how often.
+
+**The PC VR platform's runtime, over its wireless link** (the user's current setting; a short run, not gated):
+- [ ] The user makes the PC VR platform's runtime the active one and starts its wireless link.
+- [ ] Builder starts in VR mode and enters VR; note the `XrSession: refresh rate` line.
+- [ ] One shorter route run, the overlay on if the platform has one. Record the log's numbers and the rate.
+
+**If the vendor's runtime is not available** (it does not start, or the cable link does not come up):
+- [ ] Note what failed, in generic words, and what the user tried.
+- [ ] Run the setup list above with the PC VR platform's runtime over its wireless link instead.
+- [ ] Record the rate the console line gives and the monitor's numbers from one route run. They are not gated:
+      the acceptance stays with the vendor's runtime over the cable, in session 2.
+
+## Session 2, the acceptance
+
+- [ ] Each fix from session 1 checked, in the headset, by what was seen then.
+- [ ] The active runtime is the headset vendor's, over the cable link, at 90 Hz: the console line and the
+      overlay both say 90 Hz.
+- [ ] The overlay is set so that a reprojected or synthesized frame would show (its reprojection or frame
+      synthesis indicator on, not hidden).
+- [ ] The full route three times. After each run, record the log's numbers against each threshold of ADR 0026
+      §5, and the overlay's counts of reprojected, synthesized and dropped frames. The acceptance needs every
+      number met in each run, no reprojected or synthesized frame, and under 1 % dropped frames.
+- [ ] A review of scenario 1:
+  - [ ] a cab ride over the new bridge;
+  - [ ] a walk to a junction, and to the bridge;
+  - [ ] the table-top over the stretch;
+  - [ ] two measurements, one along the track and one across it, read on the panel.
+- [ ] One markup on a mast: its category and text chosen on the panel, then exported to BCF on the desktop.
+- [ ] The BCF imported in a fresh project: the topic opens on that mast.
+- [ ] One shorter route run with the PC VR platform's runtime active (the user switches it): its numbers are
+      recorded, not gated.
+- [ ] The user's comfort confirmation, asked as three questions and recorded in their words:
+  - [ ] Did the view ever turn without your input?
+  - [ ] Was the table level?
+  - [ ] Could you use the panel?
+
+If 90 Hz is missed after the tuning, record the numbers at 90 Hz and at 80 Hz. 80 Hz becomes the acceptance rate
+only with the user's explicit agreement, recorded word for word in the acceptance record.
+
+## Session 3, only if needed
+
+- [ ] Each fix from session 2 checked in the headset.
+- [ ] Any acceptance run of session 2 that did not meet its numbers, run again: three full routes over the cable
+      at 90 Hz with the vendor's runtime, recorded as in session 2.
+- [ ] The comfort questions again, if a fix touched the rig, the panel or the comfort settings.

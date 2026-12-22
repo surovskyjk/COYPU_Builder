@@ -25,6 +25,8 @@ const FOV_H_DEG := 104.0
 const FOV_V_DEG := 96.0
 ## The refresh rate the mock reports, as a headset would.
 const REFRESH_HZ := 90.0
+## The rates the mock lists, as OpenXR's `get_available_display_refresh_rates` does (T-240).
+const AVAILABLE_RATES_HZ: Array[float] = [72.0, 80.0, 90.0, 120.0]
 ## Where the head starts: standing, at the tracking origin, looking along -Z.
 const DEFAULT_HEAD := Transform3D(Basis(), Vector3(0.0, 1.6, 0.0))
 const HEAD_TRACKER := &"head"
@@ -36,6 +38,10 @@ const HAND_TRACKERS := {LEFT: &"left_hand", RIGHT: &"right_hand"}
 var eye_size := DEFAULT_EYE_SIZE
 ## The distance between the eyes, in metres.
 var ipd_m := DEFAULT_IPD_M
+## The refresh rate the mock runs at, and the rates it lists (T-240): a test sets them as a runtime would offer them. An empty list
+## stands for a runtime that cannot be asked.
+var refresh_hz := REFRESH_HZ
+var available_rates_hz: Array[float] = AVAILABLE_RATES_HZ.duplicate()
 
 var _initialised := false
 var _session_running := false
@@ -181,7 +187,20 @@ func _get_suggested_pose_names(_tracker_name: StringName) -> PackedStringArray:
 
 ## The refresh rate a headset would report (the frame-timing log records it).
 func get_display_refresh_rate() -> float:
-	return REFRESH_HZ
+	return refresh_hz
+
+
+## The rates the runtime lists, as OpenXR's interface gives them (an [Array] of floats).
+func get_available_display_refresh_rates() -> Array:
+	return available_rates_hz.duplicate()
+
+
+## Asks for a rate, as OpenXR's interface does: a listed rate is taken, any other is refused and the rate stays.
+func set_display_refresh_rate(hz: float) -> void:
+	for rate in available_rates_hz:
+		if is_equal_approx(rate, hz):
+			refresh_hz = rate
+			return
 
 
 ## Whether the scripted session is running.

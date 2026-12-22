@@ -3,6 +3,9 @@ extends GdUnitTestSuite
 ## mast's entity id, the same as the desktop's pick at that point, and the hit comes back base-relative in float64. The render origin is
 ## shifted by a few kilometres and the masts stand there, so a pick that mixed render and base positions would miss. The dispatcher
 ## answers the nearest of its sources: a structure's pointing body in front of the mast wins, and one behind it does not.
+##
+## T-240: a pick with a reach tests only the instances near the ray, and answers as the pick over every instance does within the reach;
+## the pointer asks a dispatcher that takes the reach once for the whole of it.
 
 const _MAIN := preload("res://scene/main.gd")
 const MAST := "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
@@ -183,3 +186,78 @@ func test_the_nearest_source_answers() -> void:
 	_collision.remove_static("front")
 	_collision.add_static("behind", faced, Origin.render_to_base(origin + direction * (distance + 5.0)), "bridge-1", "structure")
 	assert_str(String(_MAIN.pick_ray_in(origin, direction, _collision, layer, null, null).get("entity_id", ""))).is_equal("mast-1")
+
+
+## A grid of masts, `count` by `count`, `spacing_m` apart, from `_MAST_1`, each its own object, rows split by tile as the backend sends.
+func _set_grid(count: int, spacing_m: float) -> void:
+	_objects = []
+	_groups = []
+	_rows = PackedFloat32Array()
+	var first := 0
+	for i in count:
+		for j in count:
+			var id := "mast-%d-%d" % [i, j]
+			var at := [float(_MAST_1[0]) + i * spacing_m, float(_MAST_1[1]), float(_MAST_1[2]) - j * spacing_m]
+			_objects.append({"id": id, "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0}, "flags": [],
+				"parameters": {}, "name": id})
+			var tile := Vector2i(floori(at[0] / TILE_M), floori(at[2] / TILE_M))
+			var origin := [tile.x * TILE_M, 0.0, tile.y * TILE_M]
+			var relative := _row(at)
+			relative[3] = float(relative[3]) - origin[0]
+			relative[11] = float(relative[11]) - origin[2]
+			_rows.append_array(PackedFloat32Array(relative))
+			_groups.append({"mesh_key": "steel_pole", "tile": [tile.x, tile.y], "origin": origin, "first": first, "count": 1,
+				"object_ids": [id]})
+			first += 1
+
+
+## T-240: rays from above at points of a grid of masts spread over more than a kilometre, after a shift of the render origin. The pick
+## with a reach answers what the pick over every instance answers when that is within the reach, and nothing otherwise.
+func test_a_pick_with_a_reach_answers_as_the_full_pick_within_it() -> void:
+	_set_grid(12, 97.0)
+	var layer := await _layer()
+	var random := RandomNumberGenerator.new()
+	random.seed = 240
+	var reach := 150.0
+	var within := 0
+	var beyond := 0
+	for _ray in 300:
+		var mast := Vector2i(random.randi_range(0, 11), random.randi_range(0, 11))
+		var at := PackedFloat64Array([float(_MAST_1[0]) + mast.x * 97.0, float(_MAST_1[1]), float(_MAST_1[2]) - mast.y * 97.0])
+		var target := Origin.offset64(at, Basis(Vector3.UP, _TURN) * Vector3(random.randf_range(-0.4, 0.4), 0.0, random.randf_range(0.5, 7.5)))
+		var away := Vector3(random.randf_range(-1.0, 1.0), random.randf_range(0.2, 1.0), random.randf_range(-1.0, 1.0)).normalized()
+		var from := Origin.local_of(Origin.offset64(target, away * random.randf_range(5.0, 300.0)))
+		var direction := (Origin.local_of(target) - from).normalized()
+		var full := layer.pick_ray(from, direction)
+		var bounded := layer.pick_ray(from, direction, reach)
+		var full_within := not full.is_empty() and from.distance_to(full["point"]) <= reach
+		if full_within:
+			within += 1
+			assert_str(String(bounded.get("id", ""))).is_equal(String(full["id"]))
+			assert_float((bounded["point"] as Vector3).distance_to(full["point"])).is_less(1e-4)
+		else:
+			beyond += 1
+			assert_bool(bounded.is_empty()).is_true()
+	assert_int(within).is_greater(100)
+	assert_int(beyond).is_greater(30)
+
+
+## T-240: a dispatcher set as taking the reach is asked once for the whole reach, and its hit is kept only within it; a dispatcher of
+## two arguments is asked piece by piece, [constant XrPointer.MAX_M] at a time.
+func test_the_pointer_asks_a_dispatcher_that_takes_the_reach_once() -> void:
+	var pointer: XrPointer = auto_free(XrPointer.new())
+	var asked: Array = []
+	pointer.set_pick_ray(func(_origin: Vector3, _direction: Vector3, reach_m: float) -> Dictionary:
+		asked.append(reach_m)
+		return {"position": PackedFloat64Array([0.0, 0.0, 0.0]), "normal": Vector3.UP, "entity_id": "far", "kind": "terrain",
+			"distance": 2500.0}, true)
+	var hit := pointer.cast(Vector3.ZERO, Vector3.FORWARD, 3000.0)
+	assert_array(asked).is_equal([3000.0])
+	assert_str(String(hit.get("entity_id", ""))).is_equal("far")
+	assert_bool(pointer.cast(Vector3.ZERO, Vector3.FORWARD, 2000.0).is_empty()).is_true()
+	var pieces: Array = []
+	pointer.set_pick_ray(func(origin: Vector3, _direction: Vector3) -> Dictionary:
+		pieces.append(origin)
+		return {})
+	assert_bool(pointer.cast(Vector3.ZERO, Vector3.FORWARD, 3000.0).is_empty()).is_true()
+	assert_int(pieces.size()).is_equal(int(ceil(3000.0 / XrPointer.MAX_M)))

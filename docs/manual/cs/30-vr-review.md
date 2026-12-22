@@ -50,6 +50,16 @@ Zpět se vrátíte tlačítkem **Leave VR** (opustit VR) na stejném místě pá
 i váš vzhled jsou stejné jako před vstupem. Když si brýle sundáte nebo ukončíte běhové prostředí OpenXR,
 Builder VR opustí sám.
 
+## Obnovovací frekvence
+
+Builder je stavěný na 90 snímků za sekundu. Při vstupu do VR požádá běhové prostředí OpenXR o 90 Hz, pokud
+prostředí 90 Hz uvádí mezi frekvencemi, které brýle zvládnou, a frekvenci, kterou dostal, vypíše do konzole,
+například `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+
+Některá prostředí žádné frekvence neuvádějí nebo aplikaci volbu nedovolí. Konzole pak hlásí, že frekvence je
+nastavením prostředí: nastavte brýle na 90 Hz v nastavení běhového prostředí, ještě než Builder spustíte. Brýle,
+které 90 Hz nezvládnou, si ponechají svou frekvenci.
+
 ## Ovladače
 
 Builder čte oba ovladače: jejich polohu ve vašich rukou, spouště, úchopová tlačítka, tlačítka a páčky.
@@ -188,11 +198,28 @@ vignette=true
 
 VR je pohodlná, jen když je každý snímek hotový včas. Sledování časování snímků zaznamenává pro každý snímek
 čas grafické karty, čas vykreslovacího a hlavního vlákna, čas mezi snímky, počet volání vykreslení, počet
-primitiv a obsazenou videopaměť. Na konci zaznamenané trasy zapíše záznam
-`xr_timing\<trasa>-<datum>-<čas>.json` vedle souboru `settings.cfg`. Záznam uvádí u každé veličiny medián (p50),
-p90, p99 a maximum, počet snímků, počet snímků delších než 22,2 ms (dvě obnovení při 90 Hz) a počet snímků nad
-rozpočtem, spolu s přepínači vzhledu, velikostí obrazu pro každé oko, obnovovací frekvencí brýlí a verzí sestavení.
-V tomto sestavení sledování spouštějí testovací nástroje; v brýlích ukazuje panel na zápěstí jeho poslední sekundu.
+primitiv, obsazenou videopaměť a čas načítání: kolik hlavního vlákna zabralo načítání terénu, okolí a trati
+kolem vás. Na konci zaznamenané trasy zapíše záznam `xr_timing\<trasa>-<datum>-<čas>.json` vedle souboru
+`settings.cfg`. Záznam uvádí u každé veličiny medián (p50), p90, p99 a maximum, počet snímků, počet snímků delších
+než 22,2 ms (dvě obnovení při 90 Hz) a počet snímků nad rozpočtem, spolu s přepínači vzhledu, velikostí obrazu
+pro každé oko, obnovovací frekvencí brýlí a verzí sestavení. V brýlích ukazuje panel na zápěstí poslední sekundu
+sledování.
+
+### Zaznamenaná trasa
+
+Soubor trasy přehraje pokaždé stejnou prohlídku, takže lze porovnat dvě měření: jízdu v kabině od zadaného času
+jízdy, chůzi s přesuny na zadaná staničení a s celou otočkou po skocích a model na stole, otočený a ukázaný ve
+dvou měřítkách. Parametr `--xr-route <soubor>` mezi vlastními parametry Builderu ji přehraje, jakmile je projekt
+zobrazený, a do VR vstoupí, pokud v ní ještě není. Její záznam `xr_timing\<trasa>-<datum>-<čas>.json` obsahuje
+každou část trasy i celek, rozpočet ze souboru trasy s kontrolou každé veličiny, obnovovací frekvenci, o kterou
+Builder požádal, a omezení snímků, se kterým běžel. Trasa scénáře 1 je
+`client\addons\coypu_xr\route\vr_route_scenario1.json`; svůj projekt uvádí cestou pod `${COYPU_DATA}`.
+
+`tools\run_vr_proxy.ps1 -Screen <monitor>` tuto trasu změří bez brýlí: spustí backend a Builder se simulovanými
+brýlemi popsanými níže, na monitoru, který zadáte, s vypnutou vertikální synchronizací a nejvýš 90 snímky za
+sekundu, přehraje trasu a vypíše hodnoty každé části a kontrolu každé z nich. Potřebuje proměnnou `COYPU_DATA`
+nastavenou na vaši složku s daty. `-AllowNetwork` dovolí prvnímu běhu stáhnout terén, který projekt potřebuje; bez
+něj běh zůstane bez sítě.
 
 ## Bez brýlí
 

@@ -48,6 +48,16 @@ the engineering look and draws them at the headset's frame rate. Your own look c
 Press **Leave VR**, on the same place on the ribbon, to return. The desktop camera, its view and your look are
 as they were before you entered. Taking the headset off, or quitting the OpenXR runtime, leaves VR by itself.
 
+## The refresh rate
+
+Builder is made to run at 90 frames a second. When you enter VR, it asks the OpenXR runtime for 90 Hz if the
+runtime lists 90 Hz among the rates the headset can run at, and it writes the rate it got to the console, for
+example `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+
+Some runtimes list no rates, or do not let an application choose one. The console then says that the rate is
+the runtime's own setting: set the headset to 90 Hz in the runtime's settings, before you start Builder. A
+headset that cannot run at 90 Hz keeps the rate it has.
+
 ## The controllers
 
 Builder reads both controllers: their place in your hands, the triggers, the grips, the buttons and the
@@ -185,11 +195,28 @@ vignette=true
 
 VR is comfortable only when every frame is ready in time. The frame-timing monitor records, for every frame, the
 time the graphics card took, the time the render thread and the main thread took, the time between frames, the
-draw calls, the primitives and the video memory in use. At the end of a recorded route it writes a log,
+draw calls, the primitives, the video memory in use, and the streaming time: what loading the terrain, the
+context and the track around you took of the main thread. At the end of a recorded route it writes a log,
 `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`. The log gives each figure's median (p50), p90,
 p99 and maximum, the number of frames, the frames over 22.2 ms (two refreshes at 90 Hz) and the frames over the
 budget, with the look's switches, the size of each eye's image, the headset's refresh rate and the build's version.
-In this build the monitor is started by the test tools; in the headset, the wrist panel shows its last second.
+In the headset, the wrist panel shows the monitor's last second.
+
+### A recorded route
+
+A route file plays the same review every time, so two measurements can be compared: a cab ride from a given time
+of a run, a walk with teleports to given stations and a full turn in snap turns, and the model on the table, turned
+and shown at two scales. `--xr-route <file>` among Builder's own arguments plays one once the project is shown,
+entering VR if it is not entered yet. Its log, `xr_timing\<route>-<date>-<time>.json`, holds each part of the
+route and the whole, the budget the route file gives with the check of each figure, the refresh rate Builder asked
+for, and the frame cap it ran with. The route of scenario 1 is
+`client\addons\coypu_xr\route\vr_route_scenario1.json`; it names its project by a path under `${COYPU_DATA}`.
+
+`tools\run_vr_proxy.ps1 -Screen <monitor>` measures that route without a headset: it starts the backend and
+Builder with the simulated headset described below, on the monitor you name, with vsync off and at most 90 frames
+a second, plays the route, and prints each part's figures and the check of each. It needs `COYPU_DATA` set to your
+data folder. `-AllowNetwork` lets the first run fetch the terrain the project needs; without it the run stays
+offline.
 
 ## Without a headset
 

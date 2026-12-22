@@ -48,7 +48,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:556
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:564
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -96,7 +96,7 @@ msgstr ""
 msgid "%s %s"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:972
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:980
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
@@ -178,7 +178,7 @@ msgstr[1] ""
 msgid "%s and %s more files"
 msgstr ""
 
-#: client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:813
+#: client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:822
 msgid "%s at %s"
 msgstr ""
 
@@ -3726,7 +3726,7 @@ msgstr ""
 msgid "IFC written: %s, %s products"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:968
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:78 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:976
 msgid "Imagery"
 msgstr ""
 
@@ -4596,7 +4596,7 @@ msgstr ""
 msgid "Next stop (Ctrl+Right)"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:135
+#: client/addons/coypu_xr/xr_session.gd:142
 msgid "No OpenXR runtime started. Start the headset's OpenXR runtime, then start the app in VR mode again."
 msgstr ""
 
@@ -6916,7 +6916,7 @@ msgstr ""
 msgid "Temporal anti-aliasing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:527 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:968
+#: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:527 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:77 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:62 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:976
 msgid "Terrain"
 msgstr ""
 
@@ -7452,7 +7452,7 @@ msgstr ""
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:137
+#: client/addons/coypu_xr/xr_session.gd:144
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr ""
 
@@ -8120,7 +8120,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:844
+#: client/scene/main.gd:853
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -8762,7 +8762,7 @@ msgstr ""
 msgid "VPIs file"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:133
+#: client/addons/coypu_xr/xr_session.gd:140
 msgid "VR needs the app started in VR mode (with --xr-mode on). Close it and start it in VR mode."
 msgstr ""
 
@@ -9298,11 +9298,11 @@ msgstr ""
 msgid "ground"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:970
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
 msgid "has"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:970
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
 msgid "have"
 msgstr ""
 
@@ -9362,11 +9362,11 @@ msgstr ""
 msgid "left"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:969
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:977
 msgid "level"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:969
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:977
 msgid "levels"
 msgstr ""
 
@@ -9476,7 +9476,7 @@ msgstr ""
 msgid "sheet template"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:971
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
 msgid "showing coarser levels."
 msgstr ""
 
@@ -9536,7 +9536,7 @@ msgstr ""
 msgid "the track"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:971
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
 msgid "those tiles show without imagery."
 msgstr ""
 

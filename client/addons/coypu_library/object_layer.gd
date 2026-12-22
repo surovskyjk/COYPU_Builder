@@ -14,6 +14,10 @@ extends Node3D
 ## origin. The kind
 ## is the object's catalogue kind; each kind has its own layer, `objects.<kind>`, under the `objects` layer (the Layers panel's
 ## Objects group). An object with a flag (its station left its track) shows a marker, and the Inspector says why.
+##
+## T-240: a pick with a reach ([method pick_ray]'s `max_m`, VR's pointer every frame) tests only the instances in the cells of
+## [constant PICK_CELL_M] the ray's reach crosses, from an index of the instances' bounds built on the first such pick after a change.
+## It answers as the pick over every instance does, within the reach.
 
 signal patched(changed_groups: int)
 
@@ -23,6 +27,8 @@ const DEFAULT_KIND := "equipment"
 const MARKER_COLOUR := Color(1.0, 0.36, 0.2)
 const MARKER_LIFT_M := 1.5
 const MARKER_RADIUS_M := 0.6
+## The plan cell of the bounded pick's index, metres.
+const PICK_CELL_M := 64.0
 
 var _request: Callable
 var _meshes: ObjectMeshes
@@ -46,6 +52,11 @@ var _layers: LayerState
 var _elsewhere := {}  # object id -> true: drawn by another layer in place of its instance (T-198)
 var _last_listed := {}
 var _last_instances: IpcEnvelope
+## The bounded pick's index (T-240): plan cell -> Array of [object id, pair index], base-relative; rebuilt when the rows change or a
+## mesh it lacked arrives.
+var _pick_cells := {}
+var _pick_dirty := true
+var _pick_missing := {}  # mesh key -> true: a mesh not fetched yet when the index was built
 
 
 func _init() -> void:
@@ -236,6 +247,7 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 	var transforms: PackedFloat32Array = instances.blobs.get("transforms", PackedFloat32Array())
 	var wanted := {}
 	_rows.clear()
+	_pick_dirty = true
 	for group: Dictionary in instances.result.get("groups", []):
 		var key := String(group.get("mesh_key", ""))
 		var first := int(group.get("first", 0))
@@ -308,29 +320,116 @@ func pick(camera: Camera3D, screen: Vector2) -> Dictionary:
 
 
 ## The object whose instance the ray from `origin` along `direction` (render space) hits first, as [method pick] answers: the pick of
-## the desktop's view ray, and of VR's pointer (T-238 A).
-func pick_ray(origin: Vector3, direction: Vector3) -> Dictionary:
+## the desktop's view ray, and of VR's pointer (T-238 A). With a finite `max_m` (T-240) only the hits within it count, and only the
+## instances in the plan cells the reach crosses are tested.
+func pick_ray(origin: Vector3, direction: Vector3, max_m: float = INF) -> Dictionary:
+	if is_finite(max_m):
+		return _pick_within(origin, direction, max_m)
 	var best := {}
 	var best_distance := INF
 	for object_id: String in _rows:
 		if not _shown(String(_kind(object_id))):
 			continue
 		for pair: Array in _rows[object_id]:
-			var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
-			if mesh == null:
-				continue
-			var transform := _render_transform(pair[1])
-			var local_origin := transform.affine_inverse() * origin
-			var local_direction := (transform.affine_inverse().basis * direction)
-			var hit: Variant = mesh.get_aabb().intersects_ray(local_origin, local_direction)
-			if hit == null:
-				continue
-			var point: Vector3 = transform * (hit as Vector3)
-			var distance := origin.distance_to(point)
-			if distance < best_distance:
-				best_distance = distance
-				best = {"id": object_id, "point": point}
+			var hit := _hit_of(pair, origin, direction)
+			if not hit.is_empty() and float(hit["distance"]) < best_distance:
+				best_distance = float(hit["distance"])
+				best = {"id": object_id, "point": hit["point"]}
 	return best
+
+
+## Where the ray meets one instance's mesh bounds: `{point, distance}` in render space, or empty (also for a mesh not fetched yet).
+func _hit_of(pair: Array, origin: Vector3, direction: Vector3) -> Dictionary:
+	var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
+	if mesh == null:
+		return {}
+	var transform := _render_transform(pair[1])
+	var inverse := transform.affine_inverse()
+	var hit: Variant = mesh.get_aabb().intersects_ray(inverse * origin, inverse.basis * direction)
+	if hit == null:
+		return {}
+	var point: Vector3 = transform * (hit as Vector3)
+	return {"point": point, "distance": origin.distance_to(point)}
+
+
+## The reach is walked in pieces of [constant PICK_CELL_M], nearest first: a hit at distance d lies in a cell of the piece holding d, and
+## every instance whose bounds reach that cell is listed under it, so the walk stops after the first piece that ends beyond the best hit.
+func _pick_within(origin: Vector3, direction: Vector3, max_m: float) -> Dictionary:
+	_index_for_pick()
+	if _pick_cells.is_empty():
+		return {}
+	var start := Origin.render_to_base(origin)
+	var ray := direction.normalized()
+	var shown := {}
+	var seen := {}
+	var best := {}
+	var best_distance := INF
+	var near := 0.0
+	while near < max_m and near <= best_distance:
+		var far := minf(near + PICK_CELL_M, max_m)
+		var a_x := start[0] + float(ray.x) * near
+		var a_z := start[2] + float(ray.z) * near
+		var b_x := start[0] + float(ray.x) * far
+		var b_z := start[2] + float(ray.z) * far
+		for cx in range(floori(minf(a_x, b_x) / PICK_CELL_M), floori(maxf(a_x, b_x) / PICK_CELL_M) + 1):
+			for cz in range(floori(minf(a_z, b_z) / PICK_CELL_M), floori(maxf(a_z, b_z) / PICK_CELL_M) + 1):
+				for entry: Array in _pick_cells.get(Vector2i(cx, cz), []):
+					var object_id := String(entry[0])
+					var seen_key := "%s#%d" % [object_id, int(entry[1])]
+					if seen.has(seen_key):
+						continue
+					seen[seen_key] = true
+					if not shown.has(object_id):
+						shown[object_id] = _shown(String(_kind(object_id)))
+					if not bool(shown[object_id]):
+						continue
+					var hit := _hit_of((_rows[object_id] as Array)[int(entry[1])], origin, direction)
+					if not hit.is_empty() and float(hit["distance"]) <= max_m and float(hit["distance"]) < best_distance:
+						best_distance = float(hit["distance"])
+						best = {"id": object_id, "point": hit["point"]}
+		near = far
+	return best
+
+
+## Builds the bounded pick's index when the rows changed, or a mesh it lacked has arrived: each instance under every plan cell that its
+## bounds' sphere covers, centred on its row's translation (base-relative).
+func _index_for_pick() -> void:
+	if not _pick_dirty and _meshes != null:
+		for key: String in _pick_missing:
+			if _meshes.cached(key) != null:
+				_pick_dirty = true
+				break
+	if not _pick_dirty:
+		return
+	_pick_dirty = false
+	_pick_cells.clear()
+	_pick_missing.clear()
+	var radius_of := {}
+	for object_id: String in _rows:
+		var pairs: Array = _rows[object_id]
+		for index in pairs.size():
+			var key := String(pairs[index][0])
+			var mesh := _meshes.cached(key) if _meshes != null else null
+			if mesh == null:
+				_pick_missing[key] = true
+				continue
+			if not radius_of.has(key):
+				var aabb := mesh.get_aabb()
+				var far := 0.0
+				for corner in 8:
+					far = maxf(far, aabb.get_endpoint(corner).length())
+				radius_of[key] = far
+			var row: PackedFloat64Array = pairs[index][1]
+			# The basis's Frobenius norm bounds how far it moves a point, shear included.
+			var norm := sqrt(row[0] * row[0] + row[1] * row[1] + row[2] * row[2] + row[4] * row[4] + row[5] * row[5]
+					+ row[6] * row[6] + row[8] * row[8] + row[9] * row[9] + row[10] * row[10])
+			var radius := float(radius_of[key]) * norm
+			for cx in range(floori((row[3] - radius) / PICK_CELL_M), floori((row[3] + radius) / PICK_CELL_M) + 1):
+				for cz in range(floori((row[11] - radius) / PICK_CELL_M), floori((row[11] + radius) / PICK_CELL_M) + 1):
+					var cell := Vector2i(cx, cz)
+					if not _pick_cells.has(cell):
+						_pick_cells[cell] = []
+					(_pick_cells[cell] as Array).append([object_id, index])
 
 
 func _kind(object_id: String) -> String:

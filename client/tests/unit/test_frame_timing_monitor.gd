@@ -210,3 +210,50 @@ func test_the_main_thread_time_covers_each_frames_processing() -> void:
 	assert_float(float(series["max"])).is_less(float(report["series"]["frame_ms"]["max"]) + 1.0)
 	_monitor.stop()
 	spinner.free()
+
+
+## A node that charges a set streaming time to [StreamingClock] in each `_process`.
+class Charger extends Node:
+	var usec := 0
+
+
+	func _process(_delta: float) -> void:
+		StreamingClock.charge(usec)
+
+
+## T-240: `streaming_ms` is the streaming time charged in the frame before each sample, so a layer that charges 1.5 ms a frame makes
+## the series 1.5 ms (the first frame may read the time before the charges began).
+func test_the_streaming_series_is_the_charge_of_the_frame_before() -> void:
+	var charger := Charger.new()
+	charger.usec = 1500
+	add_child(charger)
+	_monitor.start("streaming")
+	for i in 8:
+		await get_tree().process_frame
+	var report := _monitor.summary()
+	assert_int(int(report["frames"])).is_greater_equal(5)
+	var series: Dictionary = report["series"]["streaming_ms"]
+	assert_float(float(series["p50"])).is_equal_approx(1.5, 1e-9)
+	assert_float(float(series["max"])).is_equal_approx(1.5, 1e-9)
+	_monitor.stop(false)
+	charger.free()
+
+
+## T-240: a range's report holds only the samples in it, in the format of the whole; `stop(false)` writes no log.
+func test_a_range_reports_only_its_samples_and_stop_without_writing_keeps_no_file() -> void:
+	_monitor.start("range")
+	for i in 10:
+		_monitor.record({"gpu_ms": float(i), "frame_ms": 11.1, "streaming_ms": 0.1 * i})
+	assert_int(_monitor.sample_count()).is_equal(10)
+	var part := _monitor.summary_range(2, 5)
+	assert_int(int(part["frames"])).is_equal(3)
+	assert_float(float(part["series"]["gpu_ms"]["p50"])).is_equal(3.0)
+	assert_float(float(part["series"]["gpu_ms"]["max"])).is_equal(4.0)
+	assert_float(float(part["series"]["streaming_ms"]["max"])).is_equal_approx(0.4, 1e-9)
+	for field in _FIELDS:
+		assert_bool(part.has(field)).override_failure_message("%s missing" % field).is_true()
+	var whole := _monitor.stop(false)
+	assert_int(int(whole["frames"])).is_equal(10)
+	assert_bool(whole.has("path")).is_false()
+	assert_bool(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_LOG_DIR))
+		and not DirAccess.get_files_at(_LOG_DIR).is_empty()).is_false()

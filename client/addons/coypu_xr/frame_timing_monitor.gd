@@ -10,14 +10,20 @@ extends Node
 ##   is not used: it is the largest frame of the last second and includes the drawing;
 ## - `frame_ms`: the wall time since the frame before;
 ## - `draw_calls` and `primitives`: the frame's totals over every viewport;
-## - `video_mem_mb`: the video memory in use, in MiB.
+## - `video_mem_mb`: the video memory in use, in MiB;
+## - `streaming_ms`: the main-thread time the streaming layers charged to [StreamingClock] in the frame (T-240).
 ##
 ## [method stop] returns, and writes to `user://xr_timing/<route>-<yyyymmdd-hhmmss>.json`, each series' p50, p90, p99 and max by
 ## nearest rank, the frame count, the frames over 22.2 ms (two refreshes at 90 Hz) and the frames over the budgets given to
 ## [method start], with the look's switches, the per-eye size, the refresh rate the interface reports and the build's version.
 ## [method live] gives the last second's p99s, for the wrist panel (T-238).
+##
+## T-240: a route's segments are summarised from the samples between two counts ([method sample_count], [method summary_range]), and
+## [method stop] can leave the writing to the route, which writes one log with the segments and the whole.
 
-const SERIES: Array[String] = ["gpu_ms", "cpu_render_ms", "cpu_main_ms", "frame_ms", "draw_calls", "primitives", "video_mem_mb"]
+const SERIES: Array[String] = [
+	"gpu_ms", "cpu_render_ms", "cpu_main_ms", "frame_ms", "draw_calls", "primitives", "video_mem_mb", "streaming_ms",
+]
 const PERCENTILES: Array[int] = [50, 90, 99]
 ## Two refreshes at 90 Hz: a frame longer than this is a dropped frame on the headset.
 const LONG_FRAME_MS := 22.2
@@ -84,15 +90,21 @@ func is_running() -> bool:
 	return _running
 
 
-## Stops the route, writes its log and returns it. An empty route gives an empty log.
-func stop() -> Dictionary:
+## Stops the route, writes its log (unless `write` is false) and returns it. An empty route gives an empty log.
+func stop(write: bool = true) -> Dictionary:
 	if not _running:
 		return {}
 	_running = false
 	_set_measuring(false)
 	var report := summary()
-	report["path"] = _write(report)
+	if write:
+		report["path"] = _write(report)
 	return report
+
+
+## How many samples are recorded so far: a route marks its segments' bounds with it.
+func sample_count() -> int:
+	return _samples.size()
 
 
 ## Records one frame's sample (the seam the tests feed synthetic samples through). `at_usec` is its time, for [method live].
@@ -106,14 +118,21 @@ func record(sample: Dictionary, at_usec: int = -1) -> void:
 
 ## The report of the samples so far: every field of the log (contract 5).
 func summary() -> Dictionary:
+	return summary_range(0, _samples.size())
+
+
+## The report of the samples from index `from` up to `to` (exclusive), in the format of [method summary]: a route's segment.
+func summary_range(from: int, to: int) -> Dictionary:
+	var first := clampi(from, 0, _samples.size())
+	var samples := _samples.slice(first, clampi(to, first, _samples.size()))
 	var series := {}
 	for key in SERIES:
-		series[key] = stats_of(_column(key))
+		series[key] = stats_of(_column(key, samples))
 	var over_budget := 0
 	var over_by_series := {}
 	for key: String in _budgets:
 		over_by_series[key] = 0
-	for sample in _samples:
+	for sample in samples:
 		var over := false
 		for key: String in _budgets:
 			if float(sample.get(key, 0.0)) > float(_budgets[key]):
@@ -122,13 +141,13 @@ func summary() -> Dictionary:
 		if over:
 			over_budget += 1
 	var long_frames := 0
-	for sample in _samples:
+	for sample in samples:
 		if float(sample["frame_ms"]) > LONG_FRAME_MS:
 			long_frames += 1
 	return {
 		"route": _route,
 		"started_unix": _started_unix,
-		"frames": _samples.size(),
+		"frames": samples.size(),
 		"frames_over_22_2_ms": long_frames,
 		"frames_over_budget": over_budget,
 		"frames_over_budget_by_series": over_by_series,
@@ -245,6 +264,7 @@ func _measure(frame_ms: float) -> Dictionary:
 		"draw_calls": float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"primitives": float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)),
 		"video_mem_mb": float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) / 1048576.0,
+		"streaming_ms": float(StreamingClock.last_frame_usec()) / 1000.0,
 	}
 
 
@@ -253,9 +273,9 @@ func _set_measuring(on: bool) -> void:
 		RenderingServer.viewport_set_measure_render_time(_viewport.get_viewport_rid(), on)
 
 
-func _column(key: String) -> PackedFloat64Array:
+func _column(key: String, samples: Array[Dictionary]) -> PackedFloat64Array:
 	var values := PackedFloat64Array()
-	for sample in _samples:
+	for sample in samples:
 		values.append(float(sample[key]))
 	return values
 

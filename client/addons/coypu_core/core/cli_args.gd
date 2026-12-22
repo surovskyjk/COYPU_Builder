@@ -17,6 +17,9 @@ extends RefCounted
 ## `--xr-mock` (T-237) is a switch: the scripted XR interface (`MockXRInterface`) is registered as the primary XR interface at startup,
 ## with its session running, so VR renders without a headset (the GPU proxy of T-240). VR mode itself is Godot's own `--xr-mode on`,
 ## an engine argument before `--`, which this parser never sees.
+##
+## `--xr-route <route.json>` (T-240) plays a VR route (`coypu/xr_route/1`) once the project is shown, and under `--xr-mock` quits after
+## writing its log: the GPU stereo proxy of `tools/run_vr_proxy.ps1`.
 
 const _SWITCHES := {
 	"--attach": "attach",
@@ -29,6 +32,7 @@ const _FLAGS := {
 	"--project": "project",
 	"--capture": "capture",
 	"--capture-out": "capture_out",
+	"--xr-route": "xr_route",
 }
 
 

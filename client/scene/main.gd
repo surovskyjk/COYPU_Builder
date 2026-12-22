@@ -356,6 +356,14 @@ func _ready() -> void:
 		get_tree().root.add_child.call_deferred(driver)
 		driver.start.call_deferred(self, capture_scenario, args.get("capture_out", ""))
 
+	# T-240: a VR route plays once the project is shown; it lives under the tree root too, so it survives a reload.
+	var route_path: String = args.get("xr_route", "")
+	if not route_path.is_empty() and get_tree().root.find_child("XrRoutePlayer", false, false) == null:
+		var route := XrRoute.new()
+		route.name = "XrRoutePlayer"
+		get_tree().root.add_child.call_deferred(route)
+		route.run_cli.call_deferred(self, route_path, bool(args.get("xr_mock", false)))
+
 
 func camera_manager() -> CameraManager:
 	return _camera_manager
@@ -623,7 +631,7 @@ func xr_markup_entity(entity_id: String) -> Dictionary:
 ## The pointing collision's sources (T-238 A, contract 3): the displayed terrain tiles, and the meshes of the track, the corridor's
 ## surfaces, the structures and the platforms, each with its entity id; and the pick dispatcher for the pointer (contract 2).
 func wire_xr_review() -> void:
-	_xr.set_pick_ray(pick_ray)
+	_xr.set_pick_ray(pick_ray, true)
 	var pointing := _xr.pointing()
 	pointing.set_terrain_source(_shown_terrain_tiles)
 	pointing.add_source("corridor", _track_meshes)
@@ -635,11 +643,12 @@ func wire_xr_review() -> void:
 ## The scene's pick for a ray from `origin` along `direction`, render space relative to the world node (T-238 A, contract 2): the nearest
 ## of the pointing collision's hit and the entity picks the desktop uses (the placed objects, the context, the junctions). It answers
 ## `{position: PackedFloat64Array (base-relative), normal: Vector3, entity_id: String, kind: String, distance: float}`, or empty. The
-## picks themselves are unchanged; masts have no pointing collision, so a mast is found by the object pick, as on the desktop.
-func pick_ray(origin: Vector3, direction: Vector3) -> Dictionary:
+## picks themselves are unchanged; masts have no pointing collision, so a mast is found by the object pick, as on the desktop. `max_m`
+## is the reach: the table-top's pointer asks for its whole reach in one call (T-240).
+func pick_ray(origin: Vector3, direction: Vector3, max_m: float = XrPointer.MAX_M) -> Dictionary:
 	return pick_ray_in(origin, direction, _xr.pointing() if _xr != null else null,
 			_library_editor.layer() if _library_editor != null else null, _context,
-			_junction_editor.layer() if _junction_editor != null else null)
+			_junction_editor.layer() if _junction_editor != null else null, max_m)
 
 
 ## [method pick_ray] over the given sources, any of which may be null: what a test runs without the scene.
@@ -652,7 +661,7 @@ static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointin
 		if not near.is_empty():
 			hits.append(near)
 	if objects != null:
-		var object := objects.pick_ray(origin, ray)
+		var object := objects.pick_ray(origin, ray, max_m)
 		if not object.is_empty():
 			var at: Vector3 = object["point"]
 			hits.append({"position": at, "normal": -ray, "entity_id": String(object["id"]), "kind": "object",
