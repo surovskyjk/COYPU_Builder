@@ -152,3 +152,27 @@ The Phase 4 conventions in `docs/tasks/README.md` apply to every check below.
   rate accepted and, if it is not 90 Hz, the user's words.
 - **Verify first** (unconfirmed for Godot 4.7 and the runtimes): asking the OpenXR interface for a display
   refresh rate over the cable link, and reading back the rate the runtime uses.
+
+## As built: Part A (9da37e2)
+
+- **Route player.** `--xr-route <route.json>` plays a route (`coypu/xr_route/1`,
+  `client/addons/coypu_xr/route/xr_route.gd`) once the project is shown: teleports, table-top views and
+  pointing, each held for its frames. Under `--xr-mock` it quits after the route with the monitor's summary.
+  `vr_route_scenario1.json` is scenario 1's route.
+- **Proxy.** `tools/run_vr_proxy.ps1` runs the route on the desktop at 90 frames a second with vsync off and
+  `-Screen` for the window's monitor. Exit codes 0 (met), 6 (missed), 1, 2, 4 and 5 (setup errors). The gate
+  was met in three runs: GPU p99 4.7 ms, main-thread p99 5.4 ms against 8.0 ms, the longest frame 14.1 ms,
+  streaming p99 1.7 ms against 2.0 ms. The first run gave GPU p99 9.8 ms and main-thread p99 29.7 ms.
+- **The fixes it took.** An object pick bounded by the reach, with a 64 m cell index
+  (`ObjectLayer.pick_ray`'s `max_m`); the pointer asks for its reach once; the pointing collision shares
+  the 2 ms streaming budget (`StreamingClock`, `coypu_viewport/scene/streaming_clock.gd`), which the monitor
+  reports as `streaming_ms`. MSAA 4× was not adopted: the proxy's GPU time barely moved, so the proxy may not
+  show its cost on the headset.
+- **Refresh rate.** The session asks the runtime for 90 Hz and reads back the rate it uses; the mock answers
+  the same calls, so the tests cover the path. Over the cable it is checked in session 1.
+- **Sessions.** `docs/xr/headset_sessions.md` holds the checklists of sessions 1 to 3, and
+  `docs/xr/vr_acceptance.md` the acceptance table. Session 1 checks the refresh-rate line first, then F227's
+  table-top limits, the table-top pointing cost at 1:500 and 1:2000, and the headset's GPU time against the
+  proxy's.
+- **Open.** F349: a terrain tile's surface costs about 1.45 ms of the main thread and the tile selection runs
+  every frame.
