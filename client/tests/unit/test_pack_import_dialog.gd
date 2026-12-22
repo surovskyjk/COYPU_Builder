@@ -79,15 +79,35 @@ func _dialog() -> PackImportDialog:
 	return dialog
 
 
+## T-268 contract 4 (F382): every count of the summary takes the plural form its number asks for, one and two alike.
+func test_every_count_of_the_summary_takes_its_plural_form() -> void:
+	var one := "\n".join(PackImportDialog.summary_lines({
+		"counts": [{"kind": "section", "count": 1}, {"kind": "item", "count": 1}, {"kind": "assembly", "count": 1},
+			{"kind": "layout", "count": 1}, {"kind": "rules", "count": 1}],
+		"held": 1, "ignored": ["notes.txt"], "conflicts": [{"id": "item/a"}]}))
+	assert_str(one).contains("1 section, 1 item, 1 assembly, 1 layout rule, 1 rule pack")
+	assert_str(one).contains("1 definition the project holds already, unchanged")
+	assert_str(one).contains("1 file ignored, outside the kind folders")
+	assert_str(one).contains("1 conflict: the project holds this one with another text.")
+	var two := "\n".join(PackImportDialog.summary_lines({
+		"counts": [{"kind": "section", "count": 2}, {"kind": "item", "count": 2}, {"kind": "assembly", "count": 2},
+			{"kind": "layout", "count": 2}, {"kind": "rules", "count": 2}],
+		"held": 2, "ignored": ["a.txt", "b.txt"], "conflicts": [{"id": "item/a"}, {"id": "item/b"}]}))
+	assert_str(two).contains("2 sections, 2 items, 2 assemblies, 2 layout rules, 2 rule packs")
+	assert_str(two).contains("2 definitions the project holds already, unchanged")
+	assert_str(two).contains("2 files ignored, outside the kind folders")
+	assert_str(two).contains("2 conflicts: the project holds these with another text.")
+
+
 func test_the_summary_shows_the_counts_by_kind_and_the_conflicts() -> void:
 	var dialog := await _dialog()
 	assert_array(_calls_of("catalogue.inspect_pack")).is_equal([{"path": PACK_PATH}])
 	var text := dialog.summary_label().text
-	assert_str(text).contains("1 sections, 6 items, 3 assemblies, 7 layout rules, 1 rule packs")
+	assert_str(text).contains("1 section, 6 items, 3 assemblies, 7 layout rules, 1 rule pack")
 	assert_str(text).contains("Rule packs for: heavy_rail")
-	assert_str(text).contains("17 the project holds already, unchanged")
-	assert_str(text).contains("1 files ignored")
-	assert_str(text).contains("1 conflicts")
+	assert_str(text).contains("17 definitions the project holds already, unchanged")
+	assert_str(text).contains("1 file ignored")
+	assert_str(text).contains("1 conflict: the project holds this one")
 	var menu := dialog.conflict_menu(CONFLICT_ID)
 	assert_object(menu).is_not_null()
 	assert_int(menu.item_count).is_equal(3)
@@ -167,6 +187,44 @@ func test_import_pack_is_on_the_model_tab_and_in_the_library() -> void:
 	panel.import_pack_button().pressed.emit()
 	assert_int(pressed[0]).is_equal(1)
 	assert_str(panel.import_pack_button().text).is_equal("Import pack…")
+
+
+## T-268 contract 2 (F377): a successful import reads the catalogue again and names what came in on the status bar, and leaves the
+## panels as they were: the library hidden stays hidden, and shown stays shown.
+func test_an_import_keeps_the_panels_as_they_were_and_says_what_it_imported() -> void:
+	var reads := [0]
+	var request := func(method: String, _params: Dictionary) -> IpcEnvelope:
+		await get_tree().process_frame
+		if method == "catalogue.list":
+			reads[0] += 1
+			return _res({"entries": []})
+		if method == "object.instances":
+			return _res({"revision": 0, "objects": [], "groups": []})
+		return _res({})
+	var world: SubViewport = auto_free(SubViewport.new())
+	add_child(world)
+	var editor: LibraryEditor = auto_free(LibraryEditor.new())
+	add_child(editor)
+	editor.setup(null, world, null)
+	editor.set_request_override(request)
+	var said: Array = []
+	var listen := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(listen)
+	var result := {"name": "basic", "counts": _counts(), "revision": 4, "added": ["c3"], "kept": [], "replaced": [], "renamed": [],
+		"active": []}
+	for shown: bool in [false, true]:
+		editor.show_panel(shown)
+		await get_tree().process_frame
+		var before: int = reads[0]
+		assert_bool(editor.is_panel_shown()).is_equal(shown)
+		editor.pack_dialog().imported.emit(result)
+		for _frame in 5:
+			await get_tree().process_frame
+		assert_bool(editor.is_panel_shown()).append_failure_message("the library was %s" % ("shown" if shown else "hidden")) \
+			.is_equal(shown)
+		assert_int(reads[0]).is_greater(before)
+	EventBus.status_message.disconnect(listen)
+	assert_array(said).contains(["Imported the pack basic: 1 section, 6 items, 3 assemblies, 7 layout rules, 1 rule pack"])
 
 
 ## Contract item 5: the four sign materials have their own colours, distinct from the default, and the presentation look keeps them.

@@ -7,7 +7,9 @@ extends ConfirmationDialog
 ## - **The inputs.** The track ranges are picked by clicking a start and an end on a track in 3D or in plan ([signal pick_requested]: the
 ##   editor hides the dialog for the two clicks); each range's snapped stations are shown, and are editable, in km. Then the side, and for
 ##   a level crossing the road.
-## - **The parameters**, typed by their dimension (a length, in metres), start at the rule's defaults.
+## - **The parameters**, typed by their dimension (a length, in metres), start at the rule's defaults. A parameter whose default the rule's
+##   `sources:` names (`ParameterDTO.source`, T-268) has its source in its caption's tooltip ([SourceText]), a small **typical** tag for
+##   a typical value, and **overridden** while its value is another than the default, as the object Inspector shows them.
 ## - **The limits** the rule reads from the active rule pack of its mode, read only; with no pack active, "No rule pack" and T-190's
 ##   offer of the example packs.
 ##
@@ -268,6 +270,9 @@ func open_for_generator(generator: Dictionary, rules: Array, designs: Array) -> 
 		var number: NumberField = _fields.get(PARAMETER_PREFIX + name_key)
 		if number != null:
 			number.set_value(float(own[name_key]))
+			for parameter: Dictionary in rule().get("parameters", []):
+				if String(parameter.get("name", "")) == name_key and parameter_row(name_key) != null:
+					_mark_source(parameter_row(name_key), parameter, number.value())
 	_avoid.set_pressed_no_signal(bool(inputs.get("avoid", false)))
 	var clearance: Variant = inputs.get("clearance")
 	_clearance.set_value(float(clearance) if clearance != null else DEFAULT_CLEARANCE_M)
@@ -954,17 +959,31 @@ func _fill_parameters() -> void:
 		var label := Label.new()
 		label.text = SystemsText.parameter_title(name_key)
 		label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
+		label.name = "Caption"
 		label.tooltip_text = name_key
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.name = "Row_" + name_key
 		row.add_child(label)
+		var source: Dictionary = parameter.get("source") if parameter.get("source") is Dictionary else {}
+		if not source.is_empty():
+			if bool(source.get("typical", false)):
+				row.add_child(SourceText.tag("Typical", tr("typical"), ""))
+			var mark := SourceText.tag("Overridden", tr("overridden"), "")
+			mark.visible = false
+			row.add_child(mark)
 		var number := NumberField.new()
 		number.name = "Parameter_" + name_key
 		number.minimum = 0.0
 		number.set_value(float(parameter.get("default", 0.0)))
 		number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		number.tooltip_text = tr("The rule's default is %s.") % String(parameter.get("text", ""))
-		number.value_edited.connect(func(_value: float) -> void: _changed())
+		number.value_edited.connect(func(_value: float) -> void:
+			_mark_source(row, parameter, number.value())
+			_changed())
 		row.add_child(number)
+		_mark_source(row, parameter, number.value())
 		var unit := Label.new()
 		unit.text = _unit_of(String(parameter.get("dimension", "")))
 		row.add_child(unit)
@@ -977,6 +996,28 @@ func _fill_parameters() -> void:
 		error.visible = false
 		_parameter_rows.add_child(error)
 		_errors[PARAMETER_PREFIX + name_key] = error
+
+
+## T-268: the caption's tooltip of the parameter row `row` with its source, and its tags, for the value `value`: "overridden" shows while
+## the value is another than the rule's default. A parameter without a source keeps its name as the tooltip and has no tag.
+func _mark_source(row: HBoxContainer, parameter: Dictionary, value: float) -> void:
+	var source: Dictionary = parameter.get("source") if parameter.get("source") is Dictionary else {}
+	var label := row.get_node_or_null("Caption") as Label
+	if source.is_empty() or label == null:
+		return
+	var overridden := not is_equal_approx(value, float(parameter.get("default", 0.0)))
+	var name_key := String(parameter.get("name", ""))
+	label.tooltip_text = "\n".join(PackedStringArray([name_key, SourceText.tooltip(source, overridden)]))
+	for tag_name: String in ["Typical", "Overridden"]:
+		var tag := row.get_node_or_null(tag_name) as Label
+		if tag != null:
+			tag.tooltip_text = label.tooltip_text
+	(row.get_node("Overridden") as Label).visible = overridden
+
+
+## The parameter row of `name_key` (its caption, its tags and its field), or null: what a test reads.
+func parameter_row(name_key: String) -> HBoxContainer:
+	return _parameter_rows.get_node_or_null("Row_" + name_key) as HBoxContainer
 
 
 static func _unit_of(dimension: String) -> String:

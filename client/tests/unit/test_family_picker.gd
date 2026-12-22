@@ -75,8 +75,8 @@ func _picker() -> FamilyPicker:
 func test_the_families_of_a_mode_are_grouped_by_kind_with_name_r_and_ratio() -> void:
 	var picker := _picker()
 	picker.set_families(_families(), "heavy_rail")
-	assert_int(picker.shown().size()).is_equal(3)
-	assert_array(Array(picker.shown_kinds())).is_equal(["turnout", "crossover", "diamond"])
+	assert_int(picker.shown().size()).is_equal(4)  # T-268: the other modes' follow
+	assert_array(Array(picker.shown_kinds())).is_equal(["turnout", "crossover", "diamond", "turnout"])
 	assert_bool(picker.is_item_separator(0)).is_true()
 	assert_str(picker.get_item_text(0)).is_equal(JunctionMessages.kind_title("turnout"))
 	assert_str(picker.get_item_text(1)).contains("heavy_rail_turnout_r300_1in9")
@@ -90,9 +90,51 @@ func test_no_mode_lists_every_mode() -> void:
 	var picker := _picker()
 	picker.set_families(_families(), "")
 	assert_int(picker.shown().size()).is_equal(4)
+	assert_array(Array(picker.shown_kinds())).is_equal(["turnout", "crossover", "diamond"])
 	picker.set_families(_families(), "light_rail_tram")
-	assert_int(picker.shown().size()).is_equal(1)
+	assert_int(picker.shown().size()).is_equal(4)
 	assert_str(String(picker.chosen().get("name", ""))).is_equal("tram_turnout_r50")
+
+
+## The names listed, in order, and the separators' texts, each as `[text]`.
+static func _listing(picker: FamilyPicker) -> Array[String]:
+	var out: Array[String] = []
+	for index in picker.item_count:
+		var shown := picker.get_item_text(index)
+		out.append("[%s]" % shown if picker.is_item_separator(index) else shown.get_slice("  ", 0))
+	return out
+
+
+## T-268 contract 8 (F365): the edited design's mode first, by kind, then every other mode under a separator naming it. A tram design
+## lists the tram families first and chooses one, even when the family kept in the settings is a heavy-rail one; a heavy-rail design
+## keeps it.
+func test_the_edited_designs_mode_comes_first_and_the_others_follow_under_a_separator() -> void:
+	var picker := _picker()
+	picker.set_families(_families(), "light_rail_tram", TURNOUT_SHA)
+	var other := "[%s]" % (tr("Other mode: %s") % JunctionMessages.mode_title("heavy_rail"))
+	assert_array(_listing(picker)).is_equal([
+		"[%s]" % JunctionMessages.kind_title("turnout"), "tram_turnout_r50",
+		other, "heavy_rail_turnout_r300_1in9", "heavy_rail_crossover_r300_1in9", "heavy_rail_diamond_1in9",
+	])
+	assert_str(String(picker.chosen().get("sha256", ""))).is_equal(TRAM_SHA)
+	picker.set_families(_families(), "heavy_rail", TURNOUT_SHA)
+	assert_array(_listing(picker)).is_equal([
+		"[%s]" % JunctionMessages.kind_title("turnout"), "heavy_rail_turnout_r300_1in9",
+		"[%s]" % JunctionMessages.kind_title("crossover"), "heavy_rail_crossover_r300_1in9",
+		"[%s]" % JunctionMessages.kind_title("diamond"), "heavy_rail_diamond_1in9",
+		"[%s]" % (tr("Other mode: %s") % JunctionMessages.mode_title("light_rail_tram")), "tram_turnout_r50",
+	])
+	assert_str(String(picker.chosen().get("sha256", ""))).is_equal(TURNOUT_SHA)
+	picker.set_families(_families(), "heavy_rail", TRAM_SHA)
+	assert_str(String(picker.chosen().get("sha256", ""))).append_failure_message("a tram family in a heavy-rail design").is_equal(TURNOUT_SHA)
+
+
+## T-268 contract 8: with no track selected, the edited design's mode is the one most of the project's designs have.
+func test_the_project_mode_is_the_mode_of_most_designs() -> void:
+	assert_str(JunctionEditor.project_mode([])).is_empty()
+	assert_str(JunctionEditor.project_mode([{"mode": "light_rail_tram"}])).is_equal("light_rail_tram")
+	assert_str(JunctionEditor.project_mode([{"mode": "heavy_rail"}, {"mode": "light_rail_tram"}, {"mode": "light_rail_tram"}])).is_equal("light_rail_tram")
+	assert_str(JunctionEditor.project_mode([{"mode": "heavy_rail"}, {"mode": "light_rail_tram"}])).is_equal("heavy_rail")
 
 
 func test_the_choice_is_kept_and_chosen_again() -> void:

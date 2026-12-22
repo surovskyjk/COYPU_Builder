@@ -113,6 +113,82 @@ task closes them:
 - A tabular check report (F379), the Czech structure gauge (F378), and anything in junction geometry.
 - VR streaming (F349) and other VR work.
 
-## As built
+## As built (2026-12-22)
 
-(to be written by the worker)
+- **The Inspector (F376).** Measured in the four captures: only the `tutorial_35_czech_pack` shots of a
+  design's sections were too wide. In a 320 px card the region's section choice asked for 334 px (the
+  section's whole title) and the section parameter rows for 300 px (a 110 px caption, the field and an
+  unclipped value).
+  - `DockPanel.bound_width()` puts a `WidthBound` container (an inner class) between the scroll and the
+    margin. Its least width is none, and its child takes its width. The scroll's horizontal mode is
+    `SCROLL_MODE_DISABLED`. The shell calls it for the Inspector only (`is_width_bound()` says so). A row
+    that cannot shrink is cut at the card's edge instead of scrolling.
+  - The region's section choice clips with an ellipsis, and its tooltip starts with the whole title.
+  - A section parameter row's caption, field and value each have a least width (64, 48 and 40 px) and
+    share the rest. The caption and the value end in an ellipsis, with tooltips.
+  - `test_inspector_fits` puts those rows in the shell's Inspector at 1280 × 800 and 1600 × 900, in both
+    presets. The body asks for 245 px; it has 312 px in Engineering, and 252 or 292 px in Sandbox.
+  - `test_shell_dock_width` now asserts the disabled scroll and no sideways bar, where it asserted
+    `SCROLL_MODE_AUTO` (T-199).
+- **Pack import (F377).** It did open the Library: `LibraryEditor._on_pack_imported` called
+  `show_panel(true)`. Now it only reads the catalogue again and keeps the status-bar line, whose counts take
+  their plural forms. The test runs the import with the library hidden and again with it shown, and the
+  library stays as it was each time.
+- **Sources in three editors (F380).** All three use `SourceText`'s tooltip, **typical** tag and
+  **overridden** tag. A value without a source has neither tag.
+  - The section parameter form has `set_sources()`. The corridor editor gives it the region panel's
+    `sources_of(ref)` from `section.list`. The form shows the source tooltip and the **typical** tag. It
+    edits the section file itself, so no value of its own replaces a sourced one, and it never shows
+    **overridden**.
+  - The assembly editor's `_row` takes a source and the overridden flag.
+    - A part's parameter has its definition's source (`ParameterDTO.source` from the library). It is
+      overridden when the assembly passes a value down.
+    - The assembly's own parameter has the source of the library entry with the assembly's name. It is
+      overridden when its text is not that entry's.
+  - The layout-rule dialog shows a parameter's source. The **overridden** tag shows while the value is not
+    the rule's default, and it updates as the user types. `parameter_row(name)` is the test seam.
+- **Plurals and the pack's own files (F382).**
+  - Every count in the Import pack summary goes through `translate_plural`. The "held already" line now
+    reads "%s definition(s) the project holds already, unchanged", so that it has a noun to inflect.
+  - The sheet list's set tooltip and its unplaced-label tooltip also take plural forms.
+  - `pack_views._own` passes over a root `README.md` (in any case) and any root `*.recipe.yaml`. Other files,
+    including those two names in a subfolder, are still listed.
+- **Sheet names (F359).** Set and sheet rows end in an ellipsis, with the whole name in their tooltips. The
+  code column is unchanged. `LIST_NARROW_W_PX` went from 200 to 232 px (+32). At 1280 px the toolbar's least
+  width is 376 px, beside a fit area of 442 px (Engineering) and 498 px (Sandbox).
+  `test_sheets_view_page` now asserts that the toolbar fits.
+- **A sheet's own issue (F358).**
+  - `drawing.titleblock_missing` now carries `{label, field, set}` and reads "... has no value on this sheet
+    ({set})". The `sheets` argument, always 1 on a sheet, is gone.
+  - The export's merged issue has a new key, `drawing.titleblock_missing_set {label, field, sheets, set}`.
+    It reads "... has no value on {sheets} of the set's sheets ({set})".
+  - The backend's English templates have no plural forms, so the wording reads right for any count.
+  - The drawing-issue guard (`test_drawing_issue_messages`) requires an issue's arguments to equal its
+    template's fields; that is why `sheets` left the sheet's own issue.
+- **Regenerate (F360).** The set's menu gains Regenerate…. It opens the Generate dialog in a regenerate mode
+  whose title, hint and OK button (Regenerate) name the set and say what is kept; that dialog is the
+  confirmation. The request is `drawing.generate_set` with `replace`, and without a name.
+  - A set does not store the drawing set, design and range it was made from, so the dialog starts at the
+    active design and its whole range, as Generate does.
+- **Junction picker (F365).** The picker lists the edited design's families by kind first. Each other mode
+  follows under a separator "Other mode: …", its families by kind and name.
+  - A kept family of another mode is not chosen again; the first family of the mode is chosen instead.
+  - The mode is the selected track's, else the mode of most designs (`JunctionEditor.project_mode`). The
+    picker refills when the designs change.
+- **More ▾ (F368).** The icon set had no icon for "more", so `file_more.svg` is new line art in the set's
+  style (24 px grid, 2 px stroke): three dots. A first try, three dots on a page, blurred into a dash at the
+  ribbon's size. The icon is listed in the icons' `LICENSE`. More takes the ribbon's icon size and
+  alignment, and at 1280 px its top and height equal Open's. Its label sits about 1 px lower than its
+  neighbours', as every ▾ menu's label in the ribbon does.
+- **Manual.** Captured again: `35-bundled-summary`, `35-section-sources`, `35-issue-source`,
+  `35-pack-details` and `33-pack-summary`. Chapter 33 (en, cs) now says that the pack's own root files are
+  not listed. Chapter 25 (en, cs) gives the two title-block sentences.
+- **Picks behind the terrain (F353).**
+  - `TerrainOcclusion.set_xray_zone()` takes main's `xray_zone()`: `{focus, radius}` in X-ray, otherwise
+    empty. A terrain hit that X-ray draws see-through (the layer's opacity times
+    `TerrainMaterial.xray_zone_at` is below 0.5) is walked past, so X-ray picks through its zone and the
+    terrain hides outside it.
+  - Tile transforms are taken in the world node's frame, so VR's table top is handled.
+  - `main.pick_ray` passes `ContextField.occluder()`. `pick_ray_in` keeps the nearest hit unless the
+    occluder puts it behind the terrain by more than the slack; then it returns the terrain hit, or nothing.
+  - `XrPointingCollision.cast()` is now `body_cast()` and `terrain_cast()` together.

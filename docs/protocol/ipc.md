@@ -3560,7 +3560,7 @@ The scenarios of the COYPU archive that made an alignment (T-255): the cells of 
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of `sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' counts by kind, the files it ignores, the modes its rule packs cover, how many the project holds already, and each conflict: a project definition of the same kind and name with another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing.
+Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of `sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' counts by kind, the files it ignores (but for the pack's own at its root, a `README.md` in any case and any `*.recipe.yaml`), the modes its rule packs cover, how many the project holds already, and each conflict: a project definition of the same kind and name with another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing.
 
 **Params**
 

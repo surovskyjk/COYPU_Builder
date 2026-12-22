@@ -60,7 +60,9 @@ class CatalogueInspectPackResult(msgspec.Struct, frozen=True):
     counts: tuple[PackCountDTO, ...]  # one per kind of PACK_KINDS, zero included
     conflicts: tuple[PackConflictDTO, ...] = ()  # by id
     held: int = 0  # the pack's definitions the project holds already, with the same text
-    ignored: tuple[str, ...] = ()  # the pack's files outside the kind folders or of another suffix
+    # the pack's files outside the kind folders or of another suffix, but for its own at its root: a
+    # `README.md` (any case) and any `*.recipe.yaml`
+    ignored: tuple[str, ...] = ()
     modes: tuple[str, ...] = ()  # the modes the pack's rule packs cover
 
 
@@ -89,7 +91,8 @@ PACK_METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of "
             "`sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' "
-            "counts by kind, the files it ignores, the modes its rule packs cover, how many the project "
+            "counts by kind, the files it ignores (but for the pack's own at its root, a `README.md` in any "
+            "case and any `*.recipe.yaml`), the modes its rule packs cover, how many the project "
             "holds already, and each conflict: a project definition of the same kind and name with another "
             "text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load "
             "refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing."

@@ -178,6 +178,8 @@ const MENU_MARK := " ▾"
 const FIT_SPARE_PX := 24.0
 ## The File commands that leave the row for the "More ▾" menu when the group does not fit, first to leave first (T-264).
 const FILE_OVERFLOW: Array[StringName] = [CMD_IMPORT_PACK, CMD_FILE_OPEN_RUN, CMD_FILE_SAVE_AS]
+## The icon of the File group's "More ▾" menu button (T-268).
+const FILE_MORE_ICON := "file_more"
 
 ## camera command id -> CameraManager.Mode value
 const CAMERA_COMMANDS := {
@@ -917,6 +919,9 @@ func set_icon_size(px: int) -> void:
 	_icon_px = px
 	for id: StringName in _buttons:
 		(_buttons[id] as Button).add_theme_constant_override(&"icon_max_width", px)
+	for extra: Button in [_file_more, _file_import_pack]:
+		if extra != null and is_instance_valid(extra):
+			extra.add_theme_constant_override(&"icon_max_width", px)
 
 
 func is_compact() -> bool:
@@ -957,6 +962,11 @@ func _add_file_overflow(row: HBoxContainer) -> void:
 	_file_more.theme_type_variation = &"RibbonButton"
 	_file_more.focus_mode = Control.FOCUS_NONE
 	_file_more.text = tr("More") + MENU_MARK
+	# T-268 (F368): an icon over its text, as its neighbours have, so the button lines up with them.
+	_file_more.icon = load_icon(FILE_MORE_ICON)
+	_file_more.add_theme_constant_override(&"icon_max_width", _icon_px)
+	_file_more.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_file_more.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	_file_more.tooltip_text = tr("More File commands\nThe File commands the ribbon has no room for at this width.")
 	_file_more.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_file_more.visible = false

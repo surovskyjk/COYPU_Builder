@@ -11,6 +11,10 @@ extends VBoxContainer
 ##
 ## Every edit gives the section a new SHA-256 (sections are content-addressed); the form follows the new reference.
 ##
+## Sources (T-268, ADR 0030): a parameter whose value the section's `sources:` names ([method set_sources], from `section.list`) has its
+## source in its caption's tooltip ([SourceText]), and a typical value a small **typical** tag, as in the section regions panel. The form
+## edits the file itself, so no value of it replaces another: the **overridden** mark is the regions panel's, for a region's override.
+##
 ## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
 
 ## An edit stored the section under a new reference.
@@ -19,6 +23,11 @@ signal section_changed(previous_ref: String, section_ref: String)
 const REFUSED_KEY := "section.refused"
 const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
 const CAPTION_COLOUR := Color(0.3569, 0.4039, 0.451)
+## The least widths of a parameter row's caption, field and value (T-268, F376): the row fits the Inspector at 1280 px, and each part
+## takes a share of what the panel has beyond them.
+const CAPTION_MIN_W_PX := 64.0
+const FIELD_MIN_W_PX := 48.0
+const VALUE_MIN_W_PX := 40.0
 
 var _request := Callable()
 var _design_id := ""
@@ -34,6 +43,7 @@ var _dialog: SectionTextDialog
 var _fields := {}
 var _sending := false
 var _loads := 0
+var _sources := {}  # parameter name -> {ref, typical, note} (T-268)
 
 
 func _init() -> void:
@@ -122,6 +132,18 @@ func error_of(parameter: String) -> String:
 
 func load_count() -> int:
 	return _loads
+
+
+## Where the section's parameters come from, by parameter name (`section.list`'s `sources`); empty: no source is shown. The next
+## [method show_section] draws them.
+func set_sources(sources: Dictionary) -> void:
+	_sources = sources.duplicate(true)
+
+
+## The caption of parameter `parameter`, or null: its tooltip names the source.
+func caption(parameter: String) -> Label:
+	var block := _rows.get_node_or_null("Parameter_%s" % parameter)
+	return block.get_node_or_null("Row/Caption") as Label if block != null else null
 
 
 ## Coroutine. Shows the section `section_ref`, used by the design `design_id`.
@@ -241,22 +263,41 @@ func _add_row(parameter: Dictionary, read_only: bool) -> void:
 	var block := VBoxContainer.new()
 	block.name = "Parameter_%s" % parameter_name
 	var row := HBoxContainer.new()
-	var caption := Label.new()
-	caption.text = parameter_name
-	caption.custom_minimum_size = Vector2(110.0, 0.0)
-	caption.clip_text = true
-	caption.tooltip_text = parameter_name
-	row.add_child(caption)
+	row.name = "Row"
+	var label := Label.new()
+	label.name = "Caption"
+	label.text = parameter_name
+	# T-268 (F376): the caption, the field and the value each give way to the Inspector's width, cut with an ellipsis
+	label.custom_minimum_size = Vector2(CAPTION_MIN_W_PX, 0.0)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var source: Dictionary = _sources.get(parameter_name, {}) if _sources.get(parameter_name) is Dictionary else {}
+	var tip := SourceText.tooltip(source)
+	label.tooltip_text = parameter_name if tip.is_empty() else "\n".join(PackedStringArray([parameter_name, tip]))
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(label)
+	# T-268: the small tag of a typical value, as the section regions panel shows it
+	if bool(source.get("typical", false)):
+		row.add_child(SourceText.tag("Typical", tr("typical"), label.tooltip_text))
 	var line_edit := LineEdit.new()
 	line_edit.name = "Expression"
 	line_edit.text = String(parameter.get("expression", ""))
 	line_edit.editable = not read_only
+	line_edit.custom_minimum_size = Vector2(FIELD_MIN_W_PX, 0.0)
 	line_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line_edit.tooltip_text = tr("The expression as the file holds it: a number with its unit, or a formula of the parameters above.")
 	row.add_child(line_edit)
 	var value := Label.new()
 	value.name = "Value"
 	value.text = value_text(float(parameter.get("value", 0.0)), String(parameter.get("unit", "")))
+	value.tooltip_text = value.text
+	value.mouse_filter = Control.MOUSE_FILTER_PASS
+	value.custom_minimum_size = Vector2(VALUE_MIN_W_PX, 0.0)
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.size_flags_stretch_ratio = 0.7
+	value.clip_text = true
+	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	value.add_theme_color_override(&"font_color", CAPTION_COLOUR)
 	row.add_child(value)
 	block.add_child(row)

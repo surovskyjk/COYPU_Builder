@@ -145,7 +145,7 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.notes_no_slot": "the template {template} has no slots.notes, so its sheets have no notes",
     "drawing.notes_too_long": "the notes hold {chars} characters, more than {limit}; the rest is not shown",
     "drawing.titleblock_missing": (
-        "the title block's field {label} ({field}) has no value on {sheets} sheet(s) of the set {set}"
+        "the title block's field {label} ({field}) has no value on this sheet ({set})"
     ),
     "drawing.text_too_long": "the text of {field} does not fit even at 1.8 mm and is not shown",
     "drawing.scale_not_preferred": (
@@ -155,5 +155,9 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.detail_rescaled": (
         "detail {label} does not fit its sheet at 1:{wanted}, so it is drawn at 1:{scale}, the next "
         "preferred scale at which it fits"
+    ),
+    # T-268: a set's count of the sheets that lack a title block field, in the export.
+    "drawing.titleblock_missing_set": (
+        "the title block's field {label} ({field}) has no value on {sheets} of the set's sheets ({set})"
     ),
 }

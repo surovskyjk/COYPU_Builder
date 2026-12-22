@@ -62,6 +62,43 @@ func scroll() -> ScrollContainer:
 	return _scroll
 
 
+## Bounds the body's width by the panel's (T-268, F376): the panel scrolls only up and down, its content is laid out at the panel's
+## width however wide its widest row asks to be, so its rows give way (an ellipsis, a field that shrinks) rather than a sideways scroll
+## bar showing. The panel's own minimum width stays its header's, so it never grows past its slot.
+func bound_width() -> void:
+	if _margin.get_parent() is WidthBound:
+		return
+	var bound := WidthBound.new()
+	bound.name = "Bound"
+	bound.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bound.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.remove_child(_margin)
+	bound.add_child(_margin)
+	_scroll.add_child(bound)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+
+## Whether [method bound_width] bounds the body's width.
+func is_width_bound() -> bool:
+	return _margin.get_parent() is WidthBound
+
+
+## A container whose minimum width is none and whose child takes its width: the least height is the child's.
+class WidthBound extends Container:
+	func _get_minimum_size() -> Vector2:
+		var tallest := 0.0
+		for child: Node in get_children():
+			if child is Control and (child as Control).visible:
+				tallest = maxf(tallest, (child as Control).get_combined_minimum_size().y)
+		return Vector2(0.0, tallest)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			for child: Node in get_children():
+				if child is Control:
+					fit_child_in_rect(child as Control, Rect2(Vector2.ZERO, size))
+
+
 func placeholder_label() -> Label:
 	return _placeholder
 

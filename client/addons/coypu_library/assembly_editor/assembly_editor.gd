@@ -16,6 +16,11 @@ extends Window
 ## a refusal with a line marks it in the Text tab.
 ##
 ## [member requester] is the test seam: `(method: String, params: Dictionary) -> IpcEnvelope`, a coroutine.
+##
+## Sources (T-268, ADR 0030): a parameter row shows where its value comes from, as the object Inspector does ([SourceText]): the source
+## in its caption's tooltip, a small **typical** tag for a typical value and **overridden** where the value shown replaces the sourced
+## one. A part's parameter takes its definition's source from the library (`ParameterDTO.source`), overridden when the assembly passes a
+## value down; the assembly's own parameter takes the library's entry of the assembly's name, overridden when its text is another.
 
 ## Save to project imported the assembly: its SHA-256 and its name.
 signal saved(sha256: String, assembly_name: String)
@@ -1160,17 +1165,40 @@ func _heading(text_shown: String) -> void:
 	_grid.add_child(label)
 
 
-func _row(caption: String, field: Control, tip: String = "") -> void:
+func _row(caption: String, field: Control, tip: String = "", source: Variant = null, overridden: bool = false) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
+	label.name = "Caption"
 	label.text = caption
 	label.custom_minimum_size = Vector2(96.0, 0.0)
 	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.tooltip_text = tip
 	row.add_child(label)
+	var sourced: Dictionary = source if source is Dictionary else {}
+	if not sourced.is_empty():
+		# T-268: the source in the caption's tooltip, and the tags the object Inspector shows
+		var lines := PackedStringArray([caption, SourceText.tooltip(sourced, overridden)])
+		if not tip.is_empty():
+			lines.append(tip)
+		label.tooltip_text = "\n".join(lines)
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		if bool(sourced.get("typical", false)):
+			row.add_child(SourceText.tag("Typical", tr("typical"), label.tooltip_text))
+		if overridden:
+			row.add_child(SourceText.tag("Overridden", tr("overridden"), label.tooltip_text))
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	_grid.add_child(row)
+
+
+## The library's parameter `parameter_name` of the assembly's own entry (the one of its name), or empty.
+func _own_declared(parameter_name: String) -> Dictionary:
+	var entry: Dictionary = _catalogue.entry_named(String(_result.get("name", ""))) if _catalogue != null else {}
+	for parameter: Variant in entry.get("parameters", []):
+		if parameter is Dictionary and String((parameter as Dictionary).get("name", "")) == parameter_name:
+			return parameter
+	return {}
 
 
 func _assembly_grid() -> void:
@@ -1187,7 +1215,8 @@ func _assembly_grid() -> void:
 		field.text = String(value.get("text", ""))
 		field.tooltip_text = tr("A value with its unit, such as 8 m. Empty removes the parameter.")
 		field.text_submitted.connect(func(typed: String) -> void: set_parameter(ASSEMBLY_ROW, key, typed))
-		_row(key, field)
+		var declared := _own_declared(key)
+		_row(key, field, "", declared.get("source"), not declared.is_empty() and String(declared.get("text", "")) != field.text)
 	var add_row := HBoxContainer.new()
 	var new_name := LineEdit.new()
 	new_name.name = "NewParameterName"
@@ -1285,7 +1314,8 @@ func _part_grid(chosen: Dictionary) -> void:
 				link.get_popup().add_item(own)
 			link.get_popup().index_pressed.connect(func(index: int) -> void: set_parameter(part_name, key, own_names[index]))
 			box.add_child(link)
-		_row(key, box, tr("Passed down from the assembly: {value}").format({"value": field.text}) if passed.has(key) else "")
+		_row(key, box, tr("Passed down from the assembly: {value}").format({"value": field.text}) if passed.has(key) else "",
+				parameter.get("source"), passed.has(key))
 	if declared.is_empty():
 		var none := Label.new()
 		none.text = tr("The definition has no parameters.")

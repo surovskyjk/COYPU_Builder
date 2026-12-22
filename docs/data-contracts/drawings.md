@@ -772,7 +772,8 @@ are kept, its sheets are replaced by the new plan's, and the history names the s
 one history entry. A sheet's own non-empty value wins; an empty or missing one takes the set's. `sheet.date`, the
 derived date of issue, is the latest revision's date, else the sheet's or the set's `sheet.date`. No value is
 filled in for the user: a required field with no value on a sheet is a `drawing.titleblock_missing {label, field,
-sheets, set}` issue, and the export merges these into one per set and field with the count of its sheets.
+set}` issue, which says "on this sheet", and the export merges these into one `drawing.titleblock_missing_set
+{label, field, sheets, set}` per set and field with the count of its sheets (T-268).
 
 ## The export (T-220, ADR 0023 §9)
 

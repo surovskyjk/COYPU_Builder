@@ -1,8 +1,11 @@
 class_name FamilyPicker
 extends OptionButton
-## The junction family picker of the Junctions tab (T-188, contract item 1): the families of `junction.families` for one mode, or of
-## every mode, grouped by kind under a separator naming the kind, each item its name, R and 1:n. The choice is kept by its SHA-256 in
-## the user settings by the owner ([signal family_chosen]); [method set_families] chooses it again when the list holds it.
+## The junction family picker of the Junctions tab (T-188, contract item 1): the families of `junction.families`, grouped by kind under a
+## separator naming the kind, each item its name, R and 1:n. The choice is kept by its SHA-256 in the user settings by the owner
+## ([signal family_chosen]); [method set_families] chooses it again when the list holds it.
+##
+## The edited design's mode comes first (T-268, contract 8): its families, by kind, then every other mode's under a separator naming
+## that mode, by kind and name within it. A tram design lists the tram families first, and chooses one of them.
 ##
 ## The picker fits the ribbon's family slot: its text is clipped, and its tooltip gives the chosen family in full.
 
@@ -26,8 +29,9 @@ func _init() -> void:
 	item_selected.connect(_on_item_selected)
 
 
-## Lists `families` (the `junction.families` reply's) of `mode`, or of every mode when `mode` is empty. The family chosen before, or
-## `keep` (a SHA-256) when the list holds it, stays chosen; otherwise the first family is.
+## Lists `families` (the `junction.families` reply's), those of `mode` first, and the other modes' after them under a separator each;
+## with `mode` empty, every family by kind. The family chosen before, or `keep` (a SHA-256), stays chosen when it is listed and of
+## `mode` (or `mode` has none); otherwise the first family listed is.
 func set_families(families: Array, mode: String = "", keep: String = "") -> void:
 	_families = []
 	for family: Variant in families:
@@ -37,34 +41,33 @@ func set_families(families: Array, mode: String = "", keep: String = "") -> void
 	_by_item.clear()
 	_shown = []
 	var wanted := keep if not keep.is_empty() else _chosen
-	var grouped := {}
+	var first: Array[Dictionary] = []
+	var others := {}  # mode -> its families
 	for family in _families:
-		if not mode.is_empty() and String(family.get("mode", "")) != mode:
-			continue
-		var kind := String(family.get("kind", ""))
-		if not grouped.has(kind):
-			grouped[kind] = []
-		(grouped[kind] as Array).append(family)
-	var kinds: Array = []
-	for kind: String in KIND_ORDER:
-		if grouped.has(kind):
-			kinds.append(kind)
-	for kind: String in grouped:
-		if not kinds.has(kind):
-			kinds.append(kind)
-	for kind: String in kinds:
+		var of_mode := String(family.get("mode", ""))
+		if mode.is_empty() or of_mode == mode:
+			first.append(family)
+		else:
+			if not others.has(of_mode):
+				others[of_mode] = []
+			(others[of_mode] as Array).append(family)
+	for kind: String in _kinds_of(first):
 		add_separator(JunctionMessages.kind_title(kind))
-		var members: Array = grouped[kind]
-		members.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("name", "")) < String(b.get("name", "")))
-		for family: Dictionary in members:
-			add_item(item_text(family))
-			var index := item_count - 1
-			set_item_tooltip(index, family_tooltip(family))
-			_by_item[index] = family
-			_shown.append(family)
+		for family: Dictionary in _of_kind(first, kind):
+			_add_family(family)
+	var modes: Array = others.keys()
+	modes.sort()
+	for other: String in modes:
+		add_separator(tr("Other mode: %s") % JunctionMessages.mode_title(other))
+		var members: Array[Dictionary] = []
+		members.assign(others[other])
+		for kind: String in _kinds_of(members):
+			for family: Dictionary in _of_kind(members, kind):
+				_add_family(family)
 	var target := -1
 	for index: int in _by_item:
-		if String((_by_item[index] as Dictionary).get("sha256", "")) == wanted:
+		var listed := _by_item[index] as Dictionary
+		if String(listed.get("sha256", "")) == wanted and (first.is_empty() or mode.is_empty() or String(listed.get("mode", "")) == mode):
 			target = index
 			break
 	if target < 0 and not _by_item.is_empty():
@@ -78,6 +81,41 @@ func set_families(families: Array, mode: String = "", keep: String = "") -> void
 		_chosen = ""
 		text = tr("No family")
 		tooltip_text = tr("No junction family is known for this mode.")
+
+
+## The kinds of `families`, in [constant KIND_ORDER], then any other in the order met.
+static func _kinds_of(families: Array[Dictionary]) -> Array[String]:
+	var met: Array[String] = []
+	for family in families:
+		var kind := String(family.get("kind", ""))
+		if not met.has(kind):
+			met.append(kind)
+	var kinds: Array[String] = []
+	for kind: String in KIND_ORDER:
+		if met.has(kind):
+			kinds.append(kind)
+	for kind: String in met:
+		if not kinds.has(kind):
+			kinds.append(kind)
+	return kinds
+
+
+## The families of `families` of `kind`, by name.
+static func _of_kind(families: Array[Dictionary], kind: String) -> Array[Dictionary]:
+	var members: Array[Dictionary] = []
+	for family in families:
+		if String(family.get("kind", "")) == kind:
+			members.append(family)
+	members.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("name", "")) < String(b.get("name", "")))
+	return members
+
+
+func _add_family(family: Dictionary) -> void:
+	add_item(item_text(family))
+	var index := item_count - 1
+	set_item_tooltip(index, family_tooltip(family))
+	_by_item[index] = family
+	_shown.append(family)
 
 
 ## The text of a family's item: its name, R and 1:n, where the kind has them.

@@ -8,8 +8,9 @@ revision table shows the newest row on top, and drops the oldest rows beyond `ma
 A field's cell draws its caption (T-258, EN ISO 7200) in the style's `caption` role at the cell's top left:
 the style's label `field.<field>`, else the template's label. Its value takes the cell below the caption's
 band of `CAPTION_BAND_MM`. A field the template marks `required` whose value is empty gives
-`drawing.titleblock_missing` naming it, its sheet count (1) and its set; the sheet still renders. Over a set
-(an export), `merged_missing` makes one issue of a field the set's sheets lack, with their count (T-263).
+`drawing.titleblock_missing` naming it and its set; the sheet still renders, and its sentence says "on this
+sheet" (T-268: a sheet does not count itself). Over a set (an export), `merged_missing` makes one issue of a
+field the set's sheets lack, `drawing.titleblock_missing_set` with their count (T-263, T-268).
 
 A field's value that does not fit its cell on one line wraps to two lines at a word before it is cut (T-263,
 contract 7): the two lines step down the EN ISO 3098 series from the role's height to one step below the
@@ -36,6 +37,7 @@ TITLE_LAYER: Final = "title_block"
 FRAME_LAYER: Final = "frame"
 CAPTION_ROLE: Final = "caption"
 MISSING: Final = "drawing.titleblock_missing"
+MISSING_SET: Final = "drawing.titleblock_missing_set"
 CUT_KEYS: Final = frozenset({"drawing.text_cut", "drawing.text_too_long"})
 CAPTION_BAND_MM: Final = 5.2
 """The top of a field's cell its caption takes: a 1.8 mm caption with its descender and its allowance, inside
@@ -317,12 +319,12 @@ def caption_of(style: DrawingStyle, template: SheetTemplate, field: str) -> str:
 def missing_fields(
     template: SheetTemplate, style: DrawingStyle, values: Mapping[str, str], set_name: str = ""
 ) -> list[DrawingIssue]:
-    """A `drawing.titleblock_missing` for each required field whose value is empty, in key order: one sheet
+    """A `drawing.titleblock_missing` for each required field whose value is empty, in key order, on one sheet
     of the set `set_name`."""
     return [
         DrawingIssue(
             MISSING,
-            {"field": key, "label": caption_of(style, template, key), "sheets": 1, "set": set_name},
+            {"field": key, "label": caption_of(style, template, key), "set": set_name},
         )
         for key, spec in sorted(template.fields.items())
         if spec.required and not values.get(key, "").strip()
@@ -331,13 +333,13 @@ def missing_fields(
 
 def merged_missing(issues: Iterable[tuple[str, str, DrawingIssue]]) -> list[tuple[str, DrawingIssue]]:
     """The issues of a set's sheets, `(sheet id, set id, issue)` in order, with the missing fields of each
-    set made one `drawing.titleblock_missing` per field (T-263, contract 1): the first sheet's, with the
-    count of the sheets that lack it. Every other issue is kept as it is."""
+    set made one `drawing.titleblock_missing_set` per field (T-263, contract 1; T-268): at the first sheet's
+    place, with the count of the sheets that lack it. Every other issue is kept as it is."""
     out: list[tuple[str, DrawingIssue]] = []
     first: dict[tuple[str, str], int] = {}
     counts: dict[tuple[str, str], int] = {}
     for sheet_id, set_id, issue in issues:
-        if issue.key != MISSING:
+        if issue.key not in (MISSING, MISSING_SET):
             out.append((sheet_id, issue))
             continue
         key = (set_id, str(issue.args.get("field", "")))
@@ -347,5 +349,8 @@ def merged_missing(issues: Iterable[tuple[str, str, DrawingIssue]]) -> list[tupl
             out.append((sheet_id, issue))
     for key, at in first.items():
         sheet_id, issue = out[at]
-        out[at] = (sheet_id, DrawingIssue(MISSING, {**issue.args, "sheets": counts[key]}, issue.viewport_id))
+        out[at] = (
+            sheet_id,
+            DrawingIssue(MISSING_SET, {**issue.args, "sheets": counts[key]}, issue.viewport_id),
+        )
     return out

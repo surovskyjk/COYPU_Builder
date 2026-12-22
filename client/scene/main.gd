@@ -239,6 +239,20 @@ static func xray_globals(view: ViewState, camera_position: Vector3, focus: Vecto
 	}
 
 
+## Where X-ray draws the terrain see-through now (T-268, [method TerrainOcclusion.set_xray_zone]): `{focus, radius}` in render space while
+## the view is in X-ray, as [method xray_globals] sets them for the shaders, else empty.
+func xray_zone() -> Dictionary:
+	return xray_zone_of(Session.view(), _camera_manager)
+
+
+## [method xray_zone] for `view` and the active rig of `camera_manager` (null: none).
+static func xray_zone_of(view: ViewState, camera_manager: CameraManager) -> Dictionary:
+	if view.mode() != ViewState.XRAY or camera_manager == null or camera_manager.active_camera() == null:
+		return {}
+	var globals := xray_globals(view, camera_manager.active_camera().global_position, camera_manager.focus_point())
+	return {"focus": globals[XRAY_FOCUS_PARAM], "radius": globals[XRAY_RADIUS_PARAM]}
+
+
 ## The zone's radius for a camera `distance_m` from its focus (T-144 B): 0.6 of it, clamped to 40 m .. 1500 m.
 static func xray_radius(distance_m: float) -> float:
 	return clampf(XRAY_RADIUS_FACTOR * distance_m, XRAY_RADIUS_MIN_M, XRAY_RADIUS_MAX_M)
@@ -328,7 +342,9 @@ func _ready() -> void:
 	# T-260: a click on the corridor's surfaces or on a structure selects it, the nearest along the ray with the context objects.
 	_context.add_pick_source(_corridor_editor.pick)
 	_context.add_pick_source(_structure_editor.pick)
-	_context.set_terrain_occlusion(TerrainOcclusion.of_field(_terrain))  # T-262: the terrain hides what lies under it
+	var occlusion := TerrainOcclusion.of_field(_terrain)  # T-262: the terrain hides what lies under it
+	occlusion.set_xray_zone(xray_zone)  # T-268: but not where X-ray draws it see-through
+	_context.set_terrain_occlusion(occlusion)
 	_corridor_editor.set_structure_selector(_structure_editor.select_structure)  # T-262: a structure clicked in the cross-section
 	wire_plan_and_profile()
 	wire_checks()
@@ -657,19 +673,30 @@ func wire_xr_review() -> void:
 ## of the pointing collision's hit and the entity picks the desktop uses (the placed objects, the context, the junctions). It answers
 ## `{position: PackedFloat64Array (base-relative), normal: Vector3, entity_id: String, kind: String, distance: float}`, or empty. The
 ## picks themselves are unchanged; masts have no pointing collision, so a mast is found by the object pick, as on the desktop. `max_m`
-## is the reach: the table-top's pointer asks for its whole reach in one call (T-240).
+## is the reach: the table-top's pointer asks for its whole reach in one call (T-240). The terrain hides what lies behind it as it does
+## for a click (T-268): the context field's occluder.
 func pick_ray(origin: Vector3, direction: Vector3, max_m: float = XrPointer.MAX_M) -> Dictionary:
 	return pick_ray_in(origin, direction, _xr.pointing() if _xr != null else null,
 			_library_editor.layer() if _library_editor != null else null, _context,
-			_junction_editor.layer() if _junction_editor != null else null, max_m)
+			_junction_editor.layer() if _junction_editor != null else null, max_m,
+			_context.occluder() if _context != null else Callable())
 
 
 ## [method pick_ray] over the given sources, any of which may be null: what a test runs without the scene.
+##
+## With a valid `occluder` (T-268, [method ContextPicker.set_occluder]'s, `(from, direction, max_t) -> float`), the nearest hit that is
+## not the terrain's is dropped when it lies behind the occluder's terrain by more than [constant TerrainOcclusion.BEHIND_SLACK_M], as a
+## click drops it; one that is kept wins over the pointing collision's terrain hit, since the terrain itself selects nothing. Without
+## one, the nearest hit answers, the terrain's included.
 static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointingCollision, objects: ObjectLayer, context: ContextField,
-		junctions: JunctionLayer, max_m: float = XrPointer.MAX_M) -> Dictionary:
+		junctions: JunctionLayer, max_m: float = XrPointer.MAX_M, occluder: Callable = Callable()) -> Dictionary:
 	var ray := direction.normalized()
 	var hits: Array[Dictionary] = []
-	if pointing != null:
+	if pointing != null and occluder.is_valid():
+		for near: Dictionary in [pointing.body_cast(origin, origin + ray * max_m), pointing.terrain_cast(origin, origin + ray * max_m)]:
+			if not near.is_empty():
+				hits.append(near)
+	elif pointing != null:
 		var near := pointing.cast(origin, origin + ray * max_m)
 		if not near.is_empty():
 			hits.append(near)
@@ -694,11 +721,33 @@ static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointin
 	for hit: Dictionary in hits:
 		if float(hit["distance"]) <= max_m and (best.is_empty() or float(hit["distance"]) < float(best["distance"])):
 			best = hit
+	if occluder.is_valid():
+		best = _unhidden(origin, ray, hits, max_m, occluder, best)
 	if best.is_empty():
 		return {}
 	var out := best.duplicate()
 	out["position"] = Origin.render_to_base(best["position"])
 	return out
+
+
+## The hit [method pick_ray_in] answers with an occluder: the nearest hit within `max_m` that is not the terrain's, unless the occluder's
+## terrain hides it; then the pointing collision's terrain hit, or none. `nearest` is the nearest hit of all, answered when every hit is
+## the terrain's.
+static func _unhidden(origin: Vector3, ray: Vector3, hits: Array[Dictionary], max_m: float, occluder: Callable, nearest: Dictionary) -> Dictionary:
+	var other := {}
+	var ground := {}
+	for hit: Dictionary in hits:
+		if float(hit["distance"]) > max_m:
+			continue
+		if String(hit.get("kind", "")) == XrPointingCollision.KIND_TERRAIN:
+			ground = hit
+		elif other.is_empty() or float(hit["distance"]) < float(other["distance"]):
+			other = hit
+	if other.is_empty():
+		return nearest
+	var distance := float(other["distance"])
+	var terrain_t := float(occluder.call(origin, ray, distance + TerrainOcclusion.BEHIND_SLACK_M))
+	return ground if TerrainOcclusion.behind(distance, terrain_t) else other
 
 
 ## The junction whose drawn mesh the ray meets first, by the bounds of each of its chunks, as a hit with kind `junction`, or empty.

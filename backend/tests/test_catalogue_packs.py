@@ -108,6 +108,30 @@ async def test_a_pack_zip_under_one_top_folder_imports_the_same(tmp_path):
     assert set(session.project.definitions) == set(folder.project.definitions)
 
 
+async def test_a_packs_own_readme_and_recipe_are_not_listed_as_ignored_and_other_files_are(tmp_path):
+    """T-268 contract 4 (F382): a `README.md` in any case and a `*.recipe.yaml` at the pack's root are the
+    pack's own; the same names in a sub-folder, and any other file outside the kind folders, are listed."""
+    extra = {
+        "basic/ReadMe.MD": "a note",
+        "basic/library.recipe.yaml": "schema: x\n",
+        "basic/notes.txt": "a note",
+        "basic/docs/README.md": "a note",
+        "basic/docs/other.recipe.yaml": "schema: x\n",
+    }
+    archive = _zip(PACK, tmp_path / "own.zip", extra=extra)
+    session = await new_project()
+    inspected = await ok(session, "catalogue.inspect_pack", {"path": str(archive)})
+    assert _counts(inspected) == COUNTS
+    assert sorted(inspected["ignored"]) == ["docs/README.md", "docs/other.recipe.yaml", "notes.txt"]
+    folder = _copy(tmp_path)
+    for name, text in extra.items():
+        path = folder / name.removeprefix("basic/")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+    raw = pack_views.read_pack(str(folder))
+    assert sorted(raw.ignored) == ["docs/README.md", "docs/other.recipe.yaml", "notes.txt"]
+
+
 async def test_a_zip_at_its_root_imports_and_an_unsafe_name_refuses_it(tmp_path):
     session = await new_project()
     root = _zip(PACK, tmp_path / "root.zip", top=None)

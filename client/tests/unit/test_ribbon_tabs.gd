@@ -429,6 +429,16 @@ func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_com
 			popup.id_pressed.emit(popup.get_item_id(texts.find("Import pack…")))
 			assert_array(_received).is_equal([Ribbon.CMD_IMPORT_PACK])
 			ribbon.command_invoked.disconnect(_spy)
+			# T-268 (F368): More ▾ has an icon over its text and lines up with its neighbours, top and height alike
+			var more := ribbon.file_more_button()
+			assert_object(more.icon).append_failure_message("More ▾ has no icon").is_not_null()
+			assert_int(more.vertical_icon_alignment).is_equal(VERTICAL_ALIGNMENT_TOP)
+			var recent := ribbon.button(Ribbon.CMD_FILE_RECENT).get_global_rect()
+			var open := ribbon.button(Ribbon.CMD_FILE_OPEN).get_global_rect()
+			print("T-268 More at 1280 px: %s, Recent %s" % [str(more.get_global_rect()), str(recent)])
+			assert_float(more.get_global_rect().position.y).is_equal_approx(open.position.y, 0.5)
+			assert_float(more.get_global_rect().size.y).is_equal_approx(open.size.y, 0.5)
+			assert_float(recent.size.y).is_equal_approx(open.size.y, 0.5)
 		else:
 			for id: StringName in ribbon.file_overflow():
 				assert_str(String(id)).append_failure_message("%s left the File group at 1600 px" % id).is_equal(String(Ribbon.CMD_IMPORT_PACK))

@@ -383,6 +383,10 @@ func _region_block(index: int, region: Dictionary) -> Control:
 		section.add_item(section_name(current))
 		section.set_item_metadata(section.item_count - 1, current)
 		section.select(section.item_count - 1)
+	# T-268 (F376): a long section name is cut with an ellipsis rather than widening the Inspector; the tooltip names it whole.
+	section.clip_text = true
+	section.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	section.tooltip_text = "\n".join(PackedStringArray([section_name(current), tr("The section this region uses.")]))
 	section.item_selected.connect(func(item: int) -> void: _set_field(index, "section_ref", String(section.get_item_metadata(item))))
 	block.add_child(section)
 	var bindings: Dictionary = region.get("bindings", {})

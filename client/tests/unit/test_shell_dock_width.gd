@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
-## The docks of the shell keep their columns at 1280 × 720 (T-199 items 3 and 4). A dock whose row is wider than its column scrolls sideways
-## inside its own width, so it never grows past the window (Sandbox) or into the 3D view (Engineering): the Inspector's right edge stays
-## on the window, and the Library placed under the Layers shares the Layers' width and stops at the column's edge.
+## The docks of the shell keep their columns at 1280 × 720 (T-199 items 3 and 4). A dock whose row is wider than its column never grows past
+## the window (Sandbox) or into the 3D view (Engineering): the Inspector's right edge stays on the window, and the Library placed under
+## the Layers shares the Layers' width and stops at the column's edge. Since T-268 (F376) the Inspector does not scroll sideways: its
+## body is laid out at the card's width, and its rows give way.
 
 const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _SIZE := Vector2i(1280, 720)
@@ -50,7 +51,8 @@ func _wide_row(dock: DockPanel) -> Control:
 
 
 ## At 1280 × 720 in Sandbox, the Inspector's card stays inside the window although one of its rows is wider than the card: the card keeps
-## its width and scrolls the row sideways, and the card never reaches past the window's right edge (T-199 item 3).
+## its width, and never reaches past the window's right edge (T-199 item 3). It shows no sideways scroll bar (T-268): the body takes the
+## card's width (a row that cannot shrink, as this one, is cut at the card's edge; the Inspector's own rows shrink, test_inspector_fits).
 func test_in_sandbox_at_1280_a_wide_inspector_row_does_not_push_the_card_past_the_window() -> void:
 	await _shell_in(_SANDBOX)
 	var inspector := _shell.panel(UiShell.PANEL_INSPECTOR)
@@ -62,8 +64,10 @@ func test_in_sandbox_at_1280_a_wide_inspector_row_does_not_push_the_card_past_th
 		[inspector.get_global_rect().end.x, _SIZE.x]).is_less_equal(window.end.x)
 	assert_float(inspector.get_combined_minimum_size().x).append_failure_message("the Inspector asks for %.1f px in a %.1f px card" %
 		[inspector.get_combined_minimum_size().x, inspector.size.x]).is_less_equal(inspector.size.x)
-	assert_bool(inspector.scroll().horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO).append_failure_message(
-		"the Inspector does not scroll sideways").is_true()
+	assert_bool(inspector.is_width_bound()).append_failure_message("the Inspector's body is not bound by its width").is_true()
+	assert_bool(inspector.scroll().horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED).append_failure_message(
+		"the Inspector scrolls sideways").is_true()
+	assert_bool(inspector.scroll().get_h_scroll_bar().visible).append_failure_message("the Inspector shows a sideways scroll bar").is_false()
 
 
 ## At 1280 × 720 in Engineering, a dock placed under the Layers in the left column (the Library) keeps the column's width, stops at the

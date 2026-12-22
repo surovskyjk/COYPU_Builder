@@ -3,7 +3,8 @@
 **Reading.** A pack is a folder or a ZIP at an absolute path, by the read rules of ADR 0010. Its definitions
 are the `*.yaml` and `*.yml` files under its kind folders, `sections/`, `items/`, `assemblies/`, `layouts/`
 and `rules/`, sub-folders included. A ZIP, or a folder, that holds no kind folder but one top folder is read
-from that folder. Every other file is ignored and listed. A ZIP entry that names an absolute path, a drive or
+from that folder. The pack's own files at that root, a `README.md` (in any case) and any `*.recipe.yaml`,
+are passed over; every other file is ignored and listed. A ZIP entry that names an absolute path, a drive or
 `..`, and a folder's file that resolves outside the pack, refuse the pack (`pack.unsafe_name`). The caps:
 `MAX_FILES` definitions, each at most the definition loader's 1 MiB, and `MAX_TOTAL_BYTES` in all.
 
@@ -54,6 +55,7 @@ FOLDERS: Final = {
     "rules": "rules",
 }
 SUFFIXES: Final = (".yaml", ".yml")
+OWN_SUFFIX: Final = ".recipe.yaml"
 MAX_FILES: Final = 1024
 MAX_FILE_BYTES: Final = MAX_DEFINITION_BYTES
 MAX_TOTAL_BYTES: Final = 64 * 1024 * 1024
@@ -116,6 +118,14 @@ def _kind_of(parts: tuple[str, ...]) -> str | None:
     return FOLDERS[parts[0]] if parts[-1].lower().endswith(SUFFIXES) else None
 
 
+def _own(parts: tuple[str, ...]) -> bool:
+    """A file of the pack itself at its root: its `README.md` (any case) or a `*.recipe.yaml`."""
+    if len(parts) != 1:
+        return False
+    name = parts[0].lower()
+    return name == "readme.md" or name.endswith(OWN_SUFFIX)
+
+
 def _top(names: Iterable[tuple[str, ...]]) -> int:
     """How many leading parts to drop: one when no name starts in a kind folder and all share a top folder."""
     listed = [parts for parts in names if parts]
@@ -175,7 +185,8 @@ def _read_zip(path: Path) -> tuple[list[PackFile], list[str]]:
             file = "/".join(parts)
             kind = _kind_of(parts)
             if kind is None:
-                ignored.append(file)
+                if not _own(parts):
+                    ignored.append(file)
                 continue
             budget.take(file, info.file_size)
             try:
@@ -210,7 +221,8 @@ def _read_folder(path: Path) -> tuple[list[PackFile], list[str]]:
         file = "/".join(parts)
         kind = _kind_of(parts)
         if kind is None:
-            ignored.append(file)
+            if not _own(parts):
+                ignored.append(file)
             continue
         try:
             budget.take(file, item.stat().st_size)
