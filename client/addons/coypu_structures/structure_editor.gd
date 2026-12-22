@@ -456,12 +456,13 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 	if hit.is_empty():
 		return {}
 	var id := String(hit["id"])
-	return {"t": float(hit["t"]), "select": func() -> void: _select_structure(id)}
+	return {"t": float(hit["t"]), "select": func() -> void: select_structure(id)}
 
 
 ## Selects the picked structure and opens its edit (T-257's [method edit_structure]). The Inspector's Structures section of the
-## structure comes with the rebuild the selection queues, which keeps the edit and opens its form there.
-func _select_structure(id: String) -> void:
+## structure comes with the rebuild the selection queues, which keeps the edit and opens its form there. A click on a structure in the
+## cross-section selects it through this too (T-262).
+func select_structure(id: String) -> void:
 	Session.selection().select(SelectionState.KIND_STRUCTURE, id)
 	await edit_structure(id)
 

@@ -34,10 +34,17 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
     level bench), a bench after every `bench_every_m` of rise;
   - `fill`: a `slope`, with optional `berm_every_m` and `berm_width`, and an optional `toe_ditch` (T-257;
     `width`, `depth`, `slope_in`, `slope_out`) dug beyond the toe;
+    - optionally a break (T-262): `break_height` (a length) and `lower_slope` (a slope, as `slope`), both or
+      neither. A fill higher than `break_height` below the daylight's start runs at `slope` down to the break
+      and at `lower_slope` from there to the ground; a lower fill is one slope. Both pieces are `slope` links,
+      `daylight.<L|R>.fill.0` and `daylight.<L|R>.fill.1`: the upper one is driven by the parameters of
+      `slope` and `break_height`, the lower one by those of `lower_slope` and `break_height`
+      (`link_parameters`). A break and berms in one rule are refused;
   - optional `left` and `right` (T-257): each a block of its own `cut` and `fill`. A side without one uses the
     shared `cut` and `fill`; `from`, `max_reach_m`, `sample_spacing_m` and `topsoil_depth` are shared.
 
-  A slope is a gradient: `1:1.5` rises 1 m in 1.5 m. Every value is an expression of the section's parameters,
+  A slope is a gradient: `1:1.5` rises 1 m in 1.5 m. Every value is an expression of the section's parameters
+  and of the station variables,
   and the built-in sections give their slopes, ditch, berms and topsoil as parameters (`cut_slope`,
   `fill_slope`, `ditch_width`, `ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`,
   `topsoil_depth`) with their geometry unchanged.
@@ -57,6 +64,22 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   `earthworks.double_track`). The loader refuses a `target` no component follows, a `spacing` that is not a
   parameter, and one that is not a length.
 
+**Station variables (T-262).** Every expression of a section, a parameter's included, and a region's override
+may read three names whose values are the evaluated station's:
+
+- `cant_side`: +1 where the left rail is higher, −1 where the right rail is, 0 with no cant. It is the sign of
+  the track plane's roll where the cant is above 0 (`lrs.frames`: a positive roll lifts the left rail).
+- `curve_side`: +1 in a left-hand curve or its transition, −1 in a right-hand one, 0 on a straight: the sign
+  of the curvature, 0 where its magnitude is below 1e-12 per metre.
+- `cant_m`: the applied cant in metres, signed as `cant_side` (a length).
+
+They are 0 when a section is loaded or resolved without a station (the parameter form's values), so a section
+must also make sense on a straight. A section that reads none of them is evaluated once per region, as before;
+one that reads them is evaluated per distinct set of values (the cant rounded to 1e-6 m), and its frames'
+fingerprint holds them. The sweep's quiet test keeps its stations: the variables change only where the cant or
+the curvature changes, which are kept stations already. A parameter may not take one of the names
+(`section.station_name`). The built-in sections read none of them.
+
 The loader refuses, each with a sentence and a position:
 
 - a unit error: a length where a ratio is needed, or the reverse;
@@ -68,7 +91,10 @@ The loader refuses, each with a sentence and a position:
 - more samples per side than 10 000;
 - an area of fewer than three points, or a point code the section holds fewer times than the area names it
   (`section.area_points`);
-- a quantity whose dimension is not a length, an area, a volume, a mass or a count (`section.quantity_unit`).
+- a quantity whose dimension is not a length, an area, a volume, a mass or a count (`section.quantity_unit`);
+- a fill rule with only one of `break_height` and `lower_slope` (`section.fill_break_pair`), or with both and
+  `berm_every_m` (`section.fill_break_berms`), naming the side (`shared`, `left` or `right`);
+- a parameter named `cant_side`, `curve_side` or `cant_m` (`section.station_name`).
 
 A quantity whose value has no number under a region's overrides is refused when the region is evaluated
 (`section.quantity_value`).
@@ -193,7 +219,10 @@ Between consecutive sections of one region, each link both hold under the same k
 triangles.
 
 - `top` takes the `top` links and every daylight link. Any other code takes its own links.
-- **Chunks** run every 250 m from the first section, and keep their index even when empty.
+- **Chunks** run every 250 m from the first section, and keep their index even when empty. A remainder past
+  the last full chunk that holds the middle of no pair of sections is folded into that chunk (T-262, as F279
+  did for the track): a corridor a hair longer than a chunk, whose end merges with the 250 m grid station, has
+  one chunk, not a second one with no triangle.
 - **Vertices** are float64, in domain axes, relative to the chunk's tile origin (the rounded axis point of its
   middle section).
 - **Triangles** are counter-clockwise seen from their normal, and point up where they are not vertical.
@@ -298,7 +327,24 @@ and in total.
     parameters they name, in the section's order. It also gives `notes`:
     `section.no_surface_data` and `section.target_missing`, keyed messages (ADR 0019).
   - `corridor.build` gives `notes`, one `section.target_missing` for each run of consecutive sections with
-    flag 64, with its `station_from` and `station_to`.
+    flag 64, with its `station_from` and `station_to`. The checks report the same ranges split by target name
+    and region as `earthworks.target_missing` warnings (T-262, `rules-and-checks.md`), from the names each
+    section keeps in `CrossSection.missing_targets`.
+- **Structures in the section** (T-262). `corridor.section` at a station inside a shown structure's range also
+  gives `structures`: the parts of the structure that the section cuts, each
+  `{id, name, kind, family, part, material, polygon}`, the polygon closed, as `(offset, height)` in the
+  section's plane, its first point not repeated (`coypu_design.structures.outline.section_parts`):
+  - a bridge: its `deck` (the family's polyline at the formation, the rail less `formation_depth_m`), a `pier`
+    within half the pier's width of its station, from its foot to the soffit, and an `abutment` within its
+    thickness of its inner face;
+  - a bored tunnel: its `lining`, the family's profile at the rail, inside the lining's range. The family gives
+    the lining's face and no thickness, so the polygon is the face;
+  - a cut-and-cover box, inside its cleared range: its `roof`, `floor`, `wall.L` and `wall.R`, and the
+    `backfill` from the roof up to the section's ground across the box's width where the ground lies above it;
+  - an underpass: its `deck` and `floor`; a noise wall: its `panel`; a retaining wall: its `wall`.
+
+  Every part is `concrete` but the backfill (`backfill`). A culvert gives none. A section with no structure
+  around it gives an empty list, and the rest of the reply is unchanged.
 - **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the
   design, its regions, a bound alignment or the terrain changed since the build. An undo back to the inputs
   the corridor was built from makes it current again. A read of a design with no build is refused with

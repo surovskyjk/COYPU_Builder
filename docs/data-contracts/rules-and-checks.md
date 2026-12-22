@@ -135,6 +135,7 @@ the range lies on one arc, and the straight speed otherwise.
 | `earthworks.formation` | earthworks | the width of the formation (its `formation` links) | a run narrower than `formation.min_width` (full run) |
 | `drainage.gradient` | earthworks | the flat run of the formation or a side drain | a run flatter than `drainage_gradient.min` longer than `drainage.flat_length.max` (full run) |
 | `earthworks.double_track` (T-261) | earthworks | the other track's real offset against the section's spacing | a run of sections more than 5 mm apart, a warning (full run, no pack limit) |
+| `earthworks.target_missing` (T-262) | earthworks | the targets a section's points aim at (T-260) | a run of sections of one region that miss one target, a warning (full run, no pack limit) |
 | `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track | a gap below `junction_spacing.min` |
 | `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
 
@@ -180,6 +181,13 @@ nothing (`DocumentView.bound_by`).
   section's `spacing` parameter would put it, on the named side: a run of sections where they differ by more
   than 5 mm (`SPACING_TOLERANCE_M`) is one warning on the design, valued at the largest difference, with the
   run's stations and `args {design, at, declared, role}`. It reads no pack limit.
+- **Unmet targets (T-262).** A section whose point aims at a line that the section line does not meet there
+  carries flag 64 and the section's names of the targets it missed (`CrossSection.missing_targets`). For each
+  target name, `earthworks.target_missing` gives one warning per run of consecutive sections of one region
+  that miss it, from the run's first station to its last, valued at the run's length in metres, with
+  `args {design, target, region}` (the region counted from 1). These are the ranges `corridor.build` notes as
+  `section.target_missing`, split by target and by region. It reads no pack limit and reports nothing for a
+  design without a build.
 - **Slope convention.** A slope is its rise per run, `rise / run` in the section's own plane: a section file's
   `1:1.5` (rises 1 m in 1.5 m) is 0.667, and a pack's `cut_slope.max: 1:2` is 0.5. A slope is steeper than its
   limit when its rise per run is above the limit (by more than 1e-9). The formation template's `cut_slope` and

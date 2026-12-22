@@ -69,6 +69,15 @@ QUANTITY_DIMENSIONS: Final = frozenset({LENGTH, AREA, VOLUME, MASS, DIMENSIONLES
 A count is dimensionless, so `length / 0.6 m` is a count."""
 LENGTH_NAME: Final = "length"
 """The region's length, in scope in every quantity expression (ADR 0027 §3)."""
+CANT_SIDE: Final = "cant_side"
+CURVE_SIDE: Final = "curve_side"
+CANT_M: Final = "cant_m"
+STATION_NAMES: Final = (CANT_SIDE, CURVE_SIDE, CANT_M)
+"""The station variables (T-262): read-only names every expression of a section reads at the evaluated
+station. `cant_side` is +1 where the left rail is higher, -1 where the right one is, 0 with no cant;
+`curve_side` +1 in a left-hand curve or its transition, -1 in a right-hand one, 0 on a straight; `cant_m`
+the applied cant in metres, signed as `cant_side`. At load, and wherever no station is given, all three are
+0, as on a straight with no cant."""
 
 
 class SectionDefinitionError(DefinitionError):
@@ -178,13 +187,16 @@ class CutDef:
 
 @dataclass(frozen=True)
 class FillDef:
-    """A fill rule: its slope, optional berms every `berm_every` of height, and an optional ditch beyond its
-    toe (T-257)."""
+    """A fill rule: its slope, optional berms every `berm_every` of height, an optional ditch beyond its
+    toe (T-257), and an optional break (T-262): `break_height` below the daylight's start the slope turns to
+    `lower_slope`. A rule has berms or a break, never both."""
 
     slope: Expr
     berm_every: Expr | None = None
     berm_width: Expr | None = None
     toe_ditch: DitchDef | None = None
+    break_height: Expr | None = None
+    lower_slope: Expr | None = None
 
 
 @dataclass(frozen=True)
@@ -248,6 +260,9 @@ class Section:
     areas: tuple[AreaDef, ...] = ()
     quantities: tuple[QuantityDef, ...] = ()
     other_track: OtherTrackDef | None = None
+    station_names: frozenset[str] = frozenset()
+    """The station variables its expressions read (T-262), directly or through a parameter: a section that
+    reads none is resolved once per region, as before."""
 
     def sides(self, component: ComponentDef) -> tuple[int, ...]:
         """The instances of a component as the sweep places them: its own sides, mirrored when the section's
@@ -313,12 +328,15 @@ class CutValues:
 
 @dataclass(frozen=True)
 class FillValues:
-    """A fill rule in numbers: `slope` is a gradient, lengths are metres."""
+    """A fill rule in numbers: `slope` and `lower_slope` are gradients, lengths are metres. `break_height_m`
+    is None for a fill of one slope."""
 
     slope: float
     berm_every_m: float | None = None
     berm_width: float = 0.0
     toe_ditch: DitchValues | None = None
+    break_height_m: float | None = None
+    lower_slope: float | None = None
 
 
 @dataclass(frozen=True)
@@ -405,6 +423,7 @@ class _Compiler:
         self.source = source
         self.data = data
         self.text = text
+        self.station_names: set[str] = set()
 
     def fail(self, path: Sequence[str | int], message: str) -> DefinitionError:
         line, column = locate(self.document, path)
@@ -416,13 +435,18 @@ class _Compiler:
 
     def expr(self, text: str, path: Sequence[str | int]) -> Expr:
         try:
-            return compile_expr(text)
+            compiled = compile_expr(text)
         except ExpressionError as error:
             raise self.fail(path, f"{_where(path)}: {error.message}") from None
+        self.station_names.update(compiled.names & frozenset(STATION_NAMES))
+        return compiled
 
     def section(self) -> Section:
         data = self.data
         raw_parameters = data.get("parameters", {})
+        for name in raw_parameters:
+            if name in STATION_NAMES:
+                raise self.keyed_fail(("parameters", name), "section.station_name", name=name)
         parameters = tuple(
             (name, self.expr(text, ("parameters", name))) for name, text in raw_parameters.items()
         )
@@ -448,6 +472,7 @@ class _Compiler:
             areas=areas,
             quantities=quantities,
             other_track=other_track,
+            station_names=frozenset(self.station_names),
         )
 
     def other_track(
@@ -463,7 +488,7 @@ class _Compiler:
                 ("other_track", "target"),
                 f"no component follows the target '{target}' that other_track names",
             )
-        value = scope.get(spacing)
+        value = None if spacing in STATION_NAMES else scope.get(spacing)
         if value is None:
             raise self.fail(
                 ("other_track", "spacing"), f"other_track's spacing '{spacing}' is not a parameter"
@@ -530,7 +555,7 @@ class _Compiler:
         """The parameters in an order where each comes after the ones it names. Refuses an unknown name and a
         cycle, naming the cycle in its order."""
         names = {name for name, _ in parameters}
-        uses = {name: sorted(expr.names) for name, expr in parameters}
+        uses = {name: sorted(_parameter_names(expr)) for name, expr in parameters}
         for name, used in uses.items():
             for other in used:
                 if other not in names:
@@ -541,7 +566,7 @@ class _Compiler:
 
     def values(self, parameters: tuple[tuple[str, Expr], ...], order: tuple[str, ...]) -> dict[str, Quantity]:
         exprs = dict(parameters)
-        scope: dict[str, Quantity] = {}
+        scope: dict[str, Quantity] = station_scope()
         for name in order:
             try:
                 scope[name] = exprs[name].evaluate(scope)
@@ -744,6 +769,13 @@ class _Compiler:
             node: Any = raw
             for key in base[1:]:
                 node = node[key]
+            side = "shared" if len(base) == 2 else str(base[1])
+            has_break = [key in node for key in ("break_height", "lower_slope")]
+            if any(has_break) and not all(has_break):
+                present = "break_height" if has_break[0] else "lower_slope"
+                raise self.keyed_fail((*base, present), "section.fill_break_pair", side=side)
+            if all(has_break) and "berm_every_m" in node:
+                raise self.keyed_fail((*base, "break_height"), "section.fill_break_berms", side=side)
             return FillDef(
                 slope=positive((*base, "slope"), DIMENSIONLESS),
                 berm_every=step((*base, "berm_every_m")) if "berm_every_m" in node else None,
@@ -751,6 +783,8 @@ class _Compiler:
                 if "berm_width" in node
                 else None,
                 toe_ditch=ditch_of((*base, "toe_ditch")) if "toe_ditch" in node else None,
+                break_height=positive((*base, "break_height"), LENGTH) if all(has_break) else None,
+                lower_slope=positive((*base, "lower_slope"), DIMENSIONLESS) if all(has_break) else None,
             )
 
         def side_of(name: str) -> SideDef | None:
@@ -779,6 +813,23 @@ class _Compiler:
 
 def _where(path: Sequence[str | int]) -> str:
     return "/".join(str(segment) for segment in path)
+
+
+def _parameter_names(expr: Expr) -> frozenset[str]:
+    """The names an expression reads besides the station variables: the parameters it depends on."""
+    return expr.names - frozenset(STATION_NAMES)
+
+
+def station_scope(
+    cant_side: float = 0.0, curve_side: float = 0.0, cant_m: float = 0.0
+) -> dict[str, Quantity]:
+    """The station variables as quantities (T-262, `STATION_NAMES`): the two sides are plain numbers, the cant
+    a length."""
+    return {
+        CANT_SIDE: Quantity(float(cant_side), DIMENSIONLESS),
+        CURVE_SIDE: Quantity(float(curve_side), DIMENSIONLESS),
+        CANT_M: Quantity(float(cant_m), LENGTH),
+    }
 
 
 def _cycle_sentence(cycle: Sequence[str]) -> str:
@@ -819,11 +870,30 @@ def _topological(uses: Mapping[str, Sequence[str]], fail) -> tuple[str, ...]:
 # --- resolving the numbers --------------------------------------------------------------------------------
 
 
-def resolve(section: Section, overrides: Mapping[str, str] | None = None) -> SectionValues:
+StationValues = tuple[float, float, float]
+"""The station variables at one station (T-262): `(cant_side, curve_side, cant_m)`."""
+
+
+def station_names_of(section: Section, overrides: Mapping[str, str] | None = None) -> frozenset[str]:
+    """The station variables a section reads with a region's `overrides` (T-262): its own, and those the
+    overrides' texts name. A text that does not parse names none here; `resolve` refuses it."""
+    names = set(section.station_names)
+    for text in (overrides or {}).values():
+        try:
+            names.update(compile_expr(text).names & frozenset(STATION_NAMES))
+        except ExpressionError:
+            continue
+    return frozenset(names)
+
+
+def resolve(
+    section: Section, overrides: Mapping[str, str] | None = None, station: StationValues | None = None
+) -> SectionValues:
     """The section's numbers, with `overrides` (parameter name -> expression text) in place of its own
-    expressions. Raises `SectionError` with its sentence for an unknown parameter, a cycle, a unit error, an
-    override of another dimension, or a value the section refuses."""
-    return _numbers(section, _scope_of(section, overrides))
+    expressions, and the station variables at `station` (all 0 when it is None). Raises `SectionError` with
+    its sentence for an unknown parameter, a cycle, a unit error, an override of another dimension, or a
+    value the section refuses."""
+    return _numbers(section, _scope_of(section, overrides, station))
 
 
 def quantities_of(
@@ -848,10 +918,14 @@ def quantities_of(
     return result
 
 
-def _scope_of(section: Section, overrides: Mapping[str, str] | None) -> dict[str, Quantity]:
-    """The section's parameters as quantities, with the overrides applied (see `resolve`)."""
+def _scope_of(
+    section: Section, overrides: Mapping[str, str] | None, station: StationValues | None = None
+) -> dict[str, Quantity]:
+    """The section's parameters as quantities, with the overrides applied, and the station variables (see
+    `resolve`)."""
     exprs = dict(section.parameters)
-    defaults = _scope(section, exprs, section.order)
+    seed = station_scope(*station) if station is not None else station_scope()
+    defaults = _scope(section, exprs, section.order, seed=seed)
     for name, text in (overrides or {}).items():
         if name not in exprs:
             raise SectionError(f"'{section.name}' has no parameter '{name}' to override")
@@ -860,7 +934,7 @@ def _scope_of(section: Section, overrides: Mapping[str, str] | None) -> dict[str
         except ExpressionError as error:
             raise SectionError(f"the override of '{name}': {error.message}") from None
     if overrides:
-        uses = {name: sorted(expr.names) for name, expr in exprs.items()}
+        uses = {name: sorted(_parameter_names(expr)) for name, expr in exprs.items()}
         for name, used in uses.items():
             unknown = [other for other in used if other not in exprs]
             if unknown:
@@ -870,7 +944,7 @@ def _scope_of(section: Section, overrides: Mapping[str, str] | None) -> dict[str
             return SectionError(_cycle_sentence(path))
 
         order = _topological(uses, cycle)
-        return _scope(section, exprs, order, {name: defaults[name] for name in overrides})
+        return _scope(section, exprs, order, {name: defaults[name] for name in overrides}, seed)
     return defaults
 
 
@@ -879,10 +953,12 @@ def _scope(
     exprs: Mapping[str, Expr],
     order: Sequence[str],
     replaced: Mapping[str, Quantity] | None = None,
+    seed: Mapping[str, Quantity] | None = None,
 ) -> dict[str, Quantity]:
-    """The parameters' values in `order`. An override (`replaced` holds the value it replaces) must keep its
-    parameter's dimension; it is checked before any parameter that uses it."""
-    scope: dict[str, Quantity] = {}
+    """The parameters' values in `order`, after the station variables of `seed`. An override (`replaced`
+    holds the value it replaces) must keep its parameter's dimension; it is checked before any parameter that
+    uses it."""
+    scope: dict[str, Quantity] = dict(seed) if seed is not None else station_scope()
     for name in order:
         try:
             scope[name] = exprs[name].evaluate(scope)
@@ -997,6 +1073,12 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 if fill.berm_width is None
                 else positive(fill.berm_width, "the berm width", LENGTH, zero=True),
                 toe_ditch=ditch_of(fill.toe_ditch, "toe ditch"),
+                break_height_m=None
+                if fill.break_height is None
+                else positive(fill.break_height, "the fill's break height", LENGTH),
+                lower_slope=None
+                if fill.lower_slope is None
+                else positive(fill.lower_slope, "the fill's lower slope", DIMENSIONLESS),
             )
 
         shared_cut, shared_fill = cut_of(rule.cut), fill_of(rule.fill)
@@ -1088,7 +1170,7 @@ def _cut_shape(cut: CutDef | None) -> tuple:
 def _fill_shape(fill: FillDef | None) -> tuple:
     if fill is None:
         return ()
-    return (True, fill.berm_every is None, fill.toe_ditch is None)
+    return (True, fill.berm_every is None, fill.toe_ditch is None, fill.break_height is None)
 
 
 def _daylight_shape(rule: DaylightDef) -> tuple:
@@ -1174,6 +1256,8 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
                 berm_every_m=step(x.berm_every_m, y.berm_every_m),
                 berm_width=mix(x.berm_width, y.berm_width),
                 toe_ditch=ditch(x.toe_ditch, y.toe_ditch),
+                break_height_m=step(x.break_height_m, y.break_height_m),
+                lower_slope=step(x.lower_slope, y.lower_slope),
             )
 
         def side(x: SideValues | None, y: SideValues | None) -> SideValues | None:

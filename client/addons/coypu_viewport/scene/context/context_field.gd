@@ -75,6 +75,7 @@ var _busy_streak := 0
 var _frame := 0
 var _closing := false
 var _picker: ContextPicker
+var _occlusion: TerrainOcclusion  # T-262: the terrain's part in a click, kept for the picker's Callable
 var _sources_dirty := false           # the attached sources changed: the attribution is published again on the next frame
 ## The object a fly-to selects once its tile loads (T-156 B1): {"id", "waited", "timeout"}, or empty when nothing waits.
 var _select_wait: Dictionary = {}
@@ -293,6 +294,14 @@ func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
 func add_pick_source(source: Callable) -> void:
 	if _picker != null:
 		_picker.add_source(source)
+
+
+## Lets the terrain hide what lies behind it in a click on the 3D view (T-262, [method ContextPicker.set_occluder]); null: nothing hides.
+## The field keeps `occlusion`, whose [method TerrainOcclusion.hit_t] the picker calls.
+func set_terrain_occlusion(occlusion: TerrainOcclusion) -> void:
+	_occlusion = occlusion
+	if _picker != null:
+		_picker.set_occluder(Callable(occlusion, "hit_t") if occlusion != null else Callable())
 
 
 ## The MultiMesh readback of every attached tile (T-155 Part C): `{checked, mismatches}` summed over the tiles, sampling up to `samples`

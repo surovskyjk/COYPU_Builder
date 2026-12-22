@@ -20,7 +20,44 @@ sledují, řádek **Line “kerb”**. Zvolte v něm osu, nebo zdroj s čarami: 
 vrstvu GeoJSON či shapefile. Čára podkladové mapy bez výšek slouží jen pro `target_offset`.
 
 Kde čára chybí, například za svým koncem, zůstanou bodům odsazení, která jim dává řez, a patička panelu
-příčného řezu to v každém takovém staničení uvede.
+příčného řezu to v každém takovém staničení uvede. Po postavení koridoru je každý takový úsek také závadou
+v panelu **Issues**, **Unmet section targets** (nesplněné cíle řezu): jeden řádek na úsek, se jménem čáry
+a číslem úseku řezu. Klepnutí na řádek přejde na první staničení úseku.
+
+## Řezy, které se mění s obloukem
+
+Výrazy řezu mohou číst tři hodnoty staničení, ve kterém se řez počítá:
+
+- `cant_side`: 1 tam, kde je výše levá kolejnice, −1 tam, kde pravá, 0 bez převýšení;
+- `curve_side`: 1 v levotočivém oblouku nebo jeho přechodnici, −1 v pravotočivém, 0 v přímé;
+- `cant_m`: převýšení v metrech, se znaménkem `cant_side`.
+
+Například pláň, která má v přímé střechovitý tvar a v oblouku s převýšením padá k nižší straně, dá svým
+okrajům spád, který čte `cant_side`:
+
+```yaml
+dy: "-depth - fall * (1 - abs(cant_side)) + fall * cant_side"
+```
+
+V přímé je `cant_side` 0 a oba okraje klesnou o `fall`; v oblouku jeden okraj stoupne a druhý klesne, takže
+pláň je jedna rovina. Ve formuláři parametrů, kde žádné staničení není, jsou hodnoty 0, a parametr se po nich
+jmenovat nesmí. Vestavěné řezy je nepoužívají.
+
+## Násyp se zlomem
+
+Vysoký násyp bývá nahoře strmější a níže pozvolnější. Pravidlo násypu dovoluje místo lavic zlom:
+
+```yaml
+fill:
+  slope: "1:1.5"
+  break_height: 4 m
+  lower_slope: "1:2"
+```
+
+Násyp vyšší než 4 m má první 4 m sklon 1:1,5 a níže 1:2; nižší násyp má jeden sklon. Zadejte obě hodnoty,
+nebo žádnou; s lavicemi navíc je soubor odmítnut a zpráva jmenuje stranu. Dolní svah je samostatný svah:
+klepnutí na něj ukáže v **What shapes it** parametry `lower_slope` a `break_height`, takže je změníte přímo
+tam.
 
 ## Kde svahy končí
 
@@ -57,10 +94,13 @@ Panel příčného řezu přejde na staničení, na které jste klepli, a nakres
 Klepnutí na spojnici v příčném řezu vybere stejné místo ve staničení panelu a 3D pohled ho zvýrazní.
 
 Klepnutí na most, tunel nebo zeď vybere tento objekt a Inspektor ho ukáže s otevřenou úpravou, jak ji
-otevírá **Edit** v [kapitole 19](19-structures.md). Klepnutí na prázdný terén výběr zruší.
+otevírá **Edit** v [kapitole 19](19-structures.md). Uvnitř objektu nakreslí panel příčného řezu i části
+objektu a klepnutí na kteroukoli z nich vybere objekt stejně. Klepnutí na prázdný terén výběr zruší.
 
 Skryté plochy se nevybírají: skryjte na panelu **Layers** vrstvu **Corridor** nebo jeden z jejích kódů a
-klepnete skrz na to, co leží za ní.
+klepnete skrz na to, co leží za ní. Terén zakrývá, co leží pod ním: klepnutí tam, kde je terén před plochou,
+objektem nebo prvkem, nevybere nic, a terén sám se nevybírá. Skryjte vrstvu **Terrain** nebo jí nastavte
+neprůhlednost pod 50 %, a klepnete skrz něj.
 
 ---
 

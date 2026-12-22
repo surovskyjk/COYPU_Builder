@@ -77,6 +77,17 @@ MESSAGES: Final[dict[str, str]] = {
     "section.target_bounds": (
         "a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m"
     ),
+    # a fill's break and the station variables (T-262)
+    "section.fill_break_pair": (
+        "the {side} fill rule gives only one of break_height and lower_slope: give both, or neither"
+    ),
+    "section.fill_break_berms": (
+        "the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them"
+    ),
+    "section.station_name": (
+        "'{name}' is a station variable, which the expressions read at each station: a parameter cannot "
+        "take its name"
+    ),
     # the quantity engine (T-211 A, ADR 0027 §1)
     "quantities.unknown_measure": "'{name}' is not a measure family of the quantity engine",
     "quantities.unknown_key": "'{name}' is not a grouping key",

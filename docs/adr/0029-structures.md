@@ -57,6 +57,13 @@ cut-and-cover tunnels and underpasses, and each must reach the quantities, the d
    its deck, walls, floor and wings.
 8. **Example values.** The eleven example families hold round numbers made up for the files, each with a header
    saying so. No standard or operator's catalogue is named; national families are user data.
+9. **The app's cross-section (amended 2026-12-22, T-262).** `corridor.section` gives the parts of each shown
+   structure that the section cuts, one closed polygon per part with its structure, part name and material
+   code (`coypu_design.structures.outline.section_parts`, laid out by the backend as everything else). The
+   client fills them by material and lists them in a legend, and a click on one selects the structure as a
+   3D pick does. A bored tunnel's family gives the lining's face and no thickness, so its part is that face; the
+   client draws a part that holds a rail head as an outline, so the track inside shows. A thickness, when a
+   family gives one, would make it a ring.
 
 ## Consequences
 

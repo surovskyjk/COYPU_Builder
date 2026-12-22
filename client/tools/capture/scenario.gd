@@ -1234,8 +1234,9 @@ const _REVIEW_TOPICS_KEYS: Array[String] = ["presets", "mast_offset_m", "distanc
 const _QUANTITIES_KEYS: Array[String] = ["presets", "mast_offset_m", "mast_count", "spacing_m", "distance_m"]
 ## The keys of an `ifc_export` block (T-227).
 const _IFC_EXPORT_KEYS: Array[String] = ["presets", "mast_station_m", "mast_offset_m", "distance_m"]
-## The keys of a `structures_authoring` block and of each of its placements (T-257).
-const _STRUCTURES_AUTHORING_KEYS: Array[String] = ["preset", "design_of", "terrain_opacity", "placements", "edit"]
+## The keys of a `structures_authoring` block and of each of its placements (T-257), and of each of its section shots (T-262).
+const _STRUCTURES_AUTHORING_KEYS: Array[String] = ["preset", "design_of", "terrain_opacity", "placements", "edit", "section_shots"]
+const _STRUCTURE_SECTION_SHOT_KEYS: Array[String] = ["station", "shot"]
 const _STRUCTURE_PLACEMENT_KEYS: Array[String] = ["family", "s_from", "s_to", "click_side", "view_station", "view_angle_deg",
 	"view_side", "pitch", "distance_m", "shot"]
 ## The keys of a `sheets` block (T-221 A).
@@ -1804,7 +1805,7 @@ func _read_sheets(raw: Dictionary) -> void:
 ## Inspector edit form is pictured, with the tool's parameter card. Every placement is undone at the end.
 func _read_structures_authoring(raw: Dictionary) -> void:
 	_reject_unknown_keys("structures_authoring", raw, _STRUCTURES_AUTHORING_KEYS)
-	var block := {"preset": "engineering", "design_of": "", "terrain_opacity": 100.0, "placements": [], "edit": -1}
+	var block := {"preset": "engineering", "design_of": "", "terrain_opacity": 100.0, "placements": [], "edit": -1, "section_shots": []}
 	if raw.has("preset"):
 		if raw["preset"] is String and PRESETS.has(raw["preset"]):
 			block["preset"] = raw["preset"]
@@ -1854,7 +1855,30 @@ func _read_structures_authoring(raw: Dictionary) -> void:
 			_errors.append("structures_authoring: edit must be a placement's index, got %s" % str(raw["edit"]))
 		elif index != null:
 			block["edit"] = int(index)
+	if raw.has("section_shots"):
+		block["section_shots"] = _read_structure_section_shots(raw["section_shots"])
 	structures_authoring = block
+
+
+## T-262: the `section_shots` of a `structures_authoring` block, each `{station, shot}`: the cross-section panel at that station of the
+## design's built corridor, with the structures' parts it cuts.
+func _read_structure_section_shots(raw: Variant) -> Array:
+	var shots: Array = []
+	if not (raw is Array) or (raw as Array).is_empty():
+		_errors.append("structures_authoring: section_shots must be a non-empty array")
+		return shots
+	for item: Variant in raw:
+		if not item is Dictionary:
+			_errors.append("structures_authoring: each section shot must be an object")
+			continue
+		var entry := item as Dictionary
+		_reject_unknown_keys("structures_authoring section shot", entry, _STRUCTURE_SECTION_SHOT_KEYS)
+		var station: Variant = _number("structures_authoring: a section shot's station", entry.get("station"))
+		if not (entry.get("shot") is String) or String(entry["shot"]).is_empty():
+			_errors.append("structures_authoring: a section shot's shot must be a non-empty string")
+		elif station != null:
+			shots.append({"station": station, "shot": entry["shot"]})
+	return shots
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

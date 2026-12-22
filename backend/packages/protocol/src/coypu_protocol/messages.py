@@ -2180,6 +2180,21 @@ class SectionCutDTO(msgspec.Struct, frozen=True):
     infringes: bool
 
 
+class SectionStructureDTO(msgspec.Struct, frozen=True):
+    """A part of a structure the section cuts (T-262): the structure's id, name, kind and family name, the
+    part's name (`deck`, `pier`, `abutment`, `lining`, `roof`, `floor`, `wall.L`, `wall.R`, `wall`, `panel`,
+    `backfill`), its material code (`concrete`, `backfill`) and its closed polygon as `(offset, height)`
+    points, left positive, the first point not repeated."""
+
+    id: str
+    name: str
+    kind: str
+    family: str
+    part: str
+    material: str
+    polygon: tuple[tuple[float, float], ...]
+
+
 class CorridorSectionResult(msgspec.Struct, frozen=True):
     """One cross-section, in its own plane: offsets across (left positive) and absolute heights. A null height
     is a ground sample with no ground."""
@@ -2217,6 +2232,8 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     # T-260: per link, the parameters that drive it, in the section's order; and the section's notes
     link_parameters: tuple[tuple[str, ...], ...] = ()
     notes: tuple[CorridorNoteDTO, ...] = ()
+    # T-262: the parts of the shown structures on the design that the section cuts, in structure order
+    structures: tuple[SectionStructureDTO, ...] = ()
 
 
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):

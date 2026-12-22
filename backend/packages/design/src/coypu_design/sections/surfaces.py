@@ -118,12 +118,19 @@ def _quads(a: CrossSection, b: CrossSection, codes: frozenset[str]) -> tuple[np.
 
 def chunk_count(sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M) -> int:
     """How many chunks a corridor's surfaces have when cut fresh: one per `chunk_length_m` from the first
-    section."""
+    section. A remainder past the last full chunk that holds the middle of no pair of sections is folded into
+    that chunk (T-262, as F279 was fixed for the track): a corridor a hair longer than a chunk would otherwise
+    end in a chunk with no triangle."""
     if not chunk_length_m > 0.0:
         raise ValueError(f"chunk_length_m must be above 0, got {chunk_length_m}")
     if len(sections) < 2:
         return 0
-    return max(1, int(np.ceil((sections[-1].station - sections[0].station) / chunk_length_m)))
+    first = sections[0].station
+    count = max(1, int(np.ceil((sections[-1].station - first) / chunk_length_m)))
+    last_middle = 0.5 * (sections[-2].station + sections[-1].station)
+    if count > 1 and last_middle < first + (count - 1) * chunk_length_m:
+        count -= 1
+    return count
 
 
 def _fresh_bounds(sections: Sequence[CrossSection], count: int, chunk_length_m: float) -> np.ndarray:

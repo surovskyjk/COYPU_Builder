@@ -1836,9 +1836,17 @@ func test_the_structures_authoring_scenario_reads_its_placements() -> void:
 		["tunnel_single_track", "noise_wall_3m", "underpass_box_single_track"])
 	assert_float(float(placements[1]["click_side"])).is_equal(-1.0)
 	assert_int(int(scenario.structures_authoring["edit"])).is_equal(1)
+	var sections: Array = scenario.structures_authoring["section_shots"]
+	assert_array(sections.map(func(s: Dictionary) -> String: return String(s["shot"]))).contains_exactly(
+		["structures_section_bridge", "structures_section_tunnel"])
+	assert_float(float(sections[1]["station"])).is_equal(17500.0)
 	var text := '{"project": "p", "shots": [{"name": "a", "camera": "orbit"}], "structures_authoring": {"design_of": "B", "edit": 3,'
-	text += ' "placements": [{"family": "noise_wall_3m", "s_to": 10, "view_station": 5, "shot": "w", "yaw": 1}]}}'
+	text += ' "placements": [{"family": "noise_wall_3m", "s_to": 10, "view_station": 5, "shot": "w", "yaw": 1}],'
+	text += ' "section_shots": [{"station": 5, "shot": ""}, {"shot": "s", "zoom": 2}]}}'
 	var bad := Scenario.parse(text)
 	_assert_error_mentions(bad, "s_from")
 	_assert_error_mentions(bad, "unknown key 'yaw'")
 	_assert_error_mentions(bad, "edit must be a placement's index")
+	_assert_error_mentions(bad, "section shot's shot must be a non-empty string")
+	_assert_error_mentions(bad, "unknown key 'zoom'")
+	_assert_error_mentions(bad, "section shot's station")

@@ -1,6 +1,6 @@
 """The read-only structure methods (T-195): `structure.list`, `structure.get`, `structure.mesh`, and the work
-of `structure.preview`, whose coalescing handler is in `handlers`; and the structure rows of `alignment.bands`
-and `alignment.ground_profile`.
+of `structure.preview`, whose coalescing handler is in `handlers`; the structure rows of `alignment.bands`
+and `alignment.ground_profile`; and the structure parts `corridor.section` returns (T-262).
 
 The work functions run on a worker thread, given the bare ground the handler took from the terrain stack on
 the event loop. A mesh goes out as float32 in Godot axes, relative to an origin near it (tile-local), with its
@@ -17,11 +17,12 @@ from typing import Any
 import msgspec
 import numpy as np
 
-from coypu_design.sections.evaluate import CorridorDesign
+from coypu_design.sections.evaluate import CorridorDesign, CrossSection
 from coypu_design.structures.earthworks import cleared_range
 from coypu_design.structures.family import StructureError
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import structure_mesh
+from coypu_design.structures.outline import section_parts
 from coypu_document.design_tables import DesignRow
 from coypu_document.structure_rows import StructureRecord
 from coypu_kernel.crs import BasePoint, to_local, vector_to_godot
@@ -250,6 +251,39 @@ def layout_of(item: Placed, heights: Heights | None) -> Layout | None:
         )
     except StructureError:
         return None
+
+
+def reaching(items: Sequence[Placed], station: float) -> list[Placed]:
+    """The placed structures whose range holds `station` (T-262): the only ones a section there can cut."""
+    return [item for item in items if item.record.s_from - 1e-9 <= station <= item.record.s_to + 1e-9]
+
+
+def section_structures(
+    items: Sequence[Placed], station: float, section: CrossSection, heights: Heights | None
+) -> tuple[wire.SectionStructureDTO, ...]:
+    """The parts of `items` the section at `station` cuts (T-262, contract 3), each laid out now; a structure
+    that cannot be laid out gives none. Runs off the event loop."""
+    out: list[wire.SectionStructureDTO] = []
+    for item in reaching(items, station):
+        layout = layout_of(item, heights)
+        if layout is None:
+            continue
+        family = item.entry.family
+        for part in section_parts(family, item.params, layout, item.alignment, station, section):
+            if len(part.ring) < 3 or not np.isfinite(part.ring).all():
+                continue
+            out.append(
+                wire.SectionStructureDTO(
+                    id=item.row.id,
+                    name=item.record.name,
+                    kind=str(family.kind),
+                    family=family.name,
+                    part=part.part,
+                    material=part.material,
+                    polygon=tuple((float(y), float(h)) for y, h in part.ring),
+                )
+            )
+    return tuple(out)
 
 
 # --- structure.list and structure.get -----------------------------------------------------------------------

@@ -12,19 +12,40 @@ positive, heights absolute), and `kind` the plan kind it is drawn as, so its lay
   across the section from end to end, as a cut along its centre line shows them.
 
 Any other structure, and a station a structure does not reach, gives nothing.
+
+`section_parts` (T-262, contract 3) gives what the app's cross-section view draws of a structure: one closed
+polygon per part cut by the section plane, each with its part name and material code (`SectionPart`):
+
+- **Bridge**: its `deck`, the family's polyline at the formation (the rail less `formation_depth_m`) over its
+  whole range; a `pier` from its foot (the foundation's) to the soffit within half the pier's width of its
+  station, as wide as the pier is long; an `abutment` wall within its thickness of its inner face.
+- **Bored tunnel**: its `lining`, the family's profile at the rail, inside the lining's range (the crown's
+  stations). The family gives the profile's face and no thickness, so the polygon is the lining's face.
+- **Cut-and-cover**: inside its cleared range, its `roof`, `floor` and two walls (`wall.L`, `wall.R`), and its
+  `backfill` from the roof up to the section's ground across the box's width, where the ground is above it.
+- **Underpass**: its `deck` and `floor` slabs, as `section_outline` draws them.
+- **Noise wall**: its `panel`; **retaining wall**: its `wall`, from its foot to its top at its face, its
+  thickness behind it.
+
+Every part is concrete (`concrete`) but the backfill (`backfill`). A culvert, and a station a structure does
+not reach, give nothing.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final
 
 import numpy as np
 
 from coypu_design.sections.evaluate import CrossSection, earthwork_datum
-from coypu_design.structures.family import StructureFamily, crown_of, inner_profile
+from coypu_design.structures.family import StructureFamily, crown_of, deck_of, inner_profile
 from coypu_design.structures.layout import Layout
-from coypu_design.structures.schema import CUT_AND_COVER, NOISE, TUNNEL, UNDERPASS, WALL
+from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
+from coypu_design.structures.schema import BRIDGE, CUT_AND_COVER, NOISE, TUNNEL, UNDERPASS, WALL
+from coypu_kernel.geometry.alignment import Alignment
 
 NOISE_WALL_KIND = "noise_wall"
 BOX_KIND = "box"
@@ -152,3 +173,160 @@ def draws_in_section(family: StructureFamily, params: Mapping[str, float]) -> bo
     if family.kind == TUNNEL:
         return family.form == CUT_AND_COVER or family.has_headwalls(params)
     return family.form == UNDERPASS
+
+
+# --- the parts the app's cross-section view draws (T-262, contract 3) ---------------------------------------
+
+CONCRETE: Final = "concrete"
+BACKFILL: Final = "backfill"
+EDGE_TOLERANCE_M: Final = 1e-9
+
+
+@dataclass(frozen=True, eq=False)
+class SectionPart:
+    """One part of a structure cut by the section plane: its name, its material code and its closed ring of
+    `(offset, height)` points, offset left positive and heights absolute, the first point not repeated."""
+
+    part: str
+    material: str
+    ring: np.ndarray
+
+
+def _within(station: float, lo: float, hi: float) -> bool:
+    return min(lo, hi) - EDGE_TOLERANCE_M <= station <= max(lo, hi) + EDGE_TOLERANCE_M
+
+
+def _bridge_parts(
+    family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout, station: float
+) -> list[SectionPart]:
+    if not layout.soffit or not _within(station, layout.soffit[0][0], layout.soffit[-1][0]):
+        return []
+    rail = float(alignment.vertical.elevation(np.array([station]))[0])
+    formation = rail - params["formation_depth_m"]
+    deck = deck_of(family, params)
+    parts = [SectionPart("deck", CONCRETE, np.array([(y, formation + z) for y, z in deck], dtype=np.float64))]
+    half_length = 0.5 * family.pier_length_m
+    for pier in layout.piers:
+        if abs(station - pier.station) <= 0.5 * family.pier_width_m and math.isfinite(pier.bottom_h):
+            parts.append(
+                SectionPart("pier", CONCRETE, _rect(-half_length, half_length, pier.bottom_h, pier.top_h))
+            )
+    if deck:
+        across = [y for y, _z in deck]
+        right, left = min(across), max(across)
+        for face, sign in zip(layout.abutment_faces, (-1.0, 1.0), strict=False):
+            if math.isfinite(face.bottom_h) and _within(
+                station, face.station, face.station + sign * ABUTMENT_THICKNESS_M
+            ):
+                parts.append(SectionPart("abutment", CONCRETE, _rect(right, left, face.bottom_h, face.top_h)))
+    return parts
+
+
+def _lining(
+    family: StructureFamily, alignment: Alignment, layout: Layout, station: float
+) -> list[SectionPart]:
+    if (
+        not layout.crown
+        or not family.profile
+        or not _within(station, layout.crown[0][0], layout.crown[-1][0])
+    ):
+        return []
+    rail = float(alignment.vertical.elevation(np.array([station]))[0])
+    ring = np.array([(y, rail + z) for y, z in family.profile], dtype=np.float64)
+    return [SectionPart("lining", CONCRETE, ring)]
+
+
+def _ground_between(section: CrossSection, lo: float, hi: float) -> tuple[np.ndarray, np.ndarray]:
+    xs = np.asarray(section.ground_offset, dtype=np.float64)
+    hs = np.asarray(section.ground_height, dtype=np.float64)
+    keep = np.isfinite(xs) & np.isfinite(hs)
+    xs, hs = xs[keep], hs[keep]
+    if len(xs) < 2 or xs.min() > lo or xs.max() < hi:
+        return np.empty(0), np.empty(0)
+    order = np.argsort(xs, kind="stable")
+    xs, hs = xs[order], hs[order]
+    inner = (xs > lo) & (xs < hi)
+    at = np.concatenate([[lo], xs[inner], [hi]])
+    return at, np.interp(at, xs, hs)
+
+
+def _cut_and_cover(
+    family: StructureFamily,
+    params: Mapping[str, float],
+    layout: Layout,
+    station: float,
+    section: CrossSection,
+) -> list[SectionPart]:
+    rail = _rail_at(family, params, layout, station)
+    if not math.isfinite(rail):
+        return []
+    half = 0.5 * params["inner_width_m"]
+    outer = half + params["wall_thickness_m"]
+    floor = rail - params["floor_depth_m"]
+    roof = floor + params["inner_height_m"]
+    top = roof + params["roof_thickness_m"]
+    parts = [
+        SectionPart("roof", CONCRETE, _rect(-outer, outer, roof, top)),
+        SectionPart("floor", CONCRETE, _rect(-outer, outer, floor - params["floor_thickness_m"], floor)),
+        SectionPart("wall.L", CONCRETE, _rect(half, outer, floor, roof)),
+        SectionPart("wall.R", CONCRETE, _rect(-outer, -half, floor, roof)),
+    ]
+    at, ground = _ground_between(section, -outer, outer)
+    if len(at) and float(np.max(ground)) > top + EDGE_TOLERANCE_M:
+        upper = np.maximum(ground, top)
+        ring = [(-outer, top), (outer, top), *zip(at[::-1].tolist(), upper[::-1].tolist(), strict=True)]
+        parts.append(SectionPart(BACKFILL, BACKFILL, np.array(ring, dtype=np.float64)))
+    return parts
+
+
+def _retaining(params: Mapping[str, float], layout: Layout, station: float) -> list[SectionPart]:
+    if len(layout.wall) < 2 or not _within(station, layout.wall[0].station, layout.wall[-1].station):
+        return []
+    stations = np.array([row.station for row in layout.wall], dtype=np.float64)
+
+    def at(values: list[float]) -> float:
+        return float(np.interp(station, stations, np.array(values, dtype=np.float64)))
+
+    face = at([row.offset for row in layout.wall])
+    bottom, top = at([row.bottom_h for row in layout.wall]), at([row.top_h for row in layout.wall])
+    if not (math.isfinite(face) and math.isfinite(bottom) and math.isfinite(top)):
+        return []
+    back = face + float(params["side"]) * params["thickness_m"]
+    return [SectionPart("wall", CONCRETE, _rect(face, back, bottom, top))]
+
+
+def section_parts(
+    family: StructureFamily,
+    params: Mapping[str, float],
+    layout: Layout,
+    alignment: Alignment,
+    station: float,
+    section: CrossSection,
+) -> tuple[SectionPart, ...]:
+    """The parts of a structure laid out by `layout` that the section at `station` cuts (the module
+    docstring), in a fixed order per kind."""
+    if family.kind == BRIDGE:
+        return tuple(_bridge_parts(family, params, alignment, layout, station))
+    if family.kind == TUNNEL:
+        if family.form == CUT_AND_COVER:
+            if layout.cleared is not None and _within(station, *layout.cleared):
+                return tuple(_cut_and_cover(family, params, layout, station, section))
+            return ()
+        return tuple(_lining(family, alignment, layout, station))
+    if family.kind == WALL:
+        if family.form == NOISE:
+            if not _within(station, layout.s_from, layout.s_to):
+                return ()
+            return tuple(
+                SectionPart("panel", CONCRETE, ring)
+                for _kind, ring in _noise_wall(params, layout, station, section)
+            )
+        return tuple(_retaining(params, layout, station))
+    if family.form == UNDERPASS:
+        return tuple(
+            SectionPart(name, CONCRETE, ring)
+            for name, (_kind, ring) in zip(
+                ("deck", "floor"), _underpass(params, layout, station), strict=False
+            )
+        )
+    return ()

@@ -3658,6 +3658,8 @@ func _capture_structures_authoring() -> void:
 			"backfill_m3": layout.get("backfill_m3"), "warnings": layout.get("warnings", []), "s_from": layout.get("s_from"),
 			"s_to": layout.get("s_to")})
 		await _shot_png(shot, "structures_authoring")
+	if not (block["section_shots"] as Array).is_empty():
+		await _structures_section_pictures(design, block["section_shots"])
 	var edit := int(block["edit"])
 	if edit >= 0 and edit < placed_ids.size() and not placed_ids[edit].is_empty():
 		await _view_placement(table, block["placements"][edit])
@@ -3669,6 +3671,33 @@ func _capture_structures_authoring() -> void:
 	await _wait_until(func() -> bool: return editor.rows().size() == before, 20.0)
 	if editor.rows().size() != before:
 		_errors.append("structures_authoring: the undos did not remove the placed structures")
+
+
+## Coroutine. T-262: the design's corridor built, then the cross-section panel at each section shot's station, with the parts of the
+## structures the section cuts filled by material and named in the legend; one picture each, and the panel hidden again after.
+func _structures_section_pictures(design: String, shots: Array) -> void:
+	var corridor: CorridorEditor = _main.corridor_editor()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var built: IpcEnvelope = await corridor.build(design)
+	if built == null or built.type != "res":
+		_errors.append("structures_authoring: the corridor could not be built: %s" % (str(built.error) if built != null else "nothing sent"))
+		return
+	await corridor.set_panel_shown(true)
+	var view := corridor.view()
+	for entry: Dictionary in shots:
+		var station := float(entry["station"])
+		var shot := String(entry["shot"])
+		await view.request_station(station)
+		var shown := func() -> bool: return absf(view.station() - station) < 0.5 and not view.drawn_structures().is_empty()
+		await _wait_until(shown, 20.0)
+		view.fit()
+		await _frames(30)
+		var parts := view.drawn_structures().map(func(part: Dictionary) -> String: return "%s %s" % [part["part"], part["material"]])
+		var legend := view.legend_rows().map(func(row: Dictionary) -> String: return String(row["shown"]))
+		_record_check("structures_authoring", shot, not parts.is_empty() and not legend.is_empty(),
+			{"station": station, "parts": parts, "legend": legend})
+		await _shot_png(shot, "structures_authoring")
+	await corridor.set_panel_shown(false)
 
 
 ## Coroutine. The orbit camera on a placement's view: its station on `table` (the track's rows, base-relative), seen from its side,

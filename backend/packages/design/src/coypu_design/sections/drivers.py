@@ -7,7 +7,9 @@ that point's own component's attach point, and so on to the axis. A daylight lin
 rule (T-257: the side's own `left:` or `right:` rule, else the shared one): a slope in cut by the cut slope, a
 slope in fill by the fill slope, a fill's berm by its width, its spacing and the fill slope, a cut's bench by
 its width, its fall, its spacing and the cut slope, and a ditch, a cut's at its foot or a fill's beyond its
-toe, by its four values. A wall's face is driven by none. Every parameter those expressions name counts, and
+toe, by its four values. A fill with a break (T-262) has two slope links: the upper one is driven by the fill
+slope and the break height, the lower one by the lower slope and the break height. A wall's face is driven by
+none. Every parameter those expressions name counts, and
 every parameter those parameters name, to the end. The answer keeps the order in which the section declares
 its parameters.
 
@@ -33,7 +35,8 @@ def link_parameters(section: Section, link_key: str, link_code: str, kind: str =
     names: set[str] = set()
     if parts[0] == DAYLIGHT_CODE:
         side = -1 if len(parts) > 1 and parts[1] == "R" else 1
-        names = _daylight_names(section, link_code, parts[2] if len(parts) > 2 else kind, side)
+        index = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
+        names = _daylight_names(section, link_code, parts[2] if len(parts) > 2 else kind, side, index)
     elif len(parts) == 3:
         component = section.component(parts[0])
         side = 1 if parts[1] == "L" else -1
@@ -95,9 +98,10 @@ def _holder(section: Section, component: ComponentDef, side: int) -> tuple[Compo
     return None
 
 
-def _daylight_names(section: Section, code: str, kind: str, side: int) -> set[str]:
+def _daylight_names(section: Section, code: str, kind: str, side: int, index: int = 0) -> set[str]:
     """The names a daylight link of `code` on `side` (1 left, -1 right) names through its side's rule: that
-    side's own cut or fill where its block gives one (T-257), else the shared one."""
+    side's own cut or fill where its block gives one (T-257), else the shared one. `index` is the link's place
+    along the side's daylight path: a broken fill's second link is its lower slope (T-262)."""
     rule = section.daylight
     if rule is None:
         return set()
@@ -114,7 +118,12 @@ def _daylight_names(section: Section, code: str, kind: str, side: int) -> set[st
             return _expr_names((cut.bench_width, cut.bench_slope, cut.bench_every, cut.slope))
         return _expr_names((fill.berm_width, fill.berm_every, fill.slope))
     if code == "slope":
-        return _expr_names((cut.slope,) if kind == "cut" else (fill.slope,))
+        if kind == "cut":
+            return _expr_names((cut.slope,))
+        if fill.break_height is not None:
+            lower = index >= 1
+            return _expr_names(((fill.lower_slope if lower else fill.slope), fill.break_height))
+        return _expr_names((fill.slope,))
     return set()
 
 

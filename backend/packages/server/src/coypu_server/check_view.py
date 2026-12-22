@@ -358,6 +358,9 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "the other track at {at:.1f} m is {value:.3f} m from where the section's spacing of {declared:.3f} m "
         "puts it, more than {limit:g} m"
     ),
+    "earthworks.target_missing": (
+        "the section line misses the target '{target}' of region {region} over {value:.1f} m"
+    ),
     "junction.spacing": (
         "junction '{first}' and junction '{second}' are {value:.2f} m apart, "
         "closer than the limit of {limit:g} m"
@@ -375,7 +378,8 @@ UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not wi
 def message_of(issue: Issue) -> str:
     """The English sentence of an issue."""
     template = _MESSAGES.get(issue.check)
-    if template is not None and issue.value is not None and issue.limit is not None:
+    limited = issue.limit is not None or (template is not None and "{limit" not in template)
+    if template is not None and issue.value is not None and limited:
         try:
             text = template.format(value=issue.value, limit=issue.limit, **issue.args)
         except (KeyError, ValueError, TypeError):
@@ -384,6 +388,8 @@ def message_of(issue: Issue) -> str:
             unwidened = issue.check == "clearance.gauge" and not issue.args.get("widened")
             return text + UNWIDENED if unwidened else text
     shown = "unbounded" if issue.value is None else f"{issue.value:g} {issue.unit}"
+    if issue.limit is None:
+        return f"{issue.check}: {shown}"
     return f"{issue.check}: {shown} against the limit of {issue.limit:g} {issue.unit}"
 
 

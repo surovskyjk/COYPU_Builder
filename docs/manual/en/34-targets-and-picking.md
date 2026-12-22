@@ -21,7 +21,44 @@ follow gets a row **Line “kerb”**. Choose an alignment there, or a source wi
 polylines, or a GeoJSON or shapefile layer. A base map line without heights serves only `target_offset`.
 
 Where the line is missing, for example beyond its end, the points keep the offsets the section gives them, and
-the cross-section panel's footer says so at each such station.
+the cross-section panel's footer says so at each such station. After a build each such stretch is also an issue
+in the **Issues** panel, **Unmet section targets**: one row per stretch, with the line's name and the region's
+number. A click on a row goes to the stretch's first station.
+
+## Sections that change with the curve
+
+A section's expressions can read three values of the station they are evaluated at:
+
+- `cant_side`: 1 where the left rail is higher, −1 where the right rail is, 0 without cant;
+- `curve_side`: 1 in a left-hand curve or its transition, −1 in a right-hand one, 0 on a straight;
+- `cant_m`: the cant in metres, with the sign of `cant_side`.
+
+A formation that is roof-shaped on the straight and falls to the low side in a canted curve, for example, gives
+its edges a fall that reads `cant_side`:
+
+```yaml
+dy: "-depth - fall * (1 - abs(cant_side)) + fall * cant_side"
+```
+
+On the straight `cant_side` is 0 and both edges fall by `fall`; in a curve one edge rises and the other falls,
+so the formation is one plane. The values are 0 in the parameter form, where no station is given, and a
+parameter cannot be named after them. The built-in sections do not use them.
+
+## A fill with a break
+
+A high fill is often steeper at the top and flatter below. A fill rule takes a break instead of berms:
+
+```yaml
+fill:
+  slope: "1:1.5"
+  break_height: 4 m
+  lower_slope: "1:2"
+```
+
+A fill higher than 4 m runs at 1:1.5 for its first 4 m and at 1:2 below; a lower fill is one slope. Give both
+values or neither; with berms as well, the file is refused, and the message names the side. The lower slope is
+a slope of its own: a click on it shows `lower_slope` and `break_height` under **What shapes it**, so you can
+change it there.
 
 ## Where the slopes end
 
@@ -60,10 +97,14 @@ The cross-section panel moves to the station you clicked and draws the link as a
 link in the cross-section selects the same place at the panel's station, and the 3D view highlights it.
 
 A click on a bridge, a tunnel or a wall selects that structure, and the Inspector shows it with its edit open,
-as **Edit** opens it in [chapter 19](19-structures.md). A click on empty ground clears the selection.
+as **Edit** opens it in [chapter 19](19-structures.md). Inside a structure the cross-section panel draws the
+structure's parts too, and a click on one of them selects the structure in the same way. A click on empty ground
+clears the selection.
 
 Hidden surfaces are not picked: hide **Corridor** or one of its codes on the **Layers** panel to click
-through to what lies behind.
+through to what lies behind. The terrain hides what lies under it: a click where the terrain is in front of a
+surface, a structure or an object selects nothing, and the terrain itself is not selected. Hide **Terrain**,
+or set its opacity below 50 %, to click through it.
 
 ---
 

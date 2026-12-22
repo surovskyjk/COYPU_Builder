@@ -71,6 +71,7 @@ var _inspector_design := ""
 var _volume_reads := 0
 var _corridor_section: CorridorInspectorSection
 var _regions_of: Dictionary = {}  # design id -> its regions, as `design.get` gave them after its last build
+var _structure_selector := Callable()  # T-262: `(id: String) -> void`, what a click on a structure in the cross-section calls
 
 
 func _init() -> void:
@@ -100,6 +101,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_view.build_requested.connect(func() -> void: build(_view.design_id()))
 	_view.station_stepped.connect(_on_station_stepped)
 	_view.link_clicked.connect(_on_link_clicked)
+	_view.structure_clicked.connect(_on_structure_clicked)
 	_surfaces.hover_enabled = true
 	_view.auto_rebuild_box().toggled.connect(_on_auto_toggled)
 	if _shell != null:
@@ -620,6 +622,17 @@ func _read_regions(design: String) -> void:
 	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
 	if got != null and got.type == "res":
 		_regions_of[design] = (got.result.get("section_regions", []) as Array).duplicate(true)
+
+
+## Sets what a click on a structure in the cross-section calls (T-262): `(id: String) -> void`, the Structures addon's selection of a
+## structure, so the click selects it as the 3D pick does. The composition root sets it.
+func set_structure_selector(select: Callable) -> void:
+	_structure_selector = select
+
+
+func _on_structure_clicked(id: String) -> void:
+	if _structure_selector.is_valid():
+		_structure_selector.call(id)
 
 
 func _on_link_clicked(index: int) -> void:

@@ -320,6 +320,8 @@ func _ready() -> void:
 	# T-260: a click on the corridor's surfaces or on a structure selects it, the nearest along the ray with the context objects.
 	_context.add_pick_source(_corridor_editor.pick)
 	_context.add_pick_source(_structure_editor.pick)
+	_context.set_terrain_occlusion(TerrainOcclusion.of_field(_terrain))  # T-262: the terrain hides what lies under it
+	_corridor_editor.set_structure_selector(_structure_editor.select_structure)  # T-262: a structure clicked in the cross-section
 	wire_plan_and_profile()
 	wire_checks()
 	_library_editor = LibraryEditor.new()

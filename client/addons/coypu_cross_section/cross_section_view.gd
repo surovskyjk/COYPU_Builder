@@ -15,6 +15,13 @@ extends VBoxContainer
 ## A click on a link selects that place of the corridor (T-260, contract 5): [signal link_clicked] names the link, and the controller
 ## selects it at the view's station. The selected link is drawn wider, at the station of the selection.
 ##
+## At a station inside a structure the reply carries the structure's parts cut by the section (T-262, contract 3): each a closed
+## polygon with its structure, part and material. They are drawn under the links, filled with their material's tint (concrete hatched
+## too), and a legend in the canvas's lower left lists each structure's materials. A part that holds a rail head encloses the track, as
+## a bored tunnel's lining (the family's face) does: it is drawn as a thick outline, unfilled, so the track inside shows, and only a
+## click near that outline names it. A click on a part, away from every link, names its structure ([signal structure_clicked]), and the
+## controller selects it as a click in the 3D view does.
+##
 ## Fetching is coalesced: one request is in flight at a time, and when it answers the newest station asked for is fetched next, so the
 ## view never shows an older station after a newer one. Each request carries a sequence number, `max(previous + 1, Time.get_ticks_usec())`;
 ## an answer whose number is not the newest is dropped.
@@ -29,6 +36,8 @@ signal station_stepped(station: float)
 signal section_shown(station: float)
 ## A link of the section shown was clicked (T-260): its index in `links`.
 signal link_clicked(index: int)
+## A structure's part in the section shown was clicked (T-262): the structure's id.
+signal structure_clicked(id: String)
 
 const CURSOR_SOURCE := &"cross_section"
 const STEP_SHIFT_M := 100.0
@@ -58,7 +67,20 @@ const COLOURS := {
 	"gauge": Color(0.45, 0.20, 0.55),
 	"object": Color(0.40, 0.42, 0.47),
 	"selected": Color(0.16, 0.55, 1.0),
+	"structure": Color(0.28, 0.29, 0.32),
 }
+## The fill of a structure part by its material code (T-262); a code not listed takes "other".
+const MATERIAL_TINTS := {
+	"concrete": Color(0.66, 0.66, 0.63, 0.75),
+	"backfill": Color(0.62, 0.48, 0.30, 0.45),
+	"other": Color(0.55, 0.57, 0.62, 0.6),
+}
+## The spacing of a concrete part's hatch lines, in pixels.
+const HATCH_PX := 7.0
+## The width of the outline of a part that encloses the track.
+const ENCLOSING_PX := 3.0
+const LEGEND_SWATCH_PX := 10.0
+const LEGEND_PAD_PX := 4.0
 ## A station of the view and of a selection this close are the same station.
 const SAME_STATION_M := 0.0005
 
@@ -82,6 +104,8 @@ var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
 var _drawn_gauge := PackedVector2Array()
 var _drawn_cuts: Array[Dictionary] = []
+var _drawn_structures: Array[Dictionary] = []  # T-262: `{id, part, material, points, encloses}` per part drawn
+var _legend: Array[Dictionary] = []  # T-262: `{text, material}` per row of the legend drawn
 var _selection: Dictionary = {}  # the corridor selection (T-260): `{design_id, station, link_code, side, offset}`
 
 var _header: HBoxContainer
@@ -403,6 +427,11 @@ func _bounds() -> Rect2:
 			var c := Vector2(float(pair[0]), float(pair[1]) - datum)
 			lo = lo.min(c)
 			hi = hi.max(c)
+	for part: Dictionary in _section.get("structures", []):
+		for pair in part.get("polygon", []):
+			var s := Vector2(float(pair[0]), float(pair[1]) - datum)
+			lo = lo.min(s)
+			hi = hi.max(s)
 	return Rect2(lo, hi - lo)
 
 
@@ -416,10 +445,13 @@ func _draw_canvas() -> void:
 	_drawn_dimensions.clear()
 	_drawn_gauge = PackedVector2Array()
 	_drawn_cuts.clear()
+	_drawn_structures.clear()
+	_legend.clear()
 	if _section.is_empty() or _scale <= 0.0:
 		return
 	var font := _canvas.get_theme_default_font()
 	var font_size := _canvas.get_theme_default_font_size()
+	_draw_structures()
 	_draw_ground()
 	_draw_gauge()
 	var offsets: Array = _section.get("offset", [])
@@ -444,6 +476,7 @@ func _draw_canvas() -> void:
 	_draw_planes()
 	_draw_daylight()
 	_draw_dimensions(font, font_size)
+	_draw_legend(font, font_size)
 	if _hover >= 0 and _hover < _drawn_points.size():
 		var text := point_text(_hover)
 		var at := _drawn_points[_hover] + Vector2(8.0, -8.0)
@@ -472,6 +505,141 @@ func _draw_gauge() -> void:
 		var colour: Color = TrackDiagnostics.OVER_COLOUR if infringes else COLOURS["object"]
 		_canvas.draw_polyline(points + PackedVector2Array([points[0]]), colour, 2.5 if infringes else 1.5, true)
 		_drawn_cuts.append({"id": String(cut.get("id", "")), "infringes": infringes, "points": points})
+
+
+## The parts of the structures the section cuts (T-262): each filled with its material's tint, a concrete one hatched, and outlined;
+## one that encloses the track only outlined, thick, in its tint's colour.
+func _draw_structures() -> void:
+	var heads := _rail_heads()
+	for part: Dictionary in _section.get("structures", []):
+		var points := PackedVector2Array()
+		for pair in part.get("polygon", []):
+			points.append(to_canvas(float(pair[0]), float(pair[1])))
+		if points.size() < 3:
+			continue
+		var code := String(part.get("material", ""))
+		var tint: Color = MATERIAL_TINTS.get(code, MATERIAL_TINTS["other"])
+		var ring := points + PackedVector2Array([points[0]])
+		var encloses := heads.any(func(head: Vector2) -> bool: return Geometry2D.is_point_in_polygon(head, points))
+		if encloses:
+			_canvas.draw_polyline(ring, Color(tint, 1.0), ENCLOSING_PX + 2.0, true)
+			_canvas.draw_polyline(ring, COLOURS["structure"], 1.0, true)
+		else:
+			if not Geometry2D.triangulate_polygon(points).is_empty():
+				_canvas.draw_colored_polygon(points, tint)
+			if code == "concrete":
+				_draw_hatch(points)
+			_canvas.draw_polyline(ring, COLOURS["structure"], 1.5, true)
+		_drawn_structures.append({"id": String(part.get("id", "")), "part": String(part.get("part", "")), "material": code,
+			"points": points, "encloses": encloses})
+
+
+## The section's rail heads in canvas pixels.
+func _rail_heads() -> Array[Vector2]:
+	var heads: Array[Vector2] = []
+	var codes: Array = _section.get("code", [])
+	var offsets: Array = _section.get("offset", [])
+	var heights: Array = _section.get("height", [])
+	for i in mini(codes.size(), mini(offsets.size(), heights.size())):
+		if String(codes[i]) == "rail_head" and offsets[i] != null and heights[i] != null:
+			heads.append(to_canvas(float(offsets[i]), float(heights[i])))
+	return heads
+
+
+## Lines at 45° every [constant HATCH_PX] across the polygon `points`, clipped to it.
+func _draw_hatch(points: PackedVector2Array) -> void:
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	var reach := box.size.x + box.size.y
+	var k := 0.0
+	while k <= reach:
+		var a := Vector2(box.position.x + k, box.position.y)
+		var b := a + Vector2(-reach, reach)
+		for piece: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), points):
+			if piece.size() >= 2:
+				_canvas.draw_line(piece[0], piece[piece.size() - 1], COLOURS["structure"], 1.0, true)
+		k += HATCH_PX
+
+
+## The legend of the structures drawn (T-262): one row per structure and material, in the canvas's lower left, each a swatch and the
+## structure's name with the material's, cut to the canvas's width.
+func _draw_legend(font: Font, font_size: int) -> void:
+	var seen := {}
+	for part: Dictionary in _section.get("structures", []):
+		var code := String(part.get("material", ""))
+		var key := "%s|%s" % [String(part.get("id", "")), code]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var name_text := String(part.get("name", ""))
+		if name_text.is_empty():
+			name_text = String(part.get("family", ""))
+		_legend.append({"text": TranslationServer.translate("%s: %s") % [name_text, material_name(code)], "material": code,
+			"id": String(part.get("id", ""))})
+	if _legend.is_empty():
+		return
+	var row_h := maxf(font.get_height(font_size), LEGEND_SWATCH_PX) + 2.0
+	var width := _canvas.size.x - 2.0 * LEGEND_PAD_PX - LEGEND_SWATCH_PX - 6.0
+	var y := _canvas.size.y - LEGEND_PAD_PX - row_h * _legend.size()
+	_canvas.draw_rect(Rect2(Vector2(LEGEND_PAD_PX - 2.0, y - 2.0), Vector2(_canvas.size.x - 2.0 * LEGEND_PAD_PX + 4.0,
+		row_h * _legend.size() + 4.0)), Color(1.0, 1.0, 1.0, 0.8))
+	for row: Dictionary in _legend:
+		var swatch := Rect2(Vector2(LEGEND_PAD_PX, y + (row_h - LEGEND_SWATCH_PX) * 0.5), Vector2.ONE * LEGEND_SWATCH_PX)
+		_canvas.draw_rect(swatch, MATERIAL_TINTS.get(String(row["material"]), MATERIAL_TINTS["other"]))
+		_canvas.draw_rect(swatch, COLOURS["structure"], false, 1.0)
+		var text := fit_text(String(row["text"]), font, font_size, width)
+		row["shown"] = text
+		_canvas.draw_string(font, Vector2(LEGEND_PAD_PX + LEGEND_SWATCH_PX + 6.0, y + font.get_ascent(font_size) + 1.0), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
+		y += row_h
+
+
+## `text` cut with an ellipsis to fit `width` pixels in `font` at `font_size`.
+static func fit_text(text: String, font: Font, font_size: int, width: float) -> String:
+	if width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return text
+	var cut := text
+	while cut.length() > 1 and font.get_string_size(cut + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+		cut = cut.left(cut.length() - 1)
+	return cut + "…"
+
+
+## The name of a structure material code, as the legend shows it.
+static func material_name(code: String) -> String:
+	match code:
+		"concrete":
+			return TranslationServer.translate("concrete")
+		"backfill":
+			return TranslationServer.translate("backfill")
+	return code
+
+
+## The structure parts drawn (T-262): `{id, part, material, points, encloses}`, the points in canvas pixels, `encloses` true for a part
+## drawn as an outline because it holds a rail head.
+func drawn_structures() -> Array[Dictionary]:
+	return _drawn_structures
+
+
+## The legend's rows drawn (T-262): `{text, material, id, shown}`, `shown` the text as drawn (cut to fit).
+func legend_rows() -> Array[Dictionary]:
+	return _legend
+
+
+## The id of the structure whose part drawn lies under the canvas point `at`, or "" (the last drawn wins, as it is drawn on top). A part
+## that encloses the track lies under the point only within [constant HOVER_PX] of its outline.
+func structure_at(at: Vector2) -> String:
+	for i in range(_drawn_structures.size() - 1, -1, -1):
+		var part: Dictionary = _drawn_structures[i]
+		var points: PackedVector2Array = part["points"]
+		if bool(part.get("encloses", false)):
+			for k in points.size():
+				var near := Geometry2D.get_closest_point_to_segment(at, points[k], points[(k + 1) % points.size()])
+				if near.distance_to(at) <= HOVER_PX:
+					return String(part["id"])
+		elif Geometry2D.is_point_in_polygon(at, points):
+			return String(part["id"])
+	return ""
 
 
 func drawn_gauge() -> PackedVector2Array:
@@ -575,6 +743,11 @@ func _on_canvas_input(event: InputEvent) -> void:
 		if link >= 0:
 			_canvas.accept_event()
 			link_clicked.emit(link)
+			return
+		var structure := structure_at(button.position)
+		if not structure.is_empty():
+			_canvas.accept_event()
+			structure_clicked.emit(structure)
 		return
 	if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 		return

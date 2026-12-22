@@ -8,8 +8,8 @@
   "imports": [
     {
       "kind": "terrain",
-      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
-      "name": "Synthetic coarse surface",
+      "path": "backend/tests/fixtures/synthetic/fill_valley_tin.xml",
+      "name": "Synthetic valley surface",
       "settings": {
         "horizontal_crs": "EPSG:5514"
       }

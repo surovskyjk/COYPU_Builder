@@ -65,8 +65,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
 | `quantities.variant_not_active` | `variant` | `quantities are computed for the active variant, not '{variant}'; activate it first` |
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
+| `section.fill_break_berms` | `side` | `the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them` |
+| `section.fill_break_pair` | `side` | `the {side} fill rule gives only one of break_height and lower_slope: give both, or neither` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
+| `section.station_name` | `name` | `'{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name` |
 | `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
 | `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |
 | `track.section_point_missing` | `held`, `code` | `the section holds {held} points of code '{code}'` |

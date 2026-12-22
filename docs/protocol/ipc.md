@@ -4613,6 +4613,7 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `objects` | `tuple[SectionCutDTO, ...]` | `()` |
 | `link_parameters` | `tuple[tuple[str, ...], ...]` | `()` |
 | `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
+| `structures` | `tuple[SectionStructureDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

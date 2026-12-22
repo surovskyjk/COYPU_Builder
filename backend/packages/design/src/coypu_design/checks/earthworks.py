@@ -33,6 +33,12 @@ difference, with the declared spacing in its args (`earthworks.double_track`). A
 side differs by about twice the spacing. Sections where the line misses the bound track break a run. The check
 reads no limit; a design without a build gives no entry for it.
 
+**Unmet targets (T-262).** A section whose point aims at a line the section line does not meet there (flag 64,
+T-260) names that target. Each run of consecutive sections of one region that miss one target gives one
+warning, from its first station to its last, with the target's name and the region's number (from 1) in its
+args (`earthworks.target_missing`): the ranges `corridor.build` notes as `section.target_missing`, split by
+target and region. The check reads no limit; a design without a build gives no entry for it.
+
 A section with no ground (flag 1) or inside a structure's cleared range (flag 32) has no earthworks to check,
 and breaks a run. So does a side that daylights in fill there (a `daylight.<side>.fill.<j>` link, ADR 0021 §2,
 T-252): that side drains over its slope. In cut, the side's ditch invert, or its formation edge where it has
@@ -65,6 +71,7 @@ FORMATION_LIMIT: Final = "formation.min_width"
 DRAINAGE_LIMIT: Final = "drainage_gradient.min"
 FLAT_LIMIT: Final = "drainage.flat_length.max"
 DOUBLE_TRACK_CHECK: Final = "earthworks.double_track"
+TARGET_MISSING_CHECK: Final = "earthworks.target_missing"
 SPACING_TOLERANCE_M: Final = 0.005
 """How far a double track's real offset may differ from the spacing its section declares (T-261)."""
 UNBUILT: Final = FLAG_NO_GROUND | FLAG_STRUCTURE
@@ -304,9 +311,44 @@ def _double_track(ctx: Context, design_id: str) -> Iterator[Issue]:
         )
 
 
+def _target_missing(ctx: Context, design_id: str) -> Iterator[Issue]:
+    corridor = ctx.corridor(design_id)
+    if corridor is None:
+        return
+    stations = corridor.stations
+    sections = corridor.sections
+    names = sorted({name for section in sections for name in section.missing_targets})
+    for name in names:
+        missing = np.array([name in section.missing_targets for section in sections], dtype=bool)
+        for first, last in _runs(missing):
+            start = first
+            for k in range(first, last + 1):
+                if k == last or sections[k + 1].region != sections[start].region:
+                    yield _missing_issue(
+                        design_id, name, sections[start].region, stations[start], stations[k]
+                    )
+                    start = k + 1
+
+
+def _missing_issue(design_id: str, target: str, region: int, s_from: float, s_to: float) -> Issue:
+    return Issue.make(
+        TARGET_MISSING_CHECK,
+        FAMILY,
+        objects=(design_id,),
+        s_from=float(s_from),
+        s_to=float(s_to),
+        value=float(s_to) - float(s_from),
+        limit=None,
+        unit="m",
+        args={"design": design_id, "target": target, "region": int(region) + 1},
+        severity="warning",
+    )
+
+
 _READS = frozenset({"alignment_design", "corridor"})
 CUT = register(Check(CUT_CHECK, FAMILY, _READS, (CUT_LIMIT,), False, _cut))
 FILL = register(Check(FILL_CHECK, FAMILY, _READS, (FILL_LIMIT,), False, _fill))
 FORMATION = register(Check(FORMATION_CHECK, FAMILY, _READS, (FORMATION_LIMIT,), False, _formation))
 DRAINAGE = register(Check(DRAINAGE_CHECK, FAMILY, _READS, (DRAINAGE_LIMIT, FLAT_LIMIT), False, _drainage))
 DOUBLE_TRACK = register(Check(DOUBLE_TRACK_CHECK, FAMILY, _READS, (), False, _double_track))
+TARGET_MISSING = register(Check(TARGET_MISSING_CHECK, FAMILY, _READS, (), False, _target_missing))

@@ -62,11 +62,14 @@ from coypu_design.sections.schema import (
     SectionError,
     SectionValues,
     SideValues,
+    StationValues,
     blend,
     check_transition,
     resolve,
+    station_names_of,
 )
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry._common import CURVATURE_EPS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.lrs import frames, project_xy
@@ -224,6 +227,8 @@ class _Prepared:
     region: SectionRegion
     values: SectionValues
     previous: SectionValues | None
+    before: SectionRegion | None = None  # the region a transition blends from
+    reads_station: bool = False  # T-262: its sections, or those it blends from, read the station variables
 
 
 @dataclass(frozen=True, eq=False)
@@ -264,6 +269,9 @@ class CrossSection:
     # T-261: a double-track section's other track: its role, the side it is declared on (+1 left, -1 right),
     # the spacing the region declares and the real offset where the section line meets it (NaN for none)
     other_track: tuple[str, int, float, float] | None = None
+    # T-262: the names of the point targets (the section's own, `target_offset.to` and `target_level.to`)
+    # missing at this station, sorted; empty where flag 64 is not set
+    missing_targets: tuple[str, ...] = ()
 
     def point(self, key: str) -> tuple[float, float]:
         index = self.key.index(key)
@@ -316,7 +324,12 @@ def prepare(design: CorridorDesign) -> tuple[_Prepared, ...]:
                     f"the transition of {label} needs the same target bindings as the region before it"
                 )
             before = prepared[-1].values
-        prepared.append(_Prepared(region, values, before))
+        blended_from = previous if before is not None else None
+        reads = bool(station_names_of(region.section, dict(region.parameter_overrides))) or (
+            blended_from is not None
+            and bool(station_names_of(blended_from.section, dict(blended_from.parameter_overrides)))
+        )
+        prepared.append(_Prepared(region, values, before, blended_from, reads))
         previous = region
     return tuple(prepared)
 
@@ -384,21 +397,70 @@ def _declared(prepared: _Prepared) -> float | None:
     return None if track is None else float(prepared.values.parameters[track.spacing])
 
 
-def _spaced(prepared: _Prepared, t: float, real: float | None) -> SectionValues:
-    """The region's values at a transition fraction, with the spacing parameter set to `real` when given."""
-    if real is None:
+def _spaced(
+    prepared: _Prepared, t: float, real: float | None, station: StationValues | None = None
+) -> SectionValues:
+    """The region's values at a transition fraction, with the spacing parameter set to `real` when given, and
+    the station variables at `station` when the section reads them (T-262): the region before, in a
+    transition, is then resolved at the same station."""
+    if real is None and station is None:
         return _values(prepared, t)
     region = prepared.region
-    track = region.section.other_track
-    assert track is not None
-    overrides = {**dict(region.parameter_overrides), track.spacing: f"{real:.9f} m"}
-    values = resolve(region.section, overrides)
+    overrides = dict(region.parameter_overrides)
+    if real is not None:
+        track = region.section.other_track
+        assert track is not None
+        overrides[track.spacing] = f"{real:.9f} m"
+    values = resolve(region.section, overrides, station)
     if prepared.previous is None or t >= 1.0:
         return values
-    return blend(prepared.previous, values, t)
+    previous = prepared.previous
+    before = prepared.before
+    if station is not None and before is not None:
+        overrides_before = dict(before.parameter_overrides)
+        if station_names_of(before.section, overrides_before):
+            previous = resolve(before.section, overrides_before, station)
+    return blend(previous, values, t)
+
+
+STATION_ROUND_M: Final = 1e-6
+"""The applied cant `cant_m` is rounded to this before a section that reads it is resolved (T-262)."""
+
+
+def _reads_station(prepared: _Prepared) -> bool:
+    """Whether a region's sections depend on the station variables (T-262): its section or its overrides read
+    one, or, in a transition, those it blends from do."""
+    return prepared.reads_station
+
+
+def _station_key(fr: _Frames, prepared: Sequence[_Prepared], region: int, row: int) -> StationValues | None:
+    """The station variables at a row for a region whose sections depend on them (T-262), else None: the
+    template of a section that reads none is the region's own, as before."""
+    if fr.station is None or not _reads_station(prepared[region]):
+        return None
+    cant_side, curve_side, cant_m = (float(v) for v in fr.station[row])
+    return (cant_side, curve_side, round(cant_m / STATION_ROUND_M) * STATION_ROUND_M + 0.0)
+
+
+def station_variables(
+    alignment: Alignment, stations: np.ndarray, pivot: RotationPivot | None = None
+) -> np.ndarray:
+    """The station variables at `stations` (T-262), (n, 3): `cant_side`, `curve_side` and `cant_m`. The cant's
+    side is the sign of the track plane's roll (`lrs.frames`): a positive roll lifts the left rail."""
+    fr = frames(alignment, np.asarray(stations, dtype=np.float64), pivot)
+    return _station_columns(fr.roll, fr.cant_mm, fr.curvature)
+
+
+def _station_columns(roll: np.ndarray, cant_mm: np.ndarray, curvature: np.ndarray) -> np.ndarray:
+    cant_side = np.where(np.asarray(cant_mm) > 0.0, np.sign(roll), 0.0) + 0.0
+    curve_side = np.where(np.abs(curvature) < CURVATURE_EPS, 0.0, np.sign(curvature)) + 0.0
+    return np.column_stack([cant_side, curve_side, cant_side * np.asarray(cant_mm) / 1000.0])
 
 
 # --- the template of one section --------------------------------------------------------------------------
+
+_Aim = tuple[int, str | None, str | None, float, float]
+"""A point that aims at lines (T-260): its index, its offset line key, its level line key, its dx bounds."""
 
 
 @dataclass(frozen=True)
@@ -418,7 +480,9 @@ class _Instance:
     first: int  # the index of its first point in the template
     links: tuple[tuple[int, int, str, str], ...]  # template point indices (-1: its attach), code, key
     # the points that aim at lines (T-260): (point, offset line key, level line key, dx minimum, dx maximum)
-    aims: tuple[tuple[int, str | None, str | None, float, float], ...] = ()
+    aims: tuple[_Aim, ...] = ()
+    # T-262: per aim, the section's names of its offset and level targets
+    aim_names: tuple[tuple[str | None, str | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -478,7 +542,7 @@ def _template(
                     keys,
                     count,
                     links,
-                    _aims(region, component, numbers, side),
+                    *_aims(region, component, numbers, side),
                 )
             )
             owner_frames.extend([frame] * len(component.points))
@@ -498,10 +562,11 @@ def _template(
 
 def _aims(
     region: SectionRegion, component: ComponentDef, numbers: ComponentValues, side: int
-) -> tuple[tuple[int, str | None, str | None, float, float], ...]:
+) -> tuple[tuple[_Aim, ...], tuple[tuple[str | None, str | None], ...]]:
     """The points of one instance that aim at lines (T-260): a horizontal target on this instance's side, a
-    level target on either."""
+    level target on either; and the section's names of each one's targets (T-262)."""
     aims = []
+    names: list[tuple[str | None, str | None]] = []
     mirror = _mirror(region.section)
     for j, point in enumerate(component.points):
         offset = (
@@ -514,6 +579,7 @@ def _aims(
             continue
         low = numbers.dx_min[j] if numbers.dx_min else -math.inf
         high = numbers.dx_max[j] if numbers.dx_max else math.inf
+        names.append((None if offset is None else offset.to, None if level is None else level.to))
         aims.append(
             (
                 j,
@@ -523,7 +589,7 @@ def _aims(
                 high,
             )
         )
-    return tuple(aims)
+    return tuple(aims), tuple(names)
 
 
 def _mirror(section: Section) -> int:
@@ -589,6 +655,7 @@ class _Frames:
     lines: Mapping[tuple[str, int], np.ndarray] = field(
         default_factory=dict
     )  # (key, side) -> (n, 2) offset, level
+    station: np.ndarray | None = None  # T-262: (n, 3) the station variables, where a region reads them
 
 
 def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[str]) -> _Frames:
@@ -619,7 +686,10 @@ def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[s
             continue
         offset, level = line.crossing(centre, across, side)
         lines[(key, side)] = np.column_stack([offset, level])
-    return _Frames(centre, across, main, targets, lines)
+    station = None
+    if any(_reads_station(p) for p in design.prepared):
+        station = _station_columns(fr.roll, fr.cant_mm, fr.curvature)
+    return _Frames(centre, across, main, targets, lines, station)
 
 
 def target_crossing(
@@ -665,12 +735,14 @@ def _place(
     targets: Mapping[str, np.ndarray],
     rows: np.ndarray,
     lines: Mapping[tuple[str, int], np.ndarray] | None = None,
+    missing_names: dict[str, np.ndarray] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The points of the sections at `rows` of a chunk, (m, k, 2) with NaN for a missing instance, which
     instances are missing at each row, (m, instances): a target the section line misses, or an instance
     attached to one, and which rows have a point whose target line is missing there (m,). A track-plane
     instance is rotated by its frame's roll about its anchor; a level one is not. A point that aims at a line
-    is then moved onto it (`_aim`)."""
+    is then moved onto it (`_aim`). `missing_names`, when given, receives the rows where each target name is
+    missing (T-262)."""
     m = len(rows)
     positions = np.full((m, template.point_count, 2), np.nan)
     live = np.zeros((m, len(template.instances)), dtype=bool)
@@ -700,7 +772,7 @@ def _place(
             px = ax[:, None] + lx
             py = ah[:, None] + ly
         if instance.aims:
-            missing = _aim(instance, ax, ah, roll, px, py, lines or {}, rows)
+            missing = _aim(instance, ax, ah, roll, px, py, lines or {}, rows, missing_names, ok)
             aim_missing |= ok & missing
         stop = instance.first + len(instance.local)
         positions[:, instance.first : stop, 0] = np.where(ok[:, None], px, np.nan)
@@ -717,9 +789,12 @@ def _aim(
     py: np.ndarray,
     lines: Mapping[tuple[str, int], np.ndarray],
     rows: np.ndarray,
+    missing_names: dict[str, np.ndarray] | None = None,
+    live: np.ndarray | None = None,
 ) -> np.ndarray:
     """Moves the points of `instance` that aim at lines onto them, in place in `px` and `py` (m, k), and
-    answers the rows where a target has no crossing or no level (T-260, contract 2).
+    answers the rows where a target has no crossing or no level (T-260, contract 2). Each target name missing
+    at a live row is marked in `missing_names` when it is given (T-262).
 
     A horizontal target sets the point's offset to the crossing's, its outward distance from the attach
     point clamped to the point's bounds; a level target sets its height to the crossing's level. On a track
@@ -729,7 +804,10 @@ def _aim(
     missing = np.zeros(len(rows), dtype=bool)
     side = instance.side
     c, s = np.cos(roll), np.sin(roll)
-    for j, offset_key, level_key, low, high in instance.aims:
+    names = instance.aim_names or ((None, None),) * len(instance.aims)
+    for (j, offset_key, level_key, low, high), (offset_name, level_name) in zip(
+        instance.aims, names, strict=True
+    ):
         want_x = np.full(len(rows), np.nan)
         want_y = np.full(len(rows), np.nan)
         if offset_key is not None:
@@ -738,10 +816,12 @@ def _aim(
             distance = np.clip(side * (found - ax), low, high)
             want_x = ax + side * distance
             missing |= ~np.isfinite(want_x)
+            _mark(missing_names, offset_name, ~np.isfinite(want_x), live)
         if level_key is not None:
             crossing = lines.get((level_key, side))
             want_y = crossing[rows, 1] if crossing is not None else np.full(len(rows), np.nan)
             missing |= ~np.isfinite(want_y)
+            _mark(missing_names, level_name, ~np.isfinite(want_y), live)
         has_x, has_y = np.isfinite(want_x), np.isfinite(want_y)
         lx0, ly0 = instance.local[j]
         if instance.plane == "track":
@@ -758,6 +838,17 @@ def _aim(
             px[:, j] = np.where(has_x, want_x, px[:, j])
             py[:, j] = np.where(has_y, want_y, py[:, j])
     return missing
+
+
+def _mark(
+    missing_names: dict[str, np.ndarray] | None, name: str | None, rows: np.ndarray, live: np.ndarray | None
+) -> None:
+    """Marks the rows where the target `name` is missing (T-262); nothing without a map or a name."""
+    if missing_names is None or name is None:
+        return
+    found = rows if live is None else rows & live
+    held = missing_names.get(name)
+    missing_names[name] = found if held is None else held | found
 
 
 # --- ground and earthworks -------------------------------------------------------------------------------
@@ -821,7 +912,13 @@ def _cut_profile(cut: CutValues, reach: float) -> _Profile:
 
 def _fill_profile(fill: FillValues, reach: float) -> _Profile:
     """The fill rule: the fill slope down, with a berm after every `berm_every_m` of height, out to twice the
-    reach."""
+    reach. A fill with a break (T-262) runs at its slope down to `break_height_m` and at `lower_slope` below;
+    both pieces are coded `slope`."""
+    if fill.break_height_m is not None and fill.lower_slope is not None:
+        run = fill.break_height_m / fill.slope
+        return _segment_profile(
+            [(0.0, 0.0), (run, -fill.break_height_m)], -fill.lower_slope, [SLOPE_CODE, SLOPE_CODE]
+        )
     if fill.berm_every_m is None or fill.berm_width <= 0.0:
         return _segment_profile([(0.0, 0.0)], -fill.slope, [SLOPE_CODE])
     run = fill.berm_every_m / fill.slope
@@ -1363,6 +1460,7 @@ class _Group:
     missing: bool
     states: tuple[tuple, ...] = ()  # `structure_state` of each row
     aim_missing: np.ndarray | None = None  # (m,) rows with a point whose target line is missing (T-260)
+    missing_names: dict[str, np.ndarray] | None = None  # T-262: target name -> (m,) rows it is missing at
     rule: _Rule | None = None
     layouts: _Layouts | None = None
     ground: np.ndarray | None = None
@@ -1382,7 +1480,8 @@ def evaluate_sections(
     prepared = design.prepared
     total = len(work.stations)
     out: list[CrossSection] = []
-    templates: dict[tuple[int, float, float | None], _Template] = {}
+    TemplateKey = tuple[int, float, float | None, StationValues | None]
+    templates: dict[TemplateKey, _Template] = {}
     spacings = _spacing_targets(prepared)
     skeletons: dict[tuple[int, bytes], _Skeleton] = {}
     rules: dict[DaylightValues, _Rule] = {}
@@ -1394,11 +1493,11 @@ def evaluate_sections(
         stations = work.stations[lo:hi]
         fr = _frames(design, stations, target_ids)
         prints = frame_fingerprint(fr, target_ids)
-        by_template: dict[tuple[int, float, float | None], list[int]] = {}
+        by_template: dict[TemplateKey, list[int]] = {}
         for k in range(hi - lo):
             region = int(work.regions[lo + k])
             real = _real_spacing(fr, spacings.get(region), k)
-            key = (region, float(work.transitions[lo + k]), real)
+            key = (region, float(work.transitions[lo + k]), real, _station_key(fr, prepared, region, k))
             by_template.setdefault(key, []).append(k)
         groups: list[_Group] = []
         for key, members in by_template.items():
@@ -1406,11 +1505,14 @@ def evaluate_sections(
             if template is None:
                 p = prepared[key[0]]
                 context = (p.region.content_key, key[1]) + (() if key[2] is None else (key[2],))
+                if key[3] is not None:
+                    context = (*context, key[3])
                 template = templates[key] = _template(
-                    p.region, _spaced(p, key[1], key[2]), context, _declared(p)
+                    p.region, _spaced(p, key[1], key[2], key[3]), context, _declared(p)
                 )
             rows = np.asarray(members, dtype=np.int64)
-            positions, missing, aim_missing = _place(template, fr.main, fr.targets, rows, fr.lines)
+            names: dict[str, np.ndarray] = {}
+            positions, missing, aim_missing = _place(template, fr.main, fr.targets, rows, fr.lines, names)
             patterns, inverse = np.unique(missing, axis=0, return_inverse=True)
             for p_index, pattern in enumerate(patterns):
                 sel = np.nonzero(inverse.reshape(-1) == p_index)[0]
@@ -1429,7 +1531,14 @@ def evaluate_sections(
                     points = np.concatenate([points, axis], axis=1)
                 states = tuple(structure_state(design.structures, float(stations[k])) for k in group_rows)
                 group = _Group(
-                    template, skeleton, group_rows, points, bool(pattern.any()), states, aim_missing[sel]
+                    template,
+                    skeleton,
+                    group_rows,
+                    points,
+                    bool(pattern.any()),
+                    states,
+                    aim_missing[sel],
+                    {name: rows_missing[sel] for name, rows_missing in names.items()},
                 )
                 if template.daylight is not None:
                     group.rule = rules.get(template.daylight)
@@ -1466,6 +1575,8 @@ def frame_fingerprint(fr: _Frames, target_ids: Sequence[str]) -> np.ndarray:
     crossings come last (T-260), so a design without them keeps its fingerprints."""
     parts = [fr.centre, fr.across, fr.main, *(fr.targets[i] for i in target_ids)]
     parts.extend(fr.lines[key] for key in sorted(fr.lines))
+    if fr.station is not None:  # T-262: last, and only for a design whose sections read them
+        parts.append(fr.station)
     return np.concatenate(parts, axis=1)
 
 
@@ -1543,8 +1654,10 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
     codes, keys, planes = skeleton.codes, skeleton.keys, skeleton.planes
     links, link_codes, link_keys = skeleton.links, skeleton.link_codes, skeleton.link_keys
     flags = FLAG_TARGET_MISSING if group.missing else 0
+    missing_targets: tuple[str, ...] = ()
     if group.aim_missing is not None and bool(group.aim_missing[i]):
         flags |= FLAG_POINT_TARGET_MISSING
+        missing_targets = tuple(sorted(n for n, rows in (group.missing_names or {}).items() if bool(rows[i])))
     rule = template.daylight
     daylight_offset = np.full(2, np.nan)
     daylight_height = np.full(2, np.nan)
@@ -1648,6 +1761,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
         frame=frame,
         structure=state,
         other_track=_other_of(template, fr, row),
+        missing_targets=missing_targets,
     )
 
 

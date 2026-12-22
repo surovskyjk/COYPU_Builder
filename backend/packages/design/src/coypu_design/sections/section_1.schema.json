@@ -196,7 +196,9 @@
         "slope": { "$ref": "#/$defs/expression" },
         "berm_every_m": { "$ref": "#/$defs/height_step" },
         "berm_width": { "$ref": "#/$defs/expression" },
-        "toe_ditch": { "$ref": "#/$defs/ditch" }
+        "toe_ditch": { "$ref": "#/$defs/ditch" },
+        "break_height": { "$ref": "#/$defs/expression" },
+        "lower_slope": { "$ref": "#/$defs/expression" }
       },
       "dependentRequired": { "berm_every_m": ["berm_width"], "berm_width": ["berm_every_m"] }
     }

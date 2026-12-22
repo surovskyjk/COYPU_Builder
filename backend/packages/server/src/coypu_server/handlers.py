@@ -4096,10 +4096,15 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
     if not math.isfinite(req.station):
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"station must be finite, got {req.station}")
     cache = await _ensure_terrain(session, project)
-    design = corridor_sections.corridor_design(project, entry, _bare_ground(cache.stack))
+    bare = _bare_ground(cache.stack)
+    design = corridor_sections.corridor_design(project, entry, bare)
     packs = check_view.active_packs(project)
     gauged = str(entry.design.mode) in packs
     view = check_view.session_view(project, detached=True) if gauged else None
+    # T-262: the shown structures whose range holds the station, taken on the event loop
+    structures = structure_views.reaching(
+        structure_views.placed_on(project, req.design_id, bare), req.station
+    )
 
     def work() -> HandlerResult:
         try:
@@ -4111,6 +4116,9 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
             for r in design.regions
         }
         reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision, names)
+        if structures:
+            parts = structure_views.section_structures(structures, req.station, section, bare)
+            reply = msgspec.structs.replace(reply, structures=parts)
         if view is not None:
             found = gauge_section(Context(view, packs, None), req.design_id, req.station)
             cuts = tuple(

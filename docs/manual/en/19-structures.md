@@ -91,6 +91,14 @@ foundations, a tunnel's crown, and a wall's top. Inside a bridge or a tunnel the
 and the readout says *Cut —* and *Fill —*. The **Structures** band under the profile shows each structure as a
 bar over its range, with its kind (see [The profile editor and the plan view](15-profile-and-plan-view.md)).
 
+## In the cross-section
+
+At a station inside a structure, the cross-section panel draws the parts the section cuts, filled by their
+material: a bridge's deck and, at a pier, the pier; a cut-and-cover box's roof, floor and walls, with the
+backfill above it; a wall. A tunnel's lining goes around the track, so it is drawn as a thick outline and the
+track shows inside it. A legend in the panel's lower left lists each structure and its materials. A click on a
+part, or near a lining's outline, selects the structure, as a click in the 3D view does.
+
 ## In the Inspector
 
 With a design selected, the Inspector lists its structures under **Structures**: the kind and the family, then

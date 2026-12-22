@@ -10,6 +10,10 @@ extends Node
 ##
 ## Other scenes' picks join a click through [method add_source] (T-260: the corridor's surfaces and the structures): the nearest hit
 ## along the view ray wins, a context object's or a source's, and a click that meets nothing clears the selection.
+##
+## The terrain hides what lies behind it (T-262, contract 4): with an occluder ([method set_occluder], the terrain's
+## [TerrainOcclusion]), a hit further along the ray than the terrain's is dropped, and a click whose every hit is dropped clears the
+## selection, as one that meets nothing does. The terrain's own hit selects nothing.
 
 ## A press and a release this close (in pixels) are a click; a drag is left to the cameras.
 const CLICK_SLOP_PX := 4.0
@@ -19,6 +23,7 @@ signal clicked(screen: Vector2)
 
 var _field: ContextField
 var _sources: Array[Callable] = []
+var _occluder := Callable()
 var _pressed := false
 var _press_at := Vector2.ZERO
 
@@ -32,6 +37,12 @@ func setup(field: ContextField) -> void:
 ## space: `{t, select}` with `t` the hit's distance along the ray and `select` a Callable that selects what was hit, or `{}` for a miss.
 func add_source(source: Callable) -> void:
 	_sources.append(source)
+
+
+## Sets the occluder of a click (T-262): `(from: Vector3, direction: Vector3, max_t: float) -> float`, the distance along the ray to the
+## terrain that hides what lies behind it, or INF ([method TerrainOcclusion.hit_t]). An invalid Callable hides nothing.
+func set_occluder(occluder: Callable) -> void:
+	_occluder = occluder
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -98,8 +109,26 @@ func hit_ray(from: Vector3, direction: Vector3) -> Dictionary:
 
 
 func _click(screen: Vector2) -> void:
-	var found := hit_at(screen)
-	var other := _source_hit(screen)
+	var camera := _field.pick_camera()
+	if camera == null or not is_instance_valid(camera):
+		Session.selection().clear()
+		_field.clear_highlight()
+		return
+	click_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+
+
+## A click along the ray from `from` along `direction` (render space): selects the nearest hit the terrain does not hide, or clears
+## the selection.
+func click_ray(from: Vector3, direction: Vector3) -> void:
+	var found := hit_ray(from, direction)
+	var other := sources_hit(from, direction)
+	var nearest := minf(float(found.get("t", INF)), float(other.get("t", INF)))
+	if _occluder.is_valid() and nearest < INF:
+		var terrain_t := float(_occluder.call(from, direction, nearest + TerrainOcclusion.BEHIND_SLACK_M))
+		if not found.is_empty() and TerrainOcclusion.behind(float(found["t"]), terrain_t):
+			found = {}
+		if not other.is_empty() and TerrainOcclusion.behind(float(other["t"]), terrain_t):
+			other = {}
 	if not other.is_empty() and (found.is_empty() or float(other["t"]) < float(found.get("t", INF))):
 		_field.clear_highlight()
 		(other["select"] as Callable).call()
@@ -112,15 +141,8 @@ func _click(screen: Vector2) -> void:
 	_field.set_highlight(found["key"], String(found["info"].get("id", "")))
 
 
-## The nearest hit of the sources ([method add_source]) under the screen point, or `{}`.
-func _source_hit(screen: Vector2) -> Dictionary:
-	if _sources.is_empty():
-		return {}
-	var camera := _field.pick_camera()
-	if camera == null or not is_instance_valid(camera):
-		return {}
-	var from := camera.project_ray_origin(screen)
-	var direction := camera.project_ray_normal(screen)
+## The nearest hit of the sources ([method add_source]) along the ray from `from` along `direction` (render space), or `{}`.
+func sources_hit(from: Vector3, direction: Vector3) -> Dictionary:
 	var best := {}
 	for source in _sources:
 		if not source.is_valid():

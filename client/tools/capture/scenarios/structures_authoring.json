@@ -57,6 +57,16 @@
         "shot": "structures_underpass"
       }
     ],
-    "edit": 1
+    "edit": 1,
+    "section_shots": [
+      {
+        "station": 16700.0,
+        "shot": "structures_section_bridge"
+      },
+      {
+        "station": 17500.0,
+        "shot": "structures_section_tunnel"
+      }
+    ]
   }
 }

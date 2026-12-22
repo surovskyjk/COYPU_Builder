@@ -132,6 +132,18 @@ their codes. The format is decided here, before P2.M3.
 9. **Phase 1 compatibility.** A `section/1` file reproduces Phase 1's template. On a design with regions,
    `alignment.ground_profile` takes its cut and fill from the corridor when one is built, and says so in a
    `basis` field (`template` or `corridor`).
+10. **Station variables and a broken fill (amended 2026-12-22, T-262).**
+    - A section's expressions may read `cant_side`, `curve_side` and `cant_m`, the evaluated station's cant
+      side, curve hand and signed cant (`data-contracts/sections.md`). They come from `lrs.frames`, the one
+      place the cant's roll is applied, so a section reads the same side the track plane tilts to. They are 0
+      without a station.
+    - A section that reads none of them is resolved once per region, as before, so every built-in section and
+      every golden file is unchanged. One that reads them is resolved per distinct set of values; the sweep's
+      reuse compares them in the frame fingerprint, and its quiet test needs no change, as they change only at
+      stations it keeps already.
+    - A parameter cannot take one of the names, so a file never shadows them.
+    - A fill rule may have a break (`break_height`, `lower_slope`) instead of berms: two `slope` links, each
+      driven by its own slope and the break height, so a pick on either edits the right parameter.
 
 ## Consequences
 

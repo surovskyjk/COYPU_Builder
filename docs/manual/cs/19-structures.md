@@ -86,6 +86,14 @@ vrchol klenby tunelu a horní hranu zdi. Uvnitř mostu nebo tunelu nejsou záře
 ukazuje *Cut —* a *Fill —*. Pás **Structures** (objekty) pod profilem ukazuje každý objekt jako pruh přes jeho
 úsek, s druhem objektu (viz [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md)).
 
+## V příčném řezu
+
+Ve staničení uvnitř objektu nakreslí panel příčného řezu části, které řez protíná, vyplněné podle materiálu:
+mostovku mostu a u pilíře i pilíř, strop, dno a stěny hloubeného tunelu se zásypem nad ním, zeď. Ostění tunelu
+obklopuje kolej, proto je nakresleno silným obrysem a kolej je v něm vidět. Legenda v levém dolním rohu panelu
+uvádí každý objekt a jeho materiály. Klepnutí na část nebo blízko obrysu ostění vybere objekt, stejně jako
+klepnutí ve 3D pohledu.
+
 ## V Inspectoru
 
 Je-li vybrán návrh, Inspector uvede jeho objekty v oddílu **Structures**: druh a rodinu, pak úsek v metrech.
