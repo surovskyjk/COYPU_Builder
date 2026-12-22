@@ -84,8 +84,9 @@ class Handler(BaseHTTPRequestHandler):
             state.log.append(seen)
             state.active += 1
             state.max_active = max(state.max_active, state.active)
+        self._seen = seen
         try:
-            seen.status = self._serve(state, seen)
+            self._serve(state, seen)
         except (BrokenPipeError, ConnectionResetError):
             pass
         finally:
@@ -100,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.state.active -= 1
 
     def _reply(self, status: int, headers: dict[str, str], body: bytes = b"", cut: bool = False) -> int:
+        self._seen.status = status  # before any byte leaves, so a test that has its reply reads the status
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
