@@ -4083,6 +4083,7 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
         terrain_revision=cache.revision,
         changed_chunks=changed,
         chunk_keys=corridor.chunks.keys,
+        notes=corridor_sections.target_missing_notes(corridor),
     )
     return msgspec.to_builtins(result), {}
 
@@ -4105,7 +4106,11 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
             section = section_at(design, req.station)
         except SectionError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
-        reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision)
+        names = {
+            r.daylight_surface: corridor_sections.surface_name(project, r.daylight_surface)
+            for r in design.regions
+        }
+        reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision, names)
         if view is not None:
             found = gauge_section(Context(view, packs, None), req.design_id, req.station)
             cuts = tuple(

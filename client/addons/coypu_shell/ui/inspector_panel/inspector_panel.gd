@@ -27,6 +27,10 @@ const SUBJECT_CONTEXT := &"context"
 const SUBJECT_OBJECT := &"object"
 ## A placed junction (T-188): the panel draws only its heading, and the Junctions addon appends its section after [signal rebuilt].
 const SUBJECT_JUNCTION := &"junction"
+## A place on a corridor's surface and a placed structure (T-260): the panel draws only the heading, and the Cross-section and the
+## Structures addons append their sections after [signal rebuilt].
+const SUBJECT_CORRIDOR := &"corridor"
+const SUBJECT_STRUCTURE := &"structure"
 static func context_headings() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Building"),
@@ -308,7 +312,7 @@ func _rebuild() -> void:
 			_build_source(id)
 		SUBJECT_CONTEXT:
 			_build_context()
-		SUBJECT_OBJECT, SUBJECT_JUNCTION:
+		SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE:
 			pass
 		_:
 			_build_project()
@@ -382,6 +386,10 @@ func _heading_text() -> String:
 			return tr("Placed object")
 		SUBJECT_JUNCTION:
 			return tr("Junction")
+		SUBJECT_CORRIDOR:
+			return tr("Corridor surface")
+		SUBJECT_STRUCTURE:
+			return tr("Structure")
 	return tr("Project")
 
 
@@ -699,7 +707,7 @@ static func _value_text(value: Variant) -> String:
 
 ## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
 func _build_details(kind: StringName, id: String) -> void:
-	if kind == SUBJECT_CONTEXT or kind == SUBJECT_OBJECT or kind == SUBJECT_JUNCTION:
+	if kind in [SUBJECT_CONTEXT, SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE]:
 		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
@@ -1317,6 +1325,10 @@ func _resolve_subject() -> Array:
 		return [SUBJECT_OBJECT, selection.id()]
 	if selection.kind() == SelectionState.KIND_JUNCTION:
 		return [SUBJECT_JUNCTION, selection.id()]
+	if selection.kind() == SelectionState.KIND_CORRIDOR:
+		return [SUBJECT_CORRIDOR, selection.id()]
+	if selection.kind() == SelectionState.KIND_STRUCTURE:
+		return [SUBJECT_STRUCTURE, selection.id()]
 	return [SUBJECT_PROJECT, ""]
 
 

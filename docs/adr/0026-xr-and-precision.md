@@ -101,6 +101,24 @@ Decision 4 is replaced by §3 here.
 - **The precision budget.** Within 1 km of `O`, every drawn position is within 0.25 mm of its float64 value, and
   a vertex's position in view space moves by less than 0.1 mm from frame to frame when the camera moves
   smoothly. A test measures both at the far end of the stretch, about 15 km from the base point.
+- **Desktop picking and the selection (amended 2026-12-22, T-260).** No earlier ADR defined the client's
+  selection, so it is recorded here, beside the picking rule.
+  - `Session.selection()` (`SelectionState`, T-142) holds one `{kind, id}`. Its kinds are `source`,
+    `alignment`, `junction`, `object` and `markup`, and now also these two:
+    - `corridor`, with a detail `{design_id, station, link_code, region_id, offset, side}`. Its id is
+      derived from the detail, so a click at another station is a new selection.
+    - `structure`, with the structure's id.
+  - **Pick shapes.** The corridor's surface chunks and the structures' meshes get pick shapes on their own
+    physics layer (bit 20; the XR ray uses bit 19). They are built from the mesh the client already holds,
+    with no second backend call. A chunk's shape is made the first time a ray comes near it, and it follows
+    an origin shift in the same frame.
+  - **What a corridor pick reads.** It names its station and offset from the chunk's UVs (offset, station
+    minus the chunk's start), so the client computes no geometry (ADR 0001). Where `top` and another code
+    hold the same face, the other code wins.
+  - **The click.** One ray serves every pick source. The context picker compares the nearest hit of each
+    source with its own by distance along the ray, and the nearest one selects.
+  - **The cross-section view** selects the same `corridor` place for a click on a link, at the view's
+    station.
 
 ### 4. Review tools (D16)
 

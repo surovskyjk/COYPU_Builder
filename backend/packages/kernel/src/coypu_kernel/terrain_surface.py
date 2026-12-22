@@ -420,6 +420,19 @@ class TerrainStack:
     def heights(self, e, n) -> np.ndarray:
         return self.heights_and_source(e, n)[0]
 
+    def only(self, source_id: str) -> TerrainStack | None:
+        """The stack of one source's surface alone (T-260: a region's daylight to one terrain source), its
+        `source_ids` naming it and its surface-model flag kept. None when the stack holds no surface of that
+        source."""
+        found = [i for i, sid in enumerate(self.source_ids) if sid == source_id]
+        if not found:
+            return None
+        return TerrainStack(
+            tuple(self.surfaces[i] for i in found),
+            tuple(self.source_ids[i] for i in found),
+            tuple(self.surface_model[i] for i in found),
+        )
+
     def bounds(self) -> Bounds:
         if not self.surfaces:
             raise ValueError("an empty stack has no bounds")

@@ -76,6 +76,11 @@ its English. `message` stays the English of all the errors, joined with "; ". A 
 `Messages.text`, joined with "; ", when there are refs. `refs` is empty on every other error, so the change is
 additive on the wire.
 
+**Amended 2026-12-22 (T-260).** Notes beside a result are keyed messages too: `corridor.build` and
+`corridor.section` carry `notes`, each with a key, raw arguments and English, and for a build a station range.
+The keys are `section.target_missing` and `section.no_surface_data`. A client shows them through
+`Messages.ref_text`, like a refusal's refs.
+
 ## Consequences
 
 - English output is unchanged.

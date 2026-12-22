@@ -64,6 +64,7 @@
     "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
     "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" },
     "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "target": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$" },
     "expression": { "type": "string", "minLength": 1, "maxLength": 400 },
     "component": {
       "type": "object",
@@ -89,7 +90,24 @@
             "properties": {
               "code": { "$ref": "#/$defs/code" },
               "dx": { "$ref": "#/$defs/expression" },
-              "dy": { "$ref": "#/$defs/expression" }
+              "dy": { "$ref": "#/$defs/expression" },
+              "target_offset": {
+                "type": "object",
+                "required": ["to", "side"],
+                "additionalProperties": false,
+                "properties": {
+                  "to": { "$ref": "#/$defs/target" },
+                  "side": { "enum": ["left", "right"] },
+                  "min": { "$ref": "#/$defs/expression" },
+                  "max": { "$ref": "#/$defs/expression" }
+                }
+              },
+              "target_level": {
+                "type": "object",
+                "required": ["to"],
+                "additionalProperties": false,
+                "properties": { "to": { "$ref": "#/$defs/target" } }
+              }
             }
           }
         },

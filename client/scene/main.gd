@@ -317,6 +317,9 @@ func _ready() -> void:
 	add_child(_corridor_editor)
 	_corridor_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_corridor_editor.on_command)
+	# T-260: a click on the corridor's surfaces or on a structure selects it, the nearest along the ray with the context objects.
+	_context.add_pick_source(_corridor_editor.pick)
+	_context.add_pick_source(_structure_editor.pick)
 	wire_plan_and_profile()
 	wire_checks()
 	_library_editor = LibraryEditor.new()

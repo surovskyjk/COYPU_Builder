@@ -12,6 +12,9 @@ extends VBoxContainer
 ## stays as it is from one station to the next; "Fit" fits the section into the view again. Without a built corridor the view says so and
 ## offers "Build corridor".
 ##
+## A click on a link selects that place of the corridor (T-260, contract 5): [signal link_clicked] names the link, and the controller
+## selects it at the view's station. The selected link is drawn wider, at the station of the selection.
+##
 ## Fetching is coalesced: one request is in flight at a time, and when it answers the newest station asked for is fetched next, so the
 ## view never shows an older station after a newer one. Each request carries a sequence number, `max(previous + 1, Time.get_ticks_usec())`;
 ## an answer whose number is not the newest is dropped.
@@ -24,6 +27,8 @@ signal build_requested()
 signal station_stepped(station: float)
 ## A section was shown: its station and its reply.
 signal section_shown(station: float)
+## A link of the section shown was clicked (T-260): its index in `links`.
+signal link_clicked(index: int)
 
 const CURSOR_SOURCE := &"cross_section"
 const STEP_SHIFT_M := 100.0
@@ -52,7 +57,10 @@ const COLOURS := {
 	"other": Color(0.35, 0.35, 0.40),
 	"gauge": Color(0.45, 0.20, 0.55),
 	"object": Color(0.40, 0.42, 0.47),
+	"selected": Color(0.16, 0.55, 1.0),
 }
+## A station of the view and of a selection this close are the same station.
+const SAME_STATION_M := 0.0005
 
 var _request := Callable()
 var _design_id := ""
@@ -74,6 +82,7 @@ var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
 var _drawn_gauge := PackedVector2Array()
 var _drawn_cuts: Array[Dictionary] = []
+var _selection: Dictionary = {}  # the corridor selection (T-260): `{design_id, station, link_code, side, offset}`
 
 var _header: HBoxContainer
 var _title: Label
@@ -337,6 +346,9 @@ static func footer_text(result: Dictionary) -> String:
 	var transition := float(result.get("transition", 1.0))
 	if transition < 1.0:
 		parts.append(TranslationServer.translate("Transition %s %%") % Fmt.number(transition * 100.0, 0))
+	for note: Variant in result.get("notes", []):
+		if note is Dictionary:
+			parts.append(Messages.ref_text(note as Dictionary))
 	return " · ".join(parts)
 
 
@@ -423,6 +435,10 @@ func _draw_canvas() -> void:
 		if a < 0 or b < 0 or a >= _drawn_points.size() or b >= _drawn_points.size():
 			continue
 		_canvas.draw_line(_drawn_points[a], _drawn_points[b], _colour_of(String(link_codes[i]) if i < link_codes.size() else ""), 2.0, true)
+	var chosen := selected_link()
+	if chosen >= 0:
+		var ends: Array = links[chosen]
+		_canvas.draw_line(_drawn_points[int(ends[0])], _drawn_points[int(ends[1])], COLOURS["selected"], 5.0, true)
 	for p in _drawn_points:
 		_canvas.draw_circle(p, POINT_PX, COLOURS["point"])
 	_draw_planes()
@@ -554,6 +570,12 @@ func _on_canvas_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed:
 		return
+	if button.button_index == MOUSE_BUTTON_LEFT:
+		var link := link_at(button.position)
+		if link >= 0:
+			_canvas.accept_event()
+			link_clicked.emit(link)
+		return
 	if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 		return
 	_canvas.accept_event()
@@ -568,6 +590,86 @@ func step(direction: int, shift: bool) -> void:
 	var next := from + float(direction) * (STEP_SHIFT_M if shift else _spacing_m)
 	station_stepped.emit(next)
 	request_station(next)
+
+
+## The link drawn nearest to the canvas point `at`, within [constant HOVER_PX], or -1.
+func link_at(at: Vector2) -> int:
+	var best := -1
+	var best_d := HOVER_PX
+	var links: Array = _section.get("links", [])
+	for i in links.size():
+		var pair: Array = links[i]
+		var a := int(pair[0])
+		var b := int(pair[1])
+		if a < 0 or b < 0 or a >= _drawn_points.size() or b >= _drawn_points.size():
+			continue
+		var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, _drawn_points[a], _drawn_points[b]))
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## The canvas point at the middle of link `index`: where a test clicks it.
+func link_midpoint(index: int) -> Vector2:
+	var pair: Array = (_section.get("links", []) as Array)[index]
+	return (_drawn_points[int(pair[0])] + _drawn_points[int(pair[1])]) * 0.5
+
+
+## The place of link `index` of the section shown: `{design_id, station, link_code, region_id, offset, side}`, the offset its middle's.
+func link_place(index: int) -> Dictionary:
+	var place := link_of(_section, index)
+	if not place.is_empty():
+		place["design_id"] = _design_id
+		place["station"] = _station
+	return place
+
+
+## Link `index` of the section `section` (a `corridor.section` reply): `{link_code, region_id, offset, side}`, the offset its middle's,
+## side 1 left and -1 right. Empty for an index out of range.
+static func link_of(section: Dictionary, index: int) -> Dictionary:
+	var links: Array = section.get("links", [])
+	var offsets: Array = section.get("offset", [])
+	var codes: Array = section.get("link_code", [])
+	if index < 0 or index >= links.size() or index >= codes.size():
+		return {}
+	var pair: Array = links[index]
+	var offset := (float(offsets[int(pair[0])]) + float(offsets[int(pair[1])])) * 0.5
+	return {"link_code": String(codes[index]), "region_id": int(section.get("region", 0)), "offset": offset,
+		"side": 1 if offset >= 0.0 else -1}
+
+
+## The link of `section` with code `code` on `side` (0: either) whose middle is nearest `offset` (NaN: the first), or -1.
+static func link_for(section: Dictionary, code: String, side: int, offset: float) -> int:
+	var best := -1
+	var best_d := INF
+	var codes: Array = section.get("link_code", [])
+	for i in codes.size():
+		if String(codes[i]) != code:
+			continue
+		var place := link_of(section, i)
+		if side != 0 and int(place["side"]) != side:
+			continue
+		var d := 0.0 if is_nan(offset) else absf(float(place["offset"]) - offset)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Shows the corridor selection `detail` (`{}`: none): its link is drawn wider when the view shows its design at its station.
+func set_selection(detail: Dictionary) -> void:
+	_selection = detail.duplicate()
+	_canvas.queue_redraw()
+
+
+## The link of the section shown that the selection names ([method link_for]), or -1 when the view shows another design or station.
+func selected_link() -> int:
+	if _selection.is_empty() or _section.is_empty() or String(_selection.get("design_id", "")) != _design_id:
+		return -1
+	if absf(float(_selection.get("station", NAN)) - _station) > SAME_STATION_M:
+		return -1
+	return link_for(_section, String(_selection.get("link_code", "")), int(_selection.get("side", 0)), float(_selection.get("offset", NAN)))
 
 
 func _nearest(at: Vector2) -> int:

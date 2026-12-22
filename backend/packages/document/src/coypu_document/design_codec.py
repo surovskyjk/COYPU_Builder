@@ -56,6 +56,9 @@ class DesignCodecError(ValueError):
 
 
 LEG_ENDS = ("start", "end")
+DAYLIGHT_STACK = (
+    "stack"  # a section region's daylight runs to the terrain stack unless it names a surface (T-260)
+)
 
 
 @dataclass(frozen=True)
@@ -366,7 +369,9 @@ def derived_from_builtin(value: Any) -> DerivedTrack:
 class RegionRecord:
     """One section region of a design as its row keeps it (T-179): the stations, the section by the SHA-256
     of its definition text (the `definition` table, ADR 0014), the target bindings (role -> alignment id),
-    the parameter overrides (name -> expression text) and the transition length."""
+    the parameter overrides (name -> expression text), the transition length and the surface its daylight
+    runs to (T-260: `stack`, a terrain source id or a design id). A region on the stack keeps no
+    `daylight_surface` member, so its row is the row it was before T-260."""
 
     station_from: float
     station_to: float
@@ -374,13 +379,15 @@ class RegionRecord:
     bindings: tuple[tuple[str, str], ...] = ()
     overrides: tuple[tuple[str, str], ...] = ()
     transition_m: float = 0.0
+    daylight_surface: str = DAYLIGHT_STACK
 
 
 _REGION_KEYS = {"station_from", "station_to", "section", "bindings", "overrides", "transition_m"}
+_DAYLIGHT_KEY = "daylight_surface"
 
 
 def region_to_builtin(region: RegionRecord) -> dict[str, Any]:
-    return {
+    value: dict[str, Any] = {
         "station_from": _number(region.station_from, "a section region's station_from"),
         "station_to": _number(region.station_to, "a section region's station_to"),
         "section": region.section,
@@ -388,6 +395,9 @@ def region_to_builtin(region: RegionRecord) -> dict[str, Any]:
         "overrides": dict(sorted(region.overrides)),
         "transition_m": _number(region.transition_m, "a section region's transition_m"),
     }
+    if region.daylight_surface != DAYLIGHT_STACK:
+        value[_DAYLIGHT_KEY] = region.daylight_surface
+    return value
 
 
 def _texts(value: Any, where: str) -> tuple[tuple[str, str], ...]:
@@ -400,8 +410,17 @@ def _texts(value: Any, where: str) -> tuple[tuple[str, str], ...]:
 def region_from_builtin(value: Any, k: int) -> RegionRecord:
     where = f"section region {k}"
     item = _mapping(value, where)
-    if set(item) != _REGION_KEYS:
-        raise DesignCodecError(f"{where} must hold exactly {', '.join(sorted(_REGION_KEYS))}")
+    surface = item.get(_DAYLIGHT_KEY, DAYLIGHT_STACK)
+    named = (
+        isinstance(surface, str)
+        and bool(surface)
+        and (surface != DAYLIGHT_STACK or _DAYLIGHT_KEY not in item)
+    )
+    if set(item) - {_DAYLIGHT_KEY} != _REGION_KEYS or not named:
+        raise DesignCodecError(
+            f"{where} must hold exactly {', '.join(sorted(_REGION_KEYS))}, and may hold a "
+            f"{_DAYLIGHT_KEY} that names a surface other than the stack"
+        )
     section = item["section"]
     if not (
         isinstance(section, str) and len(section) == 64 and all(c in "0123456789abcdef" for c in section)
@@ -414,6 +433,7 @@ def region_from_builtin(value: Any, k: int) -> RegionRecord:
         bindings=_texts(item["bindings"], f"{where}'s bindings"),
         overrides=_texts(item["overrides"], f"{where}'s overrides"),
         transition_m=_number(item["transition_m"], f"{where}'s transition_m"),
+        daylight_surface=surface,
     )
 
 

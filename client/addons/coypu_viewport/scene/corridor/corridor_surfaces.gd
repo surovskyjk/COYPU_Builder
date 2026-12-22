@@ -14,6 +14,13 @@ extends Node3D
 ##
 ## A stale corridor (the document moved past it, ADR 0013 §8) is drawn with a subdued material until a build replaces it.
 ##
+## Picking (T-260, contract 4): [method pick_ray] casts a ray on the shown codes' chunks through [PickBodies], one body per chunk and
+## code, made from the chunk's own triangles the first time a ray passes near it; nothing is asked of the backend. A hit is named by
+## the chunk's UVs (the offset, and the station from the chunk's start), read at the hit's point of its triangle. A hit on a code's own
+## surface counts before the finished ground (`top`, which holds the slopes' faces too) at the same place. The hover and the selection
+## are strips of their code's faces within [constant STRIP_HALF_M] of their station on their side ([method set_hover],
+## [method set_selected]).
+##
 ## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
 
 ## A build's surfaces were swapped in: `fetched` is how many chunks it fetched over every code.
@@ -40,6 +47,20 @@ const _COLOURS := {
 	"ballast": Color(0.45, 0.43, 0.39),
 }
 const _DEFAULT_COLOUR := Color(0.55, 0.55, 0.55)
+## The finished ground's code: it holds the faces of the daylight codes as well (T-180).
+const TOP_CODE := "top"
+## A strip runs this far along the line either side of its station (T-260).
+const STRIP_HALF_M := 10.0
+## A hit on a code's own surface this much farther along the ray than one on `top` is still the code's.
+const PICK_TIE_M := 0.15
+const PICK_MAX_M := 20000.0
+const HOVER_STRIP := &"HoverStrip"
+const SELECTED_STRIP := &"SelectedStrip"
+const UVS_META := &"corridor_uvs"
+const HOVER_COLOUR := Color(1.0, 0.86, 0.3, 0.45)
+const SELECTED_COLOUR := Color(0.16, 0.55, 1.0, 0.6)
+## A strip is drawn this much above its faces, so it shows over them (and over the slope's own lift).
+const STRIP_LIFT_M := 0.08
 
 static var _materials: Dictionary = {}
 
@@ -57,6 +78,13 @@ var _last_fetched: Array = []
 var _generation := 0
 var _pending: Dictionary = {}  # code -> true: a code of the build shown whose chunks wait until its layer is shown
 var _fetching := 0  # the fetch rounds running (T-235)
+var _hover: Dictionary = {}  # the strip shown under the pointer: {design_id, link_code, station, side}
+var _hover_key := ""
+var _selected: Dictionary = {}  # the strip of the selection
+var _strip_materials: Dictionary = {}
+## Whether the pointer's moves over the 3D view highlight the surface under it (T-260). The application's controller turns it on.
+var hover_enabled := false
+var _pointer := Vector2(NAN, NAN)  # the pointer's last move over the 3D view, waiting for the next frame's pick
 
 
 func _init() -> void:
@@ -65,6 +93,32 @@ func _init() -> void:
 
 func _ready() -> void:
 	Session.layers().layer_changed.connect(_on_layer_changed)
+	Origin.origin_shifted.connect(_on_origin_shifted)
+	set_process(false)
+
+
+## A move of the pointer that no panel took: the surface under it is picked once in the next frame, however many moves came.
+func _unhandled_input(event: InputEvent) -> void:
+	if not hover_enabled or not (event is InputEventMouseMotion):
+		return
+	if _design_id.is_empty():
+		if not _hover.is_empty():
+			set_hover({})
+		return
+	_pointer = (event as InputEventMouseMotion).position
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	set_process(false)
+	if is_nan(_pointer.x):
+		return
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var at := _pointer
+	_pointer = Vector2(NAN, NAN)
+	if camera == null:
+		return
+	set_hover(pick_ray(camera.project_ray_origin(at), camera.project_ray_normal(at)))
 
 
 func set_request(request: Callable) -> void:
@@ -208,6 +262,7 @@ func show_build(design: String, build: Dictionary) -> bool:
 	_stale = false
 	_apply_materials()
 	_apply_visibility()
+	_redraw_strips()
 	surfaces_shown.emit(design, fetched.size())
 	return true
 
@@ -233,6 +288,8 @@ func clear() -> void:
 	_design_id = ""
 	_revision = -1
 	_stale = false
+	_hover = {}
+	_hover_key = ""
 
 
 ## The material of `code`'s surface, current or stale. Cached, so every chunk of a code shares one.
@@ -317,7 +374,10 @@ func _add_built(into: Dictionary, code: String, info: Dictionary, envelope: IpcE
 		empty.add_child(holder)
 		into[index] = empty
 		return
-	into[index] = TrackChunk.build(described, vertices, normals, uvs, indices, material_for(code, _stale))
+	var built := TrackChunk.build(described, vertices, normals, uvs, indices, material_for(code, _stale))
+	# T-260: the pick reads the station and the offset of a hit from here.
+	(built.get_node("Mesh") as MeshInstance3D).mesh.set_meta(UVS_META, uvs)
+	into[index] = built
 
 
 func _group(code: String) -> Node3D:
@@ -399,6 +459,7 @@ func _load_code(code: String) -> bool:
 	_last_fetched = fetched
 	_apply_materials()
 	_apply_visibility()
+	_redraw_strips()
 	return true
 
 
@@ -430,3 +491,219 @@ static func _decode_uvs(flat: PackedFloat32Array) -> PackedVector2Array:
 	for i in uvs.size():
 		uvs[i] = Vector2(flat[i * 2], flat[i * 2 + 1])
 	return uvs
+
+
+# --- picking (T-260) -------------------------------------------------------------------------------------------------
+
+## The place the ray from `from` along `direction` (global space) meets first on a shown code's surface: `{design_id, code, chunk_index,
+## station, offset, side, position, t}`, side 1 left of the line and -1 right. Empty when it meets none before `max_t`.
+func pick_ray(from: Vector3, direction: Vector3, max_t: float = PICK_MAX_M) -> Dictionary:
+	if _design_id.is_empty() or not is_inside_tree() or direction.length_squared() == 0.0:
+		return {}
+	var unit := direction.normalized()
+	for code in _codes:
+		var group := get_node_or_null("Code_%s" % code) as Node3D
+		if group == null or not group.is_visible_in_tree():
+			continue
+		var held: Dictionary = _chunks.get(code, {})
+		for index: int in held.keys():
+			var mesh_node := (held[index] as TrackChunk).get_node_or_null("Mesh") as MeshInstance3D
+			if mesh_node == null or mesh_node.mesh == null or not mesh_node.is_visible_in_tree():
+				continue
+			if PickBodies.ray_meets(mesh_node, mesh_node.mesh, from, unit, max_t):
+				PickBodies.ensure(mesh_node, mesh_node.mesh, {"kind": "corridor", "design_id": _design_id, "code": code, "chunk_index": index})
+	var hits := PickBodies.cast_all(get_world_3d(), from, unit, max_t, _accepts)
+	if hits.is_empty():
+		return {}
+	var best: Dictionary = hits[0]
+	for hit: Dictionary in hits:
+		if float(hit["t"]) - float(hits[0]["t"]) > PICK_TIE_M:
+			break
+		if String((hit["collider"] as Node).get_meta(&"code", "")) != TOP_CODE:
+			best = hit
+			break
+	return _describe(best)
+
+
+func _accepts(body: StaticBody3D) -> bool:
+	if String(body.get_meta(&"design_id", "")) != _design_id:
+		return false
+	var owner_node: Variant = body.get_meta(&"owner_node", null)
+	return owner_node is Node3D and is_instance_valid(owner_node) and (owner_node as Node3D).is_visible_in_tree()
+
+
+func _describe(hit: Dictionary) -> Dictionary:
+	var body := hit["collider"] as StaticBody3D
+	var mesh_node := body.get_meta(&"owner_node") as MeshInstance3D
+	var built := mesh_node.get_parent() as TrackChunk
+	var local := mesh_node.global_transform.affine_inverse() * (hit["position"] as Vector3)
+	var uv := uv_at(mesh_node.mesh, int(hit["face_index"]), local)
+	var offset := uv.x
+	return {"design_id": _design_id, "code": String(body.get_meta(&"code", "")), "chunk_index": int(body.get_meta(&"chunk_index", -1)),
+		"station": built.station_start() + uv.y, "offset": offset, "side": 1 if offset >= 0.0 else -1, "position": hit["position"],
+		"t": float(hit["t"])}
+
+
+## The UV (offset, station from the chunk's start) at `local`, a point of triangle `face` of `mesh` in the mesh's frame: the UVs of the
+## triangle's corners weighted by the point's barycentric coordinates. A face out of range gives the UV of the nearest vertex.
+static func uv_at(mesh: Mesh, face: int, local: Vector3) -> Vector2:
+	var kept := MeshFaces.kept(mesh)
+	var uvs: PackedVector2Array = mesh.get_meta(UVS_META, PackedVector2Array()) if mesh != null else PackedVector2Array()
+	if kept.is_empty() or uvs.is_empty():
+		return Vector2.ZERO
+	var vertices: PackedVector3Array = kept[0][0]
+	var indices: PackedInt32Array = kept[0][1]
+	if face < 0 or face * 3 + 2 >= indices.size():
+		var nearest := 0
+		for i in vertices.size():
+			if vertices[i].distance_squared_to(local) < vertices[nearest].distance_squared_to(local):
+				nearest = i
+		return uvs[nearest]
+	var ia := indices[face * 3]
+	var ib := indices[face * 3 + 1]
+	var ic := indices[face * 3 + 2]
+	var w := Geometry3D.get_triangle_barycentric_coords(local, vertices[ia], vertices[ib], vertices[ic])
+	return uvs[ia] * w.x + uvs[ib] * w.y + uvs[ic] * w.z
+
+
+## Shows the strip of `pick` (a [method pick_ray] answer, or `{}` to clear) under the pointer. The strip is drawn again only when its code,
+## its side or its station to the metre changed.
+func set_hover(pick: Dictionary) -> void:
+	var place := {} if pick.is_empty() else {"design_id": pick.get("design_id", ""), "link_code": pick.get("code", ""),
+		"station": float(pick.get("station", 0.0)), "side": int(pick.get("side", 0))}
+	var key := _strip_key(place)
+	if key == _hover_key:
+		return
+	_hover_key = key
+	_hover = place
+	_draw_strip(HOVER_STRIP, _hover, HOVER_COLOUR)
+
+
+## Shows the strip of the selection `detail` (`{design_id, link_code, station, side}`, as [SelectionState] holds a corridor selection;
+## `{}` clears it).
+func set_selected(detail: Dictionary) -> void:
+	_selected = detail.duplicate()
+	_draw_strip(SELECTED_STRIP, _selected, SELECTED_COLOUR)
+
+
+func hovered() -> Dictionary:
+	return _hover
+
+
+func selected_strip() -> Dictionary:
+	return _selected
+
+
+## How many triangles the strip `which` ([constant HOVER_STRIP] or [constant SELECTED_STRIP]) holds over every chunk: what the tests read.
+func strip_triangle_count(which: StringName) -> int:
+	var count := 0
+	for code: String in _chunks:
+		for built: TrackChunk in (_chunks[code] as Dictionary).values():
+			var strip := built.get_node_or_null(NodePath(which)) as MeshInstance3D
+			if strip != null and strip.mesh != null:
+				count += strip.mesh.surface_get_array_len(0) / 3
+	return count
+
+
+## The code whose faces the strip `which` is drawn on, or "" when none is drawn.
+func strip_code(which: StringName) -> String:
+	for code: String in _chunks:
+		for built: TrackChunk in (_chunks[code] as Dictionary).values():
+			if built.get_node_or_null(NodePath(which)) != null:
+				return code
+	return ""
+
+
+static func _strip_key(place: Dictionary) -> String:
+	if place.is_empty():
+		return ""
+	return "%s|%s|%d|%d" % [String(place.get("design_id", "")), String(place.get("link_code", "")), int(place.get("side", 0)),
+		roundi(float(place.get("station", 0.0)))]
+
+
+func _redraw_strips() -> void:
+	_draw_strip(HOVER_STRIP, _hover, HOVER_COLOUR)
+	_draw_strip(SELECTED_STRIP, _selected, SELECTED_COLOUR)
+
+
+## Draws the strip `which` of `place` on its code's chunks: every triangle whose centre lies within [constant STRIP_HALF_M] of the station,
+## on the place's side (both sides when its side is 0). Each chunk's strip is its child, so it sits where the chunk sits.
+func _draw_strip(which: StringName, place: Dictionary, colour: Color) -> void:
+	for code: String in _chunks:
+		for built: TrackChunk in (_chunks[code] as Dictionary).values():
+			var old := built.get_node_or_null(NodePath(which))
+			if old != null:
+				built.remove_child(old)
+				old.free()
+	if place.is_empty() or String(place.get("design_id", "")) != _design_id:
+		return
+	var code := String(place.get("link_code", ""))
+	var station := float(place.get("station", 0.0))
+	var side := int(place.get("side", 0))
+	var held: Dictionary = _chunks.get(code, {})
+	for built: TrackChunk in held.values():
+		if built.station_end() < station - STRIP_HALF_M or built.station_start() > station + STRIP_HALF_M:
+			continue
+		var mesh_node := built.get_node_or_null("Mesh") as MeshInstance3D
+		if mesh_node == null or mesh_node.mesh == null:
+			continue
+		var faces := strip_faces(mesh_node.mesh, station - built.station_start(), side, STRIP_HALF_M)
+		if faces.is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = faces
+		var strip_mesh := ArrayMesh.new()
+		strip_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		# VR's pointing collision takes every mesh under a chunk: it reads these faces from here, not back from the graphics card.
+		MeshFaces.keep(strip_mesh, faces, PackedInt32Array())
+		var strip := MeshInstance3D.new()
+		strip.name = which
+		strip.mesh = strip_mesh
+		strip.material_override = _strip_material(which, colour)
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strip.position = Vector3(0.0, STRIP_LIFT_M, 0.0)
+		built.add_child(strip)
+
+
+## The faces of `mesh` whose centre's UV station lies within `half` of `along` (metres from the chunk's start) and whose centre's
+## offset is on `side` (1 left, -1 right, 0 either), as a triangle soup in the mesh's frame.
+static func strip_faces(mesh: Mesh, along: float, side: int, half: float) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var kept := MeshFaces.kept(mesh)
+	var uvs: PackedVector2Array = mesh.get_meta(UVS_META, PackedVector2Array())
+	if kept.is_empty() or uvs.is_empty():
+		return faces
+	var vertices: PackedVector3Array = kept[0][0]
+	var indices: PackedInt32Array = kept[0][1]
+	for t in indices.size() / 3:
+		var ia := indices[t * 3]
+		var ib := indices[t * 3 + 1]
+		var ic := indices[t * 3 + 2]
+		var centre := (uvs[ia] + uvs[ib] + uvs[ic]) / 3.0
+		if absf(centre.y - along) > half:
+			continue
+		if side != 0 and (centre.x >= 0.0) != (side > 0):
+			continue
+		faces.append(vertices[ia])
+		faces.append(vertices[ib])
+		faces.append(vertices[ic])
+	return faces
+
+
+func _strip_material(which: StringName, colour: Color) -> StandardMaterial3D:
+	if _strip_materials.has(which):
+		return _strip_materials[which]
+	var material := StandardMaterial3D.new()
+	material.resource_name = "CorridorStrip_%s" % which
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = colour
+	material.render_priority = 1
+	_strip_materials[which] = material
+	return material
+
+
+func _on_origin_shifted(_delta: Vector3) -> void:
+	PickBodies.sync_under(self)

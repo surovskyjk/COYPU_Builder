@@ -5,6 +5,10 @@ extends VBoxContainer
 ## next" and "Delete" each send the whole new list with `section.assign`, one history entry; so does a change of a section, a binding or a
 ## transition. The `other_track` role offers the design's derived tracks (those whose `design.get` names this design as their reference).
 ##
+## The target picker (T-260, contract 3) offers by name what `section.targets` lists ([method set_targets]): a role, every alignment
+## after the derived tracks; a line the section's points follow (its `point_targets` and `level_targets`), every alignment and every
+## source with lines; and the region's "Daylight to", the terrain stack, a terrain source or another design's finished surface.
+##
 ## The list edits are plain list operations on the backend's own regions ([method split], [method merge], [method removed],
 ## [method added]): the stations come from the regions and the cursor, never from geometry. The backend checks the result, and a refusal
 ## leaves the regions as they were and shows its sentence.
@@ -25,12 +29,15 @@ const OTHER_TRACK_ROLE := "other_track"
 const MIN_LENGTH_M := 1.0
 const SELECTED_COLOUR := Color(0.16, 0.42, 0.75)
 const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
+## A target picker's width: it lists every alignment, and a long name is cut with an ellipsis rather than widening the Inspector.
+const PICKER_W := 140.0
 
 var _request := Callable()
 var _design_id := ""
 var _regions: Array = []
 var _sections: Array = []
 var _derived: Array = []
+var _targets: Dictionary = {}  # the `section.targets` reply: alignments, lines and surfaces
 var _range := Vector2.ZERO
 var _cursor := NAN
 var _selected := 0
@@ -91,6 +98,11 @@ func show_regions(design_id: String, regions: Array, sections: Array, derived: A
 
 func set_cursor(station: float) -> void:
 	_cursor = station
+
+
+## The choices of the target picker: a `section.targets` reply (T-260). Shown at the next [method show_regions].
+func set_targets(targets: Dictionary) -> void:
+	_targets = targets
 
 
 func regions() -> Array:
@@ -178,6 +190,21 @@ func set_override(index: int, parameter: String, text: String) -> IpcEnvelope:
 	if next.is_empty():
 		return null
 	return await assign(next)
+
+
+## The names of the lines the section's points follow (its point and level targets), sorted, without its roles (T-260).
+func _lines_of(section_ref: String) -> Array:
+	var names: Array = []
+	var roles := _roles_of(section_ref)
+	for row: Dictionary in _sections:
+		if String(row.get("section_ref", "")) != section_ref:
+			continue
+		for key: String in ["point_targets", "level_targets"]:
+			for name: Variant in row.get(key, []):
+				if not names.has(String(name)) and not roles.has(String(name)):
+					names.append(String(name))
+	names.sort()
+	return names
 
 
 ## `regions` with region `index` split at `station` into two of the same content; the second starts with no transition. Empty when the
@@ -352,6 +379,9 @@ func _region_block(index: int, region: Dictionary) -> Control:
 	var bindings: Dictionary = region.get("bindings", {})
 	for role: Variant in _roles_of(current):
 		block.add_child(_binding_row(index, String(role), String(bindings.get(String(role), ""))))
+	for line_name: Variant in _lines_of(current):
+		block.add_child(_line_row(index, String(line_name), String(bindings.get(String(line_name), ""))))
+	block.add_child(_daylight_row(index, String(region.get("daylight_surface", "stack"))))
 	var names := parameters_of(current)
 	if not names.is_empty():
 		var overrides: Dictionary = region.get("parameter_overrides", {})
@@ -417,14 +447,26 @@ func _binding_row(index: int, role: String, bound: String) -> Control:
 	row.add_child(caption)
 	var picker := OptionButton.new()
 	picker.name = "Binding"
-	picker.tooltip_text = tr("The track this role follows: one of the design's derived tracks.")
+	picker.tooltip_text = tr("The track this role follows: one of the design's derived tracks, or any other alignment.")
+	_narrow(picker)
 	picker.add_item(tr("(none)"))
 	picker.set_item_metadata(0, "")
 	var found := bound.is_empty()
+	var listed := {}
 	for track: Dictionary in _derived:
 		picker.add_item(String(track.get("name", "")))
 		picker.set_item_metadata(picker.item_count - 1, String(track.get("id", "")))
+		listed[String(track.get("id", ""))] = true
 		if String(track.get("id", "")) == bound:
+			picker.select(picker.item_count - 1)
+			found = true
+	for choice: Dictionary in _targets.get("alignments", []):
+		var choice_id := String(choice.get("id", ""))
+		if choice_id == _design_id or listed.has(choice_id):
+			continue
+		picker.add_item(String(choice.get("name", choice_id)))
+		picker.set_item_metadata(picker.item_count - 1, choice_id)
+		if choice_id == bound:
 			picker.select(picker.item_count - 1)
 			found = true
 	if not found:
@@ -455,6 +497,81 @@ func _override_row(index: int, parameter: String, expression: String) -> Control
 			set_override(index, parameter, field.text))
 	row.add_child(field)
 	return row
+
+
+## The row of a line a point follows (T-260): every alignment, then every source with lines, by name. Bound in the region's bindings.
+func _line_row(index: int, line_name: String, bound: String) -> Control:
+	var choices: Array = []
+	for choice: Dictionary in _targets.get("alignments", []):
+		if String(choice.get("id", "")) != _design_id:
+			choices.append(choice)
+	choices.append_array(_targets.get("lines", []))
+	var row := _choice_row("Line_%s" % line_name, tr("Line “%s”") % line_name,
+		tr("The line this name's points follow: an alignment, or a base map's or a GIS source's lines."), choices, bound, tr("(none)"))
+	var picker := row.get_node("Choice") as OptionButton
+	picker.item_selected.connect(func(item: int) -> void: _set_binding(index, line_name, String(picker.get_item_metadata(item))))
+	return row
+
+
+## The region's "Daylight to" row (T-260): the terrain stack, each terrain source, each other design's finished surface.
+func _daylight_row(index: int, surface: String) -> Control:
+	var choices: Array = []
+	for choice: Dictionary in _targets.get("surfaces", []):
+		var shown := choice.duplicate()
+		if String(choice.get("id", "")) == "stack":
+			shown["name"] = tr("Terrain (every source)")
+		elif not bool(choice.get("built", true)):
+			shown["name"] = tr("%s (not built yet)") % String(choice.get("name", ""))
+		choices.append(shown)
+	if choices.is_empty():
+		choices.append({"id": "stack", "name": tr("Terrain (every source)")})
+	var row := _choice_row("DaylightSurface", tr("Daylight to"),
+		tr("The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."), choices,
+		surface, "")
+	var picker := row.get_node("Choice") as OptionButton
+	picker.item_selected.connect(func(item: int) -> void: _set_field(index, "daylight_surface", String(picker.get_item_metadata(item))))
+	return row
+
+
+## A caption and a picker of `choices` (`{id, name}` each), `bound` selected; `none` (when not empty) is a first item that names nothing.
+## An id bound but not offered is kept as an item of its own, so the row shows what the region holds.
+func _choice_row(node_name: String, caption_text: String, tip: String, choices: Array, bound: String, none: String) -> Control:
+	var row := HBoxContainer.new()
+	row.name = node_name
+	var caption := Label.new()
+	caption.text = caption_text
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	var picker := OptionButton.new()
+	picker.name = "Choice"
+	picker.tooltip_text = tip
+	_narrow(picker)
+	var found := false
+	if not none.is_empty():
+		picker.add_item(none)
+		picker.set_item_metadata(0, "")
+		found = bound.is_empty()
+	for choice: Dictionary in choices:
+		var choice_id := String(choice.get("id", ""))
+		picker.add_item(String(choice.get("name", choice_id)))
+		picker.set_item_metadata(picker.item_count - 1, choice_id)
+		if choice_id == bound:
+			picker.select(picker.item_count - 1)
+			found = true
+	if not found:
+		picker.add_item(bound.left(8))
+		picker.set_item_metadata(picker.item_count - 1, bound)
+		picker.select(picker.item_count - 1)
+	row.add_child(picker)
+	return row
+
+
+## A target picker as wide as [constant PICKER_W] whatever it lists: not fitted to its longest item, its text cut with an ellipsis.
+static func _narrow(picker: OptionButton) -> void:
+	picker.fit_to_longest_item = false
+	picker.clip_text = true
+	picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	picker.custom_minimum_size = Vector2(PICKER_W, 0.0)
 
 
 func _action(label: String, tip: String, call: Callable) -> Button:

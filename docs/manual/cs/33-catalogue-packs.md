@@ -170,4 +170,5 @@ corridor of Track 1 is built yet".
 
 ---
 
-Předchozí: [Tramvajová trať od prázdného projektu](32-a-tram-line.md) · [Obsah](index.md)
+Předchozí: [Tramvajová trať od prázdného projektu](32-a-tram-line.md) · [Obsah](index.md) · Další: [Cíle
+řezu a výběr v koridoru](34-targets-and-picking.md)

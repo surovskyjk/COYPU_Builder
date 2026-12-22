@@ -7,6 +7,9 @@ extends Node
 ## The picker only observes the input and never consumes an event, so the cameras keep every button. A press is recorded only
 ## over the 3D view (`_unhandled_input`, so a panel that takes a press keeps it). Every release is seen (`_input`), whether a
 ## panel consumed it or not, and clears the press: a release that a panel took cannot leave the picker armed.
+##
+## Other scenes' picks join a click through [method add_source] (T-260: the corridor's surfaces and the structures): the nearest hit
+## along the view ray wins, a context object's or a source's, and a click that meets nothing clears the selection.
 
 ## A press and a release this close (in pixels) are a click; a drag is left to the cameras.
 const CLICK_SLOP_PX := 4.0
@@ -15,6 +18,7 @@ const CLICK_SLOP_PX := 4.0
 signal clicked(screen: Vector2)
 
 var _field: ContextField
+var _sources: Array[Callable] = []
 var _pressed := false
 var _press_at := Vector2.ZERO
 
@@ -22,6 +26,12 @@ var _press_at := Vector2.ZERO
 func setup(field: ContextField) -> void:
 	_field = field
 	clicked.connect(_click)
+
+
+## Adds a pick of another scene to a click (T-260). `source` is `(from: Vector3, direction: Vector3) -> Dictionary`, the ray in global
+## space: `{t, select}` with `t` the hit's distance along the ray and `select` a Callable that selects what was hit, or `{}` for a miss.
+func add_source(source: Callable) -> void:
+	_sources.append(source)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -89,12 +99,36 @@ func hit_ray(from: Vector3, direction: Vector3) -> Dictionary:
 
 func _click(screen: Vector2) -> void:
 	var found := hit_at(screen)
+	var other := _source_hit(screen)
+	if not other.is_empty() and (found.is_empty() or float(other["t"]) < float(found.get("t", INF))):
+		_field.clear_highlight()
+		(other["select"] as Callable).call()
+		return
 	if found.is_empty():
 		Session.selection().clear()
 		_field.clear_highlight()
 		return
 	Session.select_context_object(found["info"])
 	_field.set_highlight(found["key"], String(found["info"].get("id", "")))
+
+
+## The nearest hit of the sources ([method add_source]) under the screen point, or `{}`.
+func _source_hit(screen: Vector2) -> Dictionary:
+	if _sources.is_empty():
+		return {}
+	var camera := _field.pick_camera()
+	if camera == null or not is_instance_valid(camera):
+		return {}
+	var from := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	var best := {}
+	for source in _sources:
+		if not source.is_valid():
+			continue
+		var hit: Dictionary = source.call(from, direction)
+		if not hit.is_empty() and (best.is_empty() or float(hit["t"]) < float(best["t"])):
+			best = hit
+	return best
 
 
 ## The name of the source `source_id` (T-156 B1), shared by the picker and the field; empty when the source is not listed.

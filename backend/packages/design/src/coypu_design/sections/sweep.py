@@ -51,6 +51,7 @@ from coypu_design.sections.evaluate import (
     evaluate_sections,
     frames_at,
     region_at,
+    role_targets,
     structure_state,
     transition_at,
 )
@@ -218,8 +219,7 @@ def _cross_slope(design: CorridorDesign, stations: np.ndarray) -> np.ndarray:
     side, over the width. Zero where the design has no ground model."""
     if design.heights is None or len(stations) == 0:
         return np.zeros(len(stations))
-    target_ids = sorted({alignment_id for p in design.prepared for _role, alignment_id in p.region.bindings})
-    fr = _frames(design, stations, target_ids)
+    fr = _frames(design, stations, role_targets(design))
     centre, across = fr.centre, fr.across
     half = GROUND_HALF_WIDTH_M
     e = np.concatenate([centre[:, 0] + half * across[:, 0], centre[:, 0] - half * across[:, 0]])

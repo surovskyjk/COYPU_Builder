@@ -21,7 +21,11 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   - `attach`: `axis`, or the code of a point that an earlier component holds on the same side;
   - `plane`: `track` or `level`;
   - optional `target: <role>`, which needs `attach: axis`;
-  - `points`: `dx` and `dy` as length expressions, each with an optional `code`;
+  - `points`: `dx` and `dy` as length expressions, each with an optional `code`, and optional targets (T-260):
+    - `target_offset: {to, side, min?, max?}`, with `side` `left` or `right` and the bounds as length
+      expressions, `min` not above `max`;
+    - `target_level: {to}`.
+    - `to` is a name (letters, digits, `_`, `.`, `-`; at most 64), bound in the region.
   - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
   `sample_spacing_m` (default 0.5), optional `topsoil_depth`, then:
@@ -91,6 +95,12 @@ station order, not overlapping, and on the alignment.
 
 - **Bindings** map each target role to an alignment id. A derived track (T-178) is an ordinary alignment and is
   bound by its id. An unbound role is refused.
+  - **A point target's name** (T-260) is bound to an alignment id, or to a context source id with lines: a DXF
+    base map's polylines, or a GIS source's line features. An unbound name is not refused: its points keep
+    their untargeted values (below).
+- **`daylight_surface`** (T-260): `stack`, the default and not written to the file; a terrain source id; or
+  another design's id, whose built corridor's `top` surface the daylight meets. A design's own id, an unknown
+  id and a source that is not terrain are refused with `section.daylight_surface`.
 - **Overrides** replace a parameter's expression. They keep its dimension.
 - **Transitions.** A region with `transition_m > 0` starts where the region before it ends. Over its first
   `transition_m`, every number of the two sections varies linearly: the parameters, the point offsets, and the
@@ -114,6 +124,14 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   never read at this station number. The component uses the target's own level, roll and pivot.
   - A line that does not cross the target within its stations leaves that target's components out.
   - It sets flag 16.
+- **Point targets** (T-260).
+  - `target_offset` sets the point's `dx` to the horizontal distance, across the section line on `side`, from
+    the point's attach point to the bound line, clamped to `min` and `max`.
+  - `target_level` sets its `dy` to the line's height there minus the attach point's height.
+  - **Missing.** Where the section line meets no line, or a level target meets a line with no height there,
+    the point keeps its untargeted value and the section sets flag 64.
+  - **The aim of each line** is computed once per station before the section is placed, so a target changes
+    nothing in a section that has none: the built-in sections' results are bit-identical.
 - **Keys.** Every point and link carries a key such as `ballast.L.2`, `daylight.R.0`, or
   `axis.alignment.track`, so the sweep can join the same point across sections.
 - **Earthworks** generalise Phase 1.
@@ -138,6 +156,9 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
     - 4: partial ground;
     - 32: inside a bridge's or a tunnel's cleared range (T-195, [structures](structures.md)). The section has
       no earthworks there: no daylight, both areas 0.
+    - 64: a point's target is missing (T-260).
+  - **The ground** is the region's `daylight_surface`: the stack, one terrain source alone, or another
+    design's finished surface. Where it holds no data the side is open, as with no terrain.
   - **Daylight links** are added after the components', coded `ditch`, `slope` or `berm`.
 
 A file reproducing Phase 1's default template gives Phase 1's areas, flags and volumes. On Kralupy at 10 m they
@@ -263,6 +284,21 @@ and in total.
   the outline. Both are empty when the active pack of the design's mode names no gauge.
 - `corridor.volumes {design_id, bin_m?}` gives the volumes per region and in total, and with `bin_m` (1 to
   10000 m) the bins above.
+- **Targets and picking** (T-260).
+  - `section.targets {design_id}` lists, by name, what a region of the design can aim at:
+    - `alignments`: the imported alignments and the active designs, each with `has_level`;
+    - `lines`: the context sources with lines (a base map, water, vegetation, buildings);
+    - `surfaces`: `stack`, the terrain sources, and the other designs with regions, each with `built`.
+    It is read-only.
+  - `section.list` gives each section's `point_targets` and `level_targets` names beside its `roles`.
+  - Each region on the wire carries its `daylight_surface`.
+  - `corridor.section` gives `link_parameters`: per link, the names of the section's parameters that drive
+    it. These are its points' expressions, those of the points it hangs from, and a daylight link's rule
+    (its side's own rule where the section gives the side one, else the shared rule), closed over the
+    parameters they name, in the section's order. It also gives `notes`:
+    `section.no_surface_data` and `section.target_missing`, keyed messages (ADR 0019).
+  - `corridor.build` gives `notes`, one `section.target_missing` for each run of consecutive sections with
+    flag 64, with its `station_from` and `station_to`.
 - **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the
   design, its regions, a bound alignment or the terrain changed since the build. An undo back to the inputs
   the corridor was built from makes it current again. A read of a design with no build is refused with

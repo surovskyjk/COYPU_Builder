@@ -21,6 +21,7 @@ from coypu_design.earthworks import station_grid
 from coypu_design.rules import load_pack
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.sweep import sweep
+from coypu_design.sections.targets import PolylineLine
 from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError
 from test_checks_earthworks import BASE, ground, pack_of
@@ -199,3 +200,22 @@ def test_a_design_bound_as_another_designs_other_track_is_reported_under_its_own
         NotChecked("earthworks.cut_slope", CORRIDOR_NOT_BUILT, "corridor_not_built", ("t",))
         not in after.not_checked
     )
+
+
+def test_a_point_target_of_a_mirrored_component_turns_with_it():
+    """T-260's targets on a mirrored section (integration with T-261): the outer bed, written on the right
+    with its edge aiming at a line on the right, lies on the left, and so does the line its edge follows."""
+    old = "      - code: bed_edge\n        dx: outer_half\n        dy: -bed_depth\n"
+    assert old in TEXT
+    text = TEXT.replace(old, old + "        target_offset: {to: edge, side: right, min: 1 m, max: 20 m}\n")
+    main = _evaluation("d", 0.0)
+    other = _evaluation("t", -4.0)
+    region = whole(main.alignment, load(text), bindings={"other_track": "t"})
+    edge = PolylineLine((np.array([[-10.0, 7.0, np.nan], [LENGTH + 10.0, 7.0, np.nan]]),))
+    design = CorridorDesign(
+        main.alignment, (region,), targets={"t": other.alignment}, lines={"edge": edge}, heights=ground(199.0)
+    )
+    corridor = sweep(design, stations=station_grid(0.0, LENGTH, 100.0))
+    for section in corridor.sections:
+        found = _point(section, "bed_edge")
+        assert found.shape == (1,) and abs(found[0] - 7.0) <= 1e-6

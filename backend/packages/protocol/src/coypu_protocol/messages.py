@@ -25,6 +25,7 @@ from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
+from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
     VARIANT_METHODS,
     CompareObjectDTO,
@@ -2014,6 +2015,9 @@ class SectionInfo(msgspec.Struct, frozen=True):
     roles: tuple[str, ...] = ()  # the target roles a region must bind
     parameters: tuple[str, ...] = ()  # the parameter names, in the file's order
     error: str | None = None  # `source:line:column: message` when the file could not be loaded
+    # T-260: the names its points' targets give, which a region may bind to a line; those read for a level
+    point_targets: tuple[str, ...] = ()
+    level_targets: tuple[str, ...] = ()
 
 
 class SectionListResult(msgspec.Struct, frozen=True):
@@ -2027,6 +2031,8 @@ class SectionRegionDTO(msgspec.Struct, frozen=True):
     bindings: dict[str, str] = {}  # target role -> alignment id (an imported alignment or a design)
     parameter_overrides: dict[str, str] = {}  # parameter -> expression that replaces the file's own
     transition_m: float = 0.0  # blends the region before into this one over its first metres
+    # T-260: what the daylight runs to: "stack", a terrain source id, or another design's finished surface
+    daylight_surface: str = "stack"
 
 
 class SectionAssignParams(msgspec.Struct, frozen=True):
@@ -2120,6 +2126,17 @@ class CorridorVolumesDTO(msgspec.Struct, frozen=True):
     structure_spans: tuple[tuple[float, float], ...] = ()
 
 
+class CorridorNoteDTO(msgspec.Struct, frozen=True):
+    """A keyed note on a corridor (T-260): a point's target missing over a station range, or a daylight
+    surface with no data. `message` is the English; the client shows it through `Messages`."""
+
+    key: str
+    message: str
+    args: dict[str, str | float] = {}
+    station_from: float | None = None
+    station_to: float | None = None
+
+
 class CorridorBuildResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int  # the document revision the corridor was built at
@@ -2138,6 +2155,8 @@ class CorridorBuildResult(msgspec.Struct, frozen=True):
     changed_chunks: tuple[int, ...] | None = None
     # the key of each chunk, in station order (T-205 B): `corridor.surface_mesh` takes a key as chunk_index
     chunk_keys: tuple[int, ...] = ()
+    # T-260: each station range where a point's target is missing, once (`section.target_missing`)
+    notes: tuple[CorridorNoteDTO, ...] = ()
 
 
 class CorridorSectionParams(msgspec.Struct, frozen=True):
@@ -2195,6 +2214,9 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     # (T-203 Part B); empty when the active pack names no gauge for the mode
     gauge: tuple[tuple[float, float], ...] = ()
     objects: tuple[SectionCutDTO, ...] = ()
+    # T-260: per link, the parameters that drive it, in the section's order; and the section's notes
+    link_parameters: tuple[tuple[str, ...], ...] = ()
+    notes: tuple[CorridorNoteDTO, ...] = ()
 
 
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):
@@ -4395,6 +4417,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     COYPU_METHODS,
     # T-261: the catalogue packs, a read and a command
     PACK_METHODS,
+    # T-260: the lines, alignments and surfaces a region's targets and daylight can name, a read
+    SECTION_TARGET_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

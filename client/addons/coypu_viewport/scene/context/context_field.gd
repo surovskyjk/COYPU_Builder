@@ -289,6 +289,12 @@ func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
 	return _picker.hit_ray(from, direction) if _picker != null else {}
 
 
+## Adds another scene's pick to the clicks on the 3D view (T-260, [method ContextPicker.add_source]).
+func add_pick_source(source: Callable) -> void:
+	if _picker != null:
+		_picker.add_source(source)
+
+
 ## The MultiMesh readback of every attached tile (T-155 Part C): `{checked, mismatches}` summed over the tiles, sampling up to `samples`
 ## instances of each cell node. See [method ContextTile.readback_check].
 func readback_check(samples: int) -> Dictionary:

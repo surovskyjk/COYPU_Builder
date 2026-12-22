@@ -549,6 +549,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "camera_path.list",  # T-235 B: the camera paths are read, never changed
         "camera_path.bake",  # T-235 B: a path's pose table, read only
         "coypu.scenarios",  # T-255: the archive's scenario matrix beside the computed runs, read only
+        "section.targets",  # T-260: what a section region can aim at, read only
         "variant.compare",
         "entity.props_schema",
         "entity.get",

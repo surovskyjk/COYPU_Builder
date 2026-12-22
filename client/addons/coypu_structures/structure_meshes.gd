@@ -6,6 +6,9 @@ extends Node3D
 ## [method show_structures] takes the rows of `structure.list`; a structure whose row is unchanged keeps its mesh, one that is new or
 ## changed is fetched again, and one that is gone is freed. [method refetch_on] fetches the structures of a design again after an
 ## edit of the design that left their rows as they were (a vertical edit under a bridge).
+##
+## [method pick_ray] picks a structure (T-260, contract 6) through [PickBodies]: a body under the structure's mesh, made from its kept
+## triangles the first time a ray passes near it.
 
 const LAYER_ID := "structures"
 const COLOUR := Color(0.62, 0.6, 0.56)
@@ -21,6 +24,7 @@ var _in_flight := 0  # the `structure.mesh` requests awaiting their reply (T-235
 
 func _init() -> void:
 	name = "StructureMeshes"
+	Origin.origin_shifted.connect(func(_delta: Vector3) -> void: PickBodies.sync_under(self))
 	_material.albedo_color = COLOUR
 	_material.roughness = 0.9
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED  # a tunnel is seen from inside as well as from outside
@@ -156,3 +160,28 @@ func _drop(id: String) -> void:
 		instance.free()
 	_instances.erase(id)
 	_rows.erase(id)
+
+
+## The structure the ray from `from` along `direction` (global space) meets first: `{id, t, position}`, or `{}` (T-260).
+func pick_ray(from: Vector3, direction: Vector3, max_t: float = 20000.0) -> Dictionary:
+	if not is_inside_tree() or direction.length_squared() == 0.0:
+		return {}
+	var unit := direction.normalized()
+	for id: String in _instances:
+		var instance: MeshInstance3D = _instances[id]
+		if instance.is_visible_in_tree() and PickBodies.ray_meets(instance, instance.mesh, from, unit, max_t):
+			var old := instance.get_node_or_null(NodePath(PickBodies.BODY_NAME)) as StaticBody3D
+			if old != null and old.get_meta(&"mesh", null) != instance.mesh:
+				# a refetched mesh: its body is made again from the new triangles
+				instance.remove_child(old)
+				old.free()
+			PickBodies.ensure(instance, instance.mesh, {"kind": "structure", "id": id, "mesh": instance.mesh})
+	var accept := func(body: StaticBody3D) -> bool:
+		var owner_node: Variant = body.get_meta(&"owner_node", null)
+		return String(body.get_meta(&"kind", "")) == "structure" and owner_node is Node3D and is_instance_valid(owner_node) \
+			and (owner_node as Node3D).get_parent() == self and (owner_node as Node3D).is_visible_in_tree()
+	var hits := PickBodies.cast_all(get_world_3d(), from, unit, max_t, accept)
+	if hits.is_empty():
+		return {}
+	var body := hits[0]["collider"] as StaticBody3D
+	return {"id": String(body.get_meta(&"id", "")), "t": float(hits[0]["t"]), "position": hits[0]["position"]}

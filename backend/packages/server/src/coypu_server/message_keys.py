@@ -15,6 +15,17 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 
 MESSAGES: Final[dict[str, str]] = {
+    # a section region's targets and daylight surface (T-260)
+    "section.daylight_surface": (
+        "'{surface}' is not a surface a region can daylight to: name 'stack', a terrain source or another "
+        "design"
+    ),
+    "section.no_surface_data": "no data in {surface}: the daylight finds no ground there",
+    "section.targets_unknown_design": "no design '{design}' in the active variant",
+    "section.target_missing": (
+        "a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points "
+        "keep their own offsets there"
+    ),
     "envelope.no_project_crs": "project has no CRS; import an alignment first",
     # T-259: the opacity of an imagery source (source.update)
     "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",

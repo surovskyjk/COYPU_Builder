@@ -12,6 +12,12 @@ extends Node
 ## volumes row. A stale corridor is drawn subdued, with a badge on its Layers group; it is built again on demand, or at once when the
 ## "Auto rebuild" setting is on (off by default).
 ##
+## Picking the corridor (T-260, contracts 4 and 5): a click on a shown surface in the 3D view ([method pick], joined to the view's clicks
+## by the composition root) or on a link of the cross-section selects that place, `{design_id, station, link_code, region_id, offset,
+## side}` ([method SelectionState.select_corridor]); the surface under the pointer is highlighted as a strip along the line, and the
+## selected place as another. The Inspector then shows the place ([CorridorInspectorSection]), whose edits build the corridor again.
+## The regions panel's target picker reads `section.targets`.
+##
 ## The client computes no geometry here: the surfaces, the sections, the volumes and the staleness are the backend's.
 
 ## A build answered and its surfaces are shown: `fetched` is how many surface requests it sent.
@@ -63,6 +69,8 @@ var _regions_panel: SectionRegionsPanel
 var _form: SectionParameterForm
 var _inspector_design := ""
 var _volume_reads := 0
+var _corridor_section: CorridorInspectorSection
+var _regions_of: Dictionary = {}  # design id -> its regions, as `design.get` gave them after its last build
 
 
 func _init() -> void:
@@ -91,6 +99,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	(_shell as Node if _shell != null else self as Node).add_child(_dialog)
 	_view.build_requested.connect(func() -> void: build(_view.design_id()))
 	_view.station_stepped.connect(_on_station_stepped)
+	_view.link_clicked.connect(_on_link_clicked)
+	_surfaces.hover_enabled = true
 	_view.auto_rebuild_box().toggled.connect(_on_auto_toggled)
 	if _shell != null:
 		_band.setup(_shell.profile_panel().strip(), Callable(_shell.profile_panel(), "design_id"))
@@ -149,6 +159,11 @@ func parameter_form() -> SectionParameterForm:
 	return _form if _form != null and is_instance_valid(_form) else null
 
 
+## The Inspector's section of the selected place on a corridor, or null (T-260).
+func corridor_section() -> CorridorInspectorSection:
+	return _corridor_section if _corridor_section != null and is_instance_valid(_corridor_section) else null
+
+
 func is_building() -> bool:
 	return not _job.is_empty()
 
@@ -188,6 +203,8 @@ func on_command(id: StringName) -> void:
 ## design.
 static func target_design() -> String:
 	var designs: Array[String] = []
+	if Session.selection().kind() == SelectionState.KIND_CORRIDOR:
+		return String(Session.selection().detail().get("design_id", ""))
 	var selected := Session.selection().id() if Session.selection().kind() == SelectionState.KIND_ALIGNMENT else ""
 	for entry: Dictionary in Session.alignments():
 		if not bool(entry.get("design", false)):
@@ -254,6 +271,7 @@ func build(design_id: String = "") -> IpcEnvelope:
 		EventBus.status_message.emit(tr("The corridor's surfaces could not be read; the corridor shown is as it was."))
 		return envelope
 	_builds[design] = result
+	await _read_regions(design)
 	corridor_built.emit(design, _surfaces.last_fetched().size())
 	await read_volumes(design)
 	if _view.design_id() == design:
@@ -370,13 +388,19 @@ func _on_project_changed() -> void:
 	_band.set_volumes({})
 	_cursor.clear()
 	_selected_region.clear()
+	_regions_of.clear()
 	_set_stale(false)
 	_view.show_design("", false)
 
 
 func _on_selection_changed() -> void:
+	var detail := Session.selection().detail() if Session.selection().kind() == SelectionState.KIND_CORRIDOR else {}
+	_surfaces.set_selected(detail)
+	_view.set_selection(detail)
 	if _panel_shown:
 		await _show_target()
+		if not detail.is_empty() and absf(float(detail.get("station", NAN)) - _view.station()) > CrossSectionView.SAME_STATION_M:
+			await _view.request_station(float(detail["station"]))
 
 
 ## Coroutine. Points the cross-section view at the target design: built when this session built it, or when `corridor.volumes` finds a
@@ -428,6 +452,14 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_regions_panel = null
 	_form = null
 	_inspector_design = ""
+	_corridor_section = null
+	if kind == SelectionState.KIND_CORRIDOR and _shell != null and _shell.inspector_panel().content() != null:
+		_corridor_section = CorridorInspectorSection.new()
+		_corridor_section.set_request(Callable(self, "_send"))
+		_corridor_section.edited.connect(func(design: String) -> void: build(design))
+		_shell.inspector_panel().content().add_child(_corridor_section)
+		await _corridor_section.show_place(Session.selection().detail())
+		return
 	if kind != &"alignment" or _shell == null:
 		return
 	var design := ""
@@ -465,8 +497,10 @@ func _reload_inspector() -> void:
 func _load_inspector(design: String) -> void:
 	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
 	var listed: IpcEnvelope = await _send("section.list", {})
+	var targets: IpcEnvelope = await _send("section.targets", {"design_id": design})
 	if _regions_panel == null or not is_instance_valid(_regions_panel) or design != _inspector_design:
 		return
+	_regions_panel.set_targets(targets.result if targets != null and targets.type == "res" else {})
 	var regions: Array = got.result.get("section_regions", []) if got != null and got.type == "res" else []
 	var mode := ""
 	for entry: Dictionary in Session.alignments():
@@ -546,3 +580,49 @@ func _refresh_ribbon() -> void:
 	if _shell == null or _shell.ribbon() == null:
 		return
 	_shell.ribbon().set_checked(Ribbon.CMD_CROSS_SECTION, _panel_shown)
+
+
+# --- picking (T-260) -------------------------------------------------------------------------------------------------
+
+## The pick of a click in the 3D view (T-260): the ray from `from` along `direction` (global space) on the corridor's shown surfaces, as
+## [method ContextPicker.add_source] takes it: `{t, select}`, or `{}`.
+func pick(from: Vector3, direction: Vector3) -> Dictionary:
+	var hit := _surfaces.pick_ray(from, direction)
+	if hit.is_empty():
+		return {}
+	var place := place_of(hit)
+	return {"t": float(hit["t"]), "select": func() -> void: Session.selection().select_corridor(place)}
+
+
+## The selection of a surface hit ([method CorridorSurfaces.pick_ray]): its design, station, link code, side and offset, and the region
+## of its station among the design's regions as its last build read them.
+func place_of(hit: Dictionary) -> Dictionary:
+	var design := String(hit.get("design_id", ""))
+	var station := float(hit.get("station", 0.0))
+	return {"design_id": design, "station": station, "link_code": String(hit.get("code", "")), "region_id": region_at(design, station),
+		"offset": float(hit.get("offset", 0.0)), "side": int(hit.get("side", 0))}
+
+
+## The index of the region of `design` whose range holds `station`, from the regions its last build read (the last region holds its
+## end station); -1 when none does.
+func region_at(design: String, station: float) -> int:
+	var regions: Array = _regions_of.get(design, [])
+	for i in regions.size():
+		var region: Dictionary = regions[i]
+		var last := i == regions.size() - 1
+		if station >= float(region.get("station_from", 0.0)) and (station < float(region.get("station_to", 0.0)) or last and
+				station <= float(region.get("station_to", 0.0))):
+			return i
+	return -1
+
+
+func _read_regions(design: String) -> void:
+	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
+	if got != null and got.type == "res":
+		_regions_of[design] = (got.result.get("section_regions", []) as Array).duplicate(true)
+
+
+func _on_link_clicked(index: int) -> void:
+	var place := _view.link_place(index)
+	if not place.is_empty():
+		Session.selection().select_corridor(place)

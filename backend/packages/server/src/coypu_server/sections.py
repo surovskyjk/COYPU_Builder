@@ -37,17 +37,33 @@ from typing import Any
 import msgspec
 import numpy as np
 
-from coypu_design.earthworks import FLAG_NO_GROUND
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL
 from coypu_design.sections import edit as section_edit
-from coypu_design.sections.evaluate import CorridorDesign, CrossSection, Heights, SectionRegion, check_regions
+from coypu_design.sections.drivers import link_parameters
+from coypu_design.sections.evaluate import (
+    FLAG_POINT_TARGET_MISSING,
+    STACK,
+    CorridorDesign,
+    CrossSection,
+    Heights,
+    SectionRegion,
+    TargetLine,
+    check_regions,
+)
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
 from coypu_design.sections.sweep import Corridor
+from coypu_design.sections.targets import AlignmentLine, PolylineLine, corridor_heights
 from coypu_design.sections.volumes import Volumes, binned_volumes
 from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND
 from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.messages import render
+from coypu_kernel.terrain_surface import TerrainStack
+from coypu_model.basemap import BaseMapPolyline
+from coypu_model.context import ContextFeature, GeometryType
+from coypu_model.sources import SourceKind
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
 from coypu_protocol import paths
@@ -56,6 +72,7 @@ from coypu_server.commands import CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import MESSAGES
 from coypu_server.session import DesignEntry, ProjectState, Session
 from coypu_server.structure_scene import clearances_of
 from coypu_server.structure_scene import inputs_of as structure_inputs
@@ -138,6 +155,8 @@ def _info(listed: Listed) -> wire.SectionInfo:
         mode=section.mode,
         roles=tuple(sorted(section.roles)),
         parameters=tuple(name for name, _expr in section.parameters),
+        point_targets=tuple(sorted(section.point_targets)),
+        level_targets=tuple(sorted(section.level_targets)),
     )
 
 
@@ -211,29 +230,135 @@ def design_alignment(project: ProjectState, entry: DesignEntry) -> Alignment:
     return evaluation_of(project.evaluations, entry.row.id, entry.design).alignment
 
 
+def _region(project: ProjectState, record: RegionRecord, section: Section | None = None) -> SectionRegion:
+    return SectionRegion(
+        record.station_from,
+        record.station_to,
+        section if section is not None else section_by_ref(project, record.section),
+        record.bindings,
+        record.overrides,
+        record.transition_m,
+        record.daylight_surface,
+    )
+
+
+def line_keys_of(regions: Iterable[SectionRegion]) -> list[str]:
+    """The keys of the lines the regions' points aim at (T-260), sorted."""
+    return sorted({region.line_key(name) for region in regions for name in region.section.point_targets})
+
+
+def source_lines(entry: Any) -> tuple[tuple[np.ndarray, ...], bool]:
+    """The lines of a source (T-260), each (n, 3) E, N, H, and whether their heights are the file's own: a
+    base map's polylines (H NaN unless its height mode is `file`), a GIS source's line features (H NaN)."""
+    payloads = list(entry.payloads.values())
+    if entry.dataset.kind == SourceKind.BASEMAP:
+        from coypu_server.basemap import FILE_HEIGHT_MODE, resolve_height_mode
+
+        levelled = resolve_height_mode(entry.dataset.settings, payloads) == FILE_HEIGHT_MODE
+        lines = []
+        for payload in payloads:
+            if isinstance(payload, BaseMapPolyline):
+                points = payload.points.copy()
+                if not levelled:
+                    points[:, 2] = np.nan
+                lines.append(points)
+        return tuple(lines), levelled and bool(lines)
+    lines = []
+    for payload in payloads:
+        if isinstance(payload, ContextFeature) and payload.geometry is GeometryType.LINE:
+            starts = [*payload.parts.tolist(), len(payload.coords)]
+            for a, b in zip(starts[:-1], starts[1:], strict=True):
+                if b - a >= 2:
+                    xy = payload.coords[a:b]
+                    lines.append(np.column_stack([xy, np.full(len(xy), np.nan)]))
+    return tuple(lines), False
+
+
+def target_lines(
+    project: ProjectState, regions: Iterable[SectionRegion], variant_id: str | None = None
+) -> dict[str, TargetLine]:
+    """The lines the regions' points aim at (T-260), by key: an alignment of the variant, or a source with
+    lines. A key that names neither is left out: its points keep their own offsets."""
+    found: dict[str, TargetLine] = {}
+    for key in line_keys_of(regions):
+        alignment = alignment_by_id(project, key, variant_id)
+        if alignment is not None:
+            found[key] = AlignmentLine(alignment)
+            continue
+        source = project.sources.get(key)
+        if source is not None and source.available:
+            lines, _levelled = source_lines(source)
+            if lines:
+                found[key] = PolylineLine(lines)
+    return found
+
+
+def daylight_surfaces(
+    project: ProjectState, regions: Iterable[SectionRegion], stack: TerrainStack | None
+) -> dict[str, Heights]:
+    """The heights of each surface but the stack the regions' daylights run to (T-260, contract 1): a terrain
+    source alone, or another design's built corridor's finished surface. A surface with no data is left out,
+    so its regions find no ground."""
+    found: dict[str, Heights] = {}
+    for surface in sorted({region.daylight_surface for region in regions} - {STACK}):
+        if surface in project.sources:
+            only = getattr(stack, "only", None)
+            single = only(surface) if only is not None else None
+            if single is not None:
+                found[surface] = lambda e, n, single=single: single.heights_and_source(e, n)
+            continue
+        build = project.corridors.get(surface)
+        other = project.design_entry(surface)
+        if build is not None and other is not None:
+            found[surface] = corridor_heights(build.corridor.sections, design_alignment(project, other))
+    return found
+
+
+def surface_name(project: ProjectState, surface: str) -> str:
+    """The name a daylight surface is shown by: a source's name, a design's, or the id."""
+    if surface in project.sources:
+        return project.sources[surface].dataset.name
+    entry = project.design_entry(surface)
+    return entry.design.name if entry is not None else surface
+
+
+def check_surface(project: ProjectState, design_id: str, surface: str) -> None:
+    """Refuses a daylight surface that is not the stack, a terrain source or another design (T-260), with
+    `section.daylight_surface`."""
+    if surface == STACK:
+        return
+    source = project.sources.get(surface)
+    if source is not None and source.dataset.kind == SourceKind.TERRAIN:
+        return
+    if surface != design_id and project.design_entry(surface) is not None:
+        return
+    raise ProtocolError(
+        ErrorCode.BAD_PARAMS,
+        render(MESSAGES, "section.daylight_surface", {"surface": surface}),
+        key="section.daylight_surface",
+        args={"surface": surface},
+    )
+
+
 def corridor_design(
-    project: ProjectState, entry: DesignEntry, heights: Heights | None = None
+    project: ProjectState,
+    entry: DesignEntry,
+    heights: Heights | None = None,
+    stack: TerrainStack | None = None,
 ) -> CorridorDesign:
     """The design's corridor as the domain sweeps it: its alignment, its regions with their sections from the
     project's `definition` rows, the alignments the regions bind, and the ground. The bound alignments and the
     structures' clearances are those of the design's own variant, so a sheet of another variant reads its own
-    (T-218 B contract 10). Refused with the sentence when the design has no regions or a region cannot be
-    swept."""
+    (T-218 B contract 10). The lines its points aim at and the surfaces its daylights run to come with it
+    (T-260); a terrain source alone is read from `stack`, the terrain cache's stack by default. Refused with
+    the sentence when the design has no regions or a region cannot be swept."""
     if not entry.section_regions:
         raise ProtocolError(
             ErrorCode.BAD_PARAMS, f"design '{entry.row.id}' has no sections: assign them with section.assign"
         )
-    regions = tuple(
-        SectionRegion(
-            record.station_from,
-            record.station_to,
-            section_by_ref(project, record.section),
-            record.bindings,
-            record.overrides,
-            record.transition_m,
-        )
-        for record in entry.section_regions
-    )
+    regions = tuple(_region(project, record) for record in entry.section_regions)
+    if stack is None:
+        stack = project.terrain.stack
     design = CorridorDesign(
         design_alignment(project, entry),
         regions,
@@ -242,6 +367,8 @@ def corridor_design(
         chainage_breaks=entry.design.chainage_breaks,
         pivot=entry.design.pivot,
         structures=clearances_of(project, entry.row.id, entry.variant_id),
+        lines=target_lines(project, regions, entry.variant_id),
+        surfaces=daylight_surfaces(project, regions, stack) if heights is not None else {},
     )
     try:
         check_regions(design)
@@ -261,6 +388,7 @@ def region_dto(record: RegionRecord) -> wire.SectionRegionDTO:
         bindings=dict(record.bindings),
         parameter_overrides=dict(record.overrides),
         transition_m=record.transition_m,
+        daylight_surface=record.daylight_surface,
     )
 
 
@@ -272,6 +400,7 @@ def _record(dto: wire.SectionRegionDTO) -> RegionRecord:
         tuple(sorted(dto.bindings.items())),
         tuple(sorted(dto.parameter_overrides.items())),
         float(dto.transition_m),
+        dto.daylight_surface,
     )
 
 
@@ -286,13 +415,10 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
     yet is added to the `definition` table in the same command."""
     entry = entry_of(project, req.design_id)
     records = tuple(_record(dto) for dto in req.regions)
+    for record in records:
+        check_surface(project, req.design_id, record.daylight_surface)
     sections = {record.section: section_by_ref(project, record.section) for record in records}
-    regions = tuple(
-        SectionRegion(
-            r.station_from, r.station_to, sections[r.section], r.bindings, r.overrides, r.transition_m
-        )
-        for r in records
-    )
+    regions = tuple(_region(project, r, sections[r.section]) for r in records)
     if regions:
         design = CorridorDesign(
             design_alignment(project, entry),
@@ -422,12 +548,7 @@ def _repoint(
                 r.section: new if r.section == new.sha256 else section_by_ref(project, r.section)
                 for r in records
             }
-            regions = tuple(
-                SectionRegion(
-                    r.station_from, r.station_to, sections[r.section], r.bindings, r.overrides, r.transition_m
-                )
-                for r in records
-            )
+            regions = tuple(_region(project, r, sections[r.section]) for r in records)
             design = CorridorDesign(
                 design_alignment(project, entry),
                 regions,
@@ -564,7 +685,48 @@ def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) 
         else:
             bound.append((alignment_id, None))
     structures = structure_inputs(project, entry.row.id, entry.variant_id)
-    return (entry.key, entry.section_regions, tuple(bound), terrain_revision, structures)
+    return (
+        entry.key,
+        entry.section_regions,
+        tuple(bound),
+        terrain_revision,
+        structures,
+        _aimed_inputs(project, entry),
+    )
+
+
+def _aimed_inputs(project: ProjectState, entry: DesignEntry) -> tuple:
+    """What the points' lines and the daylight surfaces depend on (T-260): each line's alignment or source,
+    and each design surface's built corridor. Empty for a design that names none, so its inputs are the
+    inputs they were before T-260."""
+    names: set[str] = set()
+    surfaces: set[str] = set()
+    for record in entry.section_regions:
+        try:
+            section = section_by_ref(project, record.section)
+        except ProtocolError:
+            continue
+        bindings = dict(record.bindings)
+        names.update(bindings.get(name, name) for name in section.point_targets)
+        if record.daylight_surface != STACK:
+            surfaces.add(record.daylight_surface)
+    if not names and not surfaces:
+        return ()
+    parts: list[tuple[str, object]] = []
+    for key in sorted(names):
+        design = entry_in(project, key, entry.variant_id)
+        source = project.sources.get(key)
+        imported = project.alignments.get(key)
+        if design is not None:
+            parts.append((key, design.key))
+        elif imported is not None:
+            parts.append((key, id(imported.alignment)))
+        else:
+            parts.append((key, None if source is None else (source.generation, source.available)))
+    for surface in sorted(surfaces):
+        build = project.corridors.get(surface)
+        parts.append((surface, None if build is None else (build.inputs, build.request)))
+    return tuple(parts)
 
 
 def built(project: ProjectState, design_id: str) -> CorridorBuild:
@@ -622,7 +784,11 @@ def _finite(value: float) -> float | None:
 
 
 def section_dto(
-    design_id: str, design: CorridorDesign, section: CrossSection, terrain_revision: int
+    design_id: str,
+    design: CorridorDesign,
+    section: CrossSection,
+    terrain_revision: int,
+    names: dict[str, str] | None = None,
 ) -> wire.CorridorSectionResult:
     left, right = section.daylight_offset
     left_h, right_h = section.daylight_height
@@ -656,7 +822,72 @@ def section_dto(
         ),
         parameters={name: float(value) for name, value in section.parameters.items()},
         terrain_revision=terrain_revision,
+        link_parameters=_link_parameters(design, section),
+        notes=section_notes(design, section, names),
     )
+
+
+def _link_parameters(design: CorridorDesign, section: CrossSection) -> tuple[tuple[str, ...], ...]:
+    """Per link of `section`, the parameters of its region's section that drive it (T-260, contract 4)."""
+    owner = design.regions[section.region].section
+    kinds = {"L": section.daylight_kind[0], "R": section.daylight_kind[1]}
+    out = []
+    for key, code in zip(section.link_key, section.link_code, strict=True):
+        parts = key.split(".")
+        kind = kinds.get(parts[1], "") if len(parts) > 1 else ""
+        out.append(link_parameters(owner, key, code, kind))
+    return tuple(out)
+
+
+def section_notes(
+    design: CorridorDesign, section: CrossSection, names: dict[str, str] | None = None
+) -> tuple[wire.CorridorNoteDTO, ...]:
+    """The notes of one section (T-260): a daylight surface with no data where its region names one, and a
+    point's target missing at this station."""
+    notes = []
+    region = design.regions[section.region]
+    surface = region.daylight_surface
+    if surface != STACK and section.flags & (FLAG_NO_GROUND | FLAG_OPEN_SIDE | FLAG_PARTIAL):
+        name = (names or {}).get(surface, surface)
+        notes.append(_note("section.no_surface_data", {"surface": name}))
+    if section.flags & FLAG_POINT_TARGET_MISSING:
+        notes.append(_note("section.target_missing", {}, section.station, section.station))
+    return tuple(notes)
+
+
+def _note(
+    key: str, args: dict[str, str | float], station_from: float | None = None, station_to: float | None = None
+) -> wire.CorridorNoteDTO:
+    full = dict(args)
+    if station_from is not None:
+        full.setdefault("station_from", float(station_from))
+        full.setdefault("station_to", float(station_to if station_to is not None else station_from))
+    return wire.CorridorNoteDTO(
+        key=key,
+        message=render(MESSAGES, key, full),
+        args=full,
+        station_from=station_from,
+        station_to=station_to,
+    )
+
+
+def target_missing_notes(corridor: Corridor) -> tuple[wire.CorridorNoteDTO, ...]:
+    """Each station range of a built corridor where a point's target is missing, once (T-260, contract 2):
+    a run of consecutive sections with the flag, from its first station to its last."""
+    notes = []
+    start: float | None = None
+    last = 0.0
+    for section in corridor.sections:
+        if section.flags & FLAG_POINT_TARGET_MISSING:
+            if start is None:
+                start = section.station
+            last = section.station
+        elif start is not None:
+            notes.append(_note("section.target_missing", {}, start, last))
+            start = None
+    if start is not None:
+        notes.append(_note("section.target_missing", {}, start, last))
+    return tuple(notes)
 
 
 def profile_areas(corridor: Corridor) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

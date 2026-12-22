@@ -70,6 +70,13 @@ MESSAGES: Final[dict[str, str]] = {
         "or count"
     ),
     "section.quantity_value": "the quantity '{name}' of '{section}' has no value: {reason}",
+    # a point's targets (T-260)
+    "section.target_side": (
+        "a point of '{component}' looks for its target on the {side}, but the component is on the {held} only"
+    ),
+    "section.target_bounds": (
+        "a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m"
+    ),
     # the quantity engine (T-211 A, ADR 0027 §1)
     "quantities.unknown_measure": "'{name}' is not a measure family of the quantity engine",
     "quantities.unknown_key": "'{name}' is not a grouping key",

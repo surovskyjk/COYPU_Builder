@@ -166,4 +166,5 @@ no corridor of Track 1 is built yet".
 
 ---
 
-Previous: [A tram line from a blank project](32-a-tram-line.md) · [Contents](index.md)
+Previous: [A tram line from a blank project](32-a-tram-line.md) · [Contents](index.md) · Next: [Section
+targets and picking the corridor](34-targets-and-picking.md)

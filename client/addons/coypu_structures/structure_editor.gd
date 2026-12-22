@@ -11,6 +11,9 @@ extends Node
 ## placement carry. The family menu lists the project's own families under "Imported" and ends with "Import family…", which sends a
 ## family file through `catalogue.import`. Edit on an Inspector row opens [StructureEditForm]: the tool shows the edit's ghost, and
 ## Apply sends `structure.set`, one history entry.
+##
+## A click on a structure in the 3D view selects it (T-260, contract 6: [method pick], joined to the view's clicks by the composition
+## root): the Inspector shows the Structures section with that structure's row, and its edit opens there ([method edit_structure]).
 
 ## The structures on the design `alignment_id` changed: placed, moved, deleted or flagged.
 signal structures_changed(alignment_id: String)
@@ -446,10 +449,36 @@ func _on_family_chosen(index: int) -> void:
 	await start(String(family.get("sha256", "")), _menu_design)
 
 
+## The pick of a click in the 3D view (T-260): the ray from `from` along `direction` (global space) on the structures shown, as
+## [method ContextPicker.add_source] takes it: `{t, select}`, or `{}`.
+func pick(from: Vector3, direction: Vector3) -> Dictionary:
+	var hit := _meshes.pick_ray(from, direction)
+	if hit.is_empty():
+		return {}
+	var id := String(hit["id"])
+	return {"t": float(hit["t"]), "select": func() -> void: _select_structure(id)}
+
+
+## Selects the picked structure and opens its edit (T-257's [method edit_structure]). The Inspector's Structures section of the
+## structure comes with the rebuild the selection queues, which keeps the edit and opens its form there.
+func _select_structure(id: String) -> void:
+	Session.selection().select(SelectionState.KIND_STRUCTURE, id)
+	await edit_structure(id)
+
+
 func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section = null
-	if not _editing.is_empty():
+	var kept := kind == SelectionState.KIND_STRUCTURE and _editing == id
+	if not _editing.is_empty() and not kept:
 		_end_edit()
+	if kind == SelectionState.KIND_STRUCTURE and _shell != null and _shell.inspector_panel().content() != null:
+		var picked := StructureInspectorSection.new()
+		picked.set_meta(&"structure", id)
+		_shell.inspector_panel().content().add_child(picked)
+		attach_section(picked, String(_row_of(id).get("alignment_id", "")))
+		if kept:
+			_reopen_edit()
+		return
 	if kind != &"alignment" or _shell == null:
 		return
 	var design := ""
@@ -480,13 +509,31 @@ func attach_section(added: StructureInspectorSection, design: String) -> void:
 	_refresh_section()
 
 
+## The row of the structure `structure_id` in the last `structure.list`, or `{}`.
+func _row_of(structure_id: String) -> Dictionary:
+	for entry: Dictionary in _rows:
+		if String(entry.get("id", "")) == structure_id:
+			return entry
+	return {}
+
+
+## The edit in progress, its form opened again in the Inspector's new Structures section (the picked structure's, T-260).
+func _reopen_edit() -> void:
+	var row := _row_of(_editing)
+	if row.is_empty() or section() == null:
+		return
+	section().open_edit(row, family_of(String(row.get("family", ""))))
+
+
 func _refresh_section() -> void:
 	if _section == null or not is_instance_valid(_section):
 		return
 	var design := String(_section.get_meta(&"design", ""))
+	var picked := String(_section.get_meta(&"structure", ""))
 	var on_design: Array = []
 	for row: Dictionary in _rows:
-		if String(row.get("alignment_id", "")) == design:
+		var shown := (String(row.get("id", "")) == picked) if not picked.is_empty() else (String(row.get("alignment_id", "")) == design)
+		if shown:
 			on_design.append(row)
 	_section.show_rows(on_design)
 

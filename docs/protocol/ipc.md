@@ -3586,6 +3586,28 @@ Import a catalogue pack (T-261) as one undoable command: every file is schema-ch
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
 
+### `section.targets`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+What a section region can aim at, each by name: the alignments a role or a point target may be bound to, the sources with lines a point target may follow (a DXF base map, a GIS source with line features), and the surfaces its daylight may run to: the terrain stack, a terrain source, or another design's finished surface.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignments` | `tuple[TargetChoiceDTO, ...]` | required |
+| `lines` | `tuple[TargetChoiceDTO, ...]` | required |
+| `surfaces` | `tuple[TargetChoiceDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
@@ -4540,6 +4562,7 @@ Sweep a design's sections along it: a section at every round displayed chainage 
 | `started_revision` | `int` | `0` |
 | `changed_chunks` | `tuple[int, ...] | None` | `None` |
 | `chunk_keys` | `tuple[int, ...]` | `()` |
+| `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 
@@ -4588,6 +4611,8 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `terrain_revision` | `int` | required |
 | `gauge` | `tuple[tuple[float, float], ...]` | `()` |
 | `objects` | `tuple[SectionCutDTO, ...]` | `()` |
+| `link_parameters` | `tuple[tuple[str, ...], ...]` | `()` |
+| `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

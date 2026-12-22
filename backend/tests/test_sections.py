@@ -736,6 +736,7 @@ async def test_assigned_sections_survive_a_save_and_an_open_and_stay_listed_when
             "bindings": dict(r.bindings),
             "parameter_overrides": dict(r.overrides),
             "transition_m": r.transition_m,
+            "daylight_surface": r.daylight_surface,
         }
         for r in entry.section_regions
     ]

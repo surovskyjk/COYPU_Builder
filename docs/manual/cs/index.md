@@ -96,6 +96,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 33. [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) — import balíčku a jeho konflikty, nástupiště
     různých výšek, portál nad dvěma kolejemi, stožáry mimo objekty, návěstidla podle druhu, kilometrovníky, barvy
     značek a dvoukolejný řez
+34. [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) — body, které sledují čáru, plocha, na které končí
+    svahy úseku, klepnutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
 
 ---
 

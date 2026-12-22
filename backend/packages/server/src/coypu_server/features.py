@@ -140,6 +140,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "catalogue.import_pack": FeatureHandler(
         "coypu_server.pack_commands", "handle_catalogue_import_pack", command=True
     ),
+    # T-260: what a section region can aim at, a read
+    "section.targets": FeatureHandler("coypu_server.section_target_views", "handle_section_targets"),
 }
 
 

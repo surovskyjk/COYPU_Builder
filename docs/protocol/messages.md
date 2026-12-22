@@ -67,6 +67,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
+| `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
+| `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |
 | `track.section_point_missing` | `held`, `code` | `the section holds {held} points of code '{code}'` |
 | `track.spacing_not_positive` | `spacing_m` | `spacing_m must be above 0, got {spacing_m}` |
 | `wbs.code_outside_parent` | `code`, `parent` | `the code '{code}' does not start with its parent's code '{parent}' and a dot` |
@@ -751,6 +753,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `scene.sun.bad_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
 | `scene.sun.naive_time` | `time` | `the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z` |
 | `scene.sun.no_location` | — | `the project has no CRS or base point, so it has no place for the sun` |
+| `section.daylight_surface` | `surface` | `'{surface}' is not a surface a region can daylight to: name 'stack', a terrain source or another design` |
+| `section.no_surface_data` | `surface` | `no data in {surface}: the daylight finds no ground there` |
+| `section.target_missing` | `station_from`, `station_to` | `a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points keep their own offsets there` |
+| `section.targets_unknown_design` | `design` | `no design '{design}' in the active variant` |
 | `session.read_only_runs_program` | `method` | `this connection is read-only; '{method}' runs a program on the backend's machine` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |

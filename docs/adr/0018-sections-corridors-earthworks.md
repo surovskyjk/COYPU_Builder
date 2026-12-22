@@ -67,6 +67,23 @@ their codes. The format is decided here, before P2.M3.
      declared one differ by more than 5 mm, with the run's stations. A design bound only as another's other
      track has no regions of its own; the earthworks and drainage checks report it under the design that
      owns the regions, named, and only when that design has no build.
+   - **Point and level targets (amended 2026-12-22, T-260).** A point may also aim at a line by name:
+     - `target_offset: {to, side, min?, max?}`. Its `dx` becomes the horizontal distance to the line on
+       `side`, clamped by `min` and `max`.
+     - `target_level: {to}`. Its `dy` becomes the line's level minus the attach point's level.
+     - **What a name is bound to.** A region binds each name to an alignment, or to a polyline source:
+       a DXF base map's polylines, or a GeoJSON or shapefile layer's lines. A line without levels serves
+       only `target_offset`.
+     - **A missing target.** Where a line is missing, the point keeps its untargeted value, and its section
+       carries flag 64. `corridor.build` reports each station range once, as the note
+       `section.target_missing`.
+   - **Daylight surface (amended 2026-12-22, T-260).** A region's `daylight_surface` names the ground that
+     its daylight meets:
+     - `stack`, the default, is the terrain stack as before;
+     - a terrain source id is that source alone;
+     - a design id is that design's built corridor surface (`top`).
+     - **No data.** Where the named surface holds no data, the side is open as before, and
+       `corridor.section` notes `section.no_surface_data`. A design that is not built yet holds no data.
 5. **Regions.**
    - **What a region holds.** A design holds `section_regions`, each with a station range, a section by
      hash, bindings and parameter overrides.

@@ -100,6 +100,9 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 33. [Catalogue packs and layout rules](33-catalogue-packs.md) — importing a pack and its conflicts, platforms of
     different heights, a portal over two tracks, masts that avoid objects, signals by type, kilometre posts, the
     sign materials and a double-track section
+34. [Section targets and picking the corridor](34-targets-and-picking.md) — points that follow a line, the
+    surface a region's slopes run to, a click on the corridor or the cross-section, its driving parameters in
+    the Inspector, picking a structure
 
 ---
 

@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.message_keys import MESSAGES
-from coypu_kernel.messages import MessageError, keyed
+from coypu_kernel.messages import MessageError, keyed, render
 from coypu_params import (
     DefinitionError,
     Expr,
@@ -82,13 +82,35 @@ class SectionDefinitionError(DefinitionError):
 
 
 @dataclass(frozen=True)
+class OffsetTargetDef:
+    """A point's horizontal target (T-260): its dx becomes the distance out to the line `to` names, found on
+    the `side` of the axis (1 left, -1 right), clamped to `[min, max]`. Only the component's instance on that
+    side follows it."""
+
+    to: str
+    side: int
+    min: Expr | None = None
+    max: Expr | None = None
+
+
+@dataclass(frozen=True)
+class LevelTargetDef:
+    """A point's level target (T-260): its dy becomes the level of `to` (an alignment's profile, or a 3D line)
+    where the section line meets it, minus the attach point's level."""
+
+    to: str
+
+
+@dataclass(frozen=True)
 class PointDef:
     """A point of a component: its offsets from the component's attach point, measured outward from the axis
-    (`dx`) and up (`dy`)."""
+    (`dx`) and up (`dy`), and the targets that may replace them (T-260)."""
 
     code: str | None
     dx: Expr
     dy: Expr
+    target_offset: OffsetTargetDef | None = None
+    target_level: LevelTargetDef | None = None
 
 
 @dataclass(frozen=True)
@@ -239,6 +261,29 @@ class Section:
         """The target roles the section names; each must be bound when the section is assigned."""
         return frozenset(c.target for c in self.components if c.target is not None)
 
+    @property
+    def point_targets(self) -> frozenset[str]:
+        """The names the points' targets give (T-260): a region may bind each to a line or an alignment, and
+        one it does not bind is read as an id."""
+        names: set[str] = set()
+        for component in self.components:
+            for point in component.points:
+                if point.target_offset is not None:
+                    names.add(point.target_offset.to)
+                if point.target_level is not None:
+                    names.add(point.target_level.to)
+        return frozenset(names)
+
+    @property
+    def level_targets(self) -> frozenset[str]:
+        """The point target names a level is read from (T-260): an alignment with a profile, or a 3D line."""
+        return frozenset(
+            point.target_level.to
+            for component in self.components
+            for point in component.points
+            if point.target_level is not None
+        )
+
     def component(self, component_id: str) -> ComponentDef | None:
         for component in self.components:
             if component.id == component_id:
@@ -306,10 +351,13 @@ class DaylightValues:
 
 @dataclass(frozen=True)
 class ComponentValues:
-    """A component's point offsets in metres, as the file writes them (outward and up)."""
+    """A component's point offsets in metres, as the file writes them (outward and up), and the bounds of each
+    point's horizontal target in metres (T-260): -inf and inf where it has none."""
 
     dx: tuple[float, ...]
     dy: tuple[float, ...]
+    dx_min: tuple[float, ...] = ()
+    dx_max: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -541,7 +589,16 @@ class _Compiler:
                 dy = self.expr(point["dy"], (*path, "points", j, "dy"))
                 self.quantity(dx, scope, (*path, "points", j, "dx"), LENGTH)
                 self.quantity(dy, scope, (*path, "points", j, "dy"), LENGTH)
-                points.append(PointDef(point.get("code"), dx, dy))
+                where: tuple[str | int, ...] = (*path, "points", j)
+                points.append(
+                    PointDef(
+                        point.get("code"),
+                        dx,
+                        dy,
+                        self.offset_target(point.get("target_offset"), item, scope, where),
+                        None if "target_level" not in point else LevelTargetDef(point["target_level"]["to"]),
+                    )
+                )
             links = []
             for j, link in enumerate(item.get("links", [])):
                 ends = []
@@ -582,6 +639,44 @@ class _Compiler:
                 codes_by_side[side].update(p.code for p in points if p.code is not None)
             result.append(component)
         return tuple(result)
+
+    def offset_target(
+        self,
+        raw: dict[str, Any] | None,
+        component: dict[str, Any],
+        scope: Mapping[str, Quantity],
+        path: tuple[str | int, ...],
+    ) -> OffsetTargetDef | None:
+        """A point's horizontal target (T-260), its side one the component has, its bounds lengths with the
+        minimum not above the maximum."""
+        if raw is None:
+            return None
+        base = (*path, "target_offset")
+        side = 1 if raw["side"] == "left" else -1
+        if component["side"] != "both" and component["side"] != raw["side"]:
+            raise self.keyed_fail(
+                (*base, "side"),
+                "section.target_side",
+                component=component["id"],
+                side=raw["side"],
+                held=component["side"],
+            )
+        bounds: dict[str, Expr | None] = {"min": None, "max": None}
+        values: dict[str, float] = {}
+        for key in bounds:
+            if key in raw:
+                expr = self.expr(raw[key], (*base, key))
+                values[key] = self.quantity(expr, scope, (*base, key), LENGTH).value
+                bounds[key] = expr
+        if "min" in values and "max" in values and values["min"] > values["max"]:
+            raise self.keyed_fail(
+                (*base, "min"),
+                "section.target_bounds",
+                component=component["id"],
+                low=values["min"],
+                high=values["max"],
+            )
+        return OffsetTargetDef(raw["to"], side, bounds["min"], bounds["max"])
 
     def daylight(
         self, raw: dict[str, Any] | None, components: tuple[ComponentDef, ...], scope: Mapping[str, Quantity]
@@ -829,7 +924,31 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
             _value(section, p.dy, scope, f"dy of point {j} of '{component.id}'", LENGTH)
             for j, p in enumerate(component.points)
         )
-        components.append(ComponentValues(dx, dy))
+        if not any(p.target_offset is not None for p in component.points):
+            components.append(ComponentValues(dx, dy))
+            continue
+        bounds: list[tuple[float, float]] = []
+        for j, p in enumerate(component.points):
+            target = p.target_offset
+            low, high = -math.inf, math.inf
+            if target is not None and target.min is not None:
+                low = _value(
+                    section, target.min, scope, f"the target minimum of point {j} of '{component.id}'", LENGTH
+                )
+            if target is not None and target.max is not None:
+                high = _value(
+                    section, target.max, scope, f"the target maximum of point {j} of '{component.id}'", LENGTH
+                )
+            if low > high:
+                raise SectionError(
+                    render(
+                        MESSAGES,
+                        "section.target_bounds",
+                        {"component": component.id, "low": low, "high": high},
+                    )
+                )
+            bounds.append((low, high))
+        components.append(ComponentValues(dx, dy, tuple(b[0] for b in bounds), tuple(b[1] for b in bounds)))
     daylight = None
     rule = section.daylight
     if rule is not None:
@@ -930,6 +1049,7 @@ def check_transition(previous: Section, section: Section) -> None:
             a.attach,
             len(a.points),
             [(k.start, k.end, k.code) for k in a.links],
+            _point_targets(a),
         )
         shape_b = (
             b.side,
@@ -938,6 +1058,7 @@ def check_transition(previous: Section, section: Section) -> None:
             b.attach,
             len(b.points),
             [(k.start, k.end, k.code) for k in b.links],
+            _point_targets(b),
         )
         if shape_a != shape_b:
             raise SectionError(
@@ -979,6 +1100,18 @@ def _daylight_shape(rule: DaylightDef) -> tuple:
     return (_cut_shape(rule.cut), _fill_shape(rule.fill), sides)
 
 
+def _point_targets(component: ComponentDef) -> list[tuple]:
+    """What a component's points follow (T-260), for the transition check: the name and side of each point's
+    horizontal target and the name of its level target."""
+    return [
+        (
+            None if p.target_offset is None else (p.target_offset.to, p.target_offset.side),
+            None if p.target_level is None else p.target_level.to,
+        )
+        for p in component.points
+    ]
+
+
 def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionValues:
     """The numbers a fraction `t` of the way from `previous` to `values`: each varies linearly (ADR 0018
     §5). A parameter only one of them holds keeps its own value. They must correspond (`check_transition`)."""
@@ -996,10 +1129,16 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
             parameters[name] = mix(value, parameters[name])
         else:
             parameters[name] = value
+
+    def bound(a: float, b: float) -> float:
+        return a if a == b else mix(a, b)
+
     components = tuple(
         ComponentValues(
             tuple(mix(a, b) for a, b in zip(ca.dx, cb.dx, strict=True)),
             tuple(mix(a, b) for a, b in zip(ca.dy, cb.dy, strict=True)),
+            tuple(bound(a, b) for a, b in zip(ca.dx_min, cb.dx_min, strict=True)),
+            tuple(bound(a, b) for a, b in zip(ca.dx_max, cb.dx_max, strict=True)),
         )
         for ca, cb in zip(previous.components, values.components, strict=True)
     )

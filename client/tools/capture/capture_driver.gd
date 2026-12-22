@@ -3897,7 +3897,127 @@ func _capture_double_track_section() -> void:
 		return
 	for preset: String in block["presets"]:
 		await _double_track_in_preset(preset, block, corridor, design, table, station)
+	if bool(block.get("pick_slope", false)):
+		await _pick_fill_slope(corridor, design, section_ref, table, range_m, float(block["distance_m"]), float(block["terrain_opacity"]))
 	corridor.set_panel_shown(false)
+
+
+## Coroutine. T-260: the section is copied into the project with its slopes the parameters `fill_slope` and `cut_slope` (a
+## built-in names them since T-257; an older text's literal 1:1.5 is made the parameter), the corridor is built again, and a slope, in fill where one has ground, else in cut, is picked in 3D by a ray from above at the slope
+## link's middle: the Inspector shows the place and its slope parameter, and the cross-section panel the link. Picture
+## `corridor_pick_slope`.
+func _pick_fill_slope(corridor: CorridorEditor, design: String, section_ref: String, table: AlignmentTable, range_m: Vector2,
+		distance_m: float, terrain_opacity: float) -> void:
+	var copied := await Backend.request("section.duplicate", {"section_ref": section_ref, "design_id": design})
+	var copy := String(copied.result.get("section_ref", "")) if copied.type == "res" else ""
+	var text_reply := await Backend.request("section.get_text", {"section_ref": copy})
+	var text := String(text_reply.result.get("text", "")) if text_reply.type == "res" else ""
+	var original := text
+	for kind: String in ["fill", "cut"]:
+		if text.contains("  %s:\n    slope: %s_slope\n" % [kind, kind]):
+			continue
+		var rule := "  %s:\n    slope: \"1:1.5\"\n" % kind
+		if not text.contains(rule) or not text.contains("\nparameters:\n"):
+			_errors.append("corridor_pick: the section copy has no %s slope of 1:1.5 to make a parameter" % kind)
+			return
+		text = text.replace(rule, "  %s:\n    slope: %s_slope\n" % [kind, kind])
+		text = text.replace("\nparameters:\n", "\nparameters:\n  %s_slope: \"1:1.5\"\n" % kind)
+	if text != original:
+		var replaced := await Backend.request("section.replace_text", {"section_ref": copy, "text": text})
+		if replaced.type != "res":
+			_errors.append("corridor_pick: the section copy could not be changed: %s" % str(replaced.error))
+			return
+	var built: IpcEnvelope = await corridor.build(design)
+	if built == null or built.type != "res":
+		_errors.append("corridor_pick: the corridor could not be built again")
+		return
+	# A station with earthworks and a side in fill, else in cut, and that side's slope link's middle offset (left positive).
+	var station := NAN
+	var offset := 0.0
+	var driver := ""
+	var cut := {}
+	var seen := {"probes": 0, "earthworks": 0, "fill_sides": 0, "slope_links": 0, "sample": []}
+	var probe := ceilf(range_m.x / 50.0) * 50.0 + 100.0
+	while probe < range_m.y - 100.0 and is_nan(station) and int(seen["probes"]) < 300:
+		seen["probes"] = int(seen["probes"]) + 1
+		var reply := await Backend.request("corridor.section", {"design_id": design, "station": probe})
+		probe += 50.0
+		if reply.type != "res" or (int(reply.result.get("flags", 0)) & (CrossSectionView.FLAG_NO_GROUND | CrossSectionView.FLAG_STRUCTURE)) != 0:
+			continue
+		seen["earthworks"] = int(seen["earthworks"]) + 1
+		var kinds: Array = reply.result.get("daylight_kind", ["", ""])
+		for k in 2:
+			var kind := String(kinds[k])
+			if kind != "fill" and kind != "cut":
+				continue
+			if kind == "fill":
+				seen["fill_sides"] = int(seen["fill_sides"]) + 1
+			var index := CrossSectionView.link_for(reply.result, "slope", 1 if k == 0 else -1, NAN)
+			if index < 0:
+				continue
+			seen["slope_links"] = int(seen["slope_links"]) + 1
+			var link_drivers: Array = (reply.result.get("link_parameters", []) as Array)[index]
+			if (seen["sample"] as Array).is_empty():
+				seen["sample"] = link_drivers
+			var place := {"station": probe - 50.0, "offset": float(CrossSectionView.link_of(reply.result, index)["offset"]),
+				"driver": "%s_slope" % kind}
+			if not link_drivers.has(String(place["driver"])):
+				continue
+			if kind == "fill":
+				station = float(place["station"])
+				offset = float(place["offset"])
+				driver = String(place["driver"])
+				break
+			if cut.is_empty():
+				cut = place
+	if is_nan(station) and not cut.is_empty():
+		station = float(cut["station"])
+		offset = float(cut["offset"])
+		driver = String(cut["driver"])
+	if is_nan(station):
+		_errors.append("corridor_pick: no station has a slope driven by its slope parameter: %s" % JSON.stringify(seen))
+		return
+	_shell.apply_preset(UiPreset.ENGINEERING)
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	await corridor.set_panel_shown(true)
+	var along := table.position_at(station + 1.0) - table.position_at(station - 1.0)
+	along = Vector3(along.x, 0.0, along.z).normalized()
+	var left := Vector3(along.z, 0.0, -along.x)
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	var centre := table.position64_at(station)
+	var opacity := Session.layers().opacity(TerrainField.LAYER_ID)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, terrain_opacity / 100.0)
+	# Above the picked slope and steep, so the slope shows over the terrain beside it.
+	camera_manager.fly_to(PackedFloat64Array([centre[0] + left.x * offset, centre[1], centre[2] + left.z * offset]))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var looking := (-left * signf(offset) + along * 0.6).normalized()
+	rig.set_view(atan2(looking.x, looking.z), 1.0, distance_m)
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("corridor_pick: the camera did not come to rest within %.0f s" % _DRAG_STILL_TIMEOUT_S)
+		return
+	# The table is base-relative: the ray starts in render space, the origin subtracted.
+	var above := Origin.local_of(table.position64_at(station)) + left * offset + Vector3(0.0, 300.0, 0.0)
+	var picked := corridor.pick(above, Vector3.DOWN)
+	if picked.is_empty():
+		_errors.append("corridor_pick: the ray at %.1f m, %.2f m left met no corridor surface" % [station, offset])
+		return
+	(picked["select"] as Callable).call()
+	var loaded := func() -> bool: return corridor.corridor_section() != null and corridor.corridor_section().load_count() > 0
+	await _wait_until(loaded, 20.0)
+	await _frames(30)
+	var detail := Session.selection().detail()
+	var shown := corridor.corridor_section()
+	var drivers: Array = Array(shown.drivers()) if shown != null else []
+	_record_check("corridor_pick", "corridor_pick_slope", String(detail.get("link_code", "")) == "slope" and drivers.has(driver)
+		and corridor.surfaces().strip_triangle_count(CorridorSurfaces.SELECTED_STRIP) > 0 and corridor.view().selected_link() >= 0, {
+			"station": station, "offset": offset, "detail": detail, "drivers": drivers, "driver": driver, "seen": seen,
+			"strip_triangles": corridor.surfaces().strip_triangle_count(CorridorSurfaces.SELECTED_STRIP),
+			"view_link": corridor.view().selected_link()})
+	await _shot_png("corridor_pick_slope", "corridor_pick")
+	Session.layers().set_opacity(TerrainField.LAYER_ID, opacity)
+	Session.selection().clear()
 
 
 ## Coroutine. The station of PI `pi_index`'s curve (`design.get`'s `pi_info`, from TS to ST), on a 10 m grid, where the track plane is
