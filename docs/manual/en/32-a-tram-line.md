@@ -83,8 +83,10 @@ The cross street is a trolleybus design from (−745 659.411, −1 025 805.360) 
 trolleybus design in a tram project. The recipe draws it with `design.create_from_points` and
 `template: trolleybus`.
 
-The tram family `tram_street_crossing` is not placed where the street crosses the tram line: it takes tram
-designs only, and the cross street is a trolleybus design, so it is refused with `junction.mode_mismatch`.
+The recipe places no `tram_street_crossing` where the street crosses the tram line. The family can place one:
+it crosses a trolleybus or road street with the tram's rails over the street's carriageway, as wide as the
+street's section makes it. Two streets crossing each other get no junction: the family's main track must be a
+tram track, so it refuses a road there with `junction.mode_mismatch`.
 
 ## Block 4: the street junction
 
@@ -130,10 +132,10 @@ since the spacing check pairs designs of one mode.
 **No tool:** as for the cross street, the recipe draws it with `design.create_from_points` and
 `template: trolleybus`. In the app, the radius and the transitions are then set as in block 2.
 
-The 3D view draws no track for a road or a trolleybus street: its centre line shows in the plan view (see
-[The profile and the plan view](15-profile-and-plan-view.md)), and its surfaces once you build its corridor.
-This build draws the project's first design as a track whatever its mode, so the pictures show the cross
-street, the first, with rails.
+The 3D view draws a road or a trolleybus street as a road: a grey carriageway strip as wide as its section's
+carriageway, on its profile, with no rails. A street with no section has its mode's default width. Once you
+build its corridor, the corridor's surfaces replace the strip. The streets are the **Road** layer of the Layers
+panel, so you can hide them apart from the tracks.
 
 Click **Trolleybus wires**, choose the rule `example_trolleybus`, and pick the range from 10 m to the link's
 end, on the left. At the template's R 50 m the wires' spans would be shorter than the rule's 10 m.
@@ -176,8 +178,9 @@ section and junction is in place, at a spacing of 5 m. Every formation lies in f
    unpriced.
 5. Press **Compute quantities**.
 
-The quantities of the masts, wires and platforms that the rules place carry no stage: a rule's own stage does
-not reach the objects it places. They show in a group of their own, without a stage, when you group by stage.
+The masts, wires and platforms that the rules place take their rule's stage, now and whenever the rule places
+them again, so their quantities are in that stage when you group by stage. A mast given a stage of its own
+afterwards keeps it until you set the rule's stage again.
 
 ![The Estimate tab grouped by stage and by WBS: the rows of Stage 2 and Stage 1 with their items, quantities and units, and the Issues panel beside it](../img/32-estimate.png)
 
@@ -222,7 +225,6 @@ The recipe's exports, and where the app has them:
 | Start a design from a junction leg's end | block 4 | `design.create` with `continues: {leg, end}` |
 | Override a section parameter in one region | block 8 | `section.assign` with `parameter_overrides` |
 | Give a stage its dates | block 9 | `stage.create` with `planned_start` and `planned_end` |
-| Give the objects a rule places a stage | block 9 | none: `entity.set_stage` on a rule's generator does not reach them |
 | Export a glTF model | results | the `gltf` entry of `exports`, with a box |
 
 ---

@@ -16,6 +16,7 @@ import pytest
 
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
 from coypu_design.checks import JunctionExtent, StaticView, run
+from coypu_design.junctions.family import DIAMOND, TURNOUT
 from coypu_design.rules import load_pack
 from coypu_kernel.modes import Mode
 
@@ -59,8 +60,8 @@ def _crossing_station(evaluations: dict, design_id: str) -> float:
 def _diamond(evaluations: dict, crossing: str, b_station: float) -> tuple[JunctionExtent, ...]:
     s = _crossing_station(evaluations, crossing)
     return (
-        JunctionExtent("d", "b", b_station - HALF_EXTENT_M, b_station + HALF_EXTENT_M),
-        JunctionExtent("d", crossing, s - HALF_EXTENT_M, s + HALF_EXTENT_M),
+        JunctionExtent("d", "b", b_station - HALF_EXTENT_M, b_station + HALF_EXTENT_M, DIAMOND),
+        JunctionExtent("d", crossing, s - HALF_EXTENT_M, s + HALF_EXTENT_M, DIAMOND),
     )
 
 
@@ -91,6 +92,29 @@ def test_the_same_two_designs_without_the_diamond_give_their_crossing():
     assert issue.value == pytest.approx(0.0, abs=2.0)
 
 
+# --- a diamond known by its kind (T-265, contract 6) --------------------------------------------------------
+
+
+def _with_far_track() -> dict:
+    """The crossing of `_crossing` and a third design `z`, a straight 200 m to the left of `b`."""
+    return {**_crossing(), **_evaluated(_design("z", [(0.0, 200.0, None), (1000.0, 200.0, None)]))}
+
+
+def test_a_diamond_with_an_extent_on_a_third_design_is_known_by_its_kind():
+    """An unusual shape: the diamond's extents lie on three designs, none continuing from a leg, so its shape
+    is not two crossed tracks; its kind still names it a diamond, and its crossing gives no issue."""
+    evaluations = _with_far_track()
+    extents = (*_diamond(evaluations, "a", 500.0), JunctionExtent("d", "z", 490.0, 510.0, DIAMOND))
+    assert _spacing(StaticView(evaluations, junction_extents=extents)) == []
+
+
+def test_a_junction_of_another_kind_shaped_like_a_diamond_is_not_one():
+    evaluations = _crossing()
+    extents = tuple(replace(extent, kind=TURNOUT) for extent in _diamond(evaluations, "a", 500.0))
+    (issue,) = _spacing(StaticView(evaluations, junction_extents=extents))
+    assert frozenset(issue.objects) == {"a", "b"}
+
+
 # --- a leg that a crossing design continues from ----------------------------------------------------------
 
 
@@ -106,11 +130,11 @@ def _leg_layout() -> dict:
 
 
 def _leg_view(evaluations: dict, *, with_diamond: bool, over_the_join: bool = False) -> StaticView:
-    turnout = (JunctionExtent("j", "t", 290.0, 400.0),)
+    turnout = (JunctionExtent("j", "t", 290.0, 400.0, TURNOUT),)
     crossing = _diamond(evaluations, "a", 400.0) if with_diamond else ()
     if over_the_join:  # the crossing's extent reaches back over the join onto the leg's last metre
         end = float(evaluations["leg"].alignment.horizontal.station_end)
-        crossing = (*crossing, JunctionExtent("d", "leg", end - 1.0, end))
+        crossing = (*crossing, JunctionExtent("d", "leg", end - 1.0, end, DIAMOND))
     return StaticView(
         evaluations, junction_extents=turnout + crossing, legs={"leg": "j"}, continuations={"a": "leg"}
     )

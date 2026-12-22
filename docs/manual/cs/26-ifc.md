@@ -47,6 +47,10 @@ Dialog zůstane otevřený s výsledkem:
 - počet zapsaných produktů a cesta k souboru;
 - druhy objektů, které export vynechal, protože jim není přiřazena žádná třída IFC, každý s počtem, nebo
   **Every kind is mapped.** (každý druh je přiřazen);
+- poznámky, pokud nějaké jsou. Listy a sady listů nemají třídu IFC, takže je export vynechá a řekne to jednou:
+  výkresy se exportují do PDF a DXF (viz [Výkresy](25-drawings.md)). Úsek osy kratší než 1 mm, například sklon,
+  který zbude, když poslední VPI návrhu stojí mikrometr před jeho koncem, se sloučí s úsekem před ním, aby
+  se osa přečetla zpět, a poznámka uvede počet sloučených úseků;
 - nálezy ověření seskupené podle vrstvy. Každý nález je jedna věta s GlobalId prvku, kterého se týká. Tlačítkem
   kopírování vedle GlobalId ho zkopírujete a prvek pak najdete v jiném programu. **No findings: the file is
   valid.** (žádné nálezy: soubor je platný) říká, že soubor prošel všemi kontrolami.

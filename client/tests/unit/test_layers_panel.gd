@@ -12,7 +12,12 @@ const _ALIGNMENT_1 := {"alignment_id": "al-1", "name": "Kralupy line", "mode": "
 	"station_end": 18184.97, "length": 18184.97, "warnings": [], "profile_idealised": false}
 const _ALIGNMENT_2 := {"alignment_id": "al-2", "name": "", "mode": "tram", "station_start": 0.0,
 	"station_end": 500.0, "length": 500.0, "warnings": [], "profile_idealised": false}
-const _DIMMED_ALIGNMENT_TIP := "Unnamed alignment\nkm 0.000 – km 0.500 · 500.00 m\nNot drawn: the view draws the project's first alignment."
+const _SECOND_ALIGNMENT_TIP := "Unnamed alignment\nkm 0.000 – km 0.500 · 500.00 m"
+## T-265: a trolleybus and a road alignment, listed under the Road group.
+const _BUS := {"alignment_id": "al-bus", "name": "Trolleybus link", "mode": "trolleybus", "station_start": 0.0,
+	"station_end": 600.0, "length": 600.0, "warnings": [], "profile_idealised": false}
+const _SERVICE := {"alignment_id": "al-service", "name": "Service road", "mode": "road_service", "station_start": 0.0,
+	"station_end": 400.0, "length": 400.0, "warnings": [], "profile_idealised": false}
 const _UNAVAILABLE_TIP := "Its files are not in this project file. Import it again to use it."
 
 ## The seam's answers by method, as in the selection tests; the methods asked, in order; the last params; and what the test records.
@@ -56,6 +61,7 @@ func after_test() -> void:
 	Session.set_data_sources([] as Array[Dictionary])
 	Session.selection().clear()
 	Session.layers().define("imagery", "Imagery")
+	Session.layers().undefine(LayersPanel.ROAD_GROUP)
 	# The mirror is emptied through the seam, which is cleared only after the listing is answered.
 	_replies = {"source.list": _res({"sources": []})}
 	Session.fetch_sources()
@@ -229,6 +235,42 @@ func test_groups_and_their_children_follow_the_inputs_in_order() -> void:
 	assert_str(imagery[1].get_text(0)).is_equal("Synthetic aerial")
 
 
+## T-265: the trolleybus and road alignments are under the Road group, the rail ones under Track, each group in the order the session
+## lists them; the Road group's eye hides its layer.
+func test_the_streets_are_under_the_road_group_and_the_rail_alignments_under_track() -> void:
+	Session.layers().define(LayersPanel.ROAD_GROUP, "Road")
+	Session.set_import_coypu_result({"alignments": [_BUS, _ALIGNMENT_1, _SERVICE, _ALIGNMENT_2], "runs": []})
+	var panel := await _make_panel()
+	var track := panel.row(LayersPanel.ROW_LAYER, "track")
+	var road := panel.row(LayersPanel.ROW_LAYER, LayersPanel.ROAD_GROUP)
+	assert_object(road).is_not_null()
+	assert_str(road.get_text(0)).is_equal("Road")
+	assert_int(road.get_index()).is_equal(track.get_index() + 1)
+	var rail_ids: Array[String] = []
+	for item: TreeItem in track.get_children():
+		rail_ids.append(String(item.get_metadata(0).get("id", "")))
+	var road_ids: Array[String] = []
+	for item: TreeItem in road.get_children():
+		road_ids.append(String(item.get_metadata(0).get("id", "")))
+	assert_array(rail_ids).is_equal(["al-1", "al-2"])
+	assert_array(road_ids).is_equal(["al-bus", "al-service"])
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-bus").get_tooltip_text(0)).is_equal("Trolleybus link\nkm 0.000 – km 0.600 · 600.00 m")
+	panel.press_eye(road)
+	assert_bool(Session.layers().is_visible(LayersPanel.ROAD_GROUP)).is_false()
+	await _settle()
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-bus").get_custom_color(0)).is_equal(_theme_colour("dimmed"))
+	assert_bool(Session.layers().is_visible("track")).is_true()
+
+
+## T-265: a project with no trolleybus or road alignment lists no Road group, though its layer is defined.
+func test_a_rail_project_has_no_road_group() -> void:
+	Session.layers().define(LayersPanel.ROAD_GROUP, "Road")
+	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1, _ALIGNMENT_2], "runs": []})
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "track")).is_not_null()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, LayersPanel.ROAD_GROUP)).is_null()
+
+
 func test_the_unknown_kind_has_no_row() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()
@@ -269,7 +311,7 @@ func test_texts_tooltips_and_suffix_are_right() -> void:
 	assert_str(first.get_tooltip_text(0)).is_equal("Kralupy line\nkm 0.000 – km 18.185 · 18184.97 m")
 	var second := panel.row(LayersPanel.ROW_ALIGNMENT, "al-2")
 	assert_str(second.get_text(0)).is_equal("Unnamed alignment")
-	assert_str(second.get_tooltip_text(0)).is_equal(_DIMMED_ALIGNMENT_TIP)
+	assert_str(second.get_tooltip_text(0)).is_equal(_SECOND_ALIGNMENT_TIP)
 	var coarse := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
 	assert_str(coarse.get_text(0)).is_equal("Synthetic coarse surface · surface model")
 	var cutting := panel.row(LayersPanel.ROW_SOURCE, "t-cutting")
@@ -283,7 +325,8 @@ func test_dimmed_colour_is_the_theme_token_and_marks_an_unavailable_source() -> 
 	_seed_fixture()
 	var panel := await _make_panel()
 	var dimmed := _theme_colour("dimmed")
-	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(dimmed)
+	# T-265: every alignment is drawn, so no alignment row is dimmed while its group is shown.
+	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_not_equal(dimmed)
 	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_custom_color(0)).is_not_equal(dimmed)
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(dimmed)
 	var cutting := panel.row(LayersPanel.ROW_SOURCE, "t-cutting")
@@ -971,12 +1014,12 @@ func test_a_theme_switch_redraws_the_eye_tint_and_the_dimmed_colour() -> void:
 	var sandbox := load(_SANDBOX_THEME) as Theme
 	host.theme = sandbox
 	await _settle()
-	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(sandbox.get_color("dimmed", "LayersPanel"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(sandbox.get_color("dimmed", "LayersPanel"))
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(sandbox.get_color("font_color", "Tree"))
 	var engineering := load(_THEME) as Theme
 	host.theme = engineering
 	await _settle()
-	assert_that(panel.row(LayersPanel.ROW_ALIGNMENT, "al-2").get_custom_color(0)).is_equal(engineering.get_color("dimmed", "LayersPanel"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(engineering.get_color("dimmed", "LayersPanel"))
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(engineering.get_color("font_color", "Tree"))
 
 

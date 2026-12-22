@@ -22,6 +22,8 @@ MAJOR: Final = 1
 SCHEMA_ID: Final = f"coypu/{KIND}/{MAJOR}"
 SCHEMA_RESOURCE: Final = "junction_1.schema.json"
 MODES: Final = ("heavy_rail", "light_rail_tram", "trolleybus", "road_service")
+STREET_MODES: Final = ("trolleybus", "road_service")
+"""The street modes a crossing's family may name in `streets` (T-265): its second track may be a street."""
 TANGENT: Final = "t"
 """`a_m` or `b_m` given as this word is the tangent length t = R·tan(α/2) of the family's arc."""
 
@@ -100,6 +102,7 @@ JUNCTION_SCHEMA_1: Final[Mapping[str, Any]] = {
             ]
         },
         "slip_radius_m": _NUMBER,
+        "streets": {"type": "array", "items": {"enum": list(STREET_MODES)}, "uniqueItems": True},
     },
 }
 

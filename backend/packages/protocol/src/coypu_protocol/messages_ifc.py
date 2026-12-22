@@ -40,6 +40,8 @@ class IfcExportResult(msgspec.Struct, frozen=True):
     deferred: tuple[IfcKindCountDTO, ...] = ()  # entities whose class is known, whose products come later
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    notes: tuple[str, ...] = ()  # infos, not warnings: what was left out on purpose or merged (T-265)
+    note_refs: tuple[MessageRef, ...] = ()  # parallel to `notes`
 
 
 class IfcValidateParams(msgspec.Struct, frozen=True):

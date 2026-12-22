@@ -24,6 +24,7 @@ from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue p
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
+from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carriageway
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
@@ -4436,6 +4437,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     PACK_METHODS,
     # T-260: the lines, alignments and surfaces a region's targets and daylight can name, a read
     SECTION_TARGET_METHODS,
+    # T-265: a street's carriageway, a read
+    ROAD_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

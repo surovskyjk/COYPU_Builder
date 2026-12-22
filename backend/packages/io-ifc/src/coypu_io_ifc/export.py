@@ -8,6 +8,10 @@ no item or override that names a class, is counted as unmapped (`ifc.unmapped`);
 whose products the export does not write yet is counted as deferred (`ifc.deferred`). Neither is left out
 without a word. A generator is no product: the objects it generated are written, and it is not counted.
 
+The report's notes are infos, not warnings (T-265): the sheets and sheet sets, which have no IFC class, are
+left out and named once (`ifc.drawings_skipped`, drawings go to PDF and DXF), and the alignment segments under
+1 mm merged into a neighbour are counted (`ifc.merged_segments`).
+
 T-224 B adds the placed objects (`elements_objects`), the structures (`elements_structures`) and the quantity
 sets (`quantity_sets`), each in a stage of its own. An object with no pose and a structure that was not laid
 out are counted as deferred. A view without `item_meshes` or `quantities` (one written before T-224 B) writes
@@ -59,6 +63,8 @@ JUNCTION_KIND: Final = "junction"
 OBJECT_KIND: Final = "object"
 GENERATOR_KIND: Final = "generator"
 STRUCTURE_KIND: Final = "structure"
+DRAWING_KINDS: Final = frozenset({"sheet", "sheet_set"})
+"""The drawing entities: no IFC class, left out with a note (T-265)."""
 
 
 @dataclass(frozen=True)
@@ -114,12 +120,15 @@ class ExportSummary:
     deferred: tuple[KindCount, ...] = ()
     warnings: tuple[Keyed, ...] = ()
     cursor_revision: int = 0
+    notes: tuple[Keyed, ...] = ()  # infos (T-265)
 
 
 @dataclass
 class _Tally:
     unmapped: Counter = field(default_factory=Counter)
     deferred: Counter = field(default_factory=Counter)
+    drawings: int = 0
+    merged: int = 0
 
 
 def _ifcopenshell() -> Any:
@@ -205,6 +214,7 @@ def export(
         if design.alignment is not None:
             with clock.stage(stages.ALIGNMENTS):
                 aligned = alignment_export.write_alignment(skeleton, design, design.alignment, part, origin)
+                tally.merged += alignment_export.merged_segments(design.alignment, origin)
             curves[key] = _curve_3d(aligned)
         for kind, pieces in ((stages.RAILS, design.track_pieces), (stages.CORRIDOR, design.corridor_pieces)):
             if pieces is None:
@@ -222,6 +232,9 @@ def export(
     structures = elements_structures.StructureWriter(skeleton, writer, base, variant.name, revision)
     for entity in entities:
         if entity.kind in (DESIGN_KIND, GENERATOR_KIND):
+            continue
+        if entity.kind in DRAWING_KINDS:
+            tally.drawings += 1
             continue
         token.check()
         if entity.kind == OBJECT_KIND:
@@ -282,6 +295,7 @@ def export(
         deferred=tuple(KindCount(kind, count) for kind, count in sorted(tally.deferred.items())),
         warnings=summary_warnings,
         cursor_revision=revision,
+        notes=_notes(tally),
     )
 
 
@@ -359,6 +373,21 @@ def _warnings(tally: _Tally) -> tuple[Keyed, ...]:
     return tuple(found)
 
 
+def _notes(tally: _Tally) -> tuple[Keyed, ...]:
+    found: list[Keyed] = []
+    for key, count in (("ifc.drawings_skipped", tally.drawings), ("ifc.merged_segments", tally.merged)):
+        if count:
+            args = {"count": count}
+            found.append(Keyed(key, args, MESSAGES[key].format(**args)))
+    return tuple(found)
+
+
+def _keyed_json(items: Iterable[Keyed]) -> list[dict[str, Any]]:
+    return [
+        {"key": w.key, "args": {k: _plain(v) for k, v in w.args.items()}, "message": w.message} for w in items
+    ]
+
+
 def _write(file: Any, path: Path, token: CancelToken, temporary: Path | None = None) -> int:
     if temporary is None:
         try:
@@ -422,10 +451,8 @@ def export_job(snapshot: str, path: str, temporary: str, options: ExportOptions)
         "products": summary.products,
         "unmapped": [[k.kind, k.count] for k in summary.unmapped],
         "deferred": [[k.kind, k.count] for k in summary.deferred],
-        "warnings": [
-            {"key": w.key, "args": {k: _plain(v) for k, v in w.args.items()}, "message": w.message}
-            for w in summary.warnings
-        ],
+        "warnings": _keyed_json(summary.warnings),
+        "notes": _keyed_json(summary.notes),
         "cursor_revision": summary.cursor_revision,
     }
     return json.dumps({"summary": report}, allow_nan=False)
@@ -452,6 +479,9 @@ def decode_report(text: object) -> ExportSummary:
         pairs = [KindCount(str(k), int(c)) for k, c in report["unmapped"]]
         deferred = [KindCount(str(k), int(c)) for k, c in report["deferred"]]
         warnings = tuple(Keyed(str(w["key"]), dict(w["args"]), str(w["message"])) for w in report["warnings"])
+        notes = tuple(
+            Keyed(str(w["key"]), dict(w["args"]), str(w["message"])) for w in report.get("notes", ())
+        )
         return ExportSummary(
             path=str(report["path"]),
             bytes=int(report["bytes"]),
@@ -460,6 +490,7 @@ def decode_report(text: object) -> ExportSummary:
             deferred=tuple(deferred),
             warnings=warnings,
             cursor_revision=int(report["cursor_revision"]),
+            notes=notes,
         )
     except (KeyError, TypeError, ValueError):
         raise refuse("ifc.report_malformed") from None

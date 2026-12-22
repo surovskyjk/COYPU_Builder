@@ -272,11 +272,14 @@ def _build_of(project: ProjectState, design_id: str) -> object:
 
 
 def junction_extents(project: ProjectState) -> tuple[JunctionExtent, ...]:
-    """The extents of the active variant's junctions on each track, as their records hold them (T-187)."""
+    """The extents of the active variant's junctions on each track, as their records hold them (T-187), each
+    with its family's kind (T-265), "" when the project does not hold the family."""
     found: list[JunctionExtent] = []
     for junction_id, (_row, record) in junction_core.rows(project).items():
+        family = junction_core.family_by_hash(project, record.family_hash)
+        kind = "" if family is None else family.family.kind
         for track, lo, hi in record.extent:
-            found.append(JunctionExtent(junction_id, track, float(lo), float(hi)))
+            found.append(JunctionExtent(junction_id, track, float(lo), float(hi), kind))
     return tuple(found)
 
 

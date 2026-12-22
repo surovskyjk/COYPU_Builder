@@ -146,10 +146,9 @@ PDF and DXF, and glTF of the box.
 
 - **Stage 1** builds the tram line, the junction (the turnout, the crossing and the branch), the buffer stop, the
   stop and the overhead line, and the cross street, since the branch runs along it. **Stage 2** builds the
-  trolleybus link, its wires and the service road. A generator's stage does not reach the objects it makes
-  (the masts, the wires, the poles and the platform sections), and a recipe cannot name them one by one, so
-  their quantities are in no stage: the split by stage adds up to the whole with them as its unassigned
-  part.
+  trolleybus link, its wires and the service road. A generator's stage reaches the objects it makes (the
+  masts, the wires, the poles and the platform sections, T-265), so their quantities are in their
+  generator's stage.
 - **The drawings:** `drawing_set.yaml` over Track 1, and `profiles.yaml` once over each other design (below).
 
 ## The checks
@@ -214,12 +213,12 @@ the surface is nearly a plane, so the triangulation of the 2 m points is exact t
   `trolleybus_road` mirrors its lanes about the axis, with a crossfall falling outward from it, and has no
   parameter for a one-sided crossfall. The closest it allows is `lane_width: 2.25 m`: one 4.5 m carriageway of
   two 2.25 m halves, each falling 2.5 % from a crown on the axis. A new section file is out of scope.
-- **No `tram_street_crossing`.** The spec places it where the cross street crosses the tram line. The family takes
-  designs in `light_rail_tram` mode only, and the cross street is a `trolleybus` design, so the placement is
-  refused (`junction.mode_mismatch`, T-206 B). The cross street meets the tram line by position only, as the
-  spec's out-of-scope note says of road intersections.
+- **No `tram_street_crossing`.** The spec places it where the cross street crosses the tram line. When the
+  scenario was written the family took `light_rail_tram` designs only. Since T-265 it also crosses a `trolleybus`
+  or `road_service` street, over the street's carriageway, but the recipe still places none, so the scenario's
+  counts, sheets and exports stay as they were. The cross street meets the tram line by position only.
 - **The modes.** The spec's `tram` and `road` are the product's `light_rail_tram` and `road_service`.
 - **The VPIs at a design's end.** The branch's and the service road's last VPI stand at the whole metre under the
   design's end (296 m and 404 m), so the last grade runs on to the end. A VPI less than a micrometre before the
-  end leaves a vertical segment of that length, which the IFC export writes but its own validation does not read
-  back (`ifc.alignment_roundtrip`).
+  end used to leave a vertical segment of that length, which the IFC export wrote but its own validation did not
+  read back. Since T-265 the export merges a segment under 1 mm into its neighbour and says so in a note.

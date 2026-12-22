@@ -23,6 +23,13 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.bad_id": "'{id}' is not an entity id",
     "ifc.unmapped": "{count} {kind} entities have no IFC mapping and are not exported",
     "ifc.deferred": "{count} {kind} entities are not written by this export",
+    "ifc.drawings_skipped": (
+        "{count} sheets and sheet sets are not written: drawings are exported as PDF and DXF"
+    ),
+    "ifc.merged_segments": (
+        "{count} alignment segments shorter than 1 mm are merged into their neighbours, so the alignments "
+        "read back"
+    ),
     "ifc.not_product": "{ifc_class} is not a product class of IFC 4.3",
     "ifc.unknown_class": "{ifc_class} is not a class of IFC 4.3",
     "ifc.unknown_type": "{predefined_type} is not a predefined type of {ifc_class}",

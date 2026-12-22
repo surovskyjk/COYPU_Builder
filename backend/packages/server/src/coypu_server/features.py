@@ -146,6 +146,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "sheet_set.set_title_block": FeatureHandler(
         "coypu_server.sheet_commands", "handle_sheet_set_title_block", command=True
     ),
+    # T-265: a street's carriageway, a read
+    "alignment.paved_widths": FeatureHandler("coypu_server.road_views", "handle_alignment_paved_widths"),
 }
 
 

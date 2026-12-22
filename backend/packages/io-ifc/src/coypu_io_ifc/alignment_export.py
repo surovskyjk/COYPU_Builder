@@ -15,6 +15,11 @@ reproduced here with our GlobalIds and nesting. The public `create` and `create_
 they create a stationing referent for every segment start and random GlobalIds, which the contract does not
 allow (ifc-mapping.md, Decisions).
 
+No layout segment is shorter than `MIN_SEGMENT_M` but the zero-length one at the end (T-265): a shorter
+horizontal or vertical segment, such as the grade left when the last VPI stands a micrometre before the
+alignment's end, is merged into the segment before it (into the one after it when it comes first), and the end
+segment follows the merged one. `merged_segments` counts them for the export's note.
+
 Everything is in model coordinates (ADR 0024 §2). Stations are absolute metres; `StartDistAlong` is the
 distance along the horizontal from the alignment's start, so a chainage break does not move it.
 """
@@ -24,7 +29,7 @@ from __future__ import annotations
 import math
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 import numpy as np
@@ -47,6 +52,8 @@ STRAIGHT_EPS: Final = 1e-12
 """Below this |curvature| (1/m) an element is a straight, and its radius is 0 in IFC."""
 ZERO_LENGTH_EPS: Final = 1e-9
 """A straight shorter than this (m) between two curves is not written."""
+MIN_SEGMENT_M: Final = 1e-3
+"""A horizontal or vertical segment shorter than this (m) is merged into its neighbour (T-265)."""
 DEGENERATE_INTERVAL_M: Final = 1e-3
 """A cant interval shorter than this (m) is written as it is; it has no ramp to speak of."""
 HORIZONTAL_LINE: Final = "LINE"
@@ -162,12 +169,96 @@ def horizontal_specs(
     horizontal: HorizontalAlignment, origin: tuple[float, float, float]
 ) -> tuple[HorizontalSpec, ...]:
     """The horizontal segments in order, each with its start, then a zero-length LINE at the alignment's
-    end."""
+    end; a segment under `MIN_SEGMENT_M` merged into its neighbour (`merge_tiny_horizontal`)."""
+    return merge_tiny_horizontal(_horizontal_specs(horizontal, origin))[0]
+
+
+def _horizontal_specs(
+    horizontal: HorizontalAlignment, origin: tuple[float, float, float]
+) -> tuple[HorizontalSpec, ...]:
     specs = [_horizontal_spec(seg, *_model(seg.start, origin)) for seg in horizontal.segments]
     last = horizontal.segments[-1]
     end_x, end_y = _model(last.end, origin)
     specs.append(HorizontalSpec(HORIZONTAL_LINE, end_x, end_y, float(last.heading_end), 0.0, 0.0, 0.0))
     return tuple(specs)
+
+
+def _merged_away(lengths: Sequence[float]) -> list[int]:
+    """The indices of the segments to merge, of all but the last (the zero-length end): those shorter than
+    `MIN_SEGMENT_M`, when another segment is left to take them."""
+    inner = len(lengths) - 1
+    tiny = [i for i in range(inner) if lengths[i] < MIN_SEGMENT_M]
+    return tiny if len(tiny) < inner else tiny[1:]
+
+
+def merge_tiny_horizontal(specs: Sequence[HorizontalSpec]) -> tuple[tuple[HorizontalSpec, ...], int]:
+    """The specs with every segment under `MIN_SEGMENT_M` merged into the one before it, or into the one after
+    it when it is the first; the zero-length end LINE then starts where the last segment now ends. Returns the
+    specs and how many were merged."""
+    tiny = set(_merged_away([spec.length for spec in specs]))
+    if not tiny:
+        return tuple(specs), 0
+    kept: list[HorizontalSpec] = []
+    carried: HorizontalSpec | None = None  # a tiny first segment, whose start the next one takes
+    for i, spec in enumerate(specs[:-1]):
+        if i in tiny:
+            if kept:
+                kept[-1] = replace(kept[-1], length=kept[-1].length + spec.length)
+            else:
+                carried = spec if carried is None else replace(carried, length=carried.length + spec.length)
+            continue
+        if carried is not None:
+            spec = replace(spec, x=carried.x, y=carried.y, length=spec.length + carried.length)
+            carried = None
+        kept.append(spec)
+    last = horizontal_element(kept[-1])
+    end_x, end_y = (float(v) for v in np.asarray(last.end, dtype=np.float64).reshape(-1)[:2])
+    kept.append(replace(specs[-1], x=end_x, y=end_y, direction=float(last.heading_end)))
+    return tuple(kept), len(tiny)
+
+
+def merge_tiny_vertical(specs: Sequence[VerticalSpec]) -> tuple[tuple[VerticalSpec, ...], int]:
+    """The specs with every segment under `MIN_SEGMENT_M` merged into the one before it, which keeps its
+    gradients, or into the one after it when it is the first, which starts where it started; the zero-length
+    end segment then follows the last segment. Returns the specs and how many were merged."""
+    tiny = set(_merged_away([spec.length for spec in specs]))
+    if not tiny:
+        return tuple(specs), 0
+    kept: list[VerticalSpec] = []
+    carried: VerticalSpec | None = None
+    for i, spec in enumerate(specs[:-1]):
+        if i in tiny:
+            if kept:
+                kept[-1] = replace(kept[-1], length=kept[-1].length + spec.length)
+            else:
+                carried = spec if carried is None else replace(carried, length=carried.length + spec.length)
+            continue
+        if carried is not None:
+            spec = replace(
+                spec,
+                dist_along=carried.dist_along,
+                height=carried.height,
+                length=spec.length + carried.length,
+            )
+            carried = None
+        kept.append(spec)
+    last = kept[-1]
+    end = replace(
+        specs[-1],
+        dist_along=last.dist_along + last.length,
+        height=vertical_end_height(last),
+        start_gradient=last.end_gradient,
+        end_gradient=last.end_gradient,
+    )
+    return (*kept, end), len(tiny)
+
+
+def merged_segments(alignment: Alignment, origin: tuple[float, float, float]) -> int:
+    """How many horizontal and vertical segments of `alignment` the export merges into a neighbour."""
+    horizontal = alignment.horizontal
+    station_start = float(horizontal.station_start)
+    raw = _vertical_specs(alignment.vertical, station_start, float(horizontal.station_end), origin[2])
+    return merge_tiny_horizontal(_horizontal_specs(horizontal, origin))[1] + merge_tiny_vertical(raw)[1]
 
 
 def horizontal_element(spec: HorizontalSpec) -> Any:
@@ -225,7 +316,14 @@ def vertical_specs(
     """The vertical elements in order: each straight grade between two vertical curves, each curve, the last
     grade carried on to the horizontal's end (the kernel extrapolates it), and a zero-length constant gradient
     there. A circular and a parabolic kernel curve are both a parabola in the kernel, so both are
-    `PARABOLICARC`; `kind` records which one the design had."""
+    `PARABOLICARC`; `kind` records which one the design had. A segment under `MIN_SEGMENT_M` is merged into
+    its neighbour (`merge_tiny_vertical`)."""
+    return merge_tiny_vertical(_vertical_specs(vertical, station_start, station_end, base_height))[0]
+
+
+def _vertical_specs(
+    vertical: VerticalAlignment, station_start: float, station_end: float, base_height: float
+) -> tuple[VerticalSpec, ...]:
     stations = vertical.pvi_stations
     elevations = vertical.pvi_elevations
     grades = vertical.grades
@@ -870,6 +968,9 @@ __all__ = [
     "cant_specs",
     "horizontal_element",
     "horizontal_specs",
+    "merge_tiny_horizontal",
+    "merge_tiny_vertical",
+    "merged_segments",
     "referent_specs",
     "vertical_end_height",
     "vertical_specs",

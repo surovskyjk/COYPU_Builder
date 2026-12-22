@@ -6074,12 +6074,25 @@ def _entity_set_status(session: Session, project: ProjectState, req: EntitySetSt
 
 @commands.command("entity.set_stage", EntitySetStageParams, lambda req: "Assign objects to a stage")
 def _entity_set_stage(session: Session, project: ProjectState, req: EntitySetStageParams) -> CommandOutcome:
+    """A generator's stage reaches the objects it made (T-265): each takes it now, and a run gives its new
+    objects the generator's stage (`placement_commands._new_row`). An object staged on its own after keeps
+    its own stage until its generator is staged again."""
     ids = _design_ids(project, req.ids)
     if req.stage_id is not None:
         _stage_of(project, req.stage_id)
-    for object_id in ids:
+    staged = set(ids)
+    generators = {
+        object_id for object_id in ids if project.design[object_id].kind == placement_rows.GENERATOR_KIND
+    }
+    if generators:
+        staged.update(
+            row.id
+            for row in project.design.values()
+            if row.kind == placement_rows.OBJECT_KIND and row.parent in generators
+        )
+    for object_id in sorted(staged):
         project.design[object_id] = replace(project.design[object_id], stage_id=req.stage_id)
-    keys = frozenset((commands.ENTITY, object_id) for object_id in ids)
+    keys = frozenset((commands.ENTITY, object_id) for object_id in staged)
     return msgspec.to_builtins(EntityIdsResult(ids=ids)), keys
 
 

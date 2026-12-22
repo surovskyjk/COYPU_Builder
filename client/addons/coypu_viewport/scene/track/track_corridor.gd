@@ -23,6 +23,9 @@ extends Node3D
 ## chunks there as they are drawn and re-keys them by the change in length ([method rekey]): each chunk keeps the table its stations
 ## were read from and the shift since, so [method station_at] reads the new stations of a re-keyed chunk exactly. They stay until the
 ## chunks fetched for them cover them ([method drop_covered_stale]).
+##
+## **T-265**: a corridor draws a track mesh only for an alignment of a rail mode ([method has_track_mesh]). For a trolleybus or road
+## alignment it keeps the table and the alignment, so the cameras bind to it, and draws nothing: [RoadStrips] draws the street.
 
 ## Emitted when one of a build's request lines ends (T-196); [method build] waits on it.
 signal _pipeline_step
@@ -71,6 +74,7 @@ var _building := 0  # the builds running, superseded ones included until they re
 var _list_source := Callable()
 var _page_source := Callable()
 var _focus_source := Callable()
+var _mode_source := Callable()
 # The frame the shared build budget was last charged in, what was charged in it, and the last charge.
 static var _budget_frame := -1
 static var _budget_used_usec := 0
@@ -86,10 +90,31 @@ func alignment_id() -> String:
 	return _alignment_id
 
 
-## Whether a design of `mode` is drawn as a track mesh (T-207 B): the rail modes are. A road or a trolleybus street has no track mesh and is
-## seen as its centreline in the plan view only. `mode` is the backend's Mode value (coypu_kernel/modes.py).
+## Whether a design of `mode` is drawn as a track mesh (T-207 B): the rail modes are. A road or a trolleybus street has no track mesh: it is
+## drawn as its carriageway by [RoadStrips] (T-265). `mode` is the backend's Mode value (coypu_kernel/modes.py).
 static func has_track_mesh(mode: String) -> bool:
 	return mode == "heavy_rail" or mode == "light_rail_tram"
+
+
+## The mode of the alignment `id` as [method Session.alignments] lists it (T-265), or the mode the source set by
+## [method set_mode_source] gives; an alignment not listed is taken as a rail one, as a junction's leg is.
+func mode_of(id: String) -> String:
+	if _mode_source.is_valid():
+		return String(_mode_source.call(id))
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment.get("alignment_id", "")) == id:
+			return String(alignment.get("mode", "heavy_rail"))
+	return "heavy_rail"
+
+
+## Test seam (T-265): a Callable `(alignment_id) -> String`, the mode of an alignment. Empty reads [method Session.alignments].
+func set_mode_source(source: Callable) -> void:
+	_mode_source = source
+
+
+## Whether the corridor draws a track mesh for its alignment: false for a street (T-265).
+func draws_track() -> bool:
+	return has_track_mesh(mode_of(_alignment_id))
 
 
 ## The frame table the corridor was built from, or null before the build (T-144 C).
@@ -262,6 +287,9 @@ func _build(alignment_id: String, table: AlignmentTable, chunk_length_m: float) 
 	var generation := _build_generation
 	_alignment_id = alignment_id
 	_table = table
+	if not draws_track():
+		EventBus.track_mesh_ready.emit(alignment_id)
+		return
 
 	var listed: Array = await _list(alignment_id, chunk_length_m)
 	if generation != _build_generation:
@@ -374,6 +402,8 @@ func clear() -> void:
 ## every chunk at or beyond it is removed, as a shorter alignment has fewer chunks.
 func rebuild_chunks(table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
 	_table = table
+	if not draws_track():
+		return
 	if chunk_count >= 0:
 		for i in range(_chunk_indices.size() - 1, -1, -1):
 			if _chunk_indices[i] >= chunk_count:
@@ -402,6 +432,8 @@ func rebuild_chunk(table: AlignmentTable, envelope: IpcEnvelope, chunk_index: in
 	if infos.is_empty():
 		return
 	_table = table
+	if not draws_track():
+		return
 	_remove_chunk(chunk_index)
 	_build_chunk_group(envelope, table, infos)
 

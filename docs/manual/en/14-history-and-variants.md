@@ -93,6 +93,10 @@ A change of the status or the stage is saved as soon as you choose it. A propert
 Enter or leave the field; a check box is saved at once. Escape puts the saved value back. If the application
 refuses a value, the field shows the saved value again and the reason shows under it in red.
 
+The stage of a rule that places objects (an array, the masts of an overhead line, a stop's platforms) is
+also the stage of the objects it places, now and whenever it places them again. An object given a stage of
+its own afterwards keeps it until you set the rule's stage again. One **Undo** takes the whole change back.
+
 An imported alignment and a context object (a building, a wood, water) have none of these sections.
 
 ### The Stages dialog

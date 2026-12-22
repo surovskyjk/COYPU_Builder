@@ -23,16 +23,16 @@ whose spacing grows by no more than `GROWTH_RATE` per metre since that one; the 
 So a siding that runs on parallel too close is still an issue, from where it turns parallel. Such a pair is
 measured whole, on a span too.
 
-**A diamond's tracks (ADR 0021 §2, T-242).** A diamond is a junction with no generated leg whose extents
-lie on two designs, leaving out a leg another of them continues from: a crossing over the join of a leg and
-the design that continues from it has an extent on each. A crossover and a slip have legs, and the view holds
-no junction kind. The two designs are paired, sampled on the one that continues from a leg if only one does,
-and compared only from where, going away from the crossing point on each side, the spacing reaches the limit
-or stops growing, by the same walk as a leaving design's. The crossing point is the closest counted sample
-inside the diamond's extent on the sampled track; the true crossing lies between it and a neighbour, so it is
-left out and each walk starts at a neighbour. A leg that one of them continues from is paired with the other,
-sampled on the leg, and is compared in the same way from the end where the design meets it, going along the
-leg, past its closest sample inside the diamond's extent when it has one there. This is done only when the
+**A diamond's tracks (ADR 0021 §2, T-242).** A diamond is a junction whose family's kind is `diamond`: the
+view carries each junction's kind on its extents (T-265). Its designs are those of its extents, leaving out a
+leg another of them continues from: a crossing over the join of a leg and the design that continues from it
+has an extent on each. The two designs are paired, sampled on the one that continues from a leg if only one
+does, and compared only from where, going away from the crossing point on each side, the spacing reaches the
+limit or stops growing, by the same walk as a leaving design's. The crossing point is the closest counted
+sample inside the diamond's extent on the sampled track; the true crossing lies between it and a neighbour, so
+it is left out and each walk starts at a neighbour. A leg that one of them continues from is paired with the
+other, sampled on the leg, and is compared in the same way from the end where the design meets it, going along
+the leg, past its closest sample inside the diamond's extent when it has one there. This is done only when the
 design's own exclusion reaches that end, so the leg and the design are walked as one track.
 
 On a span, the samples near the span are measured first, then more outwards while a run continues, so a run
@@ -60,6 +60,7 @@ from coypu_design.alignment.alignment_design import Evaluation
 from coypu_design.checks import speed as speeds
 from coypu_design.checks.issues import Issue
 from coypu_design.checks.registry import Check, Context, register, view_continues, view_leg
+from coypu_design.junctions.family import DIAMOND
 from coypu_kernel.geometry.cant import CantProfile
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
@@ -161,22 +162,24 @@ def leaves(ctx: Context, design_id: str, other: str) -> bool:
 
 
 def _diamonds(ctx: Context) -> dict[frozenset[str], str]:
-    """The diamonds, by the two designs each crosses: the junctions with no generated leg whose extents lie on
-    two tracks, leaving out a leg another of them continues from (a crossing over the join of a leg and the
-    design that continues from it has an extent on each)."""
+    """The diamonds, by each pair of designs one crosses: the junctions whose family's kind is `DIAMOND`
+    (T-265), with the designs of their extents, leaving out a leg another of them continues from (a crossing
+    over the join of a leg and the design that continues from it has an extent on each). Whatever the shape of
+    its extents, a diamond is known by its kind."""
     key = ("spacing.diamonds",)
     found = ctx.cache.get(key)
     if found is None:
         view = ctx.view
         tracks: dict[str, set[str]] = {}
         for extent in ctx.junctions():
-            tracks.setdefault(extent.id, set()).add(extent.track)
-        with_legs = {view_leg(view, design_id) for design_id in view.design_ids()}
+            if extent.kind == DIAMOND:
+                tracks.setdefault(extent.id, set()).add(extent.track)
         found = {}
-        for junction, on in tracks.items():
-            crossed = on - {view_continues(view, design_id) for design_id in on}
-            if junction not in with_legs and len(crossed) == 2:
-                found[frozenset(crossed)] = junction
+        for junction, on in sorted(tracks.items()):
+            crossed = sorted(on - {view_continues(view, design_id) for design_id in on})
+            for i, first in enumerate(crossed):
+                for second in crossed[i + 1 :]:
+                    found.setdefault(frozenset((first, second)), junction)
         ctx.cache[key] = found
     return found  # type: ignore[return-value]
 

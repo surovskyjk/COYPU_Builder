@@ -1,6 +1,6 @@
 class_name TrackMaterials
 extends RefCounted
-## Three placeholder `StandardMaterial3D`s for the track scene (T-121) -- rail, sleeper, ballast --
+## Three placeholder `StandardMaterial3D`s for the track scene (T-121) -- rail, sleeper, ballast -- and the road's (T-265),
 ## distinguishable by albedo and roughness only, no textures, no shaders. T-144's view modes replace these
 ## wholesale; the `resource_name`s below are the seam a future swap targets.
 ##
@@ -11,6 +11,7 @@ extends RefCounted
 static var _rail: StandardMaterial3D
 static var _sleeper: StandardMaterial3D
 static var _ballast: StandardMaterial3D
+static var _road: StandardMaterial3D
 
 
 static func rail_material() -> StandardMaterial3D:
@@ -29,6 +30,15 @@ static func ballast_material() -> StandardMaterial3D:
 	if _ballast == null:
 		_ballast = _build("TrackMaterial_Ballast_Placeholder", Color(0.45, 0.43, 0.39), 0.0, 1.0)
 	return _ballast
+
+
+## The carriageway of a trolleybus or road alignment (T-265, [RoadStrips]): an asphalt grey, drawn from both sides, so the strip's
+## winding does not matter.
+static func road_material() -> StandardMaterial3D:
+	if _road == null:
+		_road = _build("TrackMaterial_Road_Placeholder", Color(0.22, 0.22, 0.23), 0.0, 0.95)
+		_road.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _road
 
 
 ## Picks the placeholder material for one `alignment.track_mesh` surface name ("rail_left" | "rail_right"

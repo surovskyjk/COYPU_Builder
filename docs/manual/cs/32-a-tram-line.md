@@ -84,8 +84,10 @@ Příčná ulice je trolejbusový návrh z (−745 659,411, −1 025 805,360) do
 projektu trolejbusový návrh nakreslit neumí. Předpis jej kreslí krokem `design.create_from_points`
 s `template: trolleybus`.
 
-Tramvajová rodina `tram_street_crossing` se tam, kde ulice kříží tramvajovou trať, neumisťuje: bere jen
-tramvajové návrhy a příčná ulice je trolejbusový návrh, takže je odmítnuta s `junction.mode_mismatch`.
+Předpis tam, kde ulice kříží tramvajovou trať, žádné `tram_street_crossing` neumisťuje. Rodina by ho umístit
+mohla: kříží trolejbusovou i silniční ulici a kolejnice tramvaje vede přes vozovku ulice, tak širokou, jak ji
+udává řez ulice. Dvě ulice, které se kříží navzájem, spojení nedostanou: hlavní kolej rodiny musí být
+tramvajová, takže silnici tam odmítne s `junction.mode_mismatch`.
 
 ## Blok 4: odbočení do ulice
 
@@ -132,10 +134,10 @@ vzdálenosti páruje návrhy jednoho režimu.
 **Bez nástroje:** stejně jako příčnou ulici ji předpis kreslí krokem `design.create_from_points`
 s `template: trolleybus`. V aplikaci se pak poloměr a přechodnice nastaví jako v bloku 2.
 
-Pro silnici ani trolejbusovou ulici nekreslí 3D pohled kolej: její osa je vidět v půdorysu (viz
-[Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md)) a její povrchy, jakmile sestavíte její koridor. Tato
-verze kreslí první návrh projektu jako kolej bez ohledu na jeho režim, takže obrázky ukazují příčnou ulici, ten
-první, s kolejnicemi.
+Silnici i trolejbusovou ulici kreslí 3D pohled jako silnici: šedý pás vozovky tak široký, jak udává vozovka
+jejího řezu, na jejím profilu a bez kolejnic. Ulice bez řezu má výchozí šířku svého režimu. Jakmile sestavíte
+její koridor, nahradí pás povrchy koridoru. Ulice jsou v panelu Layers vrstvou **Road**, takže je můžete skrýt
+odděleně od kolejí.
 
 Klepněte na **Trolleybus wires**, zvolte pravidlo `example_trolleybus` a vyberte úsek od 10 m do konce spojky,
 vlevo. Při poloměru šablony R 50 m by pole trolejí byla kratší než 10 m, které pravidlo žádá.
@@ -178,8 +180,9 @@ terénem.
    neoceněný.
 5. Stiskněte **Compute quantities**.
 
-Výměry stožárů, trolejí a nástupišť, které umísťují pravidla, nemají etapu: etapa pravidla nepřejde na prvky,
-které umístí. Při seskupení podle etapy se ukážou ve vlastní skupině, bez etapy.
+Stožáry, troleje a nástupiště, které umísťují pravidla, dostanou etapu svého pravidla, hned i pokaždé, když je
+pravidlo umístí znovu, takže jejich výměry jsou při seskupení podle etapy v této etapě. Stožár, kterému potom
+dáte vlastní etapu, si ji ponechá, dokud znovu nenastavíte etapu pravidla.
 
 ![Karta Estimate seskupená podle etapy a WBS: řádky etap Stage 2 a Stage 1 s položkami, množstvími a jednotkami, a vedle panel Issues](../img/32-estimate.png)
 
@@ -224,7 +227,6 @@ Exporty předpisu a kde je má aplikace:
 | Začít návrh na konci větve spojení | blok 4 | `design.create` s `continues: {leg, end}` |
 | Změnit parametr řezu v jednom úseku | blok 8 | `section.assign` s `parameter_overrides` |
 | Dát etapě termíny | blok 9 | `stage.create` s `planned_start` a `planned_end` |
-| Dát etapu prvkům, které umístí pravidlo | blok 9 | žádný: `entity.set_stage` na generátoru pravidla na ně nepřejde |
 | Export modelu glTF | výsledky | položka `gltf` v `exports`, s obdélníkem |
 
 ---

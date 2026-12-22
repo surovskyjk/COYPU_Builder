@@ -541,12 +541,19 @@ def test_the_quantities_split_by_stage_add_up_to_the_whole(opened):
         expected = stages["Stage 2" if name in STAGE_2 else "Stage 1"]
         records = [record for record in result["records"] if record["entity_id"] == opened.designs[name]]
         assert records and {record["stage_id"] for record in records} == {expected}, name
-    # a generator's stage does not reach the objects it generates, which a recipe cannot name one by one:
-    # their records are the unassigned group (README, "The blocks"; a finding of T-242)
+    # T-265: a generator's stage reaches the objects it generates, so each one's records are in its
+    # generator's stage and none is unassigned (README, "The blocks")
     objects = opened.call("object.list")["objects"]
-    generated = {item["id"] for item in objects if item["generator"] is not None}
+    generators = {item["generator"] for item in objects if item["generator"] is not None}
+    stage_of = {gid: opened.call("entity.get", {"id": gid})["stage_id"] for gid in generators}
+    assert generators and set(stage_of.values()) <= set(stages.values())
     unassigned = {record["entity_id"] for record in result["records"] if record["stage_id"] is None}
-    assert unassigned and unassigned <= generated
+    for item in objects:
+        if item["generator"] is None:
+            continue
+        records = [record for record in result["records"] if record["entity_id"] == item["id"]]
+        assert {record["stage_id"] for record in records} <= {stage_of[item["generator"]]}, item["id"]
+        assert item["id"] not in unassigned
     names = {value: key for key, value in stages.items()}
     split = [(names.get(group["labels"][0]), len(group["sums"])) for group in result["groups"]]
     print(f"stage groups: {split}")
@@ -566,6 +573,18 @@ def test_the_ifc_passes_the_three_validation_layers(first):
     report = validate(first.exports / f"{NAME}.ifc")
     assert report.findings == (), report.findings[:10]
     assert first.export("ifc")["deferred"] == []
+
+
+def test_the_ifc_export_names_the_drawings_once_as_a_note_not_as_unmapped(first):
+    """T-265, criterion 5: the sheets and the sheet sets are no unmapped warning; one info note says they go
+    to PDF and DXF."""
+    exported = first.export("ifc")
+    assert not {"sheet", "sheet_set"} & {item["kind"] for item in exported["unmapped"]}, exported["unmapped"]
+    unmapped = [ref for ref in exported["warning_refs"] if ref["key"] == "ifc.unmapped"]
+    assert not [ref for ref in unmapped if ref["args"]["kind"] in ("sheet", "sheet_set")], unmapped
+    (note,) = [ref for ref in exported["note_refs"] if ref["key"] == "ifc.drawings_skipped"]
+    assert note["args"]["count"] > 0
+    assert note["message"] in exported["notes"]
 
 
 def _parts(facility: Any) -> list[Any]:

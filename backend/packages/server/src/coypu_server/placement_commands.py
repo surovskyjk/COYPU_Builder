@@ -205,6 +205,8 @@ def _put(project: ProjectState, row: DesignRow, data: str, *, edited: bool = Tru
 
 
 def _new_row(project: ProjectState, kind: str, data: str, variant_id: str, parent: str | None) -> DesignRow:
+    """A new row; an object a generator makes takes the generator's stage (T-265)."""
+    owner = project.design.get(parent) if parent is not None else None
     row = DesignRow(
         id=str(new_id()),
         kind=kind,
@@ -213,6 +215,7 @@ def _new_row(project: ProjectState, kind: str, data: str, variant_id: str, paren
         variant_id=variant_id,
         lineage=str(new_id()),
         status=NEW,
+        stage_id=owner.stage_id if owner is not None and owner.kind == GENERATOR_KIND else None,
     )
     project.design[row.id] = row
     return row

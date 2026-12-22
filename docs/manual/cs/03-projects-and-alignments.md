@@ -37,10 +37,10 @@ Pokud COYPU trasu optimalizoval (a tím posunul její staničení), Builder sest
 z projektu, jestliže její data projdou sadou kontrol konzistence. Jinak ponechá původní vloženou geometrii,
 jízdu na ni zpětně namapuje a oznámí to varováním.
 
-3D pohled vykresluje **první trasu** projektu a přehrává jeho **první jízdu**. Ostatní trasy a jízdy zůstávají
-v projektu a jsou uvedeny v seznamech, ale nevykreslují se; panel **Layers** (vrstvy) takovou trasu označí
-popiskem *Not drawn: the view draws the project's first alignment.* (Nevykresleno: pohled vykresluje první
-trasu projektu.)
+3D pohled vykresluje každou trasu projektu podle jejího režimu a přehrává jeho **první jízdu**. Trasa
+těžké železnice nebo tramvaje se kreslí jako kolej s kolejnicemi a pražci, v panelu **Layers** (vrstvy) pod
+**Track**. Trolejbusová nebo silniční trasa se kreslí jako silnice, pás vozovky bez kolejnic, pod **Road**.
+Ostatní jízdy zůstávají v projektu a jsou uvedeny v seznamech, ale nepřehrávají se.
 
 ### Otevření trasy LandXML (`.xml`)
 

@@ -51,7 +51,7 @@ from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
 from coypu_kernel.lrs import project_xy
 from coypu_protocol.messages import ErrorCode
-from coypu_server import junction_messages
+from coypu_server import junction_messages, paved_widths
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.session import DesignEntry, ProjectState
@@ -341,6 +341,21 @@ def _cache_key(family: FamilyEntry, turnout: FamilyEntry | None, placement, entr
     return (family.sha256, None if turnout is None else turnout.sha256, placement, keys)
 
 
+def _streets(
+    project: ProjectState,
+    family: FamilyEntry,
+    placement: JunctionPlacement,
+    entries: Mapping[str, DesignEntry],
+) -> dict[str, tuple[tuple[float, float, float], ...]]:
+    """The carriageway widths of a second track that is a street the family crosses (T-265), by its id."""
+    if placement.second is None or not family.family.streets:
+        return {}
+    entry = entries[placement.second]
+    if entry.design.mode not in family.family.streets:
+        return {}
+    return {placement.second: paved_widths.width_spans(project, entry)}
+
+
 def solve_placement(
     project: ProjectState,
     family: FamilyEntry,
@@ -363,6 +378,10 @@ def solve_placement(
     check_modes(family, (placement.main, placement.second), entries)
     key = _cache_key(family, turnout, placement, entries)
     _check_station_on_leg(project, entries, placement, junction_id)
+
+    streets = _streets(project, family, placement, entries)
+    if streets:
+        key = (*key, tuple(sorted(streets.items())))
 
     def build() -> Solved:
         main = evaluation(project, entries[placement.main]).alignment
@@ -388,6 +407,7 @@ def solve_placement(
             solved_at,
             solver_tracks,
             turnout_family=None if turnout is None else turnout.family,
+            streets=streets or None,
         )
         return Solved(solution, solved_at, main, family, turnout, tracks, joint)
 
@@ -400,10 +420,13 @@ def check_modes(
     family: FamilyEntry, tracks: Iterable[str | None], entries: Mapping[str, DesignEntry]
 ) -> None:
     """A junction takes only designs of its family's mode (T-206): raises `junction.mode_mismatch` naming the
-    first track of another mode. A track that is not a design of the variant is left to the track checks."""
-    for track in tracks:
+    first track of another mode. The second track of a family that crosses streets may be of a street mode it
+    names (T-265). A track that is not a design of the variant is left to the track checks."""
+    for index, track in enumerate(tracks):
         entry = entries.get(track) if track is not None else None
         if entry is None or entry.design.mode == family.family.mode:
+            continue
+        if index == 1 and entry.design.mode in family.family.streets:
             continue
         values = (track, entry.design.mode.value, family.family.name, family.family.mode.value)
         raise JunctionInfeasible("junction.mode_mismatch", values)

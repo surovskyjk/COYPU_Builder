@@ -37,9 +37,10 @@ If COYPU optimised the alignment (and so shifted its stationing), Builder rebuil
 from the project when its data passes a set of consistency checks. Otherwise it keeps the original embedded
 geometry and maps the run back onto it, and says so in a warning.
 
-The 3D view draws the **first alignment** of a project and plays its **first run**. Other alignments and
-runs are kept in the project and listed, but not drawn; the **Layers** panel marks such an alignment with
-the tooltip *Not drawn: the view draws the project's first alignment.*
+The 3D view draws every alignment of a project by its mode and plays its **first run**. A heavy rail or
+tram alignment is drawn as a track, with rails and sleepers, under **Track** in the **Layers** panel. A
+trolleybus or road alignment is drawn as a road, a carriageway strip with no rails, under **Road**. Other
+runs are kept in the project and listed, but not played.
 
 ### Opening a LandXML alignment (`.xml`)
 

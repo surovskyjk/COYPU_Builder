@@ -92,7 +92,7 @@ steps:
           station_to: 1164.803928
           section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
   # block 3: the cross street. No `tram_street_crossing` is placed where it crosses the tram line: the family
-  # takes tram designs only, and the cross street is a trolleybus design (`junction.mode_mismatch`, README)
+  # crosses a street since T-265, but the scenario keeps the counts it was written with (README)
   - design.create_from_points:
       name: Cross street
       points: [[-745659.411, -1025805.360], [-745579.533, -1025352.348]]

@@ -93,6 +93,10 @@ Změna stavu nebo etapy se uloží hned po volbě. Vlastnost se uloží po stisk
 zaškrtávací políčko hned. Escape vrátí uloženou hodnotu. Odmítne-li aplikace hodnotu, pole znovu ukáže
 uloženou hodnotu a důvod se ukáže pod ním červeně.
 
+Etapa pravidla, které umísťuje objekty (pole, stožáry trolejového vedení, nástupiště zastávky), je zároveň
+etapou objektů, které umístí, hned i pokaždé, když je umístí znovu. Objekt, kterému potom dáte vlastní etapu,
+si ji ponechá, dokud znovu nenastavíte etapu pravidla. Jedno **Undo** vrátí celou změnu.
+
 Importovaná trasa a kontextový objekt (budova, les, voda) tyto oddíly nemají.
 
 ### Dialog Stages

@@ -187,6 +187,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         raise _refusal(exc) from None
     remember_export(Path(summary.path), written.get("alignments", {}))
     refs = tuple(MessageRef(key=w.key, args=dict(w.args), message=w.message) for w in summary.warnings)
+    notes = tuple(MessageRef(key=n.key, args=dict(n.args), message=n.message) for n in summary.notes)
     result = wire.IfcExportResult(
         path=summary.path,
         bytes=summary.bytes,
@@ -195,6 +196,8 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         deferred=tuple(wire.IfcKindCountDTO(kind=k.kind, count=k.count) for k in summary.deferred),
         warnings=tuple(ref.message for ref in refs),
         warning_refs=refs,
+        notes=tuple(note.message for note in notes),
+        note_refs=notes,
     )
     return msgspec.to_builtins(result), {}
 

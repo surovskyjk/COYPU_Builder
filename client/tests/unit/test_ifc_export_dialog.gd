@@ -194,6 +194,36 @@ func test_a_clean_export_says_every_kind_is_mapped_and_the_file_is_valid() -> vo
 	assert_str(children[children.size() - 1].get_text(0)).is_equal(TranslationServer.translate("No findings: the file is valid."))
 
 
+## T-265: the export's info notes (the drawings left out, the tiny segments merged) show below the unmapped kinds, one a line, each by
+## its key; an export without notes shows no notes line.
+func test_the_export_notes_show_once_each_below_the_unmapped_kinds() -> void:
+	var dialog := _dialog()
+	dialog.path_field().text = _ABSOLUTE
+	var result := _export_result()
+	result["unmapped"] = []
+	result["note_refs"] = [
+		{"key": "ifc.drawings_skipped", "args": {"count": 35}, "message": "35 sheets and sheet sets are not written: drawings are exported as PDF and DXF"},
+		{"key": "ifc.merged_segments", "args": {"count": 1}, "message": "1 alignment segments shorter than 1 mm are merged into their neighbours, so the alignments read back"},
+	]
+	_replies["ifc.export"] = _envelope("res", result)
+	_replies["ifc.validate"] = _envelope("res", {"path": _ABSOLUTE, "findings": [], "counts": {}})
+	await dialog.run_export()
+	assert_bool(dialog.notes_label().visible).is_true()
+	var lines := dialog.notes_label().text.split("\n")
+	assert_int(lines.size()).is_equal(2)
+	assert_str(lines[0]).contains("drawings are exported as PDF and DXF")
+	assert_str(lines[1]).contains("shorter than 1 mm")
+	assert_str(dialog.unmapped_label().text).is_equal(TranslationServer.translate("Every kind is mapped."))
+	var plain := _dialog()
+	plain.path_field().text = _ABSOLUTE
+	result.erase("note_refs")
+	_replies["ifc.export"] = _envelope("res", result)
+	_replies["ifc.validate"] = _envelope("res", {"path": _ABSOLUTE, "findings": [], "counts": {}})
+	await plain.run_export()
+	assert_bool(plain.notes_label().visible).is_false()
+	assert_str(IfcExportDialog.notes_text({})).is_empty()
+
+
 func test_without_validation_only_the_export_is_sent() -> void:
 	var dialog := _dialog()
 	dialog.path_field().text = _ABSOLUTE

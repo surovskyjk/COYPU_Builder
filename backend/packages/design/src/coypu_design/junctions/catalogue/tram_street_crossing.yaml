@@ -22,3 +22,6 @@ rail:
   nose_offset_m: 0.05
   flangeway_m: 0.03
   check_length_m: 3.0
+# the crossing of a trolleybus or road street on the level: rails on the tram track only, over the street's
+# carriageway (T-265)
+streets: [trolleybus, road_service]

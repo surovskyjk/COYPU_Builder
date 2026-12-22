@@ -1,9 +1,10 @@
 class_name LayersPanel
 extends VBoxContainer
-## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per alignment under
-## Track; one row per imported terrain or imagery source under its group, in precedence order, each with its own eye; and the
-## right-click removal of a source. The context sources (T-150 C) sit under Buildings, Vegetation, Water or Models, with their feature
-## count and their own eye, which hides the source in the 3D view (T-155). It is built in code, as [TimelineBar] is. It keeps no project
+## The Layers panel (T-142): the Track, Terrain and Imagery groups, each with a visibility eye; one row per rail alignment under
+## Track, and per trolleybus or road alignment under Road (T-265); one row per imported terrain or imagery source under its group, in
+## precedence order, each with its own eye; and the right-click removal of a source. The context sources (T-150 C) sit under Buildings,
+## Vegetation, Water or Models, with their feature count and their own eye, which hides the source in the 3D view (T-155). It is built
+## in code, as [TimelineBar] is. It keeps no project
 ## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
 ## for the terrain field's next listing (see [method _on_terrain_listed]). The tree and the opacity slider take the keyboard focus (T-162).
@@ -31,10 +32,12 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
+## The trolleybus and road alignments (T-265): the main scene defines the group's layer; their rows are under it, the rail ones under Track.
+const ROAD_GROUP := "road"
 const ROW_JUNCTION := &"junction"
 const ICON_WARNING := "junction_warning"
 ## The placed objects (T-193): the Library addon defines the group's layer and one layer per kind, `objects.<kind>`, each a row under it.
@@ -59,6 +62,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 	match layer_id:
 		"track":
 			return TranslationServer.translate("Track")
+		ROAD_GROUP:
+			return TranslationServer.translate("Road")
 		"terrain":
 			return TranslationServer.translate("Terrain")
 		"imagery":
@@ -837,6 +842,9 @@ func _rebuild() -> void:
 		# The base-map group is drawn only while a base map is in the project (T-183, Part C): its layer is defined at start.
 		if group_id == BASEMAP_GROUP_ID and not _has_source_of_kind(sources, BASEMAP_GROUP_ID):
 			continue
+		# The Road group likewise only while the project has a trolleybus or road alignment (T-265), so a rail project lists no empty group.
+		if group_id == ROAD_GROUP and not alignments.any(is_road_alignment):
+			continue
 		var layer := _context_layer_of(group_id, sources) if CONTEXT_KINDS.has(group_id) else _layer_of(group_id)
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
@@ -870,9 +878,10 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
 		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
 	_add_eye(group, shown, false)
-	if group_id == "track":
-		for index in alignments.size():
-			_add_alignment(group, alignments[index], index, not shown)
+	if group_id == "track" or group_id == ROAD_GROUP:
+		for alignment: Dictionary in alignments:
+			if is_road_alignment(alignment) == (group_id == ROAD_GROUP):
+				_add_alignment(group, alignment, not shown)
 		return
 	if group_id == JUNCTIONS_GROUP:
 		for junction_row: Dictionary in _junction_rows:
@@ -953,7 +962,13 @@ func _add_junction(group: TreeItem, junction_row: Dictionary, group_hidden: bool
 		item.set_custom_color(0, _colour(&"dimmed"))
 
 
-func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hidden: bool) -> void:
+## Whether `alignment` (a [method Session.alignments] entry) is drawn as a road: a trolleybus or road alignment (T-265).
+static func is_road_alignment(alignment: Dictionary) -> bool:
+	var mode := String(alignment.get("mode", ""))
+	return mode == "trolleybus" or mode == "road_service"
+
+
+func _add_alignment(group: TreeItem, alignment: Dictionary, group_hidden: bool) -> void:
 	var item := _tree.create_item(group)
 	var alignment_name := String(alignment.get("name", "")).strip_edges()
 	var text := alignment_name if not alignment_name.is_empty() else tr("Unnamed alignment")
@@ -968,13 +983,10 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, index: int, group_hi
 		Fmt.station(float(alignment.get("station_end", 0.0))),
 		Fmt.number(float(alignment.get("length", 0.0)), 2),
 	]
-	if index > 0:
-		item.set_tooltip_text(0, "\n".join([text, span, tr("Not drawn: the view draws the project's first alignment.")]))
+	# Every alignment is drawn, a rail one as a track and a street as a road (T-265): no row is dimmed for being after the first.
+	item.set_tooltip_text(0, "\n".join([text, span]))
+	if group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
-	else:
-		item.set_tooltip_text(0, "\n".join([text, span]))
-		if group_hidden:
-			item.set_custom_color(0, _colour(&"dimmed"))
 
 
 func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> void:

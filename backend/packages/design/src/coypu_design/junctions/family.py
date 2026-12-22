@@ -124,6 +124,9 @@ class JunctionFamily:
     angle: AngleRule | None
     slip_radius_m: float | None
     source_hash: str
+    streets: tuple[Mode, ...] = ()
+    """The street modes a crossing's second track may have besides the family's own (T-265): a street is
+    crossed on the level, with rails on the main track only."""
 
     @property
     def alpha(self) -> float:
@@ -285,7 +288,10 @@ def load_family(text: str, *, source: str = "junction family") -> JunctionFamily
         angle=angle,
         slip_radius_m=slip_radius,
         source_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        streets=tuple(Mode(mode) for mode in data.get("streets", ())),
     )
+    if family.streets and kind != DIAMOND:
+        raise FamilyError("family.streets_not_diamond", (kind,))
     if kind in TURNOUT_KINDS:
         assert b is not None
         need = family.min_crossing_b_m

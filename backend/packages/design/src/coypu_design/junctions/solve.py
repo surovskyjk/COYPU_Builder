@@ -18,6 +18,11 @@ leg, and the direction says whether that travel runs towards increasing (+1) or 
   The connecting legs cross halfway between the tracks at 2α: a `crossing` node.
 - **Diamond.** The intersection of the two tracks nearest to `station`, solved to 1e-9 m; its angle must suit
   the family.
+- **A street crossing** (T-265). A diamond family that names street modes (`streets`) also crosses a design of
+  such a mode, given as the second track with its carriageway's width along it (`streets` of `solve`): the
+  street is crossed on the level, so the junction has rails, bearers and an extent on the main track only over
+  the carriageway, half its width over the sine of the angle either side of the crossing, an extent of `b_m`
+  either side on the street, no crossing point, no nose and no node (a street is in no rail network).
 - **Slips.** A diamond of two straight tracks plus slip routes, each an arc of `slip_radius_m` tangent to both
   tracks in an obtuse sector. A single slip has the route that leaves the main track in the placement's
   direction; a double slip has both. Hand does not apply to diamonds and slips.
@@ -30,6 +35,7 @@ of the track at their start to the height of the track (or of the main track) at
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
@@ -75,6 +81,9 @@ BEFORE: Final = "before"
 AFTER: Final = "after"
 STATION_EPS_M: Final = 1e-9
 """Element boundaries closer than this to an extent's ends do not count as inside it."""
+StreetWidths = tuple[tuple[float, float, float], ...]
+"""A street's carriageway widths along it (T-265): `(station_from, station_to, width_m)`, in station order."""
+Streets = Mapping[str, StreetWidths]
 CURVATURE_TOL: Final = 1e-12
 HEADING_TOL_RAD: Final = 1e-12
 PARALLEL_TOL_M: Final = 1e-3
@@ -987,7 +996,21 @@ def _intersection(main: _Track, second: _Track, station: float) -> tuple[float, 
         width *= 4.0
 
 
-def _solve_crossing(family: JunctionFamily, placement: JunctionPlacement, tracks) -> JunctionSolution:
+def street_width_at(spans: StreetWidths, station: float) -> float:
+    """The carriageway width (m) at `station` of a street, from its spans `(from, to, width)`: the span that
+    holds the station, else the last one that starts before it."""
+    found = spans[0][2]
+    for lo, hi, width in spans:
+        if lo - STATION_EPS_M <= station <= hi + STATION_EPS_M:
+            return float(width)
+        if lo <= station:
+            found = width
+    return float(found)
+
+
+def _solve_crossing(
+    family: JunctionFamily, placement: JunctionPlacement, tracks, streets: Streets | None = None
+) -> JunctionSolution:
     if placement.second is None:
         raise JunctionInfeasible("junction.track_missing", (None,))
     main = _track(tracks, placement.main)
@@ -1012,6 +1035,9 @@ def _solve_crossing(family: JunctionFamily, placement: JunctionPlacement, tracks
     if not family.angle.accepts(angle):
         ratio = 1.0 / math.tan(angle) if angle > 0.0 else math.inf
         raise JunctionInfeasible("junction.angle_mismatch", (math.degrees(angle), ratio))
+    street = None if streets is None else streets.get(second.id)
+    if street:
+        return _street_crossing(family, main, second, s_m, s_s, angle, street)
     slip_t = 0.0
     if family.kind in SLIP_KINDS:
         assert family.slip_radius_m is not None
@@ -1091,6 +1117,43 @@ def _solve_crossing(family: JunctionFamily, placement: JunctionPlacement, tracks
         tuple(legs),
         (node,),
         _finish_components(family, parts, to_lrs, zones),
+        extent,
+        warnings,
+        family.source_hash,
+    )
+
+
+def _street_crossing(
+    family: JunctionFamily,
+    main: _Track,
+    street: _Track,
+    s_m: float,
+    s_s: float,
+    angle: float,
+    widths: StreetWidths,
+) -> JunctionSolution:
+    """A diamond family's crossing of a street on the level (module docstring): the main track's rails and
+    bearers over the street's carriageway, no crossing point and no node."""
+    assert family.b_m is not None
+    width = street_width_at(widths, s_s)
+    reach = 0.5 * width / math.sin(angle)
+    scale1 = _scale_at(main, s_m)
+    scale2 = _scale_at(street, s_s)
+    e1 = _element(main, s_m - reach / scale1, s_m + reach / scale1)
+    e2 = _element(street, *_clip(street, s_s - family.b_m / scale2, s_s + family.b_m / scale2))
+    parts = _Parts([], [], [], [])
+    g = family.gauge_m
+    indices = [
+        _add(parts, comp.RailRequest("through", main.id, e1.path, offset, 0.0, e1.path.length))
+        for offset in (-g / 2.0, g / 2.0)
+    ]
+    zones = [Zone(e1.lo, e1.hi, tuple(indices))]
+    extent = ((main.id, e1.lo, e1.hi), (street.id, e2.lo, e2.hi))
+    warnings = _warnings(main, [], (), e1, extent, {main.id: main, street.id: street})
+    return JunctionSolution(
+        (),
+        (),
+        _finish_components(family, parts, e1.to_lrs, zones),
         extent,
         warnings,
         family.source_hash,
@@ -1180,10 +1243,12 @@ def solve(
     tracks,
     *,
     turnout_family: JunctionFamily | None = None,
+    streets: Streets | None = None,
 ) -> JunctionSolution:
     """Solve a junction of `family` at `placement` on `tracks` (track id to its evaluated `Alignment`, or to
-    an (alignment, design) pair, or to an evaluation with `.alignment` and `.design`). Raises
-    `JunctionInfeasible` when it cannot be placed."""
+    an (alignment, design) pair, or to an evaluation with `.alignment` and `.design`). `streets` gives, by
+    track id, the carriageway widths of a second track that is a street (T-265). Raises `JunctionInfeasible`
+    when it cannot be placed."""
     if placement.kind != family.kind:
         raise JunctionInfeasible("junction.kind_mismatch", (placement.kind, family.kind))
     if placement.direction not in (1, -1):
@@ -1196,12 +1261,15 @@ def solve(
     if family.kind in CROSSOVER_KINDS:
         return _solve_crossover(family, placement, tracks, turnout_family)
     if family.kind in CROSSING_KINDS:
-        return _solve_crossing(family, placement, tracks)
+        return _solve_crossing(family, placement, tracks, streets)
     raise JunctionInfeasible("junction.kind_mismatch", (placement.kind, family.kind))
 
 
 __all__ = [
     "AFTER",
+    "StreetWidths",
+    "Streets",
+    "street_width_at",
     "JoinedTrack",
     "BEFORE",
     "CONNECTING",

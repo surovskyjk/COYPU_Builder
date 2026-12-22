@@ -39,6 +39,18 @@
       "roughness": 1.0
     },
     {
+      "name": "TrackMaterial_Road_Placeholder",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (road_material)",
+      "base_colour": [
+        0.22,
+        0.22,
+        0.23,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    {
       "name": "TerrainMaterial_Neutral",
       "source": "client/addons/coypu_viewport/scene/terrain/terrain_material.gd (NEUTRAL_COLOUR, ROUGHNESS)",
       "base_colour": [

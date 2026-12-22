@@ -2120,6 +2120,8 @@ Write the IFC 4.3 file of a variant (default: the preferred one): its georeferen
 | `deferred` | `tuple[IfcKindCountDTO, ...]` | `()` |
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `notes` | `tuple[str, ...]` | `()` |
+| `note_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
@@ -3627,6 +3629,28 @@ What a section region can aim at, each by name: the alignments a role or a point
 | `alignments` | `tuple[TargetChoiceDTO, ...]` | required |
 | `lines` | `tuple[TargetChoiceDTO, ...]` | required |
 | `surfaces` | `tuple[TargetChoiceDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `alignment.paved_widths`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The carriageway of a trolleybus or road alignment along it: spans of stations, each with the carriageway's reach left and right of the axis, from its sections' `carriageway_edge` points, or the mode's default width where no section is assigned. A rail alignment has no spans. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `mode` | `str` | required |
+| `spans` | `tuple[PavedSpanDTO, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 

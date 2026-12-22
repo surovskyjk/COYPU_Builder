@@ -448,6 +448,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.contained_twice` | `name`, `count` | `{name} is contained or aggregated {count} times, not once` |
 | `ifc.crs_mismatch` | `file`, `project` | `the file's coordinate system {file} is not the project's, {project}` |
 | `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
+| `ifc.drawings_skipped` | `count` | `{count} sheets and sheet sets are not written: drawings are exported as PDF and DXF` |
 | `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
 | `ifc.file_not_found` | `path` | `no IFC file at {path}` |
 | `ifc.file_too_large` | `name`, `size`, `limit` | `{name} is {size} bytes, more than the limit of {limit} bytes for an IFC file` |
@@ -457,6 +458,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.input_not_absolute` | `path` | `the IFC file path {path} is not absolute` |
 | `ifc.insertion_required` | — | `the IFC model has no map conversion: give an insertion point and a rotation to place it` |
 | `ifc.map_scale` | `scale`, `scale_y` | `the map conversion scales x by {scale} and y by {scale_y}; an alignment cannot be read through it` |
+| `ifc.merged_segments` | `count` | `{count} alignment segments shorter than 1 mm are merged into their neighbours, so the alignments read back` |
 | `ifc.no_alignments` | `name` | `{name} holds no IFC 4.3 alignment` |
 | `ifc.no_axis_context` | — | `the IFC file has no Axis subcontext for the alignment` |
 | `ifc.no_body_context` | — | `the file has no Body subcontext for the terrain` |
@@ -609,6 +611,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `alignment.paved_widths_unknown` | `alignment` | `no alignment '{alignment}' in the active variant` |
 | `build.export_failed` | `kind`, `message` | `export '{kind}' failed: {message}` |
 | `build.output_exists` | `path` | `'{path}' exists; give --force to replace it` |
 | `build.output_folder` | `path` | `the folder of '{path}' does not exist` |

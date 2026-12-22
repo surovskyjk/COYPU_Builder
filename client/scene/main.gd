@@ -104,6 +104,7 @@ var _issue_overlay: IssueOverlay  # the checks' bands and markers in the 3D and 
 var _limit_bands: LimitBands  # the checks' row of the bands under the profile (T-190)
 var _corridor_table: AlignmentTable  # the frame table the corridor was last built from
 var _drawn_tracks: ParallelTracks  # the rail designs beside the corridor, each a track mesh of its own (T-207 B)
+var _road_strips: RoadStrips  # the trolleybus and road alignments, each a carriageway strip (T-265)
 var _design_tables: Dictionary = {}  # alignment id -> its AlignmentTable, for the plan overlay's muted centrelines (T-207 B)
 var _design_refresh_busy := false
 var _design_refresh_again := false
@@ -282,6 +283,11 @@ func _ready() -> void:
 	_world_node.add_child(_drawn_tracks)
 	_drawn_tracks.set_request(Callable(Backend, "request"))
 	Session.layers().define(TrackCorridor.LAYER_ID, "Track")
+	_road_strips = RoadStrips.new()
+	_world_node.add_child(_road_strips)
+	_road_strips.set_request(Callable(Backend, "request"))
+	Session.layers().define(RoadStrips.LAYER_ID, "Road")
+	Backend.document_changed.connect(_on_document_changed_roads)
 
 	_camera_manager = CameraManager.new()
 	_world_node.add_child(_camera_manager)
@@ -317,6 +323,8 @@ func _ready() -> void:
 	add_child(_corridor_editor)
 	_corridor_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_corridor_editor.on_command)
+	# T-265: a road's built corridor replaces its strip.
+	_corridor_editor.surfaces().surfaces_shown.connect(_on_surfaces_shown)
 	# T-260: a click on the corridor's surfaces or on a structure selects it, the nearest along the ray with the context objects.
 	_context.add_pick_source(_corridor_editor.pick)
 	_context.add_pick_source(_structure_editor.pick)
@@ -1259,8 +1267,9 @@ func _on_design_edit_left() -> void:
 
 
 ## Brings the designs beside the corridor to the document (T-207 B). Every rail design but the corridor's and the one edited is a track
-## mesh of its own, beside it; the alignment editor draws the companions of an edited design. Every alignment's frame table is kept for the
-## plan overlay's muted centrelines. A refresh asked while one runs is run once more after it, so the last document state is drawn.
+## mesh of its own, beside it; the alignment editor draws the companions of an edited design. Every trolleybus and road alignment, the
+## corridor's and the edited one among them, is a road strip (T-265). Every alignment's frame table is kept for the plan overlay's muted
+## centrelines. A refresh asked while one runs is run once more after it, so the last document state is drawn.
 func _refresh_design_views() -> void:
 	if _design_refresh_busy:
 		_design_refresh_again = true
@@ -1280,14 +1289,11 @@ func _refresh_design_views_once() -> void:
 	var companions: Array[String] = []
 	if _alignment_editor != null and _alignment_editor.is_active():
 		companions = _alignment_editor.parallel_tracks().ids()
-	var wanted: Array[String] = []
-	for alignment: Dictionary in Session.alignments():
-		var id := String(alignment.get("alignment_id", ""))
-		if id.is_empty() or id == _corridor_alignment_id or id == edited or companions.has(id):
-			continue
-		if TrackCorridor.has_track_mesh(String(alignment.get("mode", ""))):
-			wanted.append(id)
-	await _drawn_tracks.show_only(wanted)
+	var drawn := drawn_by_mode(Session.alignments(), [_corridor_alignment_id, edited] + companions)
+	await _drawn_tracks.show_only(drawn["tracks"])
+	if _road_strips != null:
+		_road_strips.set_replaced(_corridor_editor.surfaces().design_id() if _corridor_editor != null else "")
+		await _road_strips.show_only(drawn["roads"])
 	var known: Dictionary = {}
 	for alignment: Dictionary in Session.alignments():
 		var id := String(alignment.get("alignment_id", ""))
@@ -1298,13 +1304,50 @@ func _refresh_design_views_once() -> void:
 			_design_tables.erase(id)
 
 
-## The designs for the plan overlay (T-207 B): each alignment's frame table, hidden while the Track layer is off, as the corridor is.
+## How each alignment of `alignments` is drawn in 3D by its mode (T-265): `tracks`, the rail alignments drawn as tracks beside the
+## corridor, leaving out those of `skip` (the corridor's, the edited design and its companions, which have tracks of their own); and
+## `roads`, every trolleybus and road alignment, which is drawn as a road strip whatever else shows it. No alignment is special.
+static func drawn_by_mode(alignments: Array, skip: Array) -> Dictionary:
+	var tracks: Array[String] = []
+	var roads: Array[String] = []
+	for alignment: Dictionary in alignments:
+		var id := String(alignment.get("alignment_id", ""))
+		var mode := String(alignment.get("mode", ""))
+		if id.is_empty():
+			continue
+		if RoadStrips.is_road_mode(mode):
+			roads.append(id)
+		elif TrackCorridor.has_track_mesh(mode) and not skip.has(id):
+			tracks.append(id)
+	return {"tracks": tracks, "roads": roads}
+
+
+## A `document.changed` event: the road strips the change names are built again (T-265).
+func _on_document_changed_roads(change: Dictionary) -> void:
+	if _road_strips != null:
+		await _road_strips.apply_change(change)
+
+
+## A corridor's surfaces were shown (T-265): a road's built corridor replaces its strip.
+func _on_surfaces_shown(design_id: String, _fetched: int) -> void:
+	if _road_strips != null:
+		_road_strips.set_replaced(design_id)
+
+
+func road_strips() -> RoadStrips:
+	return _road_strips
+
+
+## The designs for the plan overlay (T-207 B): each alignment's frame table, hidden while its layer is off, as the corridor is: the Track
+## layer for a rail alignment, the Road layer for a trolleybus or road one (T-265).
 func _other_design_entries() -> Array:
-	var hidden := not Session.layers().is_visible(TrackCorridor.LAYER_ID)
+	var track_hidden := not Session.layers().is_visible(TrackCorridor.LAYER_ID)
+	var road_hidden := not Session.layers().is_visible(RoadStrips.LAYER_ID)
 	var entries: Array = []
 	for alignment: Dictionary in Session.alignments():
 		var id := String(alignment.get("alignment_id", ""))
-		entries.append({"id": id, "table": _design_tables.get(id), "hidden": hidden})
+		var road := RoadStrips.is_road_mode(String(alignment.get("mode", "")))
+		entries.append({"id": id, "table": _design_tables.get(id), "hidden": road_hidden if road else track_hidden})
 	return entries
 
 

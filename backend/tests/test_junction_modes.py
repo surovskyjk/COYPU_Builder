@@ -15,6 +15,7 @@ from fixtures.synthetic.placement import kralupy, ok, refused
 TRAM_FAMILY = "tram_street_crossing"
 TRAM = "light_rail_tram"
 BUS = "trolleybus"
+HEAVY = "heavy_rail"  # no street mode: a tram diamond refuses it as its second track (T-265)
 CROSSING_STATION = 1000.0
 
 
@@ -32,11 +33,11 @@ async def _tram_main(session: Session) -> str:
     return created["design_id"]
 
 
-async def test_a_trolleybus_design_as_the_second_track_of_a_tram_diamond_is_refused_with_its_key(tmp_path):
+async def test_a_heavy_rail_design_as_the_second_track_of_a_tram_diamond_is_refused_with_its_key(tmp_path):
     path = tmp_path / "modes.coypub"
     session, _heavy = await kralupy(path)
     main = await _tram_main(session)
-    street = await crossing_design(session, main, CROSSING_STATION, 60.0, mode=BUS)
+    street = await crossing_design(session, main, CROSSING_STATION, 60.0, mode=HEAVY)
     before = await save_dump(session, path)
     error = await refused(
         session,
@@ -46,7 +47,7 @@ async def test_a_trolleybus_design_as_the_second_track_of_a_tram_diamond_is_refu
     assert error.key == "junction.mode_mismatch", error
     assert error.message_args == {
         "design": street,
-        "design_mode": BUS,
+        "design_mode": HEAVY,
         "family": TRAM_FAMILY,
         "family_mode": TRAM,
     }
@@ -82,7 +83,7 @@ async def test_a_saved_project_holding_a_mixed_mode_junction_opens_with_it_flagg
     street = await crossing_design(session, main, CROSSING_STATION, 60.0, mode=TRAM)
     placed = await place(session, TRAM_FAMILY, main, CROSSING_STATION, second=street)
     await ok(session, "project.save", {"path": str(path)})
-    _set_mode(path, street, BUS)
+    _set_mode(path, street, HEAVY)
 
     reopened = Session(session_id="reopen", expected_token=None, hello_received=True)
     await ok(reopened, "project.open", {"path": str(path)})
@@ -91,7 +92,7 @@ async def test_a_saved_project_holding_a_mixed_mode_junction_opens_with_it_flagg
     assert junction["status"] == "flagged"
     assert junction["reason"]["key"] == "junction.mode_mismatch"
     assert junction["reason"]["args"]["design"] == street
-    assert junction["reason"]["args"]["design_mode"] == BUS
+    assert junction["reason"]["args"]["design_mode"] == HEAVY
 
 
 def _set_mode(path: Path, design_id: str, mode: str) -> None:
@@ -115,7 +116,7 @@ async def test_an_edit_that_solves_a_mixed_mode_junction_again_flags_it_and_the_
     street = await crossing_design(session, main, CROSSING_STATION, 60.0, mode=TRAM)
     placed = await place(session, TRAM_FAMILY, main, CROSSING_STATION, second=street)
     await ok(session, "project.save", {"path": str(path)})
-    _set_mode(path, street, BUS)
+    _set_mode(path, street, HEAVY)
 
     reopened = Session(session_id="resolve", expected_token=None, hello_received=True)
     await ok(reopened, "project.open", {"path": str(path)})

@@ -22,6 +22,8 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "section.no_surface_data": "no data in {surface}: the daylight finds no ground there",
     "section.targets_unknown_design": "no design '{design}' in the active variant",
+    # a street's carriageway (T-265)
+    "alignment.paved_widths_unknown": "no alignment '{alignment}' in the active variant",
     "section.target_missing": (
         "a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points "
         "keep their own offsets there"

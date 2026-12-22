@@ -853,6 +853,18 @@ def test_the_ifc_passes_the_three_validation_layers(first):
     assert first.export("ifc")["deferred"] == []
 
 
+def test_the_ifc_export_names_the_drawings_once_as_a_note_not_as_unmapped(first):
+    """T-265, criterion 5: the sheets and the sheet sets are no unmapped warning; one info note says they go
+    to PDF and DXF."""
+    exported = first.export("ifc")
+    assert not {"sheet", "sheet_set"} & {item["kind"] for item in exported["unmapped"]}, exported["unmapped"]
+    unmapped = [ref for ref in exported["warning_refs"] if ref["key"] == "ifc.unmapped"]
+    assert not [ref for ref in unmapped if ref["args"]["kind"] in ("sheet", "sheet_set")], unmapped
+    (note,) = [ref for ref in exported["note_refs"] if ref["key"] == "ifc.drawings_skipped"]
+    assert note["args"]["count"] > 0
+    assert note["message"] in exported["notes"]
+
+
 def _psets(product: Any) -> dict[str, dict[str, Any]]:
     import ifcopenshell.util.element
 

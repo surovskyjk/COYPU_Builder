@@ -32,6 +32,7 @@ ARG_NAMES: Final[dict[str, tuple[str, ...]]] = {
     "family.legs_do_not_cross": ("b", "minimum"),
     "family.no_crossing_ratio": ("name",),
     "family.no_radius": ("name",),
+    "family.streets_not_diamond": ("kind",),
     # the solver (T-186)
     "junction.track_missing": ("track",),
     "junction.outside_track": ("track", "lo", "hi"),
@@ -84,6 +85,7 @@ SENTENCES: Final[dict[str, str]] = {
     "family.definition": "the family does not load (line {line}, column {column}): {message}",
     "family.unknown_kind": "'{kind}' is not a junction kind",
     "family.field_missing": "a {kind} family needs '{field}'",
+    "family.streets_not_diamond": "only a diamond family crosses streets, not a {kind} family",
     "junction.track_missing": "the track '{track}' is not a design of the active variant",
     "junction.outside_track": "the junction would reach from {lo} to {hi}, outside the track '{track}'",
     "junction.main_not_uniform": "the track '{track}' changes element inside the junction, at {stations}",

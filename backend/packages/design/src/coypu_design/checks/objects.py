@@ -697,13 +697,14 @@ def cut_stations(
 @dataclass(frozen=True)
 class JunctionExtent:
     """A junction's stations on one track, as its record holds them (T-187): the junction's id, the design of
-    the track and the station range it occupies there. The junction checks read these numbers, never a
-    solution."""
+    the track and the station range it occupies there, and its family's kind (`turnout`, `diamond`, ...;
+    T-265), "" when the family is not known. The junction checks read these numbers, never a solution."""
 
     id: str
     track: str
     s_from: float
     s_to: float
+    kind: str = ""
 
 
 @dataclass(frozen=True, eq=False)

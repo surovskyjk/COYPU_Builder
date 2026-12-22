@@ -183,6 +183,7 @@ def test_the_export_job_writes_its_stage_table_to_its_own_log_and_none_of_it_int
         "unmapped",
         "deferred",
         "warnings",
+        "notes",  # T-265: the infos of the export's report
         "cursor_revision",
     }
     table = json.loads(log.read_bytes())

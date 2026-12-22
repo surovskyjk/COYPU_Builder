@@ -58,6 +58,7 @@ var _cancel_job: Button
 var _result_box: VBoxContainer
 var _result_summary: Label
 var _unmapped: Label
+var _notes: Label  # the export's info notes (T-265)
 var _findings: Tree
 var _file_dialog: FileDialog
 var _overwrite_dialog: ConfirmationDialog
@@ -153,6 +154,16 @@ static func unmapped_text(result: Dictionary) -> String:
 	return ", ".join(parts)
 
 
+## The info notes of an `ifc.export` result (T-265: the drawings left out, the tiny segments merged), one per line, each the translation
+## of its key with its arguments, else the backend's English; "" when there are none.
+static func notes_text(result: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for ref: Variant in result.get("note_refs", []):
+		if ref is Dictionary:
+			parts.append(finding_text(ref))
+	return "\n".join(parts)
+
+
 ## The status-bar line of a finished export.
 static func summary_of(result: Dictionary, validation: Variant) -> String:
 	var line := TranslationServer.translate("IFC written: %s, %s products") % [
@@ -214,6 +225,10 @@ func result_text() -> String:
 
 func unmapped_label() -> Label:
 	return _unmapped
+
+
+func notes_label() -> Label:
+	return _notes
 
 
 func is_busy() -> bool:
@@ -441,6 +456,8 @@ func _fill_result(result: Dictionary, validation: Variant) -> void:
 	_result_summary.text = tr("%s products written to %s.") % [Fmt.count(int(result.get("products", 0)), true), String(result.get("path", ""))]
 	var unmapped := unmapped_text(result)
 	_unmapped.text = tr("Unmapped kinds: %s") % unmapped if not unmapped.is_empty() else tr("Every kind is mapped.")
+	_notes.text = notes_text(result)
+	_notes.visible = not _notes.text.is_empty()
 	var root := _findings.create_item()
 	if not validation is Dictionary:
 		var skipped := _findings.create_item(root)
@@ -600,6 +617,12 @@ func _build() -> void:
 	_unmapped.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_unmapped.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
 	_result_box.add_child(_unmapped)
+	_notes = Label.new()
+	_notes.name = "Notes"
+	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notes.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
+	_notes.visible = false
+	_result_box.add_child(_notes)
 	_findings = Tree.new()
 	_findings.name = "Findings"
 	_findings.columns = 2

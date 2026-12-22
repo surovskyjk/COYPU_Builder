@@ -45,6 +45,10 @@ The dialog stays open with the result:
 - the number of products written and the file's path;
 - the kinds of object the export left out because no IFC class is mapped to them, each with its count, or
   **Every kind is mapped.**;
+- notes, when there are any. Sheets and sheet sets have no IFC class, so the export leaves them out and says
+  so once: drawings are exported as PDF and DXF (see [Drawings](25-drawings.md)). An alignment segment shorter
+  than 1 mm, such as the grade left when a design's last VPI stands a micrometre before its end, is merged
+  into the segment before it, so the alignment reads back, and a note counts the segments merged;
 - the findings of the validation, grouped by layer. Each finding is one sentence, with the GlobalId of the
   element it concerns. Press the copy button beside a GlobalId to copy it, then find that element in another
   program. **No findings: the file is valid.** says the file passed every check.

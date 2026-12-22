@@ -200,6 +200,13 @@
     },
     "slip_radius_m": {
       "type": "number"
+    },
+    "streets": {
+      "type": "array",
+      "items": {
+        "enum": ["trolleybus", "road_service"]
+      },
+      "uniqueItems": true
     }
   }
 }
