@@ -29,6 +29,7 @@ jednoho druhu:
 
 Soubory mají příponu `.yaml`, `.yml` nebo `.json`. Archiv ZIP může mít složky v kořeni nebo pod jednou horní
 složkou. Soubory mimo těchto pět složek, například `README.txt`, jsou uvedeny jako vynechané a nečtou se.
+Vlastní soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`, se nečtou a neuvádějí.
 
 ## Import balíčku
 

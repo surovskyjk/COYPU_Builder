@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## The terrain hides a pick (T-262, contract 4; acceptance criterion 6). Real [TerrainTile]s, 128 m on an edge, are placed through
-## [Origin] with the render origin moved kilometres from the base point; a scripted pick source stands for the corridor's surfaces.
+## The terrain hides a pick (T-262, contract 4; acceptance criterion 6), an X-ray click and the VR pointer's pick too (T-268, contract
+## 10). Real [TerrainTile]s, 128 m on an edge, are placed through [Origin] with the render origin moved kilometres from the base point;
+## a scripted pick source stands for the corridor's surfaces.
 ## The references are closed forms: a ray on a plane of known heights meets it where the plane's equation says.
 
 const ORIGIN := Vector3(4200.0, 0.0, -3100.0)
@@ -9,6 +10,7 @@ const ANCHOR := Vector3(4100.0, 180.0, -3000.0)
 const EDGE_M := 128.0
 const LEVEL_M := 10.0  # the flat tile's height above its anchor
 const TOL := 1e-3
+const _MAIN := preload("res://scene/main.gd")
 
 var _defined := false
 
@@ -164,3 +166,74 @@ func test_the_occlusion_of_a_long_oblique_ray_over_nine_tiles_costs_little() -> 
 		times.append(float(Time.get_ticks_usec() - started) / 1000.0)
 	assert_float(t).is_less(600.0)
 	TimingBudget.assert_within_budget(self, times, 2.0, "the terrain's occlusion of one click")
+
+
+## T-268 contract 10 (F353): X-ray draws the terrain see-through around its focus, so a click there picks the buried surface through it;
+## outside the zone, and outside X-ray, the terrain hides it as for any click; without an occluder nothing hides it.
+func test_an_xray_click_picks_through_the_see_through_zone_and_the_terrain_hides_outside_it() -> void:
+	var made := _picker(3.0)
+	var picker: ContextPicker = made[0]
+	var occlusion: TerrainOcclusion = made[1]
+	var above := _render(Vector3(64.0, 50.0, -64.0))
+	var ground := _render(Vector3(64.0, LEVEL_M, -64.0))
+	# the zone is read at each click, as main's is: one dictionary, changed in place (a lambda keeps the dictionary it was made with)
+	var zone := {}
+	occlusion.set_xray_zone(func() -> Dictionary: return zone)
+	picker.click_ray(above, Vector3.DOWN)
+	assert_str(Session.selection().id()).append_failure_message("outside X-ray").is_equal("")
+	zone.merge({"focus": ground, "radius": 40.0}, true)
+	assert_bool(TerrainOcclusion.see_through(ground, zone)).is_true()
+	picker.click_ray(above, Vector3.DOWN)
+	assert_str(Session.selection().id()).append_failure_message("at the zone's focus").is_equal("buried")
+	Session.selection().clear()
+	zone.merge({"focus": ground + Vector3(200.0, 0.0, 0.0), "radius": 40.0}, true)
+	assert_bool(TerrainOcclusion.see_through(ground, zone)).is_false()
+	picker.click_ray(above, Vector3.DOWN)
+	assert_str(Session.selection().id()).append_failure_message("outside the zone").is_equal("")
+	# at half the layer's opacity, the zone's rim is see-through too: there it is drawn at 0.5 x 0.74 < 0.5
+	zone.merge({"focus": ground + Vector3(36.0, 0.0, 0.0), "radius": 40.0}, true)
+	assert_bool(TerrainOcclusion.see_through(ground, zone)).is_false()
+	Session.layers().set_opacity(TerrainField.LAYER_ID, 0.5)
+	assert_bool(TerrainOcclusion.see_through(ground, zone)).is_true()
+	Session.layers().set_opacity(TerrainField.LAYER_ID, 1.0)
+	picker.set_occluder(Callable())
+	zone.clear()
+	picker.click_ray(above, Vector3.DOWN)
+	assert_str(Session.selection().id()).append_failure_message("without an occluder").is_equal("buried")
+
+
+## VR's pointing collision with a structure's body `depth` metres under the flat tile's top at the tile's middle, and, with `ground`, the
+## tile as its terrain source.
+func _pointing(depth: float, tile: TerrainTile, ground: bool) -> XrPointingCollision:
+	var collision: XrPointingCollision = auto_free(XrPointingCollision.new())
+	add_child(collision)
+	var square := PackedVector3Array([Vector3(-3, 0, -3), Vector3(3, 0, -3), Vector3(3, 0, 3), Vector3(-3, 0, -3), Vector3(3, 0, 3), Vector3(-3, 0, 3)])
+	collision.add_static("deck", square, PackedFloat64Array([ANCHOR.x + 64.0, ANCHOR.y + LEVEL_M - depth, ANCHOR.z - 64.0]), "bridge-1", "structure")
+	if ground:
+		collision.set_terrain_source(func() -> Array: return [tile])
+	return collision
+
+
+## T-268 contract 10 (F353): the VR pointer's `pick_ray` drops a hit the terrain hides, with the occluder a click uses; one within the
+## occluder's tolerance under the ground still counts and wins over the terrain's own hit. Without an occluder the buried hit counts.
+func test_the_vr_pick_hides_what_the_terrain_hides_and_nothing_without_an_occluder() -> void:
+	var tile := _flat()
+	var occlusion := TerrainOcclusion.new(func() -> Array: return [tile])
+	var above := _render(Vector3(64.0, 50.0, -64.0))
+	var buried := _pointing(3.0, tile, false)
+	assert_str(String(_MAIN.pick_ray_in(above, Vector3.DOWN, buried, null, null, null).get("entity_id", ""))).is_equal("bridge-1")
+	assert_dict(_MAIN.pick_ray_in(above, Vector3.DOWN, buried, null, null, null, XrPointer.MAX_M, occlusion.hit_t)).is_empty()
+	buried.set_terrain_source(func() -> Array: return [tile])
+	var hidden := _MAIN.pick_ray_in(above, Vector3.DOWN, buried, null, null, null, XrPointer.MAX_M, occlusion.hit_t)
+	assert_str(String(hidden.get("kind", ""))).is_equal(XrPointingCollision.KIND_TERRAIN)
+	assert_float(Origin.length64(Origin.diff64(hidden["position"], PackedFloat64Array([ANCHOR.x + 64.0, ANCHOR.y + LEVEL_M, ANCHOR.z - 64.0])))).is_less(TOL)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, 0.35)
+	var faint := _MAIN.pick_ray_in(above, Vector3.DOWN, buried, null, null, null, XrPointer.MAX_M, occlusion.hit_t)
+	assert_str(String(faint.get("entity_id", ""))).append_failure_message("below half opacity").is_equal("bridge-1")
+	Session.layers().set_opacity(TerrainField.LAYER_ID, 1.0)
+	buried.remove_static("deck")
+	var on_ground := _pointing(TerrainOcclusion.BEHIND_SLACK_M * 0.5, tile, true)
+	var near := _MAIN.pick_ray_in(above, Vector3.DOWN, on_ground, null, null, null, XrPointer.MAX_M, occlusion.hit_t)
+	assert_str(String(near.get("entity_id", ""))).append_failure_message("within the tolerance").is_equal("bridge-1")
+	# the same, without the occluder: the terrain's hit is the nearest and answers, as before
+	assert_str(String(_MAIN.pick_ray_in(above, Vector3.DOWN, on_ground, null, null, null).get("kind", ""))).is_equal(XrPointingCollision.KIND_TERRAIN)

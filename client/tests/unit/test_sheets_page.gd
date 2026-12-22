@@ -157,6 +157,38 @@ func test_several_sheets_can_be_selected_for_an_export_of_the_selection() -> voi
 	assert_array(Array(list.selected_sheet_ids())).contains_exactly(["s-2"])
 
 
+## T-268 contract 5 (F359): a set's or a sheet's name too long for the list is cut with an ellipsis, its tooltip holds it whole, and the
+## sheet's number leads its row; the set's tooltip counts its sheets with a plural form.
+func test_a_long_name_is_cut_with_an_ellipsis_and_its_tooltip_holds_it_whole() -> void:
+	var page := await _page()
+	var list := page.sheet_list()
+	var set_row := list.get_root().get_first_child()
+	var sheet_row := list.row_of("s-2")
+	for row: TreeItem in [set_row, sheet_row]:
+		assert_int(row.get_text_overrun_behavior(SheetList.COLUMN_TITLE)).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+	assert_str(set_row.get_tooltip_text(SheetList.COLUMN_TITLE)).contains("Stretch")
+	assert_str(set_row.get_tooltip_text(SheetList.COLUMN_TITLE)).contains(tr_n("%s sheet", "%s sheets", 3) % Fmt.count(3, true))
+	assert_str(SheetList.set_tooltip({"name": "One", "sheets": [{}]})).ends_with(tr_n("%s sheet", "%s sheets", 1) % Fmt.count(1, true))
+	assert_str(SheetList.set_tooltip({"name": "One", "sheets": [{}]})).ends_with(": 1 sheet")
+	assert_str(sheet_row.get_tooltip_text(SheetList.COLUMN_TITLE)).contains(SheetList.sheet_label({"number": 2, "title": "Sheet 2"}))
+	assert_str(sheet_row.get_text(SheetList.COLUMN_TITLE)).starts_with(Fmt.count(2, true) + " ·")
+
+
+## T-268 contract 7 (F360): a set's menu offers Regenerate…, a sheet's does not; it asks the editor for that set.
+func test_a_sets_menu_offers_regenerate_and_asks_for_the_set() -> void:
+	var page := await _page()
+	var list := page.sheet_list()
+	assert_array(SheetList.enabled_actions({"kind": "set", "id": "set-1", "set": "set-1"}, true, -1, 0)).contains([SheetList.ACTION_REGENERATE])
+	assert_array(SheetList.enabled_actions({"kind": "sheet", "id": "s-1", "set": "set-1"}, true, 0, 3)).not_contains([SheetList.ACTION_REGENERATE])
+	assert_str(String(SheetList.action_labels()[SheetList.ACTION_REGENERATE])).is_equal("Regenerate…")
+	var asked: Array[String] = []
+	page.regenerate_requested.connect(func(set_id: String) -> void: asked.append(set_id))
+	list.deselect_all()
+	list.get_root().get_first_child().select(SheetList.COLUMN_TITLE)
+	list.run_action(SheetList.ACTION_REGENERATE)
+	assert_array(asked).contains_exactly(["set-1"])
+
+
 ## The zoom readout sits on the page's backdrop, which no preset colours: it wears the buttons' face beside it, so it reads in every preset.
 func test_the_zoom_readout_wears_the_buttons_face_so_it_reads_on_the_backdrop() -> void:
 	var page := await _page()

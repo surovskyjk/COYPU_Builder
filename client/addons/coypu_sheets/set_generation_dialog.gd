@@ -9,6 +9,9 @@ extends ConfirmationDialog
 ##   it (D42). The default is the design's whole range. The client maps no chainage: the backend reads the stations as they are sent.
 ## - A set refused because the project changed while it was planned (`drawing.set_changed`) is shown, and Generate may be pressed again.
 ## - On success the dialog lists the plan's issues, and [signal generated] asks the editor to open the first sheet.
+## - **Regenerate** (T-268, [method open_regenerate]): the same form for a set that exists, sent with `replace`. The dialog names the set
+##   and says that its sheets keep their codes and the set its name and title block; its Regenerate button is the confirmation. The
+##   name is the set's, so it is not asked for. The backend makes it one command, which Undo takes back.
 
 ## The set was generated: `result` is the `drawing.generate_set` answer (`sheet_set_id`, `sheet_ids`, `issues`).
 signal generated(result: Dictionary)
@@ -39,6 +42,9 @@ var _issues: ItemList
 var _result_label: Label
 var _designs: Array[Dictionary] = []
 var _busy := false
+var _hint: Label
+var _name_label: Label
+var _replace := ""  # the set regenerated in place, or empty (T-268)
 
 
 func _init() -> void:
@@ -102,10 +108,19 @@ static func build_params(form: Dictionary) -> Dictionary:
 			return {"ok": false, "error": TranslationServer.translate("The range must lie within the alignment, %s to %s.") % [
 				Fmt.station(whole[0], STATION_DECIMALS), Fmt.station(whole[1], STATION_DECIMALS)]}
 	var params := {"drawing_set": drawing_set, "alignment": alignment, "s_from": s_from, "s_to": s_to}
+	var replace := String(form.get("replace", ""))
+	if not replace.is_empty():
+		params["replace"] = replace
+		return {"ok": true, "params": params}
 	var set_name := String(form.get("name", "")).strip_edges()
 	if not set_name.is_empty():
 		params["name"] = set_name
 	return {"ok": true, "params": params}
+
+
+## The note of the dialog regenerating the set `set_name`: what is replaced and what is kept.
+static func regenerate_note(set_name: String) -> String:
+	return TranslationServer.translate("Generates the sheet set \"%s\" again in place: its sheets are replaced by those the drawing set draws now. The sheets keep their codes, and the set keeps its name and its title block. Undo brings the old sheets back.") % set_name
 
 
 ## The design's whole range as [station_start, station_end] in float64, from its `Session.alignments()` entry.
@@ -173,8 +188,40 @@ func open(alignments: Array[Dictionary], active_alignment := "") -> void:
 	popup_centered(Vector2i(WIDTH_PX, 0))
 
 
+## Opens the form to generate the set `set_id` (named `set_name`) again in place (T-268).
+func open_regenerate(alignments: Array[Dictionary], active_alignment: String, set_id: String, set_name: String) -> void:
+	prepare_regenerate(alignments, active_alignment, set_id, set_name)
+	popup_centered(Vector2i(WIDTH_PX, 0))
+
+
+## [method open_regenerate] without showing the window (tests).
+func prepare_regenerate(alignments: Array[Dictionary], active_alignment: String, set_id: String, set_name: String) -> void:
+	prepare(alignments, active_alignment)
+	_set_mode(set_id, set_name)
+
+
+## The set the form regenerates, or empty when it generates a new one.
+func replaced_set() -> String:
+	return _replace
+
+
+func hint_text() -> String:
+	return _hint.text
+
+
+func _set_mode(set_id: String, set_name: String) -> void:
+	_replace = set_id
+	var regenerating := not set_id.is_empty()
+	title = tr("Regenerate a sheet set") if regenerating else tr("Generate a sheet set")
+	ok_button_text = tr("Regenerate") if regenerating else tr("Generate")
+	_hint.text = regenerate_note(set_name) if regenerating else _generate_hint()
+	_name.visible = not regenerating
+	_name_label.visible = not regenerating
+
+
 ## [method open] without showing the window (tests and the capture driver).
 func prepare(alignments: Array[Dictionary], active_alignment := "") -> void:
+	_set_mode("", "")
 	_designs = designs_of(alignments)
 	_show_error("")
 	_show_result({})
@@ -224,6 +271,7 @@ func collect_form() -> Dictionary:
 		"s_to": _to.value() if _to.is_valid() else NAN,
 		"range": range_of(design) if not design.is_empty() else null,
 		"name": _name.text,
+		"replace": _replace,
 	}
 
 
@@ -328,12 +376,13 @@ func _build() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
 	add_child(column)
-	var hint := Label.new()
-	hint.text = tr("Draws the sheets of an alignment over a range of stations: the plan, the profile and the sections, as the drawing set says.")
-	hint.theme_type_variation = &"HintLabel"
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
-	column.add_child(hint)
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.text = _generate_hint()
+	_hint.theme_type_variation = &"HintLabel"
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
+	column.add_child(_hint)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -362,7 +411,7 @@ func _build() -> void:
 	_to = to_row[0]
 	_to_station = to_row[1]
 	grid.add_child(to_row[2])
-	_add_label(grid, tr("Name"))
+	_name_label = _add_label(grid, tr("Name"))
 	_name = LineEdit.new()
 	_name.name = "SetName"
 	_name.placeholder_text = tr("The drawing set's own name")
@@ -417,8 +466,13 @@ func _station_row() -> Array:
 	return [field, station, row]
 
 
-func _add_label(grid: GridContainer, text: String) -> void:
+func _add_label(grid: GridContainer, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	grid.add_child(label)
+	return label
+
+
+func _generate_hint() -> String:
+	return tr("Draws the sheets of an alignment over a range of stations: the plan, the profile and the sections, as the drawing set says.")

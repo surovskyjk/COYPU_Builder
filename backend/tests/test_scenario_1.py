@@ -79,7 +79,7 @@ TIME_S = 1e-6
 STOP_M = 1.0
 UNPLACED_BAR = 0.05  # criterion 6, amended 2026-12-19: the share of distinct labels
 DETAIL_SCALE = 500  # T-263: the station detail's scale, the next preferred one after 1:200 at which it fits
-MISSING = "drawing.titleblock_missing"
+MISSING = "drawing.titleblock_missing_set"  # T-268: the export's, one per set and field
 CENT = Decimal("0.01")
 SECTION_SERIES = "cross_section"
 CLOCK = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)  # `--time`, for the builds in process

@@ -14,13 +14,16 @@ import dataclasses
 import pytest
 
 from coypu_drafting.compose import compose_sheet
+from coypu_drafting.message_keys import MESSAGES as DRAWING_MESSAGES
 from coypu_drafting.model import DrawingIssue, Text
 from coypu_drafting.text import text_width
 from coypu_drafting.titleblock import merged_missing
+from coypu_kernel.messages import render
 from drafting_support import StubView, definitions, metrics, sheet, titled
 from test_drafting_standards import _cell_texts
 
 MISSING = "drawing.titleblock_missing"
+MISSING_SET = "drawing.titleblock_missing_set"
 TEMPLATES = (
     "a0_landscape",
     "a1_landscape",
@@ -71,7 +74,6 @@ def test_a_field_neither_gives_names_its_set_and_one_sheet():
     assert _missing(_compose(record, {"drawn_by": "S. Drafter"}))["approved_by"] == {
         "field": "approved_by",
         "label": "Approved by",
-        "sheets": 1,
         "set": "Set one",
     }
 
@@ -102,8 +104,8 @@ def test_the_date_of_issue_of_a_sheet_with_no_revision_comes_from_the_sheet_or_t
     assert "2026" in texts["sheet.date"]["value"].text and "12" not in texts["sheet.date"]["value"].text
 
 
-def _issue(field: str, sheets: int = 1) -> DrawingIssue:
-    return DrawingIssue(MISSING, {"field": field, "label": field, "sheets": sheets, "set": "S"})
+def _issue(field: str) -> DrawingIssue:
+    return DrawingIssue(MISSING, {"field": field, "label": field, "set": "S"})
 
 
 def test_over_a_set_a_missing_field_is_one_issue_with_the_count_of_its_sheets():
@@ -121,11 +123,35 @@ def test_over_a_set_a_missing_field_is_one_issue_with_the_count_of_its_sheets():
     assert [
         (sheet_id, issue.key, issue.args.get("field"), issue.args.get("sheets")) for sheet_id, issue in merged
     ] == [
-        ("s1", MISSING, "approved_by", 3),
-        ("s1", MISSING, "drawn_by", 1),
+        ("s1", MISSING_SET, "approved_by", 3),
+        ("s1", MISSING_SET, "drawn_by", 1),
         ("s2", "drawing.text_cut", "sheet.title", None),
-        ("s4", MISSING, "approved_by", 1),
+        ("s4", MISSING_SET, "approved_by", 1),
     ]
+
+
+def test_a_sheets_own_issue_says_this_sheet_and_the_sets_says_how_many_of_its_sheets():
+    """T-268 contract 6 (F358): a sheet does not count itself; over a set the count stays, in its own key."""
+    record = _without(titled(sheet()), "approved_by")
+    (own,) = [
+        issue
+        for issue in _compose(record, {"drawn_by": "S. Drafter"}).issues
+        if issue.key == MISSING and issue.args["field"] == "approved_by"
+    ]
+    assert render(DRAWING_MESSAGES, own.key, own.args) == (
+        "the title block's field Approved by (approved_by) has no value on this sheet (Set one)"
+    )
+    texts = [
+        render(DRAWING_MESSAGES, issue.key, issue.args)
+        for _sheet_id, issue in merged_missing(
+            [("s1", "a", _issue("approved_by")), ("s2", "a", _issue("approved_by")), ("s3", "b", _issue("x"))]
+        )
+    ]
+    assert texts == [
+        "the title block's field approved_by (approved_by) has no value on 2 of the set's sheets (S)",
+        "the title block's field x (x) has no value on 1 of the set's sheets (S)",
+    ]
+    assert "sheet(s)" not in DRAWING_MESSAGES[MISSING] + DRAWING_MESSAGES[MISSING_SET]
 
 
 @pytest.mark.parametrize("name", TEMPLATES)

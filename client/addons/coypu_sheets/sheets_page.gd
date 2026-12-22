@@ -16,9 +16,12 @@ extends Control
 
 ## A sheet was asked for: the editor shows it.
 signal sheet_requested(sheet_id: String)
+## The list's Regenerate… asks for the set `set_id` to be generated again in place (T-268): the editor opens its Generate set dialog for it.
+signal regenerate_requested(set_id: String)
 
 const LIST_W_PX := 240.0
-const LIST_NARROW_W_PX := 200.0
+## T-268 (F359): 32 px wider than before, so more of a name shows at 1280 px; the toolbar still has its least width beside it.
+const LIST_NARROW_W_PX := 232.0
 ## Below this width of the free area the list takes its narrow width.
 const NARROW_AREA_PX := 760.0
 const GAP_PX := 6.0
@@ -216,6 +219,8 @@ func run_action(action: StringName, target: Dictionary) -> void:
 			open_new_sheet(String(target.get("set", "")))
 		SheetList.ACTION_TITLE_BLOCK:
 			open_title_block(String(target.get("set", "")))
+		SheetList.ACTION_REGENERATE:
+			regenerate_requested.emit(String(target.get("set", "")))
 		SheetList.ACTION_RENAME:
 			var is_set := String(target.get("kind", "")) == "set"
 			var current := String(_session.sheet_set(String(target.get("id", ""))).get("name", "")) if is_set else String(_session.sheet(String(target.get("id", ""))).get("title", ""))

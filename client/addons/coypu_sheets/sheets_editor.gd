@@ -3,7 +3,8 @@ extends Node
 ## The Sheets feature (T-221 A): the node `main.gd` adds. It holds the [SheetsSession], adds the [SheetsPage] to the shell as the page
 ## `sheets` ([method UiShell.add_view_page]), and routes the Drawings group's commands from the ribbon's `command_invoked`:
 ## - **Sheets** shows the page in the 3D view's place, or the view again; its check follows the page shown;
-## - **Generate set…** opens the [SetGenerationDialog], then shows the first sheet of the set;
+## - **Generate set…** opens the [SetGenerationDialog], then shows the first sheet of the set; the sheet list's Regenerate… opens it for
+##   a set that is generated again in place (T-268);
 ## - **New sheet** opens the page's New sheet dialog for the current set;
 ## - **Export…** opens the [DrawingExportDialog] with the list's selection and its set;
 ## - **Import template…** opens the [TemplateImport]'s file dialog.
@@ -39,6 +40,7 @@ func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
 	add_child(_import)
 	_page.setup(_session)
 	_page.sheet_requested.connect(show_sheet)
+	_page.regenerate_requested.connect(open_regenerate)
 	_generate.setup(_session)
 	_generate.generated.connect(_on_generated)
 	_export.exported.connect(func(_files: PackedStringArray, summary: String) -> void: EventBus.status_message.emit(summary))
@@ -125,6 +127,14 @@ func on_command(id: StringName) -> void:
 			_export.open(_page.sheet_list().selected_sheet_ids(), set_id, String(_session.sheet_set(set_id).get("name", "")))
 		Ribbon.CMD_SHEETS_IMPORT_TEMPLATE:
 			_import.open()
+
+
+## Opens the Generate set dialog to generate the set `set_id` again in place (T-268), its name, codes and title block kept.
+func open_regenerate(set_id: String) -> void:
+	var listed := _session.sheet_set(set_id)
+	if listed.is_empty():
+		return
+	_generate.open_regenerate(Session.alignments(), _active_alignment(), set_id, String(listed.get("name", "")))
 
 
 ## The page's area that no panel or card covers: the shell's free view rectangle, in the page's own pixels.

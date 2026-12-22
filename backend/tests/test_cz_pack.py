@@ -117,7 +117,7 @@ def test_every_file_loads_with_the_apps_pack_reader():
         "layout": len(_files("layouts")),
         "rules": len(_files("rules")),
     }
-    assert set(raw.ignored) == {"README.md", "cz_rail_library.recipe.yaml"}
+    assert raw.ignored == ()
 
 
 def test_the_recipe_builds_a_project_holding_every_item_assembly_and_layout_rule(tmp_path):

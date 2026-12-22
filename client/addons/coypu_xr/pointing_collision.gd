@@ -226,6 +226,16 @@ func remove_static(key: String) -> void:
 ## The nearest hit of the segment `from` → `to` (render space, this node's frame) on the terrain or a pointing body: `{position: Vector3,
 ## normal: Vector3, entity_id: String, kind: String, distance: float}`, or an empty dictionary.
 func cast(from: Vector3, to: Vector3) -> Dictionary:
+	var best := body_cast(from, to)
+	var ground := terrain_cast(from, to)
+	if not ground.is_empty() and (best.is_empty() or float(ground["distance"]) < float(best["distance"])):
+		best = ground
+	return best
+
+
+## The nearest hit of the segment on a pointing body, as [method cast] gives it, the terrain left out (T-268: a pick that lets the terrain
+## hide what it hides asks for both); empty when it misses.
+func body_cast(from: Vector3, to: Vector3) -> Dictionary:
 	var best := {}
 	if is_inside_tree():
 		var query := PhysicsRayQueryParameters3D.create(from, to, LAYER_BIT)
@@ -240,9 +250,6 @@ func cast(from: Vector3, to: Vector3) -> Dictionary:
 				"kind": String(collider.get_meta(&"kind", "")) if collider != null else "",
 				"distance": from.distance_to(found["position"]),
 			}
-	var ground := terrain_cast(from, to)
-	if not ground.is_empty() and (best.is_empty() or float(ground["distance"]) < float(best["distance"])):
-		best = ground
 	return best
 
 

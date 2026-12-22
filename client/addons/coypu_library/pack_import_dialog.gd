@@ -62,19 +62,19 @@ func _init() -> void:
 
 # --- pure helpers (unit-tested) ----------------------------------------------------------------------------
 
-## The name of a kind as the summary shows it, for `count` definitions.
+## The name of a kind as the summary shows it, for `count` definitions, with the plural form the count takes (T-268, F382).
 static func kind_label(kind: String, count: int) -> String:
 	match kind:
 		"section":
-			return TranslationServer.translate("%s sections") % Fmt.count(count)
+			return TranslationServer.translate_plural("%s section", "%s sections", count) % Fmt.count(count)
 		"item":
-			return TranslationServer.translate("%s items") % Fmt.count(count)
+			return TranslationServer.translate_plural("%s item", "%s items", count) % Fmt.count(count)
 		"assembly":
-			return TranslationServer.translate("%s assemblies") % Fmt.count(count)
+			return TranslationServer.translate_plural("%s assembly", "%s assemblies", count) % Fmt.count(count)
 		"layout":
-			return TranslationServer.translate("%s layout rules") % Fmt.count(count)
+			return TranslationServer.translate_plural("%s layout rule", "%s layout rules", count) % Fmt.count(count)
 		"rules":
-			return TranslationServer.translate("%s rule packs") % Fmt.count(count)
+			return TranslationServer.translate_plural("%s rule pack", "%s rule packs", count) % Fmt.count(count)
 	return "%s %s" % [Fmt.count(count), kind]
 
 
@@ -97,15 +97,18 @@ static func summary_lines(result: Dictionary) -> PackedStringArray:
 		lines.append(TranslationServer.translate("Rule packs for: %s") % ", ".join(names))
 	var held := int(result.get("held", 0))
 	if held > 0:
-		lines.append(TranslationServer.translate("%s the project holds already, unchanged") % Fmt.count(held))
+		lines.append(TranslationServer.translate_plural("%s definition the project holds already, unchanged",
+				"%s definitions the project holds already, unchanged", held) % Fmt.count(held))
 	var ignored: Array = result.get("ignored", [])
 	if not ignored.is_empty():
-		lines.append(TranslationServer.translate("%s files ignored, outside the kind folders") % Fmt.count(ignored.size()))
+		lines.append(TranslationServer.translate_plural("%s file ignored, outside the kind folders", "%s files ignored, outside the kind folders",
+				ignored.size()) % Fmt.count(ignored.size()))
 	var conflicts: Array = result.get("conflicts", [])
 	if conflicts.is_empty():
 		lines.append(TranslationServer.translate("No conflicts with the project."))
 	else:
-		lines.append(TranslationServer.translate("%s conflicts: the project holds these with another text.") % Fmt.count(conflicts.size()))
+		lines.append(TranslationServer.translate_plural("%s conflict: the project holds this one with another text.",
+				"%s conflicts: the project holds these with another text.", conflicts.size()) % Fmt.count(conflicts.size()))
 	return lines
 
 

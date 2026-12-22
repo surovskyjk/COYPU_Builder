@@ -430,7 +430,7 @@ def test_a_missing_approver_is_reported_and_the_sheet_still_renders():
     fields = {key: value for key, value in record.fields.items() if key != "approved_by"}
     composed = compose_sheet(StubView(), dataclasses.replace(record, fields=fields), definitions(), metrics())
     (missing,) = [issue for issue in composed.issues if issue.key == "drawing.titleblock_missing"]
-    assert missing.args == {"field": "approved_by", "label": "Approved by", "sheets": 1, "set": "Set one"}
+    assert missing.args == {"field": "approved_by", "label": "Approved by", "set": "Set one"}
     texts = _cell_texts(composed, definitions().template(definitions().builtin["a1_landscape"]))
     assert "value" not in texts["approved_by"] and texts["approved_by"]["caption"].text == "Approved by"
     assert texts["drawn_by"]["value"].text == "D. Drafter"

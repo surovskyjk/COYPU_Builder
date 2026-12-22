@@ -49,6 +49,7 @@ var _section: JunctionInspectorSection
 var _families: Array = []
 var _tracks := {}  # design id -> AlignmentTable: the designs the tool picks among
 var _tracks_mode := ""
+var _listed_mode := ""  # the mode the picker listed first (T-268)
 var _active_tool: StringName = &""
 var _pointer := Vector2.ZERO
 var _pending_commit := {}  # {usec, revision, id}
@@ -123,6 +124,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	Backend.document_changed.connect(_on_document_changed)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.selection_changed.connect(_on_selection_changed)
+	EventBus.alignments_changed.connect(_on_alignments_changed)
 	_refresh_ribbon()
 
 
@@ -775,8 +777,44 @@ func _leg_names(record: Dictionary) -> Dictionary:
 
 func _list_families() -> void:
 	var keep := _shell.settings().junction_family() if _shell != null and _shell.settings() != null else ""
-	_picker.set_families(_families, _selected_track_mode(), keep)
+	_listed_mode = edited_mode()
+	_picker.set_families(_families, _listed_mode, keep)
 	_refresh_ribbon()
+
+
+## The designs changed: the families are listed again when the edited design's mode is another now (a project's designs arrive after
+## its families, T-268).
+func _on_alignments_changed() -> void:
+	if not _families.is_empty() and edited_mode() != _listed_mode:
+		_list_families()
+
+
+## The edited design's mode, whose families the picker lists first (T-268, contract 8): the selected track's, else the mode most of the
+## project's designs have (the first of them in the design list on a tie), else empty: no mode comes first.
+func edited_mode() -> String:
+	var selected := _selected_track_mode()
+	return selected if not selected.is_empty() else project_mode(Session.alignments())
+
+
+## The mode most of `designs` (`Session.alignments()` entries) have, the first met on a tie; empty for none.
+static func project_mode(designs: Array) -> String:
+	var counts := {}
+	var order: Array[String] = []
+	for entry: Variant in designs:
+		if not (entry is Dictionary):
+			continue
+		var mode := String((entry as Dictionary).get("mode", ""))
+		if mode.is_empty():
+			continue
+		if not counts.has(mode):
+			counts[mode] = 0
+			order.append(mode)
+		counts[mode] = int(counts[mode]) + 1
+	var best := ""
+	for mode: String in order:
+		if best.is_empty() or int(counts[mode]) > int(counts[best]):
+			best = mode
+	return best
 
 
 func _on_family_chosen(family: Dictionary) -> void:

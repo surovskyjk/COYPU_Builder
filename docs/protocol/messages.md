@@ -181,7 +181,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.text_too_long` | `field` | `the text of {field} does not fit even at 1.8 mm and is not shown` |
-| `drawing.titleblock_missing` | `label`, `field`, `sheets`, `set` | `the title block's field {label} ({field}) has no value on {sheets} sheet(s) of the set {set}` |
+| `drawing.titleblock_missing` | `label`, `field`, `set` | `the title block's field {label} ({field}) has no value on this sheet ({set})` |
+| `drawing.titleblock_missing_set` | `label`, `field`, `sheets`, `set` | `the title block's field {label} ({field}) has no value on {sheets} of the set's sheets ({set})` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
 | `drawing_set.alignment_unknown` | `id` | `the alignment {id} is not a track of the variant` |

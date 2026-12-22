@@ -540,7 +540,9 @@ func _on_region_selected(index: int) -> void:
 	_selected_region[_inspector_design] = index
 	var regions := _regions_panel.regions()
 	if index >= 0 and index < regions.size():
-		await _form.show_section(String((regions[index] as Dictionary).get("section_ref", "")), _inspector_design)
+		var section_ref := String((regions[index] as Dictionary).get("section_ref", ""))
+		_form.set_sources(_regions_panel.sources_of(section_ref))  # T-268: the section's sources, as section.list gives them
+		await _form.show_section(section_ref, _inspector_design)
 
 
 ## The header's control: a folded card opens, and an open one folds, whatever its height.

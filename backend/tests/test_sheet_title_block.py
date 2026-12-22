@@ -17,7 +17,7 @@ from test_document_edits import Wire
 from test_sheet_commands import _refusal, _sheet, _sheet_set, _state, _undone
 
 METHOD = "sheet_set.set_title_block"
-MISSING = "drawing.titleblock_missing"
+MISSING = "drawing.titleblock_missing_set"  # T-268: the export's, one per set and field
 
 
 async def _wire() -> Wire:

@@ -140,7 +140,8 @@ nimi složí znovu.
 
 Vlastní hodnota listu z **Sheet properties…** má přednost před hodnotou sady; list s prázdnou položkou ukáže
 hodnotu sady. Povinná položka, kterou nedává list ani jeho sada, se vypíše v pruhu zjištění a export ji vypíše
-pro sadu jednou s počtem listů, kterým chybí.
+pro sadu jednou s počtem listů, kterým chybí. Pruh zjištění listu o ní píše „has no value on this sheet“ (na
+tomto listu nemá hodnotu).
 
 ## Co list ukazuje
 

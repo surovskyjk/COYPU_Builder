@@ -27,7 +27,8 @@ A pack is a folder, or a ZIP of one, with any of five subfolders. Each holds def
 | `rules/` | rule packs (see [Checks](17-checks.md)) | `coypu/rules/1` |
 
 Files are `.yaml`, `.yml` or `.json`. A ZIP may hold the folders at its root or under one top folder. Files
-outside the five folders, such as a `README.txt`, are listed as ignored and not read.
+outside the five folders, such as a `README.txt`, are listed as ignored and not read. The pack's own files at
+its root, a `README.md` and any `*.recipe.yaml`, are not read and not listed.
 
 ## Importing a pack
 

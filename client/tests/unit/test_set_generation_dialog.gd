@@ -186,6 +186,30 @@ func test_generating_sends_the_form_and_shows_the_plans_issues() -> void:
 	assert_bool(dialog.is_busy()).is_false()
 
 
+## T-268 contract 7 (F360): Regenerate… opens the form for an existing set, names it and says what is kept; its Regenerate sends
+## `drawing.generate_set` with `replace` and without a name, so the set keeps its own. Generate set… afterwards makes a new set again.
+func test_regenerating_a_set_sends_replace_after_the_dialog_names_the_set_and_what_is_kept() -> void:
+	var dialog := await _dialog()
+	dialog.prepare_regenerate(_alignments(), "d-2", "set-7", "Siding drawings")
+	assert_str(dialog.replaced_set()).is_equal("set-7")
+	assert_str(dialog.ok_button_text).is_equal("Regenerate")
+	assert_str(dialog.hint_text()).contains("\"Siding drawings\"")
+	assert_str(dialog.hint_text()).contains("codes")
+	assert_str(dialog.hint_text()).contains("title block")
+	assert_bool(dialog.name_field().visible).is_false()
+	dialog.name_field().text = "Ignored"
+	_replies["drawing.generate_set"] = _envelope("res", {"sheet_set_id": "set-7", "sheet_ids": ["s-1"], "issues": []})
+	var outcome: Dictionary = await dialog.run()
+	assert_bool(bool(outcome["ok"])).is_true()
+	assert_dict(_methods("drawing.generate_set")[0]["params"]).is_equal(
+		{"drawing_set": "h-default", "alignment": "d-2", "s_from": 200.0, "s_to": 800.0, "replace": "set-7"})
+	dialog.prepare(_alignments(), "d-2")
+	assert_str(dialog.replaced_set()).is_empty()
+	assert_str(dialog.ok_button_text).is_equal("Generate")
+	assert_bool(dialog.name_field().visible).is_true()
+	assert_bool(SetGenerationDialog.build_params(dialog.collect_form())["params"].has("replace")).is_false()
+
+
 func test_a_refusal_is_shown_in_the_dialog_with_the_form_kept() -> void:
 	var dialog := await _dialog()
 	var error := {"code": "E_BAD_PARAMS", "key": "drawing.set_changed", "args": {}, "message": "the drawing set changed"}

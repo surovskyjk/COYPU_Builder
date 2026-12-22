@@ -5,7 +5,11 @@ extends Tree
 ##
 ## Double-click (or Enter) shows a sheet. The context menu, and the page's menu button, offer New set…, New sheet…, Rename…, Delete…, Move
 ## up, Move down and the set's Title block… (T-263); dragging a sheet onto another of its set reorders the set. The list sends nothing itself: it asks the page through
-## [signal action_requested] and [signal reorder_requested].
+## [signal action_requested] and [signal reorder_requested]. A set's menu also offers Regenerate… (T-268): the page asks for the set to be
+## generated again in place.
+##
+## A name that does not fit the list is cut with an ellipsis, and its row's tooltip holds it whole (T-268, F359). A sheet's number leads
+## its row, so the cut never reaches it.
 
 ## A sheet row was activated: show it.
 signal sheet_activated(sheet_id: String)
@@ -23,8 +27,10 @@ const ACTION_MOVE_UP := &"move_up"
 const ACTION_MOVE_DOWN := &"move_down"
 ## The set's title block (T-263): the set of the selection, or of the shown sheet.
 const ACTION_TITLE_BLOCK := &"title_block"
+## The set generated again in place (T-268): `drawing.generate_set` with `replace`, its codes and title block kept.
+const ACTION_REGENERATE := &"regenerate"
 const ACTIONS: Array[StringName] = [ACTION_NEW_SET, ACTION_NEW_SHEET, ACTION_RENAME, ACTION_DELETE, ACTION_MOVE_UP, ACTION_MOVE_DOWN,
-	ACTION_TITLE_BLOCK]
+	ACTION_TITLE_BLOCK, ACTION_REGENERATE]
 const COLUMN_TITLE := 0
 const COLUMN_UNPLACED := 1
 const COLUMN_STALE := 2
@@ -92,18 +98,20 @@ func refresh() -> void:
 		var set_id := String(entry.get("id", ""))
 		var set_row := create_item(root)
 		set_row.set_text(COLUMN_TITLE, String(entry.get("name", "")))
-		set_row.set_tooltip_text(COLUMN_TITLE, tr("Sheet set %s: %s sheets") % [String(entry.get("name", "")), Fmt.count((entry.get("sheets", []) as Array).size(), true)])
+		set_row.set_text_overrun_behavior(COLUMN_TITLE, TextServer.OVERRUN_TRIM_ELLIPSIS)
+		set_row.set_tooltip_text(COLUMN_TITLE, set_tooltip(entry))
 		set_row.set_metadata(COLUMN_TITLE, {"kind": "set", "id": set_id, "set": set_id})
 		for raw: Variant in entry.get("sheets", []):
 			var summary := raw as Dictionary
 			var sheet_id := String(summary.get("id", ""))
 			var row := create_item(set_row)
 			row.set_text(COLUMN_TITLE, sheet_label(summary))
+			row.set_text_overrun_behavior(COLUMN_TITLE, TextServer.OVERRUN_TRIM_ELLIPSIS)
 			row.set_tooltip_text(COLUMN_TITLE, tr("%s (%s)") % [sheet_label(summary), String(summary.get("template_name", ""))])
 			row.set_metadata(COLUMN_TITLE, {"kind": "sheet", "id": sheet_id, "set": set_id})
 			var unplaced := _session.unplaced_count(sheet_id)
 			row.set_text(COLUMN_UNPLACED, Fmt.count(unplaced, true) if unplaced > 0 else "")
-			row.set_tooltip_text(COLUMN_UNPLACED, tr("%s labels could not be placed") % Fmt.count(unplaced, true) if unplaced > 0 else "")
+			row.set_tooltip_text(COLUMN_UNPLACED, tr_n("%s label could not be placed", "%s labels could not be placed", unplaced) % Fmt.count(unplaced, true) if unplaced > 0 else "")
 			row.set_text_alignment(COLUMN_UNPLACED, HORIZONTAL_ALIGNMENT_RIGHT)
 			var stale := _session.is_stale(sheet_id)
 			row.set_text(COLUMN_STALE, STALE_DOT if stale else "")
@@ -120,6 +128,13 @@ func refresh() -> void:
 	var shown := row_of(_shown) if not _shown.is_empty() else null
 	if kept == 0 and shown != null:
 		_select_row(shown)
+
+
+## A set row's tooltip: its whole name and its count of sheets.
+static func set_tooltip(entry: Dictionary) -> String:
+	var count := (entry.get("sheets", []) as Array).size()
+	return TranslationServer.translate("Sheet set %s: %s") % [String(entry.get("name", "")),
+		TranslationServer.translate_plural("%s sheet", "%s sheets", count) % Fmt.count(count, true)]
 
 
 ## A sheet's label in the list: its number and its title.
@@ -183,6 +198,8 @@ static func enabled_actions(target: Dictionary, has_sets: bool, index: int, coun
 	if not target.is_empty():
 		enabled.append(ACTION_RENAME)
 		enabled.append(ACTION_DELETE)
+	if String(target.get("kind", "")) == "set":
+		enabled.append(ACTION_REGENERATE)
 	if String(target.get("kind", "")) == "sheet":
 		if index > 0:
 			enabled.append(ACTION_MOVE_UP)
@@ -201,6 +218,7 @@ static func action_labels() -> Dictionary:
 		ACTION_MOVE_UP: TranslationServer.translate("Move up"),
 		ACTION_MOVE_DOWN: TranslationServer.translate("Move down"),
 		ACTION_TITLE_BLOCK: TranslationServer.translate("Title block…"),
+		ACTION_REGENERATE: TranslationServer.translate("Regenerate…"),
 	}
 
 

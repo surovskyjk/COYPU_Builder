@@ -200,9 +200,13 @@ func test_the_page_takes_the_views_rectangle_and_fit_frames_the_paper_in_the_fre
 				var rect := part.get_global_rect()
 				assert_bool(free.grow(0.5).encloses(rect)).append_failure_message("%s: %s %s outside %s" % [where, part.name, rect, free]).is_true()
 				assert_bool(rect.grow(-0.5).intersects(paper.grow(-0.5))).append_failure_message("%s: %s over the paper" % [where, part.name]).is_false()
-			print("T-221 A page parts %s: view %s, free %s, list %.0f wide, canvas fit area %.0f x %.0f, toolbar %.0f, strip %.0f x %.0f" % [
+			# T-268 (F359): the list's width leaves the toolbar room for all its buttons
+			var toolbar_least := page.toolbar().get_combined_minimum_size().x
+			assert_float(toolbar_least).append_failure_message("%s: the toolbar needs %.0f px" % [where, toolbar_least]) \
+				.is_less_equal(page.canvas_fit_area().size.x + 0.5)
+			print("T-221 A page parts %s: view %s, free %s, list %.0f wide, canvas fit area %.0f x %.0f, toolbar %.0f (least %.0f), strip %.0f x %.0f" % [
 				where, shell.view_rect(), free, page.side_panel().size.x, page.canvas_fit_area().size.x, page.canvas_fit_area().size.y,
-				page.toolbar().size.x, page.strip().size.x, page.strip().size.y])
+				page.toolbar().size.x, toolbar_least, page.strip().size.x, page.strip().size.y])
 			shell.show_view_page(UiShell.WORLD_PAGE)
 			await _frames()
 		host.queue_free()

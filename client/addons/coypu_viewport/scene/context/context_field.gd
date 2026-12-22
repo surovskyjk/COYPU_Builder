@@ -304,6 +304,12 @@ func set_terrain_occlusion(occlusion: TerrainOcclusion) -> void:
 		_picker.set_occluder(Callable(occlusion, "hit_t") if occlusion != null else Callable())
 
 
+## The occluder a click on the 3D view uses ([method set_terrain_occlusion]), for the other picks that must hide what the terrain hides,
+## VR's pointer among them (T-268): `(from, direction, max_t) -> float`, or an invalid Callable when nothing hides.
+func occluder() -> Callable:
+	return Callable(_occlusion, "hit_t") if _occlusion != null else Callable()
+
+
 ## The MultiMesh readback of every attached tile (T-155 Part C): `{checked, mismatches}` summed over the tiles, sampling up to `samples`
 ## instances of each cell node. See [method ContextTile.readback_check].
 func readback_check(samples: int) -> Dictionary:

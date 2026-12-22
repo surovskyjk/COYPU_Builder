@@ -1508,6 +1508,7 @@ func _build_layers_dock() -> void:
 func _build_inspector_dock() -> void:
 	var inspector := _panels[PANEL_INSPECTOR] as DockPanel
 	inspector.placeholder_label().visible = false
+	inspector.bound_width()  # T-268 (F376): the Inspector scrolls only up and down
 	_inspector_panel = InspectorPanel.new()
 	_inspector_panel.name = "InspectorPanel"
 	_inspector_panel.remove_requested.connect(request_remove_source)

@@ -375,11 +375,11 @@ func _on_model_imported(item_sha256: String, _item_name: String) -> void:
 	choose(item_sha256)
 
 
-## Coroutine. A pack was imported (T-261): the catalogue is read again and the library opens, and the status bar names what came in.
+## Coroutine. A pack was imported (T-261): the catalogue is read again, and the status bar names what came in. The panels stay as they
+## were (T-268, F377): the import does not open the library, whose rows a pack's items may not even be among.
 func _on_pack_imported(result: Dictionary) -> void:
 	EventBus.status_message.emit(tr("Imported the pack %s: %s") % [String(result.get("name", "")), PackImportDialog.summary_lines(result)[0]])
 	await refresh_catalogue()
-	show_panel(true)
 
 
 ## Coroutine. The assembly editor saved an assembly into the project: the catalogue is read again and the assembly is chosen, so the

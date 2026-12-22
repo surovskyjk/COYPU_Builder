@@ -140,7 +140,8 @@ again with them.
 A sheet's own value, from **Sheet properties…**, wins over the set's; a sheet whose field is empty shows the
 set's. A mandatory field that neither the sheet nor its set gives is listed in the issues strip, and an export
 lists it once for the set with the number of its sheets that lack it, for example "the title block's field
-Approved by (approved_by) has no value on 26 sheet(s) of the set Scenario 1 drawings".
+Approved by (approved_by) has no value on 26 of the set's sheets (Scenario 1 drawings)". The issues strip of a
+sheet says "has no value on this sheet".
 
 ## What a sheet shows
 
