@@ -71,6 +71,10 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.object_label_field": (
         "the label of object {object} names {field}, which is not its name, its item or one of its parameters"
     ),
+    "drawing.label_override_overlaps": (
+        "the label '{text}' placed by hand in viewport '{viewport}' overlaps another label or an item of the"
+        " sheet; it is drawn where it was placed"
+    ),
     "drawing.dimension_anchor_lost": (
         "dimension {dimension} names a track that is gone or a station outside it; it is not drawn"
     ),

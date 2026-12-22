@@ -17,6 +17,12 @@ protected path and no box: a path that passes through the anchor itself, and an 
 A request with no free position is reported as unplaced; a hidden request is counted as hidden and never
 placed.
 
+A label override (T-221 B) wins. Its `offset_mm` runs from the anchor to the text's baseline start (justified
+`bl`, the point a composed `Text` gives as its origin), whatever the request's own candidates justify. The
+overridden requests are placed first, each exactly where its override puts it, and the other labels avoid
+them. One that overlaps something it would otherwise avoid stays where it is, and the placement reports
+`drawing.label_override_overlaps` for it.
+
 Every overlap is the separating-axis test on the rotated shapes, and a uniform grid of `CELL_MM` cells keeps
 the tests local. Keys are unique on a sheet: a duplicate is a programming error and asserts.
 """
@@ -32,7 +38,7 @@ import numpy as np
 
 from coypu_drafting.annotate.candidates import Candidate, leader_candidates
 from coypu_drafting.definitions import DrawingStyle
-from coypu_drafting.model import LabelOverride, Text, UnplacedLabel, ViewportFrame
+from coypu_drafting.model import DrawingIssue, LabelOverride, Text, UnplacedLabel, ViewportFrame
 from coypu_drafting.text import LABEL_ALLOWANCE_MM, FontMetrics, text_width
 
 OVERLAP_EPSILON: Final = 1e-9
@@ -53,7 +59,8 @@ Point = tuple[float, float]
 class LabelRequest:
     """A label to place: its key, viewport, text and role, its anchor in paper millimetres and its candidates.
 
-    `hidden` is set by a label override (T-221 B); a hidden request is counted and never placed.
+    `hidden` is set by a label override (T-221 B); a hidden request is counted and never placed. `overridden`
+    is set by an offset override: the request's one candidate is placed as it is, free or not.
     """
 
     key: str
@@ -66,23 +73,26 @@ class LabelRequest:
     priority: int = 0
     leader: bool = False
     hidden: bool = False
+    overridden: bool = False
 
 
 @dataclass(frozen=True)
 class Placement:
-    """The placed texts, the leaders as (anchor, box corner, key), the unplaced labels and the hidden keys."""
+    """The placed texts, the leaders as (anchor, box corner, key), the unplaced labels, the hidden keys and
+    the issues (an overridden label that overlaps)."""
 
     texts: tuple[Text, ...]
     leaders: tuple[tuple[tuple[float, float], tuple[float, float], str], ...]
     unplaced: tuple[UnplacedLabel, ...]
     hidden: tuple[str, ...]
+    issues: tuple[DrawingIssue, ...] = ()
 
 
 def apply_overrides(
     requests: Sequence[LabelRequest], overrides: Mapping[str, LabelOverride]
 ) -> tuple[LabelRequest, ...]:
-    """The requests with their viewport's label overrides: a hidden one is hidden, and an offset one tries its
-    anchor plus the offset first."""
+    """The requests with their viewport's label overrides: a hidden one is hidden, and an offset one is placed
+    with its baseline start at the anchor plus the offset, in the override's rotation (0 when it has none)."""
     adjusted: list[LabelRequest] = []
     for request in requests:
         override = overrides.get(request.key)
@@ -91,10 +101,9 @@ def apply_overrides(
         elif override.hidden:
             adjusted.append(replace(request, hidden=True))
         elif override.offset_mm is not None:
-            first = request.candidates[0].justify if request.candidates else "bl"
             rotation = override.rotation_rad if override.rotation_rad is not None else 0.0
-            candidate = Candidate(offset_mm=override.offset_mm, rotation_rad=rotation, justify=first)
-            adjusted.append(replace(request, candidates=(candidate, *request.candidates)))
+            candidate = Candidate(offset_mm=override.offset_mm, rotation_rad=rotation, justify="bl")
+            adjusted.append(replace(request, candidates=(candidate,), overridden=True))
         else:
             adjusted.append(request)
     return tuple(adjusted)
@@ -410,13 +419,17 @@ def place_labels(
     leaders: list[tuple[tuple[float, float], tuple[float, float], str]] = []
     unplaced: list[UnplacedLabel] = []
     hidden: list[str] = []
-    for request in sorted(requests, key=lambda item: (item.priority, item.key)):
+    issues: list[DrawingIssue] = []
+    for request in sorted(requests, key=lambda item: (not item.overridden, item.priority, item.key)):
         if request.hidden:
             hidden.append(request.key)
             continue
         measure = _measure(request, metrics, style)
         rect = frames[request.viewport_id].rect
         anchor_inside = _inside_points((request.anchor,), rect)
+        if request.overridden:
+            _place_overridden(request, measure, scene, anchor_inside, texts, leaders, issues)
+            continue
         tried = list(request.candidates)
         if request.leader and anchor_inside:
             tried += [
@@ -445,4 +458,38 @@ def place_labels(
         leaders=tuple(leaders),
         unplaced=tuple(unplaced),
         hidden=tuple(hidden),
+        issues=tuple(issues),
     )
+
+
+def _place_overridden(
+    request: LabelRequest,
+    measure: _Measure,
+    scene: _Scene,
+    anchor_inside: bool,
+    texts: list[Text],
+    leaders: list[tuple[tuple[float, float], tuple[float, float], str]],
+    issues: list[DrawingIssue],
+) -> None:
+    """Places an overridden request at its one candidate, free or not; one that overlaps what a label avoids
+    gives `drawing.label_override_overlaps`. Its leader, when it asks for one, is drawn unchecked."""
+    candidate = request.candidates[0]
+    anchor = (request.anchor[0] + candidate.offset_mm[0], request.anchor[1] + candidate.offset_mm[1])
+    points = _box_points(measure, anchor, candidate.rotation_rad, candidate.justify)
+    box = Shape(points)
+    if not scene.box_free(box, request.viewport_id):
+        issues.append(
+            DrawingIssue(
+                "drawing.label_override_overlaps",
+                {"text": request.text, "viewport": request.viewport_id},
+                request.viewport_id,
+            )
+        )
+    scene.placed.add(box)
+    texts.append(_text(request, candidate, measure.height))
+    if request.leader and anchor_inside:
+        start = _leader_start(request, candidate)
+        corner = _nearest_corner(points, start)
+        if math.hypot(corner[0] - start[0], corner[1] - start[1]) > LEADER_MIN_MM:
+            leaders.append(((float(start[0]), float(start[1])), corner, request.key))
+            scene.leaders.add(Shape((start, corner)))

@@ -14,7 +14,7 @@ from coypu_drafting.annotate.labels import (
     place_labels,
 )
 from coypu_drafting.model import LabelOverride, ViewportFrame
-from coypu_drafting.text import text_box
+from coypu_drafting.text import text_box, text_origin
 from drafting_support import definitions, metrics
 
 RECT = (20.0, 20.0, 400.0, 250.0)
@@ -261,3 +261,58 @@ def test_an_override_offset_is_tried_before_the_original_candidates() -> None:
     assert moved[0].candidates[0].offset_mm == (3.0, 4.0)
     placement = place_labels(moved, [], {"v1": _frame()}, metrics(), _style())
     assert len(placement.leaders) == 1
+
+
+def test_an_override_offset_runs_to_the_baseline_start_whatever_the_candidate_justifies() -> None:
+    request = _request("label.radius", (100.0, 100.0), [Candidate((2.0, 2.0), 0.0, "mr")], text="R = 300")
+    moved = apply_overrides(
+        [request], {"label.radius": LabelOverride(offset_mm=(7.25, -3.5), rotation_rad=0.4)}
+    )
+    placement = place_labels(moved, [], {"v1": _frame()}, metrics(), _style())
+    (text,) = placement.texts
+    origin = text_origin(text, metrics())
+    assert abs(origin[0] - 107.25) <= 1e-9
+    assert abs(origin[1] - 96.5) <= 1e-9
+    assert text.rotation_rad == 0.4
+    assert text.label_anchor == (100.0, 100.0)
+    assert placement.issues == ()
+
+
+def test_an_overridden_label_stays_at_its_override_over_an_obstacle_and_the_sheet_lists_it() -> None:
+    dropped = _request("label.radius", (100.0, 100.0), [Candidate((0.0, 0.0), 0.0, "tl")], text="R = 300")
+    other = _request(
+        "label.a", (140.0, 140.0), [Candidate((-31.0, -37.5), 0.0, "bl"), Candidate((5.0, 5.0), 0.0, "bl")]
+    )
+    gone = _request("label.gone", (60.0, 60.0), [Candidate((0.0, 0.0), 0.0, "bl")])
+    requests = apply_overrides(
+        [other, dropped, gone],
+        {
+            "label.radius": LabelOverride(offset_mm=(3.0, 2.0)),
+            "label.gone": LabelOverride(offset_mm=(1.0, 1.0), hidden=True),
+        },
+    )
+    obstacle = _box(102.0, 101.0, 4.0, 4.0)
+    placement = place_labels(requests, [obstacle], {"v1": _frame()}, metrics(), _style())
+    by_key = {text.key: text for text in placement.texts}
+    origin = text_origin(by_key["label.radius"], metrics())
+    assert abs(origin[0] - 103.0) <= 1e-9 and abs(origin[1] - 102.0) <= 1e-9
+    assert overlaps(np.array(text_box(by_key["label.radius"], metrics())), obstacle)
+    assert [(issue.key, dict(issue.args), issue.viewport_id) for issue in placement.issues] == [
+        ("drawing.label_override_overlaps", {"text": "R = 300", "viewport": "v1"}, "v1")
+    ]
+    # The other label avoids the overridden one: its first candidate, clear of the obstacle, is passed over.
+    first = np.array([(109.0, 101.0), (116.0, 101.0), (116.0, 105.0), (109.0, 105.0)])
+    assert not overlaps(first, obstacle)
+    assert overlaps(first, np.array(text_box(by_key["label.radius"], metrics())))
+    assert by_key["label.a"].anchor == (145.0, 145.0)
+    assert placement.unplaced == ()
+    assert placement.hidden == ("label.gone",)
+    assert "label.gone" not in by_key
+
+
+def test_an_overridden_label_placed_free_lists_no_issue() -> None:
+    request = _request("label.radius", (100.0, 100.0), [Candidate((0.0, 0.0), 0.0, "bl")])
+    moved = apply_overrides([request], {"label.radius": LabelOverride(offset_mm=(0.0, 30.0))})
+    placement = place_labels(moved, [_box(90.0, 90.0, 20.0, 5.0)], {"v1": _frame()}, metrics(), _style())
+    assert len(placement.texts) == 1
+    assert placement.issues == ()
