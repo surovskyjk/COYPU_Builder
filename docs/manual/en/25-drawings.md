@@ -33,8 +33,9 @@ The page has four parts:
   title. A second column counts the labels that could not be placed, and a grey dot marks a sheet not yet
   composed for the project as it is now, such as every sheet of a set just generated but the one shown.
   Double-click a sheet, or press Enter on it, to show it. **Sheet menu ▾** above the list and a right-click on
-  a row open the menu: **New set…**, **New sheet…**, **Rename…**, **Delete…**, **Move up** and **Move down**.
-  Dragging a sheet onto another moves it there. Each of these is one step of the history, so Ctrl+Z takes it
+  a row open the menu: **New set…**, **New sheet…**, **Rename…**, **Delete…**, **Move up**, **Move down** and
+  **Title block…** for the set of the selection (see The set's title block below). Dragging a sheet onto
+  another moves it there. Each of these is one step of the history, so Ctrl+Z takes it
   back.
 - **The sheet**, in the middle, on white paper. The mouse wheel zooms about the pointer; the middle button, or
   Space with the left button, pans.
@@ -66,8 +67,15 @@ left out until you zoom in; the files always hold every line and every text.
   shown beside each field. The range starts as the whole design and must lie within it.
 - **Name**: the set's name; empty uses the name the definition gives.
 
-**Generate** makes the set in one step of the history and lists what the plan met, for example a stretch where
-no ground is known. The first sheet of the set is then shown on the page.
+**Generate** makes the set in one step of the history, named after the set, and lists what the plan met, for
+example a stretch where no ground is known, or a detail drawn at a smaller scale than its definition asks
+because it would not fit the sheet. The first sheet of the set is then shown on the page.
+
+Each sheet gets an identification number, its code, from the definition's numbering, such as `D-001`. A code
+is used once in a variant: when another set of the variant already has codes with the same prefix, the new set
+goes on after the highest of them, so a second set of profiles is `P-004`, `P-005` and so on after `P-001` to
+`P-003`. A sheet whose code you change to one another sheet has is refused, and the message names the code. The
+DXF names each layout by its sheet's code.
 
 ## Exporting
 
@@ -117,7 +125,22 @@ alike. The attribution of every source drawn is printed along the viewport's low
   times a power of ten; the sheet's issues say so too, and the scale is kept); for a plan and a detail, the
   **Base map** under the design and the **Context** (buildings, vegetation, water); **In the sheet's legend**,
   off to leave the viewport's content out of the legend; and for a notes viewport, its text.
+- **Title block of the set…** opens the title block of the shown sheet's set (see below).
 - **New viewport → Notes** adds a notes viewport in the sheet's lower left corner and opens its options.
+
+## The set's title block
+
+**Title block of the set…** (also **Title block…** in the list's menu) fills the title block once for every
+sheet of a set. It lists the fields the set's templates leave to you, each once, and the **Date of issue
+(YYYY-MM-DD)**, which a sheet with no revision row shows; the identification number is each sheet's own and is
+not listed. Each field shows the set's value. Builder fills nothing in for you: a field you leave empty stays
+empty. **Apply** writes the set's values in one step of the history, and every sheet of the set is composed
+again with them.
+
+A sheet's own value, from **Sheet properties…**, wins over the set's; a sheet whose field is empty shows the
+set's. A mandatory field that neither the sheet nor its set gives is listed in the issues strip, and an export
+lists it once for the set with the number of its sheets that lack it, for example "the title block's field
+Approved by (approved_by) has no value on 26 sheet(s) of the set Scenario 1 drawings".
 
 ## What a sheet shows
 
@@ -133,11 +156,21 @@ Each sheet follows the drawing standards in the way its template and style say:
   The example drawing set gives its first plans notes in the template's notes place.
 - **Hatches** follow the content: ballast, the formation layer, concrete, reinforced concrete (a bridge's deck,
   its piers and abutments), soil, rock, water and timber, each with its own pattern, beside cut and fill.
+- **Structures** are drawn on a plan as closed outlines on their own layers, hatched by their material and
+  listed in the legend: a bridge's deck, a tunnel's or a cut-and-cover box's footprint, a retaining wall and a
+  noise wall with their thickness, and an underpass's box. A tunnel's outline is dashed, as it lies underground.
+- **Match lines** mark where a plan sheet meets the next one. The line crosses the corridor's band, its widest
+  section and 10 m either side, and runs on only as far as its label, which names the adjoining sheet by its
+  code.
+- **Details** are drawn at their definition's scale when they fit the sheet; a detail too large for it takes
+  the next smaller preferred scale at which it fits (1:500 after 1:200), and the set's issues say so.
 - **Sheet marks**: centring marks at the middle of each side, a grid of 50 mm zones with numbers along the top
   and bottom and letters along the sides, and fold marks for folding the sheet to A4 with the title block on
   top. A4 sheets have no fold marks.
 - **The title block** gives each field a small caption and its value. A field the template marks as mandatory
-  and that has no value is listed in the issues strip; the sheet is still drawn.
+  and that has no value is listed in the issues strip; the sheet is still drawn. Every built-in template prints
+  the sheet's code as its identification number and the sheet's place in its set as **Sheet** (`3/26`). A title
+  too long for one line is wrapped to two lines, at a smaller size if it must, before it is cut.
 - **Text and lines** use the standard sizes: text heights of 1.8, 2.5, 3.5, 5, 7, 10, 14 and 20 mm, line widths
   from 0.13 to 2 mm, and dashes and gaps in proportion to the line's width (a dashed 0.5 mm line has 6 mm
   dashes and 1.5 mm gaps). A style with a pen off the series is loaded with the nearest width, and a sheet of

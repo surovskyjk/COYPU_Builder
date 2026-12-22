@@ -81,6 +81,9 @@ class StubView:
     def chainage_breaks(self, alignment_id: str) -> tuple[ChainageBreak, ...]:
         return ()
 
+    def plan_tracks(self) -> tuple:
+        return ()
+
 
 def revisions(count: int) -> tuple[RevisionRow, ...]:
     return tuple(

@@ -118,8 +118,8 @@ def test_every_key_a_drawing_issue_can_carry_has_a_row_with_its_arguments():
 
 
 def test_an_issue_message_is_the_english_of_its_key_with_its_raw_arguments():
-    issue = DrawingIssue("drawing.sections_unavailable", {"id": "d-1"}, None)
-    assert issue_message(issue) == "the design d-1 has no sections to draw: assign its sections first"
+    issue = DrawingIssue("drawing.sections_unavailable", {"name": "Track 1"}, None)
+    assert issue_message(issue) == "the design Track 1 has no sections to draw: assign its sections first"
     overflow = DrawingIssue("drawing.viewport_overflow", {"fits_to": 812.5}, "v1")
     assert (
         issue_message(overflow) == "the view does not fit its viewport at this scale; it is drawn at 812.5 m"
@@ -128,7 +128,8 @@ def test_an_issue_message_is_the_english_of_its_key_with_its_raw_arguments():
 
 async def test_a_generated_sets_issue_carries_its_english(tmp_path):
     """The `sheets` capture's case: the built-in set over a design with no sections assigned. The set's issue
-    carries the English sentence the generate dialog's strip shows, not its key."""
+    carries the English sentence the generate dialog's strip shows, not its key, and names the design by its
+    name (T-263)."""
     session, design_id = await kralupy(tmp_path / "kralupy.coypub")
     generated = await ok(
         session,
@@ -137,6 +138,8 @@ async def test_a_generated_sets_issue_carries_its_english(tmp_path):
     )
     unavailable = [issue for issue in generated["issues"] if issue["key"] == "drawing.sections_unavailable"]
     assert unavailable, generated["issues"]
-    assert unavailable[0]["message"] == (
-        f"the design {design_id} has no sections to draw: assign its sections first"
+    name = (await ok(session, "design.get", {"design_id": design_id}))["name"]
+    assert (
+        unavailable[0]["message"] == f"the design {name} has no sections to draw: assign its sections first"
     )
+    assert design_id not in unavailable[0]["message"]  # names the design, not its id (T-263, contract 5)

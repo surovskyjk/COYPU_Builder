@@ -460,6 +460,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	await _start_compute_for_shot(shot, String(shot["name"]))
 	if shot.has("panel"):
 		await _show_panel_for_shot(String(shot["panel"]), String(shot["name"]))
+	if shot.has("sheet_structures"):
+		await _place_structures_for_shot(shot["sheet_structures"], String(shot["name"]))
 	if shot.has("sheet"):
 		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]), shot.get("sheet_zoom", Vector3.ZERO))
 	var picker := _shell.timeline_bar().run_picker()
@@ -5747,6 +5749,25 @@ func _focus_design_for_shot(block: Dictionary, shot_name: String) -> void:
 	rig.set_view(float(block["yaw"]), float(block["pitch"]), float(block["distance_m"]))
 	if not await _await_still_camera(camera_manager.active_camera()):
 		_errors.append("shot '%s': the camera did not come to rest over '%s'" % [shot_name, String(block["name"])])
+
+
+## T-263: a sheet shot's `sheet_structures`, each placed on its design (by name) through `structure.place`, so the sheet shown next
+## draws their outlines. A refusal is an error of the run; the placements are recorded as a check.
+func _place_structures_for_shot(placements: Array, shot_name: String) -> void:
+	var placed: Array = []
+	for placement: Dictionary in placements:
+		var design := _alignment_selected_by(String(placement["design"]), shot_name)
+		if design.is_empty():
+			return
+		var params := {"alignment_id": design, "s_from": placement["s_from"], "s_to": placement["s_to"], "family": placement["family"]}
+		if placement.has("parameters"):
+			params["parameters"] = placement["parameters"]
+		var reply := await Backend.request("structure.place", params)
+		if reply == null or reply.type != "res":
+			_errors.append("shot '%s': %s was refused: %s" % [shot_name, placement["family"], str(reply.error) if reply != null else "no reply"])
+			return
+		placed.append(placement["family"])
+	_record_check("sheet_structures", shot_name, placed.size() == placements.size(), {"placed": placed})
 
 
 ## T-242: a shot's `sheet` shows the Sheets page with the first sheet of the project's sets whose title begins with it, composed and fitted

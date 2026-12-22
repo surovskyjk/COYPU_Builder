@@ -182,6 +182,9 @@ hatch_by:
   structure.pier: reinforced_concrete
   structure.wall: concrete
   structure.tunnel: concrete
+  structure.noise_wall: concrete  # T-263: the footprints in plan
+  structure.portal: reinforced_concrete
+  structure.box: reinforced_concrete
 symbols:
   tick:
     paths:
@@ -355,6 +358,9 @@ labels:
   legend.layer.structure.tunnel: "Tunnel"
   legend.layer.structure.wall: "Wall"
   legend.layer.structure.pier: "Piers and abutments"
+  legend.layer.structure.noise_wall: "Noise wall"
+  legend.layer.structure.portal: "Tunnel portal"
+  legend.layer.structure.box: "Box structure"
   legend.layer.terrain.contour: "Contours"
   legend.layer.terrain.contour_index: "Index contours"
   legend.layer.basemap: "Base map"

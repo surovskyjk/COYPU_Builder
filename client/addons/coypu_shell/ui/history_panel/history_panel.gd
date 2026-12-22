@@ -5,6 +5,9 @@ extends VBoxContainer
 ## (the redo entries) dimmed; the cursor's row is marked. An untracked entry carries a marker and says why it stops the history.
 ## Enter or a double-click on a row goes there through one `history.goto`; a refusal goes to the status bar and the list stays.
 ##
+## The By column is as wide as its longest name ("Command line") in the Tree's font, and its cell's tooltip names the origin whole
+## (T-263), before what the row's state says.
+##
 ## The tab loads the latest page and a "Show earlier changes" row the page before it. It reads the journal again on
 ## `document.changed` only while it is visible: a change while it is hidden marks it stale, and it reads once when it is shown. It
 ## keeps no document state of its own; the backend owns the journal (ADR 0013).
@@ -21,6 +24,9 @@ const COLUMN_ORIGIN := 2
 const DIMMED_ALPHA := 0.45
 const UNTRACKED_COLOUR := Color("B45309")
 const CURSOR_TINT := Color(0.25, 0.5, 0.95, 0.16)
+## The By column's least width, and the room beside its text (the cell's margins and the column's separation).
+const ORIGIN_MIN_PX := 90
+const ORIGIN_PAD_PX := 24
 
 var _tree: Tree
 var _empty: Label
@@ -53,12 +59,13 @@ func _ready() -> void:
 	_tree.set_column_expand(COLUMN_TIME, false)
 	_tree.set_column_expand(COLUMN_ORIGIN, false)
 	_tree.set_column_custom_minimum_width(COLUMN_TIME, 130)
-	_tree.set_column_custom_minimum_width(COLUMN_ORIGIN, 90)
+	_tree.set_column_custom_minimum_width(COLUMN_ORIGIN, ORIGIN_MIN_PX)
 	_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.tooltip_text = tr("Enter or a double-click goes to the chosen change: the later changes are undone, or the earlier ones redone.")
 	_tree.item_activated.connect(_on_item_activated)
 	add_child(_tree)
+	_fit_origin_column()
 	_empty = Label.new()
 	_empty.name = "Empty"
 	_empty.text = tr("No changes yet. Each change to the project lists here and can be undone.")
@@ -279,7 +286,25 @@ func _add_entry_row(root: TreeItem, meta: Dictionary, text: String, time_text: S
 	if not tooltip.is_empty():
 		for column in _tree.columns:
 			item.set_tooltip_text(column, tooltip)
+	if not origin.is_empty():
+		item.set_tooltip_text(COLUMN_ORIGIN, origin if tooltip.is_empty() else "\n".join(PackedStringArray([origin, tooltip])))
 	return item
+
+
+## The By column's width: its least width, or the widest origin name in the Tree's font with its padding.
+func _fit_origin_column() -> void:
+	var font := _tree.get_theme_font(&"font")
+	var font_size := _tree.get_theme_font_size(&"font_size")
+	var widest := float(ORIGIN_MIN_PX)
+	if font != null:
+		for origin: String in ["mcp", "cli"]:
+			widest = maxf(widest, font.get_string_size(origin_text(origin), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + ORIGIN_PAD_PX)
+	_tree.set_column_custom_minimum_width(COLUMN_ORIGIN, ceili(widest))
+
+
+## The By column's width now, for the tests.
+func origin_column_width() -> int:
+	return _tree.get_column_width(COLUMN_ORIGIN)
 
 
 func _row_of(item: TreeItem) -> Dictionary:
@@ -328,6 +353,7 @@ func _on_project_changed() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and _tree != null:
+		_fit_origin_column()
 		_draw_rows()
 
 

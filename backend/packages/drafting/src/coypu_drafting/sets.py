@@ -19,8 +19,10 @@ its file, line and column and a `drawing_set.*` key.
   One cell size (from the largest section) is written on every sheet of the series, and each sheet holds what
   its grid holds;
 - a detail is made for each cluster of the selected objects (platforms or junctions) whose centre lies in
-  the range; objects closer than `CLUSTER_M` form a cluster. The box is the cluster's bounds plus `margin_m`,
-  cut around its centre to the drawing area with `drawing.detail_too_large`. Details are labelled A, B, C…
+  the range; objects closer than `CLUSTER_M` form a cluster. The box is the cluster's bounds plus `margin_m`.
+  A box larger than the drawing area at the series' scale takes the next preferred scale at which it fits
+  (`drawing.detail_rescaled`, T-263); only when none does is it cut around its centre to the drawing area,
+  with `drawing.detail_too_large`. Details are labelled A, B, C…
   in station order, and each names the plan strip that holds its centre as its parent (`PlannedSheet.parents`;
   the caller writes the parent's ids once the sheets have them);
 - a cover (a legend over the drawing area, scoped to the whole set: T-258) and a schematic are one sheet
@@ -31,7 +33,8 @@ fields, which each of its sheets holds in a notes viewport in its template's `sl
 such slot gives `drawing.notes_no_slot` once per series, and its sheets have no notes.
 
 `{n}` is the sheet's number as the numbering writes it (`D-001`); `{from}` and `{to}` are displayed chainages
-in the style's format.
+in the style's format. The numbers run on from `first` when the caller gives it (another set of the project
+already uses the prefix, T-263), else from the numbering's `start`.
 """
 
 from __future__ import annotations
@@ -82,7 +85,12 @@ from coypu_drafting.views.cross_section import _pair as section_pair
 from coypu_drafting.views.plan import CHORD_M
 from coypu_drafting.views.plan import _range_extent as plan_range_extent
 from coypu_drafting.views.plan import _rotation as plan_rotation
-from coypu_drafting.views.plan_layers import junction_items
+from coypu_drafting.views.plan_layers import (
+    CORRIDOR_MARGIN_M,  # noqa: F401  (the strips' margin, read by its tests)
+    band_half_width,
+    corridor_extents,
+    junction_items,
+)
 from coypu_drafting.views.profile import profile_layout, profile_options
 from coypu_kernel.lrs import project_xy
 from coypu_kernel.messages import keyed
@@ -120,7 +128,6 @@ MAX_SHEETS: Final = 500
 """A plan of more sheets is refused with `drawing.set_too_large`."""
 MAX_TITLE: Final = 200
 STRIP_TOLERANCE_M: Final = 1.0
-CORRIDOR_MARGIN_M: Final = 10.0
 BAND_STEP_M: Final = 5.0
 CLUSTER_M: Final = 50.0
 PLATFORM_STEP_M: Final = 1.0
@@ -548,37 +555,6 @@ def _track(view: DrawingView, alignment_id: str) -> PlanTrack:
     raise keyed(MESSAGES, "drawing_set.alignment_unknown", id=alignment_id)
 
 
-def corridor_extents(view: DrawingView, alignment_id: str) -> tuple[np.ndarray, np.ndarray]:
-    """The stations of the alignment's corridor sections and the widest |offset| of each one's points and
-    daylight, in station order; empty without a corridor."""
-    stations: list[float] = []
-    widths: list[float] = []
-    for corridor in view.plan_corridors():
-        if corridor.id != alignment_id:
-            continue
-        for section in corridor.sections:
-            offsets = np.concatenate(
-                [
-                    np.asarray(section.offset, dtype=np.float64),
-                    np.asarray(section.daylight_offset, dtype=np.float64).reshape(-1),
-                ]
-            )
-            finite = offsets[np.isfinite(offsets)]
-            stations.append(float(section.station))
-            widths.append(float(np.abs(finite).max()) if finite.size else 0.0)
-    order = np.argsort(np.asarray(stations, dtype=np.float64), kind="stable")
-    return np.asarray(stations, dtype=np.float64)[order], np.asarray(widths, dtype=np.float64)[order]
-
-
-def band_half_width(extents: tuple[np.ndarray, np.ndarray], s_a: float, s_b: float) -> float:
-    """The corridor band's half width over [s_a, s_b]: the widest section extent there plus
-    `CORRIDOR_MARGIN_M`."""
-    stations, widths = extents
-    inside = (stations >= s_a) & (stations <= s_b)
-    widest = float(widths[inside].max()) if inside.any() else 0.0
-    return widest + CORRIDOR_MARGIN_M
-
-
 def _plan_viewport(
     alignment_id: str,
     s_a: float,
@@ -758,7 +734,7 @@ def section_series(
     size (`cell_mm`) and window (`side_m`)."""
     section_track = view.section_track(track.id)
     if section_track is None:
-        return [], [DrawingIssue("drawing.sections_unavailable", {"id": track.id}, None)]
+        return [], [DrawingIssue("drawing.sections_unavailable", {"name": track.name or track.id}, None)]
     probe = Viewport(
         id="v1",
         kind="cross_section",
@@ -918,6 +894,43 @@ def detail_label(index: int) -> str:
     return label
 
 
+def next_preferred_scale(scale_n: int) -> int:
+    """The next smaller scale of EN ISO 5455's series after 1:`scale_n`: the next larger N that is 1, 2 or 5
+    times a power of ten."""
+    power = 1
+    while power * 10 <= scale_n:
+        power *= 10
+    for step in (1, 2, 5, 10):
+        if step * power > scale_n:
+            return step * power
+    return 10 * power
+
+
+def detail_fits(
+    points: np.ndarray, margin_m: float, rect: tuple[float, float, float, float], scale_n: int
+) -> bool:
+    """Whether a cluster's bounds plus `margin_m` fit the drawing area at 1:`scale_n`."""
+    e0, n0, e1, n1 = _bounds(points)
+    return bool(
+        e1 - e0 + 2.0 * margin_m <= rect[2] * scale_n / 1000.0 + 1e-9
+        and n1 - n0 + 2.0 * margin_m <= rect[3] * scale_n / 1000.0 + 1e-9
+    )
+
+
+def detail_scale(
+    points: np.ndarray, margin_m: float, rect: tuple[float, float, float, float], scale_n: int
+) -> int:
+    """The scale a detail is drawn at (T-263, contract 7): the series' own when the cluster fits, else the
+    next preferred scale at which it fits; the series' own when none up to `MAX_SCALE_N` does, and it is
+    cut."""
+    chosen = scale_n
+    while not detail_fits(points, margin_m, rect, chosen):
+        chosen = next_preferred_scale(chosen)
+        if chosen > MAX_SCALE_N:
+            return scale_n
+    return chosen
+
+
 def detail_box(
     points: np.ndarray, margin_m: float, rect: tuple[float, float, float, float], scale_n: int
 ) -> tuple[WorldBox, bool]:
@@ -959,11 +972,17 @@ def plan_set(
     metrics: FontMetrics,
     *,
     name: str | None = None,
+    first: int | None = None,
+    kept: Sequence[int] = (),
 ) -> SetPlan:
     """The sheets of `definition` over `[s_from, s_to]` of an alignment (contract 2). Pure and deterministic.
-    `name` replaces the definition's name as the set's name (`{set}`). Raises a keyed `MessageError` for an
-    alignment the view does not hold, an empty range, a reference it cannot resolve, and a plan of more than
-    `MAX_SHEETS` sheets (`drawing.set_too_large`)."""
+    `name` replaces the definition's name as the set's name (`{set}`). `first` is the number of the first
+    sheet, which the caller gives after the highest number another set used with the same prefix (T-263,
+    contract 3); None is the numbering's `start`. `kept` are the numbers a regenerated set's sheets keep, in
+    order: the first `len(kept)` sheets take them, and the sheets after them number on from `first`.
+
+    Raises a keyed `MessageError` for an alignment the view does not hold, an empty range, a reference it
+    cannot resolve, and a plan of more than `MAX_SHEETS` sheets (`drawing.set_too_large`)."""
     track = _track(view, alignment_id)
     start, end = track.alignment.station_start, track.alignment.station_end
     lo = max(min(s_from, s_to), start)
@@ -1076,7 +1095,10 @@ def plan_set(
     sheets: list[PlannedSheet] = []
     unslotted: set[int] = set()
     for position, draft in enumerate(drafts):
-        number = definition.numbering.start + position
+        if position < len(kept):
+            number = kept[position]
+        else:
+            number = (definition.numbering.start if first is None else first) + position - len(kept)
         code = definition.numbering.code(number)
         values = {**draft.fields, "n": code}
         series = definition.series[draft.series]
@@ -1156,12 +1178,21 @@ def _with_details(
         for points, station in detail_clusters(view, track, series.at, lo, hi):
             label = detail_label(label_index)
             label_index += 1
-            box, cut = detail_box(points, series.margin_m, rect, series.scale_n)
+            scale_n = detail_scale(points, series.margin_m, rect, series.scale_n)
+            if scale_n != series.scale_n:
+                issues.append(
+                    DrawingIssue(
+                        "drawing.detail_rescaled",
+                        {"label": label, "wanted": series.scale_n, "scale": scale_n},
+                        None,
+                    )
+                )
+            box, cut = detail_box(points, series.margin_m, rect, scale_n)
             if cut:
                 issues.append(
                     DrawingIssue(
                         "drawing.detail_too_large",
-                        {"label": label, "scale": series.scale_n},
+                        {"label": label, "scale": scale_n},
                         None,
                     )
                 )
@@ -1169,7 +1200,7 @@ def _with_details(
                 id="v1",
                 kind="detail",
                 rect=rect,
-                scale_n=series.scale_n,
+                scale_n=scale_n,
                 vertical_n=None,
                 target=box,
                 orientation="north_up",

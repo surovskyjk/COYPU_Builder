@@ -4,7 +4,7 @@ extends Tree
 ## its title, a stale dot and the count of the labels its newest held composition could not place (nothing before it is composed).
 ##
 ## Double-click (or Enter) shows a sheet. The context menu, and the page's menu button, offer New set…, New sheet…, Rename…, Delete…, Move
-## up and Move down; dragging a sheet onto another of its set reorders the set. The list sends nothing itself: it asks the page through
+## up, Move down and the set's Title block… (T-263); dragging a sheet onto another of its set reorders the set. The list sends nothing itself: it asks the page through
 ## [signal action_requested] and [signal reorder_requested].
 
 ## A sheet row was activated: show it.
@@ -21,7 +21,10 @@ const ACTION_RENAME := &"rename"
 const ACTION_DELETE := &"delete"
 const ACTION_MOVE_UP := &"move_up"
 const ACTION_MOVE_DOWN := &"move_down"
-const ACTIONS: Array[StringName] = [ACTION_NEW_SET, ACTION_NEW_SHEET, ACTION_RENAME, ACTION_DELETE, ACTION_MOVE_UP, ACTION_MOVE_DOWN]
+## The set's title block (T-263): the set of the selection, or of the shown sheet.
+const ACTION_TITLE_BLOCK := &"title_block"
+const ACTIONS: Array[StringName] = [ACTION_NEW_SET, ACTION_NEW_SHEET, ACTION_RENAME, ACTION_DELETE, ACTION_MOVE_UP, ACTION_MOVE_DOWN,
+	ACTION_TITLE_BLOCK]
 const COLUMN_TITLE := 0
 const COLUMN_UNPLACED := 1
 const COLUMN_STALE := 2
@@ -176,6 +179,7 @@ static func enabled_actions(target: Dictionary, has_sets: bool, index: int, coun
 	var enabled: Array[StringName] = [ACTION_NEW_SET]
 	if has_sets:
 		enabled.append(ACTION_NEW_SHEET)
+		enabled.append(ACTION_TITLE_BLOCK)
 	if not target.is_empty():
 		enabled.append(ACTION_RENAME)
 		enabled.append(ACTION_DELETE)
@@ -196,6 +200,7 @@ static func action_labels() -> Dictionary:
 		ACTION_DELETE: TranslationServer.translate("Delete…"),
 		ACTION_MOVE_UP: TranslationServer.translate("Move up"),
 		ACTION_MOVE_DOWN: TranslationServer.translate("Move down"),
+		ACTION_TITLE_BLOCK: TranslationServer.translate("Title block…"),
 	}
 
 
@@ -241,7 +246,7 @@ func run_action(action: StringName) -> void:
 		if not order.is_empty():
 			reorder_requested.emit(set_id, order)
 		return
-	if action == ACTION_NEW_SHEET and target.is_empty():
+	if (action == ACTION_NEW_SHEET or action == ACTION_TITLE_BLOCK) and target.is_empty():
 		target = {"kind": "set", "id": current_set(), "set": current_set()}
 	action_requested.emit(action, target)
 
@@ -259,7 +264,7 @@ func _fill_menu() -> void:
 	var labels := action_labels()
 	for position in ACTIONS.size():
 		var action := ACTIONS[position]
-		if action == ACTION_RENAME or action == ACTION_MOVE_UP:
+		if action == ACTION_RENAME or action == ACTION_MOVE_UP or action == ACTION_TITLE_BLOCK:
 			_menu.add_separator()
 		_menu.add_item(String(labels[action]), position)
 		_menu.set_item_disabled(_menu.get_item_index(position), not enabled.has(action))

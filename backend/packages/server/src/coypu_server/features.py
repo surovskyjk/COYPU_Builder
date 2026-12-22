@@ -142,6 +142,10 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     # T-260: what a section region can aim at, a read
     "section.targets": FeatureHandler("coypu_server.section_target_views", "handle_section_targets"),
+    # T-263: a sheet set's title block, a command
+    "sheet_set.set_title_block": FeatureHandler(
+        "coypu_server.sheet_commands", "handle_sheet_set_title_block", command=True
+    ),
 }
 
 

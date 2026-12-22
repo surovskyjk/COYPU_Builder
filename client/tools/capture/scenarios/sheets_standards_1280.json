@@ -20,6 +20,48 @@
         0.09,
         8
       ]
+    },
+    {
+      "name": "sheets_standards_structures",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet_structures": [
+        {"family": "bridge_beam_spans_max30", "design": "Track 1", "s_from": 40.0, "s_to": 100.0},
+        {"family": "tunnel_single_track", "design": "Track 1", "s_from": 140.0, "s_to": 240.0},
+        {"family": "noise_wall_3m", "design": "Track 1", "s_from": 270.0, "s_to": 350.0, "parameters": {"side": -1}}
+      ],
+      "sheet": "Plan "
+    },
+    {
+      "name": "sheets_standards_bridge",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet": "Plan ",
+      "sheet_zoom": [
+        0.303,
+        0.365,
+        6
+      ]
+    },
+    {
+      "name": "sheets_standards_noise_wall",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet": "Plan ",
+      "sheet_zoom": [
+        0.79,
+        0.365,
+        6
+      ]
     }
   ]
 }

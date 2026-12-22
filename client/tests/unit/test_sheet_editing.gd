@@ -118,11 +118,12 @@ func test_the_toolbar_offers_sheet_properties_viewport_options_and_new_viewport_
 	var page := await _page()
 	assert_object(page.toolbar().get_node_or_null("EditSheet")).is_same(page.edit_button())
 	var menu := page.edit_button().get_popup()
-	assert_int(menu.item_count).is_equal(3)
+	assert_int(menu.item_count).is_equal(4)
 	assert_str(menu.get_item_text(0)).is_equal("Sheet properties…")
 	assert_str(menu.get_item_text(1)).is_equal("Viewport options…")
-	assert_str(menu.get_item_text(2)).is_equal("New viewport")
-	assert_object(menu.get_item_submenu_node(2)).is_same(page.new_viewport_menu())
+	assert_str(menu.get_item_text(2)).is_equal("Title block of the set…")
+	assert_str(menu.get_item_text(3)).is_equal("New viewport")
+	assert_object(menu.get_item_submenu_node(3)).is_same(page.new_viewport_menu())
 	var popup := page.new_viewport_menu()
 	assert_int(popup.item_count).is_equal(1)
 	assert_str(popup.get_item_text(0)).is_equal("Notes")
@@ -130,7 +131,7 @@ func test_the_toolbar_offers_sheet_properties_viewport_options_and_new_viewport_
 	menu.id_pressed.emit(menu.get_item_id(0))
 	assert_bool(await _wait(func() -> bool: return page.properties_dialog().visible)).is_true()
 	page.properties_dialog().hide()
-	for window: Window in [page.properties_dialog(), page.options_dialog()]:
+	for window: Window in [page.properties_dialog(), page.options_dialog(), page.title_block_dialog()]:
 		assert_bool(page.windows().has(window)).is_true()
 		assert_bool(page.is_ancestor_of(window)).is_true()
 

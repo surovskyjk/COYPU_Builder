@@ -14,7 +14,8 @@ bounds of the project's tracks (`layout_regions`), or one SVG per sheet. Every f
 target and renamed once all are complete, so a cancel leaves no file. `time` fixes every date in the files.
 Each composition made here is returned with its wire answer (`drawing_views.composition_of`), and the handler
 stores it in the cache on the event loop, so the next export, or the app's view of the sheet, is served
-from it.
+from it. The export's issues name a title-block field the sheets of a set lack once, with the count of those
+sheets (`titleblock.merged_missing`, T-263).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ import msgspec
 from coypu_drafting.compose import compose_sheet
 from coypu_drafting.model import Box, ComposedSheet, DrawingIssue, Image, LegendEntries, ModelRegion, Text
 from coypu_drafting.regions import layout_regions
+from coypu_drafting.titleblock import merged_missing
 from coypu_io_drawings.dxf import write_dxf
 from coypu_io_drawings.fonts import load_font_metrics
 from coypu_io_drawings.pdf import write_pdf
@@ -76,12 +78,14 @@ def _refuse(code: ErrorCode, key: str, **args: Any) -> ProtocolError:
 @dataclass(frozen=True, eq=False)
 class ExportSheet:
     """One sheet of an export: its id, its layout name (its `sheet.code`, else its number), and either its
-    cached composition or the values its composition is made from."""
+    cached composition or the values its composition is made from; `set_id` is its set's, by which its
+    missing title-block fields are counted (T-263)."""
 
     sheet_id: str
     name: str
     cached: ComposedSheet | None
     prepared: Prepared | None
+    set_id: str = ""
 
 
 @dataclass(frozen=True, eq=False)
@@ -116,6 +120,11 @@ def _layout_name(project: ProjectState, sheet_id: str) -> str:
     return record.fields.get(CODE_FIELD) or str(record.number)
 
 
+def _set_of(project: ProjectState, sheet_id: str) -> str:
+    found = sheet_of_row(project, sheet_id)
+    return "" if found is None else found[1].sheet_set
+
+
 def export_state(
     project: ProjectState,
     sheet_ids: Sequence[str],
@@ -134,14 +143,14 @@ def export_state(
         held = cache.lookup(composition_key_of(project, sheet_id))
         name = _layout_name(project, sheet_id)
         if held is not None and held.sheet is not None:
-            sheets[sheet_id] = ExportSheet(sheet_id, name, held.sheet, None)
+            sheets[sheet_id] = ExportSheet(sheet_id, name, held.sheet, None, _set_of(project, sheet_id))
             continue
         prepared = prepare(project, sheet_id, terrain=terrain, context=context)
         if set_legends is not None and sheet_id in set_legends:
             prepared = replace(prepared, set_legend=set_legends[sheet_id])
         for track in prepared.view.plan_tracks():
             tracks.setdefault(track.id, track)
-        sheets[sheet_id] = ExportSheet(sheet_id, name, None, prepared)
+        sheets[sheet_id] = ExportSheet(sheet_id, name, None, prepared, _set_of(project, sheet_id))
     if not tracks:
         found = sheet_of_row(project, sheet_ids[0]) if sheet_ids else None
         if found is not None:
@@ -288,7 +297,13 @@ def export_sheets(
         sheets=len(composed),
         placed=sum(label_counts(sheet)[0] for sheet in composed),
         unplaced=sum(label_counts(sheet)[1] for sheet in composed),
-        issues=tuple((sheet.sheet_id, issue) for sheet in composed for issue in sheet.issues),
+        issues=tuple(
+            merged_missing(
+                (sheet.sheet_id, state.sheets[sheet.sheet_id].set_id, issue)
+                for sheet in composed
+                for issue in sheet.issues
+            )
+        ),
         composed=tuple(composed),
         compositions=tuple(fresh),
     )

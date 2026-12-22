@@ -183,6 +183,9 @@ hatch_by:
   structure.pier: reinforced_concrete
   structure.wall: concrete
   structure.tunnel: concrete
+  structure.noise_wall: concrete  # T-263: the footprints in plan
+  structure.portal: reinforced_concrete
+  structure.box: reinforced_concrete
 symbols:
   tick:
     paths:
@@ -356,6 +359,9 @@ labels:
   legend.layer.structure.tunnel: "Tunel"
   legend.layer.structure.wall: "Zeď"
   legend.layer.structure.pier: "Pilíře a opěry"
+  legend.layer.structure.noise_wall: "Protihluková stěna"
+  legend.layer.structure.portal: "Portál tunelu"
+  legend.layer.structure.box: "Rámová konstrukce"
   legend.layer.terrain.contour: "Vrstevnice"
   legend.layer.terrain.contour_index: "Zdůrazněné vrstevnice"
   legend.layer.basemap: "Podkladová mapa"

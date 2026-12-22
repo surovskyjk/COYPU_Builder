@@ -11,6 +11,12 @@ is refused with `drawing.set_changed`, so a set is never made from a plan of an 
 A sheet's number is the numbering's (`start` plus its place); the number as the numbering writes it
 (`D-001`) is the sheet's user field `sheet.code`. A detail's parent is written as `"<sheet id>/v1"` once
 the parent sheet has its id.
+
+**Codes (T-263, contract 3).** A sheet's code is unique in its variant: when another set of the variant
+already uses the numbering's prefix, the new set numbers on after the highest number used with it. `replace`
+regenerates a set of the variant in the same command: its sheets are replaced by the new plan's, the set
+keeps its id, its title-block values and (unless `name` is given) its name, and its sheets keep their codes
+in order (`kept`), the sheets beyond them numbering on after the highest code used.
 """
 
 from __future__ import annotations
@@ -22,7 +28,8 @@ import msgspec
 
 from coypu_document import sheet_rows
 from coypu_document.definitions import DefinitionRecord
-from coypu_document.recorder import RowKey
+from coypu_document.design_tables import DesignRow
+from coypu_document.recorder import ENTITY, RowKey
 from coypu_document.sheet_rows import SheetRecord, SheetRowError, SheetSetRecord
 from coypu_drafting import model
 from coypu_drafting.definitions import DrawingStyle, SheetTemplate
@@ -34,6 +41,7 @@ from coypu_protocol.spec import ErrorCode
 from coypu_server import commands, handlers
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.drawing_context import (
+    CODE_FIELD,
     SET_DEFINITION,
     SET_KIND,
     SHEET_KIND,
@@ -46,6 +54,8 @@ from coypu_server.drawing_context import (
     issue_message,
     parsed_of,
     set_view,
+    sheet_set_row,
+    sheets_of_set,
 )
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
@@ -53,8 +63,6 @@ from coypu_server.session import ProjectState, Session
 from coypu_server.sheet_commands import _name, _new_row, _resolve, _store, _variant
 
 METHOD: Final = "drawing.generate_set"
-CODE_FIELD: Final = "sheet.code"
-"""The user field that holds a generated sheet's number as the set's numbering writes it."""
 SECTION_KINDS: Final = ("cross_sections",)
 """The series whose plan reads the ground (the sections stand on the bare ground of the terrain)."""
 NOT_FOUND_KEYS: Final = frozenset({"drawing_set.alignment_unknown", "drawing_set.reference_unknown"})
@@ -129,6 +137,38 @@ class _Generate:
     content: str
 
 
+def coded_number(code: str, prefix: str) -> int | None:
+    """The number of a code the numbering's `prefix` wrote (`D-012` is 12 for `D-`), or None."""
+    rest = code[len(prefix) :] if code.startswith(prefix) else ""
+    return int(rest) if rest.isascii() and rest.isdigit() else None
+
+
+def set_numbers(
+    project: ProjectState, variant_id: str, prefix: str, start: int, replaced: DesignRow | None
+) -> tuple[int, tuple[int, ...]]:
+    """Where a new set's numbers start, after the highest number the variant's other sheets use with the
+    prefix (`start` when none does), and the numbers a regenerated set's sheets keep, in order."""
+    kept: list[int] = []
+    if replaced is not None:
+        for _row, record in sheets_of_set(project, replaced):
+            number = coded_number(record.fields.get(CODE_FIELD, ""), prefix)
+            if number is None:
+                break
+            kept.append(number)
+    used = list(kept)
+    for row in project.design.values():
+        if row.kind != SHEET_KIND or row.variant_id != variant_id:
+            continue
+        record = sheet_rows.sheet_of(row.data)
+        if replaced is not None and record.sheet_set == replaced.id:
+            continue
+        number = coded_number(record.fields.get(CODE_FIELD, ""), prefix)
+        if number is not None:
+            used.append(number)
+    first = max(start, max(used) + 1) if used else start
+    return first, tuple(kept)
+
+
 def _target_json(target: model.Target) -> dict[str, Any]:
     if isinstance(target, model.AlignmentRange):
         return {
@@ -173,8 +213,14 @@ def viewport_record(viewport: model.Viewport, options: dict[str, Any]) -> sheet_
 
 
 def _label(req: Any) -> str:
-    inner = req.req if isinstance(req, _Generate) else req
-    return f"Generate the drawing set of {inner.alignment}"
+    """The history's label, naming the set (T-263, contract 5)."""
+    if isinstance(req, _Generate):
+        name = req.plan.name
+        verb = "Regenerate" if req.req.replace else "Generate"
+    else:
+        name = req.name or req.drawing_set
+        verb = "Regenerate" if req.replace else "Generate"
+    return f"{verb} the drawing set '{name}'"
 
 
 def _issue_args(args: Any) -> dict[str, str | int | float]:
@@ -190,10 +236,18 @@ def _generate(session: Session, project: ProjectState, job: _Generate) -> Comman
         raise _refuse(ErrorCode.BAD_PARAMS, "drawing.set_changed")
     plan = job.plan
     name = _name(plan.name, "sheet.set_name")
-    set_row = _new_row(
-        SET_KIND, sheet_rows.sheet_set_text(SheetSetRecord(name=name, fields={})), job.variant_id
-    )
     keys: set[RowKey] = embed_keys(job.set_record, project)
+    replaced = None if job.req.replace is None else sheet_set_row(project, job.req.replace, job.variant_id)
+    if replaced is None:
+        set_row = _new_row(
+            SET_KIND, sheet_rows.sheet_set_text(SheetSetRecord(name=name, fields={})), job.variant_id
+        )
+    else:
+        fields = sheet_rows.sheet_set_of(replaced.data).fields
+        set_row = replace(replaced, data=sheet_rows.sheet_set_text(SheetSetRecord(name=name, fields=fields)))
+        for old, _record in sheets_of_set(project, replaced):
+            project.design.pop(old.id, None)
+            keys.add((ENTITY, old.id))
     for record in job.records:
         keys |= embed_keys(record, project)
     keys |= _store(project, set_row)
@@ -245,7 +299,9 @@ def _plan(
     req: wire.DrawingGenerateSetParams,
     resolved: _Resolved,
     name: str | None,
+    numbers: tuple[int, tuple[int, ...]],
 ) -> SetPlan:
+    first, kept = numbers
     return plan_set(
         view,
         definition,
@@ -255,6 +311,8 @@ def _plan(
         resolved,
         load_font_metrics(),
         name=name,
+        first=first,
+        kept=kept,
     )
 
 
@@ -270,8 +328,17 @@ async def handle_drawing_generate_set(
     entry = project.design_entry(req.alignment)
     if entry is None or entry.row.variant_id != variant_id:
         raise _refuse(ErrorCode.NOT_FOUND, "drawing.set_alignment", id=req.alignment)
+    replaced = None
+    if req.replace is not None:
+        replaced = sheet_set_row(project, req.replace, variant_id)
+        if replaced is None:
+            raise _refuse(ErrorCode.NOT_FOUND, "sheet.unknown_set", id=req.replace)
+        if name is None:
+            name = sheet_rows.sheet_set_of(replaced.data).name
     set_record = _set_record(project, req.drawing_set)
     definition = drawing_set_of(set_record.sha256, set_record.text)
+    numbering = definition.numbering
+    numbers = set_numbers(project, variant_id, numbering.prefix, numbering.start, replaced)
     resolved = _Resolved(project, definition)
     terrain = None
     if any(series.kind in SECTION_KINDS for series in definition.series):
@@ -280,7 +347,7 @@ async def handle_drawing_generate_set(
     view = set_view(project, variant_id, req.alignment, terrain=terrain)
     content = content_key(project, variant_id)
     try:
-        plan = await handlers._offload(session, _plan, view, definition, req, resolved, name)
+        plan = await handlers._offload(session, _plan, view, definition, req, resolved, name, numbers)
     except MessageError as exc:
         code = ErrorCode.NOT_FOUND if exc.key in NOT_FOUND_KEYS else ErrorCode.BAD_PARAMS
         raise refusal(code, exc) from None

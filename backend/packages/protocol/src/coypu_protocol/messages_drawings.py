@@ -30,6 +30,16 @@ class SheetSetSetParams(msgspec.Struct, frozen=True):
     fields: dict[str, str] | None = None  # replaces the whole mapping when given
 
 
+class SheetSetTitleBlockParams(msgspec.Struct, frozen=True):
+    """The title-block values a set gives its sheets (T-263, contract 1), by field key: each given key is set,
+    an empty value clears it, and a key not given is kept. A sheet's own value wins over the set's. Not
+    `sheet.code`, which is each sheet's own; `sheet.date` (the date of issue of a sheet with no revision row)
+    is an ISO date, YYYY-MM-DD."""
+
+    sheet_set_id: str
+    title_block: dict[str, str]
+
+
 class SheetSetDeleteParams(msgspec.Struct, frozen=True):
     sheet_set_id: str  # its sheets are deleted with it, in the same command
 
@@ -394,6 +404,7 @@ class DrawingGenerateSetParams(msgspec.Struct, frozen=True):
     s_to: float
     name: str | None = None  # the set's name; null is the definition's name
     variant: str | None = None  # the variant the set is made in; null is the active variant
+    replace: str | None = None  # a set of the variant to regenerate: its sheets keep their codes (T-263)
 
 
 class DrawingGenerateSetResult(msgspec.Struct, frozen=True):
@@ -457,6 +468,21 @@ DRAWINGS_METHODS: tuple[MethodSpec, ...] = (
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=SheetSetSetParams,
+        result=SheetSetIdResult,
+        errors=_WRITE_ERRORS,
+    ),
+    MethodSpec(
+        name="sheet_set.set_title_block",
+        summary=(
+            "Fill a sheet set's title block once for all its sheets (T-263): each field of `title_block` is "
+            "set, an empty value clears it, and a field not given is kept. A sheet's own value wins over the "
+            "set's, and an empty one takes the set's. `sheet.code` is refused "
+            "(`sheet_set.title_block_code`), and `sheet.date` must be an ISO date. One history entry; "
+            "undoable."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=SheetSetTitleBlockParams,
         result=SheetSetIdResult,
         errors=_WRITE_ERRORS,
     ),
@@ -680,7 +706,9 @@ DRAWINGS_METHODS: tuple[MethodSpec, ...] = (
             "stage plans), the profiles, the cross-sections, the details and the schematic the definition "
             "names, numbered and titled as it says. The set and all its sheets are one history entry, so one "
             "undo removes them. The set definition, the templates and the style are embedded by hash. More "
-            "than 500 sheets is refused with `drawing.set_too_large`."
+            "than 500 sheets is refused with `drawing.set_too_large`. Sheet codes are unique in the variant: "
+            "a prefix another set uses continues after its highest number, and `replace` regenerates a set "
+            "in place, its sheets keeping their codes and the set its title block (T-263)."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

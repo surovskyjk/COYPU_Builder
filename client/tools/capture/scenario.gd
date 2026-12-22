@@ -88,6 +88,8 @@ const _SHOT_KEYS: Array[String] = [
 	"focus_design", "sheet", "panel",
 	# T-258: a sheet shot's close-up.
 	"sheet_zoom",
+	# T-263: structures placed before a sheet shot's sheet is shown.
+	"sheet_structures",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -880,6 +882,8 @@ func _read_shots(raw_shots: Array) -> void:
 				_errors.append("%s: sheet must be the start of a sheet's title, got %s" % [label, JSON.stringify(raw["sheet"])])
 		if raw.has("sheet_zoom"):
 			_read_sheet_zoom(label, raw, shot)
+		if raw.has("sheet_structures"):
+			_read_sheet_structures(label, raw, shot)
 		if raw.has("settle_frames"):
 			var frames: Variant = _integer(label + ": settle_frames", raw["settle_frames"])
 			if frames != null:
@@ -2242,6 +2246,46 @@ func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]
 	for key: Variant in raw.keys():
 		if not allowed.has(str(key)):
 			_errors.append("%s: unknown key '%s'" % [label, str(key)])
+
+
+## T-263: `sheet_structures` on a `sheet` shot: structures placed through `structure.place` before the sheet is shown, each
+## `{family, design, s_from, s_to, parameters?}` with `design` the name of a design of the project.
+func _read_sheet_structures(label: String, raw: Dictionary, shot: Dictionary) -> void:
+	var value: Variant = raw["sheet_structures"]
+	if not raw.has("sheet"):
+		_errors.append("%s: sheet_structures is only for a sheet shot" % label)
+		return
+	if not (value is Array and not (value as Array).is_empty()):
+		_errors.append("%s: sheet_structures must be a list of placements, got %s" % [label, JSON.stringify(value)])
+		return
+	var placements: Array = []
+	for index in (value as Array).size():
+		var entry: Variant = value[index]
+		var at := "%s: sheet_structures[%d]" % [label, index]
+		if not entry is Dictionary:
+			_errors.append("%s must be an object, got %s" % [at, JSON.stringify(entry)])
+			return
+		var allowed: Array[String] = ["family", "design", "s_from", "s_to", "parameters"]
+		_reject_unknown_keys(at, entry, allowed)
+		for key: String in ["family", "design"]:
+			if not ((entry as Dictionary).get(key) is String and not String(entry[key]).is_empty()):
+				_errors.append("%s: %s must be a name, got %s" % [at, key, JSON.stringify((entry as Dictionary).get(key))])
+				return
+		var s_from: Variant = _number(at + ": s_from", (entry as Dictionary).get("s_from"))
+		var s_to: Variant = _number(at + ": s_to", (entry as Dictionary).get("s_to"))
+		if s_from == null or s_to == null:
+			return
+		if float(s_to) <= float(s_from):
+			_errors.append("%s: s_to must be after s_from" % at)
+			return
+		var placement := {"family": entry["family"], "design": entry["design"], "s_from": float(s_from), "s_to": float(s_to)}
+		if (entry as Dictionary).has("parameters"):
+			if not entry["parameters"] is Dictionary:
+				_errors.append("%s: parameters must be an object" % at)
+				return
+			placement["parameters"] = entry["parameters"]
+		placements.append(placement)
+	shot["sheet_structures"] = placements
 
 
 ## T-258: `sheet_zoom` [x, y, factor] on a `sheet` shot centres the paper's point at fractions x and y of its width and height (from

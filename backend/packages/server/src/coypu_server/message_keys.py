@@ -276,6 +276,10 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "pack.too_many_rule_packs": "a project holds at most {limit} rule packs",
     "pack.activate_twice": "the pack holds two rule packs for the mode '{mode}': make one active by hand",
+    # T-263: a set's title block and unique sheet codes
+    "sheet.code_taken": "the sheet code '{code}' is already used by another sheet of the variant",
+    "sheet_set.title_block_code": "a sheet's code is its own: give it on the sheet, not in the set",
+    "sheet_set.title_block_date": "the date of issue '{value}' is not an ISO date (YYYY-MM-DD)",
 }
 
 

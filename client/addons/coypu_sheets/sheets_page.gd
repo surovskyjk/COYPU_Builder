@@ -11,7 +11,8 @@ extends Control
 ## The toolbar's Edit sheet ▾ edits the shown sheet (T-258, contract 8): Sheet properties… (its title-block fields and revision rows,
 ## `sheet.set`), Viewport options… (a viewport's scale, base map, context, legend and notes, `viewport.set`) and New viewport → Notes
 ## (`viewport.add` of a notes viewport, whose options then open). One menu keeps the toolbar inside the narrowest canvas. Each edit is
-## a document revision, on which the session reads the list and composes the shown sheet again, as after a rename.
+## a document revision, on which the session reads the list and composes the shown sheet again, as after a rename. Title block of the
+## set… (also Title block… in the list's menu) fills the set's title block once for all its sheets (T-263, `sheet_set.set_title_block`).
 
 ## A sheet was asked for: the editor shows it.
 signal sheet_requested(sheet_id: String)
@@ -25,6 +26,7 @@ const TOOLBAR_H_PX := 32.0
 const NEW_SHEET_W_PX := 460
 const EDIT_PROPERTIES := 0
 const EDIT_OPTIONS := 1
+const EDIT_TITLE_BLOCK := 2
 const NEW_VIEWPORT_NOTES := 10
 ## A new notes viewport's place on the paper, from its bottom-left corner, in millimetres; its size is at most the paper's fraction.
 const NOTES_ORIGIN_MM := Vector2(25.0, 15.0)
@@ -57,6 +59,7 @@ var _fit_pending := false
 var _shown := ""
 var _properties: SheetPropertiesDialog
 var _options: ViewportOptionsDialog
+var _title_block: TitleBlockDialog
 var _edit: MenuButton
 var _new_viewport: PopupMenu
 
@@ -88,6 +91,7 @@ func setup(session: SheetsSession) -> void:
 	_session = session
 	_properties.setup(session)
 	_options.setup(session)
+	_title_block.setup(session)
 	_list.setup(session)
 	_list.sheet_activated.connect(func(sheet_id: String) -> void: sheet_requested.emit(sheet_id))
 	_list.action_requested.connect(run_action)
@@ -143,7 +147,7 @@ func new_sheet_dialog() -> ConfirmationDialog:
 
 
 func windows() -> Array[Window]:
-	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _edit.get_popup(), _new_viewport]
+	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _title_block, _edit.get_popup(), _new_viewport]
 
 
 func properties_dialog() -> SheetPropertiesDialog:
@@ -152,6 +156,10 @@ func properties_dialog() -> SheetPropertiesDialog:
 
 func options_dialog() -> ViewportOptionsDialog:
 	return _options
+
+
+func title_block_dialog() -> TitleBlockDialog:
+	return _title_block
 
 
 func edit_button() -> MenuButton:
@@ -206,6 +214,8 @@ func run_action(action: StringName, target: Dictionary) -> void:
 			_ask(action, target, tr("New sheet set"), tr("The name of the new sheet set:"), "")
 		SheetList.ACTION_NEW_SHEET:
 			open_new_sheet(String(target.get("set", "")))
+		SheetList.ACTION_TITLE_BLOCK:
+			open_title_block(String(target.get("set", "")))
 		SheetList.ACTION_RENAME:
 			var is_set := String(target.get("kind", "")) == "set"
 			var current := String(_session.sheet_set(String(target.get("id", ""))).get("name", "")) if is_set else String(_session.sheet(String(target.get("id", ""))).get("title", ""))
@@ -300,6 +310,16 @@ func open_sheet_properties() -> void:
 	if not _require_shown():
 		return
 	await _properties.open(_shown)
+
+
+## Opens Title block… for `set_id` (the list's current set when empty: the selection's, else the shown sheet's). With no set at all,
+## the strip says to make one.
+func open_title_block(set_id := "") -> void:
+	var chosen := set_id if not set_id.is_empty() else _list.current_set()
+	if chosen.is_empty():
+		_strip.show_error(tr("Make a sheet set first: New set… in the list's menu, or Generate set…."))
+		return
+	await _title_block.open(chosen)
 
 
 ## Opens Viewport options… for `viewport_id` of the shown sheet (its first viewport when empty).
@@ -484,6 +504,8 @@ func _build_toolbar() -> void:
 	menu.set_item_tooltip(0, tr("The shown sheet's title-block fields and revision rows."))
 	menu.add_item(tr("Viewport options…"), EDIT_OPTIONS)
 	menu.set_item_tooltip(1, tr("A viewport's scale, base map, context, legend and notes."))
+	menu.add_item(tr("Title block of the set…"), EDIT_TITLE_BLOCK)
+	menu.set_item_tooltip(2, tr("The title-block values the shown sheet's set gives all its sheets."))
 	_new_viewport = PopupMenu.new()
 	_new_viewport.name = "NewViewport"
 	_new_viewport.add_item(tr("Notes"), NEW_VIEWPORT_NOTES)
@@ -495,7 +517,9 @@ func _build_toolbar() -> void:
 		if id == EDIT_PROPERTIES:
 			open_sheet_properties()
 		elif id == EDIT_OPTIONS:
-			open_viewport_options())
+			open_viewport_options()
+		elif id == EDIT_TITLE_BLOCK:
+			open_title_block(_session.set_of_sheet(_shown) if _session != null and not _shown.is_empty() else ""))
 	_toolbar.add_child(_edit)
 
 
@@ -579,6 +603,8 @@ func _build_dialogs() -> void:
 	add_child(_properties)
 	_options = ViewportOptionsDialog.new()
 	add_child(_options)
+	_title_block = TitleBlockDialog.new()
+	add_child(_title_block)
 
 
 func _fill_new_sheet_choices() -> void:

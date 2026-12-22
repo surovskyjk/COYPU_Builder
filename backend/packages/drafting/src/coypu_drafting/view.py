@@ -68,13 +68,20 @@ class ViewportInfo:
 
 @dataclass(frozen=True)
 class SheetInfo:
-    """A sheet of a set layout: its id, its number, its title, its index (from 1) and its viewports."""
+    """A sheet of a set layout: its id, its number, its title, its index (from 1), its viewports, and its
+    code (`sheet.code`, `D-001`; empty for a sheet that has none, T-263)."""
 
     id: str
     number: int
     title: str
     index: int
     viewports: tuple[ViewportInfo, ...]
+    code: str = ""
+
+    @property
+    def label(self) -> str:
+        """How another sheet names this one: its code, else its number."""
+        return self.code or str(self.number)
 
 
 @dataclass(frozen=True)
@@ -130,6 +137,8 @@ class PlanTrack:
     evaluation: Evaluation | None = None
     """The design's evaluation, which the curve data reads (the bands' rows, T-216 B); None for a track with
     no design behind it, whose rows are read from its elements."""
+    name: str = ""
+    """The design's name, which an issue names it by (T-263); empty names it by its id."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -182,7 +191,10 @@ class PlanStructure:
     """A structure's plan geometry in its track's (s, y): `kind` is `deck`, `tunnel`, `wall` or `pier`, or
     since T-257 `noise_wall`, `portal` (headwalls and wing walls) or `box` (a cut-and-cover box's or an
     underpass's outline); `lines` are polylines along the track (decks, tunnel edges, walls), and `parts` are
-    point sets whose convex hulls are drawn (piers, abutments, posts, portal walls and underpass boxes)."""
+    point sets whose convex hulls are drawn (piers, abutments, posts, portal walls and underpass boxes).
+    `outline` is the structure's closed footprint in (s, y) when its lines do not bound it (a wall's face and
+    its thickness, T-263); None takes the ring between its two lines (a deck, a tunnel, a cut-and-cover
+    box)."""
 
     id: str
     lineage: str
@@ -192,6 +204,7 @@ class PlanStructure:
     track: Alignment
     lines: tuple[np.ndarray, ...]
     parts: tuple[np.ndarray, ...]
+    outline: np.ndarray | None = None
 
 
 @dataclass(frozen=True, eq=False)

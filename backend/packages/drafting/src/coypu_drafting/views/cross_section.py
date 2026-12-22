@@ -1308,7 +1308,11 @@ def cross_section_layout(
         return None, None, ()
     track = view.section_track(target.alignment_id)
     if track is None:
-        issue = DrawingIssue("drawing.sections_unavailable", {"id": target.alignment_id}, viewport.id)
+        name = next(
+            (item.name for item in view.plan_tracks() if item.id == target.alignment_id and item.name),
+            target.alignment_id,
+        )
+        issue = DrawingIssue("drawing.sections_unavailable", {"name": name}, viewport.id)
         return None, None, (issue,)
     stations, found = viewport_stations(viewport, track, view.chainage_breaks(track.id))
     issues = list(found)

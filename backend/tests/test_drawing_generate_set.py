@@ -1,12 +1,17 @@
 """`drawing.generate_set` (T-220, contract 3; acceptance 4): one command makes a sheet set with all its sheets
 and embeds the set definition, the templates and the style by hash; one undo removes them and a redo restores
-identical rows."""
+identical rows.
+
+T-263 (contracts 3 and 5; criteria 4 and 5): a second set with a prefix already used numbers on after it, a
+regenerated set keeps its codes and its title block, the DXF's layouts are the codes with no " (2)", and the
+history names the set."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from typing import Any
 
+import ezdxf
 import pytest
 
 from coypu_document import sheet_rows
@@ -14,6 +19,8 @@ from coypu_server import drawing_sets
 from coypu_server.drawing_context import SET_DEFINITION, SET_KIND, SHEET_KIND, sheet_of_row
 from coypu_server.inproc import InProcessError
 from drawing_set_support import S_FROM, S_TO, Scenario, build
+
+TIME = "2026-12-01T08:00:00+00:00"
 
 TOO_MANY = """\
 schema: coypu/drawing_set/1
@@ -42,6 +49,20 @@ sheets:
     scale: 2000
     vertical_scale: 200
     bands: [stations, gradient]
+"""
+
+
+PROFILES = """\
+schema: coypu/drawing_set/1
+name: "Profiles"
+style: neutral
+numbering: {prefix: "P-", start: 1, digits: 3}
+sheets:
+  - kind: profile
+    template: a3_landscape
+    title: "Profile {n}"
+    scale: 1000
+    vertical_scale: 100
 """
 
 
@@ -79,6 +100,18 @@ def _snapshot(scenario: Scenario) -> dict[str, Any]:
     return {"rows": rows, "definitions": definitions}
 
 
+def _highest_code(scenario: Scenario, prefix: str, but: str) -> int:
+    """The highest number the variant's sheets outside the set `but` give with `prefix`; 0 when none."""
+    numbers = [
+        int(record.fields["sheet.code"][len(prefix) :])
+        for row in scenario.project.design.values()
+        if row.kind == SHEET_KIND
+        for record in [sheet_rows.sheet_of(row.data)]
+        if record.sheet_set != but and record.fields.get("sheet.code", "").startswith(prefix)
+    ]
+    return max(numbers, default=0)
+
+
 def _history(scenario: Scenario) -> dict[str, Any]:
     return scenario.call("history.list", {})
 
@@ -110,9 +143,10 @@ def test_the_sheets_are_the_plan_in_order_with_their_numbers_titles_and_definiti
     records = [sheet_of_row(project, sheet_id)[1] for sheet_id in result["sheet_ids"]]
     assert [record.sheet_set for record in records] == [set_row.id] * len(records)
     assert [record.position for record in records] == list(range(len(records)))
-    assert [record.number for record in records] == list(range(1, len(records) + 1))
+    first = _highest_code(scenario, "D-", set_row.id) + 1  # a set made before numbers on (T-263)
+    assert [record.number for record in records] == list(range(first, first + len(records)))
     assert [record.fields["sheet.code"] for record in records] == [
-        f"D-{n:03d}" for n in range(1, len(records) + 1)
+        f"D-{n:03d}" for n in range(first, first + len(records))
     ]
     assert records[0].title == "Track 1 drawings"
     kinds = [record.viewports[0].kind for record in records]
@@ -173,3 +207,72 @@ def test_a_project_changed_while_the_plan_runs_is_refused(
     before = _snapshot(scenario)
     assert _refusal(scenario).key == "drawing.set_changed"
     assert _snapshot(scenario) == before
+
+
+# --- T-263: codes, regenerating and names -----------------------------------------------------------------
+
+
+def _codes(scenario: Scenario, sheet_ids: list[str]) -> list[str]:
+    return [sheet_of_row(scenario.project, sheet_id)[1].fields["sheet.code"] for sheet_id in sheet_ids]
+
+
+def test_two_profile_sets_number_on_and_their_dxf_layouts_are_their_codes(
+    scenario: Scenario, tmp_path
+) -> None:
+    held = scenario.call("drawing.import_definition", {"text": PROFILES})["hash"]
+    first = _generate(scenario, drawing_set=held, name="Profiles one")
+    count = len(first["sheet_ids"])
+    assert count >= 3
+    assert _codes(scenario, first["sheet_ids"]) == [f"P-{n:03d}" for n in range(1, count + 1)]
+    second = _generate(scenario, drawing_set=held, name="Profiles two")
+    assert _codes(scenario, second["sheet_ids"]) == [f"P-{n:03d}" for n in range(count + 1, 2 * count + 1)]
+    target = tmp_path / "profiles.dxf"
+    sheet_ids = [*first["sheet_ids"], *second["sheet_ids"]]
+    scenario.call(
+        "drawing.export", {"sheet_ids": sheet_ids, "format": "dxf", "path": str(target), "time": TIME}
+    )
+    layouts = [name for name in ezdxf.readfile(target).layouts.names() if name != "Model"]
+    assert sorted(layouts) == sorted(_codes(scenario, sheet_ids))
+    assert not [name for name in layouts if "(" in name]
+    for set_id in (first["sheet_set_id"], second["sheet_set_id"]):
+        scenario.call("sheet_set.delete", {"sheet_set_id": set_id})
+
+
+def test_a_regenerated_set_keeps_its_id_its_codes_its_title_block_and_is_one_named_undo(
+    scenario: Scenario,
+) -> None:
+    held = scenario.call("drawing.import_definition", {"text": PROFILES})["hash"]
+    made = _generate(scenario, drawing_set=held, name="Profiles kept")
+    set_id = made["sheet_set_id"]
+    codes = _codes(scenario, made["sheet_ids"])
+    scenario.call("sheet_set.set_title_block", {"sheet_set_id": set_id, "title_block": {"drawn_by": "A"}})
+    other = _generate(scenario, drawing_set=held, name="Profiles after")  # takes the codes after them
+    before = _snapshot(scenario)
+    entries = _history(scenario)["total"]
+    again = _generate(scenario, drawing_set=held, replace=set_id)
+    assert again["sheet_set_id"] == set_id
+    assert set(again["sheet_ids"]).isdisjoint(made["sheet_ids"])
+    assert _codes(scenario, again["sheet_ids"]) == codes
+    row = scenario.project.design[set_id]
+    assert sheet_rows.sheet_set_of(row.data).name == "Profiles kept"
+    assert sheet_rows.sheet_set_of(row.data).fields == {"drawn_by": "A"}
+    assert not [sheet_id for sheet_id in made["sheet_ids"] if sheet_id in scenario.project.design]
+    history = _history(scenario)
+    assert history["total"] == entries + 1
+    assert history["entries"][-1]["label"] == "Regenerate the drawing set 'Profiles kept'"
+    scenario.call("history.undo", {})
+    assert _snapshot(scenario) == before
+    for set_id_done in (set_id, other["sheet_set_id"]):
+        scenario.call("sheet_set.delete", {"sheet_set_id": set_id_done})
+
+
+def test_a_set_to_regenerate_that_is_not_one_is_refused(scenario: Scenario) -> None:
+    error = _refusal(scenario, replace="no-such-set")
+    assert (error.code, error.key) == ("E_NOT_FOUND", "sheet.unknown_set")
+
+
+def test_the_history_names_the_generated_set(scenario: Scenario) -> None:
+    result = _generate(scenario, name="Named in the history")
+    assert _history(scenario)["entries"][-1]["label"] == "Generate the drawing set 'Named in the history'"
+    assert scenario.design_id not in _history(scenario)["entries"][-1]["label"]
+    scenario.call("sheet_set.delete", {"sheet_set_id": result["sheet_set_id"]})

@@ -579,7 +579,7 @@ measures every section at true scale.
   are sorted and merged within 0.5 m; in a cluster a named station (the target's, `extra_stations` or `include`)
   is kept before a grid station, so a bridge's end is drawn at its exact station. A station off the track or in no
   region gives `drawing.section_missing {station}`, and a track with no sections `drawing.sections_unavailable
-  {id}`.
+  {name}`, naming the design (T-263).
 - **Sections**: read from the track's sweep cache by station (a cached section within 1e-9 m; where two regions
   meet, the next one's, as `corridor.section` takes it). A station the cache does not hold is evaluated on the
   corridor design as `corridor.section` evaluates it, all of them in one batch on the composer's worker thread.
@@ -744,19 +744,35 @@ A refusal is `<file>:<line>:<column>: <message>` with a `drawing_set.*` key: `sc
   section reports `drawing.section_missing`, a design with no corridor `drawing.sections_unavailable`.
 - **Details**: the platforms (their station range on the track, their outline and position) or the junctions are
   clustered when their boxes are closer than 50 m. Each cluster is one detail sheet, `north_up`, its box the
-  cluster's bounds plus `margin_m`; a box larger than the drawing area at the scale is cut to it and reported
-  `drawing.detail_too_large {label, scale}`. Labels are A, B, … in station order. With a plan series, the detail's
+  cluster's bounds plus `margin_m`. A box larger than the drawing area at the series scale takes the next smaller
+  preferred scale (EN ISO 5455) at which it fits, reported `drawing.detail_rescaled {label, wanted, scale}` (T-263);
+  only a box too large at every scale up to 1:1000000 is cut to it at the series scale and reported `drawing.detail_too_large {label, scale}`.
+  Labels are A, B, … in station order. With a plan series, the detail's
   `parent` is the plan strip holding its centre, and the plan draws its callout.
 - **Numbering**: sheets are numbered `start`, `start + 1`, … in series order; `{n}` and the sheet's field
   `sheet.code` are the number formatted `prefix` + zero-padded to `digits`. `{from}` and `{to}` are displayed
-  chainages (chainage breaks and the style's number format).
+  chainages (chainage breaks and the style's number format). A sheet code is unique in its variant (T-263): when
+  another set of the variant already holds codes with the prefix, the new set starts after the highest of them,
+  and a regenerated set (`replace`) keeps its sheets' numbers in order, the sheets beyond them continuing after
+  the highest code in use. `sheet.create` and a changed code in `sheet.set` refuse a code the variant holds
+  (`sheet.code_taken {code}`).
 
-`drawing.generate_set {drawing_set, alignment, s_from, s_to, name?, variant?}` plans the set on a worker thread and
-writes it as one command: one sheet set (named `name`, or the definition's), its sheets, and the set definition, the
+`drawing.generate_set {drawing_set, alignment, s_from, s_to, name?, variant?, replace?}` plans the set on a worker
+thread and writes it as one command: one sheet set (named `name`, or the definition's), its sheets, and the set definition, the
 templates and the style embedded by hash. One undo removes all of it. `drawing_set` is a built-in name or the hash
 of a held `drawing_set/1` (imported with `drawing.import_definition`). The answer is `{sheet_set_id, sheet_ids,
 issues}`. More than 500 sheets is refused with `drawing.set_too_large`; a design the variant does not hold with
-`drawing.set_alignment`; a project changed while the plan ran with `drawing.set_changed`.
+`drawing.set_alignment`; a project changed while the plan ran with `drawing.set_changed`. With `replace` (a set
+of the variant), the set is regenerated in place: its row, its name (unless `name` is given) and its title block
+are kept, its sheets are replaced by the new plan's, and the history names the set (T-263).
+
+`sheet_set.set_title_block {sheet_set_id, title_block}` fills a set's title block once for all its sheets
+(T-263): it merges `title_block` into the set's fields (an empty value removes one), refuses `sheet.code`
+(`sheet_set.title_block_code`) and a `sheet.date` that is not YYYY-MM-DD (`sheet_set.title_block_date`), and is
+one history entry. A sheet's own non-empty value wins; an empty or missing one takes the set's. `sheet.date`, the
+derived date of issue, is the latest revision's date, else the sheet's or the set's `sheet.date`. No value is
+filled in for the user: a required field with no value on a sheet is a `drawing.titleblock_missing {label, field,
+sheets, set}` issue, and the export merges these into one per set and field with the count of its sheets.
 
 ## The export (T-220, ADR 0023 §9)
 
@@ -773,7 +789,8 @@ overwrite, time, cancel, progress) -> ExportResult` does the work on the worker 
   stored in it, so a second export of the same sheets composes nothing. Progress reports `composing`, then
   `writing`.
 - **DXF**: the model regions are `layout_regions` beside the project's extent (`crs_bounds`: the tracks' bounds,
-  joined with every plan's model bounds); each layout is named by its sheet's `sheet.code`, or its number.
+  joined with every plan's model bounds); each layout is named by its sheet's `sheet.code`, or its number. The
+  codes being unique in a variant (T-263), a set's layouts are its codes as they are.
 - **Time**: `time` (ISO 8601) fixes every date in the files, so the same sheets and time give the same bytes.
 - **Answer**: `{files, sheets, unplaced, issues[{sheet_id, key, args}]}`; `unplaced` counts the labels the
   placer left out over all sheets.

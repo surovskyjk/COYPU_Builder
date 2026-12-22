@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## set over the design through its dialog and shows the first plan sheet; showing another sheet during a compose cancels the first; an
 ## export of the whole set cancelled at its first `job.progress` answers `E_CANCELLED` and leaves no file; and the whole set is written as
 ## SVG and PDF into a folder under user:// (outside the repository). The composition and export times are printed against ADR 0023 §11.
+## Title block of the set… fills the set's title block once, and the shown sheet is composed again with it (T-263).
 ## The tests run in order and share the set. `after()` shuts the backend down and drops the Session's caches (F189).
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
@@ -357,3 +358,40 @@ func test_sheet_properties_and_a_notes_viewport_edited_in_the_page_persist() -> 
 	assert_bool(await _wait_until(noted)).is_true()
 	for issue: Dictionary in (session.composition(_plan_id)["result"] as Dictionary).get("issues", []):
 		assert_bool(String(issue.get("key", "")) == "drawing.titleblock_missing" and issue.get("args", {}).get("field", "") == "approved_by").is_false()
+
+
+## T-263, contract 1: Title block of the set… fills the set once through the real backend. The set holds the value, the dialog does not
+## list the sheet's code, and the shown sheet is composed again with the value and without its missing-field issue.
+func test_the_sets_title_block_filled_in_the_page_reaches_the_shown_sheet() -> void:
+	if not _require_ready() or _plan_id.is_empty():
+		fail("no plan sheet")
+		return
+	var page := _editor.page()
+	_editor.show_sheet(_plan_id)
+	assert_bool(await _wait_until(func() -> bool: return page.shown_sheet() == _plan_id)).is_true()
+	var session := _editor.session()
+	var set_id := session.set_of_sheet(_plan_id)
+	await page.open_title_block(set_id)
+	var dialog := page.title_block_dialog()
+	assert_bool(dialog.visible).is_true()
+	var edits := dialog.field_edits()
+	assert_bool(edits.has("legal_owner")).is_true()
+	assert_bool(edits.has("sheet.code")).is_false()
+	assert_str((edits["legal_owner"] as LineEdit).text).is_empty()
+	(edits["legal_owner"] as LineEdit).text = "Example owner"
+	var applied := await dialog.apply()
+	assert_str(applied.type).append_failure_message(str(applied.error)).is_equal("res")
+	var listed := await Backend.request("sheet_set.list", {})
+	assert_str(listed.type).is_equal("res")
+	var held_set: Array = (listed.result["sets"] as Array).filter(func(item: Dictionary) -> bool: return item["id"] == set_id)
+	assert_int(held_set.size()).is_equal(1)
+	assert_str(String(held_set[0]["fields"].get("legal_owner", ""))).is_equal("Example owner")
+	var filled := func() -> bool:
+		var held := session.composition(_plan_id)
+		if held.is_empty():
+			return false
+		var texts: Array = (held["result"] as Dictionary).get("texts", [])
+		return texts.any(func(text: Dictionary) -> bool: return String(text.get("text", "")) == "Example owner")
+	assert_bool(await _wait_until(filled)).is_true()
+	for issue: Dictionary in (session.composition(_plan_id)["result"] as Dictionary).get("issues", []):
+		assert_bool(String(issue.get("key", "")) == "drawing.titleblock_missing" and issue.get("args", {}).get("field", "") == "legal_owner").is_false()

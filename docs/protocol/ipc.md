@@ -2274,6 +2274,27 @@ Change a sheet set's name or its user fields. One history entry; undoable.
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
 
+### `sheet_set.set_title_block`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Fill a sheet set's title block once for all its sheets (T-263): each field of `title_block` is set, an empty value clears it, and a field not given is kept. A sheet's own value wins over the set's, and an empty one takes the set's. `sheet.code` is refused (`sheet_set.title_block_code`), and `sheet.date` must be an ISO date. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+| `title_block` | `dict[str, str]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sheet_set_id` | `str` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_INTERNAL`, `E_READ_ONLY`
+
 ### `sheet_set.delete`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
@@ -2662,7 +2683,7 @@ The dimension anchor at a paper position of a plan viewport. The point is snappe
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name or a held hash) over `[s_from, s_to]` of the design `alignment`: the cover, the plan strips (and the stage plans), the profiles, the cross-sections, the details and the schematic the definition names, numbered and titled as it says. The set and all its sheets are one history entry, so one undo removes them. The set definition, the templates and the style are embedded by hash. More than 500 sheets is refused with `drawing.set_too_large`.
+Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name or a held hash) over `[s_from, s_to]` of the design `alignment`: the cover, the plan strips (and the stage plans), the profiles, the cross-sections, the details and the schematic the definition names, numbered and titled as it says. The set and all its sheets are one history entry, so one undo removes them. The set definition, the templates and the style are embedded by hash. More than 500 sheets is refused with `drawing.set_too_large`. Sheet codes are unique in the variant: a prefix another set uses continues after its highest number, and `replace` regenerates a set in place, its sheets keeping their codes and the set its title block (T-263).
 
 **Params**
 
@@ -2674,6 +2695,7 @@ Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name o
 | `s_to` | `float` | required |
 | `name` | `str | None` | `None` |
 | `variant` | `str | None` | `None` |
+| `replace` | `str | None` | `None` |
 
 **Result**
 

@@ -186,6 +186,29 @@ func test_the_rows_match_the_listing_with_redo_dimmed_the_cursor_marked_and_the_
 	assert_int(panel.total()).is_equal(6)
 
 
+## T-263, contract 5: the By column is wide enough for its longest name in the Tree's font, and its cell's tooltip names the origin
+## whole; an app entry has no origin and no origin tooltip.
+func test_the_by_column_shows_the_whole_origin_name_and_its_tooltip_names_it() -> void:
+	_replies["history.list"] = func(_params: Dictionary) -> IpcEnvelope:
+		return _res({"entries": [_entry(1), _entry(2, true, "cli"), _entry(3, true, "mcp")], "cursor": 3, "applied": 3,
+			"revision": 7, "total": 3})
+	var panel := await _make_panel()
+	await panel.refresh()
+	await _settle()
+	var tree := panel.tree()
+	var font := tree.get_theme_font(&"font")
+	var font_size := tree.get_theme_font_size(&"font_size")
+	var widest := 0.0
+	for origin: String in ["cli", "mcp"]:
+		widest = maxf(widest, font.get_string_size(HistoryPanel.origin_text(origin), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	assert_float(float(panel.origin_column_width())).is_greater(widest)
+	var root := tree.get_root()
+	assert_str(root.get_child(1).get_tooltip_text(HistoryPanel.COLUMN_ORIGIN)).is_empty()
+	assert_str(root.get_child(2).get_tooltip_text(HistoryPanel.COLUMN_ORIGIN)).is_equal(HistoryPanel.origin_text("cli"))
+	assert_str(root.get_child(3).get_tooltip_text(HistoryPanel.COLUMN_ORIGIN)).starts_with(HistoryPanel.origin_text("mcp"))
+	assert_str(root.get_child(2).get_text(HistoryPanel.COLUMN_ORIGIN)).is_equal(HistoryPanel.origin_text("cli"))
+
+
 ## The start row is the only row for an empty journal, and the empty-state sentence shows.
 func test_an_empty_journal_shows_the_start_row_and_the_empty_sentence() -> void:
 	_replies["history.list"] = _res({"entries": [], "cursor": 0, "applied": 0, "revision": 0, "total": 0})

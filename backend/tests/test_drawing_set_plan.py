@@ -15,9 +15,13 @@ from coypu_drafting.model import AlignmentRange, StageFilter, Stations, Viewport
 from coypu_drafting.sets import (
     BUILTIN_SETS,
     CORRIDOR_MARGIN_M,
+    BuiltinSetDefinitions,
     PlannedSheet,
     SetPlan,
+    detail_fits,
     load_drawing_set,
+    next_preferred_scale,
+    plan_set,
     profile_ranges,
     strip_fits,
 )
@@ -26,6 +30,7 @@ from coypu_drafting.views.cross_section import MERGE_M
 from coypu_drafting.views.plan import CHORD_M, plan_frame
 from coypu_drafting.views.profile import profile_layout, profile_options
 from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
+from coypu_io_drawings.fonts import load_font_metrics
 from coypu_kernel.lrs import project_xy
 from drawing_set_support import PLATFORMS, S_FROM, S_TO, Scenario, build, plan_of, view_of
 
@@ -44,6 +49,33 @@ sheets:
     scale: 500
     at: junctions
     margin_m: 5
+"""
+
+
+PLATFORM_DETAILS = """\
+schema: coypu/drawing_set/1
+name: "Platform details"
+style: neutral
+numbering: {prefix: "PD-", start: 1, digits: 2}
+sheets:
+  - kind: detail
+    template: a1_landscape
+    title: "Platform {label}"
+    scale: 50
+    at: platforms
+    margin_m: 10
+"""
+PROFILES = """\
+schema: coypu/drawing_set/1
+name: "Profiles"
+style: neutral
+numbering: {prefix: "P-", start: 1, digits: 3}
+sheets:
+  - kind: profile
+    template: a3_landscape
+    title: "Profile {n}"
+    scale: 1000
+    vertical_scale: 100
 """
 
 
@@ -338,3 +370,75 @@ def test_the_sheets_are_numbered_in_order_and_titled_from_their_series(plan: Set
 
 def test_the_plan_is_deterministic(scenario: Scenario, definition, plan: SetPlan) -> None:
     assert plan_of(scenario, definition) == plan
+
+
+# --- T-263: a detail's scale and a set's numbers ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("scale_n", "expected"),
+    [(1, 2), (2, 5), (5, 10), (7, 10), (50, 100), (100, 200), (200, 500), (500, 1000)],
+)
+def test_the_next_preferred_scale_is_the_next_of_1_2_and_5_times_a_power_of_ten(scale_n, expected) -> None:
+    assert next_preferred_scale(scale_n) == expected
+
+
+def test_a_detail_too_large_at_its_scale_takes_the_next_preferred_scale_that_fits_with_an_info_issue(
+    scenario: Scenario,
+) -> None:
+    plan = plan_of(scenario, load_drawing_set(PLATFORM_DETAILS, source="platform_details.yaml"))
+    assert [sheet.viewports[0].options["label"] for sheet in plan.sheets] == ["A", "B"]
+    rescaled = [issue for issue in plan.issues if issue.key == "drawing.detail_rescaled"]
+    assert [issue.args for issue in rescaled] == [
+        {"label": label, "wanted": 50, "scale": sheet.viewports[0].scale_n}
+        for label, sheet in zip("AB", plan.sheets, strict=True)
+    ]
+    assert not [issue for issue in plan.issues if issue.key == "drawing.detail_too_large"]
+    for sheet in plan.sheets:
+        viewport = sheet.viewports[0]
+        assert viewport.scale_n in (100, 200, 500, 1000)
+        box = viewport.target
+        _x, _y, width, height = viewport.rect
+        assert box.e1 - box.e0 <= width * viewport.scale_n / 1000.0 + 1e-9
+        assert box.n1 - box.n0 <= height * viewport.scale_n / 1000.0 + 1e-9
+    finer = {100: 50, 200: 100, 500: 200, 1000: 500}
+    for points in _platform_points(scenario):
+        holding = [
+            sheet
+            for sheet in plan.sheets
+            if points[:, 0].min() >= sheet.viewports[0].target.e0
+            and points[:, 0].max() <= sheet.viewports[0].target.e1
+            and points[:, 1].min() >= sheet.viewports[0].target.n0
+            and points[:, 1].max() <= sheet.viewports[0].target.n1
+        ]
+        assert len(holding) == 1  # not cut
+        viewport = holding[0].viewports[0]
+        assert detail_fits(points, 10.0, viewport.rect, viewport.scale_n)
+        assert not detail_fits(points, 10.0, viewport.rect, finer[viewport.scale_n])
+
+
+def _profiles(scenario: Scenario, **numbers) -> SetPlan:
+    return plan_set(
+        view_of(scenario),
+        load_drawing_set(PROFILES, source="profiles.yaml"),
+        scenario.design_id,
+        S_FROM,
+        S_TO,
+        BuiltinSetDefinitions(builtin_definitions()),
+        load_font_metrics(),
+        **numbers,
+    )
+
+
+def test_a_set_numbers_from_the_first_number_it_is_given_and_a_regenerated_set_keeps_its_numbers(
+    scenario: Scenario,
+) -> None:
+    own = _profiles(scenario)
+    count = len(own.sheets)
+    assert count >= 3
+    assert [sheet.code for sheet in own.sheets] == [f"P-{n:03d}" for n in range(1, count + 1)]
+    after = _profiles(scenario, first=count + 1)
+    assert [sheet.code for sheet in after.sheets] == [f"P-{n:03d}" for n in range(count + 1, 2 * count + 1)]
+    kept = _profiles(scenario, first=40, kept=(7, 9))
+    assert [sheet.number for sheet in kept.sheets] == [7, 9, *range(40, 40 + count - 2)]
+    assert [sheet.code for sheet in kept.sheets][:3] == ["P-007", "P-009", "P-040"]

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable, Sequence
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 
@@ -38,6 +38,9 @@ AXIS: Final = "axis"
 LEFT: Final = "left"
 RIGHT: Final = "right"
 BEARER: Final = "junction.bearer"
+
+CORRIDOR_MARGIN_M: Final = 10.0
+"""How far a corridor's band reaches beyond its widest section: a plan strip's fit and a match line."""
 
 
 def piece_key(layer: str, lineage: str, code: str, cell: int) -> str:
@@ -307,3 +310,34 @@ def contour_paths(contours: Sequence[Contour], interval_m: float) -> list[Path]:
             )
         )
     return out
+
+
+def corridor_extents(view: Any, alignment_id: str) -> tuple[np.ndarray, np.ndarray]:
+    """The stations of the alignment's corridor sections and the widest |offset| of each one's points and
+    daylight, in station order; empty without a corridor."""
+    stations: list[float] = []
+    widths: list[float] = []
+    for corridor in view.plan_corridors():
+        if corridor.id != alignment_id:
+            continue
+        for section in corridor.sections:
+            offsets = np.concatenate(
+                [
+                    np.asarray(section.offset, dtype=np.float64),
+                    np.asarray(section.daylight_offset, dtype=np.float64).reshape(-1),
+                ]
+            )
+            finite = offsets[np.isfinite(offsets)]
+            stations.append(float(section.station))
+            widths.append(float(np.abs(finite).max()) if finite.size else 0.0)
+    order = np.argsort(np.asarray(stations, dtype=np.float64), kind="stable")
+    return np.asarray(stations, dtype=np.float64)[order], np.asarray(widths, dtype=np.float64)[order]
+
+
+def band_half_width(extents: tuple[np.ndarray, np.ndarray], s_a: float, s_b: float) -> float:
+    """The corridor band's half width over [s_a, s_b]: the widest section extent there plus
+    `CORRIDOR_MARGIN_M`."""
+    stations, widths = extents
+    inside = (stations >= s_a) & (stations <= s_b)
+    widest = float(widths[inside].max()) if inside.any() else 0.0
+    return widest + CORRIDOR_MARGIN_M

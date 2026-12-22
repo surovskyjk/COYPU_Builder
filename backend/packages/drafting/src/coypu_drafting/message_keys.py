@@ -81,7 +81,7 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.sections_overflow": (
         "{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet"
     ),
-    "drawing.sections_unavailable": "the design {id} has no sections to draw: assign its sections first",
+    "drawing.sections_unavailable": "the design {name} has no sections to draw: assign its sections first",
     "drawing.section_missing": "no section is assigned at station {station:g} m; it is not drawn",
     # the detail view, its callouts and the schematic (T-218 B)
     "drawing.detail_target": (
@@ -144,9 +144,16 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.notes_overflow": "{lines} lines of the notes do not fit their viewport and are not shown",
     "drawing.notes_no_slot": "the template {template} has no slots.notes, so its sheets have no notes",
     "drawing.notes_too_long": "the notes hold {chars} characters, more than {limit}; the rest is not shown",
-    "drawing.titleblock_missing": "the title block's field {label} ({field}) has no value",
+    "drawing.titleblock_missing": (
+        "the title block's field {label} ({field}) has no value on {sheets} sheet(s) of the set {set}"
+    ),
     "drawing.text_too_long": "the text of {field} does not fit even at 1.8 mm and is not shown",
     "drawing.scale_not_preferred": (
         "the scale 1:{scale} is not a preferred scale: 1, 2 or 5 times a power of ten"
+    ),
+    # T-263: sheets after P4-9.
+    "drawing.detail_rescaled": (
+        "detail {label} does not fit its sheet at 1:{wanted}, so it is drawn at 1:{scale}, the next "
+        "preferred scale at which it fits"
     ),
 }

@@ -125,7 +125,8 @@ the DXF must show the same thing.
   - *Paper furniture* (ISO 5457) is a sheet annotator over the template's `furniture` block: centring marks, the
     grid reference, trimming marks and fold marks. The title block (EN ISO 7200) draws each cell's caption from
     the style's `field.<key>` label. A field the template marks `required` without a value gives
-    `drawing.titleblock_missing`.
+    `drawing.titleblock_missing`. A sheet set holds title-block values for all its sheets
+    (`sheet_set.set_title_block`, T-263): a sheet's own value wins and an empty one takes the set's.
   - *The series.* Text heights are snapped down to EN ISO 3098 (1.8 to 20 mm) and pens to the ISO 128 widths on
     load, with a warning naming the pen. A line type may be given in multiples of the line's width
     (`per_width`); a pen's line type is then scaled to its width and named for it (`dashed-050`). A viewport

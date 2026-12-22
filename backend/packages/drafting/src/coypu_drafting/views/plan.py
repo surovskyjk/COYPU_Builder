@@ -230,7 +230,7 @@ class PlanComposer:
         for structure in view.plan_structures():
             pen = _tunnel_pen(style) if structure.kind == "tunnel" else None
             model.extend(layers.structure_items(structure, pen))
-            model.extend(_deck_area(structure))
+            model.extend(structure_outline(structure, pen))
 
         box = self._box(frame)
         interval = float(_option(viewport, "contour_interval_m", 0.0))
@@ -321,6 +321,8 @@ class PlanComposer:
                     transform,
                     style,
                     viewport.id,
+                    ctx.metrics,
+                    layers.band_half_width(layers.corridor_extents(view, track.id), *span),
                 )
             )
         parts.append(object_annotation(tuple(view.plan_objects()), transform, style, viewport.id))
@@ -504,21 +506,35 @@ def _attribution(attributions: list[str], frame: ViewportFrame, style: DrawingSt
     ]
 
 
-def _deck_area(structure: PlanStructure) -> list[Path]:
-    """A deck's outline between its two edges, closed, which the style's `hatch_by` hatches (T-258)."""
-    if structure.kind != "deck" or len(structure.lines) < 2:
+OUTLINED_KINDS: Final = ("deck", "tunnel", "box")
+"""The kinds whose two lines bound their footprint: a deck's edges, a tunnel's sides, a box's outer faces."""
+
+
+def structure_outline(structure: PlanStructure, pen: Pen | None = None) -> list[Path]:
+    """A structure's footprint in plan as one closed path on its layer (T-263, contract 2), which the
+    style's `hatch_by` hatches by the layer's material (T-258): its own `outline`, else the ring between the
+    two lines of a deck, a tunnel or a cut-and-cover box. A structure with neither (a pier's parts, a portal's
+    walls and an underpass's box are closed hulls already) gives none."""
+    if structure.outline is not None:
+        ring = np.asarray(structure.outline, dtype=np.float64)
+    elif structure.kind in OUTLINED_KINDS and len(structure.lines) >= 2:
+        right, left = (np.asarray(line, dtype=np.float64) for line in structure.lines[:2])
+        ring = np.vstack([right, left[::-1]])
+    else:
         return []
-    right, left = (np.asarray(line, dtype=np.float64) for line in structure.lines[:2])
-    ring = np.vstack([right, left[::-1]])
+    if len(ring) < 3:
+        return []
     points = np.asarray(to_xyz(structure.track, ring[:, 0], ring[:, 1]), dtype=np.float64)[:, :2]
+    layer = f"structure.{structure.kind}"
     return [
         Path(
             points=points,
             closed=True,
-            layer="structure.deck",
+            layer=layer,
+            pen=pen,
             status=structure.status,
             stage=structure.stage,
-            key=f"structure.deck:{structure.lineage}:{structure.id}.area",
+            key=f"{layer}:{structure.lineage}:{structure.id}.area",
         )
     ]
 

@@ -13,6 +13,7 @@ import dataclasses
 import functools
 import math
 import time
+import types
 
 import numpy as np
 import pytest
@@ -630,6 +631,22 @@ def test_an_unknown_track_reports_that_it_has_no_sections():
     )
     composed = compose_sheet(SectionView(None), record, catalogue, metrics())
     assert [i.key for i in composed.issues] == ["drawing.sections_unavailable"]
+    assert composed.issues[0].args == {"name": TRACK}  # no design to name it by: its id
+
+
+def test_a_track_with_no_sections_is_named_by_its_design_name():
+    """T-263, contract 5: the issue names the design, not its id."""
+
+    class Named(SectionView):
+        def plan_tracks(self) -> tuple:
+            return (types.SimpleNamespace(id=TRACK, name="Main line"),)
+
+    catalogue = every_code_definitions()
+    record = dataclasses.replace(
+        titled(sheet(viewports=(viewport(Stations(TRACK, (100.0,))),))), style=catalogue.builtin["every_code"]
+    )
+    (issue,) = compose_sheet(Named(None), record, catalogue, metrics()).issues
+    assert (issue.key, issue.args) == ("drawing.sections_unavailable", {"name": "Main line"})
 
 
 # --- the sections: from the sweep cache, else evaluated -----------------------------------------------------

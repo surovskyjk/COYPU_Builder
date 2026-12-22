@@ -98,6 +98,9 @@ STYLE_DEFINITION: Final = "drawing_style"
 SET_DEFINITION: Final = "drawing_set"
 DEFINITION_VERSION: Final = "1"
 MAX_SET_NAME: Final = 200
+NOISE_WALL: Final = "noise_wall"
+CODE_FIELD: Final = "sheet.code"
+"""The user field that holds a sheet's code (`D-001`), unique in its variant (T-263)."""
 
 CompositionKey = tuple[str, str, str, str, str, str]
 
@@ -396,6 +399,7 @@ def set_layout(project: ProjectState, set_row: DesignRow, record: SheetSetRecord
                 title=sheet.title,
                 index=index,
                 viewports=tuple(viewports),
+                code=sheet.fields.get(CODE_FIELD, ""),
             )
         )
     return SetLayout(
@@ -426,6 +430,7 @@ def layout_digest(layout: SetLayout) -> str:
             {
                 "id": info.id,
                 "number": info.number,
+                "code": info.code,
                 "title": info.title,
                 "index": info.index,
                 "viewports": [[v.id, v.kind, v.alignment_id, v.range] for v in info.viewports],
@@ -814,8 +819,8 @@ def _rect_su(station: float, half_s: float, half_y: float, y: float = 0.0) -> np
 
 def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
     """A shown structure's plan geometry in its track's (s, y): the deck edges, the tunnel edges and the wall
-    line as polylines, and the piers and abutments as point sets whose hulls are drawn. Culverts have no plan
-    member (the contract names deck, tunnel, wall and pier only)."""
+    line as polylines, and the piers and abutments as point sets whose hulls are drawn; a retaining wall and
+    a noise wall also carry their footprint as `outline` (T-263). Culverts have no plan member."""
     family = item.entry.family
     base = {
         "id": item.row.id,
@@ -852,11 +857,21 @@ def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
         rows = layout.wall
         if len(rows) >= 2:
             line = np.array([[row.station, row.offset] for row in rows], dtype=np.float64)
-            out.append(PlanStructure(kind="wall", lines=(line,), parts=(), **base))
+            outline = wall_outline(line, item.params)
+            out.append(PlanStructure(kind="wall", lines=(line,), parts=(), outline=outline, **base))
     # T-257: a noise wall, a tunnel's portals, a cut-and-cover box and an underpass
     for kind, lines, parts in structure_plan_parts(family, item.params, item.alignment, layout):
-        out.append(PlanStructure(kind=kind, lines=lines, parts=parts, **base))
+        outline = wall_outline(lines[0], item.params) if kind == NOISE_WALL and lines else None
+        out.append(PlanStructure(kind=kind, lines=lines, parts=parts, outline=outline, **base))
     return out
+
+
+def wall_outline(face: np.ndarray, params: Mapping[str, float]) -> np.ndarray:
+    """A wall's footprint in (s, y) (T-263): its face line and the same line `thickness_m` away on its
+    `side` (left positive), as the wall's mesh is built, closed back along the face."""
+    side = 1.0 if float(params.get("side", 1.0)) > 0 else -1.0
+    back = np.asarray(face, dtype=np.float64) + np.array([0.0, side * float(params.get("thickness_m", 0.0))])
+    return np.vstack([np.asarray(face, dtype=np.float64), back[::-1]])
 
 
 def plan_structures_of(
@@ -864,7 +879,8 @@ def plan_structures_of(
 ) -> tuple[PlanStructure, ...]:
     """The shown structures of a variant, from their layouts: a bridge's deck edges (`deck`) and its piers and
     abutment faces (`pier`, as hulls of their plan rectangles), a tunnel's edges (`tunnel`), a wall's line
-    (`wall`). A culvert has no plan member yet and is left out."""
+    and footprint (`wall`), and T-257's noise walls, portals and boxes. A culvert has no plan member yet and
+    is left out."""
     out: list[PlanStructure] = []
     designs = sorted(
         (
@@ -982,6 +998,7 @@ def plan_members(
                 alignment=evaluation.alignment,
                 gauge_mm=float(entry.design.gauge_mm),
                 evaluation=evaluation,
+                name=entry.design.name,
             )
         )
         build = project.corridors.get(row.id)

@@ -12,6 +12,7 @@ the negative controls are built in process with `run_recipe`, the CLI's own runn
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import math
 import os
@@ -35,7 +36,10 @@ import pytest
 
 import pdf_probe
 from coypu_document.canonical import dump
+from coypu_drafting.sets import BuiltinSetDefinitions, load_drawing_set, plan_set
+from coypu_io_drawings.catalogue import builtin_definitions
 from coypu_io_drawings.dxf import VIEWPORT_LAYER
+from coypu_io_drawings.fonts import load_font_metrics
 from coypu_io_ifc.validate import validate
 from coypu_io_model.gltf import read_gltf, split_glb
 from coypu_server import computed_runs
@@ -74,6 +78,8 @@ PAPER_MM = 0.01
 TIME_S = 1e-6
 STOP_M = 1.0
 UNPLACED_BAR = 0.05  # criterion 6, amended 2026-12-19: the share of distinct labels
+DETAIL_SCALE = 500  # T-263: the station detail's scale, the next preferred one after 1:200 at which it fits
+MISSING = "drawing.titleblock_missing"
 CENT = Decimal("0.01")
 SECTION_SERIES = "cross_section"
 CLOCK = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)  # `--time`, for the builds in process
@@ -541,7 +547,37 @@ def test_the_set_has_the_sheets_of_contract_4(opened):
     )
     assert hundreds | {bridge["s_from"], bridge["s_to"]} <= stations
     details = [record.viewports[0] for record in records if record.viewports[0].kind == "detail"]
-    assert [viewport.scale_n for viewport in details] == [200]
+    # T-263, contract 7: the station's detail does not fit A1 at the series' 1:200, so it takes the next
+    # preferred scale at which it fits.
+    print(f"the station detail's scale: 1:{[viewport.scale_n for viewport in details]}")
+    assert [viewport.scale_n for viewport in details] == [DETAIL_SCALE]
+
+
+def test_the_station_detail_takes_the_next_preferred_scale_that_fits_with_an_info_issue(opened):
+    """T-263, criterion 7: the scenario's detail series planned again on its design; the cluster is too large
+    for the series' 1:200 and fits at the scale it is drawn at, and the plan says so with an info issue."""
+    definition = load_drawing_set(
+        (SCENARIOS / NAME / "drawing_set.yaml").read_bytes().decode("utf-8"), source="drawing_set.yaml"
+    )
+    project = opened.project
+    variant_id = project.active_variant_id()
+    view = set_view(project, variant_id, opened.design(MAIN), terrain=project.terrain_cache())
+    (series,) = [item for item in definition.series if item.kind == "detail"]
+    only = dataclasses.replace(definition, series=(series,))
+    plan = plan_set(
+        view,
+        only,
+        opened.design(MAIN),
+        *RANGE,
+        BuiltinSetDefinitions(builtin_definitions()),
+        load_font_metrics(),
+    )
+    (sheet,) = plan.sheets
+    viewport = sheet.viewports[0]
+    assert viewport.scale_n == DETAIL_SCALE
+    issues = [(issue.key, dict(issue.args)) for issue in plan.issues]
+    assert ("drawing.detail_rescaled", {"label": "A", "wanted": 200, "scale": DETAIL_SCALE}) in issues
+    assert "drawing.detail_too_large" not in {key for key, _args in issues}
 
 
 def _inflate(stream: pdf_probe.Stream) -> None:
@@ -999,6 +1035,74 @@ def test_a_price_item_removed_gives_an_unpriced_line(opened):
     assert [entry["code"] for entry in unpriced] == ["item.shelter_simple.count"]
     estimate = opened.call("estimate.get")
     assert estimate["unpriced"] == [] and estimate["stale"] is False
+
+
+def _pdf_issues(opened: Opened, name: str, sheet_ids: list[str] | None = None) -> tuple[list[dict], Path]:
+    path = opened.folder / name
+    reply = opened.call(
+        "drawing.export",
+        {"sheet_ids": sheet_ids or opened.sheet_ids, "format": "pdf", "path": str(path), "time": TIME},
+    )
+    return list(reply["issues"]), path
+
+
+def _missing(issues: list[dict]) -> list[dict]:
+    return [dict(issue["args"]) for issue in issues if issue["key"] == MISSING]
+
+
+def test_the_title_block_filled_once_for_the_set_reaches_every_sheet_and_a_sheets_own_value_wins(opened):
+    """T-263, criteria 1 and 7: the set's title block filled once (synthetic values) leaves no missing field
+    and no title cut; one field emptied is one issue naming it and the set's sheets; a sheet's own value is
+    the one its PDF page prints. The history is put back at the end, but the project's revision moves on, so
+    this test comes after every test that compares a run's revision with the project's."""
+    (sheet_set,) = opened.call("sheet_set.list")["sets"]
+    count = len(sheet_set["sheets"])
+    assert count == 26
+    cursor = opened.call("history.list")["cursor"]
+    try:
+        before, _path = _pdf_issues(opened, "title_block_before.pdf")
+        missing = _missing(before)
+        fields = [item["field"] for item in missing]
+        assert fields and len(fields) == len(set(fields))  # one issue per field of the set
+        assert {(item["sheets"], item["set"]) for item in missing} == {(count, sheet_set["name"])}
+        assert "sheet.code" not in fields  # the generated sheets have their codes
+        values = {
+            field: "2026-12-19" if field == "sheet.date" else f"T{index}"
+            for index, field in enumerate(fields)
+        }
+        opened.call("sheet_set.set_title_block", {"sheet_set_id": sheet_set["id"], "title_block": values})
+        applied = [entry for entry in opened.call("history.list")["entries"] if entry["applied"]]
+        assert applied[-1]["label"] == "Fill a sheet set's title block"  # one entry: the one before is not
+        assert applied[-2]["seq"] == cursor
+        filled, _path = _pdf_issues(opened, "title_block_filled.pdf")
+        assert _missing(filled) == []
+        cut = [
+            issue
+            for issue in filled
+            if issue["key"] in ("drawing.text_cut", "drawing.text_too_long")
+            and issue["args"].get("field") == "sheet.title"
+        ]
+        assert cut == []
+        emptied = next(field for field in fields if field != "sheet.date")
+        opened.call(
+            "sheet_set.set_title_block", {"sheet_set_id": sheet_set["id"], "title_block": {emptied: ""}}
+        )
+        one, _path = _pdf_issues(opened, "title_block_one_empty.pdf")
+        assert [(item["field"], item["sheets"]) for item in _missing(one)] == [(emptied, count)]
+        opened.call(
+            "sheet_set.set_title_block",
+            {"sheet_set_id": sheet_set["id"], "title_block": {emptied: "Set value"}},
+        )
+        first_id, second_id = opened.sheet_ids[:2]
+        own_fields = {**sheet_of_row(opened.project, first_id)[1].fields, emptied: "Own value"}
+        opened.call("sheet.set", {"sheet_id": first_id, "fields": own_fields})
+        _issues, path = _pdf_issues(opened, "title_block_own.pdf", [first_id, second_id])
+        document = _inflated(path.read_bytes())
+        first_page, second_page = (set(_page_texts(document, page)) for page in document.pages)
+        assert "Own value" in first_page and "Set value" not in first_page
+        assert "Set value" in second_page and "Own value" not in second_page
+    finally:
+        opened.call("history.goto", {"seq": cursor})
 
 
 def test_a_crossover_beyond_the_extent_stops_the_build_at_its_step(tmp_path):

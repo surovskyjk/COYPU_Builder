@@ -1850,3 +1850,29 @@ func test_the_structures_authoring_scenario_reads_its_placements() -> void:
 	_assert_error_mentions(bad, "section shot's shot must be a non-empty string")
 	_assert_error_mentions(bad, "unknown key 'zoom'")
 	_assert_error_mentions(bad, "section shot's station")
+
+
+## T-263: a sheet shot's `sheet_structures` are read with their design, stations and parameters; one outside a sheet shot, without its
+## design, with its stations the wrong way round or with an unknown key is an error. The standards capture places its three.
+func test_a_sheet_shots_structures_are_read_and_checked() -> void:
+	var good := _shot('{"name": "a", "camera": "orbit", "sheet": "Plan ", "sheet_structures": [{"family": "noise_wall_3m",'
+		+ ' "design": "Track 1", "s_from": 10, "s_to": 50, "parameters": {"side": -1}}]}')
+	assert_array(good.errors()).is_empty()
+	assert_array(good.shots[0]["sheet_structures"]).is_equal([{"family": "noise_wall_3m", "design": "Track 1", "s_from": 10.0,
+		"s_to": 50.0, "parameters": {"side": -1.0}}])
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet_structures": [{"family": "f", "design": "d", "s_from": 1,'
+		+ ' "s_to": 2}]}'), "only for a sheet shot")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_structures": [{"family": "f", "s_from": 1,'
+		+ ' "s_to": 2}]}'), "design must be a name")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_structures": [{"family": "f", "design": "d",'
+		+ ' "s_from": 5, "s_to": 2}]}'), "s_to must be after s_from")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_structures": [{"family": "f", "design": "d",'
+		+ ' "s_from": 1, "s_to": 2, "yaw": 1}]}'), "unknown key 'yaw'")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_structures": []}'), "list of placements")
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/sheets_standards_1280.json"))
+	assert_array(shipped.errors()).is_empty()
+	var placed: Array = []
+	for shot: Dictionary in shipped.shots:
+		for placement: Dictionary in shot.get("sheet_structures", []):
+			placed.append(placement["family"])
+	assert_array(placed).contains_exactly(["bridge_beam_spans_max30", "tunnel_single_track", "noise_wall_3m"])

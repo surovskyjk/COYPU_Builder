@@ -1,7 +1,9 @@
 """The sheet commands (T-215 B, contract 15): `sheet_set.create`, `sheet_set.set`, `sheet_set.delete`,
-`sheet.create`,
-`sheet.set`, `sheet.delete`, `sheet.reorder`, `viewport.add`, `viewport.set`, `viewport.delete` and
-`drawing.import_definition`.
+`sheet_set.set_title_block` (T-263), `sheet.create`, `sheet.set`, `sheet.delete`, `sheet.reorder`,
+`viewport.add`, `viewport.set`, `viewport.delete` and `drawing.import_definition`.
+
+A sheet's code (`sheet.code`) is unique in its variant (T-263, contract 3): `sheet.create` and `sheet.set`
+refuse a code another sheet of the variant has with `sheet.code_taken`.
 
 A sheet set and a sheet are design rows of a variant (`coypu_document.sheet_rows`). Each command changes those
 rows and embeds the `definition` rows of the templates and styles it names, and names the row keys it touched,
@@ -28,12 +30,13 @@ from coypu_document.recorder import ENTITY, RowKey
 from coypu_document.sheet_rows import RevisionRecord, SheetRecord, SheetRowError, SheetSetRecord
 from coypu_drafting.definitions import BUILTIN_STYLES, BUILTIN_TEMPLATES
 from coypu_kernel.ids import new_id
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import MessageError, render
 from coypu_protocol import messages_drawings as wire
 from coypu_protocol.spec import ErrorCode
 from coypu_server import handlers
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.drawing_context import (
+    CODE_FIELD,
     SET_KIND,
     SHEET_KIND,
     STYLE_DEFINITION,
@@ -52,6 +55,8 @@ from coypu_server.session import ProjectState, Session
 FIELD_KEY = re.compile(r"[a-z][a-z0-9_.]{0,63}")
 """A user field's key: a letter, then letters, digits, `.` or `_`, at most 64 characters."""
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE_FIELD = "sheet.date"
+"""The date of issue a set may give its sheets that have no revision row (T-263)."""
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 REV_CHARS = 16
 REV_DESCRIPTION_CHARS = 200
@@ -60,8 +65,10 @@ VIEWPORT_ARGS = frozenset({"sheet_id", "viewport_id", "clear_stage", "clear_vert
 """The members of a `viewport.set` that are not members of the viewport."""
 
 
-def _refuse(code: ErrorCode, key: str, **args: Any) -> ProtocolError:
-    return refusal(code, keyed(MESSAGES, key, **args))
+def _refuse(code: ErrorCode, key: str, /, **args: Any) -> ProtocolError:
+    """A keyed refusal. Its message may name an argument `key` (`sheet.field_key`) or `code`
+    (`sheet.code_taken`), which `keyed` cannot take, so its error is made here (T-263)."""
+    return refusal(code, MessageError(key, args, render(MESSAGES, key, args)))
 
 
 def _shape(exc: SheetRowError) -> ProtocolError:
@@ -226,6 +233,41 @@ def _number_taken(project: ProjectState, row: DesignRow, number: int) -> bool:
     )
 
 
+def _code_taken(project: ProjectState, variant_id: str, code: str, sheet_id: str | None) -> bool:
+    """Whether a sheet of the variant other than `sheet_id` has the code."""
+    if not code.strip():
+        return False
+    for row in project.design.values():
+        if row.kind == SHEET_KIND and row.variant_id == variant_id and row.id != sheet_id:
+            if sheet_rows.sheet_of(row.data).fields.get(CODE_FIELD, "").strip() == code.strip():
+                return True
+    return False
+
+
+def _check_code(
+    project: ProjectState, variant_id: str, fields: Mapping[str, str], sheet_id: str | None
+) -> None:
+    code = fields.get(CODE_FIELD, "")
+    if _code_taken(project, variant_id, code, sheet_id):
+        raise _refuse(ErrorCode.BAD_PARAMS, "sheet.code_taken", code=code.strip())
+
+
+def _title_block(current: Mapping[str, str], given: Mapping[str, str]) -> dict[str, str]:
+    """A set's title-block values with `given` applied: a value set, an empty one cleared (see the wire)."""
+    if CODE_FIELD in given:
+        raise _refuse(ErrorCode.BAD_PARAMS, "sheet_set.title_block_code")
+    merged = dict(current)
+    for key, value in _fields(given).items():
+        if value.strip():
+            merged[key] = value.strip()
+        else:
+            merged.pop(key, None)
+    date = merged.get(DATE_FIELD)
+    if date is not None and DATE.fullmatch(date) is None:
+        raise _refuse(ErrorCode.BAD_PARAMS, "sheet_set.title_block_date", value=date)
+    return _fields(merged)
+
+
 # --- sheet sets ----------------------------------------------------------------------------------
 
 
@@ -247,6 +289,19 @@ def _sheet_set_set(session: Session, project: ProjectState, req: wire.SheetSetSe
     name = current.name if req.name is None else _name(req.name, "sheet.set_name")
     fields = current.fields if req.fields is None else _fields(req.fields)
     keys = _put(project, row, sheet_rows.sheet_set_text(SheetSetRecord(name=name, fields=fields)))
+    return msgspec.to_builtins(wire.SheetSetIdResult(sheet_set_id=row.id)), frozenset(keys)
+
+
+@command(
+    "sheet_set.set_title_block", wire.SheetSetTitleBlockParams, lambda req: "Fill a sheet set's title block"
+)
+def _sheet_set_title_block(
+    session: Session, project: ProjectState, req: wire.SheetSetTitleBlockParams
+) -> CommandOutcome:
+    row = _set(project, req.sheet_set_id)
+    current = sheet_rows.sheet_set_of(row.data)
+    fields = _title_block(current.fields, req.title_block)
+    keys = _put(project, row, sheet_rows.sheet_set_text(SheetSetRecord(name=current.name, fields=fields)))
     return msgspec.to_builtins(wire.SheetSetIdResult(sheet_set_id=row.id)), frozenset(keys)
 
 
@@ -284,6 +339,8 @@ def _sheet_create(session: Session, project: ProjectState, req: wire.SheetCreate
         position = req.position
     else:
         raise _refuse(ErrorCode.BAD_PARAMS, "sheet.position", position=req.position, last=len(members))
+    fields = _fields(req.fields)
+    _check_code(project, set_row.variant_id, fields, None)
     record = SheetRecord(
         sheet_set=set_row.id,
         position=position,
@@ -291,7 +348,7 @@ def _sheet_create(session: Session, project: ProjectState, req: wire.SheetCreate
         title=title,
         template=template.sha256,
         style=style.sha256,
-        fields=_fields(req.fields),
+        fields=fields,
     )
     row = _new_row(SHEET_KIND, sheet_rows.sheet_text(record), set_row.variant_id)
     keys = embed_keys(template, project) | embed_keys(style, project)
@@ -311,6 +368,8 @@ def _sheet_update(session: Session, project: ProjectState, req: wire.SheetUpdate
     template = None if req.template is None else _resolve(project, req.template, TEMPLATE_DEFINITION)
     style = None if req.style is None else _resolve(project, req.style, STYLE_DEFINITION)
     fields = record.fields if req.fields is None else _fields(req.fields)
+    if fields.get(CODE_FIELD, "") != record.fields.get(CODE_FIELD, ""):  # a set made before T-263 may repeat
+        _check_code(project, row.variant_id, fields, row.id)
     revisions = record.revisions if req.revisions is None else _revisions(req.revisions)
     keys: set[RowKey] = set()
     for chosen in (template, style):
@@ -450,6 +509,7 @@ def _command_handler(method: str) -> Any:
 handle_sheet_set_create = _command_handler("sheet_set.create")
 handle_sheet_set_set = _command_handler("sheet_set.set")
 handle_sheet_set_delete = _command_handler("sheet_set.delete")
+handle_sheet_set_title_block = _command_handler("sheet_set.set_title_block")
 handle_sheet_create = _command_handler("sheet.create")
 handle_sheet_set = _command_handler("sheet.set")
 handle_sheet_delete = _command_handler("sheet.delete")

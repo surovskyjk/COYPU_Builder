@@ -445,6 +445,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "drawing.import_definition",  # T-215 B: the sheets and their viewports
         "sheet_set.create",
         "sheet_set.set",
+        "sheet_set.set_title_block",
         "sheet_set.delete",
         "sheet.create",
         "sheet.set",

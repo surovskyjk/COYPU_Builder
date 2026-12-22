@@ -2,7 +2,7 @@
   "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): `composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
   "composition": {
     "sheet_id": "sheet-golden",
-    "digest": "c6dd358d2d59c19e85684522179627d43a5eff770d591734672bb892aaa42712",
+    "digest": "af7c720e68a3712c9f1a72d5c90e9bdaf3ee7eba44c37326b50f6b6d6444bb03",
     "content_key": "content-golden",
     "cached": false,
     "paper": [

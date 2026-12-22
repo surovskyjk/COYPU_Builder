@@ -158,7 +158,8 @@ class AnnotationView:
                     )
                 else:
                     viewports.append(ViewportInfo(viewport.id, viewport.kind, None, None))
-            infos.append(SheetInfo(item.id, item.number, item.title, index, tuple(viewports)))
+            code = item.fields.get("sheet.code", "")
+            infos.append(SheetInfo(item.id, item.number, item.title, index, tuple(viewports), code=code))
         self._layout = SetLayout(sheet_set_id=SET_ID, name="Set one", fields={}, sheets=tuple(infos))
 
     def project_fields(self) -> Mapping[str, str]:

@@ -85,6 +85,8 @@ from coypu_kernel.messages import keyed
 
 CHECK_EVERY: Final = 1000
 SCALE_KINDS: Final = ("plan", "profile", "cross_section", "detail")
+FILLED_DERIVED: Final = ("sheet.date",)
+"""The derived fields a sheet or its set may fill when the sheet does not give them (T-263)."""
 
 
 def _check(cancel: CancelToken | None) -> None:
@@ -136,7 +138,8 @@ def field_values(
     view: DrawingView, sheet: Sheet, layout: SetLayout, template: SheetTemplate, style: DrawingStyle
 ) -> dict[str, str]:
     """The values of the title-block fields: derived fields from the view, user fields from the sheet, then
-    the set."""
+    the set. A derived field of `FILLED_DERIVED` that comes out empty (the date of issue of a sheet with no
+    revision row) takes the sheet's or the set's value of its key, an ISO date in the style's format."""
     project = view.project_fields()
     variant = view.variant_fields(sheet.variant_id)
     index = next((info.index for info in layout.sheets if info.id == sheet.id), 1)
@@ -162,9 +165,18 @@ def field_values(
     for key, spec in template.fields.items():
         if spec.source == "derived":
             values[key] = derived[key]
+            if not values[key] and key in FILLED_DERIVED:
+                values[key] = format_date(filled_value(sheet, layout, key), style.number_formats.date_format)
         else:
-            values[key] = sheet.fields.get(key, layout.fields.get(key, ""))
+            values[key] = filled_value(sheet, layout, key)
     return values
+
+
+def filled_value(sheet: Sheet, layout: SetLayout, key: str) -> str:
+    """A title-block value the user fills (T-263, contract 1): the sheet's own, else the set's when the
+    sheet's is empty or missing."""
+    own = sheet.fields.get(key, "")
+    return own if own.strip() else layout.fields.get(key, "")
 
 
 def _bounds_meet(points: np.ndarray, rect: tuple[float, float, float, float]) -> bool:
@@ -437,7 +449,9 @@ def compose_sheet(
     values = field_values(view, sheet, layout, template, style)
     issues: list[DrawingIssue] = list(style.warnings)
     issues.extend(scale_issues(sheet))
-    frame_items, frame_issues = title_block_items(template, style, metrics, values, sheet.revisions)
+    frame_items, frame_issues = title_block_items(
+        template, style, metrics, values, sheet.revisions, set_name=layout.name
+    )
     issues.extend(frame_issues)
     frames: dict[str, ViewportFrame] = {}
     for viewport in sheet.viewports:

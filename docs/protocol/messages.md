@@ -145,6 +145,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
 | `drawing.detail_base_unknown` | `base` | `the detail base {base} is not plan or cross_section; it is drawn as a plan` |
+| `drawing.detail_rescaled` | `label`, `wanted`, `scale` | `detail {label} does not fit its sheet at 1:{wanted}, so it is drawn at 1:{scale}, the next preferred scale at which it fits` |
 | `drawing.detail_target` | `base` | `a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit` |
 | `drawing.detail_too_large` | `label`, `scale` | `detail {label} is larger than its sheet at 1:{scale}; it is cut to the sheet around its centre` |
 | `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
@@ -169,13 +170,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.schematic_unavailable` | `mode` | `there is no network of the mode {mode} to draw as a schematic` |
 | `drawing.section_missing` | `station` | `no section is assigned at station {station:g} m; it is not drawn` |
 | `drawing.sections_overflow` | `count`, `first_station` | `{count} sections from station {first_station:g} m do not fit the viewport; they go on the next sheet` |
-| `drawing.sections_unavailable` | `id` | `the design {id} has no sections to draw: assign its sections first` |
+| `drawing.sections_unavailable` | `name` | `the design {name} has no sections to draw: assign its sections first` |
 | `drawing.set_too_large` | `limit` | `the set would have more than {limit} sheets: draw a shorter range` |
 | `drawing.strip_too_small` | `station`, `scale` | `at station {station:g} m not even 1 m of the track fits a plan sheet at 1:{scale}; the strip is cut` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.text_too_long` | `field` | `the text of {field} does not fit even at 1.8 mm and is not shown` |
-| `drawing.titleblock_missing` | `label`, `field` | `the title block's field {label} ({field}) has no value` |
+| `drawing.titleblock_missing` | `label`, `field`, `sheets`, `set` | `the title block's field {label} ({field}) has no value on {sheets} sheet(s) of the set {set}` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
 | `drawing_set.alignment_unknown` | `id` | `the alignment {id} is not a track of the variant` |
@@ -761,6 +762,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.target_missing` | `station_from`, `station_to` | `a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points keep their own offsets there` |
 | `section.targets_unknown_design` | `design` | `no design '{design}' in the active variant` |
 | `session.read_only_runs_program` | `method` | `this connection is read-only; '{method}' runs a program on the backend's machine` |
+| `sheet.code_taken` | `code` | `the sheet code '{code}' is already used by another sheet of the variant` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |
 | `sheet.fields` | `limit` | `a sheet holds at most {limit} user fields` |
@@ -777,6 +779,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.unknown_variant` | `id` | `unknown variant_id '{id}'` |
 | `sheet.unknown_viewport` | `id` | `unknown viewport_id '{id}'` |
 | `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
+| `sheet_set.title_block_code` | — | `a sheet's code is its own: give it on the sheet, not in the set` |
+| `sheet_set.title_block_date` | `value` | `the date of issue '{value}' is not an ISO date (YYYY-MM-DD)` |
 | `source.opacity_not_imagery` | `name` | `'{name}' is not an imagery source, so it has no opacity` |
 | `source.opacity_range` | `opacity` | `opacity must be a number from 0 to 1, got {opacity}` |
 | `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |

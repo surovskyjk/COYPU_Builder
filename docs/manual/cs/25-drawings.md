@@ -34,8 +34,9 @@ Stránka má čtyři části:
   projekt v současném stavu, například každý list právě vytvořené sady kromě ukázaného. Dvojklik na list, nebo
   Enter na něm, list ukáže. **Sheet menu ▾** (nabídka listu) nad seznamem a klik pravým tlačítkem na řádek
   otevřou nabídku: **New set…** (nová sada), **New sheet…** (nový list), **Rename…** (přejmenovat),
-  **Delete…** (smazat), **Move up** (posunout nahoru) a **Move down** (posunout dolů). Přetažením listu na
-  jiný list se list přesune tam. Každá z těchto akcí je jeden krok historie, takže ji Ctrl+Z vrátí.
+  **Delete…** (smazat), **Move up** (posunout nahoru), **Move down** (posunout dolů) a **Title block…**
+  (popisové pole) pro sadu výběru (viz Popisové pole sady níže). Přetažením listu na jiný list se list přesune
+  tam. Každá z těchto akcí je jeden krok historie, takže ji Ctrl+Z vrátí.
 - **List** uprostřed, na bílém papíře. Kolečko myši přibližuje kolem ukazatele; prostřední tlačítko, nebo
   mezerník s levým tlačítkem, posouvá.
 - **Lišta nástrojů** nad listem: **Fit** (Ctrl+0) ukáže celý list, **100 %** jej ukáže v tištěné velikosti a
@@ -66,8 +67,15 @@ nepřiblížíte; soubory vždy obsahují každou čáru a každý text.
   projektu. Úsek začíná jako celý návrh a musí v něm ležet.
 - **Name** (název): název sady; prázdný použije název, který dává definice.
 
-**Generate** vytvoří sadu jedním krokem historie a vypíše, na co plán narazil, například na úsek, kde není známý
-terén. Pak se na stránce ukáže první list sady.
+**Generate** vytvoří sadu jedním krokem historie, pojmenovaným podle sady, a vypíše, na co plán narazil,
+například na úsek, kde není známý terén, nebo detail nakreslený v menším měřítku, než žádá definice, protože by se
+na list nevešel. Pak se na stránce ukáže první list sady.
+
+Každý list dostane podle číslování definice identifikační číslo, svůj kód, například `D-001`. Kód se ve
+variantě použije jednou: když jiná sada varianty už má kódy se stejnou předponou, nová sada pokračuje za
+nejvyšším z nich, takže druhá sada profilů má `P-004`, `P-005` a tak dále za `P-001` až `P-003`. Změna kódu
+listu na kód, který má jiný list, se odmítne a hlášení kód jmenuje. DXF pojmenuje každé rozvržení kódem jeho
+listu.
 
 ## Export
 
@@ -117,8 +125,22 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
   krát mocnina deseti; hlásí to i zjištění listu a měřítko zůstane); u situace a detailu **Base map**
   (podkladová mapa) pod návrhem a **Context** (okolí: budovy, vegetace, voda); **In the sheet's legend** (v
   legendě listu), vypnuté vynechá obsah výřezu z legendy; a u výřezu poznámek jeho text.
+- **Title block of the set…** (popisové pole sady) otevře popisové pole sady zobrazeného listu (viz níže).
 - **New viewport → Notes** (nový výřez → poznámky) přidá výřez poznámek do levého dolního rohu listu a otevře
   jeho možnosti.
+
+## Popisové pole sady
+
+**Title block of the set…** (v nabídce seznamu také **Title block…**) vyplní popisové pole jednou pro všechny
+listy sady. Vypíše položky, které šablony sady nechávají na vás, každou jednou, a **Date of issue
+(YYYY-MM-DD)** (datum vydání), které ukáže list bez řádku revize; identifikační číslo má každý list své a
+nevypisuje se. Každá položka ukazuje hodnotu sady. Builder za vás nic nevyplní: položka, kterou necháte
+prázdnou, zůstane prázdná. **Apply** (použít) zapíše hodnoty sady jedním krokem historie a každý list sady se s
+nimi složí znovu.
+
+Vlastní hodnota listu z **Sheet properties…** má přednost před hodnotou sady; list s prázdnou položkou ukáže
+hodnotu sady. Povinná položka, kterou nedává list ani jeho sada, se vypíše v pruhu zjištění a export ji vypíše
+pro sadu jednou s počtem listů, kterým chybí.
 
 ## Co list ukazuje
 
@@ -134,10 +156,19 @@ Každý list se drží norem technického kreslení tak, jak říká jeho šablo
   poznámky do místa pro poznámky v šabloně.
 - **Šrafování** se řídí obsahem: štěrkové lože, konstrukční vrstva, beton, železobeton (mostovka, pilíře a
   opěry mostu), zemina, skála, voda a dřevo, každé svým vzorem, vedle výkopu a násypu.
+- **Stavby** se v situaci kreslí jako uzavřené obrysy ve vlastních hladinách, šrafované podle materiálu a
+  vypsané v legendě: mostovka, půdorys tunelu nebo hloubeného tunelu, opěrná a protihluková stěna s jejich
+  tloušťkou a rám podchodu. Obrys tunelu je čárkovaný, protože leží pod zemí.
+- **Styčné čáry** označují, kde se list situace potká s dalším. Čára protne pás koridoru, jeho nejširší řez a
+  10 m na každou stranu, a pokračuje jen tak daleko jako její popis, který jmenuje navazující list jeho kódem.
+- **Detaily** se kreslí v měřítku definice, když se na list vejdou; detail, který je pro list příliš velký,
+  dostane nejbližší menší doporučené měřítko, ve kterém se vejde (1:500 po 1:200), a zjištění sady to řeknou.
 - **Značky listu**: středicí značky uprostřed každé strany, síť polí po 50 mm s čísly nahoře a dole a písmeny
   po stranách a značky pro skládání listu na A4 s popisovým polem nahoře. Listy A4 značky skládání nemají.
 - **Popisové pole** dává každé položce malý nadpis a její hodnotu. Položka, kterou šablona označí jako povinnou
-  a která nemá hodnotu, se vypíše v pruhu zjištění; list se přesto nakreslí.
+  a která nemá hodnotu, se vypíše v pruhu zjištění; list se přesto nakreslí. Každá vestavěná šablona tiskne
+  kód listu jako identifikační číslo a místo listu v sadě jako **List** (`3/26`). Název příliš dlouhý na jeden
+  řádek se zalomí na dva řádky, je-li třeba menším písmem, dříve než se utne.
 - **Text a čáry** mají normalizované velikosti: výšky písma 1,8, 2,5, 3,5, 5, 7, 10, 14 a 20 mm, tloušťky čar
   od 0,13 do 2 mm a čárky a mezery úměrné tloušťce čáry (čárkovaná čára 0,5 mm má čárky 6 mm a mezery 1,5 mm).
   Styl s perem mimo řadu se načte s nejbližší tloušťkou a list v tomto stylu to řekne.
