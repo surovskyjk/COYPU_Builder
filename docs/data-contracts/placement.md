@@ -21,7 +21,7 @@ without any catalogue.
 | `name` | `^[a-z_][a-z0-9_]{0,63}$` |
 | `kind` | `equipment`, `furniture`, `structure_part`, `vegetation` or `vehicle` |
 | `modes` | the modes the item serves (`heavy_rail`, `light_rail_tram`, `trolleybus`, `road_service`) |
-| `parameters` | at most 64, each a value with its unit (`5 m`, `90 deg`, `3`) or an expression of the parameters declared before it |
+| `parameters` | at most 64, each a value with its unit (`5 m`, `90 deg`, `3`) or an expression of the parameters declared before it; or a text ([text parameters](#text-parameters)) |
 | `geometry` | at most 256 primitives, each one key of the list below plus `translation` [m], `rotation` [deg, about z, then y, then x] and `material` |
 | `attach_points` | at most 64 named frames: `translation` and `rotation` as above |
 | `anchoring` | `lrs` (on a track, follows it) or `world` (east, north, height, yaw; never follows) |
@@ -39,10 +39,168 @@ Primitives, in item-local axes (x forward along the track, y left, z up), metres
 | `extrusion {profile: [[u, v], ...], length}` | a simple closed profile in the (y, z) plane, along +x from 0 |
 | `sweep {profile, path: [[x, y, z], ...]}` | the profile carried along a polyline, mitred at its corners |
 | `model {sha256, transform}` | an imported model's mesh blob, by its SHA-256 ([models](models.md), T-192) |
+| `frustum`, `sphere`, `tube`, `plate`, `text` | [below](#cones-spheres-tubes-plates-and-letters-t-273) |
 
 A size, radius, height or length must be positive, and a profile must not cross itself. Each is checked when
 the item loads with its default parameters, and again for every placement's parameters. Refusals carry the
 keys `placement.primitive_size`, `placement.primitive_segments`, `placement.profile` and so on.
+
+### Cones, spheres, tubes, plates and letters (T-273)
+
+Every value is a number (metres, degrees, a count) or an expression, as in the older primitives, and each
+primitive takes `translation`, `rotation` and `material` beside it. All are closed solids, so quantities,
+checks and the IFC and glTF exports take them.
+
+```yaml
+# A cone, or a cut one, about z from z = 0 up. One radius may be 0. `segments` 3 to 256, 16 by default.
+- frustum: {radius_bottom: 0.12, radius_top: 0, height: 0.3, segments: 16}
+  material: paint_orange
+
+# A sphere about its own centre. `from` and `to` [deg] are angles from +z: 0 is the top, 90 the equator, 180 the
+# bottom. A cut is closed flat. Defaults: segments 16, rings 8 (1 to 128; a whole sphere needs 2), from 0, to 180.
+- sphere: {radius: 0.1}
+- sphere: {radius: 0.1, segments: 16, rings: 4, from: 0, to: 90}   # a dome, flat side at z = 0
+
+# A pipe or a ring about z from z = 0 up. 0 < inner_radius < radius.
+- tube: {radius: 0.11, inner_radius: 0.1, height: 0.15, segments: 24}
+
+# A board in the (y, z) plane: its face at x = 0 looks towards -x, its back is at x = thickness.
+# `corner` is the radius of its rounded corners, 0 by default; it must fit every edge, and a circle takes none.
+- plate: {outline: {rectangle: {width: 0.6, height: 0.4}}, thickness: 3 mm, corner: 30 mm}
+- plate: {outline: {circle: {radius: 0.3, segments: 32}}, thickness: 3 mm}         # segments 32 by default
+- plate: {outline: {triangle: {width: 0.9, height: 0.78}}, thickness: 3 mm, corner: 40 mm}   # point up
+- plate: {outline: {diamond: {width: 0.6, height: 0.6}}, thickness: 3 mm}
+- plate: {outline: {polygon: [[0.3, 0], [0, 0.4], [-0.3, 0]]}, thickness: 3 mm}    # [y, z], 3 to 64 corners
+
+# Raised letters in the (y, z) plane, from x = 0 to x = -depth, standing on z = 0 and read from the -x side.
+# `height` is a capital letter's height; accents rise above it (Ž 1.3 of it, Ů 1.4) and tails go below 0 (g).
+# `align` (centre by default) puts the start, the middle or the end of the letters at y = 0. `max_width`
+# narrows a longer text to that width and leaves a shorter one as it is. Quote a number: value: "80".
+- text: {value: "ŽĎÁR 8", height: 0.2, depth: 3 mm, align: centre, max_width: 1.5}
+```
+
+**Facing.** The face of a plate and the letters look towards **-x**: an item placed along a track with no turn
+shows them to a train that runs with rising stations. For the other direction turn the primitive with
+`rotation: [0, 0, 180]`. Looking at the face, **+y is on the left** and -y on the right, so a polygon's points
+are given mirrored: the arrow above is symmetric, but one that points to the reader's right has its tip at -y.
+All outlines but `polygon` are centred on (0, 0) by their bounds. A triangle points down with
+`rotation: [180, 0, 0]`; its face stays towards -x.
+
+**Stacking.** Letters and a plate at the same `translation` touch: the letters stand on the plate's face, with
+nothing between them to flicker. To centre capitals on a plate, move the text down by half its height:
+`height: 0.2` and `translation: [0, 0, -0.1]`. A coloured field on a border is a second, smaller plate moved
+towards the reader by its own thickness: `translation: [-2 mm, 0, 0]` with `thickness: 2 mm`.
+
+**Letters.** The outlines are Noto Sans Bold (SIL Open Font License), as data in `glyph_data.py`, written by
+`tools/make_glyphs.py`; no font is read at run time. It holds the basic Latin letters, digits and signs,
+Latin-1 and Latin Extended-A (Czech, Slovak, Polish, German and most other Latin alphabets), and
+`– — ‘ ’ ‚ “ ” „ • … € № ™`. It has no arrows (make one from a polygon plate) and no Greek or Cyrillic;
+another character is refused with `placement.glyph`. A text holds at most 200 characters, in one line; two lines are two `text`
+primitives. Letters are placed by their widths without kerning.
+
+**Triangles.** Frustum `4n - 4` (a cone `2n - 2`), tube `8n`, whole sphere `2n(rings - 1)`, plate `4c - 4` for
+`c` corners (a rounded right angle has 5 points), and a letter 20 (L) to 330 (@), mostly about 150. Keep small
+round parts at 8 to 12 segments, and keep long texts for things people read from near by.
+
+#### Text parameters
+
+```yaml
+parameters:
+  letter_height: 0.2 m
+  station_name: {text: "Praha", max_length: 40}   # max_length 1 to 200, 80 by default
+geometry:
+  - text: {value: station_name, height: letter_height, depth: 3 mm, max_width: 2.4}
+```
+
+`value` is a text, or exactly the name of a text parameter. The name of a number parameter is refused, so a
+number a sign shows is a text parameter too (`speed: {text: "80", max_length: 3}`). An expression cannot use a
+text. An empty text draws nothing.
+
+A placement overrides a text like a number: `object.place {parameters: {station_name: "Kolín"}}`. The project
+file, the mesh key, `object.preview`, `generator.create` and the Inspector carry it. A number for a text, a
+text for a number and a text over `max_length` are `placement.parameter`; a name the item lacks is
+`placement.unknown_parameter`. In `catalogue.list` a text parameter has `dimension: "text"`, its text in
+`text`, `default` 0 and its `max_length`.
+
+An assembly has text parameters of its own, and a part passes one on by its name or gives a text:
+
+```yaml
+parameters: {place: {text: "Kolín"}}
+parts:
+  - {name: near, item: name_board, parameters: {station_name: place}}
+  - {name: far, item: name_board, parameters: {station_name: {text: "Brno"}}}
+```
+
+In the assembly editor's fields a text stands in double quotes (`"Kolín"`), which sets it apart from an
+expression.
+
+#### Materials
+
+A primitive's `material` is one of these names. Any other draws grey. They are the same in `object_meshes.gd`,
+`presentation_materials.json`, `io-render`'s `materials.json` and `shared/materials.json`, and a test holds
+them together.
+
+| Group | Names |
+|---|---|
+| Paints | `paint_white`, `paint_black`, `paint_red`, `paint_blue`, `paint_yellow`, `paint_green`, `paint_orange`, `paint_grey`, `paint_dark_grey`, `paint_brown` |
+| Sign faces, slightly brighter | `retro_white`, `retro_yellow`, `retro_red`, `retro_blue` |
+| Metals | `galvanised`, `cast_iron`, `aluminium` |
+| Others | `glass` (see-through), `plastic_black`, `porcelain`, `rubber` |
+| Lamps, which glow | `lamp_red`, `lamp_yellow`, `lamp_green`, `lamp_blue`, `lamp_white`; `lamp_off` is dark |
+| From before, unchanged | `steel`, `concrete`, `wood`, `bark`, `foliage`, `insulator`, `mesh`, `signal_head`, `sign_white`, `sign_yellow`, `sign_red`, `sign_black` |
+
+The four `sign_*` names also mark a board on which the client writes an object's own `text` (T-264). For
+letters made by the `text` primitive use a `retro_*` or `paint_*` face, or the client's label may cover them.
+
+#### An example of all of them
+
+```yaml
+schema: coypu/item/1
+name: palette_example
+description: Every primitive of T-273 on one post, to try the names and the axes.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  height: 2.4 m
+  station_name: {text: "ŽĎÁR 8", max_length: 30}
+geometry:
+  - frustum: {radius_bottom: 0.14, radius_top: 0.07, height: 0.2}
+    material: cast_iron
+  - tube: {radius: 0.05, inner_radius: 0.045, height: height}
+    material: galvanised
+  - sphere: {radius: 0.05, segments: 12, rings: 3, from: 0, to: 90}
+    translation: [0, 0, height]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 1.2, height: 0.36}}, thickness: 20 mm, corner: 40 mm}
+    translation: [-0.07, 0, height - 0.5 m]
+    material: retro_blue
+  - text: {value: station_name, height: 0.18, depth: 3 mm, max_width: 1.08}
+    translation: [-0.07, 0, height - 0.59 m]
+    material: retro_white
+  - plate: {outline: {triangle: {width: 0.5, height: 0.44}}, thickness: 3 mm, corner: 30 mm}
+    translation: [-0.06, 0.3, height - 1 m]
+    material: retro_red
+  - plate: {outline: {triangle: {width: 0.34, height: 0.3}}, thickness: 2 mm, corner: 15 mm}
+    translation: [-0.062, 0.3, height - 1.01 m]
+    material: retro_white
+  - tube: {radius: 0.1, inner_radius: 0.09, height: 0.14, segments: 20}
+    translation: [-0.06, -0.3, height - 1 m]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.09, segments: 20, rings: 4, from: 0, to: 90}
+    translation: [-0.06, -0.3, height - 1 m]
+    rotation: [0, -90, 0]
+    material: lamp_green
+ifc: {class: IfcSign, predefined_type: PICTORAL}
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+```
+
+Give every item its `ifc` class: the IFC export leaves an item without one out, as unmapped. A lamp's axis is z
+until it is turned: `rotation: [0, -90, 0]` points a dome's or a hood's +z towards -x, to the reader.
 
 ### `coypu/assembly/1`
 
@@ -185,7 +343,7 @@ relative to that origin, not to the base point, so every translation stays withi
 ADR 0026 §3). A client adds `origin` to a row's translation in float64 to get the base-point position.
 `object.mesh` sends one item mesh in its local axes (x forward, y left, z up), wound clockwise from outside:
 `positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
-SHA-256 of the item hash and its SI parameter values, so the server meshes each pair once. An item's `model`
+SHA-256 of the item hash and its SI parameter values and texts, so the server meshes each pair once. An item's `model`
 geometry appends the model's mesh blob, and `colors` gives the RGBA of its materials ([models](models.md)).
 
 ## Starter catalogue

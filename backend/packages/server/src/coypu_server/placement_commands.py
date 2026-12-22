@@ -25,7 +25,7 @@ import numpy as np
 from coypu_design.placement import errors, follow, generators
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.generators import ArraySpec, ScatterSpec, Slot, SpacingRow, Spec
-from coypu_design.placement.item import LRS, WORLD
+from coypu_design.placement.item import LRS, WORLD, ParamValue
 from coypu_design.systems.engine import RuleSpec
 from coypu_document import placement_rows
 from coypu_document.design_tables import DesignRow, status_after_edit
@@ -139,10 +139,10 @@ def spec_dto(spec: Spec | RuleSpec) -> wire.GeneratorSpecDTO:
     )
 
 
-def parameters_of(raw: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
-    values = tuple(sorted((str(name), float(value)) for name, value in raw.items()))
+def parameters_of(raw: Mapping[str, ParamValue]) -> tuple[tuple[str, ParamValue], ...]:
+    values = tuple(sorted((str(k), v if isinstance(v, str) else float(v)) for k, v in raw.items()))
     for name, value in values:
-        if not math.isfinite(value):
+        if not isinstance(value, str) and not math.isfinite(value):
             raise refused(
                 ErrorCode.BAD_PARAMS,
                 errors.PARAMETER,
@@ -301,7 +301,9 @@ def _on_track(project: ProjectState, placement: Placement) -> Placement:
     return placement if s == placement.s else replace(placement, s=s)
 
 
-def _check_parameters(project: ProjectState, placeable: Placeable, parameters: Mapping[str, float]) -> None:
+def _check_parameters(
+    project: ProjectState, placeable: Placeable, parameters: Mapping[str, ParamValue]
+) -> None:
     Library(project).flattened(placeable.sha256, placeable.refs, parameters)
 
 
@@ -657,7 +659,7 @@ class PreparedGenerator:
 
     placeable: Placeable
     spec: Spec
-    parameters: tuple[tuple[str, float], ...]
+    parameters: tuple[tuple[str, ParamValue], ...]
     slots: tuple[Slot, ...]
 
 
@@ -666,7 +668,7 @@ def prepare_generator(
     kind: str,
     ref: str,
     spec_dto: wire.GeneratorSpecDTO,
-    raw_parameters: Mapping[str, float],
+    raw_parameters: Mapping[str, ParamValue],
     heights: Sequence[float] = (),
 ) -> PreparedGenerator:
     """What `generator.create` makes, without writing anything: `generator.preview` runs the same steps

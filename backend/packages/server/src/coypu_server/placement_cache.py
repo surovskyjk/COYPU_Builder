@@ -23,7 +23,7 @@ import numpy as np
 
 from coypu_design.checks.objects import LocalBox, item_bounds, points_bounds
 from coypu_design.placement.assembly import Definitions, Flattened
-from coypu_design.placement.item import Item, Primitive
+from coypu_design.placement.item import Item, ParamValue, Primitive
 from coypu_design.placement.pose import as_matrix
 from coypu_design.placement.primitives import item_mesh
 from coypu_design.placement.snap import Seed, seed_of
@@ -36,13 +36,14 @@ MODEL_BYTES = 256 * 1024 * 1024
 FLATTENED = 512
 DEFINITIONS = 1024
 
-Parameters = tuple[tuple[str, float], ...]
+Parameters = tuple[tuple[str, ParamValue], ...]
 FlatKey = tuple[str, Parameters, tuple[tuple[str, str], ...]]
 
 
 def mesh_key(item_hash: str, parameters: Parameters) -> str:
-    """The key of an item's mesh for its parameters (every value SI, sorted by name)."""
-    text = json.dumps([item_hash, [[name, float(value)] for name, value in sorted(parameters)]])
+    """The key of an item's mesh for its parameters (every number SI, a text as it is, sorted by name)."""
+    values = [[name, v if isinstance(v, str) else float(v)] for name, v in sorted(parameters)]
+    text = json.dumps([item_hash, values])
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 

@@ -21,7 +21,7 @@ from coypu_design.placement import errors
 from coypu_design.placement import snap as snapping
 from coypu_design.placement.assembly import Definitions, Flattened, flatten_full, is_sha256
 from coypu_design.placement.errors import PlacementError
-from coypu_design.placement.item import Item
+from coypu_design.placement.item import Item, ParamValue
 from coypu_design.placement.pose import as_matrix, lrs_poses, world_pose
 from coypu_document import placement_rows
 from coypu_document.definitions import DefinitionRecord
@@ -152,10 +152,10 @@ class Library:
         return Placeable(top.sha256, definition, records, tuple(sorted(used.items())), flat.root)
 
     def flattened(
-        self, sha256: str, refs: Sequence[tuple[str, str]], parameters: Mapping[str, float]
+        self, sha256: str, refs: Sequence[tuple[str, str]], parameters: Mapping[str, ParamValue]
     ) -> Flattened:
         """A placed definition flattened for its parameters, cached by its inputs. Raises `ProtocolError`."""
-        values = tuple(sorted((name, float(value)) for name, value in parameters.items()))
+        values = tuple(sorted((k, v if isinstance(v, str) else float(v)) for k, v in parameters.items()))
         key = (sha256, values, tuple(refs))
 
         def build() -> Flattened:

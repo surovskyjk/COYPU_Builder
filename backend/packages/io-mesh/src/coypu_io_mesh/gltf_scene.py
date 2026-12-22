@@ -61,6 +61,8 @@ class SceneMaterial:
     base_colour: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
     metallic: float = 0.0
     roughness: float = 1.0
+    emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """The light it gives, linear RGB from 0 to 1: a lamp's colour (T-273)."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -373,7 +375,7 @@ def _checked_positions(mesh: SceneMesh, translation: np.ndarray) -> np.ndarray:
 
 
 def _material(material: SceneMaterial) -> dict[str, Any]:
-    return {
+    entry: dict[str, Any] = {
         "name": material.name,
         "pbrMetallicRoughness": {
             "baseColorFactor": [float(v) for v in material.base_colour],
@@ -381,6 +383,11 @@ def _material(material: SceneMaterial) -> dict[str, Any]:
             "roughnessFactor": float(material.roughness),
         },
     }
+    if any(value > 0.0 for value in material.emissive):
+        entry["emissiveFactor"] = [float(v) for v in material.emissive]
+    if material.base_colour[3] < 1.0:
+        entry["alphaMode"] = "BLEND"
+    return entry
 
 
 def _refuse(message_key: str, **args: object) -> MessageError:
@@ -459,6 +466,7 @@ def read_materials(table: Sequence[Mapping[str, Any]]) -> tuple[SceneMaterial, .
             base_colour=tuple(float(v) for v in entry["base_colour"]),  # type: ignore[arg-type]
             metallic=float(entry["metallic"]),
             roughness=float(entry["roughness"]),
+            emissive=tuple(float(v) for v in entry.get("emissive", (0.0, 0.0, 0.0))),  # type: ignore[arg-type]
         )
         for entry in table
     )

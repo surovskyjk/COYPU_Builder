@@ -4,7 +4,8 @@ extends VBoxContainer
 ## made, the generator's fields; a parameter shows its source as its caption's tooltip and a typical value a small tag (T-266). Every
 ## field commits one command on Enter, so each edit is one undo step:
 ## - a placement field sends `object.move` with the placement, the field's value replacing its own;
-## - a parameter field sends `object.set` with the object's whole parameter set, the field's value replacing its own;
+## - a parameter field sends `object.set` with the object's whole parameter set, the field's value replacing its own; a text parameter
+##   (T-273) has a text field, as long as the definition lets the text be;
 ## - a generator field sends `generator.set` with the generator's whole spec, the field's value replacing its own.
 ## The values shown are the backend's. A refusal shows its sentence under the section. A flagged object says why.
 ##
@@ -16,6 +17,8 @@ signal committed(method: String, envelope: IpcEnvelope)
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 130.0
+## The dimension `catalogue.list` gives a text parameter.
+const TEXT_DIMENSION := "text"
 
 var _send := Callable()
 var _object: Dictionary = {}
@@ -98,7 +101,7 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			params = {"ids": [object_id()], "placement": placement}
 		"parameter":
 			var parameters := _parameters()
-			parameters[parts[1]] = float(value)
+			parameters[parts[1]] = value if parameters.get(parts[1]) is String else float(value)
 			method = "object.set"
 			params = {"id": object_id(), "parameters": parameters}
 		"generator":
@@ -129,10 +132,18 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 func _parameters() -> Dictionary:
 	var out := {}
 	for parameter: Dictionary in _entry.get("parameters", []):
-		out[String(parameter.get("name", ""))] = float(parameter.get("default", 0.0))
+		out[String(parameter.get("name", ""))] = _default_of(parameter)
 	for name_key: String in (_object.get("parameters", {}) as Dictionary):
-		out[name_key] = float(_object["parameters"][name_key])
+		var own: Variant = _object["parameters"][name_key]
+		out[name_key] = own if own is String else float(own)
 	return out
+
+
+## The value the definition gives `parameter` (a catalogue entry's parameter): a number, or the text of a text parameter.
+static func _default_of(parameter: Dictionary) -> Variant:
+	if String(parameter.get("dimension", "")) == TEXT_DIMENSION:
+		return String(parameter.get("text", ""))
+	return float(parameter.get("default", 0.0))
 
 
 func _build() -> void:
@@ -165,7 +176,12 @@ func _build() -> void:
 		_caption(tr("Parameters"))
 		for parameter: Dictionary in _entry.get("parameters", []):
 			var parameter_name := String(parameter.get("name", ""))
-			_number(parameter_name.capitalize(), "parameter." + parameter_name, float(parameters.get(parameter_name, 0.0)))
+			var held: Variant = parameters.get(parameter_name, 0.0)
+			if held is String:
+				_text(parameter_name.capitalize(), "parameter." + parameter_name, held)
+				(_fields["parameter." + parameter_name] as LineEdit).max_length = int(parameter.get("max_length", 0))
+			else:
+				_number(parameter_name.capitalize(), "parameter." + parameter_name, float(held))
 			_annotate("parameter." + parameter_name, parameter.get("source"), _overrides(parameter))
 	# A rule generator's fields are the Systems addon's own section (T-198).
 	var spec_kind := String((_generator.get("spec", {}) as Dictionary).get("kind", ""))
@@ -223,7 +239,12 @@ func _text(caption: String, key: String, value: String) -> void:
 func _overrides(parameter: Dictionary) -> bool:
 	var own: Dictionary = _object.get("parameters", {})
 	var parameter_name := String(parameter.get("name", ""))
-	return own.has(parameter_name) and not is_equal_approx(float(own[parameter_name]), float(parameter.get("default", 0.0)))
+	if not own.has(parameter_name):
+		return false
+	var given: Variant = _default_of(parameter)
+	if given is String or own[parameter_name] is String:
+		return str(own[parameter_name]) != str(given)
+	return not is_equal_approx(float(own[parameter_name]), float(given))
 
 
 ## T-266: a parameter row's source as its caption's tooltip, a small tag for a typical value, and "overridden" when the object's own

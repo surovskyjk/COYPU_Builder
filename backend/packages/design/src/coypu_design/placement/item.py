@@ -10,7 +10,14 @@ Geometry is a list of primitives, each with a local transform and a material:
 - `cylinder {radius, height, segments}`: about the z axis, from z = 0 up, a prism of `segments` sides;
 - `extrusion {profile: [(u, v)], length}`: a closed profile in the (y, z) plane, along x from 0;
 - `sweep {profile, path: [(x, y, z)]}`: the profile carried along a polyline, mitred at its corners;
-- `model {sha256, transform}`: an imported model (T-192); it has no primitive geometry here.
+- `model {sha256, transform}`: an imported model (T-192); it has no primitive geometry here;
+- `frustum {radius_bottom, radius_top, height, segments}`: about z from z = 0 up, a cone when one is 0;
+- `sphere {radius, segments, rings, from, to}`: about its centre, between two polar angles from +z, cut flat;
+- `tube {radius, inner_radius, height, segments}`: a ring about z, from z = 0 up;
+- `plate {outline, thickness, corner}`: a board in the (y, z) plane, its face at x = 0 towards -x;
+- `text {value, height, depth, align, max_width}`: raised letters in the (y, z) plane, from x = 0 towards -x.
+
+A parameter may also be a text (`{text: "Praha", max_length: 40}`), which only a `text` primitive reads.
 
 Every geometric value is a number or an expression. A number is metres for a length, degrees for a rotation
 and a count for `segments`; an expression must have the dimension of its field (a length, or a plain number:
@@ -36,6 +43,8 @@ import numpy as np
 
 from coypu_design.placement import errors
 from coypu_design.placement.errors import PlacementError
+from coypu_design.placement.glyphs import ALIGNS, missing
+from coypu_design.placement.outline import OUTLINES, OutlineError, outline_points
 from coypu_design.placement.pose import FOLLOWS, Transform, as_tuple, matrix_of
 from coypu_design.sources import (
     SOURCES_KEY,
@@ -63,18 +72,41 @@ LRS: Final = "lrs"
 WORLD: Final = "world"
 ANCHORINGS: Final = (LRS, WORLD)
 HEIGHT_REFS: Final = ("top_of_rail", "formation", "ground", "absolute")
-PRIMITIVE_KINDS: Final = ("box", "cylinder", "extrusion", "sweep", "model")
+PRIMITIVE_KINDS: Final = (
+    "box",
+    "cylinder",
+    "extrusion",
+    "sweep",
+    "model",
+    "frustum",
+    "sphere",
+    "tube",
+    "plate",
+    "text",
+)
 MIN_SEGMENTS: Final = 3
 MAX_SEGMENTS: Final = 256
 DEFAULT_SEGMENTS: Final = 16
+DEFAULT_RINGS: Final = 8
+DEFAULT_CIRCLE_SEGMENTS: Final = 32
+MAX_RINGS: Final = 128
+MAX_OUTLINE_POINTS: Final = 64
+MAX_TEXT_LENGTH: Final = 200
+DEFAULT_TEXT_LENGTH: Final = 80
 MAX_PRIMITIVES: Final = 256
 MAX_POINTS: Final = 256
 MAX_PARAMETERS: Final = 64
 MAX_ATTACH_POINTS: Final = 64
 AREA_EPS: Final = 1e-12
+ANGLE_EPS: Final = 1e-9
 NAME_PATTERN: Final = "^[a-z_][a-z0-9_]{0,63}$"
 SHA256_PATTERN: Final = "^[0-9a-f]{64}$"
 DRAWING_LAYER_PATTERN: Final = "^[a-z0-9_.-]{1,64}$"
+
+ParamValue = float | str
+"""A parameter's value: a number in SI, or the text of a text parameter."""
+Scope = Mapping[str, Quantity | str]
+"""Parameters by name: a quantity, or the text of a text parameter."""
 
 LENGTH_ROLE: Final = "length"
 ANGLE_ROLE: Final = "angle"
@@ -96,17 +128,70 @@ FRAME_SCHEMA: Final[Mapping[str, Any]] = {
     "additionalProperties": False,
     "properties": {"translation": VECTOR_SCHEMA, "rotation": VECTOR_SCHEMA},
 }
+TEXT_PARAMETER_SCHEMA: Final[Mapping[str, Any]] = {
+    "type": "object",
+    "required": ["text"],
+    "additionalProperties": False,
+    "properties": {
+        "text": {"type": "string", "maxLength": MAX_TEXT_LENGTH},
+        "max_length": {"type": "integer", "minimum": 1, "maximum": MAX_TEXT_LENGTH},
+    },
+}
 PARAMETERS_SCHEMA: Final[Mapping[str, Any]] = {
     "type": "object",
     "maxProperties": MAX_PARAMETERS,
     "propertyNames": {"pattern": NAME_PATTERN},
-    "additionalProperties": VALUE_SCHEMA,
+    "additionalProperties": {"anyOf": [*VALUE_SCHEMA["anyOf"], TEXT_PARAMETER_SCHEMA]},
 }
 _PROFILE: Final = {
     "type": "array",
     "minItems": 3,
     "maxItems": MAX_POINTS,
     "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": VALUE_SCHEMA},
+}
+
+
+def _fields(required: Sequence[str], optional: Sequence[str] = ()) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "required": list(required),
+        "additionalProperties": False,
+        "properties": {name: VALUE_SCHEMA for name in (*required, *optional)},
+    }
+
+
+_PLATE: Final = {
+    "type": "object",
+    "required": ["outline", "thickness"],
+    "additionalProperties": False,
+    "properties": {
+        "outline": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "rectangle": _fields(("width", "height")),
+                "circle": _fields(("radius",), ("segments",)),
+                "triangle": _fields(("width", "height")),
+                "diamond": _fields(("width", "height")),
+                "polygon": {**_PROFILE, "maxItems": MAX_OUTLINE_POINTS},
+            },
+            "oneOf": [{"required": [kind]} for kind in OUTLINES],
+        },
+        "thickness": VALUE_SCHEMA,
+        "corner": VALUE_SCHEMA,
+    },
+}
+_TEXT: Final = {
+    "type": "object",
+    "required": ["value", "height", "depth"],
+    "additionalProperties": False,
+    "properties": {
+        "value": {"type": "string", "minLength": 1, "maxLength": MAX_TEXT_LENGTH},
+        "height": VALUE_SCHEMA,
+        "depth": VALUE_SCHEMA,
+        "align": {"enum": list(ALIGNS)},
+        "max_width": VALUE_SCHEMA,
+    },
 }
 _PRIMITIVE: Final = {
     "type": "object",
@@ -148,6 +233,11 @@ _PRIMITIVE: Final = {
                 "transform": FRAME_SCHEMA,
             },
         },
+        "frustum": _fields(("radius_bottom", "radius_top", "height"), ("segments",)),
+        "sphere": _fields(("radius",), ("segments", "rings", "from", "to")),
+        "tube": _fields(("radius", "inner_radius", "height"), ("segments",)),
+        "plate": _PLATE,
+        "text": _TEXT,
         "translation": VECTOR_SCHEMA,
         "rotation": VECTOR_SCHEMA,
         "material": {"type": "string", "minLength": 1, "maxLength": 64},
@@ -283,7 +373,7 @@ def sources_of(
 
 
 def at(
-    definition: Definition, path: Sequence[str | int], key: str, message: str, **args: Any
+    definition: Definition, path: Sequence[str | int], key: str, message: str, /, **args: Any
 ) -> PlacementError:
     """A refusal at the node `path` of the definition, with its line and column."""
     line, column = locate(definition.document, path)
@@ -302,15 +392,20 @@ class Value:
     number: float | None = None
     expr: Expr | None = None
 
-    def get(self, scope: Mapping[str, Quantity]) -> float:
+    def get(self, scope: Scope) -> float:
         """The value in SI: metres, radians or a count."""
         if self.expr is None:
             number = float(self.number if self.number is not None else 0.0)
             return math.radians(number) if self.role == ANGLE_ROLE else number
         try:
-            return self.expr.evaluate(scope).value
+            return self.expr.evaluate(scope).value  # type: ignore[arg-type]  # a text is never named
         except (ExpressionError, UnitError) as error:
             raise PlacementError(errors.EXPRESSION, f"{self.path}: {error}", path=self.path) from None
+
+
+def numbers_of(scope: Scope) -> dict[str, Quantity]:
+    """The quantities of a scope: what an expression may name."""
+    return {name: value for name, value in scope.items() if not isinstance(value, str)}
 
 
 def _expected(role: str) -> Dimension:
@@ -318,7 +413,7 @@ def _expected(role: str) -> Dimension:
 
 
 def compile_value(
-    definition: Definition, raw: Any, path: Sequence[str | int], role: str, dims: Mapping[str, Quantity]
+    definition: Definition, raw: Any, path: Sequence[str | int], role: str, dims: Scope
 ) -> Value:
     text_path = "/".join(str(segment) for segment in path)
     if isinstance(raw, bool):
@@ -327,7 +422,7 @@ def compile_value(
         return Value(text_path, role, number=float(raw))
     try:
         expression = compile_expr(str(raw))
-        dimension = expression.check(dims)
+        dimension = expression.check(numbers_of(dims))
     except ExpressionError as error:
         raise at(definition, path, errors.EXPRESSION, error.message, path=text_path) from None
     if dimension != _expected(role):
@@ -344,13 +439,37 @@ def compile_value(
 
 @dataclass(frozen=True)
 class ParamDef:
-    """A declared parameter: its expression (or number), its dimension and its default value in SI."""
+    """A declared parameter: its expression (or number), its dimension and its default value in SI. A text
+    parameter has its text as `text` and `default`, and the longest text it takes as `max_length`."""
 
     name: str
     text: str
     dimension: Dimension
-    default: float
+    default: ParamValue
     expr: Expr | None = None
+    max_length: int = 0
+
+    @property
+    def is_text(self) -> bool:
+        return self.max_length > 0
+
+
+def text_parameter(definition: Definition, name: str, raw: Mapping[str, Any]) -> ParamDef:
+    limit = int(raw.get("max_length", max(DEFAULT_TEXT_LENGTH, len(raw["text"]))))
+    if len(raw["text"]) > limit:
+        raise at(
+            definition,
+            ("parameters", name),
+            errors.PARAMETER,
+            f"the text is longer than its max_length of {limit}",
+            parameter=name,
+        )
+    return ParamDef(name, raw["text"], DIMENSIONLESS, raw["text"], max_length=limit)
+
+
+def dimensions_of(parameters: Sequence[ParamDef]) -> dict[str, Quantity | str]:
+    """What an expression is checked against: each number's dimension; a text stands as a text."""
+    return {item.name: "" if item.is_text else Quantity(1.0, item.dimension) for item in parameters}
 
 
 def compile_parameters(definition: Definition, raw: Mapping[str, Any]) -> tuple[ParamDef, ...]:
@@ -359,6 +478,9 @@ def compile_parameters(definition: Definition, raw: Mapping[str, Any]) -> tuple[
     scope: dict[str, Quantity] = {}
     for name, value in raw.items():
         path = ("parameters", name)
+        if isinstance(value, Mapping):
+            out.append(text_parameter(definition, name, value))
+            continue
         if isinstance(value, bool):
             raise at(definition, path, errors.PARAMETER, "a parameter is a number or an expression")
         if isinstance(value, int | float):
@@ -377,10 +499,11 @@ def compile_parameters(definition: Definition, raw: Mapping[str, Any]) -> tuple[
 
 
 def parameter_scope(
-    parameters: Sequence[ParamDef], overrides: Mapping[str, float] | None, owner: str
-) -> dict[str, Quantity]:
+    parameters: Sequence[ParamDef], overrides: Mapping[str, ParamValue] | None, owner: str
+) -> dict[str, Quantity | str]:
     """The value of every parameter: an override replaces its default, and the parameters after it are
-    computed from it. An unknown name or a value that is not finite is refused."""
+    computed from it. An unknown name, a number that is not finite, a text for a number, a number for a text
+    and a text that is too long are refused."""
     given = dict(overrides or {})
     known = {item.name for item in parameters}
     for name in given:
@@ -389,8 +512,20 @@ def parameter_scope(
                 errors.UNKNOWN_PARAMETER, f"'{owner}' has no parameter '{name}'", parameter=name, owner=owner
             )
     scope: dict[str, Quantity] = {}
+    texts: dict[str, str] = {}
     for item in parameters:
-        if item.name in given:
+        if item.is_text:
+            text = given.get(item.name, item.default)
+            if not isinstance(text, str) or len(text) > item.max_length:
+                raise PlacementError(
+                    errors.PARAMETER,
+                    f"the parameter '{item.name}' of '{owner}' must be a text of at most {item.max_length} "
+                    "characters",
+                    parameter=item.name,
+                    owner=owner,
+                )
+            texts[item.name] = text
+        elif item.name in given:
             value = given[item.name]
             if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
                 raise PlacementError(
@@ -401,7 +536,7 @@ def parameter_scope(
                 )
             scope[item.name] = Quantity(float(value), item.dimension)
         elif item.expr is None:
-            scope[item.name] = Quantity(item.default, item.dimension)
+            scope[item.name] = Quantity(float(item.default), item.dimension)
         else:
             try:
                 scope[item.name] = item.expr.evaluate(scope)
@@ -412,12 +547,13 @@ def parameter_scope(
                     parameter=item.name,
                     owner=owner,
                 ) from None
-    return scope
+    return {**scope, **texts}
 
 
-def scope_values(scope: Mapping[str, Quantity]) -> tuple[tuple[str, float], ...]:
-    """The parameters' SI values, sorted by name: the key of a mesh."""
-    return tuple(sorted((name, float(quantity.value)) for name, quantity in scope.items()))
+def scope_values(scope: Scope) -> tuple[tuple[str, ParamValue], ...]:
+    """The parameters' SI values and texts, sorted by name: the key of a mesh."""
+    values = ((name, v if isinstance(v, str) else float(v.value)) for name, v in scope.items())
+    return tuple(sorted(values, key=lambda pair: pair[0]))
 
 
 @dataclass(frozen=True)
@@ -427,14 +563,14 @@ class Frame:
     translation: tuple[Value, Value, Value]
     rotation: tuple[Value, Value, Value]
 
-    def matrix(self, scope: Mapping[str, Quantity]) -> np.ndarray:
+    def matrix(self, scope: Scope) -> np.ndarray:
         return matrix_of(
             [value.get(scope) for value in self.translation], [value.get(scope) for value in self.rotation]
         )
 
 
 def compile_frame(
-    definition: Definition, raw: Mapping[str, Any], path: tuple[str | int, ...], dims: Mapping[str, Quantity]
+    definition: Definition, raw: Mapping[str, Any], path: tuple[str | int, ...], dims: Scope
 ) -> Frame:
     translation = raw.get("translation", [0, 0, 0])
     rotation = raw.get("rotation", [0, 0, 0])
@@ -477,6 +613,14 @@ class Primitive:
     length: float = 0.0
     path: tuple[tuple[float, float, float], ...] = ()
     sha256: str = ""
+    radius_top: float = 0.0
+    inner_radius: float = 0.0
+    rings: int = 0
+    polar: tuple[float, float] = (0.0, math.pi)
+    """A sphere's polar angles from +z, in radians."""
+    value: str = ""
+    align: str = "centre"
+    max_width: float | None = None
 
 
 def polygon_area(points: Sequence[tuple[float, float]]) -> float:
@@ -540,23 +684,164 @@ def _positive(value: float, name: str, where: str) -> float:
     return value
 
 
-def _segments(value: float, where: str) -> int:
-    if not math.isfinite(value) or value != round(value) or not MIN_SEGMENTS <= value <= MAX_SEGMENTS:
+def _segments(
+    value: float,
+    where: str,
+    name: str = "segments",
+    least: int = MIN_SEGMENTS,
+    limit: int = MAX_SEGMENTS,
+) -> int:
+    if not math.isfinite(value) or value != round(value) or not least <= value <= limit:
         raise PlacementError(
             errors.PRIMITIVE_SEGMENTS,
-            f"{where}: segments must be a whole number from {MIN_SEGMENTS} to {MAX_SEGMENTS}, got {value!r}",
+            f"{where}: {name} must be a whole number from {least} to {limit}, got {value!r}",
             path=where,
             value=value,
-            limit=MAX_SEGMENTS,
+            limit=limit,
         )
     return int(value)
 
 
-def resolve_shape(shape: Shape, scope: Mapping[str, Quantity]) -> Primitive:
+def _refused_size(where: str, name: str, value: float, rule: str) -> PlacementError:
+    return PlacementError(
+        errors.PRIMITIVE_SIZE,
+        f"{where}: {name} must be {rule}, got {value!r}",
+        path=where,
+        field=name,
+        value=value,
+    )
+
+
+def _frustum(shape: Shape, transform: Transform, scope: Scope) -> Primitive:
+    where = shape.path
+    radii = []
+    for name in ("radius_bottom", "radius_top"):
+        radius = shape.values[name].get(scope)
+        if not (math.isfinite(radius) and radius >= 0.0):
+            raise _refused_size(where, name, radius, "zero or more")
+        radii.append(radius)
+    if max(radii) <= 0.0:
+        raise _refused_size(where, "radius_top", radii[1], "positive when radius_bottom is 0")
+    return Primitive(
+        "frustum",
+        transform,
+        shape.material,
+        radius=radii[0],
+        radius_top=radii[1],
+        height=_positive(shape.values["height"].get(scope), "height", where),
+        segments=_segments(shape.values["segments"].get(scope), where),
+    )
+
+
+def _sphere(shape: Shape, transform: Transform, scope: Scope) -> Primitive:
+    where = shape.path
+    top, bottom = shape.values["from"].get(scope), shape.values["to"].get(scope)
+    if abs(top) < ANGLE_EPS:
+        top = 0.0
+    if abs(bottom - math.pi) < ANGLE_EPS:
+        bottom = math.pi
+    if not 0.0 <= top < math.pi:
+        raise _refused_size(where, "from", math.degrees(top), "from 0 to less than 180 degrees")
+    if not top + ANGLE_EPS < bottom <= math.pi:
+        raise _refused_size(where, "to", math.degrees(bottom), "over `from` and at most 180 degrees")
+    whole = top == 0.0 and bottom == math.pi
+    return Primitive(
+        "sphere",
+        transform,
+        shape.material,
+        radius=_positive(shape.values["radius"].get(scope), "radius", where),
+        segments=_segments(shape.values["segments"].get(scope), where),
+        rings=_segments(shape.values["rings"].get(scope), where, "rings", 2 if whole else 1, MAX_RINGS),
+        polar=(top, bottom),
+    )
+
+
+def _tube(shape: Shape, transform: Transform, scope: Scope) -> Primitive:
+    where = shape.path
+    radius = _positive(shape.values["radius"].get(scope), "radius", where)
+    inner = _positive(shape.values["inner_radius"].get(scope), "inner_radius", where)
+    if inner >= radius:
+        raise _refused_size(where, "inner_radius", inner, "smaller than radius")
+    return Primitive(
+        "tube",
+        transform,
+        shape.material,
+        radius=radius,
+        inner_radius=inner,
+        height=_positive(shape.values["height"].get(scope), "height", where),
+        segments=_segments(shape.values["segments"].get(scope), where),
+    )
+
+
+def _plate(shape: Shape, transform: Transform, scope: Scope) -> Primitive:
+    where = shape.path
+    kind, values = shape.values["outline"]
+    points: Sequence[tuple[float, float]] = ()
+    sizes: dict[str, float] = {}
+    if kind == "polygon":
+        points = [(y.get(scope), z.get(scope)) for y, z in values]
+        check_profile(points, where)
+    else:
+        for name, value in values.items():
+            if name == "segments":
+                sizes[name] = _segments(value.get(scope), where)
+            else:
+                sizes[name] = _positive(value.get(scope), name, where)
+    corner = shape.values["corner"].get(scope)
+    try:
+        profile = outline_points(kind, sizes, points, corner)
+    except OutlineError as error:
+        raise _refused_size(where, "corner", corner, str(error)) from None
+    if corner > 0.0:
+        check_profile(profile, where)
+    return Primitive(
+        "plate",
+        transform,
+        shape.material,
+        profile=profile,
+        length=_positive(shape.values["thickness"].get(scope), "thickness", where),
+    )
+
+
+def _text(shape: Shape, transform: Transform, scope: Scope) -> Primitive:
+    where = shape.path
+    name, literal = shape.values["value"]
+    value = str(scope[name]) if name else literal
+    character = missing(value)
+    if character:
+        raise PlacementError(
+            errors.GLYPH, f"{where}: no letter shape for '{character}'", path=where, character=character
+        )
+    width = shape.values["max_width"]
+    return Primitive(
+        "text",
+        transform,
+        shape.material,
+        value=value,
+        height=_positive(shape.values["height"].get(scope), "height", where),
+        length=_positive(shape.values["depth"].get(scope), "depth", where),
+        align=shape.values["align"],
+        max_width=None if width is None else _positive(width.get(scope), "max_width", where),
+    )
+
+
+_RESOLVERS: Final = {
+    "frustum": _frustum,
+    "sphere": _sphere,
+    "tube": _tube,
+    "plate": _plate,
+    "text": _text,
+}
+
+
+def resolve_shape(shape: Shape, scope: Scope) -> Primitive:
     """The primitive with every value computed and checked."""
     where = shape.path
     transform = shape.frame.matrix(scope)
     values = shape.values
+    resolver = _RESOLVERS.get(shape.kind)
+    if resolver is not None:
+        return resolver(shape, as_tuple(transform), scope)
     if shape.kind == "box":
         size = tuple(_positive(v.get(scope), f"size[{i}]", where) for i, v in enumerate(values["size"]))
         return Primitive("box", as_tuple(transform), shape.material, size=size)  # type: ignore[arg-type]
@@ -582,9 +867,84 @@ def resolve_shape(shape: Shape, scope: Mapping[str, Quantity]) -> Primitive:
     return Primitive("model", as_tuple(model), shape.material, sha256=str(values["sha256"]))
 
 
-def _compile_shape(
-    definition: Definition, raw: Mapping[str, Any], index: int, dims: Mapping[str, Quantity]
-) -> Shape:
+_ROUND: Final[Mapping[str, Mapping[str, tuple[str, Any]]]] = {
+    "frustum": {
+        "radius_bottom": (LENGTH_ROLE, None),
+        "radius_top": (LENGTH_ROLE, None),
+        "height": (LENGTH_ROLE, None),
+        "segments": (COUNT_ROLE, DEFAULT_SEGMENTS),
+    },
+    "sphere": {
+        "radius": (LENGTH_ROLE, None),
+        "segments": (COUNT_ROLE, DEFAULT_SEGMENTS),
+        "rings": (COUNT_ROLE, DEFAULT_RINGS),
+        "from": (ANGLE_ROLE, 0),
+        "to": (ANGLE_ROLE, 180),
+    },
+    "tube": {
+        "radius": (LENGTH_ROLE, None),
+        "inner_radius": (LENGTH_ROLE, None),
+        "height": (LENGTH_ROLE, None),
+        "segments": (COUNT_ROLE, DEFAULT_SEGMENTS),
+    },
+}
+"""The fields of the primitives about z: each one's role and the value it has when it is left out."""
+
+
+def _compile_plate(
+    definition: Definition, body: Mapping[str, Any], path: tuple[str | int, ...], dims: Scope
+) -> dict[str, Any]:
+    kind = next(name for name in OUTLINES if name in body["outline"])
+    raw = body["outline"][kind]
+    inner = (*path, "outline", kind)
+    outline: Any
+    if kind == "polygon":
+        outline = tuple(
+            tuple(compile_value(definition, v, (*inner, i, j), LENGTH_ROLE, dims) for j, v in enumerate(p))
+            for i, p in enumerate(raw)
+        )
+    else:
+        given = {"segments": DEFAULT_CIRCLE_SEGMENTS, **raw} if kind == "circle" else raw
+        outline = {
+            name: compile_value(
+                definition, v, (*inner, name), COUNT_ROLE if name == "segments" else LENGTH_ROLE, dims
+            )
+            for name, v in given.items()
+        }
+    return {
+        "outline": (kind, outline),
+        "thickness": compile_value(definition, body["thickness"], (*path, "thickness"), LENGTH_ROLE, dims),
+        "corner": compile_value(definition, body.get("corner", 0), (*path, "corner"), LENGTH_ROLE, dims),
+    }
+
+
+def _compile_text(
+    definition: Definition, body: Mapping[str, Any], path: tuple[str | int, ...], dims: Scope
+) -> dict[str, Any]:
+    """`value` is `(name, "")` for a text parameter and `("", text)` for the text itself. The name of a
+    parameter that is not a text is refused, because it is never what the author meant."""
+    raw = str(body["value"])
+    if raw in dims and not isinstance(dims[raw], str):
+        raise at(
+            definition,
+            (*path, "value"),
+            errors.EXPRESSION,
+            f"'{raw}' is a number; a text shows a text parameter or a text",
+            path="/".join(str(segment) for segment in (*path, "value")),
+        )
+    width = body.get("max_width")
+    return {
+        "value": (raw, "") if raw in dims else ("", raw),
+        "height": compile_value(definition, body["height"], (*path, "height"), LENGTH_ROLE, dims),
+        "depth": compile_value(definition, body["depth"], (*path, "depth"), LENGTH_ROLE, dims),
+        "align": body.get("align", "centre"),
+        "max_width": None
+        if width is None
+        else compile_value(definition, width, (*path, "max_width"), LENGTH_ROLE, dims),
+    }
+
+
+def _compile_shape(definition: Definition, raw: Mapping[str, Any], index: int, dims: Scope) -> Shape:
     kind = next(name for name in PRIMITIVE_KINDS if name in raw)
     base: tuple[str | int, ...] = ("geometry", index)
     body = raw[kind]
@@ -620,6 +980,13 @@ def _compile_shape(
                 )
                 for i, p in enumerate(body["path"])
             )
+    elif kind in _ROUND:
+        for name, (role, default) in _ROUND[kind].items():
+            values[name] = compile_value(definition, body.get(name, default), (*path, name), role, dims)
+    elif kind == "plate":
+        values = _compile_plate(definition, body, path, dims)
+    elif kind == "text":
+        values = _compile_text(definition, body, path, dims)
     else:
         values["sha256"] = body["sha256"]
         if "transform" in body:
@@ -640,7 +1007,7 @@ class ResolvedItem:
     (transforms in the item's frame)."""
 
     item: Item
-    parameters: tuple[tuple[str, float], ...]
+    parameters: tuple[tuple[str, ParamValue], ...]
     primitives: tuple[Primitive, ...]
     attach_points: Mapping[str, Transform]
 
@@ -681,13 +1048,13 @@ class Item:
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/height`)."""
 
-    def defaults(self) -> dict[str, float]:
+    def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
 
-    def scope(self, overrides: Mapping[str, float] | None = None) -> dict[str, Quantity]:
+    def scope(self, overrides: Mapping[str, ParamValue] | None = None) -> dict[str, Quantity | str]:
         return parameter_scope(self.parameters, overrides, self.name)
 
-    def resolve(self, overrides: Mapping[str, float] | None = None) -> ResolvedItem:
+    def resolve(self, overrides: Mapping[str, ParamValue] | None = None) -> ResolvedItem:
         """The item for the given parameters, every primitive checked. Raises `PlacementError`. A result is
         kept by the item's hash and the parameters, so an assembly that repeats a part resolves it once."""
         key = _resolve_key(self.sha256, overrides)
@@ -715,13 +1082,13 @@ _RESOLVED_LOCK: Final = threading.Lock()
 
 
 def _resolve_key(
-    sha256: str, overrides: Mapping[str, float] | None
+    sha256: str, overrides: Mapping[str, ParamValue] | None
 ) -> tuple[str, tuple[tuple[str, str], ...]] | None:
     """The key of a resolved item: its hash and each override's exact value (its type and repr, so -0.0 and
-    0.0 differ). None when an override is not a plain number; such a call is refused, not kept."""
+    0.0 differ). None when an override is not a plain number or a text; such a call is refused, not kept."""
     values: list[tuple[str, str]] = []
     for name, value in (overrides or {}).items():
-        if type(value) is not float and type(value) is not int:
+        if type(value) not in (float, int, str):
             return None
         values.append((str(name), f"{type(value).__name__}:{value!r}"))
     return sha256, tuple(sorted(values))
@@ -738,7 +1105,7 @@ def item_of(definition: Definition, text: str) -> Item:
         raise definition_error(error) from None
     sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
-    dims = {item.name: Quantity(1.0, item.dimension) for item in parameters}
+    dims = dimensions_of(parameters)
     shapes = tuple(_compile_shape(definition, raw, index, dims) for index, raw in enumerate(data["geometry"]))
     points = {
         name: compile_frame(definition, raw, ("attach_points", name), dims)
@@ -748,7 +1115,7 @@ def item_of(definition: Definition, text: str) -> Item:
     for name, raw in data.get("quantities", {}).items():
         try:
             expression = compile_expr(raw)
-            expression.check(dims)
+            expression.check(numbers_of(dims))
         except ExpressionError as error:
             raise at(definition, ("quantities", name), errors.EXPRESSION, error.message) from None
         quantities[name] = expression

@@ -19,6 +19,7 @@ Flattening, which needs the definitions the parts name, is the caller's (`assemb
 from __future__ import annotations
 
 import copy
+import json
 import math
 import re
 import threading
@@ -148,6 +149,10 @@ class Parsed:
 
 
 def _text_of(value: Any) -> str:
+    """A parameter's value as the editor shows it. A text parameter's text stands in double quotes, which sets
+    it apart from an expression, and `_stored` reads it back."""
+    if isinstance(value, Mapping):
+        return json.dumps(str(value.get("text", "")), ensure_ascii=False)
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int | float):
@@ -356,6 +361,20 @@ def _unique(base: str, taken: list[str]) -> str:
     return f"{stem}_{count}"
 
 
+def _quoted(value: str | float | None) -> str | None:
+    """The text a value in double quotes stands for, or None when the value is not one (T-273)."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if len(text) < 2 or text[0] != '"' or text[-1] != '"':
+        return None
+    try:
+        read = json.loads(text, strict=False)
+    except ValueError:
+        return text[1:-1]
+    return read if isinstance(read, str) else None
+
+
 def _stored(value: str | float | None) -> str | int | float | None:
     if value is None or isinstance(value, bool):
         if isinstance(value, bool):
@@ -459,8 +478,12 @@ def _set_parameter(document: Any, op: SetParameter) -> None:
         target, order = parts[_index(parts, op.name)], PART_ORDER
     if not _NAME.fullmatch(op.key):
         raise _refuse(errors.UNKNOWN_PARAMETER, f"'{op.key}' is not a parameter name", parameter=op.key)
-    stored = _stored(op.value)
     held = target.get("parameters")
+    words = _quoted(op.value)
+    if words is not None and isinstance(held, dict) and isinstance(held.get(op.key), dict):
+        held[op.key]["text"] = words
+        return
+    stored = _stored(op.value) if words is None else mapping({"text": words})
     if stored is None:
         if isinstance(held, dict):
             held.pop(op.key, None)

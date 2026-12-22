@@ -28,7 +28,10 @@
         "barrier",
         "signal_head",
         "mesh",
-        "ifc_railing"
+        "ifc_railing",
+        "galvanised",
+        "cast_iron",
+        "aluminium"
       ],
       "noise_scale": 1.0,
       "noise_strength": 0.06
@@ -103,6 +106,12 @@
     "rubber",
     "insulator",
     "tree_*",
-    "sign_*"
+    "sign_*",
+    "paint_*",
+    "retro_*",
+    "lamp_*",
+    "glass",
+    "plastic_black",
+    "porcelain"
   ]
 }

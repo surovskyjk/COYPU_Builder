@@ -100,7 +100,7 @@ U vybrané části pravý sloupec ukazuje:
 - **Parameters passed down**: parametry položky dané části. Prázdný parametr si ponechá výchozí hodnotu
   položky, zobrazenou šedě. Zadejte hodnotu s jednotkou, například `8 m`, nebo výraz z parametrů sestavy,
   například `mast_height` nebo `mast_height + 0.5 m`, a stiskněte Enter. Nabídka se šipkou vedle parametru
-  doplní jeden z parametrů sestavy.
+  doplní jeden z parametrů sestavy. Text, například název na tabuli, se píše v rovných uvozovkách: `"Praha"`.
 - **Remove part** část odebere. Část, ke které jsou připojené jiné části, nelze odebrat, dokud se
   neodeberou ony.
 
@@ -168,7 +168,8 @@ Karta uvádí staničení, stranu a odsun a počet objektů v řadě.
 
 Kliknutím na umístěný objekt jej vyberete. Inspector ukazuje jeho umístění, parametry, a pokud jej vytvořila
 řada nebo rozptýlení, také jejich nastavení. Zadejte hodnotu a stiskněte Enter; změna rozteče řady nebo
-hustoty rozptýlení umístí celou skupinu znovu.
+hustoty rozptýlení umístí celou skupinu znovu. Parametr, který je textem, například název na tabuli, má
+textové pole: napište nový text a stiskněte Enter, a písmena se změní.
 
 Vybraný objekt má **úchyty**:
 

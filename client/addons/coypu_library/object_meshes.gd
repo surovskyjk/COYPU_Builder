@@ -29,7 +29,67 @@ const COLOURS := {
 	"sign_yellow": Color(0.95, 0.78, 0.1),
 	"sign_red": Color(0.78, 0.12, 0.1),
 	"sign_black": Color(0.06, 0.06, 0.06),
+	# T-273: the palette of paints, sign faces, metals, glass and lamps (docs/data-contracts/placement.md lists it)
+	"paint_white": Color(0.93, 0.93, 0.91),
+	"paint_black": Color(0.05, 0.05, 0.05),
+	"paint_red": Color(0.76, 0.09, 0.08),
+	"paint_blue": Color(0.05, 0.22, 0.55),
+	"paint_yellow": Color(0.97, 0.77, 0.05),
+	"paint_green": Color(0.06, 0.42, 0.2),
+	"paint_orange": Color(0.93, 0.42, 0.05),
+	"paint_grey": Color(0.55, 0.56, 0.57),
+	"paint_dark_grey": Color(0.25, 0.26, 0.27),
+	"paint_brown": Color(0.36, 0.21, 0.12),
+	"retro_white": Color(0.97, 0.97, 0.95),
+	"retro_yellow": Color(1.0, 0.83, 0.1),
+	"retro_red": Color(0.86, 0.1, 0.09),
+	"retro_blue": Color(0.07, 0.28, 0.68),
+	"galvanised": Color(0.66, 0.69, 0.71),
+	"cast_iron": Color(0.2, 0.2, 0.21),
+	"aluminium": Color(0.78, 0.79, 0.8),
+	"glass": Color(0.75, 0.85, 0.88, 0.35),
+	"plastic_black": Color(0.07, 0.07, 0.08),
+	"porcelain": Color(0.9, 0.89, 0.85),
+	"rubber": Color(0.09, 0.09, 0.09),
+	"lamp_red": Color(1.0, 0.12, 0.08),
+	"lamp_yellow": Color(1.0, 0.72, 0.1),
+	"lamp_green": Color(0.1, 0.95, 0.4),
+	"lamp_blue": Color(0.15, 0.45, 1.0),
+	"lamp_white": Color(1.0, 0.97, 0.88),
+	"lamp_off": Color(0.13, 0.13, 0.14),
 }
+## The surface of the palette's materials (T-273): metallic, roughness and emission energy, the light in the material's own colour. A
+## name without a row is matt: 0, [constant DEFAULT_ROUGHNESS], 0.
+const SURFACES := {
+	"paint_white": Vector3(0.0, 0.55, 0.0),
+	"paint_black": Vector3(0.0, 0.55, 0.0),
+	"paint_red": Vector3(0.0, 0.55, 0.0),
+	"paint_blue": Vector3(0.0, 0.55, 0.0),
+	"paint_yellow": Vector3(0.0, 0.55, 0.0),
+	"paint_green": Vector3(0.0, 0.55, 0.0),
+	"paint_orange": Vector3(0.0, 0.55, 0.0),
+	"paint_grey": Vector3(0.0, 0.55, 0.0),
+	"paint_dark_grey": Vector3(0.0, 0.55, 0.0),
+	"paint_brown": Vector3(0.0, 0.55, 0.0),
+	"retro_white": Vector3(0.0, 0.35, 0.12),
+	"retro_yellow": Vector3(0.0, 0.35, 0.12),
+	"retro_red": Vector3(0.0, 0.35, 0.12),
+	"retro_blue": Vector3(0.0, 0.35, 0.12),
+	"galvanised": Vector3(0.5, 0.5, 0.0),
+	"cast_iron": Vector3(0.4, 0.7, 0.0),
+	"aluminium": Vector3(0.6, 0.4, 0.0),
+	"glass": Vector3(0.0, 0.08, 0.0),
+	"plastic_black": Vector3(0.0, 0.5, 0.0),
+	"porcelain": Vector3(0.0, 0.25, 0.0),
+	"rubber": Vector3(0.0, 0.95, 0.0),
+	"lamp_red": Vector3(0.0, 0.3, 2.0),
+	"lamp_yellow": Vector3(0.0, 0.3, 2.0),
+	"lamp_green": Vector3(0.0, 0.3, 2.0),
+	"lamp_blue": Vector3(0.0, 0.3, 2.0),
+	"lamp_white": Vector3(0.0, 0.3, 2.0),
+	"lamp_off": Vector3(0.0, 0.3, 0.0),
+}
+const DEFAULT_ROUGHNESS := 0.85
 
 ## The meta of a built mesh that holds its board's [AABB] in the item's frame (T-264).
 const BOARD_META := &"board"
@@ -204,6 +264,14 @@ func _material(material_name: String) -> StandardMaterial3D:
 	if not _materials.has(material_name):
 		var made := StandardMaterial3D.new()
 		made.albedo_color = colour_of(material_name)
-		made.roughness = 0.85
+		var surface: Vector3 = SURFACES.get(material_name, Vector3(0.0, DEFAULT_ROUGHNESS, 0.0))
+		made.metallic = surface.x
+		made.roughness = surface.y
+		if surface.z > 0.0:
+			made.emission_enabled = true
+			made.emission = made.albedo_color
+			made.emission_energy_multiplier = surface.z
+		if made.albedo_color.a < 1.0:
+			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_materials[material_name] = made
 	return _materials[material_name]

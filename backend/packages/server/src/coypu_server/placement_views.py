@@ -93,10 +93,11 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
     parameters = tuple(
         wire.ParameterDTO(
             item.name,
-            float(item.default),
-            _dimension(item.text, item.dimension),
+            0.0 if item.is_text else float(item.default),
+            "text" if item.is_text else _dimension(item.text, item.dimension),
             item.text,
             parameter_source(definition.sources, item.name),
+            item.max_length,
         )
         for item in definition.parameters
     )

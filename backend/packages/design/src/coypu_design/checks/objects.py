@@ -35,6 +35,7 @@ from typing import Final, Protocol
 
 import numpy as np
 
+from coypu_design.placement.glyphs import text_faces
 from coypu_design.placement.item import Primitive, ResolvedItem
 from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple
 from coypu_kernel.geometry.alignment import Alignment
@@ -222,7 +223,8 @@ def primitive_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
     """A procedural primitive's bounds in its item's frame, from its parameters: a box is itself, a cylinder
     its square prism, an extrusion its profile's bounds along its length, and a sweep one box along each
     segment of its path (a wire that climbs between two masts is a thin sloping box, not the box of its whole
-    rise). None for an imported model, whose bounds come from its stored mesh (`points_bounds`)."""
+    rise). The round solids and the plate of T-273 have the box of their extents, and a text the box of its
+    letters. None for an imported model, whose bounds come from its stored mesh (`points_bounds`)."""
     if primitive.kind == "box":
         sx, sy, sz = primitive.size
         return (LocalBox(primitive.transform, (-sx / 2, -sy / 2, 0.0), (sx / 2, sy / 2, sz)),)
@@ -235,6 +237,29 @@ def primitive_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
         return (LocalBox(primitive.transform, (0.0, min(u), min(v)), (primitive.length, max(u), max(v))),)
     if primitive.kind == "sweep":
         return _sweep_bounds(primitive)
+    if primitive.kind in ("frustum", "tube"):
+        r = max(primitive.radius, primitive.radius_top)
+        return (LocalBox(primitive.transform, (-r, -r, 0.0), (r, r, primitive.height)),)
+    if primitive.kind == "sphere":
+        top, bottom = primitive.polar
+        r = primitive.radius * (1.0 if top <= math.pi / 2 <= bottom else max(math.sin(top), math.sin(bottom)))
+        low, high = primitive.radius * math.cos(bottom), primitive.radius * math.cos(top)
+        return (LocalBox(primitive.transform, (-r, -r, low), (r, r, high)),)
+    if primitive.kind == "plate":
+        y = [point[0] for point in primitive.profile]
+        z = [point[1] for point in primitive.profile]
+        return (LocalBox(primitive.transform, (0.0, min(y), min(z)), (primitive.length, max(y), max(z))),)
+    if primitive.kind == "text":
+        faces = text_faces(primitive.value, primitive.height, primitive.align, primitive.max_width)
+        if not faces:
+            return ()
+        points = np.vstack([face.points for face in faces])
+        (y0, z0), (y1, z1) = points.min(axis=0), points.max(axis=0)
+        return (
+            LocalBox(
+                primitive.transform, (-primitive.length, float(y0), float(z0)), (0.0, float(y1), float(z1))
+            ),
+        )
     return ()
 
 
