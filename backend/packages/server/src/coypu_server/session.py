@@ -680,7 +680,7 @@ class ProjectState:
         return (
             self.terrain_cache().revision,
             tuple(
-                (source_id, entry.generation, entry.shown)
+                (source_id, entry.generation, entry.shown, entry.dataset.settings.opacity)  # T-259: opacity
                 for source_id, entry in self.sources.items()
                 if entry.dataset.kind == SourceKind.IMAGERY
             ),

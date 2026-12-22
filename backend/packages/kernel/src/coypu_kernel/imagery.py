@@ -6,6 +6,12 @@ project CRS. Row 0 is the northernmost row, which is the opposite of the height 
 read from the south; the four asymmetric markers of the placement test exist to catch that mix-up. Layers of
 different resolutions are composed finest first, a pixel taking the colour of the first layer that has a valid
 sample there.
+
+An overlay (T-259) is a layer with `overlay = True`, a transparent map such as the cadastral map: it takes no
+part in that choice. Its `render_rgba` gives colours with an 8-bit alpha, and `blend_overlays` lays it over
+the composed window in the given order, its alpha scaled by its `opacity` (0 to 1). An opaque layer may carry
+an `opacity` too: below 1, `compose_coverage` reports it as the coverage of the pixels it wins, so that what
+lies beneath (the shaded relief) shows through; at 0 it takes no pixel.
 """
 
 from __future__ import annotations
@@ -19,6 +25,7 @@ import numpy as np
 
 Bounds = tuple[float, float, float, float]  # min_e, min_n, max_e, max_n
 MAX_SUBSAMPLES = 8  # per side: a pixel is averaged over at most 8 x 8 raster cells
+DEFAULT_OVERLAY_OPACITY = 0.8  # an overlay's opacity until the user sets one (T-259)
 
 
 @dataclass(frozen=True, eq=False)
@@ -157,26 +164,98 @@ def bounds_meet(layer_bounds: Bounds, bounds: Bounds) -> bool:
     )
 
 
-def compose_layers(
+def is_overlay(layer: object) -> bool:
+    """Whether a layer is an overlay (T-259): read with `getattr`, so a layer without the flag is opaque."""
+    return bool(getattr(layer, "overlay", False))
+
+
+def opacity_of(layer: object) -> float:
+    """A layer's `opacity`, clamped to 0..1: an overlay's defaults to `DEFAULT_OVERLAY_OPACITY`, an opaque
+    layer's to 1. A value that is not a finite number is the default."""
+    default = DEFAULT_OVERLAY_OPACITY if is_overlay(layer) else 1.0
+    value = getattr(layer, "opacity", None)
+    if (
+        value is None
+        or isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+    ):
+        return default
+    return min(1.0, max(0.0, float(value)))
+
+
+def compose_coverage(
     layers: Sequence[ImageryLayer], bounds: Bounds, size: int
-) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:
-    """Compose layers over the square `bounds`, finest `resolution_m` first (ties keep the caller's order).
-    For each pixel the first layer with a valid pixel wins. Returns `(rgb, valid, winners)`: `winners` names
-    the source ids that won at least one pixel, in the order the layers were rendered. Layers whose bounds do
-    not meet `bounds` are not rendered."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, tuple[str, ...]]:
+    """`compose_layers` with each pixel's coverage: the opacity of the layer that won it, 0 where none did.
+    Overlays are left out, and an opaque layer of opacity 0 takes no pixel."""
     order = sorted(range(len(layers)), key=lambda i: (layers[i].resolution_m, i))
     rgb = np.zeros((size, size, 3), dtype=np.uint8)
     valid = np.zeros((size, size), dtype=bool)
+    coverage = np.zeros((size, size), dtype=np.float64)
     winners: list[str] = []
     for index in order:
         layer = layers[index]
-        if not bounds_meet(layer.bounds(), bounds):
+        if is_overlay(layer) or not bounds_meet(layer.bounds(), bounds):
+            continue
+        opacity = opacity_of(layer)
+        if opacity <= 0.0:
             continue
         layer_rgb, layer_valid = layer.render(bounds, size)
         take = layer_valid & ~valid
         if take.any():
             rgb[take] = layer_rgb[take]
             valid |= take
+            coverage[take] = opacity
             if layer.source_id not in winners:
                 winners.append(layer.source_id)
-    return rgb, valid, tuple(winners)
+    return rgb, valid, coverage, tuple(winners)
+
+
+def compose_layers(
+    layers: Sequence[ImageryLayer], bounds: Bounds, size: int
+) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:
+    """Compose layers over the square `bounds`, finest `resolution_m` first (ties keep the caller's order).
+    For each pixel the first layer with a valid pixel wins. Returns `(rgb, valid, winners)`: `winners` names
+    the source ids that won at least one pixel, in the order the layers were rendered. Layers whose bounds do
+    not meet `bounds` are not rendered, and overlays take no part (T-259: `blend_overlays` lays them on)."""
+    rgb, valid, _coverage, winners = compose_coverage(layers, bounds, size)
+    return rgb, valid, winners
+
+
+def mix(under: np.ndarray, over: np.ndarray, weight: np.ndarray) -> np.ndarray:
+    """`over` laid on `under` with `weight` (0..1 per pixel), rounded half up to 8 bits."""
+    w = weight[..., None]
+    mixed = under.astype(np.float64) * (1.0 - w) + over.astype(np.float64) * w
+    return np.clip(np.floor(mixed + 0.5), 0, 255).astype(np.uint8)
+
+
+def blend_overlays(
+    rgb: np.ndarray, valid: np.ndarray, layers: Sequence[object], bounds: Bounds, size: int
+) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:
+    """The overlays among `layers` laid over the composed `rgb` and `valid`, in the order given, the last on
+    top. Each pixel's weight is the overlay's alpha / 255 times its opacity. Over a valid pixel the colours
+    are mixed; a pixel that was not valid takes the overlay's colour, and becomes valid where the weight is at
+    least one half. Returns the new arrays and the overlays that drew a pixel."""
+    out_rgb, out_valid = rgb.copy(), valid.copy()
+    drawn: list[str] = []
+    for layer in layers:
+        if not is_overlay(layer) or not bounds_meet(layer.bounds(), bounds):  # type: ignore[attr-defined]
+            continue
+        opacity = opacity_of(layer)
+        if opacity <= 0.0:
+            continue
+        over_rgb, alpha = layer.render_rgba(bounds, size)  # type: ignore[attr-defined]
+        weight = alpha.astype(np.float64) / 255.0 * opacity
+        if not bool((weight > 0.0).any()):
+            continue
+        mixed = mix(out_rgb, over_rgb, weight)
+        out_rgb = np.where(
+            out_valid[..., None], mixed, np.where((weight > 0.0)[..., None], over_rgb, out_rgb)
+        )
+        out_valid = out_valid | (weight >= 0.5)
+        source_id = layer.source_id  # type: ignore[attr-defined]
+        if source_id not in drawn:
+            drawn.append(source_id)
+    out_rgb[~out_valid] = 0
+    return out_rgb, out_valid, tuple(drawn)

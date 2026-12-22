@@ -569,9 +569,10 @@ def unpin_source(source_id: str, entry: SourceEntry) -> None:
 
 def apply_source_fields(project: ProjectState, source_id: str, old_dataset: Any, old_shown: bool) -> None:
     """The caches a source's record and shown flag feed, after the entry holds the new values (T-157). A
-    change of the surface model or of the shown flag rebuilds the terrain; a change of the shown flag rebuilds
-    the imagery; an attribution change refreshes the attributions of a filled imagery cache. Shared by the
-    source command and by undo and redo, so both leave the same caches."""
+    change of the surface model or of the shown flag rebuilds the terrain; a change of the shown flag or of an
+    imagery source's opacity (T-259) rebuilds the imagery; an attribution change refreshes the attributions of
+    a filled imagery cache. Shared by the source command and by undo and redo, so both leave the same
+    caches."""
     entry = project.sources[source_id]
     new_dataset = entry.dataset
     surface_changed = old_dataset.settings.surface_model != new_dataset.settings.surface_model
@@ -584,5 +585,7 @@ def apply_source_fields(project: ProjectState, source_id: str, old_dataset: Any,
         project.imagery.attributions[source_id] = new_dataset.attribution  # the filled cache, in place
     if old_dataset.kind == SourceKind.TERRAIN and (surface_changed or shown_changed):
         project.invalidate_terrain()
-    elif old_dataset.kind == SourceKind.IMAGERY and shown_changed:
+    elif old_dataset.kind == SourceKind.IMAGERY and (
+        shown_changed or old_dataset.settings.opacity != new_dataset.settings.opacity  # T-259
+    ):
         project.invalidate_imagery()

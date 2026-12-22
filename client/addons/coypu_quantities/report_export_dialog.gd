@@ -10,7 +10,7 @@ extends ConfirmationDialog
 signal exported(result: Dictionary)
 
 const FORMATS: Array[String] = ["csv", "xlsx"]
-const SECTIONS: Array[String] = ["summary", "quantities", "estimate", "unpriced", "compare", "records"]
+const SECTIONS: Array[String] = ["summary", "quantities", "estimate", "unpriced", "compare", "records", "parcels"]
 const DEFAULT_SECTIONS: Array[String] = ["quantities", "estimate"]
 const EXPORT_TIMEOUT_SEC := 600.0
 const SIZE := Vector2i(520, 0)
@@ -304,7 +304,7 @@ func _build() -> void:
 	sections.columns = 2
 	grid.add_child(sections)
 	var titles := {"summary": tr("Summary"), "quantities": tr("Quantities"), "estimate": tr("Estimate"), "unpriced": tr("Unpriced"),
-		"compare": tr("Comparison"), "records": tr("Records")}
+		"compare": tr("Comparison"), "records": tr("Records"), "parcels": tr("Parcels")}
 	for section: String in SECTIONS:
 		var box := CheckBox.new()
 		box.name = "Section_" + section

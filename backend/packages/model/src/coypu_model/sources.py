@@ -161,6 +161,10 @@ class ImportSettings:
     # from above about the vertical axis through the origin. A model with a map conversion ignores both.
     insertion_point: tuple[float, float, float] | None = None
     insertion_rotation_deg: float = 0.0
+    # Imagery (T-259): how opaque the source is drawn, 0 to 1; None = the default (an overlay such as the
+    # cadastral map 0.8, other imagery 1). source.update changes it, so the change is a command; the server
+    # checks the range where it is set, and a stored value out of range is clamped where it is drawn.
+    opacity: float | None = None
 
     def __post_init__(self) -> None:
         check_insertion(self.insertion_point, self.insertion_rotation_deg)

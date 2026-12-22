@@ -160,7 +160,7 @@ PENDING: dict[str, int] = {
     "backend/packages/io-gis/src/coypu_io_gis/cuzk_atom.py": 24,
     "backend/packages/io-gis/src/coypu_io_gis/imagery/__init__.py": 1,
     "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_bulk.py": 3,
-    "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_wmts.py": 37,
+    "backend/packages/io-gis/src/coypu_io_gis/imagery/cuzk_wmts.py": 33,
     "backend/packages/io-gis/src/coypu_io_gis/imagery/raster_image.py": 12,
     "backend/packages/io-gis/src/coypu_io_gis/jobs.py": 7,
     "backend/packages/io-gis/src/coypu_io_gis/providers/__init__.py": 7,

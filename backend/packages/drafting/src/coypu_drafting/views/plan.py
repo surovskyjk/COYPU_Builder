@@ -18,6 +18,13 @@ sheet annotator.
 `context`
 (a subset of `buildings`, `vegetation`, `water`) and `corridor_codes` (default: the style's
 `plan.corridor_codes`).
+
+**Sources beneath the design** (T-259): `base_map_sources` (imagery source ids) draws each source over the
+box at print resolution, an overlay (the cadastral map) on `basemap.cadastre` and other imagery on `basemap`;
+a source that cannot be drawn is left out with `drawing.basemap_unavailable`. `basemap_records` (base-map
+source ids) draws each source's records: the parcels' boundaries on `basemap.parcels`, their numbers on
+`basemap.parcel_numbers`, and a drawing's lines on `basemap`. The attribution of every source shown is
+printed along the viewport's lower edge in the `attribution` text role, each once.
 """
 
 from __future__ import annotations
@@ -48,6 +55,7 @@ from coypu_drafting.model import (
     Pen,
     Stations,
     Symbol,
+    Text,
     TrackPoint,
     Viewport,
     ViewportFrame,
@@ -71,6 +79,9 @@ CONTOUR_NODE_LIMIT: Final = 1_000_000
 CONTOUR_MIN_PAPER_MM: Final = 0.5
 """The finest contour grid, in paper millimetres (the step is never finer than this at the scale)."""
 BASEMAP_PX_PER_MM: Final = 8.0
+ATTRIBUTION_ROLE: Final = "attribution"
+ATTRIBUTION_INSET_MM: Final = 1.0
+RECORD_TEXT_ROLE: Final = "label"
 BASEMAP_MAX_PX: Final = 4096
 CONTEXT_KINDS: Final = ("buildings", "vegetation", "water")
 FIT_TOLERANCE_M: Final = 0.1
@@ -200,7 +211,7 @@ class PlanComposer:
         frame = ctx.transform.frame
         issues: list[DrawingIssue] = []
         model: list[Path | Image] = []
-        paper: list[Symbol] = []
+        paper: list[Symbol | Text] = []
         target = viewport.target
         codes = _text_list(_option(viewport, "corridor_codes", style.plan_corridor_codes))
 
@@ -228,6 +239,17 @@ class PlanComposer:
             basemap = self._basemap(view, frame, box, issues, viewport)
             if basemap is not None:
                 model.append(basemap)
+        attributions: list[str] = []
+        for source_id in _text_list(_option(viewport, "base_map_sources", ())):
+            image = self._source_image(view, source_id, frame, box, issues, viewport)
+            if image is not None:
+                model.append(image[0])
+                attributions.append(image[1])
+        for source_id in _text_list(_option(viewport, "basemap_records", ())):
+            attribution = self._records(view, source_id, ctx, box, model, paper)
+            if attribution is not None:
+                attributions.append(attribution)
+        paper.extend(_attribution(attributions, frame, style))
         for kind in _text_list(_option(viewport, "context", ())):
             if kind not in CONTEXT_KINDS:
                 issues.append(DrawingIssue("drawing.context_unknown", {"kind": str(kind)}, viewport.id))
@@ -327,7 +349,7 @@ class PlanComposer:
         viewport: Viewport,
         frame: ViewportFrame,
         model: list[Path | Image],
-        paper: list[Symbol],
+        paper: list[Symbol | Text],
         issues: list[DrawingIssue],
     ) -> None:
         style = ctx.style
@@ -397,6 +419,86 @@ class PlanComposer:
             issues.append(DrawingIssue("drawing.basemap_unavailable", {}, viewport.id))
             return None
         return Image(png=png, frame=box, layer="basemap")
+
+    def _source_image(
+        self,
+        view: DrawingView,
+        source_id: str,
+        frame: ViewportFrame,
+        box: Box,
+        issues: list[DrawingIssue],
+        viewport: Viewport,
+    ) -> tuple[Image, str] | None:
+        """One `base_map_sources` entry (T-259) as an image of the box and its attribution."""
+        _x, _y, width, height = frame.rect
+        px_w = min(math.ceil(width * BASEMAP_PX_PER_MM), BASEMAP_MAX_PX)
+        px_h = min(math.ceil(height * BASEMAP_PX_PER_MM), BASEMAP_MAX_PX)
+        drawn = view.plan_imagery(source_id, box, px_w, px_h)
+        if drawn is None or drawn.png is None:
+            issues.append(DrawingIssue("drawing.basemap_unavailable", {}, viewport.id))
+            return None
+        return Image(png=drawn.png, frame=box, layer=drawn.layer), drawn.attribution
+
+    def _records(
+        self,
+        view: DrawingView,
+        source_id: str,
+        ctx: ComposeContext,
+        box: Box,
+        model: list[Path | Image],
+        paper: list[Symbol | Text],
+    ) -> str | None:
+        """One `basemap_records` entry (T-259): its lines as model paths, its texts as paper texts inside the
+        frame, and its attribution."""
+        records = view.plan_records(source_id, box)
+        if records is None:
+            return None
+        for index, (layer, points) in enumerate(records.lines):
+            model.append(Path(points=points, closed=False, layer=layer, key=f"basemap:{source_id}:{index}"))
+        transform = ctx.transform
+        frame = transform.frame
+        x, y, width, height = frame.rect
+        role = ctx.style.text_roles[RECORD_TEXT_ROLE]
+        for index, text in enumerate(records.texts):
+            at = transform.to_paper(np.array(text.anchor, dtype=np.float64))
+            if not (x <= at[0] <= x + width and y <= at[1] <= y + height):
+                continue
+            paper.append(
+                Text(
+                    text=text.text,
+                    anchor=(float(at[0]), float(at[1])),
+                    height_mm=role.height_mm,
+                    rotation_rad=math.radians(text.rotation_deg) + frame.rotation_rad,
+                    justify="mc",
+                    role=RECORD_TEXT_ROLE,
+                    face=role.face,
+                    layer=text.layer,
+                    key=f"basemap:{source_id}:text:{index}",
+                )
+            )
+        return records.attribution
+
+
+def _attribution(attributions: list[str], frame: ViewportFrame, style: DrawingStyle) -> list[Text]:
+    """The attribution of the sources shown, each once, along the viewport's lower edge (T-259)."""
+    shown = [text for text in dict.fromkeys(attributions) if text]
+    role = style.text_roles.get(ATTRIBUTION_ROLE)
+    if not shown or role is None:
+        return []
+    x, y, width, _height = frame.rect
+    return [
+        Text(
+            text="; ".join(shown),
+            anchor=(x + width - ATTRIBUTION_INSET_MM, y + ATTRIBUTION_INSET_MM),
+            height_mm=role.height_mm,
+            rotation_rad=0.0,
+            justify="br",
+            role=ATTRIBUTION_ROLE,
+            face=role.face,
+            layer="annotation",
+            key="basemap:attribution",
+        )
+    ]
 
 
 def _tunnel_pen(style: DrawingStyle) -> Pen | None:

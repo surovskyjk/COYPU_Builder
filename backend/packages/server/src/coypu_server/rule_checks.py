@@ -303,8 +303,9 @@ def handle_checks_issues(session: Session, params: dict[str, Any] | None) -> Han
     project = _require_project(session)
     req = _convert(params, wire.ChecksIssuesParams)
     cached = project.check_result
+    parcels = _parcel_dtos(project)
     if not isinstance(cached, CachedRun):
-        reply = wire.ChecksIssuesResult(stale=True, packs=_active_dtos(project))
+        reply = wire.ChecksIssuesResult(stale=True, packs=_active_dtos(project), parcels=parcels)
         return msgspec.to_builtins(reply), {}
     result = cached.result
     issues = [
@@ -322,5 +323,16 @@ def handle_checks_issues(session: Session, params: dict[str, Any] | None) -> Han
         stale=result.revision != project.revision
         or not _same_builds(cached.corridors, check_view.corridor_signature(project)),
         packs=cached.packs,
+        parcels=parcels,
     )
     return msgspec.to_builtins(reply), {}
+
+
+def _parcel_dtos(project: ProjectState) -> tuple[wire.ParcelCrossingDTO, ...]:
+    """The "Parcels" table of the checks report (T-259): the parcels the active variant crosses."""
+    from coypu_server.parcel_checks import project_crossings
+
+    return tuple(
+        wire.ParcelCrossingDTO(reference=row.reference, number=row.number, zone=row.zone, area_m2=row.area_m2)
+        for row in project_crossings(project, project.active_variant_id())
+    )

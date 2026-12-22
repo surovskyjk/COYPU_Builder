@@ -123,3 +123,28 @@ the user may point it at any Overpass server (the user, 2026-12-06), and the pub
 - **Bounded reading.** The answers are untrusted XML: they are read with `defusedxml`, under the shared byte
   cap, with every element and every child counted against a cap.
 - **The other providers keep their fixed allow-lists.**
+
+## Addendum (2026-12-21, T-259): overlay imagery, and the cadastre's hosts
+
+Decision 6 picks one imagery source per pixel: the finest first, then the newest. A map service that draws lines
+on a transparent background, such as the ČÚZK cadastral map, would hide the orthophoto under it by that rule.
+Such a source is an **overlay**.
+
+- **The overlay rule.**
+  - An overlay takes no part in the choice of decision 6. The opaque imagery is composed first, by that rule.
+  - The overlays are then laid over it in the order the Layers panel lists them, the last on top.
+  - Each pixel's weight is the overlay's alpha times its opacity. The opacity runs from 0 to 1; an overlay's
+    default is 0.8 and other imagery's 1.
+  - An overlay of opacity 0 is not drawn and sends no request. An overlay outside its scale range is not
+    requested either, and says once per view at which scale it draws.
+- **Opacity is a source setting.** It is stored with the source's settings in the project and changed with
+  `source.update`, so the change is a command that undo reverses. It is part of the imagery fingerprint, so a
+  changed opacity gives a new imagery revision, as hiding a source does.
+- **The cadastre's hosts.**
+  - The cadastral map WMS asks only `https://services.cuzk.gov.cz`, by its exact host and port 443.
+  - The parcels WFS asks `services.cuzk.gov.cz` and its subdomains over https.
+  - The GetMap address comes from the service's capabilities, so it is fetched content. It must pass the same
+    allow-list before any GetMap is sent, and a descriptor that names another host is refused when it is read.
+  - The capabilities are parsed with `defusedxml`, as decision 7 requires.
+- **One CRS.** Both cadastre providers serve EPSG:5514 only. A project in another CRS is refused before any
+  request, and the refusal names both systems.

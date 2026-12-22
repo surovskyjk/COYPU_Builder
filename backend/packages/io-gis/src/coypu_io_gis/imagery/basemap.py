@@ -58,3 +58,13 @@ def basemap_png(
     buffer = io.BytesIO()
     PilImage.fromarray(rgb).save(buffer, format="PNG", compress_level=1)
     return buffer.getvalue()
+
+
+def rgba_png(rgb: np.ndarray, alpha: np.ndarray) -> bytes:
+    """An RGBA PNG of (h, w, 3) colours and (h, w) alpha: a source drawn beneath a plan (T-259)."""
+    from PIL import Image as PilImage
+
+    rgba = np.dstack([rgb, alpha]).astype(np.uint8)
+    buffer = io.BytesIO()
+    PilImage.fromarray(rgba, "RGBA").save(buffer, format="PNG", compress_level=1)
+    return buffer.getvalue()

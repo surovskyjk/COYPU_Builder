@@ -10,6 +10,7 @@ from __future__ import annotations
 
 def register_vector_readers() -> None:
     """Register the built-in vector readers that are not registered yet."""
+    from coypu_io_gis.providers.cuzk_parcels import CuzkParcelsReader
     from coypu_io_gis.sources import registry
     from coypu_io_gis.vector.citygml import CityGmlReader
     from coypu_io_gis.vector.cityjson import CityJsonReader
@@ -30,6 +31,7 @@ def register_vector_readers() -> None:
         CityGmlReader(),
         InspireBuReader(),
         DxfReader(),
+        CuzkParcelsReader(),  # T-259: the parcels a `cuzk-parcels-wfs` fetch keeps
     )
     for reader in readers:
         if reader.format_id not in known:

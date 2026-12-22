@@ -27,6 +27,8 @@ pens:
   # T-218 B: the callouts of details and the schematic
   callout: {width_mm: 0.35, colour: "#000000", linetype: dashed}
   schematic_track: {width_mm: 0.50, colour: "#000000", cap: round, join: round}
+  # T-259: the cadastral parcels beneath a plan
+  cadastre: {width_mm: 0.13, colour: "#404040"}
 linetypes:
   dashed: [4.0, -1.5]
   dotted: [0.5, -1.0]
@@ -34,6 +36,10 @@ linetypes:
 layers:
   - {name: frame, pen: frame, protect: false, plot: true}
   - {name: title_block, pen: thin, protect: false, plot: true}
+  # T-259: the sources beneath a plan's design, before every model layer; the plain `basemap` belongs just before them
+  - {name: basemap.cadastre, pen: grey, protect: false, plot: true}
+  - {name: basemap.parcels, pen: cadastre, protect: false, plot: true}
+  - {name: basemap.parcel_numbers, pen: cadastre, protect: false, plot: true}
   - {name: legend, pen: thin, protect: false, plot: true}
   - {name: annotation, pen: text, protect: false, plot: true}
   - {name: annotation.dimension, pen: text, protect: false, plot: true}
@@ -105,6 +111,7 @@ text_roles:
   label: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
   legend: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
   dimension: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
+  attribution: {height_mm: 2.5, min_height_mm: 1.8, face: regular}  # T-259: a source's attribution
 hatches:
   ground: {angle_deg: 45, spacing_mm: 1.5, cross: false, pen: grey}
   # cut and fill: a profile's (T-217) and a cross-section's (T-218 A)

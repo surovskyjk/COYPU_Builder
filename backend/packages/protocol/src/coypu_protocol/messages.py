@@ -497,6 +497,7 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     # its turn in degrees, counter-clockwise seen from above, about the vertical axis through its origin.
     insertion_point: tuple[float, float, float] | None = None
     insertion_rotation_deg: float = 0.0
+    opacity: float | None = None  # imagery (T-259): 0..1; None = the default, 0.8 for an overlay, else 1
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -645,6 +646,8 @@ class SourceSummary(msgspec.Struct, frozen=True):
     fetched_at: str | None = None  # T-156 A2: a provider source's newest response time, UTC, ISO 8601
     layers: tuple[BaseMapLayerInfo, ...] = ()  # T-183: a base map's DXF layers, by name; empty otherwise
     hidden_layers: tuple[str, ...] = ()  # T-183: a base map's hidden layers, as source.update set them
+    opacity: float | None = None  # T-259: an imagery source's opacity as it is drawn, 0 to 1; None otherwise
+    overlay: bool = False  # T-259: an imagery overlay (the cadastral map), blended over the other imagery
 
 
 class SourceListResult(msgspec.Struct, frozen=True):
@@ -698,6 +701,7 @@ class SourceUpdateParams(msgspec.Struct, frozen=True):
     surface_model: bool | None = None
     shown: bool | None = None
     hidden_layers: tuple[str, ...] | None = None  # T-183: a base map's hidden layers; the others refuse it
+    opacity: float | None = None  # T-259: an imagery source's opacity, 0 to 1; the others refuse it
 
 
 class SourceRemoveParams(msgspec.Struct, frozen=True):
@@ -3122,12 +3126,24 @@ class ChecksIssuesParams(msgspec.Struct, frozen=True):
     object: str | None = None  # an entity id the issue names
 
 
+class ParcelCrossingDTO(msgspec.Struct, frozen=True):
+    """A cadastral parcel the active variant's corridors cross (T-259): from a parcels source's records."""
+
+    reference: str  # the national cadastral reference: the zone's code, a dash, the number
+    number: str  # the parcel number as it is printed
+    zone: str  # the cadastral zone's code
+    area_m2: float  # the parcel's area within the corridor's footprint (its outline at the daylight points)
+
+
 class ChecksIssuesResult(msgspec.Struct, frozen=True):
     issues: tuple[CheckIssueDTO, ...] = ()
     not_checked: tuple[NotCheckedDTO, ...] = ()
     revision: int | None = None  # the revision of the newest full run; null before the first
     stale: bool = True  # true until a full run of the current revision finishes
     packs: tuple[ActivePackDTO, ...] = ()  # the pack each mode was checked against
+    # T-259: the parcels the active variant's corridors cross, by zone and number; empty without a parcels
+    # source or a built corridor. Computed as of the request, not of the run.
+    parcels: tuple[ParcelCrossingDTO, ...] = ()
 
 
 class ChecksNoteParams(msgspec.Struct, frozen=True):
@@ -4660,13 +4676,14 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
     MethodSpec(
         name="source.update",
         summary=(
-            "Change one source's name, attribution, licence, surface-model flag or shown flag, and return "
-            "its summary. A name, attribution or licence is metadata: it gives no new terrain or imagery "
-            "revision and rebuilds nothing. The surface-model flag of a terrain source, and its shown flag, "
-            "give a new terrain revision, and with it a new imagery revision; a hidden terrain source is "
-            "left out of every terrain and imagery result. Hiding an imagery source gives a new imagery "
-            "revision only. A field the source's `read_only` names, and an invalid value, is refused and "
-            "changes nothing. The project becomes unsaved."
+            "Change one source's name, attribution, licence, surface-model flag, shown flag or opacity, and "
+            "return its summary. A name, attribution or licence is metadata: it gives no new terrain or "
+            "imagery revision and rebuilds nothing. The surface-model flag of a terrain source, and its "
+            "shown flag, give a new terrain revision, and with it a new imagery revision; a hidden terrain "
+            "source is left out of every terrain and imagery result. Hiding an imagery source, or changing "
+            "its opacity (0 to 1, imagery only), gives a new imagery revision only. A field the source's "
+            "`read_only` names, and an invalid value, is refused and changes nothing. The project becomes "
+            "unsaved."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -6585,7 +6602,8 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "The issues of the newest full check run, filtered by mode, family, severity and object, each "
             "with the user's note. `stale` is true until a run of the current revision finishes; "
             "`not_checked` names the checks that did not run, which never pass, each with its reason: a "
-            "limit the active pack lacked, or a junction's legs."
+            "limit the active pack lacked, or a junction's legs. `parcels` lists the cadastral parcels the "
+            "active variant's corridors cross, with the area of each within the corridor's footprint."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

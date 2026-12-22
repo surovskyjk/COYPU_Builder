@@ -99,6 +99,72 @@ MESSAGES: Final[dict[str, str]] = {
     "wmts.descriptor_streamed": (
         "streamed: the descriptor holds no tiles; they are fetched while the view shows them"
     ),
+    # T-259: the streamed imagery client (`imagery/service_client.py`), shared by the WMTS and WMS layers
+    "imagery.too_many_redirects": "{label}: {url}: more than {count} redirects",
+    "imagery.http_status": "{label}: {url}: HTTP {status}",
+    "imagery.length_over": "the tile's Content-Length {declared} is over the {limit} bytes allowed",
+    "imagery.body_over": "the body is over the {limit} bytes allowed",
+    # T-259: the WMS overlay (`imagery/wms.py`) and the cadastral map
+    "imagery.overlay_out_of_scale": ("{label} is drawn only at 1:{scale} and larger; zoom in to see it"),
+    "wms.refused_url": "WMS: refused URL '{url}' ({reason})",
+    "wms.capabilities_unreadable": "the WMS capabilities are not safe, readable XML: {reason}",
+    "wms.capabilities_number": "unreadable capabilities number '{text}'",
+    "wms.capabilities_empty": "{label}: the capabilities request answered without a body",
+    "wms.not_capabilities": "the document is not a WMS 1.3.0 capabilities document",
+    "wms.no_getmap": "the WMS capabilities name no GetMap address",
+    "wms.no_png": "{label}: the service offers no PNG images, so it cannot be drawn over other imagery",
+    "wms.layer_missing": "the WMS capabilities name no layer '{layer}'",
+    "wms.layer_crs": "the WMS layer '{layer}' is not offered in {crs}",
+    "wms.layer_unknown": "the service offers no layer '{layer}'; it offers {offered}",
+    "wms.no_layer": "{label}: choose at least one layer to draw",
+    "wms.clip_outside": "{label}: the import clip does not overlap the clip in its descriptor",
+    "wms.descriptor_unreadable": "'{name}' is not a WMS descriptor",
+    "wms.descriptor_version": (
+        "'{name}' is a WMS descriptor with fields or a version this build does not read"
+    ),
+    "wms.descriptor_field": "the WMS descriptor's {field} is not usable",
+    "wms.project_crs": (
+        "the {label} is in {crs}; this project is in {project}, so create the project in {crs}"
+    ),
+    "wms.streamed": (
+        "streamed: nothing is downloaded at import; {label} is fetched while the view shows it, "
+        "at scales of 1:{scale} and larger"
+    ),
+    "wms.overlay": (
+        "{label} is drawn over the other imagery at {opacity} % opacity; the Layers panel changes it"
+    ),
+    "wms.capabilities_read": "{label}: {layers} layers offered; only the capabilities document was read",
+    "wms.descriptor_streamed": "streamed: {label} is fetched while the view shows it",
+    "wms.request_failed": "{label}: a part of the overlay was not loaded ({reason}); it is left out there",
+    # T-259: the INSPIRE cadastral parcels (`providers/cuzk_parcels.py`)
+    "parcels.description": (
+        "Cadastral parcels of the Czech Republic: their boundaries and numbers, as base-map lines and texts "
+        "draped on the terrain, and the parcels the corridor crosses in the checks report."
+    ),
+    "parcels.windows": (
+        "the clip is asked in {windows} windows of at most {edge:g} m a side; at most {limit} parcels are "
+        "kept"
+    ),
+    "parcels.fetched": "{parcels} parcels in {windows} windows; a parcel in two windows is kept once",
+    "parcels.too_many": (
+        "{server}: the clip holds more than {limit} parcels, and a parcel list is never cut; import a "
+        "narrower clip"
+    ),
+    "parcels.too_many_windows": (
+        "the clip needs {windows} windows of {edge:g} m, more than the limit of {limit} requests a fetch; "
+        "use a smaller clip"
+    ),
+    "parcels.too_many_vertices": "the parcels have more than {limit} vertices; import a narrower clip",
+    "parcels.answer_too_large": "a parcels answer is over the {limit} bytes allowed",
+    "parcels.answer_unreadable": "a parcels answer {reason}",
+    "parcels.not_features": "a parcels answer is not a feature collection",
+    "parcels.answer_crs": "a parcels answer names {crs}; the provider reads {expected}",
+    "parcels.file_unreadable": "'{name}' is not a parcels file",
+    "parcels.file_version": "'{name}' is a parcels file of a version this build does not read",
+    "wms.cadastre_description": (
+        "The Czech cadastral map: parcel boundaries, parcel numbers and buildings, drawn over the other "
+        "imagery while you look at them. Nothing is downloaded in advance."
+    ),
     "image.not_georeferenced": (
         "the image is not georeferenced (no GeoTIFF tags and no world file beside it); it cannot be imported"
     ),

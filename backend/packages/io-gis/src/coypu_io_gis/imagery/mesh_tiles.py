@@ -5,6 +5,9 @@ is `IMAGE_SIZE` x `IMAGE_SIZE` pixels, so level 0 is 1 m per pixel, and row 0 is
 layers are composed first; a pixel neither layer covers is shaded relief from the analysis surface, sampled at
 the pixel centres and at a one-pixel border (so the hillshade is defined at the edge). A pixel that neither
 covers is transparent and black. The format is described in `docs/data-contracts/imagery-tiles.md`.
+
+T-259: an opaque layer with an opacity below 1 is mixed with the relief beneath it, and the overlays (the
+cadastral map) are blended over the result last, in the layers' order (`coypu_kernel.imagery.blend_overlays`).
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
 from coypu_io_mesh.terrain_tiles import check_level, tile_bounds, tile_edge
-from coypu_kernel.imagery import ImageryLayer, compose_layers
+from coypu_kernel.imagery import ImageryLayer, blend_overlays, compose_coverage, mix
 from coypu_kernel.relief import relief
 from coypu_kernel.terrain_surface import TerrainStack
 
@@ -70,7 +73,7 @@ def compose_tile(
     check_level(level)
     edge = tile_edge(level)
     bounds = tile_bounds(level, ix, iy)
-    rgb, valid, winners = compose_layers(layers, bounds, IMAGE_SIZE)
+    rgb, valid, coverage, winners = compose_coverage(layers, bounds, IMAGE_SIZE)
     source_ids = list(winners)
     if heights_range is not None and stack.surfaces:
         low, high = heights_range
@@ -80,10 +83,17 @@ def compose_tile(
         ee, nn = np.meshgrid(min_e + steps * pixel, max_n - steps * pixel)
         shade_rgb, shade_valid = relief(stack.heights(ee, nn), pixel, low, high)
         fill = shade_valid & ~valid
+        see_through = shade_valid & valid & (coverage < 1.0)  # an opaque layer below full opacity
+        if see_through.any():
+            mixed = mix(shade_rgb, rgb, coverage)
+            rgb[see_through] = mixed[see_through]
         if fill.any():
             rgb[fill] = shade_rgb[fill]
             valid = valid | fill
+        if fill.any() or see_through.any():
             source_ids.append(RELIEF)
+    rgb, valid, drawn = blend_overlays(rgb, valid, layers, bounds, IMAGE_SIZE)
+    source_ids.extend(drawn)
     rgb[~valid] = 0
     alpha = None if bool(valid.all()) else valid.astype(np.uint8) * 255
     return ImageryTile(

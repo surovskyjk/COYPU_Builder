@@ -85,6 +85,21 @@ Během exportu se ukazuje jeho postup a **Cancel** (zrušit) jej zastaví: zruš
 formáty, které ještě nezačaly, už nezačnou. Po skončení exportů dialog vypíše zapsané soubory a **Open folder**
 (otevřít složku) otevře jejich složku ve správci souborů systému.
 
+## Katastr a parcely na půdorysu
+
+Výřez půdorysu může pod návrhem kreslit online mapu a záznamy podkladové mapy. Jeho volby berou ID zdrojů
+oddělená čárkami:
+
+- **`base_map_sources`**: zdroje snímků, například katastrální mapa ČÚZK, kreslené v tiskovém rozlišení listu.
+  Každý dotaz má nejvýše 4096 pixelů na stranu, takže velký výřez se žádá po částech, a list na ně čeká nejvýše
+  60 s. Když služba neodpoví, list se nakreslí bez mapy a jeho pruh problémů uvede `drawing.basemap_unavailable`.
+- **`basemap_records`**: zdroje podkladové mapy, například parcely ČÚZK nebo zaměření v DXF, kreslené ve
+  vrstvách stylu: `basemap.parcels` pro hranice, `basemap.parcel_numbers` pro čísla a `basemap` pro ostatní
+  záznamy.
+
+Mapa a záznamy se kreslí první, takže koleje a koridor leží nad nimi, v PDF, DXF i SVG. Autorství každého
+nakresleného zdroje se tiskne podél dolního okraje výřezu.
+
 ## Šablony a sady výkresů
 
 **Import template…** načte soubor YAML: šablonu listu (papír, rám, popisové pole a jeho položky), styl kresby

@@ -112,6 +112,8 @@ ALLOWED_SUFFIXES = frozenset(
         ".zip",
         ".landxml",
         ".wmts",
+        ".wms",  # T-259: the WMS overlay's descriptor
+        ".parcels",  # T-259: the INSPIRE cadastral parcels a fetch keeps
         ".json",
         ".geojson",
         ".gpkg",

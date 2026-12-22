@@ -1,0 +1,39 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "imagery",
+      "path": "client/tests/fixtures/terrain/synthetic_ortho.png",
+      "name": "Synthetic orthophoto",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "imagery",
+      "provider": "cuzk-cadastre-wms",
+      "query": {"clip": {"type": "bbox", "min_e": -747600.0, "min_n": -1026500.0, "max_e": -745400.0, "max_n": -1023500.0}},
+      "name": "Synthetic cadastral map",
+      "settings": {"horizontal_crs": "EPSG:5514"}
+    },
+    {
+      "kind": "basemap",
+      "provider": "cuzk-parcels-wfs",
+      "query": {"clip": {"type": "bbox", "min_e": -747600.0, "min_n": -1026500.0, "max_e": -745400.0, "max_n": -1023500.0}},
+      "name": "Synthetic parcels",
+      "settings": {"horizontal_crs": "EPSG:5514", "height_mode": "drape"}
+    }
+  ],
+  "shots": [
+    {"name": "cadastre_over_ortho", "camera": "orbit", "time_s": 873.0, "settle_frames": 120, "ui": "visible", "preset": "engineering", "select_source": "Synthetic cadastral map", "orbit_view": {"yaw": 0.0, "pitch": 1.2, "distance_m": 350.0}},
+    {"name": "cadastre_low_oblique", "camera": "orbit", "time_s": 873.0, "settle_frames": 120, "orbit_view": {"yaw": 0.6, "pitch": 0.45, "distance_m": 260.0}},
+    {"name": "cadastre_sandbox", "camera": "orbit", "time_s": 873.0, "settle_frames": 120, "ui": "visible", "preset": "sandbox", "select_source": "Synthetic cadastral map", "orbit_view": {"yaw": 0.0, "pitch": 1.2, "distance_m": 350.0}},
+    {"name": "cadastre_zoomed_out", "camera": "orbit", "time_s": 873.0, "settle_frames": 120, "ui": "visible", "preset": "engineering", "orbit_view": {"yaw": 0.0, "pitch": 1.3, "distance_m": 3500.0}}
+  ]
+}

@@ -153,6 +153,32 @@ Panel **Layers** (vrstvy) uvádí zdroje každé skupiny v tomto pořadí.
 
 ![Potvrzovací okno Remove source: Remove "Synthetic orthophoto" from the project? s tlačítky Cancel a Remove. Zdrojem je syntetický testovací obraz.](../img/06-remove-source.png)
 
+## Katastrální mapa a parcely
+
+Katastr nemovitostí dávají dva online zdroje, a to jen pro projekt v EPSG:5514 (S-JTSK / Krovak East North).
+Projekt v jiném souřadnicovém systému je odmítnut dříve, než se na cokoli zeptá, a zpráva jmenuje oba systémy.
+
+| Online zdroj | Druh | Co to je | Licence |
+|---|---|---|---|
+| **ČÚZK cadastral map (WMS)** | imagery | Hranice parcel, parcelní čísla a budovy, kreslené přes snímky pod nimi. Streamuje se při prohlížení, nic se předem nestahuje. | CC BY 4.0 |
+| **ČÚZK parcels (WFS)** | base map | Hranice a číslo každé parcely jako čáry a texty pro podkladovou mapu, výkresové listy a kontroly. Stahuje se jednou pro koridor. | CC BY 4.0 |
+
+- **Vrstvy mapy.** Krok Settings nabízí **Parcel boundaries** (hranice parcel), **Parcel numbers** (parcelní
+  čísla) a **Buildings** (budovy). První dvě jsou zaškrtnuté; zaškrtněte vrstvy, které chcete kreslit.
+- **Překryv.** Katastrální mapa kreslí čáry na průhledném pozadí, proto se klade přes ortofoto, místo aby je
+  nahradila. Ve výchozím stavu se kreslí na 80 %.
+- **Průhlednost.** Vyberte zdroj snímků v panelu **Layers** a pod **Terrain opacity** se objeví posuvník
+  **Imagery opacity**. Posuňte jej mezi 0 a 100 %; potah se složí znovu, jakmile se posuvník zastaví. Při 0 % se
+  mapa nekreslí vůbec. Průhlednost se ukládá s projektem a Ctrl+Z změnu vrátí.
+- **Měřítko.** Služba kreslí hranice parcel do 1:5000 a parcelní čísla do 1:2000. Daleko od terénu se na nic
+  neptá a stavový řádek řekne, v jakém měřítku se mapa kreslí.
+- **Parcely.** Zdroj parcel se ptá na koridor po oknech nejvýše 1 km × 1 km a nejvýše na 20 000 parcel. Koridor
+  s více parcelami je odmítnut s jejich počtem; nikdy se nezkrátí. Hranice a čísla leží ve 3D pohledu na terénu.
+- **Dotčené parcely.** Zaškrtněte **Parcels** v **Export report…** ([kapitola 24](24-quantities-and-cost.md)) a
+  dostanete tabulku každé parcely, kterou protíná půdorys zemních prací návrhu, s jejím číslem, katastrálním
+  územím a plochou uvnitř půdorysu, v CSV nebo XLSX. Půdorys je obrys vedený body napojení svahů postaveného
+  koridoru. Kontroly dávají týž seznam jako `parcels` v `checks.issues` pro skript nebo agenta.
+
 ## Inspektor u zdroje
 
 Klikněte na zdroj v panelu **Layers**.

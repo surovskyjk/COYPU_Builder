@@ -5,7 +5,8 @@ layers `coypu_kernel/imagery.py` composes.
 the reader registry of `io/sources`, and the two ČÚZK orthophoto providers (T-134 Part B) on its provider
 registry. It is idempotent, and the server calls it at start-up next to `register_builtin_readers()`. A
 payload type is turned into a layer by `layer_for_payload`, through the factory registered for its type:
-Part A registers `ImageryRaster`, Part B registers `WmtsSource`. Importing this package imports no GIS
+Part A registers `ImageryRaster`, Part B registers `WmtsSource`, and T-259 registers `WmsSource` (the
+cadastral map, `cuzk-cadastre-wms`, an overlay). Importing this package imports no GIS
 library: Pillow, requests and rasterio are imported by the modules that use them.
 """
 
@@ -15,6 +16,7 @@ from collections.abc import Callable
 from typing import Any
 
 from coypu_io_gis.imagery.cuzk_wmts import WmtsLayer, WmtsSource, tile_report
+from coypu_io_gis.imagery.wms import WmsLayer, WmsSource
 from coypu_io_gis.sources import registry
 from coypu_kernel.imagery import ImageryLayer, ImageryRaster, RasterLayer
 
@@ -44,16 +46,18 @@ def register_imagery_readers() -> None:
     from coypu_io_gis.imagery.cuzk_bulk import CuzkOrthoSheetsProvider, CuzkSheetReader
     from coypu_io_gis.imagery.cuzk_wmts import CuzkWmtsProvider, WmtsDescriptorReader
     from coypu_io_gis.imagery.raster_image import RasterImageReader
+    from coypu_io_gis.imagery.wms import WmsDescriptorReader, cuzk_cadastre_provider
 
     known_readers = {reader.format_id for reader in registry.readers()}
-    for reader in (RasterImageReader(), WmtsDescriptorReader(), CuzkSheetReader()):
+    for reader in (RasterImageReader(), WmtsDescriptorReader(), CuzkSheetReader(), WmsDescriptorReader()):
         if reader.format_id not in known_readers:
             registry.register_reader(reader)
     known_providers = {provider.provider_id for provider in registry.providers()}
-    for provider in (CuzkWmtsProvider(), CuzkOrthoSheetsProvider()):
+    for provider in (CuzkWmtsProvider(), CuzkOrthoSheetsProvider(), cuzk_cadastre_provider()):
         if provider.provider_id not in known_providers:
             registry.register_provider(provider)
 
 
 register_layer_factory(ImageryRaster, lambda source_id, raster: RasterLayer(source_id, raster))
 register_layer_factory(WmtsSource, lambda source_id, source: WmtsLayer(source_id, source))
+register_layer_factory(WmsSource, WmsLayer.from_source)  # T-259: the WMS overlay

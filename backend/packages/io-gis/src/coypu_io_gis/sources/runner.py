@@ -1327,7 +1327,14 @@ PRODUCTS_RATIO = 4
 PRODUCTS_MAX_BYTES = 2 * 1024**3
 PRODUCT_MAX_BYTES = 512 * 1024 * 1024
 """One product's bytes, well under SQLite's blob limit; a larger single payload keeps no products."""
-UNREAD_SETTINGS = ("surface_model", "height_attribute", "floors_attribute", "near_band_m", "tree_spacing_m")
+UNREAD_SETTINGS = (
+    "surface_model",
+    "height_attribute",
+    "floors_attribute",
+    "near_band_m",
+    "tree_spacing_m",
+    "opacity",  # T-259: how an imagery source is drawn
+)
 """The settings a reader does not read: they describe the data or how it is shown, so a change of one keeps
 the parse. Every other setting, a new one included, is part of the options. A reader that reads one of them,
 or leaves others unread, declares its own `UNREAD_SETTINGS` (the DXF reader, T-200)."""

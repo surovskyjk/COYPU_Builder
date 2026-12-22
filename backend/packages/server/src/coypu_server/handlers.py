@@ -134,6 +134,7 @@ from coypu_io_gis.sources.runner import (
     stored_payloads,
     warning_refs_of,
 )
+from coypu_io_gis.sources.warned import as_ref
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
 from coypu_io_landxml import design_csv
@@ -166,7 +167,7 @@ from coypu_kernel.crs import (
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.ids import new_id
-from coypu_kernel.imagery import ImageryLayer, bounds_meet
+from coypu_kernel.imagery import DEFAULT_OVERLAY_OPACITY, ImageryLayer, bounds_meet, is_overlay
 from coypu_kernel.lrs import frames
 from coypu_kernel.messages import MessageError, keyed
 from coypu_kernel.sampling import FrameTable, bake_frame_table, bake_stations
@@ -2709,6 +2710,9 @@ def _clip_to_dto(clip: CorridorClip | BBoxClip | None) -> CorridorClipDTO | BBox
 
 
 def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
+    opacity = dto.opacity
+    if opacity is not None and not (math.isfinite(opacity) and 0.0 <= opacity <= 1.0):
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "source.opacity_range", opacity=opacity))
     try:
         return ImportSettings(
             horizontal_crs=dto.horizontal_crs,
@@ -2733,6 +2737,7 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             hidden_layers=tuple(dto.hidden_layers),
             insertion_point=None if dto.insertion_point is None else tuple(dto.insertion_point),
             insertion_rotation_deg=dto.insertion_rotation_deg,
+            opacity=opacity,
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
@@ -2762,6 +2767,7 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         hidden_layers=settings.hidden_layers,
         insertion_point=settings.insertion_point,
         insertion_rotation_deg=settings.insertion_rotation_deg,
+        opacity=settings.opacity,
     )
 
 
@@ -3337,9 +3343,37 @@ def _read_only(entry: SourceEntry) -> tuple[str, ...]:
     return tuple(fields)
 
 
+def _opacity_change(dataset: Any, opacity: float) -> dict[str, Any]:
+    """The settings change of `source.update`'s opacity (T-259): imagery only, a finite number from 0 to 1."""
+    if dataset.kind != SourceKind.IMAGERY:
+        raise refusal(
+            ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "source.opacity_not_imagery", name=dataset.name)
+        )
+    if not (math.isfinite(opacity) and 0.0 <= opacity <= 1.0):
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "source.opacity_range", opacity=opacity))
+    return {} if opacity == dataset.settings.opacity else {"opacity": float(opacity)}
+
+
+def _imagery_drawing(source_id: str, entry: SourceEntry) -> tuple[float | None, bool]:
+    """An imagery source's opacity as it is drawn and whether it is an overlay (T-259); (None, False) for a
+    source of another kind. A payload no factory takes is not an overlay."""
+    if entry.dataset.kind != SourceKind.IMAGERY:
+        return None, False
+    overlay = False
+    for payload in entry.payloads.values():
+        try:
+            overlay = overlay or is_overlay(layer_for_payload(source_id, payload))
+        except ValueError:
+            continue
+    stored = entry.dataset.settings.opacity
+    default = DEFAULT_OVERLAY_OPACITY if overlay else 1.0
+    return (default if stored is None else min(1.0, max(0.0, stored))), overlay
+
+
 def _source_summary(entry: SourceEntry) -> SourceSummary:
     dataset = entry.dataset
     terrain = dataset.kind == SourceKind.TERRAIN
+    opacity, overlay = _imagery_drawing(dataset.id, entry)
     return SourceSummary(
         id=dataset.id,
         kind=dataset.kind.value,
@@ -3358,6 +3392,8 @@ def _source_summary(entry: SourceEntry) -> SourceSummary:
         fetched_at=entry.fetched_at,
         layers=_basemap_layers(entry),
         hidden_layers=dataset.settings.hidden_layers,
+        opacity=opacity,
+        overlay=overlay,
     )
 
 
@@ -3428,6 +3464,8 @@ def _source_update_label(req: SourceUpdateParams) -> str:
         return "Show source" if req.shown else "Hide source"
     if req.surface_model is not None:
         return "Change surface model"
+    if req.opacity is not None:
+        return "Change opacity"
     return "Change source licence or attribution"
 
 
@@ -3440,7 +3478,15 @@ def _source_update(session: Session, project: ProjectState, req: SourceUpdatePar
     assignment (review decision 8). The change is a command (T-166 B1): its row group is the source's
     record."""
     entry = _source_entry(project, req.source_id)
-    given_fields = (req.name, req.attribution, req.licence, req.surface_model, req.shown, req.hidden_layers)
+    given_fields = (
+        req.name,
+        req.attribution,
+        req.licence,
+        req.surface_model,
+        req.shown,
+        req.hidden_layers,
+        req.opacity,
+    )
     if all(value is None for value in given_fields):
         raise ProtocolError(ErrorCode.BAD_PARAMS, "nothing to change: give at least one field")
     read_only = _read_only(entry)
@@ -3470,6 +3516,8 @@ def _source_update(session: Session, project: ProjectState, req: SourceUpdatePar
             raise ProtocolError(ErrorCode.BAD_PARAMS, f"'{dataset.name}' has no layer named '{missing[0]}'")
         if names != dataset.settings.hidden_layers:
             settings_changes["hidden_layers"] = names
+    if req.opacity is not None:  # T-259
+        settings_changes.update(_opacity_change(dataset, req.opacity))
     if settings_changes:
         try:
             changes["settings"] = replace(dataset.settings, **settings_changes)
@@ -5285,7 +5333,10 @@ def _prepare_imagery(project: ProjectState) -> ImageryCache:
         for record in entry.dataset.objects:
             payload = entry.payloads.get(record.id)
             if payload is not None:
-                layers.append(layer_for_payload(source_id, payload))
+                layer = layer_for_payload(source_id, payload)
+                if entry.dataset.settings.opacity is not None:  # T-259: the user's opacity
+                    layer.opacity = entry.dataset.settings.opacity  # type: ignore[attr-defined]
+                layers.append(layer)
     layers.sort(key=lambda layer: layer.resolution_m)
     imagery.layers = tuple(layers)
     imagery.attributions = attributions
@@ -5405,19 +5456,26 @@ async def handle_imagery_tiles(session: Session, params: dict[str, Any] | None) 
         tiles=tuple(tiles),
         attributions=dict(imagery.attributions),
         notices=dict(imagery.notices),
-        warnings=(*imagery.warnings, *_layer_warnings(imagery.layers)),
+        **_imagery_warnings(imagery.warnings, imagery.layers),
     )
     return msgspec.to_builtins(result), {}
 
 
-def _layer_warnings(layers: tuple[ImageryLayer, ...] | None) -> tuple[str, ...]:
-    """What the layers have reported while they rendered: a streamed tile that could not be loaded (T-134)."""
-    found: list[str] = []
+def _imagery_warnings(
+    held: tuple[str, ...], layers: tuple[ImageryLayer, ...] | None
+) -> dict[str, tuple[Any, ...]]:
+    """The `warnings` and the parallel `warning_refs` of an imagery listing: the cache's own, then what the
+    layers reported while they rendered, keyed where the layer keys them (T-259: an overlay out of scale)."""
+    refs: list[MessageRef] = [as_ref(text) for text in held]
     for layer in layers or ():
+        keyed_refs = getattr(layer, "warning_refs", None)
+        if callable(keyed_refs):
+            refs.extend(keyed_refs())
+            continue
         collect = getattr(layer, "warning_messages", None)
         if callable(collect):
-            found.extend(collect())
-    return tuple(found)
+            refs.extend(as_ref(text) for text in collect())
+    return {"warnings": tuple(ref.message for ref in refs), "warning_refs": tuple(refs)}
 
 
 async def handle_imagery_tile(session: Session, params: dict[str, Any] | None) -> HandlerResult:

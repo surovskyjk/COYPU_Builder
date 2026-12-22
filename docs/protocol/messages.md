@@ -286,6 +286,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `image.outside_clip` | `name` | `{name}: the image does not overlap the clip region` |
 | `image.rotated` | — | `the image is rotated or not north-up; only north-up images can be imported` |
 | `image.world_file_no_crs` | — | `the world file declares no coordinate reference system` |
+| `imagery.body_over` | `limit` | `the body is over the {limit} bytes allowed` |
+| `imagery.http_status` | `label`, `url`, `status` | `{label}: {url}: HTTP {status}` |
+| `imagery.length_over` | `declared`, `limit` | `the tile's Content-Length {declared} is over the {limit} bytes allowed` |
+| `imagery.overlay_out_of_scale` | `label`, `scale` | `{label} is drawn only at 1:{scale} and larger; zoom in to see it` |
+| `imagery.too_many_redirects` | `label`, `url`, `count` | `{label}: {url}: more than {count} redirects` |
 | `import.compound_crs` | `what` | `{what} is a compound CRS; its vertical part is recorded but heights are not transformed` |
 | `import.crs_differs` | `listing` | `the files declare different coordinate reference systems ({listing}); none is assumed` |
 | `import.crs_overridden` | `chosen`, `declared` | `horizontal_crs '{chosen}' overrides the CRS the source declares ('{declared}')` |
@@ -322,6 +327,18 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `osm.rings_skipped` | `count`, `role`, `reason` | `{count} {role} rings skipped: {reason}` |
 | `osm.shared_server` | — | `the server is shared: one request at a time, and a fetch waits for a free slot first` |
 | `osm.tags_dropped` | `count` | `{count} tag value(s) dropped: names over 64 characters, or tags past the first 32 of an element` |
+| `parcels.answer_crs` | `crs`, `expected` | `a parcels answer names {crs}; the provider reads {expected}` |
+| `parcels.answer_too_large` | `limit` | `a parcels answer is over the {limit} bytes allowed` |
+| `parcels.answer_unreadable` | `reason` | `a parcels answer {reason}` |
+| `parcels.description` | — | `Cadastral parcels of the Czech Republic: their boundaries and numbers, as base-map lines and texts draped on the terrain, and the parcels the corridor crosses in the checks report.` |
+| `parcels.fetched` | `parcels`, `windows` | `{parcels} parcels in {windows} windows; a parcel in two windows is kept once` |
+| `parcels.file_unreadable` | `name` | `'{name}' is not a parcels file` |
+| `parcels.file_version` | `name` | `'{name}' is a parcels file of a version this build does not read` |
+| `parcels.not_features` | — | `a parcels answer is not a feature collection` |
+| `parcels.too_many` | `server`, `limit` | `{server}: the clip holds more than {limit} parcels, and a parcel list is never cut; import a narrower clip` |
+| `parcels.too_many_vertices` | `limit` | `the parcels have more than {limit} vertices; import a narrower clip` |
+| `parcels.too_many_windows` | `windows`, `edge`, `limit` | `the clip needs {windows} windows of {edge:g} m, more than the limit of {limit} requests a fetch; use a smaller clip` |
+| `parcels.windows` | `windows`, `edge`, `limit` | `the clip is asked in {windows} windows of at most {edge:g} m a side; at most {limit} parcels are kept` |
 | `provider.no_sheet` | — | `no sheet overlaps the clip region` |
 | `provider.over_max_total` | `mb`, `limit` | `the selection is {mb:.1f} MB, over max_total_mb {limit:g}: the import will be refused unless the limit is raised` |
 | `provider.sheets_to_download` | `sheets`, `mb` | `{sheets} sheet(s), {mb:.1f} MB to download` |
@@ -351,6 +368,28 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `vector.file_several_crs` | — | `the file names more than one coordinate reference system; none is assumed` |
 | `vector.no_feature` | — | `no feature of the file can be read` |
 | `vector.order_swapped` | `name`, `crs`, `order`, `other` | `'{name}': its coordinates lie outside the area of use of {crs} read as {order}, and inside it read as {other}; choose the coordinate order {other} in the import dialog` |
+| `wms.cadastre_description` | — | `The Czech cadastral map: parcel boundaries, parcel numbers and buildings, drawn over the other imagery while you look at them. Nothing is downloaded in advance.` |
+| `wms.capabilities_empty` | `label` | `{label}: the capabilities request answered without a body` |
+| `wms.capabilities_number` | `text` | `unreadable capabilities number '{text}'` |
+| `wms.capabilities_read` | `label`, `layers` | `{label}: {layers} layers offered; only the capabilities document was read` |
+| `wms.capabilities_unreadable` | `reason` | `the WMS capabilities are not safe, readable XML: {reason}` |
+| `wms.clip_outside` | `label` | `{label}: the import clip does not overlap the clip in its descriptor` |
+| `wms.descriptor_field` | `field` | `the WMS descriptor's {field} is not usable` |
+| `wms.descriptor_streamed` | `label` | `streamed: {label} is fetched while the view shows it` |
+| `wms.descriptor_unreadable` | `name` | `'{name}' is not a WMS descriptor` |
+| `wms.descriptor_version` | `name` | `'{name}' is a WMS descriptor with fields or a version this build does not read` |
+| `wms.layer_crs` | `layer`, `crs` | `the WMS layer '{layer}' is not offered in {crs}` |
+| `wms.layer_missing` | `layer` | `the WMS capabilities name no layer '{layer}'` |
+| `wms.layer_unknown` | `layer`, `offered` | `the service offers no layer '{layer}'; it offers {offered}` |
+| `wms.no_getmap` | — | `the WMS capabilities name no GetMap address` |
+| `wms.no_layer` | `label` | `{label}: choose at least one layer to draw` |
+| `wms.no_png` | `label` | `{label}: the service offers no PNG images, so it cannot be drawn over other imagery` |
+| `wms.not_capabilities` | — | `the document is not a WMS 1.3.0 capabilities document` |
+| `wms.overlay` | `label`, `opacity` | `{label} is drawn over the other imagery at {opacity} % opacity; the Layers panel changes it` |
+| `wms.project_crs` | `label`, `crs`, `project` | `the {label} is in {crs}; this project is in {project}, so create the project in {crs}` |
+| `wms.refused_url` | `url`, `reason` | `WMS: refused URL '{url}' ({reason})` |
+| `wms.request_failed` | `label`, `reason` | `{label}: a part of the overlay was not loaded ({reason}); it is left out there` |
+| `wms.streamed` | `label`, `scale` | `streamed: nothing is downloaded at import; {label} is fetched while the view shows it, at scales of 1:{scale} and larger` |
 | `wmts.capabilities_read` | `layer`, `matrix_set`, `matrices` | `{layer}: TileMatrixSet {matrix_set}, {matrices} matrices; only the capabilities document was read` |
 | `wmts.descriptor_streamed` | — | `streamed: the descriptor holds no tiles; they are fetched while the view shows them` |
 | `wmts.streamed` | `matrices`, `pixel` | `streamed: nothing is downloaded at import; the tiles are fetched while the view shows them, from {matrices} tile matrices (finest pixel {pixel:.3f} m)` |
@@ -704,6 +743,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.unknown_variant` | `id` | `unknown variant_id '{id}'` |
 | `sheet.unknown_viewport` | `id` | `unknown viewport_id '{id}'` |
 | `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
+| `source.opacity_not_imagery` | `name` | `'{name}' is not an imagery source, so it has no opacity` |
+| `source.opacity_range` | `opacity` | `opacity must be a number from 0 to 1, got {opacity}` |
 | `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |
 | `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
 | `wbs.bad_name` | — | `a name is 1 to 200 characters` |

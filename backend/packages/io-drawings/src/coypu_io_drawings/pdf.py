@@ -242,7 +242,8 @@ class _Writer:
         (x0, y0), (x1, y1), (x2, y2) = op.corners
         canvas.saveState()
         canvas.transform(x1 - x0, y1 - y0, x2 - x0, y2 - y0, x0, y0)
-        canvas.drawImage(ImageReader(io.BytesIO(op.png)), 0, 0, width=1, height=1, mask=None)
+        mask = "auto" if _has_alpha(op.png) else None  # T-259: an overlay keeps its transparency
+        canvas.drawImage(ImageReader(io.BytesIO(op.png)), 0, 0, width=1, height=1, mask=mask)
         canvas.restoreState()
 
     def polygon(self, points: Sequence[tuple[float, float]], *, closed: bool) -> Any:
@@ -266,3 +267,9 @@ class _Writer:
         canvas.setLineCap(CAP_STYLES[pen.cap])
         canvas.setLineJoin(JOIN_STYLES[pen.join])
         canvas.setDash(_dashes(pen), 0)
+
+
+def _has_alpha(png: bytes) -> bool:
+    """Whether a PNG has an alpha channel or a transparency chunk (T-259: the cadastral overlay on a plan). An
+    opaque image is drawn as before, byte for byte."""
+    return len(png) > 25 and (png[25] in (4, 6) or b"tRNS" in png[:4096])

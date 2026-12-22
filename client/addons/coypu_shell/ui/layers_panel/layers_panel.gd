@@ -7,6 +7,7 @@ extends VBoxContainer
 ## state of its own: it reads [Session], toggles a group in [LayerState], writes the selection to [SelectionState], and changes a source's `shown` flag
 ## through [method Session.update_source]. A shown change rebuilds the terrain in the backend, so the eyes of that kind wait
 ## for the terrain field's next listing (see [method _on_terrain_listed]). The tree and the opacity slider take the keyboard focus (T-162).
+## The selected imagery source's opacity (T-259) has its own slider below the terrain's, shown while an imagery source row is selected.
 
 ## Emitted when the context menu's "Remove from project…" is chosen. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
@@ -138,6 +139,10 @@ const OPACITY_STEP_PERCENT := 5.0
 ## The space between the label, the slider and the readout (T-144 B review item 6), and the widest readout text, which sets its width.
 const OPACITY_GAP_PX := 10
 const OPACITY_WIDEST_TEXT := "100 %"
+## How long the imagery opacity slider rests before its value is sent (T-259): one `source.update` per pause, not one per step.
+const IMAGERY_OPACITY_DELAY_S := 0.3
+## The opacity of an imagery source the backend gives none for: an opaque image.
+const OPAQUE_PERCENT := 100.0
 ## The longest a shown change waits for the terrain field to list the new revision (T-142). A test shortens it.
 const PENDING_TIMEOUT_S := 120.0
 ## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
@@ -162,6 +167,14 @@ var _collapsed := {}
 var _pointer_choice := false
 var _opacity_slider: HSlider
 var _opacity_readout: Label
+var _imagery_opacity_row: HBoxContainer
+var _imagery_opacity_slider: HSlider
+var _imagery_opacity_readout: Label
+## The imagery source the imagery opacity slider shows, "" while none is selected (T-259).
+var _imagery_opacity_source := ""
+var _imagery_opacity_timer: Timer
+## Test seam: how long the imagery opacity slider rests before it sends its value, in seconds.
+var imagery_opacity_delay_s := IMAGERY_OPACITY_DELAY_S
 var _menu: PopupMenu
 var _field: TerrainField
 ## source_id -> {"kind": String, "phase": "call" or "listing", "before": int, "waited": float}: the shown changes not settled yet.
@@ -226,6 +239,7 @@ func _ready() -> void:
 			(child as Control).focus_mode = Control.FOCUS_NONE
 
 	_add_opacity_row()
+	_add_imagery_opacity_row()
 
 	_menu = PopupMenu.new()
 	_menu.name = "ContextMenu"
@@ -300,6 +314,103 @@ func _sync_opacity_slider() -> void:
 	var percent := roundf(Session.layers().opacity(TerrainField.LAYER_ID) * 100.0)
 	_opacity_slider.set_value_no_signal(percent)
 	_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
+
+
+## The selected imagery source's opacity slider (T-259), 0 to 100 %. It is shown only while an imagery source row is selected, and it sends
+## the value with [method Session.update_source] once it rests for [member imagery_opacity_delay_s]; the backend composes the drape again.
+func imagery_opacity_slider() -> HSlider:
+	return _imagery_opacity_slider
+
+
+## The imagery source the imagery opacity slider is for, "" while it is hidden (T-259).
+func imagery_opacity_source() -> String:
+	return _imagery_opacity_source
+
+
+func _add_imagery_opacity_row() -> void:
+	_imagery_opacity_row = HBoxContainer.new()
+	_imagery_opacity_row.name = "ImageryOpacityRow"
+	_imagery_opacity_row.add_theme_constant_override(&"separation", OPACITY_GAP_PX)
+	_imagery_opacity_row.visible = false
+	add_child(_imagery_opacity_row)
+	var label := Label.new()
+	label.name = "ImageryOpacityLabel"
+	label.text = tr("Imagery opacity")
+	_imagery_opacity_row.add_child(label)
+	_imagery_opacity_slider = HSlider.new()
+	_imagery_opacity_slider.name = "ImageryOpacity"
+	_imagery_opacity_slider.min_value = 0.0
+	_imagery_opacity_slider.max_value = 100.0
+	_imagery_opacity_slider.step = OPACITY_STEP_PERCENT
+	_imagery_opacity_slider.focus_mode = Control.FOCUS_ALL
+	_imagery_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_imagery_opacity_slider.value_changed.connect(_on_imagery_opacity_changed)
+	_imagery_opacity_row.add_child(_imagery_opacity_slider)
+	_imagery_opacity_readout = Label.new()
+	_imagery_opacity_readout.name = "ImageryOpacityValue"
+	_imagery_opacity_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_imagery_opacity_row.add_child(_imagery_opacity_readout)
+	_imagery_opacity_readout.text = OPACITY_WIDEST_TEXT
+	_imagery_opacity_readout.custom_minimum_size.x = _imagery_opacity_readout.get_combined_minimum_size().x
+	_imagery_opacity_timer = Timer.new()
+	_imagery_opacity_timer.name = "ImageryOpacityDelay"
+	_imagery_opacity_timer.one_shot = true
+	_imagery_opacity_timer.timeout.connect(commit_imagery_opacity)
+	add_child(_imagery_opacity_timer)
+
+
+## The opacity the backend gave an imagery source, in percent: an overlay's default comes with the summary, and none means opaque.
+static func opacity_percent(source: Dictionary) -> float:
+	var opacity: Variant = source.get("opacity")
+	if opacity == null:
+		return OPAQUE_PERCENT
+	return roundf(clampf(float(opacity), 0.0, 1.0) * 100.0)
+
+
+## Shows the slider for the selected imagery source, with its stored opacity, or hides it. A value the user is still moving is kept.
+func _sync_imagery_opacity() -> void:
+	var selection := Session.selection()
+	var source := {}
+	if selection.kind() == SelectionState.KIND_SOURCE:
+		source = _source_by_id(selection.id())
+	var usable := String(source.get("kind", "")) == "imagery" and bool(source.get("available", true))
+	var source_id := String(source.get("id", "")) if usable else ""
+	if source_id != _imagery_opacity_source:
+		_imagery_opacity_timer.stop()
+	elif not _imagery_opacity_timer.is_stopped():
+		return
+	_imagery_opacity_source = source_id
+	_imagery_opacity_row.visible = usable
+	if not usable:
+		return
+	var percent := opacity_percent(source)
+	_imagery_opacity_slider.set_value_no_signal(percent)
+	_imagery_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
+	_imagery_opacity_slider.tooltip_text = tr("How opaque '%s' is drawn over the imagery beneath it") % String(source.get("name", ""))
+
+
+func _on_imagery_opacity_changed(percent: float) -> void:
+	_imagery_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
+	if _imagery_opacity_source.is_empty():
+		return
+	_imagery_opacity_timer.start(maxf(imagery_opacity_delay_s, 0.001))
+
+
+## Coroutine. Sends the slider's value as the shown imagery source's `opacity` (T-259), unless it is what the source already has. A refused
+## change says so on the status bar, and the slider goes back to the stored value.
+func commit_imagery_opacity() -> void:
+	_imagery_opacity_timer.stop()
+	var source_id := _imagery_opacity_source
+	var source := _source_by_id(source_id)
+	if source_id.is_empty() or source.is_empty():
+		return
+	var percent := _imagery_opacity_slider.value
+	if is_equal_approx(percent, opacity_percent(source)):
+		return
+	var updated: Variant = await Session.update_source(source_id, {"opacity": percent / 100.0})
+	if updated == null:
+		EventBus.status_message.emit(tr("The opacity could not be changed. Try again."))
+	_queue_rebuild()
 
 
 func tree() -> Tree:
@@ -731,6 +842,7 @@ func _rebuild() -> void:
 			_add_group(root, layer, alignments, sources)
 	_hint.visible = alignments.is_empty() and sources.is_empty()
 	_sync_selection_highlight()
+	_sync_imagery_opacity()
 	# Godot keeps the value across a same-frame clear() today; these lines guard a later change.
 	if scroll != null:
 		scroll.value = scroll_at

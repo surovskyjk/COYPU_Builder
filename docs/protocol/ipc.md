@@ -652,7 +652,7 @@ Fetch one source's full provenance record: origin with file hashes, the settings
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Change one source's name, attribution, licence, surface-model flag or shown flag, and return its summary. A name, attribution or licence is metadata: it gives no new terrain or imagery revision and rebuilds nothing. The surface-model flag of a terrain source, and its shown flag, give a new terrain revision, and with it a new imagery revision; a hidden terrain source is left out of every terrain and imagery result. Hiding an imagery source gives a new imagery revision only. A field the source's `read_only` names, and an invalid value, is refused and changes nothing. The project becomes unsaved.
+Change one source's name, attribution, licence, surface-model flag, shown flag or opacity, and return its summary. A name, attribution or licence is metadata: it gives no new terrain or imagery revision and rebuilds nothing. The surface-model flag of a terrain source, and its shown flag, give a new terrain revision, and with it a new imagery revision; a hidden terrain source is left out of every terrain and imagery result. Hiding an imagery source, or changing its opacity (0 to 1, imagery only), gives a new imagery revision only. A field the source's `read_only` names, and an invalid value, is refused and changes nothing. The project becomes unsaved.
 
 **Params**
 
@@ -665,6 +665,7 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `surface_model` | `bool | None` | `None` |
 | `shown` | `bool | None` | `None` |
 | `hidden_layers` | `tuple[str, ...] | None` | `None` |
+| `opacity` | `float | None` | `None` |
 
 **Result**
 
@@ -687,6 +688,8 @@ Change one source's name, attribution, licence, surface-model flag or shown flag
 | `fetched_at` | `str | None` | `None` |
 | `layers` | `tuple[BaseMapLayerInfo, ...]` | `()` |
 | `hidden_layers` | `tuple[str, ...]` | `()` |
+| `opacity` | `float | None` | `None` |
+| `overlay` | `bool` | `False` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -5306,7 +5309,7 @@ Run every check on the active variant's designs against the active packs, in a w
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The issues of the newest full check run, filtered by mode, family, severity and object, each with the user's note. `stale` is true until a run of the current revision finishes; `not_checked` names the checks that did not run, which never pass, each with its reason: a limit the active pack lacked, or a junction's legs.
+The issues of the newest full check run, filtered by mode, family, severity and object, each with the user's note. `stale` is true until a run of the current revision finishes; `not_checked` names the checks that did not run, which never pass, each with its reason: a limit the active pack lacked, or a junction's legs. `parcels` lists the cadastral parcels the active variant's corridors cross, with the area of each within the corridor's footprint.
 
 **Params**
 
@@ -5326,6 +5329,7 @@ The issues of the newest full check run, filtered by mode, family, severity and 
 | `revision` | `int | None` | `None` |
 | `stale` | `bool` | `True` |
 | `packs` | `tuple[ActivePackDTO, ...]` | `()` |
+| `parcels` | `tuple[ParcelCrossingDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
 

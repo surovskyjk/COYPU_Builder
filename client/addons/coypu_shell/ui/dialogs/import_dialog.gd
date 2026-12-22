@@ -139,6 +139,18 @@ static func format_labels() -> Dictionary:
 		"shapefile": TranslationServer.translate("Shapefile"),
 		"osm-xml": TranslationServer.translate("OSM XML"),
 		"ifc": TranslationServer.translate("IFC model"),
+		"wms-descriptor": TranslationServer.translate("ČÚZK cadastral map service (.wms)"),
+		"cuzk-parcels": TranslationServer.translate("ČÚZK parcels"),
+	}
+
+
+## The layers of a map service (T-259), by the key the backend counts them under: a service layer has no feature count, so its row
+## gives only this name.
+static func service_layer_titles() -> Dictionary:
+	return {
+		"parcel_boundaries": TranslationServer.translate("Parcel boundaries"),
+		"parcel_numbers": TranslationServer.translate("Parcel numbers"),
+		"buildings": TranslationServer.translate("Buildings"),
 	}
 
 
@@ -2341,8 +2353,9 @@ func _checked_classes() -> Array[int]:
 	return checked
 
 
-## Fills the layer checklist from the report's `layer:<name>` counts, every layer ticked. A file with one table or none has no
-## checklist, and its settings carry no `layers` at all, so the backend reads what it reads.
+## Fills the layer checklist from the report's `layer:<name>` counts, every layer ticked, or only those the report suggests when it
+## names some (a map service's defaults, T-259). A file with one table or none has no checklist, and its settings carry no `layers` at
+## all, so the backend reads what it reads.
 func _populate_layers() -> void:
 	_clear(_layer_box)
 	_layer_checks.clear()
@@ -2350,14 +2363,22 @@ func _populate_layers() -> void:
 	_row_layers.visible = layers.size() > 1
 	if layers.size() <= 1:
 		return
+	var suggested: Variant = (_report.get("suggested_settings", {}) as Dictionary).get("layers")
+	if _reimport_locked and _reimport_settings.get("layers") is Array:
+		suggested = _reimport_settings["layers"]
+	var titles := service_layer_titles()
 	for layer: Dictionary in layers:
 		var check := CheckBox.new()
-		check.text = tr("%s (%s)") % [String(layer["name"]), Fmt.count(int(layer["count"]))]
+		var layer_name := String(layer["name"])
+		if _provider_id.is_empty() or not titles.has(layer_name):
+			check.text = tr("%s (%s)") % [layer_name, Fmt.count(int(layer["count"]))]
+		else:
+			check.text = String(titles[layer_name])
 		# A long name is cut with an ellipsis, so the dialog keeps its width; the tooltip gives the whole name and count.
 		check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		check.tooltip_text = check.text
-		check.set_meta(&"layer_name", String(layer["name"]))
-		check.button_pressed = true
+		check.set_meta(&"layer_name", layer_name)
+		check.button_pressed = not (suggested is Array) or (suggested as Array).has(layer_name)
 		check.toggled.connect(_on_layer_toggled)
 		_layer_box.add_child(check)
 		_layer_checks.append(check)

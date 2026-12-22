@@ -201,6 +201,38 @@ class PlanTerrain:
     cell_m: float
 
 
+@dataclass(frozen=True, eq=False)
+class PlanImagery:
+    """An imagery source drawn under a plan (T-259): a PNG of the box (RGBA for an overlay such as the
+    cadastral map), the style layer it goes on, and the attribution to print. `png` None: the source could
+    not be drawn (a failed service, or the sheet's time ran out)."""
+
+    png: bytes | None
+    layer: str
+    attribution: str
+
+
+@dataclass(frozen=True, eq=False)
+class PlanRecordText:
+    """A base-map text in model space: its style layer, anchor (E, N), string and rotation [degrees
+    counter-clockwise from east]."""
+
+    layer: str
+    anchor: tuple[float, float]
+    text: str
+    rotation_deg: float
+
+
+@dataclass(frozen=True, eq=False)
+class PlanRecords:
+    """A base-map source's records in a box (T-259): its lines (style layer and (n, 2) E, N points) and texts,
+    and the attribution to print."""
+
+    lines: tuple[tuple[str, np.ndarray], ...]
+    texts: tuple[PlanRecordText, ...]
+    attribution: str
+
+
 # --- the cross-section members (T-218 A) ---
 
 
@@ -350,6 +382,17 @@ class DrawingView(Protocol):
     def plan_context(self, kinds: tuple[str, ...], box: Box) -> tuple[tuple[str, np.ndarray], ...]: ...
 
     def plan_basemap(self, box: Box, width_px: int, height_px: int) -> bytes | None: ...
+
+    # T-259: the sources a plan draws beneath its design (`base_map_sources`, `basemap_records`).
+    def plan_imagery(self, source_id: str, box: Box, width_px: int, height_px: int) -> PlanImagery | None:
+        """An imagery source over the box at print resolution; None for a source the project does not hold
+        as imagery."""
+        ...
+
+    def plan_records(self, source_id: str, box: Box) -> PlanRecords | None:
+        """A base-map source's records that meet the box; None for a source the project does not hold as a
+        base map."""
+        ...
 
     def section_track(self, alignment_id: str) -> SectionTrack | None: ...
 

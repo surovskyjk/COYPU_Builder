@@ -396,6 +396,12 @@ the request in flight. `sheet_set.list` marks a sheet `stale` when no compositio
 - **Options** (`viewport.options`): `contour_interval_m` (0 or absent: no contours), `base_map`, `context` (a subset of
   the three context kinds) and `corridor_codes`. The contour grid is at least 0.5 mm of paper at the scale; a grid
   larger than 10^6 nodes is coarsened by doubling its step and gives `drawing.contours_coarsened`.
+- **Sources beneath the design** (T-259): `base_map_sources` names imagery sources drawn as one image each at print
+  resolution, in `basemap.cadastre` for an overlay and `basemap` otherwise. `basemap_records` names base-map sources
+  whose records are drawn in `basemap.parcels`, `basemap.parcel_numbers` (paper texts in the `label` role) or
+  `basemap`. Both take comma-separated ids. A missing image gives `drawing.basemap_unavailable`, as a missing held
+  base map does, and the attributions of the sources drawn are one paper text in the `attribution` role at the viewport's lower
+  right corner.
 - **Status conventions** (`status.py`, contract A6, applied to every view's model items): each status has a colour,
   a width factor, a line type and a marker, all given by the style's `statuses` (`drawing_style_neutral.yaml`).
   `existing` is grey at half the layer's width, never below the thinnest pen of the style. `new` and `modified` keep

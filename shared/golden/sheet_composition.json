@@ -2,7 +2,7 @@
   "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): `composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
   "composition": {
     "sheet_id": "sheet-golden",
-    "digest": "78a5e09f8959135f90b20b5f8662c32c290354b4a8c8f5f62aa36d0972537221",
+    "digest": "bb2d33557aa8bbf1a93841de23513119488f3b909ed91af9beed7da0f8a0e9f9",
     "content_key": "content-golden",
     "cached": false,
     "paper": [
@@ -20,6 +20,27 @@
       {
         "name": "title_block",
         "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "basemap.cadastre",
+        "pen": "grey",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "basemap.parcels",
+        "pen": "cadastre",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "basemap.parcel_numbers",
+        "pen": "cadastre",
         "protect": false,
         "plot": true,
         "max_n": null
@@ -457,6 +478,14 @@
         "name": "bearer",
         "width_mm": 0.25,
         "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cadastre",
+        "width_mm": 0.13,
+        "colour": "#404040",
         "linetype": null,
         "cap": "butt",
         "join": "miter"

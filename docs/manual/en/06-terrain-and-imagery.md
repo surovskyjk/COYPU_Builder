@@ -147,6 +147,33 @@ The **Layers** panel lists the sources of each group in this order.
 
 ![The confirmation window Remove source: Remove "Synthetic orthophoto" from the project? with the buttons Cancel and Remove. The source is a synthetic test image.](../img/06-remove-source.png)
 
+## The cadastral map and the parcels
+
+Two online sources give the Czech cadastre, for a project in EPSG:5514 (S-JTSK / Krovak East North) only. A
+project in another coordinate system is refused before anything is asked, and the message names both systems.
+
+| Online source | Kind | What it is | Licence |
+|---|---|---|---|
+| **ČÚZK cadastral map (WMS)** | imagery | The parcel boundaries, the parcel numbers and the buildings, drawn over the imagery beneath them. Streamed while you look; nothing is downloaded in advance. | CC BY 4.0 |
+| **ČÚZK parcels (WFS)** | base map | Each parcel's boundary and number as lines and texts, for the base map, the plan sheets and the checks. Downloaded once for the corridor. | CC BY 4.0 |
+
+- **The layers of the map.** The Settings step lists **Parcel boundaries**, **Parcel numbers** and
+  **Buildings**. The first two are ticked; tick the layers you want drawn.
+- **An overlay.** The cadastral map draws lines on a clear background, so it is laid over the orthophoto instead
+  of taking its place. It is drawn at 80 % by default.
+- **Opacity.** Select an imagery source in the **Layers** panel, and the **Imagery opacity** slider appears under
+  **Terrain opacity**. Move it from 0 to 100 %; the drape is composed again once the slider rests. At 0 % the
+  map is not drawn at all. The opacity is saved with the project, and Ctrl+Z takes a change back.
+- **The scale.** The service draws the parcel boundaries up to 1:5000 and the parcel numbers up to 1:2000. Far
+  from the ground nothing is asked, and the status bar says at which scale the map is drawn.
+- **The parcels.** The parcels source asks for the corridor in windows of at most 1 km by 1 km, and for at most
+  20 000 parcels. A corridor with more is refused with the count; it is never cut short. The boundaries and the
+  numbers lie on the terrain in the 3D view.
+- **The parcels crossed.** Tick **Parcels** in **Export report…** ([chapter 24](24-quantities-and-cost.md)) for
+  a table of each parcel the design's earthworks footprint crosses, with its number, its cadastral zone and the
+  area inside the footprint, in CSV or XLSX. The footprint is the outline through the daylight points of the
+  built corridor. The checks give the same list as `parcels` in `checks.issues`, for a script or an agent.
+
 ## The Inspector for a source
 
 Click a source in the **Layers** panel.

@@ -2998,3 +2998,39 @@ func test_another_kind_hides_the_model_rows_and_sends_no_insertion() -> void:
 	var settings: Dictionary = (backend.params_of("import.run")[0] as Dictionary)["settings"]
 	assert_bool(settings.has("insertion_point")).is_false()
 	assert_bool(settings.has("insertion_rotation_deg")).is_false()
+
+
+## T-259: the cadastral map's layers are named, not counted, and only the layers the report suggests are ticked; the run sends them.
+func test_the_cadastral_map_offers_its_named_layers_with_the_suggested_ones_ticked() -> void:
+	var backend := _backend()
+	var formats := _online_formats()
+	(formats.result["providers"] as Array).append({
+		"provider_id": "cuzk-cadastre-wms",
+		"title": "ČÚZK cadastral map (WMS)",
+		"description": "The parcel boundaries, numbers and buildings, drawn over the imagery.",
+		"kinds": ["imagery"],
+		"licence": "CC BY 4.0",
+		"attribution": "© ČÚZK",
+		"notices": [],
+		"default_query": {"clip": _DMR_CLIP.duplicate(true)},
+	})
+	backend.reply("import.formats", [formats])
+	var report := _provider_report("wms-descriptor", "imagery", {"layer:parcel_boundaries": 1, "layer:parcel_numbers": 1, "layer:buildings": 1}, [])
+	(report.result["suggested_settings"] as Dictionary)["layers"] = ["parcel_boundaries", "parcel_numbers"]
+	backend.reply("import.inspect", [report])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.choose_provider("cuzk-cadastre-wms")
+	assert_str(dialog.kind()).is_equal("imagery")
+	await dialog.go_next()
+	await dialog.go_next()
+	var checks := dialog.layer_checks()
+	assert_int(checks.size()).is_equal(3)
+	assert_array(checks.map(func(check: CheckBox) -> String: return check.text)).contains_exactly(["Parcel boundaries", "Parcel numbers", "Buildings"])
+	assert_array(checks.map(func(check: CheckBox) -> bool: return check.button_pressed)).contains_exactly([true, true, false])
+	checks[2].button_pressed = true
+	checks[1].button_pressed = false
+	await dialog.go_next()
+	var run: Dictionary = backend.params_of("import.run")[0]
+	assert_array(Array(run["settings"]["layers"])).contains_exactly(["parcel_boundaries", "buildings"])

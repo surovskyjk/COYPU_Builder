@@ -84,6 +84,22 @@ While an export runs its progress is shown, and **Cancel** stops it: a cancelled
 formats not yet started are not started. When the exports end, the dialog lists the files written, and **Open
 folder** opens their folder in the system's file manager.
 
+## The cadastre and the parcels on a plan
+
+A plan viewport can draw an online map and base-map records beneath the design. Its options take source ids,
+separated by commas:
+
+- **`base_map_sources`**: imagery sources, such as the ČÚZK cadastral map, drawn at the sheet's print
+  resolution. Each request is at most 4096 pixels a side, so a large viewport is asked in parts, and a sheet
+  waits at most 60 s for them. When the service does not answer, the sheet is drawn without the map, and its
+  issues strip says `drawing.basemap_unavailable`.
+- **`basemap_records`**: base-map sources, such as the ČÚZK parcels or a DXF survey map, drawn in the style's
+  layers: `basemap.parcels` for the boundaries, `basemap.parcel_numbers` for the numbers and `basemap` for any
+  other record.
+
+The map and the records are drawn first, so the tracks and the corridor lie over them, in PDF, DXF and SVG
+alike. The attribution of every source drawn is printed along the viewport's lower edge.
+
 ## Templates and drawing sets
 
 **Import template…** reads a YAML file: a sheet template (the paper, the frame, the title block and its fields),

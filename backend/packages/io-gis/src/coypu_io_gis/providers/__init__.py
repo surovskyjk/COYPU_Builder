@@ -152,6 +152,7 @@ def register_builtin_providers() -> None:
     """Register the built-in providers that are not registered yet."""
     from coypu_io_gis.providers.copernicus import CopernicusGlo30Provider
     from coypu_io_gis.providers.cuzk_buildings import cuzk_buildings_provider
+    from coypu_io_gis.providers.cuzk_parcels import cuzk_parcels_provider
     from coypu_io_gis.providers.cuzk_terrain import (
         cuzk_dmp1g_provider,
         cuzk_dmr4g_provider,
@@ -169,6 +170,7 @@ def register_builtin_providers() -> None:
         cuzk_zabaged_provider(),
         cuzk_buildings_provider(),
         osm_overpass_provider(),
+        cuzk_parcels_provider(),  # T-259
     ):
         if provider.provider_id not in known:
             registry.register_provider(provider)

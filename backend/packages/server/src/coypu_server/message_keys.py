@@ -16,6 +16,9 @@ from coypu_server.errors import ProtocolError
 
 MESSAGES: Final[dict[str, str]] = {
     "envelope.no_project_crs": "project has no CRS; import an alignment first",
+    # T-259: the opacity of an imagery source (source.update)
+    "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",
+    "source.opacity_range": "opacity must be a number from 0 to 1, got {opacity}",
     "envelope.no_alignments": "project has no alignments",
     "envelope.unknown_alignment": "unknown alignment_id '{alignment_id}'",
     "envelope.alignment_ids_empty": "alignment_ids must not be empty",

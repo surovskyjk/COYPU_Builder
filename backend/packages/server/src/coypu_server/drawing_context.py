@@ -51,8 +51,10 @@ from coypu_drafting.view import (
     NetworkNode,
     NetworkTrack,
     PlanCorridor,
+    PlanImagery,
     PlanJunction,
     PlanObject,
+    PlanRecords,
     PlanStructure,
     PlanTerrain,
     PlanTrack,
@@ -76,6 +78,7 @@ from coypu_model.sources import SourceKind
 from coypu_params.errors import DefinitionError
 from coypu_params.loader import load
 from coypu_protocol.spec import ErrorCode
+from coypu_server import plan_sources
 from coypu_server.context import ContextIndex
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
@@ -510,6 +513,7 @@ def content_key(project: ProjectState, variant_id: str) -> str:
                 "context": repr(project.context.fingerprint),
                 "imagery": repr(_imagery_identity(project)),
                 "corridors": repr(_corridor_builds(project, variant_id)),
+                "sources": repr(plan_sources.sources_identity(project)),  # T-259: the sources a plan draws
             }
         )
     )
@@ -553,6 +557,7 @@ class SnapshotView:
         networks: Mapping[str, SchematicNetwork | None] | None = None,
         platforms: tuple[SchematicPlatform, ...] = (),
         stage_names: Mapping[str, str] | None = None,
+        drawn_sources: plan_sources.PlanSources | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -573,6 +578,7 @@ class SnapshotView:
         self._networks = dict(networks or {})
         self._platforms = platforms
         self._stage_names = dict(stage_names or {})
+        self._drawn_sources = drawn_sources or plan_sources.PlanSources({}, {})
         self._by_id = {track.id: track for track in tracks}
         self._crs_bounds: tuple[float, float, float, float] | None = None
 
@@ -616,6 +622,14 @@ class SnapshotView:
         self, box: tuple[float, float, float, float], width_px: int, height_px: int
     ) -> bytes | None:
         return basemap_png(self._imagery, box, width_px, height_px)
+
+    def plan_imagery(
+        self, source_id: str, box: tuple[float, float, float, float], width_px: int, height_px: int
+    ) -> PlanImagery | None:
+        return self._drawn_sources.imagery(source_id, box, width_px, height_px)
+
+    def plan_records(self, source_id: str, box: tuple[float, float, float, float]) -> PlanRecords | None:
+        return self._drawn_sources.records(source_id, box)
 
     def section_track(self, alignment_id: str) -> SectionTrack | None:
         return self._sections.get(alignment_id)
@@ -1276,6 +1290,9 @@ def prepare(
         if any(viewport.kind == SCHEMATIC_VIEW for viewport in record.viewports)
         else (),
         stage_names=stage_names_of(project),
+        drawn_sources=plan_sources.PlanSources(
+            *plan_sources.held_sources(project, [viewport.options for viewport in record.viewports])
+        ),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

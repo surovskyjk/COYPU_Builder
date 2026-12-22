@@ -263,6 +263,30 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
     $env:COYPU_CAPTURE_SAMPLES = $samplesDir
 }
 
+# T-259: a scenario that imports from the CUZK cadastre providers gets the synthetic cadastre on the loopback host
+# (tools/write_cadastre_sample.py), which runs until its folder is removed in the finally block below. The app reads its URL
+# through the test-only hook COYPU_TEST_CADASTRE_SERVICE; the network block above keeps every other host closed.
+$cadastreDir = $null
+if ($scenarioText.Contains('"cuzk-cadastre-wms"') -or $scenarioText.Contains('"cuzk-parcels-wfs"')) {
+    $cadastreDir = Join-Path ([System.IO.Path]::GetTempPath()) ("coypu-capture-cadastre-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $cadastreDir | Out-Null
+    try {
+        $uv = Find-Uv
+        & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_cadastre_sample.py") $cadastreDir
+        if ($LASTEXITCODE -ne 0) { throw "write_cadastre_sample.py failed (exit $LASTEXITCODE)" }
+        $env:COYPU_TEST_CADASTRE_SERVICE = [System.IO.File]::ReadAllText((Join-Path $cadastreDir "cadastre.url")).Trim()
+    } catch {
+        Remove-Item -LiteralPath $cadastreDir -Recurse -Force -ErrorAction SilentlyContinue
+        if ($samplesDir) {
+            Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:COYPU_CAPTURE_SAMPLES -ErrorAction SilentlyContinue
+            Remove-Item Env:COYPU_TEST_SHEET_FEEDS -ErrorAction SilentlyContinue
+        }
+        Restore-ProxyVariables $proxyBefore
+        throw
+    }
+}
+
 $argList = @("--path", (Quote $client), "--resolution", ("{0}x{1}" -f $resolution[0], $resolution[1]))
 # the window opens on the screen COYPU_CAPTURE_SCREEN names, when it is set (Godot numbers the screens from 0)
 if ($env:COYPU_CAPTURE_SCREEN) { $argList += @("--screen", $env:COYPU_CAPTURE_SCREEN) }
@@ -327,6 +351,10 @@ try {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item Env:COYPU_CAPTURE_SAMPLES -ErrorAction SilentlyContinue
         Remove-Item Env:COYPU_TEST_SHEET_FEEDS -ErrorAction SilentlyContinue
+    }
+    if ($cadastreDir) {
+        Remove-Item -LiteralPath $cadastreDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item Env:COYPU_TEST_CADASTRE_SERVICE -ErrorAction SilentlyContinue
     }
     Restore-ProxyVariables $proxyBefore
 

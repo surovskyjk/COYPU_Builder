@@ -25,7 +25,7 @@ from coypu_design.quantities.group import NO_STATION, UNASSIGNED, Key, group
 from coypu_design.quantities.records import QuantityResult
 from coypu_io_reports.labels import ENGLISH, tr
 
-SECTIONS: Final = ("summary", "quantities", "estimate", "unpriced", "compare", "records")
+SECTIONS: Final = ("summary", "quantities", "estimate", "unpriced", "compare", "records", "parcels")
 """Every section, in the order a report holds them."""
 DEFAULT_SECTIONS: Final = ("quantities", "estimate")
 PRICED_SECTIONS: Final = frozenset({"estimate", "unpriced"})
@@ -55,6 +55,17 @@ ENTITIES_PER_ROW: Final = 20
 _RANGE: Final = re.compile(r"^(\S+) to (\S+)$")
 
 Cell = str | int | float | Decimal
+
+
+@dataclass(frozen=True)
+class ParcelRow:
+    """A cadastral parcel the corridor crosses (T-259): its number, its cadastral zone's code, its national
+    reference and its area [m²] within the corridor's footprint."""
+
+    number: str
+    zone: str
+    reference: str
+    area_m2: float
 
 
 @dataclass(frozen=True)
@@ -533,6 +544,21 @@ def _records(result: QuantityResult, locale: str) -> ReportSection:
     return ReportSection("records", tr("section.records", locale), (table,))
 
 
+def _parcels(rows: Sequence[ParcelRow], locale: str) -> ReportSection:
+    table = ReportTable(
+        "parcels",
+        (
+            _column("column.parcel_number", locale),
+            _column("column.cadastral_zone", locale),
+            _column("column.parcel_reference", locale),
+            _column("column.area_in_footprint", locale, QUANTITY),
+            _column("column.unit", locale),
+        ),
+        tuple((row.number, row.zone, row.reference, row.area_m2, SI_UNITS["area"]) for row in rows),
+    )
+    return ReportSection("parcels", tr("section.parcels", locale), (table,))
+
+
 def chosen_sections(sections: Sequence[str]) -> tuple[str, ...]:
     """The sections asked for, each once, in the order of `SECTIONS`. Raises `KeyError` with the name of a
     section that is not one."""
@@ -551,13 +577,15 @@ def build_sections(
     group_by: Sequence[Key] = (),
     locale: str = ENGLISH,
     info: ReportInfo | None = None,
+    parcels: Sequence[ParcelRow] = (),
 ) -> tuple[ReportSection, ...]:
     """The sections asked for, in the order of `SECTIONS` (contract 2). Pure: it reads only its arguments.
 
     `estimate` must have been made from `result` with `group_by`, and `compare` must have `result`'s variant
     as its `a`. The `estimate` and `unpriced` sections need `estimate`, and the `compare` section needs
     `compare`: without it, a `ValueError` names the section. An unknown section raises `KeyError`, and an
-    unknown key a keyed `MessageError` of the grouping."""
+    unknown key a keyed `MessageError` of the grouping. The `parcels` section lists `parcels` (T-259), which
+    is empty without a parcels source."""
     held = info if info is not None else ReportInfo()
     keys = tuple(group_by)
     built: list[ReportSection] = []
@@ -579,6 +607,8 @@ def build_sections(
         elif name == "compare":
             assert compare is not None
             built.append(_compare(compare, locale, held))
+        elif name == "parcels":
+            built.append(_parcels(parcels, locale))
         else:
             built.append(_records(result, locale))
     return tuple(built)

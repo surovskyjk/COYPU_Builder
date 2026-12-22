@@ -135,6 +135,8 @@ uzel). Jeho seznam objekt přiřadí jinému uzlu, nebo **By the template's rule
 - **Format**: **CSV**, jeden soubor se všemi oddíly, nebo **XLSX (Excel)**, jeden sešit s listem pro každý oddíl.
 - **Sections** (oddíly): Summary, Quantities, Estimate, Unpriced, Comparison a Records; zpočátku jsou zaškrtnuté
   Quantities a Estimate. Comparison potřebuje variantu vybranou v **Compare with**.
+- **Parcels** (parcely): parcely, které protíná půdorys zemních prací, ze zdroje parcel ČÚZK
+  ([kapitola 6](06-terrain-and-imagery.md#katastrální-mapa-a-parcely)); bez něj je oddíl prázdný.
 - **Group by** a **Compare with** se převezmou z panelu.
 - **File** (soubor): napište cestu nebo stiskněte **Browse…** (procházet).
 

@@ -43,20 +43,20 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import numpy as np
 
 from coypu_document import cache as provider_cache
 from coypu_io_gis.envelope import require
+from coypu_io_gis.imagery import service_client
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_to_query, fetch
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import fetch_note, provider_context, sha256_file
 from coypu_io_gis.sources.terms import CUZK_ATTRIBUTION, CUZK_LICENCE
 from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_landxml.dialects import resolve_coordinates
-from coypu_kernel import __version__
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.imagery import Bounds, ImageryRaster, RasterLayer
@@ -96,9 +96,9 @@ TILE_CACHE_CAP_BYTES = provider_cache.DEFAULT_CAP_BYTES
 CONNECT_TIMEOUT_S = 4.0  # a tile's connect timeout
 READ_TIMEOUT_S = 15.0  # a tile body is about 22 KB; a read stalled longer holds a fetch slot for too long
 RENDER_DEADLINE_S = 15.0  # tiles not in by then degrade at once
-BREAKER_TRIP_AFTER = 3  # exhausted transient failures in a row
-BREAKER_COOL_DOWN_S = 30.0  # the first cool-down; it doubles after each failed probe, up to the maximum
-BREAKER_COOL_DOWN_MAX_S = 300.0
+BREAKER_TRIP_AFTER = service_client.BREAKER_TRIP_AFTER
+BREAKER_COOL_DOWN_S = service_client.BREAKER_COOL_DOWN_S
+BREAKER_COOL_DOWN_MAX_S = service_client.BREAKER_COOL_DOWN_MAX_S
 DESCRIPTOR_FORMAT = "wmts-descriptor"
 DESCRIPTOR_VERSION = 1
 DESCRIPTOR_FIELDS = frozenset(
@@ -123,11 +123,7 @@ _CACHE_LOCK = threading.Lock()  # the running byte totals of the tile folders, a
 _CACHE_TOTALS: dict[str, int] = {}  # tile folder -> image bytes it holds, seeded by one walk per process
 _BREAKER_LOCK = threading.Lock()
 _REPORTS = threading.local()  # the TileReport of the calling thread, if a `tile_report` is open in it
-_MAX_ATTEMPTS = 3
 _BACKOFF_BASE_S = 1.0
-_MAX_REDIRECTS = 5
-_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
-_CHUNK = 65536
 _MAX_WARNINGS = 20
 _EPS = 1e-9
 _TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
@@ -139,38 +135,18 @@ NO_TILE_TTL_S = (
 )  # a 403 or 404 is remembered this long: no request is made for that tile meanwhile
 
 
-class _Transient(Exception):
-    """A failure worth retrying: a 5xx or 429, a timeout, a dropped connection or a truncated body. `short` is
-    the phrase a person reads in a warning ("cannot connect"); `detail` is the exception text, for the log."""
-
-    def __init__(self, short: str, detail: str = "") -> None:
-        super().__init__(short)
-        self.short = short
-        self.detail = detail or short
-
-
-class _Missing(OSError):
-    """The service has no such resource (HTTP 403 or 404). Not retried, and an answer, not a failure."""
+_Transient = service_client.Transient
+_Missing = service_client.Missing
+_Exhausted = service_client.Exhausted
+_BreakerOpen = service_client.BreakerOpen
+_Deadline = service_client.Deadline
+_Reply = service_client.Reply
+_check_deadline = service_client.check_deadline
+_host_of = service_client.host_of
 
 
 class _BadTile(Exception):
     """A fetched or stored tile that is not an image of the expected format and size."""
-
-
-class _Exhausted(OSError):
-    """A transient failure that the retries ran out on. It counts toward the host's breaker."""
-
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
-        self.reason = reason
-
-
-class _BreakerOpen(OSError):
-    """The host's breaker is open, or its half-open probe is out: no request is made."""
-
-
-class _Deadline(OSError):
-    """The render's deadline passed before the tile's next request."""
 
 
 def _check_url(url: str) -> str:
@@ -528,99 +504,19 @@ def read_descriptor(path: Path) -> WmtsSource:
     return WmtsSource(service_url, layer, tms, tuple(parsed), clip)
 
 
-# --- the circuit breaker, per host ---------------------------------------------------------------------
+# --- the circuit breaker, per host, and the client (`service_client`, shared with the WMS layer) ------------
 
 _clock = time.monotonic  # injectable: a test replaces it to move the breakers' time without waiting
 
 
-class _Breaker:
-    """One host's breaker. Closed, it counts exhausted transient failures and trips after
-    `BREAKER_TRIP_AFTER` in a row; a success resets the count. Open, it admits no request for its cool-down,
-    `BREAKER_COOL_DOWN_S`, doubling after each failed probe up to `BREAKER_COOL_DOWN_MAX_S`. Then it is
-    half-open: one probe, with one attempt, is admitted. Its success closes the breaker; its failure reopens
-    it with the doubled cool-down."""
+class _Breaker(service_client.Breaker):
+    """The breaker of one orthophoto host, on this module's clock (see `service_client.Breaker`)."""
 
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self.state = "closed"  # "closed", "open" or "half_open"
-        self.failures = 0
-        self.cool_down_s = BREAKER_COOL_DOWN_S
-        self.opened_at = 0.0
-        self.reason = ""
+    label = "ČÚZK orthophoto"
+    shown = "shaded relief is shown"
 
-    def admit(self) -> bool:
-        """True when this request is the half-open probe, False for a request of a closed breaker. Raises
-        `_BreakerOpen` when no request may be made now."""
-        with self._lock:
-            if self.state == "closed":
-                return False
-            if self.state == "open" and _clock() - self.opened_at >= self.cool_down_s:
-                self.state = "half_open"
-                return True
-            raise _BreakerOpen(self._refusal())
-
-    def check_retry(self) -> None:
-        """Before a retry and again after its backoff: a breaker that opened meanwhile refuses it."""
-        with self._lock:
-            if self.state != "closed":
-                raise _BreakerOpen(self._refusal())
-
-    def recheck(self, probe: bool) -> None:
-        """After a worker has waited for a fetch slot, before it sends: a request of a closed breaker is sent
-        only while the breaker is still closed. The probe is the one request a half-open breaker admits."""
-        with self._lock:
-            if not probe and self.state != "closed":
-                raise _BreakerOpen(self._refusal())
-
-    def succeeded(self, probe: bool) -> None:
-        with self._lock:
-            if probe and self.state == "half_open":
-                self._close()
-            elif self.state == "closed":
-                self.failures = 0
-
-    def failed(self, reason: str, probe: bool) -> None:
-        with self._lock:
-            self.reason = reason
-            if probe and self.state == "half_open":
-                self.cool_down_s = min(2 * self.cool_down_s, BREAKER_COOL_DOWN_MAX_S)
-                self._open()
-            elif self.state == "closed":
-                self.failures += 1
-                if self.failures >= BREAKER_TRIP_AFTER:
-                    self._open()
-
-    def abandon(self, probe: bool) -> None:
-        """A probe with no verdict (a refused URL, or the render's deadline) starts its cool-down again."""
-        with self._lock:
-            if probe and self.state == "half_open":
-                self._open()
-
-    def warning(self) -> str | None:
-        """The one aggregated warning of an open or half-open breaker; None once it is closed."""
-        with self._lock:
-            if self.state == "closed":
-                return None
-            return f"ČÚZK orthophoto is not reachable ({self.reason}); shaded relief is shown; {self._when()}"
-
-    def _open(self) -> None:
-        self.state = "open"
-        self.opened_at = _clock()
-
-    def _close(self) -> None:
-        self.state = "closed"
-        self.failures = 0
-        self.cool_down_s = BREAKER_COOL_DOWN_S
-        self.reason = ""
-
-    def _when(self) -> str:
-        if self.state == "half_open":
-            return "a retry is in progress"
-        left = self.opened_at + self.cool_down_s - _clock()
-        return f"retrying in {max(0.0, left):.0f} s"
-
-    def _refusal(self) -> str:
-        return f"no request is made while the service cannot be reached ({self.reason}); {self._when()}"
+    def now(self) -> float:
+        return _clock()
 
 
 _BREAKERS: dict[str, _Breaker] = {}  # host -> its breaker, for this process
@@ -634,167 +530,26 @@ def _breaker(host: str) -> _Breaker:
         return breaker
 
 
-def _host_of(url: str) -> str:
-    return urlsplit(url).hostname or ""
+class _Client(service_client.ServiceClient):
+    """The orthophoto's client: this module's allow-list, breakers, back-off, slots and timeouts."""
 
+    label = "ČÚZK orthophoto"
+    agent = "CUZK orthophoto client"
 
-def _check_deadline(deadline: float | None) -> None:
-    if deadline is not None and time.monotonic() >= deadline:
-        raise _Deadline("the render's deadline passed before the tile could be requested")
+    def _check(self, url: str) -> str:
+        return _check_url(url)
 
+    def _breaker_of(self, url: str) -> service_client.Breaker:
+        return _breaker(_host_of(url))
 
-# --- HTTP ------------------------------------------------------------------------------------------------
+    def _pause(self, attempt: int) -> None:
+        _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 2), self.token)
 
+    def _slots(self) -> threading.BoundedSemaphore:
+        return _SLOTS
 
-@dataclass(frozen=True)
-class _Reply:
-    status: int
-    body: bytes | None
-    etag: str | None
-    last_modified: str | None
-    probe: bool = False  # whether this request was the breaker's half-open probe: the caller settles it
-
-
-class _Client:
-    """One requests session with the service's headers. Every hop is checked; every body is capped."""
-
-    def __init__(self, token: CancelToken | None = None) -> None:
-        self._requests = require("requests")
-        self.token = CancelToken() if token is None else token  # the back-off waits on it (T-163, F86)
-        self._session = self._requests.Session()
-        self._session.headers["User-Agent"] = f"COYPU-Builder/{__version__} (CUZK orthophoto client)"
-        self._session.headers["Accept-Encoding"] = "identity"  # the bytes must be the file's own
-
-    def __enter__(self) -> _Client:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        self._session.close()
-
-    def get(
-        self, url: str, *, limit: int, headers: dict[str, str] | None = None, deadline: float | None = None
-    ) -> _Reply:
-        """One GET through the host's breaker, retried on transient failures with backoff. The outcomes:
-        `_Missing` for a 403 or 404; `OSError` for a body over `limit` or another status; `_Exhausted` when
-        the retries run out (it counts against the breaker); `_BreakerOpen` or `_Deadline` when no request is
-        made; `ValueError` for a refused URL. A 403, 404 or other status is an answer, so the host counts as
-        up. A reply of 200 or 304 is returned unsettled: the caller calls `_settle` once it has decoded
-        it, so that a bad body is a failure and not a success first."""
-        breaker = _breaker(_host_of(url))
-        probe = breaker.admit()
-        try:
-            reply = self._retrying(
-                url, breaker=breaker, limit=limit, headers=headers, probe=probe, deadline=deadline
-            )
-        except _Exhausted as exc:  # its reason is the short phrase; the attempts were logged
-            breaker.failed(exc.reason, probe)
-            raise
-        except (_BreakerOpen, _Deadline, ValueError):
-            breaker.abandon(probe)
-            raise
-        except OSError:
-            breaker.succeeded(probe)
-            raise
-        except BaseException:
-            breaker.abandon(probe)
-            raise
-        return replace(reply, probe=probe)
-
-    def _retrying(
-        self,
-        url: str,
-        *,
-        breaker: _Breaker,
-        limit: int,
-        headers: dict[str, str] | None,
-        probe: bool,
-        deadline: float | None,
-    ) -> _Reply:
-        """The attempts of one tile. The probe of a half-open breaker makes a single attempt. Before a retry,
-        and again after its backoff, the breaker is checked, so nothing is slept or requested while open."""
-        attempts = 1 if probe else _MAX_ATTEMPTS
-        reason = ""
-        for attempt in range(1, attempts + 1):
-            if attempt > 1:
-                breaker.check_retry()
-                _sleep(_BACKOFF_BASE_S * 2 ** (attempt - 2), self.token)
-                breaker.check_retry()
-            _check_deadline(deadline)
-            try:
-                return self._once(
-                    url, limit=limit, headers=headers, breaker=breaker, probe=probe, deadline=deadline
-                )
-            except _Transient as exc:
-                reason = exc.short
-                log.info("ČÚZK orthophoto: attempt %d of %d failed: %s", attempt, attempts, exc.detail)
-        raise _Exhausted(reason)
-
-    def _once(
-        self,
-        url: str,
-        *,
-        limit: int,
-        headers: dict[str, str] | None,
-        breaker: _Breaker,
-        probe: bool,
-        deadline: float | None,
-    ) -> _Reply:
-        current = url
-        with _SLOTS:
-            # a worker that waited for a fetch slot re-checks the breaker and the deadline before sending
-            breaker.recheck(probe)
-            _check_deadline(deadline)
-            for _hop in range(_MAX_REDIRECTS + 1):
-                _check_url(current)
-                try:
-                    response = self._session.request(
-                        "GET",
-                        current,
-                        headers=headers,
-                        stream=True,
-                        timeout=_TIMEOUT_S,
-                        allow_redirects=False,
-                    )
-                except (self._requests.Timeout, self._requests.ConnectionError) as exc:
-                    short = "timed out" if isinstance(exc, self._requests.Timeout) else "cannot connect"
-                    raise _Transient(short, f"{type(exc).__name__}: {exc}") from exc
-                try:
-                    location = response.headers.get("Location")
-                    if response.status_code in _REDIRECT_STATUSES and location:
-                        current = urljoin(current, location)
-                        continue
-                    return self._reply(current, response, limit, deadline)
-                finally:
-                    response.close()
-        raise OSError(f"ČÚZK orthophoto: {url}: more than {_MAX_REDIRECTS} redirects")
-
-    def _reply(self, url: str, response: Any, limit: int, deadline: float | None) -> _Reply:
-        status = response.status_code
-        etag, last_modified = response.headers.get("ETag"), response.headers.get("Last-Modified")
-        if status == 304:
-            return _Reply(304, None, etag, last_modified)
-        if status in (403, 404):
-            raise _Missing(f"HTTP {status}")
-        if status >= 500 or status == 429:
-            raise _Transient(f"HTTP {status}")
-        if status != 200:
-            raise OSError(f"ČÚZK orthophoto: {url}: HTTP {status}")
-        declared = response.headers.get("Content-Length")
-        if declared is not None and (not declared.isdigit() or int(declared) > limit):
-            raise OSError(f"the tile's Content-Length {declared!r} is over the {limit} bytes allowed")
-        body = bytearray()
-        try:
-            for chunk in response.iter_content(_CHUNK):
-                _check_deadline(deadline)  # a slow body must not hold the render past its deadline
-                body += chunk
-                if len(body) > limit:
-                    raise OSError(f"the body is over the {limit} bytes allowed")
-        except self._requests.RequestException as exc:
-            raise _Transient("connection lost", f"{type(exc).__name__}: {exc}") from exc
-        return _Reply(200, bytes(body), etag, last_modified)
+    def _timeout(self) -> tuple[float, float]:
+        return _TIMEOUT_S
 
 
 def _settle(url: str, reply: _Reply) -> None:

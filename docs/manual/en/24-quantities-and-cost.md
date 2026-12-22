@@ -137,6 +137,8 @@ node, or to **By the template's rules**.
 - **Format**: **CSV**, one file with every section, or **XLSX (Excel)**, one workbook with a sheet per section.
 - **Sections**: Summary, Quantities, Estimate, Unpriced, Comparison and Records; Quantities and Estimate are
   ticked at first. Comparison needs a variant chosen in **Compare with**.
+- **Parcels**: the parcels the earthworks footprint crosses, from a ČÚZK parcels source
+  ([chapter 6](06-terrain-and-imagery.md#the-cadastral-map-and-the-parcels)); empty without one.
 - **Group by** and **Compare with** are the panel's.
 - **File**: type the path or press **Browse…**.
 

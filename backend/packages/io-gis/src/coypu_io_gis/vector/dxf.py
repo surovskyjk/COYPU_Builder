@@ -823,6 +823,7 @@ class DxfReader:
         "height_mode",
         "flat_height_m",
         "hidden_layers",
+        "opacity",
     )
     kinds = frozenset({SourceKind.BASEMAP, SourceKind.TERRAIN})
     suffixes = SUFFIXES

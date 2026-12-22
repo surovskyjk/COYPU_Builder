@@ -44,6 +44,8 @@ SERVERS = {
     "cuzk-dmr5g": "https://atom.cuzk.gov.cz",
     "cuzk-dmr4g": "https://atom.cuzk.gov.cz",
     "cuzk-dmp1g": "https://atom.cuzk.gov.cz",
+    "cuzk-cadastre-wms": "https://services.cuzk.gov.cz",
+    "cuzk-parcels-wfs": "https://services.cuzk.gov.cz",
     "osm-overpass": "",
 }
 

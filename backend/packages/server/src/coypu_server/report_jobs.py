@@ -35,7 +35,7 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_cost as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_protocol.spec import MessageRef
-from coypu_server import cost_views, handlers, quantity_jobs
+from coypu_server import cost_views, handlers, parcel_checks, quantity_jobs
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import refusal
 from coypu_server.session import ProjectState, Session, check_job, report_progress
@@ -174,10 +174,24 @@ async def handle_report_export(session: Session, params: dict[str, Any] | None) 
         compare_stale=other_stale,
     )
 
+    held_sources = parcel_checks.parcel_sources(project) if "parcels" in sections else []
+    corridors = parcel_checks.variant_corridors(project, result.variant_id) if held_sources else []
+
     def work() -> tuple[tuple[Path, int], ...]:
         report_progress("build", 0, 1)
+        parcels = tuple(
+            model.ParcelRow(row.number, row.zone, row.reference, row.area_m2)
+            for row in parcel_checks.crossings(held_sources, parcel_checks.footprint(corridors))
+        )  # T-259: the parcels the variant's corridors cross, made off the event loop
         built = model.build_sections(
-            result, priced, compared, sections=sections, group_by=keys, locale=language, info=info
+            result,
+            priced,
+            compared,
+            sections=sections,
+            group_by=keys,
+            locale=language,
+            info=info,
+            parcels=parcels,
         )
         report_progress("build", 1, 1)
         check_job()
