@@ -1,0 +1,74 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a cantilever (výložník) of the overhead contact line,
+# reaching from its root along local +x. The sources give no cantilever dimensions (SŽ S11 čl. 12(1) refers to
+# ČSN 34 1530 ed. 2 and ČSN EN 50119 ed. 2, not among the sources): every size is a typical value.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_ocl_cantilever
+description: >-
+  Two horizontal tubes, the upper for the catenary wire and the lower for the contact wire's registration, a
+  strut between them and an insulator at each root. Typical sizes, not from the sources.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  reach: 3.75 m  # from the bracket, 0.15 m before the mast's axis, to 0.3 m past the track axis
+  system_height: 1.4 m
+  radius: 0.03 m
+  insulator_length: 0.4 m
+geometry:
+  - cylinder:
+      radius: radius
+      height: reach
+      segments: 12
+    rotation: [0, 90, 0]
+    material: steel
+  - cylinder:
+      radius: radius
+      height: reach
+      segments: 12
+    translation: [0, 0, "-system_height"]
+    rotation: [0, 90, 0]
+    material: steel
+  - cylinder:
+      radius: radius
+      height: system_height
+      segments: 12
+    translation: [0.3, 0, "-system_height"]
+    material: steel
+  - cylinder:
+      radius: 0.05
+      height: insulator_length
+      segments: 12
+    translation: [0.02, 0, 0]
+    rotation: [0, 90, 0]
+    material: insulator
+  - cylinder:
+      radius: 0.05
+      height: insulator_length
+      segments: 12
+    translation: [0.02, 0, "-system_height"]
+    rotation: [0, 90, 0]
+    material: insulator
+attach_points:
+  root:
+    translation: [0, 0, 0]
+  catenary_wire:
+    translation: [reach, 0, 0]
+  contact_wire:
+    translation: [reach, 0, "-system_height"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ S11 (see sources)
+ifc:
+  class: IfcMember
+  predefined_type: MEMBER
+sources:
+  parameters/system_height:
+    typical: true
+    note: "typical system height, catenary wire above contact wire at the support"
+  parameters/radius:
+    typical: true
+  parameters/insulator_length:
+    typical: true

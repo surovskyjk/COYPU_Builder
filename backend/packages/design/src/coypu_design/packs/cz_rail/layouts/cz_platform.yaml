@@ -1,0 +1,26 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: a side platform swept along a track's range.
+# The edge offset and the height are the active rule pack's platform.edge_offset_m and
+# platform.height_above_rail_m: rules/cz_heavy_rail.yaml holds 1.69 m and 0.55 m. For a 760 mm platform the
+# active pack must say 0.76 m (one height per project and mode).
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/layout/1
+name: cz_platform
+description: >-
+  One cz_platform_slab along each track range, its edge and top from the active rule pack (Vyhl. 177/1995 Sb.
+  § 16(4); Učební texty pro kurz mistrů tratí 2025, kap. 12.2.7).
+kind: platform
+mode: heavy_rail
+parameters:
+  width: 3 m
+places:
+  section: cz_platform_slab
+limits:
+  - platform.edge_offset_m
+  - platform.height_above_rail_m
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb., SŽ S11, Učební texty 2025 (see sources)
+sources:
+  parameters/width:
+    typical: true
+    note: "typical side platform; ČSN 73 4959 and VL Ž8 are not among the sources"

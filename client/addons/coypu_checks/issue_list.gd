@@ -19,6 +19,11 @@ signal close_requested()
 const ICON_PX := 12
 const ACCEPTED_COLOUR := Color(0.55, 0.56, 0.6)
 const NOTE_MAX_CHARS := 500
+## The longest source line a row shows (T-266): a longer one ends in an ellipsis, and the tooltip holds it whole.
+const SOURCE_LINE_CHARS := 72
+const ELLIPSIS := "…"
+## What a row's text leaves of the tree's width besides the icon: the icon's gap, the cell margins and the scroll bar.
+const ROW_MARGIN_PX := 44.0
 const ANY := ""
 
 var _checks: ChecksSession
@@ -254,7 +259,7 @@ func refresh() -> void:
 		row.set_text(0, row_line(item, names))
 		row.set_autowrap_mode(0, TextServer.AUTOWRAP_WORD_SMART)
 		row.set_metadata(0, String(item.get("id", "")))
-		row.set_tooltip_text(0, tr("%s: %s") % [ChecksSession.severity_title(severity), row_line(item, names)])
+		row.set_tooltip_text(0, row_tooltip(item, names))
 		if accepted:
 			row.set_custom_color(0, ACCEPTED_COLOUR)
 			row.set_icon_modulate(0, Color(1.0, 1.0, 1.0, 0.45))
@@ -267,6 +272,7 @@ func refresh() -> void:
 	_actions.visible = _tree.visible
 	_refresh_footer()
 	_sync_actions()
+	_fit_source_lines()
 	_rebuilds += 1
 
 
@@ -281,12 +287,98 @@ static func row_line(item: Dictionary, names: Dictionary) -> String:
 		parts.append(stations)
 	parts.append(ChecksSession.value_text(item))
 	var line := "%s\n%s" % [ChecksSession.sentence(item), " · ".join(parts)]
+	var source := source_line(item)
+	if not source.is_empty():
+		line += "\n" + source
 	var note := String(item.get("note", ""))
 	if bool(item.get("accepted", false)):
 		line += "\n" + (TranslationServer.translate("Accepted: %s") % note if not note.is_empty() else TranslationServer.translate("Accepted"))
 	elif not note.is_empty():
 		line += "\n" + TranslationServer.translate("Note: %s") % note
 	return line
+
+
+## The source line of an issue (T-266): the pack entry it compares against and that entry's source, or "typical value" for a
+## value no cited source gives; one line, cut with an ellipsis past `SOURCE_LINE_CHARS`. Empty for an issue of no pack limit.
+static func source_line(item: Dictionary) -> String:
+	var rule := String(item.get("rule", ""))
+	if rule.is_empty():
+		return ""
+	var parts := PackedStringArray([rule])
+	var source := _source_of(item)
+	if not source.is_empty():
+		parts.append(source)
+	return elided(" · ".join(parts), SOURCE_LINE_CHARS)
+
+
+## The whole source of an issue for its tooltip: the rule, the reference (or "typical value") and the entry's note.
+static func source_tooltip(item: Dictionary) -> String:
+	var rule := String(item.get("rule", ""))
+	if rule.is_empty():
+		return ""
+	var lines := PackedStringArray([TranslationServer.translate("Rule: %s") % rule])
+	var source := _source_of(item)
+	if not source.is_empty():
+		lines.append(TranslationServer.translate("Source: %s") % source)
+	var note := String(item.get("source_note", ""))
+	if not note.is_empty():
+		lines.append(note)
+	return "\n".join(lines)
+
+
+## A row's tooltip: the severity and the row's text, with the whole source in place of the cut line.
+static func row_tooltip(item: Dictionary, names: Dictionary) -> String:
+	var severity := String(item.get("severity", ChecksSession.ERROR))
+	var shown := row_line(item, names)
+	var cut := source_line(item)
+	if not cut.is_empty():
+		shown = shown.replace("\n" + cut, "\n" + source_tooltip(item))
+	return TranslationServer.translate("%s: %s") % [ChecksSession.severity_title(severity), shown]
+
+
+## `text` cut so that it is at most `width` pixels wide in `font` at `font_size`, its end an ellipsis; `text` when it fits.
+static func fitted(text: String, font: Font, font_size: int, width: float) -> String:
+	if font == null or width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return text
+	var keep := text.length()
+	while keep > 1:
+		keep -= 1
+		var cut := text.left(keep).strip_edges() + ELLIPSIS
+		if font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+			return cut
+	return ELLIPSIS
+
+
+## The source line of each row cut to the row's width, so it stays one line however narrow the panel (T-266). Run after a rebuild
+## and when the tree's width changes; it changes only the rows' text.
+func _fit_source_lines() -> void:
+	var root := _tree.get_root()
+	if root == null:
+		return
+	var width := _tree.size.x - ICON_PX - ROW_MARGIN_PX
+	var font := _tree.get_theme_font(&"font")
+	var font_size := _tree.get_theme_font_size(&"font_size")
+	var names := ChecksSession.object_names()
+	for index in mini(root.get_child_count(), _shown.size()):
+		var item: Dictionary = _shown[index]
+		var line := source_line(item)
+		if line.is_empty():
+			continue
+		var text := row_line(item, names).replace("\n" + line, "\n" + fitted(line, font, font_size, width))
+		root.get_child(index).set_text(0, text)
+
+
+## `text` cut to `limit` characters, its end an ellipsis.
+static func elided(text: String, limit: int) -> String:
+	if text.length() <= limit:
+		return text
+	return text.left(limit - ELLIPSIS.length()).strip_edges() + ELLIPSIS
+
+
+static func _source_of(item: Dictionary) -> String:
+	if bool(item.get("typical", false)):
+		return TranslationServer.translate("typical value")
+	return String(item.get("source", ""))
 
 
 ## A round icon in the severity's colour.
@@ -494,6 +586,7 @@ func _build() -> void:
 	for side: String in ["left", "right", "top", "bottom"]:
 		_tree.set("focus_neighbor_" + side, NodePath("."))
 	_tree.item_activated.connect(go_to_selected)
+	_tree.resized.connect(_fit_source_lines)
 	_tree.item_selected.connect(_sync_actions)
 	add_child(_tree)
 

@@ -59,7 +59,12 @@ def issue_id(check: str, objects: Sequence[str], s_from: float | None, *, sequen
 @dataclass(frozen=True)
 class Issue:
     """One finding of a check. `args` holds what its message key needs, and always `design`: the design whose
-    stations `s_from` and `s_to` are measured on. `value` and `limit` are in `unit`."""
+    stations `s_from` and `s_to` are measured on. `value` and `limit` are in `unit`.
+
+    `rule` (T-266, ADR 0030) is the key of the pack entry the issue compares against, as a pack's `sources`
+    names it (`cant.max`, `bands.160.radius.min`, `gauges.<name>` for the gauge check); empty for an issue of
+    no pack limit. `source`, `typical` and `source_note` are that entry's source in the pack, which the run
+    fills in."""
 
     id: str
     check: str
@@ -73,6 +78,10 @@ class Issue:
     value: float | None
     limit: float | None
     unit: str
+    rule: str = ""
+    source: str = ""
+    typical: bool = False
+    source_note: str = ""
 
     @classmethod
     def make(
@@ -89,6 +98,7 @@ class Issue:
         args: Mapping[str, Any],
         severity: Severity = "error",
         key: str | None = None,
+        rule: str = "",
     ) -> Issue:
         """An issue with its stable id. The key defaults to `check.<check id>`."""
         return cls(
@@ -104,6 +114,7 @@ class Issue:
             value=None if value is None else float(value),
             limit=None if limit is None else float(limit),
             unit=unit,
+            rule=rule,
         )
 
 

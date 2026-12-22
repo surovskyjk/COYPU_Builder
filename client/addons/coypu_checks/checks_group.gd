@@ -1,7 +1,8 @@
 class_name ChecksGroup
 extends BoxContainer
 ## The Checks group of the ribbon's Review tab (T-190; integration 7 moved it from Construct): the active pack of the selected mode (a
-## dropdown that also lists the example packs, "Import rule pack…" and, with a pack active, "Import gauge…" (T-264)), "Run checks" (Cancel while a run goes, with its progress), and
+## dropdown that also lists the example packs, "Import rule pack…" and, with a pack active, "Import gauge…" (T-264) and "Pack details…"
+## (T-266)), "Run checks" (Cancel while a run goes, with its progress), and
 ## the open issues by severity as one compact button that opens the issue list. In the docked ribbon the dropdown sits above the two buttons; in the compact one all three
 ## sit in one row. None of its controls takes the keyboard focus, as the ribbon's buttons do not (T-162).
 
@@ -13,6 +14,7 @@ const DOT_PX := 9.0
 const NONE_ID := 0
 const IMPORT_ID := 1
 const IMPORT_GAUGE_ID := 2
+const DETAILS_ID := 3
 const FIRST_PACK_ID := 10
 const PACK_PATTERNS := "*.yaml, *.yml"
 
@@ -25,6 +27,7 @@ var _count_labels := {}
 var _buttons_row: HBoxContainer
 var _file_dialog: FileDialog
 var _gauge_dialog: GaugeImportDialog
+var _details_dialog: PackDetailsDialog
 var _pack_ids := {}
 var _compact := false
 
@@ -75,9 +78,29 @@ func gauge_dialog() -> GaugeImportDialog:
 	return _gauge_dialog
 
 
+## "Pack details…"'s dialog (T-266).
+func details_dialog() -> PackDetailsDialog:
+	return _details_dialog
+
+
 ## The windows the group opens: the shell counts them as open dialogs.
 func windows() -> Array[Window]:
-	return [_file_dialog, _pack.get_popup(), _gauge_dialog, _gauge_dialog.file_dialog()]
+	return [_file_dialog, _pack.get_popup(), _gauge_dialog, _gauge_dialog.file_dialog(), _details_dialog]
+
+
+## Coroutine. Opens "Pack details…" for the active pack of the selected mode (T-266): its limits and gauges with their sources, read
+## with `rules.details`; nothing without an active pack.
+func open_pack_details() -> void:
+	var mode := ChecksSession.selected_mode()
+	var active := _checks.active_hash(mode) if _checks != null else ""
+	if active.is_empty():
+		return
+	var envelope := await _checks.pack_details(active)
+	if envelope != null and envelope.type == "res":
+		_details_dialog.show_details(envelope.result)
+	else:
+		_details_dialog.show_error(Messages.of_error(envelope.error) if envelope != null else tr("The pack's details could not be read"))
+	_details_dialog.popup_centered(Vector2i(PackDetailsDialog.WIDTH_PX, PackDetailsDialog.HEIGHT_PX))
 
 
 ## Opens "Import gauge…" for the active pack of the selected mode (T-264); nothing without one.
@@ -130,6 +153,9 @@ func refresh() -> void:
 		# T-264: an outline from a DXF or a CSV, written into the active pack as a named gauge
 		_pack.add_item(tr("Import gauge…"), IMPORT_GAUGE_ID)
 		_pack.set_item_tooltip(_pack.item_count - 1, tr("Write a gauge outline from a DXF or a CSV into the active rule pack"))
+		# T-266: the active pack's limits and gauges with their sources, read-only
+		_pack.add_item(tr("Pack details…"), DETAILS_ID)
+		_pack.set_item_tooltip(_pack.item_count - 1, tr("The active rule pack's limits and gauges with the source of each value"))
 	_pack.select(selected)
 	_pack.tooltip_text = (tr("The rule pack the %s designs are checked against") % ChecksSession.mode_title(mode)) + "\n" + (
 		tr("No rule pack is active: nothing is checked. The example packs carry made-up values; the project's own pack governs.")
@@ -227,6 +253,9 @@ func _build() -> void:
 		return await _checks.import_gauge(pack, gauge, path, layer, make_default)
 	_gauge_dialog.imported.connect(_on_gauge_imported)
 	add_child(_gauge_dialog)
+	_details_dialog = PackDetailsDialog.new()
+	_details_dialog.name = "PackDetails"
+	add_child(_details_dialog)
 	_fit_count.call_deferred()
 
 
@@ -239,6 +268,10 @@ func _on_pack_selected(index: int) -> void:
 	if id == IMPORT_GAUGE_ID:
 		refresh()
 		open_gauge_import()
+		return
+	if id == DETAILS_ID:
+		refresh()
+		open_pack_details()
 		return
 	var mode := ChecksSession.selected_mode()
 	var digest := String(_pack_ids.get(id, ""))

@@ -1,0 +1,68 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a main light signal on a mast (stožárové hlavní
+# návěstidlo), placed by the layout rule cz_signals_main or by hand. SŽ D1 čl. 79(1) places fixed signals to
+# the right of their track (the left track of a double-track line: to the left, čl. 79(1) a)). Local +x points
+# along the travel, so the lights face -x, the approaching driver.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_signal_main_mast
+description: >-
+  A main light signal on a round mast: a footing, the mast and a box head facing the approaching train.
+  Placeholder solids; the sizes are typical, the sources give the signal's look and side, not its dimensions.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.8 m
+  mast_height: 4.3 m
+  mast_radius: 0.08 m
+  head_height: 1.5 m
+  head_width: 0.4 m
+  head_depth: 0.25 m
+  footing: 0.6 m
+geometry:
+  - box:
+      size: [footing, footing, footing]
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder:
+      radius: mast_radius
+      height: mast_height + head_height
+      segments: 16
+    translation: [0, 0, base_level]
+    material: steel
+  - box:
+      size: [head_depth, head_width, head_height]
+    translation: ["-mast_radius - head_depth / 2", 0, "base_level + mast_height"]
+    material: signal_head
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  head:
+    translation: ["-mast_radius - head_depth", 0, "base_level + mast_height + head_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ D1, Učební texty pro kurz mistrů tratí 2025 (see sources)
+ifc:
+  class: IfcSignal
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the mast's foot about at formation level below the rail top (this pack's sections: 0.79 m)"
+  parameters/mast_height:
+    typical: true
+    note: "typical, the head's bottom 3.5 m above the rail top"
+  parameters/mast_radius:
+    typical: true
+  parameters/head_height:
+    typical: true
+    note: "typical head with five lights and an indicator"
+  parameters/head_width:
+    typical: true
+    note: "typical; with the layout rule's offset 2.8 m the head's nearest point is 2.6 m from the axis, beyond 2 500 mm (Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7)"
+  parameters/head_depth:
+    typical: true
+  parameters/footing:
+    typical: true
+    note: "typical prefabricated footing"

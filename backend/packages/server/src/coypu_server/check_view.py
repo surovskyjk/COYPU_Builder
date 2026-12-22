@@ -426,6 +426,10 @@ def issue_dto(issue: Issue, notes: Mapping[str, coypub.IssueNote]) -> wire.Check
         limit=issue.limit,
         note="" if note is None else note.text,
         accepted=False if note is None else note.accepted,
+        rule=issue.rule,
+        source=issue.source,
+        typical=issue.typical,
+        source_note=issue.source_note,
     )
 
 

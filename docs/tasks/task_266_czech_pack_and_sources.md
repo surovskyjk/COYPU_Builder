@@ -144,3 +144,50 @@ the Checks, Issues and section regions panels, the pack dialogs and the library 
 
 Deviations first. The `sources` keys of each kind as built. Each gauge outline taken in: its source, its
 points and how it was read. The values left typical, and the open points the README keeps.
+
+## As built (2026-12-22)
+
+- **Sources (ADR 0030).** `coypu_design.sources` holds the shared schema fragment (`SOURCES_SCHEMA`), `Source(ref,
+  typical, note)`, `read_sources`, `unknown_key` and `field_path_known`; the refusal key is `sources.unknown_key`
+  (`'{name}'`), at the key's line and column. A section raises `SectionDefinitionError`, a rule pack
+  `KeyedDefinitionError` (a `DefinitionError` with `key` and `message_args`), an item or assembly
+  `PlacementError`, a layout rule `RuleError`. `Section`, `RulePack`, `Item`, `Assembly` and `Layout` gain
+  `sources`. The keys as built:
+  - section: a parameter's name;
+  - rules: every `common` entry (a limit, `gauge.default`, `gauge.widening`, an `x_` extension), every band's
+    entry as `bands.<v_max_kmh>.<name>` (the speed as `:g`, so `bands.160.radius.min`), and `gauges.<name>`;
+  - item, assembly, layout: a path of `/`-separated keys that exists in the file's data, other than `schema`
+    and `sources` (in practice `parameters/<name>`).
+  - `RulePack.limit_key(name, mode, speed)` gives the key `limit()` reads (the band's when the band defines the
+    limit, else the common one, `""` for a mode the pack does not cover); `RulePack.source_of(key)` its entry.
+- **Issues.** `Issue` gains `rule`, `source`, `typical` and `source_note`; each family passes `rule` and
+  `registry.run` fills the rest from the pack of the issue's mode (`registry.sourced`). `CheckIssueDTO` gains the
+  same four fields (the spec's three plus `source_note`, for the tooltip). The gauge check's rule is
+  `gauges.<outline>`; the clash check's `clash.tolerance`; spacing reads the band at the issue's station.
+  - The gauge check's rectangle prefilter compared `gap < clearance`, so with `clearance.min: 0 m` (the Czech
+    pack's) it skipped every box that met the outline and reported nothing; it is now `<=` in both places.
+- **The report.** The app has no tabular check report: check issues leave it as BCF topics and through the MCP
+  resource `coypu://issues`. The BCF description gains `Rule: …` and `Source: …` lines (`typical value` for a
+  typical limit, the note after a `;`), and `coypu://issues` lists `rule`, `source` and `typical`.
+- **Protocol.** `coypu_protocol/messages_sources.py`: `rules.details {hash}` (read-only; limits with `key`,
+  `name`, `text`, `value`, `unit`, `v_max_kmh`, `source`; gauges with `name`, `points`, `default`, `source`) and
+  `catalogue.bundled_packs` (no params; `name`, `title`, `description`, `path`). `SectionInfo.sources` and
+  `ParameterDTO.source` carry the sources of `section.list`, the catalogue's parameters and the layout rules'
+  parameters. Handlers in `coypu_server/source_views.py`.
+- **Client.** `IssueList.source_line` (`rule · source`, at most 72 characters, ending in `…` when cut), cut
+  again to the row's width (`IssueList.fitted`, rerun when the list is resized) so it stays one line, and
+  `row_tooltip` with the whole reference and note. `PackDetailsDialog` (Checks group, **Pack details…** while a
+  pack is active; **Copy** through a `copier` seam, a header line and one tab-separated line per row).
+  `PackImportDialog`'s **Bundled ▾** beside **Choose…**. `SourceText` in `coypu_core` gives the tooltip and the
+  **typical** and **overridden** tags of the section regions panel's override rows (whose names are now cut
+  with an ellipsis, the tooltip naming them whole) and of the object Inspector's parameter rows, where an
+  object's value other than the definition's default is "overridden". The section parameter form, the
+  assembly editor and the layout-rule dialog do not show sources yet.
+- **Manual.** Chapter 35 (en, cs) with five pictures from `tutorial_35_czech_pack` (a `czech_pack` block in
+  the capture scenarios); chapter 33 points to it, and its `33-pack-summary.png` is captured again, since the
+  dialog now shows **Bundled ▾**.
+- **The pack.** `coypu_design/packs/cz_rail/` with `README.md`; files `licence: CC0-1.0`. `cz_contact_wire`
+  has no `sources` (all its values are set by the layout rule). Every section gains `fill_break_height: 6 m`
+  and `fill_lower_slope: 1:1.75` (typical); the single-track sections gain `fall_here`, the cross-fall turned
+  inward in a curve and its transition (KTD Ž1 (2025) čl. 2.3.1). Five gauges, the recording envelopes of SŽ S11
+  (Přílohy A to E), `gauge.default: ep_2_2_45`, `clearance.min: 0 m` (typical), no `gauge.widening`.

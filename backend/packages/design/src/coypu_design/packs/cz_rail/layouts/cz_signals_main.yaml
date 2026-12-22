@@ -1,0 +1,24 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: a main light signal on a mast before the toe
+# of each facing turnout route. Choose side right in its inputs (SŽ D1 čl. 79(1)); the left track of a
+# double-track line takes side left (čl. 79(1) a)). The distance before the toe is the active pack's
+# signals.approach_distance_m, shared with cz_signals_shunting.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/layout/1
+name: cz_signals_main
+description: >-
+  A cz_signal_main_mast before the toe of each facing route, offset across the track. Side as SŽ D1 čl. 79.
+kind: signals
+mode: heavy_rail
+parameters:
+  offset: 2.8 m
+places:
+  signal: cz_signal_main_mast
+limits:
+  - signals.approach_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ D1, Učební texty 2025 (see sources)
+sources:
+  parameters/offset:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "the head's nearest point beyond 2 500 mm from the axis: 2.5 m + half the 0.4 m head + 0.1 m"

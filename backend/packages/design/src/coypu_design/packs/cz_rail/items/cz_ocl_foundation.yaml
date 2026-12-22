@@ -1,0 +1,42 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the block foundation of an overhead-line mast. KTD Ž1
+# čl. 2.5: the front edge of the mast foundation stands on the formation edge as a rule (moved out for a 550
+# mm cess where needed). Its size is not in the sources.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_ocl_foundation
+description: A concrete block foundation of an overhead-line mast, its top at top_level below the rail top.
+kind: structure_part
+modes: [heavy_rail]
+parameters:
+  size: 0.8 m
+  depth: 2.5 m
+  top_level: -0.6 m
+geometry:
+  - box:
+      size: [size, size, depth]
+    translation: [0, 0, "top_level - depth"]
+    material: concrete
+attach_points:
+  top:
+    translation: [0, 0, top_level]
+  bottom:
+    translation: [0, 0, "top_level - depth"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite KTD Ž1 (see sources)
+ifc:
+  class: IfcFooting
+  predefined_type: PAD_FOOTING
+quantities:
+  concrete_volume: size * size * depth
+sources:
+  parameters/size:
+    typical: true
+  parameters/depth:
+    typical: true
+  parameters/top_level:
+    typical: true
+    note: "typical, the top about at cess level below the rail top"

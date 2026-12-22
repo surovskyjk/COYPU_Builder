@@ -1,0 +1,80 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a platform canopy placeholder, placed by hand. Its
+# origin is the platform edge at rail-top level, local +x along the track and +y away from it: place it at the
+# platform edge's offset (1.69 m), turned so that +y points away from the track.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_platform_canopy
+description: >-
+  A canopy placeholder over a side platform: three columns and a flat roof slab. Its dimensions are typical
+  values, not taken from the sources (ČSN 73 4959 and ČSN 34 1530 are not among them).
+kind: structure_part
+modes: [heavy_rail]
+parameters:
+  length: 30 m
+  platform_height: 0.55 m
+  column_offset: 1.3 m
+  column_radius: 0.15 m
+  roof_front: 0.5 m
+  roof_width: 2.4 m
+  clear_height: 3.2 m
+  roof_thickness: 0.3 m
+geometry:
+  - cylinder:
+      radius: column_radius
+      height: clear_height
+      segments: 16
+    translation: [0, column_offset, platform_height]
+    material: steel
+  - cylinder:
+      radius: column_radius
+      height: clear_height
+      segments: 16
+    translation: ["length / 2", column_offset, platform_height]
+    material: steel
+  - cylinder:
+      radius: column_radius
+      height: clear_height
+      segments: 16
+    translation: [length, column_offset, platform_height]
+    material: steel
+  - box:
+      size: [length, roof_width, roof_thickness]
+    translation: ["length / 2", "roof_front + roof_width / 2", "platform_height + clear_height"]
+    material: steel
+attach_points:
+  start:
+    translation: [0, 0, platform_height]
+  end:
+    translation: [length, 0, platform_height]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ and SŽDC rule books, KTD, Vyhl. 177/1995 Sb. (see sources)
+ifc:
+  class: IfcRoof
+quantities:
+  roof_area: length * roof_width
+  columns: "3"
+sources:
+  parameters/length:
+    typical: true
+  parameters/platform_height:
+    ref: "Vyhl. 177/1995 Sb. § 16(4)"
+    note: "550 mm above the rail top; 0.76 m for a 760 mm platform"
+  parameters/column_offset:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "from the platform edge, the column axis 2.99 m from the track axis: obstacles keep their nearest point beyond 2 500 mm from the axis"
+  parameters/column_radius:
+    typical: true
+  parameters/roof_front:
+    typical: true
+    note: "the roof's front edge from the platform edge (SŽ S11 čl. 15: above 3 050 mm over the rail the distances follow ČSN 73 6320 and, on electrified lines, ČSN 34 1530, not among the sources)"
+  parameters/roof_width:
+    typical: true
+  parameters/clear_height:
+    typical: true
+    note: "typical clear height above the platform"
+  parameters/roof_thickness:
+    typical: true

@@ -923,6 +923,12 @@ func import_gauge(pack_hash: String, gauge_name: String, path: String, layer: St
 	return envelope
 
 
+## Coroutine. `rules.details` (T-266): the pack `pack_hash`'s limits (each with its key, value as written, value, unit and source) and its
+## gauge outlines by name with their sources, for "Pack details…". A read: nothing changes.
+func pack_details(pack_hash: String) -> IpcEnvelope:
+	return await _call("rules.details", {"hash": pack_hash})
+
+
 ## Coroutine. `checks.note`: the user's note on an issue and whether it is accepted (one undoable command). The issue's row takes the
 ## note from the reply.
 func note(issue_id: String, text: String, accepted: bool) -> IpcEnvelope:

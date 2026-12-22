@@ -1,0 +1,55 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a dwarf shunting signal (trpasličí seřaďovací
+# návěstidlo), placed by the layout rule cz_signals_shunting or by hand. Between tracks it stays in the
+# cut-out of the lower gauge: top at most 759 mm above the rail top and its nearest point beyond 1 700 mm from
+# both axes (Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7, said there of signs and boards). Local +x
+# points along the travel: the lights face -x.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_signal_shunting_dwarf
+description: >-
+  A dwarf shunting signal: a low housing on a concrete footing. Placeholder solids; the housing's size is
+  typical, the sources give only the limits of the space it stands in.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.2 m
+  top: 0.7 m
+  width: 0.3 m
+  depth: 0.25 m
+  footing: 0.5 m
+geometry:
+  - box:
+      size: [footing, footing, footing]
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - box:
+      size: [depth, width, "top - base_level"]
+    translation: [0, 0, base_level]
+    material: signal_head
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  top:
+    translation: [0, 0, top]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ D1, Učební texty pro kurz mistrů tratí 2025 (see sources)
+ifc:
+  class: IfcSignal
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the housing's foot on its footing, below the rail top"
+  parameters/top:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "at most 0.759 m above the rail top between tracks"
+  parameters/width:
+    typical: true
+    note: "typical; with the rule's offset 1.9 m its nearest point is 1.75 m from the axis, beyond 1 700 mm"
+  parameters/depth:
+    typical: true
+  parameters/footing:
+    typical: true

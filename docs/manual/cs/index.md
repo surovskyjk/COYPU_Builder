@@ -98,6 +98,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     značek a dvoukolejný řez
 34. [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) — body, které sledují čáru, plocha, na které končí
     svahy úseku, klepnutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
+35. [Balíček české železnice a odkud pocházejí jeho hodnoty](35-czech-pack.md) — balíček přiložený k aplikaci,
+    zdroje jeho hodnot u parametru řezu, pod nálezem a v Pack details…, jeho průjezdné obrysy
 
 ---
 

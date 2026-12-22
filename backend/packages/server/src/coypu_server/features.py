@@ -152,6 +152,9 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "rules.import_gauge": FeatureHandler(
         "coypu_server.gauge_commands", "handle_rules_import_gauge", command=True
     ),
+    # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
+    "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
+    "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
 }
 
 

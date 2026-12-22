@@ -1531,6 +1531,29 @@ func test_the_packs_block_reads_its_fields_and_defaults_and_states_its_errors() 
 	assert_bool(DirAccess.dir_exists_absolute(folder.path_join("layouts"))).is_true()
 
 
+## T-266: the czech_pack block reads its pack, section, override and cant, with defaults, and states its errors; the chapter's scenario is
+## valid and names a pack folder bundled with the backend.
+func test_the_czech_pack_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "czech_pack": {"pack": "p", "section": "s", "cant_mm": 180}}')
+	assert_bool(valid.has_czech_pack()).is_true()
+	assert_str(String(valid.czech_pack["pack"])).is_equal("p")
+	assert_str(String(valid.czech_pack["override_parameter"])).is_equal("fill_slope")
+	assert_int(int(valid.czech_pack["cant_pi"])).is_equal(1)
+	assert_float(float(valid.czech_pack["cant_mm"])).is_equal(180.0)
+	assert_array(Array(valid.errors())).is_empty()
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_czech_pack()).is_false()
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "czech_pack": {"section": "s", "cant_mm": 0, "override_value": 3, "extra": 1}}')
+	_assert_error_mentions(bad, "pack must be named")
+	_assert_error_mentions(bad, "cant_mm must be positive")
+	_assert_error_mentions(bad, "override_value must be a text")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/tutorial_35_czech_pack.json"))
+	assert_array(Array(file.errors())).is_empty()
+	var folder := ProjectSettings.globalize_path("res://").path_join("../backend/packages/design/src/coypu_design/packs").path_join(
+		String(file.czech_pack["pack"])).simplify_path()
+	assert_bool(DirAccess.dir_exists_absolute(folder.path_join("sections"))).is_true()
+
+
 ## T-194: the assembly editor block reads its presets and orbit time, with defaults, and states its errors; the scenario file is valid.
 func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "assembly_editor": {"presets": ["sandbox"]}}')

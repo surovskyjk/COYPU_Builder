@@ -49,6 +49,7 @@ from coypu_server.placement_scene import (
     tracks,
 )
 from coypu_server.session import ProjectState, Session
+from coypu_server.sources_wire import parameter_source
 
 HandlerResult = tuple[dict[str, Any], dict[str, np.ndarray]]
 Ground = Callable[[float, float], float | None]
@@ -90,7 +91,13 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
     flat_root = library.placeable(sha).root
     assert flat_root is not None
     parameters = tuple(
-        wire.ParameterDTO(item.name, float(item.default), _dimension(item.text, item.dimension), item.text)
+        wire.ParameterDTO(
+            item.name,
+            float(item.default),
+            _dimension(item.text, item.dimension),
+            item.text,
+            parameter_source(definition.sources, item.name),
+        )
         for item in definition.parameters
     )
     flat = library.flattened(sha, library.placeable(sha).refs, {})

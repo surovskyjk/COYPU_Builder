@@ -62,7 +62,8 @@ def transitions(alignment: Alignment) -> Iterator[tuple[str, float, float]]:
 
 def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
     mode = ctx.view.mode(design_id)
-    limit = ctx.limit(SPACING_CHECK, SPACING_LIMIT, mode, band_speed(ctx, design_id))
+    speed = band_speed(ctx, design_id)
+    limit = ctx.limit(SPACING_CHECK, SPACING_LIMIT, mode, speed)
     if limit is None:
         return
     on_track = _on(ctx, design_id)
@@ -80,6 +81,7 @@ def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
             limit=limit,
             unit="m",
             args={"design": design_id, "first": first.id, "second": second.id},
+            rule=ctx.rule(SPACING_LIMIT, mode, speed),
         )
 
 

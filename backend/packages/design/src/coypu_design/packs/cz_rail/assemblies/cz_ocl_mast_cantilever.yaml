@@ -1,0 +1,53 @@
+# COYPU Builder assembly (coypu/assembly/1), Czech heavy rail: an overhead-line mast with its foundation and a
+# cantilever, the support the layout rule cz_catenary places. The rule passes no parameters to its support, so
+# the defaults here match the rule's mast_offset (3.6 m) and contact_height (5.5 m). KTD Ž1 čl. 2.5: the
+# foundation's front edge stands on the formation edge; with the 0.8 m foundation and the 3.6 m offset that
+# edge is 3.2 m from the axis, the double-track formation edge of KTD Ž1 čl. 2.2 (this pack's sections widen
+# it to 3.4 m: set mast_offset to 3.8 m there).
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/assembly/1
+name: cz_ocl_mast_cantilever
+description: >-
+  A block foundation, a steel H mast and a cantilever whose lower tube holds the contact wire at
+  contact_height above the rail top. Typical sizes; the contact wire height is a source value.
+parameters:
+  mast_height: 8.5 m
+  contact_height: 5.5 m
+  system_height: 1.4 m
+  reach: 3.75 m  # see items/cz_ocl_cantilever.yaml
+  top_level: -0.6 m
+parts:
+  - name: foundation
+    item: cz_ocl_foundation
+    parameters:
+      top_level: top_level
+  - name: mast
+    item: cz_ocl_mast
+    parameters:
+      height: mast_height
+      bracket_drop: top_level + mast_height - contact_height - system_height
+    attach:
+      to: foundation.top
+      point: base
+  - name: cantilever
+    item: cz_ocl_cantilever
+    parameters:
+      reach: reach
+      system_height: system_height
+    attach:
+      to: mast.bracket
+      point: root
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ S11, KTD Ž1 (see sources)
+sources:
+  parameters/mast_height:
+    typical: true
+  parameters/contact_height:
+    ref: "SŽ S11 čl. 12 Tab. 1"
+    note: "lists 5.0, 5.3, 5.5 and 6.0 m (čl. 25(1): 5.3 m on high-speed lines); the nominal height is in ČSN 34 1530 ed. 2 and ČSN EN 50119 ed. 2, not among the sources: 5.5 m used"
+  parameters/system_height:
+    typical: true
+  parameters/top_level:
+    typical: true
+    note: "the foundation's top below the rail top"

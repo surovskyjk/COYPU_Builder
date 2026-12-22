@@ -1,0 +1,24 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: a dwarf shunting signal before the toe of each
+# facing turnout route. Side right as SŽ D1 čl. 79(1); between tracks it keeps the lower gauge's cut-out
+# (items/cz_signal_shunting_dwarf).
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/layout/1
+name: cz_signals_shunting
+description: >-
+  A cz_signal_shunting_dwarf before the toe of each facing route, offset across the track. Side as SŽ D1 čl.
+  79.
+kind: signals
+mode: heavy_rail
+parameters:
+  offset: 1.9 m
+places:
+  signal: cz_signal_shunting_dwarf
+limits:
+  - signals.approach_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ D1, Učební texty 2025 (see sources)
+sources:
+  parameters/offset:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "the housing's nearest point beyond 1 700 mm from the axis with its top below 759 mm: 1.7 m + half the 0.3 m housing + 0.05 m"

@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -156,6 +156,8 @@ var structures: Dictionary = {}
 var systems: Dictionary = {}
 ## T-261: the catalogue pack's pictures (see [method _read_packs]); empty when the scenario has none.
 var packs: Dictionary = {}
+## T-266: the bundled Czech pack's pictures (see [method _read_czech_pack]); empty when the scenario has none.
+var czech_pack: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -340,6 +342,10 @@ func has_systems() -> bool:
 
 func has_packs() -> bool:
 	return not packs.is_empty()
+
+
+func has_czech_pack() -> bool:
+	return not czech_pack.is_empty()
 
 
 func has_assembly_editor() -> bool:
@@ -564,6 +570,12 @@ func _read(root: Dictionary) -> void:
 			_read_packs(root["packs"] as Dictionary)
 		else:
 			_errors.append("packs must be an object")
+
+	if root.has("czech_pack"):
+		if root["czech_pack"] is Dictionary:
+			_read_czech_pack(root["czech_pack"] as Dictionary)
+		else:
+			_errors.append("czech_pack must be an object")
 
 	if root.has("assembly_editor"):
 		if root["assembly_editor"] is Dictionary:
@@ -1230,6 +1242,8 @@ const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distan
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
 ## The keys of a `packs` block (T-261).
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
+## The keys of a `czech_pack` block (T-266).
+const _CZECH_PACK_KEYS: Array[String] = ["pack", "section", "override_parameter", "override_value", "cant_pi", "cant_mm"]
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 ## The keys of a `review_topics` block (T-230).
@@ -1387,6 +1401,34 @@ func _read_packs(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	packs = block
+
+
+## T-266: `{pack, section, override_parameter, override_value, cant_pi, cant_mm}`. The bundled pack `pack` (its folder's name) is
+## chosen from Import pack…'s Bundled menu and imported with its rule pack active; the section `section` is assigned to the first
+## design with its `override_parameter` overridden by `override_value`, and its overrides are shot with their sources; the curve at
+## PI `cant_pi` is given `cant_mm` of cant, above the pack's limit, and the issue is shot with its rule and source; then Pack details….
+func _read_czech_pack(raw: Dictionary) -> void:
+	_reject_unknown_keys("czech_pack", raw, _CZECH_PACK_KEYS)
+	var block := {"pack": "", "section": "", "override_parameter": "fill_slope", "override_value": "1:1.75", "cant_pi": 1, "cant_mm": 170.0}
+	for key: String in ["pack", "section"]:
+		if raw.get(key) is String and not String(raw[key]).is_empty():
+			block[key] = String(raw[key])
+		else:
+			_errors.append("czech_pack: %s must be named" % key)
+	for key: String in ["override_parameter", "override_value"]:
+		if raw.has(key):
+			if raw[key] is String and not String(raw[key]).is_empty():
+				block[key] = String(raw[key])
+			else:
+				_errors.append("czech_pack: %s must be a text" % key)
+	for key: String in ["cant_pi", "cant_mm"]:
+		if raw.has(key):
+			var value: Variant = _number("czech_pack: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("czech_pack: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = int(value) if key == "cant_pi" else value
+	czech_pack = block
 
 
 ## T-198: `{presets, catenary_half_length_m, platform_half_length_m, cant_mm}`. A catenary picked with two clicks either side of the

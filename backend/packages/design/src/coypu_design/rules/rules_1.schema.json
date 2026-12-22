@@ -81,6 +81,9 @@
           }
         }
       }
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
     }
   },
   "$defs": {
@@ -95,6 +98,58 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 400
+      }
+    },
+    "sources": {
+      "type": "object",
+      "maxProperties": 1024,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "typical": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "ref"
+                ]
+              },
+              {
+                "required": [
+                  "typical"
+                ],
+                "properties": {
+                  "typical": {
+                    "const": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   }

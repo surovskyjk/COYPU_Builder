@@ -1,0 +1,81 @@
+# COYPU Builder assembly (coypu/assembly/1), Czech heavy rail: a portal over two tracks, two masts on
+# foundations, a cross beam and a hanger above each track. Its origin is the first mast's axis at rail-top
+# level; the beam spans along local -y. Place it by hand beside the right-hand track, mast_offset from its
+# axis and turned so that -y points across both tracks (or name it as the support of a catenary rule on the
+# right-hand track, side right: that rule then hangs only that track's wire). Sizes are typical; the spacing
+# and contact wire height are source values.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/assembly/1
+name: cz_ocl_portal_two_track
+description: >-
+  Two steel H masts on block foundations, a box cross beam on their tops and a hanger over each of two tracks,
+  ending at contact_height above the rail top.
+parameters:
+  mast_height: 8.5 m
+  mast_offset: 3.6 m  # the first track's axis from the first mast, as layouts/cz_catenary.yaml
+  track_spacing: 4 m
+  contact_height: 5.5 m
+  top_level: -0.6 m
+parts:
+  - name: foundation_a
+    item: cz_ocl_foundation
+    parameters:
+      top_level: top_level
+  - name: mast_a
+    item: cz_ocl_mast
+    parameters:
+      height: mast_height
+    attach:
+      to: foundation_a.top
+      point: base
+  - name: beam
+    item: cz_ocl_portal_beam
+    parameters:
+      mast_offset: mast_offset
+      track_spacing: track_spacing
+    attach:
+      to: mast_a.top
+      point: a
+  - name: mast_b
+    item: cz_ocl_mast
+    parameters:
+      height: mast_height
+    attach:
+      to: beam.b
+      point: top
+  - name: foundation_b
+    item: cz_ocl_foundation
+    parameters:
+      top_level: top_level
+    attach:
+      to: mast_b.base
+      point: top
+  - name: dropper_1
+    item: cz_ocl_dropper
+    parameters:
+      drop: top_level + mast_height - contact_height
+    attach:
+      to: beam.track_1
+      point: top
+  - name: dropper_2
+    item: cz_ocl_dropper
+    parameters:
+      drop: top_level + mast_height - contact_height
+    attach:
+      to: beam.track_2
+      point: top
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb., SŽ S11 (see sources)
+sources:
+  parameters/mast_height:
+    typical: true
+  parameters/track_spacing:
+    ref: "Vyhl. 177/1995 Sb. § 11(2) a)"
+    note: "at least 4 000 mm on the open line (5 000 mm in stations)"
+  parameters/contact_height:
+    ref: "SŽ S11 čl. 12 Tab. 1"
+    note: "5.0 to 6.0 m; 5.5 m used, as in cz_ocl_mast_cantilever"
+  parameters/top_level:
+    typical: true
+    note: "the foundations' top below the rail top"

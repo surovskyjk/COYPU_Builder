@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.message_keys import MESSAGES
+from coypu_design.sources import Source, read_sources, unknown_key, unknown_message
 from coypu_kernel.messages import MessageError, keyed, render
 from coypu_params import (
     DefinitionError,
@@ -263,6 +264,8 @@ class Section:
     station_names: frozenset[str] = frozenset()
     """The station variables its expressions read (T-262), directly or through a parameter: a section that
     reads none is resolved once per region, as before."""
+    sources: Mapping[str, Source] = field(default_factory=dict)
+    """Where its parameters' values come from (T-266, ADR 0030), by parameter name."""
 
     def sides(self, component: ComponentDef) -> tuple[int, ...]:
         """The instances of a component as the sweep places them: its own sides, mirrored when the section's
@@ -457,6 +460,7 @@ class _Compiler:
         areas = self.areas(data.get("areas", []), components)
         quantities = self.quantities(data.get("quantities", {}), values)
         other_track = self.other_track(data.get("other_track"), components, values)
+        sources = self.sources(data.get("sources"), raw_parameters)
         return Section(
             name=data["name"],
             title=data.get("title", data["name"]),
@@ -473,7 +477,16 @@ class _Compiler:
             quantities=quantities,
             other_track=other_track,
             station_names=frozenset(self.station_names),
+            sources=sources,
         )
+
+    def sources(self, raw: dict[str, Any] | None, parameters: Mapping[str, Any]) -> dict[str, Source]:
+        """The `sources:` map (T-266): each key names a parameter, else it is refused at its line."""
+        name = unknown_key(raw, lambda key: key in parameters)
+        if name is not None:
+            line, column = locate(self.document, ("sources", name), at_key=True)
+            raise SectionDefinitionError(self.source, line, column, unknown_message(name))
+        return read_sources(raw)
 
     def other_track(
         self, raw: dict[str, Any] | None, components: tuple[ComponentDef, ...], scope: Mapping[str, Quantity]

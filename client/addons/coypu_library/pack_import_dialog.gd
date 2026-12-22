@@ -14,12 +14,16 @@ extends ConfirmationDialog
 ##
 ## T-264: the Pack field shows the pack's folder or ZIP by its name ([method pack_name_of]) and holds the full path in its tooltip; it
 ## shows the full path while it has the focus, for editing, and Enter inspects what it holds.
+##
+## T-266: "Bundled" beside Choose… lists the packs shipped with the app (`catalogue.bundled_packs`), each by its title with its
+## description as the tooltip; choosing one inspects its folder, and Import is T-261's import of that folder.
 
 ## The pack was imported: the `catalogue.import_pack` reply.
 signal imported(result: Dictionary)
 
 const INSPECT_METHOD := "catalogue.inspect_pack"
 const IMPORT_METHOD := "catalogue.import_pack"
+const BUNDLED_METHOD := "catalogue.bundled_packs"
 ## The wire's kinds, in the order the summary lists them, and the choices of a conflict, in the order of the menu.
 const KINDS: Array[String] = ["section", "item", "assembly", "layout", "rules"]
 const CHOICES: Array[String] = ["keep", "replace", "rename"]
@@ -32,6 +36,8 @@ var requester: Callable = _backend_request
 var _path: LineEdit
 var _full_path := ""
 var _choose: Button
+var _bundled: MenuButton
+var _bundled_packs: Array = []
 var _file_dialog: FileDialog
 var _summary: Label
 var _conflicts_box: VBoxContainer
@@ -179,13 +185,51 @@ static func pack_name_of(path: String) -> String:
 
 # --- the dialog ---------------------------------------------------------------------------------------------
 
-## Opens the dialog empty, or on the pack at `path`, which it inspects.
+## Opens the dialog empty, or on the pack at `path`, which it inspects. The bundled packs are read again.
 func open(path := "") -> void:
 	_set_full_path(path)
 	_clear()
 	popup_centered(Vector2i(WIDTH_PX, 0))
+	await refresh_bundled()
 	if not path.is_empty():
 		await inspect(path)
+
+
+## Coroutine. Reads the bundled packs (`catalogue.bundled_packs`) into the Bundled menu; with none, or a refusal, the menu is off.
+func refresh_bundled() -> void:
+	var envelope: IpcEnvelope = await requester.call(BUNDLED_METHOD, {})
+	_bundled_packs = (envelope.result.get("packs", []) as Array) if envelope != null and envelope.type == "res" else []
+	var popup := _bundled.get_popup()
+	popup.clear()
+	for index in _bundled_packs.size():
+		var pack: Dictionary = _bundled_packs[index]
+		popup.add_item(bundled_label(pack), index)
+		popup.set_item_tooltip(index, String(pack.get("description", "")))
+	_bundled.disabled = _bundled_packs.is_empty()
+
+
+## The label of a bundled pack in the menu: its title, and its folder's name when that differs.
+static func bundled_label(pack: Dictionary) -> String:
+	var title_text := String(pack.get("title", ""))
+	var folder := String(pack.get("name", ""))
+	if title_text.is_empty() or title_text == folder:
+		return folder
+	return TranslationServer.translate("%s (%s)") % [title_text, folder]
+
+
+## Coroutine. Inspects the bundled pack `index` of the menu, as choosing its folder would.
+func choose_bundled(index: int) -> void:
+	if index < 0 or index >= _bundled_packs.size():
+		return
+	await inspect(String((_bundled_packs[index] as Dictionary).get("path", "")))
+
+
+func bundled_button() -> MenuButton:
+	return _bundled
+
+
+func bundled_packs() -> Array:
+	return _bundled_packs
 
 
 ## Coroutine. Sends `catalogue.inspect_pack` for `path` and shows its summary and conflicts, or its refusal.
@@ -300,6 +344,14 @@ func _build() -> void:
 	_choose.tooltip_text = tr("Choose the pack's folder or its ZIP.")
 	_choose.pressed.connect(_on_choose_pressed)
 	row.add_child(_choose)
+	_bundled = MenuButton.new()
+	_bundled.name = "Bundled"
+	_bundled.text = tr("Bundled ▾")
+	_bundled.flat = false
+	_bundled.tooltip_text = tr("A pack shipped with the app")
+	_bundled.disabled = true
+	_bundled.get_popup().id_pressed.connect(func(id: int) -> void: choose_bundled(id))
+	row.add_child(_bundled)
 	body.add_child(row)
 	_summary = Label.new()
 	_summary.name = "Summary"

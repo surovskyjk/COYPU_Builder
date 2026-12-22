@@ -29,6 +29,9 @@ client/addons/coypu_checks/checks_session.gd	error|warning|info
 # translated).
 client/addons/coypu_library/assembly_editor/assembly_editor.gd	↺|↻|⇣
 
+# T-266: a rule pack's `sources` key prefix of a gauge (ADR 0030), an identifier shown as the pack writes it.
+client/addons/coypu_checks/pack_details_dialog.gd	gauges\.
+
 [passthrough]
 # Messages.text: the key is a backend message key, translated where the backend declares its template (ADR 0019).
 client/addons/coypu_core/core/messages.gd	key

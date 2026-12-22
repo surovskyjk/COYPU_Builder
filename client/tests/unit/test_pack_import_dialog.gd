@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 const PACK_PATH := "/projects/packs/basic"
 const CONFLICT_ID := "item/pack_km_post"
+const BUNDLED_PATH := "/app/packs/cz_rail"
 
 var _calls: Array = []
 var _refusals := {}  # method -> IpcEnvelope
@@ -50,6 +51,8 @@ func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 	if _refusals.has(method):
 		return _refusals[method]
 	match method:
+		"catalogue.bundled_packs":
+			return _res({"packs": [{"name": "cz_rail", "title": "CZ heavy rail", "description": "A bundled pack.", "path": BUNDLED_PATH}]})
 		"catalogue.inspect_pack":
 			return _res({"name": "basic", "counts": _counts(), "conflicts": _conflicts, "held": 17, "ignored": ["README.txt"], "modes": ["heavy_rail"]})
 		"catalogue.import_pack":
@@ -214,3 +217,35 @@ func test_the_pack_field_shows_the_full_path_while_it_is_edited() -> void:
 	assert_str(dialog.full_path()).is_equal("/projects/packs/other")
 	assert_str(dialog.path_edit().text).is_equal("other")
 	assert_array(_calls_of("catalogue.inspect_pack")).contains([{"path": "/projects/packs/other"}])
+
+
+## T-266: Bundled, beside Choose…, lists the packs shipped with the app by title, each with its description as the tooltip; choosing one
+## inspects its folder, and Import sends that folder.
+func test_the_bundled_packs_are_listed_beside_choose_and_one_is_inspected_and_imported() -> void:
+	var dialog := await _dialog()
+	await get_tree().process_frame
+	assert_int(_calls_of("catalogue.bundled_packs").size()).is_equal(1)
+	var bundled := dialog.bundled_button()
+	assert_object(bundled.get_parent()).is_same(dialog.path_edit().get_parent())
+	assert_int(bundled.get_index()).is_equal(dialog.path_edit().get_parent().get_node("Choose").get_index() + 1)
+	assert_bool(bundled.disabled).is_false()
+	var popup := bundled.get_popup()
+	assert_int(popup.item_count).is_equal(1)
+	assert_str(popup.get_item_text(0)).is_equal("CZ heavy rail (cz_rail)")
+	assert_str(popup.get_item_tooltip(0)).is_equal("A bundled pack.")
+	popup.id_pressed.emit(popup.get_item_id(0))
+	for i in 3:
+		await get_tree().process_frame
+	assert_array(_calls_of("catalogue.inspect_pack")).contains([{"path": BUNDLED_PATH}])
+	assert_str(dialog.full_path()).is_equal(BUNDLED_PATH)
+	await dialog.import_pack()
+	assert_str(String(_calls_of("catalogue.import_pack")[0]["path"])).is_equal(BUNDLED_PATH)
+
+
+func test_with_no_bundled_pack_the_menu_is_off() -> void:
+	_refusals["catalogue.bundled_packs"] = _err("E_NO_SESSION", "hello first", "", {})
+	var dialog := await _dialog()
+	await get_tree().process_frame
+	assert_bool(dialog.bundled_button().disabled).is_true()
+	assert_int(dialog.bundled_button().get_popup().item_count).is_equal(0)
+	assert_str(PackImportDialog.bundled_label({"name": "x", "title": "x"})).is_equal("x")

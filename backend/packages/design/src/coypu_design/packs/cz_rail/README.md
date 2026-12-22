@@ -1,0 +1,166 @@
+# cz_rail: Czech heavy-rail assets for COYPU Builder
+
+A catalogue pack (ADR 0022 §3) of Czech heavy-rail sections, items, assemblies, layout rules and a rule pack,
+bundled with the app. **Import pack…** in the Library lists it; importing it copies every definition into the
+project.
+
+The cited documents are not included. The pack holds only values and short references to them (the document,
+its edition and the article, table, figure or annex). The values were read from the editions the references
+name; a designer checks each against the edition in force before relying on it.
+
+Each file keeps its values' sources in its `sources:` map (ADR 0030), by parameter or limit. An entry marked
+`typical: true` is a value that no cited source gives; its note says why and what was used. The app shows the
+source of a parameter in the section regions panel and in the Inspector of a placed item or assembly, of a
+limit in **Pack details…** of the Checks panel, and of the limit an issue breaks under the issue.
+
+## What is in it
+
+| File | Format | What it is |
+|---|---|---|
+| `sections/cz_hr_single_60e2_b91s1.yaml` | `coypu/section/1` | Single track, 60 E2 on B 91S/1, spacing „u“ 600 mm, open line |
+| `sections/cz_hr_single_49e1_b91s2.yaml` | `coypu/section/1` | Single track, 49 E1 on B 91S/2, „u“ 600 mm |
+| `sections/cz_hr_single_49e1_sb8.yaml` | `coypu/section/1` | Single track, 49 E1 on SB 8 (ribbed baseplates), „c“ 667 mm |
+| `sections/cz_hr_single_49e1_b03.yaml` | `coypu/section/1` | Single track, 49 E1 on B 03, „c“ 667 mm |
+| `sections/cz_hr_double_60e2_b91s1.yaml` | `coypu/section/1` | Double track, 60 E2 on B 91S/1, 4.0 m spacing (role `other_track`) |
+| `sections/cz_hr_double_49e1_b91s2.yaml` | `coypu/section/1` | Double track, 49 E1 on B 91S/2 |
+| `sections/cz_hr_station_platform550_60e2_b91s1.yaml` | `coypu/section/1` | Main station track with a 550 mm side platform on the right |
+| `sections/cz_hr_station_platform760_60e2_b91s1.yaml` | `coypu/section/1` | The same with a 760 mm platform |
+| `items/cz_platform_slab.yaml` | `coypu/item/1` | Platform body the platform rule sweeps (one extrusion) |
+| `items/cz_platform_canopy.yaml` | `coypu/item/1` | Canopy placeholder (three columns and a roof), placed by hand |
+| `items/cz_signal_main_mast.yaml` | `coypu/item/1` | Main light signal on a mast |
+| `items/cz_signal_shunting_dwarf.yaml` | `coypu/item/1` | Dwarf shunting signal |
+| `items/cz_km_post.yaml` | `coypu/item/1` | Kilometre post (staničník), placed by hand |
+| `items/cz_ocl_foundation.yaml` | `coypu/item/1` | Block foundation of an overhead-line mast |
+| `items/cz_ocl_mast.yaml` | `coypu/item/1` | Steel H mast with a cantilever bracket |
+| `items/cz_ocl_cantilever.yaml` | `coypu/item/1` | Cantilever with two tubes and insulators |
+| `items/cz_contact_wire.yaml` | `coypu/item/1` | One span of contact wire (placed by the catenary rule) |
+| `items/cz_ocl_portal_beam.yaml` | `coypu/item/1` | Cross beam of a two-track portal |
+| `items/cz_ocl_dropper.yaml` | `coypu/item/1` | Hanger from a portal beam to the contact wire |
+| `assemblies/cz_ocl_mast_cantilever.yaml` | `coypu/assembly/1` | Foundation, mast and cantilever: the catenary rule's support |
+| `assemblies/cz_ocl_portal_two_track.yaml` | `coypu/assembly/1` | Portal over two tracks: two masts, a beam, two hangers |
+| `layouts/cz_platform.yaml` | `coypu/layout/1` | Platform by rule (edge and height from the rule pack) |
+| `layouts/cz_catenary.yaml` | `coypu/layout/1` | Masts and contact wire by the span rule |
+| `layouts/cz_signals_main.yaml` | `coypu/layout/1` | Main signals before facing turnouts |
+| `layouts/cz_signals_shunting.yaml` | `coypu/layout/1` | Dwarf shunting signals before facing turnouts |
+| `rules/cz_heavy_rail.yaml` | `coypu/rules/1` | Rule pack: the limits the sources give, the layout rules' limits and the recording envelopes |
+| `cz_rail_library.recipe.yaml` | `coypu/build/1` | Builds a project holding every item, assembly and layout rule, the pack active |
+
+### The sections
+
+Each section has the rails, the sleepers (end points only), the ballast bed, the formation (PTŽS, the top of the
+sub-ballast) with its one-sided 5 % cross-fall, the cess on the formation, the sub-ballast layer down to the earth
+formation, a walkable cable trough in the right-hand cess (not in the station sections), and the earthworks: a
+trapezoidal cut ditch, the cut slope, and a fill slope that breaks 6 m below the formation edge onto a flatter
+slope. Areas: `ballast`, `sub_ballast`, `cable_trough` or `platform`; quantities per region: rail length and
+mass, sleeper count and mass, trough or platform length.
+
+- **Single track** (`fall: 1` falls to the right, `-1` to the left; in a curve and its transition `fall_here`
+  turns the fall inward). The formation edges start from 3.0 m on the high side and 3.2 m on the low side and
+  are widened in steps of 0.05 m until the cess between the ballast toe and the edge is at least 0.55 m and the
+  cable trough fits. On a straight both stay at 3.0 m and 3.2 m (6.20 m in all): the low-side toe lies 2.62 m
+  from the axis.
+- **Double track.** Assign it to the right-hand track and bind `other_track` to the left-hand one (a parallel
+  track `track_spacing` = 4.0 m to the left). Each track's formation falls outward from the ridge midway
+  between them; the outer edges are 3.2 m from the outer axes, widened as above if needed.
+- **Station track with a platform.** The platform is on the right, its edge 1.69 m from the axis and 550 mm or
+  760 mm above the rail top in the track plane; the formation falls left at 5 % and runs under the platform to
+  its back, where the earthworks start. Use either this section (the platform as part of the corridor) or the
+  layout rule `cz_platform` (the platform as an object, which the gauge and clash checks see), not both.
+
+### The rule pack and its gauges
+
+`rules/cz_heavy_rail.yaml` holds the cant, cant deficiency, track spacing, slope, formation and drainage limits,
+the limits the layout rules read, and five recording envelopes (evidenční prostor) of SŽ S11 čl. 5 as gauges,
+read off the dimensioned drawings of its Přílohy A to E: `ep_2_2_45` (EP 2,2 over the lower part EP 45, the
+`gauge.default` of čl. 5(2)), `ep_2_2_gic3`, `ep_2_5_45`, `ep_2_5_gic3` (the lines of čl. 5(4)) and `ep_3_0`.
+Their points are metres from the track centre and above the top of rail. A recording envelope is the space in
+which S11 has obstacles recorded, wider than a structure gauge: a platform edge or a dwarf signal stands inside
+it, so the gauge check reports those as issues to assess. The radius, the gradient and the speed bands are not
+in the pack, so the checks that read them report "not checked".
+
+## How to import it
+
+1. In the Library, choose **Import pack…**, then **Bundled ▾** beside **Choose…**, and pick **CZ heavy rail
+   (cz_rail)** (or **Choose…** for a copy in a folder). The dialog lists what the pack holds and any conflict
+   with the project's definitions.
+2. Tick **Make its rule packs active** to make `CZ heavy rail` the active pack for heavy rail; the layout rules
+   read their limits from it.
+3. The sections appear in the section list of **Section regions**, the items and assemblies in the Library, and
+   the layout rules in the **Systems** dialogs.
+4. Place the platform, the catenary and the signals by rule (Construct, Systems), choosing side right for a
+   signal (left for the left track of a double-track line); the canopy, the portal and the kilometre posts by
+   hand (Place).
+
+The recipe `cz_rail_library.recipe.yaml` builds the same library into a new project from the backend folder:
+`uv run coypu-builder-backend build <pack>/cz_rail_library.recipe.yaml -o <folder>/cz_rail_library.coypub`.
+
+## Where the values come from
+
+| Values | Source |
+|---|---|
+| Rail profiles 60 E2, 49 E1 (height, head width, mass per metre) | SŽDC S3 díl IV, Tab. 4 |
+| Fastening W 14 with the pads WU 7 / WS 7 | SŽDC S3 díl VII, Tab. 9 |
+| Sleepers B 91S/1, B 91S/2, SB 8, B 03 (length, mass, use) | Učební texty pro kurz mistrů tratí (2025), kap. 4.3.2 |
+| Sleeper spacing „u“ 600 mm, „c“ 667 mm (continuous welded rail) | SŽDC S3 díl XI, Tab. 2; S3 díl VII, Tab. 15 |
+| Ballast under the sleeper 350 / 300 / 250 mm (+50 mm with mats) | SŽDC S3 díl X, čl. 38 and 39 |
+| Ballast crown 1 700 mm from the axis | SŽ S3 (účinnost 2027), čl. 132(3); SŽDC S3 díl X, Obr. 10 |
+| Ballast bed slopes 1:1.25 | SŽDC S3 díl X, čl. 44, Obr. 4 to 11 |
+| Formation widths 3.0 / 3.2 m (6.20 m), 3.2 m for double track, cess 550 / 400 mm, cross-fall 5 / 4 / 3 % | KTD Ž1, čl. 2.2, 2.2.2, 2.3 |
+| The cross-fall turned inward in a curve | KTD Ž1 (2025), čl. 2.3.1 |
+| Walkable structures 0.10 m clear of the ballast toe; mast foundation's front edge on the formation edge | KTD Ž1, čl. 2.6 and 2.5 |
+| Horizontal formation 6 m (single track) | Vyhl. 177/1995 Sb., § 14(3) |
+| Earth formation cross-fall 5 %; sub-ballast 0.20 to 0.30 m (at least 0.20 m) | SŽ S4, čl. 20(1); Příloha 8; Příloha 14 čl. 13 |
+| Cables at least 2.35 m from the axis (2.2 m in stations), none between platform and track | SŽ S4, čl. 16(4) d) and e) |
+| Cut slopes 1:1.25 to 1:1.75 (non-cohesive), 1:1.75 to 1:2.5 (cohesive); fills up to 6 m 1:1.25 to 1:1.75 (non-cohesive), 1:2 to 1:2.5 (cohesive) | KTD Ž2 |
+| Broken fill slopes above 6.00 m, in tiers of 4.00 to 6.00 m, the steepest at the top | KTD Ž2 (ČD Ž 2.11), čl. 44 to 47 |
+| Ditch: trapezoidal, sides 1:1.5, bottom at least 0.40 m wide, at least 0.35 m below a sloped formation's edge and 0.15 m below the earth formation's edge; unpaved fall 4 to 25 ‰ | KTD Ž3 (ČD Ž 3.11), čl. 12 to 15 |
+| Topsoil on slopes 0.10 to 0.15 m; vegetated slopes at most 1:1.25 | KTD Ž5, čl. 14 |
+| Track spacing 4 000 mm open line, 5 000 mm stations | Vyhl. 177/1995 Sb., § 11(2) |
+| Platform height 550 mm; side ramps 1 100 mm at 1 725 mm | Vyhl. 177/1995 Sb., § 16(4) and (5) |
+| Platform edge 1 670 mm minimum, 1 690 mm recommended; in-service tolerance −0 / +50 mm | Učební texty pro kurz mistrů tratí (2025), kap. 12.2.7; SŽ S11, čl. 9(2) |
+| Objects beyond 2 500 mm from the axis; signs between tracks below 759 mm and beyond 1 700 mm | Učební texty pro kurz mistrů tratí (2025), kap. 12.2.7 |
+| Sign posts of galvanised steel tube 60 mm (70 mm for larger boards) on a precast footing | Učební texty pro kurz mistrů tratí (2025), kap. 11.3 and 11.4 |
+| Side of fixed signals; kilometre posts (staničníky) | SŽ D1, čl. 79(1) and čl. 156 |
+| Contact wire heights 5.0 / 5.3 / 5.5 / 6.0 m (5.3 m on high-speed lines); mast axis at least 3.25 m from the track axis on high-speed lines | SŽ S11, čl. 12 Tab. 1, čl. 25(1) and 25(2) |
+| Recording envelopes EP 2,2, EP 2,5, EP 3,0 and the lower parts EP 45 and GIC3; which applies where | SŽ S11 ve znění Opravy 1 (2022), čl. 5, Přílohy A to E |
+| Cant 150 mm (Dlim), 160 mm (Dmax); platforms 60 / 110 mm; cant deficiency 100 mm | Učební texty pro kurz mistrů tratí (2025), kap. 8.2 (after ČSN 73 6360-1) |
+| Platform height 760 mm (gauge zones for 550 and 760 mm platforms) | EN 15273-3:2025, Annex G |
+
+## Typical values
+
+| Value | Used | Why |
+|---|---|---|
+| Sleeper height under the rail seat | 0.22 m | S3 díl V refers to SR 103/3(S), not among the sources |
+| SB 8 baseplate and pad under the rail foot | 30 mm | not given |
+| Rail pad thickness | 7 mm | read from the pad's type name (WU 7, WS 7), not stated |
+| Cable trough width and depth | 0.40 m, 0.25 m | the trough types are in VL Ž18 |
+| Topsoil stripping depth | 0.15 m | KTD Ž5 gives the layer spread on slopes |
+| Fill slope below the break | 1:1.75 | KTD Ž2 leaves it to a stability calculation |
+| Platform width | 3.0 m | ČSN 73 4959 and VL Ž8 are not among the sources |
+| Edge offset of a 760 mm platform | 1.69 m (the 550 mm value) | no source read gives it |
+| Canopy, signal, kilometre-post and overhead-line sizes | as in each file | the sources give look, side and clearances only |
+| Contact wire height (nominal) | 5.5 m | ČSN 34 1530 ed. 2 and ČSN EN 50119 ed. 2 are not among the sources |
+| Mast offset | 3.6 m | from KTD Ž1 čl. 2.5 with a typical 0.8 m foundation |
+| Catenary stagger, offset, spans | 0.3 m, 0.4 m, 20 to 60 m | not given |
+| Signal before the toe of a facing turnout | 50 m | not given |
+| Clearance kept from the recording envelope | 0 m | no margin is given beyond the envelope |
+| The spacing check's search radius, the clash tolerance | 10 m, 0.01 m | app settings, not rule values |
+
+## Open points
+
+- **The 3.2 m side.** KTD Ž1 čl. 2.2 gives 3.0 m and 3.2 m for a new single track without naming the side; the
+  pack puts 3.2 m on the low side.
+- **Cable trough.** S4 čl. 16(4) d) asks 2.35 m from the axis; the ballast toe already lies beyond it here, so the
+  trough starts 0.10 m outside the toe.
+- **The cross-fall in a curve.** KTD Ž1 čl. 2.3.1 turns the cross-fall over the transition (or over 25 to 50 m
+  between cross-sections, at least 10 m). The single-track sections turn it where the transition starts, since a
+  section reads only the curve's side, not where the station lies along the transition. The double-track sections
+  keep their ridge in a curve, where čl. 2.3.1 makes the formation one-sided under both tracks, and the station
+  sections keep their fall: both are left to the designer.
+- **Broken cut slopes.** KTD Ž2 breaks cuts as it breaks fills; a section's cut rule takes one slope (or berms),
+  so the cut slope stays one slope.
+- **The structure gauge.** The structure gauge of ČSN 73 6320 (and its widening on a curve) is not among the
+  sources, and the gauge zones of EN 15273-3:2025 Annex G are only partly dimensioned, so the pack's gauges are
+  S11's recording envelopes and it has no `gauge.widening`.
+- **Not used for values.** ČSN 73 6310, ČSN 73 6301 and ČSN 73 6360-1 (the pack's cant values come from the
+  course texts that follow ČSN 73 6360-1).

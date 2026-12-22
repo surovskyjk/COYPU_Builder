@@ -623,6 +623,27 @@ class _Pair:
             values[i] = math.nan if value is None else value
         return values[inverse.reshape(-1)]
 
+    def _rule_at(self, s: float) -> str:
+        """The key of the pack entry the limit at station `s` comes from (T-266), as `_limits` chose it."""
+        pack = self.ctx.pack(self.mode)
+        if pack is None:
+            return ""
+        if self.line_speed is not None:
+            speed = float(self.line_speed)
+        else:
+            alignment = self.ev.alignment
+            at = np.array([s], dtype=np.float64)
+            speed = float(
+                speeds.station_speeds(
+                    pack,
+                    self.mode,
+                    alignment.horizontal.curvature(at),
+                    alignment.cant.cant(at),
+                    self.ev.design.base_mm,
+                )[0]
+            )
+        return pack.limit_key(CHECK, self.mode, None if math.isnan(speed) else speed)
+
     def measure_all(self) -> None:
         """Measure every sample not yet measured, and leave the pair's samples in the memo. The new samples of
         a reuse lie together and are measured at once."""
@@ -768,6 +789,7 @@ class _Pair:
                 limit=float(samples.limit[worst]),
                 unit="m",
                 args={"design": self.id, "other": self.other, "at": float(samples.stations[worst])},
+                rule=self._rule_at(float(samples.stations[worst])),
             )
 
 

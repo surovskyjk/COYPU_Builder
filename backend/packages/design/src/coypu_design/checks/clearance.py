@@ -291,7 +291,7 @@ def _box_distances(
     grow = np.stack([widths[stations], np.zeros(len(stations))], axis=1)
     gap = rect_gap(centre, reach, outline.lo[None, :] - grow, outline.hi[None, :] + grow)
     distance = np.full(len(kappa), np.inf)
-    chosen = np.flatnonzero(hit & (gap < clearance))
+    chosen = np.flatnonzero(hit & (gap <= clearance))  # a box the outline meets counts at a zero clearance
     if chosen.size:
         used = np.unique(boxes[chosen])
         lookup = {int(b): i for i, b in enumerate(used)}
@@ -328,7 +328,7 @@ def _profile_distances(
     p_lo, p_hi = polygons.min(axis=1), polygons.max(axis=1)
     grow = np.stack([widths[index], np.zeros(len(index))], axis=1)
     gap = rect_gap((p_lo + p_hi) / 2.0, (p_hi - p_lo) / 2.0, outline.lo - grow, outline.hi + grow)
-    near = gap < clearance
+    near = gap <= clearance
     if obj.profile.design_id == design_id:
         for width in np.unique(widths[index][near]):
             value = signed_distance(polygons[0], widened(outline.outline, float(width)))
@@ -381,6 +381,7 @@ def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
     if points is None or clearance is None:
         return
     widening = pack.widening_of(mode, speed)
+    rule = ctx.gauge_rule(mode, speed)
     outline = _Outline(np.asarray(points, dtype=np.float64), widening, _widenings(ctx, widening))
     near = near_objects(ctx, design_id, ctx.intervals(design_id))
     boxed = [obj for obj in near if obj.boxes]
@@ -413,6 +414,7 @@ def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
                 "widened": int(widening is not None),
             },
             key=KEY,
+            rule=rule,
         )
 
 

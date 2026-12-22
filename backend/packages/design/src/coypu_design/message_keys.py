@@ -178,4 +178,6 @@ MESSAGES: Final[dict[str, str]] = {
     "gauge.name_taken": "the rule pack '{pack}' holds a gauge named '{name}' already: choose another name",
     "gauge.pack_full": "the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold",
     "gauge.pack_edit": "the rule pack cannot take the gauge: {reason}",
+    # T-266: a value's source (`sources.py`, ADR 0030)
+    "sources.unknown_key": "the sources entry '{name}' names no value this file defines",
 }

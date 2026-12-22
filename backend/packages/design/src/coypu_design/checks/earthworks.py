@@ -134,7 +134,8 @@ def _runs(mask: np.ndarray) -> Iterator[tuple[int, int]]:
 
 def _slope(ctx: Context, design_id: str, check: str, kind: str, limit_name: str) -> Iterator[Issue]:
     mode = ctx.view.mode(design_id)
-    limit = ctx.limit(check, limit_name, mode, band_speed(ctx, design_id))
+    speed = band_speed(ctx, design_id)
+    limit = ctx.limit(check, limit_name, mode, speed)
     if limit is None:
         return
     corridor = _built(ctx, check, design_id)
@@ -156,6 +157,7 @@ def _slope(ctx: Context, design_id: str, check: str, kind: str, limit_name: str)
             limit=limit,
             unit="",
             args={"design": design_id, "at": float(stations[at]), "kind": kind},
+            rule=ctx.rule(limit_name, mode, speed),
         )
 
 
@@ -169,7 +171,8 @@ def _fill(ctx: Context, design_id: str) -> Iterator[Issue]:
 
 def _formation(ctx: Context, design_id: str) -> Iterator[Issue]:
     mode = ctx.view.mode(design_id)
-    limit = ctx.limit(FORMATION_CHECK, FORMATION_LIMIT, mode, band_speed(ctx, design_id))
+    speed = band_speed(ctx, design_id)
+    limit = ctx.limit(FORMATION_CHECK, FORMATION_LIMIT, mode, speed)
     if limit is None:
         return
     corridor = _built(ctx, FORMATION_CHECK, design_id)
@@ -197,6 +200,7 @@ def _formation(ctx: Context, design_id: str) -> Iterator[Issue]:
             limit=limit,
             unit="m",
             args={"design": design_id, "at": float(stations[at])},
+            rule=ctx.rule(FORMATION_LIMIT, mode, speed),
         )
 
 
@@ -269,6 +273,7 @@ def _drainage(ctx: Context, design_id: str) -> Iterator[Issue]:
                 limit=flat_max,
                 unit="m",
                 args={"design": design_id, "gradient_min": gradient_min, "side": side},
+                rule=ctx.rule(FLAT_LIMIT, mode, speed),
             )
 
 

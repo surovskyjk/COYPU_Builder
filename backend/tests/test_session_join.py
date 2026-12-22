@@ -551,6 +551,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "coypu.scenarios",  # T-255: the archive's scenario matrix beside the computed runs, read only
         "section.targets",  # T-260: what a section region can aim at, read only
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
+        "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only
+        "catalogue.bundled_packs",  # T-266: the catalogue packs shipped with the application, read only
         "variant.compare",
         "entity.props_schema",
         "entity.get",

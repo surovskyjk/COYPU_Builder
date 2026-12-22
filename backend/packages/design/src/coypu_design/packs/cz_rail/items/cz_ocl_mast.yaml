@@ -1,0 +1,66 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a steel H-section mast of the overhead contact line.
+# The sources give no mast dimensions (SŽ S11 čl. 12(1) refers the supports to ČSN 34 1530 ed. 2, not among
+# the sources): every size here is a typical value. Its bracket faces local -y, towards the track when the
+# catenary rule places it.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_ocl_mast
+description: >-
+  A steel H-section mast standing on its base, with a bracket for a cantilever facing local -y. Typical sizes,
+  not from the sources.
+kind: structure_part
+modes: [heavy_rail]
+parameters:
+  height: 8.5 m
+  width: 0.3 m
+  flange: 0.019 m
+  web: 0.011 m
+  bracket_drop: 1 m  # the cantilever's root below the mast's top; the assemblies set it from the contact wire height
+geometry:
+  - extrusion:
+      profile:
+        - ["-width / 2", "-width / 2"]
+        - ["width / 2", "-width / 2"]
+        - ["width / 2", "-width / 2 + flange"]
+        - ["web / 2", "-width / 2 + flange"]
+        - ["web / 2", "width / 2 - flange"]
+        - ["width / 2", "width / 2 - flange"]
+        - ["width / 2", "width / 2"]
+        - ["-width / 2", "width / 2"]
+        - ["-width / 2", "width / 2 - flange"]
+        - ["-web / 2", "width / 2 - flange"]
+        - ["-web / 2", "-width / 2 + flange"]
+        - ["-width / 2", "-width / 2 + flange"]
+      length: height
+    rotation: [0, -90, 0]
+    material: steel
+attach_points:
+  base:
+    translation: [0, 0, 0]
+  top:
+    translation: [0, 0, height]
+  bracket:
+    translation: [0, "-width / 2", "height - bracket_drop"]
+    rotation: [0, 0, -90]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ S11 (see sources)
+ifc:
+  class: IfcColumn
+  predefined_type: COLUMN
+quantities:
+  steel_length: height
+sources:
+  parameters/height:
+    typical: true
+    note: "typical mast above its foundation"
+  parameters/width:
+    typical: true
+    note: "typical, an HEB 300-like section"
+  parameters/flange:
+    typical: true
+  parameters/web:
+    typical: true

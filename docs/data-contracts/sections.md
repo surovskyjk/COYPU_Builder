@@ -55,6 +55,11 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
 - `quantities` (optional, T-211): name to expression, with `length` (the region's length in metres) and the
   section's parameters in scope. Each value must be a length, an area, a volume, a mass or a count (a
   dimensionless value). Up to 64 quantities.
+- `sources` (optional, T-266, ADR 0030): parameter name to its source, a string (the reference) or
+  `{ref, typical, note}`, where `typical: true` marks a value no cited source gives. `ref` is at most 200
+  characters, `note` 500, and a file holds at most 1024 entries. A key that is not a parameter of the file is
+  refused at its line (`sources.unknown_key`). A file without `sources` sweeps and hashes as before; the loaded
+  `Section` holds them as `sources`, and `section.list` sends them.
 - `other_track` (optional, T-261): `{target, side, spacing}`. `target` is the role a component follows,
   `side` (`left` or `right`) the side the other track lies on, and `spacing` the name of a length parameter,
   the declared spacing. On the right, every component's `left` and `right` swap, so a section written with
@@ -278,6 +283,9 @@ and in total.
   1 MiB), and the sections only the project holds. Each entry gives `name`, `source` (`builtin`, `user` or
   `project`), `section_ref` (the SHA-256), `title`, `mode`, `roles`, `parameters`, and `error`
   (`source:line:column: message`) for a file that cannot be loaded.
+- T-266: each `section.list` entry also gives `sources`, the file's `sources` map by parameter name, each
+  `{ref, typical, note}`. The catalogue's items, assemblies and layout rules give each parameter's `source`
+  (their `parameters/<name>` entry) the same way.
 - `section.assign {design_id, regions}` replaces a design's regions. Every region is checked as the sweep
   would check it; a refusal changes nothing.
 - `section.get_text {section_ref}` gives a section's text exactly as stored, whether it is read-only (a built-in),

@@ -299,6 +299,18 @@ class Context:
         `objects`."""
         self.missing.add(NotChecked(check, name, reason, tuple(objects)))
 
+    def rule(self, name: str, mode: str, speed_kmh: float | None) -> str:
+        """The key of the pack entry `limit` reads for `name` (T-266): `bands.<v_max_kmh>.<name>` or `name`;
+        empty without a pack for the mode."""
+        pack = self.pack(mode)
+        return "" if pack is None else pack.limit_key(name, mode, speed_kmh)
+
+    def gauge_rule(self, mode: str, speed_kmh: float | None) -> str:
+        """The key of the outline the gauge check measures against (T-266): `gauges.<name>`, else empty."""
+        pack = self.pack(mode)
+        name = None if pack is None else pack.gauge_name(mode, speed_kmh)
+        return "" if name is None else f"gauges.{name}"
+
     def limit(self, check: str, name: str, mode: str, speed_kmh: float | None) -> float | None:
         """The limit `name` at `speed_kmh`, or None after reporting the check as not checked: for the limit
         itself, or for `cant_deficiency.max` when the speed that chooses the band is unknown."""
@@ -462,6 +474,15 @@ def _merged_missing(missing: set[NotChecked]) -> tuple[NotChecked, ...]:
     return tuple(NotChecked(*key, tuple(sorted(ids))) for key, ids in sorted(objects.items()))
 
 
+def sourced(issue: Issue, pack: RulePack | None) -> Issue:
+    """An issue with the source of its `rule` in `pack` (T-266, ADR 0030); unchanged without a rule, a pack or
+    an entry."""
+    entry = None if pack is None or not issue.rule else pack.source_of(issue.rule)
+    if entry is None:
+        return issue
+    return replace(issue, source=entry.ref, typical=entry.typical, source_note=entry.note)
+
+
 def _as_found(view: DocumentView, issue: Issue) -> Issue:
     """An issue of a check that reads only alignment designs, all of whose objects are `existing` designs, as
     the existing condition it is (ADR 0021 §2, T-252): a `warning` with `existing` in its args. Its id, key,
@@ -503,6 +524,7 @@ def run(
                             ctx.not_checked(check.id, name)
                     continue
                 own = _unique(sorted(check.fn(ctx, design_id), key=_order))
+                own = [sourced(issue, ctx.pack(mode)) for issue in own]
                 if check.reads == ALIGNMENT_ONLY:
                     own = [_as_found(view, issue) for issue in own]
                 found.extend(issue for issue in own if ctx.meets_span(issue))

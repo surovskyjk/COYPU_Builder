@@ -3685,6 +3685,50 @@ Import a gauge outline (T-264) into a rule pack as one undoable command: a close
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
 
+### `rules.details`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+A rule pack's details (T-266): its name, description and modes, each limit with its value as written, its value and unit and its source, and each gauge outline by name with its point count and its source. A source is a reference, or `typical` for a value no cited source gives, with a note. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `hash` | `str` | required |
+| `name` | `str` | required |
+| `description` | `str` | `''` |
+| `modes` | `tuple[str, ...]` | `()` |
+| `source` | `str` | `''` |
+| `limits` | `tuple[PackLimitDTO, ...]` | `()` |
+| `gauges` | `tuple[PackGaugeDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `catalogue.bundled_packs`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The catalogue packs shipped with the application (T-266): each with its name, the title and description of its rule pack, and the absolute path of its folder, which `catalogue.inspect_pack` and `catalogue.import_pack` take. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `packs` | `tuple[BundledPackDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

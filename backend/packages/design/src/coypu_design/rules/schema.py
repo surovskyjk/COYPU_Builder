@@ -7,6 +7,9 @@ is the same schema as a document, and a test keeps the two equal. The schema che
 Each limit is a value with its unit, written in the definition language (`300 m`, `2 ‰`, `1:400`). A known
 limit has one dimension and is read in one unit (`LIMITS`). A name prefixed `x_` is a user extension: it is
 kept with any dimension, and no check reads it except `x_min_speed_kmh`, the speed the cant-excess check uses.
+
+`sources` (T-266, ADR 0030) says where each value comes from: a key is a limit of `common` by its name, a
+band's as `bands.<v_max_kmh>.<limit>`, or an outline as `gauges.<name>`.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from coypu_design.sources import SOURCES_SCHEMA
 from coypu_params.schema import Schema
 from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension
 
@@ -129,8 +133,9 @@ RULES_SCHEMA_1: Final[Mapping[str, Any]] = {
                 },
             },
         },
+        "sources": {"$ref": "#/$defs/sources"},
     },
-    "$defs": {"limits": _LIMIT_TABLE},
+    "$defs": {"limits": _LIMIT_TABLE, "sources": SOURCES_SCHEMA},
 }
 """The JSON Schema of `coypu/rules/1`. `rules_1.schema.json` holds the same document."""
 

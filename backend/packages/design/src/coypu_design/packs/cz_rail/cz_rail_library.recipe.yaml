@@ -1,0 +1,73 @@
+# COYPU Builder build recipe (coypu/build/1): a heavy-rail project that holds this pack's items, assemblies
+# and layout rules, with the pack's rule pack active. Run it from the backend folder, the output outside the
+# checkout: uv run coypu-builder-backend build <pack>/cz_rail_library.recipe.yaml -o
+# <folder>/cz_rail_library.coypub. The sections are not part of it: Import pack... in the app brings them with
+# the rest (README.md).
+schema: coypu/build/1
+project:
+  name: CZ rail library
+  crs: EPSG:5514
+  base_point: auto
+  template: heavy_rail_double
+steps:
+  # the items first: the assemblies and the layout rules name them
+  - catalogue.import:
+      text:
+        file: items/cz_contact_wire.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_km_post.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ocl_cantilever.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ocl_dropper.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ocl_foundation.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ocl_mast.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ocl_portal_beam.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_platform_canopy.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_platform_slab.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_main_mast.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_shunting_dwarf.yaml
+  # the assemblies, then the layout rules
+  - catalogue.import:
+      text:
+        file: assemblies/cz_ocl_mast_cantilever.yaml
+  - catalogue.import:
+      text:
+        file: assemblies/cz_ocl_portal_two_track.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_catenary.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_platform.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_signals_main.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_signals_shunting.yaml
+  # the rule pack, active for heavy rail: the layout rules read their limits from it
+  - rules.import:
+      text:
+        file: rules/cz_heavy_rail.yaml
+    as: pack
+  - rules.set_active:
+      mode: heavy_rail
+      hash: $pack.hash

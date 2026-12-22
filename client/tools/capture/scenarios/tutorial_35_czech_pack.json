@@ -1,0 +1,28 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "tutorial_35_ribbon_review",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "review"
+    }
+  ],
+  "czech_pack": {
+    "pack": "cz_rail",
+    "section": "cz_hr_single_60e2_b91s1",
+    "override_parameter": "fill_slope",
+    "override_value": "1:1.75",
+    "cant_pi": 1,
+    "cant_mm": 170.0
+  }
+}

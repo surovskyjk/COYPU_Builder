@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 
 import numpy as np
@@ -38,9 +38,11 @@ from coypu_design.placement.item import (
     item_of,
     load_definition,
     parameter_scope,
+    sources_of,
     text_hash,
 )
 from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple, inverse, rotation
+from coypu_design.sources import SOURCES_SCHEMA, Source
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr
 from coypu_params.expr import Expr
 from coypu_params.loader import Definition
@@ -94,6 +96,7 @@ ASSEMBLY_SCHEMA_1: Final[Mapping[str, Any]] = {
         "parts": {"type": "array", "minItems": 1, "items": _PART},
         "licence": {"type": "string", "minLength": 1, "maxLength": 80},
         "attribution": {"type": "string", "minLength": 1, "maxLength": 400},
+        "sources": SOURCES_SCHEMA,
     },
 }
 
@@ -151,6 +154,8 @@ class Assembly:
     sha256: str
     description: str = ""
     source: str = ""
+    sources: Mapping[str, Source] = field(default_factory=dict)
+    """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_height`)."""
 
     def defaults(self) -> dict[str, float]:
         return {item.name: item.default for item in self.parameters}
@@ -209,6 +214,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
         data = _REGISTRY.validate(definition)
     except DefinitionError as error:
         raise definition_error(error) from None
+    sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
     dims = {item.name: Quantity(1.0, item.dimension) for item in parameters}
     parts: list[Part] = []
@@ -270,6 +276,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
         sha256=text_hash(text),
         description=data.get("description", ""),
         source=definition.source,
+        sources=sources,
     )
 
 

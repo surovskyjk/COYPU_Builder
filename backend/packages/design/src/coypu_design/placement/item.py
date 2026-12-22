@@ -37,6 +37,17 @@ import numpy as np
 from coypu_design.placement import errors
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.pose import FOLLOWS, Transform, as_tuple, matrix_of
+from coypu_design.sources import (
+    SOURCES_KEY,
+    SOURCES_SCHEMA,
+    UNKNOWN_KEY,
+    Source,
+    field_path_known,
+    key_position,
+    read_sources,
+    unknown_key,
+    unknown_message,
+)
 from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.expr import Expr
@@ -203,6 +214,7 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
                 "label": {"type": "string", "minLength": 1, "maxLength": 200},
             },
         },
+        "sources": SOURCES_SCHEMA,
     },
 }
 
@@ -247,6 +259,27 @@ def load_definition(text: str, *, source: str) -> Definition:
         return load(text, source=source)
     except DefinitionError as error:
         raise definition_error(error) from None
+
+
+def sources_of(
+    definition: Definition, data: Mapping[str, Any], error: type[PlacementError] = PlacementError
+) -> dict[str, Source]:
+    """The `sources:` map of an item, an assembly or a layout rule (T-266, ADR 0030): each key is the path the
+    loader names a field by (`parameters/height`); one that names no field is refused with
+    `sources.unknown_key` at its line, as an `error`."""
+    raw = data.get(SOURCES_KEY)
+    name = unknown_key(raw, field_path_known(data))
+    if name is not None:
+        line, column = key_position(definition.document, name)
+        sentence = unknown_message(name).message
+        raise error(
+            UNKNOWN_KEY,
+            f"{definition.source}:{line}:{column}: {sentence}",
+            line=line,
+            column=column,
+            name=name,
+        )
+    return read_sources(raw)
 
 
 def at(
@@ -645,6 +678,8 @@ class Item:
     quantities: Mapping[str, Expr] = field(default_factory=dict)
     source: str = ""
     drawing: DrawingMember | None = None
+    sources: Mapping[str, Source] = field(default_factory=dict)
+    """Where its values come from (T-266, ADR 0030), by field path (`parameters/height`)."""
 
     def defaults(self) -> dict[str, float]:
         return {item.name: item.default for item in self.parameters}
@@ -701,6 +736,7 @@ def item_of(definition: Definition, text: str) -> Item:
         data = _REGISTRY.validate(definition)
     except DefinitionError as error:
         raise definition_error(error) from None
+    sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
     dims = {item.name: Quantity(1.0, item.dimension) for item in parameters}
     shapes = tuple(_compile_shape(definition, raw, index, dims) for index, raw in enumerate(data["geometry"]))
@@ -744,6 +780,7 @@ def item_of(definition: Definition, text: str) -> Item:
         quantities=quantities,
         source=definition.source,
         drawing=drawing,
+        sources=sources,
     )
     item.resolve()
     return item

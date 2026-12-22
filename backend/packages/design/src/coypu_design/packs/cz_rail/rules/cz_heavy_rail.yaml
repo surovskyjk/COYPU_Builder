@@ -1,0 +1,197 @@
+# COYPU Builder rule pack (coypu/rules/1), Czech heavy rail: the limits its sources give, the limits the
+# layout rules of this pack read, and the recording envelopes of SŽ S11 as gauges. A limit the pack leaves out
+# (the radius, the gradient and the speed bands) is reported as not checked.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/rules/1
+name: CZ heavy rail
+description: >-
+  Czech heavy-rail limits from SŽ, SŽDC and ČD rule books, the KTD sheets and Vyhl. 177/1995 Sb., with the
+  recording envelopes of SŽ S11 as gauges; the catenary and signal distances are typical values. Each value's
+  source is in the pack's sources.
+modes:
+  - heavy_rail
+common:
+  cant.max: 150 mm
+  cant_deficiency.max: 100 mm
+  track_spacing.min: 4 m
+  track_spacing.max_search_m: 10 m
+  cut_slope.max: "1:1.25"
+  fill_slope.max: "1:1.25"
+  formation.min_width: 6.2 m
+  drainage_gradient.min: 4 ‰
+  drainage.flat_length.max: 0 m
+  # the gauge check: the recording envelope of SŽ S11 čl. 5(2) for the network's lines, kept without a
+  # margin; S11 gives no widening on a curve for it
+  gauge.default: ep_2_2_45
+  clearance.min: 0 m
+  clash.tolerance: 0.01 m
+  catenary.stagger_m: 0.3 m
+  catenary.max_offset_m: 0.4 m
+  catenary.max_span_m: 60 m
+  catenary.min_span_m: 20 m
+  platform.edge_offset_m: 1.69 m
+  platform.height_above_rail_m: 0.55 m
+  signals.approach_distance_m: 50 m
+  x_platform_edge_offset_min: 1.67 m
+  x_platform_cant_max: 110 mm
+  x_ramp_edge_offset: 1.725 m
+  x_contact_wire_height_min: 5 m
+  x_contact_wire_height_max: 6 m
+  x_cess_min: 0.55 m
+  x_ballast_min_depth: 350 mm
+  x_cable_offset_min: 2.35 m
+  x_obstacle_offset_min: 2.5 m
+gauges:
+  # the recording envelopes (evidenční prostor) of SŽ S11 čl. 5: y across from the track centre, z above
+  # the top of rail, in metres
+  ep_2_2_45:
+    - [-1.75, 5.3]
+    - [-2.2, 4.4]
+    - [-2.2, 0.3]
+    - [-1.52, 0.3]
+    - [-1.275, 0.055]
+    - [1.275, 0.055]
+    - [1.52, 0.3]
+    - [2.2, 0.3]
+    - [2.2, 4.4]
+    - [1.75, 5.3]
+  ep_2_2_gic3:
+    - [-1.75, 5.3]
+    - [-2.2, 4.4]
+    - [-2.2, 0.3]
+    - [-1.52, 0.3]
+    - [-1.52, 0.055]
+    - [1.52, 0.055]
+    - [1.52, 0.3]
+    - [2.2, 0.3]
+    - [2.2, 4.4]
+    - [1.75, 5.3]
+  ep_2_5_45:
+    - [-1.75, 5.3]
+    - [-2.5, 3.8]
+    - [-2.5, 0.3]
+    - [-1.52, 0.3]
+    - [-1.275, 0.055]
+    - [1.275, 0.055]
+    - [1.52, 0.3]
+    - [2.5, 0.3]
+    - [2.5, 3.8]
+    - [1.75, 5.3]
+  ep_2_5_gic3:
+    - [-1.75, 5.3]
+    - [-2.5, 3.8]
+    - [-2.5, 0.3]
+    - [-1.52, 0.3]
+    - [-1.52, 0.055]
+    - [1.52, 0.055]
+    - [1.52, 0.3]
+    - [2.5, 0.3]
+    - [2.5, 3.8]
+    - [1.75, 5.3]
+  ep_3_0:
+    - [-2, 6.3]
+    - [-3, 5]
+    - [-3, 0.3]
+    - [-1.52, 0.3]
+    - [-1.52, 0.055]
+    - [1.52, 0.055]
+    - [1.52, 0.3]
+    - [3, 0.3]
+    - [3, 5]
+    - [2, 6.3]
+sources:
+  cant.max:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 8.2, after ČSN 73 6360-1"
+    note: "Dlim = 150 mm up to 20 mil. hrt/rok (120 mm above), Dmax = 160 mm where justified"
+  cant_deficiency.max:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 8.2.4"
+    note: "the speed V uses a cant deficiency up to 100 mm; more only as V130 / V150 for approved vehicles"
+  track_spacing.min:
+    ref: "Vyhl. 177/1995 Sb. § 11(2) a)"
+    note: "open line, straight and R >= 250 m, up to 200 km/h (5 000 mm in stations, § 11(2) b))"
+  track_spacing.max_search_m:
+    typical: true
+    note: "the spacing check's search radius, an app setting, not a rule value"
+  cut_slope.max:
+    ref: "KTD Ž2"
+    note: "cuts in non-cohesive soils 1:1.25 to 1:1.75; KTD Ž5: 1:1.25 the steepest slope under a vegetation cover"
+  fill_slope.max:
+    ref: "KTD Ž2"
+    note: "fills up to 6 m of non-cohesive soils 1:1.25 to 1:1.75 (rock fill 1:1.25)"
+  formation.min_width:
+    ref: "KTD Ž1 čl. 2.2 and SŽ S4"
+    note: "sloped formation of a single track 6.20 m (Vyhl. 177/1995 Sb. § 14(3): horizontal 6 m)"
+  drainage_gradient.min:
+    ref: "KTD Ž3 (ČD Ž 3.11) čl. 14"
+    note: "an unpaved ditch falls at least 4 ‰ and at most 25 ‰"
+  drainage.flat_length.max:
+    ref: "KTD Ž3 čl. 14 and 15"
+    note: "an unpaved ditch flatter than 4 ‰ must be paved, over any length"
+  clash.tolerance:
+    typical: true
+    note: "the clash check's overlap tolerance, an app setting, not a rule value"
+  catenary.stagger_m:
+    typical: true
+  catenary.max_offset_m:
+    typical: true
+    note: "typical (SŽ S11 Tab. 1 gives the pantograph's sway, not the wire's)"
+  catenary.max_span_m:
+    typical: true
+  catenary.min_span_m:
+    typical: true
+  platform.edge_offset_m:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "1 670 mm minimum (ČSN 73 4959), 1 690 mm recommended for the in-service tolerance -0/+50 mm (SŽ S11 čl. 9(2))"
+  platform.height_above_rail_m:
+    ref: "Vyhl. 177/1995 Sb. § 16(4)"
+    note: "550 mm above the rail top; set 0.76 m for a 760 mm platform"
+  signals.approach_distance_m:
+    typical: true
+    note: "typical distance of a signal before the toe of a facing turnout"
+  x_platform_edge_offset_min: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7 (ČSN 73 4959)"
+  x_platform_cant_max:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 8.2"
+    note: "at a new or reconstructed platform up to 200 km/h, Dlim = 60 mm, Dmax = 110 mm"
+  x_ramp_edge_offset:
+    ref: "Vyhl. 177/1995 Sb. § 16(5)"
+    note: "side ramps 1 100 mm high, 1 725 mm from the axis"
+  x_contact_wire_height_min:
+    ref: "SŽ S11 čl. 12 Tab. 1"
+    note: "the lowest contact wire height it lists"
+  x_contact_wire_height_max:
+    ref: "SŽ S11 čl. 12 Tab. 1"
+    note: "the highest it lists"
+  x_cess_min:
+    ref: "KTD Ž1 čl. 2.2.2"
+    note: "550 mm on new lines (400 mm existing)"
+  x_ballast_min_depth:
+    ref: "SŽDC S3 díl X čl. 38"
+    note: "concrete sleepers, through and main station tracks"
+  x_cable_offset_min:
+    ref: "SŽ S4 čl. 16(4) d)"
+    note: "open line (2.2 m in stations)"
+  x_obstacle_offset_min:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "an object's nearest point beyond 2 500 mm from the axis is no gauge obstacle"
+  gauge.default:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) čl. 5(2)"
+    note: "EP 2,2 with the lower part EP 45 on the lines of the network; EP 2,5 with GIC3 (ep_2_5_gic3) on the lines čl. 5(4) names"
+  clearance.min:
+    typical: true
+    note: "no cited source gives a margin beyond the recording envelope: the check reports any object inside it"
+  gauges.ep_2_2_45:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) Příloha A (EP 2,2) and Příloha C (EP 45): read off the dimensioned drawing"
+    note: "a recording envelope of SŽ S11 čl. 5, not the structure gauge of ČSN 73 6320, which is not among the sources; the drawings are not to scale, the dimensions are read; the same in cant (čl. 5(3))"
+  gauges.ep_2_2_gic3:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) Příloha A (EP 2,2) and Příloha D (EP GIC3): read off the dimensioned drawing"
+    note: "a recording envelope of SŽ S11 čl. 5, not the structure gauge of ČSN 73 6320, which is not among the sources; the drawings are not to scale, the dimensions are read; the same in cant (čl. 5(3))"
+  gauges.ep_2_5_45:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) Příloha B (EP 2,5) and Příloha C (EP 45): read off the dimensioned drawing"
+    note: "a recording envelope of SŽ S11 čl. 5, not the structure gauge of ČSN 73 6320, which is not among the sources; the drawings are not to scale, the dimensions are read; the same in cant (čl. 5(3))"
+  gauges.ep_2_5_gic3:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) Příloha B (EP 2,5) and Příloha D (EP GIC3): read off the dimensioned drawing"
+    note: "a recording envelope of SŽ S11 čl. 5, not the structure gauge of ČSN 73 6320, which is not among the sources; the drawings are not to scale, the dimensions are read; the same in cant (čl. 5(3))"
+  gauges.ep_3_0:
+    ref: "SŽ S11 ve znění Opravy 1 (2022) Příloha E (EP 3,0): read off the dimensioned drawing"
+    note: "a recording envelope of SŽ S11 čl. 5, not the structure gauge of ČSN 73 6320, which is not among the sources; the drawings are not to scale, the dimensions are read; the same in cant (čl. 5(3))"

@@ -105,6 +105,60 @@ func test_an_accepted_issue_is_grey_last_and_shows_its_note() -> void:
 	assert_object(list.row_colour(2)).is_equal(IssueList.ACCEPTED_COLOUR)
 
 
+## T-266: an issue of a pack limit shows the rule and its source on one line under the message, cut with an ellipsis; the tooltip
+## holds the whole reference and the entry's note. An issue of no limit shows no such line.
+func test_a_sourced_issue_shows_its_rule_and_source_and_the_tooltip_holds_it_whole() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var sourced := ChecksFakes.issue("sourced", DESIGN_A, 3530.0, 3740.0)
+	var reference := "Document 7 (2020) art. 4.2, table 3, the row of a radius in a curve of a main line beside a platform edge"
+	sourced["rule"] = "bands.120.radius.min"
+	sourced["source"] = reference
+	sourced["source_note"] = "the row for an existing line"
+	_result(checks, [sourced, ChecksFakes.issue("bare", DESIGN_B, 9.0, 10.0)])
+	for i in 3:
+		await get_tree().process_frame
+	var whole := IssueList.source_line(sourced)
+	assert_str(whole).starts_with("bands.120.radius.min · Document 7 (2020) art. 4.2")
+	assert_str(whole).ends_with(IssueList.ELLIPSIS)
+	assert_int(whole.length()).is_less_equal(IssueList.SOURCE_LINE_CHARS)
+	assert_int(whole.length()).is_greater(IssueList.SOURCE_LINE_CHARS - 4)  # cut at the limit, its space before the ellipsis dropped
+	var lines := list.row_text(0).split("\n")
+	assert_int(lines.size()).is_equal(3)
+	var source_line := lines[2]
+	assert_str(source_line).starts_with("bands.120.radius.min · ")
+	assert_str(source_line).ends_with(IssueList.ELLIPSIS)
+	# one line however narrow the panel: the line is cut to the row's width
+	var font := list.tree().get_theme_font(&"font")
+	var font_size := list.tree().get_theme_font_size(&"font_size")
+	var width := list.tree().size.x - IssueList.ICON_PX - IssueList.ROW_MARGIN_PX
+	assert_float(width).is_greater(0.0)
+	assert_float(font.get_string_size(source_line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x).is_less_equal(width)
+	assert_str(IssueList.fitted("short", font, font_size, 1000.0)).is_equal("short")
+	var tip := list.tree().get_root().get_child(0).get_tooltip_text(0)
+	assert_str(tip).contains("Rule: bands.120.radius.min")
+	assert_str(tip).contains("Source: " + reference)
+	assert_str(tip).contains("the row for an existing line")
+	assert_str(tip).not_contains(IssueList.ELLIPSIS)
+	assert_int(list.row_text(1).split("\n").size()).is_equal(2)
+	assert_str(list.tree().get_root().get_child(1).get_tooltip_text(0)).not_contains("Rule:")
+
+
+## T-266: a value no cited source gives reads "typical value" in the row and the tooltip; a short source is not cut.
+func test_a_typical_value_reads_typical_value() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var typical := ChecksFakes.issue("typical", DESIGN_A, 1.0, 2.0)
+	typical["rule"] = "clearance.min"
+	typical["typical"] = true
+	_result(checks, [typical])
+	assert_str(list.row_text(0).split("\n")[2]).is_equal("clearance.min · typical value")
+	assert_str(list.tree().get_root().get_child(0).get_tooltip_text(0)).contains("Source: typical value")
+	assert_str(IssueList.elided("short", 10)).is_equal("short")
+
+
 ## The filter controls narrow the rows by mode, family, severity and object.
 func test_the_filter_controls_narrow_the_rows() -> void:
 	var checks := _session()

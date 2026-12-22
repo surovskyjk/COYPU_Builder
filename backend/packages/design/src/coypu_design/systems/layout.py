@@ -19,8 +19,9 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.placement.errors import PlacementError
-from coypu_design.placement.item import NAME_PATTERN, SHA256_PATTERN
+from coypu_design.placement.item import NAME_PATTERN, SHA256_PATTERN, sources_of
 from coypu_design.rules.schema import LIMITS
+from coypu_design.sources import SOURCES_SCHEMA, Source
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.loader import MAX_BYTES, Definition, locate
 from coypu_params.schema import LazySchema, Schema
@@ -206,6 +207,7 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         },
         "licence": {"type": "string", "minLength": 1, "maxLength": 80},
         "attribution": {"type": "string", "minLength": 1, "maxLength": 400},
+        "sources": SOURCES_SCHEMA,
     },
 }
 """The JSON Schema of `coypu/layout/1`. The loader checks the rest: the kind, each parameter's unit, the roles
@@ -249,6 +251,8 @@ class Layout:
     signal_type: str = ""
     optional: tuple[str, ...] = ()
     """The optional parameters of its kind that the file does not declare: a generator may still set them."""
+    sources: Mapping[str, Source] = field(default_factory=dict)
+    """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_offset`)."""
 
     @property
     def available(self) -> bool:
@@ -312,6 +316,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         data = _REGISTRY.validate(definition)
     except DefinitionError as error:
         raise RuleError(DEFINITION, str(error), line=error.line, column=error.column) from None
+    sources = sources_of(definition, data, RuleError)
     kind = data["kind"]
     if kind not in KIND_SPECS:
         raise _at(
@@ -431,6 +436,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         source=definition.source,
         signal_type=signal_type,
         optional=tuple(sorted(set(spec.optional_parameters) - set(raw))),
+        sources=sources,
     )
 
 

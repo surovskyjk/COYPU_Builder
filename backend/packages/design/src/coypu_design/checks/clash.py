@@ -261,7 +261,9 @@ def _profile_first(a: CheckObject, b: CheckObject) -> tuple[CheckObject, CheckOb
     return (a, b) if a.profile is not None else (b, a)
 
 
-def _issue(a: CheckObject, b: CheckObject, design_id: str, depth: float, tolerance: float) -> Issue:
+def _issue(
+    a: CheckObject, b: CheckObject, design_id: str, depth: float, tolerance: float, rule: str = ""
+) -> Issue:
     first, second = sorted((a.id, b.id))
     s_from = s_to = None
     if design_id != NO_DESIGN:
@@ -279,6 +281,7 @@ def _issue(a: CheckObject, b: CheckObject, design_id: str, depth: float, toleran
         unit="m",
         args={"design": design_id, "a": first, "b": second},
         key=KEY,
+        rule=rule,
     )
 
 
@@ -336,25 +339,27 @@ def _clash(ctx: Context, design_id: str) -> Iterator[Issue]:
     if len(ctx.objects()) < 2:
         return  # fewer than two objects cannot clash, so no limit is missed
     mode = ctx.view.mode(design_id)
-    tolerance = ctx.limit(CHECK, TOLERANCE, mode, band_speed(ctx, design_id))
+    speed = band_speed(ctx, design_id)
+    tolerance = ctx.limit(CHECK, TOLERANCE, mode, speed)
     if tolerance is None:
         return
+    rule = ctx.rule(TOLERANCE, mode, speed)
     pairs = _candidates(ctx, design_id, ctx.intervals(design_id))
     boxed = [(a, b) for a, b in pairs if a.boxes and b.boxes and _aabb_overlap(a, b, tolerance)]
     for (a, b), depth in zip(boxed, _box_pairs(boxed), strict=True):
         if depth > tolerance:
-            yield _issue(a, b, design_id, float(depth), tolerance)
+            yield _issue(a, b, design_id, float(depth), tolerance, rule)
     swept = [(a, b) for a, b in pairs if not (a.boxes and b.boxes) and _aabb_overlap(a, b, tolerance, ctx)]
     for (a, b), depth in zip(
         swept, _profile_depths(ctx, [_profile_first(a, b) for a, b in swept], tolerance), strict=True
     ):
         if depth > tolerance:
-            yield _issue(a, b, design_id, depth, tolerance)
+            yield _issue(a, b, design_id, depth, tolerance, rule)
     if ctx.span is None and design_id == _first_design(ctx):
         grid = [(a, b) for a, b in _grid_pairs(ctx) if _aabb_overlap(a, b, tolerance)]
         for (a, b), depth in zip(grid, _box_pairs(grid), strict=True):
             if depth > tolerance:
-                yield _issue(a, b, NO_DESIGN, float(depth), tolerance)
+                yield _issue(a, b, NO_DESIGN, float(depth), tolerance, rule)
 
 
 CLASH = register(Check(CHECK, FAMILY, frozenset({"object", "structure"}), (TOLERANCE,), True, _clash))

@@ -274,6 +274,25 @@ def _issue_camera_of(project: ProjectState, issue: Any) -> Camera | None:
     return issue_camera(alignment, issue.s_from, issue.s_to)
 
 
+TYPICAL_SOURCE: Final = "typical value"
+"""What a topic's Source line says for a limit no cited source gives (T-266)."""
+
+
+def issue_description(message: str, issue: Any) -> str:
+    """A topic's description: the issue's sentence and key, then its Rule and Source lines when it compares
+    against a pack entry (T-266, ADR 0030): the entry's key, and its reference or "typical value", with the
+    entry's note."""
+    lines = [f"{message} ({issue.key})"]
+    rule = str(getattr(issue, "rule", ""))
+    if rule:
+        lines.append(f"Rule: {rule}")
+        source = TYPICAL_SOURCE if getattr(issue, "typical", False) else str(getattr(issue, "source", ""))
+        note = str(getattr(issue, "source_note", ""))
+        if source or note:
+            lines.append(f"Source: {'; '.join(part for part in (source, note) if part)}")
+    return "\n".join(lines)
+
+
 def _issue_plan(
     project: ProjectState, issue: Any, guids: Mapping[uuid.UUID, str] | None = None
 ) -> _IssuePlan:
@@ -284,7 +303,7 @@ def _issue_plan(
         title=_one_line(message, TITLE_MAX) or issue.check,
         priority=ISSUE_PRIORITY.get(issue.severity, "Normal"),
         family=issue.family,
-        description=f"{message} ({issue.key})",
+        description=issue_description(message, issue),
         components=tuple(dict.fromkeys(components)),
         camera=_issue_camera_of(project, issue),
     )

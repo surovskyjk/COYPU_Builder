@@ -1,0 +1,299 @@
+# COYPU Builder section (coypu/section/1), Czech heavy rail: CZ station track with a 760 mm side platform, 60
+# E2 on B 91S/1.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/section/1
+name: cz_hr_station_platform760_60e2_b91s1
+title: CZ station track with a 760 mm side platform, 60 E2 on B 91S/1
+mode: heavy_rail
+note: >-
+  A main station track on ballast, 60 E2 on B 91S/1, with a side platform on the right: its edge platform_edge
+  from the axis and platform_height above the rail top, in the track plane. The formation falls to the left,
+  away from the platform, at 5 %; on the right it runs under the platform to the platform's back, where the
+  earthworks start. No cable trough between the platform and the track (SŽ S4 čl. 16(4) e)).
+parameters:
+  # rail and fastening
+  gauge: 1435 mm
+  rail_height: 172 mm
+  rail_head_width: 72 mm
+  rail_mass_per_m: 60.03 kg / 1 m
+  fastening_height: 7 mm
+  # sleeper
+  sleeper_length: 2.6 m
+  sleeper_mass: 310 kg
+  sleeper_height: 0.22 m
+  sleeper_spacing: 600 mm
+  # ballast bed
+  ballast_min_depth: 350 mm
+  ballast_crown: 1.7 m
+  ballast_slope: "1:1.25"
+  # formation (PTŽS, the top of the sub-ballast)
+  crossfall: 5 %
+  cess_min: 0.55 m
+  sub_ballast: 0.3 m
+  edge_l_basic: 3.2 m
+  # platform
+  platform_height: 760 mm
+  platform_edge: 1.69 m
+  platform_width: 3.0 m
+  # earthworks
+  ditch_width: 0.4 m
+  ditch_side: "1:1.5"
+  ditch_depth: max(0.35 m, sub_ballast + 0.15 m)
+  cut_slope: "1:1.5"
+  fill_slope: "1:1.5"
+  fill_break_height: 6 m
+  fill_lower_slope: "1:1.75"
+  topsoil: 0.15 m
+  # derived
+  rail_head_half: gauge / 2 + rail_head_width / 2
+  sleeper_top_depth: rail_height + fastening_height
+  sleeper_bottom_depth: sleeper_top_depth + sleeper_height
+  # the formation's depth below the rail top on the axis: the thinnest ballast lies under the rail on the
+  # formation's high side
+  formation_depth: sleeper_bottom_depth + ballast_min_depth + rail_head_half * crossfall
+  rise_l: -crossfall
+  rise_r: crossfall
+  toe_l: (formation_depth - sleeper_top_depth + ballast_crown * ballast_slope) / (rise_l + ballast_slope)
+  edge_l: round(max(edge_l_basic, toe_l + cess_min) + 0.0249 m, 0.05 m)
+  platform_back: platform_edge + platform_width
+components:
+  - id: rails
+    side: both
+    plane: track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m
+  - id: sleeper
+    side: both
+    plane: track
+    points:
+      - code: sleeper_end
+        dx: sleeper_length / 2
+        dy: -sleeper_top_depth
+      - code: sleeper_bottom
+        dx: sleeper_length / 2
+        dy: -sleeper_bottom_depth
+  - id: ballast_l
+    side: left
+    plane: track
+    points:
+      - code: ballast_axis
+        dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_shoulder_l
+        dx: ballast_crown
+        dy: -sleeper_top_depth
+      - code: ballast_toe_l
+        dx: toe_l
+        dy: rise_l * toe_l - formation_depth
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: ballast_r
+    side: right
+    plane: track
+    points:
+      - dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_face_top
+        dx: platform_edge
+        dy: -sleeper_top_depth
+      - code: ballast_face_toe
+        dx: platform_edge
+        dy: rise_r * platform_edge - formation_depth
+    links:
+      - {from: 0, to: 1, code: top}
+  - id: formation_l
+    side: left
+    plane: level
+    points:
+      - code: formation_axis
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: edge_l
+        dy: rise_l * edge_l - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: formation_r
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: platform_back
+        dy: rise_r * platform_back - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: cess_l
+    side: left
+    attach: ballast_toe_l
+    plane: level
+    points:
+      - code: cess_edge_l
+        dx: edge_l - toe_l
+        dy: rise_l * (edge_l - toe_l)
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: subgrade_l
+    side: left
+    plane: level
+    points:
+      - code: subgrade_axis
+        dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_edge_l
+        dx: edge_l
+        dy: rise_l * edge_l - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+  - id: subgrade_r
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_edge_r
+        dx: platform_back
+        dy: rise_r * platform_back - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+  - id: platform_edge
+    side: right
+    plane: track
+    points:
+      - code: platform_edge
+        dx: platform_edge
+        dy: platform_height
+  - id: platform
+    side: right
+    attach: platform_edge
+    plane: level
+    points:
+      - code: platform_back_top
+        dx: platform_width
+        dy: 0 m
+      - code: platform_back_bottom
+        dx: platform_width
+        dy: rise_r * platform_back - formation_depth - platform_height
+      - code: platform_face_bottom
+        dx: 0 m
+        dy: rise_r * platform_edge - formation_depth - platform_height
+    links:
+      - {from: attach, to: 0, code: platform}
+      - {from: 0, to: 1, code: platform}
+      - {from: attach, to: 2, code: platform}
+areas:
+  - code: ballast
+    points: [ballast_axis, ballast_shoulder_l, ballast_toe_l, formation_axis, ballast_face_toe, ballast_face_top]
+  - code: sub_ballast
+    points: [formation_edge, formation_axis, formation_edge, subgrade_edge_r, subgrade_axis, subgrade_edge_l]
+  - code: platform
+    points: [platform_edge, platform_back_top, platform_back_bottom, platform_face_bottom]
+quantities:
+  rail_length: 2 * length
+  rail_mass: 2 * length * rail_mass_per_m
+  sleepers: 1 * length / sleeper_spacing
+  sleeper_mass: 1 * length / sleeper_spacing * sleeper_mass
+  platform_edge_length: length
+daylight:
+  from: formation_edge
+  max_reach_m: 60
+  sample_spacing_m: 0.5
+  topsoil_depth: topsoil
+  cut:
+    slope: cut_slope
+    ditch:
+      width: ditch_width
+      depth: ditch_depth
+      slope_in: ditch_side
+      slope_out: ditch_side
+  fill:
+    slope: fill_slope
+    break_height: fill_break_height
+    lower_slope: fill_lower_slope
+sources:
+  gauge:
+    ref: "Vyhl. 177/1995 Sb. § 11(2)"
+    note: "standard gauge 1 435 mm"
+  rail_height:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "60 E2"
+  rail_head_width:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "60 E2"
+  rail_mass_per_m:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "60 E2, mass per metre"
+  fastening_height:
+    ref: "SŽDC S3 díl VII Tab. 9"
+    note: "W 14 with the rail pad WU 7 for 60 E2; the 7 mm is read from the pad's type name"
+  sleeper_length:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
+    note: "B 91S, 2 600 mm, 310 kg; B 91S/1 for 60 E2 (W 14)"
+  sleeper_mass:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
+    note: "B 91S, 2 600 mm, 310 kg; B 91S/1 for 60 E2 (W 14)"
+  sleeper_height:
+    typical: true
+    note: "typical height under the rail seat; S3 díl V refers its sleepers to SR 103/3(S)"
+  sleeper_spacing:
+    ref: "SŽDC S3 díl XI Tab. 2"
+    note: "continuous welded rail, spacing „u“ 1 666 × 600 mm (1 667/km); S3 díl VII Tab. 15: UIC 60 on 2.6 m concrete sleepers, „u“"
+  ballast_min_depth:
+    ref: "SŽDC S3 díl X čl. 38"
+    note: "under the sleeper below the rail nearer the formation, concrete sleepers: 350 mm through and main station tracks, 300 mm other station tracks, 250 mm sidings (+50 mm with mats, čl. 39)"
+  ballast_crown:
+    ref: "SŽ S3 (účinnost 2027) čl. 132(3)"
+    note: "standard crown 1 700 mm from the axis; SŽDC S3 díl X Obr. 10 (min 1 600 mm on existing tracks)"
+  ballast_slope:
+    ref: "SŽDC S3 díl X čl. 44 and Obr. 4 to 11"
+    note: "the ballast bed's slopes 1:1.25"
+  crossfall:
+    ref: "KTD Ž1 čl. 2.3"
+    note: "basic 5 %, reduced 4 %, minimum 3 %, whole per cent only; SŽ S4 čl. 20(1) for the earth formation"
+  cess_min:
+    ref: "KTD Ž1 čl. 2.2.2 and 2.2"
+    note: "cess 550 mm on new lines (400 mm on existing ones)"
+  sub_ballast:
+    ref: "SŽ S4 Příloha 8"
+    note: "protective layer of crushed aggregate (ŠD 0/32) 0.20 to 0.30 m in its examples; minimum 0.20 m (Příloha 14 čl. 13)"
+  edge_l_basic:
+    ref: "KTD Ž1 čl. 2.2"
+    note: "3.2 m from the outer track's axis (multi-track; stations)"
+  platform_height:
+    ref: "EN 15273-3:2025 Annex G"
+    note: "gauge zones for 550 mm and 760 mm platforms; no Czech source read for this pack sets 760 mm"
+  platform_edge:
+    typical: true
+    note: "for 760 mm: the 550 mm value of Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7 (1 670 mm minimum, 1 690 mm recommended) is used; check it against ČSN 73 4959 / TSI INF"
+  platform_width:
+    typical: true
+    note: "typical side platform; ČSN 73 4959 and VL Ž8 are not among the sources"
+  ditch_width:
+    ref: "KTD Ž3 (ČD Ž 3.11) čl. 12"
+    note: "trapezoidal ditch, minimum bottom width 0.40 m"
+  ditch_side:
+    ref: "KTD Ž3 čl. 12"
+    note: "ditch sides 1:1.5"
+  ditch_depth:
+    ref: "KTD Ž3 čl. 13"
+    note: "bottom at least 0.35 m below the edge of a sloped formation and 0.15 m below the edge of the earth formation"
+  cut_slope:
+    ref: "KTD Ž2"
+    note: "cuts in non-cohesive soils 1:1.25 to 1:1.75 (cohesive 1:1.75 to 1:2.5, rock 1:1.25 to 5:1)"
+  fill_slope:
+    ref: "KTD Ž2"
+    note: "fills up to 6 m of non-cohesive soils 1:1.25 to 1:1.75 (cohesive 1:2 to 1:2.5); higher fills have broken slopes"
+  topsoil:
+    ref: "KTD Ž5 čl. 14"
+    note: "a topsoil layer of 0.10 to 0.15 m on slopes (the stripping depth is not in the sources)"
+  fill_break_height:
+    ref: "KTD Ž2 (ČD Ž 2.11) čl. 44 to 47"
+    note: "a fill higher than 6.00 m has a broken slope, in tiers of 4.00 to 6.00 m with the steepest at the top; the slopes follow a stability calculation"
+  fill_lower_slope:
+    typical: true
+    note: "the slope below the break: no cited source gives it (KTD Ž2 leaves it to a stability calculation); one step flatter than fill_slope"

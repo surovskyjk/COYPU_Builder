@@ -1,0 +1,50 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the cross beam of a two-track overhead-line portal,
+# spanning along local -y from its first mast. Its sizes are not in the sources (ČSN 34 1530 ed. 2 is not
+# among the sources); the spacing is Vyhl. 177/1995 Sb.'s.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_ocl_portal_beam
+description: >-
+  A box cross beam over two tracks, from y = 0 to y = -span, with a hanging point above each track. Typical
+  sizes, not from the sources.
+kind: structure_part
+modes: [heavy_rail]
+parameters:
+  mast_offset: 3.6 m  # the first track's axis from the first mast, as layouts/cz_catenary.yaml
+  track_spacing: 4 m
+  span: 2 * mast_offset + track_spacing
+  depth: 0.5 m
+  width: 0.4 m
+geometry:
+  - box:
+      size: [width, span, depth]
+    translation: [0, "-span / 2", 0]
+    material: steel
+attach_points:
+  a:
+    translation: [0, 0, 0]
+  b:
+    translation: [0, "-span", 0]
+  track_1:
+    translation: [0, "-mast_offset", 0]
+  track_2:
+    translation: [0, "-mast_offset - track_spacing", 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. (see sources)
+ifc:
+  class: IfcBeam
+  predefined_type: BEAM
+quantities:
+  steel_length: span
+sources:
+  parameters/track_spacing:
+    ref: "Vyhl. 177/1995 Sb. § 11(2) a)"
+    note: "at least 4 000 mm on the open line"
+  parameters/depth:
+    typical: true
+  parameters/width:
+    typical: true

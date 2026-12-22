@@ -1,0 +1,410 @@
+# COYPU Builder section (coypu/section/1), Czech heavy rail: CZ double track, 49 E1 on B 91S/2, ballasted.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/section/1
+name: cz_hr_double_49e1_b91s2
+title: CZ double track, 49 E1 on B 91S/2, ballasted
+mode: heavy_rail
+note: >-
+  Two standard-gauge tracks on ballast, 49 E1 on B 91S/2, open line. Assign it to the right-hand track and
+  bind the role 'other_track' to the left-hand one, track_spacing apart (a parallel track on the left). Each
+  track's formation falls outward at 5 % from the ridge midway between them; the outer edges are 3.2 m from
+  the outer axes, widened in steps of 0.05 m for the 0.55 m cess and the cable trough on the right.
+parameters:
+  # rail and fastening
+  gauge: 1435 mm
+  rail_height: 149 mm
+  rail_head_width: 67 mm
+  rail_mass_per_m: 49.39 kg / 1 m
+  fastening_height: 7 mm
+  # sleeper
+  sleeper_length: 2.6 m
+  sleeper_mass: 310 kg
+  sleeper_height: 0.22 m
+  sleeper_spacing: 600 mm
+  # ballast bed
+  ballast_min_depth: 350 mm
+  ballast_crown: 1.7 m
+  ballast_slope: "1:1.25"
+  # formation (PTŽS, the top of the sub-ballast)
+  crossfall: 5 %
+  cess_min: 0.55 m
+  sub_ballast: 0.3 m
+  track_spacing: 4.0 m
+  edge_outer: 3.2 m
+  # cable trough in the right-hand cess
+  cable_offset: 2.35 m
+  trough_gap: 0.1 m
+  trough_width: 0.4 m
+  trough_depth: 0.25 m
+  # earthworks
+  ditch_width: 0.4 m
+  ditch_side: "1:1.5"
+  ditch_depth: max(0.35 m, sub_ballast + 0.15 m)
+  cut_slope: "1:1.5"
+  fill_slope: "1:1.5"
+  fill_break_height: 6 m
+  fill_lower_slope: "1:1.75"
+  topsoil: 0.15 m
+  # derived
+  rail_head_half: gauge / 2 + rail_head_width / 2
+  sleeper_top_depth: rail_height + fastening_height
+  sleeper_bottom_depth: sleeper_top_depth + sleeper_height
+  # the formation's depth below the rail top on the axis: the thinnest ballast lies under the rail on the
+  # formation's high side
+  formation_depth: sleeper_bottom_depth + ballast_min_depth + rail_head_half * crossfall
+  mid: track_spacing / 2
+  toe_out: (formation_depth - sleeper_top_depth + ballast_crown * ballast_slope) / (ballast_slope - crossfall)
+  trough_inner: max(cable_offset, toe_out + trough_gap)
+  trough_outer: trough_inner + trough_width
+  edge_out: round(max(edge_outer, toe_out + cess_min, trough_outer) + 0.0249 m, 0.05 m)
+  edge_out_2: round(max(edge_outer, toe_out + cess_min) + 0.0249 m, 0.05 m)
+components:
+  - id: rails
+    side: both
+    plane: track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m
+  - id: sleeper
+    side: both
+    plane: track
+    points:
+      - code: sleeper_end
+        dx: sleeper_length / 2
+        dy: -sleeper_top_depth
+      - code: sleeper_bottom
+        dx: sleeper_length / 2
+        dy: -sleeper_bottom_depth
+  - id: ballast_in
+    side: left
+    plane: track
+    points:
+      - code: ballast_axis
+        dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_mid
+        dx: mid
+        dy: -sleeper_top_depth
+    links:
+      - {from: 0, to: 1, code: top}
+  - id: ballast_out
+    side: right
+    plane: track
+    points:
+      - dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_shoulder
+        dx: ballast_crown
+        dy: -sleeper_top_depth
+      - code: ballast_toe
+        dx: toe_out
+        dy: -crossfall * toe_out - formation_depth
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: formation_in
+    side: left
+    plane: level
+    points:
+      - code: formation_axis
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_ridge
+        dx: mid
+        dy: crossfall * mid - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: formation_out
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: edge_out
+        dy: -crossfall * edge_out - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: cess_out
+    side: right
+    attach: ballast_toe
+    plane: level
+    points:
+      - code: cess_edge
+        dx: edge_out - toe_out
+        dy: -crossfall * (edge_out - toe_out)
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: subgrade_in
+    side: left
+    plane: level
+    points:
+      - code: subgrade_axis
+        dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_ridge
+        dx: mid
+        dy: crossfall * mid - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+  - id: subgrade_out
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_edge
+        dx: edge_out
+        dy: -crossfall * edge_out - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+  - id: cable_trough
+    side: right
+    plane: level
+    points:
+      - code: trough_inner_top
+        dx: trough_inner
+        dy: -crossfall * trough_inner - formation_depth
+      - code: trough_inner_bottom
+        dx: trough_inner
+        dy: -crossfall * trough_inner - formation_depth - trough_depth
+      - code: trough_outer_bottom
+        dx: trough_outer
+        dy: -crossfall * trough_inner - formation_depth - trough_depth
+      - code: trough_outer_top
+        dx: trough_outer
+        dy: -crossfall * trough_inner - formation_depth
+    links:
+      - {from: 0, to: 1, code: cable_trough}
+      - {from: 1, to: 2, code: cable_trough}
+      - {from: 2, to: 3, code: cable_trough}
+      - {from: 3, to: 0, code: cable_trough}
+  - id: rails_2
+    side: both
+    plane: track
+    target: other_track
+    points:
+      - code: rail_head_2
+        dx: rail_head_half
+        dy: 0 m
+  - id: sleeper_2
+    side: both
+    plane: track
+    target: other_track
+    points:
+      - code: sleeper_end_2
+        dx: sleeper_length / 2
+        dy: -sleeper_top_depth
+      - code: sleeper_bottom_2
+        dx: sleeper_length / 2
+        dy: -sleeper_bottom_depth
+  - id: ballast_in_2
+    side: right
+    plane: track
+    target: other_track
+    points:
+      - code: ballast_axis_2
+        dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_mid_2
+        dx: mid
+        dy: -sleeper_top_depth
+    links:
+      - {from: 0, to: 1, code: top}
+  - id: ballast_out_2
+    side: left
+    plane: track
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_shoulder_2
+        dx: ballast_crown
+        dy: -sleeper_top_depth
+      - code: ballast_toe_2
+        dx: toe_out
+        dy: -crossfall * toe_out - formation_depth
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: formation_in_2
+    side: right
+    plane: level
+    target: other_track
+    points:
+      - code: formation_axis_2
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_ridge_2
+        dx: mid
+        dy: crossfall * mid - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: formation_out_2
+    side: left
+    plane: level
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: edge_out_2
+        dy: -crossfall * edge_out_2 - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: cess_out_2
+    side: left
+    attach: ballast_toe_2
+    plane: level
+    points:
+      - code: cess_edge_2
+        dx: edge_out_2 - toe_out
+        dy: -crossfall * (edge_out_2 - toe_out)
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: subgrade_in_2
+    side: right
+    plane: level
+    target: other_track
+    points:
+      - code: subgrade_axis_2
+        dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_ridge_2
+        dx: mid
+        dy: crossfall * mid - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+  - id: subgrade_out_2
+    side: left
+    plane: level
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -formation_depth - sub_ballast
+      - code: subgrade_edge_2
+        dx: edge_out_2
+        dy: -crossfall * edge_out_2 - formation_depth - sub_ballast
+    links:
+      - {from: 0, to: 1, code: subgrade}
+areas:
+  - code: ballast
+    points: [ballast_axis, ballast_mid, formation_ridge, formation_axis, ballast_toe, ballast_shoulder]
+  - code: ballast_2
+    points: [ballast_axis_2, ballast_mid_2, formation_ridge_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
+  - code: sub_ballast
+    points: [formation_edge, formation_axis, formation_ridge, formation_axis_2, formation_edge, subgrade_edge_2,
+      subgrade_axis_2, subgrade_ridge, subgrade_axis, subgrade_edge]
+  - code: cable_trough
+    points: [trough_inner_top, trough_inner_bottom, trough_outer_bottom, trough_outer_top]
+quantities:
+  rail_length: 4 * length
+  rail_mass: 4 * length * rail_mass_per_m
+  sleepers: 2 * length / sleeper_spacing
+  sleeper_mass: 2 * length / sleeper_spacing * sleeper_mass
+  cable_trough_length: length
+daylight:
+  from: formation_edge
+  max_reach_m: 60
+  sample_spacing_m: 0.5
+  topsoil_depth: topsoil
+  cut:
+    slope: cut_slope
+    ditch:
+      width: ditch_width
+      depth: ditch_depth
+      slope_in: ditch_side
+      slope_out: ditch_side
+  fill:
+    slope: fill_slope
+    break_height: fill_break_height
+    lower_slope: fill_lower_slope
+sources:
+  gauge:
+    ref: "Vyhl. 177/1995 Sb. § 11(2)"
+    note: "standard gauge 1 435 mm"
+  rail_height:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "49 E1"
+  rail_head_width:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "49 E1"
+  rail_mass_per_m:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "49 E1, mass per metre"
+  fastening_height:
+    ref: "SŽDC S3 díl VII Tab. 9"
+    note: "W 14 with the rail pad WS 7 for 49 E1; the 7 mm is read from the pad's type name"
+  sleeper_length:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
+    note: "B 91S, 2 600 mm, 310 kg; B 91S/2 for 49 E1"
+  sleeper_mass:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
+    note: "B 91S, 2 600 mm, 310 kg; B 91S/2 for 49 E1"
+  sleeper_height:
+    typical: true
+    note: "typical height under the rail seat; S3 díl V refers its sleepers to SR 103/3(S)"
+  sleeper_spacing:
+    ref: "SŽDC S3 díl XI Tab. 2"
+    note: "continuous welded rail, spacing „u“ 1 666 × 600 mm; S3 díl VII Tab. 15: S 49 on concrete, „c“ or „u“"
+  ballast_min_depth:
+    ref: "SŽDC S3 díl X čl. 38"
+    note: "under the sleeper below the rail nearer the formation, concrete sleepers: 350 mm through and main station tracks, 300 mm other station tracks, 250 mm sidings (+50 mm with mats, čl. 39)"
+  ballast_crown:
+    ref: "SŽ S3 (účinnost 2027) čl. 132(3)"
+    note: "standard crown 1 700 mm from the axis; SŽDC S3 díl X Obr. 10 (min 1 600 mm on existing tracks)"
+  ballast_slope:
+    ref: "SŽDC S3 díl X čl. 44 and Obr. 4 to 11"
+    note: "the ballast bed's slopes 1:1.25"
+  crossfall:
+    ref: "KTD Ž1 čl. 2.3"
+    note: "basic 5 %, reduced 4 %, minimum 3 %, whole per cent only; SŽ S4 čl. 20(1) for the earth formation"
+  cess_min:
+    ref: "KTD Ž1 čl. 2.2.2 and 2.2"
+    note: "cess 550 mm on new lines (400 mm on existing ones)"
+  sub_ballast:
+    ref: "SŽ S4 Příloha 8"
+    note: "protective layer of crushed aggregate (ŠD 0/32) 0.20 to 0.30 m in its examples; minimum 0.20 m (Příloha 14 čl. 13)"
+  track_spacing:
+    ref: "Vyhl. 177/1995 Sb. § 11(2) a)"
+    note: "open line, straight and R >= 250 m, up to 200 km/h, at least 4 000 mm (5 000 mm in stations); must equal the bound track's spacing"
+  edge_outer:
+    ref: "KTD Ž1 čl. 2.2"
+    note: "double and multi-track lines, formation edge at least 3.2 m from the outer track's axis"
+  cable_offset:
+    ref: "SŽ S4 čl. 16(4) d)"
+    note: "cables at least 2.35 m from the axis on the open line (2.2 m in stations)"
+  trough_gap:
+    ref: "KTD Ž1 čl. 2.6"
+    note: "a walkable structure in the cess stands 0.10 m clear of the ballast toe"
+  trough_width:
+    typical: true
+    note: "typical walkable trough; the trough types are in VL Ž18, not among the sources"
+  trough_depth:
+    typical: true
+  ditch_width:
+    ref: "KTD Ž3 (ČD Ž 3.11) čl. 12"
+    note: "trapezoidal ditch, minimum bottom width 0.40 m"
+  ditch_side:
+    ref: "KTD Ž3 čl. 12"
+    note: "ditch sides 1:1.5"
+  ditch_depth:
+    ref: "KTD Ž3 čl. 13"
+    note: "bottom at least 0.35 m below the edge of a sloped formation and 0.15 m below the edge of the earth formation"
+  cut_slope:
+    ref: "KTD Ž2"
+    note: "cuts in non-cohesive soils 1:1.25 to 1:1.75 (cohesive 1:1.75 to 1:2.5, rock 1:1.25 to 5:1)"
+  fill_slope:
+    ref: "KTD Ž2"
+    note: "fills up to 6 m of non-cohesive soils 1:1.25 to 1:1.75 (cohesive 1:2 to 1:2.5); higher fills have broken slopes"
+  topsoil:
+    ref: "KTD Ž5 čl. 14"
+    note: "a topsoil layer of 0.10 to 0.15 m on slopes (the stripping depth is not in the sources)"
+  fill_break_height:
+    ref: "KTD Ž2 (ČD Ž 2.11) čl. 44 to 47"
+    note: "a fill higher than 6.00 m has a broken slope, in tiers of 4.00 to 6.00 m with the steepest at the top; the slopes follow a stability calculation"
+  fill_lower_slope:
+    typical: true
+    note: "the slope below the break: no cited source gives it (KTD Ž2 leaves it to a stability calculation); one step flatter than fill_slope"

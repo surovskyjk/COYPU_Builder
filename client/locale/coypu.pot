@@ -120,7 +120,7 @@ msgstr ""
 msgid "%s (%s bytes)"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:136 client/addons/coypu_checks/issue_list.gd:313 client/addons/coypu_library/pack_import_dialog.gd:357 client/addons/coypu_sheets/sheet_list.gd:102 client/addons/coypu_sheets/sheets_page.gd:625 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:287 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:145 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:379 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2374 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1114 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2505 client/addons/coypu_systems/rule_dialog.gd:1059
+#: client/addons/coypu_checks/checks_group.gd:162 client/addons/coypu_checks/issue_list.gd:405 client/addons/coypu_library/pack_import_dialog.gd:217 client/addons/coypu_library/pack_import_dialog.gd:409 client/addons/coypu_sheets/sheet_list.gd:102 client/addons/coypu_sheets/sheets_page.gd:625 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:287 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:145 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:379 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2374 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1114 client/addons/coypu_shell/ui/shell/project_files.gd:149 client/addons/coypu_shell/ui/shell/ui_shell.gd:2505 client/addons/coypu_systems/rule_dialog.gd:1059
 msgid "%s (%s)"
 msgstr ""
 
@@ -144,7 +144,7 @@ msgstr ""
 msgid "%s (in use)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:524
+#: client/addons/coypu_cross_section/section_regions_panel.gd:548
 msgid "%s (not built yet)"
 msgstr ""
 
@@ -190,7 +190,7 @@ msgstr[1] ""
 msgid "%s and %s more files"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:67
+#: client/addons/coypu_library/pack_import_dialog.gd:73
 msgid "%s assemblies"
 msgstr ""
 
@@ -216,7 +216,7 @@ msgstr[1] ""
 msgid "%s components name no object of this project."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:102
+#: client/addons/coypu_library/pack_import_dialog.gd:108
 msgid "%s conflicts: the project holds these with another text."
 msgstr ""
 
@@ -288,7 +288,7 @@ msgid_plural "%s files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:97
+#: client/addons/coypu_library/pack_import_dialog.gd:103
 msgid "%s files ignored, outside the kind folders"
 msgstr ""
 
@@ -314,7 +314,7 @@ msgid_plural "%s issues"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:65 client/tests/integration/test_pseudolocale.gd:51
+#: client/addons/coypu_library/pack_import_dialog.gd:71 client/tests/integration/test_pseudolocale.gd:51
 msgid "%s items"
 msgstr ""
 
@@ -336,7 +336,7 @@ msgstr[1] ""
 msgid "%s labels could not be placed"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:69
+#: client/addons/coypu_library/pack_import_dialog.gd:75
 msgid "%s layout rules"
 msgstr ""
 
@@ -396,6 +396,10 @@ msgid_plural "%s points"
 msgstr[0] ""
 msgstr[1] ""
 
+#: client/addons/coypu_checks/pack_details_dialog.gd:77
+msgid "%s points"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:456
 msgid "%s products written to %s."
 msgstr ""
@@ -404,7 +408,7 @@ msgstr ""
 msgid "%s records"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:71
+#: client/addons/coypu_library/pack_import_dialog.gd:77
 msgid "%s rule packs"
 msgstr ""
 
@@ -426,7 +430,7 @@ msgid_plural "%s runs computed, from the results kept in this session."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:63
+#: client/addons/coypu_library/pack_import_dialog.gd:69
 msgid "%s sections"
 msgstr ""
 
@@ -442,7 +446,7 @@ msgid_plural "%s sources"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:94
+#: client/addons/coypu_library/pack_import_dialog.gd:100
 msgid "%s the project holds already, unchanged"
 msgstr ""
 
@@ -610,7 +614,7 @@ msgstr ""
 msgid "%s. %s"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:257 client/addons/coypu_cross_section/cross_section_view.gd:578 client/addons/coypu_measure/measure_text.gd:181 client/addons/coypu_quantities/compare_view.gd:116 client/addons/coypu_quantities/quantities_panel.gd:424 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:988 client/addons/coypu_systems/systems_text.gd:235 client/addons/coypu_xr/markup_tool.gd:311 client/tests/unit/test_markup_tool.gd:423
+#: client/addons/coypu_checks/issue_list.gd:336 client/addons/coypu_cross_section/cross_section_view.gd:578 client/addons/coypu_measure/measure_text.gd:181 client/addons/coypu_quantities/compare_view.gd:116 client/addons/coypu_quantities/quantities_panel.gd:424 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:988 client/addons/coypu_systems/systems_text.gd:235 client/addons/coypu_xr/markup_tool.gd:311 client/tests/unit/test_markup_tool.gd:423
 msgid "%s: %s"
 msgstr ""
 
@@ -622,7 +626,7 @@ msgstr ""
 msgid "%s: a default; the source gives no height"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:365
+#: client/addons/coypu_checks/issue_list.gd:457
 msgid "%s: a junction's legs, whose geometry is the family's"
 msgstr ""
 
@@ -666,6 +670,10 @@ msgstr ""
 msgid "%s: from the terrain at its anchor point"
 msgstr ""
 
+#: client/addons/coypu_checks/pack_details_dialog.gd:41
+msgid "%s: its limits and gauges with their sources"
+msgstr ""
+
 #: client/addons/coypu_systems/systems_text.gd:231
 msgid "%s: its station, %s, lies off the design it stands on."
 msgstr ""
@@ -678,11 +686,11 @@ msgstr ""
 msgid "%s: measured from the surface model (%s of %s samples)"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:357
+#: client/addons/coypu_checks/issue_list.gd:449
 msgid "%s: no corridor of %s is built yet"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:367
+#: client/addons/coypu_checks/issue_list.gd:459
 msgid "%s: no corridor of the design is built yet"
 msgstr ""
 
@@ -694,7 +702,7 @@ msgstr ""
 msgid "%s: the default for its subclass"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:368
+#: client/addons/coypu_checks/issue_list.gd:460
 msgid "%s: the pack sets no limit"
 msgstr ""
 
@@ -734,7 +742,7 @@ msgstr ""
 msgid "'{kind}' is not an output kind."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:452 client/addons/coypu_cross_section/section_regions_panel.gd:510
+#: client/addons/coypu_cross_section/section_regions_panel.gd:463 client/addons/coypu_cross_section/section_regions_panel.gd:534
 msgid "(none)"
 msgstr ""
 
@@ -926,7 +934,11 @@ msgstr ""
 msgid "A number with its unit, or a formula of the section's parameters: the region's override when it has one."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:250 client/addons/coypu_library/pack_import_dialog.gd:289
+#: client/addons/coypu_library/pack_import_dialog.gd:351
+msgid "A pack shipped with the app"
+msgstr ""
+
+#: client/addons/coypu_library/pack_import_dialog.gd:294 client/addons/coypu_library/pack_import_dialog.gd:333
 msgid "A pack's folder or its ZIP"
 msgstr ""
 
@@ -1038,27 +1050,27 @@ msgstr ""
 msgid "Abutment length"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:214
+#: client/addons/coypu_checks/issue_list.gd:219
 msgid "Accept"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:213 client/addons/coypu_checks/issue_list.gd:532
+#: client/addons/coypu_checks/issue_list.gd:218 client/addons/coypu_checks/issue_list.gd:625
 msgid "Accept the issue"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:512
+#: client/addons/coypu_checks/issue_list.gd:605
 msgid "Accept the issue with a note, or reopen it; the note is kept with the project and can be undone"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:286
+#: client/addons/coypu_checks/issue_list.gd:295
 msgid "Accepted"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:286
+#: client/addons/coypu_checks/issue_list.gd:295
 msgid "Accepted: %s"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:424 client/addons/coypu_checks/issue_list.gd:511
+#: client/addons/coypu_checks/issue_list.gd:516 client/addons/coypu_checks/issue_list.gd:604
 msgid "Accept…"
 msgstr ""
 
@@ -1222,7 +1234,7 @@ msgstr ""
 msgid "All alignments"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:395
+#: client/addons/coypu_checks/issue_list.gd:487
 msgid "All families"
 msgstr ""
 
@@ -1234,15 +1246,15 @@ msgstr ""
 msgid "All kinds"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:394 client/addons/coypu_library/library_panel.gd:221
+#: client/addons/coypu_checks/issue_list.gd:486 client/addons/coypu_library/library_panel.gd:221
 msgid "All modes"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:403
+#: client/addons/coypu_checks/issue_list.gd:495
 msgid "All objects"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:397
+#: client/addons/coypu_checks/issue_list.gd:489
 msgid "All severities"
 msgstr ""
 
@@ -1324,7 +1336,7 @@ msgstr ""
 msgid "An attribution is at most 500 characters, with no line breaks or control characters."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:493
+#: client/addons/coypu_cross_section/section_regions_panel.gd:517
 msgid "An expression, as in the section file, such as 1:1.5. Empty: the section's own value."
 msgstr ""
 
@@ -1758,6 +1770,10 @@ msgstr ""
 msgid "Built-in example"
 msgstr ""
 
+#: client/addons/coypu_library/pack_import_dialog.gd:349
+msgid "Bundled ▾"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:57
 msgid "By"
 msgstr ""
@@ -1850,11 +1866,11 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:146 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:49 client/addons/coypu_output/offline_section.gd:915 client/addons/coypu_output/output_mode.gd:477 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:417 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:551 client/addons/coypu_sheets/sheets_page.gd:559 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:590 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:905 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:546 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:53 client/addons/coypu_systems/rule_dialog.gd:107 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:172 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:915 client/addons/coypu_output/output_mode.gd:477 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:417 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:551 client/addons/coypu_sheets/sheets_page.gd:559 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:590 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:905 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:546 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:53 client/addons/coypu_systems/rule_dialog.gd:107 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:146 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_review/review_group.gd:93
+#: client/addons/coypu_checks/checks_group.gd:172 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_review/review_group.gd:93
 msgid "Cancel %s/%s"
 msgstr ""
 
@@ -1950,7 +1966,7 @@ msgstr ""
 msgid "Check again"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:150
+#: client/addons/coypu_checks/checks_group.gd:176
 msgid "Check every design against the active rule packs"
 msgstr ""
 
@@ -1978,11 +1994,11 @@ msgstr ""
 msgid "Check the text and make it the assembly (Ctrl+Enter). A refusal is marked at its line."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:324
+#: client/addons/coypu_checks/issue_list.gd:416
 msgid "Checking…"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:324
+#: client/addons/coypu_checks/issue_list.gd:416
 msgid "Checking… %s of %s"
 msgstr ""
 
@@ -1990,7 +2006,7 @@ msgstr ""
 msgid "Checks"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:162
+#: client/addons/coypu_library/pack_import_dialog.gd:168
 msgid "Choose Keep, Replace or Rename for each conflict."
 msgstr ""
 
@@ -2174,7 +2190,7 @@ msgstr ""
 msgid "Choose the outline's file and give the gauge a name."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:300
+#: client/addons/coypu_library/pack_import_dialog.gd:344
 msgid "Choose the pack's folder or its ZIP."
 msgstr ""
 
@@ -2206,7 +2222,7 @@ msgstr ""
 msgid "Choose where to write the report: an absolute path"
 msgstr ""
 
-#: client/addons/coypu_checks/gauge_import_dialog.gd:127 client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_library/pack_import_dialog.gd:299 client/addons/coypu_output/output_mode.gd:459 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:453
+#: client/addons/coypu_checks/gauge_import_dialog.gd:127 client/addons/coypu_library/model_import_dialog.gd:465 client/addons/coypu_library/pack_import_dialog.gd:343 client/addons/coypu_output/output_mode.gd:459 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:453
 msgid "Choose…"
 msgstr ""
 
@@ -2318,7 +2334,7 @@ msgstr ""
 msgid "Clip"
 msgstr ""
 
-#: client/addons/coypu_quantities/wbs_editor.gd:67 client/addons/coypu_sheets/drawing_export_dialog.gd:62 client/addons/coypu_sheets/set_generation_dialog.gd:48 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1703 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:54 client/addons/coypu_shell/ui/shell/ui_shell.gd:2563 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_xr/markup_panel.gd:101
+#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_quantities/wbs_editor.gd:67 client/addons/coypu_sheets/drawing_export_dialog.gd:62 client/addons/coypu_sheets/set_generation_dialog.gd:48 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1703 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:27 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:54 client/addons/coypu_shell/ui/shell/ui_shell.gd:2563 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_xr/markup_panel.gd:101
 msgid "Close"
 msgstr ""
 
@@ -2326,7 +2342,7 @@ msgstr ""
 msgid "Close the assembly editor"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:444
+#: client/addons/coypu_checks/issue_list.gd:536
 msgid "Close the issue list"
 msgstr ""
 
@@ -2498,11 +2514,15 @@ msgstr ""
 msgid "Coordinate order"
 msgstr ""
 
+#: client/addons/coypu_checks/pack_details_dialog.gd:116
+msgid "Copied %s rows of the pack"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/variants/variants_dialog.gd:66
 msgid "Copied from"
 msgstr ""
 
-#: client/addons/coypu_measure/measure_panel.gd:232 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:107
+#: client/addons/coypu_checks/pack_details_dialog.gd:187 client/addons/coypu_measure/measure_panel.gd:232 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:107
 msgid "Copy"
 msgstr ""
 
@@ -2520,6 +2540,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:108
 msgid "Copy the GlobalId the export writes for this object."
+msgstr ""
+
+#: client/addons/coypu_checks/pack_details_dialog.gd:189
+msgid "Copy the rows to the clipboard, tab-separated, for a spreadsheet"
 msgstr ""
 
 #: client/addons/coypu_cross_section/section_parameter_form.gd:60
@@ -2678,7 +2702,7 @@ msgstr ""
 msgid "Date of issue (YYYY-MM-DD)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:528
+#: client/addons/coypu_cross_section/section_regions_panel.gd:552
 msgid "Daylight to"
 msgstr ""
 
@@ -2710,7 +2734,7 @@ msgstr ""
 msgid "Deflection %s°"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:429 client/addons/coypu_output/camera_path_editor.gd:460 client/addons/coypu_quantities/wbs_editor.gd:625 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_sheets/sheets_page.gd:549 client/addons/coypu_sheets/sheets_page.gd:550 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:124
+#: client/addons/coypu_cross_section/section_regions_panel.gd:440 client/addons/coypu_output/camera_path_editor.gd:460 client/addons/coypu_quantities/wbs_editor.gd:625 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_sheets/sheets_page.gd:549 client/addons/coypu_sheets/sheets_page.gd:550 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:124
 msgid "Delete"
 msgstr ""
 
@@ -2770,7 +2794,7 @@ msgstr ""
 msgid "Delete the variant “%s”? %s go with it. Undo brings them back."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:429
+#: client/addons/coypu_cross_section/section_regions_panel.gd:440
 msgid "Delete this region. Undo brings it back."
 msgstr ""
 
@@ -2786,7 +2810,7 @@ msgstr ""
 msgid "Delete…"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:180 client/addons/coypu_shell/ui/widgets/placement_card.gd:57
+#: client/addons/coypu_library/object_inspector_section.gd:182 client/addons/coypu_shell/ui/widgets/placement_card.gd:57
 msgid "Density [per ha]"
 msgstr ""
 
@@ -3058,7 +3082,7 @@ msgstr ""
 msgid "E %s, N %s, H %s"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:158
+#: client/addons/coypu_library/object_inspector_section.gd:159
 msgid "E [m]"
 msgstr ""
 
@@ -3070,7 +3094,7 @@ msgstr ""
 msgid "EPSG code; empty = 4326 (GeoJSON) or the project CRS (Shapefile)"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:318
+#: client/addons/coypu_library/pack_import_dialog.gd:370
 msgid "Each of the pack's rule packs becomes the active one of its modes, and the layout rules of those modes run again."
 msgstr ""
 
@@ -3262,6 +3286,10 @@ msgstr ""
 msgid "Enter the stations of the extent as numbers, in metres."
 msgstr ""
 
+#: client/addons/coypu_checks/pack_details_dialog.gd:88 client/addons/coypu_checks/pack_details_dialog.gd:171
+msgid "Entry"
+msgstr ""
+
 #: client/addons/coypu_alignment/design_inspector_section.gd:228
 msgid "Entry length"
 msgstr ""
@@ -3326,7 +3354,7 @@ msgstr ""
 msgid "Example drawing set (built-in)"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:120
+#: client/addons/coypu_checks/checks_group.gd:143
 msgid "Example packs (made-up values)"
 msgstr ""
 
@@ -3694,7 +3722,7 @@ msgstr ""
 msgid "From station"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:174
+#: client/addons/coypu_library/object_inspector_section.gd:176
 msgid "From station [m]"
 msgstr ""
 
@@ -3722,7 +3750,7 @@ msgstr ""
 msgid "Gauge clearance"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:276
+#: client/addons/coypu_checks/checks_group.gd:309
 msgid "Gauge imported: %s into %s"
 msgstr ""
 
@@ -3750,7 +3778,7 @@ msgstr ""
 msgid "Generate set…"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:172
+#: client/addons/coypu_library/object_inspector_section.gd:174
 msgid "Generator: %s"
 msgstr ""
 
@@ -3786,7 +3814,7 @@ msgstr ""
 msgid "Give the selected variant another name."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:394
+#: client/addons/coypu_cross_section/section_regions_panel.gd:403
 msgid "Give this region its own value of a section parameter. An empty field inherits the section's."
 msgstr ""
 
@@ -3798,7 +3826,7 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:505 client/addons/coypu_systems/rule_inspector_section.gd:347
+#: client/addons/coypu_checks/issue_list.gd:598 client/addons/coypu_systems/rule_inspector_section.gd:347
 msgid "Go to"
 msgstr ""
 
@@ -3854,7 +3882,7 @@ msgstr ""
 msgid "H"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:160
+#: client/addons/coypu_library/object_inspector_section.gd:161
 msgid "H [m]"
 msgstr ""
 
@@ -3910,7 +3938,7 @@ msgstr ""
 msgid "Height (m)"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:154
+#: client/addons/coypu_library/object_inspector_section.gd:155
 msgid "Height [m]"
 msgstr ""
 
@@ -4082,7 +4110,7 @@ msgstr ""
 msgid "Imagery warnings"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_checks/gauge_import_dialog.gd:36 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_library/pack_import_dialog.gd:48 client/addons/coypu_review/review_group.gd:90 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1701 client/addons/coypu_shell/ui/top_bar/ribbon.gd:258 client/addons/coypu_shell/ui/top_bar/ribbon.gd:350 client/addons/coypu_shell/ui/top_bar/ribbon.gd:380
+#: client/addons/coypu_alignment/csv_design_dialog.gd:114 client/addons/coypu_checks/gauge_import_dialog.gd:36 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_library/pack_import_dialog.gd:54 client/addons/coypu_review/review_group.gd:90 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1701 client/addons/coypu_shell/ui/top_bar/ribbon.gd:258 client/addons/coypu_shell/ui/top_bar/ribbon.gd:350 client/addons/coypu_shell/ui/top_bar/ribbon.gd:380
 msgid "Import"
 msgstr ""
 
@@ -4158,7 +4186,7 @@ msgstr ""
 msgid "Import gauge"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:131
+#: client/addons/coypu_checks/checks_group.gd:154
 msgid "Import gauge…"
 msgstr ""
 
@@ -4174,7 +4202,7 @@ msgstr ""
 msgid "Import model…"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:47
+#: client/addons/coypu_library/pack_import_dialog.gd:53
 msgid "Import pack"
 msgstr ""
 
@@ -4190,11 +4218,11 @@ msgstr ""
 msgid "Import price list…"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:218
+#: client/addons/coypu_checks/checks_group.gd:244
 msgid "Import rule pack"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:128
+#: client/addons/coypu_checks/checks_group.gd:151
 msgid "Import rule pack…"
 msgstr ""
 
@@ -4352,11 +4380,11 @@ msgstr ""
 msgid "Its range left the track: move it back onto the track to show it."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:81
+#: client/addons/coypu_library/object_inspector_section.gd:82
 msgid "Its station is no longer on its track, so it was kept where it was. Move it onto the track."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:83
+#: client/addons/coypu_library/object_inspector_section.gd:84
 msgid "Its track was deleted, so it is not drawn. Move it onto another track or delete it."
 msgstr ""
 
@@ -4368,7 +4396,7 @@ msgstr ""
 msgid "Its view"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:425
+#: client/addons/coypu_cross_section/section_regions_panel.gd:436
 msgid "Join this region and the next one: this region's section over both."
 msgstr ""
 
@@ -4424,7 +4452,7 @@ msgstr ""
 msgid "Keep the existing file"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:110
+#: client/addons/coypu_library/pack_import_dialog.gd:116
 msgid "Keep the project's"
 msgstr ""
 
@@ -4620,7 +4648,7 @@ msgstr ""
 msgid "Line speed %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:509
+#: client/addons/coypu_cross_section/section_regions_panel.gd:533
 msgid "Line “%s”"
 msgstr ""
 
@@ -4724,7 +4752,7 @@ msgstr ""
 msgid "Make it the pack's default gauge"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:317
+#: client/addons/coypu_library/pack_import_dialog.gd:369
 msgid "Make its rule packs active"
 msgstr ""
 
@@ -4832,7 +4860,7 @@ msgstr ""
 msgid "Medium Vegetation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:425
+#: client/addons/coypu_cross_section/section_regions_panel.gd:436
 msgid "Merge with next"
 msgstr ""
 
@@ -4868,7 +4896,7 @@ msgstr ""
 msgid "Minimum arc length"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:181 client/addons/coypu_shell/ui/widgets/placement_card.gd:58
+#: client/addons/coypu_library/object_inspector_section.gd:183 client/addons/coypu_shell/ui/widgets/placement_card.gd:58
 msgid "Minimum distance [m]"
 msgstr ""
 
@@ -4972,7 +5000,7 @@ msgstr ""
 msgid "N"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:159
+#: client/addons/coypu_library/object_inspector_section.gd:160
 msgid "N [m]"
 msgstr ""
 
@@ -5096,7 +5124,7 @@ msgstr ""
 msgid "No components"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:100
+#: client/addons/coypu_library/pack_import_dialog.gd:106
 msgid "No conflicts with the project."
 msgstr ""
 
@@ -5152,7 +5180,7 @@ msgstr ""
 msgid "No ground here: no earthworks."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:144
+#: client/addons/coypu_checks/issue_list.gd:149
 msgid "No issue matches the filters."
 msgstr ""
 
@@ -5224,11 +5252,11 @@ msgstr ""
 msgid "No rule of this kind serves this mode."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:107
+#: client/addons/coypu_checks/checks_group.gd:130
 msgid "No rule pack"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:457
+#: client/addons/coypu_checks/issue_list.gd:549
 msgid "No rule pack is active"
 msgstr ""
 
@@ -5236,11 +5264,11 @@ msgstr ""
 msgid "No rule pack is active for %s: the rule has no limits to read, and nothing is placed. The packs below are examples with made-up values; the project's own rule pack governs."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:135
+#: client/addons/coypu_checks/checks_group.gd:161
 msgid "No rule pack is active: nothing is checked. The example packs carry made-up values; the project's own pack governs."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:330
+#: client/addons/coypu_cross_section/section_regions_panel.gd:339
 msgid "No section region on this design. Add one to build its corridor."
 msgstr ""
 
@@ -5404,11 +5432,11 @@ msgstr ""
 msgid "Not validated."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:66 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66
+#: client/addons/coypu_checks/pack_details_dialog.gd:89 client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:66 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66
 msgid "Note"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:535
+#: client/addons/coypu_checks/issue_list.gd:628
 msgid "Note (why the issue is accepted):"
 msgstr ""
 
@@ -5416,7 +5444,7 @@ msgstr ""
 msgid "Note for later"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:288
+#: client/addons/coypu_checks/issue_list.gd:297
 msgid "Note: %s"
 msgstr ""
 
@@ -5440,7 +5468,7 @@ msgstr ""
 msgid "Nothing imported is shown, so there are no sources to list."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:460
+#: client/addons/coypu_checks/issue_list.gd:552
 msgid "Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the Checks group."
 msgstr ""
 
@@ -5540,7 +5568,7 @@ msgstr ""
 msgid "Offset %s %s"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:153 client/addons/coypu_library/object_inspector_section.gd:177
+#: client/addons/coypu_library/object_inspector_section.gd:154 client/addons/coypu_library/object_inspector_section.gd:179
 msgid "Offset [m]"
 msgstr ""
 
@@ -5632,11 +5660,11 @@ msgstr ""
 msgid "Open folder"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:332
+#: client/addons/coypu_checks/issue_list.gd:424
 msgid "Open issues: %s errors, %s warnings, %s info"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:160
+#: client/addons/coypu_checks/checks_group.gd:186
 msgid "Open issues: %s errors, %s warnings, %s info. Show the issue list."
 msgstr ""
 
@@ -5648,7 +5676,7 @@ msgstr ""
 msgid "Open or create a project first — imported data belongs to a project"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:166 client/addons/coypu_library/model_import_dialog.gd:117 client/addons/coypu_library/pack_import_dialog.gd:136
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:166 client/addons/coypu_library/model_import_dialog.gd:117 client/addons/coypu_library/pack_import_dialog.gd:142
 msgid "Open or create a project first."
 msgstr ""
 
@@ -5720,7 +5748,7 @@ msgstr ""
 msgid "Origin to destination: COYPU %s, Builder %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:437
+#: client/addons/coypu_cross_section/section_regions_panel.gd:448
 msgid "Other track"
 msgstr ""
 
@@ -5740,8 +5768,12 @@ msgstr ""
 msgid "Output CRS"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:414
+#: client/addons/coypu_cross_section/section_regions_panel.gd:425
 msgid "Over this length at the region's start the section before blends into this one."
+msgstr ""
+
+#: client/addons/coypu_core/core/source_text.gd:28
+msgid "Overridden: this value replaces the one the source gives"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:36
@@ -5768,12 +5800,20 @@ msgstr ""
 msgid "PIs file"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:284 client/addons/coypu_shell/ui/top_bar/ribbon.gd:355
+#: client/addons/coypu_library/pack_import_dialog.gd:328 client/addons/coypu_shell/ui/top_bar/ribbon.gd:355
 msgid "Pack"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:330
+#: client/addons/coypu_library/pack_import_dialog.gd:382
 msgid "Pack ZIP"
+msgstr ""
+
+#: client/addons/coypu_checks/pack_details_dialog.gd:30
+msgid "Pack details"
+msgstr ""
+
+#: client/addons/coypu_checks/checks_group.gd:157
+msgid "Pack details…"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:277
@@ -5796,7 +5836,7 @@ msgstr ""
 msgid "Parallel track…"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1182 client/addons/coypu_library/object_inspector_section.gd:164 client/addons/coypu_systems/rule_dialog.gd:663 client/addons/coypu_systems/rule_inspector_section.gd:311
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1182 client/addons/coypu_library/object_inspector_section.gd:165 client/addons/coypu_systems/rule_dialog.gd:663 client/addons/coypu_systems/rule_inspector_section.gd:311
 msgid "Parameters"
 msgstr ""
 
@@ -5944,15 +5984,15 @@ msgstr ""
 msgid "Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:143 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:386
+#: client/addons/coypu_library/object_inspector_section.gd:144 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:386
 msgid "Placed object"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:157
+#: client/addons/coypu_library/object_inspector_section.gd:158
 msgid "Placement in the world"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:151
+#: client/addons/coypu_library/object_inspector_section.gd:152
 msgid "Placement on the track"
 msgstr ""
 
@@ -6120,7 +6160,7 @@ msgstr ""
 msgid "Provider: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:278
+#: client/addons/coypu_cross_section/section_regions_panel.gd:287
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr ""
 
@@ -6230,6 +6270,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:280
 msgid "Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."
+msgstr ""
+
+#: client/addons/coypu_checks/pack_details_dialog.gd:184
+msgid "Read-only. A typical value is one no cited source gives: check it before relying on it."
 msgstr ""
 
 #: client/addons/coypu_quantities/compare_view.gd:155
@@ -6384,7 +6428,7 @@ msgstr ""
 msgid "Rename sheet set"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:114
+#: client/addons/coypu_library/pack_import_dialog.gd:120
 msgid "Rename the pack's"
 msgstr ""
 
@@ -6456,7 +6500,7 @@ msgstr ""
 msgid "Rendering…"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:214
+#: client/addons/coypu_checks/issue_list.gd:219
 msgid "Reopen"
 msgstr ""
 
@@ -6464,11 +6508,11 @@ msgstr ""
 msgid "Reopen one of the last eight project files."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:213
+#: client/addons/coypu_checks/issue_list.gd:218
 msgid "Reopen the issue"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:424
+#: client/addons/coypu_checks/issue_list.gd:516
 msgid "Reopen…"
 msgstr ""
 
@@ -6500,7 +6544,7 @@ msgstr ""
 msgid "Replace the imported alignments?"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:112
+#: client/addons/coypu_library/pack_import_dialog.gd:118
 msgid "Replace with the pack's"
 msgstr ""
 
@@ -6512,7 +6556,7 @@ msgstr ""
 msgid "Replaced the PIs and VPIs from CSV"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:166
+#: client/addons/coypu_library/pack_import_dialog.gd:172
 msgid "Replacing the definition of {name} breaks it, so nothing was imported: {reason}"
 msgstr ""
 
@@ -6652,16 +6696,20 @@ msgstr ""
 msgid "Rule %s · %s · %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:271
+#: client/addons/coypu_checks/checks_group.gd:304
 msgid "Rule pack imported: %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:221
+#: client/addons/coypu_checks/checks_group.gd:247
 msgid "Rule packs"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:91
+#: client/addons/coypu_library/pack_import_dialog.gd:97
 msgid "Rule packs for: %s"
+msgstr ""
+
+#: client/addons/coypu_checks/issue_list.gd:319
+msgid "Rule: %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:245
@@ -6672,7 +6720,7 @@ msgstr ""
 msgid "Run %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:149 client/addons/coypu_checks/checks_group.gd:189
+#: client/addons/coypu_checks/checks_group.gd:175 client/addons/coypu_checks/checks_group.gd:215
 msgid "Run checks"
 msgstr ""
 
@@ -6864,7 +6912,7 @@ msgstr ""
 msgid "Sections"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:182 client/addons/coypu_shell/ui/widgets/placement_card.gd:59
+#: client/addons/coypu_library/object_inspector_section.gd:184 client/addons/coypu_shell/ui/widgets/placement_card.gd:59
 msgid "Seed"
 msgstr ""
 
@@ -6908,7 +6956,7 @@ msgstr ""
 msgid "Select objects in the view or a row of the Quantities panel first"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:506
+#: client/addons/coypu_checks/issue_list.gd:599
 msgid "Select the issue's object and show its stations (Enter)"
 msgstr ""
 
@@ -7064,19 +7112,19 @@ msgstr ""
 msgid "Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:474
+#: client/addons/coypu_checks/issue_list.gd:566
 msgid "Show the issues of one family of checks"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:473
+#: client/addons/coypu_checks/issue_list.gd:565
 msgid "Show the issues of one mode"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:476
+#: client/addons/coypu_checks/issue_list.gd:568
 msgid "Show the issues of one object"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:475
+#: client/addons/coypu_checks/issue_list.gd:567
 msgid "Show the issues of one severity"
 msgstr ""
 
@@ -7100,7 +7148,7 @@ msgstr ""
 msgid "Show the view from the camera path at the playhead."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:348
+#: client/addons/coypu_cross_section/section_regions_panel.gd:357
 msgid "Show this region's section in the form below."
 msgstr ""
 
@@ -7116,7 +7164,7 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:176
+#: client/addons/coypu_library/object_inspector_section.gd:178
 msgid "Side (1 left, -1 right)"
 msgstr ""
 
@@ -7240,12 +7288,16 @@ msgstr ""
 msgid "Sound"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2763 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:376 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:506 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:527
+#: client/addons/coypu_checks/pack_details_dialog.gd:88 client/addons/coypu_checks/pack_details_dialog.gd:173 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2763 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:376 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:506 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:527
 msgid "Source"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:463
 msgid "Source boundaries"
+msgstr ""
+
+#: client/addons/coypu_checks/issue_list.gd:322 client/addons/coypu_checks/pack_details_dialog.gd:102 client/addons/coypu_core/core/source_text.gd:21 client/addons/coypu_core/core/source_text.gd:23
+msgid "Source: %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:463
@@ -7260,7 +7312,7 @@ msgstr ""
 msgid "Spacing (m)"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:178 client/addons/coypu_shell/ui/widgets/placement_card.gd:47
+#: client/addons/coypu_library/object_inspector_section.gd:180 client/addons/coypu_shell/ui/widgets/placement_card.gd:47
 msgid "Spacing [m]"
 msgstr ""
 
@@ -7268,11 +7320,11 @@ msgstr ""
 msgid "Speeds"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:424
+#: client/addons/coypu_cross_section/section_regions_panel.gd:435
 msgid "Split at cursor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:424
+#: client/addons/coypu_cross_section/section_regions_panel.gd:435
 msgid "Split this region in two at the cursor's station."
 msgstr ""
 
@@ -7320,7 +7372,7 @@ msgstr ""
 msgid "Station %s"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_library/object_inspector_section.gd:152 client/addons/coypu_quantities/breakpoints_bar.gd:224
+#: client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_library/object_inspector_section.gd:153 client/addons/coypu_quantities/breakpoints_bar.gd:224
 msgid "Station [m]"
 msgstr ""
 
@@ -7544,7 +7596,7 @@ msgstr ""
 msgid "Terrain"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:522 client/addons/coypu_cross_section/section_regions_panel.gd:527
+#: client/addons/coypu_cross_section/section_regions_panel.gd:546 client/addons/coypu_cross_section/section_regions_panel.gd:551
 msgid "Terrain (every source)"
 msgstr ""
 
@@ -7624,6 +7676,10 @@ msgstr ""
 msgid "The active rule pack of {mode} lacks the limit “{name}”, which the rule reads. Make a pack with it active."
 msgstr ""
 
+#: client/addons/coypu_checks/checks_group.gd:158
+msgid "The active rule pack's limits and gauges with the source of each value"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/project_files.gd:626
 msgid "The alignment was imported, but no design could be derived from it:"
 msgstr ""
@@ -7688,7 +7744,7 @@ msgstr ""
 msgid "The backend did not answer."
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:172 client/addons/coypu_library/model_import_dialog.gd:125 client/addons/coypu_library/pack_import_dialog.gd:142
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:172 client/addons/coypu_library/model_import_dialog.gd:125 client/addons/coypu_library/pack_import_dialog.gd:148
 msgid "The backend did not answer. Wait for it to reconnect, then try again."
 msgstr ""
 
@@ -7704,7 +7760,7 @@ msgstr ""
 msgid "The backend is busy with other work; try again when it finishes."
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:170 client/addons/coypu_library/model_import_dialog.gd:123 client/addons/coypu_library/pack_import_dialog.gd:140
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:170 client/addons/coypu_library/model_import_dialog.gd:123 client/addons/coypu_library/pack_import_dialog.gd:146
 msgid "The backend is busy. Try again in a moment."
 msgstr ""
 
@@ -7800,19 +7856,19 @@ msgstr ""
 msgid "The change was refused."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:147
+#: client/addons/coypu_checks/checks_group.gd:173
 msgid "The checks are running; cancel keeps the previous result"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:146
+#: client/addons/coypu_checks/issue_list.gd:151
 msgid "The checks found nothing."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:149
+#: client/addons/coypu_checks/issue_list.gd:154
 msgid "The checks have not run yet."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:520
+#: client/addons/coypu_checks/issue_list.gd:613
 msgid "The checks the pack sets no limit for: they did not run, so they did not pass"
 msgstr ""
 
@@ -8068,7 +8124,7 @@ msgstr ""
 msgid "The first frame, counted from 0."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:152
+#: client/addons/coypu_library/pack_import_dialog.gd:158
 msgid "The folder or file {name} cannot be found. Choose it again."
 msgstr ""
 
@@ -8288,7 +8344,7 @@ msgstr ""
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:510
+#: client/addons/coypu_cross_section/section_regions_panel.gd:534
 msgid "The line this name's points follow: an alignment, or a base map's or a GIS source's lines."
 msgstr ""
 
@@ -8484,19 +8540,27 @@ msgstr ""
 msgid "The output settings are not valid: {field}"
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:160
+#: client/addons/coypu_library/pack_import_dialog.gd:166
 msgid "The pack holds two different definitions named {name}: {other} and {file}."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:164
+#: client/addons/coypu_library/pack_import_dialog.gd:170
 msgid "The pack holds two rule packs for {mode}. Import it without making them active, then choose one."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:158
+#: client/addons/coypu_library/pack_import_dialog.gd:164
 msgid "The pack names a file outside itself, {file}, so it was not read."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:150
+#: client/addons/coypu_checks/pack_details_dialog.gd:104
+msgid "The pack names no source for it"
+msgstr ""
+
+#: client/addons/coypu_checks/checks_group.gd:102
+msgid "The pack's details could not be read"
+msgstr ""
+
+#: client/addons/coypu_library/pack_import_dialog.gd:156
 msgid "The pack's file {file} does not load, so nothing was imported: {reason}"
 msgstr ""
 
@@ -8584,7 +8648,7 @@ msgstr ""
 msgid "The project is open read-only, so no model can be imported into it."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:138
+#: client/addons/coypu_library/pack_import_dialog.gd:144
 msgid "The project is open read-only, so no pack can be imported into it."
 msgstr ""
 
@@ -8612,7 +8676,7 @@ msgstr ""
 msgid "The project's own"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:120
+#: client/addons/coypu_checks/checks_group.gd:143
 msgid "The project's packs"
 msgstr ""
 
@@ -8656,7 +8720,7 @@ msgstr ""
 msgid "The range must lie within the alignment, %s to %s."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:270
+#: client/addons/coypu_cross_section/section_regions_panel.gd:279
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr ""
 
@@ -8688,11 +8752,11 @@ msgstr ""
 msgid "The rule is not in the project or the examples."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:266
+#: client/addons/coypu_checks/checks_group.gd:299
 msgid "The rule pack could not be read: %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:134
+#: client/addons/coypu_checks/checks_group.gd:160
 msgid "The rule pack the %s designs are checked against"
 msgstr ""
 
@@ -8724,7 +8788,7 @@ msgstr ""
 msgid "The run that camera path {path} follows cannot be played."
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:326
+#: client/addons/coypu_checks/issue_list.gd:418
 msgid "The run was cancelled; the previous result stays."
 msgstr ""
 
@@ -8740,7 +8804,7 @@ msgstr ""
 msgid "The section line misses the target {target} of region {region} here"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:359
+#: client/addons/coypu_cross_section/section_regions_panel.gd:368
 msgid "The section this region uses."
 msgstr ""
 
@@ -8892,7 +8956,7 @@ msgstr ""
 msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:529
+#: client/addons/coypu_cross_section/section_regions_panel.gd:553
 msgid "The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."
 msgstr ""
 
@@ -8952,7 +9016,7 @@ msgstr ""
 msgid "The track the breakpoints split into station ranges"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:450
+#: client/addons/coypu_cross_section/section_regions_panel.gd:461
 msgid "The track this role follows: one of the design's derived tracks, or any other alignment."
 msgstr ""
 
@@ -9302,7 +9366,7 @@ msgstr ""
 msgid "To station"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:175
+#: client/addons/coypu_library/object_inspector_section.gd:177
 msgid "To station [m]"
 msgstr ""
 
@@ -9382,7 +9446,7 @@ msgstr ""
 msgid "Transformation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:406
+#: client/addons/coypu_cross_section/section_regions_panel.gd:417
 msgid "Transition"
 msgstr ""
 
@@ -9430,7 +9494,7 @@ msgstr ""
 msgid "Turn %s°"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:155
+#: client/addons/coypu_library/object_inspector_section.gd:156
 msgid "Turn [°]"
 msgstr ""
 
@@ -9466,7 +9530,7 @@ msgstr ""
 msgid "Type a number."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:707 client/addons/coypu_library/object_inspector_section.gd:108
+#: client/addons/coypu_library/library_editor.gd:707 client/addons/coypu_library/object_inspector_section.gd:109
 msgid "Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."
 msgstr ""
 
@@ -9476,6 +9540,10 @@ msgstr ""
 
 #: client/addons/coypu_measure/measure_editor.gd:297
 msgid "Typed: length %s m, angle %s°"
+msgstr ""
+
+#: client/addons/coypu_core/core/source_text.gd:19
+msgid "Typical value: no cited source gives it"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_session.gd:683 client/addons/coypu_quantities/wbs_inspector_section.gd:124
@@ -9550,7 +9618,7 @@ msgstr ""
 msgid "Updating terrain…"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:377
+#: client/addons/coypu_checks/issue_list.gd:469
 msgid "Use %s"
 msgstr ""
 
@@ -9600,6 +9668,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:375 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:423
 msgid "Validating…"
+msgstr ""
+
+#: client/addons/coypu_checks/pack_details_dialog.gd:88 client/addons/coypu_checks/pack_details_dialog.gd:172
+msgid "Value"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_session.gd:734 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:537 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1173
@@ -9914,7 +9986,7 @@ msgstr ""
 msgid "Write a comment. Ctrl+Enter sends it."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_group.gd:132
+#: client/addons/coypu_checks/checks_group.gd:155
 msgid "Write a gauge outline from a DXF or a CSV into the active rule pack"
 msgstr ""
 
@@ -9990,7 +10062,7 @@ msgstr ""
 msgid "Yaw %s°"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:161
+#: client/addons/coypu_library/object_inspector_section.gd:162
 msgid "Yaw [°]"
 msgstr ""
 
@@ -10114,6 +10186,10 @@ msgstr ""
 msgid "curve %s"
 msgstr ""
 
+#: client/addons/coypu_checks/pack_details_dialog.gd:79
+msgid "default"
+msgstr ""
+
 #: client/addons/coypu_junctions/junction_editor.gd:714
 msgid "diverging"
 msgstr ""
@@ -10214,7 +10290,7 @@ msgstr ""
 msgid "in %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:491 client/tests/unit/test_structure_authoring.gd:411
+#: client/addons/coypu_cross_section/section_regions_panel.gd:515 client/tests/unit/test_structure_authoring.gd:411
 msgid "inherit"
 msgstr ""
 
@@ -10254,7 +10330,7 @@ msgstr ""
 msgid "levels"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:419 client/addons/coypu_sheets/set_generation_dialog.gd:409 client/addons/coypu_structures/structure_edit_form.gd:122 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
+#: client/addons/coypu_cross_section/section_regions_panel.gd:430 client/addons/coypu_sheets/set_generation_dialog.gd:409 client/addons/coypu_structures/structure_edit_form.gd:122 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
 msgid "m"
 msgstr ""
 
@@ -10312,6 +10388,10 @@ msgstr ""
 msgid "out %s"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_regions_panel.gd:511 client/addons/coypu_library/object_inspector_section.gd:247
+msgid "overridden"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/variants/compare_dialog.gd:261
 msgid "parent"
 msgstr ""
@@ -10348,7 +10428,7 @@ msgstr ""
 msgid "reverse"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:318
+#: client/addons/coypu_checks/issue_list.gd:410
 msgid "revision %s"
 msgstr ""
 
@@ -10388,7 +10468,7 @@ msgstr ""
 msgid "stage"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:328
+#: client/addons/coypu_checks/issue_list.gd:420
 msgid "stale"
 msgstr ""
 
@@ -10484,6 +10564,14 @@ msgstr ""
 msgid "trolleybus"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_regions_panel.gd:509 client/addons/coypu_library/object_inspector_section.gd:242
+msgid "typical"
+msgstr ""
+
+#: client/addons/coypu_checks/issue_list.gd:380 client/addons/coypu_checks/pack_details_dialog.gd:123
+msgid "typical value"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1015 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1205
 msgid "unavailable"
 msgstr ""
@@ -10544,11 +10632,11 @@ msgstr ""
 msgid "{name} has no attach point, so it cannot be attached."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:156
+#: client/addons/coypu_library/pack_import_dialog.gd:162
 msgid "{name} holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/ or rules/."
 msgstr ""
 
-#: client/addons/coypu_library/pack_import_dialog.gd:154
+#: client/addons/coypu_library/pack_import_dialog.gd:160
 msgid "{name} is neither a folder nor a ZIP. Choose the pack's folder or its ZIP."
 msgstr ""
 
@@ -10696,19 +10784,19 @@ msgstr ""
 msgid "≈ %s×"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:340
+#: client/addons/coypu_checks/issue_list.gd:432
 msgid "▸ Not checked (%s)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:393
+#: client/addons/coypu_cross_section/section_regions_panel.gd:402
 msgid "▸ Parameter overrides (%s)"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:340
+#: client/addons/coypu_checks/issue_list.gd:432
 msgid "▾ Not checked (%s)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:393
+#: client/addons/coypu_cross_section/section_regions_panel.gd:402
 msgid "▾ Parameter overrides (%s)"
 msgstr ""
 
@@ -10717,7 +10805,7 @@ msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_inspector_section.gd:257 client/addons/coypu_cross_section/section_regions_panel.gd:346
+#: client/addons/coypu_cross_section/corridor_inspector_section.gd:257 client/addons/coypu_cross_section/section_regions_panel.gd:355
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr ""

@@ -41,6 +41,14 @@ from coypu_design.rules.schema import (
     RATIO,
     registry,
 )
+from coypu_design.sources import (
+    KeyedDefinitionError,
+    Source,
+    key_position,
+    read_sources,
+    unknown_key,
+    unknown_message,
+)
 from coypu_params.errors import DefinitionError, ExpressionError, UnitError
 from coypu_params.expr import Expr, Lookup, Number, Unary, compile_expr
 from coypu_params.loader import Definition, load, locate
@@ -54,6 +62,8 @@ _REGISTRY: Final = LazySchema(registry)
 _DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed"}
 _GAUGE_NAME: Final = re.compile(GAUGE_NAME_PATTERN)
 _PROBE_RADIUS_M: Final = 1000.0
+BANDS_PREFIX: Final = "bands."
+GAUGES_PREFIX: Final = "gauges."
 
 
 def pack_hash(text: str) -> str:
@@ -107,6 +117,9 @@ class RulePack:
     source: str = ""
     gauge_default: str | None = None
     widening: Widening | None = None
+    sources: Mapping[str, Source] = field(default_factory=dict)
+    """Where its values come from (T-266, ADR 0030): `<limit>` for a common limit, `bands.<v_max_kmh>.<limit>`
+    for a band's and `gauges.<name>` for an outline."""
 
     def band_for(self, speed_kmh: float | None) -> Band | None:
         """The band a speed falls in: the first whose `v_max_kmh` is at or above it. None for an unknown speed
@@ -161,6 +174,20 @@ class RulePack:
         if band is not None and band.widening is not None:
             return band.widening
         return self.widening
+
+    def limit_key(self, name: str, mode: str, speed_kmh: float | None) -> str:
+        """The key of the entry `limit` reads for `name` (T-266): `bands.<v_max_kmh>.<name>` when the band's
+        own value applies, else `name`; empty when the pack does not cover the mode."""
+        if mode not in self.modes:
+            return ""
+        band = self.band_for(speed_kmh)
+        if band is not None and name in band.limits:
+            return band_key(band.v_max_kmh, name)
+        return name
+
+    def source_of(self, key: str) -> Source | None:
+        """The source of the entry `key` (as `limit_key` gives it, or `gauges.<name>`); None without one."""
+        return self.sources.get(key)
 
     def defines(self, name: str) -> bool:
         """Whether any band, or `common`, defines `name`."""
@@ -333,10 +360,35 @@ def _widening(
     return widening
 
 
+def band_key(v_max_kmh: float, name: str) -> str:
+    """A band's limit as a `sources` key: `bands.<v_max_kmh>.<name>`, the speed as `:g` writes it."""
+    return f"{BANDS_PREFIX}{v_max_kmh:g}.{name}"
+
+
+def _source_keys(data: Mapping[str, Any]) -> set[str]:
+    """Every key a pack's `sources` may name: each common entry, each band's entry and each outline."""
+    keys = set((data.get("common") or {}).keys())
+    for raw in data.get("bands", []):
+        keys.update(band_key(float(raw["v_max_kmh"]), name) for name in raw["limits"])
+    keys.update(f"{GAUGES_PREFIX}{name}" for name in data.get("gauges", {}))
+    return keys
+
+
+def _sources(definition: Definition, data: Mapping[str, Any]) -> dict[str, Source]:
+    raw = data.get("sources")
+    keys = _source_keys(data)
+    name = unknown_key(raw, keys.__contains__)
+    if name is not None:
+        line, column = key_position(definition.document, name)
+        raise KeyedDefinitionError(definition.source, line, column, unknown_message(name))
+    return read_sources(raw)
+
+
 def pack_of(definition: Definition, text: str) -> RulePack:
     """Check a loaded definition against `coypu/rules/1`, its limits against their names and units, and its
     bands against their order."""
     data = _REGISTRY.validate(definition)
+    sources = _sources(definition, data)
     reader = _Reader(definition)
     gauges = {
         name: tuple((float(y), float(z)) for y, z in points)
@@ -379,6 +431,7 @@ def pack_of(definition: Definition, text: str) -> RulePack:
         source=definition.source,
         gauge_default=common_default,
         widening=common_widening,
+        sources=sources,
     )
 
 

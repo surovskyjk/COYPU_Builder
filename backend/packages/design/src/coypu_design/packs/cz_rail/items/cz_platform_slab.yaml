@@ -1,0 +1,48 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the body of a side platform, swept by the layout rule
+# cz_platform along a track. The rule puts its edge at platform.edge_offset_m and its top at
+# platform.height_above_rail_m of the active rule pack (rules/cz_heavy_rail.yaml: 1.69 m and 0.55 m), and sets
+# length and width.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_platform_slab
+description: >-
+  A side platform's body, extruded along the track from its edge, its top at the anchor. One extrusion, as the
+  platform rule and its gauge check need. Placeholder solid: no edge stone, no safety strip.
+kind: structure_part
+modes: [heavy_rail]
+parameters:
+  length: 100 m  # set by the layout rule: the length of the station range
+  width: 3 m
+  depth: 1.35 m
+geometry:
+  - extrusion:
+      profile:
+        - [0, "-depth"]
+        - [width, "-depth"]
+        - [width, 0]
+        - [0, 0]
+      length: length
+    material: concrete
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ and SŽDC rule books, KTD, Vyhl. 177/1995 Sb. (see sources)
+ifc:
+  class: IfcSlab
+quantities:
+  edge_length: length
+  body_volume: length * width * depth
+sources:
+  parameters/width:
+    typical: true
+    note: "set by the layout rule's width; ČSN 73 4959 and VL Ž8 are not among the sources"
+  parameters/depth:
+    typical: true
+    note: "top to below the formation, 0.55 m + the 0.79 m from rail top to formation of sections/cz_hr_station_platform550_60e2_b91s1.yaml"

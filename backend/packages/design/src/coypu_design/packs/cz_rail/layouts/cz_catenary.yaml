@@ -1,0 +1,32 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: masts with cantilevers along a track by the
+# span rule, and a contact wire per span. The span, stagger and offset limits are the active rule pack's
+# catenary.* (rules/cz_heavy_rail.yaml: typical values, not in the sources).
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/layout/1
+name: cz_catenary
+description: >-
+  cz_ocl_mast_cantilever supports beside one track at mast_offset, by the span rule of the active pack, and
+  one cz_contact_wire per span at contact_height above the rail top.
+kind: catenary
+mode: heavy_rail
+parameters:
+  mast_offset: 3.6 m
+  contact_height: 5.5 m
+places:
+  mast: cz_ocl_mast_cantilever
+  wire: cz_contact_wire
+limits:
+  - catenary.stagger_m
+  - catenary.max_offset_m
+  - catenary.max_span_m
+  - catenary.min_span_m
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite KTD Ž1, SŽ S11 (see sources)
+sources:
+  parameters/mast_offset:
+    ref: "KTD Ž1 čl. 2.5"
+    note: "the foundation's front edge on the formation edge, 3.2 m from the axis (čl. 2.2), plus half the typical 0.8 m foundation; SŽ S11 čl. 25(2) asks at least 3.25 m (mast axis) on high-speed lines"
+  parameters/contact_height:
+    ref: "SŽ S11 čl. 12 Tab. 1"
+    note: "lists 5.0, 5.3, 5.5 and 6.0 m; the nominal value is in ČSN 34 1530 ed. 2, not among the sources: 5.5 m used"

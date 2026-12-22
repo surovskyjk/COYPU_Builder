@@ -1,0 +1,41 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: one span of the contact wire, placed by the layout rule
+# cz_catenary from support to support. Its height comes from the rule (contact_height 5.5 m; SŽ S11 čl. 12
+# Tab. 1 lists contact wire heights of 5.0, 5.3, 5.5 and 6.0 m, čl. 25(1) 5.3 m on high-speed lines). The
+# wire's section is not in the sources.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_contact_wire
+description: A sag-free contact wire as a thin tube from its anchor to a point length ahead and rise above.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  length: 60 m  # set by the layout rule: the span
+  rise: 0 m  # set by the layout rule
+geometry:
+  - sweep:
+      profile:
+        - [0.006, 0]
+        - [0.003, 0.005]
+        - [-0.003, 0.005]
+        - [-0.006, 0]
+        - [-0.003, -0.005]
+        - [0.003, -0.005]
+      path:
+        - [0, 0, 0]
+        - [length, 0, rise]
+    material: copper
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, rise]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ S11 (see sources)
+ifc:
+  class: IfcCableSegment
+quantities:
+  wire_length: length

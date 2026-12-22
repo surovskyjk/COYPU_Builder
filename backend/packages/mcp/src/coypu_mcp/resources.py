@@ -94,7 +94,20 @@ async def _designs(session: Requester, result: dict[str, Any]) -> Any:
     ]
 
 
-_ISSUE_FIELDS: Final = ("id", "severity", "check", "family", "message", "s_from", "s_to", "objects", "args")
+_ISSUE_FIELDS: Final = (
+    "id",
+    "severity",
+    "check",
+    "family",
+    "message",
+    "s_from",
+    "s_to",
+    "objects",
+    "args",
+    "rule",
+    "source",
+    "typical",
+)
 
 
 async def _issues(_session: Requester, result: dict[str, Any]) -> Any:

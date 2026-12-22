@@ -243,6 +243,8 @@ func _capture_all() -> void:
 		await _capture_systems()
 	if _scenario.has_packs():
 		await _capture_packs()
+	if _scenario.has_czech_pack():
+		await _capture_czech_pack()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
@@ -2774,6 +2776,138 @@ func _capture_packs() -> void:
 	_shell.set_chrome_visible(true)
 	_record_check("packs_posts", "tutorial_33_post_kilometre", library.layer().text_count() > 0,
 		{"texts": library.layer().text_count(), "kilometre": kilometre, "hectometre": hectometre})
+
+
+## T-266: the bundled Czech pack's pictures (see [method CaptureScenario._read_czech_pack]). Import pack… is opened from the Model tab's
+## command, its Bundled menu shot open, the pack chosen from it and its summary shot, and the pack imported with its rule pack active. A
+## section of the pack is assigned to the first design with one parameter overridden, and the region's overrides are shot with their
+## sources. A curve is given more cant than the pack allows, the checks run, and the cant issue is shot in the Issues panel with its rule
+## and source. Last, Pack details… of the Checks group is shot on the active pack.
+func _capture_czech_pack() -> void:
+	var block: Dictionary = _scenario.czech_pack
+	var library: LibraryEditor = _main.library_editor()
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var design_id := await _open_first_design(_main.alignment_editor(), "czech_pack")
+	if design_id.is_empty():
+		return
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	library.on_command(Ribbon.CMD_IMPORT_PACK)
+	var dialog := library.pack_dialog()
+	await dialog.refresh_bundled()
+	var chosen := -1
+	for index in dialog.bundled_packs().size():
+		if String((dialog.bundled_packs()[index] as Dictionary).get("name", "")) == String(block["pack"]):
+			chosen = index
+	if chosen < 0:
+		_errors.append("czech_pack: Import pack… lists no bundled pack %s" % block["pack"])
+		dialog.hide()
+		return
+	var menu := dialog.bundled_button()
+	menu.show_popup()
+	await _frames(20)
+	await _shot_png("tutorial_35_bundled_menu", "czech_pack")
+	menu.get_popup().hide()
+	await dialog.choose_bundled(chosen)
+	dialog.activate_box().button_pressed = true
+	await _frames(20)
+	await _shot_png("tutorial_35_bundled_summary", "czech_pack")
+	_record_check("czech_pack_summary", "tutorial_35_bundled_summary", not dialog.summary_label().text.is_empty()
+		and not dialog.error_label().visible, {"summary": dialog.summary_label().text, "error": dialog.error_label().text})
+	var reply := [{}]
+	var on_imported := func(result: Dictionary) -> void: reply[0] = result
+	dialog.imported.connect(on_imported)
+	await dialog.import_pack()
+	dialog.imported.disconnect(on_imported)
+	if (reply[0] as Dictionary).is_empty():
+		_errors.append("czech_pack: the pack was not imported: %s" % dialog.error_label().text)
+		dialog.hide()
+		return
+	await checks.refresh_packs()
+	library.show_panel(false)
+	# The section, with one parameter overridden, over the whole design.
+	var listed := await Backend.request("section.list", {})
+	var section_ref := ""
+	for row: Dictionary in (listed.result if listed.type == "res" else {}).get("sections", []):
+		if String(row.get("name", "")) == String(block["section"]):
+			section_ref = String(row.get("section_ref", ""))
+	if section_ref.is_empty():
+		_errors.append("czech_pack: no section is named %s" % block["section"])
+		return
+	await _wait_until(func() -> bool: return CorridorEditor.station_range(design_id).y > 0.0, 20.0)
+	var range_m := CorridorEditor.station_range(design_id)
+	var regions := [{"station_from": range_m.x, "station_to": range_m.y, "section_ref": section_ref, "bindings": {},
+		"parameter_overrides": {String(block["override_parameter"]): String(block["override_value"])}}]
+	var assigned := await Backend.request("section.assign", {"design_id": design_id, "regions": regions})
+	if assigned.type != "res":
+		_errors.append("czech_pack: the section could not be assigned: %s" % str(assigned.error))
+		return
+	var corridor: CorridorEditor = _main.corridor_editor()
+	Session.selection().clear()
+	await _frames(5)
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	await _wait_until(func() -> bool: return corridor.regions_panel() != null and not corridor.regions_panel().regions().is_empty(), 20.0)
+	var panel := corridor.regions_panel()
+	if panel == null:
+		_errors.append("czech_pack: the Inspector shows no section regions")
+		return
+	panel.set_overrides_open(0, true)
+	await _frames(5)
+	var field := panel.override_field(0, String(block["override_parameter"]))
+	if field == null:
+		_errors.append("czech_pack: the region has no override of %s" % block["override_parameter"])
+		return
+	var scroll := field.get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll != null:
+		(scroll as ScrollContainer).ensure_control_visible(field)
+		await _frames(2)
+		(scroll as ScrollContainer).scroll_horizontal = 0
+	await _frames(20)
+	await _shot_png("tutorial_35_section_sources", "czech_pack")
+	var row := field.get_parent()
+	_record_check("czech_pack_section", "tutorial_35_section_sources", row.get_node_or_null("Overridden") != null,
+		{"tooltip": (row.get_node("Caption") as Label).tooltip_text})
+	# A curve with more cant than the pack allows, and its issue.
+	var cant := {"kind": "set_cant", "pi_index": int(block["cant_pi"]), "cant_mm": float(block["cant_mm"])}
+	var canted := await Backend.request("design.edit", {"design_id": design_id, "edit": cant, "keep_chainage": true})
+	if canted.type != "res":
+		_errors.append("czech_pack: the cant could not be set: %s" % str(canted.error))
+		return
+	_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+	var run := await checks.run_checks()
+	if run == null or run.type != "res":
+		_errors.append("czech_pack: the run failed: %s" % (str(run.error) if run != null else "no reply"))
+		return
+	await _wait_until(func() -> bool: return not checks.is_stale(), _DRAG_COMMIT_TIMEOUT_S)
+	var list := _shell.issue_list()
+	_shell.show_issue_list(true)
+	await _frames(5)
+	var first := -1
+	for index in list.shown().size():
+		if String(list.shown()[index].get("rule", "")) == "cant.max":
+			first = index
+			break
+	if first < 0:
+		_errors.append("czech_pack: the run found no issue of cant.max")
+		return
+	list.select_row(first)
+	await _frames(20)
+	await _shot_png("tutorial_35_issue_source", "czech_pack")
+	_record_check("czech_pack_issue", "tutorial_35_issue_source", not IssueList.source_line(list.shown()[first]).is_empty(),
+		{"line": IssueList.source_line(list.shown()[first]), "issues": list.shown().size()})
+	_shell.show_issue_list(false)
+	var group := _shell.ribbon().checks_group()
+	await group.open_pack_details()
+	await _frames(20)
+	await _shot_png("tutorial_35_pack_details", "czech_pack")
+	var details := group.details_dialog()
+	_record_check("czech_pack_details", "tutorial_35_pack_details", details.tree().get_root() != null
+		and details.tree().get_root().get_child_count() > 0, {"rows": details.tree().get_root().get_child_count()
+		if details.tree().get_root() != null else 0})
+	details.hide()
 
 
 func _capture_systems() -> void:

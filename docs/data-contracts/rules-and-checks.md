@@ -58,6 +58,17 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
   reason, with the objects of every report of it.
 - **The hash** of a pack is the SHA-256 of its UTF-8 text. The document stores the text of every pack it uses
   (definition kind `rules`), and the active pack per mode (the `rules_setting` row) by hash.
+- **Sources** (T-266, ADR 0030). An optional top-level `sources:` map says where each value comes from. Its keys
+  are a common limit (`cant.max`, `gauge.default`, an `x_` extension), a band's limit as
+  `bands.<v_max_kmh>.<limit>` (`bands.160.radius.min`, the band's speed as the file writes it) and a gauge as
+  `gauges.<name>`. An entry is the reference as a string, or `{ref, typical, note}`; `typical: true` marks a value
+  no cited source gives. `ref` is at most 200 characters, `note` 500, and a file holds at most 1024 entries. A key
+  that names no value of the file is refused at its line with `sources.unknown_key`. A pack without `sources`
+  hashes as before. `RulePack.limit_key(name, mode, speed)` gives the key a check compares against (the band's
+  when the band defines the limit, else the common one) and `RulePack.source_of(key)` its entry.
+- **`rules.details {hash}`** (T-266) gives a pack's name, description, modes, origin, its limits (`key`, `name`,
+  `text` as written, `value` in SI or null for a value that is not a number, `unit`, `v_max_kmh` for a band,
+  `source`) and its gauges (`name`, `points`, `default`, `source`). Read-only; an unknown hash is `E_NOT_FOUND`.
 
 | Limit | Unit | Read by |
 |---|---|---|
@@ -217,6 +228,8 @@ nothing (`DocumentView.bound_by`).
 | `objects` | the ids of the designs involved, sorted; an object check's object and design, or its two objects |
 | `s_from`, `s_to` | the station range, in metres, on the design `args.design` |
 | `value`, `limit`, `unit` | what was measured, against what |
+| `rule` | the `sources` key of the pack entry the issue is compared against (T-266): `cant.max`, `bands.160.radius.min`, `gauges.ep_2_2_45` for a gauge infringement; `""` for an issue of no pack limit |
+| `source`, `typical`, `source_note` | that entry in the pack that checked the issue's mode: the reference, whether the value is typical, the note; empty when the pack names no source |
 
 The id stays the same while the issue stays in its 10 m bucket: an edit elsewhere, or a shift of less than the
 bucket, keeps it, and with it the issue's note. When two issues of one check and objects start in one bucket,

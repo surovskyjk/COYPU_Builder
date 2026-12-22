@@ -1,0 +1,72 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a kilometre post (staničník), placed by hand. SŽ D1 čl.
+# 156: a white rectangular board with the kilometre above the hectometre (yellow before a level crossing with
+# PZZ, orange stripes where the emergency brake is overridden), or a low concrete or stone prism. On the open
+# line its nearest point lies beyond 2 500 mm from the axis (Učební texty pro kurz mistrů tratí (2025) kap.
+# 12.2.7): place the post at about 2.7 m. Local +x points along the track; the board faces both ways.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_km_post
+description: >-
+  A kilometre post: a galvanised tube on a prefabricated footing with a board across the track. Placeholder
+  solids; the board's size is typical (D1 shows it in a figure only).
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.6 m
+  post_radius: 0.03 m
+  board_bottom: 1.2 m
+  board_width: 0.3 m
+  board_height: 0.45 m
+  board_thickness: 0.02 m
+  footing: 0.3 m
+geometry:
+  - box:
+      size: [footing, footing, footing]
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder:
+      radius: post_radius
+      height: board_bottom + board_height - base_level
+      segments: 12
+    translation: [0, 0, base_level]
+    material: steel
+  - box:
+      size: [board_thickness, board_width, board_height]
+    translation: ["post_radius + board_thickness / 2", 0, board_bottom]
+    material: concrete
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite SŽ D1, Učební texty pro kurz mistrů tratí 2025 (see sources)
+ifc:
+  class: IfcSign
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the post's foot below the rail top, typical"
+  parameters/post_radius:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
+    note: "posts of galvanised steel tube, diameter 60 mm (70 mm for larger boards)"
+  parameters/board_bottom:
+    typical: true
+    note: "typical height of the board's bottom above the rail top"
+  parameters/board_width:
+    typical: true
+  parameters/board_height:
+    typical: true
+    note: "typical (kilometre above hectometre)"
+  parameters/board_thickness:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.3"
+    typical: true
+    note: "the board is a sheet of at least 1 mm with a double fold; the solid is thicker for display"
+  parameters/footing:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
+    typical: true
+    note: "a prefabricated concrete footing; no cited source gives its size"

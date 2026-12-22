@@ -1,7 +1,8 @@
 class_name ObjectInspectorSection
 extends VBoxContainer
 ## The Inspector's section of a placed object (T-193, contract item 5): its placement, its parameters and, for an object a generator
-## made, the generator's fields. Every field commits one command on Enter, so each edit is one undo step:
+## made, the generator's fields; a parameter shows its source as its caption's tooltip and a typical value a small tag (T-266). Every
+## field commits one command on Enter, so each edit is one undo step:
 ## - a placement field sends `object.move` with the placement, the field's value replacing its own;
 ## - a parameter field sends `object.set` with the object's whole parameter set, the field's value replacing its own;
 ## - a generator field sends `generator.set` with the generator's whole spec, the field's value replacing its own.
@@ -165,6 +166,7 @@ func _build() -> void:
 		for parameter: Dictionary in _entry.get("parameters", []):
 			var parameter_name := String(parameter.get("name", ""))
 			_number(parameter_name.capitalize(), "parameter." + parameter_name, float(parameters.get(parameter_name, 0.0)))
+			_annotate("parameter." + parameter_name, parameter.get("source"), _overrides(parameter))
 	# A rule generator's fields are the Systems addon's own section (T-198).
 	var spec_kind := String((_generator.get("spec", {}) as Dictionary).get("kind", ""))
 	if not _generator.is_empty() and spec_kind != "rule":
@@ -215,6 +217,42 @@ func _text(caption: String, key: String, value: String) -> void:
 	field.text = value
 	_add_row(caption, key, field)
 	field.text_submitted.connect(func(text: String) -> void: commit(key, text))
+
+
+## Whether the object gives `parameter` (a catalogue entry's parameter) a value of its own, other than the definition's.
+func _overrides(parameter: Dictionary) -> bool:
+	var own: Dictionary = _object.get("parameters", {})
+	var parameter_name := String(parameter.get("name", ""))
+	return own.has(parameter_name) and not is_equal_approx(float(own[parameter_name]), float(parameter.get("default", 0.0)))
+
+
+## T-266: a parameter row's source as its caption's tooltip, a small tag for a typical value, and "overridden" when the object's own
+## value replaces the one the source gives.
+func _annotate(key: String, source: Variant, overridden: bool) -> void:
+	if not source is Dictionary or (source as Dictionary).is_empty():
+		return
+	var field := _fields.get(key) as LineEdit
+	if field == null:
+		return
+	var row := field.get_parent()
+	var label := row.get_child(0) as Label
+	label.tooltip_text = "\n".join(PackedStringArray([label.text, SourceText.tooltip(source, overridden)]))
+	var at := 1
+	if bool((source as Dictionary).get("typical", false)):
+		var tag := SourceText.tag("Typical", tr("typical"), label.tooltip_text)
+		row.add_child(tag)
+		row.move_child(tag, at)
+		at += 1
+	if overridden:
+		var mark := SourceText.tag("Overridden", tr("overridden"), label.tooltip_text)
+		row.add_child(mark)
+		row.move_child(mark, at)
+
+
+## The caption's tooltip of the field of `key`: what a test reads.
+func caption_tooltip(key: String) -> String:
+	var field := _fields.get(key) as LineEdit
+	return "" if field == null else (field.get_parent().get_child(0) as Label).tooltip_text
 
 
 func _add_row(caption: String, key: String, field: LineEdit) -> void:

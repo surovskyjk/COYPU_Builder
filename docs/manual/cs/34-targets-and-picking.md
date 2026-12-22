@@ -104,4 +104,5 @@ neprůhlednost pod 50 %, a klepnete skrz něj.
 
 ---
 
-Předchozí: [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) · [Obsah](index.md)
+Předchozí: [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) · [Obsah](index.md) · Další: [Balíček
+české železnice](35-czech-pack.md)

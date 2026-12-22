@@ -143,6 +143,9 @@ class _Design:
     def limit(self, check: str, name: str, speed: float | None) -> float | None:
         return self.ctx.limit(check, name, self.mode, speed)
 
+    def rule(self, name: str, speed: float | None) -> str:
+        return self.ctx.rule(name, self.mode, speed)
+
     def issue(
         self,
         check: str,
@@ -152,6 +155,7 @@ class _Design:
         value: float | None,
         limit: float,
         unit: str,
+        rule: str = "",
         **args: object,
     ) -> Issue:
         return Issue.make(
@@ -164,6 +168,7 @@ class _Design:
             limit=limit,
             unit=unit,
             args={"design": self.id, **args},
+            rule=rule,
         )
 
 
@@ -191,6 +196,7 @@ def _radius(ctx: Context, design_id: str) -> Iterator[Issue]:
         if limit is not None and curve.radius < limit - TOLERANCE:
             yield d.issue(
                 "radius.min",
+                rule=d.rule("radius.min", speed),
                 s_from=curve.sc,
                 s_to=curve.cs,
                 value=curve.radius,
@@ -211,6 +217,7 @@ def _cant(ctx: Context, design_id: str) -> Iterator[Issue]:
         if limit is not None and curve.cant_mm > limit + TOLERANCE:
             yield d.issue(
                 "cant.max",
+                rule=d.rule("cant.max", speed),
                 s_from=curve.sc,
                 s_to=curve.cs,
                 value=curve.cant_mm,
@@ -235,6 +242,7 @@ def _deficiency(ctx: Context, design_id: str) -> Iterator[Issue]:
         if value > limit + TOLERANCE:
             yield d.issue(
                 "cant_deficiency.max",
+                rule=d.rule("cant_deficiency.max", speed),
                 s_from=curve.sc,
                 s_to=curve.cs,
                 value=value,
@@ -268,6 +276,7 @@ def _excess(ctx: Context, design_id: str) -> Iterator[Issue]:
         if value > limit + TOLERANCE:
             yield d.issue(
                 "cant_excess.max",
+                rule=d.rule("cant_excess.max", speed),
                 s_from=curve.sc,
                 s_to=curve.cs,
                 value=value,
@@ -298,6 +307,7 @@ def _ramp(ctx: Context, design_id: str) -> Iterator[Issue]:
             if value is None or value > limit + TOLERANCE:
                 yield d.issue(
                     "cant_ramp.max_gradient",
+                    rule=d.rule("cant_ramp.max_gradient", speed),
                     s_from=start,
                     s_to=end,
                     value=value,
@@ -323,7 +333,15 @@ def _gradient(ctx: Context, design_id: str) -> Iterator[Issue]:
         value = abs(float(grade)) * 1000.0
         if limit is not None and value > limit + TOLERANCE:
             yield d.issue(
-                "gradient.max", s_from=a, s_to=b, value=value, limit=limit, unit="‰", vpi=i, vpi_next=i + 1
+                "gradient.max",
+                rule=d.rule("gradient.max", speed),
+                s_from=a,
+                s_to=b,
+                value=value,
+                limit=limit,
+                unit="‰",
+                vpi=i,
+                vpi_next=i + 1,
             )
 
 
@@ -340,7 +358,16 @@ def _vertical_radius(ctx: Context, design_id: str) -> Iterator[Issue]:
         limit = d.limit("vertical_radius.min", "vertical_radius.min", speed)
         value = 2.0 * float(half[i]) / change
         if limit is not None and value < limit - TOLERANCE:
-            yield d.issue("vertical_radius.min", s_from=a, s_to=b, value=value, limit=limit, unit="m", vpi=i)
+            yield d.issue(
+                "vertical_radius.min",
+                rule=d.rule("vertical_radius.min", speed),
+                s_from=a,
+                s_to=b,
+                value=value,
+                limit=limit,
+                unit="m",
+                vpi=i,
+            )
 
 
 def _leg(ctx: Context, check: str, design_id: str) -> bool:
@@ -363,6 +390,7 @@ def _curve_length(ctx: Context, design_id: str) -> Iterator[Issue]:
         if limit is not None and value < limit - TOLERANCE:
             yield d.issue(
                 "element_length.min_curve",
+                rule=d.rule("element_length.min_curve", speed),
                 s_from=curve.sc,
                 s_to=curve.cs,
                 value=value,
@@ -386,6 +414,7 @@ def _straight_length(ctx: Context, design_id: str) -> Iterator[Issue]:
         if limit is not None and value < limit - TOLERANCE:
             yield d.issue(
                 "element_length.min_straight",
+                rule=d.rule("element_length.min_straight", speed),
                 s_from=a,
                 s_to=b,
                 value=value,

@@ -1,0 +1,53 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a hanger from a portal beam down to the contact wire's
+# registration, with an insulator. Its sizes are not in the sources; the portal assembly sets drop from the
+# contact wire height.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the volumes.
+schema: coypu/item/1
+name: cz_ocl_dropper
+description: A vertical tube hanging from its top, an insulator and a short registration arm at its foot.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  drop: 2.4 m  # set by the portal assembly: from the beam's underside to the contact wire
+  radius: 0.03 m
+  arm: 0.8 m
+geometry:
+  - cylinder:
+      radius: radius
+      height: drop - 0.4 m
+      segments: 12
+    translation: [0, 0, "-drop + 0.4 m"]
+    material: steel
+  - cylinder:
+      radius: 0.05
+      height: 0.4
+      segments: 12
+    translation: [0, 0, "-drop"]
+    material: insulator
+  - cylinder:
+      radius: radius
+      height: arm
+      segments: 12
+    translation: [0, 0, "-drop"]
+    rotation: [0, 90, 0]
+    material: steel
+attach_points:
+  top:
+    translation: [0, 0, 0]
+  contact_wire:
+    translation: [arm, 0, "-drop"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; typical values (see sources)
+ifc:
+  class: IfcMember
+  predefined_type: MEMBER
+sources:
+  parameters/radius:
+    typical: true
+  parameters/arm:
+    typical: true
+    note: "typical registration arm"

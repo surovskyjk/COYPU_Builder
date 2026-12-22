@@ -28,6 +28,7 @@ from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review
 from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carriageway
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
+from coypu_protocol.messages_sources import SOURCE_METHODS, SourceDTO  # T-266: values and their sources
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
     VARIANT_METHODS,
     CompareObjectDTO,
@@ -2020,6 +2021,8 @@ class SectionInfo(msgspec.Struct, frozen=True):
     # T-260: the names its points' targets give, which a region may bind to a line; those read for a level
     point_targets: tuple[str, ...] = ()
     level_targets: tuple[str, ...] = ()
+    # T-266: where its parameters' values come from, by parameter name (the file's `sources:`)
+    sources: dict[str, SourceDTO] = {}
 
 
 class SectionListResult(msgspec.Struct, frozen=True):
@@ -2331,6 +2334,7 @@ class ParameterDTO(msgspec.Struct, frozen=True):
     default: float  # SI
     dimension: str  # "length", "angle" or "number"
     text: str  # as the definition writes it, e.g. "8 m"
+    source: SourceDTO | None = None  # T-266: its `sources:` entry (`parameters/<name>`), if any
 
 
 class CatalogueEntryDTO(msgspec.Struct, frozen=True):
@@ -3100,7 +3104,11 @@ class CheckIssueDTO(msgspec.Struct, frozen=True):
     no length). `args.design` names the design whose stations `s_from` and `s_to` are. `note` and `accepted`
     are the user's `issue_note`, when there is one. An object check's `objects` are entity ids (T-203): the
     object and its design for a gauge infringement, both objects (placed, generated, platform or structure)
-    for a clash. A clash of objects near no design has an empty `args.design` and no stations."""
+    for a clash. A clash of objects near no design has an empty `args.design` and no stations.
+
+    T-266 (ADR 0030): `rule` is the key of the pack entry the issue compares against (`cant.max`,
+    `bands.<v_max_kmh>.<limit>`, or `gauges.<name>` for a gauge infringement), empty for an issue of no pack
+    limit; `source`, `typical` and `source_note` are that entry's source in the active pack."""
 
     id: str
     check: str
@@ -3117,6 +3125,10 @@ class CheckIssueDTO(msgspec.Struct, frozen=True):
     limit: float | None = None
     note: str = ""
     accepted: bool = False
+    rule: str = ""
+    source: str = ""  # the reference: a document, its edition and the article, table, figure or annex
+    typical: bool = False  # no cited source gives the value
+    source_note: str = ""
 
 
 class NotCheckedDTO(msgspec.Struct, frozen=True):
@@ -4447,6 +4459,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     ROAD_METHODS,
     # T-264: a gauge outline imported into a rule pack, a command
     GAUGE_METHODS,
+    # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
+    SOURCE_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

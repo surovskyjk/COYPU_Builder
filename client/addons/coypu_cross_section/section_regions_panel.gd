@@ -153,6 +153,15 @@ func parameters_of(section_ref: String) -> Array:
 	return []
 
 
+## Where the parameters of the section `section_ref` come from (T-266): `section.list`'s `sources`, by parameter name, each
+## `{ref, typical, note}`.
+func sources_of(section_ref: String) -> Dictionary:
+	for row: Dictionary in _sections:
+		if String(row.get("section_ref", "")) == section_ref:
+			return row.get("sources", {})
+	return {}
+
+
 ## `regions` with region `index`'s override of `parameter` set to the expression `text`; an empty (blank) text removes the override, so
 ## the region inherits the section's own value. Empty when `index` names no region.
 static func with_override(regions: Array, index: int, parameter: String, text: String) -> Array:
@@ -397,8 +406,10 @@ func _region_block(index: int, region: Dictionary) -> Control:
 		if open:
 			var rows := VBoxContainer.new()
 			rows.name = "Overrides"
+			var sources := sources_of(current)
 			for parameter: Variant in names:
-				rows.add_child(_override_row(index, String(parameter), String(overrides.get(String(parameter), ""))))
+				var source: Dictionary = sources.get(String(parameter), {})
+				rows.add_child(_override_row(index, String(parameter), String(overrides.get(String(parameter), "")), source))
 			block.add_child(rows)
 	var transition := HBoxContainer.new()
 	transition.name = "Transition"
@@ -478,13 +489,26 @@ func _binding_row(index: int, role: String, bound: String) -> Control:
 	return row
 
 
-func _override_row(index: int, parameter: String, expression: String) -> Control:
+func _override_row(index: int, parameter: String, expression: String, source: Dictionary = {}) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Param_%s" % parameter
 	var caption := Label.new()
+	caption.name = "Caption"
 	caption.text = parameter
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A long name is cut with an ellipsis rather than widening the Inspector; the tooltip names it whole, with its source (T-266).
+	caption.clip_text = true
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var overridden := not expression.strip_edges().is_empty()
+	var tip := SourceText.tooltip(source, overridden)
+	caption.tooltip_text = parameter if tip.is_empty() else "\n".join(PackedStringArray([parameter, tip]))
+	caption.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(caption)
+	# T-266: a small tag for a typical value, and the mark of an override that replaces a sourced value
+	if bool(source.get("typical", false)):
+		row.add_child(SourceText.tag("Typical", tr("typical"), caption.tooltip_text))
+	if overridden and not source.is_empty():
+		row.add_child(SourceText.tag("Overridden", tr("overridden"), caption.tooltip_text))
 	var field := LineEdit.new()
 	field.name = "Expression"
 	field.custom_minimum_size = Vector2(96.0, 0.0)

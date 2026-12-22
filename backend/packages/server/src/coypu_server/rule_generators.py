@@ -87,6 +87,7 @@ from coypu_server.placement_scene import (
 )
 from coypu_server.placement_views import base_of, convert, require_project
 from coypu_server.session import ProjectState, Session
+from coypu_server.sources_wire import parameter_source
 
 PACKAGE: Final = "coypu_design.systems"
 KIND: Final = "rule"
@@ -221,7 +222,10 @@ def rule_dto(rule: Layout, source: str) -> wire.RuleDTO:
         places=dict(rule.places),
         limits=rule.limits,
         parameters=tuple(
-            wire.ParameterDTO(item.name, item.default, "length", item.text) for item in rule.parameters
+            wire.ParameterDTO(
+                item.name, item.default, "length", item.text, parameter_source(rule.sources, item.name)
+            )
+            for item in rule.parameters
         ),
         licence=rule.licence,
         attribution=rule.attribution,

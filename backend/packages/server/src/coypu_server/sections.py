@@ -74,6 +74,7 @@ from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES
 from coypu_server.session import DesignEntry, ProjectState, Session
+from coypu_server.sources_wire import sources_dto
 from coypu_server.structure_scene import clearances_of
 from coypu_server.structure_scene import inputs_of as structure_inputs
 
@@ -157,6 +158,7 @@ def _info(listed: Listed) -> wire.SectionInfo:
         parameters=tuple(name for name, _expr in section.parameters),
         point_targets=tuple(sorted(section.point_targets)),
         level_targets=tuple(sorted(section.level_targets)),
+        sources=sources_dto(section.sources),
     )
 
 
