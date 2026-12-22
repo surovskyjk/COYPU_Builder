@@ -4,8 +4,10 @@
 layers drawn, the hatches drawn, the symbols placed and the statuses present. A layer whose style entry says
 `legend: false` (the frame, the title block, annotation, the base map and the like) is left out, and so is a
 viewport whose option `legend` is false; a status's marker symbol is listed with its status, not as a symbol.
-Each entry is listed once per sheet, in the style's order: statuses, then layers (the style's layer order),
-hatches (the style's hatch order) and symbols (by name).
+A thin part filled solid instead of hatched (T-269, `hatching.hatched`) lists its layer as a solid: a swatch
+filled in the layer pen's colour, labelled with the layer's name. Each entry is listed once per sheet, in the
+style's order: statuses, then layers (the style's layer order), hatches (the style's hatch order), solids
+(the layer order) and symbols (by name).
 
 The sheet annotator `legend_annotator` draws the entries, after every viewport is composed:
 - in each legend viewport of the sheet, else in the template's `slots.legend`; a sheet with neither has none;
@@ -28,6 +30,7 @@ import numpy as np
 
 from coypu_drafting.definitions import DrawingStyle, Rect
 from coypu_drafting.formats import DEFAULT_LABELS, STATUSES, style_label
+from coypu_drafting.hatching import is_solid_part
 from coypu_drafting.model import (
     DrawingIssue,
     Fill,
@@ -88,6 +91,7 @@ def legend_entries(style: DrawingStyle, composed: Sequence[tuple[Viewport, ViewC
     hatches: set[str] = set()
     symbols: set[str] = set()
     statuses: set[str] = set()
+    solids: set[str] = set()
     markers = {convention.marker for convention in style.statuses.values() if convention.marker}
     for viewport, content in composed:
         if viewport.kind == "legend" or not _wanted(viewport):
@@ -101,9 +105,12 @@ def legend_entries(style: DrawingStyle, composed: Sequence[tuple[Viewport, ViewC
                     statuses.add(item.status)
                 if item.fill is not None and item.fill.hatch is not None:
                     hatches.add(item.fill.hatch.name)
+                elif is_solid_part(item, style):
+                    solids.add(item.layer)
             elif isinstance(item, Symbol) and item.name not in markers:
                 symbols.add(item.name)
-    return merged(style, LegendEntries(tuple(layers), tuple(hatches), tuple(symbols), tuple(statuses)))
+    entries = LegendEntries(tuple(layers), tuple(hatches), tuple(symbols), tuple(statuses), tuple(solids))
+    return merged(style, entries)
 
 
 def merged(style: DrawingStyle, *found: LegendEntries) -> LegendEntries:
@@ -113,11 +120,13 @@ def merged(style: DrawingStyle, *found: LegendEntries) -> LegendEntries:
     hatches = {name for entries in found for name in entries.hatches}
     symbols = {name for entries in found for name in entries.symbols}
     statuses = {name for entries in found for name in entries.statuses}
+    solids = {name for entries in found for name in entries.solids}
     return LegendEntries(
         layers=tuple(layer.name for layer in style.layers if layer.name in layers and layer.legend),
         hatches=tuple(name for name in style.hatches if name in hatches),
         symbols=tuple(sorted(name for name in symbols if name in style.symbols)),
         statuses=tuple(status for status in STATUSES if status in statuses and status in style.statuses),
+        solids=tuple(layer.name for layer in style.layers if layer.name in solids and layer.legend),
     )
 
 
@@ -131,6 +140,7 @@ def _rows(style: DrawingStyle, entries: LegendEntries) -> list[tuple[str, str, s
     rows = [("status", name, _label(style, f"legend.status.{name}", name)) for name in entries.statuses]
     rows += [("layer", name, style.layer(name).label or name) for name in entries.layers]
     rows += [("hatch", name, _label(style, f"legend.hatch.{name}", name)) for name in entries.hatches]
+    rows += [("solid", name, style.layer(name).label or name) for name in entries.solids]
     rows += [("symbol", name, _label(style, f"legend.symbol.{name}", name)) for name in entries.symbols]
     return rows
 
@@ -141,8 +151,7 @@ def _sample(style: DrawingStyle, kind: str, name: str, left: float, mid: float) 
         return Path(line, closed=False, layer=LAYER, pen=status_pen(style, name), key=f"legend:{kind}:{name}")
     if kind == "layer":
         return Path(line, closed=False, layer=LAYER, pen=style.layer(name).pen, key=f"legend:{kind}:{name}")
-    if kind == "hatch":
-        pattern = style.hatches[name]
+    if kind in ("hatch", "solid"):
         half = SWATCH_MM / 2.0
         box = np.array(
             [
@@ -153,6 +162,11 @@ def _sample(style: DrawingStyle, kind: str, name: str, left: float, mid: float) 
             ],
             dtype=np.float64,
         )
+        if kind == "solid":
+            pen = style.layer(name).pen
+            fill = Fill("solid", pen.colour)
+            return Path(box, closed=True, layer=LAYER, pen=pen, fill=fill, key=f"legend:{kind}:{name}")
+        pattern = style.hatches[name]
         return Path(
             box,
             closed=True,

@@ -233,6 +233,12 @@ source and the line and column.
   hatch frame: a line on a polygon's lower edge (its minimum in that frame) is inside, and a line on its upper edge
   is outside. The composed sheet and the client's preview carry these lines. The writers (T-219) fill a hatch
   their own way, by a clip to the polygon or a DXF HATCH entity, where a line exactly on an edge is the renderer's.
+- **Thin parts filled solid** (`hatching.py`, T-269): a closed path the style's `hatch_by` hatches whose thickness
+  on paper is under the style's `solid_fill_below_mm` (0 to 20; 1.0 in both neutral styles; 0, no solid fill, where
+  a style leaves it out) is filled solid in its pen's colour (its own pen, else its layer's) instead. Its thickness
+  is the narrower side of the rectangle with its area and perimeter (a band's width, a square's side), in model
+  metres times 1000 over the viewport's scale. The legend lists each such layer as a solid (`LegendEntries.solids`):
+  a swatch filled in the layer pen's colour, labelled with the layer's name.
 - **Model regions** (`regions.py`, contract A13): a plan viewport is a `crs` region at offset zero. Every other
   viewport with model items is a `local` region, placed in one row 1 000 m east of the CRS bounds, 100 m apart, with
   its south edge level with the CRS south edge.
@@ -593,6 +599,10 @@ measures every section at true scale.
 - **Sections**: read from the track's sweep cache by station (a cached section within 1e-9 m; where two regions
   meet, the next one's, as `corridor.section` takes it). A station the cache does not hold is evaluated on the
   corridor design as `corridor.section` evaluates it, all of them in one batch on the composer's worker thread.
+  On a bridge's deck, where the bridge removes the earthworks, a section is drawn as `corridor.section` draws it
+  there (T-269, `cross_section.on_deck`): its track bed alone, the ballast's toes on the deck's top (the rail
+  less `formation_depth_m`), and no formation, sub-ballast or earthworks path. The sweep and its volumes keep
+  the section as built.
 - **The grid** (contract A2): the cells fill the frame in station order, down each column from the top, the columns
   left to right. An automatic cell is as wide as the window `side_m` at the scale: by default the sections' extents
   left and right of the axis plus 2 m each side, over every station of the viewport. It is as tall as the largest
@@ -638,8 +648,8 @@ measures every section at true scale.
   comma-separated text such as `"190,100"`): `spacing_m`, `extra_stations`, `include`, `cell_mm` and `side_m` (two
   numbers, else automatic), `point_table` and `areas` (booleans, default true).
 - **The server's snapshot** (`section_tracks_of`): for each design a cross-section viewport (or a section detail)
-  names, its corridor design on the bare ground of the terrain stack, its shown structures (kind, name, range and
-  cleared range), and the sections of its sweep when the sweep is current (`coypu_server.sections.current`). A
+  names, its corridor design on the bare ground of the terrain stack, its shown structures (kind, name, range,
+  cleared range, the outline the sections draw and, for a bridge, its deck's top by station), and the sections of its sweep when the sweep is current (`coypu_server.sections.current`). A
   cold or stale sweep gives none, and the composer evaluates its stations. The compose handler awaits the terrain
   for a sheet with a cross-section viewport.
 - **Another variant's sheet** (T-218 B contract 10): `sections.corridor_design` reads the bound alignments and the

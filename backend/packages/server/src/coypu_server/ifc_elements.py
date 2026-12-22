@@ -277,7 +277,7 @@ def structure_bodies(
         lining: tuple[tuple[str, WorldMesh], ...] = ()
         if family.profile:
             lining = tuple(
-                (str(index), _welded(structure_mesh.tunnel_lining(family, alignment, layout, lo, hi)))
+                (str(index), _welded(structure_mesh.tunnel_lining(family, alignment, layout, lo, hi, params)))
                 for index, (lo, hi) in enumerate(chunk_span(min(crown), max(crown)))
             )
         elements = (

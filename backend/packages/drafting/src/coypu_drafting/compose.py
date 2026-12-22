@@ -487,7 +487,7 @@ def compose_sheet(
             content = composer.compose(view, viewport, context)
         model_items, model_bounds = _visible_model(content, viewport, frame, style, cancel, stage_order)
         model_items, markers = _styled(model_items, frame, style)
-        model_items = hatched(model_items, style)
+        model_items = hatched(model_items, style, frame.scale_n)
         settled = ViewContent(
             model_items=model_items,
             model_bounds=model_bounds,

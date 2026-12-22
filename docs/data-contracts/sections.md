@@ -338,21 +338,46 @@ and in total.
     flag 64, with its `station_from` and `station_to`. The checks report the same ranges split by target name
     and region as `earthworks.target_missing` warnings (T-262, `rules-and-checks.md`), from the names each
     section keeps in `CrossSection.missing_targets`.
-- **Structures in the section** (T-262). `corridor.section` at a station inside a shown structure's range also
+- **Structures in the section** (T-262). `corridor.section` at a station where a shown structure stands also
   gives `structures`: the parts of the structure that the section cuts, each
   `{id, name, kind, family, part, material, polygon}`, the polygon closed, as `(offset, height)` in the
   section's plane, its first point not repeated (`coypu_design.structures.outline.section_parts`):
   - a bridge: its `deck` (the family's polyline at the formation, the rail less `formation_depth_m`), a `pier`
     within half the pier's width of its station, from its foot to the soffit, and an `abutment` within its
     thickness of its inner face;
-  - a bored tunnel: its `lining`, the family's profile at the rail, inside the lining's range. The family gives
-    the lining's face and no thickness, so the polygon is the face;
+  - a bored tunnel: its `lining`, the family's profile at the rail, inside the lining's range. A family that
+    gives no `lining_thickness_m` gives the lining's face only, so the polygon is the face; with it (T-269) the
+    lining is a ring, the face and the face offset outwards by the thickness, sent as two `lining` parts, its
+    halves either side of the middle of the face's across extent;
   - a cut-and-cover box, inside its cleared range: its `roof`, `floor`, `wall.L` and `wall.R`, and the
     `backfill` from the roof up to the section's ground across the box's width where the ground lies above it;
-  - an underpass: its `deck` and `floor`; a noise wall: its `panel`; a retaining wall: its `wall`.
+  - a tunnel's portals, of either form (T-269): within a headwall's thickness out from its station, its
+    `headwall`, its outline with the tunnel's opening (the inside's bounding box) a notch from its foot; and
+    where the section's line crosses a wing wall's footprint, `wing.L` or `wing.R`, from one side of the
+    crossing to the other, from the wing's foot to its top;
+  - an underpass: its `deck` and `floor`, and its wing walls as a portal's are cut; a culvert (T-269): within
+    half its opening's width of its centre line, its `barrel`, cut along that line from end to end (a box's
+    full height, a pipe's chord at the section's distance from its axis); a noise wall: its `panel`; a
+    retaining wall: its `wall`.
 
-  Every part is `concrete` but the backfill (`backfill`). A culvert gives none. A section with no structure
-  around it gives an empty list, and the rest of the reply is unchanged.
+  Every part is `concrete` but the backfill (`backfill`). A section with no structure around it gives an empty
+  list, and the rest of the reply is unchanged. The structures asked are those whose range holds the station,
+  widened by `outline.section_reach` (T-269): a tunnel's headwalls and wing walls reach past its portals, a
+  culvert's barrel past a range narrower than it, and an underpass with wing walls is asked at every station
+  (its wings stand at its ends, which only its layout places).
+- **A neighbouring track's structures** (T-269). The parts also include the shown bridges and bored tunnels
+  of the variant's other designs whose axis the section's line crosses within 25 m of its own axis, at most
+  10° off parallel either way (`structure_views.beside`). Each is cut at its own design's station there, as
+  above, and its offsets are moved by its axis' offset in the section, mirrored for a design that runs the
+  other way. Its parts carry its own `id`, so a twin bridge's second deck is filled and picked as the first
+  is. A cut-and-cover box on another design is left out: its backfill needs its own design's section.
+- **A bridge's deck** (T-269). Strictly inside a shown bridge's cleared range, `corridor.section`'s points and
+  links are the section's track bed alone: its points on the `track` plane (the rails, the sleepers and the
+  ballast) and the links between them, so no formation, sub-ballast, cess or earthworks layer shows over the
+  deck. In each run of linked points the lowest (the ballast's toe) moves along its link from the point above
+  it to the deck's top, the rail less the family's `formation_depth_m`, or straight down onto it where that
+  point is not above the deck. The ground, the areas and the flags stay; the sweep, its surfaces, the volumes
+  and the quantities keep the section as it is. On an abutment and outside the bridge the reply is as before.
 - **Staleness** (ADR 0013 §5). `corridor.surface_mesh` and `corridor.volumes` say `stale: true` when the
   design, its regions, a bound alignment or the terrain changed since the build. An undo back to the inputs
   the corridor was built from makes it current again. A read of a design with no build is refused with

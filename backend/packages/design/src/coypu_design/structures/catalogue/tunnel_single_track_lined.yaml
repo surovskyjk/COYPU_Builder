@@ -1,0 +1,32 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: tunnel_single_track_lined
+description: A tunnel for one track with a lining 0.5 m thick outside its face, a portal at each end and 8 m
+  of cover needed over its crown. Each portal ends in a headwall with splayed wing walls, and the lining runs
+  from headwall to headwall.
+kind: tunnel
+modes:
+  - heavy_rail
+  - light_rail_tram
+parameters:
+  portal_length_m: 15
+  cover_m: 8
+  # the lining's thickness outside the profile below, its face
+  lining_thickness_m: 0.5
+  headwall_width_m: 14
+  headwall_height_m: 9
+  headwall_thickness_m: 1
+  wing_length_m: 8
+  wing_splay_deg: 30
+profile:
+  - [-4, -1]
+  - [4, -1]
+  - [4.5, 2]
+  - [3.5, 5]
+  - [2, 6.5]
+  - [0, 7]
+  - [-2, 6.5]
+  - [-3.5, 5]
+  - [-4.5, 2]

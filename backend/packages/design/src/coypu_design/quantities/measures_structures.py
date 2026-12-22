@@ -6,6 +6,9 @@
   and the pier's height (no height where the layout has no ground under the pier).
 - `structure.tunnel.portal.count`: one per portal, at the tunnel's end.
 - `structure.tunnel.backfill`: a cut-and-cover box's backfill above its roof, over its range (T-257).
+- `structure.tunnel.lining`: a bored tunnel's lining with a `lining_thickness_m`, its ring's area across the
+  track times the lining's length (the crown's stations, from headwall to headwall where it has them), over
+  that length (T-269). A lining without a thickness has no volume and no record.
 - `structure.wall.face_area`: the wall's face, the height integrated along its range.
 
 Records over a range carry the range; a pier, a portal or a culvert is a point at its station.
@@ -20,7 +23,7 @@ from typing import Final
 from coypu_design.quantities.context import Context
 from coypu_design.quantities.records import REASON_NO_GROUND, NotMeasured, Quantity
 from coypu_design.quantities.view import KIND_STRUCTURE, StructureFact
-from coypu_design.structures.family import deck_extent, deck_of
+from coypu_design.structures.family import deck_extent, deck_of, lining_area
 from coypu_design.structures.schema import BRIDGE, CULVERT, TUNNEL, WALL
 
 COUNT_DIMENSION: Final = "count"
@@ -161,6 +164,22 @@ def structure_records(ctx: Context, structures: Sequence[StructureFact]) -> list
                         facts,
                         source=f"structure:{fact.family.name}.backfill",
                         **span,
+                    )
+                )
+            ring = lining_area(fact.family, fact.params)
+            if ring > 0.0 and len(layout.crown) >= 2:
+                lo, hi = layout.crown[0][0], layout.crown[-1][0]
+                records.append(
+                    ctx.record(
+                        entity,
+                        "structure.tunnel.lining",
+                        "volume",
+                        ring * (hi - lo),
+                        facts,
+                        source=f"structure:{fact.family.name}.lining",
+                        s_from=lo,
+                        s_to=hi,
+                        **base,
                     )
                 )
             for station in (fact.s_from, fact.s_to)[: len(layout.portals)]:

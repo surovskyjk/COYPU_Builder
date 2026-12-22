@@ -11,7 +11,9 @@ at its exact station. A station outside the track or outside every region gives 
 **Sections** come from the track's sweep cache by station (`SectionTrack.cached`, a section within
 `CACHE_TOL_M` of the station). A station the cache does not hold (a cold or stale cache, or a station the
 sweep skipped) is evaluated on the corridor design as `corridor.section` evaluates it, all of them in one
-batch, on the composer's worker thread.
+batch, on the composer's worker thread. On a bridge's deck, where the bridge removes the earthworks
+(`SectionStructure.deck_top`), a section is drawn as `corridor.section` draws it there (T-269): its track bed
+alone, the ballast on the deck's top, with no formation, sub-ballast or earthworks layer (`on_deck`).
 
 **The grid** (contract A2). The cells fill the frame in station order, down each column from the top, the
 columns left to right. An automatic cell is as wide as `side_m` at the scale (by default the sections'
@@ -76,6 +78,7 @@ from coypu_design.quantities.measures_track import polygon_areas, slots
 from coypu_design.sections.evaluate import CrossSection, earthwork_datum, evaluate_sections
 from coypu_design.sections.schema import SectionError
 from coypu_design.sections.sweep import MIN_SPACING_M, displayed_grid, plan
+from coypu_design.structures.outline import track_bed_on_deck
 from coypu_drafting.annotate.candidates import point_candidates
 from coypu_drafting.annotate.common import LABEL_GAP_MM, LABEL_ROLE, Annotation, joined
 from coypu_drafting.annotate.dimensions import DimensionEngine, section_point
@@ -303,6 +306,16 @@ def sections_at(
         for index in missing:
             found[index] = by_station.get(float(stations[index]))
     return found
+
+
+def on_deck(track: SectionTrack, station: float, section: CrossSection) -> CrossSection:
+    """The section drawn at `station` (T-269): on a bridge's deck, where the bridge removes the earthworks,
+    its track bed alone with the ballast on the deck's top (`track_bed_on_deck`); elsewhere `section`."""
+    for structure in track.structures:
+        top = None if structure.deck_top is None else structure.deck_top(station)
+        if top is not None:
+            return track_bed_on_deck(section, top)
+    return section
 
 
 # --- cut and fill -------------------------------------------------------------------------------------------
@@ -1321,7 +1334,7 @@ def cross_section_layout(
         if section is None:
             issues.append(DrawingIssue("drawing.section_missing", {"station": station}, viewport.id))
         else:
-            placed.append((station, section))
+            placed.append((station, on_deck(track, station, section)))
     alignment = track.design.alignment
 
     def elevation(station: float) -> float:

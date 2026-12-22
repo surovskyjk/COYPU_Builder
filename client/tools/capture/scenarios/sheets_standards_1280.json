@@ -62,6 +62,20 @@
         0.365,
         6
       ]
+    },
+    {
+      "name": "sheets_standards_noise_wall_solid",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet": "Plan ",
+      "sheet_zoom": [
+        0.76,
+        0.4,
+        32
+      ]
     }
   ]
 }

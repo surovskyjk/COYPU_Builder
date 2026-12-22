@@ -40,7 +40,7 @@ wherever you click.
 
 ## The example families
 
-Builder comes with eleven example families. Their values are round numbers made up for the files, not taken
+Builder comes with twelve example families. Their values are round numbers made up for the files, not taken
 from any standard: import your own families before you rely on a layout.
 
 | Family | Kind | What it is |
@@ -48,6 +48,7 @@ from any standard: import your own families before you rely on a layout.
 | `bridge_beam_spans_max30` | bridge | equal spans of at most 30 m on piers, with a 10 m abutment at each end |
 | `bridge_frame_single_span` | bridge | one span of at most 20 m between two abutments, no piers |
 | `tunnel_single_track`, `tunnel_double_track` | tunnel | a tube with a portal at each end, and the cover it needs over its crown |
+| `tunnel_single_track_lined` | tunnel | the single-track tube with a lining 0.5 m thick outside its face |
 | `culvert_box_2x2`, `culvert_pipe_1_2` | culvert | a box or a pipe under the embankment, out past its toes |
 | `retaining_wall_l` | wall | a vertical face on the left side instead of the slope |
 | `noise_wall_3m` | wall | panels 3 m high on posts every 4 m, 4 m beside the track's axis |
@@ -74,6 +75,10 @@ from any standard: import your own families before you rely on a layout.
 - **A tunnel's portals**: the example tunnels and the cut-and-cover box have a headwall at each end, framing
   the opening, with two wing walls splayed back into the slope. A family without the headwall values has
   plain ends.
+- **A tunnel's lining**: a bored tunnel's profile is the face of its lining. A family that gives
+  `lining_thickness_m` has a lining that thick outside the face: the 3D view, the plan, the IFC export and the
+  cross-section show it with its thickness, and the quantities list its volume as `structure.tunnel.lining`.
+  Without it the lining is its face alone.
 - **A cut-and-cover box** is a tunnel with a rectangular inside: walls, roof and floor. The cover check uses
   the top of its roof. Its layout reports the **backfill**, the volume of soil put back over the roof up to
   the ground, which the quantities list as `structure.tunnel.backfill`.
@@ -93,11 +98,22 @@ bar over its range, with its kind (see [The profile editor and the plan view](15
 
 ## In the cross-section
 
-At a station inside a structure, the cross-section panel draws the parts the section cuts, filled by their
-material: a bridge's deck and, at a pier, the pier; a cut-and-cover box's roof, floor and walls, with the
-backfill above it; a wall. A tunnel's lining goes around the track, so it is drawn as a thick outline and the
-track shows inside it. A legend in the panel's lower left lists each structure and its materials. A click on a
-part, or near a lining's outline, selects the structure, as a click in the 3D view does.
+At a station where a structure stands, the cross-section panel draws the parts the section cuts, filled by
+their material: a bridge's deck and, at a pier, the pier; a cut-and-cover box's roof, floor and walls, with the
+backfill above it; a wall; a culvert's barrel, cut along its centre line. At a tunnel's portal the section cuts
+its headwall, with the opening left out, and its wing walls, also where they reach past the tunnel's own
+range. A lining with a thickness is drawn as a filled ring around the track; a lining without one goes around
+the track as a thick outline, so the track shows inside it. On a bridge the section shows the track on the
+deck: the rails, the sleepers and the ballast standing on the deck's top, without the formation and the
+earthworks the section has elsewhere. A bridge or a tunnel on a track beside the design, such as a twin
+track's deck, is cut and filled too, with its own name. A legend in the panel's lower left lists each
+structure and its materials. A click on a part, or near a lining's outline, selects the structure, as a
+click in the 3D view does.
+
+On a sheet, a part thinner on paper than the drawing style's limit (1 mm in the example styles) is filled solid
+in its pen's colour instead of hatched, as thin sections usually are: a 0.2 m noise wall is a solid band at
+1:500 and hatched at 1:50. The legend shows the solid fill with the part's name. A cross-section sheet draws
+the track on a bridge's deck as the panel does, without the formation and the earthworks.
 
 ## In the Inspector
 

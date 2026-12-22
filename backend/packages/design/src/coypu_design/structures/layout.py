@@ -22,6 +22,9 @@ T-257 adds the forms of `family`:
   portals' inner ends) by the trapezoid rule at every `COVER_STEP_M`: `backfill_m3`.
 - **Underpass.** A culvert whose box hangs below the track's formation: its invert is the slab's underside
   less the clear height, not the ground.
+- **Wing walls** (T-269). A tunnel's portal wing walls and an underpass's are laid out as footprints in plan,
+  `WingWall`s (`tunnel_wings`, `underpass_wings`): the mesh builds its boxes from them, and a section cuts
+  them where its line crosses one, inside the structure's range or outside it.
 - **Noise wall.** Its face at `offset_m` on its side, standing on the corridor's datum there (the
   formation, or the slope beyond its crest), `height_m` tall, with a post at both ends and between them at
   equal spacings of at most `post_spacing_m`. Without a corridor it stands at the rail's height, with
@@ -43,7 +46,14 @@ import numpy as np
 from coypu_design.earthworks import station_grid
 from coypu_design.sections.evaluate import WALL, CrossSection, earthwork_datum
 from coypu_design.structures.earthworks import STATION_RANGE, check_range, cleared_range
-from coypu_design.structures.family import StructureError, StructureFamily, crown_of
+from coypu_design.structures.family import (
+    WING_LENGTH,
+    WING_SPLAY,
+    StructureError,
+    StructureFamily,
+    crown_of,
+    inner_profile,
+)
 from coypu_design.structures.schema import BRIDGE, CULVERT, CUT_AND_COVER, NOISE, TUNNEL, UNDERPASS
 from coypu_design.structures.schema import WALL as WALL_KIND
 from coypu_kernel.geometry.alignment import Alignment
@@ -111,6 +121,22 @@ class WallRow:
 
 
 @dataclass(frozen=True)
+class WingWall:
+    """A wing wall's footprint in plan (T-269): a box about `centre` (E, N), `half_length` along the unit
+    `direction` and `half_thickness` across it, from `foot_h` up to `top_h`. `name` is the mesh's,
+    `wing.<end>.<side>`, and `side` is `L` or `R`, the side of the structure it stands on."""
+
+    name: str
+    side: str
+    centre: tuple[float, float]
+    direction: tuple[float, float]
+    half_length: float
+    half_thickness: float
+    foot_h: float
+    top_h: float
+
+
+@dataclass(frozen=True)
 class Layout:
     kind: str
     s_from: float
@@ -130,6 +156,7 @@ class Layout:
     headwalls: tuple[tuple[float, float], ...] = ()  # (station, outward: -1 at the start, 1 at the end)
     posts: tuple[tuple[float, float, float], ...] = ()  # a noise wall's (station, foot, top)
     backfill_m3: float | None = None  # a cut-and-cover box's backfill
+    wings: tuple[WingWall, ...] = ()  # T-269: a tunnel's portal wing walls, or an underpass's
 
     @property
     def length_m(self) -> float | None:
@@ -144,6 +171,87 @@ def _stations(lo: float, hi: float, *keys: float) -> np.ndarray:
     grid = station_grid(lo, hi, PROFILE_STEP_M) if hi > lo else np.array([lo])
     inside = [k for k in keys if lo <= k <= hi]
     return np.unique(np.concatenate([grid, np.asarray(inside, dtype=np.float64)]))
+
+
+def _frame(alignment: Alignment, station: float) -> tuple[np.ndarray, np.ndarray]:
+    at = np.array([station])
+    point = alignment.horizontal.point(at)[0]
+    heading = float(alignment.horizontal.heading(at)[0])
+    return np.asarray(point, dtype=np.float64), np.array([math.cos(heading), math.sin(heading)])
+
+
+def _wing(
+    name: str, side: str, centre: np.ndarray, direction: np.ndarray, length: float, thick: float, h0, h1
+) -> WingWall:
+    return WingWall(
+        name=name,
+        side=side,
+        centre=(float(centre[0]), float(centre[1])),
+        direction=(float(direction[0]), float(direction[1])),
+        half_length=0.5 * length,
+        half_thickness=0.5 * thick,
+        foot_h=float(h0),
+        top_h=float(h1),
+    )
+
+
+def tunnel_wings(
+    family: StructureFamily,
+    params: Mapping[str, float],
+    alignment: Alignment,
+    headwalls: Sequence[tuple[float, float]],
+) -> tuple[WingWall, ...]:
+    """A tunnel's portal wing walls (T-269): from each end of each headwall's outer face, `wing_length_m`
+    long, splayed out from the track's direction by `wing_splay_deg`, as thick as the headwall and as tall,
+    from the inside's floor to `headwall_height_m` above the rail at the headwall. `<end>` is 0 at the start
+    and 1 at the end. None without headwalls or without a wing length."""
+    wing_length = float(params.get(WING_LENGTH, 0.0))
+    if not headwalls or wing_length <= 0.0:
+        return ()
+    z0 = min(z for _y, z in inner_profile(family, params))
+    width = params["headwall_width_m"]
+    top = params["headwall_height_m"]
+    thick = params["headwall_thickness_m"]
+    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
+    out = []
+    for end, (station, outward) in enumerate(headwalls):
+        point, along = _frame(alignment, station)
+        rail = float(alignment.vertical.elevation(np.array([station]))[0])
+        across = np.array([-along[1], along[0]])
+        outer = point + outward * thick * along
+        for mark, sign in (("L", 1.0), ("R", -1.0)):
+            direction = outward * math.cos(splay) * along + sign * math.sin(splay) * across
+            corner = outer + sign * (0.5 * width - 0.5 * thick) * across
+            centre = corner + 0.5 * wing_length * direction
+            name = f"wing.{end}.{mark}"
+            out.append(_wing(name, mark, centre, direction, wing_length, thick, rail + z0, rail + top))
+    return tuple(out)
+
+
+def underpass_wings(params: Mapping[str, float], culvert: CulvertLayout | None) -> tuple[WingWall, ...]:
+    """An underpass's wing walls (T-269): one at each corner of each face, `wing_length_m` long, splayed out
+    from its centre line by `wing_splay_deg`, as thick as its walls, from the floor's underside to the deck
+    slab's top. `<end>` is 0 at the right face and 1 at the left one. None without a wing length."""
+    wing_length = float(params.get(WING_LENGTH, 0.0))
+    if culvert is None or wing_length <= 0.0:
+        return ()
+    direction = np.asarray(culvert.direction, dtype=np.float64)
+    across = np.array([-direction[1], direction[0]])
+    half = 0.5 * params["clear_width_m"]
+    wall = params["wall_thickness_m"]
+    invert = culvert.invert_h
+    deck_top = invert + params["clear_height_m"] + params["deck_thickness_m"]
+    bottom = invert - params["floor_thickness_m"]
+    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
+    out = []
+    for face, (u, outward) in enumerate(((culvert.u_right, -1.0), (culvert.u_left, 1.0))):
+        end = np.asarray(culvert.end(u))
+        for mark, sign in (("L", 1.0), ("R", -1.0)):
+            way = outward * math.cos(splay) * direction + sign * math.sin(splay) * across
+            corner = end + sign * (half + 0.5 * wall) * across
+            centre = corner + 0.5 * wing_length * way
+            out.append(_wing(f"wing.{face}.{mark}", mark, centre, way, wing_length, wall, bottom, deck_top))
+    return tuple(out)
 
 
 def span_stations(c0: float, c1: float, max_span_m: float, max_spans: float | None = None) -> np.ndarray:
@@ -263,6 +371,7 @@ def _tunnel(
         form=family.form,
         headwalls=headwalls,
         backfill_m3=backfill,
+        wings=tunnel_wings(family, params, alignment, headwalls),
     )
 
 
@@ -308,7 +417,8 @@ def _culvert(
         length_m=u_left - u_right,
         invert_h=invert,
     )
-    return Layout(kind=CULVERT, s_from=s0, s_to=s1, culvert=culvert, form=family.form)
+    wings = underpass_wings(params, culvert) if family.form == UNDERPASS else ()
+    return Layout(kind=CULVERT, s_from=s0, s_to=s1, culvert=culvert, form=family.form, wings=wings)
 
 
 def _wall(params: Mapping[str, float], s0: float, s1: float, sections: Sequence[CrossSection]) -> Layout:

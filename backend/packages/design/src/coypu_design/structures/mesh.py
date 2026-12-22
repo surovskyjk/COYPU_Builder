@@ -2,7 +2,8 @@
 
 - A bridge: its deck swept along the track over its range, a box for each pier from the soffit to its
   foundation, and a wall across the deck at each abutment's inner face down to the ground.
-- A tunnel: its profile swept along the track over its range, as the lining.
+- A tunnel: its profile swept along the track over its range, as the lining; with a `lining_thickness_m`
+  (T-269) a closed ring, its face and the face offset outwards by the thickness, closed at both ends.
 - A culvert: its opening carried along its centre line from end to end, its invert on the ground.
 - A wall: a slab of its thickness behind its face, from its foot to its top, along its rows.
 
@@ -26,14 +27,13 @@ from typing import Final
 import numpy as np
 
 from coypu_design.structures.family import (
-    WING_LENGTH,
-    WING_SPLAY,
     StructureFamily,
     deck_extent,
     deck_of,
     inner_profile,
+    lining_rings,
 )
-from coypu_design.structures.layout import Layout
+from coypu_design.structures.layout import Layout, WingWall, tunnel_wings, underpass_wings
 from coypu_design.structures.schema import (
     BRIDGE,
     CULVERT,
@@ -174,10 +174,42 @@ def _shifted(centre: np.ndarray, along: np.ndarray, offset: float) -> np.ndarray
     return centre if offset == 0.0 else centre + offset * np.array([-along[1], along[0]])
 
 
-def _tunnel(family: StructureFamily, alignment: Alignment, layout: Layout):
-    stations = np.array([s for s, _h in layout.crown])
+def _tunnel(family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout):
+    return _lining(family, params, alignment, np.array([s for s, _h in layout.crown]))
+
+
+def _section_points(alignment: Alignment, station: float, ring: Sequence[tuple[float, float]]) -> np.ndarray:
+    """The points of a `(y, z)` ring in the section at `station`, `z` above the rail there."""
+    at = np.array([station])
+    xy = alignment.horizontal.point(at)[0]
+    heading = float(alignment.horizontal.heading(at)[0])
+    rail = float(alignment.vertical.elevation(at)[0])
+    across = np.array([-math.sin(heading), math.cos(heading)])
+    return np.array([[*(xy + y * across), rail + z] for y, z in ring], dtype=np.float64)
+
+
+def _lining(
+    family: StructureFamily, params: Mapping[str, float], alignment: Alignment, stations: np.ndarray
+) -> list[np.ndarray]:
+    """A bored tunnel's lining swept along the track at `stations` (T-269): its face alone, as before, or
+    with `lining_thickness_m` a closed ring, the outer face looking out, the inner one in, and both ends."""
     rail = alignment.vertical.elevation(stations)
-    return [_sweep(alignment, stations, family.profile, rail)]
+    face, outer = lining_rings(family, params)
+    if outer is None:
+        return [_sweep(alignment, stations, face, rail)]
+    pieces = [_sweep(alignment, stations, outer, rail), _sweep(alignment, stations, face, rail)[:, ::-1]]
+    for station, way in ((float(stations[0]), -1.0), (float(stations[-1]), 1.0)):
+        inner_ring = _section_points(alignment, station, face)
+        outer_ring = _section_points(alignment, station, outer)
+        a = np.vstack([outer_ring, outer_ring[:1]])[None]
+        b = np.vstack([inner_ring, inner_ring[:1]])[None]
+        cap = _quads(a, b)
+        _point, along = _frame(alignment, station)
+        normal = np.cross(cap[0, 1] - cap[0, 0], cap[0, 2] - cap[0, 0])
+        if float(normal[:2] @ along) * way < 0.0:
+            cap = cap[:, ::-1]
+        pieces.append(cap)
+    return pieces
 
 
 def _culvert(family: StructureFamily, layout: Layout):
@@ -266,8 +298,7 @@ def tunnel_portals(
     width = params["headwall_width_m"]
     top = params["headwall_height_m"]
     thick = params["headwall_thickness_m"]
-    wing_length = float(params.get(WING_LENGTH, 0.0))
-    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
+    wings = tunnel_wings(family, params, alignment, layout.headwalls)
     out: list[tuple[str, StructureMesh]] = []
     for end, (station, outward) in enumerate(layout.headwalls):
         point, along = _frame(alignment, station)
@@ -280,16 +311,21 @@ def tunnel_portals(
                 centre = face + 0.5 * (lo + hi) * across
                 pieces.append(_box(centre, along, (0.5 * thick, 0.5 * (hi - lo)), rail + zlo, rail + zhi))
         out.append((f"headwall.{end}", _finish(pieces)))
-        if wing_length <= 0.0:
-            continue
-        outer = point + outward * thick * along
-        for mark, sign in (("L", 1.0), ("R", -1.0)):
-            direction = outward * math.cos(splay) * along + sign * math.sin(splay) * across
-            corner = outer + sign * (0.5 * width - 0.5 * thick) * across
-            centre = corner + 0.5 * wing_length * direction
-            wing = _box(centre, direction, (0.5 * wing_length, 0.5 * thick), rail + z0, rail + top)
-            out.append((f"wing.{end}.{mark}", _finish([wing])))
+        out.extend(
+            (wing.name, _finish([_wing_box(wing)])) for wing in wings if wing.name.startswith(f"wing.{end}.")
+        )
     return tuple(out)
+
+
+def _wing_box(wing: WingWall) -> np.ndarray:
+    """A wing wall's box from its footprint in the layout (T-269)."""
+    return _box(
+        np.asarray(wing.centre),
+        np.asarray(wing.direction),
+        (wing.half_length, wing.half_thickness),
+        wing.foot_h,
+        wing.top_h,
+    )
 
 
 def box_parts(
@@ -351,17 +387,7 @@ def underpass_parts(
     for name, (wa, wb, ha, hb) in parts:
         centre = mid + 0.5 * (wa + wb) * across
         out.append((name, _finish([_box(centre, direction, (half_len, 0.5 * (wb - wa)), ha, hb)])))
-    wing_length = float(params.get(WING_LENGTH, 0.0))
-    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
-    if wing_length > 0.0:
-        for face, (u, outward) in enumerate(((culvert.u_right, -1.0), (culvert.u_left, 1.0))):
-            end = np.asarray(culvert.end(u))
-            for mark, sign in (("L", 1.0), ("R", -1.0)):
-                way = outward * math.cos(splay) * direction + sign * math.sin(splay) * across
-                corner = end + sign * (half + 0.5 * wall) * across
-                centre = corner + 0.5 * wing_length * way
-                wing = _box(centre, way, (0.5 * wing_length, 0.5 * wall), bottom, deck_top)
-                out.append((f"wing.{face}.{mark}", _finish([wing])))
+    out.extend((wing.name, _finish([_wing_box(wing)])) for wing in underpass_wings(params, culvert))
     return tuple(out)
 
 
@@ -380,7 +406,7 @@ def structure_mesh(
         if family.form == CUT_AND_COVER:
             boxes = [mesh for _name, mesh in box_parts(family, params, alignment, layout)]
             return _finish(_triangles([*boxes, *portals]))
-        return _finish([*_tunnel(family, alignment, layout), *_triangles(portals)])
+        return _finish([*_tunnel(family, params, alignment, layout), *_triangles(portals)])
     if family.kind == CULVERT and family.form == UNDERPASS:
         return _finish(_triangles([mesh for _name, mesh in underpass_parts(family, params, layout)]))
     if family.kind == CULVERT:
@@ -437,10 +463,16 @@ def bridge_parts(
 
 
 def tunnel_lining(
-    family: StructureFamily, alignment: Alignment, layout: Layout, lo: float, hi: float
+    family: StructureFamily,
+    alignment: Alignment,
+    layout: Layout,
+    lo: float,
+    hi: float,
+    params: Mapping[str, float] | None = None,
 ) -> StructureMesh:
     """The lining of a tunnel from station `lo` to `hi`: its profile swept along the track at the crown's
-    stations inside the range, and at both ends."""
+    stations inside the range, and at both ends; with a `lining_thickness_m` in `params` a closed ring
+    (T-269)."""
     crown = np.array([s for s, _h in layout.crown])
     stations = np.unique(np.concatenate([[lo], crown[(crown > lo) & (crown < hi)], [hi]]))
-    return _finish([_sweep(alignment, stations, family.profile, alignment.vertical.elevation(stations))])
+    return _finish(_lining(family, params or {}, alignment, stations))

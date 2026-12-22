@@ -56,6 +56,14 @@ Optional portals: a `bored` or `cut_and_cover` tunnel may give `headwall_width_m
 `wing_length_m` ≥ 0 and `wing_splay_deg` in 0…80. An `underpass` may give the two wing values. The family's
 parameters are listed by name.
 
+Optional lining (T-269): a `bored` tunnel may give `lining_thickness_m` (> 0, else `structure.parameter`). Its
+lining is then the profile's face and the face offset outwards by the thickness, each edge moved out and the
+moved edges meeting at their mitres (`family.lining_rings`). The mesh sweeps the ring and closes it at both
+ends, the IFC lining is that solid, the plan's lines are the outer face's extent across the track, and the
+quantities give `structure.tunnel.lining`, a volume: the ring's area times the lining's length (the crown's
+stations, from headwall to headwall where there are headwalls). Without the field the lining is the face,
+as before, and has no volume.
+
 ### The example catalogue
 
 The seven families in `catalogue/` are examples. Their values are round numbers made up for the files, not
@@ -66,7 +74,8 @@ table, under another hash, is listed beside them.
 
 T-257 adds four, made up the same way: `noise_wall_3m` (wall, `noise`), `cut_and_cover_box` (tunnel,
 `cut_and_cover`), `underpass_box_single_track` and `underpass_box_road` (culvert, `underpass`). The two bored
-tunnels gain headwalls and wing walls.
+tunnels gain headwalls and wing walls. T-269 adds `tunnel_single_track_lined`: `tunnel_single_track` with a
+lining 0.5 m thick.
 
 ### Import (T-257)
 
@@ -104,6 +113,10 @@ backend's: the client draws it and computes none of it.
   direction, −1 at `s_from`, 1 at `s_to`). Each headwall frames the opening, `headwall_thickness_m` thick
   outward from the tunnel's end, and its wing walls run back from its outer corners, splayed by
   `wing_splay_deg`.
+- **Wing walls (T-269).** The layout gives each wing wall, a tunnel's and an underpass's, as its footprint in
+  plan (`wings`, each `WingWall`: its mesh name `wing.<end>.<side>`, its side `L` or `R`, the centre (E, N),
+  the unit direction it runs in, its half length and half thickness, and its foot and top heights). The mesh
+  builds each wing's box from it, and a cross-section cuts it where the section's line crosses it.
 - **Cut-and-cover (T-257).** The crown is the top of the roof: top of rail − `floor_depth_m` +
   `inner_height_m` + `roof_thickness_m`. The cover check uses it. The **backfill** (`backfill_m3`) is the
   outer width (`inner_width_m` + 2 × `wall_thickness_m`) times the area between the crown and the ground over
@@ -216,6 +229,11 @@ floor and wing walls along its centre line.
   a noise wall, a cut-and-cover box (its outer and inner outline), a portal's headwall seen in its approach,
   and an underpass's deck and floor. The two neutral styles have the layers `structure.noise_wall`,
   `structure.portal` and `structure.box`.
+- A part a style hatches that is thinner on paper than its `solid_fill_below_mm` is filled solid in its pen's
+  colour (T-269, [drawings](drawings.md)): at 1:500 a noise wall's 0.2 m footprint is solid, at 1:50 hatched.
+- The parts the app's cross-section draws of each structure, a portal's headwall and wing walls, a culvert's
+  barrel and a lined tunnel's ring among them, are listed under `corridor.section` in
+  [sections](sections.md) (T-262, T-269).
 - IFC 4.3 (ADR 0024): a noise wall is an `IfcWall` `USERDEFINED`, object type `NOISEBARRIER`, in the railway
   part. A headwall and a wing wall are `IfcWall` `USERDEFINED` (`HEADWALL`, `WINGWALL`). A cut-and-cover box is
   an `IfcSlab` `ROOF`, an `IfcSlab` `BASESLAB` and two `IfcWall` `SOLIDWALL` under its tunnel's facility. An

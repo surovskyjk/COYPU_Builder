@@ -37,7 +37,7 @@ umístíte, ať kliknete kamkoli.
 
 ## Ukázkové rodiny
 
-Builder obsahuje jedenáct ukázkových rodin. Jejich hodnoty jsou zaokrouhlená čísla vymyšlená pro tyto soubory,
+Builder obsahuje dvanáct ukázkových rodin. Jejich hodnoty jsou zaokrouhlená čísla vymyšlená pro tyto soubory,
 nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vlastní rodiny.
 
 | Rodina | Druh | Co to je |
@@ -45,6 +45,7 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
 | `bridge_beam_spans_max30` | most | stejná pole nejvýš 30 m na pilířích, s opěrou 10 m na každém konci |
 | `bridge_frame_single_span` | most | jedno pole nejvýš 20 m mezi dvěma opěrami, bez pilířů |
 | `tunnel_single_track`, `tunnel_double_track` | tunel | tubus s portálem na každém konci a krytím, které nad vrcholem klenby potřebuje |
+| `tunnel_single_track_lined` | tunel | jednokolejný tubus s ostěním tlustým 0,5 m vně jeho líce |
 | `culvert_box_2x2`, `culvert_pipe_1_2` | propustek | rám nebo trouba pod násypem, až za jeho paty |
 | `retaining_wall_l` | zeď | svislá stěna na levé straně místo svahu |
 | `noise_wall_3m` | zeď | panely vysoké 3 m na sloupcích po 4 m, 4 m od osy koleje |
@@ -69,6 +70,9 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
   ponechá.
 - **Portály tunelu**: ukázkové tunely a hloubený rám mají na každém konci čelní zeď, která rámuje otvor, se
   dvěma křídly rozevřenými zpět do svahu. Rodina bez hodnot čelní zdi má prosté konce.
+- **Ostění tunelu**: profil raženého tunelu je líc jeho ostění. Rodina, která udává `lining_thickness_m`, má
+  ostění této tloušťky vně líce: 3D pohled, půdorys, export IFC i příčný řez je ukazují s tloušťkou a výkaz
+  výměr uvádí jeho objem jako `structure.tunnel.lining`. Bez ní je ostění jen svým lícem.
 - **Hloubený tunel** (cut-and-cover) je tunel s obdélníkovým vnitřkem: stěnami, stropem a dnem. Kontrola
   krytí počítá s horním lícem stropu. Jeho rozvržení uvádí **zásyp**, objem zeminy vrácené nad strop až
   k terénu, který výkaz výměr uvádí jako `structure.tunnel.backfill`.
@@ -88,11 +92,20 @@ ukazuje *Cut —* a *Fill —*. Pás **Structures** (objekty) pod profilem ukazu
 
 ## V příčném řezu
 
-Ve staničení uvnitř objektu nakreslí panel příčného řezu části, které řez protíná, vyplněné podle materiálu:
-mostovku mostu a u pilíře i pilíř, strop, dno a stěny hloubeného tunelu se zásypem nad ním, zeď. Ostění tunelu
-obklopuje kolej, proto je nakresleno silným obrysem a kolej je v něm vidět. Legenda v levém dolním rohu panelu
-uvádí každý objekt a jeho materiály. Klepnutí na část nebo blízko obrysu ostění vybere objekt, stejně jako
-klepnutí ve 3D pohledu.
+Ve staničení, kde stojí objekt, nakreslí panel příčného řezu části, které řez protíná, vyplněné podle
+materiálu: mostovku mostu a u pilíře i pilíř, strop, dno a stěny hloubeného tunelu se zásypem nad ním, zeď,
+troubu propustku proříznutou podél její osy. U portálu tunelu řez protne čelní zeď s vynechaným otvorem a její
+křídla, i tam, kde sahají za vlastní úsek tunelu. Ostění s tloušťkou je nakresleno jako vyplněný prstenec kolem
+koleje; ostění bez ní obklopuje kolej jako silný obrys, takže kolej je v něm vidět. Na mostě řez ukazuje kolej
+na mostovce: kolejnice, pražce a štěrkové lože stojící na horním líci mostovky, bez pláně a zemních prací,
+které řez má jinde. Most nebo tunel na koleji vedle návrhu, například mostovka sousední koleje, je proříznut
+a vyplněn také, se svým názvem. Legenda v levém dolním rohu panelu uvádí každý objekt a jeho materiály.
+Klepnutí na část nebo blízko obrysu ostění vybere objekt, stejně jako klepnutí ve 3D pohledu.
+
+Na výkresovém listu je část, která je na papíře tenčí než mez stylu výkresu (v ukázkových stylech 1 mm),
+vyplněna plně barvou svého pera místo šrafování, jak se tenké řezy obvykle kreslí: protihluková stěna tlustá
+0,2 m je v měřítku 1:500 plný pás a v 1:50 je šrafovaná. Legenda ukazuje plnou výplň s názvem části. List
+s příčnými řezy kreslí kolej na mostovce stejně jako panel, bez pláně a zemních prací.
 
 ## V Inspectoru
 
