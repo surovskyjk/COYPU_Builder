@@ -29,13 +29,15 @@ složkou. Soubory mimo těchto pět složek, například `README.txt`, jsou uved
 
 ## Import balíčku
 
-![Dialog Import pack nad kartou Model: cesta k balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), režim balíčku pravidel, žádné konflikty a zaškrtnuté Make its rule packs active](../img/33-pack-summary.png)
+![Dialog Import pack nad kartou Model: název složky balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), režim balíčku pravidel, žádné konflikty a zaškrtnuté Make its rule packs active](../img/33-pack-summary.png)
 
 Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
 
-1. Na kartě **Model** stiskněte ve skupině **Library** tlačítko **Import pack…**, nebo tlačítko **Import pack…**
-   dole v panelu knihovny.
-2. Stiskněte **Choose…** a vyberte složku balíčku nebo jeho ZIP. Cestu můžete také napsat a stisknout Enter.
+1. Stiskněte **Import pack…** ve skupině **File** karty **Home** (při šířce 1280 pixelů je v nabídce **More ▾**
+   té skupiny), ve skupině **Library** karty **Model**, nebo dole v panelu knihovny.
+2. Stiskněte **Choose…** a vyberte složku balíčku nebo jeho ZIP. Pole **Pack** ukáže název složky; celou cestu
+   uvidíte, když nad pole najedete ukazatelem. Klepnutím do pole uvidíte nebo napíšete celou cestu a stisknete
+   Enter.
 3. Dialog balíček přečte a ukáže jeho souhrn:
    - kolik definic každého druhu obsahuje;
    - režimy, kterým slouží jeho balíčky pravidel;
@@ -101,14 +103,16 @@ koleji. Podpěry postupují po první koleji podle pravidla rozpětí. Každý p
 
 Definice portálu převezme jen parametry, které deklaruje. Každá kolej dostane vlastní trolejový vodič.
 
-Pro trakční vedení a portály platí ještě dva vstupy. Dialog **Catenary** pro ně zatím nemá pole, nastavují se
-příkazem `generator.create` nebo `generator.set` (viz [Nástroje příkazové řádky](08-command-line-tools.md)
-a nástroje MCP):
+Pro trakční vedení a portály platí ještě dva vstupy. Dialog **Catenary** je nastaví v částech **Mast offsets by
+station range** a **Keep masts off platforms and structures** (viz [Systémy podle pravidla](20-systems.md)),
+a příkazy `generator.create` a `generator.set` je berou jako vstupy (viz
+[Nástroje příkazové řádky](08-command-line-tools.md) a nástroje MCP):
 
 - `offsets`: odsun stožárů pro úsek staničení, `{design, s_from, s_to, offset}`. Stožáry mimo všechny úseky
   ponechají `mast_offset` z pravidla.
-- `avoid: true`: stožár, který by stál blíže než 1 m od nástupiště na své koleji, se posune zpět těsně před
-  nástupiště, když to rozpětí dovolí, jinak dopředu za ně. Odpověď uvede každý posun, odkud a kam.
+- `avoid: true`: stožár, který by stál blíže než `clearance` (1 m, není-li nastaveno) od nástupiště nebo objektu
+  na své koleji, se posune zpět těsně před ně, když to rozpětí dovolí, jinak dopředu za ně. Odpověď uvede každý
+  posun, odkud a kam.
 
 ## Hlavní a seřaďovací návěstidla
 
@@ -120,22 +124,34 @@ vzdálenostech.
 
 ## Kilometrovníky a hektometrovníky
 
-![Kilometrovník u koleje: bílá tabule s černým horním okrajem na šedém sloupku a nad ním staničení 1](../img/33-post-kilometre.png)
+![Kilometrovník u koleje: bílá tabule s černým horním okrajem na šedém sloupku a na tabuli staničení 1](../img/33-post-kilometre.png)
 
 Pravidlo `posts` umístí kilometrovník každých 1000 m a hektometrovník na každých dalších 100 m úseku koleje,
 v odsunu `offset` od koleje na straně pravidla. Parametry `kilometre_every` a `hectometre_every` mění rozestup
-a pravidlo bez role `hectometre` umístí jen kilometrovníky. Nad každým sloupkem je jeho staničení
-v kilometrech: `1` na 1000 m, `1.1` na 1100 m. Položka, která deklaruje `station`, dostane staničení v metrech.
+a pravidlo bez role `hectometre` umístí jen kilometrovníky. Tabule každého sloupku ukazuje na obou stranách
+jeho staničení v kilometrech: `1` na 1000 m, `1.1` na 1100 m. Položka, která deklaruje `station`, dostane
+staničení v metrech. Staničení jde se sloupkem i do exportů: export IFC ho zapíše jako vlastnost sloupku
+`COYPU_Design.Text`, export glTF jako `text` v extras uzlu sloupku.
 
-![Hektometrovník: žlutá tabule s červeným horním okrajem a nad ní staničení 1.1](../img/33-post-hectometre.png)
+![Hektometrovník: žlutá tabule s červeným horním okrajem a na ní staničení 1.1](../img/33-post-hectometre.png)
 
-Sloupky zatím nemají tlačítko ve skupině **Systems**. Umístěte je příkazem `generator.create` se jménem
-pravidla:
+Jakmile je v projektu balíček s pravidlem pro sloupky, umístěte je tlačítkem **Posts** ve skupině **Systems**
+(viz [Systémy podle pravidla](20-systems.md#sloupky)). Dialog vytvoří stejný generátor jako příkaz
+`generator.create` se jménem pravidla:
 
 ```json
 {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": "pack_posts",
  "inputs": {"tracks": [{"design": "<id návrhu>", "s_from": 0, "s_to": 1200}], "side": 1}}}
 ```
+
+Jen kilometrovníky přidají do vstupů `"roles": ["kilometre"]`, jiná položka pro roli
+`"places": {"kilometre": "<položka>"}`.
+
+## Průjezdný průřez z výkresu
+
+Průjezdné průřezy (`gauges`) balíčku pravidel jsou seznamy bodů, průřez ale často existuje jen jako výkres.
+**Import gauge…** převede nakreslený obrys na pojmenovaný průřez balíčku pravidel, který projekt drží (viz
+[Příčné řezy a zemní práce](22-sections-and-earthworks.md#průjezdný-průřez-z-výkresu)).
 
 ## Barvy značek
 

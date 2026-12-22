@@ -3654,6 +3654,37 @@ The carriageway of a trolleybus or road alignment along it: spans of stations, e
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
+### `rules.import_gauge`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Import a gauge outline (T-264) into a rule pack as one undoable command: a closed LWPOLYLINE or POLYLINE of a DXF (on `layer`, or the drawing's only closed polyline) or a CSV of offset and height pairs, in metres from the track centre and the top of rail. It is written into the pack's `gauges` under `name`, and with `default` named as the pack's `gauge.default`. A built-in pack is copied into the project first. The new pack takes the old one's place among the project's packs and as the active pack of its modes, whose layout rules run again. Refused with its key: an open polyline (`gauge.open`), fewer than three points (`gauge.too_few`), an outline that crosses itself (`gauge.self_crossing`), a drawing not in metres (`gauge.units`, naming its `$INSUNITS`) and a name the pack holds (`gauge.name_taken`).
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `pack` | `str` | required |
+| `name` | `str` | required |
+| `path` | `str` | required |
+| `layer` | `str | None` | `None` |
+| `default` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `hash` | `str` | required |
+| `pack_name` | `str` | required |
+| `replaced` | `str` | required |
+| `points` | `int` | required |
+| `revision` | `int` | required |
+| `active_for` | `tuple[str, ...]` | `()` |
+| `default` | `bool` | `False` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

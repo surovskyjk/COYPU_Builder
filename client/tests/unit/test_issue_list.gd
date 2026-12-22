@@ -355,3 +355,22 @@ func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	group.count_button().pressed.emit()
 	await get_tree().process_frame
 	assert_bool(shell.is_issue_list_open()).is_false()
+
+
+## T-264 contract 6: an empty list says the checks found nothing once they ran with nothing to report; before a run it says they have
+## not run, and with issues that the filters hide it says so. With no pack active the no-pack box speaks instead.
+func test_an_empty_list_says_the_checks_found_nothing() -> void:
+	var checks := _session()
+	var list := _list(checks)
+	assert_str(list.empty_text()).append_failure_message("the no-pack box speaks").is_empty()
+	_with_pack(checks)
+	list.refresh()
+	assert_str(list.empty_text()).is_equal("The checks have not run yet.")
+	_result(checks, [])
+	assert_str(list.empty_text()).is_equal("The checks found nothing.")
+	_result(checks, [ChecksFakes.issue("r", DESIGN_A, 1.0, 2.0)])
+	assert_str(list.empty_text()).is_empty()
+	list.set_filter("severity", "info")
+	assert_str(list.empty_text()).is_equal("No issue matches the filters.")
+	list.set_filter("severity", IssueList.ANY)
+	assert_str(list.empty_text()).is_empty()

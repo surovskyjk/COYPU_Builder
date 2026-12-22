@@ -688,9 +688,47 @@ func layer_rows() -> Array[Dictionary]:
 	return rows
 
 
+## The name each leg's design is listed by (T-264): its junction's kind and number among the junctions of that kind, in the list's order,
+## and the leg's role, as "Turnout 1 · diverging". By the leg's design id.
+static func leg_names(junctions: Array) -> Dictionary:
+	var counts := {}
+	var names := {}
+	for record: Variant in junctions:
+		if not record is Dictionary:
+			continue
+		var kind := String((record as Dictionary).get("kind", ""))
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		var title := TranslationServer.translate("%s %d") % [JunctionMessages.kind_title(kind), int(counts[kind])]
+		var legs: Dictionary = (record as Dictionary).get("legs", {}) if (record as Dictionary).get("legs") is Dictionary else {}
+		var roles := legs.keys()
+		roles.sort()
+		for role: Variant in roles:
+			names[String(legs[role])] = TranslationServer.translate("%s · %s") % [title, leg_role_title(String(role))]
+	return names
+
+
+## A leg's role as the Layers panel names it: "diverging", "connecting", "second connecting", "slip route".
+static func leg_role_title(role: String) -> String:
+	match role:
+		"diverging":
+			return TranslationServer.translate("diverging")
+		"diverging_2":
+			return TranslationServer.translate("second diverging")
+		"connecting":
+			return TranslationServer.translate("connecting")
+		"connecting_2":
+			return TranslationServer.translate("second connecting")
+		"slip_route":
+			return TranslationServer.translate("slip route")
+	if role.begins_with("slip_route_"):
+		return TranslationServer.translate("slip route %s") % role.trim_prefix("slip_route_").to_upper()
+	return role.replace("_", " ")
+
+
 func _sync_rows() -> void:
 	if _shell != null:
 		_shell.layers_panel().set_junction_rows(layer_rows())
+		_shell.layers_panel().set_leg_names(leg_names(_layer.junctions()))
 
 
 # --- selection and the Inspector --------------------------------------------------------------------------------------
@@ -722,13 +760,14 @@ func _add_section(id: String) -> void:
 
 func _leg_names(record: Dictionary) -> Dictionary:
 	var names := {}
+	var listed := leg_names(_layer.junctions())  # T-264: the names the Layers panel lists the legs by
 	var legs: Dictionary = record.get("legs", {})
 	for entry: Dictionary in Session.alignments():
 		var id := String(entry.get("alignment_id", ""))
 		for key: String in legs:
 			if String(legs[key]) == id:
 				var shown := String(entry.get("name", "")).strip_edges()
-				names[id] = shown if not shown.is_empty() else key
+				names[id] = String(listed.get(id, shown if not shown.is_empty() else key))
 	return names
 
 

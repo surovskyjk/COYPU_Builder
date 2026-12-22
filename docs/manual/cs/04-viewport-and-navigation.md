@@ -25,12 +25,17 @@ Nejmenší velikost okna je 1280 × 680 pixelů.
 | Skupina | Tlačítko | Klávesová zkratka | Popsáno v |
 |---|---|---|---|
 | **File** | **New** (nový), **Open…** (otevřít), **Save** (uložit), **Save As…** (uložit jako), **Open run…** (otevřít jízdu), **Recent** (naposledy otevřené) | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
+| **File** | **Import pack…** (importovat balíček) | — | [Kapitola 33](33-catalogue-packs.md#import-balíčku) |
 | **Import** | **Import…** | **Ctrl+I** | [Kapitola 6](06-terrain-and-imagery.md) |
 | **Corridor** | **Export envelope…** (exportovat obálku) | **Ctrl+E** | [Kapitola 7](07-corridor-envelope.md) |
 | **View** | **Orbit** (oběžná kamera), **Wayside** (u trati), **Cab** (stanoviště strojvedoucího) | **1**, **2**, **3** | [Kamery](#tři-kamery) |
 | **View** | tlačítko režimu (**Realistic ▾**) | **V** přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
 | **View** | **Source boundaries** (hranice zdrojů) | **B** | [Kapitola 6](06-terrain-and-imagery.md#hranice-zdrojů) |
 | **Application** | **Settings…** (nastavení) | **Ctrl+,** | [Nastavení](#nastavení) |
+
+Když je okno na celou skupinu **File** příliš úzké, například při šířce 1280 pixelů, přesunou se její poslední
+příkazy do její nabídky **More ▾** (další): nejdřív **Import pack…**, pak **Open run…**, pak **Save As…**. Když
+se okno rozšíří, vrátí se. **Import pack…** je také na kartě **Model** ve skupině **Library**.
 
 Klávesové zkratky nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se
 projekt otevírá či ukládá.

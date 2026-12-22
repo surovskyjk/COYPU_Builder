@@ -910,6 +910,19 @@ func import_pack(text: String, mode: String) -> IpcEnvelope:
 	return envelope
 
 
+## Coroutine. `rules.import_gauge` (T-264): the outline of a DXF or a CSV at `path` written into the pack `pack_hash` as the gauge
+## `gauge_name`, and with `make_default` the pack's `gauge.default`; `layer` names the DXF layer ("" for the drawing's only closed
+## polyline). The packs are read again, so the pack's project copy takes the old pack's place in the lists.
+func import_gauge(pack_hash: String, gauge_name: String, path: String, layer: String, make_default: bool) -> IpcEnvelope:
+	var params := {"pack": pack_hash, "name": gauge_name, "path": path, "default": make_default}
+	if not layer.strip_edges().is_empty():
+		params["layer"] = layer.strip_edges()
+	var envelope := await _call("rules.import_gauge", params)
+	if envelope != null and envelope.type == "res":
+		await refresh_packs()
+	return envelope
+
+
 ## Coroutine. `checks.note`: the user's note on an issue and whether it is accepted (one undoable command). The issue's row takes the
 ## note from the reply.
 func note(issue_id: String, text: String, accepted: bool) -> IpcEnvelope:

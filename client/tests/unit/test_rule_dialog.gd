@@ -8,6 +8,8 @@ extends GdUnitTestSuite
 const SHA_HEAVY := "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
 const SHA_TRAM := "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 const SHA_CROSSING := "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+const SHA_POSTS := "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+const SHA_OTHER_POST := "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
 const PACK_HASH := "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
 const LIMITS: Array[String] = ["catenary.stagger_m", "catenary.max_offset_m", "catenary.max_span_m", "catenary.min_span_m"]
 
@@ -268,3 +270,139 @@ func test_the_snap_item_is_the_first_role_of_the_rule() -> void:
 	assert_str(dialog.snap_ref()).is_equal("catenary_mast_assembly")
 	dialog.open_for("crossing", _rules(), _designs(), "rail-1")
 	assert_str(dialog.snap_ref()).is_equal("barrier_arm")
+
+
+# --- T-264: posts and the catenary's options -----------------------------------------------------------------------------
+
+static func _posts() -> Dictionary:
+	return {"name": "pack_posts", "kind": "posts", "mode": "heavy_rail", "sha256": SHA_POSTS, "source": "project", "available": true,
+		"places": {"kilometre": "pack_km_post", "hectometre": "pack_hm_post"}, "limits": [],
+		"parameters": [{"name": "offset", "default": 2.5, "dimension": "length", "text": "2.5 m"}],
+		"licence": "CC0-1.0", "attribution": "", "description": "Kilometre and hectometre posts at round stations."}
+
+
+## The params T-261's recipe (`rule_params` of the backend's synthetic systems, and the capture's packs scenario) builds for a posts
+## rule: the rule, the ranges, the side and the parameters, with the roles the run places when it places only some.
+static func _recipe(rule: String, tracks: Array, side: int, parameters: Dictionary, roles: Array = []) -> Dictionary:
+	var inputs := {"tracks": tracks, "side": side}
+	if not roles.is_empty():
+		inputs["roles"] = roles
+	return {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": rule, "inputs": inputs}, "parameters": parameters}
+
+
+## Acceptance 1: kilometre posts placed through the Posts dialog are the same generator definition as the recipe's.
+func test_kilometre_posts_from_the_posts_dialog_are_the_recipes_generator() -> void:
+	var dialog: RuleDialog = auto_free(RuleDialog.new())
+	add_child(dialog)
+	dialog.requester = Callable(self, "_fake")
+	dialog.open_for("posts", _rules() + [_posts()], _designs(), "rail-1")
+	assert_bool(dialog.is_posts_shown()).is_true()
+	assert_bool(dialog.is_catenary_shown()).is_false()
+	assert_str(String(dialog.rule()["sha256"])).is_equal(SHA_POSTS)
+	dialog.add_range("rail-1", 0.0, 2000.0)
+	dialog.set_posts(RuleDialog.Posts.KILOMETRE)
+	assert_bool(dialog.item_option("hectometre").get_parent().visible).is_false()
+	assert_bool(await dialog.submit()).is_true()
+	assert_str(String(_calls[0]["method"])).is_equal("generator.create")
+	assert_dict(_calls[0]["params"]).is_equal(
+		_recipe(SHA_POSTS, [{"design": "rail-1", "s_from": 0.0, "s_to": 2000.0}], 1, {"offset": 2.5}, ["kilometre"]))
+	# Both kinds of post: no roles, as the recipe's own run places every role.
+	dialog.open_for("posts", _rules() + [_posts()], _designs(), "rail-1")
+	dialog.add_range("rail-1", 0.0, 2000.0)
+	assert_dict(dialog.params()).is_equal(_recipe(SHA_POSTS, [{"design": "rail-1", "s_from": 0.0, "s_to": 2000.0}], 1, {"offset": 2.5}))
+
+
+## Contract 1: a posts role may place another track-anchored item; only the roles placed carry one.
+func test_a_posts_role_places_the_item_chosen_for_it() -> void:
+	var dialog: RuleDialog = auto_free(RuleDialog.new())
+	add_child(dialog)
+	dialog.requester = Callable(self, "_fake")
+	dialog.set_items([
+		{"name": "Tall post", "sha256": SHA_OTHER_POST, "anchoring": "lrs", "definition": "item", "kind": "equipment"},
+		{"name": "A building", "sha256": "ab", "anchoring": "world", "definition": "item", "kind": "building"},
+	])
+	dialog.open_for("posts", [_posts()], _designs(), "rail-1")
+	assert_int(dialog.item_option("kilometre").item_count).append_failure_message("only the track-anchored equipment").is_equal(2)
+	assert_str(dialog.item_option("kilometre").get_item_text(0)).contains("pack_km_post")
+	dialog.add_range("rail-1", 0.0, 1000.0)
+	dialog.set_item("kilometre", SHA_OTHER_POST)
+	assert_dict(dialog.extra_inputs()).is_equal({"places": {"kilometre": SHA_OTHER_POST}})
+	dialog.set_posts(RuleDialog.Posts.HECTOMETRE)
+	assert_dict(dialog.extra_inputs()).append_failure_message("a role not placed carries no item").is_equal({"roles": ["hectometre"]})
+	assert_bool(dialog.item_option("kilometre").clip_text).is_true()
+	assert_bool(dialog.item_option("kilometre").fit_to_longest_item).is_false()
+
+
+static func _catenary_generator() -> Dictionary:
+	return {"id": "gen-7", "flags": [], "parameters": {"mast_offset": 3.25, "contact_height": 5.5},
+		"spec": {"kind": "rule", "rule": SHA_HEAVY, "inputs": {
+			"tracks": [{"design": "rail-1", "s_from": 100.0, "s_to": 1400.0}], "side": -1,
+			"offsets": [{"design": "rail-1", "s_from": 400.0, "s_to": 600.0, "offset": 4.0}], "avoid": true, "clearance": 1.5}}}
+
+
+## Acceptance 1: the catenary's offsets per range and "Keep masts off platforms and structures" come back from the generator into the
+## dialog, and Apply sends them unchanged in one `generator.set` (the task's `generator.update`).
+func test_the_catenarys_offsets_and_avoid_round_trip_through_generator_set() -> void:
+	var dialog: RuleDialog = auto_free(RuleDialog.new())
+	add_child(dialog)
+	dialog.requester = Callable(self, "_fake")
+	var generator := _catenary_generator()
+	dialog.open_for_generator(generator, _rules(), _designs())
+	assert_str(dialog.generator_id()).is_equal("gen-7")
+	assert_bool(dialog.is_catenary_shown()).is_true()
+	assert_bool(dialog.rule_option().disabled).append_failure_message("an edited generator keeps its rule").is_true()
+	assert_array(dialog.offsets()).is_equal([{"design": "rail-1", "s_from": 400.0, "s_to": 600.0, "offset": 4.0}])
+	assert_bool(dialog.avoid_check().button_pressed).is_true()
+	assert_float(dialog.clearance_field().value()).is_equal(1.5)
+	assert_float(dialog.field("offset.0.offset").value()).is_equal(4.0)
+	assert_float(dialog.field("offset.0.from").value()).is_equal(0.4)
+	var updated: Array = []
+	dialog.updated.connect(func(generator_id: String, _envelope: IpcEnvelope) -> void: updated.append(generator_id))
+	assert_bool(await dialog.submit()).is_true()
+	assert_int(_calls.size()).is_equal(1)
+	assert_str(String(_calls[0]["method"])).is_equal("generator.set")
+	assert_dict(_calls[0]["params"]).is_equal({"id": "gen-7", "spec": generator["spec"], "parameters": generator["parameters"]})
+	assert_array(updated).is_equal(["gen-7"])
+
+
+## Contract 1: the catenary dialog adds an offset range and the avoid option to a new generator; without them neither is sent.
+func test_a_new_catenary_carries_its_offset_ranges_and_avoid_only_when_set() -> void:
+	var dialog := _dialog()
+	dialog.add_range("rail-1", 100.0, 1400.0)
+	assert_bool((dialog.params()["spec"]["inputs"] as Dictionary).has("offsets")).is_false()
+	assert_bool((dialog.params()["spec"]["inputs"] as Dictionary).has("avoid")).is_false()
+	dialog.add_offset_button().pressed.emit()
+	assert_array(dialog.offsets()).is_equal([{"design": "rail-1", "s_from": 100.0, "s_to": 1400.0, "offset": 3.0}])
+	_type(dialog.field("offset.0.to"), "0.9")
+	_type(dialog.field("offset.0.offset"), "4.5")
+	dialog.set_avoid(true, 2.0)
+	var inputs: Dictionary = dialog.params()["spec"]["inputs"]
+	assert_array(inputs["offsets"]).is_equal([{"design": "rail-1", "s_from": 100.0, "s_to": 900.0, "offset": 4.5}])
+	assert_bool(inputs["avoid"]).is_true()
+	assert_float(float(inputs["clearance"])).is_equal(2.0)
+	dialog.remove_offset(0)
+	dialog.set_avoid(false)
+	assert_dict(dialog.extra_inputs()).is_empty()
+	# The posts' part is not shown for a catenary, nor the catenary's for a crossing.
+	assert_bool(dialog.is_posts_shown()).is_false()
+	dialog.open_for("crossing", _rules(), _designs(), "rail-1")
+	assert_bool(dialog.is_catenary_shown()).is_false()
+
+
+func test_a_refusal_of_the_clearance_or_a_post_role_shows_beside_its_option() -> void:
+	assert_str(RuleDialog.field_of("rule.parameter", {"parameter": "clearance"})).is_equal(RuleDialog.FIELD_AVOID)
+	assert_str(RuleDialog.field_of("rule.role", {"role": "milepost"})).is_equal(RuleDialog.FIELD_POSTS)
+
+
+func test_whole_design_adds_the_selected_designs_whole_range() -> void:
+	var designs := _designs()
+	designs[0]["station_start"] = 120.0
+	designs[0]["station_end"] = 2480.0
+	var dialog: RuleDialog = auto_free(RuleDialog.new())
+	add_child(dialog)
+	dialog.open_for("catenary", _rules(), designs, "rail-1")
+	assert_bool(dialog.whole_button().disabled).is_false()
+	dialog.whole_button().pressed.emit()
+	assert_array(dialog.tracks()).is_equal([{"design": "rail-1", "s_from": 120.0, "s_to": 2480.0}])
+	dialog.open_for("catenary", _rules(), designs, "")
+	assert_bool(dialog.whole_button().disabled).is_true()

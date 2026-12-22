@@ -348,18 +348,92 @@ func test_a_group_whose_origin_changes_is_moved_even_when_its_rows_do_not() -> v
 	assert_vector(node.position).is_equal_approx(Vector3(16.0, 0.0, -8.0), Vector3(1e-4, 1e-4, 1e-4))
 
 
-## T-261: a post's `text`, its station, shows as a label above the object's first row, and goes when the text does.
-func test_an_object_with_a_text_shows_it_above_its_row_and_drops_it_when_the_text_goes() -> void:
-	var listed := {"objects": [{"id": "mast-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},
-		"flags": [], "parameters": {}, "name": "mast-1", "text": "1.2"}], "generators": []}
-	var layer := _layer()
-	layer.apply(listed, _instances([0.0, 0.0, 0.0]))
-	var label := layer.text_label("mast-1")
-	assert_object(label).is_not_null()
-	assert_str(label.text).is_equal("1.2")
-	assert_vector(label.position).is_equal_approx(Vector3(10.0, 1.0 + ObjectLayer.TEXT_LIFT_M, -5.0), Vector3(1e-4, 1e-4, 1e-4))
+## A post heading east at (10, 1, -5): its item frame (x forward, y left, z up) in Godot axes, row by row (T-264).
+func _post_row() -> Array:
+	return [1.0, 0.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1.0, 0.0, -1.0, 0.0, -5.0]
+
+
+## A post's mesh: a steel pole, a white board 0.06 m thick, 0.5 m wide and 0.4 m high at 1.5 m, and a black cap above it.
+func _post_mesh(key: String) -> IpcEnvelope:
+	var positions := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.05, 0, 0), Vector3(0, 0, 1.5),
+		Vector3(-0.03, -0.25, 1.5), Vector3(0.03, 0.25, 1.9), Vector3(0.03, -0.25, 1.9),
+		Vector3(-0.035, -0.25, 1.9), Vector3(0.035, 0.25, 1.96), Vector3(0.035, -0.25, 1.96)])
+	return _reply({"key": key, "item": "i", "vertex_count": 9, "index_count": 9, "materials": ["steel", "sign_white", "sign_black"]},
+		{"positions": positions, "normals": PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP,
+		Vector3.UP, Vector3.UP, Vector3.UP]), "indices": PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]),
+		"material": PackedByteArray([0, 0, 1, 0, 2, 0])})
+
+
+func _post_fake(method: String, params: Dictionary) -> IpcEnvelope:
+	if method == "object.mesh":
+		await get_tree().process_frame
+		return _post_mesh(String(params["key"]))
+	return await _fake(method, params)
+
+
+func _post_instances() -> IpcEnvelope:
+	return _reply({"revision": 1, "groups": [{"mesh_key": "km_post", "tile": [0, 0], "origin": [0.0, 0.0, 0.0], "first": 0, "count": 1,
+		"object_ids": ["post-1"]}]}, {"transforms": PackedFloat32Array(_post_row())})
+
+
+## T-264 contract 2 (replacing T-261's floating label): a post's `text` is written on both broad faces of its board, turned with the
+## post and fitted to the board, once its mesh is in; nothing floats above the post, and the text goes when the text does.
+func test_a_posts_text_is_written_on_both_faces_of_its_board_and_drops_when_the_text_goes() -> void:
+	var listed := {"objects": [{"id": "post-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},
+		"flags": [], "parameters": {}, "name": "post-1", "text": "1.2"}], "generators": []}
+	var layer: ObjectLayer = auto_free(ObjectLayer.new())
+	add_child(layer)
+	layer.setup(Callable(self, "_post_fake"), ObjectMeshes.new(Callable(self, "_post_fake")), Callable(self, "_kind_of"))
+	layer.apply(listed, _post_instances())
+	assert_int(layer.text_count()).is_equal(0)
+	await _wait_frames(4)
+	var labels := layer.text_labels("post-1")
+	assert_int(labels.size()).is_equal(2)
+	var tolerance := Vector3(1e-4, 1e-4, 1e-4)
+	var front: Label3D = labels[0]
+	var back: Label3D = labels[1]
+	for label: Label3D in [front, back]:
+		assert_str(label.text).is_equal("1.2")
+		assert_int(label.billboard).is_equal(BaseMaterial3D.BILLBOARD_DISABLED)
+		assert_bool(label.double_sided).is_false()
+		assert_vector(label.basis.y).is_equal_approx(Vector3.UP, tolerance)
+		assert_float(label.pixel_size * ObjectLayer.TEXT_FONT_PX).is_less_equal(0.4)
+		assert_float(label.pixel_size * ObjectLayer.TEXT_FONT_PX * ObjectLayer.GLYPH_WIDTH_SHARE * 3.0).is_less_equal(0.5)
+	var half := 0.03 + ObjectLayer.TEXT_GAP_M
+	assert_vector(front.position).is_equal_approx(Vector3(10.0 + half, 1.0 + 1.7, -5.0), tolerance)
+	assert_vector(front.basis.z).is_equal_approx(Vector3(1.0, 0.0, 0.0), tolerance)
+	assert_vector(back.position).is_equal_approx(Vector3(10.0 - half, 1.0 + 1.7, -5.0), tolerance)
+	assert_vector(back.basis.z).is_equal_approx(Vector3(-1.0, 0.0, 0.0), tolerance)
+	assert_object(layer.text_label("post-1")).is_same(front)
 	assert_int(layer.text_count()).is_equal(1)
 	(listed["objects"][0] as Dictionary).erase("text")
-	layer.apply(listed, _instances([0.0, 0.0, 0.0]))
-	assert_object(layer.text_label("mast-1")).is_null()
+	layer.apply(listed, _post_instances())
+	assert_object(layer.text_label("post-1")).is_null()
 	assert_int(layer.text_count()).is_equal(0)
+
+
+## The board is the largest sign material's box, a post's black cap left out (T-264).
+func test_the_board_is_the_box_of_the_largest_sign_material_without_the_cap() -> void:
+	var built := ObjectMeshes.new().build(_post_mesh("km_post"))
+	assert_bool(built.has_meta(ObjectMeshes.BOARD_META)).is_true()
+	var board: AABB = built.get_meta(ObjectMeshes.BOARD_META)
+	assert_vector(board.position).is_equal_approx(Vector3(-0.03, -0.25, 1.5), Vector3(1e-5, 1e-5, 1e-5))
+	assert_vector(board.size).is_equal_approx(Vector3(0.06, 0.5, 0.4), Vector3(1e-5, 1e-5, 1e-5))
+	var plain := ObjectMeshes.new().build(await _fake("object.mesh", {"key": "steel_pole"}))
+	assert_bool(plain.has_meta(ObjectMeshes.BOARD_META)).is_false()
+
+
+## A post placed far from the base point after a shift writes its text where its row goes, less the render origin (T-233, T-264).
+func test_a_boards_text_is_placed_through_the_origin_after_a_shift() -> void:
+	Origin.shift_to(3000.0, 0.0, -2000.0)
+	var listed := {"objects": [{"id": "post-1", "ref": MAST, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0},
+		"flags": [], "parameters": {}, "name": "post-1", "text": "12.3"}], "generators": []}
+	var layer: ObjectLayer = auto_free(ObjectLayer.new())
+	add_child(layer)
+	layer.setup(Callable(self, "_post_fake"), ObjectMeshes.new(Callable(self, "_post_fake")), Callable(self, "_kind_of"))
+	layer.apply(listed, _post_instances())
+	await _wait_frames(4)
+	var front := layer.text_label("post-1")
+	assert_object(front).is_not_null()
+	var expected := Origin.local_of(PackedFloat64Array([10.0 + 0.03 + ObjectLayer.TEXT_GAP_M, 2.7, -5.0]))
+	assert_vector(front.position).is_equal_approx(expected, Vector3(1e-3, 1e-3, 1e-3))

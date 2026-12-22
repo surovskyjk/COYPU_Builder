@@ -3,8 +3,8 @@
 [Obsah](index.md) · [English](../en/20-systems.md)
 
 **Systém** je sada objektů, které za vás rozmístí **pravidlo**: stožáry a trolejový vodič podél koleje,
-nástupiště podél koleje, sloupy a vodiče podél silnice nebo železniční přejezd v místě, kde silnice kříží
-kolej. Vy zvolíte úsek a stranu, pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku
+nástupiště podél koleje, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice kříží
+kolej, nebo kilometrovníky a hektometrovníky podél koleje. Vy zvolíte úsek a stranu, pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku
 pravidel (viz [Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku
 pravidel se pravidlo spustí znovu.
 
@@ -21,11 +21,17 @@ to jedna nabídka **Systems ▾**.
 |---|---|
 | **Catenary** | Stožáry a trolejový vodič v každém poli podél úseku koleje, v roztečích podle mezí balíčku |
 | **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
-| **Trolleybus wires** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
+| **Trolleybus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
 | **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
-| **Level crossing** | Vozovku přejezdu v místě, kde silnice kříží kolej, a závoru na každé straně |
+| **Crossing** | Vozovku přejezdu v místě, kde silnice kříží kolej, a závoru na každé straně: železniční přejezd |
+| **Posts** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se staničením na své desce |
+
+Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se šest druhů vešlo na kartu Model při šířce
+1280 pixelů; jejich popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.
+Ukázky žádné pravidlo pro sloupky nemají, proto **Posts** zůstává šedé, dokud nenaimportujete balíček, který
+ho má (viz [Balíčky katalogu a pravidla rozmístění](33-catalogue-packs.md)).
 
 ## Umístění systému
 
@@ -37,6 +43,7 @@ Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidl
    umístilo, ukazatel sleduje. Klepněte na konec na téže koleji. Dialog se vrátí s úsekem pod **Track
    ranges** v km; staničení můžete přepsat nebo úsek odebrat tlačítkem **Remove**. **Esc** výběr zruší.
 4. Zvolte stranu **Side**, vlevo nebo vpravo od koleje ve směru rostoucího staničení.
+   **Whole design** přidá celou délku vybraného návrhu jako jeden úsek.
 5. U přejezdu (**Level crossing**) zvolte silnici **Road**: návrh v režimu účelové komunikace, tramvaje nebo
    trolejbusu, který kříží kolej v rámci úseku. Silnici nejprve nakreslete (viz
    [Začátek návrhu](13-starting-a-design.md)); bez ní to seznam oznámí.
@@ -47,6 +54,29 @@ Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidl
 
 Když pravidlo zadání odmítne, dialog zůstane otevřený a jeho věta stojí u pole, kterého se týká: úsek kratší
 než nejkratší pole u úseku, silnice, která kolej nekříží, u silnice, záporná hodnota u daného parametru.
+
+### Sloupky
+
+Dialog **Posts** rozmístí kilometrovníky a hektometrovníky podle pravidla druhu `posts`:
+
+- **Posts** volí které: **Kilometre and hectometre posts** (oba druhy), **Kilometre posts** nebo
+  **Hectometre posts**.
+- **Kilometre post item** a **Hectometre post item** volí, čím každý sloupek je: vlastním prvkem pravidla
+  (**The rule's own**), nebo jiným prvkem knihovny stojícím u koleje, například vyšším sloupkem z balíčku.
+- **Side** a parametr pravidla **offset** určují, kde sloupky stojí vedle koleje.
+
+Pravidlo postaví sloupek v každém kulatém staničení úseku: kilometrovník každých 1000 m, hektometrovník v
+každém dalším stu metrů. Deska každého sloupku ukazuje jeho staničení v kilometrech, `1.2` v 1200 m.
+
+### Volby trolejového vedení
+
+Dialog **Catenary** má pod stranou dvě další části:
+
+- **Mast offsets by station range**: **Add an offset range** přidá řádek s návrhem, **from km**, **to km** a
+  **offset m**. Mezi těmi staničeními stojí stožáry v tomto odsunu od osy koleje místo **mast offset**
+  pravidla. **Remove** řádek odebere.
+- **Keep masts off platforms and structures**: stožár, který by stál na nástupišti nebo objektu u své koleje,
+  například na protihlukové stěně nebo mostě, nebo blíž k nim než **Clearance [m]**, se posune podél koleje.
 
 **Žádný balíček pravidel.** Když pro režim návrhu není aktivní žádný balíček, dialog to oznámí a pro každý
 ukázkový balíček toho režimu nabídne **Use the example pack „…“**; klepnutím jej aktivujete.
@@ -70,6 +100,8 @@ Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objekt
 - **vstupy** (úseky, strana a u přejezdu silnice) a **parametry** pravidla. Změňte hodnotu a stiskněte Enter:
   pravidlo proběhne znovu a jeho objekty se posunou jedním krokem. Hodnota, kterou pravidlo odmítne, se
   vrátí a důvod stojí u pole;
+- **Edit…** otevře dialog pravidla na generátoru, s jeho úseky, stranou, parametry a volbami popsanými výše.
+  **Apply** je změní jedním krokem, který **Undo** vrátí;
 - kolik objektů pravidlo umístilo a **neobsazená místa**: každé místo, které pravidlo nemohlo obsadit,
   například závora, která by stála mimo konec silnice, s důvodem a tlačítkem **Go to**. **Go to** přesune
   kurzor na to místo a zobrazí je ve 3D pohledu i v půdorysu.

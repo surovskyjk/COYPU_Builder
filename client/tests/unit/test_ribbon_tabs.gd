@@ -396,3 +396,49 @@ func test_the_junctions_tab_fits_1280_px_and_every_sandbox_tab_keeps_150_px() ->
 		assert_float(ribbon.button(Ribbon.CMD_TOPOLOGY_VALIDATE).get_global_rect().end.x).is_less_equal(1280.0)
 	shell.apply_preset(&"engineering")
 	get_window().size = window_size
+
+
+## T-264 contract 4 and acceptance 4: at 1280 px the Engineering File group shows its "More ▾" menu, which holds Import pack…, and the
+## menu runs the command; at 1600 px nothing leaves the row that fitted there before (only Import pack… may), and the Model tab keeps
+## its own Import pack…. The compact ribbon has no menu. The widths and what overflows are printed for the report.
+func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_commands_at_1600_px() -> void:
+	var window_size := get_window().size
+	for window_px: float in [1280.0, 1600.0]:
+		get_window().size = Vector2i(int(window_px), 720)
+		var shell := await _make_shell(Vector2(window_px, 720.0))
+		var ribbon := shell.ribbon()
+		shell.apply_preset(&"engineering")
+		ribbon.set_active_tab(Ribbon.TAB_HOME)
+		for frame in 3:
+			await get_tree().process_frame
+		var width := ribbon.get_combined_minimum_size().x
+		print("T-264 File group at %d px: ribbon %.1f px (limit %.1f), overflow %s" % [int(window_px), width, window_px - 24.0,
+			str(ribbon.file_overflow())])
+		assert_float(width).is_less_equal(window_px - 24.0)
+		assert_str(String(ribbon.tab_of(Ribbon.CMD_IMPORT_PACK))).is_equal(String(Ribbon.TAB_MODEL))
+		if window_px == 1280.0:
+			assert_bool(ribbon.file_more_button().visible).append_failure_message("no More menu at 1280 px").is_true()
+			assert_array(ribbon.file_overflow()).contains([Ribbon.CMD_IMPORT_PACK])
+			assert_bool(ribbon.file_import_pack_button().visible).is_false()
+			var popup := ribbon.file_more_button().get_popup()
+			var texts: Array[String] = []
+			for index in popup.item_count:
+				texts.append(popup.get_item_text(index))
+			assert_array(texts).contains(["Import pack…"])
+			ribbon.command_invoked.connect(_spy)
+			popup.id_pressed.emit(popup.get_item_id(texts.find("Import pack…")))
+			assert_array(_received).is_equal([Ribbon.CMD_IMPORT_PACK])
+			ribbon.command_invoked.disconnect(_spy)
+		else:
+			for id: StringName in ribbon.file_overflow():
+				assert_str(String(id)).append_failure_message("%s left the File group at 1600 px" % id).is_equal(String(Ribbon.CMD_IMPORT_PACK))
+			for id: StringName in [Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_SAVE_AS]:
+				assert_bool(ribbon.button(id).visible).append_failure_message(String(id)).is_true()
+		shell.apply_preset(&"sandbox")
+		for frame in 2:
+			await get_tree().process_frame
+		assert_bool(ribbon.file_more_button().visible).append_failure_message("the compact ribbon has a More menu").is_false()
+		assert_array(ribbon.file_overflow()).is_empty()
+		shell.apply_preset(&"engineering")
+		await get_tree().process_frame
+	get_window().size = window_size

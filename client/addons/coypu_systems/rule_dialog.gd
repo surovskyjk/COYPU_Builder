@@ -14,9 +14,16 @@ extends ConfirmationDialog
 ## Every change of the inputs or a parameter is offered to the ghost ([signal spec_changed]). OK sends one `generator.create`; the
 ## reply's objects are drawn from the patches it causes, so the dialog places nothing itself. A refusal is shown beside the field it
 ## concerns, from its key and arguments, and the dialog stays open.
+##
+## T-264: the posts kind chooses the kilometre posts, the hectometre posts or both (`roles`) and the item each places (`places`); a
+## catenary takes its mast offsets per station range (`offsets`) and keeps its masts off platforms and structures by a clearance
+## (`avoid`, `clearance`). "Whole design" adds the selected design's whole range. [method open_for_generator] opens the dialog on a
+## generator the dialog made, and OK then sends one `generator.set` of its spec and parameters: one undo step either way.
 
 ## `generator.create` made the generator `generator_id`.
 signal created(generator_id: String, envelope: IpcEnvelope)
+## `generator.set` changed the generator `generator_id` (the dialog was opened on it, T-264).
+signal updated(generator_id: String, envelope: IpcEnvelope)
 ## "Pick a range on a track" was pressed: the owner takes two clicks on a track and gives the range to [method add_range].
 signal pick_requested()
 ## The inputs or a parameter changed: `params` are `generator.preview`'s (without `seq`), or empty while the inputs are incomplete.
@@ -30,11 +37,22 @@ const FIELD_SIDE := "side"
 const FIELD_ROAD := "road"
 const FIELD_LIMITS := "limits"
 const FIELD_GENERAL := "general"
+const FIELD_POSTS := "posts"
+const FIELD_OFFSETS := "offsets"
+const FIELD_AVOID := "avoid"
 const PARAMETER_PREFIX := "parameter."
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 150.0
 const SIDE_LEFT := 1
 const SIDE_RIGHT := -1
+const ROLE_KILOMETRE := "kilometre"
+const ROLE_HECTOMETRE := "hectometre"
+## The roles of a posts rule the dialog offers an item for, in order.
+const POST_ROLES: Array[String] = [ROLE_KILOMETRE, ROLE_HECTOMETRE]
+## The choices of the posts' kind, in the order the option lists them.
+enum Posts { BOTH, KILOMETRE, HECTOMETRE }
+## The clearance a catenary keeps from an obstacle when the generator names none (the backend's `AVOID_MARGIN_M`).
+const DEFAULT_CLEARANCE_M := 1.0
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it.
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope:
@@ -65,6 +83,20 @@ var _pack_label := Label.new()
 var _example_box := VBoxContainer.new()
 var _fields := {}  # "parameter.<name>" -> NumberField; "track.<i>.from" / "track.<i>.to" -> NumberField
 var _errors := {}  # field -> Label
+var _selected := ""
+var _generator_id := ""
+var _whole_button := Button.new()
+var _items: Array[Dictionary] = []
+var _posts_box := VBoxContainer.new()
+var _posts_kind := OptionButton.new()
+var _item_picks := {}  # role -> OptionButton
+var _item_refs := {}  # role -> Array[String], "" first: the rule's own
+var _catenary_box := VBoxContainer.new()
+var _offset_rows := VBoxContainer.new()
+var _offsets: Array[Dictionary] = []  # {design, s_from, s_to, offset}
+var _add_offset := Button.new()
+var _avoid := CheckBox.new()
+var _clearance := NumberField.new()
 
 
 func _init() -> void:
@@ -96,7 +128,11 @@ static func field_of(key: String, args: Dictionary, road: String = "") -> String
 				return FIELD_SIDE
 			return FIELD_TRACKS
 		"rule.parameter":
+			if String(args.get("parameter", "")) == "clearance":
+				return FIELD_AVOID
 			return PARAMETER_PREFIX + String(args.get("parameter", "")) if args.has("parameter") else FIELD_GENERAL
+		"rule.role":
+			return FIELD_POSTS
 		"rule.limit_missing", "rule.limits_inconsistent":
 			return FIELD_LIMITS
 		"rule.unknown_rule", "rule.not_available":
@@ -116,14 +152,37 @@ static func rules_for(rules: Array, kind: String, mode: String) -> Array[Diction
 	return serving if not serving.is_empty() else of_kind
 
 
-## The `generator.create` params of a rule generator.
-static func create_params(rule_sha: String, tracks: Array, side: int, road: String, parameters: Dictionary) -> Dictionary:
+## The `generator.create` params of a rule generator. `extra` holds the inputs a kind adds (T-264): `roles`, `places`, `offsets`, `avoid`
+## and `clearance`, each only when it is set.
+static func create_params(rule_sha: String, tracks: Array, side: int, road: String, parameters: Dictionary, extra: Dictionary = {}) -> Dictionary:
 	var inputs := {"tracks": [], "side": side}
 	for track: Dictionary in tracks:
 		(inputs["tracks"] as Array).append({"design": String(track["design"]), "s_from": float(track["s_from"]), "s_to": float(track["s_to"])})
 	if not road.is_empty():
 		inputs["road"] = road
+	for key: String in extra:
+		inputs[key] = extra[key]
 	return {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": rule_sha, "inputs": inputs}, "parameters": parameters.duplicate()}
+
+
+## The roles a posts run places for the kind's choice ([enum Posts]): none named for both, which places every role.
+static func posts_roles(choice: int) -> Array[String]:
+	var roles: Array[String] = []
+	match choice:
+		Posts.KILOMETRE:
+			roles.append(ROLE_KILOMETRE)
+		Posts.HECTOMETRE:
+			roles.append(ROLE_HECTOMETRE)
+	return roles
+
+
+## The choice ([enum Posts]) of a generator's `roles`.
+static func posts_choice(roles: Array) -> int:
+	if roles.size() == 1 and String(roles[0]) == ROLE_KILOMETRE:
+		return Posts.KILOMETRE
+	if roles.size() == 1 and String(roles[0]) == ROLE_HECTOMETRE:
+		return Posts.HECTOMETRE
+	return Posts.BOTH
 
 
 # --- the dialog --------------------------------------------------------------------------------------------
@@ -132,6 +191,10 @@ static func create_params(rule_sha: String, tracks: Array, side: int, road: Stri
 ## `selected` the selected design, whose mode filters the rules.
 func open_for(kind: String, rules: Array, designs: Array, selected: String = "") -> void:
 	_kind = kind
+	_generator_id = ""
+	_selected = selected
+	_whole_button.disabled = selected.is_empty()
+	_offsets.clear()
 	_all_rules = rules.duplicate(true)
 	_designs.clear()
 	for design: Dictionary in designs:
@@ -147,9 +210,94 @@ func open_for(kind: String, rules: Array, designs: Array, selected: String = "")
 	_fill_rules()
 	_fill_roads()
 	_side.select(0)
+	_avoid.set_pressed_no_signal(false)
+	_clearance.set_value(DEFAULT_CLEARANCE_M)
+	_posts_kind.select(Posts.BOTH)
+	ok_button_text = tr("Place")
 	_clear_errors()
 	_select_rule(0)
+	_fill_offsets()
 	popup_centered(Vector2i(560, 0))
+
+
+## Opens the dialog on `generator` (an `object.list` rule generator) to edit it (T-264): its rule (one of `rules`), its inputs and its
+## parameters. OK sends one `generator.set` of the spec and the parameters.
+func open_for_generator(generator: Dictionary, rules: Array, designs: Array) -> void:
+	var sha := SystemsText.rule_sha(generator)
+	var entry := {}
+	for found: Dictionary in rules:
+		if String(found.get("sha256", "")) == sha:
+			entry = found
+	_kind = String(entry.get("kind", ""))
+	_generator_id = String(generator.get("id", ""))
+	_all_rules = rules.duplicate(true)
+	_designs.clear()
+	for design: Dictionary in designs:
+		_designs.append(design)
+	_rules.clear()
+	if not entry.is_empty():
+		_rules.append(entry)
+	_mode = String(entry.get("mode", ""))
+	var spec: Dictionary = generator.get("spec", {}) if generator.get("spec") is Dictionary else {}
+	var inputs: Dictionary = spec.get("inputs", {}) if spec.get("inputs") is Dictionary else {}
+	_tracks.clear()
+	for track: Variant in inputs.get("tracks", []):
+		if track is Dictionary:
+			_tracks.append({"design": String(track.get("design", "")), "s_from": float(track.get("s_from", 0.0)),
+				"s_to": float(track.get("s_to", 0.0))})
+	_selected = String(_tracks[0]["design"]) if not _tracks.is_empty() else ""
+	_whole_button.disabled = _selected.is_empty()
+	_offsets.clear()
+	for offset: Variant in inputs.get("offsets", []):
+		if offset is Dictionary:
+			_offsets.append({"design": String(offset.get("design", "")), "s_from": float(offset.get("s_from", 0.0)),
+				"s_to": float(offset.get("s_to", 0.0)), "offset": float(offset.get("offset", 0.0))})
+	title = tr("Edit %s") % SystemsText.kind_title(_kind)
+	ok_button_text = tr("Apply")
+	_fill_tracks()
+	_fill_rules()
+	_fill_roads()
+	_side.select(1 if float(inputs.get("side", 1)) < 0.0 else 0)
+	var road_id := String(inputs.get("road", "")) if inputs.get("road") != null else ""
+	if not road_id.is_empty() and _road_ids.has(road_id):
+		_road.select(_road_ids.find(road_id))
+	_clear_errors()
+	_select_rule(0)
+	var own: Dictionary = generator.get("parameters", {}) if generator.get("parameters") is Dictionary else {}
+	for name_key: String in own:
+		var number: NumberField = _fields.get(PARAMETER_PREFIX + name_key)
+		if number != null:
+			number.set_value(float(own[name_key]))
+	_avoid.set_pressed_no_signal(bool(inputs.get("avoid", false)))
+	var clearance: Variant = inputs.get("clearance")
+	_clearance.set_value(float(clearance) if clearance != null else DEFAULT_CLEARANCE_M)
+	_posts_kind.select(posts_choice(inputs.get("roles", []) as Array))
+	var places: Dictionary = inputs.get("places", {}) if inputs.get("places") is Dictionary else {}
+	for role: String in POST_ROLES:
+		var pick: OptionButton = _item_picks[role]
+		var refs: Array = _item_refs.get(role, [""])
+		var at := refs.find(String(places.get(role, "")))
+		pick.select(at if at >= 0 else 0)
+	_fill_offsets()
+	_apply_kind()
+	_changed()
+	popup_centered(Vector2i(560, 0))
+
+
+## The generator the dialog edits, or "" while it makes a new one.
+func generator_id() -> String:
+	return _generator_id
+
+
+## The items a posts role may place instead of the rule's own (`catalogue.list` entries): the track-anchored equipment.
+func set_items(entries: Array) -> void:
+	_items.clear()
+	for entry: Variant in entries:
+		if entry is Dictionary and String((entry as Dictionary).get("anchoring", "")) == "lrs" \
+				and String((entry as Dictionary).get("definition", "item")) == "item" \
+				and String((entry as Dictionary).get("kind", "")) == "equipment":
+			_items.append(entry)
+	_fill_items()
 
 
 func kind() -> String:
@@ -235,7 +383,121 @@ func parameters() -> Dictionary:
 func params() -> Dictionary:
 	if rule().is_empty() or _tracks.is_empty():
 		return {}
-	return create_params(String(rule().get("sha256", "")), _tracks, side(), road(), parameters())
+	return create_params(String(rule().get("sha256", "")), _tracks, side(), road(), parameters(), extra_inputs())
+
+
+## The inputs the kind adds (T-264): a posts rule's `roles` and `places`, a catenary's `offsets`, `avoid` and `clearance`, each only when
+## it is set.
+func extra_inputs() -> Dictionary:
+	var out := {}
+	if _kind == SystemsText.POSTS:
+		var roles := posts_roles(_posts_kind.selected)
+		if not roles.is_empty():
+			out["roles"] = roles
+		var places := {}
+		for role: String in POST_ROLES:
+			var ref := item_ref(role)
+			if not ref.is_empty() and (roles.is_empty() or roles.has(role)):
+				places[role] = ref
+		if not places.is_empty():
+			out["places"] = places
+	elif _kind == SystemsText.CATENARY:
+		if not _offsets.is_empty():
+			out["offsets"] = _offsets.duplicate(true)
+		if _avoid.button_pressed:
+			out["avoid"] = true
+			out["clearance"] = _clearance.value()
+	return out
+
+
+## The item `role` places instead of the rule's own (its SHA-256), or "" for the rule's own.
+func item_ref(role: String) -> String:
+	var pick: OptionButton = _item_picks.get(role)
+	var refs: Array = _item_refs.get(role, [])
+	if pick == null or pick.selected < 0 or pick.selected >= refs.size():
+		return ""
+	return String(refs[pick.selected])
+
+
+## Chooses the item `role` places: a SHA-256 of [method set_items]'s entries, or "" for the rule's own.
+func set_item(role: String, sha256: String) -> void:
+	var refs: Array = _item_refs.get(role, [])
+	var at := refs.find(sha256)
+	if at >= 0:
+		(_item_picks[role] as OptionButton).select(at)
+		_changed()
+
+
+func posts_option() -> OptionButton:
+	return _posts_kind
+
+
+func set_posts(choice: int) -> void:
+	_posts_kind.select(choice)
+	_apply_kind()
+	_changed()
+
+
+func item_option(role: String) -> OptionButton:
+	return _item_picks.get(role)
+
+
+func is_posts_shown() -> bool:
+	return _posts_box.visible
+
+
+func is_catenary_shown() -> bool:
+	return _catenary_box.visible
+
+
+## The offsets per station range (`{design, s_from, s_to, offset}`, stations in metres).
+func offsets() -> Array[Dictionary]:
+	return _offsets
+
+
+## Adds an offset of the masts over a station range of `design` (stations in metres).
+func add_offset(design: String, s_from: float, s_to: float, offset: float) -> void:
+	_offsets.append({"design": design, "s_from": minf(s_from, s_to), "s_to": maxf(s_from, s_to), "offset": offset})
+	_fill_offsets()
+	_changed()
+
+
+func remove_offset(index: int) -> void:
+	if index >= 0 and index < _offsets.size():
+		_offsets.remove_at(index)
+		_fill_offsets()
+		_changed()
+
+
+func add_offset_button() -> Button:
+	return _add_offset
+
+
+func avoid_check() -> CheckBox:
+	return _avoid
+
+
+func clearance_field() -> NumberField:
+	return _clearance
+
+
+func set_avoid(on: bool, clearance: float = DEFAULT_CLEARANCE_M) -> void:
+	_avoid.set_pressed_no_signal(on)
+	_clearance.set_value(clearance)
+	_clearance.editable = on
+	_changed()
+
+
+func whole_button() -> Button:
+	return _whole_button
+
+
+## Adds the whole range of the selected design (its first to its last station); nothing when no design is selected.
+func add_whole_design() -> void:
+	for design: Dictionary in _designs:
+		if String(design.get("alignment_id", "")) == _selected and design.has("station_start") and design.has("station_end"):
+			add_range(_selected, float(design["station_start"]), float(design["station_end"]))
+			return
 
 
 ## Tells the dialog the active pack of the rule's mode (its name, or "" for none) and the example packs that serve the mode
@@ -263,7 +525,11 @@ func submit() -> bool:
 		return false
 	_busy = true
 	get_ok_button().disabled = true
-	var envelope: IpcEnvelope = await requester.call("generator.create", sent)
+	var method := "generator.create"
+	if not _generator_id.is_empty():
+		method = "generator.set"
+		sent = {"id": _generator_id, "spec": sent["spec"], "parameters": sent["parameters"]}
+	var envelope: IpcEnvelope = await requester.call(method, sent)
 	_busy = false
 	get_ok_button().disabled = false
 	if envelope == null:
@@ -272,7 +538,10 @@ func submit() -> bool:
 		show_refusal(envelope.error)
 		return false
 	hide()
-	created.emit(String(envelope.result.get("generator_id", "")), envelope)
+	if _generator_id.is_empty():
+		created.emit(String(envelope.result.get("generator_id", "")), envelope)
+	else:
+		updated.emit(_generator_id, envelope)
 	return true
 
 
@@ -365,7 +634,14 @@ func _build() -> void:
 	_pick_button.text = tr("Pick a range on a track")
 	_pick_button.tooltip_text = tr("Click the start and then the end of the range on a track, in 3D or in plan. Esc cancels.")
 	_pick_button.pressed.connect(func() -> void: pick_requested.emit())
-	_body.add_child(_pick_button)
+	var pick_row := HBoxContainer.new()
+	pick_row.add_child(_pick_button)
+	_whole_button.name = "WholeDesign"
+	_whole_button.text = tr("Whole design")
+	_whole_button.tooltip_text = tr("Add the whole length of the selected design as a range.")
+	_whole_button.pressed.connect(add_whole_design)
+	pick_row.add_child(_whole_button)
+	_body.add_child(pick_row)
 	_error_label(FIELD_TRACKS)
 
 	_side.name = "Side"
@@ -381,6 +657,8 @@ func _build() -> void:
 	_road.item_selected.connect(func(_index: int) -> void: _changed())
 	_road_row = _row(tr("Road"), _road)
 	_error_label(FIELD_ROAD)
+	_build_posts()
+	_build_catenary()
 
 	_caption(tr("Parameters"))
 	_parameter_rows.name = "Parameters"
@@ -398,7 +676,7 @@ func _build() -> void:
 	_error_label(FIELD_GENERAL)
 
 
-func _row(caption: String, control: Control) -> HBoxContainer:
+func _row(caption: String, control: Control, parent: Container = null) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = caption
@@ -406,8 +684,189 @@ func _row(caption: String, control: Control) -> HBoxContainer:
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)
-	_body.add_child(row)
+	(parent if parent != null else _body).add_child(row)
 	return row
+
+
+## The posts' part (T-264): which posts, and the item each places.
+func _build_posts() -> void:
+	_posts_box.name = "PostsOptions"
+	_body.add_child(_posts_box)
+	_posts_kind.name = "PostsKind"
+	_posts_kind.add_item(tr("Kilometre and hectometre posts"), Posts.BOTH)
+	_posts_kind.add_item(tr("Kilometre posts"), Posts.KILOMETRE)
+	_posts_kind.add_item(tr("Hectometre posts"), Posts.HECTOMETRE)
+	_posts_kind.tooltip_text = tr("Which posts the rule places along the range.")
+	_posts_kind.item_selected.connect(func(_index: int) -> void:
+		_apply_kind()
+		_changed())
+	_row(tr("Posts"), _posts_kind, _posts_box)
+	for role: String in POST_ROLES:
+		var pick := OptionButton.new()
+		pick.name = "Item_" + role
+		pick.fit_to_longest_item = false
+		pick.clip_text = true
+		pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pick.custom_minimum_size = Vector2(240.0, 0.0)
+		pick.item_selected.connect(func(index: int) -> void:
+			pick.tooltip_text = pick.get_item_text(index)
+			_changed())
+		_item_picks[role] = pick
+		_row(_item_caption(role), pick, _posts_box)
+	_error_label_in(_posts_box, FIELD_POSTS)
+	_fill_items()
+
+
+func _item_caption(role: String) -> String:
+	match role:
+		ROLE_KILOMETRE:
+			return tr("Kilometre post item")
+	return tr("Hectometre post item")
+
+
+func _offset_caption(end: String) -> String:
+	match end:
+		"from":
+			return tr("from km")
+		"to":
+			return tr("to km")
+	return tr("offset m")
+
+
+## The catenary's part (T-264): the offsets per station range, and keeping the masts off platforms and structures.
+func _build_catenary() -> void:
+	_catenary_box.name = "CatenaryOptions"
+	_body.add_child(_catenary_box)
+	var caption := Label.new()
+	caption.text = tr("Mast offsets by station range")
+	caption.theme_type_variation = &"PanelTitle"
+	_catenary_box.add_child(caption)
+	_offset_rows.name = "Offsets"
+	_catenary_box.add_child(_offset_rows)
+	_add_offset.name = "AddOffset"
+	_add_offset.text = tr("Add an offset range")
+	_add_offset.tooltip_text = tr("The masts between two stations stand at another offset from the track centre than the rule's mast offset.")
+	_add_offset.pressed.connect(_on_add_offset)
+	_catenary_box.add_child(_add_offset)
+	_error_label_in(_catenary_box, FIELD_OFFSETS)
+	_avoid.name = "Avoid"
+	_avoid.text = tr("Keep masts off platforms and structures")
+	_avoid.tooltip_text = tr("A mast that would stand on a platform or a structure on its track, or nearer to it than the clearance, is moved along the track.")
+	_avoid.toggled.connect(func(on: bool) -> void:
+		_clearance.editable = on
+		_changed())
+	_catenary_box.add_child(_avoid)
+	_clearance.name = "Clearance"
+	_clearance.minimum = 0.0
+	_clearance.set_value(DEFAULT_CLEARANCE_M)
+	_clearance.editable = false
+	_clearance.tooltip_text = tr("How far a mast keeps from a platform or a structure, in metres.")
+	_clearance.value_edited.connect(func(_value: float) -> void: _changed())
+	var row := _row(tr("Clearance [m]"), _clearance, _catenary_box)
+	row.name = "ClearanceRow"
+	_error_label_in(_catenary_box, FIELD_AVOID)
+
+
+func _error_label_in(parent: Node, field_key: String) -> void:
+	var label := Label.new()
+	label.name = "Error_" + field_key.replace(".", "_")
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	label.visible = false
+	parent.add_child(label)
+	_errors[field_key] = label
+
+
+func _fill_items() -> void:
+	for role: String in POST_ROLES:
+		var pick: OptionButton = _item_picks.get(role)
+		if pick == null:
+			continue
+		var kept := item_ref(role)
+		pick.clear()
+		var refs: Array[String] = [""]
+		var places: Dictionary = rule().get("places", {}) if rule().get("places") is Dictionary else {}
+		var own := String(places.get(role, ""))
+		pick.add_item(tr("The rule's own (%s)") % own if not own.is_empty() else tr("The rule's own"))
+		for entry: Dictionary in _items:
+			pick.add_item(String(entry.get("name", "")))
+			refs.append(String(entry.get("sha256", "")))
+		_item_refs[role] = refs
+		var at := refs.find(kept)
+		pick.select(at if at >= 0 else 0)
+		pick.tooltip_text = pick.get_item_text(pick.selected)
+
+
+func _apply_kind() -> void:
+	_posts_box.visible = _kind == SystemsText.POSTS
+	_catenary_box.visible = _kind == SystemsText.CATENARY
+	var roles := posts_roles(_posts_kind.selected)
+	for role: String in POST_ROLES:
+		var pick: OptionButton = _item_picks[role]
+		(pick.get_parent() as Control).visible = roles.is_empty() or roles.has(role)
+	_clearance.editable = _avoid.button_pressed
+
+
+func _on_add_offset() -> void:
+	if _tracks.is_empty():
+		_show_error(FIELD_OFFSETS, tr("Pick a range on a track first."))
+		return
+	var track: Dictionary = _tracks[0]
+	var mast := 0.0
+	for parameter: Dictionary in rule().get("parameters", []):
+		if String(parameter.get("name", "")) == "mast_offset":
+			mast = float(parameters().get("mast_offset", parameter.get("default", 0.0)))
+	add_offset(String(track["design"]), float(track["s_from"]), float(track["s_to"]), mast)
+
+
+func _fill_offsets() -> void:
+	_drop_children(_offset_rows)
+	for key: String in _fields.keys():
+		if key.begins_with("offset."):
+			_fields.erase(key)
+	for index in _offsets.size():
+		var offset: Dictionary = _offsets[index]
+		var row := HBoxContainer.new()
+		row.name = "Offset_%d" % index
+		var label := Label.new()
+		label.text = _design_name(String(offset["design"]))
+		label.custom_minimum_size = Vector2(90.0, 0.0)
+		label.clip_text = true
+		label.tooltip_text = label.text
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(label)
+		for end: String in ["from", "to", "offset"]:
+			var caption := Label.new()
+			caption.text = _offset_caption(end)
+			row.add_child(caption)
+			var number := NumberField.new()
+			number.name = "Offset_%d_%s" % [index, end]
+			if end == "offset":
+				number.set_value(float(offset["offset"]))
+				number.tooltip_text = tr("The masts' offset from the track centre over the range, in metres.")
+			else:
+				number.set_value(float(offset["s_from" if end == "from" else "s_to"]) / 1000.0)
+				number.tooltip_text = tr("The station in km.")
+			number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			number.value_edited.connect(_on_offset_edited.bind(index, end))
+			row.add_child(number)
+			_fields["offset.%d.%s" % [index, end]] = number
+		var remove := Button.new()
+		remove.text = tr("Remove")
+		remove.tooltip_text = tr("Remove this offset range.")
+		remove.pressed.connect(remove_offset.bind(index))
+		row.add_child(remove)
+		_offset_rows.add_child(row)
+
+
+func _on_offset_edited(value: float, index: int, end: String) -> void:
+	if index >= _offsets.size():
+		return
+	if end == "offset":
+		_offsets[index]["offset"] = value
+	else:
+		_offsets[index]["s_from" if end == "from" else "s_to"] = value * 1000.0
+	_changed()
 
 
 func _caption(text: String) -> void:
@@ -475,8 +934,11 @@ func _select_rule(index: int) -> void:
 	else:
 		lines.append(tr("No rule of this kind serves this mode."))
 	_rule_info.text = "\n".join(lines)
+	_rule_pick.disabled = _rules.is_empty() or not _generator_id.is_empty()
 	_fill_parameters()
 	_fill_limits()
+	_fill_items()
+	_apply_kind()
 	_changed()
 
 

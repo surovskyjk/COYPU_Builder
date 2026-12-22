@@ -27,6 +27,9 @@ is reported (`rule.mast_moved {design, from, to}`); a support that neither move 
 `rule.mast_blocked {design, station}`. An obstacle longer than a span cannot be spanned: its masts take an
 offset beyond its edge instead. A support passes its definition the rule's `contact_height`, `system_height`,
 its own `stagger` and its `mast_offset`, those that the definition declares.
+
+**Structures and the clearance (T-264).** The obstacles include the structures on the track, and the spec's
+`clearance` takes the place of `AVOID_MARGIN_M` when it is set.
 """
 
 from __future__ import annotations
@@ -391,7 +394,8 @@ def blocker(context: Context, design: str, ys: Callable[[float], Sequence[float]
     mine = [item for item in context.inputs.obstacles if item.design == design]
     if not mine:
         return None
-    margin = AVOID_MARGIN_M
+    clearance = context.inputs.spec.clearance
+    margin = AVOID_MARGIN_M if clearance is None else float(clearance)
 
     def blocked(s: float) -> tuple[float, float] | None:
         for item in mine:

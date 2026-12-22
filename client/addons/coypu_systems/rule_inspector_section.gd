@@ -19,6 +19,8 @@ signal committed(method: String, envelope: IpcEnvelope)
 signal go_requested(design_id: String, s: float)
 ## A status preview ([method refresh_status]) was answered.
 signal status_changed()
+## "Edit…" was pressed (T-264): the owner opens the rule's dialog on `generator`, whose OK sends one `generator.set`.
+signal edit_requested(generator: Dictionary)
 
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
@@ -46,6 +48,7 @@ var _errors := {}  # field key -> Label
 var _road_ids: Array[String] = []
 var _sets := 0
 var _go_buttons: Array[Button] = []
+var _edit := Button.new()
 
 
 func _init() -> void:
@@ -63,6 +66,12 @@ func _init() -> void:
 	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flags.add_theme_color_override(&"font_color", FLAG_COLOUR)
 	add_child(_flags)
+	_edit.name = "Edit"
+	_edit.text = tr("Edit…")
+	_edit.tooltip_text = tr("Open the rule's dialog on this generator: its ranges, options and parameters, applied as one undo step.")
+	_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_edit.pressed.connect(func() -> void: edit_requested.emit(_generator.duplicate(true)))
+	add_child(_edit)
 	_rows.name = "Rows"
 	add_child(_rows)
 	_places.name = "NotPlaced"
@@ -97,6 +106,10 @@ func generator_id() -> String:
 
 func generator() -> Dictionary:
 	return _generator
+
+
+func edit_button() -> Button:
+	return _edit
 
 
 ## The places shown as not filled.

@@ -1,7 +1,7 @@
 class_name ChecksGroup
 extends BoxContainer
 ## The Checks group of the ribbon's Review tab (T-190; integration 7 moved it from Construct): the active pack of the selected mode (a
-## dropdown that also lists the example packs and "Import rule pack…"), "Run checks" (Cancel while a run goes, with its progress), and
+## dropdown that also lists the example packs, "Import rule pack…" and, with a pack active, "Import gauge…" (T-264)), "Run checks" (Cancel while a run goes, with its progress), and
 ## the open issues by severity as one compact button that opens the issue list. In the docked ribbon the dropdown sits above the two buttons; in the compact one all three
 ## sit in one row. None of its controls takes the keyboard focus, as the ribbon's buttons do not (T-162).
 
@@ -12,6 +12,7 @@ const PACK_W := 150.0
 const DOT_PX := 9.0
 const NONE_ID := 0
 const IMPORT_ID := 1
+const IMPORT_GAUGE_ID := 2
 const FIRST_PACK_ID := 10
 const PACK_PATTERNS := "*.yaml, *.yml"
 
@@ -23,6 +24,7 @@ var _count_row: HBoxContainer
 var _count_labels := {}
 var _buttons_row: HBoxContainer
 var _file_dialog: FileDialog
+var _gauge_dialog: GaugeImportDialog
 var _pack_ids := {}
 var _compact := false
 
@@ -68,9 +70,23 @@ func file_dialog() -> FileDialog:
 	return _file_dialog
 
 
+## "Import gauge…"'s dialog (T-264).
+func gauge_dialog() -> GaugeImportDialog:
+	return _gauge_dialog
+
+
 ## The windows the group opens: the shell counts them as open dialogs.
 func windows() -> Array[Window]:
-	return [_file_dialog, _pack.get_popup()]
+	return [_file_dialog, _pack.get_popup(), _gauge_dialog, _gauge_dialog.file_dialog()]
+
+
+## Opens "Import gauge…" for the active pack of the selected mode (T-264); nothing without one.
+func open_gauge_import() -> void:
+	var mode := ChecksSession.selected_mode()
+	var active := _checks.active_hash(mode) if _checks != null else ""
+	if active.is_empty():
+		return
+	_gauge_dialog.open_for(active, _checks.active_name(mode))
 
 
 ## The count button's text per severity, as `{error, warning, info}`: what a test reads.
@@ -110,6 +126,10 @@ func refresh() -> void:
 			next_id += 1
 	_pack.add_separator()
 	_pack.add_item(tr("Import rule pack…"), IMPORT_ID)
+	if not active.is_empty():
+		# T-264: an outline from a DXF or a CSV, written into the active pack as a named gauge
+		_pack.add_item(tr("Import gauge…"), IMPORT_GAUGE_ID)
+		_pack.set_item_tooltip(_pack.item_count - 1, tr("Write a gauge outline from a DXF or a CSV into the active rule pack"))
 	_pack.select(selected)
 	_pack.tooltip_text = (tr("The rule pack the %s designs are checked against") % ChecksSession.mode_title(mode)) + "\n" + (
 		tr("No rule pack is active: nothing is checked. The example packs carry made-up values; the project's own pack governs.")
@@ -201,6 +221,12 @@ func _build() -> void:
 	_file_dialog.filters = PackedStringArray(["%s ; %s" % [PACK_PATTERNS, tr("Rule packs")]])
 	_file_dialog.file_selected.connect(import_file)
 	add_child(_file_dialog)
+	_gauge_dialog = GaugeImportDialog.new()
+	_gauge_dialog.name = "ImportGauge"
+	_gauge_dialog.importer = func(pack: String, gauge: String, path: String, layer: String, make_default: bool) -> IpcEnvelope:
+		return await _checks.import_gauge(pack, gauge, path, layer, make_default)
+	_gauge_dialog.imported.connect(_on_gauge_imported)
+	add_child(_gauge_dialog)
 	_fit_count.call_deferred()
 
 
@@ -209,6 +235,10 @@ func _on_pack_selected(index: int) -> void:
 	if id == IMPORT_ID:
 		refresh()
 		_file_dialog.popup_centered_ratio(0.6)
+		return
+	if id == IMPORT_GAUGE_ID:
+		refresh()
+		open_gauge_import()
 		return
 	var mode := ChecksSession.selected_mode()
 	var digest := String(_pack_ids.get(id, ""))
@@ -239,6 +269,11 @@ func import_file(path: String) -> void:
 	_report(envelope)
 	if envelope != null and envelope.type == "res":
 		EventBus.status_message.emit(tr("Rule pack imported: %s") % String(envelope.result.get("name", "")))
+	refresh()
+
+
+func _on_gauge_imported(result: Dictionary) -> void:
+	EventBus.status_message.emit(tr("Gauge imported: %s into %s") % [String(result.get("name", "")), String(result.get("pack_name", ""))])
 	refresh()
 
 

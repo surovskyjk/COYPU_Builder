@@ -248,3 +248,39 @@ func test_the_slot_design_of_each_role() -> void:
 	assert_str(SystemsText.slot_design("deck@rail-1+road-1")).is_equal("rail-1")
 	assert_str(SystemsText.slot_design("mast@rail-1:3")).is_equal("rail-1")
 	assert_str(SystemsText.slot_design("platform@rail-1")).is_equal("rail-1")
+
+
+## T-264 contract 1: "Edit…" asks for the generator's own dialog, and the Systems editor opens it on the generator, in edit mode.
+func test_edit_opens_the_generators_dialog_on_its_inputs() -> void:
+	var section := _section()
+	var asked: Array = []
+	section.edit_requested.connect(func(generator: Dictionary) -> void: asked.append(generator))
+	assert_str(section.edit_button().text).is_equal("Edit…")
+	section.edit_button().pressed.emit()
+	assert_int(asked.size()).is_equal(1)
+	assert_str(String(asked[0]["id"])).is_equal("gen-1")
+	var world: SubViewport = auto_free(SubViewport.new())
+	add_child(world)
+	var library: LibraryEditor = auto_free(LibraryEditor.new())
+	add_child(library)
+	library.setup(null, world, null)
+	var editor: SystemsEditor = auto_free(SystemsEditor.new())
+	add_child(editor)
+	editor.setup(null, world, null, library)
+	editor.set_request_override(func(method: String, params: Dictionary) -> IpcEnvelope:
+		_calls.append({"method": method, "params": params.duplicate(true)})
+		await get_tree().process_frame
+		var envelope := IpcEnvelope.new()
+		envelope.type = "res"
+		envelope.error = {}
+		envelope.result = {"rules": [_rule()]} if method == "rule.list" else {}
+		return envelope)
+	editor.set_designs_override(_designs())
+	await editor.open_generator_dialog(asked[0])
+	var dialog := editor.dialog()
+	assert_bool(dialog.visible).is_true()
+	assert_str(dialog.generator_id()).is_equal("gen-1")
+	assert_array(dialog.tracks()).is_equal([{"design": "rail-1", "s_from": 100.0, "s_to": 1400.0}])
+	assert_float(dialog.field("parameter.mast_offset").value()).is_equal(3.25)
+	assert_str(dialog.ok_button_text).is_equal("Apply")
+	dialog.hide()

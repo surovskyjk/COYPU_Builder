@@ -128,7 +128,7 @@ text up to 255 characters as `IfcLabel` and a longer one as `IfcText`. A non-fin
 
 | Set | Contents |
 |---|---|
-| `COYPU_Design` | Status, Stage, Variant, Provenance, Generator, Slot, ReferenceTrack (text), Revision (number: the cursor revision) |
+| `COYPU_Design` | Status, Stage, Variant, Provenance, Generator, Slot, ReferenceTrack (text), Revision (number: the cursor revision), Text (an object's text, such as a post's station on its board, T-264) |
 | `COYPU_Identity` | EntityId, Lineage |
 | `COYPU_User` | the user's own properties (`props.user`) |
 | `COYPU_<name>` | one set per other kind of properties the entity holds, `props.<name>` |

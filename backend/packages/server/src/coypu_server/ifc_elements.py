@@ -190,6 +190,8 @@ def object_fields(project: ProjectState, variant: str) -> ObjectFields:
             "slot": record.slot,
             "name": record.name,
         }
+        if record.text:
+            entry["text"] = record.text  # T-264: the post's board, `COYPU_Design.Text`
         fields[row.id] = entry
         is_item = record.ref_kind == ITEM_ROLE
         try:

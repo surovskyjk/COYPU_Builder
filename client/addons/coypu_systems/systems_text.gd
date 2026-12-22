@@ -10,8 +10,9 @@ const PLATFORM := "platform"
 const TROLLEYBUS := "trolleybus"
 const SIGNALS := "signals"
 const CROSSING := "crossing"
-## The rule kinds, in the order the Systems group shows them.
-const KINDS: Array[String] = [CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING]
+const POSTS := "posts"
+## The rule kinds, in the order the Systems group shows them (T-264: the kilometre and hectometre posts last).
+const KINDS: Array[String] = [CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS]
 const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
 const ROAD_MODES: Array[String] = ["trolleybus", "road_service"]
 ## The arguments that are lengths in metres.
@@ -32,7 +33,20 @@ static func kind_title(kind: String) -> String:
 			return TranslationServer.translate("Signals")
 		CROSSING:
 			return TranslationServer.translate("Level crossing")
+		POSTS:
+			return TranslationServer.translate("Posts")
 	return kind.capitalize()
+
+
+## A kind's label on its ribbon button (T-264): the title, shortened where the Model tab has no room for it at 1280 px with six kinds.
+## The tooltip and the menu keep the whole title.
+static func button_title(kind: String) -> String:
+	match kind:
+		TROLLEYBUS:
+			return TranslationServer.translate("Trolleybus")
+		CROSSING:
+			return TranslationServer.translate("Crossing")
+	return kind_title(kind)
 
 
 ## What a kind's button or menu item does, for its tooltip.
@@ -48,11 +62,15 @@ static func kind_tip(kind: String) -> String:
 			return TranslationServer.translate("Signals at the approach distances of the rule pack.")
 		CROSSING:
 			return TranslationServer.translate("A level crossing where a road crosses a track: the deck and a barrier on each side.")
+		POSTS:
+			return TranslationServer.translate("Kilometre and hectometre posts along a track range, each board showing its station.")
 	return ""
 
 
 ## Why a kind's button is disabled: every rule of the kind says `available: false`, or there is no rule of the kind.
 static func unavailable_reason(kind: String, has_rules: bool) -> String:
+	if not has_rules and kind == POSTS:
+		return TranslationServer.translate("No posts rule is in the project: import a pack with one (Import pack…).")
 	if not has_rules:
 		return TranslationServer.translate("No rule of this kind is in the project or the examples.")
 	if kind == SIGNALS:
@@ -116,6 +134,8 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Road width")
 		"barrier_offset":
 			return TranslationServer.translate("Barrier offset")
+		"clearance":
+			return TranslationServer.translate("Clearance")
 	return name.capitalize()
 
 
@@ -148,6 +168,8 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The value of {parameter} must be a number of at least 0.")
 		"rule.refused":
 			return TranslationServer.translate("The rule refused its inputs when it ran again.")
+		"rule.role":
+			return TranslationServer.translate("The rule places no {role}: choose the posts it places.")
 		"rule.signal_before_start":
 			return TranslationServer.translate("Signal not placed: it would stand at {station}, before the start of {design} ({start}–{end}).")
 		"placement.alignment_missing":
@@ -233,6 +255,10 @@ static func slot_title(slot: String) -> String:
 			return TranslationServer.translate("Barrier before the crossing") if tail == "before" else TranslationServer.translate("Barrier after the crossing")
 		"signal":
 			return TranslationServer.translate("Signal")
+		"kilometre":
+			return TranslationServer.translate("Kilometre post")
+		"hectometre":
+			return TranslationServer.translate("Hectometre post")
 	return slot
 
 

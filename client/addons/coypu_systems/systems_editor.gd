@@ -73,6 +73,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 	_dialog.spec_changed.connect(_on_spec_changed)
 	_dialog.example_chosen.connect(_on_example_chosen)
 	_dialog.created.connect(_on_created)
+	_dialog.updated.connect(_on_created)
 	_dialog.canceled.connect(_end_dialog)
 	_group.kind_chosen.connect(open_dialog)
 	if _shell == null:
@@ -182,8 +183,26 @@ func open_dialog(kind: String) -> void:
 	var selected := Session.selection().id() if Session.selection().kind() == SelectionState.KIND_ALIGNMENT else ""
 	_ghost.end()
 	_ghost.begin()
+	_dialog.set_items(_catalogue_entries())
 	_dialog.open_for(kind, _rules, designs(), selected)
 	_update_pack()
+
+
+## Coroutine. Opens the dialog on `generator` (an `object.list` rule generator) to edit it (T-264): OK sends one `generator.set`.
+func open_generator_dialog(generator: Dictionary) -> void:
+	if _rules.is_empty():
+		await refresh_rules()
+	_ghost.end()
+	_ghost.begin()
+	_dialog.set_items(_catalogue_entries())
+	_dialog.open_for_generator(generator, _rules, designs())
+	_update_pack()
+
+
+func _catalogue_entries() -> Array:
+	if _library == null or _library.catalogue() == null:
+		return []
+	return _library.catalogue().entries()
 
 
 ## Starts picking a range: the dialog hides until the second click or Esc.
@@ -381,6 +400,7 @@ func show_section(parent: Node, generator: Dictionary) -> RuleInspectorSection:
 	_section = RuleInspectorSection.new()
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	_section.go_requested.connect(func(design_id: String, s: float) -> void: go_requested.emit(design_id, s))
+	_section.edit_requested.connect(open_generator_dialog)
 	parent.add_child(_section)
 	_section.show_generator(generator, rule_of(SystemsText.rule_sha(generator)), designs())
 	_section.refresh_status()

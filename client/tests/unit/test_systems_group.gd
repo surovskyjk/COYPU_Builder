@@ -31,6 +31,7 @@ func _rules() -> Array:
 		_rule("trolleybus", SHA_CATENARY.replace("c", "e"), true),
 		_rule("signals", SHA_SIGNALS, _signals_available),
 		_rule("crossing", SHA_CATENARY.replace("c", "f"), true),
+		_rule("posts", SHA_CATENARY.replace("c", "a"), true),
 	]
 
 
@@ -42,7 +43,7 @@ func _reply(result: Dictionary) -> IpcEnvelope:
 	return envelope
 
 
-## A fake backend: `rule.list` answers the five example rules, signals available or not.
+## A fake backend: `rule.list` answers the example rules and a posts rule, signals available or not.
 func _fake(method: String, params: Dictionary) -> IpcEnvelope:
 	_calls.append({"method": method, "params": params.duplicate(true)})
 	await get_tree().process_frame
@@ -62,7 +63,8 @@ func test_each_kind_has_a_button_and_a_kind_without_an_available_rule_is_disable
 	group.set_rules(_rules())
 	for kind in SystemsText.KINDS:
 		assert_object(group.button(kind)).is_not_null()
-		assert_str(group.button(kind).text).is_equal(SystemsText.kind_title(kind))
+		assert_str(group.button(kind).text).is_equal(SystemsText.button_title(kind))
+		assert_str(group.button(kind).tooltip_text).starts_with(SystemsText.kind_title(kind))
 	for kind in ["catenary", "platform", "trolleybus", "crossing"]:
 		assert_bool(group.button(kind).disabled).append_failure_message(kind).is_false()
 		assert_str(group.reason(kind)).is_empty()
@@ -108,6 +110,26 @@ func test_the_compact_group_is_one_menu_button_with_the_same_kinds() -> void:
 	group.set_compact(false)
 	assert_bool(group.menu_button().visible).is_false()
 	assert_bool(group.button("catenary").visible).is_true()
+
+
+## T-264 contract 1: the group has a Posts button; with no posts rule in the project it is disabled and says how to bring one in, and a
+## posts rule enables it, in the compact menu too.
+func test_posts_have_a_button_disabled_until_a_posts_rule_is_in_the_project() -> void:
+	var group := _group()
+	group.set_rules(_rules().filter(func(rule: Dictionary) -> bool: return rule["kind"] != "posts"))
+	assert_str(group.button(SystemsText.POSTS).text).is_equal("Posts")
+	assert_bool(group.button(SystemsText.POSTS).disabled).is_true()
+	assert_str(group.reason(SystemsText.POSTS)).contains("Import pack")
+	group.set_rules(_rules())
+	assert_bool(group.button(SystemsText.POSTS).disabled).is_false()
+	var chosen: Array = []
+	group.kind_chosen.connect(func(kind: String) -> void: chosen.append(kind))
+	group.button(SystemsText.POSTS).pressed.emit()
+	assert_array(chosen).is_equal(["posts"])
+	group.set_compact(true)
+	var popup := group.menu_button().get_popup()
+	assert_str(popup.get_item_text(group.menu_index(SystemsText.POSTS))).is_equal("Posts")
+	assert_bool(popup.is_item_disabled(group.menu_index(SystemsText.POSTS))).is_false()
 
 
 ## Criterion 5: while `rule.list` says signals are not available the editor opens no dialog; a faked `rule.list` that marks them

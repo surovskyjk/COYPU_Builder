@@ -1,7 +1,7 @@
 class_name SystemsGroup
 extends HBoxContainer
 ## The Systems group of the Model tab (T-198): one button per rule kind of `rule.list` (catenary, platform, trolleybus wires, signals, level
-## crossing). A kind whose rules all say `available: false`, or that has no rule, is disabled, with the reason in its tooltip. In the compact
+## crossing, and T-264's kilometre and hectometre posts). A kind whose rules all say `available: false`, or that has no rule, is disabled, with the reason in its tooltip. In the compact
 ## (Sandbox) ribbon the group is one "Systems" menu button listing the same kinds, because the Model tab has no room for five. The group
 ## owns no behaviour: choosing a kind emits [signal kind_chosen].
 
@@ -107,14 +107,14 @@ func _apply() -> void:
 	for kind in SystemsText.KINDS:
 		var button: Button = _buttons[kind]
 		button.visible = not _compact
-		button.text = SystemsText.kind_title(kind)
+		button.text = SystemsText.button_title(kind)  # T-264: two shorter labels make room for Posts
 		button.disabled = not is_kind_enabled(kind)
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		button.tooltip_text = _tooltip(kind)
 	_menu.visible = _compact
 	_menu.text = tr("Systems") + MENU_MARK
-	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms, trolleybus wires, signals and level crossings by rule along a track.")
+	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms, trolleybus wires, signals, level crossings and posts by rule along a track.")
 	var popup := _menu.get_popup()
 	popup.clear()
 	for kind in SystemsText.KINDS:

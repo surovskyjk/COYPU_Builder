@@ -11,6 +11,9 @@ extends ConfirmationDialog
 ## arguments ([method refusal_text]); a key it does not know shows the backend's sentence. The client never reads the pack's files.
 ##
 ## [member requester] is the test seam: `(method: String, params: Dictionary) -> IpcEnvelope`, a coroutine.
+##
+## T-264: the Pack field shows the pack's folder or ZIP by its name ([method pack_name_of]) and holds the full path in its tooltip; it
+## shows the full path while it has the focus, for editing, and Enter inspects what it holds.
 
 ## The pack was imported: the `catalogue.import_pack` reply.
 signal imported(result: Dictionary)
@@ -27,6 +30,7 @@ const LABEL_COLUMN_PX := 220
 var requester: Callable = _backend_request
 
 var _path: LineEdit
+var _full_path := ""
 var _choose: Button
 var _file_dialog: FileDialog
 var _summary: Label
@@ -163,11 +167,21 @@ static func template_of(key: String) -> String:
 	return ""
 
 
+## The name the Pack field shows for `path`: its last folder's or file's name, with no trailing separator; the path itself when it has
+## no name.
+static func pack_name_of(path: String) -> String:
+	var trimmed := path.strip_edges().replace("\\", "/")
+	while trimmed.length() > 1 and trimmed.ends_with("/"):
+		trimmed = trimmed.left(trimmed.length() - 1)
+	var name_part := trimmed.get_file()
+	return name_part if not name_part.is_empty() else path.strip_edges()
+
+
 # --- the dialog ---------------------------------------------------------------------------------------------
 
 ## Opens the dialog empty, or on the pack at `path`, which it inspects.
 func open(path := "") -> void:
-	_path.text = path
+	_set_full_path(path)
 	_clear()
 	popup_centered(Vector2i(WIDTH_PX, 0))
 	if not path.is_empty():
@@ -176,8 +190,7 @@ func open(path := "") -> void:
 
 ## Coroutine. Sends `catalogue.inspect_pack` for `path` and shows its summary and conflicts, or its refusal.
 func inspect(path: String) -> void:
-	_path.text = path
-	_path.caret_column = path.length()  # the folder's own name shows, not the start of a long path
+	_set_full_path(path)
 	_clear()
 	if path.strip_edges().is_empty():
 		return
@@ -202,7 +215,7 @@ func import_pack() -> void:
 	for id: Variant in _choices.keys():
 		var menu := _choices[id] as OptionButton
 		choices[id] = CHOICES[menu.selected]
-	var envelope: IpcEnvelope = await requester.call(IMPORT_METHOD, import_params(_path.text, choices, _activate.button_pressed))
+	var envelope: IpcEnvelope = await requester.call(IMPORT_METHOD, import_params(_full_path, choices, _activate.button_pressed))
 	_running = false
 	get_ok_button().disabled = false
 	if envelope == null or envelope.type != "res":
@@ -214,6 +227,35 @@ func import_pack() -> void:
 
 func path_edit() -> LineEdit:
 	return _path
+
+
+## The path of the pack the dialog inspects, as the user chose or typed it.
+func full_path() -> String:
+	return _full_path
+
+
+func _set_full_path(path: String) -> void:
+	_full_path = path.strip_edges()
+	_show_name()
+
+
+## The field shows the pack's name, its tooltip the full path; while the field has the focus it shows the path, for editing.
+func _show_name() -> void:
+	if _path.has_focus():
+		_path.text = _full_path
+		_path.caret_column = _full_path.length()
+	else:
+		_path.text = pack_name_of(_full_path) if not _full_path.is_empty() else ""
+		_path.caret_column = 0
+	_path.tooltip_text = _full_path if not _full_path.is_empty() else tr("A pack's folder or its ZIP")
+
+
+## A path typed and left without Enter is inspected as Enter would; else the field shows the name again.
+func _on_path_left() -> void:
+	if _path.text.strip_edges() != _full_path:
+		inspect(_path.text)
+	else:
+		_show_name()
 
 
 func summary_label() -> Label:
@@ -247,6 +289,10 @@ func _build() -> void:
 	_path.placeholder_text = tr("A pack's folder or its ZIP")
 	_path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_path.text_submitted.connect(func(text: String) -> void: inspect(text))
+	_path.focus_entered.connect(func() -> void:
+		_path.text = _full_path
+		_path.caret_column = _full_path.length())
+	_path.focus_exited.connect(_on_path_left)
 	row.add_child(_path)
 	_choose = Button.new()
 	_choose.name = "Choose"

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from coypu_design.systems import layout
@@ -58,6 +58,13 @@ class RuleSpec:
     road: str | None = None
     offsets: tuple[OffsetRange, ...] = ()
     avoid: bool = False
+    roles: tuple[str, ...] = ()
+    """The roles the run places (T-264), such as only a posts rule's `kilometre`; empty: every role."""
+    places: tuple[tuple[str, str], ...] = ()
+    """What a role places instead of the rule's own definition (T-264), by role, sorted: an item's or an
+    assembly's name or SHA-256. A role its kind may place but the rule leaves out is added."""
+    clearance: float | None = None
+    """How far a support keeps from an object with `avoid` (T-264); None: `wires.AVOID_MARGIN_M`."""
 
     def designs(self) -> tuple[str, ...]:
         """Every design the rule reads, in the order it names them."""
@@ -245,6 +252,39 @@ def run_rule(rule: Layout, inputs: RuleInputs) -> RuleRun:
         raise RuleError(
             layout.NOT_AVAILABLE, f"the rule kind '{rule.kind}' is not available yet", kind=rule.kind
         )
+    rule = with_places(rule, inputs.spec.places)
     values = rule.values(inputs.parameters)
     context = Context(rule, inputs, limits_of(rule, inputs.limits, values), values)
-    return runners[rule.kind](context)
+    return only_roles(runners[rule.kind](context), rule, inputs.spec.roles)
+
+
+def with_places(rule: Layout, places: tuple[tuple[str, str], ...]) -> Layout:
+    """The rule with a spec's places over its own (T-264). A role its kind does not place is refused with
+    `rule.role`."""
+    if not places:
+        return rule
+    spec = layout.KIND_SPECS[rule.kind]
+    for role, ref in places:
+        if role not in spec.roles and role not in spec.optional_roles:
+            raise RuleError(
+                layout.ROLE,
+                f"a {rule.kind} rule places {list(spec.roles + spec.optional_roles)}, not '{role}'",
+                role=role,
+            )
+        if not ref:
+            raise RuleError(layout.ROLE, f"the place of '{role}' names no definition", role=role)
+    return replace(rule, places={**rule.places, **dict(places)})
+
+
+def only_roles(run: RuleRun, rule: Layout, roles: tuple[str, ...]) -> RuleRun:
+    """The run's slots of `roles` only (T-264); every slot when `roles` is empty. A role the rule does not
+    place is refused with `rule.role`."""
+    if not roles:
+        return run
+    for role in roles:
+        if role not in rule.places:
+            raise RuleError(
+                layout.ROLE, f"the rule '{rule.name}' places {sorted(rule.places)}, not '{role}'", role=role
+            )
+    kept = {key: item for key, item in run.slots.items() if item.role in roles}
+    return RuleRun(kept, run.not_placed, run.moved)

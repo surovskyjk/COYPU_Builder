@@ -137,6 +137,33 @@ neusekne.
 
 Úsek bez zemních prací, například most, sloupce nemá.
 
+## Průjezdný průřez z výkresu
+
+Průjezdný průřez je obrys napříč kolejí, kreslený ve stejné soustavě jako řez: odsuny od osy koleje (vlevo
+kladné) a výšky nad temenem kolejnice, v metrech. Kontrola průjezdného průřezu (viz
+[Kontroly](17-checks.md#objekty-průjezdný-průřez-a-kolize)) porovnává objekty s obrysem, který jmenuje její
+balíček pravidel. **Import gauge…** převede nakreslený obrys na takový průřez:
+
+1. Aktivujte balíček pravidel pro režim návrhu (viz [Kontroly](17-checks.md)).
+2. Na kartě **Review** otevřete ve skupině **Checks** seznam balíčků pravidel a zvolte **Import gauge…**.
+   Položka tam je, jen když je aktivní balíček pravidel.
+3. **Outline file** je výkres: DXF s obrysem jako uzavřenou křivkou LWPOLYLINE nebo POLYLINE, nebo CSV s
+   dvojicemi `odsun,výška`, jeden bod na řádek. **Choose…** ho vybere.
+4. **DXF layer** jmenuje hladinu obrysu. Nechte ji prázdnou, když výkres obsahuje jedinou uzavřenou křivku.
+5. **Gauge name** je jméno průřezu v balíčku: malá písmena, číslice a podtržítka, na začátku písmeno, například
+   `wide_box`.
+6. Zaškrtněte **Make it the pack's default gauge**, aby jej kontrola používala místo `gauge.default` balíčku.
+   Bez zaškrtnutí zůstane průřez v balíčku pod svým jménem, pro pásmo nebo pozdější úpravu balíčku.
+7. Stiskněte **Import**. Balíček pravidel se změní jedním krokem, který **Undo** vrátí, a kontroly proběhnou
+   znovu.
+
+Vestavěný ukázkový balíček se nemění: Builder z něj udělá kopii projektu s názvem „… (project copy)“ s novým
+průřezem a kopie nahradí ukázku jako aktivní balíček.
+
+Import se odmítne, s důvodem v dialogu, když je křivka otevřená, obrys má méně než tři různé body, kříží sám
+sebe, výkres není v metrech (zpráva uvede hodnotu `$INSUNITS` výkresu; výkres bez jednotek se čte v metrech),
+výkres obsahuje několik uzavřených křivek a hladina není zadána, nebo balíček už průřez toho jména má.
+
 ---
 
 Předchozí: [Výhybky a křížení](21-junctions.md) · [Obsah](index.md) · Další: [Měření](23-measure.md)

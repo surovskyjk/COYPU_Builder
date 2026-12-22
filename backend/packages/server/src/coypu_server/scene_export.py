@@ -497,6 +497,8 @@ def _object_nodes(
             continue
         name = record.name or object_id
         extras = {**_entity_extras(project, row), "item": record.name, "ref": record.ref}
+        if record.text:
+            extras["text"] = record.text  # T-264: a post's station, as its board shows it
         if len(parts) == 1:
             mesh, matrix = parts[0]
             translation, rotation, scale = godot_placement(matrix, base)

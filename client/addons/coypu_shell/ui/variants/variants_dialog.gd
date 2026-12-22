@@ -17,6 +17,8 @@ const COLUMN_OBJECTS := 4
 const SIZE := Vector2i(820, 460)
 const NAME_MAX := 80
 const NOTE_MAX := 500
+## The longest line of a note's tooltip, in characters (T-264): a long note wraps there instead of running off the screen.
+const NOTE_TIP_CHARS := 72
 
 var _tree: Tree
 var _problem: Label
@@ -207,6 +209,26 @@ static func delete_question(variant: Dictionary) -> String:
 	return TranslationServer.translate("Delete the variant “%s”? %s go with it. Undo brings them back.") % [String(variant.get("name", "")), objects]
 
 
+## A note as its cell shows it: its lines joined by spaces, so the row keeps one line's height (T-264).
+static func note_line(note: String) -> String:
+	return " ".join(note.strip_edges().split("\n", false)).strip_edges()
+
+
+## A note's tooltip (T-264): the whole note, each of its lines wrapped by words at [constant NOTE_TIP_CHARS] characters.
+static func note_tooltip(note: String) -> String:
+	var out := PackedStringArray()
+	for paragraph: String in note.strip_edges().split("\n"):
+		var line := ""
+		for word: String in paragraph.split(" ", false):
+			if not line.is_empty() and line.length() + 1 + word.length() > NOTE_TIP_CHARS:
+				out.append(line)
+				line = word
+			else:
+				line = word if line.is_empty() else line + " " + word
+		out.append(line)
+	return "\n".join(out).strip_edges()
+
+
 func _fill(select_id: String) -> void:
 	_tree.clear()
 	var root := _tree.create_item()
@@ -216,8 +238,11 @@ func _fill(select_id: String) -> void:
 		var variant_id := String(variant.get("id", ""))
 		item.set_metadata(COLUMN_NAME, variant_id)
 		item.set_text(COLUMN_NAME, VariantPicker.item_text(variant))
-		item.set_text(COLUMN_NOTE, String(variant.get("note", "")))
-		item.set_tooltip_text(COLUMN_NOTE, String(variant.get("note", "")))
+		# T-264: the note on one line, cut with an ellipsis where the column ends; its tooltip holds the whole note, wrapped
+		var note := String(variant.get("note", ""))
+		item.set_text(COLUMN_NOTE, note_line(note))
+		item.set_text_overrun_behavior(COLUMN_NOTE, TextServer.OVERRUN_TRIM_ELLIPSIS)
+		item.set_tooltip_text(COLUMN_NOTE, note_tooltip(note))
 		var parent: Variant = variant.get("parent_id")
 		item.set_text(COLUMN_PARENT, String(Session.variant_by_id(String(parent)).get("name", "")) if parent is String else "—")
 		item.set_text(COLUMN_CREATED, Fmt.local_time(String(variant.get("created", ""))))

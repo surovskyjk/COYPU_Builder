@@ -428,6 +428,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "generator.delete",
         "rules.import",
         "rules.set_active",
+        "rules.import_gauge",  # T-264: a gauge outline into a rule pack
         "checks.note",
         "junction.family_import",  # T-187: the junction commands
         "junction.place",

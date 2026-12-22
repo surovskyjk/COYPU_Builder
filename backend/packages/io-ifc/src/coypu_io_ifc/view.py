@@ -227,7 +227,8 @@ class EntityInfo:
 
     A placed object (T-224 B) has its `pose`, its `parts` (one for an item, every flattened part for an
     assembly; `role` is `item` or `assembly`) and, when a platform rule generated it, its `platform` (the
-    generator's id). A structure has its `track` (the design it stands on), `role` its family's kind
+    generator's id). An object that shows a text, such as a post's station on its board (T-264), has its
+    `text`. A structure has its `track` (the design it stands on), `role` its family's kind
     (`bridge`, `tunnel`, `culvert`, `wall`), its `stations` range, and `structure_bodies`, called once like
     the pieces; None means it was not laid out.
     """
@@ -257,6 +258,7 @@ class EntityInfo:
     junction_part: Callable[[], JunctionPart] | None = None
     pose: ObjectPose | None = None
     parts: tuple[ObjectPart, ...] = ()
+    text: str | None = None
     platform: str | None = None
     track: str | None = None
     stations: tuple[float, float] | None = None

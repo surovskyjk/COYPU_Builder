@@ -200,6 +200,8 @@ var _last_error := ""
 var _rebuild_queued := false
 ## The junctions' rows (T-188): `{id, text, flagged, tooltip}` each, in the order the Junctions addon gives them.
 var _junction_rows: Array[Dictionary] = []
+## T-264: the name a junction leg's design is listed by ("Turnout 1 · diverging"), by its design id.
+var _leg_names := {}
 var _corridor_stale := ""
 ## Test seam: how long a shown change may wait for its listing, in seconds.
 var pending_timeout_s := PENDING_TIMEOUT_S
@@ -944,6 +946,14 @@ func junction_rows() -> Array[Dictionary]:
 	return _junction_rows.duplicate(true)
 
 
+## The names the junction legs' designs are listed by (T-264), by design id; a design not in it keeps its own name.
+func set_leg_names(names: Dictionary) -> void:
+	if names == _leg_names:
+		return
+	_leg_names = names.duplicate()
+	_queue_rebuild()
+
+
 ## One placed junction under the Junctions group (T-188): a click selects it; a flagged one has the warning icon and colour, and its
 ## tooltip says why.
 func _add_junction(group: TreeItem, junction_row: Dictionary, group_hidden: bool) -> void:
@@ -975,6 +985,9 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, group_hidden: bool) 
 	# A design shares its import's name, so its row carries a tag (T-199 item 17); the name itself stays as the user gave it.
 	if bool(alignment.get("design", false)):
 		text += tr(" · design")
+	var leg_name := String(_leg_names.get(String(alignment.get("alignment_id", "")), ""))
+	if not leg_name.is_empty():
+		text = leg_name  # T-264: a junction's leg, by its junction and role
 	item.set_text(0, text)
 	item.set_metadata(0, {"kind": ROW_ALIGNMENT, "id": String(alignment.get("alignment_id", ""))})
 	item.set_selectable(0, true)

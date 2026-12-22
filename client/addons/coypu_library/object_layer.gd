@@ -14,7 +14,9 @@ extends Node3D
 ## origin. The kind
 ## is the object's catalogue kind; each kind has its own layer, `objects.<kind>`, under the `objects` layer (the Layers panel's
 ## Objects group). An object with a flag (its station left its track) shows a marker, and the Inspector says why. An object with a
-## `text`, a post's station (T-261), shows it as a label above its first row, under its kind's root, so it hides with its kind.
+## `text`, a post's station (T-261), shows it on both broad faces of its board (T-264): the box of its mesh's sign material
+## ([constant ObjectMeshes.BOARD_META]), turned with its row, under its kind's root, so it hides with its kind. Nothing floats above
+## the post; a text whose mesh has not arrived yet is written when it does.
 ##
 ## T-240: a pick with a reach ([method pick_ray]'s `max_m`, VR's pointer every frame) tests only the instances in the cells of
 ## [constant PICK_CELL_M] the ray's reach crosses, from an index of the instances' bounds built on the first such pick after a change.
@@ -30,9 +32,15 @@ const MARKER_LIFT_M := 1.5
 const MARKER_RADIUS_M := 0.6
 ## The plan cell of the bounded pick's index, metres.
 const PICK_CELL_M := 64.0
-const TEXT_LIFT_M := 2.3
-const TEXT_PIXEL_M := 0.005
 const TEXT_FONT_PX := 64
+## How far a board's text stands off its face, so it is drawn over the board and not into it.
+const TEXT_GAP_M := 0.004
+## The share of the board's height and width the text may take.
+const TEXT_HEIGHT_SHARE := 0.55
+const TEXT_WIDTH_SHARE := 0.85
+## A glyph's width as a share of the font size, for the fit of the text across the board.
+const GLYPH_WIDTH_SHARE := 0.62
+const TEXT_COLOUR := Color(0.04, 0.04, 0.04)
 
 var _request: Callable
 var _meshes: ObjectMeshes
@@ -43,7 +51,7 @@ var _objects := {}  # object id -> ObjectDTO dictionary
 var _generators := {}  # generator id -> GeneratorDTO dictionary
 var _rows := {}  # object id -> Array of [mesh_key, row]: row is the 12 floats of the instance, base-relative, in float64 (T-233)
 var _markers := {}  # object id -> MeshInstance3D
-var _texts := {}  # object id -> Label3D
+var _texts := {}  # object id -> Array of Label3D, one per broad face of the board
 var _marker_mesh := SphereMesh.new()
 var _marker_material := StandardMaterial3D.new()
 var _patches := 0
@@ -84,6 +92,8 @@ func setup(request: Callable, meshes: ObjectMeshes, kind_of: Callable = Callable
 	_layers = layers
 	if _layers != null and not _layers.layer_changed.is_connected(_on_layer_changed):
 		_layers.layer_changed.connect(_on_layer_changed)
+	if _meshes != null and not _meshes.fetched.is_connected(_on_mesh_fetched):
+		_meshes.fetched.connect(_on_mesh_fetched)
 
 
 func set_request(request: Callable) -> void:
@@ -195,9 +205,15 @@ func marker_count() -> int:
 	return _markers.size()
 
 
-## The label of the object's `text`, or null when it has none drawn.
+## The first label of the object's `text` (its board's front face), or null when it has none drawn.
 func text_label(object_id: String) -> Label3D:
-	return _texts.get(object_id) as Label3D
+	var labels: Array = _texts.get(object_id, [])
+	return labels[0] as Label3D if not labels.is_empty() else null
+
+
+## The labels of the object's `text`, one per broad face of its board.
+func text_labels(object_id: String) -> Array:
+	return (_texts.get(object_id, []) as Array).duplicate()
 
 
 func text_count() -> int:
@@ -603,27 +619,91 @@ func _update_markers() -> void:
 
 func _update_texts() -> void:
 	for object_id: String in _texts.keys():
-		if String((_objects.get(object_id, {}) as Dictionary).get("text", "")).is_empty() or not _rows.has(object_id):
-			(_texts[object_id] as Node).queue_free()
-			_texts.erase(object_id)
+		if String((_objects.get(object_id, {}) as Dictionary).get("text", "")).is_empty() or _board_of(object_id).is_empty():
+			_drop_texts(object_id)
 	for object_id: String in _objects:
 		var text := String((_objects[object_id] as Dictionary).get("text", ""))
-		if text.is_empty() or not _rows.has(object_id):
+		var board := _board_of(object_id)
+		if text.is_empty() or board.is_empty():
 			continue
-		var label: Label3D = _texts.get(object_id)
-		if label == null:
-			label = Label3D.new()
-			label.name = "Text_%s" % object_id.left(12)
-			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			label.pixel_size = TEXT_PIXEL_M
-			label.font_size = TEXT_FONT_PX
-			label.outline_size = 8
-			label.no_depth_test = false
-			_kind_root(_kind(object_id)).add_child(label)
-			_texts[object_id] = label
-		label.text = text
-		var first: PackedFloat64Array = (_rows[object_id] as Array)[0][1]
-		Origin.place(label, Origin.offset64(PackedFloat64Array([first[3], first[7], first[11]]), Vector3.UP * TEXT_LIFT_M))
+		var faces := board_faces(board[0] as PackedFloat64Array, board[1] as AABB)
+		var labels: Array = _texts.get(object_id, [])
+		if labels.size() != faces.size():
+			_drop_texts(object_id)
+			labels = []
+			for index in faces.size():
+				var label := Label3D.new()
+				label.name = "Text_%s_%d" % [object_id.left(12), index]
+				label.font_size = TEXT_FONT_PX
+				label.outline_size = 0
+				label.modulate = TEXT_COLOUR
+				label.double_sided = false
+				label.shaded = true
+				label.no_depth_test = false
+				_kind_root(_kind(object_id)).add_child(label)
+				labels.append(label)
+			_texts[object_id] = labels
+		for index in faces.size():
+			var label: Label3D = labels[index]
+			var face: Array = faces[index]
+			label.text = text
+			label.pixel_size = text_pixel_size(text, float(face[2]), float(face[3]))
+			Origin.place(label, face[0] as PackedFloat64Array)
+			label.basis = face[1] as Basis
+
+
+func _drop_texts(object_id: String) -> void:
+	for label: Variant in _texts.get(object_id, []):
+		if is_instance_valid(label):
+			(label as Node).queue_free()
+	_texts.erase(object_id)
+
+
+## The row and the board of the object's first instance whose mesh has a board: `[row, AABB]`, or empty while none has (no mesh yet,
+## or no sign material).
+func _board_of(object_id: String) -> Array:
+	if _meshes == null or not _rows.has(object_id):
+		return []
+	for pair: Array in _rows[object_id]:
+		var mesh := _meshes.cached(String(pair[0]))
+		if mesh != null and mesh.has_meta(ObjectMeshes.BOARD_META):
+			return [pair[1], mesh.get_meta(ObjectMeshes.BOARD_META)]
+	return []
+
+
+func _on_mesh_fetched(_key: String, _mesh: ArrayMesh) -> void:
+	if not _objects.is_empty():
+		_update_texts()
+
+
+## The two broad faces of `board` (an [AABB] in the item's frame: x forward, y left, z up) of an instance whose row is `row` (the 12
+## base-relative floats [R | t], row by row): each is `[anchor, basis, width, height]`, the anchor a float64 point a little off the
+## face's centre, the basis a label's (x along the face, y up, z out of the face), and the face's width and height in metres.
+static func board_faces(row: PackedFloat64Array, board: AABB) -> Array:
+	var turn := Basis(Vector3(row[0], row[4], row[8]), Vector3(row[1], row[5], row[9]), Vector3(row[2], row[6], row[10]))
+	var at := PackedFloat64Array([row[3], row[7], row[11]])
+	var size := board.size
+	var across_x := size.x <= size.y
+	var axis := Vector3(1.0, 0.0, 0.0) if across_x else Vector3(0.0, 1.0, 0.0)
+	var half := 0.5 * (size.x if across_x else size.y) + TEXT_GAP_M
+	var width := size.y if across_x else size.x
+	var faces: Array = []
+	for side: float in [1.0, -1.0]:
+		var out := axis * side
+		var up := Vector3(0.0, 0.0, 1.0)
+		var face := Basis(up.cross(out), up, out)
+		var centre := board.get_center() + out * half
+		faces.append([Origin.offset64(at, turn * centre), (turn * face).orthonormalized(), width, size.z])
+	return faces
+
+
+## The pixel size that fits `text` on a face `width` by `height` metres: as tall as [constant TEXT_HEIGHT_SHARE] of the face, narrower
+## when the text would not fit across it.
+static func text_pixel_size(text: String, width: float, height: float) -> float:
+	var by_height := TEXT_HEIGHT_SHARE * height / float(TEXT_FONT_PX)
+	var glyphs := maxf(1.0, float(text.length()))
+	var by_width := TEXT_WIDTH_SHARE * width / (glyphs * GLYPH_WIDTH_SHARE * float(TEXT_FONT_PX))
+	return maxf(1e-5, minf(by_height, by_width))
 
 
 func _sorted_groups() -> Array:

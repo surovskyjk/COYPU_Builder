@@ -992,9 +992,10 @@ func test_binding_another_alignment_drops_a_fetch_in_flight() -> void:
 	assert_bool(panel.state() != ProfilePanel.State.READY).is_true()
 
 
-## Decision 3: a no-ground label too wide for its span is placed beside the span, and never runs past it into the readout. Here the
-## span, 150 m, ends at the window's right edge, about 90 px wide: the label (about 190 px) does not fit inside it.
-func test_a_span_label_too_wide_for_its_span_is_placed_beside_it() -> void:
+## T-264 (replacing decision 3's label beside a narrow span): a no-ground label is drawn only over the range it hatches. Here the span,
+## 150 m, ends at the window's right edge, about 90 px wide: the whole label (about 190 px) does not fit inside it, so the short one or
+## none is drawn, inside the hatching, never beside it and never into the readout.
+func test_a_no_ground_label_is_drawn_only_over_the_range_it_hatches() -> void:
 	var shell := await _make_shell(Vector2(1600.0, 900.0))
 	var panel := shell.profile_panel()
 	panel.show_profile(_wide_profile(1800, 135, 150), _ALIGNMENT)
@@ -1009,21 +1010,39 @@ func test_a_span_label_too_wide_for_its_span_is_placed_beside_it() -> void:
 	var readout := panel.readout_column().get_global_rect()
 	var strings := panel.drawn_strings()
 	var texts := panel.drawn_texts()
-	var found := 0
+	var hatches := panel.drawn_hatches()
+	assert_int(hatches.size()).append_failure_message("the span is not hatched").is_greater(0)
 	for k in strings.size():
-		if strings[k] == "no ground data (e.g. water)":
-			found += 1
-			var global := Rect2(origin + texts[k].position, texts[k].size)
-			assert_bool(global.intersects(readout)).append_failure_message("the no-ground label runs into the readout column").is_false()
-	assert_int(found).is_greater(0)
+		if not strings[k].begins_with("no ground data"):
+			continue
+		assert_str(strings[k]).append_failure_message("the whole label does not fit the narrow span").is_equal("no ground data")
+		var inside := false
+		for hatch: Rect2 in hatches:
+			inside = inside or (texts[k].position.x >= hatch.position.x and texts[k].end.x <= hatch.end.x)
+		assert_bool(inside).append_failure_message("a no-ground label stands outside the hatching").is_true()
+		var global := Rect2(origin + texts[k].position, texts[k].size)
+		assert_bool(global.intersects(readout)).append_failure_message("the no-ground label runs into the readout column").is_false()
 	shell.select_bottom_tab(&"timeline")
+
+
+## T-264: the label that fits a span: the whole one, then the short one, then none; never one wider than the span.
+func test_the_span_label_is_the_whole_one_the_short_one_or_none_by_the_spans_width() -> void:
+	var width_of := func(text: String) -> float: return 10.0 * text.length()
+	var whole := "no ground data (e.g. water)"
+	var short := "no ground data"
+	var pad := 2.0 * ProfilePanel.LABEL_PAD_PX
+	assert_str(ProfilePanel.span_label_text(10.0 * whole.length() + pad, width_of)).is_equal(whole)
+	assert_str(ProfilePanel.span_label_text(10.0 * whole.length() + pad - 1.0, width_of)).is_equal(short)
+	assert_str(ProfilePanel.span_label_text(10.0 * short.length() + pad, width_of)).is_equal(short)
+	assert_str(ProfilePanel.span_label_text(10.0 * short.length() + pad - 1.0, width_of)).is_empty()
 
 
 ## Decision 3: each no-ground label sits on a plate of the panel's background, and the plate covers the label's text.
 func test_each_no_ground_label_sits_on_a_plate() -> void:
 	var panel := _make_panel()
 	await get_tree().process_frame
-	panel.show_profile(_wide_profile(1800, 100, 120), _ALIGNMENT)
+	# T-264: a span wide enough for its label, as a label is drawn only over the range it hatches.
+	panel.show_profile(_wide_profile(1800, 100, 160), _ALIGNMENT)
 	panel.set_window_index(0)
 	panel.set_cursor(14100.0)
 	await get_tree().process_frame
@@ -1191,11 +1210,13 @@ func test_the_status_of_a_line_without_bare_ground_names_the_model_or_says_no_te
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).is_equal("No terrain covers this alignment — import terrain to see the ground")
 	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the whole line is hatched").is_false()
+	assert_array(panel.drawn_hatches()).append_failure_message("the whole line is hatched").is_empty()
 
 	panel.show_profile(_surface_only_profile(), _ALIGNMENT)
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).is_equal(_surface_only_text("Copernicus GLO-30"))
 	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the surface-only line is hatched").is_false()
+	assert_array(panel.drawn_hatches()).append_failure_message("the surface-only line is hatched").is_empty()
 
 	var mixed := _surface_only_profile()
 	mixed["flags"] = PackedByteArray([1, 9, 1, 9, 9])
@@ -1204,15 +1225,18 @@ func test_the_status_of_a_line_without_bare_ground_names_the_model_or_says_no_te
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).append_failure_message("a mixed 1 and 9 line").is_equal(_surface_only_text("Copernicus GLO-30"))
 	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("the mixed line is hatched").is_false()
+	assert_array(panel.drawn_hatches()).append_failure_message("the mixed line is hatched").is_empty()
 
-	# With some bare ground the status is empty, and a span of no ground beside it is hatched and labelled.
-	panel.show_profile(_wide_profile(1800, 100, 120), _ALIGNMENT)
+	# With some bare ground the status is empty, and a span of no ground beside it is hatched and labelled (T-264: a span wide enough
+	# for its label, which is drawn only over the range it hatches).
+	panel.show_profile(_wide_profile(1800, 100, 160), _ALIGNMENT)
 	panel.set_window_index(0)
 	panel.set_cursor(14100.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_str(panel.status_label().text).is_equal("")
-	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("a partial span is not hatched").is_true()
+	assert_array(panel.drawn_hatches()).append_failure_message("a partial span is not hatched").is_not_empty()
+	assert_bool(panel.drawn_strings().has("no ground data (e.g. water)")).append_failure_message("a partial span is not labelled").is_true()
 
 
 ## T-137 Part C, review item 7: on a row with no bare ground the cut and the fill read a dash, not 0.0 m².

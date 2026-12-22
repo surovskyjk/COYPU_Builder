@@ -139,6 +139,33 @@ narrow window is left out, never cut off.
 
 A range with no earthworks, such as a bridge, has no bars.
 
+## A gauge outline from a drawing
+
+A structure gauge is an outline across the track, drawn in the same frame as a section: offsets from the track
+centre (left positive) and heights above the top of rail, in metres. The gauge clearance check (see
+[Checks](17-checks.md#objects-the-gauge-and-clashes)) measures the objects against the outline its rule pack
+names. **Import gauge…** turns a drawn outline into such a gauge:
+
+1. Make a rule pack active for the design's mode (see [Checks](17-checks.md)).
+2. On the **Review** tab, open the **Checks** group's rule-pack list and choose **Import gauge…**. The entry is
+   there only while a rule pack is active.
+3. **Outline file** is the drawing: a DXF with the outline as a closed LWPOLYLINE or POLYLINE, or a CSV of
+   `offset,height` pairs, one point per line. **Choose…** picks it.
+4. **DXF layer** names the layer of the outline. Leave it empty when the drawing has one closed polyline.
+5. **Gauge name** is the gauge's name in the pack: lower-case letters, digits and underscores, starting with
+   a letter, such as `wide_box`.
+6. Tick **Make it the pack's default gauge** for the check to use it in place of the pack's `gauge.default`.
+   Untick it to keep the gauge in the pack by its name, for a band or a later edit of the pack.
+7. Press **Import**. The rule pack is changed as one step, which **Undo** takes back, and the checks run again.
+
+A built-in example pack is not changed: Builder makes a project copy of it, named "… (project copy)", with the
+gauge in it, and the copy takes the example's place as the active pack.
+
+The import is refused, with the reason in the dialog, when the polyline is open, the outline has fewer than three
+distinct points, it crosses itself, the drawing is not in metres (the message names the DXF's `$INSUNITS`
+value; a drawing without units is read as metres), the drawing holds several closed polylines and no layer is
+named, or the pack holds a gauge of that name already.
+
 ---
 
 Previous: [Junctions](21-junctions.md) · [Contents](index.md) · Next: [Measuring](23-measure.md)

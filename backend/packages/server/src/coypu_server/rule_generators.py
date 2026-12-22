@@ -38,6 +38,7 @@ import numpy as np
 from coypu_design.placement import errors, follow
 from coypu_design.placement.assembly import is_sha256
 from coypu_design.placement.item import LRS
+from coypu_design.structures.schema import WALL
 from coypu_design.systems import CATALOGUE, layout
 from coypu_design.systems import platform as platforms
 from coypu_design.systems.engine import (
@@ -50,6 +51,7 @@ from coypu_design.systems.engine import (
     RuleSpec,
     TrackRange,
     run_rule,
+    with_places,
 )
 from coypu_design.systems.layout import Layout, RuleError, load_layout
 from coypu_document import definitions, junction_rows, placement_rows
@@ -95,6 +97,8 @@ PROJECT: Final = "project"
 RULE_FLAG_PREFIX: Final = "rule."
 LAYOUT_SCHEMA: Final = re.compile(r"^schema:\s*coypu/layout/", re.MULTILINE)
 PEEK_CHARS: Final = 4096
+STRUCTURE_BAND_M: Final = 1.0e6
+"""How far across the track a structure keeps a support off (T-264): the whole width, as a finite number."""
 
 _PARSED: dict[str, Layout] = {}
 _PARSED_LOCK = threading.Lock()
@@ -275,7 +279,33 @@ def spec_of(dto: wire.RuleSpecDTO, rule_sha: str) -> RuleSpec:
                 "an offset range runs from s_from to s_to, finite numbers, with its finite offset",
                 design=item.design,
             )
-    return RuleSpec(rule_sha, tracks, int(dto.inputs.side), dto.inputs.road, offsets, bool(dto.inputs.avoid))
+    clearance = dto.inputs.clearance
+    if clearance is not None and not (math.isfinite(clearance) and clearance >= 0.0):
+        raise refused(
+            ErrorCode.BAD_PARAMS,
+            layout.PARAMETER,
+            "the clearance is a finite number of at least 0",
+            parameter="clearance",
+        )
+    return RuleSpec(
+        rule_sha,
+        tracks,
+        int(dto.inputs.side),
+        dto.inputs.road,
+        offsets,
+        bool(dto.inputs.avoid),
+        tuple(dict.fromkeys(str(role) for role in dto.inputs.roles)),
+        tuple(sorted((str(role), str(ref)) for role, ref in dto.inputs.places.items())),
+        None if clearance is None else float(clearance),
+    )
+
+
+def effective(entry: RuleEntry, spec: RuleSpec) -> RuleEntry:
+    """The entry with the spec's places over the rule's own (T-264)."""
+    try:
+        return replace(entry, layout=with_places(entry.layout, spec.places))
+    except RuleError as exc:
+        raise refusal(exc) from None
 
 
 # --- a run --------------------------------------------------------------------------------------------------
@@ -326,7 +356,7 @@ def role_parameters(roles: Mapping[str, Placeable] | None) -> dict[str, frozense
 
 def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
     """The platforms on `designs` (T-261): each object a platform rule placed there, by the station range its
-    section covers and the band across the track from its edge to its back."""
+    section covers and the band across the track from its edge to its back; then its structures (T-264)."""
     wanted = set(designs)
     kinds: dict[str, str | None] = {}
     found: list[Obstacle] = []
@@ -346,6 +376,33 @@ def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacl
         sign = 1.0 if math.cos(anchor.heading_offset) >= 0.0 else -1.0
         back = anchor.y + sign * float(values.get("width", 0.0))
         found.append(Obstacle(anchor.alignment_id, s_from, s_to, anchor.y, back, record.name))
+    return (*found, *structure_obstacles(project, wanted))
+
+
+def structure_obstacles(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
+    """The structures on `designs` (T-264), each over its station range: a wall over its own side, from its
+    face (`offset_m`, else the axis) outwards, a noise wall from its face to its back, and any other structure
+    (a bridge, a tunnel, a culvert, an imported model) over the whole width of the track."""
+    from coypu_server import structure_scene
+
+    found: list[Obstacle] = []
+    for design in sorted(set(designs)):
+        for _row, record in structure_scene.structures_of(project, design):
+            if not structure_scene.is_shown(record):
+                continue
+            y_from, y_to = -STRUCTURE_BAND_M, STRUCTURE_BAND_M
+            try:
+                both = structure_scene.placed(project, record)
+            except ProtocolError:
+                both = None
+            if both is not None and both[0].family.kind == WALL:
+                params = both[1]
+                side = 1.0 if float(params.get("side", 1.0)) >= 0.0 else -1.0
+                face = float(params.get("offset_m", 0.0))
+                noise = "offset_m" in params
+                back = face + float(params.get("thickness_m", 0.0)) if noise else STRUCTURE_BAND_M
+                y_from, y_to = side * face, side * back
+            found.append(Obstacle(design, record.s_from, record.s_to, y_from, y_to, record.name))
     return tuple(found)
 
 
@@ -578,7 +635,7 @@ def preview_work(project: ProjectState, req: wire.GeneratorPreviewParams) -> tup
         )
     spec = spec_of(dto, entry.record.sha256)
     parameters = _parameters(entry.layout, req.parameters)
-    prepared = prepare(project, entry, None)
+    prepared = prepare(project, effective(entry, spec), None)
     run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     library = Library(project)
     flats = [
@@ -643,7 +700,7 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
         )
     spec = spec_of(dto, entry.record.sha256)
     parameters = _parameters(entry.layout, params.parameters)
-    prepared = prepare(project, entry, None)
+    prepared = prepare(project, effective(entry, spec), None)
     run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     keys = _add_definitions(project, prepared)
     record = GeneratorRecord(
@@ -675,7 +732,7 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
         spec = spec_of(params.spec, entry.record.sha256)
     raw = dict(record.parameters) if params.parameters is None else params.parameters
     parameters = _parameters(entry.layout, raw)
-    prepared = prepare(project, entry, dict(record.refs) if same_rule else None)
+    prepared = prepare(project, effective(entry, spec), dict(record.refs) if same_rule else None)
     run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
     keys = _add_definitions(project, prepared)
     flags = _clear_rule_flags(placement._flags(record.flags, errors.ALIGNMENT_MISSING, False))
@@ -720,7 +777,7 @@ def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set
         if record_def is None:
             raise refused(ErrorCode.NOT_FOUND, layout.UNKNOWN_RULE, "the generator's rule is missing")
         entry = RuleEntry(record_def, parsed(record_def))
-        prepared = prepare(project, entry, dict(record.refs))
+        prepared = prepare(project, effective(entry, record.spec), dict(record.refs))
         run = run_of(
             project,
             entry.layout,

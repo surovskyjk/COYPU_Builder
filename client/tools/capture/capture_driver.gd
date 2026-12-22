@@ -2709,7 +2709,7 @@ func _capture_model_import(library: LibraryEditor, model: String, positions: Pac
 ## T-261: the catalogue pack's pictures (see [method CaptureScenario._read_packs]). Import pack… is opened from the Model tab's command
 ## on the repository's synthetic pack, its summary is shot, and the pack is imported with its rule packs active. Its posts rule then
 ## runs over the start of a design derived from the first import, and the first kilometre and hectometre posts are shot close up without the
-## panels, their boards in the sign materials with their station above.
+## panels, their boards in the sign materials with their station written on them (T-264).
 func _capture_packs() -> void:
 	var block: Dictionary = _scenario.packs
 	var library: LibraryEditor = _main.library_editor()

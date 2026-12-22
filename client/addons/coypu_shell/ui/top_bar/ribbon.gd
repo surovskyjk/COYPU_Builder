@@ -9,6 +9,10 @@ extends PanelContainer
 ## Open run and Recent, labelled in the Engineering ribbon, which must fit 1280 px with 24 px to spare. A label's tooltip carries
 ## its full name (`full`). Adding a command is adding one dictionary to the list.
 ##
+## T-264: the Engineering File group also holds Import pack… (which stays on the Model tab as well), and it takes a "More ▾" menu at the
+## widths where its commands do not fit: the ribbon's parent width less [constant FIT_SPARE_PX]. The commands leave the row for the menu
+## in the order of [constant FILE_OVERFLOW], and come back as the width allows; Recent never leaves, because its menu opens under it.
+##
 ## A command with `"route": &"shell"` takes its shortcut from [UiShell], which decides when it may fire (not while a text
 ## field or a dialog has the focus); its button carries no [Shortcut] of its own. `"icon_only"` commands show only their icon
 ## in the compact (Sandbox) style, with the tooltip.
@@ -170,6 +174,10 @@ const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, 
 const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
 ## What follows a Mode label on the button, to show that it opens a menu.
 const MENU_MARK := " ▾"
+## The room the Engineering ribbon keeps beside its widest tab (review item 4 of T-174).
+const FIT_SPARE_PX := 24.0
+## The File commands that leave the row for the "More ▾" menu when the group does not fit, first to leave first (T-264).
+const FILE_OVERFLOW: Array[StringName] = [CMD_IMPORT_PACK, CMD_FILE_OPEN_RUN, CMD_FILE_SAVE_AS]
 
 ## camera command id -> CameraManager.Mode value
 const CAMERA_COMMANDS := {
@@ -203,6 +211,10 @@ var _added_groups := {}             # group id -> {tab, control}: the groups oth
 var _family_slot: HBoxContainer
 ## The compact ribbon's tab headers as one menu (T-188, contract 9): it names the current tab and lists the tabs.
 var _tab_menu: MenuButton
+var _file_more: MenuButton
+var _file_import_pack: Button
+var _overflowed: Array[StringName] = []
+var _fit_queued := false
 
 
 ## The commands this task ships. `action` is the input action that gives the shortcut; `toggle` marks a
@@ -500,6 +512,16 @@ func _ready() -> void:
 		build(default_commands())
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_RESIZED:
+			_queue_fit()
+		NOTIFICATION_PARENTED:
+			var parent := get_parent() as Control
+			if parent != null and not parent.resized.is_connected(_queue_fit):
+				parent.resized.connect(_queue_fit)
+
+
 ## (Re)builds the groups from `commands`. Groups with no command are not created.
 func build(commands: Array[Dictionary]) -> void:
 	for child in get_children():
@@ -513,6 +535,9 @@ func build(commands: Array[Dictionary]) -> void:
 	_checks_group = null
 	_family_slot = null
 	_tab_menu = null
+	_file_more = null
+	_file_import_pack = null
+	_overflowed.clear()
 	_commands = commands
 	for entry: Dictionary in _added_groups.values():
 		var added: Control = entry["control"]
@@ -910,9 +935,131 @@ func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
 		var command_button := _build_button(command)
 		row.add_child(command_button)
 		_buttons[command["id"]] = command_button
+	if group == FILE_GROUP:
+		_add_file_overflow(row)
 
 	_add_caption(column, group)
 	return column
+
+
+## The File group's own Import pack… button and its "More ▾" menu (T-264).
+func _add_file_overflow(row: HBoxContainer) -> void:
+	for command in _commands:
+		if command["id"] == CMD_IMPORT_PACK:
+			_file_import_pack = _build_button(command)
+			_file_import_pack.name = "file_import_pack_file"
+			_file_import_pack.text = _text_of(command, false)
+			_file_import_pack.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_file_import_pack.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			row.add_child(_file_import_pack)
+	_file_more = MenuButton.new()
+	_file_more.name = "FileMore"
+	_file_more.theme_type_variation = &"RibbonButton"
+	_file_more.focus_mode = Control.FOCUS_NONE
+	_file_more.text = tr("More") + MENU_MARK
+	_file_more.tooltip_text = tr("More File commands\nThe File commands the ribbon has no room for at this width.")
+	_file_more.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_file_more.visible = false
+	_file_more.get_popup().id_pressed.connect(_on_file_more_pressed)
+	row.add_child(_file_more)
+
+
+## The File group's "More ▾" menu button, or null before the ribbon is built.
+func file_more_button() -> MenuButton:
+	return _file_more
+
+
+## The File group's own Import pack… button (the Model tab keeps [method button]'s), or null.
+func file_import_pack_button() -> Button:
+	return _file_import_pack
+
+
+## The File commands the "More ▾" menu holds, in its order.
+func file_overflow() -> Array[StringName]:
+	return _overflowed.duplicate()
+
+
+## The width the ribbon may take: its parent's, else the window's.
+func available_width() -> float:
+	var parent := get_parent() as Control
+	if parent != null and parent.size.x > 0.0:
+		return parent.size.x
+	return get_viewport_rect().size.x if is_inside_tree() else size.x
+
+
+func _queue_fit() -> void:
+	if _fit_queued:
+		return
+	_fit_queued = true
+	fit_file_group.call_deferred()
+
+
+## Moves the File commands that do not fit [method available_width] into the "More ▾" menu, and back as the width allows (T-264). The
+## compact (Sandbox) ribbon shows every File command as an icon and has no menu.
+func fit_file_group() -> void:
+	_fit_queued = false
+	if _file_more == null or not is_instance_valid(_file_more):
+		return
+	var home: HBoxContainer = _tab_rows.get(TAB_HOME)
+	var file_buttons: Array[Button] = []
+	for id: StringName in FILE_OVERFLOW:
+		var shown := _file_button(id)
+		if shown != null:
+			shown.visible = true
+			file_buttons.append(shown)
+	if _file_import_pack != null:
+		_file_import_pack.visible = not _compact
+	_overflowed.clear()
+	_file_more.visible = false
+	if not _compact and home != null:
+		var limit := available_width() - FIT_SPARE_PX
+		for id: StringName in FILE_OVERFLOW:
+			if _row_width(home) <= limit:
+				break
+			var leaving := _file_button(id)
+			if leaving == null:
+				continue
+			leaving.visible = false
+			_overflowed.append(id)
+			_file_more.visible = true
+	_fill_file_more()
+
+
+func _file_button(id: StringName) -> Button:
+	return _file_import_pack if id == CMD_IMPORT_PACK else _buttons.get(id) as Button
+
+
+## The ribbon's least width with `row` as its tab: the row or the tab strip, whichever is wider, inside the ribbon's panel.
+func _row_width(row: Control) -> float:
+	var tabs := _tab_bar.get_combined_minimum_size().x if _tab_bar != null else 0.0
+	var panel := get_theme_stylebox(&"panel")
+	var margins := panel.get_minimum_size().x if panel != null else 0.0
+	return maxf(row.get_combined_minimum_size().x, tabs) + margins
+
+
+func _fill_file_more() -> void:
+	var popup := _file_more.get_popup()
+	popup.clear()
+	for index in _overflowed.size():
+		var id := _overflowed[index]
+		var command := _command_of(id)
+		popup.add_icon_item(load_icon(command.get("icon", "")), String(command.get("label", id)), index)
+		popup.set_item_icon_max_width(index, _icon_px)
+		popup.set_item_tooltip(index, String(command.get("tip", "")))
+		var source := _buttons.get(id) as Button
+		popup.set_item_disabled(index, source != null and source.disabled)
+
+
+func _command_of(id: StringName) -> Dictionary:
+	for command in _commands:
+		if command["id"] == id:
+			return command
+	return {}
+
+
+func _on_file_more_pressed(index: int) -> void:
+	if index >= 0 and index < _overflowed.size():
+		command_invoked.emit(_overflowed[index])
 
 
 ## The Variant group: the variant switcher, centred in the row's height. Like the ribbon's buttons, its dropdown and its "Variants…"
@@ -1271,3 +1418,4 @@ func _apply_compact() -> void:
 			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	_fit_view_mode_button()
+	fit_file_group()

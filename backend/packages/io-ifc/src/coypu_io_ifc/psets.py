@@ -201,6 +201,7 @@ class PropertyWriter:
                 "Slot": entity.slot,
                 "ReferenceTrack": entity.reference_track,
                 "Revision": revision,
+                "Text": getattr(entity, "text", None),  # T-264: a post's station on its board
             },
         )
         self.add_set(product, owner_gid, COYPU_IDENTITY, {"EntityId": entity.id, "Lineage": entity.lineage})

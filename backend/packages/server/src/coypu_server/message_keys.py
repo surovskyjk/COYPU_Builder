@@ -282,6 +282,11 @@ MESSAGES: Final[dict[str, str]] = {
     "sheet.code_taken": "the sheet code '{code}' is already used by another sheet of the variant",
     "sheet_set.title_block_code": "a sheet's code is its own: give it on the sheet, not in the set",
     "sheet_set.title_block_date": "the date of issue '{value}' is not an ISO date (YYYY-MM-DD)",
+    # T-264: a gauge outline imported into a rule pack
+    "gauge.path_not_absolute": "the outline's path must be absolute, got '{path}'",
+    "gauge.no_file": "no such file: '{name}'",
+    "gauge.unknown_pack": "no rule pack has the hash '{hash}'; rules.list names them",
+    "gauge.cannot_read": "cannot read '{name}': {reason}",
 }
 
 

@@ -148,6 +148,10 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     # T-265: a street's carriageway, a read
     "alignment.paved_widths": FeatureHandler("coypu_server.road_views", "handle_alignment_paved_widths"),
+    # T-264: a gauge outline imported into a rule pack, a command
+    "rules.import_gauge": FeatureHandler(
+        "coypu_server.gauge_commands", "handle_rules_import_gauge", command=True
+    ),
 }
 
 

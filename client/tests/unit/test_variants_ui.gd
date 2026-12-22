@@ -523,3 +523,23 @@ func test_a_refused_activation_from_compare_selects_nothing() -> void:
 	assert_array(flown).is_empty()
 	assert_bool(compare.get_node("Margin/Column/Problem").visible).is_true()
 	shell.close_dialogs()
+
+
+## T-264 contract 6: a long note shows on one line in its cell, cut with an ellipsis, and its tooltip holds the whole note, wrapped.
+func test_a_long_notes_tooltip_holds_the_whole_note() -> void:
+	var long_note := "Lower gradient through the cutting, with the bridge over the river raised by half a metre so the flood level " \
+		+ "of the last survey clears the deck.\nAsk the drainage team."
+	_variants[1]["note"] = long_note
+	await _seed()
+	var shell := await _make_shell()
+	var dialog := await _open_variants(shell)
+	var item := dialog.tree().get_root().get_child(1)
+	var tip := item.get_tooltip_text(VariantsDialog.COLUMN_NOTE)
+	assert_str(tip.replace("\n", " ")).is_equal(long_note.replace("\n", " "))
+	for line: String in tip.split("\n"):
+		assert_int(line.length()).append_failure_message(line).is_less_equal(VariantsDialog.NOTE_TIP_CHARS)
+	assert_str(item.get_text(VariantsDialog.COLUMN_NOTE)).is_equal(long_note.replace("\n", " "))
+	assert_int(item.get_text_overrun_behavior(VariantsDialog.COLUMN_NOTE)).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
+	assert_str(VariantsDialog.note_tooltip("Short")).is_equal("Short")
+	assert_str(VariantsDialog.note_tooltip("")).is_empty()
+	shell.close_dialogs()

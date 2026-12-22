@@ -214,6 +214,13 @@ def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
             ]
         if spec.avoid:
             value["avoid"] = True
+        # T-264: written only when set, as T-261's are
+        if spec.roles:
+            value["roles"] = list(spec.roles)
+        if spec.places:
+            value["places"] = {role: ref for role, ref in spec.places}
+        if spec.clearance is not None:
+            value["clearance"] = float(spec.clearance)
         return value
     if isinstance(spec, ArraySpec):
         spacing: Any = (
@@ -262,6 +269,9 @@ def _rule_spec(value: dict[str, Any]) -> RuleSpec:
     avoid = value.get("avoid", False)
     if not isinstance(avoid, bool):
         raise PlacementRowError("avoid is true or false")
+    roles = _texts(value.get("roles", []), "roles")
+    places = _refs(value.get("places", {}))
+    clearance = value.get("clearance")
     return RuleSpec(
         _text(value.get("rule"), "rule"),
         tuple(
@@ -276,6 +286,9 @@ def _rule_spec(value: dict[str, Any]) -> RuleSpec:
             for t in offsets
         ),
         avoid,
+        roles,
+        places,
+        None if clearance is None else _number(clearance, "clearance"),
     )
 
 

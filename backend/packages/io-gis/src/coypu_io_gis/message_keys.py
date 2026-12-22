@@ -358,4 +358,26 @@ MESSAGES: Final[dict[str, str]] = {
     "shp.fallback_encoding": (
         "the attribute text is not UTF-8 and no .cpg names its encoding: it is read as {fallback}"
     ),
+    # T-264: a gauge outline read from a drawing or a table (`vector/gauge_outline.py`)
+    "gauge.format": "'{name}' is not a DXF or a CSV file: a gauge outline is read from a .dxf or a .csv",
+    "gauge.units": (
+        "'{name}' is drawn in {units} ($INSUNITS {code}): a gauge outline is read in metres; save the "
+        "drawing in metres"
+    ),
+    "gauge.open": (
+        "the polyline on layer '{layer}' of '{name}' is open: a gauge outline is a closed polyline"
+    ),
+    "gauge.no_outline": "'{name}' has no polyline on layer '{layer}'",
+    "gauge.ambiguous": (
+        "'{name}' has {count} closed polylines, on the layers {layers}: choose the layer of the outline"
+    ),
+    "gauge.too_few": "the outline has {count} distinct points: a gauge needs at least {least}",
+    "gauge.too_many": "the outline has {count} points, more than the {limit} a gauge may hold",
+    "gauge.out_of_range": (
+        "the point ({y}, {z}) lies more than {limit} m from the track: the outline is in metres from the "
+        "track centre and the top of rail"
+    ),
+    "gauge.self_crossing": "the outline crosses itself at its edge {index}",
+    "gauge.bad_row": "line {line} of '{name}' is not a pair of numbers: an offset and a height in metres",
+    "gauge.too_large": "'{name}' is {bytes} bytes, more than the {limit} bytes an outline table may be",
 }

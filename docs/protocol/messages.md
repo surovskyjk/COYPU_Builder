@@ -47,6 +47,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
 | `feature_lines.frames_shape` | `shape`, `sections` | `the section frames have shape {shape}; expected one row of four values per section ({sections} sections)` |
+| `gauge.bad_name` | `name` | `'{name}' is not a gauge name: lower-case letters, digits and underscores, starting with a letter, at most 40` |
+| `gauge.name_taken` | `pack`, `name` | `the rule pack '{pack}' holds a gauge named '{name}' already: choose another name` |
+| `gauge.pack_edit` | `reason` | `the rule pack cannot take the gauge: {reason}` |
+| `gauge.pack_full` | `pack`, `limit` | `the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold` |
 | `pricelist.currency` | `currency` | `the currency '{currency}' is not three upper-case letters, such as EUR` |
 | `pricelist.duplicate_code` | `code` | `the code '{code}' is used twice in this price list` |
 | `pricelist.match_quantity` | `code` | `the match of '{code}' names no 'quantity': give the quantity code it prices` |
@@ -285,6 +289,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.simplify_negative` | `simplify_m` | `simplify_m must be >= 0, got {simplify_m}` |
 | `envelope.unknown_crs` | `epsg`, `reason` | `unknown output CRS EPSG:{epsg}: {reason}` |
 | `envelope.unsupported_format` | `suffix` | `unsupported envelope format '{suffix}'; use .geojson, .json or .shp` |
+| `gauge.ambiguous` | `name`, `count`, `layers` | `'{name}' has {count} closed polylines, on the layers {layers}: choose the layer of the outline` |
+| `gauge.bad_row` | `line`, `name` | `line {line} of '{name}' is not a pair of numbers: an offset and a height in metres` |
+| `gauge.format` | `name` | `'{name}' is not a DXF or a CSV file: a gauge outline is read from a .dxf or a .csv` |
+| `gauge.no_outline` | `name`, `layer` | `'{name}' has no polyline on layer '{layer}'` |
+| `gauge.open` | `layer`, `name` | `the polyline on layer '{layer}' of '{name}' is open: a gauge outline is a closed polyline` |
+| `gauge.out_of_range` | `y`, `z`, `limit` | `the point ({y}, {z}) lies more than {limit} m from the track: the outline is in metres from the track centre and the top of rail` |
+| `gauge.self_crossing` | `index` | `the outline crosses itself at its edge {index}` |
+| `gauge.too_few` | `count`, `least` | `the outline has {count} distinct points: a gauge needs at least {least}` |
+| `gauge.too_large` | `name`, `bytes`, `limit` | `'{name}' is {bytes} bytes, more than the {limit} bytes an outline table may be` |
+| `gauge.too_many` | `count`, `limit` | `the outline has {count} points, more than the {limit} a gauge may hold` |
+| `gauge.units` | `name`, `units`, `code` | `'{name}' is drawn in {units} ($INSUNITS {code}): a gauge outline is read in metres; save the drawing in metres` |
 | `geojson.attributes_dropped` | `count` | `{count} attribute value(s) dropped: nested or non-finite values, names over 64 characters, or attributes past the first 32 of a feature` |
 | `geojson.crs_member_empty` | — | `the crs member names no coordinate reference system; none is assumed` |
 | `geojson.crs_member_not_epsg` | `name` | `the crs member names '{name}', which is not an EPSG code; none is assumed` |
@@ -659,6 +674,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `estimate.no_quantities` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before an estimate` |
+| `gauge.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
+| `gauge.no_file` | `name` | `no such file: '{name}'` |
+| `gauge.path_not_absolute` | `path` | `the outline's path must be absolute, got '{path}'` |
+| `gauge.unknown_pack` | `hash` | `no rule pack has the hash '{hash}'; rules.list names them` |
 | `gltf.bad_extent` | — | `give the extent as one box or one polygon, with a box of min below max` |
 | `gltf.bad_sun` | — | `the sun needs a direction that is not zero and an illuminance that is not negative` |
 | `gltf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |

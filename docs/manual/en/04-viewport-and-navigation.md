@@ -25,12 +25,17 @@ The smallest window size is 1280 × 680 pixels.
 | Group | Button | Shortcut | Described in |
 |---|---|---|---|
 | **File** | **New**, **Open…**, **Save**, **Save As…**, **Open run…**, **Recent** | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
+| **File** | **Import pack…** | — | [Chapter 33](33-catalogue-packs.md#importing-a-pack) |
 | **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
 | **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
 | **View** | **Orbit**, **Wayside**, **Cab** | **1**, **2**, **3** | [Cameras](#the-three-cameras) |
 | **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
 | **View** | **Source boundaries** | **B** | [Chapter 6](06-terrain-and-imagery.md#source-boundaries) |
 | **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
+
+When the window is too narrow for the whole **File** group, as at 1280 pixels, its last commands move into
+its **More ▾** menu: first **Import pack…**, then **Open run…**, then **Save As…**. They come back as the window
+widens. **Import pack…** is also on the **Model** tab, in the **Library** group.
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
 being opened or saved.

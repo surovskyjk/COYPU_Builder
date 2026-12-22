@@ -179,3 +179,38 @@ func test_the_sign_materials_have_their_colours_and_keep_them_in_the_presentatio
 	assert_bool(PresentationMaterials.fallback_patterns().has("sign_*")).is_true()
 	assert_float(ObjectMeshes.colour_of("sign_white").v).is_greater(0.85)
 	assert_float(ObjectMeshes.colour_of("sign_black").v).is_less(0.1)
+
+
+## T-264 contract 5: the Pack field shows the pack's folder name and its tooltip the full path; the import sends the full path.
+func test_the_pack_field_shows_the_folder_name_with_the_full_path_in_its_tooltip() -> void:
+	var dialog := await _dialog()
+	assert_str(dialog.path_edit().text).is_equal("basic")
+	assert_str(dialog.path_edit().tooltip_text).is_equal(PACK_PATH)
+	assert_str(dialog.full_path()).is_equal(PACK_PATH)
+	dialog.conflict_menu(CONFLICT_ID).select(2)
+	await dialog.import_pack()
+	assert_str(String(_calls_of("catalogue.import_pack")[0]["path"])).is_equal(PACK_PATH)
+	assert_str(PackImportDialog.pack_name_of("\\\\share\\packs\\basic\\")).is_equal("basic")
+	assert_str(PackImportDialog.pack_name_of("/packs/basic.zip")).is_equal("basic.zip")
+	assert_str(PackImportDialog.pack_name_of("/")).is_equal("/")
+
+
+## T-264 contract 5: while the field has the focus it shows the full path for editing, and a path typed there is inspected when it
+## loses the focus.
+func test_the_pack_field_shows_the_full_path_while_it_is_edited() -> void:
+	var dialog := await _dialog()
+	dialog.path_edit().grab_focus()
+	await get_tree().process_frame
+	assert_str(dialog.path_edit().text).is_equal(PACK_PATH)
+	dialog.path_edit().release_focus()
+	await get_tree().process_frame
+	assert_str(dialog.path_edit().text).is_equal("basic")
+	dialog.path_edit().grab_focus()
+	await get_tree().process_frame
+	dialog.path_edit().text = "/projects/packs/other"
+	dialog.path_edit().release_focus()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_str(dialog.full_path()).is_equal("/projects/packs/other")
+	assert_str(dialog.path_edit().text).is_equal("other")
+	assert_array(_calls_of("catalogue.inspect_pack")).contains([{"path": "/projects/packs/other"}])

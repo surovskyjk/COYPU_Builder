@@ -28,11 +28,12 @@ outside the five folders, such as a `README.txt`, are listed as ignored and not 
 
 ## Importing a pack
 
-![The Import pack dialog over the Model tab: the pack's path, its counts by kind (1 section, 6 items, 3 assemblies, 7 layout rules and 1 rule pack), the rule packs' mode, no conflicts, and Make its rule packs active ticked](../img/33-pack-summary.png)
+![The Import pack dialog over the Model tab: the pack's folder name, its counts by kind (1 section, 6 items, 3 assemblies, 7 layout rules and 1 rule pack), the rule packs' mode, no conflicts, and Make its rule packs active ticked](../img/33-pack-summary.png)
 
-1. On the **Model** tab, press **Import pack…** in the **Library** group, or press **Import pack…** at the
-   bottom of the library panel.
-2. Press **Choose…** and pick the pack's folder or its ZIP. You can also type the path and press Enter.
+1. Press **Import pack…** in the **File** group of the **Home** tab (at 1280 pixels it is in the group's
+   **More ▾** menu), in the **Library** group of the **Model** tab, or at the bottom of the library panel.
+2. Press **Choose…** and pick the pack's folder or its ZIP. The **Pack** field shows the folder's name; hold
+   the pointer over it for the whole path. Click into the field to see or type the whole path, and press Enter.
 3. The dialog reads the pack and shows its summary:
    - how many definitions of each kind it holds;
    - the modes its rule packs serve;
@@ -98,14 +99,16 @@ supports march along the first track by the span rule. Each portal gets:
 
 The portal definition takes only the parameters it declares. Each track gets its own contact wire.
 
-Two more inputs apply to catenary and portals. The **Catenary** dialog has no fields for them yet, so they are
-set with `generator.create` or `generator.set` (see [Command-line tools](08-command-line-tools.md) and the MCP
-tools):
+Two more inputs apply to catenary and portals. The **Catenary** dialog sets them under **Mast offsets by
+station range** and **Keep masts off platforms and structures** (see [Systems by rule](20-systems.md)), and
+`generator.create` and `generator.set` take them as inputs (see [Command-line tools](08-command-line-tools.md)
+and the MCP tools):
 
 - `offsets`: a mast offset per station range, `{design, s_from, s_to, offset}`. Masts outside every range keep
   the rule's `mast_offset`.
-- `avoid: true`: a mast that would stand within 1 m of a platform on its track moves, back to just before the
-  platform when the span allows it, else forward past it. The reply lists each move, from where to where.
+- `avoid: true`: a mast that would stand within `clearance` (1 m unless set) of a platform or a structure on
+  its track moves, back to just before it when the span allows it, else forward past it. The reply lists each
+  move, from where to where.
 
 ## Main and shunting signals
 
@@ -116,22 +119,34 @@ signals, so the two rules place their signals at different distances before the 
 
 ## Kilometre and hectometre posts
 
-![A kilometre post beside the track: a white board with a black cap on a grey post, with its station, 1, above it](../img/33-post-kilometre.png)
+![A kilometre post beside the track: a white board with a black cap on a grey post, its station, 1, written on the board](../img/33-post-kilometre.png)
 
 A `posts` rule places a kilometre post at every 1000 m and a hectometre post at every other 100 m of a track
 range, `offset` from the track on the rule's side. The rule's `kilometre_every` and `hectometre_every` change
-the spacing, and a rule without a `hectometre` role places kilometre posts only. Each post shows its station in
-kilometres above it: `1` at 1000 m, `1.1` at 1100 m. A post item that declares `station` gets the station in
-metres.
+the spacing, and a rule without a `hectometre` role places kilometre posts only. Each post's board shows its
+station in kilometres on both faces: `1` at 1000 m, `1.1` at 1100 m. A post item that declares `station` gets the
+station in metres. The station goes with the post into the exports: the IFC export writes it as the post's
+`COYPU_Design.Text` property, and the glTF export as `text` in the extras of the post's node.
 
-![A hectometre post: a yellow board with a red cap, with its station, 1.1, above it](../img/33-post-hectometre.png)
+![A hectometre post: a yellow board with a red cap, its station, 1.1, written on the board](../img/33-post-hectometre.png)
 
-Posts have no button in the **Systems** group yet. Place them with `generator.create` and the rule's name:
+Once a pack with a posts rule is in the project, place the posts with **Posts** in the **Systems** group (see
+[Systems by rule](20-systems.md#posts)). The dialog makes the same generator as `generator.create` with the
+rule's name:
 
 ```json
 {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": "pack_posts",
  "inputs": {"tracks": [{"design": "<design id>", "s_from": 0, "s_to": 1200}], "side": 1}}}
 ```
+
+Kilometre posts only add `"roles": ["kilometre"]` to the inputs, and another item for a role
+`"places": {"kilometre": "<item>"}`.
+
+## A gauge from a drawing
+
+A rule pack's `gauges` are lists of points, but a gauge is often drawn. **Import gauge…** turns a drawn outline
+into a named gauge of a rule pack the project holds (see
+[Sections and earthworks](22-sections-and-earthworks.md#a-gauge-outline-from-a-drawing)).
 
 ## Sign materials
 

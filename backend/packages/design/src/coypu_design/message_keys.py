@@ -170,4 +170,12 @@ MESSAGES: Final[dict[str, str]] = {
     "design.derive_tolerance_note": (
         "derived within a position tolerance of {tolerance_mm:g} mm, above the default of {default_mm:g} mm"
     ),
+    # T-264: a gauge written into a rule pack (`rules/gauges.py`)
+    "gauge.bad_name": (
+        "'{name}' is not a gauge name: lower-case letters, digits and underscores, starting with a letter, "
+        "at most 40"
+    ),
+    "gauge.name_taken": "the rule pack '{pack}' holds a gauge named '{name}' already: choose another name",
+    "gauge.pack_full": "the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold",
+    "gauge.pack_edit": "the rule pack cannot take the gauge: {reason}",
 }

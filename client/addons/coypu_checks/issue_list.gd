@@ -33,6 +33,7 @@ var _family_filter: OptionButton
 var _severity_filter: OptionButton
 var _object_filter: OptionButton
 var _tree: Tree
+var _empty: Label
 var _actions: HBoxContainer
 var _go: Button
 var _accept: Button
@@ -130,6 +131,22 @@ func windows() -> Array[Window]:
 ## The issues the rows show, in their order.
 func shown() -> Array[Dictionary]:
 	return _shown
+
+
+## What the list says when it shows no row (T-264), or "" while it shows rows or no pack is active.
+func empty_text() -> String:
+	return _empty.text if _empty.visible else ""
+
+
+## The sentence of an empty list (T-264): the checks found nothing, no issue matches the filters, or the checks have not run yet.
+static func empty_sentence(has_result: bool, issue_count: int, running: bool) -> String:
+	if issue_count > 0:
+		return TranslationServer.translate("No issue matches the filters.")
+	if has_result:
+		return TranslationServer.translate("The checks found nothing.")
+	if running:
+		return ""
+	return TranslationServer.translate("The checks have not run yet.")
 
 
 ## How many times the rows were rebuilt.
@@ -244,6 +261,8 @@ func refresh() -> void:
 		if String(item.get("id", "")) == selected:
 			row.select(0)
 	_tree.visible = has_pack or not _shown.is_empty()
+	_empty.text = empty_sentence(_checks.has_result(), _checks.issues().size(), _checks.is_running()) if has_pack and _shown.is_empty() else ""
+	_empty.visible = not _empty.text.is_empty()
 	_filter_row.visible = _tree.visible
 	_actions.visible = _tree.visible
 	_refresh_footer()
@@ -455,6 +474,13 @@ func _build() -> void:
 	_family_filter = _filter_choice("FamilyFilter", "family", tr("Show the issues of one family of checks"))
 	_severity_filter = _filter_choice("SeverityFilter", "severity", tr("Show the issues of one severity"))
 	_object_filter = _filter_choice("ObjectFilter", "object", tr("Show the issues of one object"))
+
+	_empty = Label.new()
+	_empty.name = "Empty"
+	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty.custom_minimum_size.x = 200.0
+	_empty.visible = false
+	add_child(_empty)
 
 	_tree = Tree.new()
 	_tree.name = "Issues"

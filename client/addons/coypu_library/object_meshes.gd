@@ -7,6 +7,9 @@ extends RefCounted
 ##
 ## A triangle's material names a colour from [method colour_of], or the RGBA the reply's `colors` gives it (an imported model's
 ## materials, T-192); one surface per material the mesh uses.
+##
+## T-264: a mesh with a sign material keeps its board's box ([method board_box]) as the meta [constant BOARD_META], in the item's frame,
+## so [ObjectLayer] can write a post's text on the board's faces.
 
 ## A fetch of `key` ended; `mesh` is null when the backend refused it.
 signal fetched(key: String, mesh: ArrayMesh)
@@ -27,6 +30,12 @@ const COLOURS := {
 	"sign_red": Color(0.78, 0.12, 0.1),
 	"sign_black": Color(0.06, 0.06, 0.06),
 }
+
+## The meta of a built mesh that holds its board's [AABB] in the item's frame (T-264).
+const BOARD_META := &"board"
+const SIGN_PREFIX := "sign_"
+## The sign material a board's text is never written on: a post's cap.
+const CAP_MATERIAL := "sign_black"
 
 var _request: Callable
 var _meshes := {}  # key -> ArrayMesh
@@ -113,7 +122,36 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, surface_material)
 	# T-238 A: VR's pointing collision reads the triangles from here (a platform's swept mesh), not back from the graphics card.
 	MeshFaces.keep(mesh_built, positions, indices)
+	var board: Variant = board_box(positions, by_material, materials)
+	if board != null:
+		mesh_built.set_meta(BOARD_META, board)
 	return mesh_built
+
+
+## The box of the mesh's board (T-264): of the triangles of its largest sign material, a post's cap left out unless it is the only one;
+## null when the mesh has no sign material. `by_material` holds each material index's triangle indices.
+static func board_box(positions: PackedVector3Array, by_material: Dictionary, materials: Array) -> Variant:
+	var best: Variant = null
+	var best_area := -1.0
+	var cap: Variant = null
+	for material: int in by_material:
+		var material_name := String(materials[material]) if material < materials.size() else ""
+		if not material_name.begins_with(SIGN_PREFIX):
+			continue
+		var held: PackedInt32Array = by_material[material]
+		if held.is_empty():
+			continue
+		var box := AABB(positions[held[0]], Vector3.ZERO)
+		for index in held:
+			box = box.expand(positions[index])
+		if material_name == CAP_MATERIAL:
+			cap = box
+			continue
+		var area := maxf(box.size.x, box.size.y) * box.size.z
+		if area > best_area:
+			best_area = area
+			best = box
+	return best if best != null else cap
 
 
 ## Each triangle's material index from the `material` blob (`<u2`, which the envelope hands over as raw bytes).

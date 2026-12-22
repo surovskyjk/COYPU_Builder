@@ -123,6 +123,7 @@ var _structure_lines := 0
 var _drawn_texts: Array[Rect2] = []
 var _drawn_strings := PackedStringArray()
 var _drawn_plates: Array[Rect2] = []
+var _drawn_hatches: Array[Rect2] = []  # T-264: each no-ground span's hatched rectangle, in the panel's pixels
 ## Bumped with each stored profile; the vertical range is memoised on it (see [method _view_vertical]).
 var _profile_serial := 0
 var _vertical_key: Array = []
@@ -391,6 +392,11 @@ func drawn_texts() -> Array[Rect2]:
 ## The plates the no-ground labels sit on in the last drawing (the label's rectangle grown by the plate's padding).
 func drawn_plates() -> Array[Rect2]:
 	return _drawn_plates
+
+
+## The hatched rectangle of each no-ground span the last draw drew (T-264), in the panel's pixels.
+func drawn_hatches() -> Array[Rect2]:
+	return _drawn_hatches
 
 
 ## The strings of [method drawn_texts], in the same order.
@@ -1508,6 +1514,7 @@ func _draw() -> void:
 	_drawn_texts.clear()
 	_drawn_strings = PackedStringArray()
 	_drawn_plates.clear()
+	_drawn_hatches.clear()
 	_shading_vertices = 0
 	if _state != State.READY or _profile.is_empty():
 		return
@@ -1732,26 +1739,23 @@ func _draw_spans(plot: Rect2, window: Vector2, vertical: Vector2, stations: Pack
 		if right <= left:
 			continue
 		var rect := Rect2(left, plot.position.y, right - left, plot.size.y)
+		_drawn_hatches.append(rect)
 		var lines := hatch_segments(rect, HATCH_SPACING_PX)
 		for k in range(0, lines.size(), 2):
 			draw_line(lines[k], lines[k + 1], colour, 1.0, true)
 		_draw_span_label(plot, rect, font, font_size, colour, placed)
 
 
-## The no-ground label of a span. Inside the span when the span is wide enough for the text; else beside it, left first, where
-## the text fits inside the plot; else not at all (the legend still names the hatching). A label that would overlap one already
-## placed is skipped. The label sits on a plate of the panel's background, so the hatching does not run through it.
-func _draw_span_label(plot: Rect2, rect: Rect2, font: Font, font_size: int, colour: Color, placed: Array[Rect2]) -> void:
-	var text_width := font.get_string_size(tr("no ground data (e.g. water)"), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var x := 0.0
-	if rect.size.x >= text_width + 2.0 * LABEL_PAD_PX:
-		x = rect.position.x + LABEL_PAD_PX
-	elif rect.position.x - LABEL_GAP_PX - text_width >= plot.position.x:
-		x = rect.position.x - LABEL_GAP_PX - text_width
-	elif rect.end.x + LABEL_GAP_PX + text_width <= plot.end.x:
-		x = rect.end.x + LABEL_GAP_PX
-	else:
+## The no-ground label of a span, only over the range it hatches (T-264): the whole label when the span is wide enough for it, else the
+## short one, else none (the legend still names the hatching). A label that would overlap one already placed is skipped. The label sits
+## on a plate of the panel's background, so the hatching does not run through it.
+func _draw_span_label(_plot: Rect2, rect: Rect2, font: Font, font_size: int, colour: Color, placed: Array[Rect2]) -> void:
+	var text := span_label_text(rect.size.x, func(candidate: String) -> float:
+		return font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	if text.is_empty():
 		return
+	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var x := rect.position.x + LABEL_PAD_PX
 	var baseline := rect.position.y + font_size + 4.0
 	var ascent := font.get_ascent(font_size)
 	var box := Rect2(x, baseline - ascent, text_width, font.get_height(font_size))
@@ -1762,7 +1766,16 @@ func _draw_span_label(plot: Rect2, rect: Rect2, font: Font, font_size: int, colo
 	var plate := _colour("background")
 	draw_rect(box.grow(LABEL_PLATE_PAD_PX), Color(plate.r, plate.g, plate.b, LABEL_PLATE_ALPHA))
 	_drawn_plates.append(box.grow(LABEL_PLATE_PAD_PX))
-	_draw_text(font, Vector2(x, baseline), tr("no ground data (e.g. water)"), font_size, colour)
+	_draw_text(font, Vector2(x, baseline), text, font_size, colour)
+
+
+## The no-ground label that fits a span `span_px` wide with its padding on both sides: the whole one, else the short one, else "".
+## `width_of` measures a text in pixels.
+static func span_label_text(span_px: float, width_of: Callable) -> String:
+	for candidate: String in [TranslationServer.translate("no ground data (e.g. water)"), TranslationServer.translate("no ground data")]:
+		if span_px >= float(width_of.call(candidate)) + 2.0 * LABEL_PAD_PX:
+			return candidate
+	return ""
 
 
 ## Draws a text at its baseline and records the rectangle it covers, so the tests can check the text against the readout.
