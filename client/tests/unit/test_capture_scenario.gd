@@ -1856,12 +1856,12 @@ func test_the_structures_authoring_scenario_reads_its_placements() -> void:
 	assert_bool(scenario.has_structures_authoring()).is_true()
 	var placements: Array = scenario.structures_authoring["placements"]
 	assert_array(placements.map(func(p: Dictionary) -> String: return String(p["family"]))).contains_exactly(
-		["tunnel_single_track", "noise_wall_3m", "underpass_box_single_track"])
+		["tunnel_single_track_lined", "noise_wall_3m", "underpass_box_single_track"])
 	assert_float(float(placements[1]["click_side"])).is_equal(-1.0)
 	assert_int(int(scenario.structures_authoring["edit"])).is_equal(1)
 	var sections: Array = scenario.structures_authoring["section_shots"]
 	assert_array(sections.map(func(s: Dictionary) -> String: return String(s["shot"]))).contains_exactly(
-		["structures_section_bridge", "structures_section_tunnel"])
+		["structures_section_bridge", "structures_section_tunnel", "structures_section_portal", "structures_section_wings"])
 	assert_float(float(sections[1]["station"])).is_equal(17500.0)
 	var text := '{"project": "p", "shots": [{"name": "a", "camera": "orbit"}], "structures_authoring": {"design_of": "B", "edit": 3,'
 	text += ' "placements": [{"family": "noise_wall_3m", "s_to": 10, "view_station": 5, "shot": "w", "yaw": 1}],'

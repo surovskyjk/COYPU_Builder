@@ -257,7 +257,9 @@ class SectionStructure:
     `culvert`, `wall` or `model`), its name, its range on the track, and the range it clears of earthworks
     (a bridge's or a tunnel's; None for the others). `outline` (T-257) gives, for a station and the section
     there, the `(plan kind, closed (offset, height) ring)` pairs the section draws of it in
-    `structure.<plan kind>` (`coypu_design.structures.outline`); None for a structure it does not draw."""
+    `structure.<plan kind>` (`coypu_design.structures.outline`); None for a structure it does not draw.
+    `deck_top` (T-269) gives a bridge's deck top at a station where the bridge removes the earthworks, else
+    None (`coypu_design.structures.outline.deck_top_at`); None for a structure without a deck."""
 
     id: str
     kind: str
@@ -266,6 +268,7 @@ class SectionStructure:
     station_to: float
     cleared: tuple[float, float] | None = None
     outline: Callable[[float, Any], tuple[tuple[str, np.ndarray], ...]] | None = None
+    deck_top: Callable[[float], float | None] | None = None
 
 
 @dataclass(frozen=True, eq=False)

@@ -9,14 +9,24 @@ fill of its own (a view's own fills, cut and fill, stay). A path's names are tri
   the second track's areas of a double-track section take the first track's hatch.
 The first name in the map gives the hatch. A name the map holds whose hatch the style lacks never reaches
 here: the loader refuses it (`drawing_style.hatch_unknown`).
+
+**Thin parts are filled solid** (T-269), as drawings show thin sections: a path the map hatches whose
+thickness on paper is under the style's `solid_fill_below_mm` is filled solid in its pen's colour (its own
+pen, else its layer's) instead. Its thickness is the narrower side of the rectangle with the path's area and
+perimeter (`thickness_m`): a wall's band, straight or curved, is its width, and a square its side. The paper
+millimetres are the model metres times 1000 over the viewport's scale, so a 0.2 m wall is 0.4 mm at 1:500,
+filled solid under a 1 mm limit, and 4 mm at 1:50, hatched.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterator
 from dataclasses import replace
 from typing import Final
+
+import numpy as np
 
 from coypu_drafting.definitions import DrawingStyle
 from coypu_drafting.model import Fill, HatchPattern, Image, Path
@@ -48,15 +58,48 @@ def hatch_of(item: Path, style: DrawingStyle) -> HatchPattern | None:
     return None
 
 
-def hatched(items: tuple[Path | Image, ...], style: DrawingStyle) -> tuple[Path | Image, ...]:
-    """The model items with the hatch `hatch_by` gives every closed path without a fill."""
+def thickness_m(points: np.ndarray) -> float:
+    """The thickness of a closed path in its own units: the narrower side of the rectangle that has its area
+    and its perimeter, or a quarter of the perimeter where no rectangle has both (a round shape)."""
+    ring = np.asarray(points, dtype=np.float64)
+    following = np.roll(ring, -1, axis=0)
+    area = 0.5 * abs(float(np.sum(ring[:, 0] * following[:, 1] - following[:, 0] * ring[:, 1])))
+    perimeter = float(np.sum(np.hypot(*(following - ring).T)))
+    half = 0.5 * perimeter
+    return 0.5 * (half - math.sqrt(max(half * half - 4.0 * area, 0.0)))
+
+
+def solid_of(item: Path, pattern: HatchPattern, style: DrawingStyle) -> Fill:
+    """The solid fill of a thin path: its pen's colour, else its layer's, else its hatch's."""
+    if item.pen is not None:
+        return Fill("solid", item.pen.colour)
+    if style.has_layer(item.layer):
+        return Fill("solid", style.layer(item.layer).pen.colour)
+    return Fill("solid", pattern.pen.colour)
+
+
+def hatched(
+    items: tuple[Path | Image, ...], style: DrawingStyle, scale_n: float | None = None
+) -> tuple[Path | Image, ...]:
+    """The model items with the hatch `hatch_by` gives every closed path without a fill; at a viewport's
+    `scale_n`, a path thinner than the style's `solid_fill_below_mm` on paper filled solid instead."""
     if not style.hatch_by:
         return items
+    limit_m = style.solid_fill_below_mm * scale_n / 1000.0 if scale_n else 0.0
     out: list[Path | Image] = []
     for item in items:
         pattern = hatch_of(item, style) if isinstance(item, Path) else None
         if pattern is None:
             out.append(item)
+        elif limit_m > 0.0 and thickness_m(item.points) < limit_m:
+            out.append(replace(item, fill=solid_of(item, pattern, style)))
         else:
             out.append(replace(item, fill=Fill("hatch", pattern.pen.colour, pattern)))
     return tuple(out)
+
+
+def is_solid_part(item: Path, style: DrawingStyle) -> bool:
+    """Whether a path is a part the map hatches that is filled solid: a thin part (`hatched`)."""
+    if item.fill is None or item.fill.kind != "solid":
+        return False
+    return hatch_of(replace(item, fill=None), style) is not None

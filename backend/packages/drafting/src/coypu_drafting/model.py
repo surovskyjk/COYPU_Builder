@@ -269,15 +269,16 @@ class SymbolShape:
 @dataclass(frozen=True)
 class LegendEntries:
     """What a sheet's legend lists (T-258): the layers drawn, the hatches, the symbols and the statuses, each
-    by name, in the style's order."""
+    by name, in the style's order; and the layers of the thin parts filled solid (T-269)."""
 
     layers: tuple[str, ...] = ()
     hatches: tuple[str, ...] = ()
     symbols: tuple[str, ...] = ()
     statuses: tuple[str, ...] = ()
+    solids: tuple[str, ...] = ()
 
     def __bool__(self) -> bool:
-        return bool(self.layers or self.hatches or self.symbols or self.statuses)
+        return bool(self.layers or self.hatches or self.symbols or self.statuses or self.solids)
 
 
 @dataclass(frozen=True)
