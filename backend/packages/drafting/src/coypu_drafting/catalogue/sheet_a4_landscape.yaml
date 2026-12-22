@@ -1,0 +1,59 @@
+# An example sheet template (ISO A4, landscape), synthetic: replace it with your own sheet/1 file. The title block
+# holds the fields of EN ISO 7200 with captions from the style; the furniture is that of ISO 5457.
+schema: coypu/sheet/1
+name: "A4 landscape (example)"
+paper: {size: A4, orientation: landscape}
+margins_mm: {left: 20, right: 10, top: 10, bottom: 10}
+frame: {pen: frame}
+title_block:
+  cells:
+    - {x_mm: 107, y_mm: 56, w_mm: 60, h_mm: 14, field: legal_owner, role: field, justify: ml}
+    - {x_mm: 167, y_mm: 56, w_mm: 70, h_mm: 14, field: project.name, role: field, justify: ml}
+    - {x_mm: 237, y_mm: 56, w_mm: 50, h_mm: 14, field: set.name, role: field, justify: ml}
+    - {x_mm: 107, y_mm: 38, w_mm: 120, h_mm: 18, field: sheet.title, role: title, justify: ml}
+    - {x_mm: 227, y_mm: 38, w_mm: 60, h_mm: 18, field: sheet.code, role: field, justify: mc}
+    - {x_mm: 107, y_mm: 24, w_mm: 50, h_mm: 14, field: document_type, role: field, justify: ml}
+    - {x_mm: 157, y_mm: 24, w_mm: 30, h_mm: 14, field: sheet.scale, role: field, justify: mc}
+    - {x_mm: 187, y_mm: 24, w_mm: 30, h_mm: 14, field: sheet.date, role: field, justify: mc}
+    - {x_mm: 217, y_mm: 24, w_mm: 20, h_mm: 14, field: sheet.revision, role: field, justify: mc}
+    - {x_mm: 237, y_mm: 24, w_mm: 25, h_mm: 14, field: sheet.of, role: field, justify: mc}
+    - {x_mm: 262, y_mm: 24, w_mm: 25, h_mm: 14, field: sheet.language, role: field, justify: mc}
+    - {x_mm: 107, y_mm: 10, w_mm: 45, h_mm: 14, field: drawn_by, role: field, justify: ml}
+    - {x_mm: 152, y_mm: 10, w_mm: 45, h_mm: 14, field: checked_by, role: field, justify: ml}
+    - {x_mm: 197, y_mm: 10, w_mm: 45, h_mm: 14, field: approved_by, role: field, justify: ml}
+    - {x_mm: 242, y_mm: 10, w_mm: 45, h_mm: 14, field: variant.name, role: field, justify: ml}
+revision_table:
+  position: {x_mm: 125, y_mm: 75}
+  columns:
+    - {name: rev, width_mm: 12}
+    - {name: date, width_mm: 25}
+    - {name: description, width_mm: 100}
+    - {name: by, width_mm: 25}
+  row_height_mm: 7
+  max_rows: 3
+fields:
+  legal_owner: {label: Legal owner, source: user, max_chars: 80, required: true}
+  sheet.code: {label: Identification number, source: user, max_chars: 40, required: true}
+  sheet.title: {label: Title, source: derived, required: true}
+  approved_by: {label: Approved, source: user, max_chars: 40, required: true}
+  drawn_by: {label: Creator, source: user, max_chars: 40, required: true}
+  document_type: {label: Document type, source: user, max_chars: 60, required: true}
+  sheet.date: {label: Date of issue, source: derived, required: true}
+  checked_by: {label: Checked, source: user, max_chars: 40}
+  project.name: {label: Project, source: derived}
+  set.name: {label: Set, source: derived}
+  sheet.number: {label: Sheet, source: derived}
+  sheet.scale: {label: Scale, source: derived}
+  sheet.index: {label: Index, source: derived}
+  sheet.count: {label: Count, source: derived}
+  sheet.of: {label: Sheet, source: derived}
+  sheet.revision: {label: Revision, source: derived}
+  sheet.language: {label: Language, source: derived}
+  variant.name: {label: Variant, source: derived}
+  stage.name: {label: Stage, source: derived}
+slots:
+  north_arrow: {x_mm: 24, y_mm: 185, size_mm: 12}
+  scale_bar: {x_mm: 24, y_mm: 170, w_mm: 50}
+  legend: {x_mm: 22, y_mm: 12, w_mm: 80, h_mm: 91}
+furniture: {centring_marks: true, grid_reference: true, fold_marks: true, trimming_marks: false, untrimmed: false}
+drawing_area: {x_mm: 20, y_mm: 108, w_mm: 267, h_mm: 92}

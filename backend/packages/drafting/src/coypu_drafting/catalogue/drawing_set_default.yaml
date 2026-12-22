@@ -13,6 +13,13 @@ sheets:
     title: "Plan {from} to {to}"
     scale: 1000
     overlap_m: 20
+    notes: |-
+      Plan from {from} to {to}.
+
+      - Dimensions and levels in metres.
+      - Stations are absolute metres along the design.
+
+      Read with the profile and the cross-sections.
     extend_m: 200
     orientation: along_alignment
   - kind: plan

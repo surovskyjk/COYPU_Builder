@@ -117,4 +117,5 @@ def test_fit_text_shrinks_to_the_minimum_then_cuts_with_an_ellipsis() -> None:
 def test_fit_text_respects_a_height_cap() -> None:
     style = definitions().style(definitions().builtin["neutral"])
     capped = fit_text("Short", 100.0, "field", style, metrics(), max_height_mm=2.0)
-    assert capped.height_mm == pytest.approx(2.0)
+    # The largest height of the EN ISO 3098 series within the cap (T-258).
+    assert capped.height_mm == pytest.approx(1.8)

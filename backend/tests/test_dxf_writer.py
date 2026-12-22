@@ -293,16 +293,17 @@ def test_each_drawing_layer_has_its_pen_colour_and_nearest_lineweight(doc) -> No
 
 
 def test_a_dashed_status_item_carries_its_own_linetype_colour_and_weight(doc) -> None:
-    removed = next(entity for entity in _lwpolylines(doc) if entity.dxf.get("linetype") == "dashed")
+    removed = next(entity for entity in _lwpolylines(doc) if entity.dxf.get("linetype") == "dashed-025")
     assert removed.dxf.layer == "track"
     assert removed.dxf.lineweight == 25
     assert removed.dxf.true_color == 0xC00000
 
 
 def test_the_dash_pattern_of_a_line_type_is_in_paper_millimetres(doc) -> None:
-    dashed = doc.linetypes.get("dashed")
+    # The style's dashed line type at the pen's width (T-258): 12 and 3 pen widths of 0.25 mm.
+    dashed = doc.linetypes.get("dashed-025")
     dashes = [tag.value for tag in dashed.pattern_tags.tags if tag.code == 49]
-    assert dashes == [4.0, -1.5]
+    assert dashes == [3.0, -0.75]
 
 
 def test_a_nearest_standard_lineweight_is_never_below_five_hundredths(doc) -> None:

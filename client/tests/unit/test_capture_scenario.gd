@@ -1795,3 +1795,11 @@ func test_the_tutorial_shot_keys_are_checked() -> void:
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": "Track 1"}'), "focus_design must be an object")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "panel": "history"}'), "panel must be one of")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": ""}'), "sheet must be")
+	# T-258: a sheet shot's close-up.
+	var zoomed := _shot('{"name": "a", "camera": "orbit", "sheet": "Sections ", "sheet_zoom": [0.25, 0.2, 6]}')
+	assert_array(zoomed.errors()).is_empty()
+	assert_vector(zoomed.shots[0]["sheet_zoom"]).is_equal(Vector3(0.25, 0.2, 6.0))
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet_zoom": [0.5, 0.5, 2]}'), "only for a sheet shot")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [0.5, 2]}'), "sheet_zoom must be")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [1.5, 0.5, 2]}'), "0 to 1")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [0.5, 0.5, 64]}'), "1 to 32")

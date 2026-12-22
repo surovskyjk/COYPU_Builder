@@ -176,7 +176,9 @@ def _composed(
     template = catalogue.template(catalogue.builtin["a1_landscape"])
     current = style()
     pens = tuple(current.pens[name] for name in sorted(current.pens))
-    linetypes = tuple(current.linetypes[name] for name in sorted(current.linetypes))
+    scaled = current.linetype_for("dashed", 0.25)
+    held = {**current.linetypes, scaled.name: scaled}
+    linetypes = tuple(held[name] for name in sorted(held))
     unsigned = ComposedSheet(
         sheet_id=sheet_id,
         paper=(template.paper.width_mm, template.paper.height_mm),
@@ -230,7 +232,7 @@ def _removed_track(current: DrawingStyle) -> Path:
         name="removed",
         width_mm=0.25,
         colour="#c00000",
-        linetype=current.linetypes["dashed"],
+        linetype=current.linetype_for("dashed", 0.25),
     )
     return Path(
         points=np.array([(PLAN_E - 500.0, PLAN_N + 250.0), (PLAN_E + 500.0, PLAN_N + 150.0)]),

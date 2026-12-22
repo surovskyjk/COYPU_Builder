@@ -6,6 +6,13 @@ are clipped to its frame (saved and restored per viewport). Both faces of the bu
 subsets, with a text operator per composed text. reportlab is imported inside the function: without the `pdf`
 extra the writer raises `DrawingWriterUnavailable` and the other writers still work.
 
+Layers (T-258): every style layer the file draws is an optional content group, named by the layer's legend
+label, and each run of one layer's primitives is marked with it (`/OC … BDC … EMC`). A layer whose `plot`
+is false is on in a viewer and off in print (its group's print usage, applied by the print event).
+reportlab has no optional content, so the groups, the catalog's `/OCProperties` and each page's
+`/Properties` are written through its document objects. The document's title is the first sheet's code and
+title, and its subject lists every sheet's.
+
 With `time`, reportlab's invariant mode is on and the dates are `time`, so equal input gives equal bytes."""
 
 from __future__ import annotations
@@ -61,7 +68,6 @@ def write_pdf(
     sheets = tuple(composed_sheets)
     token = cancel if cancel is not None else CancelToken()
     target = Path(path)
-    symbols = symbol_library()
     with WRITE_LOCK:
         _register_fonts()
         buffer = io.BytesIO()
@@ -79,15 +85,19 @@ def write_pdf(
         if time is not None:
             stamp = _pdf_date(time)
             canvas.setDateFormatter(lambda *_: stamp)
-        writer = _Writer(canvas, metrics, token)
+        groups = _Groups(canvas)
+        writer = _Writer(canvas, metrics, token, groups)
         for index, sheet in enumerate(sheets):
             token.check()
             if index > 0:
                 canvas.setPageSize(_page_size(sheet))
-            scene = build_scene(sheet, metrics, symbols, token)
+            scene = build_scene(sheet, metrics, symbol_library(sheet), token)
+            groups.note_layers(sheet.layers)
             writer.page(scene)
             canvas.showPage()
+            groups.page_done()
         token.check()
+        groups.finish()
         canvas.save()
         payload = buffer.getvalue()
     token.check()
@@ -117,12 +127,107 @@ def _page_size(sheet: model.ComposedSheet) -> tuple[float, float]:
     return (width * PT_PER_MM, height * PT_PER_MM)
 
 
+def sheet_name(sheet: model.ComposedSheet) -> str:
+    """A sheet's name in the document's information: its code and its title, else its id."""
+    return " ".join(part for part in (sheet.code, sheet.title) if part) or sheet.sheet_id
+
+
 def _title(sheets: Sequence[model.ComposedSheet]) -> str:
-    return sheets[0].sheet_id if sheets else CREATOR
+    return sheet_name(sheets[0]) if sheets else CREATOR
 
 
 def _subject(sheets: Sequence[model.ComposedSheet]) -> str:
-    return "Sheets: " + ", ".join(sheet.sheet_id for sheet in sheets)
+    return "Sheets: " + ", ".join(sheet_name(sheet) for sheet in sheets)
+
+
+class _Groups:
+    """The optional content groups of one file: one per drawn layer, in the order first drawn, with each
+    page's names for them."""
+
+    def __init__(self, canvas: Any) -> None:
+        self.canvas = canvas
+        self.layers: dict[str, model.Layer] = {}
+        self.names: dict[str, str] = {}
+        self.refs: dict[str, Any] = {}
+        self.page_layers: list[str] = []
+
+    def note_layers(self, layers: Sequence[model.Layer]) -> None:
+        for layer in layers:
+            self.layers.setdefault(layer.name, layer)
+
+    def begin(self, layer: str) -> None:
+        if layer not in self.names:
+            from reportlab.pdfbase.pdfdoc import PDFDictionary, PDFName, PDFString
+
+            found = self.layers.get(layer)
+            label = (found.label if found is not None else "") or layer
+            plot = found.plot if found is not None else True
+            group = PDFDictionary(
+                {
+                    "Type": PDFName("OCG"),
+                    "Name": PDFString(label),
+                    "Usage": PDFDictionary(
+                        {
+                            "Print": PDFDictionary({"PrintState": PDFName("ON" if plot else "OFF")}),
+                            "View": PDFDictionary({"ViewState": PDFName("ON")}),
+                        }
+                    ),
+                }
+            )
+            self.names[layer] = f"oc{len(self.names) + 1}"
+            self.refs[layer] = self.canvas._doc.Reference(group)
+        if layer not in self.page_layers:
+            self.page_layers.append(layer)
+        self.canvas.addLiteral(f"/OC /{self.names[layer]} BDC")
+
+    def end(self) -> None:
+        self.canvas.addLiteral("EMC")
+
+    def page_done(self) -> None:
+        """Gives the page just shown the names of the groups it marks."""
+        from reportlab.pdfbase.pdfdoc import PDFDictionary
+
+        page = self.canvas._doc.Pages.pages[-1]
+        properties = {self.names[layer]: self.refs[layer] for layer in self.page_layers}
+        self.page_layers = []
+        if not properties:
+            return
+        base = page.check_format
+
+        def check_format(document: Any) -> None:
+            base(document)
+            page.Resources.Properties = PDFDictionary(properties)
+
+        page.check_format = check_format
+
+    def finish(self) -> None:
+        """Writes the catalog's `/OCProperties`: every group on in view, and the print event applying each
+        group's print state."""
+        if not self.refs:
+            return
+        from reportlab.pdfbase.pdfdoc import PDFArray, PDFCatalog, PDFDictionary, PDFName
+
+        refs = list(self.refs.values())
+
+        def usage(event: str) -> Any:
+            return PDFDictionary(
+                {"Event": PDFName(event), "OCGs": PDFArray(refs), "Category": PDFArray([PDFName(event)])}
+            )
+
+        catalog = self.canvas._doc.Catalog
+        catalog.__NoDefault__ = [*PDFCatalog.__NoDefault__, "OCProperties"]
+        catalog.OCProperties = PDFDictionary(
+            {
+                "OCGs": PDFArray(refs),
+                "D": PDFDictionary(
+                    {
+                        "Order": PDFArray(refs),
+                        "ON": PDFArray(refs),
+                        "AS": PDFArray([usage("View"), usage("Print")]),
+                    }
+                ),
+            }
+        )
 
 
 def _pdf_date(time: datetime) -> str:
@@ -143,10 +248,11 @@ def _dashes(pen: model.Pen) -> list[float]:
 class _Writer:
     """Draws scenes onto one reportlab canvas, counting the primitives it draws."""
 
-    def __init__(self, canvas: Any, metrics: FontMetrics, token: CancelToken) -> None:
+    def __init__(self, canvas: Any, metrics: FontMetrics, token: CancelToken, groups: _Groups) -> None:
         self.canvas = canvas
         self.metrics = metrics
         self.token = token
+        self.groups = groups
         self.entities = 0
 
     def tick(self) -> None:
@@ -166,10 +272,23 @@ class _Writer:
             while end < len(ops) and ops[end].clip == clip_key:
                 end += 1
             if clip_key is None:
-                for op in ops[start:end]:
-                    self.draw(op)
+                self.marked(ops[start:end])
             else:
                 self.clipped(clips[clip_key], ops[start:end])
+            start = end
+
+    def marked(self, ops: Sequence[PathOp | CircleOp | TextOp | ImageOp]) -> None:
+        """Draws `ops`, each run of one layer marked with its optional content group."""
+        start = 0
+        while start < len(ops):
+            layer = ops[start].layer
+            end = start
+            while end < len(ops) and ops[end].layer == layer:
+                end += 1
+            self.groups.begin(layer)
+            for op in ops[start:end]:
+                self.draw(op)
+            self.groups.end()
             start = end
 
     def clipped(self, clip: ClipOp, ops: Sequence[PathOp | CircleOp | TextOp | ImageOp]) -> None:
@@ -183,8 +302,7 @@ class _Writer:
         frame.lineTo(x, y + height)
         frame.close()
         canvas.clipPath(frame, stroke=0, fill=0)
-        for op in ops:
-            self.draw(op)
+        self.marked(ops)
         canvas.restoreState()
 
     def draw(self, op: PathOp | CircleOp | TextOp | ImageOp) -> None:

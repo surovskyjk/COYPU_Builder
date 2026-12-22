@@ -7,6 +7,11 @@ extends Control
 ##
 ## The page sends the list's commands through [SheetsSession.send]: New set and Rename through a one-line prompt, New sheet through its
 ## dialog (the template and the style from `drawing.templates`), Delete after a confirmation, and the moves as `sheet.reorder`.
+##
+## The toolbar's Edit sheet ▾ edits the shown sheet (T-258, contract 8): Sheet properties… (its title-block fields and revision rows,
+## `sheet.set`), Viewport options… (a viewport's scale, base map, context, legend and notes, `viewport.set`) and New viewport → Notes
+## (`viewport.add` of a notes viewport, whose options then open). One menu keeps the toolbar inside the narrowest canvas. Each edit is
+## a document revision, on which the session reads the list and composes the shown sheet again, as after a rename.
 
 ## A sheet was asked for: the editor shows it.
 signal sheet_requested(sheet_id: String)
@@ -18,6 +23,13 @@ const NARROW_AREA_PX := 760.0
 const GAP_PX := 6.0
 const TOOLBAR_H_PX := 32.0
 const NEW_SHEET_W_PX := 460
+const EDIT_PROPERTIES := 0
+const EDIT_OPTIONS := 1
+const NEW_VIEWPORT_NOTES := 10
+## A new notes viewport's place on the paper, from its bottom-left corner, in millimetres; its size is at most the paper's fraction.
+const NOTES_ORIGIN_MM := Vector2(25.0, 15.0)
+const NOTES_SIZE_MM := Vector2(170.0, 60.0)
+const NOTES_PAPER_FRACTION := 0.3
 
 var _session: SheetsSession
 var _canvas: SheetCanvas
@@ -43,6 +55,10 @@ var _free_area := Callable()
 var _last_free := Rect2()
 var _fit_pending := false
 var _shown := ""
+var _properties: SheetPropertiesDialog
+var _options: ViewportOptionsDialog
+var _edit: MenuButton
+var _new_viewport: PopupMenu
 
 
 func _init() -> void:
@@ -70,6 +86,8 @@ func _init() -> void:
 
 func setup(session: SheetsSession) -> void:
 	_session = session
+	_properties.setup(session)
+	_options.setup(session)
 	_list.setup(session)
 	_list.sheet_activated.connect(func(sheet_id: String) -> void: sheet_requested.emit(sheet_id))
 	_list.action_requested.connect(run_action)
@@ -125,7 +143,24 @@ func new_sheet_dialog() -> ConfirmationDialog:
 
 
 func windows() -> Array[Window]:
-	return [_prompt, _confirm, _new_sheet, _list.menu()]
+	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _edit.get_popup(), _new_viewport]
+
+
+func properties_dialog() -> SheetPropertiesDialog:
+	return _properties
+
+
+func options_dialog() -> ViewportOptionsDialog:
+	return _options
+
+
+func edit_button() -> MenuButton:
+	return _edit
+
+
+## The New viewport submenu of Edit sheet ▾.
+func new_viewport_menu() -> PopupMenu:
+	return _new_viewport
 
 
 ## The page's free area in its own pixels.
@@ -250,6 +285,48 @@ func create_sheet() -> IpcEnvelope:
 
 func new_sheet_fields() -> Dictionary:
 	return {"title": _new_sheet_title, "template": _new_sheet_template, "style": _new_sheet_style, "error": _new_sheet_error}
+
+
+# --- the shown sheet's properties and viewports (T-258) ---------------------------------------------------------------
+
+## The rectangle [x, y, w, h] in paper millimetres of a new notes viewport on a sheet of `paper` millimetres.
+static func notes_rect(paper: Vector2) -> Array:
+	var size_mm := Vector2(minf(NOTES_SIZE_MM.x, paper.x * NOTES_PAPER_FRACTION), minf(NOTES_SIZE_MM.y, paper.y * NOTES_PAPER_FRACTION))
+	return [NOTES_ORIGIN_MM.x, NOTES_ORIGIN_MM.y, size_mm.x, size_mm.y]
+
+
+## Opens Sheet properties… for the shown sheet; with none shown, the strip says to show one.
+func open_sheet_properties() -> void:
+	if not _require_shown():
+		return
+	await _properties.open(_shown)
+
+
+## Opens Viewport options… for `viewport_id` of the shown sheet (its first viewport when empty).
+func open_viewport_options(viewport_id := "") -> void:
+	if not _require_shown():
+		return
+	await _options.open(_shown, viewport_id)
+
+
+## Coroutine: New viewport → Notes: adds an empty notes viewport to the shown sheet and opens its options.
+func add_notes_viewport() -> IpcEnvelope:
+	if not _require_shown():
+		return null
+	var paper := _canvas.paper_size() if _canvas.has_sheet() else Vector2(420.0, 297.0)
+	var viewport := {"kind": "notes", "rect": notes_rect(paper), "scale_n": 1, "target": {"kind": "none"}, "options": {"text": ""}}
+	var reply := await _session.send("viewport.add", {"sheet_id": _shown, "viewport": viewport})
+	_show_refusal(reply)
+	if reply != null and reply.type == "res":
+		await open_viewport_options(String(reply.result.get("viewport_id", "")))
+	return reply
+
+
+func _require_shown() -> bool:
+	if _shown.is_empty():
+		_strip.show_error(tr("Show a sheet first: double-click it in the list."))
+		return false
+	return true
 
 
 # --- layout -----------------------------------------------------------------------------------------------------------
@@ -397,6 +474,29 @@ func _build_toolbar() -> void:
 	_zoom_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toolbar.add_child(_zoom_label)
+	_edit = MenuButton.new()
+	_edit.name = "EditSheet"
+	_edit.text = tr("Edit sheet ▾")
+	_edit.tooltip_text = tr("Edit the shown sheet: its title block, its viewports, or a new viewport.")
+	_edit.flat = false
+	var menu := _edit.get_popup()
+	menu.add_item(tr("Sheet properties…"), EDIT_PROPERTIES)
+	menu.set_item_tooltip(0, tr("The shown sheet's title-block fields and revision rows."))
+	menu.add_item(tr("Viewport options…"), EDIT_OPTIONS)
+	menu.set_item_tooltip(1, tr("A viewport's scale, base map, context, legend and notes."))
+	_new_viewport = PopupMenu.new()
+	_new_viewport.name = "NewViewport"
+	_new_viewport.add_item(tr("Notes"), NEW_VIEWPORT_NOTES)
+	_new_viewport.id_pressed.connect(func(id: int) -> void:
+		if id == NEW_VIEWPORT_NOTES:
+			add_notes_viewport())
+	menu.add_submenu_node_item(tr("New viewport"), _new_viewport)
+	menu.id_pressed.connect(func(id: int) -> void:
+		if id == EDIT_PROPERTIES:
+			open_sheet_properties()
+		elif id == EDIT_OPTIONS:
+			open_viewport_options())
+	_toolbar.add_child(_edit)
 
 
 ## The zoom readout sits on the page's backdrop, which no preset colours: it takes the buttons' face and text colour beside it, so it
@@ -474,6 +574,11 @@ func _build_dialogs() -> void:
 	_new_sheet.register_text_enter(_new_sheet_title)
 	_new_sheet.confirmed.connect(func() -> void: create_sheet())
 	add_child(_new_sheet)
+
+	_properties = SheetPropertiesDialog.new()
+	add_child(_properties)
+	_options = ViewportOptionsDialog.new()
+	add_child(_options)
 
 
 func _fill_new_sheet_choices() -> void:

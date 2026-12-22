@@ -54,7 +54,10 @@ def test_each_status_gets_the_styles_colour_width_and_line_type():
     assert existing.pen.linetype is None
     removed, markers = _styled("to_be_removed", line, _identity())
     assert removed.pen.colour == st.statuses["to_be_removed"].colour
-    assert removed.pen.linetype is not None and removed.pen.linetype.name == "dashed"
+    # The dashed line type at the status pen's width (T-258): 12 and 3 widths of 0.5 mm.
+    assert removed.pen.width_mm == pytest.approx(0.5)
+    assert removed.pen.linetype is not None and removed.pen.linetype.name == "dashed-050"
+    assert removed.pen.linetype.dashes == pytest.approx((6.0, -1.5), abs=1e-12)
     assert {symbol.name for symbol in markers} == {"cross"}
     new, _ = _styled("new", line, _identity())
     assert new.pen is None

@@ -30,7 +30,7 @@ from coypu_drafting.views.profile import (
     vpi_curve,
 )
 from coypu_server.drawing_context import SnapshotView, plan_on_sheet, prepare
-from drafting_support import definitions, metrics, sheet
+from drafting_support import definitions, metrics, sheet, titled
 from fixtures.synthetic.placement import bend_session
 from profile_support import (
     LINEAGE,
@@ -179,7 +179,12 @@ def test_a_vpi_label_stands_upright_above_the_design_line_on_a_vertical_leader(e
 def test_every_vpi_in_range_has_a_marker_at_its_station_and_height(evaluation):
     composed = compose_one(ProfileView(evaluation), profile_vp(options={"datum_m": 190}))
     transform = transform_of(composed)
-    markers = [item for item in composed.paper_items if isinstance(item, Symbol) and item.name == "vpi"]
+    # The legend's sample of the marker (T-258) is on the legend layer, not the profile's.
+    markers = [
+        item
+        for item in composed.paper_items
+        if isinstance(item, Symbol) and item.name == "vpi" and item.layer != "legend"
+    ]
     assert len(markers) == 2
     for marker, vpi in zip(markers, evaluation.design.vpis[:2], strict=True):
         expected = transform.to_paper(np.array([vpi.station, (vpi.height - 190.0) * EXAGGERATION]))
@@ -507,7 +512,7 @@ def test_a_model_items_key_names_its_layer_the_lineage_a_code_and_the_range_in_m
 
 
 def test_a_profile_in_the_czech_style_composes_with_its_titles(evaluation):
-    the_sheet = replace(sheet(viewports=(profile_vp(),)), style=definitions().builtin["neutral_cs"])
+    the_sheet = replace(titled(sheet(viewports=(profile_vp(),))), style=definitions().builtin["neutral_cs"])
     composed = compose_sheet(ProfileView(evaluation), the_sheet, definitions(), metrics())
     assert label_text(composed, "band:stations:title") == "Staničení"
     assert not [key for key in issue_keys(composed) if key != "drawing.viewport_overflow"]

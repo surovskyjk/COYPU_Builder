@@ -42,6 +42,7 @@ from coypu_drafting.definitions import (
     load_drawing_style,
     load_sheet_template,
 )
+from coypu_drafting.legend import lists_set
 from coypu_drafting.message_keys import MESSAGES as DRAWING_MESSAGES
 from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, load_drawing_set
 from coypu_drafting.view import (
@@ -522,6 +523,44 @@ def content_key(project: ProjectState, variant_id: str) -> str:
 def composition_key(row: DesignRow, record: SheetRecord, layout: SetLayout, content: str) -> CompositionKey:
     """The key a composition of `row` is cached by (contract 17)."""
     return (row.id, digest_of(row.data), record.template, record.style, layout_digest(layout), content)
+
+
+def set_scoped(record: SheetRecord) -> bool:
+    """Whether a sheet's legend lists its whole set (T-258, `coypu_drafting.legend.set_scoped`): a legend
+    viewport with the option `scope: set`, as a drawing set's cover has."""
+    return lists_set(record.viewports)
+
+
+def sheet_content(project: ProjectState, row: DesignRow, record: SheetRecord, content: str) -> str:
+    """The content key of a sheet: the variant's, and for a set-scoped legend (T-258) the other sheets of its
+    set too, whose content that legend lists."""
+    if not set_scoped(record):
+        return content
+    set_row = project.design.get(record.sheet_set)
+    if set_row is None:
+        return content
+    others = [
+        (other.id, digest_of(other.data))
+        for other, _record in sheets_of_set(project, set_row)
+        if other.id != row.id
+    ]
+    return digest_of(canonical({"content": content, "others": others}))
+
+
+def set_members(project: ProjectState, sheet_id: str) -> tuple[str, ...]:
+    """The other sheets of a set-scoped sheet's set whose legends it lists: each one not set-scoped itself, in
+    set order; none for a sheet that is not set-scoped."""
+    found = sheet_of_row(project, sheet_id)
+    if found is None or not set_scoped(found[1]):
+        return ()
+    set_row = project.design.get(found[1].sheet_set)
+    if set_row is None:
+        return ()
+    return tuple(
+        row.id
+        for row, record in sheets_of_set(project, set_row)
+        if row.id != sheet_id and not set_scoped(record)
+    )
 
 
 # --- the view a composition reads ----------------------------------------------------------------
@@ -1008,6 +1047,8 @@ class Prepared:
     definitions: SheetDefinitions
     variant_id: str
     missing: tuple[model.DrawingIssue, ...] = ()
+    set_legend: model.LegendEntries | None = None
+    """The legend entries of the other sheets of the set, for a set-scoped legend (T-258)."""
 
 
 GROUND_KINDS: Final = ("plan", "profile")
@@ -1243,7 +1284,9 @@ def composition_key_of(project: ProjectState, sheet_id: str) -> CompositionKey:
     """The key a sheet's composition is cached by now, read without preparing its content (`drawing.pick`
     reads the cache with it)."""
     row, record, layout = _sheet_and_layout(project, sheet_id)
-    return composition_key(row, record, layout, content_key(project, row.variant_id))
+    return composition_key(
+        row, record, layout, sheet_content(project, row, record, content_key(project, row.variant_id))
+    )
 
 
 def prepare(
@@ -1258,7 +1301,7 @@ def prepare(
     viewport; the plan's objects, structures, terrain, context outlines and base map are read here from the
     session's values."""
     row, record, layout = _sheet_and_layout(project, sheet_id)
-    content = content_key(project, row.variant_id)
+    content = sheet_content(project, row, record, content_key(project, row.variant_id))
     definitions = SheetDefinitions(project.definitions)
     for kind, digest in ((TEMPLATE_DEFINITION, record.template), (STYLE_DEFINITION, record.style)):
         if not definitions.has(kind, digest):

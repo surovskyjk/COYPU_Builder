@@ -1,10 +1,17 @@
 """The composer (ADR 0023 §10; contract A10): one sheet, in paper millimetres, with a digest.
 
 The order is: the frame and the title block; each viewport in sheet order through its registered composer
-(the legend last, as it reads the others); the sheet annotators; the label placement over all viewports. A
-kind with no composer draws its frame and gives `drawing.view_unavailable`. Model items are culled, not
-clipped: each writer clips to the frame. Every mapping is read in sorted order, so the result does not
-depend on insertion order.
+(the legend last, as it reads the others), its model items culled, given their status pens and hatched by the
+style's `hatch_by` (T-258); the sheet annotators (the legend of what the viewports show, the sheet furniture,
+T-258); the label placement over all viewports. A kind with no composer draws its frame and gives
+`drawing.view_unavailable`. Model items are culled, not clipped: each writer clips to the frame. Every
+mapping is read in sorted order, so the result does not depend on insertion order.
+
+The sheet's issues include the style's load warnings (a pen width snapped to the ISO 128 series) and a
+`drawing.scale_not_preferred` for each viewport scale off EN ISO 5455's series (T-258). The composed sheet
+carries the entries its legend lists (for a set-scoped legend, the set's too: `set_legend`), which a set's
+cover gathers from the other sheets, and the shapes of the symbols it places, from its style, which every
+writer draws.
 
 The sheet annotators run before the placement so that what they draw (the north arrow, the scale bar) is an
 obstacle for the labels; their items are drawn after the labels (T-216 B). The labels avoid (contract B8):
@@ -21,19 +28,23 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Final
 
 import numpy as np
 
 from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
+from coypu_drafting import notes as _notes  # noqa: F401  (registers the notes view, T-258)
 from coypu_drafting import views as _views  # noqa: F401  (registers the plan view and its frame)
+from coypu_drafting.annotate import sheet_furniture as _furniture  # noqa: F401  (registers it, T-258)
 from coypu_drafting.annotate.common import outline_of_symbol
 from coypu_drafting.annotate.labels import LABEL_LAYER, LabelRequest, apply_overrides, place_labels
 from coypu_drafting.definitions import DrawingDefinitions, DrawingStyle, SheetTemplate
 from coypu_drafting.filters import layer_selected, stage_selected, status_selected
 from coypu_drafting.formats import format_date, render_label
+from coypu_drafting.hatching import hatched
+from coypu_drafting.legend import legend_entries, lists_set, merged
 from coypu_drafting.message_keys import MESSAGES
 from coypu_drafting.model import (
     Angle,
@@ -41,14 +52,18 @@ from coypu_drafting.model import (
     ComposedViewport,
     DrawingIssue,
     Image,
+    LegendEntries,
+    Linetype,
     Path,
     Sheet,
     Symbol,
+    SymbolShape,
     Text,
     UnplacedLabel,
     Viewport,
     ViewportFrame,
     WorldBox,
+    preferred_scale,
 )
 from coypu_drafting.status import apply_status
 from coypu_drafting.text import FontMetrics, missing_codepoints, text_box
@@ -134,6 +149,8 @@ def field_values(
         "sheet.scale": _scale_text(sheet, style),
         "sheet.index": str(index),
         "sheet.count": str(len(layout.sheets)),
+        "sheet.of": f"{index}/{max(index, len(layout.sheets))}",
+        "sheet.language": style.language,
         "sheet.revision": latest.rev if latest is not None else "",
         "sheet.date": format_date(latest.date, style.number_formats.date_format)
         if latest is not None
@@ -362,6 +379,39 @@ def _leaders(leaders: tuple[tuple[tuple[float, float], tuple[float, float], str]
     ]
 
 
+def scale_issues(sheet: Sheet) -> list[DrawingIssue]:
+    """A `drawing.scale_not_preferred` for each scale of a scaled viewport off EN ISO 5455's series: a
+    warning, never a refusal."""
+    found: list[DrawingIssue] = []
+    for viewport in sheet.viewports:
+        if viewport.kind not in SCALE_KINDS:
+            continue
+        for scale in (viewport.scale_n, viewport.vertical_n if viewport.kind == "profile" else None):
+            if scale is not None and not preferred_scale(scale):
+                found.append(DrawingIssue("drawing.scale_not_preferred", {"scale": scale}, viewport.id))
+    return found
+
+
+def used_symbols(items: list[Path | Text | Symbol | Image], style: DrawingStyle) -> dict[str, SymbolShape]:
+    """The shapes of the symbols among `items`, from the style; a name the style lacks is left to the
+    writers' built-in library."""
+    names = sorted({item.name for item in items if isinstance(item, Symbol)})
+    return {name: style.symbols[name] for name in names if name in style.symbols}
+
+
+def used_linetypes(
+    style: DrawingStyle, *groups: Iterable[Path | Text | Symbol | Image]
+) -> tuple[Linetype, ...]:
+    """The style's line types and those the items' pens draw with (a line type scaled to its pen's width,
+    T-258), each once, by name."""
+    found: dict[str, Linetype] = dict(style.linetypes)
+    for items in groups:
+        for item in items:
+            if isinstance(item, Path) and item.pen is not None and item.pen.linetype is not None:
+                found.setdefault(item.pen.linetype.name, item.pen.linetype)
+    return tuple(found[name] for name in sorted(found))
+
+
 def _stage_order(view: DrawingView, sheet: Sheet) -> tuple[str, ...]:
     """The variant's stages, earliest first, when some viewport filters by stage; otherwise none is read."""
     if not any(viewport.stage is not None for viewport in sheet.viewports):
@@ -376,13 +426,17 @@ def compose_sheet(
     metrics: FontMetrics,
     *,
     cancel: CancelToken | None = None,
+    set_legend: LegendEntries | None = None,
 ) -> ComposedSheet:
-    """Compose one sheet (contract A10). The result carries its digest; equal inputs give an equal digest."""
+    """Compose one sheet (contract A10). The result carries its digest; equal inputs give an equal digest.
+    `set_legend` holds the legend entries of the set's other sheets, which a set-scoped legend lists (T-258);
+    None lists the sheet's own."""
     template = definitions.template(sheet.template)
     style = definitions.style(sheet.style)
     layout = view.set_layout(sheet.sheet_set_id)
     values = field_values(view, sheet, layout, template, style)
-    issues: list[DrawingIssue] = []
+    issues: list[DrawingIssue] = list(style.warnings)
+    issues.extend(scale_issues(sheet))
     frame_items, frame_issues = title_block_items(template, style, metrics, values, sheet.revisions)
     issues.extend(frame_issues)
     frames: dict[str, ViewportFrame] = {}
@@ -395,6 +449,7 @@ def compose_sheet(
     order += [viewport for viewport in sheet.viewports if viewport.kind == "legend"]
     contents: dict[str, ViewContent] = {}
     earlier: list[tuple[str, ViewContent]] = []
+    composed: list[tuple[Viewport, ViewContent]] = []
     for viewport in order:
         _check(cancel)
         frame = frames[viewport.id]
@@ -418,6 +473,7 @@ def compose_sheet(
             content = composer.compose(view, viewport, context)
         model_items, model_bounds = _visible_model(content, viewport, frame, style, cancel, stage_order)
         model_items, markers = _styled(model_items, frame, style)
+        model_items = hatched(model_items, style)
         settled = ViewContent(
             model_items=model_items,
             model_bounds=model_bounds,
@@ -430,12 +486,16 @@ def compose_sheet(
         )
         contents[viewport.id] = settled
         earlier.append((viewport.id, settled))
+        composed.append((viewport, settled))
         issues.extend(content.issues)
     viewport_paper: list[Path | Text | Symbol | Image] = []
     for viewport in sheet.viewports:
         x, y, width, height = viewport.rect
         viewport_paper.append(Path(rectangle(x, y, width, height), closed=True, layer="frame"))
         viewport_paper.extend(contents[viewport.id].paper_items)
+    entries = legend_entries(style, composed)
+    if set_legend is not None and lists_set(sheet.viewports):
+        entries = merged(style, entries, set_legend)
     annotator_items: list[Path | Text | Symbol | Image] = []
     for annotator in sheet_annotators():
         _check(cancel)
@@ -448,6 +508,8 @@ def compose_sheet(
             frames=tuple(frames[viewport.id] for viewport in sheet.viewports),
             contents=tuple((viewport.id, contents[viewport.id]) for viewport in sheet.viewports),
             layout=layout,
+            legend=entries,
+            set_legend=set_legend,
         )
         items, found = annotator(annotation)
         annotator_items.extend(items)
@@ -500,11 +562,15 @@ def compose_sheet(
         paper=(template.paper.width_mm, template.paper.height_mm),
         layers=style.layers,
         pens=tuple(style.pens[name] for name in sorted(style.pens)),
-        linetypes=tuple(style.linetypes[name] for name in sorted(style.linetypes)),
+        linetypes=used_linetypes(style, paper_items, *(shown.model_items for shown in composed_viewports)),
         paper_items=tuple(paper_items),
         viewports=composed_viewports,
         unplaced=tuple(unplaced),
         issues=tuple(issues),
         digest="",
+        legend=entries,
+        symbols=used_symbols(paper_items, style),
+        title=sheet.title,
+        code=values.get("sheet.code") or sheet.fields.get("sheet.code", layout.fields.get("sheet.code", "")),
     )
     return replace(unsigned, digest=digest_of(unsigned))

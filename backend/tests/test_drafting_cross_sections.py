@@ -45,7 +45,7 @@ from coypu_io_drawings.fonts import load_font_metrics
 from coypu_server import handlers
 from coypu_server.drawing_context import prepare, sections_on_sheet
 from coypu_server.session import TerrainCache
-from drafting_support import StubView, metrics, sheet
+from drafting_support import StubView, metrics, sheet, titled
 from test_corridor_sweep import Ground, kralupy_double_track, rolling
 from test_document_edits import Wire
 from test_sections import builtin, straight
@@ -380,9 +380,14 @@ def test_a_layer_area_is_outlined_and_labelled_with_its_records_area():
     vp = range_viewport()
     layout = layout_of(view, vp)
     composed = compose(view, vp)
-    outlines = [i for i in composed.viewports[0].model_items if i.layer == "xsec.area"]
-    assert len(outlines) == len(layout.cells)
     area = design.regions[0].section.areas[0]
+    # The formation layer under the track's layers is outlined on the same layer (T-258), with its own key.
+    outlines = [
+        i
+        for i in composed.viewports[0].model_items
+        if i.layer == "xsec.area" and i.key.startswith(f"xsec.area.{area.code}:")
+    ]
+    assert len(outlines) == len(layout.cells)
     labels = [i for i in composed.paper_items if isinstance(i, Text) and i.text.startswith(f"{area.code} ")]
     labels += [u for u in composed.unplaced if u.key.startswith("xsec_area:")]
     assert len(labels) == len(layout.cells)
@@ -619,7 +624,11 @@ def test_the_stations_that_do_not_fit_give_the_overflow_issue_with_the_first_and
 
 
 def test_an_unknown_track_reports_that_it_has_no_sections():
-    composed = compose(SectionView(None), viewport(Stations(TRACK, (100.0,))))
+    catalogue = every_code_definitions()
+    record = dataclasses.replace(
+        titled(sheet(viewports=(viewport(Stations(TRACK, (100.0,))),))), style=catalogue.builtin["every_code"]
+    )
+    composed = compose_sheet(SectionView(None), record, catalogue, metrics())
     assert [i.key for i in composed.issues] == ["drawing.sections_unavailable"]
 
 

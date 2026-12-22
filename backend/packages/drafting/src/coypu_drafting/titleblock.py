@@ -2,8 +2,13 @@
 
 Every text is fitted into its cell with `fit_text`, after a 1 mm inset. The text box (from the descender to
 the cap height plus 0.5 mm) lies inside the cell. A field value comes from the composition's values; a cut
-gives `drawing.text_cut`. The revision table shows the newest row on top, and drops the oldest rows beyond
-`max_rows`.
+gives `drawing.text_cut`, and a text that does not fit even at 1.8 mm gives `drawing.text_too_long`. The
+revision table shows the newest row on top, and drops the oldest rows beyond `max_rows`.
+
+A field's cell draws its caption (T-258, EN ISO 7200) in the style's `caption` role at the cell's top left:
+the style's label `field.<field>`, else the template's label. Its value takes the cell below the caption's
+band of `CAPTION_BAND_MM`. A field the template marks `required` whose value is empty gives
+`drawing.titleblock_missing` naming it; the sheet still renders.
 """
 
 from __future__ import annotations
@@ -24,6 +29,10 @@ FIELD_ROLE: Final = "field"
 TABLE_ROLE: Final = "table"
 TITLE_LAYER: Final = "title_block"
 FRAME_LAYER: Final = "frame"
+CAPTION_ROLE: Final = "caption"
+CAPTION_BAND_MM: Final = 5.2
+"""The top of a field's cell its caption takes: a 1.8 mm caption with its descender and its allowance, inside
+a 1 mm inset."""
 
 
 def rectangle(x: float, y: float, width: float, height: float) -> np.ndarray:
@@ -61,7 +70,9 @@ def place_text(
         issues.append(DrawingIssue("drawing.text_cut", {"field": field}))
         return None
     fitted = fit_text(value, available_width, role, style, metrics, max_height_mm=max_height)
-    if fitted.cut:
+    if fitted.dropped and value:
+        issues.append(DrawingIssue("drawing.text_too_long", {"field": field}))
+    elif fitted.cut:
         issues.append(DrawingIssue("drawing.text_cut", {"field": field}))
     if fitted.text == "":
         return None
@@ -154,6 +165,7 @@ def title_block_items(
             pen=frame_pen,
         )
     ]
+    captions = CAPTION_ROLE in style.text_roles
     for cell in template.cells:
         rect = (cell.x_mm, cell.y_mm, cell.w_mm, cell.h_mm)
         items.append(Path(rectangle(*rect), closed=True, layer=TITLE_LAYER))
@@ -167,8 +179,43 @@ def title_block_items(
             if len(value) > limit:
                 value = value[: limit - 1] + ELLIPSIS
                 issues.append(DrawingIssue("drawing.text_cut", {"field": name}))
+            if captions and cell.h_mm > CAPTION_BAND_MM + 2.0 * INSET_MM:
+                caption = place_text(
+                    caption_of(style, template, name),
+                    (cell.x_mm, cell.y_mm + cell.h_mm - CAPTION_BAND_MM, cell.w_mm, CAPTION_BAND_MM),
+                    "tl",
+                    CAPTION_ROLE,
+                    style,
+                    metrics,
+                    f"field.{name}",
+                    issues,
+                )
+                if caption is not None:
+                    items.append(caption)
+                rect = (cell.x_mm, cell.y_mm, cell.w_mm, cell.h_mm - CAPTION_BAND_MM + INSET_MM)
         text = place_text(value, rect, cell.justify, role, style, metrics, name, issues)
         if text is not None:
             items.append(text)
+    issues.extend(missing_fields(template, style, values))
     items.extend(_table_items(template, style, metrics, revisions, issues))
     return tuple(items), tuple(issues)
+
+
+def caption_of(style: DrawingStyle, template: SheetTemplate, field: str) -> str:
+    """A field's caption: the style's label `field.<field>`, else the template's label, else its key."""
+    key = f"field.{field}"
+    if key in style.labels:
+        return render_label(key, style.labels[key], {}, style.number_formats)
+    spec = template.fields.get(field)
+    return spec.label if spec is not None and spec.label else field
+
+
+def missing_fields(
+    template: SheetTemplate, style: DrawingStyle, values: Mapping[str, str]
+) -> list[DrawingIssue]:
+    """A `drawing.titleblock_missing` for each required field whose value is empty, in key order."""
+    return [
+        DrawingIssue("drawing.titleblock_missing", {"field": key, "label": caption_of(style, template, key)})
+        for key, spec in sorted(template.fields.items())
+        if spec.required and not values.get(key, "").strip()
+    ]

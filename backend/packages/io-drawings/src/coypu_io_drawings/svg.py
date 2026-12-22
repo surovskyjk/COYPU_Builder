@@ -57,13 +57,12 @@ def write_svg(
     sheets = tuple(composed_sheets)
     token = cancel if cancel is not None else CancelToken()
     target = Path(path)
-    symbols = symbol_library()
     targets = sheet_paths(target, len(sheets))
     payloads: list[tuple[Path, bytes]] = []
     entities = 0
     for sheet_target, sheet in zip(targets, sheets, strict=True):
         token.check()
-        scene = build_scene(sheet, metrics, symbols, token)
+        scene = build_scene(sheet, metrics, symbol_library(sheet), token)
         document = _Document(scene, token)
         payloads.append((sheet_target, document.render().encode("utf-8")))
         entities += document.entities

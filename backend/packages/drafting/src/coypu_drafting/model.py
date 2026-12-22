@@ -22,7 +22,12 @@ LAYER_NAME: Final = re.compile(r"[a-z0-9_.-]{1,64}")
 COLOUR: Final = re.compile(r"#[0-9a-fA-F]{6}")
 JUSTIFY: Final = ("bl", "bc", "br", "ml", "mc", "mr", "tl", "tc", "tr")
 FACES: Final = ("regular", "bold")
-VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend")
+VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend", "notes")
+TEXT_HEIGHTS_MM: Final = (1.8, 2.5, 3.5, 5.0, 7.0, 10.0, 14.0, 20.0)
+"""The lettering heights of EN ISO 3098, smallest first (T-258): every composed text height is one of them."""
+PEN_WIDTHS_MM: Final = (0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0)
+"""The line widths of ISO 128, thinnest first (T-258): a style's pens are snapped to them on load."""
+SERIES_EPS: Final = 1e-6
 
 CapStyle = Literal["butt", "round", "square"]
 JoinStyle = Literal["miter", "round", "bevel"]
@@ -62,13 +67,17 @@ class Pen:
 @dataclass(frozen=True)
 class Layer:
     """A named layer with its pen. `protect`: labels may not cross it. `max_n`: drawn only at scales 1:N, N <=
-    max_n."""
+    max_n. `legend`: a sheet's legend lists it (T-258); `label` is its name in the style's language (its
+    `legend.layer.<name>` label, else its name), which the legend and the PDF's layers show. Neither of the
+    two takes part in comparing layers, so two styles that differ in language only give equal layers."""
 
     name: str
     pen: Pen
     protect: bool = False
     plot: bool = True
     max_n: int | None = None
+    legend: bool = field(default=True, compare=False)
+    label: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:
         if LAYER_NAME.fullmatch(self.name) is None:
@@ -91,19 +100,69 @@ class TextRole:
             raise keyed(MESSAGES, "drafting.text_role_face", name=self.name, face=self.face)
 
 
+def snap_height(height_mm: float) -> float:
+    """The EN ISO 3098 height at or below `height_mm`; the smallest one below the series."""
+    found = TEXT_HEIGHTS_MM[0]
+    for height in TEXT_HEIGHTS_MM:
+        if height <= height_mm + SERIES_EPS:
+            found = height
+    return found
+
+
+def snap_width(width_mm: float) -> float:
+    """The ISO 128 width nearest `width_mm`, the wider one of two as near."""
+    return min(PEN_WIDTHS_MM, key=lambda width: (round(abs(width - width_mm), 6), -width))
+
+
+def preferred_scale(scale_n: int) -> bool:
+    """Whether 1:N is in the EN ISO 5455 series: N is 1, 2 or 5 times a power of ten."""
+    if scale_n < 1:
+        return False
+    value = scale_n
+    while value % 10 == 0:
+        value //= 10
+    return value in (1, 2, 5)
+
+
+@dataclass(frozen=True)
+class HatchFamily:
+    """One family of a hatch's parallel lines (T-258): at `angle_deg`, `spacing_mm` apart, through the point
+    `offset_mm` of the paper, each line's dash pattern moved `shift_mm` along it from the line before, and
+    drawn in `dashes` (positive dashes, negative gaps; empty is a continuous line), all in paper
+    millimetres."""
+
+    angle_deg: float
+    spacing_mm: float
+    offset_mm: tuple[float, float] = (0.0, 0.0)
+    shift_mm: float = 0.0
+    dashes: tuple[float, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.spacing_mm > 0.0 or any(abs(value) <= 0.0 for value in self.dashes):
+            raise keyed(MESSAGES, "drafting.hatch_spacing", name=f"{self.angle_deg:g}")
+
+
 @dataclass(frozen=True)
 class HatchPattern:
-    """A hatch: lines at `angle_deg`, `spacing_mm` apart, crossed at a right angle when `cross`."""
+    """A hatch: lines at `angle_deg`, `spacing_mm` apart, crossed at a right angle when `cross`. `families`
+    (T-258) holds every family of lines; a pattern made with none has the family of its angle and spacing,
+    and with `cross` the family a right angle from it."""
 
     name: str
     angle_deg: float
     spacing_mm: float
     cross: bool
     pen: Pen
+    families: tuple[HatchFamily, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.spacing_mm > 0.0:
             raise keyed(MESSAGES, "drafting.hatch_spacing", name=self.name)
+        if not self.families:
+            found = [HatchFamily(self.angle_deg, self.spacing_mm)]
+            if self.cross:
+                found.append(HatchFamily(self.angle_deg + 90.0, self.spacing_mm))
+            object.__setattr__(self, "families", tuple(found))
 
 
 @dataclass(frozen=True)
@@ -191,6 +250,34 @@ class Image:
     png: bytes
     frame: Box
     layer: str
+
+
+@dataclass(frozen=True)
+class SymbolPath:
+    points: tuple[tuple[float, float], ...]
+    closed: bool
+
+
+@dataclass(frozen=True)
+class SymbolShape:
+    """A symbol of the style's library: paths and circles in symbol millimetres around the insertion point."""
+
+    paths: tuple[SymbolPath, ...]
+    circles: tuple[tuple[float, float, float], ...]
+
+
+@dataclass(frozen=True)
+class LegendEntries:
+    """What a sheet's legend lists (T-258): the layers drawn, the hatches, the symbols and the statuses, each
+    by name, in the style's order."""
+
+    layers: tuple[str, ...] = ()
+    hatches: tuple[str, ...] = ()
+    symbols: tuple[str, ...] = ()
+    statuses: tuple[str, ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.layers or self.hatches or self.symbols or self.statuses)
 
 
 @dataclass(frozen=True)
@@ -405,3 +492,10 @@ class ComposedSheet:
     unplaced: tuple[UnplacedLabel, ...]
     issues: tuple[DrawingIssue, ...]
     digest: str
+    legend: LegendEntries = field(default_factory=LegendEntries)
+    """What the sheet's own viewports draw, as its legend lists it (T-258); a set's cover gathers them."""
+    symbols: Mapping[str, SymbolShape] = field(default_factory=dict)
+    """The shapes of the symbols the sheet places, from its style (T-258), which every writer draws."""
+    title: str = ""
+    code: str = ""
+    """The sheet's title and its drawing code (`sheet.code`), which name it in an export (T-258)."""

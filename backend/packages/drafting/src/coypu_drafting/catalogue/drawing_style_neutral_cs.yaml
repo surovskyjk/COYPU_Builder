@@ -2,6 +2,7 @@
 # and the number formats (a decimal comma, "km 13,000") are this example's own wording.
 schema: coypu/drawing_style/1
 name: "Neutrální (česky, příklad)"
+language: cs
 pens:
   frame: {width_mm: 0.70, colour: "#000000"}
   thin: {width_mm: 0.13, colour: "#000000"}
@@ -29,20 +30,26 @@ pens:
   schematic_track: {width_mm: 0.50, colour: "#000000", cap: round, join: round}
   # T-259: the cadastral parcels beneath a plan
   cadastre: {width_mm: 0.13, colour: "#404040"}
+  # T-258: the sheet's furniture (ISO 5457)
+  furniture: {width_mm: 0.35, colour: "#000000"}
 linetypes:
-  dashed: [4.0, -1.5]
-  dotted: [0.5, -1.0]
-  dash_dot: [6.0, -1.0, 1.0, -1.0]
+  # T-258: multiples of the line width (ISO 128-20): a dash of 12 d, a gap of 3 d, a dot of 0.5 d, a long
+  # dash of 24 d
+  dashed: {per_width: [12.0, -3.0]}
+  dotted: {per_width: [0.5, -3.0]}
+  dash_dot: {per_width: [24.0, -3.0, 0.5, -3.0]}
 layers:
-  - {name: frame, pen: frame, protect: false, plot: true}
-  - {name: title_block, pen: thin, protect: false, plot: true}
+  - {name: frame, pen: frame, protect: false, plot: true, legend: false}
+  - {name: title_block, pen: thin, protect: false, plot: true, legend: false}
+  # T-258: the base map before every model layer, so the design is drawn over it
+  - {name: basemap, pen: grey, protect: false, plot: true, legend: false}
   # T-259: the sources beneath a plan's design, before every model layer; the plain `basemap` belongs just before them
   - {name: basemap.cadastre, pen: grey, protect: false, plot: true}
   - {name: basemap.parcels, pen: cadastre, protect: false, plot: true}
   - {name: basemap.parcel_numbers, pen: cadastre, protect: false, plot: true}
-  - {name: legend, pen: thin, protect: false, plot: true}
-  - {name: annotation, pen: text, protect: false, plot: true}
-  - {name: annotation.dimension, pen: text, protect: false, plot: true}
+  - {name: legend, pen: thin, protect: false, plot: true, legend: false}
+  - {name: annotation, pen: text, protect: false, plot: true, legend: false}
+  - {name: annotation.dimension, pen: text, protect: false, plot: true, legend: false}
   - {name: annotation.match_line, pen: match_line, protect: false, plot: true}
   - {name: track, pen: thick, protect: true, plot: true}
   - {name: structure, pen: normal, protect: true, plot: true}
@@ -70,7 +77,6 @@ layers:
   - {name: structure.pier, pen: normal, protect: true, plot: true}
   - {name: terrain.contour, pen: contour_grey, protect: false, plot: true}
   - {name: terrain.contour_index, pen: contour_index_grey, protect: false, plot: true}
-  - {name: basemap, pen: grey, protect: false, plot: true}
   - {name: context.buildings, pen: grey, protect: false, plot: true, max_n: 4000}
   - {name: context.vegetation, pen: grey, protect: false, plot: true, max_n: 4000}
   - {name: context.water, pen: grey, protect: false, plot: true, max_n: 4000}
@@ -78,8 +84,8 @@ layers:
   - {name: xsec.cut, pen: thin, protect: false, plot: true}
   - {name: xsec.fill, pen: thin, protect: false, plot: true}
   - {name: xsec.area, pen: thin, protect: false, plot: true}
-  - {name: xsec.datum, pen: thin, protect: false, plot: true}
-  - {name: xsec.table, pen: thin, protect: false, plot: true}
+  - {name: xsec.datum, pen: thin, protect: false, plot: true, legend: false}
+  - {name: xsec.table, pen: thin, protect: false, plot: true, legend: false}
   - {name: xsec.ground, pen: grey, protect: false, plot: true}
   - {name: xsec.axis, pen: xsec_axis, protect: false, plot: true}
   - {name: xsec.link, pen: normal, protect: false, plot: true}
@@ -89,21 +95,24 @@ layers:
   - {name: xsec.link.slope, pen: normal, protect: false, plot: true}
   - {name: xsec.link.berm, pen: normal, protect: false, plot: true}
   - {name: xsec.link.wall, pen: thick, protect: false, plot: true}
-  - {name: xsec.point, pen: thin, protect: false, plot: true}
+  - {name: xsec.point, pen: thin, protect: false, plot: true, legend: false}
   # T-217: the profile view
-  - {name: profile.grid, pen: profile_grid, protect: false, plot: true}
+  - {name: profile.grid, pen: profile_grid, protect: false, plot: true, legend: false}
   - {name: profile.cut, pen: profile_cut_fill, protect: false, plot: true}
   - {name: profile.fill, pen: profile_cut_fill, protect: false, plot: true}
   - {name: profile.ground, pen: profile_ground, protect: false, plot: true}
   - {name: profile.tangent, pen: profile_tangent, protect: false, plot: true}
   - {name: profile.structure, pen: normal, protect: false, plot: true}
   - {name: profile.design, pen: profile_design, protect: true, plot: true}
-  - {name: profile.band, pen: thin, protect: false, plot: true}
+  - {name: profile.band, pen: thin, protect: false, plot: true, legend: false}
   # T-218 B: the callouts of details and the schematic
-  - {name: annotation.callout, pen: callout, protect: false, plot: true}
+  - {name: annotation.callout, pen: callout, protect: false, plot: true, legend: false}
   - {name: schematic.track, pen: schematic_track, protect: false, plot: true}
   - {name: schematic.platform, pen: normal, protect: false, plot: true}
   - {name: schematic.symbol, pen: normal, protect: false, plot: true}
+  # T-258: the notes and the sheet's furniture
+  - {name: notes, pen: text, protect: false, plot: true, legend: false}
+  - {name: sheet.furniture, pen: furniture, protect: false, plot: true, legend: false}
 text_roles:
   title: {height_mm: 7.0, min_height_mm: 5.0, face: bold}
   field: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
@@ -112,11 +121,65 @@ text_roles:
   legend: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
   dimension: {height_mm: 2.5, min_height_mm: 1.8, face: regular}
   attribution: {height_mm: 2.5, min_height_mm: 1.8, face: regular}  # T-259: a source's attribution
+  # T-258: a title-block cell's caption, a note and the grid reference
+  caption: {height_mm: 1.8, min_height_mm: 1.8, face: regular}
+  note: {height_mm: 2.5, min_height_mm: 2.5, face: regular}
+  furniture: {height_mm: 3.5, min_height_mm: 2.5, face: regular}
 hatches:
   ground: {angle_deg: 45, spacing_mm: 1.5, cross: false, pen: grey}
   # cut and fill: a profile's (T-217) and a cross-section's (T-218 A)
   cut: {angle_deg: 45, spacing_mm: 2.0, cross: false, pen: profile_cut_fill}
   fill: {angle_deg: 135, spacing_mm: 2.0, cross: false, pen: profile_cut_fill}
+  # T-258: material patterns, synthetic and generic (the conventional look, not a standard's figures)
+  concrete:
+    pen: thin
+    families:
+      - {angle_deg: 45, spacing_mm: 3.0, dashes: [0.5, -2.5], shift_mm: 1.5}
+      - {angle_deg: 135, spacing_mm: 4.0, offset_mm: [1.0, 1.0], dashes: [0.8, -3.2], shift_mm: 2.0}
+  reinforced_concrete:
+    pen: thin
+    families:
+      - {angle_deg: 45, spacing_mm: 3.0}
+      - {angle_deg: 45, spacing_mm: 3.0, offset_mm: [0.0, 1.5], dashes: [1.0, -1.0]}
+  gravel:
+    pen: thin
+    families:
+      - {angle_deg: 0, spacing_mm: 1.5, dashes: [0.25, -1.25], shift_mm: 0.75}
+  ballast:
+    pen: thin
+    families:
+      - {angle_deg: 0, spacing_mm: 2.0, dashes: [0.6, -1.4], shift_mm: 1.0}
+      - {angle_deg: 60, spacing_mm: 2.0, offset_mm: [0.5, 0.5], dashes: [0.6, -1.4], shift_mm: 1.0}
+  soil:
+    pen: grey
+    families:
+      - {angle_deg: 45, spacing_mm: 2.0, dashes: [1.5, -0.5, 1.5, -0.5, 1.5, -4.0], shift_mm: 3.0}
+  rock:
+    pen: thin
+    families:
+      - {angle_deg: 30, spacing_mm: 3.0, dashes: [4.0, -1.0]}
+      - {angle_deg: 150, spacing_mm: 3.0, dashes: [4.0, -1.0], shift_mm: 2.5}
+  water:
+    pen: thin
+    families:
+      - {angle_deg: 0, spacing_mm: 2.0, dashes: [3.0, -1.5], shift_mm: 2.25}
+  timber:
+    pen: thin
+    families:
+      - {angle_deg: 0, spacing_mm: 1.0}
+      - {angle_deg: 90, spacing_mm: 5.0, dashes: [1.0, -4.0], shift_mm: 2.0}
+# T-258: the hatch of every closed path of a layer, a link code or an area code
+hatch_by:
+  ballast: ballast
+  formation_layer: gravel
+  sub_ballast: gravel
+  slab: concrete
+  grass: soil
+  platform: concrete
+  structure.deck: reinforced_concrete
+  structure.pier: reinforced_concrete
+  structure.wall: concrete
+  structure.tunnel: concrete
 symbols:
   tick:
     paths:
@@ -258,6 +321,103 @@ labels:
   band.curve: "R = {radius}"
   structure.bridge: "Most"
   structure.tunnel: "Tunel"
+  # T-258: the legend's rows, its heading and the title block's captions
+  legend.title: "Legenda"
+  legend.layer.frame: "Rám"
+  legend.layer.title_block: "Popisové pole"
+  legend.layer.legend: "Legenda"
+  legend.layer.annotation: "Popisy"
+  legend.layer.annotation.dimension: "Kóty"
+  legend.layer.annotation.match_line: "Styková čára"
+  legend.layer.track: "Kolej"
+  legend.layer.structure: "Objekt"
+  legend.layer.context: "Okolí"
+  legend.layer.ground: "Terén"
+  legend.layer.track.axis: "Osa koleje"
+  legend.layer.track.rail: "Kolejnice"
+  legend.layer.corridor.top: "Povrch tělesa"
+  legend.layer.corridor.formation: "Pláň"
+  legend.layer.corridor.ballast_toe: "Pata kolejového lože"
+  legend.layer.corridor.ballast_shoulder: "Hrana kolejového lože"
+  legend.layer.corridor.daylight: "Hranice zemních prací"
+  legend.layer.junction.rail.stock: "Opornice"
+  legend.layer.junction.rail.switch_blade: "Jazyk"
+  legend.layer.junction.rail.closure: "Mezilehlá kolejnice"
+  legend.layer.junction.rail.crossing_nose: "Hrot srdcovky"
+  legend.layer.junction.rail.wing: "Křídlová kolejnice"
+  legend.layer.junction.rail.check: "Přídržnice"
+  legend.layer.junction.rail.through: "Průběžná kolejnice"
+  legend.layer.junction.bearer: "Pražce výhybky"
+  legend.layer.object: "Prvky"
+  legend.layer.structure.deck: "Mostovka"
+  legend.layer.structure.tunnel: "Tunel"
+  legend.layer.structure.wall: "Zeď"
+  legend.layer.structure.pier: "Pilíře a opěry"
+  legend.layer.terrain.contour: "Vrstevnice"
+  legend.layer.terrain.contour_index: "Zdůrazněné vrstevnice"
+  legend.layer.basemap: "Podkladová mapa"
+  legend.layer.context.buildings: "Budovy"
+  legend.layer.context.vegetation: "Vegetace"
+  legend.layer.context.water: "Vodní plochy"
+  legend.layer.xsec.cut: "Výkop"
+  legend.layer.xsec.fill: "Násyp"
+  legend.layer.xsec.area: "Konstrukční vrstvy"
+  legend.layer.xsec.datum: "Srovnávací rovina"
+  legend.layer.xsec.table: "Tabulka bodů"
+  legend.layer.xsec.ground: "Terén"
+  legend.layer.xsec.axis: "Osa"
+  legend.layer.xsec.link: "Příčný řez"
+  legend.layer.xsec.link.top: "Povrch"
+  legend.layer.xsec.link.formation: "Pláň"
+  legend.layer.xsec.link.ditch: "Příkop"
+  legend.layer.xsec.link.slope: "Svah"
+  legend.layer.xsec.link.berm: "Lavička"
+  legend.layer.xsec.link.wall: "Zeď"
+  legend.layer.xsec.point: "Kódované body"
+  legend.layer.profile.grid: "Mřížka"
+  legend.layer.profile.cut: "Výkop"
+  legend.layer.profile.fill: "Násyp"
+  legend.layer.profile.ground: "Terén"
+  legend.layer.profile.tangent: "Tečny"
+  legend.layer.profile.structure: "Objekty"
+  legend.layer.profile.design: "Niveleta"
+  legend.layer.profile.band: "Pásy"
+  legend.layer.annotation.callout: "Odkaz na detail"
+  legend.layer.schematic.track: "Kolej (schéma)"
+  legend.layer.schematic.platform: "Nástupiště"
+  legend.layer.schematic.symbol: "Značky schématu"
+  legend.layer.notes: "Poznámky"
+  legend.layer.sheet.furniture: "Značky výkresu"
+  legend.hatch.ground: "Rostlý terén"
+  legend.hatch.cut: "Výkop"
+  legend.hatch.fill: "Násyp"
+  legend.hatch.concrete: "Beton"
+  legend.hatch.reinforced_concrete: "Železobeton"
+  legend.hatch.gravel: "Štěrkopísek"
+  legend.hatch.ballast: "Kolejové lože"
+  legend.hatch.soil: "Zemina"
+  legend.hatch.rock: "Skála"
+  legend.hatch.water: "Voda"
+  legend.hatch.timber: "Dřevo"
+  field.legal_owner: "Vlastník"
+  field.sheet.code: "Číslo výkresu"
+  field.sheet.title: "Název"
+  field.approved_by: "Schválil"
+  field.drawn_by: "Vypracoval"
+  field.document_type: "Druh dokumentu"
+  field.sheet.date: "Datum vydání"
+  field.checked_by: "Kontroloval"
+  field.project.name: "Stavba"
+  field.set.name: "Soubor"
+  field.sheet.number: "List"
+  field.sheet.scale: "Měřítko"
+  field.sheet.index: "Pořadí"
+  field.sheet.count: "Počet listů"
+  field.sheet.of: "List"
+  field.sheet.revision: "Revize"
+  field.sheet.language: "Jazyk"
+  field.variant.name: "Varianta"
+  field.stage.name: "Etapa"
 statuses:
   existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}

@@ -46,7 +46,10 @@ fill between the ground and the earthworks' top surface (`earthwork_datum`: the 
 the daylight slopes) are hatched `cut` and `fill` on `xsec.cut` and `xsec.fill`, with `label.xsec_areas`; each
 lobe is split at the exact crossings, so the polygons have the section's `cut_area` and `fill_area`. Each of
 the section's `areas` (T-211 A) is outlined on `xsec.area.<code>` (fallback `xsec.area`) and labelled
-`label.xsec_layer_area` with the record's area (`polygon_areas`).
+`label.xsec_layer_area` with the record's area (`polygon_areas`). The formation layer under the areas
+(T-258, `formation_layers`) is outlined on `xsec.area.formation_layer`: between the lower of the `top`
+surface and the areas' undersides above, and the `formation` surface below, where the first lies higher.
+The style's `hatch_by` hatches each closed area by its code (`compose`, T-258).
 
 **Dimensions** (contract A6) whose track anchors name the target track at a cell's station resolve
 `TrackPoint(s, y, h)` in that cell, through T-216 B's engine; any other gives
@@ -144,6 +147,12 @@ POINT: Final = "xsec.point"
 CUT: Final = "xsec.cut"
 FILL: Final = "xsec.fill"
 AREA: Final = "xsec.area"
+TOP_LINK: Final = "top"
+FORMATION_LINK: Final = "formation"
+FORMATION_LAYER: Final = "formation_layer"
+"""The code of the derived layer between the areas and the formation (T-258)."""
+LAYER_TOL_M: Final = 1e-6
+"""A formation layer thinner than this is none."""
 DATUM: Final = "xsec.datum"
 TABLE: Final = "xsec.table"
 TEXT_LAYER: Final = "annotation"
@@ -376,6 +385,115 @@ def earthwork_lobes(section: CrossSection) -> tuple[list[np.ndarray], list[np.nd
 
 
 # --- clipping to the window ---------------------------------------------------------------------------------
+
+
+def _link_segments(section: CrossSection, code: str) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    links = np.asarray(section.links, dtype=np.int64).reshape(-1, 2)
+    found: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for k, (a, b) in enumerate(links.tolist()):
+        if k >= len(section.link_code) or section.link_code[k] != code:
+            continue
+        ends = (
+            (float(section.offset[a]), float(section.height[a])),
+            (float(section.offset[b]), float(section.height[b])),
+        )
+        if all(math.isfinite(v) for v in (*ends[0], *ends[1])) and ends[0][0] != ends[1][0]:
+            found.append(ends)
+    return found
+
+
+def _ring_segments(ring: np.ndarray) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    closed = np.vstack([ring, ring[:1]])
+    return [
+        ((float(a[0]), float(a[1])), (float(b[0]), float(b[1])))
+        for a, b in zip(closed[:-1], closed[1:], strict=True)
+        if a[0] != b[0]
+    ]
+
+
+def _envelope(
+    segments: Sequence[tuple[tuple[float, float], tuple[float, float]]], x: float, upper: bool
+) -> float:
+    values: list[float] = []
+    for (x0, h0), (x1, h1) in segments:
+        if min(x0, x1) - LEVEL_TOL_M <= x <= max(x0, x1) + LEVEL_TOL_M:
+            t = 0.0 if x1 == x0 else min(max((x - x0) / (x1 - x0), 0.0), 1.0)
+            values.append(h0 + t * (h1 - h0))
+    if not values:
+        return math.nan
+    return max(values) if upper else min(values)
+
+
+def _crossings(segments: Sequence[tuple[tuple[float, float], tuple[float, float]]]) -> list[float]:
+    found: list[float] = []
+    for i, ((ax0, ah0), (ax1, ah1)) in enumerate(segments):
+        for (bx0, bh0), (bx1, bh1) in segments[i + 1 :]:
+            da, db = (ax1 - ax0, ah1 - ah0), (bx1 - bx0, bh1 - bh0)
+            det = da[0] * db[1] - da[1] * db[0]
+            if abs(det) < 1e-15:
+                continue
+            t = ((bx0 - ax0) * db[1] - (bh0 - ah0) * db[0]) / det
+            u = ((bx0 - ax0) * da[1] - (bh0 - ah0) * da[0]) / det
+            if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0:
+                found.append(ax0 + t * da[0])
+    return found
+
+
+def formation_layers(
+    section: CrossSection, undersides: Sequence[np.ndarray], lo: float, hi: float
+) -> list[np.ndarray]:
+    """The formation layer of a section (T-258), as rings in (offset, height), clipped to [lo, hi]: where
+    the lower of the `top` surface's upper envelope and the areas' undersides lies above the `formation`
+    surface's upper envelope. Exact for straight links: it is evaluated at every end and crossing."""
+    tops = _link_segments(section, TOP_LINK)
+    formations = _link_segments(section, FORMATION_LINK)
+    if not tops or not formations:
+        return []
+    areas = [_ring_segments(ring) for ring in undersides]
+    every = [*tops, *formations, *(segment for edges in areas for segment in edges)]
+    f_lo = max(lo, min(min(a[0], b[0]) for a, b in formations))
+    f_hi = min(hi, max(max(a[0], b[0]) for a, b in formations))
+    if not f_hi > f_lo:
+        return []
+    xs = {f_lo, f_hi, *(x for a, b in every for x in (a[0], b[0])), *_crossings(every)}
+    grid = sorted(x for x in xs if f_lo <= x <= f_hi)
+
+    def gap(x: float) -> tuple[float, float, float]:
+        top = _envelope(tops, x, True)
+        for edges in areas:
+            under = _envelope(edges, x, False)
+            if math.isfinite(under):
+                top = min(top, under)
+        bottom = _envelope(formations, x, True)
+        return top, bottom, top - bottom
+
+    samples = [(x, *gap(x)) for x in grid]
+    refined: list[tuple[float, float, float, float]] = []
+    for here, there in zip(samples, samples[1:] + [samples[-1]], strict=True):
+        refined.append(here)
+        d0, d1 = here[3], there[3]
+        if math.isfinite(d0) and math.isfinite(d1) and (d0 > LAYER_TOL_M) != (d1 > LAYER_TOL_M):
+            x = here[0] + (there[0] - here[0]) * (d0 - LAYER_TOL_M) / (d0 - d1) if d0 != d1 else here[0]
+            if here[0] < x < there[0]:
+                refined.append((x, *gap(x)))
+    rings: list[np.ndarray] = []
+    run: list[tuple[float, float, float, float]] = []
+    positive = False
+    for sample in [*refined, (math.nan, math.nan, math.nan, math.nan)]:
+        finite = math.isfinite(sample[3])
+        if finite and sample[3] > LAYER_TOL_M:
+            run.append(sample)
+            positive = True
+            continue
+        if positive and finite:
+            run.append(sample)
+        if positive and len(run) >= 2:
+            upper = [(x, top) for x, top, _bottom, _d in run]
+            lower = [(x, bottom) for x, _top, bottom, _d in reversed(run)]
+            rings.append(np.array(upper + lower, dtype=np.float64))
+        run = [sample] if finite else []
+        positive = False
+    return rings
 
 
 def _clip_segment(
@@ -883,6 +1001,7 @@ class _Cell:
         if areas:
             self.earthworks(lo, hi)
             self.layer_areas()
+            self.formation_layer(lo, hi)
         self.texts(areas)
         if point_table:
             self.table()
@@ -898,6 +1017,31 @@ class _Cell:
                     self.path(
                         layer, layer, self.cell.model(ring[:, 0], ring[:, 1]), k, closed=True, fill=paint
                     )
+
+    def formation_layer(self, lo: float, hi: float) -> None:
+        section = self.cell.section
+        regions = self.track.design.regions
+        undersides: list[np.ndarray] = []
+        if 0 <= section.region < len(regions):
+            for area in regions[section.region].section.areas:
+                try:
+                    index = np.asarray(slots(section.code, area.points, area.code), dtype=np.intp)
+                except MessageError:
+                    continue
+                ring = np.column_stack(
+                    [np.asarray(section.offset, dtype=np.float64)[index], np.asarray(section.height)[index]]
+                )
+                if np.all(np.isfinite(ring)):
+                    undersides.append(ring)
+        for k, ring in enumerate(formation_layers(section, undersides, lo, hi)):
+            self.path(
+                f"{AREA}.{FORMATION_LAYER}",
+                AREA,
+                self.cell.model(ring[:, 0], ring[:, 1]),
+                f"{FORMATION_LAYER}:{k}",
+                closed=True,
+                design=True,
+            )
 
     def layer_areas(self) -> None:
         section = self.cell.section

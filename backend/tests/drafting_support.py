@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_drafting.definitions import DrawingDefinitions
@@ -25,6 +26,16 @@ from coypu_io_drawings.fonts import load_font_metrics
 PROJECT = "Synthetic project"
 SET_ID = "set1"
 VARIANT_ID = "var1"
+# The title-block fields the built-in templates require (ISO 7200, T-258) that a sheet record holds, and a
+# revision row for the date of issue: synthetic values, for a test that expects a sheet without issues.
+TITLE_FIELDS = {
+    "legal_owner": "Example owner",
+    "sheet.code": "EX-001",
+    "approved_by": "A. Approver",
+    "drawn_by": "D. Drafter",
+    "document_type": "Plan",
+}
+TITLE_REVISIONS = (RevisionRow(rev="1", date="2026-01-01", description="First issue", by="D. Drafter"),)
 
 
 @functools.lru_cache(maxsize=1)
@@ -75,6 +86,13 @@ def revisions(count: int) -> tuple[RevisionRow, ...]:
     return tuple(
         RevisionRow(rev=str(index), date=f"2026-01-{index:02d}", description=f"Change {index}", by="Author")
         for index in range(1, count + 1)
+    )
+
+
+def titled(record: Sheet) -> Sheet:
+    """`record` with every required title-block field filled (its own values kept) and a revision row."""
+    return replace(
+        record, fields={**TITLE_FIELDS, **record.fields}, revisions=record.revisions or TITLE_REVISIONS
     )
 
 

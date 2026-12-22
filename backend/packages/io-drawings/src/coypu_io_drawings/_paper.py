@@ -15,8 +15,8 @@ from functools import lru_cache
 from typing import Any, Final
 
 from coypu_drafting import model
-from coypu_drafting.definitions import SymbolShape
 from coypu_drafting.hatch import hatch_lines
+from coypu_drafting.model import SymbolShape
 from coypu_drafting.text import FontMetrics, em_mm, text_origin
 from coypu_drafting.transform import ViewTransform
 from coypu_io_drawings.catalogue import builtin_definitions
@@ -107,10 +107,13 @@ class SheetScene:
     ops: tuple[PathOp | CircleOp | TextOp | ImageOp, ...]
 
 
-def symbol_library() -> Mapping[str, SymbolShape]:
-    """The built-in symbol library, the neutral style's (ADR 0023 §2). A composed sheet carries no symbols, so
-    the writers expand them from this library, as the DXF writer does by default."""
-    return _neutral_symbols()
+def symbol_library(sheet: model.ComposedSheet | None = None) -> Mapping[str, SymbolShape]:
+    """The symbols a writer expands for `sheet`: the shapes the sheet carries from its style (T-258), over
+    the built-in library (the neutral style's, ADR 0023 §2) for a name it does not carry."""
+    library = _neutral_symbols()
+    if sheet is None or not sheet.symbols:
+        return library
+    return {**library, **sheet.symbols}
 
 
 @lru_cache(maxsize=1)

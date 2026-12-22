@@ -39,7 +39,8 @@ Stránka má čtyři části:
 - **List** uprostřed, na bílém papíře. Kolečko myši přibližuje kolem ukazatele; prostřední tlačítko, nebo
   mezerník s levým tlačítkem, posouvá.
 - **Lišta nástrojů** nad listem: **Fit** (Ctrl+0) ukáže celý list, **100 %** jej ukáže v tištěné velikosti a
-  **−** a **+** (Ctrl+- a Ctrl+=) oddalují a přibližují. Procento se vztahuje k tištěné velikosti.
+  **−** a **+** (Ctrl+- a Ctrl+=) oddalují a přibližují. Procento se vztahuje k tištěné velikosti. **Edit sheet ▾**
+  list upravuje (viz Úprava listu níže).
 - **Pruh zjištění** pod listem: číslo, název a formát papíru listu, popisky, které skladatel nedokázal umístit, a
   zjištění, na která narazil, například výřez, jehož obsah se nevejde.
 
@@ -99,6 +100,51 @@ oddělená čárkami:
 
 Mapa a záznamy se kreslí první, takže koleje a koridor leží nad nimi, v PDF, DXF i SVG. Autorství každého
 nakresleného zdroje se tiskne podél dolního okraje výřezu.
+
+## Úprava listu
+
+**Edit sheet ▾** (upravit list) na liště nástrojů upravuje zobrazený list:
+
+- **Sheet properties…** (vlastnosti listu) otevře položky popisového pole listu a jeho řádky revizí. Položky,
+  které šablona nechává na vás (vlastník, identifikační číslo, schválil, vypracoval, druh dokumentu,
+  kontroloval), se upravují; položky, které Builder odvozuje (název, číslo, poslední revize a její datum, sada),
+  jsou vedle nich jen ke čtení. **Add revision** (přidat revizi) připojí řádek s dnešním datem a dalším číslem;
+  každý řádek nese revizi, datum ve tvaru RRRR-MM-DD, popis a autora a **Remove** (odebrat) jej odstraní.
+  Nejnovější řádek je poslední; čte jej tabulka revizí i popisové pole. **Apply** (použít) zapíše list jedním
+  krokem historie.
+- **Viewport options…** (možnosti výřezu) upravuje jeden výřez listu, vybraný v seznamu: **Scale** (měřítko)
+  situace, profilu, příčného řezu nebo detailu, s upozorněním, když 1:N není doporučené měřítko (1, 2 nebo 5
+  krát mocnina deseti; hlásí to i zjištění listu a měřítko zůstane); u situace a detailu **Base map**
+  (podkladová mapa) pod návrhem a **Context** (okolí: budovy, vegetace, voda); **In the sheet's legend** (v
+  legendě listu), vypnuté vynechá obsah výřezu z legendy; a u výřezu poznámek jeho text.
+- **New viewport → Notes** (nový výřez → poznámky) přidá výřez poznámek do levého dolního rohu listu a otevře
+  jeho možnosti.
+
+## Co list ukazuje
+
+Každý list se drží norem technického kreslení tak, jak říká jeho šablona a styl:
+
+- **Legenda** vypisuje, co výřezy listu kreslí: jeden řádek pro každý stav, každou kreslenou hladinu (vzorek
+  jejího pera a její název), každé šrafování (vzorek) a každou značku, v pořadí stylu. Vyplní místo pro legendu
+  vedle popisového pole, nebo výřez legendy. Titulní list vytvořené sady vypisuje celou sadu. Rám, popisové pole,
+  popisy a značky listu se nevypisují nikdy.
+- **Poznámky** jsou výřez s textem: odstavce odděluje prázdný řádek a řádek začínající `- ` nebo `1. ` je
+  položka seznamu, jejíž další řádky visí pod jejím textem. Text se zalomí na šířku výřezu. Co se nevejde, se
+  utne na řádku a pruh zjištění řekne, kolik řádků se utnulo. Ukázková sada výkresů dává prvním situacím
+  poznámky do místa pro poznámky v šabloně.
+- **Šrafování** se řídí obsahem: štěrkové lože, konstrukční vrstva, beton, železobeton (mostovka, pilíře a
+  opěry mostu), zemina, skála, voda a dřevo, každé svým vzorem, vedle výkopu a násypu.
+- **Značky listu**: středicí značky uprostřed každé strany, síť polí po 50 mm s čísly nahoře a dole a písmeny
+  po stranách a značky pro skládání listu na A4 s popisovým polem nahoře. Listy A4 značky skládání nemají.
+- **Popisové pole** dává každé položce malý nadpis a její hodnotu. Položka, kterou šablona označí jako povinnou
+  a která nemá hodnotu, se vypíše v pruhu zjištění; list se přesto nakreslí.
+- **Text a čáry** mají normalizované velikosti: výšky písma 1,8, 2,5, 3,5, 5, 7, 10, 14 a 20 mm, tloušťky čar
+  od 0,13 do 2 mm a čárky a mezery úměrné tloušťce čáry (čárkovaná čára 0,5 mm má čárky 6 mm a mezery 1,5 mm).
+  Styl s perem mimo řadu se načte s nejbližší tloušťkou a list v tomto stylu to řekne.
+
+PDF obsahuje jednu vrstvu pro každou hladinu kresby, pojmenovanou tak, jak ji jmenuje legenda, a prohlížeč PDF
+ji umí ukázat nebo skrýt. Hladina, kterou styl označí jako netisknutou, se na obrazovce ukáže a při tisku
+vynechá. Podkladová mapa leží pod vším a tam, kde není žádný snímek, prosvítá papír.
 
 ## Šablony a sady výkresů
 

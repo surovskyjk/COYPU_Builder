@@ -165,7 +165,7 @@ class LabelOverrideDTO(msgspec.Struct, frozen=True):
 
 
 class ViewportDTO(msgspec.Struct, frozen=True):
-    kind: str  # plan, profile, cross_section, detail, schematic or legend
+    kind: str  # plan, profile, cross_section, detail, schematic, legend or notes
     rect: tuple[float, float, float, float]  # x, y, w, h in paper millimetres
     scale_n: int
     vertical_n: int | None = None

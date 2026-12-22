@@ -131,3 +131,34 @@ def test_tiny_images_match_the_reference(width, height):
     tiles = {(0, 0, 0): _tile(0, centre_e, centre_n, seed=5)}
     found = basemap_png(tiles, KRALUPY_BOX, width, height)
     assert np.array_equal(_decoded(found), _decoded(reference_basemap_png(tiles, KRALUPY_BOX, width, height)))
+
+
+def test_the_pixels_no_held_tile_covers_are_transparent_and_the_covered_ones_opaque():
+    """T-258, acceptance criterion 8: the map is an RGBA image, transparent where no tile is held, so the
+    paper shows through; the covered pixels are the reference's, opaque."""
+    box = (KRALUPY_BOX[0] - 300.0, KRALUPY_BOX[1] - 300.0, KRALUPY_BOX[2] + 300.0, KRALUPY_BOX[3] + 300.0)
+    fine = _tile(0, KRALUPY_BOX[0], KRALUPY_BOX[1], seed=2)
+    alpha = np.zeros((512, 512), dtype=np.uint8)
+    alpha[:, 256:] = 255
+    fine = ImageryTile(
+        level=fine.level,
+        ix=fine.ix,
+        iy=fine.iy,
+        edge_m=fine.edge_m,
+        jpeg=fine.jpeg,
+        alpha=alpha,
+        source_ids=fine.source_ids,
+    )
+    found = basemap_png({(0, fine.ix, fine.iy): fine}, box, 500, 380)
+    assert found is not None
+    image = PilImage.open(io.BytesIO(found))
+    assert image.mode == "RGBA"
+    pixels = np.asarray(image)
+    opaque = pixels[:, :, 3] == 255
+    clear = pixels[:, :, 3] == 0
+    assert np.all(opaque | clear)
+    assert opaque.any() and clear.any()
+    reference = _decoded(reference_basemap_png({(0, fine.ix, fine.iy): fine}, box, 500, 380))
+    assert np.array_equal(pixels[:, :, :3][opaque], reference[opaque])
+    # The reference paints the uncovered pixels white: those are the transparent ones.
+    assert np.all(reference[clear] == 255)

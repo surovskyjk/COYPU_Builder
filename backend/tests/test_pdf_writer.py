@@ -211,7 +211,7 @@ def test_fifty_sampled_paths_of_a_dense_sheet_are_exact(tmp_path: Path) -> None:
 
 def test_the_dash_arrays_are_the_line_types_and_the_widths_the_pens(written, sheets) -> None:
     drawing = _pages(written)[0].drawing()
-    dashed_linetype = next(linetype for linetype in sheets[0].linetypes if linetype.name == "dashed")
+    dashed_linetype = next(linetype for linetype in sheets[0].linetypes if linetype.name == "dashed-025")
     dashed = [paint for paint in drawing.paths if paint.dash_mm]
     assert len(dashed) == 1
     assert dashed[0].dash_mm == pytest.approx(

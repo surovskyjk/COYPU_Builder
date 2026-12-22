@@ -25,7 +25,8 @@ from coypu_drafting.annotate.pick import pick
 from coypu_drafting.compose import compose_sheet
 from coypu_drafting.definitions import BUILTIN_STYLES, BUILTIN_TEMPLATES, DrawingStyle, SheetTemplate
 from coypu_drafting.hatch import hatch_lines
-from coypu_drafting.model import ComposedSheet, Image, Path, Symbol, Text, TrackPoint
+from coypu_drafting.legend import merged
+from coypu_drafting.model import ComposedSheet, Image, LegendEntries, Path, Symbol, Text, TrackPoint
 from coypu_drafting.sets import BUILTIN_SETS
 from coypu_drafting.text import FontMetrics, em_mm, text_origin
 from coypu_drafting.transform import ViewTransform
@@ -52,6 +53,9 @@ from coypu_server.drawing_context import (
     prepare,
     sections_on_sheet,
     set_layout,
+    set_members,
+    set_scoped,
+    sheet_content,
     sheet_of_row,
     sheet_sets_of,
     sheets_of_set,
@@ -428,7 +432,9 @@ def compose_wire(prepared: Prepared, cancel: CancelToken | None) -> Composition:
     definitions = prepared.definitions
     style = definitions.style(prepared.sheet.style)
     metrics = load_font_metrics()
-    composed = compose_sheet(prepared.view, prepared.sheet, definitions, metrics, cancel=cancel)
+    composed = compose_sheet(
+        prepared.view, prepared.sheet, definitions, metrics, cancel=cancel, set_legend=prepared.set_legend
+    )
     composed = replace(composed, issues=(*composed.issues, *prepared.missing))
     return _wire(composed, prepared, style, metrics, cancel)
 
@@ -470,7 +476,7 @@ def handle_sheet_set_list(session: Session, params: dict[str, Any] | None) -> Ha
         layout = set_layout(project, set_row, set_record)
         summaries = []
         for row, record in sheets_of_set(project, set_row):
-            key = composition_key(row, record, layout, content)
+            key = composition_key(row, record, layout, sheet_content(project, row, record, content))
             summaries.append(
                 wire.SheetSummaryDTO(
                     id=row.id,
@@ -589,27 +595,60 @@ def handle_drawing_font(session: Session, params: dict[str, Any] | None) -> Hand
     return msgspec.to_builtins(wire.DrawingFontResult(family=FONT_FAMILY, face=req.face)), {"font": data}
 
 
+async def prepared_sheet(session: Session, project: ProjectState, sheet_id: str) -> Prepared:
+    """A sheet prepared on the event loop, with the terrain and the context its viewports read awaited."""
+    terrain = context = None
+    if plan_on_sheet(project, sheet_id):
+        terrain = await handlers._ensure_terrain(session, project)
+        context = await handlers._context_index(session, project, project.context_cache())
+    elif sections_on_sheet(project, sheet_id):  # T-218 A: the sections' ground
+        terrain = await handlers._ensure_terrain(session, project)
+    return prepare(project, sheet_id, terrain=terrain, context=context)
+
+
+async def _composition(session: Session, project: ProjectState, prepared: Prepared) -> Composition:
+    """The cached composition of a prepared sheet, or a new one composed on a worker and stored."""
+    cache: DrawingCache = project.drawings
+    held = cache.lookup(prepared.key)
+    if held is not None:
+        return held
+    token = _token().child(label=f"drawing.compose {prepared.sheet_id}")
+    cache.begin(prepared.sheet_id, token)
+    try:
+        composition = await handlers._offload(session, compose_wire, prepared, token)
+    finally:
+        cache.end(prepared.sheet_id, token)
+    cache.store(prepared.key, composition)
+    return composition
+
+
+async def set_legend_of(session: Session, project: ProjectState, sheet_id: str) -> LegendEntries | None:
+    """The legend entries of the other sheets of a set-scoped sheet's set (T-258), from their cached
+    compositions, composing (and caching) those not held; None for a sheet that is not set-scoped."""
+    found = sheet_of_row(project, sheet_id)
+    if found is None or not set_scoped(found[1]):
+        return None
+    entries: list[LegendEntries] = []
+    for other in set_members(project, sheet_id):
+        composition = await _composition(session, project, await prepared_sheet(session, project, other))
+        if composition.sheet is not None:
+            entries.append(composition.sheet.legend)
+    style = SheetDefinitions(project.definitions).style(found[1].style)
+    return merged(style, *entries)
+
+
 async def handle_drawing_compose(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, wire.DrawingComposeParams)
-    terrain = context = None
-    if plan_on_sheet(project, req.sheet_id):
-        terrain = await handlers._ensure_terrain(session, project)
-        context = await handlers._context_index(session, project, project.context_cache())
-    elif sections_on_sheet(project, req.sheet_id):  # T-218 A: the sections' ground
-        terrain = await handlers._ensure_terrain(session, project)
-    prepared = prepare(project, req.sheet_id, terrain=terrain, context=context)
+    prepared = await prepared_sheet(session, project, req.sheet_id)
     cache: DrawingCache = project.drawings
     held = cache.lookup(prepared.key)
     if held is not None:
         return _cached(held)
-    token = _token().child(label=f"drawing.compose {req.sheet_id}")
-    cache.begin(req.sheet_id, token)
-    try:
-        composition = await handlers._offload(session, compose_wire, prepared, token)
-    finally:
-        cache.end(req.sheet_id, token)
-    cache.store(prepared.key, composition)
+    set_legend = await set_legend_of(session, project, req.sheet_id)
+    if set_legend is not None:
+        prepared = replace(prepared, set_legend=set_legend)
+    composition = await _composition(session, project, prepared)
     return {**composition.result, "cached": False}, composition.blobs
 
 

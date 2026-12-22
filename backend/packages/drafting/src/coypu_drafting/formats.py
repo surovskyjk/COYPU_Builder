@@ -74,6 +74,7 @@ PROFILE_LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
 """The label keys of the profile view (T-217)."""
 
 PROFILE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
+    "legend.title": "Legend",
     "label.datum": "Datum {datum}",
     "label.vpi": "{station}  H = {height}  R = {radius:.0f}  T = {tangent}  f = {ordinate:.3f}",
     "label.vpi_plain": "{station}  H = {height}",
@@ -127,6 +128,7 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "revision.by": {},
     **{f"legend.status.{status}": {} for status in STATUSES},
     **{f"legend.symbol.{name}": {} for name in _SYMBOLS},
+    "legend.title": {},  # T-258: the legend's heading
     # the cross-section view (T-218 A)
     "label.xsec_title": {"station": "chainage", "section": "text", "region": "integer"},
     "label.xsec_structure": {"kind": "text", "name": "text"},
@@ -146,6 +148,7 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
 }
 
 DEFAULT_LABELS: Final[Mapping[str, str]] = {
+    "legend.title": "Legend",
     "label.match_line": "Match line {station}, sheet {sheet}",
     "label.chainage": "{station}",
     "label.length": "L = {length}",
@@ -231,9 +234,24 @@ def format_chainage(metres: float, formats: NumberFormats) -> str:
     return f"{chainage.prefix}{text}"
 
 
+OPEN_LABEL_PREFIXES: Final = ("legend.layer.", "legend.hatch.", "legend.symbol.", "field.")
+"""Label keys named after a style's own layers, hatches and symbols, or a template's fields (T-258): a key
+under one of these prefixes is a plain text with no field."""
+
+
+def label_fields(key: str) -> Mapping[str, str] | None:
+    """The fields label `key` may use; None for a key that is not a label of the drawing language."""
+    found = LABEL_FIELDS.get(key)
+    if found is None and any(
+        key.startswith(prefix) and len(key) > len(prefix) for prefix in OPEN_LABEL_PREFIXES
+    ):
+        return {}
+    return found
+
+
 def parse_label(key: str, text: str) -> tuple[LabelToken, ...]:
     """The tokens of a label template. Refusals are `MessageError`s with the keys of `drawing_style.*`."""
-    allowed = LABEL_FIELDS.get(key)
+    allowed = label_fields(key)
     if allowed is None:
         raise keyed(MESSAGES, "drawing_style.label_key", label=key)
     tokens: list[LabelToken] = []
@@ -293,7 +311,7 @@ def render_label(
     key: str, template: tuple[LabelToken, ...], values: Mapping[str, object], formats: NumberFormats
 ) -> str:
     """The text of a parsed label, with its fields formatted: numbers by their kind, texts as they are."""
-    kinds = LABEL_FIELDS[key]
+    kinds = label_fields(key) or {}
     parts: list[str] = []
     for token in template:
         if isinstance(token, str):

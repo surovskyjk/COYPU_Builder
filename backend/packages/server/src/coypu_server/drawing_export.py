@@ -28,7 +28,7 @@ from typing import Any, Final
 import msgspec
 
 from coypu_drafting.compose import compose_sheet
-from coypu_drafting.model import Box, ComposedSheet, DrawingIssue, Image, ModelRegion, Text
+from coypu_drafting.model import Box, ComposedSheet, DrawingIssue, Image, LegendEntries, ModelRegion, Text
 from coypu_drafting.regions import layout_regions
 from coypu_io_drawings.dxf import write_dxf
 from coypu_io_drawings.fonts import load_font_metrics
@@ -54,7 +54,7 @@ from coypu_server.drawing_context import (
     sheets_of_set,
     tracks_bounds,
 )
-from coypu_server.drawing_views import composition_of
+from coypu_server.drawing_views import composition_of, set_legend_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import ProjectState, Session, current_job, report_progress
@@ -122,9 +122,11 @@ def export_state(
     *,
     terrain: Any | None = None,
     context: Any | None = None,
+    set_legends: Mapping[str, LegendEntries] | None = None,
 ) -> ExportState:
     """Reads the sheets of an export on the event loop: the cache serves each current composition, and every
-    other sheet is prepared (`drawing_context.prepare`)."""
+    other sheet is prepared (`drawing_context.prepare`), a set-scoped legend with its set's entries from
+    `set_legends` (T-258)."""
     cache: DrawingCache = project.drawings
     sheets: dict[str, ExportSheet] = {}
     tracks: dict[str, Any] = {}
@@ -135,6 +137,8 @@ def export_state(
             sheets[sheet_id] = ExportSheet(sheet_id, name, held.sheet, None)
             continue
         prepared = prepare(project, sheet_id, terrain=terrain, context=context)
+        if set_legends is not None and sheet_id in set_legends:
+            prepared = replace(prepared, set_legend=set_legends[sheet_id])
         for track in prepared.view.plan_tracks():
             tracks.setdefault(track.id, track)
         sheets[sheet_id] = ExportSheet(sheet_id, name, None, prepared)
@@ -202,7 +206,14 @@ def _compose(entry: ExportSheet, cancel: CancelToken, metrics: Any) -> ComposedS
         return entry.cached
     prepared = entry.prepared
     assert prepared is not None
-    composed = compose_sheet(prepared.view, prepared.sheet, prepared.definitions, metrics, cancel=cancel)
+    composed = compose_sheet(
+        prepared.view,
+        prepared.sheet,
+        prepared.definitions,
+        metrics,
+        cancel=cancel,
+        set_legend=prepared.set_legend,
+    )
     return replace(composed, issues=(*composed.issues, *prepared.missing))
 
 
@@ -389,7 +400,14 @@ async def handle_drawing_export(session: Session, params: dict[str, Any] | None)
     sheet_ids = tuple(sheet_id for sheet_id in sheet_ids if sheet_of_row(project, sheet_id) is not None)
     if not sheet_ids:
         raise _refuse(ErrorCode.BAD_PARAMS, "drawing.export_no_sheets")
-    state = export_state(project, sheet_ids, terrain=terrain, context=context)
+    set_legends: dict[str, LegendEntries] = {}
+    for sheet_id in sheet_ids:
+        if not project.drawings.holds(composition_key_of(project, sheet_id)):
+            found = await set_legend_of(session, project, sheet_id)
+            if found is not None:
+                set_legends[sheet_id] = found
+    project = handlers._require_project(session)
+    state = export_state(project, sheet_ids, terrain=terrain, context=context, set_legends=set_legends)
     token = _token()
     try:
         result = await handlers._offload(

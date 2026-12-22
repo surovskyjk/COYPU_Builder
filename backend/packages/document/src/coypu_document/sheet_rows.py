@@ -37,7 +37,7 @@ DEFINITION_KINDS: Final = frozenset({"sheet", "drawing_style", "drawing_set"})
 `drawing_set/1`
 (T-220 loads the last one)."""
 
-VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend")
+VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend", "notes")
 STATUSES: Final = ("existing", "new", "modified", "to_be_removed")
 STAGE_MODES: Final = ("only", "up_to")
 DIMENSION_KINDS: Final = (

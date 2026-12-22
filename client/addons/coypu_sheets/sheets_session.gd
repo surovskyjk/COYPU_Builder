@@ -386,7 +386,7 @@ func _cancel(job_id: String) -> void:
 
 
 static func _changes_list(method: String) -> bool:
-	return method.begins_with("sheet_set.") or method.begins_with("sheet.") or method == "drawing.generate_set"
+	return method.begins_with("sheet_set.") or method.begins_with("sheet.") or method.begins_with("viewport.") or method == "drawing.generate_set"
 
 
 func _call(method: String, params: Dictionary, timeout_sec: float) -> IpcEnvelope:

@@ -116,6 +116,27 @@ the DXF must show the same thing.
   edge is not. Two polygons sharing an edge therefore give the line along it once. The composed sheet and
   the client's preview carry these lines. The writers fill a hatch their own way (T-219: a clip to the
   polygon, or a DXF HATCH entity), where a line exactly on an edge is the renderer's to draw.
+- **Amended 2026-12-22 (T-258): drawing standards.**
+  - *Hatches* hold several line families, each with its angle, spacing, offset, shift and dashes, so the
+    material patterns (concrete, reinforced concrete, gravel, ballast, soil, rock, water, timber) can be drawn.
+    A pattern of the old form is one family, or two when crossed. The style's `hatch_by` maps a layer, or an
+    area or link code, to a hatch. The composer hatches every closed path without a fill whose layer or code it
+    names, in one step after the status pens. DXF writes a hatch as a USER pattern with a line per family.
+  - *Paper furniture* (ISO 5457) is a sheet annotator over the template's `furniture` block: centring marks, the
+    grid reference, trimming marks and fold marks. The title block (EN ISO 7200) draws each cell's caption from
+    the style's `field.<key>` label. A field the template marks `required` without a value gives
+    `drawing.titleblock_missing`.
+  - *The series.* Text heights are snapped down to EN ISO 3098 (1.8 to 20 mm) and pens to the ISO 128 widths on
+    load, with a warning naming the pen. A line type may be given in multiples of the line's width
+    (`per_width`); a pen's line type is then scaled to its width and named for it (`dashed-050`). A viewport
+    scale off EN ISO 5455's series is a warning, `drawing.scale_not_preferred`.
+  - *Notes* are a view kind, `notes`: text wrapped to the viewport's width in the style's `note` role, its
+    overflow reported.
+  - The composed sheet carries the entries its legend lists and the shapes of the symbols it places, so every
+    writer draws the sheet's own style's symbols. The PDF writer marks each layer's runs as an optional content
+    group named by the layer's legend label, hidden in print for a layer with `plot: false`. In the built-in
+    styles the base map comes right after the frame and the title block, before every model layer, and it is
+    transparent where no tile is held.
 
 ### 4. Views
 
@@ -152,6 +173,12 @@ the DXF must show the same thing.
   derived network (ADR 0020 §4), junctions as symbols, stations and platforms labelled with their chainage. It
   has no model space.
 - **Legend.** The status conventions and the symbols used on the sheet.
+  - **Amended 2026-12-22 (T-258).** A sheet annotator after every viewport lists what the viewports draw: the
+    statuses, the layers drawn (each with its pen and its `legend.layer.<name>` label), the hatches and the
+    symbols, once each in the style's order. A layer whose style entry says `legend: false` and a viewport whose
+    option `legend` is false are left out. The legend fills the sheet's legend viewport, else the template's
+    `slots.legend`. A legend viewport with the option `scope: set` (a generated set's cover) lists the entries
+    of every other sheet of its set too, and its cache key holds their compositions.
 
 ### 5. Status conventions (D51)
 
@@ -162,6 +189,8 @@ the DXF must show the same thing.
   - `to_be_removed`: dashed, in the style's removal colour, with crosses along it.
 - A viewport's status filter hides statuses, for example a "proposed" sheet showing only `new` and `modified`.
 - The legend view lists the conventions the sheet uses.
+- **Amended 2026-12-22 (T-258).** A status's line type is scaled to the status pen's width, which is snapped to
+  the ISO 128 series like every pen.
 
 ### 6. Annotation and text
 

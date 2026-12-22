@@ -86,6 +86,8 @@ const _SHOT_KEYS: Array[String] = [
 	"compute_dialog",
 	# T-242: the tutorial of chapter 32.
 	"focus_design", "sheet", "panel",
+	# T-258: a sheet shot's close-up.
+	"sheet_zoom",
 ]
 ## The keys of a shot's `pointer` block (T-141): one of them, which places the pointer on the timeline bar or the Profile tab.
 const _POINTER_KEYS: Array[String] = ["scrub_s", "stop_index", "profile_fraction"]
@@ -853,6 +855,8 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["sheet"] = raw["sheet"]
 			else:
 				_errors.append("%s: sheet must be the start of a sheet's title, got %s" % [label, JSON.stringify(raw["sheet"])])
+		if raw.has("sheet_zoom"):
+			_read_sheet_zoom(label, raw, shot)
 		if raw.has("settle_frames"):
 			var frames: Variant = _integer(label + ": settle_frames", raw["settle_frames"])
 			if frames != null:
@@ -2099,6 +2103,31 @@ func _reject_unknown_keys(label: String, raw: Dictionary, allowed: Array[String]
 	for key: Variant in raw.keys():
 		if not allowed.has(str(key)):
 			_errors.append("%s: unknown key '%s'" % [label, str(key)])
+
+
+## T-258: `sheet_zoom` [x, y, factor] on a `sheet` shot centres the paper's point at fractions x and y of its width and height (from
+## its top left) in the fit area, at `factor` times the fitted zoom (1 to 32).
+func _read_sheet_zoom(label: String, raw: Dictionary, shot: Dictionary) -> void:
+	var value: Variant = raw["sheet_zoom"]
+	if not raw.has("sheet"):
+		_errors.append("%s: sheet_zoom is only for a sheet shot" % label)
+		return
+	if not (value is Array and (value as Array).size() == 3):
+		_errors.append("%s: sheet_zoom must be [x, y, factor], got %s" % [label, JSON.stringify(value)])
+		return
+	var numbers: Array[float] = []
+	for index in 3:
+		var number: Variant = _number("%s: sheet_zoom[%d]" % [label, index], value[index])
+		if number == null:
+			return
+		numbers.append(float(number))
+	if numbers[0] < 0.0 or numbers[0] > 1.0 or numbers[1] < 0.0 or numbers[1] > 1.0:
+		_errors.append("%s: sheet_zoom's x and y must lie in 0 to 1, got %s" % [label, JSON.stringify(value)])
+		return
+	if numbers[2] < 1.0 or numbers[2] > 32.0:
+		_errors.append("%s: sheet_zoom's factor must lie in 1 to 32, got %s" % [label, JSON.stringify(value)])
+		return
+	shot["sheet_zoom"] = Vector3(numbers[0], numbers[1], numbers[2])
 
 
 ## A finite JSON number as a float, or null after recording why it is not one. Booleans are not numbers.

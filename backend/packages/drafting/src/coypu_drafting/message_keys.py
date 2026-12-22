@@ -136,4 +136,17 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.detail_too_large": (
         "detail {label} is larger than its sheet at 1:{scale}; it is cut to the sheet around its centre"
     ),
+    # T-258: drawing standards, notes, the legend and hatches.
+    "drawing_style.pen_width_snapped": (
+        "the pen {pen} is {width:g} mm wide, off the standard series of widths; it is drawn {used:g} mm wide"
+    ),
+    "drawing_style.hatch_unknown": "hatch_by names the hatch {hatch}, which hatches do not declare",
+    "drawing.notes_overflow": "{lines} lines of the notes do not fit their viewport and are not shown",
+    "drawing.notes_no_slot": "the template {template} has no slots.notes, so its sheets have no notes",
+    "drawing.notes_too_long": "the notes hold {chars} characters, more than {limit}; the rest is not shown",
+    "drawing.titleblock_missing": "the title block's field {label} ({field}) has no value",
+    "drawing.text_too_long": "the text of {field} does not fit even at 1.8 mm and is not shown",
+    "drawing.scale_not_preferred": (
+        "the scale 1:{scale} is not a preferred scale: 1, 2 or 5 times a power of ten"
+    ),
 }

@@ -609,8 +609,8 @@ def test_each_pdf_page_carries_the_title_block_with_its_sheet_number(first, open
             NAME,
             sheet_set["name"],
             BASE,
-            str(number),
-        }  # the template's fields, the number among them
+            f"{number}/{len(numbers)}",
+        }  # the template's fields, the sheet's number of the set's count among them
         assert title_block <= set(texts), (number, sorted(title_block - set(texts)), texts[:20])
 
 

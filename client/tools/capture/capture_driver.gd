@@ -457,7 +457,7 @@ func _capture_shot(shot: Dictionary) -> void:
 	if shot.has("panel"):
 		await _show_panel_for_shot(String(shot["panel"]), String(shot["name"]))
 	if shot.has("sheet"):
-		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]))
+		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]), shot.get("sheet_zoom", Vector3.ZERO))
 	var picker := _shell.timeline_bar().run_picker()
 	if shot.get("run_picker", "") == "open":
 		picker.show_popup()
@@ -4443,12 +4443,15 @@ func _capture_sheets() -> void:
 	var set_id := String(outcome["result"]["sheet_set_id"])
 	var plan := ""
 	var profile := ""
+	var sections := ""
 	for sheet_id: Variant in outcome["result"]["sheet_ids"]:
 		var title := String(editor.session().sheet(String(sheet_id)).get("title", ""))
 		if plan.is_empty() and title.begins_with("Plan "):
 			plan = String(sheet_id)
 		if profile.is_empty() and title.begins_with("Profile "):
 			profile = String(sheet_id)
+		if sections.is_empty() and title.begins_with("Sections "):
+			sections = String(sheet_id)
 	if plan.is_empty() or profile.is_empty():
 		_errors.append("sheets: the set holds no plan sheet or no profile sheet")
 		return
@@ -4456,9 +4459,14 @@ func _capture_sheets() -> void:
 		_shell.apply_preset(StringName(preset))
 		_shell.set_chrome_visible(true)
 		_shell.ribbon().set_active_tab(Ribbon.TAB_DRAWINGS)
-		for pair: Array in [["plan", plan], ["profile", profile]]:
+		var pairs: Array = [["plan", plan], ["profile", profile]]
+		# T-258: a section sheet's hatches, its legend and its notes.
+		if not sections.is_empty():
+			pairs.append(["sections", sections])
+		for pair: Array in pairs:
 			await _sheet_shot(editor, preset, String(pair[0]), String(pair[1]), wait_s)
 		if preset == presets[0]:
+			await _sheet_editing_shots(editor, plan, wait_s)
 			var export := editor.export_dialog()
 			editor.on_command(Ribbon.CMD_SHEETS_EXPORT)
 			export.prepare(PackedStringArray([plan]), set_id, editor.session().sheet_set(set_id).get("name", ""))
@@ -4504,6 +4512,54 @@ func _sheet_shot(editor: SheetsEditor, preset: String, kind: String, sheet_id: S
 	await _shot_png("sheets_%s_%s" % [preset, kind], "sheets")
 
 # --- end T-221 A ---
+
+
+## T-258: the plan sheet's notes and legend close up, its Sheet properties dialog, then New viewport → Notes with its options.
+func _sheet_editing_shots(editor: SheetsEditor, plan: String, wait_s: float) -> void:
+	var page := editor.page()
+	var session := editor.session()
+	editor.show_sheet(plan)
+	await _wait_until(func() -> bool: return not session.composition(plan).is_empty() and page.canvas().composition() == session.composition(plan), wait_s)
+	var canvas := page.canvas()
+	canvas.fit()
+	await _frames(4)
+	# The band above the title block, close up: the notes (its left half on the A1 plan) and the legend (its right half),
+	# each centred in the fit area at eight times the fitted zoom.
+	var paper := canvas.paper_size()
+	var close := canvas.zoom() * 8.0
+	for part: Array in [["sheets_plan_notes", Vector2(0.40, 0.815)], ["sheets_plan_legend", Vector2(0.637, 0.815)]]:
+		var at := Vector2(paper.x * (part[1] as Vector2).x, paper.y * (part[1] as Vector2).y)
+		canvas.set_view(close, canvas.fit_area().get_center() - at * close)
+		await _frames(6)
+		_record_check("sheets", String(part[0]), canvas.has_sheet(), {"zoom": canvas.zoom()})
+		await _shot_png(String(part[0]), "sheets")
+	canvas.fit()
+	var window := Rect2(Vector2.ZERO, Vector2(get_window().size))
+	await page.open_sheet_properties()
+	await _frames(4)
+	var properties := page.properties_dialog()
+	properties.add_revision()
+	await _frames(2)
+	var rect := Rect2(Vector2(properties.position), Vector2(properties.size))
+	_record_check("sheets", "sheets_properties_dialog", properties.visible and window.encloses(rect) and not properties.field_edits().is_empty(),
+		{"dialog": [rect.position, rect.size], "fields": properties.field_edits().size(), "revisions": properties.revision_rows().size()})
+	await _shot_png("sheets_properties_dialog", "sheets")
+	properties.hide()
+	await _frames(2)
+	# New viewport → Notes: the notes viewport is added and its options open, where a note is typed.
+	var added := await page.add_notes_viewport()
+	await _frames(4)
+	var options := page.options_dialog()
+	options.notes_edit().text = "Notes added on the sheet.\n\n- Wrapped to the viewport's width.\n- Kept with the sheet."
+	options.notes_edit().text_changed.emit()
+	await _frames(2)
+	rect = Rect2(Vector2(options.position), Vector2(options.size))
+	_record_check("sheets", "sheets_viewport_options_notes", added != null and added.type == "res" and options.visible \
+		and window.encloses(rect) and options.notes_edit().visible, {"dialog": [rect.position, rect.size],
+		"viewport": String(options.chosen_viewport().get("id", ""))})
+	await _shot_png("sheets_viewport_options_notes", "sheets")
+	options.hide()
+	await _frames(2)
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows
@@ -5340,7 +5396,7 @@ func _focus_design_for_shot(block: Dictionary, shot_name: String) -> void:
 
 ## T-242: a shot's `sheet` shows the Sheets page with the first sheet of the project's sets whose title begins with it, composed and fitted
 ## as [method _sheet_shot] shows one. The page stays shown, so such a shot is its scenario's last.
-func _show_sheet_for_shot(prefix: String, shot_name: String) -> void:
+func _show_sheet_for_shot(prefix: String, shot_name: String, zoom := Vector3.ZERO) -> void:
 	var editor: SheetsEditor = _main.sheets_editor()
 	var session := editor.session()
 	editor.show_page(true)
@@ -5363,6 +5419,11 @@ func _show_sheet_for_shot(prefix: String, shot_name: String) -> void:
 		_errors.append("shot '%s': the sheet '%s' was not composed" % [shot_name, String(session.sheet(found).get("title", ""))])
 		return
 	canvas.fit()
+	# T-258: `sheet_zoom` centres a point of the paper in the fit area, closer.
+	if zoom.z >= 1.0:
+		var at := Vector2(canvas.paper_size().x * zoom.x, canvas.paper_size().y * zoom.y)
+		var close := canvas.zoom() * zoom.z
+		canvas.set_view(close, canvas.fit_area().get_center() - at * close)
 	await _frames(6)
 
 

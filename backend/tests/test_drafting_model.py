@@ -171,7 +171,8 @@ def _compose(viewports, fields=None, revision_rows=(), view=None):
 def test_a_composed_sheet_has_paper_frame_layers_and_the_viewport_kinds(fake_plan) -> None:
     composed = _compose([plan_viewport(), legend_viewport()])
     assert composed.paper == (841.0, 594.0)
-    assert [layer.name for layer in composed.layers][:2] == ["frame", "title_block"]
+    # The base map comes before every model layer, so the design is drawn over it (T-258).
+    assert [layer.name for layer in composed.layers][:3] == ["frame", "title_block", "basemap"]
     assert len(composed.viewports) == 2
     assert composed.viewports[0].frame.viewport_id == "v2"
     assert composed.viewports[0].model_items and composed.viewports[0].model_bounds is not None
@@ -200,7 +201,8 @@ def test_the_legend_lists_the_statuses_and_symbols_of_the_other_viewports(fake_p
     legend_texts = [
         item.text for item in composed.paper_items if isinstance(item, Text) and item.layer == "legend"
     ]
-    assert legend_texts == ["Existing", "New", "Mast"]
+    # Its heading, then the statuses, the layers drawn and the symbols (T-258).
+    assert legend_texts == ["Legend", "Existing", "New", "Track", "Mast"]
 
 
 def test_a_legend_that_does_not_fit_reports_it(fake_plan) -> None:

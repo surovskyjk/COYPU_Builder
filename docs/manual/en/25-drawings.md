@@ -39,7 +39,8 @@ The page has four parts:
 - **The sheet**, in the middle, on white paper. The mouse wheel zooms about the pointer; the middle button, or
   Space with the left button, pans.
 - **The toolbar** above the sheet: **Fit** (Ctrl+0) frames the whole sheet, **100 %** shows it at its printed
-  size, and **−** and **+** (Ctrl+- and Ctrl+=) zoom out and in. The percentage is the printed size's.
+  size, and **−** and **+** (Ctrl+- and Ctrl+=) zoom out and in. The percentage is the printed size's. **Edit
+  sheet ▾** edits the sheet (see Editing a sheet below).
 - **The issues strip** under the sheet: the sheet's number, title and paper, the labels the composer could not
   place, and the issues it met, for example a viewport whose content does not fit.
 
@@ -99,6 +100,52 @@ separated by commas:
 
 The map and the records are drawn first, so the tracks and the corridor lie over them, in PDF, DXF and SVG
 alike. The attribution of every source drawn is printed along the viewport's lower edge.
+
+## Editing a sheet
+
+**Edit sheet ▾** on the toolbar edits the sheet shown:
+
+- **Sheet properties…** opens the sheet's title-block fields and its revision rows. The fields the template
+  leaves to you (the legal owner, the identification number, the approver, the creator, the document type, the
+  checker) are edited; the fields Builder derives (the title, the number, the newest revision and its date, the
+  set) are shown beside them, read-only. **Add revision** appends a row dated today, numbered after the last;
+  each row holds its revision, its date as YYYY-MM-DD, a description and its author, and **Remove** takes it
+  out. The newest row is the last; the revision table and the title block read it. **Apply** writes the sheet
+  in one step of the history.
+- **Viewport options…** edits one viewport of the sheet, chosen in its list: the **Scale** of a plan, a
+  profile, a cross-section or a detail, with a warning when 1:N is not one of the preferred scales (1, 2 or 5
+  times a power of ten; the sheet's issues say so too, and the scale is kept); for a plan and a detail, the
+  **Base map** under the design and the **Context** (buildings, vegetation, water); **In the sheet's legend**,
+  off to leave the viewport's content out of the legend; and for a notes viewport, its text.
+- **New viewport → Notes** adds a notes viewport in the sheet's lower left corner and opens its options.
+
+## What a sheet shows
+
+Each sheet follows the drawing standards in the way its template and style say:
+
+- **The legend** lists what the sheet's viewports draw: one row for each status, each layer drawn (a sample
+  of its pen and its name), each hatch (a swatch) and each symbol, in the style's order. It fills the
+  template's legend place beside the title block, or a legend viewport. The cover of a generated set lists the
+  whole set. The frame, the title block, the annotation and the sheet's marks are never listed.
+- **Notes** are a viewport of text: paragraphs are separated by an empty line, and a line that starts with
+  `- ` or `1. ` is a list item, whose following lines hang under its text. The text is wrapped to the
+  viewport's width. Text that does not fit is cut at a line, and the issues strip says how many lines were cut.
+  The example drawing set gives its first plans notes in the template's notes place.
+- **Hatches** follow the content: ballast, the formation layer, concrete, reinforced concrete (a bridge's deck,
+  its piers and abutments), soil, rock, water and timber, each with its own pattern, beside cut and fill.
+- **Sheet marks**: centring marks at the middle of each side, a grid of 50 mm zones with numbers along the top
+  and bottom and letters along the sides, and fold marks for folding the sheet to A4 with the title block on
+  top. A4 sheets have no fold marks.
+- **The title block** gives each field a small caption and its value. A field the template marks as mandatory
+  and that has no value is listed in the issues strip; the sheet is still drawn.
+- **Text and lines** use the standard sizes: text heights of 1.8, 2.5, 3.5, 5, 7, 10, 14 and 20 mm, line widths
+  from 0.13 to 2 mm, and dashes and gaps in proportion to the line's width (a dashed 0.5 mm line has 6 mm
+  dashes and 1.5 mm gaps). A style with a pen off the series is loaded with the nearest width, and a sheet of
+  that style says so.
+
+The PDF holds one layer for each drawing layer, named as the legend names it, which a PDF viewer can show or
+hide. A layer the style marks as not plotted is shown on screen and left out when printed. The base map lies
+under everything, and where no imagery is held the paper shows through.
 
 ## Templates and drawing sets
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from coypu_drafting.message_keys import MESSAGES
-from coypu_drafting.model import Text, TextRole
+from coypu_drafting.model import SERIES_EPS, TEXT_HEIGHTS_MM, Text, TextRole, snap_height
 from coypu_kernel.messages import keyed
 
 if TYPE_CHECKING:
@@ -52,9 +52,13 @@ class FontMetrics:
 
 @dataclass(frozen=True)
 class FittedText:
+    """A fitted text: its text, its height on the EN ISO 3098 series, whether it was cut (abbreviated), and
+    whether nothing of it could be shown (`dropped`, T-258)."""
+
     text: str
     height_mm: float
     cut: bool
+    dropped: bool = False
 
 
 def em_mm(face: FaceMetrics, height_mm: float) -> float:
@@ -115,6 +119,16 @@ def text_box(text: Text, metrics: FontMetrics) -> tuple[tuple[float, float], ...
     return tuple((origin_x + cos * x - sin * y, origin_y + sin * x + cos * y) for x, y in corners)
 
 
+def series_between(top_mm: float, floor_mm: float) -> tuple[float, ...]:
+    """The EN ISO 3098 heights from `top_mm` down to `floor_mm`, both snapped down to the series, largest
+    first (T-258)."""
+    top = snap_height(top_mm)
+    floor = min(snap_height(floor_mm), top)
+    return tuple(
+        height for height in reversed(TEXT_HEIGHTS_MM) if floor - SERIES_EPS <= height <= top + SERIES_EPS
+    )
+
+
 def fit_text(
     text: str,
     width_mm: float,
@@ -124,26 +138,26 @@ def fit_text(
     *,
     max_height_mm: float | None = None,
 ) -> FittedText:
-    """Fit `text` into `width_mm`: shrink the role's height down to its minimum, then cut the text and end it
-    with an ellipsis. `max_height_mm` caps the height first (a title-block cell's inside height)."""
+    """Fit `text` into `width_mm` (T-258): step the role's height down the EN ISO 3098 series to its minimum,
+    then cut the text and end it with an ellipsis. `max_height_mm` caps the height first (a title-block
+    cell's inside height); below the series' smallest height nothing is drawn and the text is `dropped`, as
+    it is when not even the ellipsis fits."""
     spec: TextRole = style.text_roles[role]
-    height = spec.height_mm
+    top = spec.height_mm
     floor = spec.min_height_mm
     if max_height_mm is not None:
-        height = min(height, max_height_mm)
-        floor = min(floor, max_height_mm)
-    width = text_width(metrics, text, height, spec.face)
-    if width <= width_mm:
-        return FittedText(text, height, False)
-    needed = height * width_mm / width if width > 0.0 else height
-    if needed >= floor:
-        return FittedText(text, needed, False)
+        if max_height_mm < TEXT_HEIGHTS_MM[0] - SERIES_EPS:
+            return FittedText("", TEXT_HEIGHTS_MM[0], True, dropped=True)
+        top = min(top, max_height_mm)
+    heights = series_between(top, floor)
+    for height in heights:
+        if text_width(metrics, text, height, spec.face) <= width_mm:
+            return FittedText(text, height, False)
+    smallest = heights[-1]
     cut = ""
-    for length in range(len(text) - 1, -1, -1):
-        candidate = text[:length] + ELLIPSIS
-        if text_width(metrics, candidate, floor, spec.face) <= width_mm:
+    for length in range(len(text) - 1, 0, -1):
+        candidate = text[:length].rstrip() + ELLIPSIS
+        if text_width(metrics, candidate, smallest, spec.face) <= width_mm:
             cut = candidate
             break
-    if cut == "" and text_width(metrics, ELLIPSIS, floor, spec.face) <= width_mm:
-        cut = ELLIPSIS
-    return FittedText(cut, floor, True)
+    return FittedText(cut, smallest, True, dropped=cut == "")

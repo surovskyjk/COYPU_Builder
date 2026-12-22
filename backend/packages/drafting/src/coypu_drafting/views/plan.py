@@ -65,6 +65,7 @@ from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import (
     ComposeContext,
     DrawingView,
+    PlanStructure,
     PlanTerrain,
     ViewContent,
     register_frame,
@@ -73,6 +74,7 @@ from coypu_drafting.view import (
 )
 from coypu_drafting.views import plan_layers as layers
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.lrs import to_xyz
 
 CONTOUR_NODE_LIMIT: Final = 1_000_000
 """Above this many grid nodes the contour step grows and `drawing.contours_coarsened` is given."""
@@ -228,6 +230,7 @@ class PlanComposer:
         for structure in view.plan_structures():
             pen = _tunnel_pen(style) if structure.kind == "tunnel" else None
             model.extend(layers.structure_items(structure, pen))
+            model.extend(_deck_area(structure))
 
         box = self._box(frame)
         interval = float(_option(viewport, "contour_interval_m", 0.0))
@@ -501,10 +504,29 @@ def _attribution(attributions: list[str], frame: ViewportFrame, style: DrawingSt
     ]
 
 
+def _deck_area(structure: PlanStructure) -> list[Path]:
+    """A deck's outline between its two edges, closed, which the style's `hatch_by` hatches (T-258)."""
+    if structure.kind != "deck" or len(structure.lines) < 2:
+        return []
+    right, left = (np.asarray(line, dtype=np.float64) for line in structure.lines[:2])
+    ring = np.vstack([right, left[::-1]])
+    points = np.asarray(to_xyz(structure.track, ring[:, 0], ring[:, 1]), dtype=np.float64)[:, :2]
+    return [
+        Path(
+            points=points,
+            closed=True,
+            layer="structure.deck",
+            status=structure.status,
+            stage=structure.stage,
+            key=f"structure.deck:{structure.lineage}:{structure.id}.area",
+        )
+    ]
+
+
 def _tunnel_pen(style: DrawingStyle) -> Pen | None:
     """A tunnel's edges in the style's hidden line type (`dashed`) at its layer's width and colour."""
     layer = style.layer("structure.tunnel")
-    dashed = style.linetypes.get("dashed")
+    dashed = style.linetype_for("dashed", layer.pen.width_mm)
     if dashed is None:
         return None
     return Pen(

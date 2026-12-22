@@ -464,10 +464,12 @@ def _hatch(style: DrawingStyle, name: str) -> Fill | None:
 
 
 def _dashed_pen(style: DrawingStyle, layer: str) -> Pen | None:
-    dashed = style.linetypes.get(TANGENT_DASHED)
-    if dashed is None or not style.has_layer(layer):
+    if not style.has_layer(layer):
         return None
     pen = style.layer(layer).pen
+    dashed = style.linetype_for(TANGENT_DASHED, pen.width_mm)
+    if dashed is None:
+        return None
     return Pen(name=f"{layer}.hidden", width_mm=pen.width_mm, colour=pen.colour, linetype=dashed)
 
 

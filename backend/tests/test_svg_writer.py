@@ -152,7 +152,7 @@ def test_a_dashed_status_item_carries_its_dash_array_in_millimetres(written, she
     _, roots = written
     dashed = [element for element in _elements(roots[0], "path") if element.get("stroke-dasharray")]
     assert len(dashed) == 1
-    assert dashed[0].get("stroke-dasharray") == "4.0000 1.5000"
+    assert dashed[0].get("stroke-dasharray") == "3.0000 0.7500"
     assert dashed[0].get("stroke") == "#c00000"
     assert dashed[0].get("stroke-width") == "0.2500"
 

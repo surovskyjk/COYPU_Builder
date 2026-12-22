@@ -18,7 +18,8 @@ def basemap_png(
     height_px: int,
 ) -> bytes | None:
     """A PNG of the box from the imagery tiles the session already holds (never fetched here): each pixel
-    takes the finest held tile that covers it and has data there; a pixel no tile covers stays white. None
+    takes the finest held tile that covers it and has data there; a pixel no tile covers is transparent (white
+    with alpha 0, T-258), so the design drawn under it, or the paper, shows through. None
     when no held tile meets the box, or when Pillow is not installed (the `gis` extra)."""
     if not tiles or width_px <= 0 or height_px <= 0:
         return None
@@ -55,8 +56,9 @@ def basemap_png(
         covered[window] = covered[window] | valid
     if not covered.any():
         return None
+    alpha = np.where(covered, 255, 0).astype(np.uint8)
     buffer = io.BytesIO()
-    PilImage.fromarray(rgb).save(buffer, format="PNG", compress_level=1)
+    PilImage.fromarray(np.dstack([rgb, alpha])).save(buffer, format="PNG", compress_level=1)
     return buffer.getvalue()
 
 

@@ -28,6 +28,7 @@ from coypu_drafting.model import (
     Box,
     DrawingIssue,
     Image,
+    LegendEntries,
     Path,
     Sheet,
     Symbol,
@@ -471,7 +472,8 @@ class ComposeContext:
 @dataclass(frozen=True, eq=False)
 class SheetContext:
     """What a sheet annotator reads: the sheet, its template and style, the viewport frames and their
-    contents."""
+    contents. `legend` is what the sheet's own viewports show (T-258), and `set_legend` what the other sheets
+    of its set show, which a set's cover lists (None where the caller did not gather them)."""
 
     view: DrawingView
     sheet: Sheet
@@ -481,6 +483,8 @@ class SheetContext:
     frames: tuple[ViewportFrame, ...]
     contents: tuple[tuple[str, ViewContent], ...]
     layout: SetLayout
+    legend: LegendEntries = field(default_factory=LegendEntries)
+    set_legend: LegendEntries | None = None
 
 
 class ViewComposer(Protocol):

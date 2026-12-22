@@ -31,7 +31,7 @@ from ezdxf.tools.codepage import tocodepage
 from ezdxf.tools.juliandate import juliandate
 
 from coypu_drafting import model
-from coypu_drafting.definitions import SymbolShape
+from coypu_drafting.model import SymbolShape
 from coypu_io_drawings._files import write_all
 from coypu_io_drawings.catalogue import builtin_definitions
 from coypu_io_drawings.fonts import FACE_FILES
@@ -94,6 +94,8 @@ class _Writer:
     images: list[tuple[Path, bytes]] = field(default_factory=list)
     written: set[Any] = field(default_factory=set)
     blocks: set[str] = field(default_factory=set)
+    shapes: dict[tuple[str, SymbolShape], str] = field(default_factory=dict)
+    sheet_symbols: Mapping[str, SymbolShape] = field(default_factory=dict)
 
     def tick(self) -> None:
         self.entities += 1
@@ -113,6 +115,7 @@ class _Writer:
         taken: set[str],
     ) -> None:
         self.token.check()
+        self.sheet_symbols = {**self.symbols, **sheet.symbols}
         placed: list[tuple[model.ComposedViewport, model.ModelRegion]] = []
         for viewport in sheet.viewports:
             if not viewport.model_items:
@@ -220,17 +223,14 @@ class _Writer:
         else:
             pattern = fill.hatch
             assert pattern is not None, "a hatch fill always carries its pattern (model.Fill)"
-            spacing = pattern.spacing_mm * scale
-            lines: list[Any] = [(0.0, (0.0, 0.0), (0.0, spacing), [])]
-            if pattern.cross:
-                lines.append((90.0, (0.0, 0.0), (-spacing, 0.0), []))
+            first = pattern.families[0].angle_deg
             hatch.set_pattern_fill(
                 "USER",
                 color=7,
-                angle=pattern.angle_deg - turn_deg,
+                angle=first - turn_deg,
                 scale=1.0,
                 pattern_type=0,
-                definition=lines,
+                definition=pattern_lines(pattern, scale),
             )
             hatch.rgb = _rgb(pattern.pen.colour)
         self.tick()
@@ -269,17 +269,51 @@ class _Writer:
         self.tick()
 
     def _block(self, name: str) -> str:
-        if name not in self.blocks:
-            if name not in self.symbols:
-                raise keyed(MESSAGES, "drawing.symbol_unknown", name=name)
-            shape = self.symbols[name]
-            block = self.doc.blocks.new(name=name)
-            for path in shape.paths:
-                block.add_lwpolyline(_shifted(path.points, (0.0, 0.0)), close=path.closed)
-            for centre_x, centre_y, radius in shape.circles:
-                block.add_circle((centre_x, centre_y), radius)
-            self.blocks.add(name)
-        return name
+        """The block of symbol `name` as the current sheet draws it (its style's shape, T-258). A second shape
+        of one name gets its own block, `<name>_2` and on."""
+        library = self.sheet_symbols or self.symbols
+        if name not in library:
+            raise keyed(MESSAGES, "drawing.symbol_unknown", name=name)
+        shape = library[name]
+        found = self.shapes.get((name, shape))
+        if found is not None:
+            return found
+        block_name, count = name, 1
+        while block_name in self.blocks:
+            count += 1
+            block_name = f"{name}_{count}"
+        block = self.doc.blocks.new(name=block_name)
+        for path in shape.paths:
+            block.add_lwpolyline(_shifted(path.points, (0.0, 0.0)), close=path.closed)
+        for centre_x, centre_y, radius in shape.circles:
+            block.add_circle((centre_x, centre_y), radius)
+        self.blocks.add(block_name)
+        self.shapes[(name, shape)] = block_name
+        return block_name
+
+
+def pattern_lines(pattern: model.HatchPattern, scale: float) -> list[Any]:
+    """The USER pattern's definition lines of a hatch (T-258), one per family, in the pattern's frame turned
+    by its first family's angle: each line's angle from the first, its base point (the family's offset),
+    its offset to the next line (its shift along and its spacing across, turned by its angle) and its dashes,
+    all times `scale`."""
+    first = pattern.families[0].angle_deg
+    lines: list[Any] = []
+    for family in pattern.families:
+        relative = family.angle_deg - first
+        turn = math.radians(relative)
+        cos, sin = math.cos(turn), math.sin(turn)
+        along, across = family.shift_mm * scale, family.spacing_mm * scale
+        back = math.radians(-first)
+        bx, by = family.offset_mm[0] * scale, family.offset_mm[1] * scale
+        base = (math.cos(back) * bx - math.sin(back) * by, math.sin(back) * bx + math.cos(back) * by)
+        offset = (cos * along - sin * across, sin * along + cos * across)
+        lines.append((relative, _clean(base), _clean(offset), [value * scale for value in family.dashes]))
+    return lines
+
+
+def _clean(point: tuple[float, float]) -> tuple[float, float]:
+    return (round(point[0], 12) + 0.0, round(point[1], 12) + 0.0)
 
 
 def write_dxf(
@@ -295,9 +329,9 @@ def write_dxf(
     """Writes the sheets to `path` as DXF release 2018 (contract 1).
 
     `time` fixes the file's times, so equal input and `time` give equal bytes. `symbols` is the style's symbol
-    library, and the built-in one when it is None. A sheet's layout is named by `layout_names[sheet_id]`,
-    which defaults to the sheet id, because a composed sheet carries neither its number nor its title. The
-    write raises `Cancelled` with no file left behind when the token is cancelled, and a keyed `MessageError`
+    library, and the built-in one when it is None; a sheet's own symbols (its style's, T-258) come first. A
+    sheet's layout is named by `layout_names[sheet_id]`, which defaults to the sheet id. The write raises
+    `Cancelled` with no file left behind when the token is cancelled, and a keyed `MessageError`
     when a sheet cannot be written."""
     sheets = tuple(composed_sheets)
     token = cancel if cancel is not None else CancelToken()

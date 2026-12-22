@@ -36,7 +36,7 @@ from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
 from coypu_server import junction_core
 from coypu_server.drawing_context import prepare
-from drafting_support import StubView, definitions, legend_viewport, metrics, sheet
+from drafting_support import StubView, definitions, legend_viewport, metrics, sheet, titled
 from fixtures.synthetic.junctions import kralupy_tracks, place
 from test_document_edits import Wire
 from timing_budget import assert_median_within_budget, measuring
@@ -188,7 +188,7 @@ def _compose_kralupy(kralupy_network) -> tuple[ComposedSheet, SchematicNetwork]:
     prepared = prepare(session.project, sheet_id)
     network = prepared.view.schematic_network("heavy_rail")
     assert network is not None
-    composed = compose_sheet(prepared.view, prepared.sheet, prepared.definitions, load_font_metrics())
+    composed = compose_sheet(prepared.view, titled(prepared.sheet), prepared.definitions, load_font_metrics())
     return composed, network
 
 
@@ -392,10 +392,12 @@ def test_a_platform_is_a_rectangle_beside_its_lane_on_its_side_with_its_chainage
 def test_an_unknown_reference_or_mode_is_reported():
     network = _branching()
     viewport = schematic_viewport(options={"reference": "missing"})
-    composed = compose_sheet(SchematicView(network), sheet(viewports=(viewport,)), definitions(), metrics())
+    record = titled(sheet(viewports=(viewport,)))
+    composed = compose_sheet(SchematicView(network), record, definitions(), metrics())
     assert [i.key for i in composed.issues] == ["drawing.schematic_reference_unknown"]
     viewport = schematic_viewport(options={"mode": "tram"})
-    composed = compose_sheet(SchematicView(network), sheet(viewports=(viewport,)), definitions(), metrics())
+    record = titled(sheet(viewports=(viewport,)))
+    composed = compose_sheet(SchematicView(network), record, definitions(), metrics())
     assert [(i.key, i.args) for i in composed.issues] == [("drawing.schematic_unavailable", {"mode": "tram"})]
 
 

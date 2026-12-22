@@ -2,7 +2,7 @@
   "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): `composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
   "composition": {
     "sheet_id": "sheet-golden",
-    "digest": "bb2d33557aa8bbf1a93841de23513119488f3b909ed91af9beed7da0f8a0e9f9",
+    "digest": "09fe188fb9bffe8dc6e76be8436e6271ba4bca54feb7a7f3e0577326a27c672d",
     "content_key": "content-golden",
     "cached": false,
     "paper": [
@@ -20,6 +20,13 @@
       {
         "name": "title_block",
         "pen": "thin",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "basemap",
+        "pen": "grey",
         "protect": false,
         "plot": true,
         "max_n": null
@@ -256,13 +263,6 @@
         "max_n": null
       },
       {
-        "name": "basemap",
-        "pen": "grey",
-        "protect": false,
-        "plot": true,
-        "max_n": null
-      },
-      {
         "name": "context.buildings",
         "pen": "grey",
         "protect": false,
@@ -471,6 +471,20 @@
         "protect": false,
         "plot": true,
         "max_n": null
+      },
+      {
+        "name": "notes",
+        "pen": "text",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "sheet.furniture",
+        "pen": "furniture",
+        "protect": false,
+        "plot": true,
+        "max_n": null
       }
     ],
     "pens": [
@@ -494,7 +508,7 @@
         "name": "callout",
         "width_mm": 0.35,
         "colour": "#000000",
-        "linetype": "dashed",
+        "linetype": "dashed-035",
         "cap": "butt",
         "join": "miter"
       },
@@ -531,6 +545,14 @@
         "join": "miter"
       },
       {
+        "name": "furniture",
+        "width_mm": 0.35,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
         "name": "grey",
         "width_mm": 0.18,
         "colour": "#808080",
@@ -542,7 +564,7 @@
         "name": "match_line",
         "width_mm": 0.35,
         "colour": "#000000",
-        "linetype": "dash_dot",
+        "linetype": "dash_dot-035",
         "cap": "butt",
         "join": "miter"
       },
@@ -598,7 +620,7 @@
         "name": "profile_tangent",
         "width_mm": 0.18,
         "colour": "#000000",
-        "linetype": "dashed",
+        "linetype": "dashed-018",
         "cap": "butt",
         "join": "miter"
       },
@@ -654,7 +676,7 @@
         "name": "xsec_axis",
         "width_mm": 0.18,
         "colour": "#000000",
-        "linetype": "dash_dot",
+        "linetype": "dash_dot-018",
         "cap": "butt",
         "join": "miter"
       }

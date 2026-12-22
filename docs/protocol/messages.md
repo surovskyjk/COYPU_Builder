@@ -147,6 +147,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
+| `drawing.notes_no_slot` | `template` | `the template {template} has no slots.notes, so its sheets have no notes` |
+| `drawing.notes_overflow` | `lines` | `{lines} lines of the notes do not fit their viewport and are not shown` |
+| `drawing.notes_too_long` | `chars`, `limit` | `the notes hold {chars} characters, more than {limit}; the rest is not shown` |
 | `drawing.object_label_field` | `object`, `field` | `the label of object {object} names {field}, which is not its name, its item or one of its parameters` |
 | `drawing.pen_unknown` | `pen` | `the frame pen {pen} is not declared in the style; the layer's pen is used` |
 | `drawing.plan_symbol_unknown` | `symbol` | `the plan symbol {symbol} is not one of the style symbols; the object is drawn without it` |
@@ -155,6 +158,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.profile_target` | — | `the profile viewport needs a station range on a design the variant holds; nothing is drawn` |
 | `drawing.revisions_dropped` | `count` | `{count} older revision rows are not shown` |
 | `drawing.role_unknown` | `role` | `the text role {role} is not declared in the style; the field role is used` |
+| `drawing.scale_not_preferred` | `scale` | `the scale 1:{scale} is not a preferred scale: 1, 2 or 5 times a power of ten` |
 | `drawing.schematic_crowded` | `min_gap_mm`, `gap_mm` | `the schematic's nodes do not fit {min_gap_mm:g} mm apart; they are drawn {gap_mm:g} mm apart` |
 | `drawing.schematic_reference_unknown` | `id` | `the schematic's reference {id} is not a track of its network; the longest track is used` |
 | `drawing.schematic_unavailable` | `mode` | `there is no network of the mode {mode} to draw as a schematic` |
@@ -165,6 +169,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.strip_too_small` | `station`, `scale` | `at station {station:g} m not even 1 m of the track fits a plan sheet at 1:{scale}; the strip is cut` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
+| `drawing.text_too_long` | `field` | `the text of {field} does not fit even at 1.8 mm and is not shown` |
+| `drawing.titleblock_missing` | `label`, `field` | `the title block's field {label} ({field}) has no value` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
 | `drawing_set.alignment_unknown` | `id` | `the alignment {id} is not a track of the variant` |
@@ -177,11 +183,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing_set.schema` | `detail` | `{detail}` |
 | `drawing_set.title_field` | `kind`, `field` | `the title of a {kind} series names the field {field}, which a title cannot use` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
+| `drawing_style.hatch_unknown` | `hatch` | `hatch_by names the hatch {hatch}, which hatches do not declare` |
 | `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
 | `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |
 | `drawing_style.layer_unknown` | `layer` | `the layer {layer} that the drawing needs is not declared in layers` |
 | `drawing_style.linetype_unknown` | `linetype` | `the line type {linetype} is not declared in linetypes` |
 | `drawing_style.pen_unknown` | `pen` | `the pen {pen} is not declared in pens` |
+| `drawing_style.pen_width_snapped` | `pen`, `width`, `used` | `the pen {pen} is {width:g} mm wide, off the standard series of widths; it is drawn {used:g} mm wide` |
 | `drawing_style.role_unknown` | `role` | `the text role {role} is not declared in text_roles` |
 | `drawing_style.schema` | `detail` | `{detail}` |
 | `drawing_style.status_missing` | `status` | `the status {status} has no entry in statuses` |

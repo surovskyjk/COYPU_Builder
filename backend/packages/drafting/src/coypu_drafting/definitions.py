@@ -25,11 +25,17 @@ from coypu_drafting.formats import (
 from coypu_drafting.message_keys import MESSAGES
 from coypu_drafting.model import (
     JUSTIFY,
+    DrawingIssue,
+    HatchFamily,
     HatchPattern,
     Layer,
     Linetype,
     Pen,
+    SymbolPath,
+    SymbolShape,
     TextRole,
+    snap_height,
+    snap_width,
 )
 from coypu_kernel.messages import MessageError, render
 from coypu_params.errors import DefinitionError
@@ -45,6 +51,12 @@ A_SIZES: Final[Mapping[str, tuple[float, float]]] = {
     "A2": (420.0, 594.0),
     "A3": (297.0, 420.0),
     "A4": (210.0, 297.0),
+    # T-258: the extended sizes of ISO 5457, short side by long side
+    "A3x3": (420.0, 891.0),
+    "A3x4": (420.0, 1189.0),
+    "A4x3": (297.0, 630.0),
+    "A4x4": (297.0, 841.0),
+    "A4x5": (297.0, 1051.0),
 }
 DERIVED_FIELDS: Final = (
     "project.name",
@@ -58,7 +70,21 @@ DERIVED_FIELDS: Final = (
     "sheet.date",
     "variant.name",
     "stage.name",
+    # T-258: the sheet's place in its set as "index/count", and the style's language
+    "sheet.of",
+    "sheet.language",
 )
+FURNITURE: Final = ("centring_marks", "grid_reference", "trimming_marks", "fold_marks", "untrimmed")
+"""The items of a template's `furniture` block (T-258, ISO 5457), each on or off."""
+ZONE_MM: Final = 50.0
+"""The length of a grid-reference zone (ISO 5457)."""
+DASH_MULTIPLES: Final[Mapping[str, tuple[float, ...]]] = {
+    "dashed": (12.0, -3.0),
+    "dotted": (0.5, -3.0),
+    "dash_dot": (24.0, -3.0, 0.5, -3.0),
+}
+"""The dash and gap lengths of ISO 128-20 as multiples of the line width d: a dash of 12 d and a gap of 3 d, a
+dot of at most 0.5 d, a long dash of 24 d. A style's `per_width` line types give their own."""
 REQUIRED_LAYERS: Final = ("frame", "title_block", "legend", "annotation")
 REVISION_COLUMNS: Final = ("rev", "date", "description", "by")
 MARKERS: Final = ("none", "tick", "cross")
@@ -81,6 +107,18 @@ _TABLE_CODE: Final = "^(\\*|[a-z][a-z0-9_]{0,31})$"
 _MM: Final = {"type": "number", "minimum": 0}
 _POSITIVE: Final = {"type": "number", "exclusiveMinimum": 0}
 _POINT: Final = {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+_RECT: Final = {
+    "type": "object",
+    "required": ["x_mm", "y_mm", "w_mm", "h_mm"],
+    "additionalProperties": False,
+    "properties": {"x_mm": _MM, "y_mm": _MM, "w_mm": _POSITIVE, "h_mm": _POSITIVE},
+}
+_DASHES: Final = {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 20,
+    "items": {"type": "number", "not": {"const": 0}},
+}
 
 SHEET_SCHEMA_1: Final[Mapping[str, Any]] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -193,6 +231,7 @@ SHEET_SCHEMA_1: Final[Mapping[str, Any]] = {
                     "label": {"type": "string", "maxLength": 80},
                     "source": {"enum": ["derived", "user"]},
                     "max_chars": {"type": "integer", "minimum": 1, "maximum": 400},
+                    "required": {"type": "boolean"},
                 },
             },
         },
@@ -212,7 +251,16 @@ SHEET_SCHEMA_1: Final[Mapping[str, Any]] = {
                     "additionalProperties": False,
                     "properties": {"x_mm": _MM, "y_mm": _MM, "w_mm": _POSITIVE},
                 },
+                # T-258: the text space beside the title block (ISO 9431)
+                "legend": _RECT,
+                "notes": _RECT,
             },
+        },
+        # T-258: the sheet furniture of ISO 5457
+        "furniture": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {item: {"type": "boolean"} for item in FURNITURE},
         },
         "drawing_area": {
             "type": "object",
@@ -266,10 +314,15 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
             "type": "object",
             "propertyNames": {"pattern": _NAME},
             "additionalProperties": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 20,
-                "items": {"type": "number", "not": {"const": 0}},
+                "oneOf": [
+                    _DASHES,
+                    {
+                        "type": "object",
+                        "required": ["per_width"],
+                        "additionalProperties": False,
+                        "properties": {"per_width": _DASHES},
+                    },
+                ]
             },
         },
         "layers": {
@@ -286,6 +339,7 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                     "protect": {"type": "boolean"},
                     "plot": {"type": "boolean"},
                     "max_n": {"type": "integer", "minimum": 1},
+                    "legend": {"type": "boolean"},
                 },
             },
         },
@@ -297,7 +351,7 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                 "required": ["height_mm", "min_height_mm", "face"],
                 "additionalProperties": False,
                 "properties": {
-                    "height_mm": {"type": "number", "minimum": 2.5, "maximum": 10},
+                    "height_mm": {"type": "number", "minimum": 1.8, "maximum": 20},
                     "min_height_mm": {"type": "number", "minimum": 1, "maximum": 10},
                     "face": {"enum": ["regular", "bold"]},
                 },
@@ -308,13 +362,32 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
             "propertyNames": {"pattern": _NAME},
             "additionalProperties": {
                 "type": "object",
-                "required": ["angle_deg", "spacing_mm", "cross", "pen"],
+                "required": ["pen"],
+                "anyOf": [{"required": ["angle_deg", "spacing_mm", "cross"]}, {"required": ["families"]}],
                 "additionalProperties": False,
                 "properties": {
                     "angle_deg": {"type": "number"},
                     "spacing_mm": _POSITIVE,
                     "cross": {"type": "boolean"},
                     "pen": {"type": "string", "pattern": _NAME},
+                    # T-258: several families of lines, each with its angle, spacing, offset, shift and dashes
+                    "families": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "items": {
+                            "type": "object",
+                            "required": ["angle_deg", "spacing_mm"],
+                            "additionalProperties": False,
+                            "properties": {
+                                "angle_deg": {"type": "number"},
+                                "spacing_mm": _POSITIVE,
+                                "offset_mm": _POINT,
+                                "shift_mm": {"type": "number"},
+                                "dashes": _DASHES,
+                            },
+                        },
+                    },
                 },
             },
         },
@@ -390,6 +463,15 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
             "propertyNames": {"pattern": _LABEL_KEY},
             "additionalProperties": {"type": "string", "maxLength": 400},
         },
+        # T-258: the hatch of every closed path of a layer, a link code or an area code
+        "hatch_by": {
+            "type": "object",
+            "maxProperties": 200,
+            "propertyNames": {"pattern": _LABEL_KEY},
+            "additionalProperties": {"type": "string", "pattern": _NAME},
+        },
+        # T-258: the language of the style's texts, which a title block's `sheet.language` shows
+        "language": {"type": "string", "minLength": 2, "maxLength": 16},
         "statuses": {
             "type": "object",
             "propertyNames": {"enum": list(STATUSES)},
@@ -517,10 +599,15 @@ class Margins:
 
 @dataclass(frozen=True)
 class FieldSpec:
+    """A title-block field: its key, its label (the caption where the style has no `field.<key>` label), its
+    source, its longest value, and whether a title block needs its value (`required`, T-258: ISO 7200's
+    mandatory fields)."""
+
     key: str
     label: str
     source: str
     max_chars: int
+    required: bool = False
 
 
 @dataclass(frozen=True)
@@ -574,34 +661,50 @@ class SheetTemplate:
     scale_bar: tuple[float, float, float] | None
     drawing_area: Rect
     source: str
+    legend_slot: Rect | None = None
+    """Where the sheet's legend goes (`slots.legend`, T-258), in the text space beside the title block."""
+    notes_slot: Rect | None = None
+    """Where a set's notes go (`slots.notes`, T-258)."""
+    furniture: Mapping[str, bool] = field(default_factory=dict)
+    """The ISO 5457 items the sheet draws (`furniture`, T-258): each of `FURNITURE`, off where not given."""
 
     @property
     def user_fields(self) -> tuple[str, ...]:
         return tuple(key for key, spec in sorted(self.fields.items()) if spec.source == "user")
 
-
-@dataclass(frozen=True)
-class SymbolPath:
-    points: tuple[tuple[float, float], ...]
-    closed: bool
+    def has(self, item: str) -> bool:
+        """Whether the furniture item `item` is on."""
+        return bool(self.furniture.get(item, False))
 
 
 @dataclass(frozen=True)
-class SymbolShape:
-    """A symbol of the style's library: paths and circles in symbol millimetres around the insertion point."""
+class LinetypeDef:
+    """A line type of a style (T-258): its dashes and gaps in paper millimetres, or with `per_width` as
+    multiples of the line width (ISO 128-20), which `at` turns into millimetres for one width."""
 
-    paths: tuple[SymbolPath, ...]
-    circles: tuple[tuple[float, float, float], ...]
+    name: str
+    values: tuple[float, ...]
+    per_width: bool = False
+
+    def at(self, width_mm: float) -> Linetype:
+        """The line type of a pen `width_mm` wide. A line type per width is named by its width in hundredths
+        of a millimetre (`dashed-050`), so each width is its own line type in a DXF."""
+        if not self.per_width:
+            return Linetype(self.name, self.values)
+        return Linetype(
+            f"{self.name}-{round(width_mm * 100.0):03d}", tuple(value * width_mm for value in self.values)
+        )
 
 
 @dataclass(frozen=True)
 class StatusStyle:
-    """The convention of one status (ADR 0023 §5): colour, a width factor, a line type and a marker."""
+    """The convention of one status (ADR 0023 §5): colour, a width factor, a line type and a marker. The line
+    type is the style's definition, made for the width a status pen has (T-258)."""
 
     name: str
     colour: str
     width_factor: float
-    linetype: Linetype | None
+    linetype: LinetypeDef | None
     marker: str
     marker_spacing_mm: float
 
@@ -680,6 +783,14 @@ class DrawingStyle:
     table_codes: tuple[str, ...] = DEFAULT_TABLE_CODES
     """The codes a cross-section's point table lists, in priority order (`cross_section.table_codes`,
     T-253); `DEFAULT_TABLE_CODES` where the style does not say."""
+    linetype_defs: Mapping[str, LinetypeDef] = field(default_factory=dict)
+    """The line types as the style gives them (T-258): in millimetres, or per width."""
+    hatch_by: Mapping[str, str] = field(default_factory=dict)
+    """The hatch of every closed path of a layer, a link code or an area code (`hatch_by`, T-258)."""
+    language: str = ""
+    """The language of the style's texts (`language`, T-258)."""
+    warnings: tuple[DrawingIssue, ...] = ()
+    """What the loader changed (T-258): a pen width snapped to the ISO 128 series, each a keyed issue."""
 
     def layer(self, name: str) -> Layer:
         for layer in self.layers:
@@ -689,6 +800,14 @@ class DrawingStyle:
 
     def has_layer(self, name: str) -> bool:
         return any(layer.name == name for layer in self.layers)
+
+    def linetype_for(self, name: str, width_mm: float) -> Linetype | None:
+        """The line type `name` for a pen `width_mm` wide; None for a name the style does not declare."""
+        found = self.linetype_defs.get(name)
+        if found is None:
+            given = self.linetypes.get(name)
+            return given
+        return found.at(width_mm)
 
 
 def _fail(
@@ -749,7 +868,13 @@ def _template(definition: Definition, data: Mapping[str, Any]) -> SheetTemplate:
         derived = key in DERIVED_FIELDS
         if derived != (spec["source"] == "derived"):
             raise _fail(source, document, ("fields", key, "source"), "sheet.field_unknown", field=key)
-        fields[key] = FieldSpec(key, spec["label"], spec["source"], int(spec.get("max_chars", 200)))
+        fields[key] = FieldSpec(
+            key,
+            spec["label"],
+            spec["source"],
+            int(spec.get("max_chars", 200)),
+            bool(spec.get("required", False)),
+        )
     cells: list[TitleCell] = []
     for index, raw in enumerate(data["title_block"]["cells"]):
         cell = TitleCell(
@@ -805,6 +930,8 @@ def _template(definition: Definition, data: Mapping[str, Any]) -> SheetTemplate:
     north = slots.get("north_arrow")
     scale = slots.get("scale_bar")
     area = data["drawing_area"]
+    legend_slot = _slot(slots.get("legend"))
+    notes_slot = _slot(slots.get("notes"))
     return SheetTemplate(
         name=data["name"],
         paper=paper,
@@ -822,7 +949,16 @@ def _template(definition: Definition, data: Mapping[str, Any]) -> SheetTemplate:
         else (float(scale["x_mm"]), float(scale["y_mm"]), float(scale["w_mm"])),
         drawing_area=Rect(float(area["x_mm"]), float(area["y_mm"]), float(area["w_mm"]), float(area["h_mm"])),
         source=source,
+        legend_slot=legend_slot,
+        notes_slot=notes_slot,
+        furniture={item: bool(value) for item, value in data.get("furniture", {}).items()},
     )
+
+
+def _slot(raw: Mapping[str, Any] | None) -> Rect | None:
+    if raw is None:
+        return None
+    return Rect(float(raw["x_mm"]), float(raw["y_mm"]), float(raw["w_mm"]), float(raw["h_mm"]))
 
 
 def load_sheet_template(text: str, *, source: str) -> SheetTemplate:
@@ -833,18 +969,35 @@ def load_sheet_template(text: str, *, source: str) -> SheetTemplate:
     return _template(definition, data)
 
 
+def _linetype_defs(data: Mapping[str, Any]) -> dict[str, LinetypeDef]:
+    """The style's line types: a list is in millimetres, `{per_width: [...]}` in multiples of the width."""
+    found: dict[str, LinetypeDef] = {}
+    for name, raw in data["linetypes"].items():
+        if isinstance(raw, Mapping):
+            found[name] = LinetypeDef(name, tuple(float(v) for v in raw["per_width"]), per_width=True)
+        else:
+            found[name] = LinetypeDef(name, tuple(float(v) for v in raw))
+    return found
+
+
 def _style_pens(
-    source: str, document: Any, data: Mapping[str, Any]
-) -> tuple[dict[str, Linetype], dict[str, Pen]]:
-    linetypes = {
-        name: Linetype(name, tuple(float(v) for v in dashes)) for name, dashes in data["linetypes"].items()
-    }
+    source: str, document: Any, data: Mapping[str, Any], warnings: list[DrawingIssue]
+) -> tuple[dict[str, LinetypeDef], dict[str, Pen]]:
+    """The pens, each width snapped to the ISO 128 series (T-258; a width off it is a warning naming the pen
+    and the width used), each line type in millimetres at the pen's width."""
+    defs = _linetype_defs(data)
     pens: dict[str, Pen] = {}
     for name, raw in data["pens"].items():
+        given = float(raw["width_mm"])
+        width = snap_width(given)
+        if abs(width - given) > 1e-9:
+            warnings.append(
+                DrawingIssue("drawing_style.pen_width_snapped", {"pen": name, "width": given, "used": width})
+            )
         linetype_name = raw.get("linetype")
         linetype = None
         if linetype_name is not None:
-            if linetype_name not in linetypes:
+            if linetype_name not in defs:
                 raise _fail(
                     source,
                     document,
@@ -852,20 +1005,24 @@ def _style_pens(
                     "drawing_style.linetype_unknown",
                     linetype=linetype_name,
                 )
-            linetype = linetypes[linetype_name]
+            linetype = defs[linetype_name].at(width)
         pens[name] = Pen(
             name=name,
-            width_mm=float(raw["width_mm"]),
+            width_mm=width,
             colour=raw["colour"],
             linetype=linetype,
             cap=raw.get("cap", "butt"),
             join=raw.get("join", "miter"),
         )
-    return linetypes, pens
+    return defs, pens
 
 
 def _style_layers(
-    source: str, document: Any, data: Mapping[str, Any], pens: Mapping[str, Pen]
+    source: str,
+    document: Any,
+    data: Mapping[str, Any],
+    pens: Mapping[str, Pen],
+    label_texts: Mapping[str, str],
 ) -> tuple[Layer, ...]:
     layers: list[Layer] = []
     for index, raw in enumerate(data["layers"]):
@@ -881,6 +1038,8 @@ def _style_layers(
                 protect=bool(raw.get("protect", False)),
                 plot=bool(raw.get("plot", True)),
                 max_n=raw.get("max_n"),
+                legend=bool(raw.get("legend", True)),
+                label=label_texts.get(f"legend.layer.{raw['name']}", raw["name"]),
             )
         )
     names = {layer.name for layer in layers}
@@ -888,6 +1047,50 @@ def _style_layers(
         if required not in names:
             raise _fail(source, document, ("layers",), "drawing_style.layer_unknown", layer=required)
     return tuple(layers)
+
+
+def _style_hatches(
+    source: str, document: Any, data: Mapping[str, Any], pens: Mapping[str, Pen]
+) -> dict[str, HatchPattern]:
+    """The hatch patterns: one family of an angle and a spacing (crossed when `cross`), or several families
+    (T-258), each with its offset, its shift along the line and its dashes."""
+    hatches: dict[str, HatchPattern] = {}
+    for name, raw in data["hatches"].items():
+        if raw["pen"] not in pens:
+            raise _fail(
+                source, document, ("hatches", name, "pen"), "drawing_style.pen_unknown", pen=raw["pen"]
+            )
+        families = tuple(
+            HatchFamily(
+                angle_deg=float(item["angle_deg"]),
+                spacing_mm=float(item["spacing_mm"]),
+                offset_mm=(float(item.get("offset_mm", (0, 0))[0]), float(item.get("offset_mm", (0, 0))[1])),
+                shift_mm=float(item.get("shift_mm", 0.0)),
+                dashes=tuple(float(value) for value in item.get("dashes", ())),
+            )
+            for item in raw.get("families", ())
+        )
+        first = families[0] if families else None
+        hatches[name] = HatchPattern(
+            name=name,
+            angle_deg=float(raw.get("angle_deg", first.angle_deg if first else 0.0)),
+            spacing_mm=float(raw.get("spacing_mm", first.spacing_mm if first else 1.0)),
+            cross=bool(raw.get("cross", False)),
+            pen=pens[raw["pen"]],
+            families=families,
+        )
+    return hatches
+
+
+def _hatch_by(
+    source: str, document: Any, data: Mapping[str, Any], hatches: Mapping[str, HatchPattern]
+) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for key, name in data.get("hatch_by", {}).items():
+        if name not in hatches:
+            raise _fail(source, document, ("hatch_by", key), "drawing_style.hatch_unknown", hatch=name)
+        found[key] = name
+    return found
 
 
 def _style_symbols(data: Mapping[str, Any]) -> dict[str, SymbolShape]:
@@ -925,7 +1128,7 @@ def _style_statuses(
     source: str,
     document: Any,
     data: Mapping[str, Any],
-    linetypes: Mapping[str, Linetype],
+    linetypes: Mapping[str, LinetypeDef],
     roles: Mapping[str, Any],
 ) -> dict[str, StatusStyle]:
     statuses: dict[str, StatusStyle] = {}
@@ -987,32 +1190,13 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
     data = _checked(definition, STYLE_KIND)
     document = definition.document
     _date_format_checked(source, document, data)
-    linetypes, pens = _style_pens(source, document, data)
-    layers = _style_layers(source, document, data, pens)
-    roles = {
-        name: TextRole(
-            name=name,
-            height_mm=float(raw["height_mm"]),
-            min_height_mm=float(raw["min_height_mm"]),
-            face=raw["face"],
-        )
-        for name, raw in data["text_roles"].items()
-    }
-    hatches: dict[str, HatchPattern] = {}
-    for name, raw in data["hatches"].items():
-        if raw["pen"] not in pens:
-            raise _fail(
-                source, document, ("hatches", name, "pen"), "drawing_style.pen_unknown", pen=raw["pen"]
-            )
-        hatches[name] = HatchPattern(
-            name=name,
-            angle_deg=float(raw["angle_deg"]),
-            spacing_mm=float(raw["spacing_mm"]),
-            cross=bool(raw["cross"]),
-            pen=pens[raw["pen"]],
-        )
+    warnings: list[DrawingIssue] = []
+    linetype_defs, pens = _style_pens(source, document, data, warnings)
     labels, label_texts = _style_labels(source, document, data)
-    statuses = _style_statuses(source, document, data, linetypes, roles)
+    layers = _style_layers(source, document, data, pens, label_texts)
+    roles = {name: _text_role(name, raw) for name, raw in data["text_roles"].items()}
+    hatches = _style_hatches(source, document, data, pens)
+    statuses = _style_statuses(source, document, data, linetype_defs, roles)
     corridor_codes = tuple(data.get("plan", {}).get("corridor_codes", ()))
     layer_names = {layer.name for layer in layers}
     for index, code in enumerate(corridor_codes):
@@ -1033,6 +1217,7 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
             "drawing_style.role_unknown",
             role=dimension["text_role"],
         )
+    linetypes = {name: Linetype(name, found.values) for name, found in linetype_defs.items()}
     return DrawingStyle(
         name=data["name"],
         pens=pens,
@@ -1059,7 +1244,18 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         chainage=_chainage_style(data.get("plan", {}).get("chainage", {})),
         profile=_profile_style(data.get("profile", {})),
         table_codes=tuple(data.get("cross_section", {}).get("table_codes", DEFAULT_TABLE_CODES)),
+        linetype_defs=linetype_defs,
+        hatch_by=_hatch_by(source, document, data, hatches),
+        language=str(data.get("language", "")),
+        warnings=tuple(warnings),
     )
+
+
+def _text_role(name: str, raw: Mapping[str, Any]) -> TextRole:
+    """A text role with its heights snapped down to the EN ISO 3098 series (T-258)."""
+    height = snap_height(float(raw["height_mm"]))
+    floor = min(snap_height(float(raw["min_height_mm"])), height)
+    return TextRole(name=name, height_mm=height, min_height_mm=floor, face=raw["face"])
 
 
 def _profile_style(raw: Mapping[str, Any]) -> ProfileStyle:
@@ -1120,6 +1316,8 @@ BUILTIN_TEMPLATES: Final[Mapping[str, str]] = {
     "a2_landscape": "sheet_a2_landscape.yaml",
     "a3_landscape": "sheet_a3_landscape.yaml",
     "a4_portrait": "sheet_a4_portrait.yaml",
+    "a4_landscape": "sheet_a4_landscape.yaml",
+    "a3x3_landscape": "sheet_a3x3_landscape.yaml",
 }
 BUILTIN_STYLES: Final[Mapping[str, str]] = {
     "neutral": "drawing_style_neutral.yaml",

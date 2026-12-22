@@ -1,12 +1,12 @@
 """Status conventions (ADR 0023 §5, D51; T-216 A, contract A6), applied by the composer to every view's model
 items.
 
-- `existing`: the style's colour, the layer's width times the status's `width_factor`, never below the
-thinnest
-  pen of the style;
+- `existing`: the style's colour, the layer's width times the status's `width_factor` on the ISO 128 series
+  (T-258), never below the thinnest pen of the style;
 - `new`: the layer's own pen;
 - `modified`: the layer's own pen, with the status's marker;
-- `to_be_removed`: the style's colour and line type, the layer's width times the factor, with its marker.
+- `to_be_removed`: the style's colour and line type (made for the pen's width), the layer's width times the
+  factor, with its marker.
 
 A marker is a paper symbol along the path after the transform: one every `marker_spacing_mm`, the first at
 half the spacing, and one at the middle of a path shorter than the spacing. Its key is the path's key and its
@@ -21,7 +21,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from coypu_drafting.definitions import DrawingStyle
-from coypu_drafting.model import Path, Pen, Symbol
+from coypu_drafting.model import Path, Pen, Symbol, snap_width
 from coypu_drafting.transform import ViewTransform
 
 
@@ -35,14 +35,14 @@ def status_pen(style: DrawingStyle, base_pen: Pen, status: str) -> Pen | None:
     convention = style.statuses.get(status)
     if convention is None or status in ("new", "modified"):
         return None
-    width = base_pen.width_mm * convention.width_factor
+    width = snap_width(base_pen.width_mm * convention.width_factor)
     if status == "existing":
         width = max(width, thinnest_width(style))
     return Pen(
         name=f"status.{status}",
         width_mm=width,
         colour=convention.colour,
-        linetype=convention.linetype,
+        linetype=None if convention.linetype is None else convention.linetype.at(width),
     )
 
 

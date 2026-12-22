@@ -1,4 +1,5 @@
-# An example sheet template (ISO A1, landscape), synthetic: replace it with your own sheet/1 file.
+# An example sheet template (ISO A1, landscape), synthetic: replace it with your own sheet/1 file. The title block
+# holds the fields of EN ISO 7200 with captions from the style; the furniture is that of ISO 5457.
 schema: coypu/sheet/1
 name: "A1 landscape (example)"
 paper: {size: A1, orientation: landscape}
@@ -6,16 +7,21 @@ margins_mm: {left: 20, right: 10, top: 10, bottom: 10}
 frame: {pen: frame}
 title_block:
   cells:
-    - {x_mm: 651, y_mm: 55, w_mm: 120, h_mm: 15, field: project.name, role: field, justify: ml}
-    - {x_mm: 771, y_mm: 55, w_mm: 60, h_mm: 15, field: set.name, role: field, justify: ml}
-    - {x_mm: 651, y_mm: 40, w_mm: 120, h_mm: 15, field: sheet.title, role: title, justify: ml}
-    - {x_mm: 771, y_mm: 40, w_mm: 60, h_mm: 15, field: sheet.number, role: field, justify: mc}
-    - {x_mm: 651, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.scale, role: field, justify: mc}
-    - {x_mm: 711, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.date, role: field, justify: mc}
-    - {x_mm: 771, y_mm: 25, w_mm: 60, h_mm: 15, field: sheet.index, role: field, justify: mc}
-    - {x_mm: 651, y_mm: 10, w_mm: 60, h_mm: 15, field: drawn_by, role: field, justify: ml}
-    - {x_mm: 711, y_mm: 10, w_mm: 60, h_mm: 15, field: checked_by, role: field, justify: ml}
-    - {x_mm: 771, y_mm: 10, w_mm: 60, h_mm: 15, field: variant.name, role: field, justify: ml}
+    - {x_mm: 651, y_mm: 56, w_mm: 60, h_mm: 14, field: legal_owner, role: field, justify: ml}
+    - {x_mm: 711, y_mm: 56, w_mm: 70, h_mm: 14, field: project.name, role: field, justify: ml}
+    - {x_mm: 781, y_mm: 56, w_mm: 50, h_mm: 14, field: set.name, role: field, justify: ml}
+    - {x_mm: 651, y_mm: 38, w_mm: 120, h_mm: 18, field: sheet.title, role: title, justify: ml}
+    - {x_mm: 771, y_mm: 38, w_mm: 60, h_mm: 18, field: sheet.code, role: field, justify: mc}
+    - {x_mm: 651, y_mm: 24, w_mm: 50, h_mm: 14, field: document_type, role: field, justify: ml}
+    - {x_mm: 701, y_mm: 24, w_mm: 30, h_mm: 14, field: sheet.scale, role: field, justify: mc}
+    - {x_mm: 731, y_mm: 24, w_mm: 30, h_mm: 14, field: sheet.date, role: field, justify: mc}
+    - {x_mm: 761, y_mm: 24, w_mm: 20, h_mm: 14, field: sheet.revision, role: field, justify: mc}
+    - {x_mm: 781, y_mm: 24, w_mm: 25, h_mm: 14, field: sheet.of, role: field, justify: mc}
+    - {x_mm: 806, y_mm: 24, w_mm: 25, h_mm: 14, field: sheet.language, role: field, justify: mc}
+    - {x_mm: 651, y_mm: 10, w_mm: 45, h_mm: 14, field: drawn_by, role: field, justify: ml}
+    - {x_mm: 696, y_mm: 10, w_mm: 45, h_mm: 14, field: checked_by, role: field, justify: ml}
+    - {x_mm: 741, y_mm: 10, w_mm: 45, h_mm: 14, field: approved_by, role: field, justify: ml}
+    - {x_mm: 786, y_mm: 10, w_mm: 45, h_mm: 14, field: variant.name, role: field, justify: ml}
 revision_table:
   position: {x_mm: 669, y_mm: 75}
   columns:
@@ -26,20 +32,29 @@ revision_table:
   row_height_mm: 7
   max_rows: 8
 fields:
+  legal_owner: {label: Legal owner, source: user, max_chars: 80, required: true}
+  sheet.code: {label: Identification number, source: user, max_chars: 40, required: true}
+  sheet.title: {label: Title, source: derived, required: true}
+  approved_by: {label: Approved, source: user, max_chars: 40, required: true}
+  drawn_by: {label: Creator, source: user, max_chars: 40, required: true}
+  document_type: {label: Document type, source: user, max_chars: 60, required: true}
+  sheet.date: {label: Date of issue, source: derived, required: true}
+  checked_by: {label: Checked, source: user, max_chars: 40}
   project.name: {label: Project, source: derived}
   set.name: {label: Set, source: derived}
   sheet.number: {label: Sheet, source: derived}
-  sheet.title: {label: Title, source: derived}
   sheet.scale: {label: Scale, source: derived}
   sheet.index: {label: Index, source: derived}
   sheet.count: {label: Count, source: derived}
+  sheet.of: {label: Sheet, source: derived}
   sheet.revision: {label: Revision, source: derived}
-  sheet.date: {label: Date, source: derived}
+  sheet.language: {label: Language, source: derived}
   variant.name: {label: Variant, source: derived}
   stage.name: {label: Stage, source: derived}
-  drawn_by: {label: Drawn, source: user, max_chars: 40}
-  checked_by: {label: Checked, source: user, max_chars: 40}
 slots:
   north_arrow: {x_mm: 30, y_mm: 540, size_mm: 15}
   scale_bar: {x_mm: 30, y_mm: 520, w_mm: 60}
+  legend: {x_mm: 466, y_mm: 12, w_mm: 180, h_mm: 128}
+  notes: {x_mm: 281, y_mm: 12, w_mm: 180, h_mm: 128}
+furniture: {centring_marks: true, grid_reference: true, fold_marks: true, trimming_marks: false, untrimmed: false}
 drawing_area: {x_mm: 20, y_mm: 145, w_mm: 811, h_mm: 439}

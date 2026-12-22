@@ -23,7 +23,12 @@ its file, line and column and a `drawing_set.*` key.
   cut around its centre to the drawing area with `drawing.detail_too_large`. Details are labelled A, B, C…
   in station order, and each names the plan strip that holds its centre as its parent (`PlannedSheet.parents`;
   the caller writes the parent's ids once the sheets have them);
-- a cover (a legend over the drawing area) and a schematic are one sheet each.
+- a cover (a legend over the drawing area, scoped to the whole set: T-258) and a schematic are one sheet
+  each.
+
+A series of any kind may give `notes` (T-258): a text of at most `MAX_NOTE_CHARS` characters over the title's
+fields, which each of its sheets holds in a notes viewport in its template's `slots.notes`; a template with no
+such slot gives `drawing.notes_no_slot` once per series, and its sheets have no notes.
 
 `{n}` is the sheet's number as the numbering writes it (`D-001`); `{from}` and `{to}` are displayed chainages
 in the style's format.
@@ -55,6 +60,7 @@ from coypu_drafting.model import (
     ViewportFrame,
     WorldBox,
 )
+from coypu_drafting.notes import MAX_NOTE_CHARS
 from coypu_drafting.text import FontMetrics
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import DrawingView, PlanTrack
@@ -91,6 +97,8 @@ BUILTIN_SETS: Final[Mapping[str, str]] = {"default": "drawing_set_default.yaml"}
 SERIES_KINDS: Final = ("cover", "plan", "profile", "cross_sections", "detail", "schematic")
 TITLE_FIELDS: Final = ("set", "from", "to", "stage", "label", "n")
 COMMON_MEMBERS: Final = ("kind", "template", "title")
+OPTIONAL_COMMON: Final = ("notes",)
+"""The members every kind may give (T-258)."""
 SERIES_MEMBERS: Final[Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
     "cover": ((), ()),
     "plan": (
@@ -207,6 +215,8 @@ class Series:
     at: str = "platforms"
     base: str = "plan"
     margin_m: float = DEFAULT_MARGIN_M
+    notes: str = ""
+    """The notes each sheet of the series holds (T-258), a template over the title's fields."""
 
 
 @dataclass(frozen=True)
@@ -331,21 +341,35 @@ class _Members:
         return value
 
 
-def _title(definition: Definition, index: int, kind: str, text: str) -> str:
+def _title(definition: Definition, index: int, kind: str, text: str, member: str = "title") -> str:
     try:
         parsed = list(string.Formatter().parse(text))
     except ValueError as error:
         raise _fail(
-            definition, ("sheets", index, "title"), "drawing_set.title_field", field=str(error), kind=kind
+            definition, ("sheets", index, member), "drawing_set.title_field", field=str(error), kind=kind
         ) from None
     for _literal, name, spec, conversion in parsed:
         if name is None:
             continue
         if name not in TITLE_FIELDS or spec or conversion:
             raise _fail(
-                definition, ("sheets", index, "title"), "drawing_set.title_field", field=name, kind=kind
+                definition, ("sheets", index, member), "drawing_set.title_field", field=name, kind=kind
             )
     return text
+
+
+def _notes(definition: Definition, index: int, kind: str, raw: Mapping[str, Any]) -> str:
+    value = raw.get("notes", "")
+    if not isinstance(value, str) or len(value) > MAX_NOTE_CHARS:
+        raise _fail(
+            definition,
+            ("sheets", index, "notes"),
+            "drawing_set.member_value",
+            kind=kind,
+            member="notes",
+            detail=f"a text of at most {MAX_NOTE_CHARS} characters",
+        )
+    return _title(definition, index, kind, value, "notes")
 
 
 def _series(definition: Definition, index: int, raw: Mapping[str, Any]) -> Series:
@@ -363,7 +387,12 @@ def _series(definition: Definition, index: int, raw: Mapping[str, Any]) -> Serie
         if member not in raw:
             raise _fail(definition, ("sheets", index), "drawing_set.member_missing", kind=kind, member=member)
     for member in raw:
-        if member not in COMMON_MEMBERS and member not in required and member not in optional:
+        if (
+            member not in COMMON_MEMBERS
+            and member not in OPTIONAL_COMMON
+            and member not in required
+            and member not in optional
+        ):
             raise _fail(
                 definition, ("sheets", index, member), "drawing_set.member_unknown", kind=kind, member=member
             )
@@ -372,6 +401,7 @@ def _series(definition: Definition, index: int, raw: Mapping[str, Any]) -> Serie
         "kind": kind,
         "template": raw["template"],
         "title": _title(definition, index, kind, raw["title"]),
+        "notes": _notes(definition, index, kind, raw),
     }
     if kind == "plan":
         return Series(
@@ -971,6 +1001,7 @@ def plan_set(
                 vertical_n=None,
                 target=NoTarget(),
                 orientation=Angle(0.0),
+                options={"scope": "set"},
             )
             add(_Draft(index, series.kind, template_digest, fields(lo, hi), (viewport,)))
         elif series.kind == "plan":
@@ -1043,11 +1074,25 @@ def plan_set(
         )
         issues.extend(found)
     sheets: list[PlannedSheet] = []
+    unslotted: set[int] = set()
     for position, draft in enumerate(drafts):
         number = definition.numbering.start + position
         code = definition.numbering.code(number)
         values = {**draft.fields, "n": code}
-        title = definition.series[draft.series].title.format(**values)
+        series = definition.series[draft.series]
+        title = series.title.format(**values)
+        viewports = draft.viewports
+        if series.notes:
+            slot = definitions.template(series.template)[1].notes_slot
+            if slot is None:
+                if draft.series not in unslotted:
+                    unslotted.add(draft.series)
+                    issues.append(DrawingIssue("drawing.notes_no_slot", {"template": series.template}, None))
+            else:
+                viewports = (
+                    *viewports,
+                    notes_viewport(len(viewports) + 1, slot, series.notes.format(**values)),
+                )
         sheets.append(
             PlannedSheet(
                 number=number,
@@ -1055,13 +1100,27 @@ def plan_set(
                 title=_clean_title(title, set_name),
                 template=draft.template,
                 style=style_digest,
-                viewports=draft.viewports,
+                viewports=viewports,
                 kind=draft.kind,
                 series=draft.series,
                 parents=draft.parents,
             )
         )
     return SetPlan(name=set_name, style=style_digest, sheets=tuple(sheets), issues=tuple(issues))
+
+
+def notes_viewport(number: int, slot: Any, text: str) -> Viewport:
+    """The notes viewport `v<number>` of a series' notes in a template's `slots.notes` (T-258)."""
+    return Viewport(
+        id=f"v{number}",
+        kind="notes",
+        rect=(slot.x_mm, slot.y_mm, slot.w_mm, slot.h_mm),
+        scale_n=1,
+        vertical_n=None,
+        target=NoTarget(),
+        orientation=Angle(0.0),
+        options={"text": text},
+    )
 
 
 def _with_details(

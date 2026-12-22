@@ -314,3 +314,46 @@ func test_the_whole_set_is_written_as_svg_and_pdf_outside_the_repository() -> vo
 	assert_float(float(export_ms)).is_less_equal(TimingBudget.scaled(self, 60000.0))
 	print("T-221 A live: the whole set of %d sheets written as SVG and PDF in %d ms (ADR 0023 §11: the scenario set within 60 s)" % [
 		_sheet_ids.size(), export_ms])
+
+
+## T-258, acceptance criterion 9: the sheet properties and a notes viewport edited through the page's dialogs persist in the real
+## backend, and the recomposed plan sheet shows the notes and no missing approver.
+func test_sheet_properties_and_a_notes_viewport_edited_in_the_page_persist() -> void:
+	if not _require_ready() or _plan_id.is_empty():
+		fail("no plan sheet")
+		return
+	var page := _editor.page()
+	_editor.show_sheet(_plan_id)
+	assert_bool(await _wait_until(func() -> bool: return page.shown_sheet() == _plan_id)).is_true()
+	await page.open_sheet_properties()
+	var properties := page.properties_dialog()
+	assert_bool(properties.visible).is_true()
+	var edits := properties.field_edits()
+	assert_bool(edits.has("approved_by")).is_true()
+	(edits["approved_by"] as LineEdit).text = "A. Approver"
+	properties.add_revision()
+	var applied := await properties.apply()
+	assert_str(applied.type).append_failure_message(str(applied.error)).is_equal("res")
+	var added := await page.add_notes_viewport()
+	assert_str(added.type).append_failure_message(str(added.error)).is_equal("res")
+	var options := page.options_dialog()
+	assert_bool(options.visible).is_true()
+	options.notes_edit().text = "Live notes.\n\n- Persisted by the backend."
+	assert_str((await options.apply()).type).is_equal("res")
+	var stored := await Backend.request("sheet.get", {"sheet_id": _plan_id})
+	assert_str(stored.type).is_equal("res")
+	assert_str(String(stored.result["fields"].get("approved_by", ""))).is_equal("A. Approver")
+	assert_int((stored.result["revisions"] as Array).size()).is_greater(0)
+	var notes: Array = (stored.result["viewports"] as Array).filter(func(viewport: Dictionary) -> bool: return viewport["kind"] == "notes")
+	assert_bool(notes.any(func(viewport: Dictionary) -> bool: return String(viewport["options"].get("text", "")).begins_with("Live notes."))).is_true()
+	# The edits are steps of the history, so the shown sheet is composed again with them.
+	var session := _editor.session()
+	var noted := func() -> bool:
+		var held := session.composition(_plan_id)
+		if held.is_empty():
+			return false
+		var texts: Array = (held["result"] as Dictionary).get("texts", [])
+		return texts.any(func(text: Dictionary) -> bool: return String(text.get("text", "")) == "Live notes.")
+	assert_bool(await _wait_until(noted)).is_true()
+	for issue: Dictionary in (session.composition(_plan_id)["result"] as Dictionary).get("issues", []):
+		assert_bool(String(issue.get("key", "")) == "drawing.titleblock_missing" and issue.get("args", {}).get("field", "") == "approved_by").is_false()

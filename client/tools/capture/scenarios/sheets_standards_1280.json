@@ -1,0 +1,25 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "imports": [],
+  "shots": [
+    {
+      "name": "sheets_standards_sections",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "drawings",
+      "sheet": "Sections",
+      "sheet_zoom": [
+        0.12,
+        0.09,
+        8
+      ]
+    }
+  ]
+}
