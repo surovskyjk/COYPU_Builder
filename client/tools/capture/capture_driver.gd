@@ -5051,6 +5051,130 @@ func _sheet_editing_shots(editor: SheetsEditor, plan: String, wait_s: float) -> 
 	await _shot_png("sheets_viewport_options_notes", "sheets")
 	options.hide()
 	await _frames(2)
+	await _arrange_shots(editor, plan, wait_s)
+
+
+## T-221 B: Arrange mode on the plan sheet, by mouse events on its tool: the plan viewport selected with its handles, then its options;
+## an aligned dimension being placed between two key points, its line following the pointer; and a label being dragged. The plan is shown
+## close up at four times the fitted zoom around what is pictured. Each check records what the tool holds.
+func _arrange_shots(editor: SheetsEditor, plan: String, wait_s: float) -> void:
+	var page := editor.page()
+	var session := editor.session()
+	var canvas := page.canvas()
+	var tool := page.viewport_tool()
+	var window := Rect2(Vector2.ZERO, Vector2(get_window().size))
+	await _wait_until(func() -> bool: return not session.is_composing() and canvas.composition() == session.composition(plan), wait_s)
+	var composition := canvas.composition()
+	var frame := {}
+	for candidate: Dictionary in ViewportTool.frames_of(composition):
+		if String(candidate["kind"]) == "plan":
+			frame = candidate
+			break
+	if frame.is_empty():
+		_errors.append("sheets: the plan sheet has no plan viewport")
+		return
+	var rect: Rect2 = frame["rect"]
+	page.set_arranging(true)
+	canvas.fit()
+	await _frames(2)
+	var inside := rect.position + Vector2(4.0, 4.0)
+	tool.handle_event(_paper_button(canvas, inside, true))
+	tool.handle_event(_paper_button(canvas, inside, false))
+	await _frames(4)
+	_record_check("sheets", "sheets_arrange_selected", tool.selection().get("id", "") == frame["id"] and page.arrange_hint().is_visible_in_tree(),
+		{"selection": tool.selection(), "hint": page.arrange_hint().text})
+	await _shot_png("sheets_arrange_selected", "sheets")
+	tool.handle_event(_paper_button(canvas, inside, true, true))
+	await _wait_until(func() -> bool: return page.options_dialog().visible, wait_s)
+	await _frames(4)
+	var options := page.options_dialog()
+	var dialog := Rect2(Vector2(options.position), Vector2(options.size))
+	_record_check("sheets", "sheets_arrange_options", options.visible and window.encloses(dialog) \
+		and String(options.chosen_viewport().get("id", "")) == frame["id"], {"dialog": [dialog.position, dialog.size]})
+	await _shot_png("sheets_arrange_options", "sheets")
+	options.hide()
+	await _frames(2)
+	# Two key points of the plan, from the composer's own ticks: the first two in the frame, sorted by station.
+	var ticks: Array = []
+	for path: Dictionary in ViewportTool.paper_paths(composition, [], "key_point:%s:" % frame["id"]):
+		var points: PackedVector2Array = path["points"]
+		ticks.append({"station": String(path["key"]).get_slice(":", 2).to_int(), "at": (points[0] + points[points.size() - 1]) * 0.5})
+	ticks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["station"]) < int(b["station"]))
+	var pair: Array[Vector2] = []
+	for index in ticks.size():
+		for other in range(index + 1, ticks.size()):
+			var apart := (ticks[index]["at"] as Vector2).distance_to(ticks[other]["at"])
+			if pair.is_empty() and apart >= 30.0 and apart <= 120.0:
+				pair = [ticks[index]["at"], ticks[other]["at"]]
+	if pair.is_empty() and ticks.size() >= 2:
+		pair = [ticks[0]["at"], ticks[1]["at"]]
+	if pair.size() == 2:
+		var first := pair[0]
+		var second := pair[1]
+		var middle := (first + second) * 0.5
+		canvas.set_view(canvas.zoom() * 4.0, canvas.fit_area().get_center() - Vector2(middle.x, canvas.paper_size().y - middle.y) * canvas.zoom() * 4.0)
+		await _frames(2)
+		page.start_dimension("linear_aligned")
+		for point: Vector2 in [first, second]:
+			var count := tool.dimension_tool().picked_anchors().size()
+			tool.handle_event(_paper_button(canvas, point, true))
+			tool.handle_event(_paper_button(canvas, point, false))
+			await _wait_until(func() -> bool: return tool.dimension_tool().picked_anchors().size() > count, wait_s)
+		var along := (second - first).normalized()
+		var pointer := middle + Vector2(-along.y, along.x) * 10.0
+		var motion := InputEventMouseMotion.new()
+		motion.position = ViewportTool.paper_to_canvas(pointer, canvas.paper_size().y, canvas.zoom(), canvas.pan())
+		tool.handle_event(motion)
+		await _frames(4)
+		_record_check("sheets", "sheets_dimension_placing", tool.dimension_tool().needs_offset(), {"anchors": tool.dimension_tool().picked_anchors(),
+			"offset_mm": tool.dimension_tool().picked_offset(), "hint": page.arrange_hint().text})
+		await _shot_png("sheets_dimension_placing", "sheets")
+		tool.cancel()
+	else:
+		_errors.append("sheets: the plan viewport shows fewer than two key points")
+	# A label of the plan, dragged and held before the release, close up.
+	canvas.fit()
+	await _frames(2)
+	var fitted := canvas.zoom()
+	var label := {}
+	# A level label near the frame's middle reads best: the candidates are tried in that order.
+	var centre := rect.get_center()
+	var labels := LabelTool.labels_of(composition).filter(func(candidate: Dictionary) -> bool:
+		return String(candidate["viewport"]) == String(frame["id"]) and absf(float(candidate["rotation"])) < 0.2)
+	labels.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["anchor"] as Vector2).distance_to(centre) < (b["anchor"] as Vector2).distance_to(centre))
+	for candidate: Dictionary in labels:
+		var turn := Vector2(cos(float(candidate["rotation"])), sin(float(candidate["rotation"])))
+		var grab: Vector2 = candidate["origin"] + (turn + Vector2(-turn.y, turn.x)) * 0.3 * float(candidate["em_mm"])
+		tool.handle_event(_paper_button(canvas, grab, true))
+		if String(tool.selection().get("kind", "")) == "label":
+			label = candidate
+			var close := fitted * 4.0
+			canvas.set_view(close, canvas.fit_area().get_center() - Vector2(grab.x, canvas.paper_size().y - grab.y) * close)
+			var drop := grab + Vector2(9.0, 7.0)
+			for step in range(1, 7):
+				var drag := InputEventMouseMotion.new()
+				drag.position = ViewportTool.paper_to_canvas(grab.lerp(drop, step / 6.0), canvas.paper_size().y, canvas.zoom(), canvas.pan())
+				tool.handle_event(drag)
+			break
+		tool.handle_event(_paper_button(canvas, grab, false))
+	await _frames(4)
+	_record_check("sheets", "sheets_label_drag", not label.is_empty() and tool.is_dragging(), {"label": String(label.get("key", ""))})
+	await _shot_png("sheets_label_drag", "sheets")
+	tool.cancel()
+	page.set_arranging(false)
+	canvas.fit()
+	await _frames(2)
+
+
+## A left-button event at the paper point `paper` (mm) of `canvas`, through the canvas's own mapping.
+func _paper_button(canvas: SheetCanvas, paper: Vector2, pressed: bool, double := false) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.double_click = double
+	event.position = ViewportTool.paper_to_canvas(paper, canvas.paper_size().y, canvas.zoom(), canvas.pan())
+	return event
 
 
 ## Every track corridor in the scene: its alignment, the chunks it keeps and the nodes under it, so a chunk left behind by an edit shows

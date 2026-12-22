@@ -120,14 +120,80 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
   každý řádek nese revizi, datum ve tvaru RRRR-MM-DD, popis a autora a **Remove** (odebrat) jej odstraní.
   Nejnovější řádek je poslední; čte jej tabulka revizí i popisové pole. **Apply** (použít) zapíše list jedním
   krokem historie.
-- **Viewport options…** (možnosti výřezu) upravuje jeden výřez listu, vybraný v seznamu: **Scale** (měřítko)
-  situace, profilu, příčného řezu nebo detailu, s upozorněním, když 1:N není doporučené měřítko (1, 2 nebo 5
-  krát mocnina deseti; hlásí to i zjištění listu a měřítko zůstane); u situace a detailu **Base map**
-  (podkladová mapa) pod návrhem a **Context** (okolí: budovy, vegetace, voda); **In the sheet's legend** (v
-  legendě listu), vypnuté vynechá obsah výřezu z legendy; a u výřezu poznámek jeho text.
+- **Viewport options…** (možnosti výřezu) upravuje jeden výřez listu, vybraný v seznamu (v režimu Arrange ten
+  vybraný). Levý sloupec nese pohled:
+  - **Kind** (druh) výřezu legendy nebo poznámek, který se může změnit v ten druhý (výřez s obsahem modelu
+    svůj druh nemění: smažte jej a přidejte jiný);
+  - **Alignment** (osa), kterou kreslí, a její rozsah, **From station** a **To station** (od a do staničení)
+    v metrech, každé se staničením vedle, nebo **Station** (staničení) jednoho řezu. **Fit range** (přizpůsobit
+    rozsah) se objeví, když zjištění listu hlásí, že obsah přesahuje rám, a ukončí rozsah tam, kde se podle
+    skladby ještě vejde;
+  - **Orientation** (natočení) situace nebo detailu: podél osy, sever nahoru, nebo o úhel ve stupních;
+  - **Scale** (měřítko) 1:N s předvolbami (1:50 až 1:5000, nebo jakékoli jiné), s upozorněním, když 1:N není
+    doporučené měřítko (1, 2 nebo 5 krát mocnina deseti; hlásí to i zjištění listu a měřítko zůstane);
+  - **Vertical scale** (výškové měřítko) profilu (1:50, 1:100, 1:200 nebo 1:500);
+  - a text výřezu poznámek.
+
+  Pravý sloupec nese obsah:
+  - u situace a detailu **Base map** (podkladová mapa) pod návrhem a **Context** (okolí: budovy, vegetace,
+    voda);
+  - **In the sheet's legend** (v legendě listu), vypnuté vynechá obsah výřezu z legendy;
+  - **Layers** (hladiny) stylu listu, všechny zaškrtnuté kreslí každou; **Statuses** (stavy), které se kreslí
+    (stávající, nový, upravený, k odstranění); a **Stage** (etapa): každá, jen jedna, nebo až po jednu;
+  - a **Hidden labels** (skryté popisky), každý s **Show** (zobrazit), které jej hned zase nakreslí.
+
+  **Apply** (použít) pošle jen to, co se změnilo, jako jeden krok historie.
 - **Title block of the set…** (popisové pole sady) otevře popisové pole sady zobrazeného listu (viz níže).
-- **New viewport → Notes** (nový výřez → poznámky) přidá výřez poznámek do levého dolního rohu listu a otevře
-  jeho možnosti.
+- **New viewport ▸** (nový výřez) přidá situaci, profil, příčný řez, detail, legendu nebo poznámky: natáhněte
+  jeho obdélník na listu (viz níže). Situace nebo profil kreslí celý rozsah vybrané osy, nebo osy první situace
+  listu; příčný řez nebo detail leží ve středním staničení první situace listu. Nový výřez poznámek otevře své
+  možnosti.
+- **Dimension ▸** (kóta) umístí kótu do výřezu situace (viz níže).
+- **Arrange viewports and labels** (uspořádat výřezy a popisky) zapne nebo vypne režim Arrange.
+
+### Uspořádání výřezů a popisků
+
+Režim Arrange upravuje list přímo na papíře. Je vypnutý, dokud jej nezapnete, a skončí, když se stránka listů
+skryje. Dokud je zapnutý, nápověda u dolního okraje listu říká, co klik udělá. Posun a zoom fungují jako dřív:
+kolečko, prostřední tlačítko a levé tlačítko s podrženou mezerou.
+
+![Režim Arrange na listu situace: vybraný výřez situace, jeho obrys a osm úchytů modře a nápověda u dolního okraje](../img/25-arrange.png)
+
+- **Klik** vybere rám pod ukazatelem (nejdřív ten nakreslený navrchu) a ukáže jeho obrys a úchyty. **Dvojklik**
+  otevře jeho možnosti. **Pravý klik** otevře nabídku s **Viewport options…** a **Delete viewport…** (smazat
+  výřez).
+- **Tažení** rámu jej posune a tažení úchytu změní jeho velikost. Během tažení se hýbe jen obrys: list se
+  složí znovu, až tlačítko pustíte. **Esc** tažení zruší a klik bez tažení nic neposune.
+- **Přichytávání.** Hrana, která se přiblíží na 3 mm k hraně jiného rámu, k rámu listu nebo k popisovému
+  poli, se k ní přichytí; jinak se rám posouvá po 5 mm na papíře. S podrženým **Shift** po 1 mm, s **Alt** se
+  nepřichytává nic.
+- **Delete** požádá o potvrzení, ve kterém výřez jmenuje, a odstraní jej.
+- **New viewport ▸** režim zapne: natáhněte obdélník nového výřezu na papíře.
+
+![Možnosti výřezu situace: vlevo pohled s rozsahem v metrech, natočením a měřítkem; vpravo hladiny, stavy, etapa a skryté popisky](../img/25-viewport-options.png)
+
+**Kóty.** Druh zvolte v **Dimension ▸**: vodorovná, svislá, šikmá, poloměr, úhel, odsazení od koleje, nebo
+staničení. Klikněte na její body ve výřezu situace: jeden u poloměru a staničení, tři u úhlu (vrchol první),
+dva u ostatních. Každý klik se přichytí k hlavnímu bodu, vrcholu nebo čáře výkresu do 2 mm (s podrženým
+**Alt** se nepřichytí) a bod se označí. Skladba drží bod na modelu, na koleji, kudy nějaká vede, takže kóta jde
+s kolejí, když se návrh změní. Po posledním bodu pohybem ukazatele umístěte kótovací čáru a klikněte. Druh
+zůstane zvolený pro další kótu; **Esc** jej ukončí. Klik na kótu ji vybere: **Delete** ji odstraní a její
+nabídka pravého kliku nese **Dimension text…** (text kóty), kde `<>` zastupuje hodnotu a prázdný text ukáže
+jen hodnotu.
+
+![Šikmá kóta umisťovaná mezi dvěma hlavními body situace: body jsou označené a kótovací čára sleduje ukazatel](../img/25-dimension.png)
+
+**Popisky.** Popisek posunete tažením. List si drží jeho polohu vůči bodu, který popisuje, takže na místě
+zůstane i po novém složení listu. Posunutý popisek se kreslí přesně tam, kam jste jej pustili, a ostatní popisky
+mu uhnou. Kde překrývá jiný popisek nebo nakreslený prvek, uvede to list mezi svými problémy. Jeho nabídka pravého kliku nese **Hide label** (skrýt popisek), který jej z
+listu vynechá, a **Reset label** (obnovit popisek), který jej vrátí tam, kam jej umisťuje skladba. Skrytý
+popisek je v možnostech výřezu pod **Hidden labels** se **Show**; nepočítá se mezi popisky, které list nemohl
+umístit.
+
+![Tažený popisek na situaci: jeho rámeček sleduje ukazatel, s čárkovanou čarou k bodu, který popisuje](../img/25-label-drag.png)
+
+Každá úprava, posun, změna velikosti, nový nebo smazaný výřez, kóta nebo popisek, je jeden krok historie:
+**Undo** (zpět) ji vezme zpět a list se složí jako předtím.
 
 ## Popisové pole sady
 

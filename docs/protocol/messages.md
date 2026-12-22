@@ -156,6 +156,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
 | `drawing.dimension_unmeasurable` | `dimension` | `dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
+| `drawing.label_override_overlaps` | `text`, `viewport` | `the label '{text}' placed by hand in viewport '{viewport}' overlaps another label or an item of the sheet; it is drawn where it was placed` |
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
 | `drawing.notes_no_slot` | `template` | `the template {template} has no slots.notes, so its sheets have no notes` |

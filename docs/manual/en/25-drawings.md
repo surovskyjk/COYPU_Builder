@@ -120,13 +120,81 @@ alike. The attribution of every source drawn is printed along the viewport's low
   each row holds its revision, its date as YYYY-MM-DD, a description and its author, and **Remove** takes it
   out. The newest row is the last; the revision table and the title block read it. **Apply** writes the sheet
   in one step of the history.
-- **Viewport options…** edits one viewport of the sheet, chosen in its list: the **Scale** of a plan, a
-  profile, a cross-section or a detail, with a warning when 1:N is not one of the preferred scales (1, 2 or 5
-  times a power of ten; the sheet's issues say so too, and the scale is kept); for a plan and a detail, the
-  **Base map** under the design and the **Context** (buildings, vegetation, water); **In the sheet's legend**,
-  off to leave the viewport's content out of the legend; and for a notes viewport, its text.
+- **Viewport options…** edits one viewport of the sheet, chosen in its list (the selected one in Arrange
+  mode). The left column holds the view:
+  - the **Kind** of a legend or a notes viewport, which may become the other (a viewport with model content
+    keeps its kind: delete it and add another);
+  - the **Alignment** it draws and its range, **From station** and **To station** in metres, each shown as a
+    chainage beside it, or the **Station** of a single section. **Fit range** appears while the sheet's issues
+    say the content overflows the frame, and ends the range where the composer says it still fits;
+  - the **Orientation** of a plan or a detail: along the alignment, north up, or at an angle in degrees;
+  - the **Scale** 1:N with its presets (1:50 to 1:5000, or any other), with a warning when 1:N is not one of
+    the preferred scales (1, 2 or 5 times a power of ten; the sheet's issues say so too, and the scale is kept);
+  - a profile's **Vertical scale** (1:50, 1:100, 1:200 or 1:500);
+  - and a notes viewport's text.
+
+  The right column holds the content:
+  - for a plan and a detail, the **Base map** under the design and the **Context** (buildings, vegetation,
+    water);
+  - **In the sheet's legend**, off to leave the viewport's content out of the legend;
+  - the **Layers** of the sheet's style, all ticked to draw every one; the **Statuses** drawn (existing, new,
+    modified, to be removed); and the **Stage**, every stage, only one, or up to one;
+  - and the **Hidden labels**, each with **Show**, which draws it again at once.
+
+  **Apply** sends only what changed, as one step of the history.
 - **Title block of the set…** opens the title block of the shown sheet's set (see below).
-- **New viewport → Notes** adds a notes viewport in the sheet's lower left corner and opens its options.
+- **New viewport ▸** adds a plan, a profile, a cross-section, a detail, a legend or notes: drag its rectangle
+  on the sheet (below). A plan or a profile draws the selected alignment's whole range, or the alignment of the
+  sheet's first plan; a cross-section or a detail lies at the middle station of the sheet's first plan. A new
+  notes viewport opens its options.
+- **Dimension ▸** places a dimension on a plan viewport (below).
+- **Arrange viewports and labels** turns Arrange mode on or off.
+
+### Arranging viewports and labels
+
+Arrange mode edits the sheet on the paper. It is off until you turn it on, and it ends when the Sheets page
+hides. While it is on, a hint along the bottom of the sheet says what a click does. Panning and zooming work as
+before: the wheel, the middle button, and the left button with Space held.
+
+![Arrange mode on a plan sheet: the plan viewport selected, its outline and its eight handles in blue, and the hint along the bottom](../img/25-arrange.png)
+
+- **A click** selects the frame under the pointer (the one drawn on top first), and shows its outline and its
+  handles. **A double click** opens its options. **A right click** opens a menu with **Viewport options…** and
+  **Delete viewport…**.
+- **A drag** of the frame moves it, and a drag of a handle resizes it. Only the outline moves while you drag:
+  the sheet is composed again when you let go. **Esc** cancels the drag, and a click that does not drag moves
+  nothing.
+- **Snapping.** An edge that comes within 3 mm of another frame's edge, the sheet frame or the title block
+  snaps to it; otherwise the frame steps by 5 mm on the paper. Hold **Shift** for 1 mm steps, or **Alt** to
+  snap nothing.
+- **Delete** asks you to confirm, naming the viewport, and removes it.
+- **New viewport ▸** turns the mode on: drag the new viewport's rectangle on the paper.
+
+![The Viewport options of a plan: the view on the left, with its range in metres, its orientation and its scale; the layers, the statuses, the stage and the hidden labels on the right](../img/25-viewport-options.png)
+
+**Dimensions.** Choose the kind in **Dimension ▸**: horizontal, vertical, aligned, radius, angle, offset from a
+track, or station. Click its points on a plan viewport: one for a radius or a station, three for an angle (the
+vertex first), two for the others. Each click snaps to a key point, a vertex or a line of the drawing within
+2 mm (hold **Alt** to snap nothing), and the point is marked. The composer keeps the point on the model, on the
+track where one passes, so the dimension follows the track when the design changes. After the last point, move
+the pointer to place the dimension line, and click. The kind stays chosen for the next dimension; **Esc** ends
+it. A click on a dimension selects it: **Delete** removes it, and its right-click menu holds **Dimension
+text…**, where `<>` stands for the value and an empty text shows the value alone.
+
+![An aligned dimension being placed between two key points of a plan: the points are marked, and the dimension line follows the pointer](../img/25-dimension.png)
+
+**Labels.** Drag a label to move it. The sheet keeps its place relative to the point it labels, so it stays
+there when the sheet is composed again. A moved label is drawn exactly where you dropped it, and the other
+labels make room for it. Where it overlaps another label or a drawn item, the sheet's issues say so. Its
+right-click menu holds **Hide label**, which leaves it out of the
+sheet, and **Reset label**, which puts it back where the composer places it. A hidden label is listed under
+**Hidden labels** in the viewport's options, with **Show**; it is not counted among the labels the sheet could
+not place.
+
+![A label being dragged on a plan: its box follows the pointer, with a dashed line to the point it labels](../img/25-label-drag.png)
+
+Each edit, a move, a resize, a new or deleted viewport, a dimension or a label, is one step of the history:
+**Undo** takes it back, and the sheet is composed as it was before.
 
 ## The set's title block
 

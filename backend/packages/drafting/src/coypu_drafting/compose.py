@@ -545,6 +545,7 @@ def compose_sheet(
     placement = place_labels(
         requests, obstacles, frame_map, metrics, style, protected=protected, blocked=blocked
     )
+    issues.extend(placement.issues)
     label_items: list[Path | Text | Symbol | Image] = [*placement.texts, *_leaders(placement.leaders)]
     unplaced: list[UnplacedLabel] = list(placement.unplaced)
     unplaced.extend(item for viewport in sheet.viewports for item in contents[viewport.id].unplaced)

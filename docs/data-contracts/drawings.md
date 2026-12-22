@@ -217,6 +217,16 @@ source and the line and column.
   test on the rotated boxes, served by a grid of 10 mm cells. A label that fits nowhere is reported as unplaced. A
   leader is drawn only when the request asks for one. Requests are placed in priority order, then by key, so the
   result is deterministic; keys are unique on a sheet.
+- **Label overrides** (`apply_overrides`, T-221 B): a viewport's `label_overrides` map a label's key to an offset, a
+  rotation or `hidden`.
+  - A hidden label is neither placed nor counted as unplaced.
+  - An offset runs from the label's anchor to the text's baseline start, the point the composed `Text` gives as
+    its origin, whatever the label's own candidates justify. The rotation is the override's, or 0.
+  - An override wins: the overridden labels are placed first, each exactly where its override puts it, and the
+    other labels avoid them.
+  - One that overlaps what a label avoids (another overridden label, an obstacle, a protected path, another
+    viewport's frame) stays where it is, and the sheet lists `drawing.label_override_overlaps` with the label's
+    `text` and its `viewport`.
 - **Hatches** (`hatch.py`, contract A12): `hatch_lines(polygon, hatch, scale)` gives parallel segments at the hatch's
   angle and spacing, phased through the paper origin. Holes follow the even-odd rule. A cross hatch adds the
   perpendicular family. A line that falls exactly on an edge or through a vertex follows one half-open rule in the
