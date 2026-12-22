@@ -26,6 +26,7 @@ from coypu_drafting.model import (
     Viewport,
     ViewportFrame,
 )
+from coypu_drafting.text import text_origin
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import ViewContent, register_view, unregister_view, view_composer
 from drafting_support import (
@@ -216,6 +217,26 @@ def test_composing_twice_gives_the_same_digest(fake_plan) -> None:
     second = _compose([plan_viewport(), legend_viewport()])
     assert first.digest == second.digest
     assert digest_of(first) == first.digest
+
+
+def test_a_label_dropped_on_a_symbol_stays_there_and_the_sheet_lists_the_overlap(fake_plan) -> None:
+    base = plan_viewport()
+    free = _compose([base])
+    assert not any(issue.key == "drawing.label_override_overlaps" for issue in free.issues)
+    # The fake plan's mast stands 30 mm above the label's anchor.
+    dropped = replace(base, label_overrides={"label.radius": LabelOverride(offset_mm=(0.0, 30.0))})
+    composed = _compose([dropped])
+    texts = [item for item in composed.paper_items if isinstance(item, Text)]
+    (label,) = [text for text in texts if text.key == "label.radius"]
+    origin = text_origin(label, metrics())
+    assert label.label_anchor is not None
+    assert abs(origin[0] - label.label_anchor[0]) <= 1e-9
+    assert abs(origin[1] - (label.label_anchor[1] + 30.0)) <= 1e-9
+    overlaps = [issue for issue in composed.issues if issue.key == "drawing.label_override_overlaps"]
+    assert [(dict(issue.args), issue.viewport_id) for issue in overlaps] == [
+        ({"text": "R = 1500", "viewport": "v2"}, "v2")
+    ]
+    assert composed.unplaced == ()
 
 
 def test_reversing_the_insertion_order_of_every_mapping_keeps_the_digest(fake_plan) -> None:

@@ -76,6 +76,7 @@ var _space_down := false
 var _issues := 0
 var _skipped_texts := 0
 var _hairlines := 0
+var _key_handler := Callable()
 
 
 func _init() -> void:
@@ -215,6 +216,22 @@ func set_composition(composition: Dictionary) -> void:
 func set_fonts(fonts: Dictionary) -> void:
 	_fonts = fonts
 	_issue()
+
+
+## `func(key: InputEventKey) -> bool`: a key the canvas holds the focus for is offered to it first (T-221 B: Arrange mode's Escape and
+## Delete), and taken when it answers true.
+func set_key_handler(handler: Callable) -> void:
+	_key_handler = handler
+
+
+## The faces set by [method set_fonts].
+func fonts() -> Dictionary:
+	return _fonts
+
+
+## Whether Space is held down over the canvas, so the left button pans.
+func is_space_down() -> bool:
+	return _space_down
 
 
 ## `func() -> Rect2`: the part of the canvas, in its own pixels, that [method fit] frames the paper in (the canvas minus what covers
@@ -464,6 +481,9 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		return
 	var key := event as InputEventKey
+	if key != null and _key_handler.is_valid() and bool(_key_handler.call(key)):
+		accept_event()
+		return
 	if key != null and key.keycode == KEY_SPACE and not key.echo:
 		_space_down = key.pressed
 		accept_event()

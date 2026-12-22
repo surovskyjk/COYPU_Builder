@@ -13,6 +13,12 @@ extends Control
 ## (`viewport.add` of a notes viewport, whose options then open). One menu keeps the toolbar inside the narrowest canvas. Each edit is
 ## a document revision, on which the session reads the list and composes the shown sheet again, as after a rename. Title block of the
 ## set… (also Title block… in the list's menu) fills the set's title block once for all its sheets (T-263, `sheet_set.set_title_block`).
+##
+## Editing on paper (T-221 B): Edit sheet ▾ also holds **Arrange viewports and labels**, a checkable item rather than a toolbar button,
+## so the toolbar keeps inside its fit area at 1280 px. It turns on the [ViewportTool] over the canvas: frames are selected, moved and
+## resized there, labels dragged, hidden and reset, and dimensions placed (**Dimension** ▸, the seven kinds) and edited. **New
+## viewport** ▸ adds a plan, a profile, a cross-section, a detail, a legend or notes by dragging its rectangle. A hint over the canvas
+## says what a click does. The mode ends when the page hides. Every edit is one `viewport.*` command, which Undo takes back.
 
 ## A sheet was asked for: the editor shows it.
 signal sheet_requested(sheet_id: String)
@@ -30,7 +36,21 @@ const NEW_SHEET_W_PX := 460
 const EDIT_PROPERTIES := 0
 const EDIT_OPTIONS := 1
 const EDIT_TITLE_BLOCK := 2
-const NEW_VIEWPORT_NOTES := 10
+## The ids of the two submenus and of the Arrange item: an item added without an id takes its index as its id.
+const EDIT_NEW_VIEWPORT := 3
+const EDIT_DIMENSION := 4
+const EDIT_ARRANGE := 6
+## New viewport ▸: the kinds of [constant ViewportTool.ADD_KINDS], from this id on.
+const NEW_VIEWPORT_FIRST := 10
+## Dimension ▸: the kinds of [constant DimensionTool.KINDS], from this id on.
+const DIMENSION_FIRST := 20
+const CONTEXT_OPTIONS := 100
+const CONTEXT_DELETE_VIEWPORT := 101
+const CONTEXT_HIDE_LABEL := 110
+const CONTEXT_RESET_LABEL := 111
+const CONTEXT_DIMENSION_TEXT := 120
+const CONTEXT_DELETE_DIMENSION := 121
+const HINT_MARGIN_PX := 8.0
 ## A new notes viewport's place on the paper, from its bottom-left corner, in millimetres; its size is at most the paper's fraction.
 const NOTES_ORIGIN_MM := Vector2(25.0, 15.0)
 const NOTES_SIZE_MM := Vector2(170.0, 60.0)
@@ -65,6 +85,16 @@ var _options: ViewportOptionsDialog
 var _title_block: TitleBlockDialog
 var _edit: MenuButton
 var _new_viewport: PopupMenu
+var _dimension_menu: PopupMenu
+var _tool: ViewportTool
+var _hint: PanelContainer
+var _hint_label: Label
+var _context: PopupMenu
+var _context_target: Dictionary = {}
+var _viewport_confirm: ConfirmationDialog
+var _confirm_viewport := ""
+var _dimension_prompt: VariantTextPrompt
+var _prompt_dimension: Dictionary = {}
 
 
 func _init() -> void:
@@ -73,6 +103,8 @@ func _init() -> void:
 	clip_contents = true
 	_canvas = SheetCanvas.new()
 	add_child(_canvas)
+	_tool = ViewportTool.new()
+	_tool.attach(_canvas, shown_sheet)
 	_empty = Label.new()
 	_empty.name = "Empty"
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -84,7 +116,9 @@ func _init() -> void:
 	_build_toolbar()
 	_strip = IssuesStrip.new()
 	add_child(_strip)
+	_build_hint()
 	_build_dialogs()
+	_connect_tool()
 	_canvas.view_changed.connect(_update_zoom_label)
 	_canvas.set_fit_area(canvas_fit_area)
 	resized.connect(_layout)
@@ -92,6 +126,7 @@ func _init() -> void:
 
 func setup(session: SheetsSession) -> void:
 	_session = session
+	_tool.set_session(session)
 	_properties.setup(session)
 	_options.setup(session)
 	_title_block.setup(session)
@@ -150,7 +185,8 @@ func new_sheet_dialog() -> ConfirmationDialog:
 
 
 func windows() -> Array[Window]:
-	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _title_block, _edit.get_popup(), _new_viewport]
+	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _title_block, _edit.get_popup(), _new_viewport, _dimension_menu,
+		_context, _viewport_confirm, _dimension_prompt]
 
 
 func properties_dialog() -> SheetPropertiesDialog:
@@ -172,6 +208,45 @@ func edit_button() -> MenuButton:
 ## The New viewport submenu of Edit sheet ▾.
 func new_viewport_menu() -> PopupMenu:
 	return _new_viewport
+
+
+## The Dimension submenu of Edit sheet ▾.
+func dimension_menu() -> PopupMenu:
+	return _dimension_menu
+
+
+## Arrange mode's tool over the canvas.
+func viewport_tool() -> ViewportTool:
+	return _tool
+
+
+## The hint shown over the canvas while Arrange mode is on.
+func arrange_hint() -> Label:
+	return _hint_label
+
+
+## The menu of a frame, a label or a dimension right-clicked in Arrange mode.
+func context_menu() -> PopupMenu:
+	return _context
+
+
+func viewport_confirm_dialog() -> ConfirmationDialog:
+	return _viewport_confirm
+
+
+func dimension_prompt() -> VariantTextPrompt:
+	return _dimension_prompt
+
+
+## Turns Arrange mode on or off (Edit sheet ▾ → Arrange viewports and labels).
+func set_arranging(on: bool) -> void:
+	if on and not _require_shown():
+		return
+	_tool.set_active(on)
+
+
+func is_arranging() -> bool:
+	return _tool.is_active()
 
 
 ## The page's free area in its own pixels.
@@ -198,6 +273,7 @@ func canvas_fit_area() -> Rect2:
 func show_sheet(sheet_id: String) -> void:
 	if sheet_id != _shown:
 		_fit_pending = true
+		_tool.clear_selection()
 	_shown = sheet_id
 	_list.set_shown(sheet_id)
 	_refresh_sheet()
@@ -334,12 +410,14 @@ func open_viewport_options(viewport_id := "") -> void:
 	await _options.open(_shown, viewport_id)
 
 
-## Coroutine: New viewport → Notes: adds an empty notes viewport to the shown sheet and opens its options.
-func add_notes_viewport() -> IpcEnvelope:
+## Coroutine: adds an empty notes viewport to the shown sheet at `rect` ([x, y, w, h] in mm; empty: [method notes_rect]'s place) and
+## opens its options. New viewport → Notes drags its rectangle in Arrange mode instead.
+func add_notes_viewport(rect: Array = []) -> IpcEnvelope:
 	if not _require_shown():
 		return null
 	var paper := _canvas.paper_size() if _canvas.has_sheet() else Vector2(420.0, 297.0)
-	var viewport := {"kind": "notes", "rect": notes_rect(paper), "scale_n": 1, "target": {"kind": "none"}, "options": {"text": ""}}
+	var viewport := {"kind": "notes", "rect": rect if rect.size() == 4 else notes_rect(paper), "scale_n": 1, "target": {"kind": "none"},
+		"options": {"text": ""}}
 	var reply := await _session.send("viewport.add", {"sheet_id": _shown, "viewport": viewport})
 	_show_refusal(reply)
 	if reply != null and reply.type == "res":
@@ -377,6 +455,7 @@ func _layout() -> void:
 	_strip.size = Vector2(fit.size.x, IssuesStrip.HEIGHT_PX)
 	_toolbar.position = Vector2(fit.position.x, free.position.y)
 	_toolbar.size = Vector2(fit.size.x, TOOLBAR_H_PX)
+	_layout_hint()
 	_empty.position = fit.position
 	_empty.size = fit.size
 	if _fit_pending and _canvas.has_sheet() and fit.has_area():
@@ -394,6 +473,7 @@ func _refresh_sheet() -> void:
 	var held := _session.composition(_shown) if _session != null and not _shown.is_empty() else {}
 	if held != _canvas.composition():
 		_canvas.set_composition(held)
+		_tool.composition_changed()
 		if _session != null:
 			_canvas.set_fonts(_fonts())
 		if _fit_pending and _canvas.has_sheet() and canvas_fit_area().has_area():
@@ -513,18 +593,32 @@ func _build_toolbar() -> void:
 	menu.set_item_tooltip(2, tr("The title-block values the shown sheet's set gives all its sheets."))
 	_new_viewport = PopupMenu.new()
 	_new_viewport.name = "NewViewport"
-	_new_viewport.add_item(tr("Notes"), NEW_VIEWPORT_NOTES)
-	_new_viewport.id_pressed.connect(func(id: int) -> void:
-		if id == NEW_VIEWPORT_NOTES:
-			add_notes_viewport())
-	menu.add_submenu_node_item(tr("New viewport"), _new_viewport)
+	for index in ViewportTool.ADD_KINDS.size():
+		var kind := ViewportTool.ADD_KINDS[index]
+		_new_viewport.add_item(ViewportTool.kind_label(kind), NEW_VIEWPORT_FIRST + index)
+		_new_viewport.set_item_tooltip(index, tr("Drag the new viewport's rectangle on the sheet."))
+	_new_viewport.id_pressed.connect(func(id: int) -> void: start_add_viewport(ViewportTool.ADD_KINDS[id - NEW_VIEWPORT_FIRST]))
+	menu.add_submenu_node_item(tr("New viewport"), _new_viewport, EDIT_NEW_VIEWPORT)
+	menu.set_item_tooltip(3, tr("A plan, a profile, a cross-section, a detail, a legend or notes, drawn by dragging its rectangle."))
+	_dimension_menu = PopupMenu.new()
+	_dimension_menu.name = "Dimension"
+	for index in DimensionTool.KINDS.size():
+		_dimension_menu.add_item(DimensionTool.kind_label(DimensionTool.KINDS[index]), DIMENSION_FIRST + index)
+	_dimension_menu.id_pressed.connect(func(id: int) -> void: start_dimension(DimensionTool.KINDS[id - DIMENSION_FIRST]))
+	menu.add_submenu_node_item(tr("Dimension"), _dimension_menu, EDIT_DIMENSION)
+	menu.set_item_tooltip(4, tr("Place a dimension on a plan viewport: click its points, then where its line goes."))
+	menu.add_separator("", 5)
+	menu.add_check_item(tr("Arrange viewports and labels"), EDIT_ARRANGE)
+	menu.set_item_tooltip(menu.get_item_index(EDIT_ARRANGE), tr("Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."))
 	menu.id_pressed.connect(func(id: int) -> void:
 		if id == EDIT_PROPERTIES:
 			open_sheet_properties()
 		elif id == EDIT_OPTIONS:
-			open_viewport_options()
+			open_viewport_options(String(_tool.selection().get("id", "")) if String(_tool.selection().get("kind", "")) == "frame" else "")
 		elif id == EDIT_TITLE_BLOCK:
-			open_title_block(_session.set_of_sheet(_shown) if _session != null and not _shown.is_empty() else ""))
+			open_title_block(_session.set_of_sheet(_shown) if _session != null and not _shown.is_empty() else "")
+		elif id == EDIT_ARRANGE:
+			set_arranging(not _tool.is_active()))
 	_toolbar.add_child(_edit)
 
 
@@ -542,6 +636,136 @@ func _style_zoom_label() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_ENTER_TREE:
 		_style_zoom_label()
+	# Arrange mode ends when the page hides (the 3D view shown again, or the page's tab left).
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _tool != null and not is_visible_in_tree():
+		_tool.set_active(false)
+
+
+# --- Arrange mode (T-221 B) -------------------------------------------------------------------------------------------
+
+## New viewport ▸ `kind`: Arrange mode turns on and the next drag on the sheet draws the viewport.
+func start_add_viewport(kind: String) -> void:
+	if not _require_shown():
+		return
+	_tool.start_add(kind)
+
+
+## Dimension ▸ `kind`: Arrange mode turns on and the dimension's points are clicked on a plan viewport.
+func start_dimension(kind: String) -> void:
+	if not _require_shown():
+		return
+	_tool.start_dimension(kind)
+
+
+## Asks to delete the viewport `viewport_id`, naming it; Delete in the dialog sends `viewport.delete`.
+func confirm_delete_viewport(viewport_id: String) -> void:
+	var frame := ViewportTool.frame_of(ViewportTool.frames_of(_canvas.composition()), viewport_id)
+	_confirm_viewport = viewport_id
+	_viewport_confirm.dialog_text = tr("Delete the viewport %s from this sheet? Undo brings it back.") % ViewportOptionsDialog.viewport_label(frame if not frame.is_empty() else {"id": viewport_id})
+	_viewport_confirm.popup_centered()
+
+
+## Runs the context menu's entry `id` on the target it was opened for.
+func run_context(id: int) -> void:
+	var target := _context_target
+	match id:
+		CONTEXT_OPTIONS:
+			open_viewport_options(String(target.get("id", "")))
+		CONTEXT_DELETE_VIEWPORT:
+			confirm_delete_viewport(String(target.get("id", "")))
+		CONTEXT_HIDE_LABEL:
+			_tool.hide_label(String(target.get("viewport", "")), String(target.get("key", "")))
+		CONTEXT_RESET_LABEL:
+			_tool.reset_label(String(target.get("viewport", "")), String(target.get("key", "")))
+		CONTEXT_DIMENSION_TEXT:
+			ask_dimension_text(String(target.get("viewport", "")), String(target.get("id", "")))
+		CONTEXT_DELETE_DIMENSION:
+			_tool.delete_dimension(String(target.get("viewport", "")), String(target.get("id", "")))
+
+
+## Coroutine: asks for the text of the dimension `id` of `viewport_id`, its current override in the field.
+func ask_dimension_text(viewport_id: String, id: String) -> void:
+	var current := await _tool.dimension_text(viewport_id, id)
+	_prompt_dimension = {"viewport": viewport_id, "id": id}
+	_dimension_prompt.ask(tr("Dimension text"), tr("The text the dimension shows: <> stands for its value. Empty shows the value alone."), current,
+		DimensionTool.MAX_TEXT_CHARS)
+
+
+## Fills the context menu for `target` (a [method ViewportTool.selection]) and opens it at `at` (screen pixels).
+func open_context(target: Dictionary, at: Vector2) -> void:
+	_context_target = target
+	_context.clear()
+	match String(target.get("kind", "")):
+		"frame":
+			_context.add_item(tr("Viewport options…"), CONTEXT_OPTIONS)
+			_context.add_item(tr("Delete viewport…"), CONTEXT_DELETE_VIEWPORT)
+		"label":
+			_context.add_item(tr("Hide label"), CONTEXT_HIDE_LABEL)
+			_context.set_item_tooltip(0, tr("Leave the label out of the sheet; Viewport options… lists it to show it again."))
+			_context.add_item(tr("Reset label"), CONTEXT_RESET_LABEL)
+			_context.set_item_tooltip(1, tr("Put the label back where the composer places it."))
+		"dimension":
+			_context.add_item(tr("Dimension text…"), CONTEXT_DIMENSION_TEXT)
+			_context.add_item(tr("Delete dimension"), CONTEXT_DELETE_DIMENSION)
+		_:
+			return
+	_context.position = Vector2i(at)
+	_context.reset_size()
+	_context.popup()
+
+
+func _connect_tool() -> void:
+	_tool.active_alignment = func() -> String:
+		var selected := Session.selection()
+		return selected.id() if selected.kind() == SelectionState.KIND_ALIGNMENT else ""
+	_tool.options_requested.connect(func(viewport_id: String) -> void: open_viewport_options(viewport_id))
+	_tool.delete_requested.connect(confirm_delete_viewport)
+	_tool.context_requested.connect(open_context)
+	_tool.message.connect(func(text: String) -> void: _strip.show_error(text))
+	_tool.viewport_added.connect(func(viewport_id: String, kind: String) -> void:
+		if kind == "notes":
+			open_viewport_options(viewport_id))
+	_tool.state_changed.connect(_update_hint)
+	_tool.mode_changed.connect(func(on: bool) -> void:
+		var menu := _edit.get_popup()
+		menu.set_item_checked(menu.get_item_index(EDIT_ARRANGE), on)
+		_update_hint())
+
+
+func _build_hint() -> void:
+	_hint = PanelContainer.new()
+	_hint.name = "ArrangeHint"
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.visible = false
+	add_child(_hint)
+	_hint_label = Label.new()
+	_hint_label.name = "Text"
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(_hint_label)
+
+
+func _update_hint() -> void:
+	_hint_label.text = _tool.hint()
+	_hint.visible = _tool.is_active()
+	_layout_hint()
+
+
+## The hint sits along the bottom of the fit area, over the paper and above the strip.
+func _layout_hint() -> void:
+	if _hint == null or not _hint.visible:
+		return
+	var fit := canvas_fit_area()
+	var width := maxf(fit.size.x - 2.0 * HINT_MARGIN_PX, 0.0)
+	var panel := _hint.get_theme_stylebox(&"panel")
+	var margins := panel.get_minimum_size() if panel != null else Vector2.ZERO
+	# A wrapping label's least height follows its width, so the label is given its width before it is measured.
+	var inner := maxf(width - margins.x, 0.0)
+	_hint_label.custom_minimum_size = Vector2(inner, 0.0)
+	_hint_label.size = Vector2(inner, _hint_label.size.y)
+	var shown := Vector2(width, _hint_label.get_minimum_size().y + margins.y)
+	_hint.size = shown
+	_hint.position = Vector2(fit.position.x + HINT_MARGIN_PX, fit.end.y - shown.y - HINT_MARGIN_PX)
 
 
 func _build_dialogs() -> void:
@@ -610,6 +834,22 @@ func _build_dialogs() -> void:
 	add_child(_options)
 	_title_block = TitleBlockDialog.new()
 	add_child(_title_block)
+	_context = PopupMenu.new()
+	_context.name = "ArrangeMenu"
+	_context.id_pressed.connect(run_context)
+	add_child(_context)
+	_viewport_confirm = ConfirmationDialog.new()
+	_viewport_confirm.name = "ViewportDeleteConfirm"
+	_viewport_confirm.title = tr("Delete viewport")
+	_viewport_confirm.ok_button_text = tr("Delete")
+	_viewport_confirm.cancel_button_text = tr("Cancel")
+	_viewport_confirm.confirmed.connect(func() -> void: _tool.delete_viewport(_confirm_viewport))
+	add_child(_viewport_confirm)
+	_dimension_prompt = VariantTextPrompt.new()
+	_dimension_prompt.name = "DimensionTextPrompt"
+	_dimension_prompt.text_confirmed.connect(func(text: String) -> void:
+		_tool.set_dimension_text(String(_prompt_dimension.get("viewport", "")), String(_prompt_dimension.get("id", "")), text))
+	add_child(_dimension_prompt)
 
 
 func _fill_new_sheet_choices() -> void:
@@ -658,5 +898,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
 		return
-	if _canvas.handle_action_key(key):
+	if _canvas.handle_action_key(key) or _tool.handle_key(key):
 		get_viewport().set_input_as_handled()
