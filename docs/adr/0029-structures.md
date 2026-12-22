@@ -34,7 +34,16 @@ cut-and-cover tunnels and underpasses, and each must reach the quantities, the d
    slope; a noise wall stands on the earthworks and changes none of them.
 3. **Portals are parameters.** A tunnel's headwall (width, height, thickness) and wing walls (length, splay)
    are optional parameters, all three headwall values or none. They are parts of the mesh, the plan, the
-   section and the IFC export, and they do not move the portal's range.
+   section and the IFC export, and they do not move the portal's range. *Amended 2026-12-22 (T-269):* the
+   layout gives each wing wall as a footprint in plan (`Layout.wings`), a tunnel's and an underpass's, and the
+   mesh builds its boxes from them. A headwall and a wing wall stand outside the tunnel's range where its
+   portals are shorter than they reach, and a culvert's barrel outside a culvert's range narrower than it, so
+   a cross-section is asked for a structure's parts over the stations `section_reach` gives, not only over
+   its range. A bored tunnel's family may give `lining_thickness_m` (optional, > 0): its lining is then the
+   profile's face and the face offset outwards by the thickness, the offset edges meeting at their mitres. The
+   mesh sweeps that ring closed at both ends, the IFC lining is the same solid, the plan draws the outer
+   face's extent, and the quantities give the lining's volume, `structure.tunnel.lining` (the ring's area
+   times the lining's length). A family without the field means what it meant.
 4. **The backend lays out, the client shows.** Every station, height, post, headwall and volume comes from the
    layout (`coypu_design.structures.layout`); the client draws the meshes and the rows it is sent (ADR 0001).
    The family's parameters reach the client as `specs` (name, default, unit, bounds, whole, choices), so the
@@ -56,7 +65,9 @@ cut-and-cover tunnels and underpasses, and each must reach the quantities, the d
    and floor are `IfcSlab` `ROOF` and `BASESLAB` and its walls `SOLIDWALL`; an underpass is an `IfcBridge` with
    its deck, walls, floor and wings.
 8. **Example values.** The eleven example families hold round numbers made up for the files, each with a header
-   saying so. No standard or operator's catalogue is named; national families are user data.
+   saying so. No standard or operator's catalogue is named; national families are user data. T-269 adds a
+   twelfth, `tunnel_single_track_lined`, the single-track tunnel with a lining 0.5 m thick, so a lined
+   tunnel can be shown; the others are unchanged.
 9. **The app's cross-section (amended 2026-12-22, T-262).** `corridor.section` gives the parts of each shown
    structure that the section cuts, one closed polygon per part with its structure, part name and material
    code (`coypu_design.structures.outline.section_parts`, laid out by the backend as everything else). The
@@ -64,6 +75,25 @@ cut-and-cover tunnels and underpasses, and each must reach the quantities, the d
    3D pick does. A bored tunnel's family gives the lining's face and no thickness, so its part is that face; the
    client draws a part that holds a rail head as an outline, so the track inside shows. A thickness, when a
    family gives one, would make it a ring.
+
+   *Amended 2026-12-22 (T-269).* The section cuts every part a structure has there, inside its range or not:
+   a portal's `headwall` within its thickness, its outline with the opening (the inside's bounding box, as the
+   mesh leaves it open) a notch from its foot; a `wing.L` or `wing.R` where the section's line crosses a wing
+   wall's footprint, from one side of the crossing to the other; a culvert's `barrel`, cut along its centre
+   line as an underpass's slabs are (a pipe at its chord). A lining with a thickness is a ring, sent as two
+   `lining` parts, its halves either side of the face's middle, each a simple polygon the client fills as any
+   other part, so the track inside shows through the ring's hole. On a bridge's deck, where the bridge removes
+   the earthworks, `corridor.section` draws only the section's track bed (its points on the `track` plane and
+   their links: the rails, the sleepers and the ballast) with the ballast's toes moved down their slopes to the
+   deck's top (the rail less `formation_depth_m`), so no formation, sub-ballast or earthworks layer shows over
+   the deck. That is the answer of `corridor.section` alone: the sweep, its surfaces, the volumes and the
+   quantities keep the section as it is. On a sheet, a hatched part thinner on paper than the style's
+   `solid_fill_below_mm` (1 mm in both neutral styles) is filled solid in its pen's colour, and the legend
+   lists it as a solid with its layer's name: a 0.2 m noise wall is solid at 1:500 and hatched at 1:50.
+   A cross-section sheet draws a section on a bridge's deck as `corridor.section` does, its track bed on the
+   deck. `corridor.section` also cuts the bridges and bored tunnels of the variant's other designs whose axis
+   runs beside the section's (within 25 m, at most 10° off parallel), each at its own station and moved by its
+   axis' offset, so a twin track's deck is drawn as the section's own is, not only as an object's cut.
 
 ## Consequences
 

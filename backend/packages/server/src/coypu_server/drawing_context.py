@@ -22,7 +22,7 @@ from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible
 from coypu_design.alignment.bands import Bands, Heights, compute_bands
 from coypu_design.earthworks import section_line
 from coypu_design.placement.item import DrawingMember, Item
-from coypu_design.structures.family import deck_extent, deck_of
+from coypu_design.structures.family import deck_extent, deck_of, lining_extent
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
 from coypu_design.structures.schema import BRIDGE, TUNNEL, WALL
@@ -86,7 +86,7 @@ from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.placement_cache import mesh_arrays
-from coypu_server.placement_scene import Library, instance_matrices, objects_of, scene
+from coypu_server.placement_scene import Library, alignment_of, instance_matrices, objects_of, scene
 from coypu_server.session import ProjectState
 from coypu_server.structure_views import Placed, layout_of, placed_on
 
@@ -850,8 +850,8 @@ def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
     elif family.kind == TUNNEL and family.profile:
         crown = np.array([s for s, _h in layout.crown], dtype=np.float64)
         if len(crown) >= 2:
-            ys = [y for y, _z in family.profile]
-            lines = tuple(np.column_stack([crown, np.full(len(crown), y)]) for y in (min(ys), max(ys)))
+            across = lining_extent(family, item.params)  # T-269: the outer face of a lining's thickness
+            lines = tuple(np.column_stack([crown, np.full(len(crown), y)]) for y in across)
             out.append(PlanStructure(kind="tunnel", lines=lines, parts=(), **base))
     elif family.kind == WALL and family.form == "retaining":
         rows = layout.wall
@@ -1121,12 +1121,13 @@ def _section_structures(
         if not is_shown(record):
             continue
         both = placed(project, record)
-        kind, cleared, outline = "model", None, None
+        kind, cleared, outline, deck_top = "model", None, None, None
         if both is not None:
             entry, params = both
             kind = str(entry.family.kind)
             cleared = cleared_range(entry.family, params, record.s_from, record.s_to)
             outline = _section_outline(project, row, record, heights)
+            deck_top = _deck_top(project, record, entry.family, params)
         out.append(
             SectionStructure(
                 id=row.id,
@@ -1136,9 +1137,23 @@ def _section_structures(
                 station_to=float(record.s_to),
                 cleared=cleared,
                 outline=outline,
+                deck_top=deck_top,
             )
         )
     return tuple(out)
+
+
+def _deck_top(project: ProjectState, record: Any, family: Any, params: dict[str, float]):
+    """A bridge's deck top by station, where it removes the earthworks (T-269, `deck_top_at`); None for
+    another structure."""
+    from functools import partial
+
+    from coypu_design.structures.outline import deck_top_at
+
+    alignment = alignment_of(project, record.alignment_id)
+    if family.kind != "bridge" or alignment is None:
+        return None
+    return partial(deck_top_at, family, dict(params), alignment, record.s_from, record.s_to)
 
 
 def _section_outline(project: ProjectState, row: Any, record: Any, heights: Any | None):

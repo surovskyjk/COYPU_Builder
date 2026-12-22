@@ -198,3 +198,35 @@ def test_a_culvert_has_its_length_as_a_point_at_its_station():
     assert length.code == "structure.culvert.length"
     assert length.value == pytest.approx(12.5, abs=LENGTH_TOL_M)
     assert length.s_from == length.s_to == 250.0
+
+
+def test_a_lined_tunnel_has_its_linings_volume_over_the_linings_length_and_an_unlined_one_none():
+    """T-269 contract 2: the ring's area across the track (`lining_area`, the outer face's less the face's)
+    times the lining's length, the crown's stations from headwall to headwall."""
+    from coypu_design.cost.pricelist import implied_dimensions
+    from coypu_design.structures.family import lining_area, resolve
+
+    text = (
+        resources.files("coypu_design.structures") / "catalogue" / "tunnel_single_track.yaml"
+    ).read_bytes()
+    lined = load_family(
+        text.decode("utf-8").replace("  cover_m: 8\n", "  cover_m: 8\n  lining_thickness_m: 0.4\n")
+    )
+    params = resolve(lined)
+    layout = Layout(
+        kind=TUNNEL,
+        s_from=100.0,
+        s_to=400.0,
+        portals=((100.0, 115.0), (385.0, 400.0)),
+        crown=((115.0, 207.0), (200.0, 207.0), (385.0, 207.0)),
+    )
+    fact = StructureFact(STRUCTURE_ID, lined, "track-1", "heavy_rail", 100.0, 400.0, params, layout)
+    records = compute(synthetic((fact,)), "v1", measures=("structures",)).records
+    (lining,) = [r for r in records if r.code == "structure.tunnel.lining"]
+    assert lining_area(lined, params) > 0.4 * 2.0 * 9.0  # more than the floor and the walls alone
+    assert lining.value == pytest.approx(lining_area(lined, params) * 270.0, rel=1e-12)
+    assert (lining.dimension, lining.s_from, lining.s_to) == ("volume", 115.0, 385.0)
+    assert implied_dimensions("structure.tunnel.lining") == frozenset({"volume"})
+    unlined = fact_of("tunnel_single_track.yaml", layout, 100.0, 400.0)
+    plain = compute(synthetic((unlined,)), "v1", measures=("structures",)).records
+    assert not [r for r in plain if r.code == "structure.tunnel.lining"]

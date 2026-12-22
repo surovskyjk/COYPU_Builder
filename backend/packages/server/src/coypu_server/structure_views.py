@@ -1,6 +1,7 @@
 """The read-only structure methods (T-195): `structure.list`, `structure.get`, `structure.mesh`, and the work
 of `structure.preview`, whose coalescing handler is in `handlers`; the structure rows of `alignment.bands`
-and `alignment.ground_profile`; and the structure parts `corridor.section` returns (T-262).
+and `alignment.ground_profile`; and the structure parts `corridor.section` returns (T-262), those of the
+bridges and tunnels on the variant's other designs beside the section's included (T-269).
 
 The work functions run on a worker thread, given the bare ground the handler took from the terrain stack on
 the event loop. A mesh goes out as float32 in Godot axes, relative to an origin near it (tile-local), with its
@@ -12,7 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 import msgspec
 import numpy as np
@@ -22,11 +23,13 @@ from coypu_design.structures.earthworks import cleared_range
 from coypu_design.structures.family import StructureError
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import structure_mesh
-from coypu_design.structures.outline import section_parts
+from coypu_design.structures.outline import deck_top_at, section_parts, section_reach, track_bed_on_deck
+from coypu_design.structures.schema import BRIDGE, CUT_AND_COVER, TUNNEL
 from coypu_document.design_tables import DesignRow
 from coypu_document.structure_rows import StructureRecord
 from coypu_kernel.crs import BasePoint, to_local, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.lrs import frames, project_xy
 from coypu_protocol import messages as wire
 from coypu_server import sections as corridor_sections
 from coypu_server.errors import ProtocolError
@@ -49,6 +52,8 @@ from coypu_server.structure_scene import (
 
 HandlerResult = tuple[dict[str, Any], dict[str, np.ndarray]]
 TILE_M = 512.0
+BESIDE_REACH_M: Final = 25.0  # T-269: another design's axis this near a section's has its structures cut
+BESIDE_TURN_DEG: Final = 10.0  # when it runs no further off parallel (either way) than this
 
 
 def cleared_of(
@@ -254,35 +259,136 @@ def layout_of(item: Placed, heights: Heights | None) -> Layout | None:
 
 
 def reaching(items: Sequence[Placed], station: float) -> list[Placed]:
-    """The placed structures whose range holds `station` (T-262): the only ones a section there can cut."""
-    return [item for item in items if item.record.s_from - 1e-9 <= station <= item.record.s_to + 1e-9]
+    """The placed structures a section at `station` can cut (T-262): those whose range holds it, widened by
+    `section_reach` (T-269) for the headwalls, wing walls and barrels that stand outside a range."""
+    found = []
+    for item in items:
+        lo, hi = section_reach(item.entry.family, item.params, item.record.s_from, item.record.s_to)
+        if lo - 1e-9 <= station <= hi + 1e-9:
+            found.append(item)
+    return found
+
+
+def on_decks(items: Sequence[Placed], station: float, section: CrossSection) -> CrossSection:
+    """The section `corridor.section` draws at `station` (T-269, contract 3): on a bridge's deck, where the
+    bridge removes the earthworks, its track bed alone with the ballast on the deck's top
+    (`track_bed_on_deck`); elsewhere `section` itself."""
+    for item in items:
+        record = item.record
+        top = deck_top_at(item.entry.family, item.params, item.alignment, record.s_from, record.s_to, station)
+        if top is not None:
+            return track_bed_on_deck(section, top)
+    return section
+
+
+@dataclass(frozen=True)
+class Beside:
+    """A structure on another design whose axis runs beside a section's (T-269): its station on its own
+    design where the section crosses that axis, the offset of its axis in the section, and the sense of its
+    offsets there (1 when its design runs the section's way, −1 when it runs the other way)."""
+
+    item: Placed
+    station: float
+    shift: float
+    sense: float
+
+
+def placed_beside(project: ProjectState, alignment_id: str) -> list[Placed]:
+    """The shown bridges and bored tunnels on the active variant's other designs (T-269): the structures a
+    neighbouring track shares with a section's, whose parts need no section of their own design."""
+    found = []
+    for row, record in structures_of(project):
+        if record.alignment_id == alignment_id or not is_shown(record):
+            continue
+        try:
+            both = placed(project, record)
+        except ProtocolError:
+            continue
+        alignment = alignment_of(project, record.alignment_id)
+        if both is None or alignment is None:
+            continue
+        entry, params = both
+        if entry.family.kind in (BRIDGE, TUNNEL) and entry.family.form != CUT_AND_COVER:
+            found.append(Placed(row, record, entry, params, alignment, None))
+    return found
+
+
+def beside(items: Sequence[Placed], alignment: Alignment, station: float) -> list[Beside]:
+    """Those of `items` (`placed_beside`) a section of `alignment` at `station` cuts (T-269): on a design
+    whose axis the section's line crosses within `BESIDE_REACH_M` of its own, at most `BESIDE_TURN_DEG` off
+    parallel, where the structure reaches (`section_reach`) at that design's station."""
+    if not items:
+        return []
+    frame = frames(alignment, np.array([station], dtype=np.float64))
+    origin = frame.origin[0, :2]
+    heading = float(frame.heading[0])
+    tangent = np.array([math.cos(heading), math.sin(heading)])
+    left = np.array([-math.sin(heading), math.cos(heading)])
+    parallel = math.cos(math.radians(BESIDE_TURN_DEG))
+    found = []
+    for item in items:
+        horizontal = item.alignment.horizontal
+        feet, _offsets = project_xy(item.alignment, origin[None, :])
+        foot = float(feet[0])
+        if not horizontal.stations[0] < foot < horizontal.stations[-1]:
+            continue
+        theirs = float(horizontal.heading(np.array([foot]))[0])
+        along = math.cos(theirs) * tangent[0] + math.sin(theirs) * tangent[1]
+        shift = float((horizontal.point(np.array([foot]))[0] - origin) @ left)
+        if abs(along) < parallel or abs(shift) > BESIDE_REACH_M:
+            continue
+        lo, hi = section_reach(item.entry.family, item.params, item.record.s_from, item.record.s_to)
+        if lo - 1e-9 <= foot <= hi + 1e-9:
+            found.append(Beside(item, foot, shift, math.copysign(1.0, along)))
+    return found
+
+
+def _parts_dto(
+    item: Placed,
+    layout: Layout,
+    station: float,
+    section: CrossSection,
+    shift: float = 0.0,
+    sense: float = 1.0,
+) -> list[wire.SectionStructureDTO]:
+    family = item.entry.family
+    out = []
+    for part in section_parts(family, item.params, layout, item.alignment, station, section):
+        if len(part.ring) < 3 or not np.isfinite(part.ring).all():
+            continue
+        out.append(
+            wire.SectionStructureDTO(
+                id=item.row.id,
+                name=item.record.name,
+                kind=str(family.kind),
+                family=family.name,
+                part=part.part,
+                material=part.material,
+                polygon=tuple((float(shift + sense * y), float(h)) for y, h in part.ring),
+            )
+        )
+    return out
 
 
 def section_structures(
-    items: Sequence[Placed], station: float, section: CrossSection, heights: Heights | None
+    items: Sequence[Placed],
+    station: float,
+    section: CrossSection,
+    heights: Heights | None,
+    near: Sequence[Beside] = (),
 ) -> tuple[wire.SectionStructureDTO, ...]:
-    """The parts of `items` the section at `station` cuts (T-262, contract 3), each laid out now; a structure
-    that cannot be laid out gives none. Runs off the event loop."""
+    """The parts of `items` the section at `station` cuts (T-262, contract 3), each laid out now, then those
+    of the structures beside it (`near`, T-269), each cut at its own design's station and moved into the
+    section by its axis' offset; a structure that cannot be laid out gives none. Runs off the event loop."""
     out: list[wire.SectionStructureDTO] = []
     for item in reaching(items, station):
         layout = layout_of(item, heights)
-        if layout is None:
-            continue
-        family = item.entry.family
-        for part in section_parts(family, item.params, layout, item.alignment, station, section):
-            if len(part.ring) < 3 or not np.isfinite(part.ring).all():
-                continue
-            out.append(
-                wire.SectionStructureDTO(
-                    id=item.row.id,
-                    name=item.record.name,
-                    kind=str(family.kind),
-                    family=family.name,
-                    part=part.part,
-                    material=part.material,
-                    polygon=tuple((float(y), float(h)) for y, h in part.ring),
-                )
-            )
+        if layout is not None:
+            out.extend(_parts_dto(item, layout, station, section))
+    for other in near:
+        layout = layout_of(other.item, heights)
+        if layout is not None:
+            out.extend(_parts_dto(other.item, layout, other.station, section, other.shift, other.sense))
     return tuple(out)
 
 

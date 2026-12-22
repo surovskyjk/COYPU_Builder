@@ -104,6 +104,102 @@ The backend lays out every part; the client fills the polygons it is sent (ADR 0
 - Bridge bearings, parapets and edge beams as parts; a deck section family of its own.
 - The street and crossing findings (T-270).
 
-## As built
+## As built (2026-12-22)
 
-(to be written by the worker)
+- **Portals, wing walls and culverts (F354).** `outline.section_parts` cuts them. A section can reach them
+  outside a structure's range, so the server asks for a structure's parts over `outline.section_reach`:
+  - a tunnel with headwalls: past each portal by twice the headwall's thickness, the wing length and 1 m;
+  - an underpass with wing walls: every station, because its wings stand at its ends and only its layout
+    places those;
+  - another culvert: its barrel's half width over the cosine of its skew about its middle, plus 1 m;
+  - anything else: its range, as before.
+
+  The parts:
+  - **`headwall`**: within its thickness out from its station. It is one polygon, the opening a notch from
+    its foot, drawn at the rail of the headwall's own station. The opening is the bounding box of the
+    tunnel's inside (the bored profile or the box's inside), which is the hole the mesh leaves.
+  - **`wing.L`, `wing.R`**: the layout now gives each wing wall as a footprint in plan, `Layout.wings`
+    (`WingWall`), for a tunnel's portals and an underpass's ends. `mesh.py` builds its boxes from those
+    footprints, and the mesh is bit-identical to before (46 arrays compared on a curved track). The section
+    cuts a footprint where its line crosses it, from one side of the crossing to the other, from the wing's
+    foot to its top. So a splayed wing is `thickness / cos(splay)` wide across the section.
+  - **`barrel`**: a culvert's barrel within half its opening's width of its centre line, cut along that
+    line from end to end, as the underpass's slabs are. A box gives its full height, a pipe its chord at the
+    section's distance from its axis. Families have no material field, so it is always `concrete`.
+  - `section_outline` (the sheets' cross-sections) is unchanged for contract 1, so no sheet golden moved
+    for it.
+- **The lining (F355).** `lining_thickness_m` is optional and positive (`> 0`, refused with
+  `structure.parameter` otherwise), for `bored` tunnels only.
+  - `family.lining_rings` gives the face, turned counter-clockwise, and its outward offset. Each edge moves
+    out by the thickness, and the moved edges meet at their mitres, one point per face point.
+  - The section sends the ring as two `lining` parts, its halves either side of the middle of the face's
+    across extent. Each half is a simple polygon that `Geometry2D.triangulate_polygon` fills. A polygon
+    that does not cross that middle exactly twice falls back to the face alone.
+  - Which outputs take the thickness:
+    - the mesh: yes. The outer sweep, the face swept reversed, and an end cap at each end;
+    - the IFC lining: yes. It is the same mesh (`tunnel_lining` takes the parameters);
+    - the plan: yes. Its lines are the outer face's extent across the track (`lining_extent`);
+    - the quantities: yes. A new record `structure.tunnel.lining` (a volume) is the ring's area times the
+      crown's length, and the price list has a family for it.
+  - The example families are unchanged. A new example, `tunnel_single_track_lined`, is
+    `tunnel_single_track` with a lining 0.5 m thick, so that the capture can show a lined tunnel. It is
+    the twelfth family, and the catalogue test lists it.
+- **The track bed on a bridge (F357).** `outline.deck_top_at` gives the rail less `formation_depth_m`
+  strictly inside a bridge's cleared range, and nothing elsewhere: on the abutments, at their faces, beyond
+  them, or for another kind. `outline.track_bed_on_deck` then works on the section:
+  - it keeps the points on the `track` plane (the rails, the sleepers and the ballast) and the links
+    between them, re-indexed;
+  - it drops the `level` plane: the formation, the cess, the subgrade and the trough;
+  - in each run of linked points it moves the lowest point (the ballast's toe) along its link from its
+    highest neighbour down to the deck's top, or straight down where that neighbour is not above the deck.
+
+  It is applied only where `corridor.section` builds its reply (`structure_views.on_decks`, one call in
+  `handle_corridor_section`). The sweep, the surfaces, the volumes, the quantities and the structure cuts
+  still use the section as built.
+- **Thin parts solid (F361).** `DrawingStyle.solid_fill_below_mm` (schema 0 to 20, default 0 when a style
+  leaves it out) is 1.0 in both neutral styles.
+  - `hatching.hatched(items, style, scale_n)` fills a hatched closed path solid in its pen's colour (its own
+    pen, else its layer's) when its thickness on paper is under the limit, where the thickness is model
+    metres × 1000 / scale.
+  - The thickness is the narrower side of the rectangle with the path's area and perimeter: a band's width,
+    a square's side.
+  - The legend lists such a layer under `LegendEntries.solids`, as a swatch filled in the layer pen's colour
+    with the layer's label.
+  - The rule covers every hatched part, not only walls. In `test_drawing_structure_outlines`, at 1:2000 the
+    noise wall, the piers and the portal are now solid, and the deck and the tunnel are still hatched. That
+    test was updated to match.
+- **Pins and goldens.**
+  - Both neutral styles' SHA-256 changed (`test_drafting_point_table.BUILTIN_SHA256`).
+  - `shared/golden/sheet_composition.json` was regenerated with `make_golden.py`. Only its style digest
+    changed. No other golden changed.
+- **The client** is unchanged. It fills the new parts as it fills the others.
+- **Captures.**
+  - `structures_authoring` now places `tunnel_single_track_lined` and adds two section shots at the
+    portal: `structures_section_portal` at the headwall and `structures_section_wings` 4 m out from it.
+    Its unit test lists them.
+  - `sheets_standards_1280` adds `sheets_standards_noise_wall_solid`, the noise wall at 32 times the fitted
+    zoom, where it is a solid band. At the scenario's earlier zooms a hatched and a solid 0.2 m band look
+    the same.
+  - The manual's two pictures (`19-parameters`, `19-edit`) show the Structure card and the Inspector's
+    edit, which T-269 does not change, so they were not taken again.
+- **Follow-up: the sheets over a bridge.** A cross-section sheet now draws a section on a bridge's deck as
+  `corridor.section` does.
+  - `SectionStructure.deck_top` is a bridge's `deck_top_at` by station, set by
+    `drawing_context._section_structures`.
+  - `cross_section.on_deck` applies `track_bed_on_deck` to each placed section, so the deck holds no
+    formation, sub-ballast or earthworks path.
+  - The sweep, its volumes and the quantities are unchanged. An abutment's cell is the one drawn without the
+    bridge.
+  - `test_drafting_section_on_deck` tests both.
+- **Follow-up: the deck's half fill in the app.** The cause was neither the deck's polygon nor the client's
+  fill.
+  - In the capture's scenario, the second track has its own bridge beside the first. The section's
+    `structures` held only its own design's structures, so that second deck reached the panel only as an
+    object's cut, from the gauge check. The client draws an object's cut as an outline, by design.
+  - The V at the soffit's middle is the gap between the two decks.
+  - `corridor.section` now also cuts the shown bridges and bored tunnels of the variant's other designs whose
+    axis the section's line crosses within 25 m of its own, at most 10° off parallel either way
+    (`structure_views.beside`). Each is cut at its own station there and moved by its axis' offset,
+    mirrored for a design that runs the other way.
+  - A cut-and-cover box on another design is left out, because its backfill needs its own design's section.
+  - The client is unchanged.

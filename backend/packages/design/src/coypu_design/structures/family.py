@@ -24,6 +24,9 @@ T-257 adds a `form` to each kind, its default first (`schema.FORMS`), with the p
   `headwall_width_m`, `headwall_height_m` (above the rail) and `headwall_thickness_m`, and wing walls,
   `wing_length_m` long, splayed out by `wing_splay_deg` from the track's direction. Its lining then runs from
   headwall to headwall;
+- a bored tunnel may give its lining a thickness, `lining_thickness_m` (T-269): the lining is then the
+  profile's face and that face offset outwards by the thickness (`lining_rings`), as a section cuts it, the
+  mesh sweeps it and the plan draws it. Without it the lining is the face alone, as before;
 - a cut-and-cover tunnel (`cut_and_cover`) is a box with no profile: `inner_width_m`, `inner_height_m` (from
   its inner floor), `wall_thickness_m`, `roof_thickness_m`, `floor_thickness_m` and `floor_depth_m` (from the
   top of rail down to the inner floor), besides a tunnel's `portal_length_m` and `cover_m`;
@@ -77,6 +80,7 @@ HEADWALL: Final = ("headwall_width_m", "headwall_height_m", "headwall_thickness_
 WING_LENGTH: Final = "wing_length_m"
 WING_SPLAY: Final = "wing_splay_deg"
 MAX_SPLAY_DEG: Final = 80.0
+LINING_THICKNESS: Final = "lining_thickness_m"
 
 
 class StructureError(ValueError):
@@ -164,7 +168,7 @@ OPTIONAL_BY_FORM: Final[Mapping[str, Mapping[str, Rule]]] = {
         DECK_LEFT: Rule(low=0.0, strict=True),
         DECK_RIGHT: Rule(low=0.0, strict=True),
     },
-    "bored": _PORTALS,
+    "bored": {**_PORTALS, LINING_THICKNESS: _POSITIVE},
     CUT_AND_COVER: _PORTALS,
     CULVERT: {},
     UNDERPASS: _WINGS,
@@ -435,3 +439,60 @@ def inner_profile(family: StructureFamily, params: Mapping[str, float]) -> tuple
     floor = -params["floor_depth_m"]
     roof = floor + params["inner_height_m"]
     return ((-half, floor), (half, floor), (half, roof), (-half, roof))
+
+
+def _area(points: tuple[tuple[float, float], ...]) -> float:
+    """The signed area of a closed `(y, z)` polygon: positive when it turns counter-clockwise."""
+    closed = (*points[1:], points[0])
+    return 0.5 * math.fsum(y0 * z1 - y1 * z0 for (y0, z0), (y1, z1) in zip(points, closed, strict=True))
+
+
+def offset_outwards(
+    polygon: tuple[tuple[float, float], ...], distance: float
+) -> tuple[tuple[float, float], ...]:
+    """A closed `(y, z)` polygon turned counter-clockwise and each of its edges moved `distance` outwards, the
+    moved edges meeting at their mitres (T-269): one point per point of the polygon, in the same order. A
+    polygon that already turns counter-clockwise keeps its points' order; another is reversed first."""
+    points = tuple(polygon) if _area(tuple(polygon)) > 0.0 else tuple(polygon)[::-1]
+    count = len(points)
+    normals = []
+    for k in range(count):
+        (y0, z0), (y1, z1) = points[k], points[(k + 1) % count]
+        length = math.hypot(y1 - y0, z1 - z0)
+        normals.append((0.0, 0.0) if length == 0.0 else ((z1 - z0) / length, -(y1 - y0) / length))
+    out = []
+    for k in range(count):
+        (ay, az), (by, bz) = normals[k - 1], normals[k]
+        dot = 1.0 + ay * by + az * bz
+        scale = distance / dot if dot > 1e-12 else distance
+        out.append((points[k][0] + scale * (ay + by), points[k][1] + scale * (az + bz)))
+    return tuple(out)
+
+
+def lining_rings(
+    family: StructureFamily, params: Mapping[str, float]
+) -> tuple[tuple[tuple[float, float], ...], tuple[tuple[float, float], ...] | None]:
+    """A bored tunnel's lining (T-269) as `(face, outer)`, both closed `(y, z)` polygons relative to the top
+    of rail: its profile's face, and with `lining_thickness_m` that face offset outwards by the thickness
+    (`offset_outwards`), the face then turned counter-clockwise as the outer one is, point for point. Without
+    the thickness `outer` is None and the face is the profile as the family gives it."""
+    thickness = float(params.get(LINING_THICKNESS, 0.0)) if family.form != CUT_AND_COVER else 0.0
+    if not family.profile or thickness <= 0.0:
+        return family.profile, None
+    face = family.profile if _area(family.profile) > 0.0 else family.profile[::-1]
+    return face, offset_outwards(face, thickness)
+
+
+def lining_extent(family: StructureFamily, params: Mapping[str, float]) -> tuple[float, float]:
+    """The across extent of a bored tunnel's lining, its rightmost and leftmost `y`: the outer face's with a
+    thickness (`lining_rings`), else the profile's."""
+    face, outer = lining_rings(family, params)
+    across = [y for y, _z in (outer if outer is not None else face)]
+    return min(across), max(across)
+
+
+def lining_area(family: StructureFamily, params: Mapping[str, float]) -> float:
+    """The area of a bored tunnel's lining ring across the track (T-269): its outer face's less its face's
+    (`lining_rings`); 0 for a lining with no thickness."""
+    face, outer = lining_rings(family, params)
+    return 0.0 if outer is None else _area(outer) - _area(face)

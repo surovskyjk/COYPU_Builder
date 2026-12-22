@@ -1,7 +1,11 @@
 """T-263 (contract 2, criterion 3): a plan sheet over a bridge, a tunnel and a noise wall draws each as a
 closed outline on its structure's layer, hatched by its material, and its legend lists the three layers and
 their hatches. The design is T-257's synthetic straight line with its corridor
-(`test_structure_authoring`), on a level ground with one hill for the tunnel."""
+(`test_structure_authoring`), on a level ground with one hill for the tunnel.
+
+T-269 (contract 4): at the sheet's 1:2000 the noise wall's 0.2 m footprint is 0.1 mm on paper, under the
+neutral style's 1 mm `solid_fill_below_mm`, so it is filled solid in its layer pen's colour, not hatched,
+and the legend lists it as a solid."""
 
 from __future__ import annotations
 
@@ -22,8 +26,8 @@ PLACED = {
 HATCH = {
     "structure.deck": "reinforced_concrete",
     "structure.tunnel": "concrete",
-    "structure.noise_wall": "concrete",
 }
+SOLID = "structure.noise_wall"
 
 
 def _ground(e, n):
@@ -94,8 +98,13 @@ async def test_a_bridge_a_tunnel_and_a_noise_wall_are_closed_hatched_outlines_li
         assert len(outlines) == 1, (family, layer)
         (outline,) = outlines
         assert outline.closed and len(outline.points) >= 4
-        assert outline.fill is not None and outline.fill.hatch is not None, layer
-        assert outline.fill.hatch.name == HATCH[layer]
+        if layer == SOLID:
+            pen = next(found.pen for found in composed.layers if found.name == layer)
+            assert outline.fill is not None and outline.fill.kind == "solid", layer
+            assert outline.fill.colour == pen.colour
+        else:
+            assert outline.fill is not None and outline.fill.hatch is not None, layer
+            assert outline.fill.hatch.name == HATCH[layer]
         # The outline spans its structure along the track and has a width across it.
         frame = next(viewport.frame for viewport in composed.viewports if viewport.frame.kind == "plan")
         length_mm = (s1 - s0) * 1000.0 / frame.scale_n
@@ -107,3 +116,6 @@ async def test_a_bridge_a_tunnel_and_a_noise_wall_are_closed_hatched_outlines_li
         assert layer in composed.legend.layers
         assert hatch in composed.legend.hatches
         assert labels[layer] != layer, layer  # named by the style's label, not by the layer's name
+    assert SOLID in composed.legend.layers and SOLID in composed.legend.solids
+    assert not set(HATCH) & set(composed.legend.solids)
+    assert labels[SOLID] != SOLID

@@ -85,6 +85,7 @@ def test_the_catalogue_has_its_bridges_tunnels_culverts_underpasses_and_walls():
         ("culvert", "underpass"),
         ("tunnel", "bored"),
         ("tunnel", "bored"),
+        ("tunnel", "bored"),  # T-269: `tunnel_single_track_lined`, with its lining's thickness
         ("tunnel", "cut_and_cover"),
         ("wall", "noise"),
         ("wall", "retaining"),

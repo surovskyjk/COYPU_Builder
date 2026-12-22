@@ -4101,10 +4101,11 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
     packs = check_view.active_packs(project)
     gauged = str(entry.design.mode) in packs
     view = check_view.session_view(project, detached=True) if gauged else None
-    # T-262: the shown structures whose range holds the station, taken on the event loop
+    # T-262: the shown structures a section there can cut, taken on the event loop
     structures = structure_views.reaching(
         structure_views.placed_on(project, req.design_id, bare), req.station
     )
+    others = structure_views.placed_beside(project, req.design_id)  # T-269: a neighbouring track's
 
     def work() -> HandlerResult:
         try:
@@ -4115,9 +4116,11 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
             r.daylight_surface: corridor_sections.surface_name(project, r.daylight_surface)
             for r in design.regions
         }
-        reply = corridor_sections.section_dto(req.design_id, design, section, cache.revision, names)
-        if structures:
-            parts = structure_views.section_structures(structures, req.station, section, bare)
+        shown = structure_views.on_decks(structures, req.station, section)  # T-269: a deck's track bed
+        reply = corridor_sections.section_dto(req.design_id, design, shown, cache.revision, names)
+        near = structure_views.beside(others, design.alignment, req.station)
+        if structures or near:
+            parts = structure_views.section_structures(structures, req.station, section, bare, near)
             reply = msgspec.structs.replace(reply, structures=parts)
         if view is not None:
             found = gauge_section(Context(view, packs, None), req.design_id, req.station)
