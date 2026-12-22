@@ -13,6 +13,10 @@ range. The element-length checks leave out a junction's generated legs, whose ge
 report each in `not_checked` with the reason `junction_geometry` (T-252); every other check of a leg runs. A
 violation is a value beyond its limit by more than `TOLERANCE`, so a value computed from the limit itself (the
 cant deficiency at the permitted speed) is not one.
+
+`alignment.heading_kink` (T-256) reads the imported alignments, not the designs: one issue per heading kink
+between two imported elements, a warning at the kink's station, with its angle against the project's kink
+threshold. It needs no limit of a pack.
 """
 
 from __future__ import annotations
@@ -23,9 +27,18 @@ from dataclasses import dataclass
 from typing import Final
 
 from coypu_design.alignment.alignment_design import Evaluation, _ramp_shapes
+from coypu_design.alignment.derive import DEFAULT_KINK_DEG, heading_kinks
 from coypu_design.checks import speed as speeds
 from coypu_design.checks.issues import JUNCTION_GEOMETRY, Issue
-from coypu_design.checks.registry import Check, Context, register, view_leg
+from coypu_design.checks.registry import (
+    IMPORT_SUBJECT,
+    Check,
+    Context,
+    register,
+    view_imports,
+    view_kink_deg,
+    view_leg,
+)
 from coypu_design.rules.pack import VELOCITY
 
 FAMILY: Final = "alignment"
@@ -33,6 +46,8 @@ TOLERANCE: Final = 1e-9
 MS_TO_KMH: Final = 3.6
 MIN_SPEED: Final = "x_min_speed_kmh"
 _READS: Final = frozenset({"alignment_design"})
+KINK: Final = "alignment.heading_kink"
+_IMPORT_READS: Final = frozenset({"alignment"})
 
 
 @dataclass(frozen=True)
@@ -404,3 +419,27 @@ GRADIENT = _check("gradient.max", _gradient)
 VERTICAL_RADIUS = _check("vertical_radius.min", _vertical_radius)
 CURVE_LENGTH = _check("element_length.min_curve", _curve_length)
 STRAIGHT_LENGTH = _check("element_length.min_straight", _straight_length)
+
+
+def _heading_kinks(ctx: Context, alignment_id: str) -> Iterator[Issue]:
+    """One warning per heading kink of the imported alignment `alignment_id`: the derivation's own detection,
+    so the check, the import and the derivation name the same kinks."""
+    alignment = view_imports(ctx.view)[alignment_id]
+    threshold = view_kink_deg(ctx.view)
+    threshold = DEFAULT_KINK_DEG if threshold is None else threshold
+    for kink in heading_kinks(alignment.horizontal, threshold):
+        yield Issue.make(
+            KINK,
+            FAMILY,
+            objects=(alignment_id,),
+            s_from=kink.station_m,
+            s_to=kink.station_m,
+            value=kink.angle_deg,
+            limit=threshold,
+            unit="°",
+            args={"design": alignment_id, "at": kink.station_m, "element": kink.index},
+            severity="warning",
+        )
+
+
+HEADING_KINK = register(Check(KINK, FAMILY, _IMPORT_READS, (), False, _heading_kinks, IMPORT_SUBJECT))

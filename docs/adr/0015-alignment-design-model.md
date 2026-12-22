@@ -162,6 +162,23 @@ it.
        editor (Phase 5) handles it.
    - A golden pins the Kralupy derivation.
    - A re-import of the source gives a change report against the design: accept per element, or ignore.
+   - **Kinks and a chosen tolerance (amended 2026-12-21, T-256).**
+     - A heading jump of more than 0.01° between two consecutive elements is a kink. The threshold is the
+       project setting `import.kink_deg`, from above 0 to 10°. Two straights that meet at an angle are a
+       corner, which a PI without a curve keeps exactly, so they are not a kink.
+     - The LandXML and COYPU imports warn once, keyed `alignment.heading_kink`, with the station and angle
+       of the first ten kinks and the count of the rest. The full check run lists every kink as an issue
+       `alignment.heading_kink` of the imported alignment, severity warning.
+     - A PI design has no kinks, so before it solves, the derivation refuses an import with one, keyed
+       `design.derive_kinks` with the first kink's station and angle and the count. Before this rule a kink
+       was refused as a position deviation or as two curves that overlap, which named the wrong cause.
+     - The tolerance is the user's choice: 1 mm by default, and 5, 10 or 50 mm, or any value up to 100 mm.
+       The station tolerance equals the position tolerance. The station's relative allowance and the
+       height tolerance are their defaults scaled by the same factor, capped at 0.01 and 50 mm.
+       `design.derive` refuses a tolerance above its limit (`design.derive_tolerance`), which is 0.1 m for
+       the position and the station, 0.01 for the relative allowance and 0.05 m for the height.
+     - The derivation report records the tolerance (`tolerance_m`), and the alignment summary shows it for
+       the design (`derived_tolerance_m`). A tolerance above 1 mm adds a note to the report that names it.
 8. **Derived tracks (D4).** A track derived from a reference keeps the reference's id and a spacing rule:
    - a constant offset;
    - widening in curves from the rule pack;

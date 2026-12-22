@@ -134,6 +134,7 @@ class AlignmentSummary(msgspec.Struct, frozen=True):
     profile_idealised: bool = False  # the import said so (T-137): the vertical profile is not measured
     design: bool = False  # an alignment design (T-173), served as an alignment to every reader
     source_alignment_id: str | None = None  # a design's imported alignment, or None
+    derived_tolerance_m: float | None = None  # the position tolerance a design was derived within (T-256)
 
 
 class ProjectNewParams(msgspec.Struct, frozen=True):
@@ -1663,6 +1664,7 @@ class DerivationDTO(msgspec.Struct, frozen=True):
     unrepresented: tuple[str, ...] = ()  # the sentences of the elements a PI design cannot express
     element_report: tuple[str, ...] = ()  # the element lines outside the tolerance
     notes: tuple[str, ...] = ()
+    tolerance_m: float | None = None  # the position tolerance the derivation was made with (T-256)
 
 
 class DesignDeriveResult(msgspec.Struct, frozen=True):
@@ -5968,7 +5970,11 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "Derive an alignment design from an imported alignment (ADR 0015 §7). On success the design is "
             "stored in the active variant as `existing`, with its derivation report. When the import "
             "cannot be represented, nothing "
-            "is stored and the reply carries the report: its sentences and its element lines."
+            "is stored and the reply carries the report: its sentences and its element lines. "
+            "An import with heading kinks is refused with `design.derive_kinks`, naming the first (T-256). "
+            "The tolerances default to 1 mm, 1 mm, 1e-7 and 0.1 mm; a position or station tolerance above "
+            "0.1 m, a `sta_rel` above 0.01 or an `h_tol_m` above 0.05 m is refused with "
+            "`design.derive_tolerance`. The report records `tolerance_m`."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

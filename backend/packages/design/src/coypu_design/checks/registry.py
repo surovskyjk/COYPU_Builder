@@ -20,6 +20,10 @@ issues, so the live checks and the full run agree.
 derived track, and a design's line speed when it has one, and the objects (T-203): placed and generated
 objects, structures and platforms as `objects.CheckObject`, numbers only. The server implements it over the
 project.
+
+**Imported alignments (T-256).** A check whose `subject` is `import` runs once per imported alignment of the
+view (`imports`), not per design, and only in a full run: an import does not change on a design command. It
+reads the alignment as it was imported, and the view's kink threshold (`kink_deg`, None for the default).
 """
 
 from __future__ import annotations
@@ -48,12 +52,15 @@ from coypu_design.rules.pack import RulePack
 
 if TYPE_CHECKING:
     from coypu_design.sections.sweep import Corridor
+    from coypu_kernel.geometry.alignment import Alignment
 
 OVERLAP_EPS_M: Final = 1e-6
 DESIGN_ARG: Final = "design"
 EXISTING: Final = "existing"
 NEW: Final = "new"
 ALIGNMENT_ONLY: Final = frozenset({"alignment_design"})
+DESIGN_SUBJECT: Final = "design"
+IMPORT_SUBJECT: Final = "import"
 
 
 class DocumentView(Protocol):
@@ -126,6 +133,8 @@ class StaticView:
     statuses: Mapping[str, str] = field(default_factory=dict)
     legs: Mapping[str, str] = field(default_factory=dict)  # a generated leg's design id -> its junction's id
     continuations: Mapping[str, str] = field(default_factory=dict)  # a design id -> the leg it continues
+    imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments by id (T-256)
+    kink_deg: float | None = None  # the kink threshold of the imports; None for the default (T-256)
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
@@ -200,6 +209,22 @@ def view_continues(view: DocumentView, design_id: str) -> str | None:
     """The leg a design continues from, or None; none for a view that holds no continuations."""
     found = getattr(view, "continues_from", None)
     return None if found is None else found(design_id)
+
+
+def view_imports(view: DocumentView) -> Mapping[str, Alignment]:
+    """The imported alignments of a view by id, in id order; none for a view that holds none (T-256)."""
+    found = getattr(view, "imports", None)
+    if callable(found):
+        found = found()
+    return {} if found is None else dict(sorted(found.items()))
+
+
+def view_kink_deg(view: DocumentView) -> float | None:
+    """The kink threshold of a view's imports; None for the default (T-256)."""
+    found = getattr(view, "kink_deg", None)
+    if callable(found):
+        found = found()
+    return None if found is None else float(found)
 
 
 class Context:
@@ -346,7 +371,8 @@ CheckFn = Callable[[Context, str], Iterable[Issue]]
 @dataclass(frozen=True)
 class Check:
     """A registered check: its id, its family, the entity kinds it reads, the limits it needs, whether it can
-    run on a span, and its function, called once per design."""
+    run on a span, and its function, called once per design, or once per imported alignment when its
+    `subject` is `import` (T-256)."""
 
     id: str
     family: str
@@ -354,6 +380,7 @@ class Check:
     limits: tuple[str, ...]
     span_local: bool
     fn: CheckFn
+    subject: str = DESIGN_SUBJECT
 
 
 _CHECKS: dict[str, Check] = {}
@@ -453,7 +480,7 @@ def run(
         if view.evaluation(design_id) is not None:
             mode = view.mode(design_id)
             for check in registered:
-                if ranges is not None and not check.span_local:
+                if check.subject != DESIGN_SUBJECT or (ranges is not None and not check.span_local):
                     continue
                 if ctx.pack(mode) is None:
                     if ctx.touches(design_id):
@@ -466,6 +493,8 @@ def run(
                 found.extend(issue for issue in own if ctx.meets_span(issue))
         if progress is not None:
             progress(done, len(ids))
+    if ranges is None:
+        found.extend(_import_issues(ctx, registered))
     found.sort(key=_order)
     return CheckResult(
         issues=tuple(_unique(found)),
@@ -474,6 +503,18 @@ def run(
         pack_hash={mode: item.hash for mode, item in sorted(packs.items())},
         span=ranges,
     )
+
+
+def _import_issues(ctx: Context, registered: Sequence[Check]) -> list[Issue]:
+    """The issues of the checks of imported alignments, each run once per import of the view (T-256). They
+    need no pack: what they find is in the file as it was imported."""
+    found: list[Issue] = []
+    for import_id in view_imports(ctx.view):
+        ctx.checkpoint()
+        for check in registered:
+            if check.subject == IMPORT_SUBJECT:
+                found.extend(_unique(sorted(check.fn(ctx, import_id), key=_order)))
+    return found
 
 
 def restrict(result: CheckResult, view: DocumentView, span: Sequence[SpanRange]) -> tuple[Issue, ...]:

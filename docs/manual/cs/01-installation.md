@@ -73,17 +73,18 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
    ..\tools\run_dev.ps1
    ```
 
-2. Počkejte na obě okna. Skript nejprve spustí backend v jeho vlastním okně konzole (vypíše
-   `Starting backend on ws://127.0.0.1:8765`), počká, až bude backend připraven (nejvýše 60 sekund), a pak
-   otevře okno COYPU Builder.
+2. Počkejte na okno. Skript nejprve spustí backend bez okna (vypíše
+   `Starting backend on ws://127.0.0.1:8765, without a window` a cestu k souboru protokolu backendu), počká,
+   až bude backend připraven (nejvýše 60 sekund), a pak otevře okno COYPU Builder.
 3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: ready**
    (backend: připraven), je aplikace připravena k použití. Panel **Layers** (vrstvy) zobrazuje nápovědu
    *Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.* (Zatím není
    co zobrazit. Otevřete jízdu z programu COYPU nebo importujte terén a snímky ze skupiny Import.)
 4. Pokračujte [Rychlým startem](02-quick-start.md).
 
-Když zavřete okno COYPU Builder, backend spuštěný skriptem dál běží ve svém okně konzole. Zastavíte jej
-zavřením tohoto okna.
+Když zavřete okno COYPU Builder, skript zastaví backend, který spustil, a znovu vypíše cestu k jeho
+protokolu. Protokol je ve složce protokolů (viz [Kde jsou uložena nastavení a
+data](#kde-jsou-uložena-nastavení-a-data)) a jmenuje se `run_dev-backend-<datum>-<čas>.log`.
 
 ### Volby spouštěcího skriptu
 
@@ -92,6 +93,7 @@ zavřením tohoto okna.
 | `-Port <number>` | Místní port backendu. Výchozí hodnota je `8765`. |
 | `-NoBackend` | Nespouštět backend; klient se připojí k backendu, který už běží. |
 | `-Editor` | Místo aplikace otevřít editor Godotu (pro vývojáře). |
+| `-Screen <index>` | Obrazovka, na které se okno otevře, počítáno od 0. Cokoli jiného než celé číslo je odmítnuto dřív, než se cokoli spustí. |
 
 ### Přímé spuštění klienta
 
@@ -137,6 +139,7 @@ Do složky `<checkout>` se nic nezapisuje kromě dvou složek, které vytvoří 
 | Mezipaměť seznamů mapových listů ČÚZK pro nástroje příkazové řádky | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
 | Pracovní kopie souborů importovaných do otevřeného projektu | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
 | Pracovní složky offline renderů, jedna na běh, po chybě ponechaná kvůli logu | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
+| Protokoly: protokoly chyb backendu a protokol backendu, který spouští `tools\run_dev.ps1` | `%LOCALAPPDATA%\COYPU Builder\logs\` | `$XDG_STATE_HOME/coypu-builder/logs/`, výchozí `~/.local/state/coypu-builder/logs/` |
 
 Vaše vlastní projekty (`.coypub`) jsou běžné soubory, které uložíte, kam chcete. Platí jediné pravidlo:
 projektový soubor i exportovanou obálku je nutné uložit **mimo** složku `<checkout>`; backend cestu uvnitř

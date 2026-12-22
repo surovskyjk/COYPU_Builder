@@ -422,6 +422,10 @@ func _build_alignment(id: String) -> void:
 	var warnings: Array = alignment.get("warnings", [])
 	if not warnings.is_empty():
 		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
+	# The position tolerance a design was derived within (T-256, ADR 0015 §7).
+	var tolerance: Variant = alignment.get("derived_tolerance_m")
+	if tolerance != null:
+		_add_row(&"derived_tolerance", tr("Derived within"), _value_label(tr("%s mm") % Fmt.number(float(tolerance) * 1000.0, 1)))
 	if bool(alignment.get("design", false)):
 		_content.add_child(_design_sections)
 		_design_sections.visible = true

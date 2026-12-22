@@ -3,8 +3,8 @@
 [Contents](index.md) · [Česky](../cs/10-troubleshooting.md)
 
 The messages below are quoted as the application shows them. The window shows most problems as one sentence
-in the status bar or in a message window. More detail is in the backend's console window (when you started
-with `tools\run_dev.ps1`) or in the console from which you started the client.
+in the status bar or in a message window. More detail is in the backend's log file (when you started
+with `tools\run_dev.ps1`, which prints its path) or in the console from which you started the client.
 
 ## Starting
 
@@ -14,7 +14,7 @@ with `tools\run_dev.ps1`) or in the console from which you started the client.
 |---|---|
 | *uv not found; install with: winget install --id astral-sh.uv -e* | Install `uv` with that command, open a new PowerShell window and try again. |
 | *Godot not installed; run tools\install_godot.ps1 first* | Run `tools\install_godot.ps1` ([chapter 1](01-installation.md#set-up-step-by-step)). |
-| *the backend did not publish a discovery record on port 8765 within 60 s* | The backend did not start. Read its console window. Usual causes: the backend environment was not created (`uv sync --extra gis` in `<checkout>\backend`), or another program uses the port; start with another port: `tools\run_dev.ps1 -Port 8766`. |
+| *the backend did not publish a discovery record on port 8765 within 60 s* | The backend did not start. Read its log file, whose path the message and the console name. Usual causes: the backend environment was not created (`uv sync --extra gis` in `<checkout>\backend`), or another program uses the port; start with another port: `tools\run_dev.ps1 -Port 8766`. |
 
 ### The status bar does not reach "Backend: ready"
 

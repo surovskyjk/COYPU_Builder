@@ -13,6 +13,8 @@ Conversion rules
   straight at both ends, or cannot be built is read as a `Clothoid` with a `ConversionReport` warning.
   Every other `spiType` is read as a `Clothoid` with a warning that names the type. Never fails the file.
 - Cant `appliedCant` is taken as |mm|; gauge unit is auto-detected (< 10 → metres).
+- A heading jump between two elements above the import setting (0.01° by default) is a kink. The report
+  lists the kinks and gives one keyed warning, `alignment.heading_kink`, naming the first ten (T-256).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import math
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -36,6 +39,7 @@ from coypu_kernel.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, CubicParabo
 from coypu_kernel.geometry.horizontal import HorizontalAlignment, HorizontalSegment
 from coypu_kernel.geometry.line import Line
 from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
+from coypu_kernel.messages import MessageError
 from coypu_kernel.modes import Mode
 
 CHAIN_TOLERANCE_M = 0.05
@@ -105,6 +109,10 @@ class ConversionReport:
     max_heading_jump_rad: float = 0.0
     spiral_pi_heading_mismatch_rad: float = 0.0
     warnings: list[str] = field(default_factory=list)
+    kinks: tuple[Any, ...] = ()
+    """The heading kinks between elements (`coypu_design.alignment.derive.Kink`, T-256), in station order."""
+    keyed: dict[str, MessageError] = field(default_factory=dict)
+    """The keyed warnings among `warnings`, by their English (ADR 0019): the kink warning."""
 
 
 @dataclass
@@ -526,13 +534,35 @@ def _cant(
     )
 
 
+def _report_kinks(horizontal: HorizontalAlignment, kink_deg: float | None, report: ConversionReport) -> None:
+    """The kinks of `horizontal` into `report`, with their one warning. The derivation's own detection is
+    used, so the import and the derivation name the same kinks; it is imported here, where it is called, so
+    reading a file's raw elements does not load the design package."""
+    from coypu_design.alignment.derive import DEFAULT_KINK_DEG, heading_kinks, kink_warning  # noqa: PLC0415
+
+    threshold = DEFAULT_KINK_DEG if kink_deg is None else float(kink_deg)
+    report.kinks = heading_kinks(horizontal, threshold)
+    if report.kinks:
+        warning = kink_warning(report.kinks, threshold)
+        report.warnings.append(warning.message)
+        report.keyed[warning.message] = warning
+
+
 def to_alignment(
-    raw: LandXmlAlignment, crs: ProjectCRS, coordinate_order: str | None = None, mode: Mode = Mode.HEAVY_RAIL
+    raw: LandXmlAlignment,
+    crs: ProjectCRS,
+    coordinate_order: str | None = None,
+    mode: Mode = Mode.HEAVY_RAIL,
+    kink_deg: float | None = None,
 ) -> ConversionResult:
+    """The domain alignment of `raw`, with its report. A heading jump between two elements above `kink_deg`
+    (the import setting; None is its default, 0.01°) is a kink, and the report's one keyed warning
+    `alignment.heading_kink` names the kinks (T-256)."""
     report = ConversionReport()
     dialect = raw.dialect or GENERIC
     order = coordinate_order or dialect.coordinate_order
     horizontal = _horizontal(raw, crs, order, report)
+    _report_kinks(horizontal, kink_deg, report)
     s0, s1 = float(horizontal.stations[0]), horizontal.station_end
     vertical = _vertical(raw, s0, s1)
     cant = _cant(raw, s0, s1, dialect, report)

@@ -11,6 +11,7 @@ nowhere else.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -31,12 +32,21 @@ ACTIVE_PRICELIST: Final = "pricelist.active"
 """The active price list: the SHA-256 of its `definition` row (ADR 0027 §5, T-212). Unset, no list is active,
 and an estimate is refused."""
 
+IMPORT_KINK_DEG: Final = "import.kink_deg"
+"""The heading jump between two imported elements above which it is a kink, in degrees (T-256). Unset, it is
+the derivation's default (`coypu_design.alignment.derive.DEFAULT_KINK_DEG`, 0.01°). The import, the
+derivation and the check `alignment.heading_kink` read it."""
+
+MAX_KINK_DEG: Final = 10.0
+
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
     ACTIVE_PRICELIST: "sha256",
+    IMPORT_KINK_DEG: "degrees",
 }
-"""Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null."""
+"""Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null.
+`degrees` is a number above 0 and at most `MAX_KINK_DEG`."""
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 
@@ -59,7 +69,26 @@ def stored_text(key: str, value: Any) -> str | None:
         )
     if SETTINGS[key] == "utc":
         return canonical_text(_utc_text(key, value))
+    if SETTINGS[key] == "degrees":
+        return canonical_text(_degrees(key, value))
     return canonical_text(value)
+
+
+def _degrees(key: str, value: Any) -> float:
+    """A number of degrees above 0 and at most `MAX_KINK_DEG`; anything else is refused with
+    `setting.bad_value`."""
+    number = value if isinstance(value, int | float) and not isinstance(value, bool) else None
+    if number is None or not math.isfinite(number) or not 0.0 < number <= MAX_KINK_DEG:
+        expected = "a number of degrees above 0 and at most 10, or null"
+        raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
+    return float(number)
+
+
+def kink_deg(settings: Mapping[str, str]) -> float | None:
+    """The kink threshold a project's settings hold (`import.kink_deg`); None when it is unset, so the
+    default applies."""
+    text = settings.get(IMPORT_KINK_DEG)
+    return None if text is None else float(value_of(text))
 
 
 def _utc_text(key: str, value: Any) -> str:

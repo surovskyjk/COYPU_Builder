@@ -696,6 +696,8 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("Two junctions on one track are closer than the minimum")
 		"check.junction.in_transition":
 			return TranslationServer.translate("A junction lies in a transition")
+		"check.alignment.heading_kink":
+			return TranslationServer.translate("The heading of {design} jumps at {at} between two imported elements")
 	return ""
 
 
@@ -738,6 +740,8 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Junction spacing")
 		"junction.in_transition":
 			return TranslationServer.translate("Junction in a transition")
+		"alignment.heading_kink":
+			return TranslationServer.translate("Heading kinks of an import")
 	return check
 
 

@@ -232,6 +232,10 @@ MESSAGES: Final[dict[str, str]] = {
         "directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}"
     ),
     "coypu.scenarios.unknown_alignment": "unknown alignment_id '{alignment_id}'",
+    # T-256: the tolerances of `design.derive`
+    "design.derive_tolerance": (
+        "the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}"
+    ),
 }
 
 

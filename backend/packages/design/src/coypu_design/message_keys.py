@@ -138,4 +138,18 @@ MESSAGES: Final[dict[str, str]] = {
     "camera_path.too_many_frames": (
         "the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it"
     ),
+    # T-256: heading kinks between imported elements, and a design's tolerance of derivation (ADR 0015 §7)
+    "alignment.heading_kink": (
+        "the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, at {kinks}"
+    ),
+    "alignment.heading_kink_item": "{station:.3f} m ({angle_deg:.3f}°)",
+    "alignment.heading_kink_more": "and {more} more",
+    "design.derive_kinks": (
+        "the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, the first "
+        "of {angle_deg:.3f}° at {station:.3f} m: a PI design has no kinks, so it cannot be derived; the "
+        "import is kept as it is"
+    ),
+    "design.derive_tolerance_note": (
+        "derived within a position tolerance of {tolerance_mm:g} mm, above the default of {default_mm:g} mm"
+    ),
 }

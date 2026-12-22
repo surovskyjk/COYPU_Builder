@@ -4,8 +4,8 @@
 
 Níže uvedená hlášení jsou citována tak, jak je aplikace zobrazuje (anglicky); český překlad je v závorce.
 Většinu problémů okno aplikace ukazuje jako jednu větu ve stavovém řádku nebo v okně se zprávou. Podrobnosti
-najdete v okně konzole backendu (pokud jste aplikaci spustili skriptem `tools\run_dev.ps1`) nebo v konzoli,
-ze které jste spustili klienta.
+najdete v souboru protokolu backendu (pokud jste aplikaci spustili skriptem `tools\run_dev.ps1`, který
+vypíše jeho cestu) nebo v konzoli, ze které jste spustili klienta.
 
 ## Spuštění
 
@@ -15,7 +15,7 @@ ze které jste spustili klienta.
 |---|---|
 | *uv not found; install with: winget install --id astral-sh.uv -e* (uv nenalezen; nainstalujte jej příkazem …) | Nainstalujte `uv` tímto příkazem, otevřete nové okno PowerShellu a zkuste to znovu. |
 | *Godot not installed; run tools\install_godot.ps1 first* (Godot není nainstalován; nejprve spusťte tools\install_godot.ps1) | Spusťte `tools\install_godot.ps1` ([kapitola 1](01-installation.md#nastavení-krok-za-krokem)). |
-| *the backend did not publish a discovery record on port 8765 within 60 s* (backend do 60 s nezveřejnil záznam pro vyhledání na portu 8765) | Backend se nespustil. Přečtěte si jeho okno konzole. Obvyklé příčiny: nebylo vytvořeno prostředí backendu (`uv sync --extra gis` ve složce `<checkout>\backend`) nebo port používá jiný program; spusťte s jiným portem: `tools\run_dev.ps1 -Port 8766`. |
+| *the backend did not publish a discovery record on port 8765 within 60 s* (backend do 60 s nezveřejnil záznam pro vyhledání na portu 8765) | Backend se nespustil. Přečtěte si jeho soubor protokolu, jehož cestu uvádí hlášení i konzole. Obvyklé příčiny: nebylo vytvořeno prostředí backendu (`uv sync --extra gis` ve složce `<checkout>\backend`) nebo port používá jiný program; spusťte s jiným portem: `tools\run_dev.ps1 -Port 8766`. |
 
 ### Stavový řádek nedospěje k „Backend: ready“
 

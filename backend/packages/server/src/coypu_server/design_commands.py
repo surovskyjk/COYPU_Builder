@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Final
 
 import msgspec
 
@@ -42,11 +42,13 @@ from coypu_design.alignment.parallel import (
     WideningRow,
 )
 from coypu_document import coypub, design_codec
+from coypu_document import settings as project_settings
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.ids import new_id
+from coypu_kernel.messages import keyed
 from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
@@ -55,6 +57,8 @@ from coypu_server import placement_commands, structure_commands, templates
 from coypu_server.commands import CORRIDOR_SPANS_KEY, SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
+from coypu_server.message_keys import refusal as server_refusal
 from coypu_server.session import DesignEntry, ProjectState, Session
 
 # --- wire to domain ---------------------------------------------------------------------------------------
@@ -484,31 +488,56 @@ def derivation_dto(derivation: Derivation) -> wire.DerivationDTO:
         unrepresented=tuple(derivation.unrepresented),
         element_report=tuple(derivation.element_report),
         notes=tuple(derivation.notes),
+        tolerance_m=float(derivation.tolerance_m),
     )
+
+
+DERIVE_LIMITS: Final = (
+    ("pos_tol", "pos_tol_m", 0.1),
+    ("sta_tol", "sta_tol_m", 0.1),
+    ("sta_rel", "sta_rel", 0.01),
+    ("h_tol", "h_tol_m", 0.05),
+)
+"""Each tolerance of `design.derive` (T-256 contract 2): its argument of `derive`, its wire name and the
+largest value the server takes. The Derive dialog's largest choice, 100 mm, scales the defaults to 0.1 m,
+0.1 m, 1e-5 and 10 mm."""
+
+
+def derive_tolerances(req: wire.DesignDeriveParams) -> dict[str, float]:
+    """The tolerances a `design.derive` gives, by `derive`'s argument names. One that is not above 0, not
+    finite, or above its limit is refused with `design.derive_tolerance`."""
+    tolerances: dict[str, float] = {}
+    for argument, name, limit in DERIVE_LIMITS:
+        value = getattr(req, name)
+        if value is None:
+            continue
+        if not math.isfinite(value) or not 0.0 < value <= limit:
+            raise server_refusal(
+                ErrorCode.BAD_PARAMS,
+                keyed(SERVER_MESSAGES, "design.derive_tolerance", name=name, value=value, limit=limit),
+            )
+        tolerances[argument] = float(value)
+    return tolerances
 
 
 @command("design.derive", wire.DesignDeriveParams, lambda req: "Derive a design from an import")
 def _design_derive(session: Session, project: ProjectState, req: wire.DesignDeriveParams) -> CommandOutcome:
     """A design derived from an imported alignment (ADR 0015 §7). Stored with its report if the import can be
-    represented; otherwise nothing is stored and the reply carries the report."""
+    represented; otherwise nothing is stored and the reply carries the report. An import with heading kinks
+    above the project's threshold is refused with `design.derive_kinks` (T-256), and so is a tolerance out of
+    its range, with `design.derive_tolerance`."""
     source = project.alignments.get(req.alignment_id)
     if source is None:
         raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown alignment_id '{req.alignment_id}'")
-    tolerances = {
-        key: value
-        for key, value in (
-            ("pos_tol", req.pos_tol_m),
-            ("sta_tol", req.sta_tol_m),
-            ("sta_rel", req.sta_rel),
-            ("h_tol", req.h_tol_m),
-        )
-        if value is not None
-    }
+    tolerances = derive_tolerances(req)
     design_id = str(new_id())
+    kink_deg = project_settings.kink_deg(project.settings)
     try:
-        derivation = derive(source.alignment, id=design_id, **tolerances)
+        derivation = derive(source.alignment, id=design_id, kink_deg=kink_deg, **tolerances)
     except ValueError as exc:
         raise _refusal(_sentence_of(exc)) from None
+    if derivation.refusal is not None:
+        raise server_refusal(ErrorCode.BAD_PARAMS, derivation.refusal)
     report = derivation_dto(derivation)
     if derivation.design is None:
         reply = wire.DesignDeriveResult(stored=False, report=report)

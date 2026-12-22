@@ -15,13 +15,40 @@ intersection points (VPIs) can be edited in the Inspector and dragged in the pro
 ## Making a design
 
 1. Select an imported alignment in the Layers panel or in the 3D view.
-2. In the ribbon's **Alignment** group, press **Derive design…**. The design appears as a new alignment and
-   becomes the selection.
-3. If the import cannot be written as a design, a dialog lists the reasons, one sentence each. Nothing is
-   stored in that case.
+2. In the ribbon's **Alignment** group, press **Derive design…**. The **Derive design** dialog opens.
+3. Choose the **Position tolerance**: 1 mm (the default), 5, 10 or 50 mm, or **Other…** for any value up to
+   100 mm. The design is kept only when it stays within that distance of the import everywhere. The station
+   tolerance is the same, and the height tolerance grows with it.
+4. Press **Derive**. The design appears as a new alignment and becomes the selection.
+5. If the import cannot be written as a design within the tolerance, the dialog lists the reasons, one
+   sentence each, and stays open. Nothing is stored in that case; you can try a larger tolerance.
 
 A design that already exists is shown with **Edit design**, and the imported alignment it came from stays
 in the project.
+
+### Choosing a tolerance
+
+Some files are not quite consistent: an element's length and its stations can disagree by a millimetre or
+two. Such a file is refused at 1 mm and derives at 5 mm. A design derived with more than 1 mm says so: the
+Inspector shows **Derived within** with the tolerance, and the derivation's report carries a note that names
+it. Keep the tolerance as small as the file allows.
+
+### Kinks
+
+A kink is a jump in the heading between two consecutive elements of more than 0.01°, where the track would
+turn without a curve. A design of PIs and curves cannot have one, so Builder tells you about kinks when it
+imports the file and again when you derive:
+
+- The import warns once and lists the station and the angle of the first ten kinks, and how many more there
+  are. The warning is in the Inspector's **Warnings** row of the imported alignment.
+- **Run checks** lists every kink of an imported alignment as a warning, **Heading kinks of an import**,
+  with its station.
+- **Derive design…** refuses an alignment with a kink and names the first one, its station and its angle,
+  and how many there are. A larger tolerance does not help: correct the file at the kink, then import it
+  again.
+
+The threshold of 0.01° is the project setting `import.kink_deg`. It takes a value above 0 and at most 10°,
+and it applies to the imports, checks and derivations that follow.
 
 ## Entering and leaving edit mode
 

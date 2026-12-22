@@ -73,16 +73,17 @@ listed below, but the repository ships no Linux start script.
    ..\tools\run_dev.ps1
    ```
 
-2. Wait for the two windows. The script first starts the backend in its own console window (it prints
-   `Starting backend on ws://127.0.0.1:8765`), waits until the backend is ready (at most 60 seconds), and
-   then opens the COYPU Builder window.
+2. Wait for the window. The script first starts the backend without a window (it prints
+   `Starting backend on ws://127.0.0.1:8765, without a window` and the path of the backend's log file),
+   waits until the backend is ready (at most 60 seconds), and then opens the COYPU Builder window.
 3. Look at the left end of the status bar at the bottom of the window. When it reads **Backend: ready**,
    the application is ready to use. The **Layers** panel shows the hint *Nothing to show yet. Open a COYPU
    run, or import terrain and imagery from the Import group.*
 4. Continue with the [Quick start](02-quick-start.md).
 
-When you close the COYPU Builder window, the backend that the script started keeps running in its console
-window. Close that window to stop it.
+When you close the COYPU Builder window, the script stops the backend it started and prints the path of its
+log again. The log is in the folder of logs (see [Where settings and data
+live](#where-settings-and-data-live)), named `run_dev-backend-<date>-<time>.log`.
 
 ### Options of the start script
 
@@ -91,6 +92,7 @@ window. Close that window to stop it.
 | `-Port <number>` | The local port of the backend. The default is `8765`. |
 | `-NoBackend` | Do not start a backend; the client attaches to one that is already running. |
 | `-Editor` | Open the Godot editor instead of the application (for developers). |
+| `-Screen <index>` | The screen the window opens on, counted from 0. Anything but a whole number is refused before anything starts. |
 
 ### Starting the client directly
 
@@ -136,6 +138,7 @@ Nothing is written into `<checkout>` except the two folders the set-up creates (
 | Cache of the ČÚZK sheet lists used by the command-line tools | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
 | Working copies of the files imported into the open project | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
 | Working folders of offline renders, one per run, kept after a failure for its log | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
+| Logs: a backend's failure logs, and the log of the backend `tools\run_dev.ps1` starts | `%LOCALAPPDATA%\COYPU Builder\logs\` | `$XDG_STATE_HOME/coypu-builder/logs/`, by default `~/.local/state/coypu-builder/logs/` |
 
 Your own projects (`.coypub`) are ordinary files that you save where you like. One rule applies: a project
 file and an exported envelope must be saved **outside** `<checkout>`; the backend refuses a path inside the

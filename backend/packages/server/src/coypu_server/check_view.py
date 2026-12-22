@@ -5,7 +5,8 @@
 - `SessionView` is the `DocumentView` the checks read: the designs of the active variant, taken on the event
   loop, and their evaluations from the session's cache, which a worker thread may read too. Its objects
   (T-203) are built by `check_objects` on the event loop; a full run takes them detached when the view is
-  made.
+  made. It holds the project's imported alignments too, with the kink threshold of the project's settings,
+  for the check of heading kinks (T-256).
 - `live` runs the span-local checks after a design command's commit, on the command's spans, and gives the
   reply's `checks`. After a placement, generator or structure command (T-203) the span is also each touched
   object's station ranges, before and after the command, on every design it comes near.
@@ -33,7 +34,9 @@ from coypu_design.checks.objects import prefetch
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
 from coypu_design.sections.sweep import Corridor
 from coypu_document import coypub, definitions, migrations
+from coypu_document import settings as project_settings
 from coypu_document.recorder import ENTITY, RowKey
+from coypu_kernel.geometry.alignment import Alignment
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
 from coypu_server import check_objects, junction_core
@@ -165,6 +168,8 @@ class SessionView:
     snapshot: tuple[CheckObject, ...] | None = None
     corridor_snapshot: dict[str, Corridor | None] | None = None
     junction_extents: tuple[JunctionExtent, ...] = ()
+    imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments, by id (T-256)
+    kink_deg: float | None = None  # the project's kink threshold; None for the default (T-256)
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -274,7 +279,13 @@ def session_view(project: ProjectState, *, detached: bool = False) -> SessionVie
         if reference is not None and reference != design_id:
             references[design_id] = reference
     view = SessionView(
-        project, entries, references, project.revision, junction_extents=junction_extents(project)
+        project,
+        entries,
+        references,
+        project.revision,
+        junction_extents=junction_extents(project),
+        imports={alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()},
+        kink_deg=project_settings.kink_deg(project.settings),
     )
     if detached:
         view.snapshot = check_objects.detached(check_objects.objects(project, view), view)
@@ -334,6 +345,10 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "closer than the limit of {limit:g} m"
     ),
     "junction.in_transition": "junction '{junction}' lies {value:.1f} m in a {kind}",
+    "alignment.heading_kink": (
+        "the heading jumps by {value:.3f}° at {at:.3f} m between two imported elements, above the kink "
+        "threshold of {limit:g}°"
+    ),
 }
 UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not widened on curves"
 """Added to a gauge infringement's sentence when the pack has no `gauge.widening` (T-203 contract item 2)."""

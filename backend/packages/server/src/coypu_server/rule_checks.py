@@ -274,6 +274,8 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
     active = _active_dtos(project)
     modes = {design_id: view.mode(design_id) for design_id in view.design_ids()}
     report_progress(PROGRESS_PHASE, 0, len(modes))
+    # the imported alignments' modes, so a filter by mode keeps their heading kinks (T-256)
+    modes.update({alignment_id: str(item.mode) for alignment_id, item in view.imports.items()})
 
     def progress(done: int, total: int) -> None:
         report_progress(PROGRESS_PHASE, done, total)

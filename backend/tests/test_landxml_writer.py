@@ -223,7 +223,13 @@ def test_synthetic_tram_loop_round_trip_outside_krovak(tram_fixture):
     _, alignments = tram_fixture
     originals = list(alignments.values())
     data, backs = _round_trip(originals, EPSG_UTM)
-    assert [b.report.warnings for b in backs] == [[], []]
+    # The loop retraces its line in reverse after the full circle, a heading jump of 180°: the import names
+    # that kink and nothing else (T-256).
+    street, loop = backs
+    assert street.report.warnings == []
+    (kink,) = loop.report.kinks
+    assert kink.angle_deg == pytest.approx(180.0, abs=1e-6)
+    assert [loop.report.keyed[text].key for text in loop.report.warnings] == ["alignment.heading_kink"]
     for original, back in zip(originals, backs, strict=True):
         assert_same_alignment(
             original,

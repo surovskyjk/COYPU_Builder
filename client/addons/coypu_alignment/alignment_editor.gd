@@ -78,6 +78,7 @@ var _selected_vpi := -1
 var _escape_handler := Callable()
 var _parallel := ParallelTracks.new()
 var _parallel_dialog: ParallelTrackDialog
+var _derive_dialog: DeriveDialog
 var _derived_section: DerivedTrackSection
 var _hover_seq := 0
 var _cross_reference: Dictionary = {}
@@ -130,6 +131,11 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_parallel_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
 		return await _request.call(method, params)
 	_parallel_dialog.added.connect(_on_parallel_added)
+	_derive_dialog = DeriveDialog.new()
+	(_shell if _shell != null else self as Node).add_child(_derive_dialog)
+	_derive_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope:
+		return await _request.call(method, params)
+	_derive_dialog.derived.connect(_on_derived)
 	if _shell != null:
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	Backend.document_changed.connect(_on_document_changed)
@@ -201,6 +207,11 @@ func parallel_tracks() -> ParallelTracks:
 ## The dialog of Add parallel track… (T-178).
 func parallel_dialog() -> ParallelTrackDialog:
 	return _parallel_dialog
+
+
+## The dialog of Derive design…, with its position tolerance (T-256).
+func derive_dialog() -> DeriveDialog:
+	return _derive_dialog
 
 
 ## The Inspector's section of a derived track (T-178), or null before edit mode attached one.
@@ -348,8 +359,8 @@ func selected_vpi() -> int:
 	return _selected_vpi
 
 
-## The ribbon's Edit design command. It derives the design of a selected import that has none, leaves edit mode when it is on, and
-## enters edit mode on the selected design otherwise.
+## The ribbon's Edit design command. For a selected import that has no design it opens Derive design… (T-256); it leaves edit mode when
+## it is on, and enters edit mode on the selected design otherwise.
 func on_command(id: StringName) -> void:
 	match id:
 		Ribbon.CMD_DRAW_DESIGN:
@@ -381,14 +392,14 @@ func on_command(id: StringName) -> void:
 	if _active:
 		leave()
 	elif not _selected_source_id().is_empty():
-		await derive_selected()
+		_derive_dialog.open_for(_selected_source_id())
 	else:
 		await enter(_selected_design_id())
 	_refresh_ribbon()
 
 
-## Coroutine. Derives an editable design from the selected imported alignment (`design.derive`). On success the design is
-## selected; on refusal a dialog lists the report's sentences.
+## Coroutine. Derives an editable design from the selected imported alignment (`design.derive`) at the default tolerance, with no
+## dialog (the capture driver and the tests; the ribbon opens Derive design…). On success the design is selected; on refusal a dialog lists the report's sentences.
 func derive_selected() -> void:
 	var source := _selected_source_id()
 	if source.is_empty():
@@ -402,6 +413,11 @@ func derive_selected() -> void:
 		_show_refusal(result.get("report", {}))
 		return
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(result.get("design_id", "")))
+
+
+func _on_derived(design_id: String, _result: Dictionary) -> void:
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
+	_refresh_ribbon()
 
 
 ## Starts the Draw design tool (T-176): edit mode is left first, and the new design is named after the designs there are.

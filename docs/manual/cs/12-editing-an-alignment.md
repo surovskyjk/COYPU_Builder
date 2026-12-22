@@ -14,12 +14,37 @@ lze upravit v Inspectoru a táhnout v profilu; editor profilu a půdorysný pohl
 ## Vytvoření návrhu
 
 1. Vyberte importovanou trasu v panelu Vrstvy nebo ve 3D pohledu.
-2. Na kartě **Trasa** v liště stiskněte **Odvodit návrh…**. Návrh se objeví jako nová trasa a stane se
-   výběrem.
-3. Nelze-li import zapsat jako návrh, dialog vypíše důvody, každý jednou větou. V tom případě se nic
-   neuloží.
+2. Na kartě **Trasa** v liště stiskněte **Odvodit návrh…**. Otevře se dialog **Derive design**.
+3. Zvolte **Position tolerance** (polohová tolerance): 1 mm (výchozí), 5, 10 nebo 50 mm, nebo **Other…**
+   (jiná) pro libovolnou hodnotu do 100 mm. Návrh se uloží, jen když se od importu nikde neodchýlí o víc.
+   Tolerance staničení je stejná a tolerance výšky s ní roste.
+4. Stiskněte **Derive** (odvodit). Návrh se objeví jako nová trasa a stane se výběrem.
+5. Nelze-li import v dané toleranci zapsat jako návrh, dialog vypíše důvody, každý jednou větou, a zůstane
+   otevřený. V tom případě se nic neuloží; můžete zkusit větší toleranci.
 
 Existující návrh se nabízí jako **Upravit návrh**; importovaná trasa, ze které vznikl, zůstává v projektu.
+
+### Volba tolerance
+
+Některé soubory nejsou zcela konzistentní: délka prvku a jeho staničení se mohou lišit o milimetr nebo dva.
+Takový soubor je při 1 mm odmítnut a při 5 mm se odvodí. Návrh odvozený s tolerancí nad 1 mm to říká:
+Inspector ukáže řádek **Derived within** (odvozeno v toleranci) s tolerancí a zpráva o odvození nese poznámku,
+která ji uvádí. Volte toleranci tak malou, jak to soubor dovolí.
+
+### Zlomy
+
+Zlom je skok směru mezi dvěma po sobě jdoucími prvky o víc než 0,01°, kde by se trať stočila bez oblouku.
+Návrh z PI a oblouků ho mít nemůže, proto vás na zlomy Builder upozorní při importu souboru i při odvození:
+
+- Import jednou varuje a vypíše staničení a úhel prvních deseti zlomů a počet dalších. Varování je
+  v Inspectoru v řádku **Warnings** (varování) importované trasy.
+- **Run checks** (spustit kontroly) vypíše každý zlom importované trasy jako varování **Heading kinks of an
+  import** (zlomy směru importu) s jeho staničením.
+- **Odvodit návrh…** trasu se zlomem odmítne a uvede první zlom, jeho staničení a úhel, a jejich počet.
+  Větší tolerance nepomůže: opravte soubor v místě zlomu a importujte jej znovu.
+
+Práh 0,01° je nastavení projektu `import.kink_deg`. Bere hodnotu nad 0 a nejvýše 10° a platí pro importy,
+kontroly a odvození, které následují.
 
 ## Vstup do režimu úprav a odchod z něj
 

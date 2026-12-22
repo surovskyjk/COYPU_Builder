@@ -1350,6 +1350,7 @@ Change an alignment's name or its profile_idealised flag, and return its summary
 | `profile_idealised` | `bool` | `False` |
 | `design` | `bool` | `False` |
 | `source_alignment_id` | `str | None` | `None` |
+| `derived_tolerance_m` | `float | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
@@ -3800,6 +3801,7 @@ One alignment or alignment design, by its entity id, as a summary. Designs are a
 | `profile_idealised` | `bool` | `False` |
 | `design` | `bool` | `False` |
 | `source_alignment_id` | `str | None` | `None` |
+| `derived_tolerance_m` | `float | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -3837,7 +3839,7 @@ Create an alignment design in the active variant from its PIs, VPIs and cant set
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Derive an alignment design from an imported alignment (ADR 0015 §7). On success the design is stored in the active variant as `existing`, with its derivation report. When the import cannot be represented, nothing is stored and the reply carries the report: its sentences and its element lines.
+Derive an alignment design from an imported alignment (ADR 0015 §7). On success the design is stored in the active variant as `existing`, with its derivation report. When the import cannot be represented, nothing is stored and the reply carries the report: its sentences and its element lines. An import with heading kinks is refused with `design.derive_kinks`, naming the first (T-256). The tolerances default to 1 mm, 1 mm, 1e-7 and 0.1 mm; a position or station tolerance above 0.1 m, a `sta_rel` above 0.01 or an `h_tol_m` above 0.05 m is refused with `design.derive_tolerance`. The report records `tolerance_m`.
 
 **Params**
 

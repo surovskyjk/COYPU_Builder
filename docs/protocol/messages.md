@@ -8,6 +8,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `alignment.heading_kink` | `count`, `threshold_deg`, `kinks` | `the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, at {kinks}` |
+| `alignment.heading_kink_item` | `station`, `angle_deg` | `{station:.3f} m ({angle_deg:.3f}°)` |
+| `alignment.heading_kink_more` | `more` | `and {more} more` |
 | `camera_path.bad_fps` | `fps`, `choices` | `{fps} is not a frame rate a camera path is baked at: {choices}` |
 | `camera_path.bad_kind` | `kind` | `'{kind}' is not a camera path kind: keyframes, along_track or follow_run` |
 | `camera_path.bad_name` | `limit` | `a camera path's name is 1 to {limit} characters with no control character` |
@@ -30,6 +33,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `camera_path.too_many_frames` | `count`, `fps`, `limit` | `the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it` |
 | `contours.step_not_positive` | `interval`, `step` | `the contour interval {interval:g} m and the grid step {step:g} m must both be positive` |
 | `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
+| `design.derive_kinks` | `count`, `threshold_deg`, `angle_deg`, `station` | `the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, the first of {angle_deg:.3f}° at {station:.3f} m: a PI design has no kinks, so it cannot be derived; the import is kept as it is` |
+| `design.derive_tolerance_note` | `tolerance_mm`, `default_mm` | `derived within a position tolerance of {tolerance_mm:g} mm, above the default of {default_mm:g} mm` |
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_start` | `over`, `half`, `span` | `the vertical curve at VPI 1 runs {over:.1f} m past the start VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
@@ -567,6 +572,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `design.derive_tolerance` | `name`, `value`, `limit` | `the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |

@@ -60,6 +60,7 @@ from coypu_document import (
 )
 from coypu_document import engine_sources as kept_sources
 from coypu_document import lock as project_lock
+from coypu_document import settings as project_settings
 from coypu_document import store as project_store
 from coypu_document.coypub import StageRecord, VariantRecord
 from coypu_document.design_tables import DesignRow
@@ -137,7 +138,7 @@ from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
 from coypu_io_landxml import design_csv
 from coypu_io_landxml.design_csv import PiRow, VpiRow
-from coypu_io_landxml.reader import LandXmlAlignment, read_landxml, to_alignment
+from coypu_io_landxml.reader import ConversionReport, LandXmlAlignment, read_landxml, to_alignment
 from coypu_io_mesh import buildings as mesh_buildings  # noqa: F401 (registers the BUILDINGS builder)
 from coypu_io_mesh import models as mesh_models  # noqa: F401 (registers the MODELS builder, T-226)
 from coypu_io_mesh import vegetation as mesh_vegetation  # noqa: F401 (registers the VEGETATION builder)
@@ -546,7 +547,15 @@ def _design_summary(project: ProjectState, design_id: str, entry: DesignEntry) -
         length=float(alignment.length),
         design=True,
         source_alignment_id=entry.source_alignment_id,
+        derived_tolerance_m=_derived_tolerance(entry),
     )
+
+
+def _derived_tolerance(entry: DesignEntry) -> float | None:
+    """The position tolerance a design was derived within, as its derivation report records it (T-256); None
+    for a design not derived from an import, or derived before the report recorded it."""
+    value = None if entry.derivation is None else entry.derivation.get("tolerance_m")
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
 def _alignment_list(project: ProjectState) -> tuple[AlignmentSummary, ...]:
@@ -2110,8 +2119,9 @@ def _import_alignments(
 
     summaries = []
     alignment_ids = []
+    kink_deg = project_settings.kink_deg(project.settings)
     for raw in raws:
-        conversion = to_alignment(raw, crs)
+        conversion = to_alignment(raw, crs, kink_deg=kink_deg)
         aln = conversion.alignment
         alignment_id = str(new_id())
         project.alignments[alignment_id] = AlignmentEntry(
@@ -2131,10 +2141,26 @@ def _import_alignments(
                 station_end=aln.station_end,
                 length=aln.length,
                 warnings=tuple(conversion.report.warnings),
+                warning_refs=_conversion_refs(conversion.report),
                 profile_idealised=profile_idealised,
             )
         )
     return summaries, alignment_ids
+
+
+def _conversion_refs(report: ConversionReport) -> tuple[MessageRef, ...]:
+    """The keyed references of an import's warnings, parallel to them: the kink warning with its key and
+    values (T-256), every other warning with its English alone. Empty when no warning is keyed, as before."""
+    if not report.keyed:
+        return ()
+    refs = []
+    for text in report.warnings:
+        warning = report.keyed.get(text)
+        if warning is None:
+            refs.append(MessageRef(key="", message=text))
+        else:
+            refs.append(MessageRef(key=warning.key, args=dict(warning.message_args), message=text))
+    return tuple(refs)
 
 
 def _stop_dto(stop: Stop, times: StopTime | None = None) -> StopDTO:
@@ -2505,7 +2531,10 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
         keys = {computed_runs.ENGINE_SOURCES_KEY}
         await _record_command(session, project, "import.coypu", params, "Import COYPU project", keys)
     warnings = [*archive_warnings, *warnings]
-    refs = [MessageRef(key="", message=text) for text in warnings]
+    keyed_refs = {
+        ref.message: ref for summary in alignment_summaries for ref in summary.warning_refs if ref.key
+    }
+    refs = [keyed_refs.get(text, MessageRef(key="", message=text)) for text in warnings]
     if sources.unsaved:
         # one keyed warning per archive names every vehicle it saved no run for (T-255)
         not_saved = keyed(SERVER_MESSAGES, "coypu.runs_not_saved", vehicles=", ".join(sources.unsaved))
