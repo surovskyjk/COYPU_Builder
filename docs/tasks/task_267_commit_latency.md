@@ -113,4 +113,66 @@ Two timing tests failed on such runners, with no headroom for one slow sample:
 
 ## As built
 
-(to be written by the worker)
+**Contract 1.** `coypu_document/working_copy.py` gains `_working_connection(path)`, the one helper that opens
+a connection which commits to the working copy. It connects as before (`isolation_level=None`) and sets
+`PRAGMA synchronous=NORMAL`; `WorkingCopy.open()` and `WorkingCopy.connect()` both call it. Nothing else
+changed: Save's sweep, `copy_working_to` (both ends), the temporary file `publish` writes, `_migrate`,
+`_set_journal_mode` and `from_file`'s copy keep SQLite's default, FULL. The search of acceptance criterion 2
+is a test (`test_the_working_copy_helper_is_the_only_place_that_sets_synchronous`): `PRAGMA synchronous`
+occurs once in `backend/packages`, in the helper.
+
+**Contract 2.** ADR 0014 has the paragraph "Amended 2026-12-22 (T-267)".
+
+**Contract 3: where the time goes.** Measured on the development PC under the machine lock, on one of its
+two local drives (the worktree's), with the CPU at 105 to 128 % of its base clock. The backend split comes
+from an in-process bench of the client test's sequence (Kralupy LandXML imported, its longest alignment
+derived, the array of 400 `catenary_mast_assembly` slots 3.5 m left of it from 50 m after its start, one
+`signal_post` per place), 10 samples per row (two runs of 5), medians in ms. The
+client split comes from one run of `test_placement_live.gd` per mode with temporary prints in
+`object_layer.gd` and `library_editor.gd` and a timing connection factory in the helper, all removed after.
+
+| step (median ms) | place, FULL | place, NORMAL | 400 masts, FULL | 400 masts, NORMAL |
+|---|---|---|---|---|
+| computing (the command's `execute`) | under 1 | under 1 | 14.3 | 14.4 |
+| writing the change set: diff rows, write rows, encode and history row | 0.2 | 0.2 | 11.6 | 11.7 |
+| the commit itself (`COMMIT`), bench | 1.04 | 0.11 | 3.14 | 1.82 |
+| the commit itself when an autocheckpoint ran inside it | - | - | 6.38 | 6.75 (the undo's) |
+| live checks on the reply path | 1.7 | 1.8 | 33.8 | 33.3 |
+| `generator.create` / `object.place` request, bench | 5.5 | 7.3 | 71.0 | 64.7 |
+| `object.list` read, bench / client | 0.1 / 7.2 | 0.1 / 7.2 | 2.2 / 12.6 | 2.3 / 12.4 |
+| `object.instances` read, bench / client | 0.75 / 6.6 | 0.74 / 6.6 | 24.1 / 36.9 to 50.3 | 24.0 / 29.7 to 30.2 |
+| the client's patch (`ObjectLayer.apply`) | 1.1 | 1.1 | 16.3 | 15.9 |
+| Enter to the reply, client | - | - | 78.0 to 119.5 | 71.2 to 112.7 |
+| Enter or click to the drawn layer, client | 28.7 | 22.0 | 150.1 to 185.3 | 129.3 to 170.7 |
+
+WAL pages (4096 B each; `wal_autocheckpoint` is 1000): a place writes 4 to 11 pages, a 400-mast array 237 to
+244, its undo 104 to 112. In the live test, with the test's order unchanged, the single 400-mast commit F374
+judged ran at WAL frame 117 to 354, so no checkpoint ran inside it, in either mode. With three samples, the
+third array (frames 805 to 1045) now runs the autocheckpoint inside its commit: 6.8 ms with NORMAL and 6.7 ms
+with FULL, against 2.0 to 3.8 ms without. The 5000 trees' commit (1843 pages) runs one too, 23 to 25 ms.
+The checkpoint is never the largest step: the live checks, the `object.instances` read and the client's patch
+each take more. The policy is unchanged.
+
+The two slow CI values, 1065.6 and 1068.0 ms, are not explained by a checkpoint: the commit they timed ran
+none on this machine, and its page count is fixed by the test. What could not be settled here: whether
+the runner's flush of that commit's roughly 1 MB of WAL (237 frames of 4120 B) is bound by a byte rate, which
+would also give a nearly fixed time. Only a run on such a runner can show it; with NORMAL that flush is gone
+from the commit.
+
+**Contract 4.** `test_placement_live.gd` commits the array of 400 masts three times (`_ARRAY_SAMPLES`), with
+an undo between the samples, so the third leaves the array committed as before. Each sample is Enter to the
+drawn layer as `commit_drawn` reports it; each is printed (`T-193 live: an array of 400 masts committed and
+drawn in ... ms (sample k of 3)`) and then all three, and `TimingBudget.assert_within_budget` judges them
+against `_ARRAY_LIMIT_MS`. The constant is 500 ms, which CI's Windows scale of 2 makes the 1000 ms the
+Context names; it is unchanged. The array steps moved into `_commit_the_400_mast_array()`. Three runs in a
+row passed, 4 of 4 cases each: [170.6, 129.7, 137.5], [172.5, 122.4, 136.6] and [171.8, 130.4, 150.6] ms.
+
+**Contract 5.** The longest stretch of a Kralupy quantity run was in
+`coypu_design.sections.surfaces.region_surface_areas`: from `corridor_records`' checkpoint before the surface
+areas to the first join's checkpoint, the world points of every section (3732 `_world` calls). It took 43.6,
+91.2 and 42.8 ms in three runs. The checkpoint now also comes every `CHECKPOINT_JOINS` (256) sections of
+that loop, so a run has 38 checkpoints instead of 23. The longest stretch after the change was 21.0, 59.5
+and 20.7 ms, and `test_quantities_job.py` printed 22 ms; the 21 ms stretch is the vectorised tail from the
+last join to the first region. The 59.5 ms one is a stretch of about 3 ms of work in the other runs, so a
+stretch can also be lengthened by a wait for the interpreter's lock or the processor, which no checkpoint
+removes. The bound, `CANCEL_WITHIN_S * timing_scale()`, is unchanged.

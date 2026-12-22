@@ -81,6 +81,16 @@ recorder like every table. The table is created with the first setting and dropp
 without settings is unchanged and the schema stays version 2. A save copies the whole working copy (§2), so an
 older build keeps the table.
 
+**Amended 2026-12-22 (T-267).** The working copy commits with `synchronous=NORMAL`, set by the one helper that
+opens its command connections (`WorkingCopy.open` and `WorkingCopy.connect`). In WAL mode a commit then goes to
+the log without a disk flush of its own; the log is flushed when it is checkpointed. This keeps every commit
+across an app crash, since the operating system still holds what was written, and it keeps the file consistent
+across any crash. A power loss or an operating-system crash may lose the last commits, never the file. Saves
+are unchanged: *Save*, its backup destination and every connection to a file that is not the working copy keep
+SQLite's default, `synchronous=FULL`, and the saved file is flushed before it replaces the target. The recovery
+offer of §2 stays possible: after an app crash the working copy holds every commit, and after a power loss
+every commit up to the last one flushed.
+
 ## Alternatives rejected
 
 - **Variants as separate files.** Context and terrain would be duplicated, and comparison would need two

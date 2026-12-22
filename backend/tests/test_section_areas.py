@@ -12,6 +12,7 @@ import pytest
 from coypu_design.earthworks import FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.measures_track import slots
+from coypu_design.sections import surfaces
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.schema import SectionDefinitionError, quantities_of
 from coypu_design.sections.surfaces import _codes_of, _quads, region_surface_areas, surface_codes
@@ -262,3 +263,25 @@ def test_a_surface_with_no_triangle_has_no_key_and_one_section_alone_has_no_surf
     areas = region_surface_areas(sections)
     assert set(areas) == {(0, "slope"), (0, "top")}
     assert region_surface_areas(sections[:1]) == {}
+
+
+def test_the_surface_areas_reach_a_checkpoint_at_least_every_checkpoint_joins_sections(monkeypatch):
+    """T-267 (F381): the world points of every section were the longest stretch of a quantity run without a
+    checkpoint, so one also comes every `CHECKPOINT_JOINS` sections there. The areas are unchanged."""
+    section = LOADER.load(SLAB_SECTION, source="slab.yaml")
+    alignment = straight(3000.0, 200.0)
+    design = CorridorDesign(alignment, (whole(alignment, section),), heights=flat_ground)
+    sections = list(sweep(design, spacing_m=10.0).sections)
+    assert len(sections) > surfaces.CHECKPOINT_JOINS
+    original = surfaces._world
+    worlds = [0]
+
+    def counted(*args, **kwargs):
+        worlds[-1] += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(surfaces, "_world", counted)
+    areas = region_surface_areas(sections, checkpoint=lambda: worlds.append(0))
+    assert len(worlds) > 2
+    assert max(worlds) <= surfaces.CHECKPOINT_JOINS, worlds
+    assert areas == region_surface_areas(sections)

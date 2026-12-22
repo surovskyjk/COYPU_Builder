@@ -6,7 +6,8 @@ extends GdUnitTestSuite
 ## 1. A mast array along the curve with a spacing table, a world fence row placed with Ctrl+click, and a PI drag through T-174's
 ##    tool: the masts follow (the rows drawn equal `object.instances`), the fence does not move, and undo restores both.
 ## 2. A 2 s hover updates the ghost at least 30 times a second; a place commits and draws within 300 ms, an array of 400 masts within
-##    500 ms. The frame times are printed.
+##    500 ms, each judged by the median and tail of its samples (three arrays: one committed, undone and committed again twice). The
+##    frame times and every sample are printed.
 ## 3. 5000 scattered trees draw as one MultiMesh per mesh key and tile, and cost at most 4 ms of frame time at the 95th percentile.
 ##
 ## `after()` shuts the backend down.
@@ -19,6 +20,7 @@ const _OFFSET_M := 3.5
 const _PLACE_LIMIT_MS := 300.0
 const _PLACES := 10
 const _ARRAY_LIMIT_MS := 500.0
+const _ARRAY_SAMPLES := 3
 const _GHOST_RATE_MIN := 30.0
 const _HOVER_SEC := 2.0
 const _FRAME_COST_LIMIT_MS := 4.0
@@ -394,7 +396,36 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 	print("T-193 live: %d places committed and drawn in %s ms" % [place_ms.size(), str(place_ms)])
 	TimingBudget.assert_within_budget(self, place_ms, _PLACE_LIMIT_MS, "a place committed and drawn")
 	_key(KEY_ESCAPE)
-	# An array of 400 masts over the design: Enter to the patched layer.
+	# Arrays of 400 masts over the design, Enter to the patched layer, each but the last undone before the same array is committed
+	# again: judged by their median and tail (F374).
+	var array_ms: Array = []
+	for sample in _ARRAY_SAMPLES:
+		place_ms.clear()
+		var slots := await _commit_the_400_mast_array()
+		assert_int(slots).is_equal(400)
+		waited = 0.0
+		while place_ms.is_empty() and waited < 5.0:
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+		assert_int(place_ms.size()).is_equal(1)
+		if place_ms.is_empty():
+			return
+		array_ms.append(float(place_ms[0]))
+		print("T-193 live: an array of %d masts committed and drawn in %.1f ms (sample %d of %d)" % [
+			slots, place_ms[0], sample + 1, _ARRAY_SAMPLES])
+		if sample + 1 < _ARRAY_SAMPLES:
+			var revision := _editor.layer().revision()
+			var undone := await Backend.request("history.undo", {})
+			assert_str(undone.type).is_equal("res")
+			await _wait_for_revision(revision + 1)
+			await _wait(0.3)
+	print("T-193 live: %d arrays of 400 masts committed and drawn in %s ms" % [array_ms.size(), str(array_ms)])
+	TimingBudget.assert_within_budget(self, array_ms, _ARRAY_LIMIT_MS, "an array of 400 masts committed and drawn")
+
+
+## Coroutine. The Array tool's array of 400 masts from 50 m after the design's start to 10 rows before its end, 3.5 m left of it:
+## two clicks, the spacing that gives 400 slots, and Enter once the preview holds them. Returns the preview's number of slots.
+func _commit_the_400_mast_array() -> int:
 	_editor.choose(_sha("catenary_mast_assembly"))
 	_editor.start_tool(LibraryEditor.ARRAY)
 	var first := _row_at(_stations[0] + 50.0)
@@ -411,16 +442,9 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 	_editor.card().spacing_submitted.emit(Fmt.number(spacing, 3, true))
 	await _wait(1.0)
 	var slots := (_editor.array_tool().array_reply().get("slots", []) as Array).size()
-	assert_int(slots).is_equal(400)
-	place_ms.clear()
-	_key(KEY_ENTER)
-	waited = 0.0
-	while place_ms.is_empty() and waited < 5.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	assert_int(place_ms.size()).is_equal(1)
-	print("T-193 live: an array of %d masts committed and drawn in %.1f ms" % [slots, place_ms[0]])
-	assert_float(float(place_ms[0])).is_less_equal(TimingBudget.scaled(self, _ARRAY_LIMIT_MS))
+	if slots == 400:
+		_key(KEY_ENTER)
+	return slots
 
 
 ## The Objects group and its kind layers leave Session's layers with the editor that defined them, so no later view lists them.

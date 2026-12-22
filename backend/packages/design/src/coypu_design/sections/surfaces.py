@@ -41,8 +41,8 @@ MAX_CHUNK_FRACTION: Final = 2.0
 """A chunk longer than this share of its plan's length is split into equal parts."""
 
 CHECKPOINT_JOINS: Final = 256
-"""Joins between two calls of a `region_surface_areas` checkpoint (a job's cancel is seen within that
-many)."""
+"""Joins, or sections whose world points are computed, between two calls of a `region_surface_areas`
+checkpoint (a job's cancel is seen within that many)."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -295,7 +295,8 @@ def region_surface_areas(
     and the areas are one numpy expression over all the pairs. A join's area per surface is a weighted count
     over its pairs, so the per-join sums carry float64 rounding only; `tests/test_section_areas.py` holds them
     to the per-quad reference within 1e-9 relative. `checkpoint`, when given, is called every
-    `CHECKPOINT_JOINS` joins, so that a job can stop within a fraction of a second."""
+    `CHECKPOINT_JOINS` sections while their world points are computed and every `CHECKPOINT_JOINS` joins
+    after that, so that a job can stop within a fraction of a second."""
     codes = surface_codes(sections)
     joins = [i for i in range(len(sections) - 1) if _is_join(sections[i], sections[i + 1])]
     if not codes or not joins:
@@ -309,7 +310,9 @@ def region_surface_areas(
     links: dict[int, list[list[int]]] = {}
     worlds: list[np.ndarray] = []
     cursor = 0
-    for k in used:
+    for n, k in enumerate(used):
+        if checkpoint is not None and n % CHECKPOINT_JOINS == 0:
+            checkpoint()  # the world points of every section: the longest stretch of a quantity run (T-267)
         section = sections[k]
         first_point[k] = cursor
         worlds.append(_world(section, np.arange(len(section.offset))))

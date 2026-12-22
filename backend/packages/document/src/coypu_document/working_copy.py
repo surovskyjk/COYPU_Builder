@@ -48,6 +48,21 @@ def _source_uri(path: Path) -> str:
     return f"{path.resolve().as_uri()}?mode=ro"
 
 
+def _working_connection(path: Path) -> sqlite3.Connection:
+    """A connection that commits to the working copy, for `WorkingCopy.open` and `WorkingCopy.connect`: the
+    one place that sets `synchronous=NORMAL` (ADR 0014, amended by T-267). In WAL mode a commit is then not
+    flushed to the disk on its own; an app crash keeps every commit, any crash keeps the file consistent, and
+    a power loss may lose the last commits. Save, the sweep and every connection to another file keep
+    SQLite's default, `synchronous=FULL`."""
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        conn.execute("PRAGMA synchronous=NORMAL")
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
 class WorkingCopy:
     """One session's working copy: its file, and the connection commands use while the session is editable."""
 
@@ -101,7 +116,7 @@ class WorkingCopy:
     def open(self) -> sqlite3.Connection:
         """The connection commands use. Only the session's event loop calls it and the commands."""
         if self.conn is None:
-            self.conn = sqlite3.connect(self.path, isolation_level=None)
+            self.conn = _working_connection(self.path)
         return self.conn
 
     def close(self) -> None:
@@ -115,7 +130,7 @@ class WorkingCopy:
 
     def connect(self) -> sqlite3.Connection:
         """A connection of its own, for a caller on another thread. The caller closes it."""
-        return sqlite3.connect(self.path, isolation_level=None)
+        return _working_connection(self.path)
 
     def write_all(
         self,
