@@ -23,6 +23,19 @@ TUNNEL: Final = "tunnel"
 CULVERT: Final = "culvert"
 WALL: Final = "wall"
 KINDS: Final = (BRIDGE, TUNNEL, CULVERT, WALL)
+BORED: Final = "bored"
+CUT_AND_COVER: Final = "cut_and_cover"
+UNDERPASS: Final = "underpass"
+RETAINING: Final = "retaining"
+NOISE: Final = "noise"
+FORMS: Final = {
+    BRIDGE: (BRIDGE,),
+    TUNNEL: (BORED, CUT_AND_COVER),
+    CULVERT: (CULVERT, UNDERPASS),
+    WALL: (RETAINING, NOISE),
+}
+"""The forms of each kind (T-257), its default first: a tunnel is bored or a cut-and-cover box, a culvert a
+culvert or an underpass box, a wall a retaining wall or a noise wall."""
 BOX: Final = "box"
 PIPE: Final = "pipe"
 MAX_PARAMETERS: Final = 64
@@ -53,6 +66,7 @@ STRUCTURE_SCHEMA_1: Final[Mapping[str, Any]] = {
         "name": {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}$"},
         "description": {"type": "string", "maxLength": 400},
         "kind": {"enum": list(KINDS)},
+        "form": {"enum": sorted({form for forms in FORMS.values() for form in forms})},
         "modes": {"type": "array", "items": {"enum": list(MODES)}, "minItems": 1, "uniqueItems": True},
         "parameters": {
             "type": "object",

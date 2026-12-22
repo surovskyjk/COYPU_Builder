@@ -2836,6 +2836,22 @@ class RuleListResult(msgspec.Struct, frozen=True):
 # SI numbers by name (metres, degrees for a culvert's skew, a plain number for a side or a count).
 
 
+# T-257: a structure parameter as the Structure tool shows it, a family's form, and a cut-and-cover backfill
+class StructureParameterDTO(msgspec.Struct, frozen=True):
+    """A family parameter (T-257 contract 1): its default, its unit (`m`, `deg` or empty), its bounds (None
+    where open; `strict` when the lower one is excluded), whether it is whole, and its choices (a wall's
+    side: 1 left, -1 right)."""
+
+    name: str
+    default: float
+    unit: str = ""
+    low: float | None = None
+    high: float | None = None
+    strict: bool = False
+    whole: bool = False
+    choices: tuple[float, ...] = ()
+
+
 class StructureFamilyDTO(msgspec.Struct, frozen=True):
     name: str
     sha256: str
@@ -2844,6 +2860,9 @@ class StructureFamilyDTO(msgspec.Struct, frozen=True):
     modes: tuple[str, ...] = ()
     description: str = ""
     parameters: dict[str, float] = {}  # the defaults
+    # T-257: "bridge", "bored", "cut_and_cover", "culvert", "underpass", "retaining" or "noise"
+    form: str = ""
+    specs: tuple[StructureParameterDTO, ...] = ()  # T-257: the parameters, by name
 
 
 class StructureDTO(msgspec.Struct, frozen=True):
@@ -2957,6 +2976,9 @@ class StructureLayoutDTO(msgspec.Struct, frozen=True):
     wall: tuple[tuple[float, float, float, float], ...] = ()
     warnings: tuple[StructureWarningDTO, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
+    headwalls: tuple[float, ...] = ()  # T-257: a tunnel's headwall stations
+    posts: tuple[float, ...] = ()  # T-257: a noise wall's post stations
+    backfill_m3: float | None = None  # T-257: a cut-and-cover box's backfill above its roof
 
 
 class StructureGetResult(msgspec.Struct, frozen=True):

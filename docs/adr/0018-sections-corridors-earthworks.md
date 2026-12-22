@@ -48,6 +48,13 @@ their codes. The format is decided here, before P2.M3.
    - a fill rule: a fill slope, with optional berms;
    - a maximum reach. A side that does not reach the ground within it is reported **open**, not as an error,
      and its volume is computed to the reach.
+   - **Per side, benches and toe ditches (amended 2026-12-22, T-257).** The daylight may hold a `left` and a
+     `right` block, each with its own cut and fill rule; a side without one uses the shared rule, and the
+     start code, reach, sampling and topsoil stay shared. A cut may be benched (`bench_every_m`,
+     `bench_width`, optional `bench_slope`): its benches are coded `berm`, as a fill's berms are. A fill may
+     have a toe ditch beyond its toe, coded `ditch`, whose area joins the section's cut and fill. The built-in
+     sections give their slopes, ditch, berms and topsoil as parameters, so the parameter form and a region's
+     overrides edit them; their geometry is unchanged, proven against copies of the earlier files.
 4. **Targets.** A component offset may follow another alignment (`target: <role>`). The role is bound when the
    section is assigned, for example `other_track` to a derived parallel track (T-178). The offset is taken at
    the target's projected station, never at the reference station.

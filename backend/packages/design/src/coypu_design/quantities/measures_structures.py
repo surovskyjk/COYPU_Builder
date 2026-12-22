@@ -5,6 +5,7 @@
 - `structure.bridge.pier.count` and `structure.bridge.pier.height`: per pier, at its station, a count of one
   and the pier's height (no height where the layout has no ground under the pier).
 - `structure.tunnel.portal.count`: one per portal, at the tunnel's end.
+- `structure.tunnel.backfill`: a cut-and-cover box's backfill above its roof, over its range (T-257).
 - `structure.wall.face_area`: the wall's face, the height integrated along its range.
 
 Records over a range carry the range; a pier, a portal or a culvert is a point at its station.
@@ -150,6 +151,18 @@ def structure_records(ctx: Context, structures: Sequence[StructureFact]) -> list
                     )
                 )
         elif kind == TUNNEL:
+            if layout.backfill_m3 is not None:
+                records.append(
+                    ctx.record(
+                        entity,
+                        "structure.tunnel.backfill",
+                        "volume",
+                        layout.backfill_m3,
+                        facts,
+                        source=f"structure:{fact.family.name}.backfill",
+                        **span,
+                    )
+                )
             for station in (fact.s_from, fact.s_to)[: len(layout.portals)]:
                 point = {"track_id": fact.track_id, "s_from": station, "s_to": station, "mode": fact.mode}
                 records.append(

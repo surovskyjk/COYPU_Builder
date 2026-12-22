@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -166,6 +166,8 @@ var quantities: Dictionary = {}
 var ifc_export: Dictionary = {}
 ## T-221 A: the Sheets page's pictures (see [method _read_sheets]); empty when the file has none.
 var sheets: Dictionary = {}
+## T-257: structures placed with their parameters on a built project (see [method _read_structures_authoring]); empty when none.
+var structures_authoring: Dictionary = {}
 
 ## T-235 A: the real-time output block (see [method _read_output]); empty when the file has none.
 var output: Dictionary = {}
@@ -366,6 +368,10 @@ func has_ifc_export() -> bool:
 
 func has_sheets() -> bool:
 	return not sheets.is_empty()
+
+
+func has_structures_authoring() -> bool:
+	return not structures_authoring.is_empty()
 
 
 ## Checks that depend on what the project turned out to contain. Returns the new errors (also appended to
@@ -596,6 +602,11 @@ func _read(root: Dictionary) -> void:
 			_errors.append("ifc_export must be an object")
 
 	# T-221 A
+	if root.has("structures_authoring"):
+		if root["structures_authoring"] is Dictionary:
+			_read_structures_authoring(root["structures_authoring"] as Dictionary)
+		else:
+			_errors.append("structures_authoring must be an object")
 	if root.has("sheets"):
 		if root["sheets"] is Dictionary:
 			_read_sheets(root["sheets"] as Dictionary)
@@ -1209,6 +1220,10 @@ const _REVIEW_TOPICS_KEYS: Array[String] = ["presets", "mast_offset_m", "distanc
 const _QUANTITIES_KEYS: Array[String] = ["presets", "mast_offset_m", "mast_count", "spacing_m", "distance_m"]
 ## The keys of an `ifc_export` block (T-227).
 const _IFC_EXPORT_KEYS: Array[String] = ["presets", "mast_station_m", "mast_offset_m", "distance_m"]
+## The keys of a `structures_authoring` block and of each of its placements (T-257).
+const _STRUCTURES_AUTHORING_KEYS: Array[String] = ["preset", "design_of", "terrain_opacity", "placements", "edit"]
+const _STRUCTURE_PLACEMENT_KEYS: Array[String] = ["family", "s_from", "s_to", "click_side", "view_station", "view_angle_deg",
+	"view_side", "pitch", "distance_m", "shot"]
 ## The keys of a `sheets` block (T-221 A).
 const _SHEETS_KEYS: Array[String] = ["presets", "wait_s"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
@@ -1746,6 +1761,66 @@ func _read_sheets(raw: Dictionary) -> void:
 		elif value != null:
 			block["wait_s"] = value
 	sheets = block
+
+
+## T-257: `structures_authoring` places each of `placements` with the Structure tool on the design that carries the structure named
+## `design_of`, in `preset`: `family`, `s_from` and `s_to` (absolute stations), the first click on `click_side` of the track (1 left,
+## -1 right, 0 the axis). Its picture `shot` looks at `view_station` from `view_side` of the track, turned `view_angle_deg` towards
+## the track's direction (-90 from behind), `pitch` radians above the horizontal, from `distance_m`. `edit` names the placement whose
+## Inspector edit form is pictured, with the tool's parameter card. Every placement is undone at the end.
+func _read_structures_authoring(raw: Dictionary) -> void:
+	_reject_unknown_keys("structures_authoring", raw, _STRUCTURES_AUTHORING_KEYS)
+	var block := {"preset": "engineering", "design_of": "", "terrain_opacity": 100.0, "placements": [], "edit": -1}
+	if raw.has("preset"):
+		if raw["preset"] is String and PRESETS.has(raw["preset"]):
+			block["preset"] = raw["preset"]
+		else:
+			_errors.append("structures_authoring: preset must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(raw["preset"])])
+	if raw.get("design_of") is String and not String(raw["design_of"]).is_empty():
+		block["design_of"] = raw["design_of"]
+	else:
+		_errors.append("structures_authoring: design_of must name a placed structure")
+	if raw.has("terrain_opacity"):
+		var opacity: Variant = _number("structures_authoring: terrain_opacity", raw["terrain_opacity"])
+		if opacity != null and (opacity < 0.0 or opacity > 100.0):
+			_errors.append("structures_authoring: terrain_opacity must be within 0..100, got %s" % str(raw["terrain_opacity"]))
+		elif opacity != null:
+			block["terrain_opacity"] = opacity
+	var placements: Array = []
+	if raw.get("placements") is Array and not (raw["placements"] as Array).is_empty():
+		for item: Variant in raw["placements"]:
+			if not item is Dictionary:
+				_errors.append("structures_authoring: each placement must be an object")
+				continue
+			var entry := item as Dictionary
+			_reject_unknown_keys("structures_authoring placement", entry, _STRUCTURE_PLACEMENT_KEYS)
+			var placement := {"family": "", "click_side": 0.0, "view_angle_deg": 0.0, "view_side": 1.0, "pitch": 0.3,
+				"distance_m": 100.0, "shot": ""}
+			for key: String in ["family", "shot"]:
+				if entry.get(key) is String and not String(entry[key]).is_empty():
+					placement[key] = entry[key]
+				else:
+					_errors.append("structures_authoring: a placement's %s must be a non-empty string" % key)
+			for key: String in ["s_from", "s_to", "view_station"]:
+				var value: Variant = _number("structures_authoring: %s" % key, entry.get(key))
+				if value != null:
+					placement[key] = value
+			for key: String in ["click_side", "view_angle_deg", "view_side", "pitch", "distance_m"]:
+				if entry.has(key):
+					var value: Variant = _number("structures_authoring: %s" % key, entry[key])
+					if value != null:
+						placement[key] = value
+			placements.append(placement)
+	else:
+		_errors.append("structures_authoring: placements must be a non-empty array")
+	block["placements"] = placements
+	if raw.has("edit"):
+		var index: Variant = _number("structures_authoring: edit", raw["edit"])
+		if index != null and (index < 0.0 or int(index) >= placements.size()):
+			_errors.append("structures_authoring: edit must be a placement's index, got %s" % str(raw["edit"]))
+		elif index != null:
+			block["edit"] = int(index)
+	structures_authoring = block
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

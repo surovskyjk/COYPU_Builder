@@ -306,7 +306,11 @@ def _catalogue_import(
     session: Session, project: ProjectState, req: wire.CatalogueImportParams
 ) -> CommandOutcome:
     """An item or an assembly kept in the project by its hash, with every definition its parts name; or a
-    layout rule (T-197)."""
+    layout rule (T-197); or a structure family (T-257)."""
+    from coypu_server import structure_commands
+
+    if structure_commands.looks_like_family(req.text):
+        return structure_commands.import_family(project, req.text)
     if rule_generators().looks_like_layout(req.text):
         rule_reply, rule_keys = rule_generators().import_rule(project, req.text)
         return msgspec.to_builtins(rule_reply), frozenset(rule_keys)

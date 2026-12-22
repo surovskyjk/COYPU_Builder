@@ -19,6 +19,13 @@ parameters:
   formation_crossfall: 2.5 %
   shoulder_drop: lane_width * lane_crossfall + shoulder_width * shoulder_crossfall
   formation_edge_depth: pavement_depth + formation_half_width * formation_crossfall
+  # the daylight's slopes, ditch and berms, so the parameter form edits them
+  cut_slope: "1:2"
+  fill_slope: "1:2"
+  ditch_width: 0.5 m
+  ditch_depth: 0.6 m
+  ditch_slope_in: "1:1.5"
+  ditch_slope_out: "1:1.5"
 components:
   - id: carriageway
     side: both
@@ -75,11 +82,11 @@ daylight:
   max_reach_m: 30
   sample_spacing_m: 0.5
   cut:
-    slope: "1:2"
+    slope: cut_slope
     ditch:
-      width: 0.5 m
-      depth: 0.6 m
-      slope_in: "1:1.5"
-      slope_out: "1:1.5"
+      width: ditch_width
+      depth: ditch_depth
+      slope_in: ditch_slope_in
+      slope_out: ditch_slope_out
   fill:
-    slope: "1:2"
+    slope: fill_slope

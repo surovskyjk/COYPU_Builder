@@ -13,6 +13,20 @@ evaluation, a ground profile under the centreline and, where a kind needs it, th
 - **Wall.** On its side, over its range, from the walled section's start point: its foot at the lower of the
   formation edge and the ground there, its top `freeboard_m` above the higher.
 
+T-257 adds the forms of `family`:
+
+- **Tunnel portals.** A tunnel that gives its headwalls has one at each inner end of its portals, facing out:
+  its crown, and its lining, run from headwall to headwall.
+- **Cut-and-cover.** A tunnel whose crown is its box's roof top. Its backfill is the box's outer width times
+  the depth of the ground under the centreline above the roof, integrated between the headwalls' stations (the
+  portals' inner ends) by the trapezoid rule at every `COVER_STEP_M`: `backfill_m3`.
+- **Underpass.** A culvert whose box hangs below the track's formation: its invert is the slab's underside
+  less the clear height, not the ground.
+- **Noise wall.** Its face at `offset_m` on its side, standing on the corridor's datum there (the
+  formation, or the slope beyond its crest), `height_m` tall, with a post at both ends and between them at
+  equal spacings of at most `post_spacing_m`. Without a corridor it stands at the rail's height, with
+  `structure.no_corridor`.
+
 Stations are absolute metres; heights are absolute. A ground profile is a callable from stations to the
 ground's height under the centreline, NaN where there is none.
 """
@@ -21,16 +35,16 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 import numpy as np
 
 from coypu_design.earthworks import station_grid
-from coypu_design.sections.evaluate import WALL, CrossSection
+from coypu_design.sections.evaluate import WALL, CrossSection, earthwork_datum
 from coypu_design.structures.earthworks import STATION_RANGE, check_range, cleared_range
-from coypu_design.structures.family import StructureError, StructureFamily
-from coypu_design.structures.schema import BRIDGE, CULVERT, TUNNEL
+from coypu_design.structures.family import StructureError, StructureFamily, crown_of
+from coypu_design.structures.schema import BRIDGE, CULVERT, CUT_AND_COVER, NOISE, TUNNEL, UNDERPASS
 from coypu_design.structures.schema import WALL as WALL_KIND
 from coypu_kernel.geometry.alignment import Alignment
 
@@ -112,6 +126,10 @@ class Layout:
     culvert: CulvertLayout | None = None
     wall: tuple[WallRow, ...] = ()
     warnings: tuple[LayoutWarning, ...] = ()
+    form: str = ""
+    headwalls: tuple[tuple[float, float], ...] = ()  # (station, outward: -1 at the start, 1 at the end)
+    posts: tuple[tuple[float, float, float], ...] = ()  # a noise wall's (station, foot, top)
+    backfill_m3: float | None = None  # a cut-and-cover box's backfill
 
     @property
     def length_m(self) -> float | None:
@@ -183,6 +201,7 @@ def _bridge(
     line = _stations(s0, s1, c0, c1, *inner.tolist())
     soffit = alignment.vertical.elevation(line) - below_rail
     return Layout(
+        form=family.form,
         kind=BRIDGE,
         s_from=s0,
         s_to=s1,
@@ -205,12 +224,13 @@ def _tunnel(
     s1: float,
 ) -> Layout:
     b0, b1 = s0 + params["portal_length_m"], s1 - params["portal_length_m"]
-    line = _stations(s0, s1, b0, b1)
-    crown = alignment.vertical.elevation(line) + family.crown_m
+    headwalls = ((b0, -1.0), (b1, 1.0)) if family.has_headwalls(params) else ()
+    line = _stations(b0, b1) if headwalls else _stations(s0, s1, b0, b1)
+    above = crown_of(family, params)
+    crown = alignment.vertical.elevation(line) + above
     checked = station_grid(b0, b1, COVER_STEP_M)
-    cover = np.asarray(ground(checked), dtype=np.float64) - (
-        alignment.vertical.elevation(checked) + family.crown_m
-    )
+    under = np.asarray(ground(checked), dtype=np.float64)
+    cover = under - (alignment.vertical.elevation(checked) + above)
     need = params["cover_m"]
     low = np.isfinite(cover) & (cover < need)
     warnings = []
@@ -227,6 +247,11 @@ def _tunnel(
                 (("cover_m", least), ("needed_m", float(need))),
             )
         )
+    backfill = None
+    if family.form == CUT_AND_COVER:
+        outer = params["inner_width_m"] + 2.0 * params["wall_thickness_m"]
+        depth = np.where(np.isfinite(cover), np.maximum(cover, 0.0), 0.0)
+        backfill = float(np.trapezoid(outer * depth, checked)) if len(checked) > 1 else 0.0
     return Layout(
         kind=TUNNEL,
         s_from=s0,
@@ -235,10 +260,14 @@ def _tunnel(
         portals=((s0, b0), (b1, s1)),
         crown=tuple(zip(line.tolist(), crown.tolist(), strict=True)),
         warnings=tuple(warnings),
+        form=family.form,
+        headwalls=headwalls,
+        backfill_m3=backfill,
     )
 
 
 def _culvert(
+    family: StructureFamily,
     params: Mapping[str, float],
     alignment: Alignment,
     ground: Ground,
@@ -261,11 +290,14 @@ def _culvert(
             station,
             station,
         )
-        return Layout(kind=CULVERT, s_from=s0, s_to=s1, warnings=(warning,))
+        return Layout(kind=CULVERT, s_from=s0, s_to=s1, warnings=(warning,), form=family.form)
     left, right = toes
     extension = params["extension_m"]
     u_left = left / math.cos(skew) + extension
     u_right = right / math.cos(skew) - extension
+    if family.form == UNDERPASS:
+        rail = float(alignment.vertical.elevation(at)[0])
+        invert = rail - params["formation_depth_m"] - params["deck_thickness_m"] - params["clear_height_m"]
     culvert = CulvertLayout(
         station=station,
         skew_rad=skew,
@@ -276,7 +308,7 @@ def _culvert(
         length_m=u_left - u_right,
         invert_h=invert,
     )
-    return Layout(kind=CULVERT, s_from=s0, s_to=s1, culvert=culvert)
+    return Layout(kind=CULVERT, s_from=s0, s_to=s1, culvert=culvert, form=family.form)
 
 
 def _wall(params: Mapping[str, float], s0: float, s1: float, sections: Sequence[CrossSection]) -> Layout:
@@ -301,6 +333,60 @@ def _wall(params: Mapping[str, float], s0: float, s1: float, sections: Sequence[
     return Layout(kind=WALL_KIND, s_from=s0, s_to=s1, wall=tuple(rows), warnings=warnings)
 
 
+def _datum_at(section: CrossSection, offset: float) -> float:
+    """The corridor's datum at `offset` of `section` (`earthwork_datum`): the formation, or the daylight
+    beyond it, held level past its ends; NaN where the section has none."""
+    xs, hs = earthwork_datum(section)
+    if len(xs) == 0:
+        return math.nan
+    order = np.argsort(xs, kind="stable")
+    return float(np.interp(offset, xs[order], hs[order]))
+
+
+def post_stations(s0: float, s1: float, spacing: float) -> np.ndarray:
+    """A noise wall's posts: at both ends and between them at equal spacings of at most `spacing`."""
+    count = max(1, math.ceil((s1 - s0) / spacing - SPAN_TOL))
+    return s0 + (s1 - s0) * np.arange(count + 1, dtype=np.float64) / count
+
+
+def _noise_wall(
+    params: Mapping[str, float],
+    alignment: Alignment,
+    s0: float,
+    s1: float,
+    sections: Sequence[CrossSection],
+) -> Layout:
+    side = 1.0 if params["side"] > 0 else -1.0
+    offset = side * params["offset_m"]
+    height = params["height_m"]
+    rows: list[WallRow] = []
+    for section in sections:
+        if s0 - 1e-9 <= section.station <= s1 + 1e-9:
+            foot = _datum_at(section, offset)
+            if math.isfinite(foot):
+                rows.append(WallRow(section.station, offset, foot, foot + height))
+    warnings: tuple[LayoutWarning, ...] = ()
+    if len(rows) < 2:
+        grid = _stations(s0, s1)
+        rail = alignment.vertical.elevation(grid)
+        rows = [
+            WallRow(float(s), offset, float(h), float(h) + height) for s, h in zip(grid, rail, strict=True)
+        ]
+        warnings = (
+            LayoutWarning(
+                NO_CORRIDOR, "the noise wall's foot needs the corridor: build the corridor", s0, s1
+            ),
+        )
+    stations = np.array([row.station for row in rows])
+    feet = np.array([row.bottom_h for row in rows])
+    at = post_stations(s0, s1, params["post_spacing_m"])
+    post_feet = np.interp(at, stations, feet)
+    posts = tuple((float(s), float(f), float(f) + height) for s, f in zip(at, post_feet, strict=True))
+    return Layout(
+        kind=WALL_KIND, s_from=s0, s_to=s1, wall=tuple(rows), warnings=warnings, form=NOISE, posts=posts
+    )
+
+
 def layout(
     family: StructureFamily,
     params: Mapping[str, float],
@@ -323,7 +409,9 @@ def layout(
     if family.kind == TUNNEL:
         return _tunnel(family, params, alignment, ground, s0, s1)
     if family.kind == CULVERT:
-        return _culvert(params, alignment, ground, s0, s1, toes)
+        return _culvert(family, params, alignment, ground, s0, s1, toes)
+    if family.kind == WALL_KIND and family.form == NOISE:
+        return _noise_wall(params, alignment, s0, s1, sections)
     if family.kind == WALL_KIND:
-        return _wall(params, s0, s1, sections)
+        return replace(_wall(params, s0, s1, sections), form=family.form)
     raise StructureError(STATION_RANGE, f"unknown kind '{family.kind}'")

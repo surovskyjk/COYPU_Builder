@@ -12,6 +12,16 @@
 - **Culvert** (`IfcPipeSegment`, `CULVERT`) and **retaining wall** (`IfcWall`, `RETAININGWALL`), with the
   structure's GlobalId, in their track's part.
 
+T-257 adds:
+
+- **Portals and cut-and-cover boxes.** A tunnel's portal walls (`IfcWall`, `USERDEFINED`, `HEADWALL` and
+  `WINGWALL`) and a cut-and-cover box's roof and floor (`IfcSlab`, `ROOF` and `BASESLAB`) and walls
+  (`IfcWall`, `SOLIDWALL`) are contained in the tunnel's part beside its lining (path `tunnel/<id>/<key>`).
+- **Underpass.** An `IfcBridge` as a bridge is, its `DECK` part holding its deck slab (`IfcSlab`), its
+  `ABUTMENT` part its walls (`IfcWall`, `SOLIDWALL`) and wing walls (`WINGWALL`), its `FOUNDATION` part its
+  floor (`IfcSlab`, `BASESLAB`).
+- **Noise wall.** An `IfcWall`, `USERDEFINED` with the object type `NOISEBARRIER`, in its track's part.
+
 Each element's local placement is at the mean of its body's vertices, and its body is tessellated relative to
 it, in float64 (ADR 0024 §6). A structure that was not laid out writes nothing, and the export counts it as
 deferred.
@@ -44,6 +54,8 @@ BRIDGE: Final = "bridge"
 TUNNEL: Final = "tunnel"
 CULVERT: Final = "culvert"
 WALL: Final = "wall"
+NOISE_WALL: Final = "noise_wall"
+UNDERPASS: Final = "underpass"
 BRIDGE_PARTS: Final = ("deck", "pier", "abutment", "foundation")
 """A bridge's parts, in the order they are written."""
 PART_USAGE: Final = {
@@ -65,6 +77,32 @@ def bridge_element_path(structure_id: str, part: str, index: int) -> str:
 
 def lining_path(structure_id: str, piece: str) -> str:
     return f"tunnel/{uuid.UUID(structure_id)}/lining/{piece}"
+
+
+TUNNEL_ELEMENT_KEYS: Final = (
+    "headwall.0",
+    "headwall.1",
+    "wing.0.L",
+    "wing.0.R",
+    "wing.1.L",
+    "wing.1.R",
+    "roof",
+    "floor",
+    "wall.L",
+    "wall.R",
+)
+"""Every key a tunnel's elements can have (T-257)."""
+UNDERPASS_PARTS: Final = {"deck": "deck", "wall": "abutment", "wing": "abutment", "floor": "foundation"}
+"""The bridge part that holds each element of an underpass, by the element's role (T-257)."""
+
+
+def tunnel_element_path(structure_id: str, key: str) -> str:
+    return f"tunnel/{uuid.UUID(structure_id)}/{key}"
+
+
+def role_of(key: str) -> str:
+    """An element's role: its key's first word (`wing.0.L` is a `wing`)."""
+    return key.split(".", 1)[0]
 
 
 def _element(
@@ -142,14 +180,34 @@ class StructureWriter:
         wall)."""
         if entity.role == BRIDGE:
             return self._bridge(entity, bodies)
+        if entity.role == UNDERPASS:
+            return self._underpass(entity, bodies)
         if entity.role == TUNNEL:
             return self._tunnel(entity, bodies)
-        if entity.role in (CULVERT, WALL):
+        if entity.role in (CULVERT, WALL, NOISE_WALL):
             return self._element_on_track(entity, bodies, resolved)
         return None
 
     def _bridge(self, entity: EntityInfo, bodies: StructureBodies) -> Any | None:
-        groups = {part: _present(meshes) for part, meshes in _bridge_elements(bodies).items()}
+        groups = {
+            part: [(index, "bridge_element", part, mesh) for index, mesh in _present(meshes)]
+            for part, meshes in _bridge_elements(bodies).items()
+        }
+        return self._bridge_of(entity, groups)
+
+    def _underpass(self, entity: EntityInfo, bodies: StructureBodies) -> Any | None:
+        groups: dict[str, list[tuple[int, str, str, WorldMesh]]] = {part: [] for part in BRIDGE_PARTS}
+        for key, mesh in bodies.elements:
+            role = role_of(key)
+            part = UNDERPASS_PARTS.get(role)
+            if part is not None and len(mesh.triangles):
+                groups[part].append((len(groups[part]), "underpass_element", role, mesh))
+        return self._bridge_of(entity, groups)
+
+    def _bridge_of(
+        self, entity: EntityInfo, groups: dict[str, list[tuple[int, str, str, WorldMesh]]]
+    ) -> Any | None:
+        """An `IfcBridge` holding, in each part of `groups`, its `(index, row kind, row role, mesh)`."""
         if not any(groups.values()):
             return None
         file = self.skeleton.file
@@ -163,8 +221,7 @@ class StructureWriter:
             if not elements:
                 continue
             row = mapping.row_of(BRIDGE, part_name)
-            element_row = mapping.row_of("bridge_element", part_name)
-            assert row is not None and element_row is not None
+            assert row is not None
             part = file.create_entity(
                 row.ifc_class,
                 GlobalId=self.skeleton.gid(bridge_part_path(entity.id, part_name)),
@@ -176,7 +233,14 @@ class StructureWriter:
             spatial.aggregate(self.skeleton, bridge, part)
             identify(self.writer, part, entity.id)
             made = []
-            for index, mesh in elements:
+            for index, row_kind, role, mesh in elements:
+                element_row = mapping.row_of(row_kind, role)
+                assert element_row is not None
+                written = (element_row.predefined_type, None)
+                if row_kind != "bridge_element":
+                    written = mapping.element_type(
+                        row_kind, role, element_row.ifc_class, element_row.predefined_type
+                    )
                 element = _element(
                     self.skeleton,
                     element_row.ifc_class,
@@ -184,7 +248,7 @@ class StructureWriter:
                     f"{entity.name} {part_name} {index}",
                     mesh,
                     self.base,
-                    (element_row.predefined_type, None),
+                    written,
                 )
                 identify(self.writer, element, entity.id)
                 made.append(element)
@@ -229,6 +293,22 @@ class StructureWriter:
             )
             identify(self.writer, element, entity.id)
             made.append(element)
+        for key, mesh in bodies.elements:
+            role = role_of(key)
+            row = mapping.row_of("tunnel_element", role)
+            if row is None or not len(mesh.triangles):
+                continue
+            element = _element(
+                self.skeleton,
+                row.ifc_class,
+                self.skeleton.gid(tunnel_element_path(entity.id, key)),
+                f"{entity.name} {key}",
+                mesh,
+                self.base,
+                mapping.element_type("tunnel_element", role, row.ifc_class, row.predefined_type),
+            )
+            identify(self.writer, element, entity.id)
+            made.append(element)
         contain(self.skeleton, part, made)
         return part
 
@@ -238,7 +318,7 @@ class StructureWriter:
         if bodies.body is None or not len(bodies.body.triangles):
             return None
         ifc_class, predefined = resolved
-        written = mapping.written_type(ifc_class, predefined)
+        written = mapping.element_type("structure", entity.role or "", ifc_class, predefined)
         element = _element(
             self.skeleton, ifc_class, global_id(entity.id), entity.name, bodies.body, self.base, written
         )

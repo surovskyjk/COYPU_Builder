@@ -1,0 +1,25 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: underpass_box_road
+description: A box underpass for a road under the track, 8 m wide and 4.5 m clear, with its own deck slab
+  under the track and a splayed wing wall at each corner of both faces.
+kind: culvert
+form: underpass
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  skew_deg: 0
+  extension_m: 1
+  clear_width_m: 8
+  clear_height_m: 4.5
+  wall_thickness_m: 0.8
+  deck_thickness_m: 1
+  floor_thickness_m: 0.8
+  formation_depth_m: 0.8
+  wing_length_m: 6
+  wing_splay_deg: 30

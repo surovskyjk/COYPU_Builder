@@ -686,7 +686,7 @@ msgstr ""
 msgid "'{kind}' is not an output kind."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:350
+#: client/addons/coypu_cross_section/section_regions_panel.gd:421
 msgid "(none)"
 msgstr ""
 
@@ -966,6 +966,10 @@ msgstr ""
 msgid "A=%s"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:111
+msgid "Abutment length"
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:197
 msgid "Accept"
 msgstr ""
@@ -1026,12 +1030,16 @@ msgstr ""
 msgid "Add a parameter of the assembly, which its parts can pass down by its name."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:53
+#: client/addons/coypu_cross_section/section_regions_panel.gd:59
 msgid "Add a region after the last one, to the design's end; with none, one over the whole design."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/stages_dialog.gd:69
 msgid "Add a stage at the end of the list."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_editor.gd:191
+msgid "Add a structure family file to the project: it is listed under Imported."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:276
@@ -1054,7 +1062,7 @@ msgstr ""
 msgid "Add parallel track…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:52
+#: client/addons/coypu_cross_section/section_regions_panel.gd:58
 msgid "Add region"
 msgstr ""
 
@@ -1240,6 +1248,10 @@ msgstr ""
 msgid "An attribution is at most 500 characters, with no line breaks or control characters."
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_regions_panel.gd:451
+msgid "An expression, as in the section file, such as 1:1.5. Empty: the section's own value."
+msgstr ""
+
 #: client/addons/coypu_output/offline_section.gd:277 client/addons/coypu_output/offline_section.gd:310 client/addons/coypu_output/offline_section.gd:725 client/addons/coypu_output/offline_section.gd:748
 msgid "An offline job is running. Wait for it, or cancel it."
 msgstr ""
@@ -1280,7 +1292,7 @@ msgstr ""
 msgid "Application"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:46 client/addons/coypu_sheets/sheet_properties_dialog.gd:39 client/addons/coypu_sheets/viewport_options_dialog.gd:49 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:140
+#: client/addons/coypu_library/assembly_editor/assembly_text_view.gd:46 client/addons/coypu_sheets/sheet_properties_dialog.gd:39 client/addons/coypu_sheets/viewport_options_dialog.gd:49 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:140 client/addons/coypu_structures/structure_edit_form.gd:47
 msgid "Apply"
 msgstr ""
 
@@ -1378,6 +1390,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2587
 msgid "At inspection, the clip needed %s MB to download. The import is refused above this limit."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:253
+msgid "At least %s; the family's value is %s."
 msgstr ""
 
 #: client/addons/coypu_library/place_tool.gd:220
@@ -1586,7 +1602,7 @@ msgstr ""
 msgid "Box in the project's coordinate system."
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:483 client/addons/coypu_quantities/quantities_session.gd:829 client/addons/coypu_structures/structure_inspector_section.gd:30 client/tests/unit/test_structure_tool.gd:256
+#: client/addons/coypu_profile/bands_strip.gd:483 client/addons/coypu_quantities/quantities_session.gd:829 client/addons/coypu_structures/structure_inspector_section.gd:39 client/tests/unit/test_structure_tool.gd:256
 msgid "Bridge"
 msgstr ""
 
@@ -1758,7 +1774,7 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/offline_section.gd:915 client/addons/coypu_output/output_mode.gd:477 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:417 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:527 client/addons/coypu_sheets/sheets_page.gd:535 client/addons/coypu_sheets/viewport_options_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:905 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:546 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_systems/rule_dialog.gd:75 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_checks/checks_group.gd:126 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_output/offline_section.gd:915 client/addons/coypu_output/output_mode.gd:477 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:689 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:417 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:527 client/addons/coypu_sheets/sheets_page.gd:535 client/addons/coypu_sheets/viewport_options_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:50 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/shell/project_files.gd:905 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:546 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:125 client/addons/coypu_structures/structure_edit_form.gd:53 client/addons/coypu_systems/rule_dialog.gd:75 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -1820,6 +1836,14 @@ msgstr ""
 
 #: client/addons/coypu_alignment/readout_card.gd:137
 msgid "Change %s"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_edit_form.gd:48
+msgid "Change the structure to this range and these parameters. Undo brings the old ones back."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_inspector_section.gd:119
+msgid "Change this structure's range and parameters."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:94 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:295 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2794 client/addons/coypu_shell/ui/variants/compare_dialog.gd:233
@@ -2118,8 +2142,16 @@ msgstr ""
 msgid "Clear assignment"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:153
+msgid "Clear height"
+msgstr ""
+
 #: client/addons/coypu_quantities/wbs_editor.gd:568
 msgid "Clear the selected objects' own node: the template's rules place them again"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:151
+msgid "Clear width"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:147
@@ -2430,6 +2462,10 @@ msgstr ""
 msgid "Counts"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:123
+msgid "Cover needed"
+msgstr ""
+
 #: client/addons/coypu_quantities/wbs_editor.gd:288 client/addons/coypu_quantities/wbs_editor.gd:685 client/addons/coypu_sheets/sheets_page.gd:534 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:49
 msgid "Create"
 msgstr ""
@@ -2478,7 +2514,7 @@ msgstr ""
 msgid "Cubic parabola"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:487 client/addons/coypu_quantities/quantities_session.gd:833 client/addons/coypu_structures/structure_inspector_section.gd:34
+#: client/addons/coypu_profile/bands_strip.gd:487 client/addons/coypu_quantities/quantities_session.gd:833 client/addons/coypu_structures/structure_inspector_section.gd:43
 msgid "Culvert"
 msgstr ""
 
@@ -2522,6 +2558,18 @@ msgstr ""
 msgid "Date of issue"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:117
+msgid "Deck reach, left"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:119
+msgid "Deck reach, right"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:155
+msgid "Deck slab thickness"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2766 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:747
 msgid "Declared CRS"
 msgstr ""
@@ -2538,7 +2586,7 @@ msgstr ""
 msgid "Deflection %s°"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:328 client/addons/coypu_output/camera_path_editor.gd:460 client/addons/coypu_quantities/wbs_editor.gd:625 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_sheets/sheets_page.gd:525 client/addons/coypu_sheets/sheets_page.gd:526 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:124 client/addons/coypu_structures/structure_inspector_section.gd:84
+#: client/addons/coypu_cross_section/section_regions_panel.gd:399 client/addons/coypu_output/camera_path_editor.gd:460 client/addons/coypu_quantities/wbs_editor.gd:625 client/addons/coypu_review/review_panel.gd:650 client/addons/coypu_sheets/sheets_page.gd:525 client/addons/coypu_sheets/sheets_page.gd:526 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:124 client/addons/coypu_structures/structure_inspector_section.gd:124
 msgid "Delete"
 msgstr ""
 
@@ -2598,11 +2646,11 @@ msgstr ""
 msgid "Delete the variant “%s”? %s go with it. Undo brings them back."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:328
+#: client/addons/coypu_cross_section/section_regions_panel.gd:399
 msgid "Delete this region. Undo brings it back."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_inspector_section.gd:85
+#: client/addons/coypu_structures/structure_inspector_section.gd:125
 msgid "Delete this structure. Undo brings it back."
 msgstr ""
 
@@ -2616,6 +2664,10 @@ msgstr ""
 
 #: client/addons/coypu_library/object_inspector_section.gd:180 client/addons/coypu_shell/ui/widgets/placement_card.gd:57
 msgid "Density [per ha]"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:115
+msgid "Depth below the rail"
 msgstr ""
 
 #: client/addons/coypu_alignment/derive_dialog.gd:41 client/addons/coypu_shell/ui/shell/project_files.gd:202
@@ -2914,7 +2966,7 @@ msgstr ""
 msgid "East-North"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:254
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:254 client/addons/coypu_structures/structure_inspector_section.gd:118
 msgid "Edit"
 msgstr ""
 
@@ -2980,6 +3032,10 @@ msgstr ""
 
 #: client/addons/coypu_output/offline_section.gd:542
 msgid "Encoding…"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_edit_form.gd:33
+msgid "End"
 msgstr ""
 
 #: client/addons/coypu_measure/measure_panel.gd:93
@@ -3258,6 +3314,10 @@ msgstr ""
 msgid "Export…"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:149
+msgid "Extension past the toes"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2767
 msgid "Extent"
 msgstr ""
@@ -3280,6 +3340,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1029
 msgid "Family"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_edit_form.gd:63
+msgid "Family: %s"
 msgstr ""
 
 #: client/addons/coypu_library/library_panel.gd:66
@@ -3386,6 +3450,14 @@ msgstr ""
 msgid "Flip hand"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:145
+msgid "Floor below the rail"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:143
+msgid "Floor thickness"
+msgstr ""
+
 #: client/addons/coypu_output/camera_path_editor.gd:155 client/tests/unit/test_camera_path_preview.gd:195
 msgid "Fly-through"
 msgstr ""
@@ -3430,6 +3502,10 @@ msgstr ""
 msgid "Forward"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:113
+msgid "Foundation depth"
+msgstr ""
+
 #: client/addons/coypu_sheets/sheets_page.gd:460
 msgid "Frame the whole sheet (Ctrl+0)."
 msgstr ""
@@ -3438,8 +3514,16 @@ msgstr ""
 msgid "Frames per second."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:157
+msgid "Freeboard"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:417 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:97
 msgid "From"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:249
+msgid "From %s to %s; the family's value is %s."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:274
@@ -3468,6 +3552,10 @@ msgstr ""
 
 #: client/addons/coypu_library/object_inspector_section.gd:174
 msgid "From station [m]"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:219
+msgid "From the click"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2033
@@ -3536,6 +3624,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/variants_dialog.gd:80
 msgid "Give the selected variant another name."
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_regions_panel.gd:364
+msgid "Give this region its own value of a section parameter. An empty field inherits the section's."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:609 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:112 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:521
@@ -3622,11 +3714,23 @@ msgstr ""
 msgid "Heading kinks of an import"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:127
+msgid "Headwall height"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:129
+msgid "Headwall thickness"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:125
+msgid "Headwall width"
+msgstr ""
+
 #: client/addons/coypu_checks/checks_session.gd:550 client/addons/coypu_library/library_panel.gd:334 client/addons/coypu_quantities/quantities_session.gd:763 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:581 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:61 client/addons/coypu_systems/systems_text.gd:66
 msgid "Heavy rail"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:241 client/addons/coypu_library/library_editor.gd:818 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2146 client/addons/coypu_shell/ui/top_bar/ribbon.gd:345 client/addons/coypu_shell/ui/top_bar/ribbon.gd:346
+#: client/addons/coypu_alignment/design_inspector_section.gd:241 client/addons/coypu_library/library_editor.gd:818 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:99 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2146 client/addons/coypu_shell/ui/top_bar/ribbon.gd:345 client/addons/coypu_shell/ui/top_bar/ribbon.gd:346 client/addons/coypu_structures/structure_parameter_form.gd:163
 msgid "Height"
 msgstr ""
 
@@ -3866,7 +3970,7 @@ msgstr ""
 msgid "Import data"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:360
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:360 client/addons/coypu_structures/structure_editor.gd:190 client/tests/unit/test_structure_authoring.gd:360
 msgid "Import family…"
 msgstr ""
 
@@ -3898,6 +4002,10 @@ msgstr ""
 msgid "Import rule pack…"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_editor.gd:74
+msgid "Import structure family"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:417
 msgid "Import template…"
 msgstr ""
@@ -3914,7 +4022,7 @@ msgstr ""
 msgid "Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:464
+#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:464 client/addons/coypu_structures/structure_editor.gd:181 client/tests/unit/test_structure_authoring.gd:356
 msgid "Imported"
 msgstr ""
 
@@ -3936,6 +4044,10 @@ msgstr ""
 
 #: client/addons/coypu_junctions/junction_editor.gd:318
 msgid "Imported the junction family “%s”."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_editor.gd:262
+msgid "Imported the structure family “%s”. Structure… lists it under Imported."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ifc_alignment_import.gd:153
@@ -3972,6 +4084,14 @@ msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:530
 msgid "Info"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:137
+msgid "Inner height"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:135
+msgid "Inner width"
 msgstr ""
 
 #: client/addons/coypu_systems/rule_inspector_section.gd:269
@@ -4028,7 +4148,7 @@ msgstr ""
 msgid "Its position is not known: it was found removed when the project was opened."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_inspector_section.gd:54
+#: client/addons/coypu_structures/structure_inspector_section.gd:83
 msgid "Its range left the track: move it back onto the track to show it."
 msgstr ""
 
@@ -4040,7 +4160,7 @@ msgstr ""
 msgid "Its track was deleted, so it is not drawn. Move it onto another track or delete it."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_inspector_section.gd:52
+#: client/addons/coypu_structures/structure_inspector_section.gd:81
 msgid "Its track was deleted: it is kept, and not shown."
 msgstr ""
 
@@ -4048,7 +4168,7 @@ msgstr ""
 msgid "Its view"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:324
+#: client/addons/coypu_cross_section/section_regions_panel.gd:395
 msgid "Join this region and the next one: this region's section over both."
 msgstr ""
 
@@ -4192,7 +4312,11 @@ msgstr ""
 msgid "Leave both empty for the whole length of the reference."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:139 client/addons/coypu_systems/rule_dialog.gd:372 client/addons/coypu_systems/rule_inspector_section.gd:277
+#: client/addons/coypu_structures/structure_edit_form.gd:54
+msgid "Leave the structure as it is."
+msgstr ""
+
+#: client/addons/coypu_junctions/junction_inspector_section.gd:139 client/addons/coypu_structures/structure_parameter_form.gd:224 client/addons/coypu_systems/rule_dialog.gd:372 client/addons/coypu_systems/rule_inspector_section.gd:277 client/tests/unit/test_structure_authoring.gd:144
 msgid "Left"
 msgstr ""
 
@@ -4292,7 +4416,7 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
-#: client/addons/coypu_systems/systems_text.gd:87
+#: client/addons/coypu_structures/structure_parameter_form.gd:107 client/addons/coypu_systems/systems_text.gd:87
 msgid "Longest span"
 msgstr ""
 
@@ -4460,7 +4584,7 @@ msgstr ""
 msgid "Medium Vegetation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:324
+#: client/addons/coypu_cross_section/section_regions_panel.gd:395
 msgid "Merge with next"
 msgstr ""
 
@@ -4544,8 +4668,16 @@ msgstr ""
 msgid "More\nThe work breakdown structure and the report export."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:251
+msgid "More than %s; the family's value is %s."
+msgstr ""
+
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:208
 msgid "More than one definition is named {name}. Edit the text to name it by its SHA-256."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:109
+msgid "Most spans"
 msgstr ""
 
 #: client/addons/coypu_quantities/wbs_editor.gd:705
@@ -4836,7 +4968,7 @@ msgstr ""
 msgid "No rule pack is active: nothing is checked. The example packs carry made-up values; the project's own pack governs."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:250
+#: client/addons/coypu_cross_section/section_regions_panel.gd:303
 msgid "No section region on this design. Add one to build its corridor."
 msgstr ""
 
@@ -4860,11 +4992,11 @@ msgstr ""
 msgid "No station"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:127
+#: client/addons/coypu_structures/structure_editor.gd:188
 msgid "No structure family serves this design's mode."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_inspector_section.gd:67
+#: client/addons/coypu_structures/structure_inspector_section.gd:97
 msgid "No structure on this track. Place one with Structure… on the Construct tab."
 msgstr ""
 
@@ -5144,6 +5276,10 @@ msgstr ""
 msgid "Offset [m]"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:161
+msgid "Offset from the axis"
+msgstr ""
+
 #: client/addons/coypu_measure/measure_tool.gd:419
 msgid "Offset: click a point to read its station, offset and height on the design. Esc leaves the tool."
 msgstr ""
@@ -5312,7 +5448,7 @@ msgstr ""
 msgid "Origin to destination: COYPU %s, Builder %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:336
+#: client/addons/coypu_cross_section/section_regions_panel.gd:407
 msgid "Other track"
 msgstr ""
 
@@ -5328,7 +5464,7 @@ msgstr ""
 msgid "Output CRS"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:313
+#: client/addons/coypu_cross_section/section_regions_panel.gd:384
 msgid "Over this length at the region's start the section before blends into this one."
 msgstr ""
 
@@ -5612,8 +5748,20 @@ msgstr ""
 msgid "Poles and a pair of trolleybus wires along a road range."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:121
+msgid "Portal length"
+msgstr ""
+
 #: client/addons/coypu_alignment/derive_dialog.gd:177
 msgid "Position tolerance"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:165
+msgid "Post spacing"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:167
+msgid "Post width"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:96
@@ -5684,7 +5832,7 @@ msgstr ""
 msgid "Provider: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:198
+#: client/addons/coypu_cross_section/section_regions_panel.gd:251
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr ""
 
@@ -6156,7 +6304,7 @@ msgstr ""
 msgid "Revisions: revision, date (YYYY-MM-DD), description, by; the newest last"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:139 client/addons/coypu_systems/rule_dialog.gd:373 client/addons/coypu_systems/rule_inspector_section.gd:278
+#: client/addons/coypu_junctions/junction_inspector_section.gd:139 client/addons/coypu_structures/structure_parameter_form.gd:224 client/addons/coypu_systems/rule_dialog.gd:373 client/addons/coypu_systems/rule_inspector_section.gd:278 client/tests/unit/test_structure_authoring.gd:156 client/tests/unit/test_structure_authoring.gd:218
 msgid "Right"
 msgstr ""
 
@@ -6178,6 +6326,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:502
 msgid "Roof elevation"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:141
+msgid "Roof thickness"
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1258 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2138
@@ -6392,7 +6544,7 @@ msgstr ""
 msgid "Section quantity %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:47
+#: client/addons/coypu_cross_section/section_regions_panel.gd:53
 msgid "Section regions"
 msgstr ""
 
@@ -6412,7 +6564,7 @@ msgstr ""
 msgid "Select a design to export first."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:111
+#: client/addons/coypu_structures/structure_editor.gd:169
 msgid "Select a design to place a structure on: derive or draw one first."
 msgstr ""
 
@@ -6636,7 +6788,7 @@ msgstr ""
 msgid "Show the view from the camera path at the playhead."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:268
+#: client/addons/coypu_cross_section/section_regions_panel.gd:321
 msgid "Show this region's section in the form below."
 msgstr ""
 
@@ -6648,7 +6800,7 @@ msgstr ""
 msgid "Shrubs"
 msgstr ""
 
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:256 client/addons/coypu_systems/rule_dialog.gd:376 client/addons/coypu_systems/rule_inspector_section.gd:281
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:256 client/addons/coypu_structures/structure_parameter_form.gd:105 client/addons/coypu_systems/rule_dialog.gd:376 client/addons/coypu_systems/rule_inspector_section.gd:281
 msgid "Side"
 msgstr ""
 
@@ -6686,6 +6838,10 @@ msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:197
 msgid "Single slip"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:147
+msgid "Skew"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:546
@@ -6800,11 +6956,11 @@ msgstr ""
 msgid "Speeds"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:323
+#: client/addons/coypu_cross_section/section_regions_panel.gd:394
 msgid "Split at cursor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:323
+#: client/addons/coypu_cross_section/section_regions_panel.gd:394
 msgid "Split this region in two at the cursor's station."
 msgstr ""
 
@@ -6826,6 +6982,10 @@ msgstr ""
 
 #: client/addons/coypu_profile/speed_band.gd:514
 msgid "Stale: compute again"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_edit_form.gd:32
+msgid "Start"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/history_panel/history_panel.gd:230
@@ -6940,27 +7100,39 @@ msgstr ""
 msgid "Storing the model in the project…"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:490 client/addons/coypu_shell/ui/top_bar/ribbon.gd:285 client/addons/coypu_structures/structure_inspector_section.gd:37
+#: client/addons/coypu_profile/bands_strip.gd:490 client/addons/coypu_shell/ui/top_bar/ribbon.gd:285 client/addons/coypu_structures/structure_editor.gd:81 client/addons/coypu_structures/structure_inspector_section.gd:46
 msgid "Structure"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_tool.gd:149
+#: client/addons/coypu_structures/structure_tool.gd:231
+msgid "Structure %s: change its range or its parameters, then Apply. Esc cancels."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_tool.gd:229
 msgid "Structure %s: click its end on the track. Esc cancels."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_tool.gd:147
+#: client/addons/coypu_structures/structure_tool.gd:227
 msgid "Structure %s: click its start on the track. Esc cancels."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_editor.gd:329
+msgid "Structure changed. Undo brings the old one back."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_editor.gd:77
+msgid "Structure families"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:103
 msgid "Structure parts"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:241
+#: client/addons/coypu_structures/structure_editor.gd:432
 msgid "Structure placed. Undo removes it."
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:179 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1017 client/addons/coypu_structures/structure_inspector_section.gd:20
+#: client/addons/coypu_profile/bands_strip.gd:179 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1017 client/addons/coypu_structures/structure_inspector_section.gd:26
 msgid "Structures"
 msgstr ""
 
@@ -7396,7 +7568,7 @@ msgstr ""
 msgid "The design's first PI is {distance_m} m from the leg's end."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:142
+#: client/addons/coypu_structures/structure_editor.gd:204 client/addons/coypu_structures/structure_editor.gd:300
 msgid "The design's track could not be read."
 msgstr ""
 
@@ -7468,7 +7640,7 @@ msgstr ""
 msgid "The expression as the file holds it: a number with its unit, or a formula of the parameters above."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:307
+#: client/addons/coypu_junctions/junction_editor.gd:307 client/addons/coypu_structures/structure_editor.gd:256
 msgid "The family could not be imported."
 msgstr ""
 
@@ -7488,6 +7660,10 @@ msgstr ""
 msgid "The family “{name}” gives no radius."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:254
+msgid "The family's value is %s."
+msgstr ""
+
 #: client/addons/coypu_sheets/template_import.gd:77 client/addons/coypu_sheets/template_import.gd:80
 msgid "The file %s could not be read."
 msgstr ""
@@ -7496,7 +7672,7 @@ msgstr ""
 msgid "The file cannot be found. Choose it again."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:301
+#: client/addons/coypu_junctions/junction_editor.gd:301 client/addons/coypu_structures/structure_editor.gd:245
 msgid "The file could not be read."
 msgstr ""
 
@@ -8088,7 +8264,7 @@ msgstr ""
 msgid "The range must lie within the alignment, %s to %s."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:190
+#: client/addons/coypu_cross_section/section_regions_panel.gd:243
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr ""
 
@@ -8156,7 +8332,7 @@ msgstr ""
 msgid "The scale is for the table-top. Press Table first."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:279
+#: client/addons/coypu_cross_section/section_regions_panel.gd:332
 msgid "The section this region uses."
 msgstr ""
 
@@ -8208,6 +8384,10 @@ msgstr ""
 msgid "The shown sheet's title-block fields and revision rows."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:221
+msgid "The side of the track the first click lands on."
+msgstr ""
+
 #: client/addons/coypu_systems/rule_dialog.gd:374
 msgid "The side of the track the rule places on, looking along the stations."
 msgstr ""
@@ -8252,6 +8432,14 @@ msgstr ""
 msgid "The station range is reversed or outside the alignment. Use a From smaller than To, within the alignment."
 msgstr ""
 
+#: client/addons/coypu_structures/structure_edit_form.gd:33
+msgid "The station the structure ends at, snapped to the whole metre."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_edit_form.gd:32
+msgid "The station the structure starts at, snapped to the whole metre."
+msgstr ""
+
 #: client/addons/coypu_junctions/junction_messages.gd:131
 msgid "The station {station} is not a number."
 msgstr ""
@@ -8272,11 +8460,15 @@ msgstr ""
 msgid "The straight from PI {pi} to PI {pi_next} is shorter than the minimum"
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:293
+#: client/addons/coypu_structures/structure_editor.gd:323
+msgid "The structure could not be changed."
+msgstr ""
+
+#: client/addons/coypu_structures/structure_editor.gd:501
 msgid "The structure could not be deleted."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_tool.gd:274
+#: client/addons/coypu_structures/structure_tool.gd:390
 msgid "The structure could not be placed."
 msgstr ""
 
@@ -8340,7 +8532,7 @@ msgstr ""
 msgid "The track the breakpoints split into station ranges"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:349
+#: client/addons/coypu_cross_section/section_regions_panel.gd:420
 msgid "The track this role follows: one of the design's derived tracks."
 msgstr ""
 
@@ -8518,6 +8710,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:355
 msgid "These files already exist:\n\n%s\n\nReplace them?"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:159
+msgid "Thickness"
 msgstr ""
 
 #: client/addons/coypu_alignment/alignment_editor.gd:1142 client/addons/coypu_alignment/derive_dialog.gd:74
@@ -8738,7 +8934,7 @@ msgstr ""
 msgid "Transformation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:305
+#: client/addons/coypu_cross_section/section_regions_panel.gd:376
 msgid "Transition"
 msgstr ""
 
@@ -8774,7 +8970,7 @@ msgstr ""
 msgid "Trolleybus wires"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:485 client/addons/coypu_quantities/quantities_session.gd:831 client/addons/coypu_structures/structure_inspector_section.gd:32
+#: client/addons/coypu_profile/bands_strip.gd:485 client/addons/coypu_quantities/quantities_session.gd:831 client/addons/coypu_structures/structure_inspector_section.gd:41
 msgid "Tunnel"
 msgstr ""
 
@@ -9082,12 +9278,16 @@ msgstr ""
 msgid "Walk"
 msgstr ""
 
-#: client/addons/coypu_profile/bands_strip.gd:489 client/addons/coypu_structures/structure_inspector_section.gd:36
+#: client/addons/coypu_profile/bands_strip.gd:489 client/addons/coypu_structures/structure_inspector_section.gd:45
 msgid "Wall"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_session.gd:799
 msgid "Wall face area"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:139
+msgid "Wall thickness"
 msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:528
@@ -9188,6 +9388,14 @@ msgstr ""
 
 #: client/addons/coypu_profile/profile_panel.gd:937
 msgid "Window width"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:131
+msgid "Wing wall length"
+msgstr ""
+
+#: client/addons/coypu_structures/structure_parameter_form.gd:133
+msgid "Wing wall splay"
 msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:227
@@ -9514,6 +9722,10 @@ msgstr ""
 msgid "in %s"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_regions_panel.gd:449 client/tests/unit/test_structure_authoring.gd:411
+msgid "inherit"
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:1063
 msgid "its reference"
 msgstr ""
@@ -9550,7 +9762,7 @@ msgstr ""
 msgid "levels"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:318 client/addons/coypu_sheets/set_generation_dialog.gd:409
+#: client/addons/coypu_cross_section/section_regions_panel.gd:389 client/addons/coypu_sheets/set_generation_dialog.gd:409 client/addons/coypu_structures/structure_edit_form.gd:122 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
 msgid "m"
 msgstr ""
 
@@ -9876,6 +10088,10 @@ msgstr ""
 msgid "© OpenStreetMap contributors"
 msgstr ""
 
+#: client/addons/coypu_structures/structure_parameter_form.gd:177
+msgid "°"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:142
 msgid "ČÚZK cadastral map service (.wms)"
 msgstr ""
@@ -9964,8 +10180,16 @@ msgstr ""
 msgid "▸ Not checked (%s)"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_regions_panel.gd:363
+msgid "▸ Parameter overrides (%s)"
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:321
 msgid "▾ Not checked (%s)"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_regions_panel.gd:363
+msgid "▾ Parameter overrides (%s)"
 msgstr ""
 
 #: client/addons/coypu_cross_section/section_text_dialog.gd:122
@@ -9973,7 +10197,7 @@ msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:266
+#: client/addons/coypu_cross_section/section_regions_panel.gd:319
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr ""
@@ -9983,7 +10207,7 @@ msgctxt "bands caption"
 msgid "Str."
 msgstr ""
 
-#: client/addons/coypu_structures/structure_editor.gd:123
+#: client/addons/coypu_structures/structure_editor.gd:184
 msgctxt "kind and family"
 msgid "%s — %s"
 msgstr ""

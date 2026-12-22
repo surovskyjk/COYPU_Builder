@@ -1,0 +1,21 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: noise_wall_3m
+description: A noise wall 3 m tall beside the track, of panels between posts at most 4 m apart, standing on
+  the formation or the slope's crest. It retains nothing, so the earthworks stay as they are.
+kind: wall
+form: noise
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  side: 1
+  offset_m: 4
+  height_m: 3
+  thickness_m: 0.2
+  post_spacing_m: 4
+  post_width_m: 0.3

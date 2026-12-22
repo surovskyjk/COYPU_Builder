@@ -146,7 +146,11 @@ class StructureBodies:
 
     A bridge gives its `deck`, its `piers` (each from the deck's soffit to the ground), its `abutments` and
     its `foundations` (each from the ground under a pier to the pier's foot). A tunnel gives its lining by
-    piece as `(piece key, mesh)` in `lining`. A culvert or a wall gives its one `body`."""
+    piece as `(piece key, mesh)` in `lining`. A culvert or a wall gives its one `body`.
+
+    T-257: a tunnel's portal walls and a cut-and-cover box's slabs and walls, and an underpass box's deck,
+    walls, wing walls and floor, are `(key, mesh)` in `elements`, each key the name `coypu_design`'s mesh
+    module gives it (`headwall.0`, `wing.1.L`, `roof`, `wall.R`, ...)."""
 
     deck: WorldMesh | None = None
     piers: tuple[WorldMesh, ...] = ()
@@ -154,6 +158,7 @@ class StructureBodies:
     foundations: tuple[WorldMesh, ...] = ()
     lining: tuple[tuple[str, WorldMesh], ...] = ()
     body: WorldMesh | None = None
+    elements: tuple[tuple[str, WorldMesh], ...] = ()
 
 
 @dataclass(frozen=True)

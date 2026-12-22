@@ -1,0 +1,142 @@
+# A synthetic example section shipped with COYPU Builder. Its dimensions are round, plausible textbook values
+# chosen for the example; they are not taken from any standard, rule book or operator. Set the parameters to
+# the rules that apply to your project before you rely on the volumes.
+schema: coypu/section/1
+name: heavy_rail_ballasted_double
+title: Heavy rail, ballasted, double track
+mode: heavy_rail
+note: >-
+  Example only. Two standard-gauge tracks on ballast. The second track follows the alignment bound to the role
+  'other_track', usually a derived parallel track, at its own offset, level and cant; it may lie on either side.
+  Between the tracks the two ballast beds and formations meet, and the higher formation is the datum. Every
+  dimension is a round example value.
+parameters:
+  rail_head_half: 0.75 m
+  sleeper_half_length: 1.3 m
+  ballast_shoulder: 0.4 m
+  ballast_top_depth: 0.2 m
+  ballast_depth: 0.65 m
+  ballast_run: "1.5"
+  ballast_toe: sleeper_half_length + ballast_shoulder + (ballast_depth - ballast_top_depth) * ballast_run
+  formation_depth: 0.8 m
+  formation_half_width: 3.5 m
+  formation_crossfall: 4 %
+  formation_edge_depth: formation_depth + formation_half_width * formation_crossfall
+  # the cut ditch's depth below the formation edge: a region overrides it to give the ditch its own fall
+  ditch_depth: 0.5 m
+components:
+  - id: rails
+    side: both
+    plane: track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m
+  - id: ballast
+    side: both
+    plane: track
+    points:
+      - dx: 0 m
+        dy: -ballast_top_depth
+      - code: ballast_shoulder
+        dx: sleeper_half_length + ballast_shoulder
+        dy: -ballast_top_depth
+      - code: ballast_toe
+        dx: ballast_toe
+        dy: -ballast_depth
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: formation
+    side: both
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: formation_half_width
+        dy: -formation_edge_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: cess
+    side: both
+    attach: ballast_toe
+    plane: level
+    points:
+      - code: cess_edge
+        dx: formation_half_width - ballast_toe
+        dy: ballast_depth - formation_edge_depth
+    links:
+      - {from: attach, to: 0, code: top}
+  - id: rails_2
+    side: both
+    plane: track
+    target: other_track
+    points:
+      - code: rail_head
+        dx: rail_head_half
+        dy: 0 m
+  - id: ballast_2
+    side: both
+    plane: track
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -ballast_top_depth
+      - code: ballast_shoulder_2
+        dx: sleeper_half_length + ballast_shoulder
+        dy: -ballast_top_depth
+      - code: ballast_toe_2
+        dx: ballast_toe
+        dy: -ballast_depth
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: formation_2
+    side: both
+    plane: level
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: formation_half_width
+        dy: -formation_edge_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: cess_2
+    side: both
+    attach: ballast_toe_2
+    plane: level
+    points:
+      - code: cess_edge
+        dx: formation_half_width - ballast_toe
+        dy: ballast_depth - formation_edge_depth
+    links:
+      - {from: attach, to: 0, code: top}
+# Example values only: the layer and the quantities below are synthetic round numbers, not taken from
+# any standard, rule book or operator.
+areas:
+  - code: ballast
+    points: [ballast_shoulder, ballast_toe, ballast_toe, ballast_shoulder]
+  - code: ballast_2
+    points: [ballast_shoulder_2, ballast_toe_2, ballast_toe_2, ballast_shoulder_2]
+quantities:
+  rail_length: 4 * length
+  sleepers: 2 * length / 0.6 m
+daylight:
+  from: formation_edge
+  max_reach_m: 60
+  sample_spacing_m: 0.5
+  topsoil_depth: 0.2 m
+  cut:
+    slope: "1:1.5"
+    ditch:
+      width: 0.4 m
+      depth: ditch_depth
+      slope_in: "1:1"
+      slope_out: "1:1"
+  fill:
+    slope: "1:1.5"
+    berm_every_m: 6
+    berm_width: 2 m

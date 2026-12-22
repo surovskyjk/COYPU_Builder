@@ -57,6 +57,32 @@ The form and the text edit the same file, and each save is one history entry.
 The example sections are read-only. **Duplicate to edit** copies the section into the project under a new
 name and points this design's regions at the copy, which you can then change.
 
+### A region's own values
+
+A region can change a parameter of its section without a copy of the file. Under a region's stations,
+**Parameter overrides** opens a field for each of the section's parameters. Each field starts empty, marked
+*inherit*: the region uses the section's own expression. Type an expression, as the file would hold it, for
+example `1:2` for `cut_slope`, and press **Enter**: the region uses it, and only this region. Clear the field
+to inherit again. Each change is one history entry, as every other region edit is.
+
+## Slopes, benches and ditches
+
+The example sections give their slopes, their ditch and their berms as parameters (`cut_slope`,
+`fill_slope`, `ditch_width`, `ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`,
+`topsoil_depth`), so the form above and a region's overrides change them; their cross-sections are the same as
+before. In a section file of your own (**Edit as text…**):
+
+- The `daylight` rule may have a `left:` and a `right:` block, each with its own `cut` and `fill`. A side
+  without a block uses the shared rule. So a cut of `1:1.5` on the left and `1:2` on the right is one file.
+- A `cut` may have **benches**: `bench_every_m` (the height of slope between two benches), `bench_width` and
+  an optional `bench_slope` (the fall of the bench, level by default). The slope then climbs in steps.
+- A `fill` may have a **toe ditch**, `toe_ditch:` with `width`, `depth`, `slope_in` and `slope_out`: dug beyond
+  the toe of the embankment, its outer face runs up to the ground. Its cut is counted in the section's cut
+  volume.
+
+In the cross-section panel a bench and a berm are drawn as the slope's level steps, and a ditch as its own
+link.
+
 ## Building the corridor
 
 Select the design and click **Build corridor**. The status line shows how many cross-sections are done; press

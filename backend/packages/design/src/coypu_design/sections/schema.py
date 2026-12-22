@@ -143,16 +143,47 @@ class QuantityDef:
 
 
 @dataclass(frozen=True)
+class CutDef:
+    """A cut rule: its slope, an optional ditch at its foot, and optional benches cut into the slope every
+    `bench_every` of height (T-257)."""
+
+    slope: Expr
+    ditch: DitchDef | None = None
+    bench_every: Expr | None = None
+    bench_width: Expr | None = None
+    bench_slope: Expr | None = None
+
+
+@dataclass(frozen=True)
+class FillDef:
+    """A fill rule: its slope, optional berms every `berm_every` of height, and an optional ditch beyond its
+    toe (T-257)."""
+
+    slope: Expr
+    berm_every: Expr | None = None
+    berm_width: Expr | None = None
+    toe_ditch: DitchDef | None = None
+
+
+@dataclass(frozen=True)
+class SideDef:
+    """A side's own rules (`daylight.left`, `daylight.right`, T-257): each one it leaves out is the shared
+    rule."""
+
+    cut: CutDef | None = None
+    fill: FillDef | None = None
+
+
+@dataclass(frozen=True)
 class DaylightDef:
     start_code: str
     max_reach_m: float
     sample_spacing_m: float
-    cut_slope: Expr
-    ditch: DitchDef | None
-    fill_slope: Expr
-    berm_every_m: float | None
-    berm_width: Expr | None
+    cut: CutDef
+    fill: FillDef
     topsoil_depth: Expr | None
+    left: SideDef | None = None
+    right: SideDef | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -195,18 +226,53 @@ class DitchValues:
 
 
 @dataclass(frozen=True)
+class CutValues:
+    """A cut rule in numbers: `slope` and `bench_slope` are gradients (rise over run), lengths are metres. A
+    bench falls outward, toward the foot of the slope above it, by `bench_slope × bench_width`."""
+
+    slope: float
+    ditch: DitchValues | None = None
+    bench_every_m: float | None = None
+    bench_width: float = 0.0
+    bench_slope: float = 0.0
+
+
+@dataclass(frozen=True)
+class FillValues:
+    """A fill rule in numbers: `slope` is a gradient, lengths are metres."""
+
+    slope: float
+    berm_every_m: float | None = None
+    berm_width: float = 0.0
+    toe_ditch: DitchValues | None = None
+
+
+@dataclass(frozen=True)
+class SideValues:
+    """The rules one side uses: its own where the section gives them, else the shared ones."""
+
+    cut: CutValues
+    fill: FillValues
+
+
+@dataclass(frozen=True)
 class DaylightValues:
-    """A daylight rule in numbers: slopes are gradients (rise over run), lengths are metres."""
+    """A daylight rule in numbers: slopes are gradients (rise over run), lengths are metres. `left` and
+    `right` are the sides' rules where the section gives a side a block of its own; `side` gives either."""
 
     start_code: str
     max_reach_m: float
     sample_spacing_m: float
-    cut_slope: float
-    ditch: DitchValues | None
-    fill_slope: float
-    berm_every_m: float | None
-    berm_width: float
+    cut: CutValues
+    fill: FillValues
     topsoil_depth: float
+    left: SideValues | None = None
+    right: SideValues | None = None
+
+    def side(self, side: int) -> SideValues:
+        """The rules of side `side` (1 left, -1 right)."""
+        own = self.left if side > 0 else self.right
+        return own if own is not None else SideValues(self.cut, self.fill)
 
 
 @dataclass(frozen=True)
@@ -492,33 +558,71 @@ class _Compiler:
                 raise self.fail(path, f"{_where(path)} must be {rule}")
             return expr
 
-        cut, fill = raw["cut"], raw["fill"]
-        ditch = None
-        if "ditch" in cut:
-            base = ("daylight", "cut", "ditch")
-            ditch = DitchDef(
+        def ditch_of(base: tuple[str | int, ...]) -> DitchDef:
+            return DitchDef(
                 width=positive((*base, "width"), LENGTH, zero=True),
                 depth=positive((*base, "depth"), LENGTH),
                 slope_in=positive((*base, "slope_in"), DIMENSIONLESS),
                 slope_out=positive((*base, "slope_out"), DIMENSIONLESS),
             )
-        berm_width = None
-        if "berm_width" in fill:
-            berm_width = positive(("daylight", "fill", "berm_width"), LENGTH, zero=True)
+
+        def step(path: tuple[str | int, ...]) -> Expr | float:
+            """A height step (`bench_every_m`, `berm_every_m`): a number of metres, or a length expression."""
+            node: Any = raw
+            for key in path[1:]:
+                node = node[key]
+            return float(node) if not isinstance(node, str) else positive(path, LENGTH)
+
+        def cut_of(base: tuple[str | int, ...]) -> CutDef:
+            node: Any = raw
+            for key in base[1:]:
+                node = node[key]
+            return CutDef(
+                slope=positive((*base, "slope"), DIMENSIONLESS),
+                ditch=ditch_of((*base, "ditch")) if "ditch" in node else None,
+                bench_every=step((*base, "bench_every_m")) if "bench_every_m" in node else None,
+                bench_width=positive((*base, "bench_width"), LENGTH, zero=True)
+                if "bench_width" in node
+                else None,
+                bench_slope=positive((*base, "bench_slope"), DIMENSIONLESS, zero=True)
+                if "bench_slope" in node
+                else None,
+            )
+
+        def fill_of(base: tuple[str | int, ...]) -> FillDef:
+            node: Any = raw
+            for key in base[1:]:
+                node = node[key]
+            return FillDef(
+                slope=positive((*base, "slope"), DIMENSIONLESS),
+                berm_every=step((*base, "berm_every_m")) if "berm_every_m" in node else None,
+                berm_width=positive((*base, "berm_width"), LENGTH, zero=True)
+                if "berm_width" in node
+                else None,
+                toe_ditch=ditch_of((*base, "toe_ditch")) if "toe_ditch" in node else None,
+            )
+
+        def side_of(name: str) -> SideDef | None:
+            block = raw.get(name)
+            if block is None:
+                return None
+            return SideDef(
+                cut=cut_of(("daylight", name, "cut")) if "cut" in block else None,
+                fill=fill_of(("daylight", name, "fill")) if "fill" in block else None,
+            )
+
         topsoil = None
         if "topsoil_depth" in raw:
             topsoil = positive(("daylight", "topsoil_depth"), LENGTH, zero=True)
-        berm_every = fill.get("berm_every_m")
         return DaylightDef(
             start_code=start,
             max_reach_m=reach,
             sample_spacing_m=spacing,
-            cut_slope=positive(("daylight", "cut", "slope"), DIMENSIONLESS),
-            ditch=ditch,
-            fill_slope=positive(("daylight", "fill", "slope"), DIMENSIONLESS),
-            berm_every_m=None if berm_every is None else float(berm_every),
-            berm_width=berm_width,
+            cut=cut_of(("daylight", "cut")),
+            fill=fill_of(("daylight", "fill")),
             topsoil_depth=topsoil,
+            left=side_of("left"),
+            right=side_of("right"),
         )
 
 
@@ -682,28 +786,65 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 )
             return value
 
-        ditch = None
-        if rule.ditch is not None:
-            ditch = DitchValues(
-                width=positive(rule.ditch.width, "the ditch width", LENGTH, zero=True),
-                depth=positive(rule.ditch.depth, "the ditch depth", LENGTH),
-                slope_in=positive(rule.ditch.slope_in, "the ditch's inner slope", DIMENSIONLESS),
-                slope_out=positive(rule.ditch.slope_out, "the ditch's outer slope", DIMENSIONLESS),
+        def ditch_of(ditch: DitchDef | None, what: str) -> DitchValues | None:
+            if ditch is None:
+                return None
+            return DitchValues(
+                width=positive(ditch.width, f"the {what} width", LENGTH, zero=True),
+                depth=positive(ditch.depth, f"the {what} depth", LENGTH),
+                slope_in=positive(ditch.slope_in, f"the {what}'s inner slope", DIMENSIONLESS),
+                slope_out=positive(ditch.slope_out, f"the {what}'s outer slope", DIMENSIONLESS),
             )
+
+        def step(value: Expr | float | None, what: str) -> float | None:
+            if value is None or isinstance(value, float):
+                return value
+            return positive(value, what, LENGTH)
+
+        def cut_of(cut: CutDef) -> CutValues:
+            return CutValues(
+                slope=positive(cut.slope, "the cut slope", DIMENSIONLESS),
+                ditch=ditch_of(cut.ditch, "ditch"),
+                bench_every_m=step(cut.bench_every, "the bench height"),
+                bench_width=0.0
+                if cut.bench_width is None
+                else positive(cut.bench_width, "the bench width", LENGTH, zero=True),
+                bench_slope=0.0
+                if cut.bench_slope is None
+                else positive(cut.bench_slope, "the bench slope", DIMENSIONLESS, zero=True),
+            )
+
+        def fill_of(fill: FillDef) -> FillValues:
+            return FillValues(
+                slope=positive(fill.slope, "the fill slope", DIMENSIONLESS),
+                berm_every_m=step(fill.berm_every, "the berm height"),
+                berm_width=0.0
+                if fill.berm_width is None
+                else positive(fill.berm_width, "the berm width", LENGTH, zero=True),
+                toe_ditch=ditch_of(fill.toe_ditch, "toe ditch"),
+            )
+
+        shared_cut, shared_fill = cut_of(rule.cut), fill_of(rule.fill)
+
+        def side_of(side: SideDef | None) -> SideValues | None:
+            if side is None:
+                return None
+            return SideValues(
+                cut=shared_cut if side.cut is None else cut_of(side.cut),
+                fill=shared_fill if side.fill is None else fill_of(side.fill),
+            )
+
         daylight = DaylightValues(
             start_code=rule.start_code,
             max_reach_m=rule.max_reach_m,
             sample_spacing_m=rule.sample_spacing_m,
-            cut_slope=positive(rule.cut_slope, "the cut slope", DIMENSIONLESS),
-            ditch=ditch,
-            fill_slope=positive(rule.fill_slope, "the fill slope", DIMENSIONLESS),
-            berm_every_m=rule.berm_every_m,
-            berm_width=0.0
-            if rule.berm_width is None
-            else positive(rule.berm_width, "the berm width", LENGTH, zero=True),
+            cut=shared_cut,
+            fill=shared_fill,
             topsoil_depth=0.0
             if rule.topsoil_depth is None
             else positive(rule.topsoil_depth, "the topsoil depth", LENGTH, zero=True),
+            left=side_of(rule.left),
+            right=side_of(rule.right),
         )
     return SectionValues(
         parameters={name: scope[name].value for name in section.order},
@@ -754,15 +895,32 @@ def check_transition(previous: Section, section: Section) -> None:
         )
     if previous.daylight is not None and section.daylight is not None:
         a_rule, b_rule = previous.daylight, section.daylight
-        if (
-            a_rule.start_code != b_rule.start_code
-            or (a_rule.ditch is None) != (b_rule.ditch is None)
-            or (a_rule.berm_every_m is None) != (b_rule.berm_every_m is None)
-        ):
+        if a_rule.start_code != b_rule.start_code or _daylight_shape(a_rule) != _daylight_shape(b_rule):
             raise SectionError(
                 f"the daylights of '{previous.name}' and '{section.name}' are built differently, so the two "
                 "cannot blend over a transition: insert a region of its own instead"
             )
+
+
+def _cut_shape(cut: CutDef | None) -> tuple:
+    if cut is None:
+        return ()
+    return (True, cut.ditch is None, cut.bench_every is None)
+
+
+def _fill_shape(fill: FillDef | None) -> tuple:
+    if fill is None:
+        return ()
+    return (True, fill.berm_every is None, fill.toe_ditch is None)
+
+
+def _daylight_shape(rule: DaylightDef) -> tuple:
+    """What two daylights must share to blend: which ditches, benches and berms they have, on which sides."""
+    sides = tuple(
+        None if side is None else (_cut_shape(side.cut), _fill_shape(side.fill))
+        for side in (rule.left, rule.right)
+    )
+    return (_cut_shape(rule.cut), _fill_shape(rule.fill), sides)
 
 
 def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionValues:
@@ -792,26 +950,50 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
     daylight = values.daylight
     if previous.daylight is not None and values.daylight is not None:
         a, b = previous.daylight, values.daylight
-        ditch = None
-        if a.ditch is not None and b.ditch is not None:
-            ditch = DitchValues(
-                mix(a.ditch.width, b.ditch.width),
-                mix(a.ditch.depth, b.ditch.depth),
-                mix(a.ditch.slope_in, b.ditch.slope_in),
-                mix(a.ditch.slope_out, b.ditch.slope_out),
+
+        def ditch(x: DitchValues | None, y: DitchValues | None) -> DitchValues | None:
+            if x is None or y is None:
+                return None
+            return DitchValues(
+                mix(x.width, y.width),
+                mix(x.depth, y.depth),
+                mix(x.slope_in, y.slope_in),
+                mix(x.slope_out, y.slope_out),
             )
-        berm_every = None
-        if a.berm_every_m is not None and b.berm_every_m is not None:
-            berm_every = mix(a.berm_every_m, b.berm_every_m)
+
+        def step(x: float | None, y: float | None) -> float | None:
+            return None if x is None or y is None else mix(x, y)
+
+        def cut(x: CutValues, y: CutValues) -> CutValues:
+            return CutValues(
+                slope=mix(x.slope, y.slope),
+                ditch=ditch(x.ditch, y.ditch),
+                bench_every_m=step(x.bench_every_m, y.bench_every_m),
+                bench_width=mix(x.bench_width, y.bench_width),
+                bench_slope=mix(x.bench_slope, y.bench_slope),
+            )
+
+        def fill(x: FillValues, y: FillValues) -> FillValues:
+            return FillValues(
+                slope=mix(x.slope, y.slope),
+                berm_every_m=step(x.berm_every_m, y.berm_every_m),
+                berm_width=mix(x.berm_width, y.berm_width),
+                toe_ditch=ditch(x.toe_ditch, y.toe_ditch),
+            )
+
+        def side(x: SideValues | None, y: SideValues | None) -> SideValues | None:
+            if x is None or y is None:
+                return y
+            return SideValues(cut(x.cut, y.cut), fill(x.fill, y.fill))
+
         daylight = DaylightValues(
             start_code=b.start_code,
             max_reach_m=max(a.max_reach_m, b.max_reach_m),
             sample_spacing_m=min(a.sample_spacing_m, b.sample_spacing_m),
-            cut_slope=mix(a.cut_slope, b.cut_slope),
-            ditch=ditch,
-            fill_slope=mix(a.fill_slope, b.fill_slope),
-            berm_every_m=berm_every,
-            berm_width=mix(a.berm_width, b.berm_width),
+            cut=cut(a.cut, b.cut),
+            fill=fill(a.fill, b.fill),
             topsoil_depth=mix(a.topsoil_depth, b.topsoil_depth),
+            left=side(a.left, b.left),
+            right=side(a.right, b.right),
         )
     return SectionValues(parameters=parameters, components=components, daylight=daylight)

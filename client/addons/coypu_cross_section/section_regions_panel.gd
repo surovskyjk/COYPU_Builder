@@ -9,6 +9,10 @@ extends VBoxContainer
 ## [method added]): the stations come from the regions and the cursor, never from geometry. The backend checks the result, and a refusal
 ## leaves the regions as they were and shows its sentence.
 ##
+## T-257: "Parameter overrides" opens a field per parameter of the region's section (the names `section.list` gives). An empty field
+## is "inherit": the section file's own expression. A typed expression is the region's `parameter_overrides` entry, sent with the
+## whole list as every other edit is; clearing it removes the entry.
+##
 ## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
 
 ## A region was chosen: the parameter form shows its section.
@@ -35,6 +39,8 @@ var _error: Label
 var _add: Button
 var _sending := false
 var _sent: Array = []
+## Region index -> true while its parameter overrides are open.
+var _overrides_open: Dictionary = {}
 
 
 func _init() -> void:
@@ -125,6 +131,53 @@ func _roles_of(section_ref: String) -> Array:
 		if String(row.get("section_ref", "")) == section_ref:
 			return row.get("roles", [])
 	return []
+
+
+## The parameter names of the section `section_ref`, in its file's order (`section.list`).
+func parameters_of(section_ref: String) -> Array:
+	for row: Dictionary in _sections:
+		if String(row.get("section_ref", "")) == section_ref:
+			return row.get("parameters", [])
+	return []
+
+
+## `regions` with region `index`'s override of `parameter` set to the expression `text`; an empty (blank) text removes the override, so
+## the region inherits the section's own value. Empty when `index` names no region.
+static func with_override(regions: Array, index: int, parameter: String, text: String) -> Array:
+	if index < 0 or index >= regions.size():
+		return []
+	var out := regions.duplicate(true)
+	var overrides: Dictionary = ((out[index] as Dictionary).get("parameter_overrides", {}) as Dictionary).duplicate()
+	if text.strip_edges().is_empty():
+		overrides.erase(parameter)
+	else:
+		overrides[parameter] = text.strip_edges()
+	(out[index] as Dictionary)["parameter_overrides"] = overrides
+	return out
+
+
+## Opens or closes region `index`'s parameter overrides.
+func set_overrides_open(index: int, open: bool) -> void:
+	_overrides_open[index] = open
+	_draw_rows()
+
+
+## The field of region `index`'s override of `parameter`, or null while its overrides are closed.
+func override_field(index: int, parameter: String) -> LineEdit:
+	var block := _list.get_node_or_null("Region%d/Overrides/Param_%s/Expression" % [index, parameter])
+	return block as LineEdit
+
+
+## Coroutine. Sets region `index`'s override of `parameter` to `text` (blank: inherit), as the field does.
+func set_override(index: int, parameter: String, text: String) -> IpcEnvelope:
+	var current := String(((_regions[index] as Dictionary).get("parameter_overrides", {}) as Dictionary).get(parameter, "")) \
+		if index >= 0 and index < _regions.size() else ""
+	if text.strip_edges() == current:
+		return null
+	var next := with_override(_regions, index, parameter, text)
+	if next.is_empty():
+		return null
+	return await assign(next)
 
 
 ## `regions` with region `index` split at `station` into two of the same content; the second starts with no transition. Empty when the
@@ -299,6 +352,24 @@ func _region_block(index: int, region: Dictionary) -> Control:
 	var bindings: Dictionary = region.get("bindings", {})
 	for role: Variant in _roles_of(current):
 		block.add_child(_binding_row(index, String(role), String(bindings.get(String(role), ""))))
+	var names := parameters_of(current)
+	if not names.is_empty():
+		var overrides: Dictionary = region.get("parameter_overrides", {})
+		var open := bool(_overrides_open.get(index, false))
+		var toggle := Button.new()
+		toggle.name = "OverridesToggle"
+		toggle.flat = true
+		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		toggle.text = (tr("▾ Parameter overrides (%s)") if open else tr("▸ Parameter overrides (%s)")) % Fmt.count(overrides.size())
+		toggle.tooltip_text = tr("Give this region its own value of a section parameter. An empty field inherits the section's.")
+		toggle.pressed.connect(func() -> void: set_overrides_open(index, not open))
+		block.add_child(toggle)
+		if open:
+			var rows := VBoxContainer.new()
+			rows.name = "Overrides"
+			for parameter: Variant in names:
+				rows.add_child(_override_row(index, String(parameter), String(overrides.get(String(parameter), ""))))
+			block.add_child(rows)
 	var transition := HBoxContainer.new()
 	transition.name = "Transition"
 	var caption := Label.new()
@@ -362,6 +433,27 @@ func _binding_row(index: int, role: String, bound: String) -> Control:
 		picker.select(picker.item_count - 1)
 	picker.item_selected.connect(func(item: int) -> void: _set_binding(index, role, String(picker.get_item_metadata(item))))
 	row.add_child(picker)
+	return row
+
+
+func _override_row(index: int, parameter: String, expression: String) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "Param_%s" % parameter
+	var caption := Label.new()
+	caption.text = parameter
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	var field := LineEdit.new()
+	field.name = "Expression"
+	field.custom_minimum_size = Vector2(96.0, 0.0)
+	field.placeholder_text = tr("inherit")
+	field.text = expression
+	field.tooltip_text = tr("An expression, as in the section file, such as 1:1.5. Empty: the section's own value.")
+	field.text_submitted.connect(func(text: String) -> void: set_override(index, parameter, text))
+	field.focus_exited.connect(func() -> void:
+		if field.is_inside_tree():
+			set_override(index, parameter, field.text))
+	row.add_child(field)
 	return row
 
 

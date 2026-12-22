@@ -26,6 +26,7 @@ from coypu_design.structures.family import deck_extent, deck_of
 from coypu_design.structures.layout import Layout
 from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
 from coypu_design.structures.schema import BRIDGE, TUNNEL, WALL
+from coypu_design.structures.structure_plan import structure_plan_parts
 from coypu_document import migrations, sheet_rows
 from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.design_tables import DesignRow
@@ -841,17 +842,20 @@ def _structure_parts(item: Placed, layout: Layout) -> list[PlanStructure]:
                 parts.append(_rect_su(centre, 0.5 * ABUTMENT_THICKNESS_M, 0.5 * width, middle))
         if parts:
             out.append(PlanStructure(kind="pier", lines=(), parts=tuple(parts), **base))
-    elif family.kind == TUNNEL:
+    elif family.kind == TUNNEL and family.profile:
         crown = np.array([s for s, _h in layout.crown], dtype=np.float64)
         if len(crown) >= 2:
             ys = [y for y, _z in family.profile]
             lines = tuple(np.column_stack([crown, np.full(len(crown), y)]) for y in (min(ys), max(ys)))
             out.append(PlanStructure(kind="tunnel", lines=lines, parts=(), **base))
-    elif family.kind == WALL:
+    elif family.kind == WALL and family.form == "retaining":
         rows = layout.wall
         if len(rows) >= 2:
             line = np.array([[row.station, row.offset] for row in rows], dtype=np.float64)
             out.append(PlanStructure(kind="wall", lines=(line,), parts=(), **base))
+    # T-257: a noise wall, a tunnel's portals, a cut-and-cover box and an underpass
+    for kind, lines, parts in structure_plan_parts(family, item.params, item.alignment, layout):
+        out.append(PlanStructure(kind=kind, lines=lines, parts=parts, **base))
     return out
 
 
@@ -1088,10 +1092,10 @@ def sections_on_sheet(project: ProjectState, sheet_id: str) -> bool:
 
 
 def _section_structures(
-    project: ProjectState, design_id: str, variant_id: str
+    project: ProjectState, design_id: str, variant_id: str, heights: Any | None = None
 ) -> tuple[SectionStructure, ...]:
     """The shown structures on a design: each one's kind (its family's, `model` for an imported model), name,
-    range and cleared range."""
+    range and cleared range, and the outline of one the sections draw (T-257)."""
     from coypu_design.structures.earthworks import cleared_range
     from coypu_server.structure_scene import is_shown, placed, structures_of
 
@@ -1100,11 +1104,12 @@ def _section_structures(
         if not is_shown(record):
             continue
         both = placed(project, record)
-        kind, cleared = "model", None
+        kind, cleared, outline = "model", None, None
         if both is not None:
             entry, params = both
             kind = str(entry.family.kind)
             cleared = cleared_range(entry.family, params, record.s_from, record.s_to)
+            outline = _section_outline(project, row, record, heights)
         out.append(
             SectionStructure(
                 id=row.id,
@@ -1113,9 +1118,27 @@ def _section_structures(
                 station_from=float(record.s_from),
                 station_to=float(record.s_to),
                 cleared=cleared,
+                outline=outline,
             )
         )
     return tuple(out)
+
+
+def _section_outline(project: ProjectState, row: Any, record: Any, heights: Any | None):
+    """The outline a cross-section draws of a structure (T-257, `coypu_design.structures.outline`), laid out
+    now, on the event loop; None for a structure the sections do not draw or that is not laid out."""
+    from functools import partial
+
+    from coypu_design.structures.outline import draws_in_section, section_outline
+    from coypu_server.structure_views import placed_one
+
+    item = placed_one(project, row, record, heights)
+    if item is None or not draws_in_section(item.entry.family, item.params):
+        return None
+    layout = layout_of(item, heights)
+    if layout is None:
+        return None
+    return partial(section_outline, item.entry.family, dict(item.params), layout)
 
 
 def section_tracks_of(
@@ -1163,7 +1186,7 @@ def section_track_of(
         status=entry.status,
         stage=entry.row.stage_id,
         design=design,
-        structures=_section_structures(project, design_id, variant_id),
+        structures=_section_structures(project, design_id, variant_id, heights),
         cached=() if build is None else tuple(build.corridor.sections),
     )
 

@@ -118,6 +118,7 @@ FAMILIES: Final[tuple[_Family, ...]] = (
     _exact("structure.bridge.pier.count", "count"),
     _exact("structure.bridge.pier.height", "length"),
     _exact("structure.tunnel.portal.count", "count"),
+    _exact("structure.tunnel.backfill", "volume"),
     _exact("structure.wall.face_area", "area"),
     _Family("item.", ".count", "count"),
     _Family("item.", "", None),

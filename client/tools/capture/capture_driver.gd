@@ -237,6 +237,8 @@ func _capture_all() -> void:
 		await _capture_library_placement()
 	if _scenario.has_structures():
 		await _capture_structures()
+	if _scenario.has_structures_authoring():
+		await _capture_structures_authoring()
 	if _scenario.has_systems():
 		await _capture_systems()
 	if _scenario.has_assembly_editor():
@@ -3517,6 +3519,138 @@ func _structures_in_preset(preset: String, block: Dictionary, design: String, ta
 	if not editor.rows().is_empty():
 		_errors.append("structures %s: the undo did not remove the structure" % preset)
 
+
+
+## T-257: structures placed with the Structure tool and their parameters on a built project (scenario `structures_authoring`): each
+## placement's two clicks, the first on its side of the track, then one picture of each from its own view, with its layout's
+## headwalls, posts and backfill recorded; then the Inspector's edit form of one of them beside the tool's parameter card. Every
+## placement is undone at the end.
+func _capture_structures_authoring() -> void:
+	var block: Dictionary = _scenario.structures_authoring
+	var editor: StructureEditor = _main.structure_editor()
+	_shell.apply_preset(StringName(String(block["preset"])))
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_TIMELINE)
+	await editor.refresh()
+	var design := ""
+	for row: Dictionary in editor.rows():
+		if String(row.get("name", "")) == String(block["design_of"]):
+			design = String(row.get("alignment_id", ""))
+	if design.is_empty():
+		_errors.append("structures_authoring: no structure named '%s' to find the design by" % String(block["design_of"]))
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("structures_authoring: the design's track could not be read")
+		return
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	var opacity := Session.layers().opacity(TerrainField.LAYER_ID)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block["terrain_opacity"]) / 100.0)
+	var before := editor.rows().size()
+	var meshes_before := editor.meshes().structure_ids().size()
+	var placed_ids: Array[String] = []
+	for placement: Dictionary in block["placements"]:
+		var shot := String(placement["shot"])
+		if not await editor.start(String(placement["family"]), design):
+			_errors.append("structures_authoring %s: the Structure tool could not start with %s" % [shot, placement["family"]])
+			placed_ids.append("")
+			continue
+		var tool := editor.tool()
+		await tool.click_station(float(placement["s_from"]), float(placement["click_side"]))
+		await tool.hover_station(float(placement["s_to"]))
+		var sent := tool.parameters()
+		var placed: IpcEnvelope = await tool.click_station(float(placement["s_to"]))
+		if placed == null or placed.type != "res":
+			_errors.append("structures_authoring %s: the structure was refused: %s" % [shot, tool.last_sentence()])
+			tool.cancel()
+			placed_ids.append("")
+			continue
+		placed_ids.append(String(placed.result.get("structure_id", "")))
+		_record_check("structures_authoring", "%s_placed" % shot, true, {"family": placement["family"], "parameters": sent})
+	var placed_count := placed_ids.size() - placed_ids.count("")
+	await _wait_until(func() -> bool: return editor.meshes().structure_ids().size() >= meshes_before + placed_count, 30.0)
+	await _frames(10)
+	for index in placed_ids.size():
+		var placement: Dictionary = block["placements"][index]
+		var id := placed_ids[index]
+		if id.is_empty():
+			continue
+		var shot := String(placement["shot"])
+		var got: IpcEnvelope = await Backend.request("structure.get", {"id": id})
+		var layout: Dictionary = got.result.get("layout", {}) if got != null and got.type == "res" and got.result.get("layout") is Dictionary else {}
+		await _view_placement(table, placement)
+		await _frames(20)
+		_record_check("structures_authoring", shot, editor.meshes().structure_ids().has(id), {
+			"headwalls": layout.get("headwalls", []), "posts": (layout.get("posts", []) as Array).size(),
+			"backfill_m3": layout.get("backfill_m3"), "warnings": layout.get("warnings", []), "s_from": layout.get("s_from"),
+			"s_to": layout.get("s_to")})
+		await _shot_png(shot, "structures_authoring")
+	var edit := int(block["edit"])
+	if edit >= 0 and edit < placed_ids.size() and not placed_ids[edit].is_empty():
+		await _view_placement(table, block["placements"][edit])
+		await _structures_edit_picture(editor, design, block["placements"][edit], placed_ids[edit])
+	Session.layers().set_opacity(TerrainField.LAYER_ID, opacity)
+	for id: String in placed_ids:
+		if not id.is_empty():
+			await Session.undo()
+	await _wait_until(func() -> bool: return editor.rows().size() == before, 20.0)
+	if editor.rows().size() != before:
+		_errors.append("structures_authoring: the undos did not remove the placed structures")
+
+
+## Coroutine. The orbit camera on a placement's view: its station on `table` (the track's rows, base-relative), seen from its side,
+## turned towards the track's direction, at its pitch and distance.
+func _view_placement(table: AlignmentTable, placement: Dictionary) -> void:
+	var station := float(placement["view_station"])
+	var ahead := table.position_at(minf(station + 1.0, table.station_end()))
+	var along := (ahead - table.position_at(maxf(station - 1.0, table.station_start()))).normalized()
+	var left := Vector3(along.z, 0.0, -along.x)
+	var angle := deg_to_rad(float(placement["view_angle_deg"]))
+	var looking := left * float(placement["view_side"]) * cos(angle) + along * sin(angle)
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(table.position64_at(station))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(atan2(looking.x, looking.z), float(placement["pitch"]), float(placement["distance_m"]))
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("structures_authoring %s: the camera did not come to rest within %.0f s" % [String(placement["shot"]),
+			_DRAG_STILL_TIMEOUT_S])
+
+
+## Coroutine. The Inspector's edit form of the structure `id` with its ghost, beside the tool's card of the same family: the end moved
+## 20 m on, then the edit cancelled.
+func _structures_edit_picture(editor: StructureEditor, design: String, placement: Dictionary, id: String) -> void:
+	var shot := "%s_edit" % String(placement["shot"])
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, design)
+	await _wait_until(func() -> bool: return editor.section() != null and editor.section().edit_button(id) != null, 10.0)
+	var section := editor.section()
+	if section == null or section.edit_button(id) == null:
+		_errors.append("structures_authoring %s: the Inspector has no Edit for the structure" % shot)
+		return
+	section.edit_button(id).pressed.emit()
+	await _wait_until(func() -> bool: return editor.editing() == id, 10.0)
+	var form := section.edit_form()
+	form.to_field().set_value(form.s_to() + 20.0)
+	form.to_field().value_edited.emit(form.s_to())
+	await _wait_until(func() -> bool: return editor.tool().ghost().visible, 10.0)
+	var scroll: Node = section.get_parent()
+	while scroll != null and not (scroll is ScrollContainer):
+		scroll = scroll.get_parent()
+	if scroll != null:
+		(scroll as ScrollContainer).ensure_control_visible(form)
+	await _frames(20)
+	_record_check("structures_authoring", shot, editor.editing() == id and form.is_visible_in_tree() and editor.tool().ghost().visible, {
+		"s_from": form.s_from(), "s_to": form.s_to(), "parameters": form.parameters().values(), "prompt": editor.tool().prompt()})
+	await _shot_png(shot, "structures_authoring")
+	form.cancelled.emit()
+	await _frames(4)
+	if not await editor.start(String(placement["family"]), design):
+		return
+	await _frames(20)
+	_record_check("structures_authoring", "%s_card" % String(placement["shot"]), editor.card_shown(), {
+		"specs": editor.parameter_form().specs().size(), "side_from_click": editor.parameter_form().side_from_click()})
+	await _shot_png("%s_card" % String(placement["shot"]), "structures_authoring")
+	editor.tool().cancel()
 
 
 ## T-203 Part B: the cross-section's gauge outline and an infringing object's cut, in each preset. The example heavy-rail

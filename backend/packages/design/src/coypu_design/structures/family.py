@@ -18,6 +18,22 @@ the shapes its kind needs:
   (`diameter_m`);
 - a wall: `side` (1 left, -1 right), `freeboard_m` (above the retained ground) and `thickness_m`.
 
+T-257 adds a `form` to each kind, its default first (`schema.FORMS`), with the parameters of that form:
+
+- a bored tunnel (the default) or a tunnel of either form may give its portals a headwall, all three of
+  `headwall_width_m`, `headwall_height_m` (above the rail) and `headwall_thickness_m`, and wing walls,
+  `wing_length_m` long, splayed out by `wing_splay_deg` from the track's direction. Its lining then runs from
+  headwall to headwall;
+- a cut-and-cover tunnel (`cut_and_cover`) is a box with no profile: `inner_width_m`, `inner_height_m` (from
+  its inner floor), `wall_thickness_m`, `roof_thickness_m`, `floor_thickness_m` and `floor_depth_m` (from the
+  top of rail down to the inner floor), besides a tunnel's `portal_length_m` and `cover_m`;
+- an underpass (`underpass`, a culvert) is a box across the track with no opening shape: `clear_width_m`,
+  `clear_height_m`, `wall_thickness_m`, `deck_thickness_m` (its own deck slab under the track),
+  `floor_thickness_m`, `formation_depth_m` (from the top of rail down to the slab's top), and optional wing
+  walls, besides a culvert's `skew_deg` and `extension_m`;
+- a noise wall (`noise`, a wall) is panels on posts: `side`, `offset_m` (its face from the track axis),
+  `height_m`, `thickness_m`, `post_spacing_m` and `post_width_m`.
+
 The loader takes text; the caller reads the file. Every refusal is a `StructureError` with a stable key, its
 raw arguments and the English sentence (ADR 0019). A family's identity is the SHA-256 of its UTF-8 text.
 """
@@ -30,7 +46,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from coypu_design.structures.schema import BOX, BRIDGE, CULVERT, PIPE, REGISTRY, TUNNEL, WALL
+from coypu_design.structures.schema import (
+    BOX,
+    BRIDGE,
+    CULVERT,
+    CUT_AND_COVER,
+    FORMS,
+    NOISE,
+    PIPE,
+    REGISTRY,
+    TUNNEL,
+    UNDERPASS,
+)
 from coypu_kernel.modes import Mode
 from coypu_params.errors import DefinitionError
 from coypu_params.loader import load
@@ -42,9 +69,14 @@ SHAPE_MISSING: Final = "structure.shape_missing"
 UNKNOWN_PARAMETER: Final = "structure.unknown_parameter"
 PARAMETER: Final = "structure.parameter"
 SHAPE: Final = "structure.shape"
+FORM: Final = "structure.form"
 MAX_SKEW_DEG: Final = 60.0
 DECK_LEFT: Final = "deck_left_m"
 DECK_RIGHT: Final = "deck_right_m"
+HEADWALL: Final = ("headwall_width_m", "headwall_height_m", "headwall_thickness_m")
+WING_LENGTH: Final = "wing_length_m"
+WING_SPLAY: Final = "wing_splay_deg"
+MAX_SPLAY_DEG: Final = 80.0
 
 
 class StructureError(ValueError):
@@ -82,34 +114,100 @@ class Rule:
 
 _LENGTH: Final = Rule(low=0.0)
 _POSITIVE: Final = Rule(low=0.0, strict=True)
-REQUIRED: Final[Mapping[str, Mapping[str, Rule]]] = {
+_SIDE: Final = Rule(choices=(1.0, -1.0))
+_SKEW: Final = Rule(low=-MAX_SKEW_DEG, high=MAX_SKEW_DEG)
+_WINGS: Final[Mapping[str, Rule]] = {WING_LENGTH: _LENGTH, WING_SPLAY: Rule(low=0.0, high=MAX_SPLAY_DEG)}
+_PORTALS: Final[Mapping[str, Rule]] = {**dict.fromkeys(HEADWALL, _POSITIVE), **_WINGS}
+REQUIRED_BY_FORM: Final[Mapping[str, Mapping[str, Rule]]] = {
     BRIDGE: {
         "max_span_m": _POSITIVE,
         "abutment_length_m": _LENGTH,
         "foundation_depth_m": _LENGTH,
         "formation_depth_m": _LENGTH,
     },
-    TUNNEL: {"portal_length_m": _LENGTH, "cover_m": _LENGTH},
-    CULVERT: {"skew_deg": Rule(low=-MAX_SKEW_DEG, high=MAX_SKEW_DEG), "extension_m": _LENGTH},
-    WALL: {"side": Rule(choices=(1.0, -1.0)), "freeboard_m": _LENGTH, "thickness_m": _POSITIVE},
+    "bored": {"portal_length_m": _LENGTH, "cover_m": _LENGTH},
+    CUT_AND_COVER: {
+        "portal_length_m": _LENGTH,
+        "cover_m": _LENGTH,
+        "inner_width_m": _POSITIVE,
+        "inner_height_m": _POSITIVE,
+        "wall_thickness_m": _POSITIVE,
+        "roof_thickness_m": _POSITIVE,
+        "floor_thickness_m": _POSITIVE,
+        "floor_depth_m": _LENGTH,
+    },
+    CULVERT: {"skew_deg": _SKEW, "extension_m": _LENGTH},
+    UNDERPASS: {
+        "skew_deg": _SKEW,
+        "extension_m": _LENGTH,
+        "clear_width_m": _POSITIVE,
+        "clear_height_m": _POSITIVE,
+        "wall_thickness_m": _POSITIVE,
+        "deck_thickness_m": _POSITIVE,
+        "floor_thickness_m": _POSITIVE,
+        "formation_depth_m": _LENGTH,
+    },
+    "retaining": {"side": _SIDE, "freeboard_m": _LENGTH, "thickness_m": _POSITIVE},
+    NOISE: {
+        "side": _SIDE,
+        "offset_m": _POSITIVE,
+        "height_m": _POSITIVE,
+        "thickness_m": _POSITIVE,
+        "post_spacing_m": _POSITIVE,
+        "post_width_m": _POSITIVE,
+    },
 }
-"""The parameters each kind needs, with the values it accepts."""
-OPTIONAL: Final[Mapping[str, Mapping[str, Rule]]] = {
+"""The parameters each form needs, with the values it accepts."""
+OPTIONAL_BY_FORM: Final[Mapping[str, Mapping[str, Rule]]] = {
     BRIDGE: {
         "max_spans": Rule(low=1.0, whole=True),
         DECK_LEFT: Rule(low=0.0, strict=True),
         DECK_RIGHT: Rule(low=0.0, strict=True),
     },
-    TUNNEL: {},
+    "bored": _PORTALS,
+    CUT_AND_COVER: _PORTALS,
     CULVERT: {},
-    WALL: {},
+    UNDERPASS: _WINGS,
+    "retaining": {},
+    NOISE: {},
 }
-SHAPES: Final[Mapping[str, tuple[str, ...]]] = {
+REQUIRED: Final[Mapping[str, Mapping[str, Rule]]] = {kind: REQUIRED_BY_FORM[FORMS[kind][0]] for kind in FORMS}
+"""The parameters each kind needs in its default form."""
+OPTIONAL: Final[Mapping[str, Mapping[str, Rule]]] = {kind: OPTIONAL_BY_FORM[FORMS[kind][0]] for kind in FORMS}
+SHAPES_BY_FORM: Final[Mapping[str, tuple[str, ...]]] = {
     BRIDGE: ("deck", "pier"),
-    TUNNEL: ("profile",),
+    "bored": ("profile",),
+    CUT_AND_COVER: (),
     CULVERT: ("opening",),
-    WALL: (),
+    UNDERPASS: (),
+    "retaining": (),
+    NOISE: (),
 }
+SHAPES: Final[Mapping[str, tuple[str, ...]]] = {kind: SHAPES_BY_FORM[FORMS[kind][0]] for kind in FORMS}
+
+
+@dataclass(frozen=True)
+class ParameterSpec:
+    """What the Structure tool shows of a parameter (T-257 contract 1): its name, its default, its unit
+    (`m`, `deg`, or empty for a plain number), its bounds (None where open), whether the lower one is
+    excluded, whether it is a whole number, and its choices."""
+
+    name: str
+    default: float
+    unit: str
+    low: float | None
+    high: float | None
+    strict: bool
+    whole: bool
+    choices: tuple[float, ...]
+
+
+def unit_of(name: str) -> str:
+    if name.endswith("_m"):
+        return "m"
+    if name.endswith("_deg"):
+        return "deg"
+    return ""
 
 
 @dataclass(frozen=True)
@@ -135,10 +233,42 @@ class StructureFamily:
     opening: Opening | None = None
     sha256: str = ""
     text: str = ""
+    form: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.form:
+            object.__setattr__(self, "form", FORMS[self.kind][0])
 
     @property
     def defaults(self) -> dict[str, float]:
         return dict(self.parameters)
+
+    def rule_of(self, name: str) -> Rule | None:
+        """What the parameter `name` must be in this family's form; None for a parameter of its own."""
+        return REQUIRED_BY_FORM[self.form].get(name) or OPTIONAL_BY_FORM[self.form].get(name)
+
+    def specs(self) -> tuple[ParameterSpec, ...]:
+        """Its parameters as the Structure tool shows them, by name."""
+        out = []
+        for name, default in self.parameters:
+            rule = self.rule_of(name) or Rule()
+            out.append(
+                ParameterSpec(
+                    name=name,
+                    default=default,
+                    unit="" if rule.choices else unit_of(name),
+                    low=None if math.isinf(rule.low) else rule.low,
+                    high=None if math.isinf(rule.high) else rule.high,
+                    strict=rule.strict,
+                    whole=rule.whole,
+                    choices=rule.choices,
+                )
+            )
+        return tuple(out)
+
+    def has_headwalls(self, params: Mapping[str, float]) -> bool:
+        """A tunnel whose portals have a headwall: one that gives the three headwall parameters."""
+        return self.kind == TUNNEL and all(name in params for name in HEADWALL)
 
     @property
     def deck_depth_m(self) -> float:
@@ -168,8 +298,9 @@ def _polyline(raw: Any) -> tuple[tuple[float, float], ...]:
     return tuple((float(y), float(z)) for y, z in raw)
 
 
-def _check_parameter(kind: str, name: str, value: float) -> None:
-    rule = REQUIRED[kind].get(name) or OPTIONAL[kind].get(name)
+def _check_parameter(kind: str, name: str, value: float, form: str = "") -> None:
+    form = form or FORMS[kind][0]
+    rule = REQUIRED_BY_FORM[form].get(name) or OPTIONAL_BY_FORM[form].get(name)
     if rule is not None and not rule.accepts(value):
         raise StructureError(PARAMETER, f"'{name}' cannot be {value:g} for a {kind}", name=name, value=value)
     if rule is None and not math.isfinite(value):
@@ -182,25 +313,34 @@ def load_family(text: str, *, source: str = "structure family") -> StructureFami
         raise StructureError(NOT_TEXT, "a structure family is text")
     data = _definition(text, source)
     kind = data["kind"]
+    form = str(data.get("form", FORMS[kind][0]))
+    if form not in FORMS[kind]:
+        raise StructureError(FORM, f"a {kind} is not of the form '{form}'", form=form, kind=kind)
     parameters = {str(name): float(value) for name, value in data["parameters"].items()}
-    for name in REQUIRED[kind]:
+    for name in REQUIRED_BY_FORM[form]:
         if name not in parameters:
             raise StructureError(
                 PARAMETER_MISSING, f"a {kind} needs the parameter '{name}'", name=name, kind=kind
             )
+    given = [name for name in HEADWALL if name in parameters]
+    if kind == TUNNEL and given and len(given) < len(HEADWALL):
+        name = next(name for name in HEADWALL if name not in parameters)
+        raise StructureError(
+            PARAMETER_MISSING, f"a {kind} needs the parameter '{name}'", name=name, kind=kind
+        )
     for name, value in parameters.items():
-        _check_parameter(kind, name, value)
-    for shape in SHAPES[kind]:
+        _check_parameter(kind, name, value, form)
+    for shape in SHAPES_BY_FORM[form]:
         if shape not in data:
             raise StructureError(SHAPE_MISSING, f"a {kind} needs '{shape}'", shape=shape, kind=kind)
     deck = _polyline(data["deck"]) if kind == BRIDGE else ()
-    profile = _polyline(data["profile"]) if kind == TUNNEL else ()
+    profile = _polyline(data["profile"]) if "profile" in SHAPES_BY_FORM[form] else ()
     if deck and not min(z for _y, z in deck) < 0.0:
         raise StructureError(SHAPE, "the deck must reach below the formation: its soffit", shape="deck")
     if profile and not max(z for _y, z in profile) > 0.0:
         raise StructureError(SHAPE, "the tunnel profile must rise above the rail: its crown", shape="profile")
     opening = None
-    if kind == CULVERT:
+    if "opening" in SHAPES_BY_FORM[form]:
         raw = data["opening"]
         if raw["shape"] == BOX:
             opening = Opening(BOX, float(raw["width_m"]), float(raw["height_m"]))
@@ -221,6 +361,7 @@ def load_family(text: str, *, source: str = "structure family") -> StructureFami
         opening=opening,
         sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
         text=text,
+        form=form,
     )
 
 
@@ -237,7 +378,7 @@ def resolve(family: StructureFamily, overrides: Mapping[str, float] | None = Non
                 family=family.name,
             )
         values[name] = float(value)
-        _check_parameter(family.kind, name, values[name])
+        _check_parameter(family.kind, name, values[name], family.form)
     return values
 
 
@@ -275,3 +416,22 @@ def deck_of(
         )
         for y, z in deck
     )
+
+
+def crown_of(family: StructureFamily, params: Mapping[str, float]) -> float:
+    """A tunnel's crown above the top of rail (T-257): its profile's highest point, or a cut-and-cover box's
+    roof top."""
+    if family.form == CUT_AND_COVER:
+        return params["inner_height_m"] - params["floor_depth_m"] + params["roof_thickness_m"]
+    return family.crown_m
+
+
+def inner_profile(family: StructureFamily, params: Mapping[str, float]) -> tuple[tuple[float, float], ...]:
+    """A tunnel's inside as a closed `(y, z)` polyline relative to the top of rail: its profile, or a
+    cut-and-cover box's inner rectangle (T-257)."""
+    if family.form != CUT_AND_COVER:
+        return family.profile
+    half = 0.5 * params["inner_width_m"]
+    floor = -params["floor_depth_m"]
+    roof = floor + params["inner_height_m"]
+    return ((-half, floor), (half, floor), (half, roof), (-half, roof))

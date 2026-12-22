@@ -39,6 +39,23 @@ A refused family, parameter or placement is a `StructureError` with a stable key
 sentence names (ADR 0019): `structure.definition`, `structure.not_text`, `structure.parameter_missing`,
 `structure.unknown_parameter`, `structure.parameter`, `structure.shape_missing`, `structure.shape`.
 
+### Forms (T-257)
+
+An optional `form` names how a kind is built; without one a family takes its kind's first form, and the table
+above is that form's. A form outside its kind's is refused with `structure.form`.
+
+| Kind | Forms | Parameters of the other forms | Shapes |
+|---|---|---|---|
+| `bridge` | `bridge` | | as above |
+| `tunnel` | `bored`, `cut_and_cover` | `cut_and_cover`: `portal_length_m`, `cover_m`, `floor_depth_m` (top of rail to the inside floor) ≥ 0; `inner_width_m`, `inner_height_m`, `wall_thickness_m`, `roof_thickness_m`, `floor_thickness_m` > 0 | `cut_and_cover`: none, the box is its parameters |
+| `culvert` | `culvert`, `underpass` | `underpass`: `skew_deg` and `extension_m` as a culvert's; `clear_width_m`, `clear_height_m`, `wall_thickness_m`, `deck_thickness_m`, `floor_thickness_m` > 0; `formation_depth_m` (top of rail to the deck's top) ≥ 0 | `underpass`: none |
+| `wall` | `retaining`, `noise` | `noise`: `side`; `offset_m` (from the axis), `height_m`, `thickness_m`, `post_spacing_m`, `post_width_m`, each > 0 | none |
+
+Optional portals: a `bored` or `cut_and_cover` tunnel may give `headwall_width_m`, `headwall_height_m` and
+`headwall_thickness_m` (> 0, all three or none, else `structure.parameter_missing`), and with them
+`wing_length_m` ≥ 0 and `wing_splay_deg` in 0…80. An `underpass` may give the two wing values. The family's
+parameters are listed by name.
+
 ### The example catalogue
 
 The seven families in `catalogue/` are examples. Their values are round numbers made up for the files, not
@@ -46,6 +63,18 @@ taken from any standard or rule book, and each file opens with a header that say
 `bridge_beam_spans_max30`, `bridge_frame_single_span`, `tunnel_single_track`, `tunnel_double_track`,
 `culvert_box_2x2`, `culvert_pipe_1_2` and `retaining_wall_l`. A family a project holds in its `definition`
 table, under another hash, is listed beside them.
+
+T-257 adds four, made up the same way: `noise_wall_3m` (wall, `noise`), `cut_and_cover_box` (tunnel,
+`cut_and_cover`), `underpass_box_single_track` and `underpass_box_road` (culvert, `underpass`). The two bored
+tunnels gain headwalls and wing walls.
+
+### Import (T-257)
+
+`catalogue.import` takes a family's text when it opens with `schema: coypu/structure/1`. The text is checked
+as a catalogue family is; a refusal carries its `StructureError` key. The text goes into the `definition`
+table, kind `structure`, as one history entry, and the reply's `definition` is `structure`. The same text
+twice adds nothing. `structure.list` lists it with `source: project`, and the Structure tool lists those
+families under "Imported". A family may share a built-in's name: its hash tells them apart.
 
 ## Layout
 
@@ -66,6 +95,23 @@ backend's: the client draws it and computes none of it.
   corridor it warns `structure.no_corridor`.
 - **Wall.** One row per corridor section in the range: the station, the offset of the formation edge, and the
   wall from the lower of the edge and the ground up to the higher plus `freeboard_m`.
+- **Noise wall (T-257).** One row per corridor section in the range: its face at `side × offset_m`, its foot
+  on the section's earthwork surface there (the formation, a slope or the ground), its top `height_m` above.
+  Without a built corridor the foot is the top of rail and the layout warns `structure.no_corridor`. Its posts
+  stand at equal spacing, as many spans as `post_spacing_m` needs, a post at each end (`posts`: station, foot,
+  top).
+- **Portals (T-257).** A tunnel with headwalls reports them (`headwalls`: the station and the outward
+  direction, −1 at `s_from`, 1 at `s_to`). Each headwall frames the opening, `headwall_thickness_m` thick
+  outward from the tunnel's end, and its wing walls run back from its outer corners, splayed by
+  `wing_splay_deg`.
+- **Cut-and-cover (T-257).** The crown is the top of the roof: top of rail − `floor_depth_m` +
+  `inner_height_m` + `roof_thickness_m`. The cover check uses it. The **backfill** (`backfill_m3`) is the
+  outer width (`inner_width_m` + 2 × `wall_thickness_m`) times the area between the crown and the ground over
+  the cleared range, by the trapezoid rule on a 1 m grid, the ground below the crown counting 0. The
+  quantities list it as `structure.tunnel.backfill` (a volume).
+- **Underpass (T-257).** It crosses as a culvert does, with its checks and warnings. Its deck's top lies
+  `formation_depth_m` under the top of rail, and the floor of its opening `deck_thickness_m` +
+  `clear_height_m` under that. Its parts are the deck, two walls, the floor and the wing walls at each face.
 
 A range must lie on the track (`structure.station_range`) and be longer than the two abutments or portals
 (`structure.too_short`).
@@ -80,7 +126,8 @@ A range must lie on the track (`structure.station_range`) and be longer than the
 - **Abutments and portals** keep their earthworks.
 - **A culvert** leaves the earthworks as they are and reports its own length.
 - **A wall** replaces the slope on its side by a vertical face over its range: the daylight ends at the
-  formation edge's offset, at the ground's height. The volume uses that walled section.
+  formation edge's offset, at the ground's height. The volume uses that walled section. A noise wall (T-257)
+  leaves the earthworks as they are.
 - `alignment.ground_profile` applies the same: a station inside a cleared range is flag 32 with zero areas.
 
 ## Storage
@@ -144,3 +191,33 @@ the leg. A leg dropped with its junction flags its structures `structure.alignme
 the Project Base Point, and the triangles are wound clockwise seen from outside, Godot's front face.
 `structure.preview` is coalesced: one runs at a time, a newer request supersedes an older one, and a range the
 family cannot take answers with its key and sentence instead of a mesh.
+
+T-257: a noise wall's mesh is its panel and its posts; a tunnel's adds its headwalls and wing walls; a
+cut-and-cover box is its roof, floor and two walls over the cleared range; an underpass is its deck, walls,
+floor and wing walls along its centre line.
+
+## Authoring from the app (T-257)
+
+- `structure.list`'s families carry `form` and `specs`: per parameter its `name`, `default`, `unit` (`m`,
+  `deg` or empty), `low` and `high` (null where open), `strict` (the lower bound excluded), `whole` and
+  `choices`. The Structure tool's card shows them before the clicks.
+- `structure.preview` and `structure.place` carry `parameters`: the values that differ from the family's. A
+  wall whose side the user left to the click gets the side of the track the first click lands on, left (1) or
+  right (−1) of the track's direction.
+- The Inspector's Edit sends `structure.set` with the range (snapped to the whole metre) and all the overrides,
+  one history entry; the edit's ghost is `structure.preview`.
+- `structure.get`'s layout carries `headwalls` and `posts` (their stations) and `backfill_m3` (null but for a
+  cut-and-cover box).
+
+## Drawings and IFC (T-257)
+
+- The plan draws a noise wall's line and posts (`noise_wall`), a portal's headwall and wing walls (`portal`),
+  a cut-and-cover box's outer lines (`box`) and an underpass's outline and wings (`box`). A cross-section cuts
+  a noise wall, a cut-and-cover box (its outer and inner outline), a portal's headwall seen in its approach,
+  and an underpass's deck and floor. The two neutral styles have the layers `structure.noise_wall`,
+  `structure.portal` and `structure.box`.
+- IFC 4.3 (ADR 0024): a noise wall is an `IfcWall` `USERDEFINED`, object type `NOISEBARRIER`, in the railway
+  part. A headwall and a wing wall are `IfcWall` `USERDEFINED` (`HEADWALL`, `WINGWALL`). A cut-and-cover box is
+  an `IfcSlab` `ROOF`, an `IfcSlab` `BASESLAB` and two `IfcWall` `SOLIDWALL` under its tunnel's facility. An
+  underpass is an `IfcBridge` with a deck `IfcSlab`, `IfcWall` `SOLIDWALL` walls, a `BASESLAB` floor and
+  `WINGWALL` wings.

@@ -6,11 +6,25 @@ extends Node
 ## The rows come from `structure.list`, read again after every `document.changed`: a placement, a change, a deletion, an undo, and a
 ## design edit the structures followed. [signal structures_changed] names each design whose structures moved, so the composition root
 ## can tell the profile to read its ground profile and bands again (the structures are drawn there from the backend's layout).
+##
+## T-257: while the tool runs, its card shows the chosen family's parameters ([StructureParameterForm]), which the previews and the
+## placement carry. The family menu lists the project's own families under "Imported" and ends with "Import family…", which sends a
+## family file through `catalogue.import`. Edit on an Inspector row opens [StructureEditForm]: the tool shows the edit's ghost, and
+## Apply sends `structure.set`, one history entry.
 
 ## The structures on the design `alignment_id` changed: placed, moved, deleted or flagged.
 signal structures_changed(alignment_id: String)
+## A family file was imported (`message` empty) or refused (`message` the sentence shown).
+signal family_imported(message: String)
 
 const TABLE_SPACING_M := 1.0
+const PANEL_ID := &"structure_parameters"
+const CARD_ORDER := 2
+const DOCK_SPLIT := 0.45
+const CARD_SIZE := Vector2(320.0, 420.0)
+## The family menu's item that opens the import dialog: far above any family's index.
+const IMPORT_ID := 100000
+const FAMILY_FILTERS := "*.yaml, *.yml"
 
 var _main: Node
 var _world: SubViewport
@@ -28,6 +42,12 @@ var _refreshing := false
 var _refresh_again := false
 var _section: StructureInspectorSection
 var _refreshes := 0
+var _form := StructureParameterForm.new()
+var _dock: DockPanel
+var _card_shown := false
+var _file_dialog: FileDialog
+var _import_message := ""
+var _editing := ""
 
 
 func _init() -> void:
@@ -49,10 +69,26 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_menu.name = "StructureFamilies"
 	_menu.id_pressed.connect(_on_family_chosen)
 	(_shell as Node if _shell != null else self as Node).add_child(_menu)
+	_file_dialog = FileDialog.new()
+	_file_dialog.name = "ImportStructureFamily"
+	_file_dialog.title = tr("Import structure family")
+	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_file_dialog.filters = PackedStringArray(["%s ; %s" % [FAMILY_FILTERS, tr("Structure families")]])
+	_file_dialog.file_selected.connect(func(path: String) -> void: import_family_file(path))
+	add_child(_file_dialog)
+	_form.changed.connect(_on_form_changed)
+	_dock = DockPanel.create(PANEL_ID, tr("Structure"), "")
+	_dock.placeholder_label().visible = false
+	_dock.body().add_child(_form)
+	_dock.visible = false
+	# Parked, hidden, under the editor until the shell's layout places it: never a node outside the tree.
+	add_child(_dock)
 	_tool.placed.connect(_on_placed)
 	_tool.refused.connect(func(sentence: String) -> void: EventBus.status_message.emit(sentence))
-	_tool.cancelled.connect(_refresh_ribbon)
+	_tool.cancelled.connect(_on_tool_cancelled)
 	if _shell != null:
+		_shell.side_cards().add(PANEL_ID, _dock, SideCards.Column.LEFT, {"order": CARD_ORDER, "keep": DOCK_SPLIT, "size": CARD_SIZE})
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	Backend.document_changed.connect(_on_document_changed)
 	EventBus.project_changed.connect(_on_project_changed)
@@ -80,6 +116,28 @@ func family_menu() -> PopupMenu:
 	return _menu
 
 
+## The tool's parameter form (T-257): the chosen family's parameters while the tool runs.
+func parameter_form() -> StructureParameterForm:
+	return _form
+
+
+func parameter_card() -> DockPanel:
+	return _dock
+
+
+func card_shown() -> bool:
+	return _card_shown
+
+
+func import_dialog() -> FileDialog:
+	return _file_dialog
+
+
+## The id of the structure being edited, or "".
+func editing() -> String:
+	return _editing
+
+
 ## The rows of the last `structure.list`.
 func rows() -> Array:
 	return _rows
@@ -97,7 +155,7 @@ func refresh_count() -> int:
 func on_command(id: StringName) -> void:
 	if id != Ribbon.CMD_PLACE_STRUCTURE:
 		return
-	if _tool.is_active():
+	if _tool.is_active() and not _tool.is_editing():
 		_tool.cancel()
 		_refresh_ribbon()
 		return
@@ -116,17 +174,21 @@ func open_family_menu() -> void:
 	_menu_families.clear()
 	_menu_design = design
 	var mode := _mode_of(design)
-	for family: Dictionary in _families:
-		if not mode.is_empty() and not (family.get("modes", []) as Array).has(mode):
+	for group: Array in menu_groups(_families, mode):
+		if group.is_empty():
 			continue
-		var kind := StructureInspectorSection.kind_text(String(family.get("kind", "")))
-		_menu.add_item(tr("%s — %s", "kind and family") % [kind, String(family.get("name", ""))], _menu_families.size())
-		_menu.set_item_tooltip(_menu_families.size(), String(family.get("description", "")))
-		_menu_families.append(family)
+		if String((group[0] as Dictionary).get("source", "")) == "project":
+			_menu.add_separator(tr("Imported"))
+		for family: Dictionary in group:
+			var kind := StructureInspectorSection.kind_text(String(family.get("kind", "")))
+			_menu.add_item(tr("%s — %s", "kind and family") % [kind, String(family.get("name", ""))], _menu_families.size())
+			_menu.set_item_tooltip(_menu.item_count - 1, String(family.get("description", "")))
+			_menu_families.append(family)
 	if _menu_families.is_empty():
 		EventBus.status_message.emit(tr("No structure family serves this design's mode."))
-		_refresh_ribbon()
-		return
+	_menu.add_separator()
+	_menu.add_item(tr("Import family…"), IMPORT_ID)
+	_menu.set_item_tooltip(_menu.item_count - 1, tr("Add a structure family file to the project: it is listed under Imported."))
 	_menu.reset_size()
 	_menu.position = Vector2i(get_viewport().get_mouse_position()) if get_viewport() != null else Vector2i.ZERO
 	_menu.popup()
@@ -145,11 +207,138 @@ func start(family: String, design_id: String = "") -> bool:
 	for entry: Dictionary in _families:
 		if String(entry.get("sha256", "")) == family or String(entry.get("name", "")) == family:
 			name_of = String(entry.get("name", family))
+	_end_edit()
 	EventBus.tool_started.emit(self)
 	_tool.begin(design, family, table, name_of)
+	_form.show_specs(family_of(family).get("specs", []) as Array, {}, true)
+	_tool.set_parameters(_form.overrides(), _form.side_from_click())
+	_set_card_shown(true)
 	EventBus.status_message.emit(_tool.prompt())
 	_refresh_ribbon()
 	return true
+
+
+## The families of `families` that serve `mode` (all when it is empty), as the menu groups them: the built-in ones, then the project's
+## own (imported) ones.
+static func menu_groups(families: Array, mode: String) -> Array:
+	var builtin: Array = []
+	var imported: Array = []
+	for family: Dictionary in families:
+		if not mode.is_empty() and not (family.get("modes", []) as Array).has(mode):
+			continue
+		(imported if String(family.get("source", "")) == "project" else builtin).append(family)
+	return [builtin, imported]
+
+
+## The family whose SHA-256 or name is `family` among the last `structure.list`'s, or {}.
+func family_of(family: String) -> Dictionary:
+	for entry: Dictionary in _families:
+		if String(entry.get("sha256", "")) == family or String(entry.get("name", "")) == family:
+			return entry
+	return {}
+
+
+## Coroutine. Sends the family file at `path` through `catalogue.import`; the family is then listed under Imported.
+func import_family_file(path: String) -> void:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty() and FileAccess.get_open_error() != OK:
+		_import_message = tr("The file could not be read.")
+		EventBus.status_message.emit(_import_message)
+		family_imported.emit(_import_message)
+		return
+	await import_family_text(text)
+
+
+## Coroutine. Sends the family file `text` through `catalogue.import`.
+func import_family_text(text: String) -> void:
+	var envelope: IpcEnvelope = await _request.call("catalogue.import", {"text": text})
+	if envelope == null or envelope.type != "res":
+		_import_message = Messages.of_error(envelope.error) if envelope != null else tr("The family could not be imported.")
+		EventBus.status_message.emit(_import_message)
+		family_imported.emit(_import_message)
+		return
+	_import_message = ""
+	await refresh()
+	EventBus.status_message.emit(tr("Imported the structure family “%s”. Structure… lists it under Imported.") % String(envelope.result.get("name", "")))
+	family_imported.emit("")
+
+
+func _set_card_shown(shown: bool) -> void:
+	_card_shown = shown
+	if _shell != null:
+		_shell.side_cards().set_shown(PANEL_ID, shown)
+
+
+func _on_form_changed() -> void:
+	if _tool.is_active() and not _tool.is_editing():
+		_tool.set_parameters(_form.overrides(), _form.side_from_click())
+
+
+func _on_tool_cancelled() -> void:
+	_set_card_shown(false)
+	if not _editing.is_empty():
+		_editing = ""
+		if section() != null:
+			section().close_edit()
+	_refresh_ribbon()
+
+
+## Coroutine. Opens the edit of the structure `structure_id` (a row of the last `structure.list`): its form in the Inspector, and the
+## tool's ghost of the edit.
+func edit_structure(structure_id: String) -> bool:
+	var row := {}
+	for entry: Dictionary in _rows:
+		if String(entry.get("id", "")) == structure_id:
+			row = entry
+	var family_ref: Variant = row.get("family")
+	if row.is_empty() or not family_ref is String:
+		return false
+	var family := family_of(String(family_ref))
+	var design := String(row.get("alignment_id", ""))
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, TABLE_SPACING_M)
+	if table == null:
+		EventBus.status_message.emit(tr("The design's track could not be read."))
+		return false
+	if _tool.is_active():
+		_tool.cancel()
+	EventBus.tool_started.emit(self)
+	_editing = structure_id
+	_tool.begin_edit(design, String(family_ref), table, String(row.get("family_name", "")), float(row.get("s_from", 0.0)),
+		float(row.get("s_to", 0.0)), row.get("parameters", {}) as Dictionary)
+	if section() != null:
+		section().open_edit(row, family)
+	EventBus.status_message.emit(_tool.prompt())
+	_refresh_ribbon()
+	return true
+
+
+## Coroutine. Sends the edit as one `structure.set`: its range and its parameters (the values that differ from the family's).
+func apply_edit(s_from: float, s_to: float, parameters: Dictionary) -> IpcEnvelope:
+	if _editing.is_empty():
+		return null
+	var envelope: IpcEnvelope = await _request.call("structure.set", {
+		"id": _editing, "s_from": s_from, "s_to": s_to, "parameters": parameters,
+	})
+	if envelope == null or envelope.type != "res":
+		var message := Messages.of_error(envelope.error) if envelope != null else tr("The structure could not be changed.")
+		if section() != null:
+			section().edit_form().show_error(message)
+		EventBus.status_message.emit(message)
+		return envelope
+	_end_edit()
+	EventBus.status_message.emit(tr("Structure changed. Undo brings the old one back."))
+	await refresh()
+	return envelope
+
+
+func _end_edit() -> void:
+	if _editing.is_empty():
+		return
+	_editing = ""
+	_tool.end_edit()
+	if section() != null:
+		section().close_edit()
+	_refresh_ribbon()
 
 
 ## Another tool started: this one ends, as Esc would (T-199 item 18).
@@ -232,12 +421,14 @@ func _on_document_changed(change: Dictionary) -> void:
 
 func _on_project_changed() -> void:
 	_tool.cancel()
+	_editing = ""
 	_fingerprints.clear()
 	_meshes.clear()
 	await refresh()
 
 
 func _on_placed(structure_id: String) -> void:
+	_set_card_shown(false)
 	EventBus.status_message.emit(tr("Structure placed. Undo removes it."))
 	_refresh_ribbon()
 	await refresh()
@@ -246,6 +437,9 @@ func _on_placed(structure_id: String) -> void:
 
 
 func _on_family_chosen(index: int) -> void:
+	if index == IMPORT_ID:
+		_file_dialog.popup_centered_ratio(0.6)
+		return
 	if index < 0 or index >= _menu_families.size():
 		return
 	var family: Dictionary = _menu_families[index]
@@ -254,6 +448,8 @@ func _on_family_chosen(index: int) -> void:
 
 func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section = null
+	if not _editing.is_empty():
+		_end_edit()
 	if kind != &"alignment" or _shell == null:
 		return
 	var design := ""
@@ -265,10 +461,22 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	var content := _shell.inspector_panel().content()
 	if content == null:
 		return
-	_section = StructureInspectorSection.new()
+	var added := StructureInspectorSection.new()
+	content.add_child(added)
+	attach_section(added, design)
+
+
+## Makes `added` the Inspector's Structures section of the design `design`: its rows, its deletions and its edits come here. The
+## Inspector's rebuild calls it; a test calls it with a section of its own.
+func attach_section(added: StructureInspectorSection, design: String) -> void:
+	_section = added
 	_section.set_meta(&"design", design)
 	_section.delete_requested.connect(_on_delete_requested)
-	content.add_child(_section)
+	_section.edit_requested.connect(func(structure_id: String) -> void: edit_structure(structure_id))
+	var form := _section.edit_form()
+	form.edited.connect(func(s_from: float, s_to: float, parameters: Dictionary) -> void: _tool.edit_to(s_from, s_to, parameters))
+	form.applied.connect(func(s_from: float, s_to: float, parameters: Dictionary) -> void: apply_edit(s_from, s_to, parameters))
+	form.cancelled.connect(_end_edit)
 	_refresh_section()
 
 

@@ -75,6 +75,9 @@ layers:
   - {name: structure.tunnel, pen: normal, protect: true, plot: true}
   - {name: structure.wall, pen: normal, protect: true, plot: true}
   - {name: structure.pier, pen: normal, protect: true, plot: true}
+  - {name: structure.noise_wall, pen: normal, protect: true, plot: true}
+  - {name: structure.portal, pen: normal, protect: true, plot: true}
+  - {name: structure.box, pen: normal, protect: true, plot: true}
   - {name: terrain.contour, pen: contour_grey, protect: false, plot: true}
   - {name: terrain.contour_index, pen: contour_index_grey, protect: false, plot: true}
   - {name: context.buildings, pen: grey, protect: false, plot: true, max_n: 4000}

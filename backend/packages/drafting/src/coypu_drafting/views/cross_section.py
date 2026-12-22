@@ -30,7 +30,9 @@ within `side_m`) minus `DATUM_BELOW_M`, rounded down to a whole metre, and is la
 `xsec.link`) for every link, the daylight slopes included, `xsec.axis` (the axis and a marker at the design
 height), `xsec.point` (a tick at each coded point), the title `label.xsec_title`, and for a structure section
 `label.xsec_structure` with no earthworks, for a section with no ground `label.xsec_no_ground`. Everything is
-clipped to the window `side_m`, so no cell draws into its neighbour.
+clipped to the window `side_m`, so no cell draws into its neighbour. A structure's outline (T-257: a noise
+wall, a cut-and-cover box, a portal's headwall, an underpass) is drawn in `structure.<plan kind>`, fallback
+`structure`.
 
 **Point table and areas** (contract A5; T-253 contract 1). Two rows under the section, `band.offset.title` and
 `band.height.title`, hold vertical texts at the x of each point the style's `cross_section.table_codes` names
@@ -154,6 +156,7 @@ FORMATION_LAYER: Final = "formation_layer"
 LAYER_TOL_M: Final = 1e-6
 """A formation layer thinner than this is none."""
 DATUM: Final = "xsec.datum"
+STRUCTURE: Final = "structure"  # T-257: the fallback layer of a structure's outline
 TABLE: Final = "xsec.table"
 TEXT_LAYER: Final = "annotation"
 TITLE_ROLE: Final = "field"
@@ -980,6 +983,7 @@ class _Cell:
             self.path(
                 layer, LINK, cell.model(seg[:, 0], seg[:, 1]), f"{k}:{section.link_key[k]}", design=True
             )
+        self.structures(lo, hi)
         tick = TICK_MM * self.metres_per_mm / 2.0
         for index, _code, y, h in _coded(section, self.layout.side_m):
             point = cell.model(np.array([y, y]), np.array([h, h]))
@@ -1005,6 +1009,26 @@ class _Cell:
         self.texts(areas)
         if point_table:
             self.table()
+
+    def structures(self, lo: float, hi: float) -> None:
+        """The outline of each structure the section cuts or sees (T-257, `SectionStructure.outline`), in
+        `structure.<plan kind>`, clipped to the cell's window."""
+        cell = self.cell
+        for structure in self.track.structures:
+            if structure.outline is None:
+                continue
+            for k, (kind, ring) in enumerate(structure.outline(cell.station, cell.section)):
+                ring = clip_polygon(np.asarray(ring, dtype=np.float64), lo, hi)
+                if len(ring) >= 3:
+                    points = cell.model(ring[:, 0], ring[:, 1])
+                    self.path(
+                        f"structure.{kind}",
+                        STRUCTURE,
+                        points,
+                        f"{structure.id}.{k}",
+                        closed=True,
+                        design=True,
+                    )
 
     def earthworks(self, lo: float, hi: float) -> None:
         cut, fill = earthwork_lobes(self.cell.section)

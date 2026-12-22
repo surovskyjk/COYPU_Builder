@@ -16,6 +16,13 @@ parameters:
   formation_half_width: 2.5 m
   formation_crossfall: 4 %
   formation_edge_depth: formation_depth + formation_half_width * formation_crossfall
+  # the daylight's slopes, ditch and berms, so the parameter form edits them
+  cut_slope: "1:1.5"
+  fill_slope: "1:1.5"
+  ditch_width: 0.3 m
+  ditch_depth: 0.3 m
+  ditch_slope_in: "1:1"
+  ditch_slope_out: "1:1"
 components:
   - id: rails
     side: both
@@ -69,11 +76,11 @@ daylight:
   max_reach_m: 30
   sample_spacing_m: 0.5
   cut:
-    slope: "1:1.5"
+    slope: cut_slope
     ditch:
-      width: 0.3 m
-      depth: 0.3 m
-      slope_in: "1:1"
-      slope_out: "1:1"
+      width: ditch_width
+      depth: ditch_depth
+      slope_in: ditch_slope_in
+      slope_out: ditch_slope_out
   fill:
-    slope: "1:1.5"
+    slope: fill_slope

@@ -272,12 +272,31 @@ def structure_bodies(
         crown = [s for s, _h in layout.crown]
         if len(crown) < 2:
             return StructureBodies()
-        lining = tuple(
-            (str(index), _welded(structure_mesh.tunnel_lining(family, alignment, layout, lo, hi)))
-            for index, (lo, hi) in enumerate(chunk_span(min(crown), max(crown)))
+        lining: tuple[tuple[str, WorldMesh], ...] = ()
+        if family.profile:
+            lining = tuple(
+                (str(index), _welded(structure_mesh.tunnel_lining(family, alignment, layout, lo, hi)))
+                for index, (lo, hi) in enumerate(chunk_span(min(crown), max(crown)))
+            )
+        elements = (
+            *structure_mesh.tunnel_portals(family, params, alignment, layout),
+            *structure_mesh.box_parts(family, params, alignment, layout),
         )
-        return StructureBodies(lining=lining)
+        return StructureBodies(lining=lining, elements=tuple((key, _welded(mesh)) for key, mesh in elements))
+    if structure_role(family) == "underpass":
+        parts = structure_mesh.underpass_parts(family, params, layout)
+        return StructureBodies(elements=tuple((key, _welded(mesh)) for key, mesh in parts))
     return StructureBodies(body=_welded(structure_mesh.structure_mesh(family, params, alignment, layout)))
+
+
+def structure_role(family: Any) -> str:
+    """A structure's role in the IFC mapping: its family's kind, or for a noise wall and an underpass their
+    form's role (T-257)."""
+    if family.kind == "wall" and family.form == "noise":
+        return "noise_wall"
+    if family.kind == "culvert" and family.form == "underpass":
+        return "underpass"
+    return family.kind
 
 
 def structure_fields(project: ProjectState, row: Any, heights: Any) -> dict[str, Any]:
@@ -298,7 +317,7 @@ def structure_fields(project: ProjectState, row: Any, heights: Any) -> dict[str,
         placed = None
     if placed is None:
         return entry
-    entry["role"] = placed.entry.family.kind
+    entry["role"] = structure_role(placed.entry.family)
     layout = structure_views.layout_of(placed, heights)
     if layout is not None:
         entry["structure_bodies"] = partial(
@@ -405,9 +424,11 @@ def _structure_paths(row: Any) -> list[str]:
     from coypu_document import structure_rows
     from coypu_io_ifc.elements_structures import (
         BRIDGE_PARTS,
+        TUNNEL_ELEMENT_KEYS,
         bridge_element_path,
         bridge_part_path,
         lining_path,
+        tunnel_element_path,
     )
 
     record = structure_rows.structure_of(row.data)
@@ -419,6 +440,7 @@ def _structure_paths(row: Any) -> list[str]:
         paths.extend(bridge_element_path(row.id, part, index) for index in range(count))
     chunks = len(chunk_span(0.0, length)) + 1
     paths.extend(lining_path(row.id, str(index)) for index in range(chunks))
+    paths.extend(tunnel_element_path(row.id, key) for key in TUNNEL_ELEMENT_KEYS)
     return paths
 
 

@@ -75,6 +75,19 @@ MAPPING: Final[tuple[MapRow, ...]] = (
     MapRow("lineside", "lineside", "IfcRailwayPart", "LINESIDE", "railway"),
     MapRow("lineside", "roadside", "IfcRoadPart", "ROADSIDE", "road"),
     MapRow("platform", "platform", "IfcRailwayPart", USERDEFINED, "railway"),
+    # T-257: a noise wall and an underpass by their family's form, a tunnel's portal walls and a cut-and-cover
+    # box's slabs and walls in the tunnel's part, and an underpass box's elements in its bridge's parts
+    MapRow("structure", "noise_wall", "IfcWall", USERDEFINED, "track"),
+    MapRow("structure", "underpass", "IfcBridge", None, "site"),
+    MapRow("tunnel_element", "headwall", "IfcWall", USERDEFINED, "facility"),
+    MapRow("tunnel_element", "wing", "IfcWall", USERDEFINED, "facility"),
+    MapRow("tunnel_element", "roof", "IfcSlab", "ROOF", "facility"),
+    MapRow("tunnel_element", "floor", "IfcSlab", "BASESLAB", "facility"),
+    MapRow("tunnel_element", "wall", "IfcWall", "SOLIDWALL", "facility"),
+    MapRow("underpass_element", "deck", "IfcSlab", None, "bridge"),
+    MapRow("underpass_element", "wall", "IfcWall", "SOLIDWALL", "bridge"),
+    MapRow("underpass_element", "wing", "IfcWall", USERDEFINED, "bridge"),
+    MapRow("underpass_element", "floor", "IfcSlab", "BASESLAB", "bridge"),
 )
 """The first cut of ADR 0024 §3.
 
@@ -84,7 +97,12 @@ name, where ADR 0024 §3 wrote CONTACTWIRE.
 
 T-224 B's rows: a tunnel's part and a platform's part are `USERDEFINED`, with `TUNNEL` and `PLATFORM` as their
 object types (`PART_OBJECT_TYPES`), which their class's enumeration lacks. A track's lineside part is its
-roadside part for a road design."""
+roadside part for a road design.
+
+T-257's rows: IFC 4.3's `IfcWallTypeEnum` has no noise barrier, headwall or wing wall, so those rows are
+`USERDEFINED` with the object types of `ELEMENT_OBJECT_TYPES`. A cut-and-cover box's roof and floor are the
+`ROOF` and `BASESLAB` slabs and its walls `SOLIDWALL`; IFC 4.3 has no tunnel class, so its elements go in the
+tunnel's facility part as a bored tunnel's lining does. An underpass is a bridge."""
 
 _BY_KEY: Final[Mapping[tuple[str, str], MapRow]] = {(row.kind, row.role): row for row in MAPPING}
 
@@ -175,6 +193,26 @@ PART_OBJECT_TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("platform", "platform"): "PLATFORM",
 }
 """The object type of a part whose row is `USERDEFINED` (T-224 B contracts 5 and 6)."""
+ELEMENT_OBJECT_TYPES: Final[Mapping[tuple[str, str], str]] = {
+    ("structure", "noise_wall"): "NOISEBARRIER",
+    ("tunnel_element", "headwall"): "HEADWALL",
+    ("tunnel_element", "wing"): "WINGWALL",
+    ("underpass_element", "wing"): "WINGWALL",
+}
+"""The object type of an element whose row is `USERDEFINED` (T-257)."""
+
+
+def element_type(
+    kind: str, role: str, ifc_class: str, predefined_type: str | None
+) -> tuple[str | None, str | None]:
+    """What an element of the row `(kind, role)` writes as `(PredefinedType, ObjectType text)`: as
+    `written_type` gives it, with the object type of `ELEMENT_OBJECT_TYPES` where it is `USERDEFINED`."""
+    written = written_type(ifc_class, predefined_type)
+    if written == (USERDEFINED, None):
+        return USERDEFINED, ELEMENT_OBJECT_TYPES.get((kind, role))
+    return written
+
+
 TUNNEL_LINING: Final = "TUNNEL_LINING"
 """The object type of a tunnel's lining, an `IfcBuiltElement`, which has no predefined type in 4.3."""
 ASSEMBLY_CLASS: Final = "IfcElementAssembly"

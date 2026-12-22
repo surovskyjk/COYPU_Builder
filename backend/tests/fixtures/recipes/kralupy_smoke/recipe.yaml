@@ -16,7 +16,7 @@ steps:
       regions:
         - station_from: 1000.0
           station_to: 17000.0
-          section_ref: 4e181337c08450b2bab3d868f1b15148d96edcc9be1d449842b7b471f67db41d
+          section_ref: 47598e8a68c1af58bbd16386530ef6229ddf83ee5d111306f8d57fe2838221a5
           bindings: {}
           parameter_overrides: {}
   - generator.create:

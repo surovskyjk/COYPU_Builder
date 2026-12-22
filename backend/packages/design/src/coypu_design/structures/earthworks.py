@@ -3,7 +3,8 @@
 - **A bridge** removes the earthworks over `[s_from + abutment, s_to - abutment]`: the abutments keep theirs.
 - **A tunnel** removes them over its range minus its portals.
 - **A culvert** leaves the earthworks as they are; it reports its own length (`layout`).
-- **A wall** replaces the slope on its side by a vertical face over its whole range.
+- **A wall** replaces the slope on its side by a vertical face over its whole range. A noise wall (T-257)
+  retains nothing: it leaves the earthworks as they are.
 
 The sweep reads the result as `Clearance`s (`coypu_design.sections.evaluate`): a section strictly inside a
 cleared range has no earthworks and is flagged `structure` (32), and volumes leave it out as they leave a
@@ -18,7 +19,7 @@ from collections.abc import Mapping
 
 from coypu_design.sections.evaluate import CLEAR, WALL, Clearance
 from coypu_design.structures.family import StructureError, StructureFamily
-from coypu_design.structures.schema import BRIDGE, TUNNEL
+from coypu_design.structures.schema import BRIDGE, NOISE, TUNNEL
 from coypu_design.structures.schema import WALL as WALL_KIND
 
 STATION_RANGE = "structure.station_range"
@@ -75,6 +76,6 @@ def clearances(
     cleared = cleared_range(family, params, s_from, s_to)
     if cleared is not None:
         return (Clearance(cleared[0], cleared[1], CLEAR),)
-    if family.kind == WALL_KIND:
+    if family.kind == WALL_KIND and family.form != NOISE:
         return (Clearance(s_from, s_to, WALL, int(params["side"])),)
     return ()

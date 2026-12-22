@@ -6,6 +6,12 @@
 - A culvert: its opening carried along its centre line from end to end, its invert on the ground.
 - A wall: a slab of its thickness behind its face, from its foot to its top, along its rows.
 
+T-257 adds the forms: a tunnel's portals (`tunnel_portals`: a headwall framing the profile's opening at each
+inner end of its portals, out of the lining, and a wing wall splayed out from each end of it), a
+cut-and-cover box (`box_parts`: its roof, floor and two walls swept from headwall to headwall), an underpass
+box (`underpass_parts`: its deck slab, walls and floor along its centre line, and a wing wall at each corner
+of each face) and a noise wall (its panels behind their face and a post at each of its post stations).
+
 Each triangle has its own three vertices and a flat normal, wound counter-clockwise seen from that normal's
 side; the server maps them to Godot axes and float32 as it does the corridor's surfaces.
 """
@@ -19,9 +25,25 @@ from typing import Final
 
 import numpy as np
 
-from coypu_design.structures.family import StructureFamily, deck_extent, deck_of
+from coypu_design.structures.family import (
+    WING_LENGTH,
+    WING_SPLAY,
+    StructureFamily,
+    deck_extent,
+    deck_of,
+    inner_profile,
+)
 from coypu_design.structures.layout import Layout
-from coypu_design.structures.schema import BRIDGE, CULVERT, PIPE, TUNNEL, WALL
+from coypu_design.structures.schema import (
+    BRIDGE,
+    CULVERT,
+    CUT_AND_COVER,
+    NOISE,
+    PIPE,
+    TUNNEL,
+    UNDERPASS,
+    WALL,
+)
 from coypu_kernel.geometry.alignment import Alignment
 
 PIPE_SIDES: Final = 16
@@ -212,6 +234,141 @@ def _wall(params: Mapping[str, float], alignment: Alignment, layout: Layout):
     return parts
 
 
+def _posts(params: Mapping[str, float], alignment: Alignment, layout: Layout) -> list[np.ndarray]:
+    side = 1.0 if params["side"] > 0 else -1.0
+    half = 0.5 * params["post_width_m"]
+    middle = layout.wall[0].offset + side * 0.5 * params["thickness_m"] if layout.wall else 0.0
+    parts = []
+    for station, foot, top in layout.posts:
+        centre, along = _frame(alignment, station)
+        parts.append(_box(_shifted(centre, along, middle), along, (half, half), foot, top))
+    return parts
+
+
+def _cross(along: np.ndarray) -> np.ndarray:
+    return np.array([-along[1], along[0]])
+
+
+def tunnel_portals(
+    family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout
+) -> tuple[tuple[str, StructureMesh], ...]:
+    """A tunnel's portal walls (T-257), each `(name, mesh)`. At each headwall station, `headwall.<end>`: two
+    pillars beside the opening and a lintel over it, the inside's bounding box left open, `thickness` thick
+    out from the lining's end. Then `wing.<end>.<side>`: a wall from each end of the headwall's outer face,
+    splayed out from the track's direction by `wing_splay_deg`, as tall as the headwall. `<end>` is 0 at the
+    start and 1 at the end; `<side>` is `L` or `R`."""
+    if not layout.headwalls:
+        return ()
+    profile = inner_profile(family, params)
+    ys = [y for y, _z in profile]
+    zs = [z for _y, z in profile]
+    y0, y1, z0, z1 = min(ys), max(ys), min(zs), max(zs)
+    width = params["headwall_width_m"]
+    top = params["headwall_height_m"]
+    thick = params["headwall_thickness_m"]
+    wing_length = float(params.get(WING_LENGTH, 0.0))
+    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
+    out: list[tuple[str, StructureMesh]] = []
+    for end, (station, outward) in enumerate(layout.headwalls):
+        point, along = _frame(alignment, station)
+        rail = float(alignment.vertical.elevation(np.array([station]))[0])
+        across = _cross(along)
+        face = point + outward * 0.5 * thick * along
+        pieces = []
+        for lo, hi, zlo, zhi in ((-0.5 * width, y0, z0, top), (y1, 0.5 * width, z0, top), (y0, y1, z1, top)):
+            if hi - lo > 1e-9 and zhi - zlo > 1e-9:
+                centre = face + 0.5 * (lo + hi) * across
+                pieces.append(_box(centre, along, (0.5 * thick, 0.5 * (hi - lo)), rail + zlo, rail + zhi))
+        out.append((f"headwall.{end}", _finish(pieces)))
+        if wing_length <= 0.0:
+            continue
+        outer = point + outward * thick * along
+        for mark, sign in (("L", 1.0), ("R", -1.0)):
+            direction = outward * math.cos(splay) * along + sign * math.sin(splay) * across
+            corner = outer + sign * (0.5 * width - 0.5 * thick) * across
+            centre = corner + 0.5 * wing_length * direction
+            wing = _box(centre, direction, (0.5 * wing_length, 0.5 * thick), rail + z0, rail + top)
+            out.append((f"wing.{end}.{mark}", _finish([wing])))
+    return tuple(out)
+
+
+def box_parts(
+    family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout
+) -> tuple[tuple[str, StructureMesh], ...]:
+    """A cut-and-cover box's bodies (T-257), each `(name, mesh)`: its `roof`, its `floor` and its `wall.L` and
+    `wall.R`, swept along the track over its cleared range (from headwall to headwall)."""
+    if family.form != CUT_AND_COVER or layout.cleared is None:
+        return ()
+    lo, hi = layout.cleared
+    crown = np.array([s for s, _h in layout.crown])
+    stations = np.unique(np.concatenate([[lo], crown[(crown > lo) & (crown < hi)], [hi]]))
+    rail = alignment.vertical.elevation(stations)
+    half = 0.5 * params["inner_width_m"]
+    wall = params["wall_thickness_m"]
+    floor = -params["floor_depth_m"]
+    roof = floor + params["inner_height_m"]
+    outer = half + wall
+
+    def rect(ya: float, yb: float, za: float, zb: float) -> tuple[tuple[float, float], ...]:
+        return ((ya, za), (yb, za), (yb, zb), (ya, zb))
+
+    slabs = (
+        ("roof", rect(-outer, outer, roof, roof + params["roof_thickness_m"])),
+        ("floor", rect(-outer, outer, floor - params["floor_thickness_m"], floor)),
+        ("wall.L", rect(half, outer, floor, roof)),
+        ("wall.R", rect(-outer, -half, floor, roof)),
+    )
+    return tuple((name, _finish([_sweep(alignment, stations, ring, rail)])) for name, ring in slabs)
+
+
+def underpass_parts(
+    family: StructureFamily, params: Mapping[str, float], layout: Layout
+) -> tuple[tuple[str, StructureMesh], ...]:
+    """An underpass box's bodies (T-257), each `(name, mesh)`: its `deck` slab under the track, its `wall.L`
+    and `wall.R` and its `floor`, each along its centre line between its ends, and a `wing.<face>.<side>` at
+    each corner of each face, splayed out from the centre line by `wing_splay_deg`."""
+    culvert = layout.culvert
+    if family.form != UNDERPASS or culvert is None:
+        return ()
+    direction = np.asarray(culvert.direction, dtype=np.float64)
+    across = np.array([-direction[1], direction[0]])  # to the left of the centre line, as `_box` has it
+    mid = np.asarray(culvert.end(0.5 * (culvert.u_left + culvert.u_right)))
+    half_len = 0.5 * (culvert.u_left - culvert.u_right)
+    half = 0.5 * params["clear_width_m"]
+    wall = params["wall_thickness_m"]
+    invert = culvert.invert_h
+    soffit = invert + params["clear_height_m"]
+    deck_top = soffit + params["deck_thickness_m"]
+    bottom = invert - params["floor_thickness_m"]
+    outer = half + wall
+    parts = [
+        ("deck", (-outer, outer, soffit, deck_top)),
+        ("wall.L", (half, outer, invert, soffit)),
+        ("wall.R", (-outer, -half, invert, soffit)),
+        ("floor", (-outer, outer, bottom, invert)),
+    ]
+    out = []
+    for name, (wa, wb, ha, hb) in parts:
+        centre = mid + 0.5 * (wa + wb) * across
+        out.append((name, _finish([_box(centre, direction, (half_len, 0.5 * (wb - wa)), ha, hb)])))
+    wing_length = float(params.get(WING_LENGTH, 0.0))
+    splay = math.radians(float(params.get(WING_SPLAY, 0.0)))
+    if wing_length > 0.0:
+        for face, (u, outward) in enumerate(((culvert.u_right, -1.0), (culvert.u_left, 1.0))):
+            end = np.asarray(culvert.end(u))
+            for mark, sign in (("L", 1.0), ("R", -1.0)):
+                way = outward * math.cos(splay) * direction + sign * math.sin(splay) * across
+                corner = end + sign * (half + 0.5 * wall) * across
+                centre = corner + 0.5 * wing_length * way
+                wing = _box(centre, way, (0.5 * wing_length, 0.5 * wall), bottom, deck_top)
+                out.append((f"wing.{face}.{mark}", _finish([wing])))
+    return tuple(out)
+
+
+def _triangles(meshes: Sequence[StructureMesh]) -> list[np.ndarray]:
+    return [mesh.vertices.reshape(-1, 3, 3) for mesh in meshes if mesh.triangle_count]
+
+
 def structure_mesh(
     family: StructureFamily, params: Mapping[str, float], alignment: Alignment, layout: Layout
 ) -> StructureMesh:
@@ -219,9 +376,17 @@ def structure_mesh(
     if family.kind == BRIDGE:
         return _finish(_bridge(family, params, alignment, layout))
     if family.kind == TUNNEL:
-        return _finish(_tunnel(family, alignment, layout))
+        portals = [mesh for _name, mesh in tunnel_portals(family, params, alignment, layout)]
+        if family.form == CUT_AND_COVER:
+            boxes = [mesh for _name, mesh in box_parts(family, params, alignment, layout)]
+            return _finish(_triangles([*boxes, *portals]))
+        return _finish([*_tunnel(family, alignment, layout), *_triangles(portals)])
+    if family.kind == CULVERT and family.form == UNDERPASS:
+        return _finish(_triangles([mesh for _name, mesh in underpass_parts(family, params, layout)]))
     if family.kind == CULVERT:
         return _finish(_culvert(family, layout))
+    if family.kind == WALL and family.form == NOISE:
+        return _finish([*_wall(params, alignment, layout), *_posts(params, alignment, layout)])
     if family.kind == WALL:
         return _finish(_wall(params, alignment, layout))
     return _finish([])

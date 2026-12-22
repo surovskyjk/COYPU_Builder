@@ -56,6 +56,31 @@ nezmění. Formulář i text upravují tentýž soubor a každé uložení je je
 Ukázkové řezy jsou jen pro čtení. **Duplicate to edit** zkopíruje řez do projektu pod novým názvem a úseky
 tohoto návrhu přesměruje na kopii, kterou pak můžete měnit.
 
+### Vlastní hodnoty úseku
+
+Úsek může změnit parametr svého řezu i bez kopie souboru. Pod staničením úseku otevře **Parameter overrides**
+(přepsané parametry) pole pro každý parametr řezu. Každé pole začíná prázdné, s nápisem *inherit* (zdědit):
+úsek použije vlastní výraz řezu. Napište výraz, jak by jej obsahoval soubor, například `1:2` pro `cut_slope`,
+a stiskněte **Enter**: úsek jej použije, a jen tento úsek. Vymazáním pole se úsek vrátí k zděděné hodnotě.
+Každá změna je jeden záznam historie, jako každá jiná úprava úseků.
+
+## Svahy, lavičky a příkopy
+
+Ukázkové řezy zadávají své svahy, příkop a lavičky jako parametry (`cut_slope`, `fill_slope`, `ditch_width`,
+`ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`, `topsoil_depth`), takže je
+mění formulář výše i přepsané parametry úseku; jejich příčné řezy jsou stejné jako dříve. Ve vlastním souboru
+řezu (**Edit as text…**):
+
+- Pravidlo `daylight` může mít blok `left:` a `right:`, každý s vlastním `cut` a `fill`. Strana bez bloku
+  použije společné pravidlo. Zářez `1:1.5` vlevo a `1:2` vpravo je tak jeden soubor.
+- `cut` může mít **lavičky**: `bench_every_m` (výška svahu mezi dvěma lavičkami), `bench_width` a nepovinný
+  `bench_slope` (sklon lavičky, výchozí je vodorovná). Svah pak stoupá po stupních.
+- `fill` může mít **patní příkop**, `toe_ditch:` s `width`, `depth`, `slope_in` a `slope_out`: vykopaný za
+  patou násypu, jeho vnější líc stoupá až k terénu. Jeho výkop se započte do výkopu řezu.
+
+V panelu příčného řezu se lavička i lavička násypu kreslí jako vodorovné stupně svahu a příkop jako vlastní
+spojnice.
+
 ## Sestavení koridoru
 
 Vyberte návrh a klepněte na **Build corridor**. Stavový řádek ukazuje, kolik příčných řezů je hotovo; dalším

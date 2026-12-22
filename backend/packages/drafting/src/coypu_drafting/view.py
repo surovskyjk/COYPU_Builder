@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
@@ -179,9 +179,10 @@ class PlanObject:
 
 @dataclass(frozen=True, eq=False)
 class PlanStructure:
-    """A structure's plan geometry in its track's (s, y): `kind` is `deck`, `tunnel`, `wall` or `pier`;
-    `lines` are polylines along the track (decks, tunnel edges, walls), and `parts` are point sets whose
-    convex hulls are drawn (piers and abutments)."""
+    """A structure's plan geometry in its track's (s, y): `kind` is `deck`, `tunnel`, `wall` or `pier`, or
+    since T-257 `noise_wall`, `portal` (headwalls and wing walls) or `box` (a cut-and-cover box's or an
+    underpass's outline); `lines` are polylines along the track (decks, tunnel edges, walls), and `parts` are
+    point sets whose convex hulls are drawn (piers, abutments, posts, portal walls and underpass boxes)."""
 
     id: str
     lineage: str
@@ -241,7 +242,9 @@ class PlanRecords:
 class SectionStructure:
     """A structure on a track as the cross-section view reads it (T-218 A): its kind (`bridge`, `tunnel`,
     `culvert`, `wall` or `model`), its name, its range on the track, and the range it clears of earthworks
-    (a bridge's or a tunnel's; None for the others)."""
+    (a bridge's or a tunnel's; None for the others). `outline` (T-257) gives, for a station and the section
+    there, the `(plan kind, closed (offset, height) ring)` pairs the section draws of it in
+    `structure.<plan kind>` (`coypu_design.structures.outline`); None for a structure it does not draw."""
 
     id: str
     kind: str
@@ -249,6 +252,7 @@ class SectionStructure:
     station_from: float
     station_to: float
     cleared: tuple[float, float] | None = None
+    outline: Callable[[float, Any], tuple[tuple[str, np.ndarray], ...]] | None = None
 
 
 @dataclass(frozen=True, eq=False)

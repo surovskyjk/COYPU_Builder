@@ -45,10 +45,14 @@ from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL, FLAG_STRUCTURE
 from coypu_design.sections.schema import (
     AXIS,
+    CutValues,
     DaylightValues,
+    DitchValues,
+    FillValues,
     Section,
     SectionError,
     SectionValues,
+    SideValues,
     blend,
     check_transition,
     resolve,
@@ -67,7 +71,10 @@ WALL_CODE: Final = "wall"
 
 DATUM_CODES: Final = frozenset({"formation"})
 """The link codes the earthworks datum is built from, between the daylight start points."""
-DAYLIGHT_CODES: Final = ("ditch", "slope", "berm")
+DITCH_CODE: Final = "ditch"
+SLOPE_CODE: Final = "slope"
+BERM_CODE: Final = "berm"
+DAYLIGHT_CODES: Final = (DITCH_CODE, SLOPE_CODE, BERM_CODE)
 """The codes the daylight gives its own links. The `top` surface takes them as well as the `top` links."""
 TOP_CODE: Final = "top"
 DAYLIGHT_CODE: Final = "daylight"
@@ -510,55 +517,76 @@ def _place(
 @dataclass(frozen=True, eq=False)
 class _Profile:
     """A daylight rule outward from its start point: a piecewise linear r -> dh through its breaks, from
-    (0, 0), continued past the last break at `slope_after`."""
+    (0, 0), continued past the last break at `slope_after`. `codes` names the link of each piece, the one from
+    each break to the next and the last one past the last break."""
 
     rs: np.ndarray
     hs: np.ndarray
     slopes: np.ndarray
+    codes: tuple[str, ...]
 
     def __call__(self, r: np.ndarray) -> np.ndarray:
         i = np.clip(np.searchsorted(self.rs, r, side="right") - 1, 0, len(self.rs) - 1)
         return self.hs[i] + (r - self.rs[i]) * self.slopes[i]
 
 
-def _segment_profile(breaks: Sequence[tuple[float, float]], slope_after: float) -> _Profile:
+def _segment_profile(
+    breaks: Sequence[tuple[float, float]], slope_after: float, codes: Sequence[str]
+) -> _Profile:
     rs = np.array([b[0] for b in breaks], dtype=np.float64)
     hs = np.array([b[1] for b in breaks], dtype=np.float64)
     slopes = np.empty(len(rs))
     if len(rs) > 1:
         slopes[:-1] = np.diff(hs) / np.diff(rs)
     slopes[-1] = slope_after
-    return _Profile(rs, hs, slopes)
+    assert len(codes) == len(rs)
+    return _Profile(rs, hs, slopes, tuple(codes))
 
 
-def _cut_profile(rule: DaylightValues) -> _Profile:
-    """The cut rule: the ditch, if any, then the cut slope up."""
-    if rule.ditch is None:
-        return _segment_profile([(0.0, 0.0)], rule.cut_slope)
-    d = rule.ditch
-    a = d.depth / d.slope_in
-    b = a + d.width
-    breaks = [(0.0, 0.0), (a, -d.depth)]
-    if d.width > 0.0:
-        breaks.append((b, -d.depth))
-    breaks.append((b + d.depth / d.slope_out, 0.0))
-    return _segment_profile(breaks, rule.cut_slope)
+def _cut_profile(cut: CutValues, reach: float) -> _Profile:
+    """The cut rule: the ditch, if any, then the cut slope up, with a bench after every `bench_every_m` of
+    rise, out to twice the reach (T-257). A bench is coded `berm`, as a fill's berm is."""
+    breaks = [(0.0, 0.0)]
+    codes: list[str] = []
+    if cut.ditch is not None:
+        d = cut.ditch
+        a = d.depth / d.slope_in
+        b = a + d.width
+        breaks.append((a, -d.depth))
+        if d.width > 0.0:
+            breaks.append((b, -d.depth))
+        breaks.append((b + d.depth / d.slope_out, 0.0))
+        codes = [DITCH_CODE] * (len(breaks) - 1)
+    if cut.bench_every_m is not None and cut.bench_width > 0.0:
+        rise = cut.bench_every_m / cut.slope
+        r, h = breaks[-1]
+        while r <= 2.0 * reach:
+            r, h = r + rise, h + cut.bench_every_m
+            breaks.append((r, h))
+            codes.append(SLOPE_CODE)
+            r, h = r + cut.bench_width, h - cut.bench_slope * cut.bench_width
+            breaks.append((r, h))
+            codes.append(BERM_CODE)
+    return _segment_profile(breaks, cut.slope, [*codes, SLOPE_CODE])
 
 
-def _fill_profile(rule: DaylightValues) -> _Profile:
+def _fill_profile(fill: FillValues, reach: float) -> _Profile:
     """The fill rule: the fill slope down, with a berm after every `berm_every_m` of height, out to twice the
     reach."""
-    if rule.berm_every_m is None or rule.berm_width <= 0.0:
-        return _segment_profile([(0.0, 0.0)], -rule.fill_slope)
-    run = rule.berm_every_m / rule.fill_slope
+    if fill.berm_every_m is None or fill.berm_width <= 0.0:
+        return _segment_profile([(0.0, 0.0)], -fill.slope, [SLOPE_CODE])
+    run = fill.berm_every_m / fill.slope
     breaks = [(0.0, 0.0)]
+    codes: list[str] = []
     r = h = 0.0
-    while r <= 2.0 * rule.max_reach_m:
-        r, h = r + run, h - rule.berm_every_m
+    while r <= 2.0 * reach:
+        r, h = r + run, h - fill.berm_every_m
         breaks.append((r, h))
-        r = r + rule.berm_width
+        codes.append(SLOPE_CODE)
+        r = r + fill.berm_width
         breaks.append((r, h))
-    return _segment_profile(breaks, -rule.fill_slope)
+        codes.append(BERM_CODE)
+    return _segment_profile(breaks, -fill.slope, [*codes, SLOPE_CODE])
 
 
 def _base_offsets(rule: DaylightValues) -> np.ndarray:
@@ -572,19 +600,38 @@ def _base_offsets(rule: DaylightValues) -> np.ndarray:
 
 
 @dataclass(frozen=True, eq=False)
-class _Rule:
-    """A daylight rule with its two profiles and its sample grid, built once per rule."""
+class _Side:
+    """One side's daylight rule: its two profiles, the runs of their breaks, and its fill's toe ditch."""
 
-    values: DaylightValues
     cut: _Profile
     fill: _Profile
+    breaks: np.ndarray
+    toe_ditch: DitchValues | None
+
+    @staticmethod
+    def of(values: SideValues, reach: float) -> _Side:
+        cut, fill = _cut_profile(values.cut, reach), _fill_profile(values.fill, reach)
+        return _Side(cut, fill, np.concatenate([cut.rs, fill.rs]), values.fill.toe_ditch)
+
+
+@dataclass(frozen=True, eq=False)
+class _Rule:
+    """A daylight rule with each side's profiles and its sample grid, built once per rule."""
+
+    values: DaylightValues
+    left: _Side
+    right: _Side
     base: np.ndarray
-    breaks: np.ndarray  # the runs of both profiles' breaks
+
+    def side(self, side: int) -> _Side:
+        return self.left if side > 0 else self.right
 
     @staticmethod
     def of(values: DaylightValues) -> _Rule:
-        cut, fill = _cut_profile(values), _fill_profile(values)
-        return _Rule(values, cut, fill, _base_offsets(values), np.concatenate([cut.rs, fill.rs]))
+        reach = values.max_reach_m
+        left = _Side.of(values.side(1), reach)
+        right = left if values.side(-1) == values.side(1) else _Side.of(values.side(-1), reach)
+        return _Rule(values, left, right, _base_offsets(values))
 
 
 def _linear_parts(width: np.ndarray, da: np.ndarray, db: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -713,7 +760,7 @@ def _layouts(rule: _Rule, points: np.ndarray, starts: np.ndarray, datum: np.ndar
     width = int(datum_count.max(initial=0))
     dx, dh = dx[:, :width], dh[:, :width]
     values = rule.values
-    breaks = np.concatenate([dx, xl[:, None] + rule.breaks, xr[:, None] - rule.breaks], axis=1)
+    breaks = np.concatenate([dx, xl[:, None] + rule.left.breaks, xr[:, None] - rule.right.breaks], axis=1)
     breaks = np.where(np.abs(breaks) <= values.max_reach_m, breaks, np.nan)
     (breaks,) = _sorted_rows(breaks)
     tol = _SAMPLE_TOL * values.sample_spacing_m
@@ -763,11 +810,71 @@ class _EarthResult:
     daylight_height: list[float] = field(default_factory=lambda: [math.nan, math.nan])
     kind: list[str] = field(default_factory=lambda: ["none", "none"])
     paths: list[list[tuple[float, float]]] = field(default_factory=lambda: [[], []])
+    codes: list[list[str]] = field(default_factory=lambda: [[], []])
 
 
 def _gather(values: np.ndarray, index: np.ndarray, valid: np.ndarray) -> np.ndarray:
     out = np.take_along_axis(values, np.clip(index, 0, values.shape[1] - 1), axis=1)
     return np.where(valid, out, np.nan)
+
+
+@dataclass(frozen=True)
+class _ToeDitch:
+    """A fill's toe ditch (T-257): its points after the toe, out to where its outer face meets the ground,
+    the cut and fill between it and the ground, and the width it takes."""
+
+    points: tuple[tuple[float, float], ...]
+    cut: float
+    fill: float
+    width: float
+
+
+def _toe_ditch(
+    ditch: DitchValues, toe: tuple[float, float], side: int, xs: np.ndarray, gs: np.ndarray
+) -> _ToeDitch:
+    """The ditch dug beyond a fill's toe `toe` on side `side`: its inner face falls `depth` at `slope_in`
+    from the toe, its bottom runs `width`, and its outer face rises at `slope_out` until it meets the ground,
+    the samples `xs`, `gs` beyond the toe taken as linear between them and level past the last. Its cut is
+    the area between the ground and the ditch, split at every crossing as the sections' areas are."""
+    x_toe, h_toe = toe
+    u_ground = np.concatenate([[0.0], np.abs(np.asarray(xs, dtype=np.float64) - x_toe)])
+    h_ground = np.concatenate([[h_toe], np.asarray(gs, dtype=np.float64)])
+    order = np.argsort(u_ground, kind="stable")
+    u_ground, h_ground = u_ground[order], h_ground[order]
+    a = ditch.depth / ditch.slope_in
+    b = a + ditch.width
+    bottom = h_toe - ditch.depth
+
+    def ditch_h(u: np.ndarray) -> np.ndarray:
+        u = np.asarray(u, dtype=np.float64)
+        return np.where(
+            u <= a, h_toe - ditch.slope_in * u, np.where(u <= b, bottom, bottom + ditch.slope_out * (u - b))
+        )
+
+    def ground_h(u: np.ndarray) -> np.ndarray:
+        return np.interp(u, u_ground, h_ground)
+
+    end = math.nan
+    knots = np.unique(np.concatenate([[b], u_ground[u_ground > b]]))
+    for u0, u1 in zip(knots[:-1], knots[1:], strict=False):
+        d0 = float(ditch_h(u0) - ground_h(u0))
+        d1 = float(ditch_h(u1) - ground_h(u1))
+        if d0 < 0.0 <= d1:
+            end = u0 + (u1 - u0) * (-d0) / (d1 - d0)
+            break
+    if math.isnan(end):  # past the last sample the ground is level at its height
+        last = float(knots[-1])
+        rise = float(ground_h(last) - ditch_h(last))
+        end = last + max(rise, 0.0) / ditch.slope_out
+    pieces = np.unique(np.concatenate([[0.0, a, b, end], u_ground[(u_ground > 0.0) & (u_ground < end)]]))
+    width = np.diff(pieces)
+    da = ground_h(pieces[:-1]) - ditch_h(pieces[:-1])
+    db = ground_h(pieces[1:]) - ditch_h(pieces[1:])
+    cut, fill = _linear_parts(width, da, db)
+    corners = [a, b] if b > a else [a]
+    points = [(x_toe + side * u, float(ditch_h(u))) for u in corners if u < end]
+    points.append((x_toe + side * end, float(ditch_h(end))))
+    return _ToeDitch(tuple(points), float(cut.sum()), float(fill.sum()), float(end))
 
 
 def _earthworks(
@@ -795,6 +902,7 @@ def _earthworks(
     width_total = np.zeros(m)
     flags = np.zeros(m, dtype=np.int64)
     for slot, side in ((0, 1), (1, -1)):
+        side_rule = rule.side(side)
         wall = np.zeros(m, dtype=bool) if walled is None else np.asarray(walled[:, slot], dtype=bool)
         edge = lay.left if side > 0 else lay.right
         xe = lay.xl if side > 0 else lay.xr
@@ -812,7 +920,7 @@ def _earthworks(
         sign = np.where(cut, 1.0, -1.0)
         run = np.abs(xs - xe[:, None])
         safe = np.where(valid, run, 0.0)
-        side_template = he[:, None] + np.where(cut[:, None], rule.cut(safe), rule.fill(safe))
+        side_template = he[:, None] + np.where(cut[:, None], side_rule.cut(safe), side_rule.fill(safe))
         side_template = np.where(valid, side_template, np.nan)
         d = gs - side_template
         s = sign[:, None] * d
@@ -850,14 +958,15 @@ def _earthworks(
                 result.daylight_offset[slot], result.daylight_height[slot] = face
                 result.kind[slot] = WALL
                 result.paths[slot] = [(float(xe[r]), float(he[r])), face]
+                result.codes[slot] = [WALL_CODE]
                 continue
             result.daylight_offset[slot] = float(end_x[r])
             result.daylight_height[slot] = float(end_h[r])
             result.kind[slot] = "cut" if cut[r] else "fill"
-            profile = rule.cut if cut[r] else rule.fill
+            profile = side_rule.cut if cut[r] else side_rule.fill
             reach = abs(float(end_x[r]) - float(xe[r]))
             bends = (profile.rs > 0.0) & (profile.rs < reach)
-            result.paths[slot] = [
+            path = [
                 (float(xe[r]), float(he[r])),
                 *(
                     (float(xe[r]) + side * float(rb), float(he[r]) + float(hb))
@@ -865,6 +974,18 @@ def _earthworks(
                 ),
                 (float(end_x[r]), float(end_h[r])),
             ]
+            codes = list(profile.codes[: len(path) - 1])
+            if not cut[r] and found[r] and side_rule.toe_ditch is not None:
+                keep = np.isfinite(gs[r]) & (np.abs(xs[r] - xe[r]) > reach)
+                ditch = _toe_ditch(side_rule.toe_ditch, path[-1], side, xs[r][keep], gs[r][keep])
+                path.extend(ditch.points)
+                codes.extend([DITCH_CODE] * len(ditch.points))
+                cut_total[r] += ditch.cut
+                fill_total[r] += ditch.fill
+                width_total[r] += ditch.width
+                result.daylight_offset[slot], result.daylight_height[slot] = ditch.points[-1]
+            result.paths[slot] = path
+            result.codes[slot] = codes
     span = lay.left - lay.right
     if span.max(initial=0) > 0:
         steps = np.arange(int(span.max()))
@@ -889,27 +1010,6 @@ def _earthworks(
         result.topsoil = rule.values.topsoil_depth * float(width_total[r])
         result.flags = int(flags[r])
     return results
-
-
-def _daylight_codes(rule: DaylightValues, kind: str, path: Sequence[tuple[float, float]]) -> list[str]:
-    """The code of each daylight link along `path`: the ditch's links, then the slope's and the berms'; a
-    wall's one face."""
-    if kind == WALL:
-        return [WALL_CODE] * (len(path) - 1)
-    xe = path[0][0]
-    ditch_run = -math.inf
-    if kind == "cut" and rule.ditch is not None:
-        d = rule.ditch
-        ditch_run = d.depth / d.slope_in + d.width + d.depth / d.slope_out
-    codes = []
-    for (_x0, h0), (x1, h1) in zip(path[:-1], path[1:], strict=True):
-        if abs(x1 - xe) <= ditch_run * (1.0 + 1e-12):
-            codes.append("ditch")
-        elif kind == "fill" and h0 == h1:
-            codes.append("berm")
-        else:
-            codes.append("slope")
-    return codes
 
 
 # --- the sections ----------------------------------------------------------------------------------------
@@ -1225,7 +1325,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
                     extra_h.append(h)
                     extra_codes.append(DAYLIGHT_CODE if j == len(path) - 1 else "")
                     extra_keys.append(f"{DAYLIGHT_CODE}.{mark}.{j}")
-                for j, name in enumerate(_daylight_codes(rule, kinds[slot], path)):
+                for j, name in enumerate(result.codes[slot]):
                     extra_links.append((first + j, first + j + 1))
                     extra_link_codes.append(name)
                     extra_link_keys.append(f"{DAYLIGHT_CODE}.{mark}.{kinds[slot]}.{j}")

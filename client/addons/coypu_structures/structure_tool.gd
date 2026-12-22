@@ -10,6 +10,10 @@ extends Node3D
 ##
 ## Previews are coalesced: one is in flight at a time, and while it runs only the newest hover is kept, so the ghost follows the pointer
 ## as fast as the backend answers and never shows a stale range after a newer one.
+##
+## T-257: the previews and the placement carry the family's parameters as the tool's panel sets them ([method set_parameters]). A wall
+## whose side is left to the click takes the side of the track the first click lands on ([method side_of]): left of the track's
+## direction is 1, right is -1.
 
 ## The backend placed the structure `structure_id`.
 signal placed(structure_id: String)
@@ -20,7 +24,7 @@ signal cancelled
 ## The ghost changed: a preview reply was applied.
 signal ghost_updated(count: int)
 
-enum Step { IDLE, START, END, SENDING }
+enum Step { IDLE, START, END, SENDING, EDIT }
 
 const PICK_PX := 24.0
 const SNAP_M := 1.0
@@ -39,7 +43,8 @@ var _start := NAN
 var _end := NAN
 var _seq := 0
 var _preview_busy := false
-var _pending := NAN
+var _pending_from := NAN
+var _pending_to := NAN
 var _ghost := MeshInstance3D.new()
 var _ghost_material := StandardMaterial3D.new()
 var _marker := MeshInstance3D.new()
@@ -47,6 +52,9 @@ var _marker_mesh := SphereMesh.new()
 var _ghost_updates := 0
 var _last_preview: Dictionary = {}
 var _last_sentence := ""
+var _overrides: Dictionary = {}
+var _side_from_click := false
+var _click_side := 0.0
 
 
 func _init() -> void:
@@ -94,9 +102,11 @@ func begin(design_id: String, family: String, table: AlignmentTable, family_name
 	_table = table
 	_start = NAN
 	_end = NAN
-	_pending = NAN
+	_pending_from = NAN
+	_pending_to = NAN
 	_last_preview = {}
 	_last_sentence = ""
+	_click_side = 0.0
 	_step = Step.START
 	_ghost.visible = false
 	_marker.visible = false
@@ -123,6 +133,76 @@ func start_station() -> float:
 	return _start
 
 
+## The parameters the previews and the placement carry: `overrides` (the values that differ from the family's), and, when
+## `side_from_click`, the side the first click lands on. A change between the clicks shows in the next preview.
+func set_parameters(overrides: Dictionary, side_from_click := false) -> void:
+	_overrides = overrides.duplicate()
+	_side_from_click = side_from_click
+	if _step == Step.END and not is_nan(_end):
+		hover_station(_end)
+	elif _step == Step.EDIT:
+		preview_range(_start, _end)
+
+
+## Starts the live ghost of a placed structure being edited (T-257 contract 2): no clicks, the previews follow [method edit_to].
+## `overrides` are the structure's own parameters.
+func begin_edit(design_id: String, family: String, table: AlignmentTable, family_name: String, s_from: float, s_to: float,
+		overrides: Dictionary = {}) -> void:
+	begin(design_id, family, table, family_name)
+	_step = Step.EDIT
+	_start = s_from
+	_end = s_to
+	_overrides = overrides.duplicate()
+	_side_from_click = false
+
+
+func is_editing() -> bool:
+	return _step == Step.EDIT
+
+
+## The edit is now the range `s_from` to `s_to` with the parameters `overrides`: one preview shows it.
+func edit_to(s_from: float, s_to: float, overrides: Dictionary) -> void:
+	if _step != Step.EDIT:
+		return
+	_overrides = overrides.duplicate()
+	await preview_range(s_from, s_to)
+
+
+## The edited range is now `s_from` to `s_to`: the ghost shows it with the parameters set.
+func preview_range(s_from: float, s_to: float) -> void:
+	if _step != Step.EDIT or is_nan(s_from) or is_nan(s_to):
+		return
+	_start = minf(s_from, s_to)
+	_end = maxf(s_from, s_to)
+	_pending_from = _start
+	_pending_to = _end
+	if not _preview_busy:
+		await _run_previews()
+
+
+## Ends an edit: the ghost goes, the tool is idle again. Unlike [method cancel], it emits nothing.
+func end_edit() -> void:
+	if _step != Step.EDIT:
+		return
+	_step = Step.IDLE
+	_ghost.visible = false
+	_marker.visible = false
+	visible = false
+
+
+## The parameters sent now: the overrides, with the click's side once the first click gave one.
+func parameters() -> Dictionary:
+	var out := _overrides.duplicate()
+	if _side_from_click and _click_side != 0.0:
+		out["side"] = _click_side
+	return out
+
+
+## The side of the track the first click landed on (1 left, -1 right), or 0 before it.
+func click_side() -> float:
+	return _click_side
+
+
 func ghost_update_count() -> int:
 	return _ghost_updates
 
@@ -147,6 +227,8 @@ func prompt() -> String:
 			return tr("Structure %s: click its start on the track. Esc cancels.") % _family_name
 		Step.END:
 			return tr("Structure %s: click its end on the track. Esc cancels.") % _family_name
+		Step.EDIT:
+			return tr("Structure %s: change its range or its parameters, then Apply. Esc cancels.") % _family_name
 	return ""
 
 
@@ -214,20 +296,47 @@ static func snap(station: float) -> float:
 	return roundf(station / SNAP_M) * SNAP_M
 
 
-## The whole-metre station under the screen point `screen`, or NAN when the pointer is not over the track.
-func station_at(screen: Vector2) -> float:
+## The side of the track the ray from `origin` along the unit `direction` passes at `station` (T-257): 1 when it passes left of the
+## track's direction there, -1 right, 0 when it passes over the axis. The track is its rows `stations` and `positions` (Godot axes: the
+## left of a direction `t` is up × `t`).
+static func side_of(stations: PackedFloat32Array, positions: PackedVector3Array, station: float, origin: Vector3, direction: Vector3) -> float:
+	if positions.size() < 2 or is_nan(station):
+		return 0.0
+	var i := clampi(stations.bsearch(station), 1, positions.size() - 1)
+	var a := positions[i - 1]
+	var b := positions[i]
+	var span := float(stations[i]) - float(stations[i - 1])
+	var point := a.lerp(b, clampf((station - float(stations[i - 1])) / span, 0.0, 1.0) if span > 0.0 else 0.0)
+	var along := (point - origin).dot(direction)
+	var nearest := origin + direction * along
+	var left := Vector3.UP.cross((b - a).normalized())
+	var across := (nearest - point).dot(left)
+	if absf(across) < 1e-6:
+		return 0.0
+	return 1.0 if across > 0.0 else -1.0
+
+
+## What lies under the screen point `screen`: `Vector2(station, side)`, the whole-metre station and the side of the track there
+## ([method side_of]), or `Vector2(NAN, 0)` when the pointer is not over the track.
+func pick_at(screen: Vector2) -> Vector2:
 	var cam: Camera3D = _camera_source.call() if _camera_source.is_valid() else null
 	if cam == null or _table == null:
-		return NAN
-	var origin := cam.project_ray_origin(screen)
-	var direction := cam.project_ray_normal(screen)
+		return Vector2(NAN, 0.0)
 	# The table's positions are base-relative, so the ray's origin is taken to the base point first (T-233, Part B).
-	var found := nearest_on_track(_table.stations(), _table.positions(), Origin.render_to_base_vector(origin), direction)
+	var origin := Origin.render_to_base_vector(cam.project_ray_origin(screen))
+	var direction := cam.project_ray_normal(screen)
+	var found := nearest_on_track(_table.stations(), _table.positions(), origin, direction)
 	var viewport_h := maxf(float(cam.get_viewport().get_visible_rect().size.y), 1.0)
 	var per_pixel := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) / viewport_h
 	if is_nan(found.x) or found.y > PICK_PX * per_pixel:
-		return NAN
-	return clampf(snap(found.x), _table.station_start(), _table.station_end())
+		return Vector2(NAN, 0.0)
+	var side := side_of(_table.stations(), _table.positions(), found.x, origin, direction)
+	return Vector2(clampf(snap(found.x), _table.station_start(), _table.station_end()), side)
+
+
+## The whole-metre station under the screen point `screen`, or NAN when the pointer is not over the track.
+func station_at(screen: Vector2) -> float:
+	return pick_at(screen).x
 
 
 ## The pointer is over the track at `station`: between the clicks, the ghost follows it.
@@ -235,18 +344,22 @@ func hover_station(station: float) -> void:
 	if _step != Step.END or is_nan(station):
 		return
 	_end = station
-	_pending = station
+	_pending_from = minf(_start, station)
+	_pending_to = maxf(_start, station)
 	if not _preview_busy:
 		await _run_previews()
 
 
-## A click on the track at `station`: the first is the start, the second the end, which places the structure.
-func click_station(station: float) -> IpcEnvelope:
+## A click on the track at `station`, on its `side` (1 left, -1 right, 0 on the axis): the first is the start, and gives a wall left
+## to the click its side; the second is the end, which places the structure.
+func click_station(station: float, side := 0.0) -> IpcEnvelope:
 	if is_nan(station):
 		return null
 	match _step:
 		Step.START:
 			_start = station
+			if side != 0.0:
+				_click_side = side
 			_step = Step.END
 			_show_marker(station)
 			EventBus.status_message.emit(prompt())
@@ -267,6 +380,9 @@ func place() -> IpcEnvelope:
 	var params := {
 		"alignment_id": _design_id, "family": _family, "s_from": minf(_start, _end), "s_to": maxf(_start, _end),
 	}
+	var chosen := parameters()
+	if not chosen.is_empty():
+		params["parameters"] = chosen
 	var envelope: IpcEnvelope = await _request.call("structure.place", params)
 	if _step != Step.SENDING:
 		return envelope
@@ -288,16 +404,18 @@ func place() -> IpcEnvelope:
 
 func _run_previews() -> void:
 	_preview_busy = true
-	while not is_nan(_pending) and _step == Step.END:
-		var station := _pending
-		_pending = NAN
+	while not is_nan(_pending_from) and (_step == Step.END or _step == Step.EDIT):
+		var s_from := _pending_from
+		var s_to := _pending_to
+		_pending_from = NAN
+		_pending_to = NAN
 		_seq = Backend.next_preview_seq()
-		var params := {
-			"alignment_id": _design_id, "family": _family, "s_from": minf(_start, station), "s_to": maxf(_start, station),
-			"seq": _seq,
-		}
+		var params := {"alignment_id": _design_id, "family": _family, "s_from": s_from, "s_to": s_to, "seq": _seq}
+		var chosen := parameters()
+		if not chosen.is_empty():
+			params["parameters"] = chosen
 		var envelope: IpcEnvelope = await _request.call("structure.preview", params)
-		if not is_instance_valid(self) or _step != Step.END:
+		if not is_instance_valid(self) or not (_step == Step.END or _step == Step.EDIT):
 			break
 		if envelope == null or envelope.type != "res" or bool(envelope.result.get("superseded", false)):
 			continue
@@ -333,6 +451,12 @@ func _show_marker(station: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _step == Step.IDLE:
 		return
+	if _step == Step.EDIT:
+		var escape := event as InputEventKey
+		if escape != null and escape.pressed and not escape.echo and escape.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			cancel()
+		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
@@ -347,11 +471,11 @@ func _input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button.button_index != MOUSE_BUTTON_LEFT or not button.pressed:
 		return
-	var station := station_at(button.position)
-	if is_nan(station):
+	var picked := pick_at(button.position)
+	if is_nan(picked.x):
 		return
 	get_viewport().set_input_as_handled()
-	click_station(station)
+	click_station(picked.x, picked.y)
 
 
 func _process(_delta: float) -> void:

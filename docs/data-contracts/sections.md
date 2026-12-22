@@ -25,10 +25,18 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
   `sample_spacing_m` (default 0.5), optional `topsoil_depth`, then:
-  - `cut`: a `slope`, with an optional `ditch` (`width`, `depth`, `slope_in`, `slope_out`);
-  - `fill`: a `slope`, with optional `berm_every_m` and `berm_width`.
+  - `cut`: a `slope`, with an optional `ditch` (`width`, `depth`, `slope_in`, `slope_out`), and optional
+    benches (T-257): `bench_every_m` and `bench_width` together, with an optional `bench_slope` (default 0, a
+    level bench), a bench after every `bench_every_m` of rise;
+  - `fill`: a `slope`, with optional `berm_every_m` and `berm_width`, and an optional `toe_ditch` (T-257;
+    `width`, `depth`, `slope_in`, `slope_out`) dug beyond the toe;
+  - optional `left` and `right` (T-257): each a block of its own `cut` and `fill`. A side without one uses the
+    shared `cut` and `fill`; `from`, `max_reach_m`, `sample_spacing_m` and `topsoil_depth` are shared.
 
-  A slope is a gradient: `1:1.5` rises 1 m in 1.5 m.
+  A slope is a gradient: `1:1.5` rises 1 m in 1.5 m. Every value is an expression of the section's parameters,
+  and the built-in sections give their slopes, ditch, berms and topsoil as parameters (`cut_slope`,
+  `fill_slope`, `ditch_width`, `ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`,
+  `topsoil_depth`) with their geometry unchanged.
 - `areas` (optional, T-211): a list of `{code, points}`. `points` names the section's point codes in the order
   of a closed polygon. A code named more than once takes the section's points of that code in turn: the first
   occurrence the first point of that code in component order, the second occurrence the next one, and so on.
@@ -108,6 +116,11 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   - **The daylight.** Each side is classed cut or fill by the ground at its start point. It is walked outward
     on its rule (ditch then cut slope, or fill slope with berms) to the first sample where the rule meets the
     ground. The crossing is interpolated.
+  - **Benches and toe ditches (T-257).** A cut's benches are links coded `berm`, the slope between them
+    `slope`, the cut's ditch `ditch`. A fill's toe ditch adds its points after the toe, coded `ditch`: its
+    inner face falls `depth` at `slope_in`, its bottom runs `width`, and its outer face rises at `slope_out`
+    to the ground, the ground beyond the last sample taken as level. The area between the ground and the
+    ditch is added to the section's cut and fill, and its width to the topsoil strip.
   - **Areas.** Cut and fill are integrated between the two daylights and split at every zero crossing. The
     topsoil strip is `topsoil_depth` times the width integrated.
   - **Flags** are Phase 1's:

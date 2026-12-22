@@ -78,19 +78,19 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 900.0
-          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
         - station_from: 900.0
           station_to: 1165.045003
-          section_ref: 97df8c6e51cd13602eee5630f361ef41e6031d5052712e221c7e8d30b1517a20
+          section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
   - section.assign:
       design_id: $track_2.design_id
       regions:
         - station_from: 0.0
           station_to: 900.0
-          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
         - station_from: 900.0
           station_to: 1164.803928
-          section_ref: 97df8c6e51cd13602eee5630f361ef41e6031d5052712e221c7e8d30b1517a20
+          section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
   # block 3: the cross street. No `tram_street_crossing` is placed where it crosses the tram line: the family
   # takes tram designs only, and the cross street is a trolleybus design (`junction.mode_mismatch`, README)
   - design.create_from_points:
@@ -109,7 +109,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 460.000398
-          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+          section_ref: ccec26f1f827c5b203a60ce007c16c6791b48bea7cbbe85bbc8de0b615163c26
   # block 4: the street junction
   - junction.place:
       family: tram_turnout_r50_1in5
@@ -145,7 +145,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 296.220701
-          section_ref: 020f0f2d3eb2805c53befca45c01cedc73a312c03f728b5fd94034d1a6fddefd
+          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
   - object.place:
       ref: buffer_stop_simple
       placement:
@@ -266,7 +266,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 622.826580
-          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+          section_ref: ccec26f1f827c5b203a60ce007c16c6791b48bea7cbbe85bbc8de0b615163c26
   - generator.create:
       kind: rule
       ref: ""
@@ -303,7 +303,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 404.948117
-          section_ref: 9e1df3123e6003c07da76cb0b655ee583c6a339ca329b78d295a787a7c30bdef
+          section_ref: ccec26f1f827c5b203a60ce007c16c6791b48bea7cbbe85bbc8de0b615163c26
           parameter_overrides: {lane_width: 2.25 m}
   # the corridors, swept once every section and junction is in place
   - corridor.build:

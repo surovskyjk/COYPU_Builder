@@ -9,9 +9,9 @@
   swept over the stations the section covers (`systems.platform.extent`), so it follows the track's curve and
   cant as the section does.
 - **A structure** is a swept profile over its range: a bridge its deck below the formation, a tunnel the ring
-  between its inside profile and that profile pushed out by `TUNNEL_LINING_M`. A wall (laid out from the
-  corridor and the ground), a culvert (across the track below the formation) and an imported model are not
-  checked.
+  between its inside profile (a cut-and-cover box's inner rectangle, T-257) and that profile pushed out by
+  `TUNNEL_LINING_M`. A wall (laid out from the corridor and the ground), a culvert (across the track below
+  the formation; an underpass is one) and an imported model are not checked.
 
 The geometry of each row is kept in `ProjectState.check_memo`, by the row's text and the alignment it is
 anchored on, so a run rebuilds only what changed. Station ranges are worked out per design when a check first
@@ -44,7 +44,7 @@ from coypu_design.checks.objects import (
 from coypu_design.placement.assembly import Instance
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
-from coypu_design.structures.family import deck_of
+from coypu_design.structures.family import deck_of, inner_profile
 from coypu_design.systems import platform as platforms
 from coypu_document.design_tables import DesignRow
 from coypu_document.placement_rows import OBJECT_KIND, ObjectRecord
@@ -234,8 +234,8 @@ def _structure(project: ProjectState, row: DesignRow, record: StructureRecord) -
     if family.kind == BRIDGE and family.deck:
         depth = float(params.get(FORMATION_DEPTH, 0.0))
         polygon = tuple((float(y), float(z) - depth) for y, z in deck_of(family, params))
-    elif family.kind == TUNNEL and family.profile:
-        polygon = _ring(family.profile, TUNNEL_LINING_M)
+    elif family.kind == TUNNEL and inner_profile(family, params):
+        polygon = _ring(inner_profile(family, params), TUNNEL_LINING_M)
     else:
         return None
     profile = SweptProfile(record.alignment_id, float(record.s_from), float(record.s_to), polygon)

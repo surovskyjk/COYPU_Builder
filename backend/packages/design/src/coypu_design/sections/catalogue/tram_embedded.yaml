@@ -18,6 +18,9 @@ parameters:
   formation_crossfall: 3 %
   lane_drop: (lane_half_width - slab_half_width) * lane_crossfall
   formation_edge_depth: formation_depth + formation_half_width * formation_crossfall
+  # the daylight's slopes, ditch and berms, so the parameter form edits them
+  cut_slope: "1:1"
+  fill_slope: "1:1.5"
 components:
   - id: rails
     side: both
@@ -81,6 +84,6 @@ daylight:
   max_reach_m: 20
   sample_spacing_m: 0.5
   cut:
-    slope: "1:1"
+    slope: cut_slope
   fill:
-    slope: "1:1.5"
+    slope: fill_slope

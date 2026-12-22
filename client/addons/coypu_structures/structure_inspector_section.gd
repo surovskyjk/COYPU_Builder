@@ -3,12 +3,18 @@ extends VBoxContainer
 ## The Structures section of the Inspector (T-195): under a design's rows, each structure on its track with its kind, family and
 ## range, a note when it is flagged (its range left the track, or its track was deleted), and a button that deletes it. The rows are
 ## those of `structure.list`; the deletion is `structure.delete`, one history entry.
+##
+## T-257: each row also has Edit, which opens its [StructureEditForm] above the list: its family, range and parameters. The form stays
+## open while the rows are shown again, until the [StructureEditor] closes it.
 
 signal delete_requested(structure_id: String)
+signal edit_requested(structure_id: String)
 
 var _rows: Array = []
 var _list: VBoxContainer
 var _buttons: Dictionary = {}
+var _edit_buttons: Dictionary = {}
+var _edit_form: StructureEditForm
 
 
 func _init() -> void:
@@ -19,6 +25,9 @@ func _init() -> void:
 	title.theme_type_variation = &"PanelTitle"
 	title.text = tr("Structures")
 	add_child(title)
+	_edit_form = StructureEditForm.new()
+	_edit_form.visible = false
+	add_child(_edit_form)
 	_list = VBoxContainer.new()
 	_list.name = "Rows"
 	add_child(_list)
@@ -35,6 +44,26 @@ static func kind_text(kind: String) -> String:
 		"wall":
 			return TranslationServer.translate("Wall")
 	return TranslationServer.translate("Structure")
+
+
+## The edit form above the list (T-257): hidden until [method open_edit].
+func edit_form() -> StructureEditForm:
+	return _edit_form
+
+
+## Opens the edit form on the structure `row` of the family `family`.
+func open_edit(row: Dictionary, family: Dictionary) -> StructureEditForm:
+	_edit_form.show_structure(row, family)
+	_edit_form.visible = true
+	return _edit_form
+
+
+func close_edit() -> void:
+	_edit_form.visible = false
+
+
+func is_editing() -> bool:
+	return _edit_form.visible
 
 
 ## The text of one structure's row: its kind and family, then its range in metres.
@@ -59,6 +88,7 @@ static func flag_text(flags: Array) -> String:
 func show_rows(rows: Array) -> void:
 	_rows = rows
 	_buttons.clear()
+	_edit_buttons.clear()
 	for child: Node in _list.get_children():
 		_list.remove_child(child)
 		child.free()
@@ -70,7 +100,8 @@ func show_rows(rows: Array) -> void:
 		return
 	for row: Dictionary in rows:
 		var id := String(row.get("id", ""))
-		var line := HBoxContainer.new()
+		# T-257: the text over the whole width, its two buttons under it, so a long family name does not squeeze it.
+		var line := VBoxContainer.new()
 		line.name = "Row_%s" % id.left(8)
 		var label := Label.new()
 		label.text = row_text(row)
@@ -80,12 +111,22 @@ func show_rows(rows: Array) -> void:
 			label.text += "\n" + note
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.add_child(label)
+		var actions := HBoxContainer.new()
+		actions.name = "Actions"
+		actions.alignment = BoxContainer.ALIGNMENT_END
+		var edit := Button.new()
+		edit.text = tr("Edit")
+		edit.tooltip_text = tr("Change this structure's range and parameters.")
+		edit.pressed.connect(func() -> void: edit_requested.emit(id))
+		actions.add_child(edit)
+		_edit_buttons[id] = edit
 		var remove := Button.new()
 		remove.text = tr("Delete")
 		remove.tooltip_text = tr("Delete this structure. Undo brings it back.")
 		remove.pressed.connect(func() -> void: delete_requested.emit(id))
-		line.add_child(remove)
+		actions.add_child(remove)
 		_buttons[id] = remove
+		line.add_child(actions)
 		_list.add_child(line)
 
 
@@ -95,3 +136,7 @@ func rows() -> Array:
 
 func delete_button(structure_id: String) -> Button:
 	return _buttons.get(structure_id) as Button
+
+
+func edit_button(structure_id: String) -> Button:
+	return _edit_buttons.get(structure_id) as Button

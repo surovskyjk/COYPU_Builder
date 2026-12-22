@@ -70,6 +70,20 @@ def family_dto(entry: FamilyEntry) -> wire.StructureFamilyDTO:
         modes=tuple(mode.value for mode in family.modes),
         description=family.description,
         parameters=dict(family.defaults),
+        form=family.form,
+        specs=tuple(
+            wire.StructureParameterDTO(
+                name=spec.name,
+                default=spec.default,
+                unit=spec.unit,
+                low=spec.low,
+                high=spec.high,
+                strict=spec.strict,
+                whole=spec.whole,
+                choices=spec.choices,
+            )
+            for spec in family.specs()
+        ),
     )
 
 
@@ -154,6 +168,9 @@ def layout_dto(layout: Layout) -> wire.StructureLayoutDTO:
             for w in layout.warnings
         ),
         warning_refs=tuple(wire.MessageRef(w.key, dict(w.args), w.message) for w in layout.warnings),
+        headwalls=tuple(float(s) for s, _outward in layout.headwalls),
+        posts=tuple(float(s) for s, _foot, _top in layout.posts),
+        backfill_m3=layout.backfill_m3,
     )
 
 

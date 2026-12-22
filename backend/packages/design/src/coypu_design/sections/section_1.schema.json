@@ -110,37 +110,66 @@
         "max_reach_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
         "sample_spacing_m": { "type": "number", "minimum": 0.05, "maximum": 10 },
         "topsoil_depth": { "$ref": "#/$defs/expression" },
-        "cut": {
-          "type": "object",
-          "required": ["slope"],
-          "additionalProperties": false,
-          "properties": {
-            "slope": { "$ref": "#/$defs/expression" },
-            "ditch": {
-              "type": "object",
-              "required": ["width", "depth", "slope_in", "slope_out"],
-              "additionalProperties": false,
-              "properties": {
-                "width": { "$ref": "#/$defs/expression" },
-                "depth": { "$ref": "#/$defs/expression" },
-                "slope_in": { "$ref": "#/$defs/expression" },
-                "slope_out": { "$ref": "#/$defs/expression" }
-              }
-            }
-          }
-        },
-        "fill": {
-          "type": "object",
-          "required": ["slope"],
-          "additionalProperties": false,
-          "properties": {
-            "slope": { "$ref": "#/$defs/expression" },
-            "berm_every_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
-            "berm_width": { "$ref": "#/$defs/expression" }
-          },
-          "dependentRequired": { "berm_every_m": ["berm_width"], "berm_width": ["berm_every_m"] }
-        }
+        "cut": { "$ref": "#/$defs/cut" },
+        "fill": { "$ref": "#/$defs/fill" },
+        "left": { "$ref": "#/$defs/side" },
+        "right": { "$ref": "#/$defs/side" }
       }
+    },
+    "side": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "cut": { "$ref": "#/$defs/cut" },
+        "fill": { "$ref": "#/$defs/fill" }
+      }
+    },
+    "height_step": {
+      "anyOf": [
+        { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        { "$ref": "#/$defs/expression" }
+      ]
+    },
+    "ditch": {
+      "type": "object",
+      "required": ["width", "depth", "slope_in", "slope_out"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "$ref": "#/$defs/expression" },
+        "depth": { "$ref": "#/$defs/expression" },
+        "slope_in": { "$ref": "#/$defs/expression" },
+        "slope_out": { "$ref": "#/$defs/expression" }
+      }
+    },
+    "cut": {
+      "type": "object",
+      "required": ["slope"],
+      "additionalProperties": false,
+      "properties": {
+        "slope": { "$ref": "#/$defs/expression" },
+        "ditch": { "$ref": "#/$defs/ditch" },
+        "bench_every_m": { "$ref": "#/$defs/height_step" },
+        "bench_width": { "$ref": "#/$defs/expression" },
+        "bench_slope": { "$ref": "#/$defs/expression" }
+      },
+      "dependentRequired": {
+        "bench_every_m": ["bench_width"],
+        "bench_width": ["bench_every_m"],
+        "bench_slope": ["bench_every_m"]
+      }
+    },
+    "fill": {
+      "type": "object",
+      "required": ["slope"],
+      "additionalProperties": false,
+      "properties": {
+        "slope": { "$ref": "#/$defs/expression" },
+        "berm_every_m": { "$ref": "#/$defs/height_step" },
+        "berm_width": { "$ref": "#/$defs/expression" },
+        "toe_ditch": { "$ref": "#/$defs/ditch" }
+      },
+      "dependentRequired": { "berm_every_m": ["berm_width"], "berm_width": ["berm_every_m"] }
     }
   }
 }

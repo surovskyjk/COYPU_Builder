@@ -74,9 +74,21 @@ def test_built_in_families_load_and_say_they_are_made_up_examples(name):
     assert resolve(loaded) == loaded.defaults
 
 
-def test_the_catalogue_has_two_bridges_two_tunnels_two_culverts_and_a_wall():
-    kinds = sorted(family(name).kind for name in CATALOGUE)
-    assert kinds == ["bridge", "bridge", "culvert", "culvert", "tunnel", "tunnel", "wall"]
+def test_the_catalogue_has_its_bridges_tunnels_culverts_underpasses_and_walls():
+    forms = sorted((family(name).kind, family(name).form) for name in CATALOGUE)
+    assert forms == [
+        ("bridge", "bridge"),
+        ("bridge", "bridge"),
+        ("culvert", "culvert"),
+        ("culvert", "culvert"),
+        ("culvert", "underpass"),
+        ("culvert", "underpass"),
+        ("tunnel", "bored"),
+        ("tunnel", "bored"),
+        ("tunnel", "cut_and_cover"),
+        ("wall", "noise"),
+        ("wall", "retaining"),
+    ]
 
 
 def test_a_family_missing_a_parameter_or_given_an_unknown_one_is_refused_by_key():

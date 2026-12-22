@@ -14,6 +14,7 @@ it is remapped and flagged `structure.station_outside`; it is never deleted.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 
@@ -21,10 +22,11 @@ import msgspec
 
 from coypu_design.placement import follow
 from coypu_design.structures.earthworks import check_range
-from coypu_design.structures.family import StructureError
+from coypu_design.structures.family import StructureError, load_family
 from coypu_design.structures.layout import span_stations
-from coypu_design.structures.schema import BRIDGE
+from coypu_design.structures.schema import BRIDGE, KIND
 from coypu_document import structure_rows
+from coypu_document.definitions import record_of
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_document.structure_rows import STRUCTURE_KIND, StructureRecord
@@ -38,6 +40,7 @@ from coypu_server.session import ProjectState, Session
 from coypu_server.structure_scene import (
     ALIGNMENT_MISSING,
     MODEL_NOT_AVAILABLE,
+    SCHEMA_VERSION,
     STATION_OUTSIDE,
     FamilyEntry,
     family_by_ref,
@@ -222,6 +225,40 @@ def _structure_delete(
 
 
 # --- follow -------------------------------------------------------------------------------------------------
+
+
+# --- family import (T-257 contract 9) ---------------------------------------------------------------------
+
+FAMILY_SCHEMA = re.compile(r"^schema:\s*coypu/structure/", re.MULTILINE)
+PEEK_CHARS = 4096
+
+
+def looks_like_family(text: str) -> bool:
+    """Whether a definition's text declares `coypu/structure/...`, by its schema line (read without loading
+    it, so a hostile file is refused by the family loader with the family's keys)."""
+    return isinstance(text, str) and FAMILY_SCHEMA.search(text[:PEEK_CHARS]) is not None
+
+
+def import_family(project: ProjectState, text: str) -> CommandOutcome:
+    """A structure family kept in the project by its SHA-256, schema-checked as a built-in one is. The
+    Structure tool lists it among the project's families; a family the project already holds adds nothing."""
+    try:
+        family = load_family(text, source="import")
+    except StructureError as exc:
+        raise refusal(exc) from None
+    record = record_of(KIND, family.name, SCHEMA_VERSION, text)
+    sha = record.sha256
+    held = sha in project.definitions
+    project.definitions[sha] = record
+    keys: set[RowKey] = set() if held else {(DEFINITION, sha)}
+    reply = wire.CatalogueImportResult(
+        name=family.name,
+        definition=KIND,
+        sha256=sha,
+        revision=project.revision,
+        added=tuple(sorted(identity for _group, identity in keys)),
+    )
+    return msgspec.to_builtins(reply), frozenset(keys)
 
 
 def _clamped(s: float, start: float, end: float) -> float:

@@ -22,9 +22,22 @@ svah na jedné straně svislou stěnou a propustek vede pod násypem. Objekty sl
 Klávesou **Esc** nebo dalším stiskem **Structure…** skončíte, aniž cokoli umístíte. Když backend umístění
 odmítne, začátek zůstane a stavový řádek řekne proč.
 
+### Parametry rodiny
+
+Dokud nástroj běží, karta **Structure** vedle panelu Layers uvádí parametry zvolené rodiny: pole pro každý,
+s jednotkou, s rozsahem v popisku a na začátku s hodnotou rodiny. Hodnotu změňte před kliknutími nebo mezi
+nimi: náhled ji ukáže při dalším pohybu ukazatele a umístění ponese každou hodnotu, která se od hodnoty rodiny
+liší. Hodnota mimo rozsah se nepřijme; pole si ponechá poslední platnou.
+
+**Side** (strana) zdi je seznam. Začíná na **From the click** (podle kliknutí): zeď stane na té straně koleje,
+na kterou padne první kliknutí, vlevo nebo vpravo ve směru koleje. Volbou **Left** nebo **Right** ji tam
+umístíte, ať kliknete kamkoli.
+
+![Karta Structure pod panelem Layers s parametry rodiny noise_wall_3m, strana nastavená na From the click](../img/19-parameters.png)
+
 ## Ukázkové rodiny
 
-Builder obsahuje sedm ukázkových rodin. Jejich hodnoty jsou zaokrouhlená čísla vymyšlená pro tyto soubory,
+Builder obsahuje jedenáct ukázkových rodin. Jejich hodnoty jsou zaokrouhlená čísla vymyšlená pro tyto soubory,
 nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vlastní rodiny.
 
 | Rodina | Druh | Co to je |
@@ -34,6 +47,10 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
 | `tunnel_single_track`, `tunnel_double_track` | tunel | tubus s portálem na každém konci a krytím, které nad vrcholem klenby potřebuje |
 | `culvert_box_2x2`, `culvert_pipe_1_2` | propustek | rám nebo trouba pod násypem, až za jeho paty |
 | `retaining_wall_l` | zeď | svislá stěna na levé straně místo svahu |
+| `noise_wall_3m` | zeď | panely vysoké 3 m na sloupcích po 4 m, 4 m od osy koleje |
+| `cut_and_cover_box` | tunel | obdélníkový rám postavený v otevřené jámě a znovu zasypaný, s portály |
+| `underpass_box_single_track` | propustek | rám pod kolejí pro cestu, 4 m široký a 3 m vysoký |
+| `underpass_box_road` | propustek | širší rám pod kolejí pro silnici, 8 m široký a 4,5 m vysoký |
 
 ## Co objekt dělá
 
@@ -46,6 +63,18 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
   až za paty násypu. K nalezení pat potřebuje sestavený koridor.
 - **Zeď** nahradí svah na své straně svislou stěnou od hrany pláně k terénu, s převýšením nad ním. Kubatury
   počítají s příčným řezem se zdí. I zeď potřebuje sestavený koridor.
+
+- **Protihluková stěna** stojí vedle koleje ve své vzdálenosti od osy, na terénu koridoru v tom místě (na
+  koruně násypového svahu nebo na boku zářezu), se sloupky ve stejných roztečích přes celý úsek. Zemní práce
+  ponechá.
+- **Portály tunelu**: ukázkové tunely a hloubený rám mají na každém konci čelní zeď, která rámuje otvor, se
+  dvěma křídly rozevřenými zpět do svahu. Rodina bez hodnot čelní zdi má prosté konce.
+- **Hloubený tunel** (cut-and-cover) je tunel s obdélníkovým vnitřkem: stěnami, stropem a dnem. Kontrola
+  krytí počítá s horním lícem stropu. Jeho rozvržení uvádí **zásyp**, objem zeminy vrácené nad strop až
+  k terénu, který výkaz výměr uvádí jako `structure.tunnel.backfill`.
+- **Podchod** je propustek s vnitřkem, kterým lze projít nebo projet: mostovkovou deskou pod kolejí, dvěma
+  stěnami, dnem a čtyřmi křídly. Kříží kolej ve svém počátečním staničení, jako propustek, se stejnými
+  kontrolami, a dno jeho otvoru leží pod temenem kolejnice o svou hloubku pláně, desku a světlou výšku.
 
 Po umístění jsou kubatury koridoru zastaralé, dokud se koridor znovu nesestaví. Nové sestavení přepočítá jen
 úsek objektu.
@@ -61,6 +90,22 @@ ukazuje *Cut —* a *Fill —*. Pás **Structures** (objekty) pod profilem ukazu
 
 Je-li vybrán návrh, Inspector uvede jeho objekty v oddílu **Structures**: druh a rodinu, pak úsek v metrech.
 **Delete** (smazat) objekt odstraní jako jednu změnu, kterou Ctrl+Z vrátí.
+
+**Edit** (upravit) otevře objekt nad seznamem: jeho rodinu, počáteční a koncové staničení a parametry, jak je
+ukazuje nástroj. Každá změna se ukáže jako náhled ve 3D pohledu. Staničení se přichytí na celé metry, jako při
+umísťování. **Apply** (použít) objekt změní jako jednu změnu, kterou Ctrl+Z vrátí, a jeho kontroly proběhnou
+znovu; změna, kterou backend odmítne, nechá formulář otevřený s důvodem. **Cancel** nebo **Esc** jej ponechá,
+jak byl.
+
+![Úprava protihlukové stěny v Inspectoru, její konec posunutý o 20 m dál, a náhled úpravy modře přes stěnu](../img/19-edit.png)
+
+## Import rodiny
+
+Nabídka rodin příkazu **Structure…** končí položkou **Import family…** (importovat rodinu). Zvolte soubor
+rodiny (`.yaml`, schéma `coypu/structure/1`): Builder jej zkontroluje stejně jako ukázkové rodiny a uloží jeho
+text do projektu. Nabídka jej pak uvede v oddílu **Imported** (importované) a umísťuje se jako každá jiná
+rodina. Soubor, který nelze použít, se odmítne s důvodem ve stavovém řádku. Druhý import téhož souboru nic
+nepřidá a Ctrl+Z import vrátí.
 
 ## Když se návrh změní
 

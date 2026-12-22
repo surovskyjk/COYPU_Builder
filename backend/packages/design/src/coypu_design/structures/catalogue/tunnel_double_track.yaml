@@ -4,6 +4,7 @@
 schema: coypu/structure/1
 name: tunnel_double_track
 description: A tunnel for two tracks, with a portal at each end and 10 m of cover needed over its crown.
+  Each portal ends in a headwall with splayed wing walls, and the lining runs from headwall to headwall.
 kind: tunnel
 modes:
   - heavy_rail
@@ -11,6 +12,11 @@ modes:
 parameters:
   portal_length_m: 20
   cover_m: 10
+  headwall_width_m: 18
+  headwall_height_m: 11
+  headwall_thickness_m: 1
+  wing_length_m: 10
+  wing_splay_deg: 30
 profile:
   - [-6, -1]
   - [6, -1]

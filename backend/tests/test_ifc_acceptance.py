@@ -62,6 +62,8 @@ BRIDGE_PIERS = math.ceil((ifc_fixture.BRIDGE[2] - ifc_fixture.BRIDGE[1]) / 30.0)
 foundation."""
 TUNNEL_LINING = 3
 """`tunnel_single_track`: a portal at each end and the lining between them."""
+PORTAL_WALLS = 6
+"""`tunnel_single_track`'s portals (T-257): a headwall and two wing walls at each end."""
 ALIGNMENTS = 5
 """The design, the parallel track, the service road and the diverging leg of each of the two turnouts."""
 OVERRIDDEN = 1
@@ -92,6 +94,7 @@ EXPECTED: dict[tuple[str, str | None], int] = {
     ("IfcBuiltElement", None): TUNNEL_LINING,
     ("IfcPipeSegment", "CULVERT"): 1,
     ("IfcWall", "RETAININGWALL"): 1,
+    ("IfcWall", "USERDEFINED"): PORTAL_WALLS,
     ("IfcSlab", None): 1 + 1 + 1 + PLANE_OBJECTS - OVERRIDDEN,
     ("IfcElementAssembly", "MAST"): RULE_MASTS,
     ("IfcFooting", "PAD_FOOTING"): RULE_MASTS,
@@ -114,7 +117,7 @@ compares them one by one with the alignments written):
   part and the platform's part; the service road with its carriageway and its roadside;
 - an alignment with its horizontal and vertical layouts and its station referent per alignment;
 - the bridge with its four parts: the deck slab, a pier stem and a foundation per pier, two abutment
-  walls; the tunnel's lining pieces; the culvert; the retaining wall;
+  walls; the tunnel's lining pieces and its portal walls; the culvert; the retaining wall;
 - the slabs: the bridge deck, the crossing deck, the platform section and the edge blocks;
 - the catenary rules' mast assemblies, each a column, a pad footing, a cantilever member and two insulators,
   and a contact wire per span; the array's masts and the placed masts as columns;

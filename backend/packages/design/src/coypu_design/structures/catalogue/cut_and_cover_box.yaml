@@ -1,0 +1,28 @@
+# An example structure family shipped with COYPU Builder. Its values are round, plausible numbers made up
+# for this file: they are not taken from any standard or rule book. Your own families govern, so import them
+# before you rely on a layout.
+schema: coypu/structure/1
+name: cut_and_cover_box
+description: A cut-and-cover box for one track, built in an open cut and backfilled to the ground over its
+  roof, with a headwall and splayed wing walls at each portal.
+kind: tunnel
+form: cut_and_cover
+modes:
+  - heavy_rail
+  - light_rail_tram
+  - trolleybus
+  - road_service
+parameters:
+  portal_length_m: 10
+  cover_m: 1
+  inner_width_m: 9
+  inner_height_m: 7.5
+  wall_thickness_m: 0.8
+  roof_thickness_m: 1
+  floor_thickness_m: 1
+  floor_depth_m: 1
+  headwall_width_m: 14
+  headwall_height_m: 8.5
+  headwall_thickness_m: 1
+  wing_length_m: 6
+  wing_splay_deg: 30

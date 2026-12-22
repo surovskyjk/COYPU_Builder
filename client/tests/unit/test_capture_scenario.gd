@@ -1803,3 +1803,22 @@ func test_the_tutorial_shot_keys_are_checked() -> void:
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [0.5, 2]}'), "sheet_zoom must be")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [1.5, 0.5, 2]}'), "0 to 1")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": "P", "sheet_zoom": [0.5, 0.5, 64]}'), "1 to 32")
+
+
+## T-257: the structures authoring scenario reads its placements and the placement it edits; a placement with a missing station or
+## an unknown key, and an edit that names no placement, are errors.
+func test_the_structures_authoring_scenario_reads_its_placements() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/structures_authoring.json"))
+	assert_array(scenario.errors()).is_empty()
+	assert_bool(scenario.has_structures_authoring()).is_true()
+	var placements: Array = scenario.structures_authoring["placements"]
+	assert_array(placements.map(func(p: Dictionary) -> String: return String(p["family"]))).contains_exactly(
+		["tunnel_single_track", "noise_wall_3m", "underpass_box_single_track"])
+	assert_float(float(placements[1]["click_side"])).is_equal(-1.0)
+	assert_int(int(scenario.structures_authoring["edit"])).is_equal(1)
+	var text := '{"project": "p", "shots": [{"name": "a", "camera": "orbit"}], "structures_authoring": {"design_of": "B", "edit": 3,'
+	text += ' "placements": [{"family": "noise_wall_3m", "s_to": 10, "view_station": 5, "shot": "w", "yaw": 1}]}}'
+	var bad := Scenario.parse(text)
+	_assert_error_mentions(bad, "s_from")
+	_assert_error_mentions(bad, "unknown key 'yaw'")
+	_assert_error_mentions(bad, "edit must be a placement's index")

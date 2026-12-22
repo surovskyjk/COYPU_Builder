@@ -19,7 +19,12 @@ import uuid
 import pytest
 
 from coypu_io_ifc import stages
-from coypu_io_ifc.elements_structures import bridge_element_path, bridge_part_path, lining_path
+from coypu_io_ifc.elements_structures import (
+    bridge_element_path,
+    bridge_part_path,
+    lining_path,
+    tunnel_element_path,
+)
 from coypu_io_ifc.guid import global_id, global_id_for_path
 from coypu_io_ifc.validate import SCHEMA_LAYER, STRUCTURAL_LAYER, validate
 from coypu_server import handlers
@@ -108,13 +113,25 @@ def test_a_tunnel_is_a_part_of_its_facility_with_its_lining_by_piece(kralupy):
         "TUNNEL",
     )
     assert element_util.get_aggregate(tunnel).is_a("IfcRailway")
-    lining = element_util.get_decomposition(tunnel)
-    assert len(lining) == 3  # 600 m in pieces of at most 250 m
+    held = element_util.get_decomposition(tunnel)
+    # the lining's pieces are plain IfcBuiltElement; an IfcWall is an IfcBuiltElement too
+    lining = [item for item in held if item.is_a() == "IfcBuiltElement"]
+    assert len(lining) == 3  # 570 m between the headwalls in pieces of at most 250 m
     expected = {
         global_id_for_path(_namespace(built), lining_path(structure, str(index))) for index in range(3)
     }
     assert {item.GlobalId for item in lining} == expected
-    assert all(item.is_a() == "IfcBuiltElement" and item.ObjectType == "TUNNEL_LINING" for item in lining)
+    assert all(item.ObjectType == "TUNNEL_LINING" for item in lining)
+    # T-257: a headwall and two wing walls at each portal, beside the lining
+    walls = {item.GlobalId: item for item in held if item.is_a("IfcWall")}
+    keys = ("headwall.0", "headwall.1", "wing.0.L", "wing.0.R", "wing.1.L", "wing.1.R")
+    paths = {global_id_for_path(_namespace(built), tunnel_element_path(structure, key)): key for key in keys}
+    assert set(walls) == set(paths)
+    for gid, key in paths.items():
+        wall = walls[gid]
+        assert wall.PredefinedType == "USERDEFINED"
+        assert wall.ObjectType == ("HEADWALL" if key.startswith("headwall") else "WINGWALL")
+    assert len(held) == len(lining) + len(walls)
 
 
 def test_a_culvert_and_a_wall_are_in_their_tracks_part(kralupy):

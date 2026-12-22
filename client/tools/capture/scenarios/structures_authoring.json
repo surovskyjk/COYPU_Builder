@@ -1,0 +1,62 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "shots": [
+    {
+      "name": "structures_authoring_overview",
+      "camera": "orbit",
+      "settle_frames": 90,
+      "ui": "visible",
+      "preset": "engineering",
+      "time_s": 812.0,
+      "ribbon_tab": "construct",
+      "select_alignment": "Track 2"
+    }
+  ],
+  "structures_authoring": {
+    "preset": "engineering",
+    "design_of": "Existing bridge",
+    "terrain_opacity": 100,
+    "placements": [
+      {
+        "family": "tunnel_single_track",
+        "s_from": 17420.0,
+        "s_to": 17590.0,
+        "view_station": 17435.0,
+        "view_side": -1,
+        "view_angle_deg": -50,
+        "pitch": 0.3,
+        "distance_m": 45.0,
+        "shot": "structures_portal"
+      },
+      {
+        "family": "noise_wall_3m",
+        "s_from": 14400.0,
+        "s_to": 14800.0,
+        "click_side": -1,
+        "view_station": 14500.0,
+        "view_side": -1,
+        "view_angle_deg": -25,
+        "pitch": 0.3,
+        "distance_m": 35.0,
+        "shot": "structures_noise_wall"
+      },
+      {
+        "family": "underpass_box_single_track",
+        "s_from": 15020.0,
+        "s_to": 15050.0,
+        "view_station": 15020.0,
+        "view_side": -1,
+        "view_angle_deg": -30,
+        "pitch": 0.25,
+        "distance_m": 55.0,
+        "shot": "structures_underpass"
+      }
+    ],
+    "edit": 1
+  }
+}
