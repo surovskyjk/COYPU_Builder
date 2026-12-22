@@ -2,7 +2,10 @@
 
 Junction spacing: the end of one junction to the start of the next, on one track, must be at least
 `junction_spacing.min`. A junction placed in a horizontal transition, a cant ramp or a vertical curve is an
-issue. A span-local run gives the issues of the full run that meet its span."""
+issue. A span-local run gives the issues of the full run that meet its span.
+
+T-270: a street crossing (a junction one of whose tracks is a street) takes no part in the spacing; its extent
+on a rail track overlapping another junction's there is `junction.street_crossing_overlap`."""
 
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from fixtures.synthetic.check_objects import curve, straight
 
 SPACING = "junction.spacing"
 TRANSITION = "junction.in_transition"
+STREET_OVERLAP = "junction.street_crossing_overlap"
 PACK = """\
 schema: coypu/rules/1
 name: junction test
@@ -129,6 +133,64 @@ def test_a_pack_without_the_spacing_limit_reports_the_check_not_checked():
     assert of(result, SPACING) == []
 
 
+# --- street crossings (T-270) -------------------------------------------------------------------------------
+
+
+def street(design_id: str = "s"):
+    """A trolleybus street 200 m long, which a tram's rail tracks cross."""
+    ev = straight(design_id, 200.0)
+    return evaluate_full(replace(ev.design, mode=Mode.TROLLEYBUS))
+
+
+def crossing(junction_id: str, track: str, at: float, street_at: float = 100.0) -> list[JunctionExtent]:
+    """A street crossing's extents: 7.0 m on its rail track from `at`, and ±5 m on the street."""
+    return [
+        JunctionExtent(junction_id, track, at, at + 7.0, "diamond"),
+        JunctionExtent(junction_id, "s", street_at - 5.0, street_at + 5.0, "diamond"),
+    ]
+
+
+def test_a_street_crossing_20_m_from_a_turnout_gives_no_spacing_issue():
+    extents = [JunctionExtent("t", "d", 100.0, 150.0, "turnout"), *crossing("c", "d", 170.0)]
+    result = run(view_of({"d": straight("d"), "s": street()}, extents), pack_with())
+    assert of(result, SPACING) == []
+    assert of(result, STREET_OVERLAP) == []
+
+
+def test_a_street_crossing_over_a_turnouts_extent_gives_the_overlap_issue():
+    extents = [JunctionExtent("t", "d", 100.0, 150.0, "turnout"), *crossing("c", "d", 146.0)]
+    result = run(view_of({"d": straight("d"), "s": street()}, extents), pack_with())
+    (issue,) = of(result, STREET_OVERLAP)
+    assert issue.objects == ("c", "d", "t")
+    assert issue.value == pytest.approx(4.0, abs=1e-9)
+    assert (issue.s_from, issue.s_to) == pytest.approx((146.0, 150.0), abs=1e-9)
+    assert (issue.limit, issue.unit, issue.family, issue.severity) == (0.0, "m", "alignment", "error")
+    assert issue.args == {"design": "d", "crossing": "c", "junction": "t"}
+    assert of(result, SPACING) == []
+
+
+def test_two_crossings_of_one_street_by_a_double_line_give_nothing():
+    """On the street their extents overlap; the street is not checked, and on each track each is alone."""
+    extents = [*crossing("c1", "d", 300.0, 98.0), *crossing("c2", "e", 300.0, 101.0)]
+    evaluations = {"d": straight("d"), "e": straight("e", n=3.0), "s": street()}
+    result = run(view_of(evaluations, extents), pack_with())
+    assert of(result, SPACING) == []
+    assert of(result, STREET_OVERLAP) == []
+
+
+def test_two_turnouts_20_m_apart_still_give_the_spacing_issue_beside_a_crossing():
+    extents = [
+        JunctionExtent("t1", "d", 100.0, 150.0, "turnout"),
+        JunctionExtent("t2", "d", 170.0, 220.0, "turnout"),
+        *crossing("c", "d", 230.0),
+    ]
+    result = run(view_of({"d": straight("d"), "s": street()}, extents), pack_with())
+    (issue,) = of(result, SPACING)
+    assert issue.args == {"design": "d", "first": "t1", "second": "t2"}
+    assert issue.value == pytest.approx(20.0, abs=1e-9)
+    assert of(result, STREET_OVERLAP) == []
+
+
 # --- in transition ------------------------------------------------------------------------------------------
 
 
@@ -200,6 +262,15 @@ def test_a_span_local_run_gives_the_issues_of_the_full_run_that_meet_the_span():
 
 def test_the_junction_checks_are_span_local_and_in_the_alignment_family():
     by_id = {check.id: check for check in checks()}
-    for name in (SPACING, TRANSITION):
+    for name in (SPACING, TRANSITION, STREET_OVERLAP):
         assert by_id[name].family == "alignment"
         assert by_id[name].span_local is True
+
+
+def test_the_street_crossing_overlap_has_its_english_sentence():
+    from coypu_server.check_view import message_of  # noqa: PLC0415  (the server's sentences, T-270)
+
+    extents = [JunctionExtent("t", "d", 100.0, 150.0, "turnout"), *crossing("c", "d", 146.0)]
+    (issue,) = of(run(view_of({"d": straight("d"), "s": street()}, extents), pack_with()), STREET_OVERLAP)
+    assert issue.key == "check.junction.street_crossing_overlap"
+    assert message_of(issue) == "street crossing 'c' overlaps junction 't' by 4.00 m on this track"

@@ -77,6 +77,9 @@ MODES = {
     SERVICE: "road_service",
 }
 TURNOUT, CROSSING = "tram_turnout_r50_1in5", "tram_branch_crossing"
+STREET_CROSSING = "tram_street_crossing"  # T-270: where each track of the tram line crosses the cross street
+STREET_RAILS_HALF_M = 0.5 * 1.435 + 0.06  # the family's half gauge and rail head (tram_street_crossing.yaml)
+GAP_MM = 5.0  # the gap's half length against the straight-track formula: the tracks curve a little there
 CORRIDOR_SPACING_M = 5.0
 STAGES = ("Stage 1", "Stage 2")
 STAGE_2 = {LINK, SERVICE}  # the designs Stage 2 builds; every other design is Stage 1's
@@ -432,6 +435,56 @@ def test_the_turnout_and_the_crossing_solve_with_no_flag(opened):
     assert junction_checks == []
 
 
+def _street_crossings(opened: Opened) -> list[dict[str, Any]]:
+    return [
+        item for item in opened.call("junction.list")["junctions"] if item["family_name"] == STREET_CROSSING
+    ]
+
+
+def test_each_track_crosses_the_cross_street_and_the_streets_strip_is_cut_there(opened):
+    """T-270, contract 4: a street crossing on each track, with the cross street as its second track, solved
+    with no flag. The street's carriageway (`alignment.paved_widths`) has a gap for each: the footprint of its
+    rails along the street, `0.5 · width / tan(angle) + (gauge / 2 + head) · sin(angle)` either side of the
+    crossing for straight tracks, with no span inside it."""
+    crossings = _street_crossings(opened)
+    street = opened.designs[STREET]
+    assert sorted(item["placement"]["main"] for item in crossings) == sorted(
+        [opened.designs[TRACK_1], opened.designs[TRACK_2]]
+    )
+    widths = opened.call("alignment.paved_widths", {"alignment_id": street})
+    gaps = {gap["junction_ids"][0]: gap for gap in widths["gaps"]}
+    assert len(widths["gaps"]) == 2 and all(len(gap["junction_ids"]) == 1 for gap in widths["gaps"])
+    assert sorted(gaps) == sorted(item["id"] for item in crossings)
+    names = {design: name for name, design in opened.designs.items()}
+    for item in crossings:
+        assert (item["status"], item["reason"], item["placement"]["second"]) == ("ok", None, street), item
+        main = item["placement"]["main"]
+        gap = gaps[item["id"]]
+        (tram,) = [extent for extent in item["extent"] if extent["track"] == main]
+        middle = 0.5 * (tram["station_start"] + tram["station_end"])
+        on_tram = frames(opened.alignment(names[main]), np.array([middle]))
+        at = float(project_xy(opened.alignment(STREET), on_tram.origin[:, :2])[0][0])
+        on_street = frames(opened.alignment(STREET), np.array([at]))
+        t1, t2 = on_tram.tangent[0, :2], on_street.tangent[0, :2]
+        angle = math.atan2(abs(t1[0] * t2[1] - t1[1] * t2[0]), abs(float(np.dot(t1, t2))))
+        width = gap["left_m"] + gap["right_m"]
+        half = 0.5 * width / math.tan(angle) + STREET_RAILS_HALF_M * math.sin(angle)
+        assert 0.5 * (gap["station_from"] + gap["station_to"]) == pytest.approx(at, abs=GAP_MM * 1e-3)
+        assert 0.5 * (gap["station_to"] - gap["station_from"]) == pytest.approx(half, abs=GAP_MM * 1e-3)
+        print(
+            f"{names[main]} crosses the street at {at:.3f} m, {math.degrees(angle):.3f} degrees: gap "
+            f"{gap['station_from']:.3f} to {gap['station_to']:.3f} m",
+            gap["rise_m"],
+        )
+    for span in widths["spans"]:
+        for gap in widths["gaps"]:
+            outside = (
+                span["station_to"] <= gap["station_from"] + LRS_M
+                or span["station_from"] >= gap["station_to"] - LRS_M
+            )
+            assert outside, (span, gap)
+
+
 def test_the_crossings_angle_lies_in_the_familys_range(opened):
     angle = _crossing_angle(opened)
     print(f"the crossing's angle: {angle:.3f} degrees")
@@ -603,7 +656,8 @@ def test_the_ifc_holds_the_railway_the_road_the_alignments_and_the_schedule(ifc,
     leg_name = next(name for name, design in opened.designs.items() if design == opened.leg)
     for name in (TRACK_1, TRACK_2, BRANCH, leg_name):
         assert rail_parts[(name, "TRACK")] == 1, (name, rail_parts)
-    assert sum(count for (_name, kind), count in rail_parts.items() if kind == "TURNOUTTRACK") == 2
+    # a part per junction: the turnout, the branch crossing and the two street crossings (T-270)
+    assert sum(count for (_name, kind), count in rail_parts.items() if kind == "TURNOUTTRACK") == 4
     carriageways = [part.Name for part in _parts(road) if part.PredefinedType == "CARRIAGEWAY"]
     assert sorted(carriageways) == sorted([STREET, LINK, SERVICE])
     names = {alignment.Name for alignment in ifc.by_type("IfcAlignment")}

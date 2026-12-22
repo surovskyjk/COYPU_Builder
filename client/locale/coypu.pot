@@ -340,7 +340,7 @@ msgstr ""
 msgid "%s km"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:765
+#: client/addons/coypu_checks/checks_session.gd:769
 msgid "%s km/h"
 msgstr ""
 
@@ -616,7 +616,7 @@ msgstr ""
 msgid "%s, length"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:785
+#: client/addons/coypu_checks/checks_session.gd:789
 msgid "%s, limit %s"
 msgstr ""
 
@@ -1038,6 +1038,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:544
 msgid "A station range applies to one alignment: choose it above."
+msgstr ""
+
+#: client/addons/coypu_checks/checks_session.gd:704
+msgid "A street crossing overlaps another junction"
 msgstr ""
 
 #: client/addons/coypu_junctions/junction_messages.gd:143
@@ -3092,7 +3096,7 @@ msgstr ""
 msgid "Double-click a sheet in the list to show it."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:744
+#: client/addons/coypu_checks/checks_session.gd:746
 msgid "Double-track spacing"
 msgstr ""
 
@@ -3144,7 +3148,7 @@ msgstr ""
 msgid "Dragging VPI %d"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:742
+#: client/addons/coypu_checks/checks_session.gd:744
 msgid "Drainage gradient"
 msgstr ""
 
@@ -3904,7 +3908,7 @@ msgstr ""
 msgid "GUID"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:732
+#: client/addons/coypu_checks/checks_session.gd:734
 msgid "Gauge clearance"
 msgstr ""
 
@@ -4064,7 +4068,7 @@ msgstr ""
 msgid "Haul %s m³"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:752
+#: client/addons/coypu_checks/checks_session.gd:756
 msgid "Heading kinks of an import"
 msgstr ""
 
@@ -4590,7 +4594,7 @@ msgstr ""
 msgid "Junction families"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:750
+#: client/addons/coypu_checks/checks_session.gd:752
 msgid "Junction in a transition"
 msgstr ""
 
@@ -4598,7 +4602,7 @@ msgstr ""
 msgid "Junction rails %s, length"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:748
+#: client/addons/coypu_checks/checks_session.gd:750
 msgid "Junction spacing"
 msgstr ""
 
@@ -4994,31 +4998,31 @@ msgstr ""
 msgid "Max gradient (‰)"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:714
+#: client/addons/coypu_checks/checks_session.gd:716
 msgid "Maximum cant"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:716
+#: client/addons/coypu_checks/checks_session.gd:718
 msgid "Maximum cant deficiency"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:718
+#: client/addons/coypu_checks/checks_session.gd:720
 msgid "Maximum cant excess"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:720
+#: client/addons/coypu_checks/checks_session.gd:722
 msgid "Maximum cant ramp gradient"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:736
+#: client/addons/coypu_checks/checks_session.gd:738
 msgid "Maximum cut slope"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:738
+#: client/addons/coypu_checks/checks_session.gd:740
 msgid "Maximum fill slope"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:722
+#: client/addons/coypu_checks/checks_session.gd:724
 msgid "Maximum grade"
 msgstr ""
 
@@ -5070,7 +5074,7 @@ msgstr ""
 msgid "Min radius (m)"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:726
+#: client/addons/coypu_checks/checks_session.gd:728
 msgid "Minimum arc length"
 msgstr ""
 
@@ -5078,23 +5082,23 @@ msgstr ""
 msgid "Minimum distance [m]"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:740
+#: client/addons/coypu_checks/checks_session.gd:742
 msgid "Minimum formation width"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:712
+#: client/addons/coypu_checks/checks_session.gd:714
 msgid "Minimum radius"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:728
+#: client/addons/coypu_checks/checks_session.gd:730
 msgid "Minimum straight length"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:730
+#: client/addons/coypu_checks/checks_session.gd:732
 msgid "Minimum track spacing"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:724
+#: client/addons/coypu_checks/checks_session.gd:726
 msgid "Minimum vertical radius"
 msgstr ""
 
@@ -5702,7 +5706,7 @@ msgstr ""
 msgid "Object %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:734
+#: client/addons/coypu_checks/checks_session.gd:736
 msgid "Object clashes"
 msgstr ""
 
@@ -7702,6 +7706,10 @@ msgstr ""
 msgid "Storing the model in the project…"
 msgstr ""
 
+#: client/addons/coypu_checks/checks_session.gd:754
+msgid "Street crossings over junctions"
+msgstr ""
+
 #: client/addons/coypu_profile/bands_strip.gd:490 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:392 client/addons/coypu_shell/ui/top_bar/ribbon.gd:301 client/addons/coypu_structures/structure_editor.gd:84 client/addons/coypu_structures/structure_inspector_section.gd:46
 msgid "Structure"
 msgstr ""
@@ -8414,7 +8422,7 @@ msgstr ""
 msgid "The hand “{hand}” is neither left nor right."
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:704
+#: client/addons/coypu_checks/checks_session.gd:706
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr ""
 
@@ -9852,7 +9860,7 @@ msgstr ""
 msgid "Unmapped kinds: %s"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:746
+#: client/addons/coypu_checks/checks_session.gd:748
 msgid "Unmet section targets"
 msgstr ""
 
@@ -10492,11 +10500,11 @@ msgstr ""
 msgid "e.g. CC BY 4.0"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:771
+#: client/addons/coypu_checks/checks_session.gd:775
 msgid "entry"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:771
+#: client/addons/coypu_checks/checks_session.gd:775
 msgid "exit"
 msgstr ""
 
@@ -10858,7 +10866,7 @@ msgstr ""
 msgid "unavailable"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:782
+#: client/addons/coypu_checks/checks_session.gd:786
 msgid "unbounded"
 msgstr ""
 

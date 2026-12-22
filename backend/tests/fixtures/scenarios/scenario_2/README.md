@@ -6,6 +6,7 @@ template and the provider's terrain. It builds:
 - a double-track tram line of about 1.2 km along a new street;
 - a street junction: a turnout on the near track, a crossing over the far track, and a branch along a cross
   street, ending at a buffer stop;
+- a street crossing where each track of the tram line crosses the cross street;
 - a tram stop and the overhead line;
 - a trolleybus link and a service road.
 
@@ -100,6 +101,15 @@ The turnout's diverging leg, `tram_turnout_r50_1in5 diverging`, is a seventh des
   900 m to the end. The branch is `tram_embedded`; the cross street and the link are `trolleybus_road`.
 - **The cross street** crosses the tram line at 81.9°, at heading 80° (from east), from the service road's start
   to the link's start.
+- **The street crossings** (T-270): a `tram_street_crossing` on each track where it crosses the cross street,
+  placed at 347 m, the cross street as its second track. Track 1 crosses it at 347.346 m, Track 2 at
+  347.774 m, and the street at its 95.427 m and 98.458 m. Each lays its track's rails over the street's
+  7.0 m carriageway, `0.5 · 7.0 / sin 81.9°` = 3.535 m either side: 343.811 to 350.882 m on Track 1 and
+  344.239 to 351.310 m on Track 2. Their extents on the street are 5 m (the family's `b_m`) either side of
+  the crossing. The street's strip leaves out each crossing's rails, gauge faces and heads, along the street:
+  `0.5 · 7.0 / tan 81.9° + (1.435 / 2 + 0.06) · sin 81.9°` = 1.269 m either side, 94.158 to 96.697 m and
+  97.189 to 99.727 m. The 3D view draws each gap as a paved panel at the rails' head, 4 to 5 cm under the
+  street's profile there.
 - **The junction:** the turnout on Track 1 at 300 m (hand left, towards rising stations), before the cross
   street. The branch continues from the leg's end (`continues`): a lead of 0.5 m, an arc of R 30 m turning to
   heading 80°, and a straight 12 m west of the cross street to its end at 296.221 m. The crossing
@@ -130,7 +140,7 @@ made active in block 1, since the platform, catenary and wire rules of blocks 5 
 |---|---|---|
 | 1 | 7 | the provider's terrain, the buffer-stop item, the two tram rules and the three rule packs |
 | 2 | 10 | Track 1 from its points, its radii and transitions, its profile, Track 2, and both tracks' sections |
-| 3 | 4 | the cross street from the `trolleybus` template, its profile and its section |
+| 3 | 6 | the cross street from the `trolleybus` template, its profile, its section and the two street crossings |
 | 4 | 5 | the turnout, the branch, the crossing, the branch's section and the buffer stop |
 | 5 | 2 | the two platforms by rule |
 | 6 | 3 | the catenary of each track and of the branch, by rule |
@@ -144,11 +154,11 @@ made active in block 1, since the platform, catenary and wire rules of blocks 5 
 The exports: IFC 4.3 (terrain off, validated), the quantities and the estimate as CSV and XLSX, the drawing sets as
 PDF and DXF, and glTF of the box.
 
-- **Stage 1** builds the tram line, the junction (the turnout, the crossing and the branch), the buffer stop, the
-  stop and the overhead line, and the cross street, since the branch runs along it. **Stage 2** builds the
-  trolleybus link, its wires and the service road. A generator's stage reaches the objects it makes (the
-  masts, the wires, the poles and the platform sections, T-265), so their quantities are in their
-  generator's stage.
+- **Stage 1** builds the tram line, the junction (the turnout, the crossing and the branch), the street
+  crossings, the buffer stop, the stop and the overhead line, and the cross street, since the branch runs
+  along it. **Stage 2** builds the trolleybus link, its wires and the service road. A generator's stage
+  reaches the objects it makes (the masts, the wires, the poles and the platform sections, T-265), so their
+  quantities are in their generator's stage.
 - **The drawings:** `drawing_set.yaml` over Track 1, and `profiles.yaml` once over each other design (below).
 
 ## The checks
@@ -168,13 +178,16 @@ and no design has an existing status.
 | Check | Count | Where, and why |
 |---|---|---|
 
-The crossing's own tracks give no error. A diamond's two designs, here Track 2 and the branch, and a leg one of
-them continues from, here the turnout's leg, are compared only from where, going away from the crossing, their
-spacing reaches `track_spacing.min` or stops growing (ADR 0021 §2, amended 2026-12-21, T-242). Before that rule,
-Track 2 against the leg (1.961 m at Track 2's 310 m) and the branch against Track 2 (0.443 m at the branch's
-5.5 m) were errors under the tram pack's 2.8 m. The element-length checks do not check the leg, whose geometry is
-the junction family's; they list it as not checked (`junction_geometry`). The leg has no corridor, so the
-earthworks checks list it as `checks.corridor_not_built`.
+A street crossing has no switch and no frog, so it takes no part in the junction spacing (ADR 0021, amended
+2026-12-22, T-270); it would be an error only if its extent on its track overlapped another junction's there,
+and neither does. The branch crossing's own tracks give no error. A diamond's two designs, here Track 2 and
+the branch, and a leg one of them continues from, here the turnout's leg, are compared only from where, going
+away from the crossing, their spacing reaches `track_spacing.min` or stops growing (ADR 0021 §2, amended
+2026-12-21, T-242). Before that rule, Track 2 against the leg (1.961 m at Track 2's 310 m) and the branch
+against Track 2 (0.443 m at the branch's 5.5 m) were errors under the tram pack's 2.8 m. The element-length
+checks do not check the leg, whose geometry is the junction family's; they list it as not checked
+(`junction_geometry`). The leg has no corridor, so the earthworks checks list it as
+`checks.corridor_not_built`.
 
 On real terrain the ground under the corridors changes, so the earthworks and drainage checks may report other
 values. The real-data test prints its checks.
@@ -213,10 +226,24 @@ the surface is nearly a plane, so the triangulation of the 2 m points is exact t
   `trolleybus_road` mirrors its lanes about the axis, with a crossfall falling outward from it, and has no
   parameter for a one-sided crossfall. The closest it allows is `lane_width: 2.25 m`: one 4.5 m carriageway of
   two 2.25 m halves, each falling 2.5 % from a crown on the axis. A new section file is out of scope.
-- **No `tram_street_crossing`.** The spec places it where the cross street crosses the tram line. When the
-  scenario was written the family took `light_rail_tram` designs only. Since T-265 it also crosses a `trolleybus`
-  or `road_service` street, over the street's carriageway, but the recipe still places none, so the scenario's
-  counts, sheets and exports stay as they were. The cross street meets the tram line by position only.
+- **The street crossings (T-270).** The spec places a `tram_street_crossing` where the cross street crosses the
+  tram line. When the scenario was written the family took `light_rail_tram` designs only; since T-265 it also
+  crosses a `trolleybus` or `road_service` street, and the recipe places one on each track. They add, against
+  the scenario as T-242 built it:
+  - two junctions (4 in all), in Stage 1, and no check issue: a street crossing takes no part in the junction
+    spacing, and neither overlaps the turnout or the branch crossing on its track;
+  - in the IFC, a junction part (`TURNOUTTRACK`), its assembly (`TURNOUTPANEL`), its bearers (`SLEEPER`) and its
+    two rails for each crossing; and on each track the piece the crossing lies in is split in two around it,
+    so one more piece with its two rails, its course and its embankment: `IfcRail/RAIL` 40 to 48,
+    `IfcCourse/USERDEFINED` and `IfcEarthworksFill/EMBANKMENT` 16 to 18, `TURNOUTPANEL`, `TURNOUTTRACK` and
+    `SLEEPER` 2 to 4;
+  - in the quantities and the estimate, the two junctions (50 000.00 each), their 18 bearers (43.2 m of bearer
+    length) and their four rails of 7.071 m (28.284 m of junction rail): 108 274.55 more priced, and with the
+    site setup and the contingency the estimate goes from 7 314 089.69 to 7 451 056.99;
+  - in the drawings, the junction detail: the street crossings lie within 50 m of the turnout and the branch
+    crossing, so they join its one cluster, and its box grows 27.218 m east and 1.176 m south, still at 1:200.
+    The sheets (23), the unplaced labels (10), the earthworks and the lengths stay as they were: the crossings'
+    rails lie on the tracks as they were.
 - **The modes.** The spec's `tram` and `road` are the product's `light_rail_tram` and `road_service`.
 - **The VPIs at a design's end.** The branch's and the service road's last VPI stand at the whole metre under the
   design's end (296 m and 404 m), so the last grade runs on to the end. A VPI less than a micrometre before the

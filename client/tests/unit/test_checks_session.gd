@@ -364,6 +364,9 @@ func test_an_object_check_s_sentence_names_its_objects_and_says_when_the_outline
 	assert_array(ChecksSession.issue_objects(ChecksFakes.issue("r", DESIGN_A, 1.0, 2.0))).is_empty()
 	assert_str(ChecksSession.check_title("clearance.gauge")).is_equal("Gauge clearance")
 	assert_str(ChecksSession.check_title("clash.objects")).is_equal("Object clashes")
+	# T-270: a street crossing over another junction has its own check, title and sentence.
+	assert_str(ChecksSession.check_title("junction.street_crossing_overlap")).is_equal("Street crossings over junctions")
+	assert_str(ChecksSession.template_of("check.junction.street_crossing_overlap")).is_equal("A street crossing overlaps another junction")
 	ChecksSession.set_object_labels(Callable())
 
 

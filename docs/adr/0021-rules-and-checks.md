@@ -90,6 +90,14 @@ question O6).
      - A junction leg that one of them continues from is compared with the other design in the same way,
        along the leg and the design together.
      - Two tracks that run on too close beyond that point are still an issue.
+   - **Street crossings (amended 2026-12-22, T-270).**
+     - A tram crossing a street at grade has no switch and no frog, so the junction spacing rule does not
+       apply to it. A junction one of whose tracks is a street (a design of a mode that is not rail) is left
+       out of `junction.spacing` on all its tracks.
+     - Instead, `junction.street_crossing_overlap` is an error where such a crossing's extent on a rail track
+       overlaps another junction's extent on that track by more than 1 mm (limit 0).
+     - Two crossings of one street by the two tracks of a double line meet only on the street, so they are
+       never an issue.
    - **Drainage in fill (amended 2026-12-20, T-252).** A side whose section daylights in fill at a station
      drains over its slope, so that station breaks a flat run, as a structure's cleared range does. In cut, the
      side's ditch invert, or its formation edge where it has no ditch, is checked as before.
