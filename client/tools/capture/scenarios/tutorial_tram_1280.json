@@ -24,6 +24,22 @@
       "ribbon_tab": "junctions"
     },
     {
+      "name": "tutorial_tram_crossing",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 347.3,
+        "yaw": -0.5,
+        "pitch": 0.45,
+        "distance_m": 26.0
+      },
+      "wait_settled": true,
+      "ribbon_tab": "junctions"
+    },
+    {
       "name": "tutorial_tram_stop",
       "camera": "orbit",
       "settle_frames": 60,

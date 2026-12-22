@@ -147,8 +147,9 @@ the range lies on one arc, and the straight speed otherwise.
 | `drainage.gradient` | earthworks | the flat run of the formation or a side drain | a run flatter than `drainage_gradient.min` longer than `drainage.flat_length.max` (full run) |
 | `earthworks.double_track` (T-261) | earthworks | the other track's real offset against the section's spacing | a run of sections more than 5 mm apart, a warning (full run, no pack limit) |
 | `earthworks.target_missing` (T-262) | earthworks | the targets a section's points aim at (T-260) | a run of sections of one region that miss one target, a warning (full run, no pack limit) |
-| `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track | a gap below `junction_spacing.min` |
+| `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track, street crossings left out (T-270) | a gap below `junction_spacing.min` |
 | `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
+| `junction.street_crossing_overlap` (T-270) | alignment | the overlap of a street crossing's extent on a rail track with another junction's there | any overlap over 1 mm (limit 0) |
 
 **Track spacing.** Two designs of one mode are a pair when one is derived from the other, or when their
 boxes lie within `track_spacing.max_search_m`. The lower id of an underived pair, or the derived design, is
@@ -216,7 +217,9 @@ nothing (`DocumentView.bound_by`).
 - **Junctions.** The junction checks read each junction's extent on its tracks, from its record (a crossover is
   on both of its tracks). Spacing is the gap from the end of one junction to the start of the next on one
   track; a junction in a transition overlaps a clothoid, cubic parabola or Bloss curve, a cant ramp (an interval
-  over which the cant changes) or a vertical curve (its station ± half its length).
+  over which the cant changes) or a vertical curve (its station ± half its length). A street crossing (a
+  junction one of whose tracks is a street) takes no part in the spacing; its extent on a rail track
+  overlapping another junction's there is `junction.street_crossing_overlap` (ADR 0021, 2026-12-22).
 - **Not span-local.** The earthworks and drainage checks run only in the full run; the junction checks run live.
 
 ## Issues

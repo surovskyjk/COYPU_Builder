@@ -3636,7 +3636,7 @@ What a section region can aim at, each by name: the alignments a role or a point
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-The carriageway of a trolleybus or road alignment along it: spans of stations, each with the carriageway's reach left and right of the axis, from its sections' `carriageway_edge` points, or the mode's default width where no section is assigned. A rail alignment has no spans. Read-only.
+The carriageway of a trolleybus or road alignment along it: spans of stations, each with the carriageway's reach left and right of the axis, from its sections' `carriageway_edge` points, or the mode's section's where no section is assigned, and a fixed width only where that section has none; each span names its source. Where a tram street crossing takes the street, the spans leave a gap, with the tram's rail head there. A rail alignment has no spans. Read-only.
 
 **Params**
 
@@ -3651,6 +3651,8 @@ The carriageway of a trolleybus or road alignment along it: spans of stations, e
 | `alignment_id` | `str` | required |
 | `mode` | `str` | required |
 | `spans` | `tuple[PavedSpanDTO, ...]` | `()` |
+| `gaps` | `tuple[PavedGapDTO, ...]` | `()` |
+| `mode_section` | `str | None` | `None` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 

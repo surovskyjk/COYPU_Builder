@@ -3,11 +3,11 @@
 [Obsah](index.md) · [English](../en/32-a-tram-line.md)
 
 Tato kapitola staví v novém projektu tramvajovou trať, blok po bloku: dvoukolejnou trať dlouhou 1,165 km se
-zastávkou, výhybku do odbočky, která kříží druhou kolej, příčnou ulici, trolejové vedení, trolejbusovou spojku
-s trolejemi a obslužnou komunikaci. Potom práci rozdělí do etap, ocení ji, vykreslí a vyexportuje. Projekt je
-scénář 2 repozitáře a každá hodnota níže je hodnota scénáře: souřadnice v EPSG:5514 (S-JTSK / Krovak East
-North), staničení v metrech. Pravidla, rodiny, příčné řezy a ceny jsou dodané příklady: zaokrouhlená čísla
-vymyšlená pro vyzkoušení Builderu, nepřevzatá z žádné normy.
+zastávkou, výhybku do odbočky, která kříží druhou kolej, příčnou ulici, kterou obě koleje kříží, trolejové vedení,
+trolejbusovou spojku s trolejemi a obslužnou komunikaci. Potom práci rozdělí do etap, ocení ji, vykreslí a
+vyexportuje. Projekt je scénář 2 repozitáře a každá hodnota níže je hodnota scénáře: souřadnice v EPSG:5514
+(S-JTSK / Krovak East North), staničení v metrech. Pravidla, rodiny, příčné řezy a ceny jsou dodané příklady:
+zaokrouhlená čísla vymyšlená pro vyzkoušení Builderu, nepřevzatá z žádné normy.
 
 Scénář je zároveň stavební předpis (*recipe*), `backend/tests/fixtures/scenarios/scenario_2/recipe.yaml`, který
 příkazový řádek sestaví asi za minutu (viz [Nástroje backendu pro příkazový řádek](08-command-line-tools.md)). Soubor
@@ -84,10 +84,17 @@ Příčná ulice je trolejbusový návrh z (−745 659,411, −1 025 805,360) do
 projektu trolejbusový návrh nakreslit neumí. Předpis jej kreslí krokem `design.create_from_points`
 s `template: trolleybus`.
 
-Předpis tam, kde ulice kříží tramvajovou trať, žádné `tram_street_crossing` neumisťuje. Rodina by ho umístit
-mohla: kříží trolejbusovou i silniční ulici a kolejnice tramvaje vede přes vozovku ulice, tak širokou, jak ji
-udává řez ulice. Dvě ulice, které se kříží navzájem, spojení nedostanou: hlavní kolej rodiny musí být
-tramvajová, takže silnici tam odmítne s `junction.mode_mismatch`.
+Tam, kde každá kolej kříží ulici, umístěte křížení s ulicí: na kartě **Junctions** zvolte `tram_street_crossing`,
+klepněte na **Diamond** a umístěte ho na kolej Track 1 v 347 m s příčnou ulicí jako druhou kolejí, potom na kolej
+Track 2 v 347 m (viz [Výhybky a křížení](21-junctions.md)). Každé vede kolejnice své koleje přes 7,0 m širokou
+vozovku ulice, 3,535 m na každou stranu od křížení pod úhlem 81,9°. Pás ulice je ve 3D pohledu přerušen tam, kde
+leží kolejnice, podél ulice 1,269 m na každou stranu od každého křížení, a každé přerušení je vykresleno jako
+zpevněný panel ve výšce hlavy kolejnice, takže kolejnice jsou vidět přes celou ulici. Křížení s ulicí nemá výhybku
+ani srdcovku, a kontrola vzdálenosti spojení ho proto vynechává; chybou je, jen kde se na své koleji překrývá s
+jiným spojením. Dvě ulice, které se kříží navzájem, spojení nedostanou: hlavní kolej rodiny musí být tramvajová,
+takže silnici tam odmítne s `junction.mode_mismatch`.
+
+![Křížení s ulicí zblízka: koleje Track 1 a Track 2 křížící příčnou ulici, jejich kolejnice nad zpevněnými panely v místech, kde je pás ulice přerušen](../img/32-crossing.png)
 
 ## Blok 4: odbočení do ulice
 
@@ -134,10 +141,12 @@ vzdálenosti páruje návrhy jednoho režimu.
 **Bez nástroje:** stejně jako příčnou ulici ji předpis kreslí krokem `design.create_from_points`
 s `template: trolleybus`. V aplikaci se pak poloměr a přechodnice nastaví jako v bloku 2.
 
-Silnici i trolejbusovou ulici kreslí 3D pohled jako silnici: šedý pás vozovky tak široký, jak udává vozovka
-jejího řezu, na jejím profilu a bez kolejnic. Ulice bez řezu má výchozí šířku svého režimu. Jakmile sestavíte
-její koridor, nahradí pás povrchy koridoru. Ulice jsou v panelu Layers vrstvou **Road**, takže je můžete skrýt
-odděleně od kolejí.
+Silnici i trolejbusovou ulici kreslí 3D pohled jako silnici: šedý pás vozovky tak široký, jak udává vozovka jejího
+řezu, na jejím profilu a bez kolejnic. Ulice bez řezu a importovaná ulice mají vozovku řezu svého režimu:
+vlastního řezu projektu pro ten režim, jinak dodaného příkladu, tady `trolleybus_road`. Pevnou šířku, 7,0 m u
+trolejbusové ulice a 6,0 m u obslužné komunikace, má jen režim, jehož žádný řez neoznačuje okraje vozovky. Jakmile
+sestavíte její koridor, nahradí pás povrchy koridoru. Ulice jsou v panelu Layers vrstvou **Road**, takže je můžete
+skrýt odděleně od kolejí.
 
 Klepněte na **Trolleybus wires**, zvolte pravidlo `example_trolleybus` a vyberte úsek od 10 m do konce spojky,
 vlevo. Při poloměru šablony R 50 m by pole trolejí byla kratší než 10 m, které pravidlo žádá.
@@ -170,9 +179,9 @@ terénem.
    **Bez nástroje:** dialog etapu pojmenuje, ale nemá data. Krok předpisu `stage.create` dává etapě Stage 1
    termín od 2027-04-01 do 2028-03-31 a etapě Stage 2 od 2028-04-01 do 2028-10-31; export IFC je zapíše jako své
    úlohy.
-2. Vyberte tramvajové koleje, odbočku, příčnou ulici, obě spojení, zarážedlo, nástupiště a trolejové vedení
-   a nastavte jejich **Stage** na `Stage 1`. Spojku, její troleje a obslužnou komunikaci nastavte na `Stage 2`.
-   Příčná ulice je v etapě Stage 1, protože odbočka vede podél ní.
+2. Vyberte tramvajové koleje, odbočku, příčnou ulici, všechna čtyři spojení, zarážedlo, nástupiště a trolejové
+   vedení a nastavte jejich **Stage** na `Stage 1`. Spojku, její troleje a obslužnou komunikaci nastavte na
+   `Stage 2`. Příčná ulice je v etapě Stage 1, protože odbočka vede podél ní.
 3. Na kartě **Review** otevřete **▾** a **Work breakdown…** a použijte příkladovou šablonu (viz
    [Výkaz výměr a náklady](24-quantities-and-cost.md)).
 4. V poli ceníku zvolte **Import price list…** a načtěte soubor scénáře `prices.yaml`: příkladový ceník se

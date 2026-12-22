@@ -369,6 +369,9 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "closer than the limit of {limit:g} m"
     ),
     "junction.in_transition": "junction '{junction}' lies {value:.1f} m in a {kind}",
+    "junction.street_crossing_overlap": (
+        "street crossing '{crossing}' overlaps junction '{junction}' by {value:.2f} m on this track"
+    ),
     "alignment.heading_kink": (
         "the heading jumps by {value:.3f}° at {at:.3f} m between two imported elements, above the kink "
         "threshold of {limit:g}°"

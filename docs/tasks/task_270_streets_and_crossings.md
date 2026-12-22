@@ -79,6 +79,57 @@ take a street as its second track. Its review left four findings, in `ROADMAP.md
 - A road crossing a road (refused since T-265), and street junction geometry.
 - The structure findings (T-269).
 
-## As built
+## As built (2026-12-22)
 
-(to be written by the worker)
+- **The strip cut at a crossing (contract 1).**
+  - `paved_widths.crossing_gaps` reads the variant's placed junctions (`junction_core.rows`) and, for each
+    solved tram street crossing whose second track is the street, takes the solver's own rails (their
+    gauge-face points in the tram's LRS) and the outer edge of each rail's head (the family's
+    `head_width_m`), and projects them onto the street (`project_xy`). The gap runs from the least to the
+    greatest of those stations, clipped to the street's range: the solver's exact rail ends, so no rail lies
+    under the strip at any angle. Gaps that overlap merge into one. `cut` leaves the spans out of the gaps.
+  - For straight tracks that is `0.5 · width / tan(angle) + (gauge / 2 + head) · sin(angle)` either side of
+    the crossing, not the architect's `… + (gauge / 2 + head) / sin(angle)`: the solver ends both rails
+    `0.5 · width / sin(angle)` along the tram from the crossing, so a rail's end lies `(gauge / 2 + head) ·
+    sin(angle)` along the street beyond the axis's; the `/ sin` form is the footprint of rails extended to
+    both street edges. At 81.9° on a 7.0 m street the gap is 1.269 m either side (it was 3.535 m in the first
+    round, the solver's extent on the tram); at 30° it is 6.451 m (it was 7.0 m, which covered the solver's
+    rails; finding 3 of the first round reckoned them by the `/ sin` form, 7.617 m, and was wrong).
+  - Each gap carries the carriageway's reach and `rise_m`: the tram's rail head over the street's profile at
+    the gap's four corners (`to_xyz` of the street's corners projected onto the tram). The reply gains `gaps`
+    (`PavedGapDTO`) and keeps its old members.
+  - `RoadStrips` builds its chunks over each stretch of spans that join (`runs`), from the spans' own
+    stations, and draws each gap as one paved panel in the road material, 5 mm under the rail head, the
+    street's rows offset by the gap's reach and lifted by the rise taken linearly between the corners. A
+    riser at each end of the panel closes the step up to the strip's surface (the strip is 5 cm over the
+    profile, the rail head 3 to 5 cm under it in scenario 2), which a first capture showed as a light seam.
+  - A strip is built again when a change names a gap's crossing or tram track, or adds anything that is not
+    a shown strip (a new crossing names only itself).
+- **A street over falling ground (contract 2).** The wall was the strip's own shadow. The strip lies on its
+  profile with nothing under it; where the profile is a metre over the ground, its shadow lies on the ground
+  beside it and, seen from low, reads as the strip's vertical side. A level shot (`service_side_level`)
+  shows the band apart from the strip, on the ground. The strip and its panels now cast no shadow. Side
+  slopes down to the ground are not built: they need the terrain in `paved_widths` and a daylight line per
+  station on each side, a new reply member and a new client face, which is not small. It is recorded as a
+  finding.
+- **Widths from the sections (contract 3).** `paved_widths.mode_section` is the project's own section of the
+  mode (its section definitions of that mode, by name), else the first built-in of that mode. Draw design
+  assigns no section and the templates name none, so this is the section a new design of the mode would
+  take if one were assigned (the regions panel's **Add region** takes the first of the mode too). A stretch
+  with no region, a region whose section has no edge on a side, and an imported street take its
+  `carriageway_edge` points. Only a side neither gives takes the fixed width (7.0 m trolleybus, 6.0 m road),
+  and each span's `source` says `section`, `mode_section` or `fixed`; the reply's `mode_section` names the
+  section. `import_spans` takes the project and the alignment. No built-in file changed.
+- **Street crossings in the checks (architect's decision after the first round).** A tram crossing a street
+  at grade has no switch and no frog: a junction one of whose tracks is a street (a design of a mode that is
+  not rail) is left out of `junction.spacing` on all its tracks. Its extent on a rail track overlapping
+  another junction's there by more than 1 mm is the new error `junction.street_crossing_overlap` (limit 0,
+  arguments `design`, `crossing`, `junction`), with its English sentence in `check_view`, its title and
+  sentence in `checks_session.gd`, a row in the data contract and a dated note in ADR 0021. Two crossings of
+  one street by a double line meet only on the street, which is not checked, so they give nothing.
+- **Scenario 2 (contract 4).** The recipe places a `tram_street_crossing` on Track 1 and on Track 2 at 347 m
+  with the cross street second, both in Stage 1. The final checks give no error. The expected numbers that
+  change: junctions 2 → 4, `TURNOUTTRACK`, `TURNOUTPANEL` and `SLEEPER` 2 → 4, `IfcRail` 40 → 48,
+  `IfcCourse` and `IfcEarthworksFill` 16 → 18, estimate 7 314 089.69 → 7 451 056.99. The street's gaps are
+  94.158 to 96.697 m and 97.189 to 99.727 m.
+- **Pictures.** A new shot, `tutorial_tram_crossing` (32-crossing.png), shows the crossings up close.
