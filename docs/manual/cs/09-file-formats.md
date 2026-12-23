@@ -24,7 +24,7 @@ Tato kapitola uvádí soubory, které COYPU Builder čte a zapisuje.
 | `.osm` | Data OpenStreetMap (OSM XML): budovy, vegetace, voda | OpenStreetMap | **Import…** | — |
 | `.gml`, `.xml`, `.json` | Budovy CityGML, INSPIRE nebo CityJSON | zeměměřické úřady | **Import…** | — |
 | `.ifc` | IFC 4.3: trasy, ze kterých lze navrhovat; jakýkoli model jako kontext | software BIM, COYPU Builder | **Import IFC alignments…**, **New**, **Import…** | **Export IFC…** ([kapitola 26](26-ifc.md)) |
-| `.gltf`, `.glb`, `.obj` | 3D model jednoho objektu do knihovny | software pro 3D modelování | **Import…** na kartě **Model** ([kapitola 18](18-library-and-placement.md#import-modelu)) | příkaz `export --gltf` zapíše scénu |
+| `.gltf`, `.glb`, `.obj` | 3D model jednoho objektu do knihovny | software pro 3D modelování | **Import…** na kartě **Model** ([kapitola 18](18-library-and-placement.md#import-modelu)) | scénu zapíše **Export glTF…** na kartě **Model** ([kapitola 26](26-ifc.md#export-gltf)) i příkaz `export --gltf` |
 | `.pdf`, `.svg`, `.png` | Výkresové listy; obrázky a snímky videa | COYPU Builder | — | **Export…** na kartě **Drawings** ([kapitola 25](25-drawings.md#export)), režim **Output** ([kapitola 28](28-presentation-and-output.md)) |
 | `.csv` | Body PI a VPI návrhu; výměry a náklady | vy, COYPU Builder | **Import CSV…** ([kapitola 13](13-starting-a-design.md#import-a-export-csv)) | **Export CSV…**, **Export report…** |
 | `.xlsx` | Výměry a náklady | COYPU Builder | — | **Export report…** ([kapitola 24](24-quantities-and-cost.md#export-sestavy)) |

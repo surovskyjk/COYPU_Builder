@@ -225,8 +225,7 @@ Exporty předpisu a kde je má aplikace:
   [IFC](26-ifc.md)). Jeho validace projde.
 - Výměry jako CSV a XLSX: **Export report…** v nabídce **▾** skupiny Quantities.
 - Listy jako PDF a DXF: **Export…** na kartě **Drawings**.
-- Model území glTF k prohlížení jinde. **Bez nástroje:** aplikace export glTF nemá; seznam `exports` předpisu má
-  položku `gltf` s obdélníkem území.
+- Model území glTF k prohlížení jinde: **Export glTF…** v nabídce **IFC** na kartě **Model**.
 
 ## Kroky bez nástroje
 

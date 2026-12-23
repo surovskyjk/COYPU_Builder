@@ -210,9 +210,10 @@ tutorial.
 - **Export…** on the **Drawings** tab: the set as PDF, DXF and SVG.
 - **Export BCF…** on the **Review** tab, with **Include open check issues** (see [Review
   topics](27-review-topics.md)).
-- **The glTF scene and Track 2 as LandXML have no export in the app yet.** The command line writes both from a
-  saved project: `uv run --no-sync --directory backend coypu-builder-backend export <project> --gltf <file>
-  --landxml <file> --design <id>`, where `<id>` is the design id of Track 2.
+- **Export glTF…** in the **IFC** menu on the **Model** tab: the scene, with the app's colours.
+- **Track 2 as LandXML has no export in the app yet.** The command line writes it from a saved project:
+  `uv run --no-sync --directory backend coypu-builder-backend export <project> --landxml <file> --design <id>`,
+  where `<id>` is the design id of Track 2.
 
 ## Reviewing it
 

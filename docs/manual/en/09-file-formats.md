@@ -24,7 +24,7 @@ This chapter lists the files COYPU Builder reads and writes.
 | `.osm` | OpenStreetMap data (OSM XML): buildings, vegetation, water | OpenStreetMap | **Import…** | — |
 | `.gml`, `.xml`, `.json` | CityGML, INSPIRE or CityJSON buildings | survey offices | **Import…** | — |
 | `.ifc` | IFC 4.3: alignments to design from; any model as context | BIM software, COYPU Builder | **Import IFC alignments…**, **New**, **Import…** | **Export IFC…** ([chapter 26](26-ifc.md)) |
-| `.gltf`, `.glb`, `.obj` | 3D model of one object, for the library | 3D modelling software | **Import…** on the **Model** tab ([chapter 18](18-library-and-placement.md#importing-a-model)) | the command `export --gltf` writes the scene |
+| `.gltf`, `.glb`, `.obj` | 3D model of one object, for the library | 3D modelling software | **Import…** on the **Model** tab ([chapter 18](18-library-and-placement.md#importing-a-model)) | **Export glTF…** on the **Model** tab ([chapter 26](26-ifc.md#exporting-gltf)), and the command `export --gltf`, write the scene |
 | `.pdf`, `.svg`, `.png` | drawing sheets; pictures and video frames | COYPU Builder | — | **Export…** on the **Drawings** tab ([chapter 25](25-drawings.md#exporting)), the **Output** mode ([chapter 28](28-presentation-and-output.md)) |
 | `.csv` | a design's PIs and VPIs; quantities and cost | you, COYPU Builder | **Import CSV…** ([chapter 13](13-starting-a-design.md#importing-and-exporting-csv)) | **Export CSV…**, **Export report…** |
 | `.xlsx` | quantities and cost | COYPU Builder | — | **Export report…** ([chapter 24](24-quantities-and-cost.md#exporting-a-report)) |

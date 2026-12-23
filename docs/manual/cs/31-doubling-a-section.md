@@ -200,9 +200,10 @@ návodem.
 - **Export…** na kartě **Drawings**: sada jako PDF, DXF a SVG.
 - **Export BCF…** na kartě **Review**, se zapnutým **Include open check issues** (viz [Připomínky k
   revizi](27-review-topics.md)).
-- **Scéna glTF a Track 2 jako LandXML zatím v aplikaci export nemají.** Oba zapíše z uloženého projektu
-  příkazový řádek: `uv run --no-sync --directory backend coypu-builder-backend export <projekt> --gltf
-  <soubor> --landxml <soubor> --design <id>`, kde `<id>` je id návrhu Track 2.
+- **Export glTF…** v nabídce **IFC** na kartě **Model**: scéna v barvách aplikace.
+- **Track 2 jako LandXML zatím v aplikaci export nemá.** Zapíše ho z uloženého projektu příkazový řádek:
+  `uv run --no-sync --directory backend coypu-builder-backend export <projekt> --landxml <soubor> --design <id>`,
+  kde `<id>` je id návrhu Track 2.
 
 ## Prohlídka
 
