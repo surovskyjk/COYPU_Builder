@@ -26,7 +26,11 @@ at least `min_span`, else forward past its end plus the margin when the span sta
 is reported (`rule.mast_moved {design, from, to}`); a support that neither move frees is refused with
 `rule.mast_blocked {design, station}`. An obstacle longer than a span cannot be spanned: its masts take an
 offset beyond its edge instead. A support passes its definition the rule's `contact_height`, `system_height`,
-its own `stagger` and its `mast_offset`, those that the definition declares.
+its own `stagger`, its `mast_offset` and the `wire_offset` from it to the wire, those that the definition
+declares.
+
+**Messenger (T-300).** A catenary rule that places a `messenger` gets one more object per span, on the contact
+wire's anchor, with the span's length and rise and the rule's `system_height`: `messenger@<design>:<k>`.
 
 **Structures and the clearance (T-264).** The obstacles include the structures on the track, and the spec's
 `clearance` takes the place of `AVOID_MARGIN_M` when it is set.
@@ -64,6 +68,7 @@ AVOID_MARGIN_M: Final = 1.0
 """How far a support keeps from an obstacle, along the track and across it."""
 MAX_ITERATIONS: Final = 64
 MAX_SUPPORTS: Final = 100_000
+MESSENGER: Final = "messenger"
 CONSTANT_KINDS: Final = frozenset({"line", "arc"})
 
 
@@ -427,16 +432,35 @@ def moved_report(design: str, role: str, first: int, moves: Sequence[Move]) -> l
 def support_parameters(
     context: Context, role: str, stagger: float, offset: float
 ) -> tuple[tuple[str, float], ...]:
-    """What a support passes its definition (T-261): the rule's contact and system heights, its stagger and
-    its offset, those that the definition declares."""
+    """What a support passes its definition (T-261): the rule's contact and system heights, how far the
+    ground lies below the rail (`ground_drop`), its stagger, its offset and `wire_offset`, how far the contact
+    wire is from it across the track (T-300): those of them that the definition declares."""
     values = {
         "contact_height": context.parameters["contact_height"],
         "stagger": stagger,
         "mast_offset": offset,
+        "wire_offset": offset - context.inputs.spec.side * stagger,
     }
-    if "system_height" in context.parameters:
-        values["system_height"] = context.parameters["system_height"]
+    for name in ("system_height", "ground_drop"):
+        if name in context.parameters:
+            values[name] = context.parameters[name]
     return context.passed(role, values)
+
+
+def messengers(context: Context, design: str, first: int, spans: Sequence[Chord]) -> dict[str, ObjectSpec]:
+    """The messenger wire over each contact wire of `design`, with its droppers, when the rule places one: at
+    the contact wire's own anchor, so it stands over that wire at both supports (T-300)."""
+    ref = context.rule.places.get(MESSENGER)
+    if ref is None:
+        return {}
+    out: dict[str, ObjectSpec] = {}
+    for index, chord in enumerate(spans):
+        values = {"length": chord.length, "rise": chord.rise}
+        if "system_height" in context.parameters:
+            values["system_height"] = context.parameters["system_height"]
+        parameters = context.passed(MESSENGER, values)
+        out[slot(MESSENGER, design, first + index)] = ObjectSpec(MESSENGER, ref, chord.anchor, parameters)
+    return out
 
 
 def overhead(
@@ -480,5 +504,7 @@ def overhead(
                 key = slot("wire", design, *parts)
                 parameters = (("length", chord.length), ("rise", chord.rise))
                 slots[key] = ObjectSpec("wire", rule.places["wire"], chord.anchor, parameters)
+            if not suffix:
+                slots.update(messengers(context, design, first, spans))
         counts[design] = first + len(stations)
     return RuleRun(slots, moved=moved)

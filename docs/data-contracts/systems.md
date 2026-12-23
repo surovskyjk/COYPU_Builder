@@ -48,7 +48,7 @@ attribution: COYPU Builder project
 
 | Kind | Modes | Roles | Parameters | Limits |
 |---|---|---|---|---|
-| `catenary` | rail | `mast`, `wire`; optional `portal` | `mast_offset`, `contact_height`; optional `system_height` | the four `catenary.*` |
+| `catenary` | rail | `mast`, `wire`; optional `portal`, `messenger` | `mast_offset`, `contact_height`; optional `system_height`, `ground_drop` | the four `catenary.*` |
 | `platform` | rail | `section` | `width`; optional `edge_offset`, `height_above_rail` | `platform.edge_offset_m`, `platform.height_above_rail_m` |
 | `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
 | `signals` | rail | `signal` | `offset` | `signals.approach_distance_m`, or its type's (below) |
@@ -126,7 +126,7 @@ Slot keys are semantic, never positional across kinds:
 
 | Kind | Slot keys |
 |---|---|
-| catenary | `mast@<design>:<k>`, `wire@<design>:<k>` (the span from mast k) |
+| catenary | `mast@<design>:<k>`, `wire@<design>:<k>` and `messenger@<design>:<k>` (the span from mast k) |
 | trolleybus | `pole@<design>:<k>`, `wire@<design>:<k>:left`, `wire@<design>:<k>:right` |
 | platform | `platform@<design>` |
 | crossing | `deck@<rail>+<road>`, `barrier@<rail>+<road>:before`, `barrier@<rail>+<road>:after` |
@@ -156,6 +156,13 @@ wire is one object per span, anchored at its first support (`LrsAnchor(design, s
 heading_offset)`) and turned in plan to the next, with parameters `length` (plan length) and `rise`: the
 `contact_wire` item sweeps a tube from `(0, 0, 0)` to `(length, 0, rise)`. Masts and poles stand on the
 rule's side at `mast_offset` or `pole_offset`, turned by π on the right.
+
+A support's definition takes those of `contact_height`, `system_height`, `ground_drop`, `stagger`, `mast_offset` and
+`wire_offset` that it declares. `wire_offset` (T-300) is the distance across from the support to its contact
+wire: the offset less the stagger towards the support. `catenary_mast_assembly` and `tram_pole_assembly` size
+their arms with it, so the arm ends at the wire. A `messenger` role gets one object per span on the contact
+wire's own anchor, with `length`, `rise` and `system_height`. The foundation's top lies the rule's
+`ground_drop` below the rail; no terrain is read, so a run stays the same when the terrain changes.
 
 Trolleybus wires are two such wires per span, `±wire_spacing_m / 2` across from the staggered line.
 
@@ -406,8 +413,10 @@ project's definitions by its hash, kind `layout`, and listed by `rule.list {mode
 ## Example rules and items
 
 `coypu_design/systems/catalogue/` holds `example_catenary`, `example_platform`, `example_trolleybus`,
-`example_signals`, `example_crossing` and `example_signs` (a tram line's boards, T-287). Their values are round, plausible numbers made up for these files;
+`example_signals`, `example_crossing` and `example_signs` (a tram line's boards, T-287), and for trams
+`example_tram_catenary` and `example_tram_platform` (T-300).
+Their values are round, plausible numbers made up for these files;
 each file opens with a comment saying so. They read the limits of the active pack; the four example packs of
 T-189 carry round values for the `catenary`, `platform`, `signals` and `crossing` limits. The starter
 catalogue gained `contact_wire`, `platform_section`, `crossing_deck` and `barrier_arm` (and already held
-`signal_post`).
+`signal_post`), and with T-300 `catenary_messenger_wire` and `tram_pole_assembly`.

@@ -20,7 +20,7 @@ to jedna nabídka **Systems ▾**.
 
 | Tlačítko | Umístí |
 |---|---|
-| **Catenary** | Stožáry a trolejový vodič v každém poli podél úseku koleje, v roztečích podle mezí balíčku |
+| **Catenary** | Stožáry a v každém poli trolejový vodič a nosné lano s věšáky podél úseku koleje, v roztečích podle mezí balíčku |
 | **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
 | **Platform furniture** | Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem |
 | **Trolleybus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
@@ -48,6 +48,8 @@ ho má (viz [Balíčky katalogu a pravidla rozmístění](33-catalogue-packs.md)
    ranges** v km; staničení můžete přepsat nebo úsek odebrat tlačítkem **Remove**. **Esc** výběr zruší.
 4. Zvolte stranu **Side**, vlevo nebo vpravo od koleje ve směru rostoucího staničení.
    **Whole design** přidá celou délku vybraného návrhu jako jeden úsek.
+   Když režimu návrhu žádné pravidlo neslouží, dialog to oznámí hned při otevření a **Place** nejde použít.
+   Vestavěná pravidla umístí nástupiště a trolejové vedení na železnici i na tramvajové trati.
 5. U přejezdu (**Level crossing**) zvolte silnici **Road**: návrh v režimu účelové komunikace, tramvaje nebo
    trolejbusu, který kříží kolej v rámci úseku. Silnici nejprve nakreslete (viz
    [Začátek návrhu](13-starting-a-design.md)); bez ní to seznam oznámí.
@@ -158,6 +160,11 @@ Dialog **Catenary** má pod stranou dvě další části:
 
 **Žádný balíček pravidel.** Když pro režim návrhu není aktivní žádný balíček, dialog to oznámí a pro každý
 ukázkový balíček toho režimu nabídne **Use the example pack „…“**; klepnutím jej aktivujete.
+
+**Výšky a vyložení.** Výložník každého stožáru končí u trolejového vodiče při každém odsunu **Mast offset** a každé
+výšce **Contact wire height**. Horní plocha základu leží o **Ground below the rail** pod temenem kolejnice,
+zpočátku 0,6 m (u tramvaje 0,2 m). Pravidlo terén nečte: stojí-li stožáry u paty náspu, zadejte jeho výšku a
+stožáry se o ni prodlouží.
 
 ## Jak se kreslí
 

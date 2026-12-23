@@ -592,7 +592,7 @@ func test_the_inspector_sets_refuses_flags_and_goes_to_what_was_not_placed() -> 
 	assert_int(_sent_methods("generator.set").size()).is_equal(1)
 	assert_array(_sent_methods("generator.create")).is_empty()
 	assert_dict(_sent_methods("generator.set")[0]["params"]).is_equal({"id": generator_id,
-		"parameters": {"mast_offset": 3.0, "contact_height": 6.0}})
+		"parameters": {"mast_offset": 3.0, "contact_height": 6.0, "system_height": 1.4, "ground_drop": 0.6}})
 	# A refused value: a range of 5 m, shorter than the shortest span. Its sentence shows beside it, and the value is put back.
 	section = _editor.section()
 	var to_field := section.field("track.0.to")

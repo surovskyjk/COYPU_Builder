@@ -1,0 +1,91 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: catenary_messenger_wire
+description: >-
+  A messenger wire that sags between two supports system_height above the contact wire, and the droppers that
+  hold the contact wire from it. Its anchor is the contact wire's at the first support.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 50 m
+  rise: 0 m
+  system_height: 1.4 m
+  sag: min(system_height / 2, length / 60)
+geometry:
+  - sweep:
+      profile:
+        - [0.006, 0]
+        - [0.003, 0.005]
+        - [-0.003, 0.005]
+        - [-0.006, 0]
+        - [-0.003, -0.005]
+        - [0.003, -0.005]
+      path:
+        - [0, 0, system_height]
+        - ["0.125 * length", 0, "system_height - 0.4375 * sag + 0.125 * rise"]
+        - ["0.25 * length", 0, "system_height - 0.75 * sag + 0.25 * rise"]
+        - ["0.375 * length", 0, "system_height - 0.9375 * sag + 0.375 * rise"]
+        - ["0.5 * length", 0, "system_height - 1 * sag + 0.5 * rise"]
+        - ["0.625 * length", 0, "system_height - 0.9375 * sag + 0.625 * rise"]
+        - ["0.75 * length", 0, "system_height - 0.75 * sag + 0.75 * rise"]
+        - ["0.875 * length", 0, "system_height - 0.4375 * sag + 0.875 * rise"]
+        - [length, 0, "system_height + rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.4375 * sag"
+      segments: 4
+    translation: ["0.125 * length", 0, "0.125 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.75 * sag"
+      segments: 4
+    translation: ["0.25 * length", 0, "0.25 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.9375 * sag"
+      segments: 4
+    translation: ["0.375 * length", 0, "0.375 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 1 * sag"
+      segments: 4
+    translation: ["0.5 * length", 0, "0.5 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.9375 * sag"
+      segments: 4
+    translation: ["0.625 * length", 0, "0.625 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.75 * sag"
+      segments: 4
+    translation: ["0.75 * length", 0, "0.75 * rise"]
+    material: copper
+  - cylinder:
+      radius: 0.003 m
+      height: "system_height - 0.4375 * sag"
+      segments: 4
+    translation: ["0.875 * length", 0, "0.875 * rise"]
+    material: copper
+attach_points:
+  start:
+    translation: [0, 0, system_height]
+  end:
+    translation: [length, 0, system_height + rise]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcCableCarrierSegment
+  predefined_type: CATENARYWIRE
+quantities:
+  wire_length: length

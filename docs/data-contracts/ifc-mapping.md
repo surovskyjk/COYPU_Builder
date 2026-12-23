@@ -526,7 +526,8 @@ The code is `elements_objects.py`, `elements_structures.py` and `quantity_sets.p
 
 A placed object is one product with the GlobalId of its `guid` (ADR 0024 §4), so an array slot that keeps its GUID
 keeps its GlobalId. Its class is the first of its override, its item's declared class and the table. A wire span
-whose item names `IfcCableSegment` and no type is a contact wire (`CONTACTWIRESEGMENT`). An item that names no
+whose item names `IfcCableSegment` and no type is a contact wire (`CONTACTWIRESEGMENT`);
+the messenger wire's item names `IfcCableCarrierSegment` and `CATENARYWIRE`. An item that names no
 class is unmapped. An object that places an assembly is an `IfcElementAssembly` with the type of its assembly
 (`ASSEMBLY_TYPES`: `catenary_mast_assembly` is `MAST`; any other is `USERDEFINED` with the assembly's name, since
 the assembly language has no `ifc` member). It aggregates one product per flattened part, of the part's item's
@@ -671,6 +672,7 @@ synthetic terrain. Its export has these products besides the alignment segments,
 | `IfcMember` | `MEMBER` | 36 | the cantilevers |
 | `IfcDiscreteAccessory` | `INSULATOR` | 72 | two per mast assembly |
 | `IfcCableSegment` | `CONTACTWIRESEGMENT` | 34 | one per span |
+| `IfcCableCarrierSegment` | `CATENARYWIRE` | 34 | the messenger wire with its droppers, one per span |
 | `IfcColumn` | `COLUMN` | 182 | 36 rule masts, 47 array masts, 99 placed masts |
 | `IfcColumn` | `STANDCOLUMN` | 1 | the mast overridden |
 | `IfcElementAssembly` | `TURNOUTPANEL` | 2 | the junctions |

@@ -103,6 +103,7 @@ EXPECTED: dict[tuple[str, str | None], int] = {
     ("IfcColumn", "COLUMN"): RULE_MASTS + ARRAY_MASTS + LEVEL_OBJECTS - OVERRIDDEN,
     ("IfcColumn", "STANDCOLUMN"): OVERRIDDEN,
     ("IfcCableSegment", "CONTACTWIRESEGMENT"): RULE_WIRES,
+    ("IfcCableCarrierSegment", "CATENARYWIRE"): RULE_WIRES,
     ("IfcElementAssembly", "TURNOUTPANEL"): 2,
     ("IfcBuildingElementProxy", None): 2,
     ("IfcBuildingElementProxy", "ELEMENT"): OVERRIDDEN,
@@ -120,7 +121,7 @@ compares them one by one with the alignments written):
   walls; the tunnel's lining pieces and its portal walls; the culvert; the retaining wall;
 - the slabs: the bridge deck, the crossing deck, the platform section and the edge blocks;
 - the catenary rules' mast assemblies, each a column, a pad footing, a cantilever member and two insulators,
-  and a contact wire per span; the array's masts and the placed masts as columns;
+  and a contact wire and a messenger wire per span; the array's masts and the placed masts as columns;
 - a turnout panel per junction; the crossing's two barrier arms; the bollards;
 - one override each: a mast as a stand column, a bollard as a proxy element, an edge block as a kerb."""
 

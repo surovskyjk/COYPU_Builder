@@ -212,9 +212,9 @@ the surface is nearly a plane, so the triangulation of the 2 m points is exact t
   with proxy variables that name a closed loopback port, so a capture cannot reach the real service.
 - **The canonical dump** leaves out a source's `fetched_at`: when the provider cache fetched the files, which a
   build cannot fix. Two builds fetch at different times, and the dump left out every other time already.
-- `rules/tram_platform.yaml` and `rules/tram_catenary.yaml`: the example platform and catenary rules, unchanged
-  but for their names and `mode: light_rail_tram`. The built-in ones are heavy-rail rules, and a rule runs only on
-  designs of its own mode. The trolleybus wires use the built-in `example_trolleybus`.
+- `rules/tram_platform.yaml` and `rules/tram_catenary.yaml`: the example heavy-rail platform and catenary
+  rules with other names and `mode: light_rail_tram`, since a rule runs only on designs of its own mode, and
+  without the messenger wire. They are older than the built-in tram rules (T-300). The trolleybus wires use the built-in `example_trolleybus`.
 - `prices.yaml`: the example price list (T-212), unchanged, with three more prices: the buffer stop, which the
   starter catalogue lacks, and the side slopes and the ditches, which the example leaves unpriced on purpose.
   Without them the estimate has unpriced lines.

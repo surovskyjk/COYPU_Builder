@@ -26,6 +26,9 @@ attach_points:
     translation: [0, 0, 0]
   arm_end:
     translation: [0, "-reach", "height - 0.5 m"]
+  hanger:
+    translation: [0, "-reach", "height - 0.5 m"]
+    rotation: [180, 0, 0]
 anchoring: lrs
 height_ref: top_of_rail
 follows: level

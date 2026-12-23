@@ -2,22 +2,23 @@
 # file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: foundation_block
-description: A concrete block foundation, its top at its origin.
+description: A concrete block foundation, its top at top_level from its origin.
 kind: structure_part
 modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
 parameters:
   size: 1 m
   depth: 1.5 m
+  top_level: 0 m
 geometry:
   - box:
       size: [size, size, depth]
-    translation: [0, 0, "-depth"]
+    translation: [0, 0, "top_level - depth"]
     material: concrete
 attach_points:
   top:
-    translation: [0, 0, 0]
+    translation: [0, 0, top_level]
   bottom:
-    translation: [0, 0, "-depth"]
+    translation: [0, 0, "top_level - depth"]
 anchoring: lrs
 height_ref: top_of_rail
 follows: level

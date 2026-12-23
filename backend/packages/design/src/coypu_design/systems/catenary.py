@@ -36,6 +36,7 @@ from coypu_design.systems.wires import (
     blocker,
     chords,
     march,
+    messengers,
     moved_report,
     offset_at,
     overhead,
@@ -112,8 +113,10 @@ def portal(context: Context) -> RuleRun:
         (first.design, a, stations, stagger_a),
         (second.design, b, on_b, stagger_b),
     ):
-        for k, chord in enumerate(chords(alignment, design, at, shifts, height)):
+        spans = chords(alignment, design, at, shifts, height)
+        for k, chord in enumerate(spans):
             parameters = (("length", chord.length), ("rise", chord.rise))
             slots[slot("wire", design, k)] = ObjectSpec("wire", rule.places["wire"], chord.anchor, parameters)
+        slots.update(messengers(context, design, 0, spans))
     moved: list[NotPlaced] = moved_report(first.design, PORTAL, 0, moves)
     return RuleRun(slots, moved=moved)

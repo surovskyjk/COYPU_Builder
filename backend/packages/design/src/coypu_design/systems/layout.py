@@ -206,8 +206,8 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         parameters={"mast_offset": LENGTH, "contact_height": LENGTH},
         limits=SPAN_LIMITS,
         modes=RAIL_MODES,
-        optional_roles=("portal",),
-        optional_parameters={"system_height": LENGTH},
+        optional_roles=("portal", "messenger"),
+        optional_parameters={"system_height": LENGTH, "ground_drop": LENGTH},
     ),
     PLATFORM: KindSpec(
         roles=("section",),

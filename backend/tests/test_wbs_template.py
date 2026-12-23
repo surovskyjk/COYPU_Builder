@@ -44,7 +44,7 @@ def test_the_example_loads_with_its_nodes_and_rules():
     template = load_template(text, source="example")
     assert template.name == "Example WBS (synthetic)"
     assert len(template.nodes) == 13
-    assert len(template.rules) == 46
+    assert len(template.rules) == 48
     assert template.hash == template_hash(text)
     assert len(template.hash) == 64
 

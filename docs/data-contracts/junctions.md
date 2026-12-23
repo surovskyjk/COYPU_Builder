@@ -195,7 +195,8 @@ Every coordinate is `(s, y)` in the main track's LRS: `s` an absolute station, `
   face. Roles:
   - `stock`, `switch_blade`, `closure`, `crossing_nose`: blade, closure and nose chain with no gap;
   - `wing`, `check`: only when the family gives `flangeway_m` (and `check_length_m`);
-  - `through`: plain rails, such as a diamond's tracks or the middle of a connecting leg.
+  - `through`: plain rails, such as a diamond's tracks, the middle of a connecting leg, or
+    a crossover's tracks beyond their turnouts. A track's rails cover the junction's whole extent.
 
   A slip route's two rails are `closure` lines.
 - `bearers`: `Bearer(s, y_centre, length, width, angle_rad=0)`, perpendicular to the main track.
@@ -203,7 +204,8 @@ Every coordinate is `(s, y)` in the main track's LRS: `s` an absolute station, `
     scissors, diamond or slip.
   - Each covers every rail of its zone at its station, plus the head width and the overhang on each side. Its
     length is rounded up to `length_step_m`.
-  - Past `max_length_m` a bearer is split at the widest gap between its rails, again until every piece fits.
+  - Past `max_length_m` a bearer is split at the widest gap between two tracks, again until every piece
+    fits. A gap inside one track's gauge, or one too narrow for two sleeper ends, is cut last (T-300).
     The pieces are rounded away from their neighbours, so they never overlap. Across a gap narrower than two
     overhangs, neighbours meet at its middle.
 - `crossing_points`: the theoretical crossing points, where two gauge faces meet, solved to 1e-9 m.

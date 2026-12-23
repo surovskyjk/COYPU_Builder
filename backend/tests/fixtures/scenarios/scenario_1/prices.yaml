@@ -189,6 +189,11 @@ items:
     unit: m
     unit_price: "40.00"
     match: {quantity: item.contact_wire.wire_length}
+  - code: IT-MESSENGER
+    name: Messenger wire with droppers
+    unit: m
+    unit_price: "30.00"
+    match: {quantity: item.catenary_messenger_wire.wire_length}
   - code: IT-CONCRETE
     name: Foundation concrete
     unit: m3
@@ -229,6 +234,11 @@ items:
     unit: pcs
     unit_price: "100.00"
     match: {quantity: item.contact_wire.count}
+  - code: IT-MESSENGER-RUN
+    name: Messenger wire run
+    unit: pcs
+    unit_price: "150.00"
+    match: {quantity: item.catenary_messenger_wire.count}
   - code: IT-CROSSING-DECK
     name: Crossing deck
     unit: pcs

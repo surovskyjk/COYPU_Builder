@@ -1,7 +1,7 @@
-# Scenario 2's tram overhead line rule: the example catenary rule of COYPU Builder (example_catenary),
-# unchanged but for its name and its mode, so that it runs on a tram track and reads the tram rule pack's
-# span and stagger limits. Its values are round, plausible numbers made up for the example, not taken from
-# any standard or rule book.
+# Scenario 2's tram overhead line rule: the example catenary rule of COYPU Builder (example_catenary) with
+# another name and mode and without the messenger wire, so that it runs on a tram track and reads the tram
+# rule pack's span and stagger limits. Its values are round, plausible numbers made up for the example, not
+# taken from any standard or rule book.
 schema: coypu/layout/1
 name: tram_catenary
 description: Tram masts along a track by the span rule, and a contact wire per span. An example, not a standard.

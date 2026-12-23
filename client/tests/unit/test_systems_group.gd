@@ -159,6 +159,13 @@ func test_the_platforms_button_is_a_menu_of_the_platform_and_its_furniture() -> 
 	assert_bool(button.disabled).is_true()
 
 
+## T-300: the messenger wire of a span has its own words, and the catenary rule's own parameters too.
+func test_the_messenger_wire_and_the_catenary_parameters_have_words() -> void:
+	assert_str(SystemsText.slot_title("messenger@d:2")).contains("2").not_contains("@")
+	for parameter: String in ["system_height", "ground_drop"]:
+		assert_str(SystemsText.parameter_title(parameter)).is_not_equal(parameter.capitalize())
+
+
 ## T-286: every parameter, slot and refusal of the furniture kind has its own words, and none shows a raw name.
 func test_the_furniture_kind_has_words_for_its_parameters_slots_and_refusals() -> void:
 	assert_str(SystemsText.kind_title(SystemsText.PLATFORM_FURNITURE)).is_equal("Platform furniture")
