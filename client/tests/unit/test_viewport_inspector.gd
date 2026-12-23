@@ -145,6 +145,58 @@ func test_a_profile_has_a_vertical_scale_and_a_legend_may_become_notes() -> void
 	assert_dict(built["params"]).is_equal({"sheet_id": "s-1", "viewport_id": "v1"})
 
 
+## A table's options (T-284): its columns in the chosen order, its heading, and the range only for what lies on a track.
+func test_a_table_chooses_its_source_its_columns_and_their_order() -> void:
+	(_fixture.sheet["viewports"] as Array).append({"id": "v5", "kind": "table", "rect": [250.0, 100.0, 200.0, 80.0], "scale_n": 1,
+		"target": {"kind": "alignment_range", "alignment_id": "a-1", "s_from": 1200.0, "s_to": 1800.0},
+		"options": {"source": "alignment_elements"}, "dimensions": [], "label_overrides": {}})
+	var dialog := await _options("v5")
+	var panel := dialog.table_options()
+	assert_bool(panel.is_visible_in_tree()).is_true()
+	assert_bool(dialog.from_field().is_visible_in_tree()).is_true()
+	assert_bool(dialog.legend_box().is_visible_in_tree()).is_false()
+	assert_float(dialog.get_contents_minimum_size().y).is_less(600.0)
+	assert_object(await dialog.apply()).is_null()
+	assert_int(_fixture.of("viewport.set").size()).is_equal(0)
+	var page := dialog.get_parent() as SheetsPage
+	await page.open_viewport_options("v5")
+	# The radius goes first and the hand is left out.
+	var root := panel.column_list().get_root()
+	root.get_child(5).select(0)
+	for step in 5:
+		panel.move_column(-1)
+	root.get_child(6).set_checked(0, false)
+	await dialog.apply()
+	assert_dict(_set_params()).is_equal({"sheet_id": "s-1", "viewport_id": "v5", "options": {"source": "alignment_elements",
+		"columns": "radius,number,element,station_from,station_to,length,cant,parameter,easting,northing"}})
+	# Read back in that order, the column left out after the others.
+	await page.open_viewport_options("v5")
+	assert_str(String(panel.entries()[0]["name"])).is_equal("radius")
+	assert_dict(panel.entries()[10]).is_equal({"name": "hand", "shown": false})
+	# The project data has no track: the range goes, and the target with it.
+	panel.choose_source("project_data")
+	assert_bool(dialog.from_field().is_visible_in_tree()).is_false()
+	await dialog.apply()
+	assert_dict(_set_params(1)).is_equal({"sheet_id": "s-1", "viewport_id": "v5", "target": {"kind": "none"}, "options": {"source": "project_data"}})
+	# Structures list the variant's until kept to a range, which starts as the whole design.
+	await page.open_viewport_options("v5")
+	panel.choose_source("structures")
+	assert_bool(dialog.from_field().is_visible_in_tree()).is_false()
+	panel.ranged_box().button_pressed = true
+	assert_bool(dialog.from_field().is_visible_in_tree()).is_true()
+	await dialog.apply()
+	assert_dict(_set_params(2)["target"]).is_equal({"kind": "alignment_range", "alignment_id": "a-1", "s_from": 1000.0, "s_to": 3500.0})
+
+
+func test_every_source_and_column_of_a_table_has_a_name() -> void:
+	for source: String in TableOptionsPanel.COLUMNS:
+		assert_str(TableOptionsPanel.source_name(source)).is_not_equal(source)
+		for column: String in TableOptionsPanel.COLUMNS[source]:
+			assert_str(TableOptionsPanel.column_name(column)).is_not_equal(column)
+	assert_str(TableOptionsPanel.option_of("quantities", TableOptionsPanel.listed("quantities", ""))).is_empty()
+	assert_str(TableOptionsPanel.option_of("quantities", TableOptionsPanel.listed("quantities", "unit, nothing, wbs"))).is_equal("unit,wbs")
+
+
 func test_a_hidden_label_is_listed_and_shown_again_at_once() -> void:
 	_fixture.viewport("v1")["label_overrides"] = {
 		"station:v1:km1": {"offset_mm": null, "rotation_rad": null, "hidden": true},

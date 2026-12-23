@@ -340,6 +340,8 @@ STYLE_SCHEMA_1: Final[Mapping[str, Any]] = {
                     "plot": {"type": "boolean"},
                     "max_n": {"type": "integer", "minimum": 1},
                     "legend": {"type": "boolean"},
+                    # T-284: false keeps the hatch of a thin part on the layer (`solid_fill_below_mm`)
+                    "solid_fill": {"type": "boolean"},
                 },
             },
         },
@@ -791,6 +793,8 @@ class DrawingStyle:
     """The hatch of every closed path of a layer, a link code or an area code (`hatch_by`, T-258)."""
     language: str = ""
     """The language of the style's texts (`language`, T-258)."""
+    unfilled_layers: frozenset[str] = frozenset()
+    """The layers with `solid_fill: false` (T-284): their thin parts keep their hatch."""
     solid_fill_below_mm: float = 0.0
     """A path `hatch_by` hatches that is thinner than this on paper is filled solid in its pen's colour
     instead (`solid_fill_below_mm`, T-269); 0, where the style does not say, hatches every such path."""
@@ -1252,6 +1256,7 @@ def load_drawing_style(text: str, *, source: str) -> DrawingStyle:
         linetype_defs=linetype_defs,
         hatch_by=_hatch_by(source, document, data, hatches),
         language=str(data.get("language", "")),
+        unfilled_layers=frozenset(raw["name"] for raw in data["layers"] if not raw.get("solid_fill", True)),
         solid_fill_below_mm=float(data.get("solid_fill_below_mm", 0.0)),
         warnings=tuple(warnings),
     )

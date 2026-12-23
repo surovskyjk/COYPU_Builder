@@ -23,6 +23,8 @@ extends RefCounted
 ##
 ## The junction family the Junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
 ##
+## The width the sheet list was dragged to (T-284) is in `[sheets]`, in pixels; without one the list takes its default width.
+##
 ## The comfort settings of VR (T-237) are in `[xr]`: the snap turn's angle (one of [constant XR_SNAP_CHOICES]), smooth turning and the
 ## vignette.
 ##
@@ -55,6 +57,8 @@ const OVERPASS_SECTION := "overpass"
 const LIBRARY_SECTION := "library"
 const JUNCTIONS_SECTION := "junctions"
 const CORRIDOR_SECTION := "corridor"
+const SHEETS_SECTION := "sheets"
+const SHEET_LIST_W_MAX := 2000.0
 const XR_SECTION := "xr"
 const OUTPUT_SECTION := "output"
 ## T-230: the review topics' section; its `author` is the name a topic or a comment carries.
@@ -95,6 +99,7 @@ var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_ra
 var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
 var _junction_family := ""  # T-188: the junction family chosen last, by SHA-256
+var _sheet_list_width := 0.0  # T-284: the width the sheet list was dragged to, or 0 for the default
 var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at once
 var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
@@ -451,6 +456,20 @@ func set_junction_family(key: String) -> void:
 	changed.emit()
 
 
+## The width in pixels the sheet list was dragged to (T-284), or 0 for its default.
+func sheet_list_width() -> float:
+	return _sheet_list_width
+
+
+## Emits [signal changed] only on a real change; a width that is no number or out of 0 to [constant SHEET_LIST_W_MAX] is ignored. The
+## caller saves.
+func set_sheet_list_width(width: float) -> void:
+	if not is_finite(width) or width < 0.0 or width > SHEET_LIST_W_MAX or is_equal_approx(width, _sheet_list_width):
+		return
+	_sheet_list_width = width
+	changed.emit()
+
+
 ## Whether a stale corridor is built again at once (T-180); off by default, so a rebuild is on demand.
 func corridor_auto_rebuild() -> bool:
 	return _corridor_auto_rebuild
@@ -631,6 +650,8 @@ func save() -> bool:
 	if not _junction_family.is_empty():
 		config.set_value(JUNCTIONS_SECTION, "family", _junction_family)
 	config.set_value(CORRIDOR_SECTION, "auto_rebuild", _corridor_auto_rebuild)
+	if _sheet_list_width > 0.0:
+		config.set_value(SHEETS_SECTION, "list_width", _sheet_list_width)
 	config.set_value(XR_SECTION, "snap_deg", _xr_snap_deg)
 	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
@@ -692,6 +713,10 @@ func _load() -> void:
 		if section == CORRIDOR_SECTION:
 			if key == "auto_rebuild" and (value == "true" or value == "false"):
 				_corridor_auto_rebuild = value == "true"
+			continue
+		if section == SHEETS_SECTION:
+			if key == "list_width" and value.is_valid_float():
+				set_sheet_list_width(value.to_float())
 			continue
 		if section == JUNCTIONS_SECTION:
 			if key == "family" and is_favourite_key(_unquoted(value)):

@@ -83,6 +83,15 @@ from coypu_protocol.spec import ErrorCode
 from coypu_server import plan_sources
 from coypu_server.context import ContextIndex
 from coypu_server.design_cache import evaluation_of
+from coypu_server.drawing_tables import (
+    TableRows,
+    index_scoped,
+    lists_document,
+    paper_name,
+    quantities_identity,
+    sheet_extras,
+    table_records,
+)
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.placement_cache import mesh_arrays
@@ -344,6 +353,7 @@ def sheet_model(row: DesignRow, record: SheetRecord) -> model.Sheet:
             model.RevisionRow(item.rev, item.date, item.description, item.by) for item in record.revisions
         ),
         viewports=tuple(viewport_model(viewport) for viewport in record.viewports),
+        marks=tuple(model.Mark(**vars(mark)) for mark in record.marks),
     )
 
 
@@ -384,8 +394,11 @@ def set_layout(project: ProjectState, set_row: DesignRow, record: SheetSetRecord
     detail viewports by parent (T-218 B)."""
     sheets = []
     details: list[DetailInfo] = []
+    definitions = SheetDefinitions(project.definitions)
     for index, (row, sheet) in enumerate(sheets_of_set(project, set_row), start=1):
         viewports = []
+        known = definitions.has(TEMPLATE_DEFINITION, sheet.template)
+        paper = paper_name(definitions.template(sheet.template).paper) if known else ""
         for viewport in sheet.viewports:
             alignment_id, span = _info_target(viewport.target)
             viewports.append(ViewportInfo(viewport.id, viewport.kind, alignment_id, span))
@@ -400,6 +413,8 @@ def set_layout(project: ProjectState, set_row: DesignRow, record: SheetSetRecord
                 index=index,
                 viewports=tuple(viewports),
                 code=sheet.fields.get(CODE_FIELD, ""),
+                plans=tuple(viewport_model(v) for v in sheet.viewports if v.kind == "plan"),
+                **sheet_extras(sheet, paper),
             )
         )
     return SetLayout(
@@ -422,7 +437,8 @@ def _target_plain(target: model.Target) -> list[Any]:
 
 
 def layout_digest(layout: SetLayout) -> str:
-    """The digest of a set layout: every member a composition reads from it (contract 17)."""
+    """The digest of a set layout: every member a composition reads from it (contract 17), but for what only
+    an index sheet reads of the other sheets, which is in that sheet's content key (`sheet_content`)."""
     plain = {
         "name": layout.name,
         "fields": dict(sorted(layout.fields.items())),
@@ -538,9 +554,13 @@ def set_scoped(record: SheetRecord) -> bool:
 
 
 def sheet_content(project: ProjectState, row: DesignRow, record: SheetRecord, content: str) -> str:
-    """The content key of a sheet: the variant's, and for a set-scoped legend (T-258) the other sheets of its
-    set too, whose content that legend lists."""
-    if not set_scoped(record):
+    """The content key of a sheet: the variant's, and for a set-scoped legend (T-258) or an index of the set
+    (T-284) the other sheets of its set too, whose content that legend or index lists. A table of quantities
+    adds the held result it lists."""
+    quantities = quantities_identity(project, row.variant_id, record)
+    if quantities:
+        content = digest_of(canonical({"content": content, "quantities": quantities}))
+    if not (set_scoped(record) or index_scoped(record)):
         return content
     set_row = project.design.get(record.sheet_set)
     if set_row is None:
@@ -603,6 +623,7 @@ class SnapshotView:
         platforms: tuple[SchematicPlatform, ...] = (),
         stage_names: Mapping[str, str] | None = None,
         drawn_sources: plan_sources.PlanSources | None = None,
+        tables: TableRows | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -624,6 +645,7 @@ class SnapshotView:
         self._platforms = platforms
         self._stage_names = dict(stage_names or {})
         self._drawn_sources = drawn_sources or plan_sources.PlanSources({}, {})
+        self._tables = dict(tables or {})
         self._by_id = {track.id: track for track in tracks}
         self._crs_bounds: tuple[float, float, float, float] | None = None
 
@@ -726,6 +748,10 @@ class SnapshotView:
 
     def stage_names(self) -> Mapping[str, str]:
         return self._stage_names
+
+    # T-284: the records of a table viewport (`drawing_tables`).
+    def table_records(self, source: str, level: str) -> tuple[Mapping[str, Any], ...]:
+        return self._tables.get((source, level), ())
 
 
 BOUNDS_STEP_M: Final = 10.0
@@ -1374,11 +1400,14 @@ def prepare(
     stack = getattr(terrain, "stack", None)
     ground = None if stack is None else (lambda e, n: stack.heights_and_source(e, n, bare_ground=True))
     imagery = project.imagery_cache().tiles
+    named = sheet_rows.alignment_ids(record)
+    if lists_document(record):  # a table of the variant's objects shows the stations of every track
+        named = named | frozenset(track.id for track in tracks)
     view = SnapshotView(
         project.name,
         _variant_name(project, row.variant_id),
         layout,
-        _breaks_of(project, sheet_rows.alignment_ids(record)),
+        _breaks_of(project, named),
         tracks=tracks,
         corridors=corridors,
         junctions=junctions,
@@ -1399,6 +1428,7 @@ def prepare(
         drawn_sources=plan_sources.PlanSources(
             *plan_sources.held_sources(project, [viewport.options for viewport in record.viewports])
         ),
+        tables=table_records(project, row.variant_id, record),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

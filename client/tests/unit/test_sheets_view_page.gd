@@ -211,3 +211,35 @@ func test_the_page_takes_the_views_rectangle_and_fit_frames_the_paper_in_the_fre
 			await _frames()
 		host.queue_free()
 		await get_tree().process_frame
+
+
+## F359 (T-284): in the real shell at 1280 px, in both presets, a generated sheet's row shows at least 24 characters of its name, and a
+## width dragged in the shell is kept in the settings.
+func test_at_1280_px_24_characters_of_a_generated_sheets_name_are_readable() -> void:
+	var made := await _shell(SIZES[0])
+	var shell: UiShell = made[1]
+	var editor: SheetsEditor = made[2]
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		shell.apply_preset(preset)
+		editor.show_sheet("s-1")
+		await _frames(6)
+		var list := editor.page().sheet_list()
+		var font := list.get_theme_font(&"font")
+		var font_size := list.get_theme_font_size(&"font_size")
+		# A set of 24 sheets has a scroll bar, which the one sheet of the stub does not.
+		var room := list.label_room() - list.get_theme_stylebox(&"scroll", &"VScrollBar").get_minimum_size().x
+		var fewest := 1000
+		for title: String in ["Plan 12.300000 to 12.860000", "Profile 12.300000 to 12.860000", "Sections 12.300000 to 13.100000"]:
+			var label := SheetList.sheet_label({"number": 24, "title": title})
+			var lead := label.length() - title.length()
+			var shown := 0
+			for count in range(1, title.length() + 1):
+				var cut := label.left(lead + count) + ("" if count == title.length() else "…")
+				if font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= room:
+					shown = count
+			fewest = mini(fewest, shown)
+		print("T-284 sheet list %s at 1280 px: list %.0f wide, %.0f px for a label, %d characters of a name" % [preset,
+			editor.page().side_panel().size.x, room, fewest])
+		assert_int(fewest).append_failure_message(String(preset)).is_greater_equal(24)
+	editor.page().list_width_chosen.emit(260.0)
+	assert_float(shell.settings().sheet_list_width()).is_equal(260.0)

@@ -1,11 +1,11 @@
 class_name DrawingExportDialog
 extends ConfirmationDialog
-## "Export…" of the Drawings tab (T-221 A, contract 6): writes the selected sheets, or the whole set, as PDF, DXF and SVG files with
+## "Export…" of the Drawings tab (T-221 A, contract 6): writes the selected sheets, or the whole set, as PDF, DXF, SVG and PNG files with
 ## `drawing.export`, one job per format in turn, and lists the files written.
 ##
 ## Rules this dialog enforces, as the IFC export does (T-227):
 ## - The path is checked before anything is sent: absolute, and neither `res://` nor `user://` ([method build_params]). Each format writes
-##   the path with its own extension; several SVG sheets write one file per sheet beside it.
+##   the path with its own extension; several SVG or PNG sheets write one file per sheet beside it. A PNG has its own resolution.
 ## - Existing files are replaced only with the overwrite box ticked; `overwrite: true` is never assumed.
 ## - Each export is a job: its `job.progress` events update the progress line, and Cancel sends `job.cancel` and stops the formats left.
 ## - A refusal is shown in the dialog as its key's sentence ([Messages]), and the dialog stays open.
@@ -14,7 +14,11 @@ extends ConfirmationDialog
 ## The exports have finished. `files` lists every file written, `summary` is the status-bar line.
 signal exported(files: PackedStringArray, summary: String)
 
-const FORMATS: Array[String] = ["pdf", "dxf", "svg"]
+const FORMATS: Array[String] = ["pdf", "dxf", "svg", "png"]
+## The formats that write one file per sheet, and the resolutions of a PNG in dots per inch.
+const PER_SHEET_FORMATS: Array[String] = ["svg", "png"]
+const RESOLUTIONS: Array[int] = [150, 300, 600]
+const DEFAULT_RESOLUTION := 300
 const SCOPE_SELECTION := "selection"
 const SCOPE_SET := "set"
 ## The scenario set (20 to 25 sheets) is written in at most 60 s (ADR 0023 §11); the wait is a backstop.
@@ -38,6 +42,7 @@ var _set_id := ""
 var _set_name := ""
 var _scope: OptionButton
 var _formats := {}  # format -> CheckBox
+var _resolution: OptionButton
 var _path: LineEdit
 var _browse: Button
 var _overwrite: CheckBox
@@ -81,7 +86,8 @@ static func path_for(path: String, format: String) -> String:
 
 
 ## Checks `form` and turns it into one `drawing.export` params dictionary per format, in the order of [constant FORMATS]. Keys of
-## `form`: `path`, `formats` (an array of format names), `scope` (selection or set), `sheet_ids`, `sheet_set_id` and `overwrite`.
+## `form`: `path`, `formats` (an array of format names), `scope` (selection or set), `sheet_ids`, `sheet_set_id`, `overwrite` and `dpi`
+## (a PNG's resolution).
 ## Returns `{"ok": true, "jobs": [params, ...]}` or `{"ok": false, "error": sentence}`.
 static func build_params(form: Dictionary) -> Dictionary:
 	var path := String(form.get("path", "")).strip_edges()
@@ -110,11 +116,13 @@ static func build_params(form: Dictionary) -> Dictionary:
 			params["sheet_ids"] = Array(sheet_ids)
 		else:
 			params["sheet_set_id"] = set_id
+		if format == "png":
+			params["dpi"] = int(form.get("dpi", DEFAULT_RESOLUTION))
 		jobs.append(params)
 	return {"ok": true, "jobs": jobs}
 
 
-## The note under the path: the files each format writes. Several SVG sheets write one file per sheet beside the path.
+## The note under the path: the files each format writes. Several SVG or PNG sheets write one file per sheet beside the path.
 static func files_note(path: String, formats: Array, sheets: int) -> String:
 	if path.strip_edges().is_empty():
 		return ""
@@ -123,9 +131,11 @@ static func files_note(path: String, formats: Array, sheets: int) -> String:
 		if formats.has(format):
 			parts.append(path_for(path.strip_edges(), format).get_file())
 	var note := TranslationServer.translate("Writes %s.") % ", ".join(parts)
-	if formats.has("svg") and sheets > 1:
-		var svg := path_for(path.strip_edges(), "svg").get_file()
-		note += " " + TranslationServer.translate("SVG writes one file per sheet beside the path: %s-1.svg, %s-2.svg and so on.") % [svg.get_basename(), svg.get_basename()]
+	for format: String in PER_SHEET_FORMATS:
+		if formats.has(format) and sheets > 1:
+			var stem := path_for(path.strip_edges(), format).get_file().get_basename()
+			note += " " + TranslationServer.translate("%s writes one file per sheet beside the path: %s-1.%s, %s-2.%s and so on.") % [
+				format.to_upper(), stem, format, stem, format]
 	return note
 
 
@@ -137,6 +147,10 @@ func scope_choice() -> OptionButton:
 
 func format_check(format: String) -> CheckBox:
 	return _formats.get(format) as CheckBox
+
+
+func resolution_choice() -> OptionButton:
+	return _resolution
 
 
 func path_field() -> LineEdit:
@@ -219,6 +233,7 @@ func collect_form() -> Dictionary:
 		"sheet_ids": _selection,
 		"sheet_set_id": _set_id,
 		"overwrite": _overwrite.button_pressed,
+		"dpi": int(_resolution.get_item_metadata(_resolution.selected)),
 	}
 
 
@@ -323,6 +338,7 @@ func _set_busy(busy: bool, format: String) -> void:
 			(control as BaseButton).disabled = busy
 	for check: CheckBox in _formats.values():
 		check.disabled = busy
+	_refresh()
 
 
 func _show_error(sentence: String) -> void:
@@ -341,6 +357,7 @@ func _show_files(files: PackedStringArray) -> void:
 func _refresh() -> void:
 	var form := collect_form()
 	var sheets := _selection.size() if String(form["scope"]) == SCOPE_SELECTION else maxi(2, _selection.size())
+	_resolution.disabled = _busy or not (form["formats"] as Array).has("png")
 	_note.text = files_note(_path.text, form["formats"], sheets)
 
 
@@ -364,7 +381,7 @@ func _build() -> void:
 	_add_label(grid, tr("Formats"))
 	var formats_row := HBoxContainer.new()
 	formats_row.add_theme_constant_override(&"separation", 12)
-	var names := {"pdf": tr("PDF"), "dxf": tr("DXF"), "svg": tr("SVG")}
+	var names := {"pdf": tr("PDF"), "dxf": tr("DXF"), "svg": tr("SVG"), "png": tr("PNG")}
 	for format: String in FORMATS:
 		var check := CheckBox.new()
 		check.name = format.to_upper()
@@ -373,6 +390,15 @@ func _build() -> void:
 		check.toggled.connect(func(_on: bool) -> void: _refresh())
 		formats_row.add_child(check)
 		_formats[format] = check
+	_resolution = OptionButton.new()
+	_resolution.name = "Resolution"
+	_resolution.tooltip_text = tr("The resolution of the PNG pictures, in dots per inch.")
+	for dpi: int in RESOLUTIONS:
+		_resolution.add_item(tr("%s dpi") % Fmt.count(dpi, true))
+		_resolution.set_item_metadata(_resolution.item_count - 1, dpi)
+	_resolution.select(RESOLUTIONS.find(DEFAULT_RESOLUTION))
+	_resolution.disabled = true
+	formats_row.add_child(_resolution)
 	grid.add_child(formats_row)
 
 	_add_label(grid, tr("Save to"))
@@ -451,6 +477,7 @@ func _build() -> void:
 	_file_dialog.add_filter("*.pdf", "PDF")
 	_file_dialog.add_filter("*.dxf", "DXF")
 	_file_dialog.add_filter("*.svg", "SVG")
+	_file_dialog.add_filter("*.png", "PNG")
 	_file_dialog.file_selected.connect(func(picked: String) -> void:
 		_path.text = picked
 		_refresh())

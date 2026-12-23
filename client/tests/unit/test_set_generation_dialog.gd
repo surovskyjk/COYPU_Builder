@@ -80,6 +80,18 @@ func test_only_the_designs_of_the_active_variant_are_offered_and_the_active_one_
 	assert_str(dialog.to_station_text()).is_equal(Fmt.station(800.0, SetGenerationDialog.STATION_DECIMALS))
 
 
+## An index sheet is asked for by its box alone, and a set generated again keeps the one it has: the box is not offered then (T-284).
+func test_an_index_sheet_is_asked_for_a_new_set_only() -> void:
+	var dialog := await _dialog()
+	assert_bool(dialog.index_sheet_box().visible).is_true()
+	assert_bool((SetGenerationDialog.build_params(dialog.collect_form())["params"] as Dictionary).has("index_sheet")).is_false()
+	dialog.index_sheet_box().button_pressed = true
+	assert_bool(SetGenerationDialog.build_params(dialog.collect_form())["params"]["index_sheet"]).is_true()
+	dialog._set_mode("set-1", "Stretch")
+	assert_bool(dialog.index_sheet_box().visible).is_false()
+	assert_bool((SetGenerationDialog.build_params(dialog.collect_form())["params"] as Dictionary).has("index_sheet")).is_false()
+
+
 ## A design made while the dialog is open is offered at once; the chosen design and its entered range stay as they are.
 func test_a_design_made_while_the_dialog_is_open_is_offered_and_the_chosen_one_kept() -> void:
 	var dialog := await _dialog()

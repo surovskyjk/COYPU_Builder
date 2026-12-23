@@ -96,6 +96,21 @@ class RevisionDTO(msgspec.Struct, frozen=True):
     by: str = ""
 
 
+class MarkDTO(msgspec.Struct, frozen=True):
+    """A mark drawn on the sheet itself, in paper millimetres (T-284): a revision cloud, a detail callout or a
+    note with a leader."""
+
+    id: str  # unique in the sheet, 1 to 64 characters
+    kind: str  # "cloud", "callout" or "note"
+    at: tuple[float, float]  # where its text stands
+    rect: tuple[float, float, float, float] | None = None  # what a cloud or a callout encloses: x, y, w, h
+    point: tuple[float, float] | None = None  # what a note points at
+    text: str = ""  # the cloud's revision (empty: the sheet's latest), the callout's name, the note
+    shape: str = "rect"  # a callout's shape, "rect" or "circle"
+    target_sheet: str | None = None  # the sheet a callout names, and a viewport of it
+    target_viewport: str | None = None
+
+
 class SheetUpdateParams(msgspec.Struct, frozen=True):
     sheet_id: str
     title: str | None = None
@@ -104,6 +119,7 @@ class SheetUpdateParams(msgspec.Struct, frozen=True):
     style: str | None = None
     fields: dict[str, str] | None = None
     revisions: tuple[RevisionDTO, ...] | None = None  # replaces the revision rows when given
+    marks: tuple[MarkDTO, ...] | None = None  # replaces the clouds, callouts and notes when given (T-284)
 
 
 class SheetIdParams(msgspec.Struct, frozen=True):
@@ -205,6 +221,7 @@ class SheetDTO(msgspec.Struct, frozen=True):
     revisions: tuple[RevisionDTO, ...]
     viewports: tuple[ViewportDTO, ...]
     next_viewport: int
+    marks: tuple[MarkDTO, ...] = ()
 
 
 class ViewportAddParams(msgspec.Struct, frozen=True):
@@ -405,6 +422,9 @@ class DrawingGenerateSetParams(msgspec.Struct, frozen=True):
     name: str | None = None  # the set's name; null is the definition's name
     variant: str | None = None  # the variant the set is made in; null is the active variant
     replace: str | None = None  # a set of the variant to regenerate: its sheets keep their codes (T-263)
+    # True adds an index sheet after the cover: the list of the sheets, the project data and a key plan
+    # (T-284). Null adds one when the set replaced has one.
+    index_sheet: bool | None = None
 
 
 class DrawingGenerateSetResult(msgspec.Struct, frozen=True):
@@ -415,12 +435,13 @@ class DrawingGenerateSetResult(msgspec.Struct, frozen=True):
 
 class DrawingExportParams(msgspec.Struct, frozen=True):
     path: str  # absolute, outside the repository, in an existing folder
-    format: str  # "pdf", "dxf" or "svg"
+    format: str  # "pdf", "dxf", "svg" or "png"
     sheet_ids: tuple[str, ...] = ()  # the sheets in this order; empty takes the sheets of `sheet_set_id`
     sheet_set_id: str | None = None
     overwrite: bool = False  # True replaces existing files
     time: str | None = None  # ISO 8601: fixes every date in the files; null is now
     job_id: str | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
+    dpi: int = 300  # the resolution of a PNG: 150, 300 or 600 dots per inch (T-284)
 
 
 class DrawingExportIssueDTO(msgspec.Struct, frozen=True):

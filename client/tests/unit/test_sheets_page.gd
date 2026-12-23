@@ -147,12 +147,12 @@ func test_several_sheets_can_be_selected_for_an_export_of_the_selection() -> voi
 		assert_bool(list.row_of("s-2").is_selected(column)).is_true()
 	# A click selects one cell; the row follows it, and a click that deselects it clears the row.
 	var row := list.row_of("s-1")
-	row.select(SheetList.COLUMN_UNPLACED)
-	list.multi_selected.emit(row, SheetList.COLUMN_UNPLACED, true)
+	row.select(SheetList.COLUMN_STATE)
+	list.multi_selected.emit(row, SheetList.COLUMN_STATE, true)
 	assert_bool(row.is_selected(SheetList.COLUMN_TITLE)).is_true()
-	assert_bool(row.is_selected(SheetList.COLUMN_STALE)).is_true()
-	row.deselect(SheetList.COLUMN_UNPLACED)
-	list.multi_selected.emit(row, SheetList.COLUMN_UNPLACED, false)
+	assert_bool(row.is_selected(SheetList.COLUMN_STATE)).is_true()
+	row.deselect(SheetList.COLUMN_STATE)
+	list.multi_selected.emit(row, SheetList.COLUMN_STATE, false)
 	assert_bool(row.is_selected(SheetList.COLUMN_TITLE)).is_false()
 	assert_array(Array(list.selected_sheet_ids())).contains_exactly(["s-2"])
 
@@ -196,3 +196,92 @@ func test_the_zoom_readout_wears_the_buttons_face_so_it_reads_on_the_backdrop() 
 	assert_bool(label.has_theme_stylebox_override(&"normal")).is_true()
 	assert_object(label.get_theme_stylebox(&"normal")).is_same(page.get_theme_stylebox(&"normal", &"Button"))
 	assert_that(label.get_theme_color(&"font_color")).is_equal(page.get_theme_color(&"font_color", &"Button"))
+
+
+## F390: the readout names a zoom before any sheet is shown, so it is not empty while a dialog is open over the page.
+func test_the_zoom_readout_is_never_empty() -> void:
+	var bare := SheetsPage.new()
+	add_child(bare)
+	auto_free(bare)
+	assert_str(bare.zoom_label().text).is_not_empty()
+	var page := await _page()
+	assert_bool(page.canvas().has_sheet()).is_false()
+	assert_str(page.zoom_label().text).ends_with("%")
+	page.open_new_sheet("set-1")
+	await _frames(2)
+	assert_bool(page.new_sheet_dialog().visible).is_true()
+	assert_str(page.zoom_label().text).ends_with("%")
+	page.new_sheet_dialog().hide()
+
+
+## F359: the two states of a sheet share one icon column; its tooltip says each of them.
+func test_a_sheets_state_is_an_icon_whose_tooltip_names_it() -> void:
+	var page := await _page()
+	var list := page.sheet_list()
+	var row := list.row_of("s-2")
+	assert_int(list.columns).is_equal(2)
+	assert_object(row.get_icon(SheetList.COLUMN_STATE)).is_null()
+	list._show_state(row, 0, true)
+	assert_object(row.get_icon(SheetList.COLUMN_STATE)).is_same(SheetList.STALE_ICON)
+	assert_str(row.get_tooltip_text(SheetList.COLUMN_STATE)).is_equal(SheetList.state_tooltip(0, true))
+	list._show_state(row, 3, false)
+	assert_object(row.get_icon(SheetList.COLUMN_STATE)).is_same(SheetList.UNPLACED_ICON)
+	assert_str(row.get_tooltip_text(SheetList.COLUMN_STATE)).is_equal("3 labels could not be placed")
+	assert_str(SheetList.state_tooltip(1, true)).is_equal("1 label could not be placed\n" + SheetList.state_tooltip(0, true))
+	assert_str(SheetList.state_tooltip(0, false)).is_empty()
+
+
+## The list's edge is dragged to a width, which is told once the button is released; the toolbar keeps its least width whatever is
+## asked, and a double click brings the default back.
+func test_dragging_the_lists_edge_changes_its_width_and_keeps_the_toolbar_whole() -> void:
+	var page := await _page()
+	var chosen: Array[float] = []
+	page.list_width_chosen.connect(func(width: float) -> void: chosen.append(width))
+	var before := page.side_panel().size.x
+	assert_float(before).is_equal(SheetsPage.LIST_W_PX)
+	var edge := page.side_edge()
+	_drag_edge(edge, 70.0)
+	assert_float(page.side_panel().size.x).is_equal_approx(before + 70.0, 0.5)
+	assert_array(chosen).has_size(1)
+	assert_float(chosen[0]).is_equal_approx(before + 70.0, 0.5)
+	_drag_edge(edge, 5000.0)
+	assert_float(page.canvas_fit_area().size.x).is_greater_equal(page.toolbar().get_combined_minimum_size().x - 0.5)
+	assert_float(chosen[1]).is_equal_approx(page.side_panel().size.x, 0.5)
+	_drag_edge(edge, -5000.0)
+	assert_float(page.side_panel().size.x).is_equal(maxf(SheetsPage.LIST_LEAST_W_PX, page.side_panel().get_combined_minimum_size().x))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.double_click = true
+	edge.gui_input.emit(click)
+	assert_float(page.side_panel().size.x).is_equal(SheetsPage.LIST_W_PX)
+	assert_float(chosen.back()).is_equal(0.0)
+
+
+func _drag_edge(edge: Control, by: float) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	edge.gui_input.emit(press)
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	motion.position = Vector2(by, 4.0)
+	edge.gui_input.emit(motion)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	edge.gui_input.emit(release)
+
+
+## The dragged width is the user's: it is written to the settings and read again; a width that is no number is ignored.
+func test_the_lists_width_is_kept_in_the_user_settings() -> void:
+	var path := "user://test_sheet_list_settings.cfg"
+	var settings := UserSettings.new(path)
+	assert_float(settings.sheet_list_width()).is_equal(0.0)
+	settings.set_sheet_list_width(NAN)
+	settings.set_sheet_list_width(-3.0)
+	assert_float(settings.sheet_list_width()).is_equal(0.0)
+	settings.set_sheet_list_width(345.0)
+	assert_bool(settings.save()).is_true()
+	assert_float(UserSettings.new(path).sheet_list_width()).is_equal(345.0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

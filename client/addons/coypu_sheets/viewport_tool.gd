@@ -14,6 +14,8 @@ extends Control
 ## - **Add viewport** ([method start_add]) drags a rectangle and sends `viewport.add`: a plan or a profile of the active alignment's whole
 ##   range, a cross-section or a detail at the middle station of the sheet's first plan (or of the alignment), a legend, or notes.
 ## - **Delete** asks the page to confirm ([signal delete_requested]), then sends `viewport.delete`.
+## - **Marks** ([MarkTool], T-284): a revision cloud, a detail callout or a note is drawn by a drag, selected by its keyed items, dragged
+##   whole or by its text alone, and removed with Delete, each one `sheet.set {marks}`. A double click asks for what it says.
 ## - **Labels** ([LabelTool]) are dragged the same way and sent at the release; **dimensions** ([DimensionTool]) are placed with
 ##   `drawing.pick` and selected by their keyed items.
 ##
@@ -32,6 +34,9 @@ signal delete_requested(viewport_id: String)
 signal context_requested(target: Dictionary, screen_position: Vector2)
 ## `viewport.add` made `viewport_id` of `kind`.
 signal viewport_added(viewport_id: String, kind: String)
+## The page asks what `mark` says ([MarkDialog]) and gives it to [method put_mark]: a callout or a note just drawn (without an id), or any
+## mark double-clicked.
+signal mark_edit_requested(mark: Dictionary)
 ## A sentence for the page's strip: a refusal, or why a click did nothing.
 signal message(text: String)
 
@@ -44,8 +49,8 @@ const MIN_SIZE_MM := 10.0
 const PICK_TOLERANCE_PX := 5.0
 const HANDLES: Array[StringName] = [&"bl", &"b", &"br", &"r", &"tr", &"t", &"tl", &"l"]
 const MOVE := &"move"
-const ADD_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "legend", "notes"]
-const DEFAULT_SCALES := {"plan": 1000, "profile": 1000, "cross_section": 100, "detail": 50, "legend": 1, "notes": 1}
+const ADD_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "legend", "notes", "table", "key_plan"]
+const DEFAULT_SCALES := {"plan": 1000, "profile": 1000, "cross_section": 100, "detail": 50, "legend": 1, "notes": 1, "table": 1, "key_plan": 1}
 const PROFILE_VERTICAL_N := 100
 const SNAP_LAYERS: Array[String] = ["frame", "title_block"]
 const ACCENT := Color(0.12, 0.42, 0.92)
@@ -65,6 +70,9 @@ var _selected := {}
 var _drag := {}
 var _adding := ""
 var _dimension := DimensionTool.new()
+var _marking := ""  # the [constant MarkTool.KINDS] entry the next drag draws
+var _marks_digest := "-"
+var _mark_paths: Array[Dictionary] = []
 var _pointer_mm := Vector2.ZERO
 var _pending := {}  # viewport id -> the Rect2 sent, outlined until the next composition
 var _cache_digest := "-"  # a digest is hex, so this is none
@@ -374,6 +382,14 @@ static func new_viewport(kind: String, rect: Rect2, sheet: Dictionary, design: D
 	match kind:
 		"notes":
 			viewport["options"] = {"text": ""}
+		"table":
+			# The elements of the design, or without one the sheets of the set, which every project has.
+			viewport["options"] = {"source": "sheets" if design.is_empty() else "alignment_elements"}
+			if not design.is_empty():
+				viewport["target"] = {
+					"kind": "alignment_range", "alignment_id": String(design.get("alignment_id", "")),
+					"s_from": float(design.get("station_start", 0.0)), "s_to": float(design.get("station_end", 0.0)),
+				}
 		"plan", "profile":
 			if design.is_empty():
 				return {}
@@ -412,6 +428,7 @@ func set_active(on: bool) -> void:
 	if not on:
 		_drag.clear()
 		_adding = ""
+		_marking = ""
 		_dimension.cancel()
 		_selected.clear()
 		mouse_default_cursor_shape = Control.CURSOR_ARROW
@@ -424,13 +441,18 @@ func is_active() -> bool:
 	return _active
 
 
-## The selection: empty, or `kind` `frame` (`id`), `label` (`key`, `viewport`, `label`) or `dimension` (`viewport`, `id`).
+## The selection: empty, or `kind` `frame` (`id`), `label` (`key`, `viewport`, `label`), `dimension` (`viewport`, `id`) or `mark` (`id` and
+## the `part` hit).
 func selection() -> Dictionary:
 	return _selected
 
 
 func adding_kind() -> String:
 	return _adding
+
+
+func marking_kind() -> String:
+	return _marking
 
 
 func dimension_tool() -> DimensionTool:
@@ -452,8 +474,24 @@ func start_add(kind: String) -> void:
 		return
 	set_active(true)
 	_dimension.cancel()
+	_marking = ""
 	_drag.clear()
 	_adding = kind
+	_set_cursor(Control.CURSOR_CROSS)
+	queue_redraw()
+	state_changed.emit()
+
+
+## Starts drawing a mark of `kind` (one of [constant MarkTool.KINDS]): the next drag on the paper draws it.
+func start_mark(kind: String) -> void:
+	if kind not in MarkTool.KINDS:
+		return
+	set_active(true)
+	_dimension.cancel()
+	_adding = ""
+	_drag.clear()
+	_selected.clear()
+	_marking = kind
 	_set_cursor(Control.CURSOR_CROSS)
 	queue_redraw()
 	state_changed.emit()
@@ -465,6 +503,7 @@ func start_dimension(kind: String) -> void:
 		return
 	set_active(true)
 	_adding = ""
+	_marking = ""
 	_drag.clear()
 	_selected.clear()
 	_dimension.start(kind)
@@ -479,8 +518,9 @@ func cancel() -> bool:
 		_drag.clear()
 	elif _dimension.is_placing():
 		_dimension.cancel()
-	elif not _adding.is_empty():
+	elif not _adding.is_empty() or not _marking.is_empty():
 		_adding = ""
+		_marking = ""
 	elif not _selected.is_empty():
 		_selected.clear()
 	else:
@@ -514,6 +554,8 @@ func composition_changed() -> void:
 		kept = LabelTool.labels_of(composition).any(func(label: Dictionary) -> bool: return label["key"] == _selected["key"])
 	elif kind == "dimension":
 		kept = not _dimension_items(String(_selected["viewport"]), String(_selected["id"])).is_empty()
+	elif kind == "mark":
+		kept = not _mark_items(String(_selected["id"])).is_empty()
 	if not kept:
 		_selected.clear()
 		state_changed.emit()
@@ -526,6 +568,8 @@ func hint() -> String:
 		return ""
 	if not _adding.is_empty():
 		return tr("Drag a rectangle on the paper for the new %s viewport. Esc cancels.") % kind_label(_adding)
+	if not _marking.is_empty():
+		return "%s: %s" % [MarkTool.kind_label(_marking), MarkTool.hint(_marking)]
 	if _dimension.is_placing():
 		var name_of := DimensionTool.kind_label(_dimension.current_kind())
 		if _dimension.needs_offset():
@@ -583,6 +627,9 @@ func handle_key(key: InputEventKey) -> bool:
 		if kind == "dimension":
 			delete_dimension(String(_selected["viewport"]), String(_selected["id"]))
 			return true
+		if kind == "mark":
+			delete_mark(String(_selected["id"]))
+			return true
 	return false
 
 
@@ -593,10 +640,17 @@ func _press(button: InputEventMouseButton) -> void:
 	if not _adding.is_empty():
 		_drag = {"mode": &"add", "from_px": button.position, "from": point, "rect": Rect2(point, Vector2.ZERO), "moved": false}
 		return
+	if not _marking.is_empty():
+		_drag = {"mode": &"mark", "from_px": button.position, "from": point, "to": point, "moved": false}
+		return
 	if _dimension.is_placing():
 		_dimension_click(point, not button.alt_pressed)
 		return
 	var frames := _frames()
+	if button.double_click and not _mark_at(point).is_empty():
+		_drag.clear()
+		edit_mark(String(_mark_at(point)["id"]))
+		return
 	if button.double_click:
 		var hit := frame_at(frames, point)
 		if not hit.is_empty():
@@ -616,6 +670,8 @@ func _press(button: InputEventMouseButton) -> void:
 			_start_frame_drag(frame_of(frames, String(_selected["id"])), MOVE, button.position, point)
 		elif kind == "label":
 			_drag = {"mode": &"label", "from_px": button.position, "from": point, "delta": Vector2.ZERO, "moved": false}
+		elif kind == "mark":
+			_drag = {"mode": &"mark_move", "from_px": button.position, "from": point, "delta": Vector2.ZERO, "moved": false}
 		return
 
 
@@ -651,6 +707,9 @@ func _release(button: InputEventMouseButton) -> void:
 		drag["moved"] = true
 	_drag = {}
 	queue_redraw()
+	if drag["mode"] == &"mark" and (bool(drag["moved"]) or _marking == "note"):
+		finish_mark(drag["from"], drag["to"])
+		return
 	if not bool(drag["moved"]):
 		return
 	match drag["mode"]:
@@ -666,6 +725,8 @@ func _release(button: InputEventMouseButton) -> void:
 			add_viewport(kind, rect)
 		&"label":
 			drop_label(_selected.get("label", {}), drag["delta"])
+		&"mark_move":
+			move_mark(String(_selected.get("id", "")), String(_selected.get("part", "")), drag["delta"])
 		_:
 			var start: Rect2 = drag["start"]
 			var rect: Rect2 = drag["rect"]
@@ -678,22 +739,31 @@ func _update_drag(point: Vector2, step: float) -> void:
 	match _drag["mode"]:
 		&"add":
 			_drag["rect"] = drawn_rect(_drag["from"], point, snap_lines(_composition(), ""), step)
-		&"label":
+		&"label", &"mark_move":
 			_drag["delta"] = delta
+		&"mark":
+			_drag["to"] = point
 		_:
 			_drag["rect"] = dragged_rect(_drag["start"], _drag["mode"], delta, _drag["lines"], step)
 
 
 func _context(button: InputEventMouseButton) -> void:
-	if not _drag.is_empty() or _dimension.is_placing() or not _adding.is_empty():
+	if not _drag.is_empty() or _dimension.is_placing() or not _adding.is_empty() or not _marking.is_empty():
 		return
 	if _select_at(_paper_of(button.position)):
 		context_requested.emit(_selected.duplicate(), get_screen_position() + button.position)
 
 
-## Selects what lies under `point` (paper mm): a label, else a dimension, else the topmost frame. Returns whether anything was hit.
+## Selects what lies under `point` (paper mm): a mark, which lies on top, else a label, else a dimension, else the topmost frame. Returns
+## whether anything was hit.
 func _select_at(point: Vector2) -> bool:
 	var composition := _composition()
+	var mark := _mark_at(point)
+	if not mark.is_empty():
+		_selected = {"kind": "mark", "id": mark["id"], "part": mark["part"]}
+		queue_redraw()
+		state_changed.emit()
+		return true
 	var labels := LabelTool.labels_of(composition)
 	var index := LabelTool.label_at(labels, _widths(labels), point)
 	if index >= 0:
@@ -711,7 +781,7 @@ func _select_at(point: Vector2) -> bool:
 
 
 func _hover(pixel: Vector2, point: Vector2) -> void:
-	if _dimension.is_placing() or not _adding.is_empty():
+	if _dimension.is_placing() or not _adding.is_empty() or not _marking.is_empty():
 		_set_cursor(Control.CURSOR_CROSS)
 		return
 	if String(_selected.get("kind", "")) == "frame":
@@ -911,6 +981,80 @@ func set_dimension_text(viewport_id: String, id: String, text: String) -> IpcEnv
 	return reply
 
 
+## Coroutine: the mark a drag from `from` to `to` drew. A cloud is sent at once, for it names the latest revision by itself; a callout and
+## a note are asked for what they say first.
+func finish_mark(from: Vector2, to: Vector2) -> void:
+	var kind := _marking
+	_marking = ""
+	_set_cursor(Control.CURSOR_ARROW)
+	state_changed.emit()
+	var mark := MarkTool.drawn(kind, from, to)
+	if mark.is_empty():
+		message.emit(tr("Drag a rectangle at least %s mm a side for the mark.") % Fmt.number(MarkTool.LEAST_RECT_MM, 0))
+	elif kind == "cloud":
+		await put_mark(mark)
+	else:
+		mark_edit_requested.emit(mark)
+
+
+## Coroutine: puts `mark` on the sheet, in place of the one of its id or as a new one, and selects it.
+func put_mark(mark: Dictionary) -> IpcEnvelope:
+	var given := mark.duplicate(true)
+	var reply := await _change_marks(func(marks: Array) -> Array:
+		if String(given.get("id", "")).is_empty():
+			given["id"] = MarkTool.next_id(marks)
+		return MarkTool.with_mark(marks, given))
+	if reply != null and reply.type == "res":
+		_selected = {"kind": "mark", "id": String(given["id"]), "part": "outline"}
+		state_changed.emit()
+		queue_redraw()
+	return reply
+
+
+## Coroutine: moves the mark `id` by `delta` (paper mm), its text alone when `part` is its text.
+func move_mark(id: String, part: String, delta: Vector2) -> IpcEnvelope:
+	return await _change_marks(func(marks: Array) -> Array:
+		var mark := MarkTool.find(marks, id)
+		return marks if mark.is_empty() else MarkTool.with_mark(marks, MarkTool.moved(mark, part, delta)))
+
+
+## Coroutine: removes the mark `id` from the sheet.
+func delete_mark(id: String) -> IpcEnvelope:
+	var reply := await _change_marks(func(marks: Array) -> Array: return MarkTool.without_mark(marks, id))
+	if reply != null and reply.type == "res" and String(_selected.get("id", "")) == id:
+		_selected.clear()
+		state_changed.emit()
+		queue_redraw()
+	return reply
+
+
+## Coroutine: asks the page what the mark `id` says, with its values as the sheet holds them.
+func edit_mark(id: String) -> void:
+	var got := await _send("sheet.get", {"sheet_id": _sheet_id()})
+	_refused(got)
+	if got == null or got.type != "res":
+		return
+	var mark := MarkTool.find(got.result.get("marks", []), id)
+	if not mark.is_empty():
+		mark_edit_requested.emit(mark)
+
+
+## Coroutine: sends the sheet's marks as `change` (`func(marks: Array) -> Array`) makes them, read first; nothing when it changes none.
+func _change_marks(change: Callable) -> IpcEnvelope:
+	var sheet := _sheet_id()
+	var got := await _send("sheet.get", {"sheet_id": sheet})
+	if got == null or got.type != "res":
+		_refused(got)
+		return got
+	var marks: Array = got.result.get("marks", [])
+	var changed: Array = change.call(marks)
+	if changed == marks:
+		return got
+	var reply := await _send("sheet.set", {"sheet_id": sheet, "marks": changed})
+	_refused(reply)
+	return reply
+
+
 ## Coroutine: the viewport `viewport_id` of the shown sheet as `sheet.get` gives it, or an empty dictionary (the refusal shown).
 func _viewport_record(viewport_id: String) -> Dictionary:
 	var got := await _send("sheet.get", {"sheet_id": _sheet_id()})
@@ -989,22 +1133,49 @@ func _dimension_items(viewport_id: String, id: String) -> Array[Dictionary]:
 	return found
 
 
-## The dimension whose drawn lines or text lie within [constant PICK_TOLERANCE_PX] of `point`: {viewport, id}, or empty.
 func _dimension_at(point: Vector2) -> Dictionary:
+	return _keyed_at(point, _dimension_paths(), DimensionTool.of_key)
+
+
+## The keyed paths of the sheet's marks, read once per composition.
+func _all_mark_paths() -> Array[Dictionary]:
+	var composition := _composition()
+	var digest := String((composition.get("result", {}) as Dictionary).get("digest", ""))
+	if digest != _marks_digest:
+		_marks_digest = digest
+		_mark_paths = paper_paths(composition, [], MarkTool.PREFIX)
+	return _mark_paths
+
+
+func _mark_items(id: String) -> Array[Dictionary]:
+	return _all_mark_paths().filter(func(path: Dictionary) -> bool: return MarkTool.of_key(path["key"]).get("id") == id)
+
+
+## The mark under `point`: {id, part}, or empty. A mark's text lies on its leader's landing, so a text is tried before the lines.
+func _mark_at(point: Vector2) -> Dictionary:
+	var none: Array[Dictionary] = []
+	var text := _keyed_at(point, none, MarkTool.of_key)
+	return text if not text.is_empty() else _keyed_at(point, _all_mark_paths(), MarkTool.of_key)
+
+
+## The item whose drawn lines (`paths`) or text lie within [constant PICK_TOLERANCE_PX] of `point`, as `of_key` reads its key, or empty.
+func _keyed_at(point: Vector2, paths: Array[Dictionary], of_key: Callable) -> Dictionary:
 	var tolerance := PICK_TOLERANCE_PX / maxf(_canvas.zoom(), 1e-6)
-	for path: Dictionary in _dimension_paths():
+	for path: Dictionary in paths:
 		var points: PackedVector2Array = path["points"]
+		if bool(path["closed"]) and points.size() > 2:
+			points = points + PackedVector2Array([points[0]])
 		for index in range(points.size() - 1):
 			var nearest := Geometry2D.get_closest_point_to_segment(point, points[index], points[index + 1])
 			if nearest.distance_to(point) <= tolerance:
-				return DimensionTool.of_key(path["key"])
+				return of_key.call(path["key"])
 		if points.size() == 1 and points[0].distance_to(point) <= tolerance:
-			return DimensionTool.of_key(path["key"])
+			return of_key.call(path["key"])
 	var result: Dictionary = _composition().get("result", {})
 	var fonts := _canvas.fonts()
 	for raw: Variant in result.get("texts", []):
 		var text := raw as Dictionary
-		var of := DimensionTool.of_key(text.get("key"))
+		var of: Dictionary = of_key.call(text.get("key"))
 		if of.is_empty():
 			continue
 		var origin: Array = text.get("origin", [0.0, 0.0])
@@ -1060,6 +1231,28 @@ func _draw() -> void:
 				line.append(paper_to_canvas(point, height, zoom, pan))
 			if line.size() >= 2:
 				draw_polyline(line, ACCENT, 2.5)
+	elif kind == "mark":
+		var delta: Vector2 = _drag.get("delta", Vector2.ZERO) if String(_drag.get("mode", "")) == "mark_move" else Vector2.ZERO
+		var text_alone := String(_selected["part"]) in MarkTool.TEXT_PARTS
+		for path: Dictionary in _mark_items(String(_selected["id"])):
+			var part := String(MarkTool.of_key(path["key"])["part"])
+			var line := PackedVector2Array()
+			for point: Vector2 in path["points"]:
+				line.append(paper_to_canvas(point + (delta if not text_alone or part in MarkTool.TEXT_PARTS else Vector2.ZERO), height, zoom, pan))
+			if bool(path["closed"]) and not line.is_empty():
+				line.append(line[0])
+			if line.size() >= 2:
+				draw_polyline(line, ACCENT, 2.5)
+		if delta != Vector2.ZERO:
+			draw_circle(paper_to_canvas(_pointer_mm, height, zoom, pan), 4.0, ACCENT)
+	if String(_drag.get("mode", "")) == "mark":
+		var from := paper_to_canvas(_drag["from"], height, zoom, pan)
+		var to := paper_to_canvas(_drag["to"], height, zoom, pan)
+		if _marking == "note":
+			draw_line(from, to, ACCENT, 1.5)
+			draw_circle(from, 3.0, ACCENT)
+		else:
+			draw_rect(Rect2(from, Vector2.ZERO).expand(to), ACCENT, false, 1.5)
 	if String(_drag.get("mode", "")) == "add" and bool(_drag.get("moved", false)):
 		var rect := canvas_rect(_drag["rect"], height, zoom, pan)
 		draw_rect(rect, ADD_FILL, true)

@@ -16,6 +16,7 @@ Each `handle_*` is the feature map's handler: it wraps `handlers.command_handler
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
@@ -222,6 +223,13 @@ def _viewport_of(raw: dict[str, Any]) -> sheet_rows.ViewportRecord:
         raise _shape(exc) from exc
 
 
+def _marks(marks: tuple[wire.MarkDTO, ...]) -> tuple[sheet_rows.MarkRecord, ...]:
+    try:
+        return sheet_rows.marks_of(json.loads(msgspec.json.encode(marks)))
+    except SheetRowError as exc:
+        raise _shape(exc) from exc
+
+
 def _number_taken(project: ProjectState, row: DesignRow, number: int) -> bool:
     """Whether another sheet of this sheet's set has the number."""
     record = sheet_rows.sheet_of(row.data)
@@ -383,6 +391,7 @@ def _sheet_update(session: Session, project: ProjectState, req: wire.SheetUpdate
         style=record.style if style is None else style.sha256,
         fields=fields,
         revisions=revisions,
+        marks=record.marks if req.marks is None else _marks(req.marks),
     )
     keys |= _put(project, row, sheet_rows.sheet_text(updated))
     reply = wire.SheetIdResult(sheet_id=row.id, number=number)

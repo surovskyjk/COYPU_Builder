@@ -105,6 +105,12 @@ func test_a_new_viewport_targets_the_alignment_or_the_first_plans_middle() -> vo
 		{"kind": "stations", "alignment_id": "a-1", "stations": [2250.0]})
 	assert_dict(ViewportTool.new_viewport("notes", rect, bare, {})["options"]).is_equal({"text": ""})
 	assert_dict(ViewportTool.new_viewport("legend", rect, bare, {})["target"]).is_equal({"kind": "none"})
+	# A table lists the design's elements whole, or without a design the set's sheets; a key plan needs nothing (T-284).
+	var table := ViewportTool.new_viewport("table", rect, sheet, design)
+	assert_dict(table["target"]).is_equal({"kind": "alignment_range", "alignment_id": "a-1", "s_from": 1000.0, "s_to": 3500.0})
+	assert_dict(table["options"]).is_equal({"source": "alignment_elements"})
+	assert_dict(ViewportTool.new_viewport("table", rect, bare, {})["options"]).is_equal({"source": "sheets"})
+	assert_dict(ViewportTool.new_viewport("key_plan", rect, bare, {})["target"]).is_equal({"kind": "none"})
 	# A plan needs a design.
 	assert_dict(ViewportTool.new_viewport("plan", rect, bare, {})).is_empty()
 	# The selected alignment wins, then the one of the sheet's first plan.
@@ -126,7 +132,7 @@ func test_edit_sheet_holds_the_arrange_mode_the_dimension_kinds_and_the_new_view
 	assert_str(menu.get_item_text(4)).is_equal("Dimension")
 	assert_object(menu.get_item_submenu_node(4)).is_same(page.dimension_menu())
 	assert_int(page.dimension_menu().item_count).is_equal(7)
-	assert_int(page.new_viewport_menu().item_count).is_equal(6)
+	assert_int(page.new_viewport_menu().item_count).is_equal(8)
 	assert_str(page.new_viewport_menu().get_item_text(0)).is_equal("Plan")
 	menu.id_pressed.emit(SheetsPage.EDIT_ARRANGE)
 	assert_bool(page.is_arranging()).is_true()

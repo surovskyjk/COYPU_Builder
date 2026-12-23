@@ -28,4 +28,5 @@ MESSAGES: Final[dict[str, str]] = {
         "the model has {vertices} vertices, more than the limit of {limit}: choose a shorter range or fewer "
         "layers"
     ),
+    "drawing.png_dpi": "a picture of a sheet has {allowed} dots per inch, not {dpi}",
 }

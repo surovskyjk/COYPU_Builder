@@ -37,7 +37,7 @@ layer order, then by key, so the same inputs give the same output.
 ## The sheet record and the composed sheet
 
 `Sheet` (contract A2) holds the sheet's number, title, template and style (by hash), field values, revision rows and
-viewports. A `Viewport` has an id, a kind (validated against `VIEW_KINDS`), a rectangle on the paper, a scale, a
+viewports, and its marks (T-284, see Marks below). A `Viewport` has an id, a kind (validated against `VIEW_KINDS`), a rectangle on the paper, a scale, a
 target (a world box, an alignment range, or none), an orientation and label overrides.
 
 `compose_sheet(view, sheet, definitions, metrics)` (contract A10) returns a `ComposedSheet`: the paper size, the
@@ -163,6 +163,9 @@ cross_section:  # optional (T-253); the built-in styles leave it out and take th
   are optional; the defaults are the values above.
 - `profile.bands` sets the height of each band row of a profile in paper mm (T-217): `stations` 22, `horizontal`,
   `cant` and `gradient` 12, `ground`, `design` and `difference` 16 where the style does not say.
+- A layer may say `solid_fill: false` (T-284): its solid hatches then keep their hatch lines however thin the figure is
+  on the paper, where the thin-solid rule would fill them. Without the member the rule holds, so older styles are
+  unchanged.
 - Statuses (`new`, `existing`, `modified`, `to_be_removed`) each give a colour, a width factor, an optional linetype
   and an optional marker. The legend lists the statuses the sheet uses.
 - `cross_section.table_codes` (T-253) names the points a cross-section's point table lists, in priority order: 1 to
@@ -346,6 +349,15 @@ name replaced by `_`.
 - **Symbols** are expanded from the built-in neutral library, as for PDF.
 - **Files.** Each file is written atomically. The token is checked as for PDF, so a cancelled write raises `Cancelled`
   and leaves no files. A failed write raises `drawing.cannot_write`.
+
+## PNG output (`coypu_io_drawings.png`, T-284)
+
+`write_png(composed_sheets, path, *, metrics, dpi, cancel=None)` writes one picture per sheet, named as the SVG names
+its files, and returns a `WriteReport`. It draws the same paper scene as the PDF and the SVG. `dpi` is 150, 300 or
+600; any other value is refused as `drawing.png_dpi`. A picture has the paper's size rounded to whole pixels, and its
+resolution in its `pHYs` chunk, so a program that reads it places the sheet at its true size. Lines are smoothed by
+drawing finer and averaging, band by band, so an A0 sheet at 600 dpi takes about 100 MB of memory. Pillow draws; it is
+part of the `pdf` extra.
 
 ## Sheet sets and sheets (T-215 B, ADR 0023 §1 to §3)
 
@@ -732,6 +744,65 @@ composer at its own scale; `views/callouts.py` marks it on its parent.
   sheet of another variant reports `drawing.schematic_unavailable`. The platforms are read from the sheet's
   variant.
 
+## Tables (T-284)
+
+`views/table.py` draws a viewport of the kind `table`: rows of `coypu_drafting.tables`, ruled, with a heading and column
+heads. The options are `source`, `columns` (names split by commas, in the order drawn; empty takes the source's own),
+`title` (the heading; empty takes the style's `table.title.<source>`) and `wbs_level` (for `quantities`; 0 or absent
+keeps every level).
+
+| `source` | Columns | Target |
+|---|---|---|
+| `alignment_elements` | `number`, `element`, `station_from`, `station_to`, `length`, `radius`, `hand`, `cant`, `parameter`, `easting`, `northing` | `alignment_range` |
+| `key_points` | `number`, `point`, `station`, `easting`, `northing`, `height` | `alignment_range` |
+| `profile_points` | `number`, `station`, `height`, `grade`, `radius`, `tangent`, `ordinate` | `alignment_range` |
+| `junctions` | `number`, `name`, `type`, `track`, `station`, `angle`, `hand` | a range, or `none` for the variant's |
+| `structures` | `number`, `name`, `type`, `track`, `station_from`, `station_to`, `length` | a range, or `none` |
+| `objects` | `number`, `name`, `type`, `track`, `station`, `offset` | a range, or `none` |
+| `quantities` | `wbs`, `item`, `quantity`, `unit` | `none` |
+| `cadastre_parcels` | `number`, `zone`, `parcel`, `area` | `none` |
+| `project_data` | `item`, `value` | `none` |
+| `sheets` | `code`, `title`, `scale`, `paper`, `revision`, `date` | `none` |
+
+- **Values.** The elements are listed whole where the range touches them. A station is the displayed chainage, written
+  to the millimetre. The quantities are those `quantities.compute` holds; a table never computes them, and says so
+  when there are none.
+- **Rows that do not fit** run on in a second block beside the first, with the heads repeated, where the viewport is
+  wide enough. The rows left out are counted in the table's last line and by `drawing.table_overflow {count}`.
+- A table wider than its viewport narrows its text columns and cuts their texts with an ellipsis
+  (`drawing.table_cut`). An unknown source or column, a target that does not suit the source, and an empty table are
+  issues too: `drawing.table_source`, `drawing.table_column`, `drawing.table_target` and `drawing.table_empty`.
+
+## The key plan (T-284)
+
+`views/key_plan.py` draws a viewport of the kind `key_plan`: the variant's tracks, north up, and on them the frame of
+every plan viewport of the set, named by its sheet's number. A frame comes from the plan view's own resolver, so it is
+what that sheet shows. Frames that coincide are drawn once with all their numbers. The scale is the largest preferred
+scale at which every frame fits. A key plan and a table draw their own thin rules and take no viewport frame. A sheet
+with a key plan, or with a table of the `sheets`, has the set's other sheets in its content key, so renaming, adding
+or moving a sheet composes it anew.
+
+## Marks (T-284)
+
+A sheet's `marks` are what a drafter sets on the paper itself, over the viewports, in paper millimetres. `sheet.set
+{marks}` replaces them all in one step of the history (null leaves them), and a sheet without marks stores no member.
+
+```json
+{"id": "m1", "kind": "callout", "at": [174.0, 448.0], "rect": [60.0, 380.0, 100.0, 60.0], "point": null, "text": "A",
+ "shape": "circle", "target_sheet": "<sheet id>", "target_viewport": "v2"}
+```
+
+- `cloud`: arcs around `rect`, and at `at` a triangle with the revision `text` names, or the sheet's latest when it is
+  empty. A text that is no revision of the sheet, or none to name, is `drawing.mark_revision`.
+- `callout`: `rect`, or the circle around it, a leader and `mark.callout` (`{label} / {sheet}`), or the label alone for a
+  target on the same sheet. The label is `text`, else the target detail's own, else the target viewport's number. A
+  target the set no longer holds is drawn as `?` and reported as `drawing.callout_target_missing`. This callout is a
+  mark of the sheet; the callouts of T-218 B are drawn by the composer from the details' own parents.
+- `note`: the lines of `text` at `at`, with a leader and an arrow head at `point`.
+
+The items are keyed `mark:<id>:<part>`, the part one of `outline`, `triangle`, `revision`, `leader`, `text` and `arrow`.
+Copying a sheet or its variant takes the marks along and maps `target_sheet` to the copy.
+
 ## Drawing sets (T-220, ADR 0023 §2)
 
 A `coypu/drawing_set/1` file (`coypu_drafting/sets.py`, example `catalogue/drawing_set_default.yaml`, the built-in
@@ -740,6 +811,8 @@ series has `kind`, `template` and `title`, a template over `{set}`, `{from}`, `{
 (no format specs). The members by kind:
 
 - `cover`: none. One sheet with one legend viewport over the drawing area.
+- `index` (T-284): none. One sheet with the table of the set's sheets on the left, and the project data over a key plan
+  on the right. Its template is its own, or the first one of the set that holds the whole list.
 - `plan`: `scale` (required), `overlap_m` (0), `extend_m` (0), `orientation` (`along_alignment`, `north_up` or an
   angle in degrees), `layers`, `statuses`, `options` and `per_stage` (false).
 - `profile`: `scale`, `vertical_scale` (both required), `bands` (all seven rows) and `options`.
@@ -780,14 +853,15 @@ A refusal is `<file>:<line>:<column>: <message>` with a `drawing_set.*` key: `sc
   the highest code in use. `sheet.create` and a changed code in `sheet.set` refuse a code the variant holds
   (`sheet.code_taken {code}`).
 
-`drawing.generate_set {drawing_set, alignment, s_from, s_to, name?, variant?, replace?}` plans the set on a worker
+`drawing.generate_set {drawing_set, alignment, s_from, s_to, name?, variant?, replace?, index_sheet?}` plans the set on a worker
 thread and writes it as one command: one sheet set (named `name`, or the definition's), its sheets, and the set definition, the
 templates and the style embedded by hash. One undo removes all of it. `drawing_set` is a built-in name or the hash
 of a held `drawing_set/1` (imported with `drawing.import_definition`). The answer is `{sheet_set_id, sheet_ids,
 issues}`. More than 500 sheets is refused with `drawing.set_too_large`; a design the variant does not hold with
 `drawing.set_alignment`; a project changed while the plan ran with `drawing.set_changed`. With `replace` (a set
 of the variant), the set is regenerated in place: its row, its name (unless `name` is given) and its title block
-are kept, its sheets are replaced by the new plan's, and the history names the set (T-263).
+are kept, its sheets are replaced by the new plan's, and the history names the set (T-263). `index_sheet: true` adds an
+index sheet after the cover to a definition that has none; null, with `replace`, keeps one the replaced set has (T-284).
 
 `sheet_set.set_title_block {sheet_set_id, title_block}` fills a set's title block once for all its sheets
 (T-263): it merges `title_block` into the set's fields (an empty value removes one), refuses `sheet.code`
@@ -800,15 +874,15 @@ set}` issue, which says "on this sheet", and the export merges these into one `d
 
 ## The export (T-220, ADR 0023 §9)
 
-`drawing.export {job_id?, sheet_ids | sheet_set_id, format, path, overwrite, time?}` is a job that writes sheets as
-one PDF, one DXF, or one SVG per sheet (`<stem>-<n>.svg`). `export_sheets(state, sheet_ids, format, path, *,
+`drawing.export {job_id?, sheet_ids | sheet_set_id, format, path, overwrite, time?, dpi?}` is a job that writes sheets as
+one PDF, one DXF, or one SVG or PNG per sheet (`<stem>-<n>.svg`). `dpi` (300 when absent) is read for a PNG only. `export_sheets(state, sheet_ids, format, path, *,
 overwrite, time, cancel, progress) -> ExportResult` does the work on the worker thread.
 
 - **Path rules** (ADR 0010), each refused before any file is written: a relative path
   (`output.path_not_absolute`), a path inside the repository (`output.path_in_repository`), a missing folder
   (`drawing.export_no_folder`), a folder (`drawing.export_is_folder`), a suffix other than the format's
   (`drawing.export_suffix`), and without `overwrite` any file the export would write that exists, the DXF's image
-  files and every SVG included (`drawing.export_overwrite`).
+  files and every SVG and PNG included (`drawing.export_overwrite`).
 - **Composing**: a sheet whose current composition is cached is served by the cache; the others are composed and
   stored in it, so a second export of the same sheets composes nothing. Progress reports `composing`, then
   `writing`.
@@ -824,5 +898,5 @@ overwrite, time, cancel, progress) -> ExportResult` does the work on the worker 
 
 ## What is not here
 
-- The client's dialogs for sets and exports (T-221 A), and a sheet index on the cover. This page describes the
+- The client's dialogs for sets and exports (T-221 A). This page describes the
   model, the writers, the sheet rows and the commands that hold them, the sets and the export.

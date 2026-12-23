@@ -104,6 +104,85 @@ PROFILE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
 }
 """The English text of the profile's label keys (T-217), used where a style does not give the key."""
 
+TABLE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
+    "table.title.alignment_elements": "Alignment elements",
+    "table.title.key_points": "Key points",
+    "table.title.profile_points": "Profile points",
+    "table.title.junctions": "Junctions",
+    "table.title.structures": "Structures",
+    "table.title.objects": "Objects",
+    "table.title.quantities": "Quantities",
+    "table.title.cadastre_parcels": "Land parcels crossed",
+    "table.title.project_data": "Project data",
+    "table.title.sheets": "List of sheets",
+    "table.number": "No.",
+    "table.element": "Element",
+    "table.point": "Point",
+    "table.station": "Station",
+    "table.station_from": "From station",
+    "table.station_to": "To station",
+    "table.length": "Length [m]",
+    "table.radius": "Radius [m]",
+    "table.hand": "Hand",
+    "table.cant": "Cant [mm]",
+    "table.parameter": "A [m]",
+    "table.easting": "Easting [m]",
+    "table.northing": "Northing [m]",
+    "table.height": "Height [m]",
+    "table.grade": "Grade after [‰]",
+    "table.tangent": "Tangent [m]",
+    "table.ordinate": "Ordinate [m]",
+    "table.name": "Name",
+    "table.type": "Type",
+    "table.track": "Track",
+    "table.angle": "Angle [°]",
+    "table.offset": "Offset [m]",
+    "table.wbs": "Code",
+    "table.item": "Item",
+    "table.quantity": "Quantity",
+    "table.unit": "Unit",
+    "table.zone": "Cadastral area",
+    "table.parcel": "Parcel",
+    "table.area": "Area [m²]",
+    "table.value": "Value",
+    "table.code": "Sheet",
+    "table.title": "Title",
+    "table.scale": "Scale",
+    "table.paper": "Paper",
+    "table.revision": "Rev.",
+    "table.date": "Date",
+    "table.left_out": "… {count} more rows",
+    "element.line": "Straight",
+    "element.arc": "Arc",
+    "element.clothoid": "Clothoid",
+    "element.cubic_parabola": "Cubic parabola",
+    "element.bloss": "Bloss curve",
+    "key_point.start": "Start",
+    "key_point.end": "End",
+    "hand.left": "Left",
+    "hand.right": "Right",
+    "hand.straight": "Straight",
+    "type.turnout": "Turnout",
+    "type.symmetrical_turnout": "Symmetrical turnout",
+    "type.crossover": "Crossover",
+    "type.scissors": "Scissors crossover",
+    "type.diamond": "Diamond crossing",
+    "type.single_slip": "Single slip",
+    "type.double_slip": "Double slip",
+    "type.bridge": "Bridge",
+    "type.tunnel": "Tunnel",
+    "type.culvert": "Culvert",
+    "type.wall": "Wall",
+    "type.model": "Imported model",
+}
+"""The English text of the table's label keys (T-284): its headings by source, its column heads, and the
+words its coded values are written with."""
+MARK_DEFAULT_LABELS: Final[Mapping[str, str]] = {"mark.callout": "{label} / {sheet}"}
+"""How a callout names a detail on another sheet (T-284): "1 / 12"."""
+TABLE_LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
+    key: {"count": "integer"} if key == "table.left_out" else {} for key in TABLE_DEFAULT_LABELS
+}
+
 LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.scale_mixed": {},
     "label.datum": {"datum": "height"},
@@ -145,6 +224,9 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.schematic_platform": {"name": "text", "from": "chainage", "to": "chainage"},
     # T-217: the profile view and its bands.
     **PROFILE_LABEL_FIELDS,
+    # T-284: the tables, the sheet list's heading and the marks.
+    **TABLE_LABEL_FIELDS,
+    "mark.callout": {"label": "text", "sheet": "text"},
 }
 
 DEFAULT_LABELS: Final[Mapping[str, str]] = {
@@ -177,6 +259,8 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.schematic_junction": "{name}  {station}",
     "label.schematic_platform": "{name}  {from} – {to}",
     **PROFILE_DEFAULT_LABELS,
+    **TABLE_DEFAULT_LABELS,
+    **MARK_DEFAULT_LABELS,
 }
 """The English text of the annotation's label keys (T-216 B), used where a style does not give the key: a
 style written before Part B still composes, in English for those labels."""

@@ -3,7 +3,8 @@ extends RefCounted
 ## A synthetic sheet and a stub backend for the tests of editing on paper (T-221 B). The sheet `s-1` is 841 × 594 mm. It holds two plans
 ## (`v1`, `v2`), a legend (`v3`) that overlaps `v1` and is drawn over it, and a notes viewport (`v4`). Its composition has the sheet
 ## frame, a title block, each frame's outline, a dimension `dim:v1:d1`, a station label `station:v1:km1` and a text without a key. The
-## stub keeps what it is sent and applies `viewport.set` (every member), `viewport.add` and `viewport.delete` to its sheet.
+## stub keeps what it is sent and applies `viewport.set` (every member), `viewport.add`, `viewport.delete` and the marks of `sheet.set` to
+## its sheet.
 
 const PAPER := Vector2(841.0, 594.0)
 const LABEL_KEY := "station:v1:km1"
@@ -167,6 +168,10 @@ func request(method: String, params: Dictionary) -> IpcEnvelope:
 			sheet["next_viewport"] = int(sheet["next_viewport"]) + 1
 			(sheet["viewports"] as Array).append(added)
 			return envelope("res", {"sheet_id": "s-1", "viewport_id": added["id"]})
+		"sheet.set":
+			if params.get("marks") != null:
+				sheet["marks"] = (params["marks"] as Array).duplicate(true)
+			return envelope("res", {"sheet_id": "s-1"})
 		"viewport.delete":
 			var kept: Array = []
 			for entry: Dictionary in sheet["viewports"]:

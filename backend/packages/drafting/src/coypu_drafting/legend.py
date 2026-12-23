@@ -60,6 +60,8 @@ PAD_MM: Final = 2.0
 ROW_MM: Final = 7.0
 GAP_MM: Final = 2.0
 COLUMN_MM: Final = 60.0
+UNLISTED_KINDS: Final = ("legend", "table", "key_plan")
+"""The viewport kinds whose own lines no legend lists: a legend, and since T-284 a table and a key plan."""
 LAYER: Final = "legend"
 ROLE: Final = "legend"
 TITLE_KEY: Final = "legend.title"
@@ -94,7 +96,7 @@ def legend_entries(style: DrawingStyle, composed: Sequence[tuple[Viewport, ViewC
     solids: set[str] = set()
     markers = {convention.marker for convention in style.statuses.values() if convention.marker}
     for viewport, content in composed:
-        if viewport.kind == "legend" or not _wanted(viewport):
+        if viewport.kind in UNLISTED_KINDS or not _wanted(viewport):
             continue
         items: Iterable[PaperItem] = (*content.model_items, *content.paper_items)
         for item in items:

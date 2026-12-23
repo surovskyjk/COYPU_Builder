@@ -40,7 +40,7 @@ def test_the_example_loads_with_the_series_scenario_1_needs() -> None:
     loaded = load_drawing_set(_example(), source="drawing_set_default.yaml")
     kinds = [series.kind for series in loaded.series]
     assert kinds == ["cover", "plan", "plan", "profile", "cross_sections", "detail", "schematic"]
-    assert set(kinds) == set(SERIES_KINDS)
+    assert {*kinds, "index"} == set(SERIES_KINDS)  # the index sheet is added on request (T-284)
     plan, stage_plan, profile, sections, detail = loaded.series[1:6]
     assert (plan.scale_n, plan.extend_m, plan.per_stage) == (1000, 200.0, False)
     assert (stage_plan.scale_n, stage_plan.extend_m, stage_plan.per_stage) == (1000, 200.0, True)

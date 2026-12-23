@@ -170,6 +170,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.basemap_options` | `option` | `the viewport's option {option} cannot be used as it is written; the nearest value is used` |
 | `drawing.basemap_unavailable` | — | `no held imagery covers the plan, so there is no base map` |
 | `drawing.callout_outside` | `label` | `the callout of detail {label} lies outside its parent viewport; it is not drawn` |
+| `drawing.callout_target_missing` | `label` | `the callout {label} names a sheet or viewport the set does not hold` |
 | `drawing.callout_unavailable` | `label`, `kind` | `detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts` |
 | `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
@@ -180,9 +181,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.dimension_anchor_lost` | `dimension` | `dimension {dimension} names a track that is gone or a station outside it; it is not drawn` |
 | `drawing.dimension_unmeasurable` | `dimension` | `dimension {dimension} cannot be measured: its kind needs more anchors, a track or a curve` |
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
+| `drawing.key_plan_empty` | — | `the key plan has no track and no plan sheet to draw` |
+| `drawing.key_plan_no_plans` | — | `the set has no plan sheet, so the key plan shows its tracks alone` |
 | `drawing.label_override_overlaps` | `text`, `viewport` | `the label '{text}' placed by hand in viewport '{viewport}' overlaps another label or an item of the sheet; it is drawn where it was placed` |
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
+| `drawing.mark_revision` | `revision` | `a cloud names revision {revision}, which the sheet's revisions do not hold` |
 | `drawing.notes_no_slot` | `template` | `the template {template} has no slots.notes, so its sheets have no notes` |
 | `drawing.notes_overflow` | `lines` | `{lines} lines of the notes do not fit their viewport and are not shown` |
 | `drawing.notes_too_long` | `chars`, `limit` | `the notes hold {chars} characters, more than {limit}; the rest is not shown` |
@@ -203,6 +207,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.sections_unavailable` | `name` | `the design {name} has no sections to draw: assign its sections first` |
 | `drawing.set_too_large` | `limit` | `the set would have more than {limit} sheets: draw a shorter range` |
 | `drawing.strip_too_small` | `station`, `scale` | `at station {station:g} m not even 1 m of the track fits a plan sheet at 1:{scale}; the strip is cut` |
+| `drawing.table_column` | `source`, `column` | `the table of {source} has no column {column}` |
+| `drawing.table_cut` | `count` | `{count} texts of the table are cut to fit their columns: widen the viewport` |
+| `drawing.table_empty` | `source` | `the table of {source} has no rows: the project holds nothing to list there` |
+| `drawing.table_overflow` | `rows`, `count` | `{rows} of the table's {count} rows do not fit its viewport and are left out` |
+| `drawing.table_source` | `source` | `a table has no source {source}; choose what it lists` |
+| `drawing.table_target` | — | `the table needs a station range on a track the variant holds; nothing is listed` |
 | `drawing.target_missing` | `viewport`, `id` | `viewport '{viewport}' names the design '{id}' the variant lacks` |
 | `drawing.text_cut` | `field` | `the text of {field} is cut to fit` |
 | `drawing.text_too_long` | `field` | `the text of {field} does not fit even at 1.8 mm and is not shown` |
@@ -478,6 +488,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.layer_unknown` | `layer` | `the layer {layer} is not a layer of the drawing style` |
 | `drawing.linetype_conflict` | `linetype` | `the line type {linetype} is defined twice, with different dashes` |
 | `drawing.pdf_unavailable` | — | `PDF output needs the optional reportlab, which is not installed: run uv sync --extra pdf` |
+| `drawing.png_dpi` | `allowed`, `dpi` | `a picture of a sheet has {allowed} dots per inch, not {dpi}` |
 | `drawing.region_missing` | `viewport_id` | `the viewport {viewport_id} has model items but no model region` |
 | `drawing.symbol_unknown` | `name` | `the symbol {name} is not in the drawing style's symbol library` |
 | `dxf_model.layer_colour` | `name`, `colour` | `the layer '{name}' has the colour '{colour}', which is not #rrggbb` |
@@ -698,7 +709,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.definition_unknown` | `ref` | `no template or style has the reference '{ref}'` |
 | `drawing.export_both` | — | `give sheet_ids or sheet_set_id, not both` |
 | `drawing.export_duplicate` | `id` | `the sheet '{id}' is named twice` |
-| `drawing.export_format` | `format` | `the format '{format}' is not pdf, dxf or svg` |
+| `drawing.export_format` | `format` | `the format '{format}' is not pdf, dxf, svg or png` |
 | `drawing.export_is_folder` | `path` | `'{path}' is a folder; give a file name` |
 | `drawing.export_no_folder` | `path` | `no such folder: '{path}'` |
 | `drawing.export_no_sheets` | — | `give the sheets to export: sheet_ids, or a sheet_set_id with sheets` |

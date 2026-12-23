@@ -33,7 +33,7 @@ from coypu_document.recorder import ENTITY, RowKey
 from coypu_document.sheet_rows import SheetRecord, SheetRowError, SheetSetRecord
 from coypu_drafting import model
 from coypu_drafting.definitions import DrawingStyle, SheetTemplate
-from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, PlannedSheet, SetPlan, plan_set
+from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, PlannedSheet, SetPlan, plan_set, with_index
 from coypu_io_drawings.fonts import load_font_metrics
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_drawings as wire
@@ -57,6 +57,7 @@ from coypu_server.drawing_context import (
     sheet_set_row,
     sheets_of_set,
 )
+from coypu_server.drawing_tables import index_scoped
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import ProjectState, Session
@@ -337,6 +338,14 @@ async def handle_drawing_generate_set(
             name = sheet_rows.sheet_set_of(replaced.data).name
     set_record = _set_record(project, req.drawing_set)
     definition = drawing_set_of(set_record.sha256, set_record.text)
+    indexed = req.index_sheet
+    if indexed is None:
+        indexed = replaced is not None and any(
+            index_scoped(record) for _row, record in sheets_of_set(project, replaced)
+        )
+    if indexed:
+        style_record = _resolve(project, definition.style, STYLE_DEFINITION)
+        definition = with_index(definition, parsed_of(style_record))
     numbering = definition.numbering
     numbers = set_numbers(project, variant_id, numbering.prefix, numbering.start, replaced)
     resolved = _Resolved(project, definition)

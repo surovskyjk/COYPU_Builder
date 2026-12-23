@@ -218,7 +218,7 @@ MESSAGES: Final[dict[str, str]] = {
     # T-220: drawing sets and the export (ADR 0023 §2 and §9, ADR 0010)
     "drawing.set_alignment": "the variant holds no design with the id '{id}' to draw a set of",
     "drawing.set_changed": "the project changed while the set was planned; generate it again",
-    "drawing.export_format": "the format '{format}' is not pdf, dxf or svg",
+    "drawing.export_format": "the format '{format}' is not pdf, dxf, svg or png",
     "drawing.export_no_sheets": "give the sheets to export: sheet_ids, or a sheet_set_id with sheets",
     "drawing.export_both": "give sheet_ids or sheet_set_id, not both",
     "drawing.export_duplicate": "the sheet '{id}' is named twice",

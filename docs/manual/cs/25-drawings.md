@@ -5,7 +5,7 @@
 Builder kreslí návrh na listy výkresů: situace podél osy, podélný profil s jeho pruhy, příčné řezy, detaily a
 schéma. Každý list skládá backend z návrhu a projektu a backend také zapisuje soubory. Aplikace ukazuje listy
 přesně tak, jak je backend složil: sama žádnou čáru ani popisek neposune, takže co vidíte na stránce, to je i v
-souborech PDF, DXF a SVG.
+souborech PDF, DXF, SVG a PNG.
 
 ## Karta Drawings
 
@@ -16,7 +16,7 @@ Karta **Drawings** (výkresy) je poslední kartou pásu karet. Její skupina **S
 | **Sheets** (Ctrl+Shift+P) | Ukáže stránku listů místo 3D pohledu, nebo opět 3D pohled. Dokud je stránka ukázaná, zůstává tlačítko stisknuté. |
 | **Generate set…** (vytvořit sadu) | Vytvoří sadu listů s výkresy jedné osy podle definice sady výkresů (viz níže). |
 | **New sheet** (nový list) | Přidá prázdný list do sady vybraného listu, se šablonou listu a stylem kresby, které zvolíte. |
-| **Export…** | Zapíše vybrané listy, nebo celou sadu, jako soubory PDF, DXF nebo SVG (viz níže). |
+| **Export…** | Zapíše vybrané listy, nebo celou sadu, jako soubory PDF, DXF, SVG nebo PNG (viz níže). |
 | **Import template…** (importovat šablonu) | Načte ze souboru YAML šablonu listu, styl kresby nebo definici sady výkresů. |
 
 ## Stránka listů
@@ -29,9 +29,10 @@ se jim vyhne.
 
 Stránka má čtyři části:
 
-- **Seznam listů** vlevo: každá sada listů se svými listy v pořadí, každý list jako číslo a název. Druhý
-  sloupec počítá popisky, které nešlo umístit, a šedá tečka označuje list, který ještě nebyl složen pro
-  projekt v současném stavu, například každý list právě vytvořené sady kromě ukázaného. Dvojklik na list, nebo
+- **Seznam listů** vlevo: každá sada listů se svými listy v pořadí, každý list jako číslo a název. Ikona
+  na konci řádku označuje list s popisky, které nešlo umístit (výstraha), nebo list, který ještě nebyl složen pro
+  projekt v současném stavu (šedé hodiny), například každý list právě vytvořené sady kromě ukázaného; počet je
+  v nápovědě ikony. Tažením pravého okraje seznamu změníte jeho šířku. Dvojklik na list, nebo
   Enter na něm, list ukáže. **Sheet menu ▾** (nabídka listu) nad seznamem a klik pravým tlačítkem na řádek
   otevřou nabídku: **New set…** (nová sada), **New sheet…** (nový list), **Rename…** (přejmenovat),
   **Delete…** (smazat), **Move up** (posunout nahoru), **Move down** (posunout dolů) a **Title block…**
@@ -46,7 +47,7 @@ Stránka má čtyři části:
   zjištění, na která narazil, například výřez, jehož obsah se nevejde.
 
 List ukázaný poprvé se zarovná jako po Fit. Dokud backend list skládá, stránka to říká; list, který už jednou
-složil, se ukáže hned. Po úpravě nebo kroku zpět se ukázaný list složí znovu a ostatní listy dostanou tečku,
+složil, se ukáže hned. Po úpravě nebo kroku zpět se ukázaný list složí znovu a ostatní listy dostanou hodiny,
 dokud je neukážete. Ukážete-li jiný list, zatímco se jeden skládá, skládání prvního se zastaví.
 
 Při malém přiblížení se tenké čáry kreslí široké jeden pixel a text menší než asi pixel a půl se vynechá, dokud
@@ -66,6 +67,10 @@ nepřiblížíte; soubory vždy obsahují každou čáru a každý text.
 - **From** a **To** (od, do): úsek v absolutním staničení, v metrech. Vedle každého pole je staničení ve formátu
   projektu. Úsek začíná jako celý návrh a musí v něm ležet.
 - **Name** (název): název sady; prázdný použije název, který dává definice.
+- **Add an index sheet** (přidat list s přehledem): vloží za titulní list přehled: seznam listů sady, údaje o
+  projektu a přehlednou situaci, na které rámeček každého listu situace nese jeho číslo. Přehled se sám řídí
+  sadou, když list přejmenujete, přidáte nebo přesunete. Sada s více listy, než se na papír vejde, dostane
+  větší list s přehledem. Znovu vytvořená sada si svůj přehled ponechá.
 
 **Generate** vytvoří sadu jedním krokem historie, pojmenovaným podle sady, a vypíše, na co plán narazil,
 například na úsek, kde není známý terén, nebo detail nakreslený v menším měřítku, než žádá definice, protože by se
@@ -84,8 +89,9 @@ listu.
 - **Sheets** (listy): listy vybrané v seznamu (Ctrl+klik přidá list, Shift+klik řadu listů), nebo celou sadu
   vybraného listu.
 - **Formats** (formáty): PDF (jedna stránka na list), DXF (výkres ve skutečném měřítku s jedním rozvržením na
-  list) a SVG (jeden soubor na list). Každý zaškrtnutý formát je jeden export, jeden po druhém.
-- **Save to** (uložit do): úplná cesta k souboru. Každý formát dostane svou příponu. Více listů SVG se zapíše
+  list), SVG a PNG (jeden soubor na list). Každý zaškrtnutý formát je jeden export, jeden po druhém. PNG je
+  obrázek v rozlišení 150, 300 nebo 600 bodů na palec, zvoleném vedle; 300 stačí do zprávy, 600 pro tisk.
+- **Save to** (uložit do): úplná cesta k souboru. Každý formát dostane svou příponu. Více listů SVG nebo PNG se zapíše
   vedle cesty jako `plan-1.svg`, `plan-2.svg` a tak dále.
 - **Replace existing files** (nahradit existující soubory): bez tohoto zaškrtnutí je export, který by soubor
   nahradil, odmítnut a soubor jmenuje.
@@ -141,6 +147,7 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
   Pravý sloupec nese obsah:
   - u situace a detailu **Base map** (podkladová mapa) pod návrhem a **Context** (okolí: budovy, vegetace,
     voda);
+  - u tabulky to, co vypisuje, a její sloupce (viz Tabulky níže);
   - **In the sheet's legend** (v legendě listu), vypnuté vynechá obsah výřezu z legendy;
   - **Layers** (hladiny) stylu listu, všechny zaškrtnuté kreslí každou; **Statuses** (stavy), které se kreslí
     (stávající, nový, upravený, k odstranění); a **Stage** (etapa): každá, jen jedna, nebo až po jednu;
@@ -148,11 +155,12 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
 
   **Apply** (použít) pošle jen to, co se změnilo, jako jeden krok historie.
 - **Title block of the set…** (popisové pole sady) otevře popisové pole sady zobrazeného listu (viz níže).
-- **New viewport ▸** (nový výřez) přidá situaci, profil, příčný řez, detail, legendu nebo poznámky: natáhněte
-  jeho obdélník na listu (viz níže). Situace nebo profil kreslí celý rozsah vybrané osy, nebo osy první situace
-  listu; příčný řez nebo detail leží ve středním staničení první situace listu. Nový výřez poznámek otevře své
-  možnosti.
+- **New viewport ▸** (nový výřez) přidá situaci, profil, příčný řez, detail, legendu, poznámky, tabulku nebo
+  přehlednou situaci: natáhněte jeho obdélník na listu (viz níže). Situace nebo profil kreslí celý rozsah vybrané osy, nebo osy první situace
+  listu; příčný řez nebo detail leží ve středním staničení první situace listu. Nový výřez poznámek
+  nebo tabulka otevře své možnosti.
 - **Dimension ▸** (kóta) umístí kótu do výřezu situace (viz níže).
+- **Mark ▸** (značka) nakreslí obláček revize, odkaz na detail nebo poznámku s odkazovou čarou (viz níže).
 - **Arrange viewports and labels** (uspořádat výřezy a popisky) zapne nebo vypne režim Arrange.
 
 ### Uspořádání výřezů a popisků
@@ -196,8 +204,42 @@ umístit.
 
 ![Tažený popisek na situaci: jeho rámeček sleduje ukazatel, s čárkovanou čarou k bodu, který popisuje](../img/25-label-drag.png)
 
-Každá úprava, posun, změna velikosti, nový nebo smazaný výřez, kóta nebo popisek, je jeden krok historie:
+**Značky.** Značka leží na samotném listu nad výřezy, takže zůstane na místě, i když se výřez posune. Zvolte ji
+v **Mark ▸**:
+
+- **Revision cloud** (obláček revize): natáhněte obdélník kolem toho, co revize změnila. Obláček jmenuje
+  v trojúhelníku poslední revizi listu; v jeho dialogu lze uvést jinou.
+- **Detail callout** (odkaz na detail), obdélník nebo kruh: natáhněte jej kolem detailu a pak zvolte list, který
+  jej kreslí, a výřez na něm. Odkaz zní například `1 / 12`: detail 1 na listu 12. Když se ten list smaže, ukáže
+  odkaz otazník a uvedou to i zjištění listu.
+- **Note with a leader** (poznámka s odkazovou čarou): stiskněte na bodě, ke kterému poznámka patří, táhněte tam,
+  kde má stát její text, a napište jej.
+
+Klik značku vybere. Tažením za obrys posunete celou značku, tažením za text jen text; odkazová čára jde s ním.
+Dvojklik, nebo **Edit mark…** (upravit značku) v nabídce pravého kliku, otevře, co říká, a **Delete** ji odstraní.
+
+Každá úprava, posun, změna velikosti, nový nebo smazaný výřez, kóta, značka nebo popisek, je jeden krok historie:
 **Undo** (zpět) ji vezme zpět a list se složí jako předtím.
+
+### Tabulky
+
+Výřez s tabulkou vypisuje na list údaje projektu. Jeho možnosti říkají, čeho je to tabulka (**Table of**):
+
+| Table of | Co vypisuje |
+|---|---|
+| **Alignment elements** (prvky osy) | Přímé, přechodnice a oblouky rozsahu se staničením, délkami, poloměry, převýšením a souřadnicemi |
+| **Key points** (hlavní body), **Profile points** (body nivelety) | Body, kde se prvky stýkají, a body nivelety |
+| **Junctions** (výhybky a křížení), **Structures** (objekty), **Objects** (vybavení) | Ty z varianty, nebo s **Only on one track, in a range** (jen na jedné koleji v rozsahu) ty podél koleje |
+| **Quantities** (výměry) | Naposledy spočtené výměry, sečtené na úroveň členění prací; tabulka je nepočítá |
+| **Land parcels crossed** (dotčené parcely) | Parcely, kterými prochází koridor, s výměrami |
+| **Project data** (údaje o projektu), **Sheets of the set** (listy sady) | Hodnoty popisového pole a listy sady, jako na listu s přehledem |
+
+**Heading** (nadpis) nahradí vlastní nadpis tabulky. Pod **Columns** (sloupce) zaškrtněte sloupce, které se mají
+ukázat, a jejich pořadí určete tlačítky **Move up** a **Move down**. Tabulka delší než její výřez pokračuje druhým
+blokem vedle prvního; když ani to nestačí, její poslední řádek řekne, kolik řádků chybí, a uvedou to i zjištění
+listu. Zvětšete výřez, nebo přidejte druhou tabulku s jiným rozsahem.
+
+![List situace s obláčkem revize B a pod ním tabulka prvků osy](../img/25-table-marks.png)
 
 ## Popisové pole sady
 

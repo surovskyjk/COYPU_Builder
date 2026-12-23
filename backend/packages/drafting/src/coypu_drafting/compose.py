@@ -37,6 +37,7 @@ import numpy as np
 from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
 from coypu_drafting import notes as _notes  # noqa: F401  (registers the notes view, T-258)
 from coypu_drafting import views as _views  # noqa: F401  (registers the plan view and its frame)
+from coypu_drafting.annotate import marks as _marks  # noqa: F401  (registers the clouds, callouts, notes)
 from coypu_drafting.annotate import sheet_furniture as _furniture  # noqa: F401  (registers it, T-258)
 from coypu_drafting.annotate.common import outline_of_symbol
 from coypu_drafting.annotate.labels import LABEL_LAYER, LabelRequest, apply_overrides, place_labels
@@ -94,6 +95,10 @@ FILLED_DERIVED: Final = ("sheet.date",)
 def _check(cancel: CancelToken | None) -> None:
     if cancel is not None:
         cancel.check()
+
+
+OWN_OUTLINE_KINDS: Final = frozenset({"table", "key_plan"})
+"""The kinds that draw their own thin outline, so take no viewport frame round it (T-284)."""
 
 
 def viewport_frame(viewport: Viewport) -> ViewportFrame:
@@ -532,7 +537,8 @@ def compose_sheet(
     viewport_paper: list[Path | Text | Symbol | Image] = []
     for viewport in sheet.viewports:
         x, y, width, height = viewport.rect
-        viewport_paper.append(Path(rectangle(x, y, width, height), closed=True, layer="frame"))
+        if viewport.kind not in OWN_OUTLINE_KINDS:
+            viewport_paper.append(Path(rectangle(x, y, width, height), closed=True, layer="frame"))
         viewport_paper.extend(contents[viewport.id].paper_items)
     entries = legend_entries(style, composed)
     if set_legend is not None and lists_set(sheet.viewports):

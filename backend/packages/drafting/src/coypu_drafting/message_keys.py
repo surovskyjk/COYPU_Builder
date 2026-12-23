@@ -163,6 +163,19 @@ MESSAGES: Final[dict[str, str]] = {
         "detail {label} does not fit its sheet at 1:{wanted}, so it is drawn at 1:{scale}, the next "
         "preferred scale at which it fits"
     ),
+    # T-284: tables, the key plan and the marks.
+    "drawing.table_source": "a table has no source {source}; choose what it lists",
+    "drawing.table_column": "the table of {source} has no column {column}",
+    "drawing.table_target": (
+        "the table needs a station range on a track the variant holds; nothing is listed"
+    ),
+    "drawing.table_empty": "the table of {source} has no rows: the project holds nothing to list there",
+    "drawing.table_overflow": "{rows} of the table's {count} rows do not fit its viewport and are left out",
+    "drawing.table_cut": "{count} texts of the table are cut to fit their columns: widen the viewport",
+    "drawing.key_plan_empty": "the key plan has no track and no plan sheet to draw",
+    "drawing.key_plan_no_plans": "the set has no plan sheet, so the key plan shows its tracks alone",
+    "drawing.mark_revision": "a cloud names revision {revision}, which the sheet's revisions do not hold",
+    "drawing.callout_target_missing": "the callout {label} names a sheet or viewport the set does not hold",
     # T-268: a set's count of the sheets that lack a title block field, in the export.
     "drawing.titleblock_missing_set": (
         "the title block's field {label} ({field}) has no value on {sheets} of the set's sheets ({set})"

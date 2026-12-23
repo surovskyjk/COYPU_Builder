@@ -11,6 +11,8 @@ extends ConfirmationDialog
 ##   nothing); the **orientation** of a plan or a detail (along the alignment, north up, or an angle in degrees); the **scale** 1:N with
 ##   its presets, warned when N is off EN ISO 5455's series (1, 2 or 5 times a power of ten, never refused); a profile's **vertical
 ##   scale**; and a notes viewport's **text** (at most [constant MAX_NOTE_CHARS] characters).
+## - **A table** (T-284) has its own options ([TableOptionsPanel]) on the right. Its target is a track and a range when what it lists needs
+##   one, and none otherwise.
 ## - **The content** (right): the base map and the context kinds of a plan and a plan detail; whether the viewport is in the sheet's
 ##   legend; the **layer filter**, a check list of the sheet style's layers from `drawing.templates` (all ticked is no filter); the
 ##   **status filter**; the **stage filter** (`stage.list`, only that stage or up to it); and the viewport's **hidden labels**, each with
@@ -34,10 +36,10 @@ const MAX_ANGLE_DEG := 360.0
 const SCALED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail"]
 const MAP_KINDS: Array[String] = ["plan", "detail"]
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water"]
-const UNLEGENDED_KINDS: Array[String] = ["legend", "notes"]
+const UNLEGENDED_KINDS: Array[String] = ["legend", "notes", "table", "key_plan"]
 ## The kinds without model content, whose kind may be changed here.
 const MODEL_LESS_KINDS: Array[String] = ["legend", "notes"]
-const TARGETED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail"]
+const TARGETED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "table"]
 const ORIENTED_KINDS: Array[String] = ["plan", "detail"]
 const FILTERED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "schematic"]
 const SCALE_PRESETS: Array[int] = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
@@ -103,6 +105,7 @@ var _notes_caption: Label
 var _notes: TextEdit
 var _notes_count: Label
 var _error: Label
+var _table: TableOptionsPanel
 
 
 func _init() -> void:
@@ -164,6 +167,10 @@ static func kind_name(kind: String) -> String:
 			return TranslationServer.translate("Legend")
 		"notes":
 			return TranslationServer.translate("Notes")
+		"table":
+			return TranslationServer.translate("Table")
+		"key_plan":
+			return TranslationServer.translate("Key plan")
 	return kind
 
 
@@ -209,8 +216,8 @@ static func fits_to(issues: Array, viewport_id: String) -> float:
 ## each only for the kinds that show it: `kind`; `target` (a target dictionary) with `range` (the design's [start, end] as a
 ## PackedFloat64Array, or null); `orientation` (`along_alignment`, `north_up`, or the angle in degrees); `scale_n` and `vertical_n`
 ## (ints); `layers` and `statuses` (Arrays; empty is no filter); `stage` (`{stage_id, mode}`, or empty for none); `base_map` (bool),
-## `context` (PackedStringArray), `legend` (bool) and `text` (String). The options the form does not hold are kept. Returns
-## `{"ok": true, "params": {...}}` or `{"ok": false, "error": sentence}`.
+## `context` (PackedStringArray), `legend` (bool), `text` (String) and `table` (all of a table's options). The options the form does not
+## hold are kept. Returns `{"ok": true, "params": {...}}` or `{"ok": false, "error": sentence}`.
 static func build_params(sheet_id: String, viewport: Dictionary, form: Dictionary) -> Dictionary:
 	var kind := String(viewport.get("kind", ""))
 	var stored_options: Dictionary = viewport.get("options", {})
@@ -283,6 +290,8 @@ static func build_params(sheet_id: String, viewport: Dictionary, form: Dictionar
 		if text.length() > MAX_NOTE_CHARS:
 			return {"ok": false, "error": TranslationServer.translate("The notes hold %d characters; at most %d fit.") % [text.length(), MAX_NOTE_CHARS]}
 		options["text"] = text
+	if kind == "table" and form.has("table"):
+		options = (form["table"] as Dictionary).duplicate()
 	if options != stored_options:
 		params["options"] = options
 	return {"ok": true, "params": params}
@@ -462,6 +471,10 @@ func hidden_rows() -> Array[Dictionary]:
 	return _hidden_rows
 
 
+func table_options() -> TableOptionsPanel:
+	return _table
+
+
 func notes_edit() -> TextEdit:
 	return _notes
 
@@ -525,6 +538,8 @@ func form() -> Dictionary:
 		found["legend"] = _legend.button_pressed
 	if kind == "notes":
 		found["text"] = _notes.text
+	if kind == "table":
+		found["table"] = _table.options_with(viewport.get("options", {}))
 	return found
 
 
@@ -623,7 +638,7 @@ static func _metadata(choice: OptionButton) -> String:
 
 
 func _target_form(viewport: Dictionary) -> Dictionary:
-	var stored: Dictionary = viewport.get("target", {})
+	var stored := _shown_target(viewport)
 	var kind := String(stored.get("kind", ""))
 	var alignment := _metadata(_alignment_choice)
 	if kind == "alignment_range":
@@ -653,6 +668,9 @@ func _show_viewport() -> void:
 	_layers_touched = false
 	_kind_row.visible = kind in MODEL_LESS_KINDS
 	_select_metadata(_kind_choice, kind)
+	_table.visible = kind == "table"
+	if kind == "table":
+		_table.show_options(options, String((viewport.get("target", {}) as Dictionary).get("kind", "")) == "alignment_range")
 	_show_target(viewport)
 	_orientation_row.visible = kind in ORIENTED_KINDS
 	var orientation: Variant = viewport.get("orientation", "along_alignment")
@@ -693,9 +711,23 @@ func _show_viewport() -> void:
 	_update_notes_count()
 
 
+## The target the dialog edits: the viewport's own, but for a table the one what it lists needs, over the whole first design when the
+## viewport has none yet.
+func _shown_target(viewport: Dictionary) -> Dictionary:
+	var stored: Dictionary = viewport.get("target", {})
+	if String(viewport.get("kind", "")) != "table":
+		return stored
+	if not _table.needs_range():
+		return {"kind": "none"}
+	if String(stored.get("kind", "")) == "alignment_range" or _designs.is_empty():
+		return stored
+	var whole := SetGenerationDialog.range_of(_designs[0])
+	return {"kind": "alignment_range", "alignment_id": String(_designs[0].get("alignment_id", "")), "s_from": whole[0], "s_to": whole[1]}
+
+
 func _show_target(viewport: Dictionary) -> void:
 	var kind := String(viewport.get("kind", ""))
-	var target: Dictionary = viewport.get("target", {})
+	var target := _shown_target(viewport)
 	var target_kind := String(target.get("kind", ""))
 	_target_box.visible = kind in TARGETED_KINDS and target_kind in ["alignment_range", "stations", "world_box"]
 	_fit_note.visible = false
@@ -1031,6 +1063,12 @@ func _build_content(column: VBoxContainer) -> void:
 	_legend.text = tr("In the sheet's legend")
 	_legend.tooltip_text = tr("List what this viewport shows in the sheet's legend.")
 	column.add_child(_legend)
+	_table = TableOptionsPanel.new()
+	_table.visible = false
+	_table.range_needed.connect(func(_ranged: bool) -> void:
+		_target_touched = true
+		_show_target(chosen_viewport()))
+	column.add_child(_table)
 
 	_filters_box = VBoxContainer.new()
 	_filters_box.name = "Filters"
