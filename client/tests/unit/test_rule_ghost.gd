@@ -105,6 +105,18 @@ func test_the_slots_are_drawn_from_the_replys_rows_unchanged() -> void:
 	assert_dict(sent).is_equal(_params(500.0))
 
 
+## T-280: the rows are base-relative, so after a shift of the render origin the ghost stands at its place less the origin.
+func test_the_ghost_follows_the_render_origin() -> void:
+	var ghost := _ghost()
+	ghost.set_spec(_params(500.0))
+	await _wait(0.2)
+	Origin.shift_to(400.0, 0.0, -200.0)
+	var moved := ghost.ghost().global_position
+	Origin.shift_to(0.0, 0.0, 0.0)
+	assert_vector(moved).is_equal_approx(Vector3(-400.0, 0.0, 200.0), Vector3.ONE * 1e-3)
+	assert_vector(ghost.ghost().global_position).is_equal_approx(Vector3.ZERO, Vector3.ONE * 1e-3)
+
+
 func test_nothing_is_committed_while_the_ghost_previews() -> void:
 	var ghost := _ghost()
 	for s_to: float in [300.0, 400.0, 500.0]:

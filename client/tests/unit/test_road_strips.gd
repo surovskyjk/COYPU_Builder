@@ -12,6 +12,7 @@ const _MAIN := preload("res://scene/main.gd")
 const _BUS := "bus"
 const _TRAM := "tram"
 const _CROSSED := "crossed"
+const _LEVEL_CROSSING := "level-crossing"
 const _CROSSING := "crossing-1"
 const _TRAM_TRACK := "tram-1"
 ## The gap's stations: not on a metre row, so the chunks' ends are the spans' stations, not the table's rows.
@@ -83,7 +84,7 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			{"station_from": 0.0, "station_to": _GAP_FROM_M, "left_m": _WIDE_M, "right_m": _WIDE_M, "source": "section"},
 			{"station_from": _GAP_TO_M, "station_to": _LENGTH_M, "left_m": _WIDE_M, "right_m": _WIDE_M, "source": "section"},
 		], "gaps": [{"station_from": _GAP_FROM_M, "station_to": _GAP_TO_M, "left_m": _WIDE_M, "right_m": _WIDE_M,
-			"rise_m": _GAP_RISE, "junction_ids": [_CROSSING], "track_ids": [_TRAM_TRACK]}]})
+			"rise_m": _GAP_RISE, "junction_ids": [_CROSSING], "track_ids": [_TRAM_TRACK]}], "level_crossings": [_LEVEL_CROSSING]})
 	return _ok({"alignment_id": id, "mode": "trolleybus", "spans": [
 		{"station_from": 0.0, "station_to": _NARROW_FROM_M, "left_m": _WIDE_M, "right_m": _WIDE_M},
 		{"station_from": _NARROW_FROM_M, "station_to": _LENGTH_M, "left_m": _NARROW_M, "right_m": _NARROW_M},
@@ -368,6 +369,8 @@ func test_a_change_of_a_crossing_or_its_tram_builds_the_street_again() -> void:
 	assert_int(_requests.size()).is_equal(asked + 4)
 	await strips.apply_change({"added": [_CROSSED]})
 	assert_int(_requests.size()).is_equal(asked + 5)
+	await strips.apply_change({"changed": [_LEVEL_CROSSING]})  # T-280: its deck and ramps pave the road there
+	assert_int(_requests.size()).is_equal(asked + 6)
 
 
 ## A street with no gap is drawn as before: one stretch of chunks over the whole street and no panel.

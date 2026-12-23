@@ -1,0 +1,289 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_deck_rubber
+description: >-
+  A level crossing's deck of rubber panels: one row between the rails, one outside each, on concrete edge
+  beams. The flangeways beside the rails stay open. A skew and a taper follow the road.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 7 m
+  skew: 0
+  taper: 0
+  half_width: 1.6 m
+  beam: 0.2 m
+  gauge: 1.435 m
+  flangeway: 0.065 m
+  head: 0.075 m
+  thickness: 0.16 m
+geometry:
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.5 * (length + taper * (-(gauge / 2 - flangeway)))"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.5 * (length + taper * (gauge / 2 - flangeway))"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.375 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.375 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.375 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.375 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.25 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.25 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.25 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.25 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.125 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.125 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + -0.125 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + -0.125 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.125 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.125 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.125 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.125 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.25 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.25 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.25 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.25 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.375 * (length + taper * (gauge / 2 - flangeway)) - 4 mm"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.375 * (length + taper * (-(gauge / 2 - flangeway))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.375 * (length + taper * (-(gauge / 2 - flangeway))) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.375 * (length + taper * (gauge / 2 - flangeway)) + 4 mm"],
+            ["gauge / 2 - flangeway", "skew * (gauge / 2 - flangeway) + 0.5 * (length + taper * (gauge / 2 - flangeway))"],
+            ["-(gauge / 2 - flangeway)", "skew * (-(gauge / 2 - flangeway)) + 0.5 * (length + taper * (-(gauge / 2 - flangeway)))"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.5 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))))"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.5 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))))"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.375 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.375 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.375 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.375 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.25 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.25 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.25 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.25 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.125 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.125 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.125 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + -0.125 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.125 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.125 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.125 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.125 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.25 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.25 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.25 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.25 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.375 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.375 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.375 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.375 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width)))) + 4 mm"],
+            ["(-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.5 * (length + taper * ((-half_width) + 1/1 * ((-(gauge / 2 + head)) - (-half_width))))"],
+            ["(-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))", "skew * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))) + 0.5 * (length + taper * ((-half_width) + 0/1 * ((-(gauge / 2 + head)) - (-half_width))))"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.5 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))))"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.5 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))))"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.375 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.375 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.375 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.375 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.25 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.25 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.25 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.25 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.125 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.125 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + -0.125 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + -0.125 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.125 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.125 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.125 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.125 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.25 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.25 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.25 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.25 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.375 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.375 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) - 4 mm"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.375 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.375 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head)))) + 4 mm"],
+            ["(gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))) + 0.5 * (length + taper * ((gauge / 2 + head) + 1/1 * ((half_width) - (gauge / 2 + head))))"],
+            ["(gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))", "skew * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))) + 0.5 * (length + taper * ((gauge / 2 + head) + 0/1 * ((half_width) - (gauge / 2 + head))))"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: rubber
+  - plate:
+      outline:
+        polygon: [
+            ["-half_width - beam", "skew * (-half_width - beam) + -0.5 * (length + taper * (-half_width - beam))"],
+            ["-half_width - 5 mm", "skew * (-half_width - 5 mm) + -0.5 * (length + taper * (-half_width - 5 mm))"],
+            ["-half_width - 5 mm", "skew * (-half_width - 5 mm) + 0.5 * (length + taper * (-half_width - 5 mm))"],
+            ["-half_width - beam", "skew * (-half_width - beam) + 0.5 * (length + taper * (-half_width - beam))"]]
+      thickness: "thickness + 0.1 m"
+    rotation: [0, 90, 0]
+    material: concrete
+  - plate:
+      outline:
+        polygon: [
+            ["half_width + 5 mm", "skew * (half_width + 5 mm) + -0.5 * (length + taper * (half_width + 5 mm))"],
+            ["half_width + beam", "skew * (half_width + beam) + -0.5 * (length + taper * (half_width + beam))"],
+            ["half_width + beam", "skew * (half_width + beam) + 0.5 * (length + taper * (half_width + beam))"],
+            ["half_width + 5 mm", "skew * (half_width + 5 mm) + 0.5 * (length + taper * (half_width + 5 mm))"]]
+      thickness: "thickness + 0.1 m"
+    rotation: [0, 90, 0]
+    material: concrete
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc: {class: IfcSlab, predefined_type: PAVING}
+quantities:
+  deck_area: 2 * half_width * length
+  beam_length: 2 * length

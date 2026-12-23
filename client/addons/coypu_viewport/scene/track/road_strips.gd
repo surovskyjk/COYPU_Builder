@@ -144,13 +144,14 @@ func refresh(id: String) -> void:
 		return
 	var found: Array = widths.result.get("spans", [])
 	var cuts: Array = widths.result.get("gaps", [])
+	var level: Array = widths.result.get("level_crossings", [])
 	_remove(id)
 	if found.is_empty():
 		return
 	var node := Node3D.new()
 	node.name = "Road_%s" % id.left(8)
 	add_child(node)
-	_strips[id] = {"node": node, "spans": found, "gaps": cuts, "table": table}
+	_strips[id] = {"node": node, "spans": found, "gaps": cuts, "table": table, "level": level}
 	var index := 0
 	var stretches := runs(found)
 	for k in range(0, stretches.size(), 2):
@@ -195,6 +196,8 @@ func apply_change(change: Dictionary) -> void:
 		var named := full or anything_new or named_ids.has(id)
 		for span: Dictionary in change.get("spans", []):
 			named = named or String(span.get("alignment_id", "")) == id
+		for crossing: Variant in _strips[id].get("level", []):
+			named = named or named_ids.has(String(crossing))
 		for gap: Dictionary in gaps(id):
 			for other: Variant in (gap.get("junction_ids", []) as Array) + (gap.get("track_ids", []) as Array):
 				named = named or named_ids.has(String(other))

@@ -1,0 +1,31 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_whistle_board
+description: >-
+  A generic whistle board beside a track before a level crossing: a white board with a black W.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  board_height: 2 m
+geometry:
+  - box: {size: [0.4, 0.4, 0.5]}
+    translation: [0, 0, -0.45]
+    material: concrete
+  - tube: {radius: 0.035, inner_radius: 0.029, height: "board_height + 0.55 m", segments: 10}
+    material: galvanised
+  - sphere: {radius: 0.035, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_height + 0.55 m"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 0.5, height: 0.5}}, thickness: 0.003, corner: 0.03}
+    translation: [-0.045, 0, "board_height + 0.3 m"]
+    material: retro_white
+  - text: {value: "W", height: 0.32, depth: 2 mm, max_width: 0.42}
+    translation: [-0.045, 0, "board_height + 0.14 m"]
+    material: paint_black
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc: {class: IfcSign, predefined_type: PICTORAL}

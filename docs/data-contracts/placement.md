@@ -396,7 +396,8 @@ has no such field.
 `coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,
 insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fence_panel, bollard, bench,
 tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout rules (T-197, `systems.md`),
-contact_wire, platform_section, crossing_deck and barrier_arm. T-281 adds signs and light signals of no country:
+contact_wire, platform_section, crossing_deck, barrier_arm and the `crossing_*` parts of a whole level crossing
+(T-280). T-281 adds signs and light signals of no country:
 speed_board, speed_warning_board, kilometre_board, gradient_board, whistle_board, stop_board, no_entry_board,
 power_off_board, power_on_board, platform_number_board, station_name_board and stop_post, and main_signal_two_lamps,
 main_signal_three_lamps, main_signal_five_lamps, distant_signal and shunting_signal. A sign's words are text

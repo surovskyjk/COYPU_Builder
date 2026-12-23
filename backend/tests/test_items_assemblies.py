@@ -359,6 +359,27 @@ STARTER = {
     "street_lamp",
     "switch_heating_cabinet",
     "track_lubricator",
+    "crossing_deck_rubber",  # T-280: the whole level crossing's
+    "crossing_deck_concrete",
+    "crossing_deck_timber",
+    "crossing_deck_asphalt",
+    "crossing_infill",
+    "crossing_ramp",
+    "crossing_warning_cross",
+    "crossing_warning_cross_multi",
+    "crossing_light",
+    "crossing_barrier_machine",
+    "crossing_barrier_arm",
+    "crossing_gate",
+    "crossing_warning_sign",
+    "crossing_warning_sign_barriers",
+    "crossing_board_far",
+    "crossing_board_middle",
+    "crossing_board_near",
+    "crossing_stop_line",
+    "crossing_centre_line",
+    "crossing_cabinet",
+    "crossing_whistle_board",
 }
 
 

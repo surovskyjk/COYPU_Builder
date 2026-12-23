@@ -328,6 +328,7 @@ def _build_objects(
                 "guid": record.guid,
                 "category": flat.root.kind,
                 "group": record.generator,
+                "role": (record.slot or "").partition("@")[0],
             }
             out[row.id] = Built(boxed(arrays, kind=kind, **fields), group[k, :3, 3].copy(), points[k])
     return out

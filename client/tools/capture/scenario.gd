@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -174,6 +174,10 @@ var signs_signals: Dictionary = {}
 
 ## T-282: the cables' pictures (see [CablesCapture]); empty when the scenario has none.
 var cables: Dictionary = {}
+
+
+## T-280: the level crossing pictures (see [method _read_level_crossing]); empty when the file has none.
+var level_crossing: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -386,6 +390,10 @@ func has_czech_pack() -> bool:
 
 func has_assembly_editor() -> bool:
 	return not assembly_editor.is_empty()
+
+
+func has_level_crossing() -> bool:
+	return not level_crossing.is_empty()
 
 
 func has_junction_place() -> bool:
@@ -649,6 +657,11 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("assembly_editor must be an object")
 
+	if root.has("level_crossing"):
+		if root["level_crossing"] is Dictionary:
+			_read_level_crossing(root["level_crossing"] as Dictionary)
+		else:
+			_errors.append("level_crossing must be an object")
 	if root.has("junction_place"):
 		if root["junction_place"] is Dictionary:
 			_read_junction_place(root["junction_place"] as Dictionary)
@@ -1326,6 +1339,8 @@ const MODEL_EXTENSIONS: Array[String] = ["gltf", "glb", "obj", "ifc"]
 const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distance_m", "fallback_offset_m", "terrain_opacity"]
 ## The keys of a `systems` block (T-198).
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
+## The keys of a `level_crossing` block (T-280).
+const _LEVEL_CROSSING_KEYS: Array[String] = ["spacing_m", "angle_deg", "road_half_length_m", "line_speed_kmh"]
 ## The keys of a `packs` block (T-261).
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
 ## The keys of a `cables` block (T-282).
@@ -1754,6 +1769,22 @@ static func is_repository_model(path: String) -> bool:
 	if path.split("/").has(".."):
 		return false
 	return MODEL_EXTENSIONS.has(path.get_extension().to_lower())
+
+
+## T-280: the level crossing pictures. A track is derived from the first import and a parallel one laid `spacing_m` to its left; a road
+## `road_half_length_m` long either way crosses both at `angle_deg` on the straightest stretch, and the tracks get `line_speed_kmh`.
+func _read_level_crossing(raw: Dictionary) -> void:
+	_reject_unknown_keys("level_crossing", raw, _LEVEL_CROSSING_KEYS)
+	var block := {"spacing_m": 4.5, "angle_deg": 60.0, "road_half_length_m": 300.0, "line_speed_kmh": 80.0}
+	for key: String in block.keys():
+		if not raw.has(key):
+			continue
+		var value: Variant = _number("level_crossing: " + key, raw[key])
+		if value != null and value <= 0.0:
+			_errors.append("level_crossing: %s must be positive, got %s" % [key, str(raw[key])])
+		elif value != null:
+			block[key] = value
+	level_crossing = block
 
 
 ## T-188: the junction pictures, in each preset, on a design derived from the first import with a parallel track `spacing_m` to its

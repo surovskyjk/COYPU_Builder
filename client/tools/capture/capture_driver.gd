@@ -241,6 +241,8 @@ func _capture_all() -> void:
 		await _capture_structures_authoring()
 	if _scenario.has_systems():
 		await _capture_systems()
+	if _scenario.has_level_crossing():
+		await _capture_level_crossing()
 	if _scenario.has_packs():
 		await _capture_packs()
 	if _scenario.has_track_detail():
@@ -3465,6 +3467,196 @@ func _capture_systems() -> void:
 		await _frames(20)
 		await _shot_png("systems_dialog_%s" % preset, "systems")
 		systems.dialog().hide()
+
+
+## T-280: the level crossing pictures (see [method CaptureScenario._read_level_crossing]). The dialog with the candidates marked in the
+## view, a whole crossing placed from it, the road user's view, the plan with the sight triangles of the selected crossing, and a computed
+## run played up to the crossing: the arms on their way down, then the train on the deck, from the road and from the cab. Last, the Czech
+## pack's crossing in its place.
+func _capture_level_crossing() -> void:
+	var block: Dictionary = _scenario.level_crossing
+	var systems: SystemsEditor = _main.systems_editor()
+	var library: LibraryEditor = _main.library_editor()
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var rail := await _derive_first_import(_main.alignment_editor())
+	if rail.is_empty():
+		_errors.append("level_crossing: no imported alignment could be derived into a design")
+		return
+	var parallel := await Backend.request("design.add_parallel", {"reference_id": rail, "side": 1, "rule": {"d": float(block["spacing_m"])}, "name": "Track 2"})
+	if parallel.type != "res":
+		_errors.append("level_crossing: the parallel track could not be added: %s" % str(parallel.error))
+		return
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	await checks.refresh_packs()
+	for pack: Dictionary in checks.example_packs():
+		if (pack.get("modes", []) as Array).has("heavy_rail"):
+			await checks.set_active_pack("heavy_rail", String(pack.get("hash", "")))
+	var speed := await Backend.request("design.set_line_speed", {"design_id": rail, "line_speed_kmh": float(block["line_speed_kmh"])})
+	if speed.type != "res":
+		_errors.append("level_crossing: the line speed could not be set: %s" % str(speed.error))
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": rail, "spacing_m": 5.0})
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var curvature: PackedFloat32Array = table.blobs.get("curvature", PackedFloat32Array())
+	var row := _straightest_row(curvature, 60)
+	if row < 1:
+		_errors.append("level_crossing: the design has no straight stretch")
+		return
+	var at := positions[row]
+	var along := Vector3(positions[row + 1].x - at.x, 0.0, positions[row + 1].z - at.z).normalized()
+	var road_way := along.rotated(Vector3.UP, deg_to_rad(float(block["angle_deg"])))
+	var half := float(block["road_half_length_m"])
+	var pis: Array = []
+	for end: float in [-half, half]:
+		var plan := Origin.plan_of(at.x + road_way.x * end, at.z + road_way.z * end)
+		pis.append({"e": plan[0], "n": plan[1], "radius": null})
+	var height := Origin.base_point().z + at.y
+	var road := await Backend.request("design.create", {"name": "Field road", "mode": "road_service", "pis": pis,
+		"vpis": [{"station": 0.0, "height": height}, {"station": half, "height": height}]})
+	if road.type != "res":
+		_errors.append("level_crossing: the road could not be made: %s" % str(road.error))
+		return
+	_shell.apply_preset(&"engineering")
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	await _wait_s(1.0)
+	await systems.refresh()
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	var camera := camera_manager.active_camera()
+	rig.set_view(_DRAG_VIEW_YAW, 0.6, 70.0)
+	camera_manager.fly_to(_f64(at), Vector2(-150.0, 0.0))  # left of the dialog
+	await _await_still_camera(camera)
+	await systems.open_dialog(SystemsText.CROSSING)
+	await _wait_until(func() -> bool: return systems.marks().ring_count() > 0, 20.0)
+	systems.dialog().choose_place(0)
+	await _wait_s(1.0)
+	systems.dialog().position = Vector2i(get_window().size.x - systems.dialog().size.x - 8, systems.dialog().position.y)  # beside the crossing
+	await _frames(20)
+	await _shot_png("level_crossing_dialog", "level_crossing")
+	_record_check("level_crossing_dialog", "level_crossing_dialog", systems.marks().ring_count() == 1 and systems.dialog().tracks().size() == 2,
+		{"places": systems.marks().ring_count(), "tracks": systems.dialog().tracks().size(), "ghost": systems.ghost().ghost().instance_count()})
+	var revision := library.layer().revision()
+	if not await systems.dialog().submit():
+		_errors.append("level_crossing: the dialog could not place the crossing")
+		return
+	await _wait_until(func() -> bool: return library.layer().revision() > revision, 20.0)
+	library.show_panel(false)
+	var generator := String(library.layer().generator_ids()[0])
+	# The road user's view, 18 m before the crossing in the right-hand lane, 1.5 m over the road.
+	var right := Vector3(-road_way.z, 0.0, road_way.x)
+	var eye := at - road_way * 18.0 + right * 1.5 + Vector3.UP * 1.5
+	_shell.set_chrome_visible(false)
+	await _look(rig, camera_manager, eye, (road_way + Vector3.DOWN * 0.02).normalized(), 18.0)
+	await _shot_png("level_crossing_road_user", "level_crossing")
+	_record_check("level_crossing_placed", "level_crossing_road_user", library.layer().object_ids().size() > 20,
+		{"objects": library.layer().object_ids().size()})
+	# The plan with the sight triangles of the selected crossing.
+	_shell.set_chrome_visible(true)
+	Session.selection().select(SelectionState.KIND_OBJECT, String(library.layer().object_ids()[0]))
+	await _wait_until(func() -> bool: return systems.section() != null and not systems.section().sight_text().is_empty(), 20.0)
+	camera_manager.fly_to(_f64(at))
+	camera_manager.set_mode(CameraManager.Mode.PLAN)
+	var plan_view: PlanViewMode = _main.plan_view()
+	plan_view.set_view_size(420.0)
+	plan_view.take_focus(_f64(at))
+	await _frames(_PLAN_SETTLE_FRAMES)
+	await _shot_png("level_crossing_plan_sight", "level_crossing")
+	var sight := systems.section().sight_text() if systems.section() != null else ""
+	_record_check("level_crossing_sight", "level_crossing_plan_sight", not sight.is_empty(), {"sight": sight})
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	# A computed run closes it.
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, rail)
+	var known := {}
+	for summary: Dictionary in Session.runs():
+		known[String(summary.get("run_id", ""))] = true
+	var computed := await _shell.run_compute().compute({}, rail)
+	await _until(func() -> bool: return not _shell.run_compute().is_busy(), "level_crossing: the compute did not end")
+	var chosen := ""
+	for summary: Dictionary in Session.runs():
+		if not known.has(String(summary.get("run_id", ""))) and int(summary.get("direction", 1)) > 0:
+			chosen = String(summary["run_id"])
+			break
+	if chosen.is_empty():
+		_errors.append("level_crossing: no run was computed: %s" % (str(computed.error) if computed != null else "nothing sent"))
+		return
+	_shell.run_chosen.emit(chosen)
+	await _until(func() -> bool: return _shell.timeline_bar().bound_controller() != null \
+		and _shell.timeline_bar().bound_controller().run_table().run_id() == chosen, "level_crossing: the computed run was not bound")
+	Session.selection().clear()
+	var playback: PlaybackController = _main.playback()
+	playback.pause()
+	await _wait_until(func() -> bool: return not systems.crossing_playback().crossings().is_empty(), 20.0)
+	if systems.crossing_playback().crossings().is_empty():
+		_errors.append("level_crossing: the run meets no crossing")
+		return
+	var crossing: Dictionary = systems.crossing_playback().crossings()[0]
+	var times: Dictionary = crossing["times"]
+	var arrive := float((crossing["window"] as Dictionary)["arrive"])
+	_shell.set_chrome_visible(false)
+	var side_eye := at - road_way * 19.0 + right * 4.0 + Vector3.UP * 3.0
+	for shot: Array in [["level_crossing_closing", arrive - float(times["warning_time"]) + float(times["arm_delay"]) + 0.5 * float(times["arm_time"])],
+			["level_crossing_train", arrive + 1.5]]:
+		playback.seek(float(shot[1]))
+		await _look(rig, camera_manager, side_eye, (at + Vector3.UP * 1.0 - side_eye).normalized(), 19.0)
+		await _shot_png(String(shot[0]), "level_crossing")
+	var arm := systems.crossing_playback().arm_node(String((crossing["arms"] as Array)[0]["id"]))
+	_record_check("level_crossing_closed", "level_crossing_train", arm != null and arm.is_visible_in_tree() and arm.mesh != null, {"arrive_s": arrive, "times": times})
+	playback.seek(arrive - 2.5)
+	camera_manager.set_mode(CameraManager.Mode.CAB)
+	await _frames(60)
+	await _shot_png("level_crossing_driver", "level_crossing")
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	# The Czech pack's crossing in the same place.
+	await Backend.request("generator.delete", {"id": generator})
+	var dialog := library.pack_dialog()
+	library.on_command(Ribbon.CMD_IMPORT_PACK)
+	await dialog.refresh_bundled()
+	for index in dialog.bundled_packs().size():
+		if String((dialog.bundled_packs()[index] as Dictionary).get("name", "")) == "cz_rail":
+			await dialog.choose_bundled(index)
+	dialog.activate_box().button_pressed = true
+	await dialog.import_pack()
+	dialog.hide()
+	library.show_panel(false)
+	await systems.refresh()
+	await systems.open_dialog(SystemsText.CROSSING)
+	await _wait_until(func() -> bool: return systems.marks().ring_count() > 0, 20.0)
+	systems.dialog().choose_place(0)
+	revision = library.layer().revision()
+	var placed := await systems.dialog().submit()
+	await _wait_until(func() -> bool: return library.layer().revision() > revision, 20.0)
+	playback.seek(arrive - float(times["warning_time"]) + 2.0)
+	_shell.set_chrome_visible(false)
+	await _look(rig, camera_manager, at - road_way * 17.0 + right * 2.0 + Vector3.UP * 1.7, (road_way + right * 0.12).normalized(), 17.0)
+	await _shot_png("level_crossing_czech", "level_crossing")
+	_record_check("level_crossing_czech", "level_crossing_czech", placed and String(systems.dialog().rule().get("name", "")) == "cz_level_crossing",
+		{"rule": String(systems.dialog().rule().get("name", ""))})
+	_shell.set_chrome_visible(true)
+
+
+## Coroutine. Puts the orbit view's eye at `eye`, looking along `forward`, and waits until it rests and the picture has settled.
+func _look(rig: OrbitCamera, camera_manager: CameraManager, eye: Vector3, forward: Vector3, distance_m: float) -> void:
+	camera_manager.fly_to(_f64(eye + forward * distance_m))
+	rig.set_view(0.0, 0.1, distance_m)
+	rig.look_from(_f64(eye), forward)
+	await _await_still_camera(camera_manager.active_camera())
+	await _frames(30)
+
+
+## The row about which `half_rows` either way turn the least, away from the design's ends; -1 in a design too short.
+static func _straightest_row(curvature: PackedFloat32Array, half_rows: int) -> int:
+	var best := -1
+	var least := INF
+	for row in range(2 * half_rows, curvature.size() - 2 * half_rows, 10):
+		var most := 0.0
+		for other in range(row - half_rows, row + half_rows + 1, 5):
+			most = maxf(most, absf(curvature[other]))
+		if most < least:
+			least = most
+			best = row
+	return best
 
 
 ## T-188: the junction pictures (see [method CaptureScenario._read_junction_place]). The tools are driven by pointer and key events

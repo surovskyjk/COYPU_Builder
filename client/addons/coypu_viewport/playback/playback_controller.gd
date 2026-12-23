@@ -135,6 +135,11 @@ func trainset_name() -> String:
 	return String(_trainset.get("name", "")).strip_edges() if _bound else ""
 
 
+## The bound trainset's length in metres, 0 when unbound (T-280: when its rear has left a level crossing).
+func trainset_length_m() -> float:
+	return float(_trainset.get("length_m", 0.0)) if _bound else 0.0
+
+
 ## The bound run's stops that it reaches, in time order (see [method RunTable.stop_times]), cached at bind. Empty when unbound.
 func stop_times() -> Array[Dictionary]:
 	return _stop_times

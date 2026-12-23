@@ -135,10 +135,11 @@ static func corridor_code_titles() -> Dictionary:
 	}
 
 
-## The headings of the object kinds a catalogue item declares (T-193).
+## The headings of the object kinds a catalogue item declares (T-193), and of the level crossings, whose parts share one (T-280).
 static func object_kind_titles() -> Dictionary:
 	return {
 		"equipment": TranslationServer.translate("Equipment"),
+		"level_crossings": TranslationServer.translate("Level crossings"),
 		"furniture": TranslationServer.translate("Furniture"),
 		"structure_part": TranslationServer.translate("Structure parts"),
 		"vegetation": TranslationServer.translate("Vegetation", "object kind"),

@@ -9,6 +9,7 @@ Every geometry here is made up; the limits are read from the packs, never repeat
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import math
 from functools import lru_cache
@@ -431,6 +432,18 @@ def test_a_level_crossing_at_and_beyond_each_limit(check, at, beyond, value, sev
     assert issue.value == pytest.approx(value, abs=1e-6)
     assert (issue.s_from, issue.s_to) == pytest.approx((500.0, 500.0), abs=1e-6)
     assert issue.objects == ("road", "d") and issue.args["road"] == "road"
+
+
+@pytest.mark.parametrize(
+    ("role", "held"),
+    [("", 1), ("cross_multi", 1), ("light", 1), ("barrier_arm", 1), ("gate", 1), ("ramp", 0)],
+)
+def test_only_what_protects_a_crossing_is_held_to_the_distance(role, held):
+    def objects(rail: Evaluation) -> tuple[CheckObject, ...]:
+        part = upright("part", rail.alignment, 505.0, -1.8, size=(1.0, 0.2, 1.0), group="x")
+        return (dataclasses.replace(part, role=role),)
+
+    assert len(found(_crossing(objects=objects), "crossing.equipment_distance")) == held
 
 
 @pytest.mark.parametrize("beyond", [False, True])

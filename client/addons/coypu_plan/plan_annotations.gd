@@ -272,8 +272,13 @@ func world_samplings() -> int:
 	return _world_samplings
 
 
+## The track's point at `station` in render space, where the camera is: a table's positions are base-relative (T-233).
+static func _rendered(tbl: AlignmentTable, station: float) -> Vector3:
+	return Origin.local_of(tbl.position64_at(station))
+
+
 func _world_line(tbl: AlignmentTable) -> Array:
-	var key := [tbl, tbl.row_count()]
+	var key := [tbl, tbl.row_count(), Origin.render_origin()]
 	if key == _world_key:
 		return _world
 	_world_key = key
@@ -285,9 +290,10 @@ func _world_line(tbl: AlignmentTable) -> Array:
 	for station: float in stations:
 		var sample := tbl.sample(station)
 		var lateral := Basis(sample.rotation).x * FORMATION_HALF_WIDTH_M
-		centre.append(sample.position)
-		left.append(sample.position - lateral)
-		right.append(sample.position + lateral)
+		var at := _rendered(tbl, station)
+		centre.append(at)
+		left.append(at - lateral)
+		right.append(at + lateral)
 	_world = [stations, centre, left, right]
 	return _world
 
@@ -519,7 +525,7 @@ func _draw() -> void:
 		_draw_other_designs(cam)
 		_draw_plan(cam, tbl)
 	if not is_nan(_marker_station):
-		var at: Variant = project(cam, tbl.position_at(_marker_station))
+		var at: Variant = project(cam, _rendered(tbl, _marker_station))
 		if at != null and ViewClearance.point_clear(at, _covered):
 			draw_circle(at, MARKER_RADIUS_PX, _colour("marker"), false, 2.5, true)
 			draw_circle(at, 2.0, _colour("marker"), true, -1.0, true)
@@ -633,7 +639,7 @@ func _draw_other_designs(cam: Camera3D) -> void:
 		_muted_drawn.append(id)
 		var world := PackedVector3Array()
 		for station: float in line_stations(other.stations(), MAX_LINE_POINTS):
-			world.append(other.sample(station).position)
+			world.append(_rendered(other, station))
 		var points := PackedVector2Array()
 		for at: Variant in project_all(cam, world):
 			if at == null:
@@ -648,9 +654,9 @@ func _draw_other_designs(cam: Camera3D) -> void:
 
 ## The view pixel of the track at `station` and the unit normal of the projected line there, or null when the point is not in view.
 func _screen_normal(cam: Camera3D, tbl: AlignmentTable, station: float) -> Variant:
-	var here: Variant = project(cam, tbl.position_at(station))
-	var ahead: Variant = project(cam, tbl.position_at(minf(station + 1.0, tbl.station_end())))
-	var behind: Variant = project(cam, tbl.position_at(maxf(station - 1.0, tbl.station_start())))
+	var here: Variant = project(cam, _rendered(tbl, station))
+	var ahead: Variant = project(cam, _rendered(tbl, minf(station + 1.0, tbl.station_end())))
+	var behind: Variant = project(cam, _rendered(tbl, maxf(station - 1.0, tbl.station_start())))
 	if here == null or ahead == null or behind == null:
 		return null
 	var tangent: Vector2 = (ahead as Vector2) - (behind as Vector2)

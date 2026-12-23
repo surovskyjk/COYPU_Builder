@@ -3854,8 +3854,51 @@ The carriageway of a trolleybus or road alignment along it: spans of stations, e
 | `spans` | `tuple[PavedSpanDTO, ...]` | `()` |
 | `gaps` | `tuple[PavedGapDTO, ...]` | `()` |
 | `mode_section` | `str | None` | `None` |
+| `level_crossings` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `crossing.candidates`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Every place where a road or trolleybus design of the active variant crosses rail designs: the tracks with their stations and angles, the carriageway's width and the level crossing that stands there, if any. Tracks close together are one candidate. Read-only.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `candidates` | `tuple[CrossingCandidateDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`
+
+### `crossing.sight`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The sight triangles of a level crossing's generator: from the road user's eye on each approach, both ways along every track, the length needed at the line speed and how much of it is seen over the terrain. Structures and trees are not looked at. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `generator_id` | `str` | required |
+| `clear_time_s` | `float` | required |
+| `terrain` | `bool` | required |
+| `sights` | `tuple[SightDTO, ...]` | `()` |
+| `no_speed` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
 
 ### `rules.import_gauge`
 

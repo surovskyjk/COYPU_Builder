@@ -120,7 +120,16 @@ def spec_dto(spec: Spec | RuleSpec) -> wire.GeneratorSpecDTO:
         tracks = tuple(wire.RuleTrackDTO(t.design, t.s_from, t.s_to) for t in spec.tracks)
         offsets = tuple(wire.RuleOffsetDTO(o.design, o.s_from, o.s_to, o.offset) for o in spec.offsets)
         inputs = wire.RuleInputsDTO(
-            tracks, spec.side, spec.road, offsets, spec.avoid, spec.roles, dict(spec.places), spec.clearance
+            tracks,
+            spec.side,
+            spec.road,
+            offsets,
+            spec.avoid,
+            spec.roles,
+            dict(spec.places),
+            spec.clearance,
+            spec.protection,
+            spec.deck_type,
         )
         return wire.RuleSpecDTO(spec.rule, inputs)
     if isinstance(spec, ArraySpec):

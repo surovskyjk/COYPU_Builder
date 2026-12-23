@@ -45,8 +45,8 @@ GENERIC = (
     "stop_post",
     "whistle_board",
 )
-OLDER = ("cz_contact_wire", "cz_ocl_", "cz_platform_canopy", "cz_platform_slab")
-CZECH = tuple(sorted(p.stem for p in PACK.glob("*.yaml") if not p.stem.startswith(OLDER)))
+OTHERS = ("cz_contact_wire", "cz_crossing_", "cz_ocl_", "cz_platform_canopy", "cz_platform_slab")
+CZECH = tuple(sorted(p.stem for p in PACK.glob("*.yaml") if not p.stem.startswith(OTHERS)))
 MAX_TRIANGLES = 2500
 
 
