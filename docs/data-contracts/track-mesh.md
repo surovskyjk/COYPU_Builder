@@ -49,6 +49,19 @@ The dimensions (head/web/foot half-widths, head/foot depths) are fixed module co
 like a rail in a viewport at reasonable zoom — they are not sourced from any rail catalogue and must never be
 read as one.
 
+### Typed rails (T-279)
+
+`typed_rail_profile(gauge_mm, kind, height_m, head_width_m, foot_width_m)` gives the two rails of a rail type: a
+flat-bottom rail of 14 points (a bevelled head, a web and a tapered foot) or a grooved street rail of 18, its groove and
+lip on the gauge side. The head's top stays at `z = 0` and the heads' inner edges stay one gauge apart, whatever the
+sizes (`rail_centre_m` is each rail's centre). Points 0 and 1 are the ends of the running surface, so `u` runs over it from 0:
+the client draws the bright running band on the first 5 cm of `u`.
+
+The wire method, the glTF scene and the IFC export give the baker the track's **ranges** (below). Each rail is then swept with its
+range's profile, one tube per stretch of one profile (`ProfileSpan`), the ring at a change of profile belonging to
+both tubes, whose ends are open. The ballast's top lies 30 mm (`BALLAST_BELOW_SEAT_M`) below the range's rail seat. Without
+ranges the baker gives the plain silhouette above, bit for bit.
+
 ### Ballast
 
 `ballast_profile(gauge_mm, shoulder_m=0.4, depth_m=0.5, side_slope=1.5)` returns one closed 4-point trapezoid:
@@ -101,6 +114,30 @@ that. `bake_track_mesh` then swaps the last two corners of every triangle, so th
 are **clockwise as seen from outside**, Godot's front face (T-161, F76). That holds only for a
 counter-clockwise-authored profile: a future clockwise profile would come out inside-out. The vertices, normals
 and UVs are not changed by that swap.
+
+## The track's ranges: `coypu_design/track/types.py` (T-279)
+
+`TrackRange` is a stretch of a track with one sleeper type and its sizes and spacing, one fastening and one rail profile.
+`track_ranges(start, end, mode, regions)` makes them from the design's section regions (`sections.md`), with the mode's
+default between them, so they cover the track without a gap; `coypu_server/track_detail.py: ranges_of` is the one reader for
+the wire, the glTF scene and the IFC export. An import has no sections, so it is one default range.
+
+**One sleeper rule.** The sleepers of a range stand at `grid_start + k * spacing` in `[from, to)`, and at `to` too in the
+last range (`sleepers.run_stations`). `sleepers.lay_out` sets the grid starts: a range with its neighbour's spacing goes on with
+its grid; one with another spacing starts at the neighbour's next grid station at or past the boundary, so the step over the
+boundary is the neighbour's own, with no double and no missing sleeper. The first range, and one after a range without sleepers,
+starts at its own start. `shared/golden/sleepers.json: range_cases` pins it for both sides.
+
+**In the client.** A chunk has one `SleeperField` for each range it reaches (`SleeperMeshes`: at most 60 triangles, the
+type's body), and a corridor one `FasteningField` for the sleepers within 60 m of the camera (`FasteningMeshes`: at most
+700 triangles with the sleeper's), one `MultiMesh` for each type in sight. A sleeper's frame is the track's, lowered by the rail's and the
+fastening's height, so its rail seat is y = 0 and a pad's top is the rail's foot. The main corridor asks for the ranges again after a
+`document.changed` that names its design without a span, and is built again when they differ.
+
+**In the exports and quantities.** The IFC export sweeps the rails and boxes the sleepers with the range's sizes and gives both the
+type's name as `ObjectType`, where the section names a type or a size; elsewhere the file is as before. A sleeper stays one box
+whatever its type. The records `section.*` have the type names as the fact `track_types`, which a price item can match
+(`wbs.md`, `track_type`).
 
 ## Chunking and tile origins: `coypu_io_mesh/track.py`
 
@@ -188,7 +225,13 @@ class TrackMeshChunkInfo(msgspec.Struct, frozen=True):
 class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
     alignment_id: str
     chunks: tuple[TrackMeshChunkInfo, ...]
+    excluded: tuple[tuple[float, float], ...] = ()   # the junctions' extents (T-188)
+    ranges: tuple[TrackRangeDTO, ...] = ()           # the whole track's, in every reply (T-279)
 ```
+
+A `TrackRangeDTO` has `station_from`, `station_to`, `sleeper_type`, `sleeper_length_m`, `sleeper_width_m`,
+`sleeper_height_m`, `spacing_m` (0: no sleepers), `grid_start`, `fastening_type`, `fastening_height_m`, `rail_profile`,
+`rail_height_m`, `rail_head_width_m`, `rail_foot_width_m` and `rail_centre_m`.
 
 `chunks` carries one `TrackMeshChunkInfo` per `(chunk_index, surface)` pair actually returned. `gauge_mm`,
 `pivot` and `max_chord_error_m` are not exposed on the wire — the handler always uses the alignment's own
@@ -214,7 +257,7 @@ together are refused with `E_BAD_PARAMS`. Only the chunks asked for are baked.
 The backend keeps the baked chunks and the layouts in a least-recently-used cache per project
 (`coypu_server/track_mesh_cache.py`, at most 64 MiB of chunks and 16 layouts), keyed by the alignment's
 content — the design's content hash for a design, the hash of the stored alignment for an import — and by
-`chunk_length_m`, `spacing_m` and the base point. An edit changes the content, so a chunk baked before it is
+`chunk_length_m`, `spacing_m`, the base point and the rail profiles a chunk reaches into (T-279). An edit changes the content, so a chunk baked before it is
 never served after it; an undo finds the chunks the restored design had.
 
 ### Two-step fetch (F18): ask how many chunks there are, then page

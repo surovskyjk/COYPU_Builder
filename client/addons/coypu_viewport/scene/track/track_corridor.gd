@@ -2,7 +2,7 @@ class_name TrackCorridor
 extends Node3D
 ## Owns every chunk of one alignment's track mesh (T-120's `alignment.track_mesh`) plus the sleeper fields
 ## placed from its [AlignmentTable] (ADR 0007). Each chunk's three surface meshes ([TrackChunk]) and its
-## one [SleeperField] share a wrapper [Node3D] so LOD can hide or show a whole chunk in one write; the
+## [SleeperField]s share a wrapper [Node3D] so LOD can hide or show a whole chunk in one write; the
 ## wrapper itself stays at the scene origin -- the tile origin lives on each child's own `position`
 ## (ADR 0004), never on the wrapper, or the translation would be applied twice.
 ##
@@ -26,6 +26,10 @@ extends Node3D
 ##
 ## **T-265**: a corridor draws a track mesh only for an alignment of a rail mode ([method has_track_mesh]). For a trolleybus or road
 ## alignment it keeps the table and the alignment, so the cameras bind to it, and draws nothing: [RoadStrips] draws the street.
+##
+## **T-279**: a reply lists the track's [TrackRange]s, its sleeper types, fastenings and rails from the design's sections. A chunk has one
+## [SleeperField] for each range it reaches, and the corridor one [FasteningField] for the sleepers near the camera. When a change of
+## the project gives other ranges, the corridor is built again.
 
 ## Emitted when one of a build's request lines ends (T-196); [method build] waits on it.
 signal _pipeline_step
@@ -56,7 +60,10 @@ const STATION_EPS_M := 1e-6
 
 var _alignment_id := ""
 var _wrappers: Array[Node3D] = []
-var _sleeper_fields: Array[SleeperField] = []
+var _sleeper_fields: Array = []  # per chunk, its sleeper fields (T-279: one for each range it reaches)
+var _ranges: Array[TrackRange] = []
+var _excluded: Array = []
+var _fastenings: FasteningField
 var _tile_origins := PackedVector3Array()
 var _chunk_indices := PackedInt32Array()
 var _vertex_counts := PackedInt32Array()
@@ -73,6 +80,7 @@ var _build_generation := 0
 var _building := 0  # the builds running, superseded ones included until they return (T-235)
 var _list_source := Callable()
 var _page_source := Callable()
+var _ranges_source := Callable()
 var _focus_source := Callable()
 var _mode_source := Callable()
 # The frame the shared build budget was last charged in, what was charged in it, and the last charge.
@@ -141,8 +149,10 @@ func apply_diagnostics(view: ViewState, limits: Dictionary) -> void:
 			if child is TrackChunk:
 				(child as TrackChunk).set_diagnostics(material)
 	if _diagnostics_on:
-		for field in _sleeper_fields:
-			field.visible = false
+		for fields: Array in _sleeper_fields:
+			for field: SleeperField in fields:
+				field.visible = false
+		_fastening_field().visible = false
 
 
 func chunk_count() -> int:
@@ -159,6 +169,11 @@ func chunk_indices() -> PackedInt32Array:
 func set_sources(list: Callable, page: Callable) -> void:
 	_list_source = list
 	_page_source = page
+
+
+## Test seam (T-279): a coroutine `(alignment_id, chunk_length_m, spacing_m) -> Array` in the place of [method Session.fetch_track_ranges].
+func set_ranges_source(source: Callable) -> void:
+	_ranges_source = source
 
 
 ## Where a build starts: a Callable `() -> Vector3` giving the point the nearest chunks are asked for first. Empty uses the viewport's
@@ -254,14 +269,71 @@ func total_vertex_count() -> int:
 ## Total sleeper instance count across every chunk's [SleeperField] (report-back figure).
 func sleeper_instance_count() -> int:
 	var total := 0
-	for field in _sleeper_fields:
-		total += field.multimesh.instance_count
+	for fields: Array in _sleeper_fields:
+		for field: SleeperField in fields:
+			total += field.multimesh.instance_count
 	return total
 
 
+## The track's ranges as the last reply listed them (T-279), in station order.
+func ranges() -> Array[TrackRange]:
+	return _ranges
+
+
+## The sleepers whose fastenings are drawn now, those near the camera (T-279).
+func fastening_count() -> int:
+	return _fastenings.instance_count() if _fastenings != null else 0
+
+
+## The corridor's fastenings (T-279), made when they are first asked for.
+func _fastening_field() -> FasteningField:
+	if _fastenings == null:
+		_fastenings = FasteningField.new()
+		_fastenings.name = "Fastenings"
+		add_child(_fastenings)
+	return _fastenings
+
+
+## Builds the corridor again when a change of the project gives its track other sleepers or rails (T-279). The scene's main corridor
+## and the designs drawn beside it follow their sections so; a junction's legs are built again with the junction.
+func follow_sections() -> void:
+	if not Backend.document_changed.is_connected(_on_document_changed):
+		Backend.document_changed.connect(_on_document_changed)
+
+
+## The ranges are asked for again, without the meshes, and the corridor is built again only when they differ. A change that moves the
+## axis lists its spans: its editor patches those chunks, and their replies bring the ranges.
+func _on_document_changed(change: Dictionary) -> void:
+	if _table == null or not draws_track() or not (change.get("spans", []) as Array).is_empty():
+		return
+	if not bool(change.get("full", false)) and not (change.get("changed", []) as Array).has(_alignment_id):
+		return
+	var id := _alignment_id
+	var generation := _build_generation
+	var source := _ranges_source if _ranges_source.is_valid() else Callable(Session, "fetch_track_ranges")
+	var found := TrackRange.list_from(await source.call(id, CHUNK_LENGTH_M, FRAME_SPACING_M))
+	# A build started since then reads the new ranges itself. One still running may hold chunks of the old ones.
+	if generation != _build_generation or found.is_empty() or (settled() and same_track(found, _ranges)):
+		return
+	Session.drop_track_mesh(id)
+	await build(id, _table)
+
+
+## Whether two lists of ranges draw the same track: the same types and sizes over the same stations.
+static func same_track(a: Array[TrackRange], b: Array[TrackRange]) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in a.size():
+		if a[i].key() != b[i].key() or a[i].rail_key() != b[i].rail_key() or absf(a[i].station_from - b[i].station_from) > STATION_EPS_M:
+			return false
+		if i < a.size() - 1 and absf(a[i].station_to - b[i].station_to) > STATION_EPS_M:
+			return false
+	return true
+
+
 ## Coroutine. Replaces any previously built corridor with `alignment_id`'s track mesh: asks the backend for
-## the chunk list (F18), pages each listed chunk by `chunk_index` (see F17 above) and places one
-## [SleeperField] per chunk from `table`. `chunk_length_m` is only the value passed to the backend; the
+## the chunk list (F18), pages each listed chunk by `chunk_index` (see F17 above) and places its
+## sleepers from `table`. `chunk_length_m` is only the value passed to the backend; the
 ## number of chunks built is whatever the backend lists. Up to [constant PIPELINE_DEPTH] requests are in flight at once, the chunks
 ## nearest the focus ([method set_focus_source]) asked for first, and each chunk is built as its reply arrives (T-196). A newer build
 ## or [method clear] supersedes this one: it sends nothing more and builds no reply that arrives after.
@@ -540,6 +612,8 @@ func _remove_chunk_at(i: int) -> void:
 	_pick_ranges.remove_at(2 * i)
 	_shifts.remove_at(i)
 	_stale.remove_at(i)
+	if _fastenings != null:
+		_fastenings.track_changed()
 
 
 func set_visible_layer(should_be_visible: bool) -> void:
@@ -561,7 +635,37 @@ func update_lod(camera_position: Vector3) -> void:
 		var chunk_visible := distance <= far
 		_wrappers[i].visible = chunk_visible
 		if chunk_visible:
-			_sleeper_fields[i].visible = not _diagnostics_on and distance <= near
+			for field: SleeperField in _sleeper_fields[i]:
+				field.visible = not _diagnostics_on and distance <= near
+	_update_fastenings(camera)
+
+
+## Moves the fastenings to the sleepers around the camera (T-279), at `camera` relative to the base point. The field places them again
+## only when the camera has moved a few metres or the track has changed.
+func _update_fastenings(camera: Vector3) -> void:
+	if _ranges.is_empty() or _wrappers.is_empty():
+		if _fastenings != null:
+			_fastenings.clear()
+		return
+	var field := _fastening_field()
+	field.visible = not _diagnostics_on
+	if _diagnostics_on or not field.wants(camera):
+		return
+	var reach := FasteningField.NEAR_M
+	var windows: Array[PackedFloat64Array] = []
+	for i in _wrappers.size():
+		# a re-keyed chunk waits for its replacement, whose sleepers may stand elsewhere
+		if _stale[i] != 0 or camera.distance_to(_tile_origins[i]) > CHUNK_LENGTH_M + reach:
+			continue
+		var found := project_onto(_pick_tables[i], camera, _pick_ranges[2 * i], _pick_ranges[2 * i + 1])
+		if found[0] < reach:
+			var from := _pick_ranges[2 * i]
+			var to := _pick_ranges[2 * i + 1]
+			# the nearest point of a chunk the camera is not beside is its end, and the distance to it is already spent
+			var beside := found[1] > from + STATION_EPS_M and found[1] < to - STATION_EPS_M
+			var half := sqrt(reach * reach - found[0] * found[0]) if beside else reach - found[0]
+			windows.append(PackedFloat64Array([maxf(found[1] - half, from), minf(found[1] + half, to)]))
+	field.place(_table, _ranges, windows, _excluded, camera)
 
 
 ## The far LOD distances' scale (T-234): 1 in engineering, 2 in presentation (the distances doubled). Set by the look.
@@ -592,9 +696,13 @@ func _clear() -> void:
 	_pick_ranges.clear()
 	_shifts.clear()
 	_stale.clear()
+	_ranges = []
+	_excluded = []
+	if _fastenings != null:
+		_fastenings.clear()
 
 
-## One chunk's surfaces (up to 3: rail_left, rail_right, ballast) plus the one [SleeperField] that spans the same station range,
+## One chunk's surfaces (up to 3: rail_left, rail_right, ballast) plus the [SleeperField]s that span the same station range,
 ## all parented under one wrapper [Node3D]. The surfaces are the `chunks` entries of `envelope`, or all of its entries when `chunks`
 ## is empty (a one-chunk page); a reply of several chunks (T-185) is built one chunk's entries at a time.
 func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Array = []) -> void:
@@ -631,18 +739,21 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 		station_start = minf(station_start, mesh_chunk.station_start())
 		station_end = maxf(station_end, mesh_chunk.station_end())
 
-	var sleeper_field := SleeperField.new()
-	sleeper_field.name = "Sleepers"
 	# The junctions' extents carry no sleepers (T-188): the backend leaves the rails out there, and the junction's bearers stand in.
-	sleeper_field.populate(table, station_start, station_end, SLEEPER_SPACING_M, tile_anchor, envelope.result.get("excluded", []))
-	wrapper.add_child(sleeper_field)
+	_excluded = envelope.result.get("excluded", [])
+	_ranges = TrackRange.list_from(envelope.result.get("ranges", []))
+	var fields := _sleepers_of_chunk(table, station_start, station_end, tile_anchor)
+	for field in fields:
+		wrapper.add_child(field)
+	if _fastenings != null:
+		_fastenings.track_changed()
 
 	# The chunks are kept in the order of their index, whatever order they arrive in (T-196).
 	var at := _chunk_indices.size()
 	while at > 0 and _chunk_indices[at - 1] > chunk_index:
 		at -= 1
 	_wrappers.insert(at, wrapper)
-	_sleeper_fields.insert(at, sleeper_field)
+	_sleeper_fields.insert(at, fields)
 	_tile_origins.insert(at, Vector3(tile_anchor[0], tile_anchor[1], tile_anchor[2]))
 	_chunk_indices.insert(at, chunk_index)
 	_vertex_counts.insert(at, vertex_count)
@@ -652,6 +763,29 @@ func _build_chunk_group(envelope: IpcEnvelope, table: AlignmentTable, chunks: Ar
 	_pick_ranges.insert(2 * at, station_start)
 	_shifts.insert(at, 0.0)
 	_stale.insert(at, 0)
+
+
+## The sleepers of a chunk `[from, to)`: one field for each range that has any there, or one on the plain grid when the reply lists none.
+func _sleepers_of_chunk(table: AlignmentTable, from: float, to: float, anchor: PackedFloat64Array) -> Array[SleeperField]:
+	var fields: Array[SleeperField] = []
+	if _ranges.is_empty():
+		var plain := SleeperField.new()
+		plain.name = "Sleepers"
+		plain.populate(table, from, to, SLEEPER_SPACING_M, anchor, _excluded)
+		fields.append(plain)
+		return fields
+	for i in _ranges.size():
+		var track := _ranges[i]
+		if not track.has_sleepers() or track.station_to < from - STATION_EPS_M or track.station_from > to + STATION_EPS_M:
+			continue
+		var field := SleeperField.new()
+		field.name = "Sleepers%d" % i
+		field.populate_range(table, track, from, to, i == _ranges.size() - 1, anchor, _excluded)
+		if field.multimesh.instance_count == 0:
+			field.free()
+			continue
+		fields.append(field)
+	return fields
 
 
 ## `uvs_<i>_<surface>` decodes to a flat `PackedFloat32Array` (`IpcEnvelope._decode_array` only builds a

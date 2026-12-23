@@ -484,6 +484,24 @@ func fetch_track_mesh_chunks(
 	return chunks
 
 
+## Coroutine. The sleepers, fastenings and rails along `alignment_id` as the backend has them now (T-279): the `ranges` of
+## `alignment.track_mesh` with `metadata_only: true`, never from a cache. An empty array when the backend refuses, as it does for an
+## alignment that a change has just removed.
+func fetch_track_ranges(alignment_id: String, chunk_length_m: float = 250.0, spacing_m: float = 1.0) -> Array:
+	var envelope := await Backend.request("alignment.track_mesh", {
+		"alignment_id": alignment_id, "chunk_length_m": chunk_length_m, "spacing_m": spacing_m, "metadata_only": true,
+	})
+	if envelope.type != "res":
+		return []
+	return envelope.result.get("ranges", [])
+
+
+## Forgets the cached track-mesh pages of `alignment_id` (T-279): its sections gave it other sleepers or rails.
+func drop_track_mesh(alignment_id: String) -> void:
+	_track_mesh_pages.erase(alignment_id)
+	_track_mesh_chunk_lists.erase(alignment_id)
+
+
 ## Test seam (T-135): see [member _terrain_request_override]. An invalid Callable restores the backend.
 func set_terrain_request_override(override: Callable) -> void:
 	_terrain_request_override = override

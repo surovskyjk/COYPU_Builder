@@ -8,6 +8,7 @@ list) are kept the same way. A bake runs on a worker thread, so every access is 
 
 The station ranges the junctions on a track occupy (T-187) are part of the key: a layout is keyed by all of
 them, and a chunk by those that overlap it, so placing a junction re-bakes only the chunks its extent touches.
+So are the rail profiles of the track's ranges (T-279), a chunk's those of the stretches it reaches into.
 """
 
 from __future__ import annotations
@@ -29,7 +30,8 @@ LAYOUTS = 16
 CONTENT_KEYS = 32
 
 type Ranges = tuple[tuple[float, float], ...]
-type LayoutKey = tuple[str, float, float, tuple[float, float, float], Ranges]
+type Rails = tuple[tuple[object, ...], ...]
+type LayoutKey = tuple[str, float, float, tuple[float, float, float], Ranges, Rails]
 
 
 def layout_key(
@@ -38,8 +40,9 @@ def layout_key(
     spacing_m: float,
     base: tuple[float, float, float],
     excluded: Ranges = (),
+    rails: Rails = (),
 ) -> LayoutKey:
-    return (content_key, float(chunk_length_m), float(spacing_m), base, excluded)
+    return (content_key, float(chunk_length_m), float(spacing_m), base, excluded, rails)
 
 
 def design_content_key(key: str) -> str:

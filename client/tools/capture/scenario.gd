@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -160,6 +160,8 @@ var structures: Dictionary = {}
 var systems: Dictionary = {}
 ## T-261: the catalogue pack's pictures (see [method _read_packs]); empty when the scenario has none.
 var packs: Dictionary = {}
+## T-279: the track's types close up (see [method _read_track_detail]); empty when the scenario has none.
+var track_detail: Dictionary = {}
 ## T-266: the bundled Czech pack's pictures (see [method _read_czech_pack]); empty when the scenario has none.
 var czech_pack: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
@@ -354,6 +356,10 @@ func has_systems() -> bool:
 
 func has_packs() -> bool:
 	return not packs.is_empty()
+
+
+func has_track_detail() -> bool:
+	return not track_detail.is_empty()
 
 
 func has_czech_pack() -> bool:
@@ -591,6 +597,11 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("packs must be an object")
 
+	if root.has("track_detail"):
+		if root["track_detail"] is Dictionary:
+			_read_track_detail(root["track_detail"] as Dictionary)
+		else:
+			_errors.append("track_detail must be an object")
 	if root.has("czech_pack"):
 		if root["czech_pack"] is Dictionary:
 			_read_czech_pack(root["czech_pack"] as Dictionary)
@@ -1462,6 +1473,38 @@ func _read_packs(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	packs = block
+
+
+## T-279: `{section, start_m, length_m, distance_m, pitch, look, types: [{shot, overrides}]}`: the longest import's design gets one region of
+## `section` for each of `types`, `length_m` long from `start_m`, with the type's parameter overrides, and a close picture of each; a last
+## picture, `track_detail_along`, looks along the track from the first.
+func _read_track_detail(raw: Dictionary) -> void:
+	_reject_unknown_keys("track_detail", raw, ["section", "start_m", "length_m", "distance_m", "pitch", "look", "types"])
+	var block := {"section": "", "start_m": 0.0, "length_m": 40.0, "distance_m": 4.0, "pitch": 0.6, "look": ViewState.ENGINEERING, "types": []}
+	if raw.get("section") is String and not String(raw["section"]).is_empty():
+		block["section"] = String(raw["section"])
+	else:
+		_errors.append("track_detail: section must be named")
+	for key: String in ["start_m", "length_m", "distance_m", "pitch"]:
+		if raw.has(key):
+			var value: Variant = _number("track_detail: " + key, raw[key])
+			if value != null and value <= 0.0:
+				_errors.append("track_detail: %s must be positive, got %s" % [key, str(raw[key])])
+			elif value != null:
+				block[key] = value
+	if raw.has("look"):
+		if raw["look"] is String and ViewState.LOOKS.has(StringName(raw["look"])):
+			block["look"] = raw["look"]
+		else:
+			_errors.append("track_detail: look must be one of %s, got %s" % [", ".join(ViewState.LOOKS), JSON.stringify(raw["look"])])
+	for entry: Variant in raw.get("types", []) if raw.get("types") is Array else []:
+		if entry is Dictionary and entry.get("shot") is String and entry.get("overrides") is Dictionary:
+			(block["types"] as Array).append(entry)
+		else:
+			_errors.append("track_detail: each type must have a shot and its overrides")
+	if (block["types"] as Array).is_empty():
+		_errors.append("track_detail: types must be a non-empty array")
+	track_detail = block
 
 
 ## T-266: `{pack, section, override_parameter, override_value, cant_pi, cant_mm}`. The bundled pack `pack` (its folder's name) is

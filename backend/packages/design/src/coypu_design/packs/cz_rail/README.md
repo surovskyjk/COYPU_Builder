@@ -54,6 +54,11 @@ trapezoidal cut ditch, the cut slope, and a fill slope that breaks 6 m below the
 slope. Areas: `ballast`, `sub_ballast`, `cable_trough` or `platform`; quantities per region: rail length and
 mass, sleeper count and mass, trough or platform length.
 
+Each section also names the generic types its track is drawn with: a one-piece concrete sleeper, the heavy rail profile for
+60 E2 and the medium one for 49 E1 with the profile's own height and head width, and the tension clamp for W 14 or the plate and
+clamps for the ribbed baseplates of SB 8. The rail's foot width and the sleeper's width are typical values that only shape the
+drawing.
+
 - **Single track** (`fall: 1` falls to the right, `-1` to the left; in a curve and its transition `fall_here`
   turns the fall inward). The formation edges start from 3.0 m on the high side and 3.2 m on the low side and
   are widened in steps of 0.05 m until the cess between the ballast toe and the edge is at least 0.55 m and the

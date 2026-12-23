@@ -88,6 +88,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.station_name` | `name` | `'{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name` |
 | `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
 | `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |
+| `section.track_type` | `name`, `options` | `the parameter '{name}' takes one of these names: {options}` |
 | `sources.unknown_key` | `name` | `the sources entry '{name}' names no value this file defines` |
 | `track.section_point_missing` | `held`, `code` | `the section holds {held} points of code '{code}'` |
 | `track.spacing_not_positive` | `spacing_m` | `spacing_m must be above 0, got {spacing_m}` |

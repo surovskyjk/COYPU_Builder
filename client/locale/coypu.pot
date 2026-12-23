@@ -200,7 +200,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:937
+#: client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:938
 msgid "%s at %s"
 msgstr ""
 
@@ -242,7 +242,7 @@ msgstr[1] ""
 msgid "%s could not be read"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1585
+#: client/addons/coypu_core/core/session.gd:1603
 msgid "%s data of %s"
 msgstr ""
 
@@ -1442,7 +1442,7 @@ msgstr ""
 msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1272
+#: client/addons/coypu_core/core/session.gd:1290
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -1454,7 +1454,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:959 client/addons/coypu_core/core/session.gd:1272
+#: client/addons/coypu_core/core/session.gd:977 client/addons/coypu_core/core/session.gd:1290
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -1784,7 +1784,7 @@ msgstr ""
 msgid "Bars to %s m³"
 msgstr ""
 
-#: client/scene/main.gd:324
+#: client/scene/main.gd:325
 msgid "Base map"
 msgstr ""
 
@@ -9982,7 +9982,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:968
+#: client/scene/main.gd:969
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -10332,7 +10332,7 @@ msgstr ""
 msgid "This object is being read again."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1655
+#: client/addons/coypu_core/core/session.gd:1673
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -11370,7 +11370,7 @@ msgstr ""
 msgid "exit"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1593
+#: client/addons/coypu_core/core/session.gd:1611
 msgid "fetched at %s UTC"
 msgstr ""
 

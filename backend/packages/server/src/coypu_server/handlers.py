@@ -413,6 +413,7 @@ from coypu_server import (
     steps,
     structure_commands,  # noqa: F401  (registers the structure commands, T-195)
     structure_views,
+    track_detail,
 )
 from coypu_server import sections as corridor_sections
 from coypu_server.basemap import (
@@ -3939,15 +3940,21 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
     excluded = merge_ranges(
         junction_core.excluded_on(project, req.alignment_id), alignment.station_start, alignment.station_end
     )
+    ranges = track_detail.ranges_of(project, req.alignment_id, alignment)
 
     def work() -> HandlerResult:
         content = content_key or cache.content_key(alignment)
         origin = (base.easting, base.northing, base.height)
-        key: LayoutKey = layout_key(content, req.chunk_length_m, req.spacing_m, origin, excluded)
+        rails = tuple((item.station_from, item.station_to, item.rail_key) for item in ranges)
+        key: LayoutKey = layout_key(content, req.chunk_length_m, req.spacing_m, origin, excluded, rails)
 
         def build() -> tuple[TrackMeshLayout, tuple[tuple[TrackMeshChunkInfo, ...], ...]]:
             layout = track_mesh_layout(
-                alignment, chunk_length_m=req.chunk_length_m, spacing_m=req.spacing_m, excluded=excluded
+                alignment,
+                chunk_length_m=req.chunk_length_m,
+                spacing_m=req.spacing_m,
+                excluded=excluded,
+                ranges=ranges,
             )
             return layout, _track_chunk_infos(layout, base)
 
@@ -3971,7 +3978,14 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
             if not req.metadata_only:
                 # a chunk is keyed by the ranges that touch it, so one no junction reaches is kept
                 touching = layout.excluded_in(chunk_index)
-                chunk_key = layout_key(content, req.chunk_length_m, req.spacing_m, origin, touching)
+                chunk_key = layout_key(
+                    content,
+                    req.chunk_length_m,
+                    req.spacing_m,
+                    origin,
+                    touching,
+                    layout.rails_in(chunk_index),
+                )
                 blobs.update(
                     cache.chunk(
                         chunk_key, chunk_index, lambda index=chunk_index: _track_chunk_blobs(layout, index)
@@ -3979,7 +3993,10 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
                 )
 
         result = AlignmentTrackMeshResult(
-            alignment_id=req.alignment_id, chunks=tuple(infos), excluded=layout.excluded
+            alignment_id=req.alignment_id,
+            chunks=tuple(infos),
+            excluded=layout.excluded,
+            ranges=tuple(track_detail.range_dto(item, alignment.cant.gauge_mm) for item in ranges),
         )
         return msgspec.to_builtins(result), blobs
 

@@ -27,7 +27,7 @@ WILDCARD: Final = "*"
 @dataclass(frozen=True)
 class Match:
     """A match. A key that is None is not given. `kind`, `mode` and `status` are tuples of the values one of
-    which the fact must be; `item` and `quantity` may end with `*`."""
+    which the fact must be; `item`, `track_type` and `quantity` may end with `*`."""
 
     kind: tuple[str, ...] | None = None
     item: str | None = None
@@ -35,6 +35,7 @@ class Match:
     mode: tuple[str, ...] | None = None
     status: tuple[str, ...] | None = None
     structure_kind: str | None = None
+    track_type: str | None = None
     quantity: str | None = None
 
 
@@ -81,6 +82,8 @@ def parse_match(data: Mapping[str, Any]) -> Match:
         values["status"] = _text_or_list("status", data["status"], STATUSES)
     if "structure_kind" in data:
         values["structure_kind"] = _one_of("structure_kind", data["structure_kind"], STRUCTURE_KINDS)
+    if "track_type" in data:
+        values["track_type"] = _text("track_type", data["track_type"])
     if "quantity" in data:
         values["quantity"] = _text("quantity", data["quantity"])
     return Match(**values)
@@ -92,6 +95,10 @@ def _text_fact(value: object, pattern: str) -> bool:
     if pattern.endswith(WILDCARD):
         return value.startswith(pattern[:-1])
     return value == pattern
+
+
+def _any_of(values: object, pattern: str) -> bool:
+    return isinstance(values, tuple) and any(_text_fact(value, pattern) for value in values)
 
 
 def _in(value: object, options: tuple[str, ...]) -> bool:
@@ -111,6 +118,8 @@ def matches(match: Match, facts: Mapping[str, object]) -> bool:
     if match.status is not None and not _in(facts.get("status"), match.status):
         return False
     if match.structure_kind is not None and facts.get("structure_kind") != match.structure_kind:
+        return False
+    if match.track_type is not None and not _any_of(facts.get("track_types"), match.track_type):
         return False
     if match.quantity is not None and not _text_fact(facts.get("quantity"), match.quantity):
         return False

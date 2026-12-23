@@ -294,6 +294,7 @@ func _ready() -> void:
 
 	_corridor = TrackCorridor.new()
 	_world_node.add_child(_corridor)
+	_corridor.follow_sections()
 	_drawn_tracks = ParallelTracks.new()
 	_world_node.add_child(_drawn_tracks)
 	_drawn_tracks.set_request(Callable(Backend, "request"))
@@ -994,6 +995,11 @@ func playback() -> PlaybackController:
 
 func corridor() -> TrackCorridor:
 	return _corridor
+
+
+## The rail designs drawn beside the corridor (T-207 B).
+func drawn_tracks() -> ParallelTracks:
+	return _drawn_tracks
 
 
 ## The shell's status bar, which took over the T-103 overlay's content (T-140).

@@ -38,7 +38,7 @@ from coypu_io_mesh.track import bake_track_chunks, merge_ranges, track_mesh_layo
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint, points_to_godot, quaternion_from_matrix
 from coypu_kernel.lrs import frames
-from coypu_server import junction_core, junction_views, model_import
+from coypu_server import junction_core, junction_views, model_import, track_detail
 from coypu_server.design_cache import evaluation_of
 from coypu_server.placement_scene import (
     GODOT_AXES,
@@ -314,7 +314,11 @@ def _track_nodes(
             junction_core.excluded_on(project, row.id), alignment.station_start, alignment.station_end
         )
         layout = track_mesh_layout(
-            alignment, chunk_length_m=TRACK_CHUNK_M, spacing_m=TRACK_SPACING_M, excluded=excluded
+            alignment,
+            chunk_length_m=TRACK_CHUNK_M,
+            spacing_m=TRACK_SPACING_M,
+            excluded=excluded,
+            ranges=track_detail.ranges_of(project, row.id, alignment),
         )
         children = []
         for chunk_index in range(layout.chunk_count):

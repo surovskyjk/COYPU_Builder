@@ -1,0 +1,40 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "imports": [],
+  "shots": [
+    {
+      "name": "track_detail_street_near",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 150.0,
+        "yaw": -0.5,
+        "pitch": 0.55,
+        "distance_m": 4.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_detail_street_look",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 150.0,
+        "yaw": -0.5,
+        "pitch": 0.5,
+        "distance_m": 8.0
+      },
+      "wait_settled": true,
+      "look": "presentation"
+    }
+  ]
+}

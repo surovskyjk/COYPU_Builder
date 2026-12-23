@@ -26,7 +26,16 @@ STRUCTURE_KINDS: Final = ("bridge", "tunnel", "culvert", "wall")
 """The structure kinds a `structure_kind` match may name (ADR 0027 §2)."""
 STATUSES: Final = ("existing", "new", "modified", "to_be_removed")
 """The statuses a `status` match may name (ADR 0014 §5)."""
-MATCH_KEYS: Final = ("kind", "item", "ifc_class", "mode", "status", "structure_kind", "quantity")
+MATCH_KEYS: Final = (
+    "kind",
+    "item",
+    "ifc_class",
+    "mode",
+    "status",
+    "structure_kind",
+    "track_type",
+    "quantity",
+)
 """The keys of a `match`, in their documented order (contract 2)."""
 
 _STRING_OR_LIST: Final[Mapping[str, Any]] = {
@@ -115,6 +124,7 @@ WBS_SCHEMA_1: Final[Mapping[str, Any]] = {
                     ]
                 },
                 "structure_kind": {"enum": list(STRUCTURE_KINDS)},
+                "track_type": {"type": "string", "minLength": 1, "maxLength": 120},
                 "quantity": {"type": "string", "minLength": 1, "maxLength": 120},
             },
         },

@@ -78,19 +78,19 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 900.0
-          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
+          section_ref: 53a4936e6de20b6f722fed496883530be3006fbcde976cd8c568b12360ce7878
         - station_from: 900.0
           station_to: 1165.045003
-          section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
+          section_ref: 32b1c134f0866216a035821bd71eca5ad998640c0d1bcbd2e6572f0b3c0e34f5
   - section.assign:
       design_id: $track_2.design_id
       regions:
         - station_from: 0.0
           station_to: 900.0
-          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
+          section_ref: 53a4936e6de20b6f722fed496883530be3006fbcde976cd8c568b12360ce7878
         - station_from: 900.0
           station_to: 1164.803928
-          section_ref: 6685bcb76720324b0b0b72afbe97b498c82ca086dc2936bcbc01db00928ccd56
+          section_ref: 32b1c134f0866216a035821bd71eca5ad998640c0d1bcbd2e6572f0b3c0e34f5
   # block 3: the cross street, and a `tram_street_crossing` where each track of the tram line crosses it (T-270):
   # the tram's rails over the street's carriageway, the strip cut there (README)
   - design.create_from_points:
@@ -159,7 +159,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 296.220701
-          section_ref: b71492f35c64388716c20eab45b9d8efe535fd4843ef69535f1682f5e865b65f
+          section_ref: 53a4936e6de20b6f722fed496883530be3006fbcde976cd8c568b12360ce7878
   - object.place:
       ref: buffer_stop_simple
       placement:

@@ -31,6 +31,7 @@ from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carr
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
 from coypu_protocol.messages_sources import SOURCE_METHODS, SourceDTO  # T-266: values and their sources
+from coypu_protocol.messages_track import TrackRangeDTO  # T-279: the sleepers and rails along a track
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
     VARIANT_METHODS,
     CompareObjectDTO,
@@ -883,6 +884,8 @@ class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
     # The station ranges of the junctions on this alignment (T-187): its rails are left out there, and so are
     # its sleepers, which the client places; the junction meshes take their place (`junction.mesh`)
     excluded: tuple[tuple[float, float], ...] = ()
+    # The sleepers, fastenings and rails along the whole alignment, whichever chunks were asked for (T-279)
+    ranges: tuple[TrackRangeDTO, ...] = ()
 
 
 # --- alignment.ground_profile ----------------------------------------------------------------------------
@@ -3557,6 +3560,7 @@ class JunctionMeshResult(msgspec.Struct, frozen=True):
     revision: int
     materials: tuple[str, ...] = ()  # a triangle's `material_<i>` value indexes this: rail roles, "bearer"
     chunks: tuple[JunctionMeshChunkDTO, ...] = ()
+    sleeper_type: str = "timber"  # the main track's at the junction, which the bearers' look follows (T-279)
 
 
 # --- model.* (T-192) ----------------------------------------------------------------------------------------
@@ -5008,7 +5012,9 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "returns several chunks in one reply, in ascending order without repeats (T-185). An index the "
             "alignment does not have is refused with E_NOT_FOUND, which names it; `chunk_index` and "
             "`chunk_indices` together are refused with E_BAD_PARAMS. Baked chunks are kept by the "
-            "alignment's content, so an edit never serves a chunk baked before it."
+            "alignment's content, so an edit never serves a chunk baked before it. `ranges` lists the "
+            "sleeper type, the fastening and the rail profile of every stretch, from the design's sections; "
+            "the rails are swept with that profile (T-279)."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

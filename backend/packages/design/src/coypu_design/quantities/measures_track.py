@@ -10,7 +10,8 @@
 
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region.
 
-- `section.<name>`: a section's own quantity, per region, with `length` the region's length.
+- `section.<name>`: a section's own quantity, per region, with `length` the region's length. Its facts name
+  the sleeper, fastening and rail types the section names (T-279), so a price item can choose by them.
 
 A record along a track carries the region's range. A design with no current corridor has its earthworks,
 layer, surface and section records absent; the run lists what it measured."""
@@ -29,9 +30,10 @@ from coypu_design.quantities.context import Context, dimension_name
 from coypu_design.quantities.records import Pairs, Quantity
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection
-from coypu_design.sections.schema import Section, quantities_of
+from coypu_design.sections.schema import Section, quantities_of, resolve
 from coypu_design.sections.surfaces import region_surface_areas
 from coypu_design.sections.volumes import average_end_area
+from coypu_design.track.types import named_types
 from coypu_kernel.messages import keyed
 
 INVALID_FLAGS: Final = FLAG_NO_GROUND | FLAG_STRUCTURE
@@ -217,6 +219,8 @@ def corridor_records(
             )
         overrides = dict(region.parameter_overrides)
         values = quantities_of(section, overrides, region.station_to - region.station_from)
+        types = named_types(resolve(section, overrides).parameters) if values else ()
+        section_facts = {**facts, "track_types": types} if types else facts
         for name, quantity in values.items():
             records.append(
                 ctx.record(
@@ -224,7 +228,7 @@ def corridor_records(
                     f"section.{name}",
                     dimension_name(quantity.dimension, section.name, name),
                     quantity.value,
-                    facts,
+                    section_facts,
                     source=f"section:{section.sha256}.{name}",
                     **span,
                 )
