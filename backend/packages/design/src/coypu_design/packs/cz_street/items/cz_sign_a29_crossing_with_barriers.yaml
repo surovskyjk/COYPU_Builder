@@ -1,0 +1,70 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: A 29, Železniční přejezd se závorami. Drawn
+# anew from the described geometry. Its face looks towards the traffic that runs with the stations; place it
+# turned by 180 degrees for the other direction. Each value's source is in the sources map at the end of the
+# file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_a29_crossing_with_barriers
+description: >-
+  A 29 Level crossing with barriers: a red-bordered triangle with a fence. Mounted above A 31a, 240 m before
+  the crossing.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2.4 m
+  size: 0.9 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.7794 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.3268 * size, 0.1 * size], [-0.3268 * size, 0.1 * size], [0, 0.666 * size]]}, thickness: 2 mm, corner: 0.02 * size}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.1745 * size, 0.128 * size], [0.1415 * size, 0.128 * size], [0.1415 * size, 0.306 * size], [0.158 * size, 0.335 * size], [0.1745 * size, 0.306 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.0955 * size, 0.128 * size], [0.0625 * size, 0.128 * size], [0.0625 * size, 0.306 * size], [0.079 * size, 0.335 * size], [0.0955 * size, 0.306 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.0165 * size, 0.128 * size], [-0.0165 * size, 0.128 * size], [-0.0165 * size, 0.306 * size], [0, 0.335 * size], [0.0165 * size, 0.306 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[-0.0625 * size, 0.128 * size], [-0.0955 * size, 0.128 * size], [-0.0955 * size, 0.306 * size], [-0.079 * size, 0.335 * size], [-0.0625 * size, 0.306 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[-0.1415 * size, 0.128 * size], [-0.1745 * size, 0.128 * size], [-0.1745 * size, 0.306 * size], [-0.158 * size, 0.335 * size], [-0.1415 * size, 0.306 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.394 * size, height: 0.032 * size}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.192 * size"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.394 * size, height: 0.032 * size}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.269 * size"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/size:
+    ref: "Vyhl. 294/2015 Sb. (A 29)"
+    typical: true
+    note: "the decree gives the sign's look and meaning; the size is the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

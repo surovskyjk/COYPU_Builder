@@ -1,0 +1,69 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: A 25, Tramvaj. Drawn anew from the
+# described geometry. Its face looks towards the traffic that runs with the stations; place it turned by 180
+# degrees for the other direction. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_a25_tram
+description: >-
+  A 25 Tram: a red-bordered triangle with a tram seen from the front.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.9 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.7794 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.3076 * size, 0.1111 * size], [-0.3076 * size, 0.1111 * size], [0, 0.6438 * size]]}, thickness: 2 mm, corner: 0.02 * size}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.1075 * size, 0.1565 * size], [-0.1075 * size, 0.1565 * size], [-0.1075 * size, 0.35 * size], [-0.0774 * size, 0.4145 * size], [0.0774 * size, 0.4145 * size], [0.1075 * size, 0.35 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.086 * size, 0.2683 * size], [-0.086 * size, 0.2683 * size], [-0.0774 * size, 0.35 * size], [-0.0602 * size, 0.3758 * size], [0.0602 * size, 0.3758 * size], [0.0774 * size, 0.35 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.0172 * size, segments: 12}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "0.0645 * size", "board_bottom + 0.2167 * size"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.0387 * size, height: 0.0215 * size}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "0.0645 * size", "board_bottom + 0.1458 * size"]
+    material: paint_black
+  - plate: {outline: {circle: {radius: 0.0172 * size, segments: 12}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.0645 * size", "board_bottom + 0.2167 * size"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.0387 * size, height: 0.0215 * size}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "-0.0645 * size", "board_bottom + 0.1458 * size"]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.0108 * size, 0.4145 * size], [-0.0108 * size, 0.4145 * size], [-0.0602 * size, 0.4575 * size], [-0.0108 * size, 0.5048 * size], [-0.086 * size, 0.5048 * size], [-0.086 * size, 0.522 * size], [0.086 * size, 0.522 * size], [0.086 * size, 0.5048 * size], [0.0108 * size, 0.5048 * size], [0.0602 * size, 0.4575 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/size:
+    ref: "Vyhl. 294/2015 Sb. (A 25)"
+    typical: true
+    note: "the decree gives the sign's look and meaning; the size is the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

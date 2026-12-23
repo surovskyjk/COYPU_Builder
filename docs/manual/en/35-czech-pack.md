@@ -5,7 +5,8 @@
 The app comes with one catalogue pack of real values: `cz_rail`, Czech heavy-rail sections, items, assemblies,
 layout rules and a rule pack. Every value in it names its source, a Czech rule book or standard by its edition
 and article, or says that no cited source gives it. This chapter imports the pack and shows where the app shows
-those sources: beside a section's parameter, under a check issue and in **Pack details…**.
+those sources: beside a section's parameter, under a check issue and in **Pack details…**. A second pack,
+`cz_street`, holds street and tram signs (see [The street pack](#the-street-pack)).
 
 The cited documents are not part of the app. The values were read from the editions the pack names. Check each
 value against the edition in force before you rely on it.
@@ -100,6 +101,25 @@ GIC3, and EP 3,0), read off the dimensioned drawings of its annexes. A recording
 obstacles are recorded, wider than a structure gauge. A platform edge or a dwarf signal stands inside it, so the
 gauge check reports them as issues to assess, not as errors to remove. The structure gauge itself is not in the
 pack; the README lists it among the open points.
+
+## The street pack
+
+The second bundled pack is **Czech street and tram signs (cz_street)**. Import it the same way. It holds no rule
+pack, so there is nothing to make active: its layout rule reads the tram rule pack of your project.
+
+| Kind | What |
+|---|---|
+| Road signs | P 4, P 6, P 2, B 20a, B 21a, A 25, A 29, A 30, the distance boards A 31a to A 31c, the warning crosses A 32a and A 32b, IP 6, IP 4b, IP 11a and a direction board |
+| Tram items | the stop post with IJ 4d, a stop name board, speed boards and the warning shield, the zone sign, light signals, a switch signal and three overhead line signs |
+| Layout rule | `cz_tram_signs`: speed boards, warning shields before a drop of 30 km/h or more, and stop names |
+
+The look and the meaning of the road signs and of the tram light signals follow Vyhl. 294/2015 Sb. The sizes
+are typical values, and each says so. The faces are simplified drawings: check a sign against the decree
+before you print it. The tram boards differ between networks, so check your operator's own rules.
+
+![All 31 items of the street pack: the road signs in the two upper rows, then the overhead line signs, light signals and speed boards, and below them the stop name board, the stop post, a switch signal and a zone sign](../img/35-street-signs.png)
+
+A sign faces the traffic that runs with the stations. Turn it by 180° for the other direction.
 
 ---
 

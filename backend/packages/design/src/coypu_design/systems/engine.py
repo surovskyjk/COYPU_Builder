@@ -20,6 +20,7 @@ from typing import Any, Final
 
 from coypu_design.systems import layout
 from coypu_design.systems.layout import Layout, RuleError
+from coypu_design.systems.speeds import SpeedSection
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_model.anchor import Placement
 
@@ -65,6 +66,8 @@ class RuleSpec:
     assembly's name or SHA-256. A role its kind may place but the rule leaves out is added."""
     clearance: float | None = None
     """How far a support keeps from an object with `avoid` (T-264); None: `wires.AVOID_MARGIN_M`."""
+    station_name: str = ""
+    """The name a signs rule writes on the boards of its platforms (T-287); empty: each platform's own."""
 
     def designs(self) -> tuple[str, ...]:
         """Every design the rule reads, in the order it names them."""
@@ -82,7 +85,7 @@ class ObjectSpec:
     role: str
     ref: str
     placement: Placement
-    parameters: tuple[tuple[str, float], ...] = ()
+    parameters: tuple[tuple[str, float | str], ...] = ()
     text: str = ""
     """The text the object shows, such as a post's station (T-261); empty for most."""
 
@@ -97,6 +100,20 @@ class Obstacle:
     s_to: float
     y_from: float
     y_to: float
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class PlatformSpan:
+    """A platform a signs rule names (T-287): its station range on a design, its edge and its back across the
+    track (`y`, left positive), its top above the rail, and its name (empty when nobody gave it one)."""
+
+    design: str
+    s_from: float
+    s_to: float
+    y_edge: float
+    y_back: float
+    z: float
     name: str = ""
 
 
@@ -127,7 +144,8 @@ class RuleInputs:
     `parameters` the generator's overrides of the rule's parameters (SI); `network` the derived network of
     T-187, which the signals read. T-261: `role_parameters` names the parameters each role's definition takes,
     so a run passes a definition only those it declares; `obstacles` are the objects a support avoids when the
-    spec asks it to."""
+    spec asks it to. T-287, for a signs rule: `role_texts` names each role's text parameters with their
+    longest length, `speeds` holds each design's speed profile and `platforms` the platforms on them."""
 
     spec: RuleSpec
     alignments: Mapping[str, Alignment]
@@ -137,6 +155,9 @@ class RuleInputs:
     network: Any = None
     role_parameters: Mapping[str, frozenset[str]] = field(default_factory=dict)
     obstacles: tuple[Obstacle, ...] = ()
+    role_texts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
+    speeds: Mapping[str, tuple[SpeedSection, ...]] = field(default_factory=dict)
+    platforms: tuple[PlatformSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -230,7 +251,7 @@ Runner = Callable[[Context], RuleRun]
 
 
 def _runners() -> dict[str, Runner]:
-    from coypu_design.systems import catenary, crossings, platform, posts, signals, trolleybus
+    from coypu_design.systems import catenary, crossings, platform, posts, signals, signs, trolleybus
 
     return {
         layout.CATENARY: catenary.run,
@@ -239,6 +260,7 @@ def _runners() -> dict[str, Runner]:
         layout.SIGNALS: signals.run,
         layout.CROSSING: crossings.run,
         layout.POSTS: posts.run,
+        layout.SIGNS: signs.run,
     }
 
 

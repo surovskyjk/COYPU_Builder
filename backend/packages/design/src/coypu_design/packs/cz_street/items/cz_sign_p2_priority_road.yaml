@@ -1,0 +1,51 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: P 2, Hlavní pozemní komunikace. Drawn anew
+# from the described geometry. Its face looks towards the traffic that runs with the stations; place it
+# turned by 180 degrees for the other direction. Each value's source is in the sources map at the end of the
+# file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_p2_priority_road
+description: >-
+  P 2 Priority road: a yellow square on its point with a white band and a black rim.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.7071 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.9 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[-0.5 * size, 0.5 * size], [0, size], [0.5 * size, 0.5 * size], [0, 0]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[-0.5 * size, 0.5 * size], [0, size], [0.5 * size, 0.5 * size], [0, 0]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[-0.485 * size, 0.5 * size], [0, 0.985 * size], [0.485 * size, 0.5 * size], [0, 0.015 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[-0.35 * size, 0.5 * size], [0, 0.85 * size], [0.35 * size, 0.5 * size], [0, 0.15 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: retro_yellow
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/size:
+    ref: "Vyhl. 294/2015 Sb. (P 2)"
+    typical: true
+    note: "the diagonal of the basic 500 x 500 mm square"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

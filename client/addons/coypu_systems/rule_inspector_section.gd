@@ -27,6 +27,7 @@ const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
 const ROAD_KEY := "input.road"
+const STATION_NAME_KEY := "input.station_name"
 const PARAMETER_PREFIX := "parameter."
 
 var _send := Callable()
@@ -165,6 +166,10 @@ func field(key: String) -> NumberField:
 	return _fields.get(key) as NumberField
 
 
+func station_name_edit() -> LineEdit:
+	return _fields.get(STATION_NAME_KEY) as LineEdit
+
+
 func side_option() -> OptionButton:
 	return _fields.get(SIDE_KEY) as OptionButton
 
@@ -209,6 +214,8 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			inputs["side"] = int(value)
 		elif key == ROAD_KEY:
 			inputs["road"] = String(value)
+		elif key == STATION_NAME_KEY:
+			inputs["station_name"] = String(value).strip_edges()
 		elif key.begins_with("track."):
 			var index := key.get_slice(".", 1).to_int()
 			var end := "s_from" if key.get_slice(".", 2) == "from" else "s_to"
@@ -311,7 +318,11 @@ func _build() -> void:
 		_caption(tr("Parameters"))
 		for parameter: Dictionary in _rule.get("parameters", []):
 			var name_key := String(parameter.get("name", ""))
-			_number(tr("%s [m]") % SystemsText.parameter_title(name_key), PARAMETER_PREFIX + name_key, float(parameters.get(name_key, 0.0)), 3)
+			var dimension := String(parameter.get("dimension", "length"))
+			_number("%s [%s]" % [SystemsText.parameter_title(name_key), SystemsText.unit_of(dimension)], PARAMETER_PREFIX + name_key,
+				SystemsText.to_shown(dimension, float(parameters.get(name_key, 0.0))), 3, dimension)
+	if kind == SystemsText.SIGNS:
+		_station_name_row(String(inputs.get("station_name", "")))
 	_fill_places()
 	visible = true
 
@@ -388,7 +399,8 @@ func _caption_in(parent: Node, text: String) -> void:
 	parent.add_child(label)
 
 
-func _number(caption: String, key: String, value: float, decimals := -1) -> void:
+## A number's row. `value` is as shown; what is committed is the SI value of a parameter of `dimension`.
+func _number(caption: String, key: String, value: float, decimals := -1, dimension := "") -> void:
 	var number := NumberField.new()
 	number.display_decimals = decimals
 	number.set_value(value)
@@ -399,10 +411,22 @@ func _number(caption: String, key: String, value: float, decimals := -1) -> void
 	_keep_field(key, number)
 	number.text_submitted.connect(func(_text: String) -> void:
 		if number.is_valid():
-			commit(key, number.value())
+			commit(key, SystemsText.from_shown(dimension, number.value()))
 		else:
 			_show_error(key, tr("Type a number."))
 			_put_back(key))
+
+
+## The station name of a signs rule (T-287): committed on Enter, like a number.
+func _station_name_row(value: String) -> void:
+	var edit := LineEdit.new()
+	edit.text = value
+	edit.max_length = RuleDialog.STATION_NAME_LENGTH
+	edit.placeholder_text = tr("Each platform's own name")
+	edit.set_meta(&"shown", value)
+	edit.text_submitted.connect(func(text: String) -> void: commit(STATION_NAME_KEY, text))
+	_add_row(tr("Station name"), edit)
+	_keep_field(STATION_NAME_KEY, edit)
 
 
 ## A row of the caption and its field; [method _keep_field] then names the field by its key.
@@ -454,6 +478,8 @@ func _put_back(key: String) -> void:
 	var control: Control = _fields.get(key)
 	if control is NumberField:
 		(control as NumberField).set_value(float(control.get_meta(&"shown", 0.0)))
+	elif control is LineEdit:
+		(control as LineEdit).text = String(control.get_meta(&"shown", ""))
 	elif key == SIDE_KEY and control is OptionButton:
 		(control as OptionButton).select(1 if int((_spec()["inputs"] as Dictionary).get("side", 1)) < 0 else 0)
 	elif key == ROAD_KEY and control is OptionButton:

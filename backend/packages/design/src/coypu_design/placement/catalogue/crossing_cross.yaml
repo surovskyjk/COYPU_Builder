@@ -1,0 +1,44 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_cross
+description: >-
+  A warning cross at a level crossing with one track.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2.2 m
+  arm_length: 1.2 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.396 * arm_length, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.433 * arm_length, 0.0541 * arm_length], [0.3657 * arm_length, 0.0208 * arm_length], [-0.4282 * arm_length, 0.4792 * arm_length], [-0.433 * arm_length, 0.5541 * arm_length], [-0.3657 * arm_length, 0.5874 * arm_length], [0.4282 * arm_length, 0.1291 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.433 * arm_length, 0.5541 * arm_length], [0.4282 * arm_length, 0.4792 * arm_length], [-0.3657 * arm_length, 0.0208 * arm_length], [-0.433 * arm_length, 0.0541 * arm_length], [-0.4282 * arm_length, 0.1291 * arm_length], [0.3657 * arm_length, 0.5874 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.433 * arm_length, 0.0541 * arm_length], [0.3657 * arm_length, 0.0208 * arm_length], [-0.4282 * arm_length, 0.4792 * arm_length], [-0.433 * arm_length, 0.5541 * arm_length], [-0.3657 * arm_length, 0.5874 * arm_length], [0.4282 * arm_length, 0.1291 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.433 * arm_length, 0.5541 * arm_length], [0.4282 * arm_length, 0.4792 * arm_length], [-0.3657 * arm_length, 0.0208 * arm_length], [-0.433 * arm_length, 0.0541 * arm_length], [-0.4282 * arm_length, 0.1291 * arm_length], [0.3657 * arm_length, 0.5874 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.4059 * arm_length, 0.0698 * arm_length], [0.3723 * arm_length, 0.0531 * arm_length], [-0.4035 * arm_length, 0.501 * arm_length], [-0.4059 * arm_length, 0.5385 * arm_length], [-0.3723 * arm_length, 0.5551 * arm_length], [0.4035 * arm_length, 0.1072 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.4059 * arm_length, 0.5385 * arm_length], [0.4035 * arm_length, 0.501 * arm_length], [-0.3723 * arm_length, 0.0531 * arm_length], [-0.4059 * arm_length, 0.0698 * arm_length], [-0.4035 * arm_length, 0.1072 * arm_length], [0.3723 * arm_length, 0.5551 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

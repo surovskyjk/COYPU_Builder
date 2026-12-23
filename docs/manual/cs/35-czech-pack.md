@@ -5,7 +5,8 @@
 Aplikace obsahuje jeden katalogový balíček se skutečnými hodnotami: `cz_rail`, příčné řezy, položky, sestavy,
 pravidla rozmístění a balíček pravidel pro českou železnici. Každá hodnota v něm uvádí svůj zdroj, český předpis
 nebo normu s vydáním a článkem, nebo říká, že ji žádný citovaný zdroj neuvádí. Tato kapitola balíček importuje a
-ukazuje, kde aplikace zdroje zobrazuje: u parametru řezu, pod nálezem kontroly a v okně **Pack details…**.
+ukazuje, kde aplikace zdroje zobrazuje: u parametru řezu, pod nálezem kontroly a v okně **Pack details…**. Druhý
+balíček, `cz_street`, obsahuje dopravní a tramvajové značky (viz [Uliční balíček](#uliční-balíček)).
 
 Citované dokumenty nejsou součástí aplikace. Hodnoty byly přečteny z vydání, která balíček uvádí. Než se na
 hodnotu spolehnete, ověřte ji podle platného vydání.
@@ -103,6 +104,25 @@ GIC3 a EP 3,0), odečtených z kótovaných obrázků jejích příloh. Evidenč
 překážky evidují, širší než průjezdný průřez. Hrana nástupiště nebo trpasličí návěstidlo v něm stojí, proto je
 kontrola obrysu hlásí jako nálezy k posouzení, ne jako chyby k odstranění. Samotný průjezdný průřez v balíčku
 není; README ho uvádí mezi otevřenými body.
+
+## Uliční balíček
+
+Druhý přiložený balíček je **Czech street and tram signs (cz_street)**. Importuje se stejně. Balíček pravidel
+v něm není, proto není co aktivovat: jeho pravidlo rozmístění čte tramvajový balíček pravidel vašeho projektu.
+
+| Druh | Co |
+|---|---|
+| Dopravní značky | P 4, P 6, P 2, B 20a, B 21a, A 25, A 29, A 30, návěstní desky A 31a až A 31c, výstražné kříže A 32a a A 32b, IP 6, IP 4b, IP 11a a směrová tabule |
+| Tramvajové prvky | označník se značkou IJ 4d, tabule s názvem zastávky, rychlostníky a předvěstní štít, zóna, světelné signály, návěstidlo výhybky a tři značky trolejového vedení |
+| Pravidlo rozmístění | `cz_tram_signs`: rychlostníky, předvěstní štíty před poklesem o 30 km/h a více a názvy zastávek |
+
+Podoba a význam dopravních značek a tramvajových světelných signálů odpovídají Vyhl. 294/2015 Sb. Rozměry
+jsou typické hodnoty a každý to u sebe uvádí. Obrazce jsou zjednodušené: než značku vytisknete, ověřte ji podle
+vyhlášky. Tramvajové tabule se mezi provozy liší, proto si ověřte předpisy svého dopravce.
+
+![Všech 31 prvků uličního balíčku: ve dvou horních řadách dopravní značky, pod nimi značky trolejového vedení, světelné signály a rychlostníky, dole tabule s názvem zastávky, označník, návěstidlo výhybky a značka zóny](../img/35-street-signs.png)
+
+Líc značky míří proti provozu, který jede po směru staničení. Pro druhý směr ji otočte o 180°.
 
 ---
 

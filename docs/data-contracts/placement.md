@@ -354,6 +354,19 @@ tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout 
 contact_wire, platform_section, crossing_deck and barrier_arm. Each is original and procedural with round
 example values, `CC0-1.0`, attribution "COYPU Builder project".
 
+T-287 added the street and tram signs, each an `IfcSign` or `IfcSignal` whose face looks to -x:
+
+- beside a road: give_way_sign, stop_sign, priority_road_sign, speed_limit_sign, no_overtaking_sign,
+  tram_warning_sign, crossing_with_barriers_sign, crossing_without_barriers_sign, distance_board_3 to
+  distance_board_1, crossing_cross, crossing_cross_double, pedestrian_crossing_sign, one_way_sign,
+  parking_sign and direction_board;
+- along a tram line: tram_stop_post, tram_stop_name_board, tram_speed_sign, tram_speed_warning_sign,
+  tram_speed_end_sign, tram_gradient_sign, tram_signal, tram_signal_stop, tram_switch_signal and
+  tram_section_board.
+
+What a sign says is a text parameter: `text` (a speed, a name, a number), `lines` on a stop post and
+`length_text` on a gradient sign. The distance boards and the direction board mirror with `side: -1`.
+
 ## The drawing member (T-216 A, contract A7)
 
 An item may carry an optional `drawing` member; an item without one, and every starter catalogue file, keeps its

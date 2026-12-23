@@ -113,7 +113,15 @@ def spec_dto(spec: Spec | RuleSpec) -> wire.GeneratorSpecDTO:
         tracks = tuple(wire.RuleTrackDTO(t.design, t.s_from, t.s_to) for t in spec.tracks)
         offsets = tuple(wire.RuleOffsetDTO(o.design, o.s_from, o.s_to, o.offset) for o in spec.offsets)
         inputs = wire.RuleInputsDTO(
-            tracks, spec.side, spec.road, offsets, spec.avoid, spec.roles, dict(spec.places), spec.clearance
+            tracks,
+            spec.side,
+            spec.road,
+            offsets,
+            spec.avoid,
+            spec.roles,
+            dict(spec.places),
+            spec.clearance,
+            spec.station_name,
         )
         return wire.RuleSpecDTO(spec.rule, inputs)
     if isinstance(spec, ArraySpec):
@@ -751,11 +759,13 @@ def _generator_set(session: Session, project: ProjectState, req: GeneratorReques
 def _generator_delete(
     session: Session, project: ProjectState, req: wire.GeneratorDeleteParams
 ) -> CommandOutcome:
-    row, _record = generator_row(project, req.id)
+    row, record = generator_row(project, req.id)
     outputs = outputs_of(project, row.id)
     keys = _drop(project, row.id)
     for output, _rec in outputs:
         keys |= _drop(project, output.id)
+    if isinstance(record.spec, RuleSpec):  # T-287: the name boards of a platform go with it
+        keys |= rule_generators().rerun_signs_of(project, record)
     reply = wire.GeneratorDeleteResult(generator_id=row.id, revision=project.revision, deleted=len(outputs))
     return msgspec.to_builtins(reply), frozenset(keys)
 

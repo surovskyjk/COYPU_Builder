@@ -25,7 +25,7 @@ from coypu_design.sources import SOURCES_SCHEMA, Source
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.loader import MAX_BYTES, Definition, locate
 from coypu_params.schema import LazySchema, Schema
-from coypu_params.units import LENGTH, Dimension
+from coypu_params.units import LENGTH, TIME, Dimension
 
 SCHEMA_KIND: Final = "layout"
 MAJOR: Final = 1
@@ -41,8 +41,9 @@ TROLLEYBUS: Final = "trolleybus"
 SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
 POSTS: Final = "posts"
-KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS)
-AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS})
+SIGNS: Final = "signs"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, SIGNS)
+AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, SIGNS})
 """The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
 refused with `rule.not_available`."""
 
@@ -58,6 +59,8 @@ SIGNAL_TYPES: Final = ("main", "shunting")
 """The signal types a signals rule may name (T-261): each reads its own approach limit, `TYPED_APPROACH`."""
 TYPED_APPROACH: Final = "signals.{type}.approach_distance_m"
 BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
+CANT_DEFICIENCY: Final = "cant_deficiency.max"
+"""What a curve's speed is read from (`checks.speed.curve_speed`), for a signs rule's speed boards (T-287)."""
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
 
 # --- the keys of every refusal (ADR 0019) -------------------------------------------------------------------
@@ -85,10 +88,47 @@ MAST_BLOCKED = "rule.mast_blocked"
 SIGNAL_TYPE = "rule.signal_type"
 TRACK_MISSING = "rule.track_missing"
 UNKNOWN_RULE = "rule.unknown_rule"
+TEXTS = "rule.texts"
+SIGN_OUTSIDE = "rule.sign_outside"
+SIGN_TEXT = "rule.sign_text"
+SIGN_NO_NAME = "rule.sign_no_name"
+SIGN_NO_SPEED = "rule.sign_no_speed"
+SIGN_PARAMETER = "rule.sign_parameter"
 
 
 class RuleError(PlacementError):
     """A layout rule, its inputs or its run is refused: a stable key, its raw arguments and the English."""
+
+
+SPEED: Final = LENGTH.over(TIME)
+_DIMENSION_NAMES: Final[Mapping[Dimension, str]] = {LENGTH: "length", SPEED: "speed"}
+
+
+def dimension_name(dimension: Dimension) -> str:
+    """The name a rule parameter's dimension has on the wire: `length` or `speed`."""
+    return _DIMENSION_NAMES[dimension]
+
+
+@dataclass(frozen=True)
+class SignText:
+    """How a signs rule writes one text (T-287): the text parameter of the placed definition it goes to, what
+    a speed is divided by first (10 writes 80 km/h as `8`), and whether a gradient carries its sign."""
+
+    parameter: str
+    divide: float = 1.0
+    signed: bool = True
+
+
+SIGN_TEXTS: Final[Mapping[str, SignText]] = {
+    "speed": SignText("text"),
+    "warning": SignText("text"),
+    "gradient": SignText("text"),
+    "gradient_length": SignText("length_text"),
+    "station_name": SignText("text"),
+}
+"""The texts a signs rule writes, each with what a rule that does not name it takes."""
+_DIVIDED: Final = frozenset({"speed", "warning"})
+_SIGNED: Final = frozenset({"gradient"})
 
 
 @dataclass(frozen=True)
@@ -156,6 +196,19 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         optional_roles=("hectometre",),
         optional_parameters={"kilometre_every": LENGTH, "hectometre_every": LENGTH},
     ),
+    SIGNS: KindSpec(
+        roles=(),
+        parameters={"offset": LENGTH, "warning_distance": LENGTH},
+        limits=(CANT_DEFICIENCY,),
+        modes=RAIL_MODES,
+        optional_roles=("speed", "warning", "gradient", "station_name"),
+        optional_parameters={
+            "speed_step": SPEED,
+            "warning_drop": SPEED,
+            "shortest_section": LENGTH,
+            "name_inset": LENGTH,
+        },
+    ),
 }
 
 _REF: Final = {
@@ -186,6 +239,23 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         "kind": {"type": "string", "minLength": 1, "maxLength": 64},
         "mode": {"enum": list(MODES)},
         "signal_type": {"enum": list(SIGNAL_TYPES)},
+        "texts": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                name: {
+                    "type": "object",
+                    "required": ["parameter"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "parameter": {"type": "string", "pattern": NAME_PATTERN},
+                        **({"divide": {"type": "number", "exclusiveMinimum": 0}} if name in _DIVIDED else {}),
+                        **({"signed": {"type": "boolean"}} if name in _SIGNED else {}),
+                    },
+                }
+                for name in SIGN_TEXTS
+            },
+        },
         "parameters": {
             "type": "object",
             "maxProperties": MAX_PARAMETERS,
@@ -253,6 +323,8 @@ class Layout:
     """The optional parameters of its kind that the file does not declare: a generator may still set them."""
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_offset`)."""
+    texts: Mapping[str, SignText] = field(default_factory=dict)
+    """How a signs rule writes each of its texts (T-287), by its name in `SIGN_TEXTS`; empty otherwise."""
 
     @property
     def available(self) -> bool:
@@ -344,6 +416,14 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
             f"only a signals rule names a signal type, not a {kind} rule",
             at_key=True,
         )
+    if "texts" in data and kind != SIGNS:
+        raise _at(
+            definition,
+            ("texts",),
+            TEXTS,
+            f"only a signs rule names its texts, not a {kind} rule",
+            at_key=True,
+        )
     allowed = spec.all_parameters
     parameters: list[RuleParameter] = []
     raw = data["parameters"]
@@ -368,7 +448,8 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
                 definition,
                 path,
                 UNIT,
-                f"{name} must be a length, but '{value}' has the dimension {quantity.dimension}",
+                f"{name} must be a {dimension_name(wanted)}, but '{value}' has the dimension "
+                f"{quantity.dimension}",
                 parameter=name,
             )
         if quantity.value < 0.0:
@@ -437,7 +518,15 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         signal_type=signal_type,
         optional=tuple(sorted(set(spec.optional_parameters) - set(raw))),
         sources=sources,
+        texts={} if kind != SIGNS else {**SIGN_TEXTS, **_texts_of(data.get("texts", {}))},
     )
+
+
+def _texts_of(raw: Mapping[str, Mapping[str, Any]]) -> dict[str, SignText]:
+    return {
+        name: SignText(str(item["parameter"]), float(item.get("divide", 1.0)), bool(item.get("signed", True)))
+        for name, item in raw.items()
+    }
 
 
 def reads(kind: str, signal_type: str = "") -> tuple[str, ...]:

@@ -1,0 +1,69 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/street_signs.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "street_signs_ui",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 184.0,
+        "yaw": -1.45,
+        "pitch": 0.1,
+        "distance_m": 14.0
+      },
+      "wait_settled": true,
+      "preset": "engineering",
+      "ribbon_tab": "model"
+    },
+    {
+      "name": "street_signs_stop",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 181.0,
+        "yaw": -1.85,
+        "pitch": 0.1,
+        "distance_m": 5.5
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "street_signs_crossing",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Mill Street",
+        "station_m": 50.0,
+        "yaw": -0.42,
+        "pitch": 0.2,
+        "distance_m": 10.5
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "street_signs_faces",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "All signs",
+        "station_m": 0.1,
+        "yaw": -1.5708,
+        "pitch": 0.03,
+        "distance_m": 4.8
+      },
+      "wait_settled": true
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tram_section_board
+description: >-
+  A board at a section insulator of the contact wire: a green square on its point with four white marks in a
+  line.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 4 m
+  size: 0.6 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.9 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[-0.5 * size, 0.5 * size], [0, size], [0.5 * size, 0.5 * size], [0, 0]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[-0.5 * size, 0.5 * size], [0, size], [0.5 * size, 0.5 * size], [0, 0]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[-0.48 * size, 0.5 * size], [0, 0.98 * size], [0.48 * size, 0.5 * size], [0, 0.02 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[-0.44 * size, 0.5 * size], [0, 0.94 * size], [0.44 * size, 0.5 * size], [0, 0.06 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_green
+  - plate: {outline: {circle: {radius: 0.055 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "0.27 * size", "board_bottom + 0.5 * size"]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.055 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "0.09 * size", "board_bottom + 0.5 * size"]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.055 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.09 * size", "board_bottom + 0.5 * size"]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.055 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.27 * size", "board_bottom + 0.5 * size"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

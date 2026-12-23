@@ -4,9 +4,10 @@
 
 **Systém** je sada objektů, které za vás rozmístí **pravidlo**: stožáry a trolejový vodič podél koleje,
 nástupiště podél koleje, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice kříží
-kolej, nebo kilometrovníky a hektometrovníky podél koleje. Vy zvolíte úsek a stranu, pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku
-pravidel (viz [Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku
-pravidel se pravidlo spustí znovu.
+kolej, kilometrovníky a hektometrovníky, nebo značky a tabule podél koleje. Vy zvolíte úsek a stranu,
+pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku pravidel (viz
+[Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku pravidel se pravidlo
+spustí znovu.
 
 Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravidlo čte balíček pravidel, a jejich
 čísla nepocházejí z předpisů žádné železnice.
@@ -25,8 +26,9 @@ to jedna nabídka **Systems ▾**.
 | **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
 | **Crossing** | Vozovku přejezdu v místě, kde silnice kříží kolej, a závoru na každé straně: železniční přejezd |
 | **Posts** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se staničením na své desce |
+| **Signs** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
 
-Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se šest druhů vešlo na kartu Model při šířce
+Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se sedm druhů vešlo na kartu Model při šířce
 1280 pixelů; jejich popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.
@@ -67,6 +69,29 @@ Dialog **Posts** rozmístí kilometrovníky a hektometrovníky podle pravidla dr
 
 Pravidlo postaví sloupek v každém kulatém staničení úseku: kilometrovník každých 1000 m, hektometrovník v
 každém dalším stu metrů. Deska každého sloupku ukazuje jeho staničení v kilometrech, `1.2` v 1200 m.
+
+### Značky a tabule
+
+![Tlačítko Signs vedle ostatních systémů a tramvajová zastávka s názvem, který umístilo pravidlo](../img/20-street-signs.png)
+
+Dialog **Signs** rozmístí tabule, které čte řidič, pro oba směry podle pravidla druhu `signs`:
+
+- **Boards** určuje, co se umístí, z druhů, pro které má pravidlo prvek. **Speed boards** (rychlostníky) stojí
+  při každé změně rychlosti. **Speed warning boards** (předvěstní štíty) stojí v předvěstní vzdálenosti před
+  nižší rychlostí. **Gradient boards** (sklonovníky) stojí při každé změně sklonu. **Station name boards**
+  (názvy stanic) stojí na obou koncích každého nástupiště.
+- **Station name** je text tabulí s názvem. Prázdné pole použije název generátoru každého nástupiště.
+- **Side** je strana koleje, jak ji vidí řidič v každém směru. Na začátku je zvoleno **Right** (vpravo).
+- **Warning distance** (předvěstní vzdálenost), **Speed step** (krok rychlosti) a další parametry patří
+  pravidlu; rychlost je v km/h.
+
+Rychlosti vyplývají z návrhu: z oblouků a převýšení, z největšího nedostatku převýšení v aktivním balíčku
+pravidel a z traťové rychlosti návrhu. Když některou z těchto hodnot nebo nástupiště změníte, tabule se
+přizpůsobí ve stejném kroku. Tabuli, kterou pravidlo umístit nemůže, například předvěst před začátkem koleje,
+uvádí Inspektor i s důvodem.
+
+Vestavěné pravidlo `example_signs` se hodí pro tramvajovou trať. Knihovna má také dopravní značky pro ulici,
+zastávku a přejezd. Umístěte je ručně a jejich **text** nastavte v Inspektoru.
 
 ### Volby trolejového vedení
 

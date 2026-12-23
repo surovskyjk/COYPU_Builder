@@ -223,6 +223,8 @@ def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
             value["places"] = {role: ref for role, ref in spec.places}
         if spec.clearance is not None:
             value["clearance"] = float(spec.clearance)
+        if spec.station_name:  # T-287
+            value["station_name"] = spec.station_name
         return value
     if isinstance(spec, ArraySpec):
         spacing: Any = (
@@ -291,6 +293,7 @@ def _rule_spec(value: dict[str, Any]) -> RuleSpec:
         roles,
         places,
         None if clearance is None else _number(clearance, "clearance"),
+        _text(value.get("station_name", ""), "station_name"),
     )
 
 

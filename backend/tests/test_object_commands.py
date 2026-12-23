@@ -143,7 +143,7 @@ async def test_the_catalogue_lists_the_project_first_and_filters():
     await ok(session, "catalogue.import", {"text": LAMP})
     entries = (await ok(session, "catalogue.list", {}))["entries"]
     assert entries[0]["name"] == "lamp_post" and entries[0]["source"] == "project"
-    assert len(entries) == 18  # the lamp and 17 starter definitions (T-197 added four)
+    assert len(entries) == 45  # the lamp, 17 starter definitions and the 27 signs of T-287
     trams = (await ok(session, "catalogue.list", {"mode": "light_rail_tram"}))["entries"]
     assert {"lamp_post", "tram_pole_bracket"} <= {entry["name"] for entry in trams}
     assert "trolleybus_pole" not in {entry["name"] for entry in trams}

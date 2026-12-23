@@ -52,6 +52,19 @@ MESSAGES: Final[dict[str, str]] = {
         "reference: "
         "the nearest straight runs from {start:.3f} m to {stop:.3f} m"
     ),
+    # the signs rule (T-287)
+    "rule.sign_outside": (
+        "the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to "
+        "{end:.3f} m"
+    ),
+    "rule.sign_text": (
+        "the text '{text}' is longer than the {characters} characters the parameter '{parameter}' takes"
+    ),
+    "rule.sign_no_name": "the platform on '{design}' at {station:.3f} m has no name to write on its boards",
+    "rule.sign_no_speed": (
+        "the design '{design}' has no line speed, and the active rule pack has no speed band to take one from"
+    ),
+    "rule.sign_parameter": "what the role '{role}' places has no text parameter '{parameter}'",
     # the WBS template and its match keys (T-210, ADR 0027 §6)
     "wbs.not_a_template": "a WBS template declares schema {schema}, not coypu/wbs/1",
     "wbs.duplicate_code": "the code '{code}' is already a node of this template",

@@ -32,6 +32,7 @@ func _rules() -> Array:
 		_rule("signals", SHA_SIGNALS, _signals_available),
 		_rule("crossing", SHA_CATENARY.replace("c", "f"), true),
 		_rule("posts", SHA_CATENARY.replace("c", "a"), true),
+		_rule("signs", SHA_CATENARY.replace("c", "b"), true),
 	]
 
 
@@ -65,7 +66,7 @@ func test_each_kind_has_a_button_and_a_kind_without_an_available_rule_is_disable
 		assert_object(group.button(kind)).is_not_null()
 		assert_str(group.button(kind).text).is_equal(SystemsText.button_title(kind))
 		assert_str(group.button(kind).tooltip_text).starts_with(SystemsText.kind_title(kind))
-	for kind in ["catenary", "platform", "trolleybus", "crossing"]:
+	for kind in ["catenary", "platform", "trolleybus", "crossing", "signs"]:
 		assert_bool(group.button(kind).disabled).append_failure_message(kind).is_false()
 		assert_str(group.reason(kind)).is_empty()
 	assert_bool(group.button("signals").disabled).is_true()

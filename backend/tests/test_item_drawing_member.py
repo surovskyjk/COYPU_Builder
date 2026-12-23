@@ -15,6 +15,7 @@ CATALOGUE = resources.files("coypu_design.placement") / "catalogue"
 
 # The SHA-256 of each starter item's file bytes at the commit before the `drawing` member (a07a769). A change
 # to a catalogue file would change its identity in every project that holds it, so these must not move.
+# An item added since is not among them.
 HASHES_BEFORE_DRAWING = {
     "barrier_arm.yaml": "609a24544f64543d8d5e2c0ea87a9eca8a4baaa4b46deb99a03ba5d5ca92dd4c",
     "bench.yaml": "bd3a7cb48b23066cba11a45606b0ad35ff7b7bcefe911646b0e0fa1ecc46b2c6",
@@ -45,12 +46,12 @@ def _bollard_with(member: str) -> str:
 
 
 def test_every_catalogue_item_file_keeps_its_hash():
-    names = sorted(path.name for path in CATALOGUE.iterdir() if path.name.endswith(".yaml"))
-    assert set(names) == set(HASHES_BEFORE_DRAWING)
-    for name in names:
-        data = (CATALOGUE / name).read_bytes()
-        assert b"\r" not in data, name
-        assert text_hash(data.decode("utf-8")) == HASHES_BEFORE_DRAWING[name], name
+    names = {path.name for path in CATALOGUE.iterdir() if path.name.endswith(".yaml")}
+    assert set(HASHES_BEFORE_DRAWING) <= names
+    for name in sorted(names):
+        assert b"\r" not in (CATALOGUE / name).read_bytes(), name
+    for name, expected in HASHES_BEFORE_DRAWING.items():
+        assert text_hash((CATALOGUE / name).read_bytes().decode("utf-8")) == expected, name
 
 
 def test_every_catalogue_item_loads_with_no_drawing_member():
