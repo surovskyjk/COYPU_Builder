@@ -46,10 +46,11 @@ ditch bottoms and the daylight points; `[daylight, formation_edge, "*"]` is T-21
 whose texts read as those of a point before it gives no entry. A coded point the style does not name keeps its
 tick and has no entry. A point whose texts would overlap one placed before it (or the row's title, or leave
 the cell) is left out and reported in `unplaced` as `xsec:<station in mm>:<code>`. With `areas`, the cut and
-fill between the ground and the earthworks' top surface (`earthwork_datum`: the formation's upper envelope and
-the daylight slopes) are hatched `cut` and `fill` on `xsec.cut` and `xsec.fill`, with `label.xsec_areas`; each
-lobe is split at the exact crossings, so the polygons have the section's `cut_area` and `fill_area`. Each of
-the section's `areas` (T-211 A) is outlined on `xsec.area.<code>` (fallback `xsec.area`) and labelled
+fill between the ground and the surface the earthworks are measured to (`earthwork_surface`: the subgrade or
+the formation, and the daylight slopes; the cut from under the topsoil strip) are hatched `cut` and `fill`
+on `xsec.cut` and `xsec.fill`, with `label.xsec_areas`; each lobe is split at the exact crossings, so the
+polygons have the section's `cut_area` and `fill_area`. Each of the
+section's `areas` (T-211 A) is outlined on `xsec.area.<code>` (fallback `xsec.area`) and labelled
 `label.xsec_layer_area` with the record's area (`polygon_areas`). The formation layer under the areas
 (T-258, `formation_layers`) is outlined on `xsec.area.formation_layer`: between the lower of the `top`
 surface and the areas' undersides above, and the `formation` surface below, where the first lies higher.
@@ -75,7 +76,7 @@ import numpy as np
 from coypu_design.alignment.chainage import displayed_station
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.quantities.measures_track import polygon_areas, slots
-from coypu_design.sections.evaluate import CrossSection, earthwork_datum, evaluate_sections
+from coypu_design.sections.evaluate import CrossSection, earthwork_surface, evaluate_sections, surface_at
 from coypu_design.sections.schema import SectionError
 from coypu_design.sections.sweep import MIN_SPACING_M, displayed_grid, plan
 from coypu_design.structures.outline import track_bed_on_deck
@@ -337,14 +338,14 @@ def _ground_at(gx: np.ndarray, gy: np.ndarray, x: np.ndarray) -> np.ndarray:
 
 
 def earthwork_lobes(section: CrossSection) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """The cut and the fill polygons of a section in its plane `(offset, height)`: the ground above (cut) or
-    below (fill) the earthworks' top surface (`earthwork_datum`), between their crossings, over the pieces
-    where the ground is known. The pieces are those the engine integrates (the ground samples and the
-    surface's breaks, linear between them), so the polygons' areas are `cut_area` and `fill_area`. A
-    structure section has none."""
+    """The cut and the fill polygons of a section in its plane `(offset, height)`: the ground, lowered by the
+    stripped topsoil, above the surface the earthworks are measured to (`earthwork_surface`), and the ground
+    below it, between their crossings, over the pieces where the ground is known. The pieces are those the
+    engine integrates (the ground samples and the surface's breaks, linear between them), so the polygons'
+    areas are `cut_area` and `fill_area`. A structure section has none."""
     if section.flags & FLAG_STRUCTURE:
         return [], []
-    sx, sy = earthwork_datum(section)
+    sx, sy = earthwork_surface(section)
     while len(sx) >= 2 and sx[1] == sx[0]:  # a wall's face at the right end: the surface starts at its foot
         sx, sy = sx[1:], sy[1:]
     while len(sx) >= 2 and sx[-2] == sx[-1]:
@@ -353,10 +354,17 @@ def earthwork_lobes(section: CrossSection) -> tuple[list[np.ndarray], list[np.nd
     gy = np.asarray(section.ground_height, dtype=np.float64)
     if len(sx) < 2 or len(gx) < 2 or not sx[-1] > sx[0]:
         return [], []
-    lo, hi = float(sx[0]), float(sx[-1])
-    grid = np.unique(np.concatenate([sx, gx[(gx > lo) & (gx < hi)]]))
+    grid, s = surface_at(sx, sy, gx)
     g = _ground_at(gx, gy, grid)
-    s = np.interp(grid, sx, sy)
+    cut, fill = _lobes(grid, g, s)
+    if section.topsoil_depth > 0.0:
+        cut = _lobes(grid, g - section.topsoil_depth, s)[0]
+    return cut, fill
+
+
+def _lobes(grid: np.ndarray, g: np.ndarray, s: np.ndarray) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """The polygons where the ground `g` lies above (cut) and below (fill) the surface `s`, both given at the
+    offsets `grid`, which repeats an offset where the surface has a vertical face."""
     cut: list[np.ndarray] = []
     fill: list[np.ndarray] = []
     lobe: list[Any] = []  # [sign, ground points, surface points]

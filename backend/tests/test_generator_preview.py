@@ -198,10 +198,10 @@ async def test_a_superseded_rule_preview_is_answered_without_work():
 
 async def test_a_signals_rule_spec_previews_its_posts_and_names_the_signals_it_could_not_place():
     """Integration 8: T-197 Part B's signals rule through T-198's rule-spec preview. On a 600 m straight, a
-    turnout whose toe lies 300 m in gets a post per route 200 m back from the toe; one 100 m in would put
-    them before the track's start, so the preview names both in `not_placed` with `rule.signal_before_start`
-    and the station they would have had. Nothing is written, and the create makes exactly the previewed
-    posts."""
+    turnout whose toe lies 300 m in gets one post 200 m back from the toe; one 100 m in would put
+    it before the track's start, so the preview names it in `not_placed` with `rule.signal_before_start`
+    and the station it would have had. Nothing is written, and the create makes exactly the previewed
+    post."""
     session = await new_project()
     rail = await design(session, "Rail", [(0.0, 0.0, None), (600.0, 0.0, None)], "heavy_rail")
     signalled = await place(session, TURNOUT, rail, 300.0, hand="left")
@@ -211,12 +211,12 @@ async def test_a_signals_rule_spec_previews_its_posts_and_names_the_signals_it_c
     revision, rows = session.project.revision, dict(session.project.design)
     preview, blobs = await call(session, "generator.preview", {**params, "seq": 1})
     assert session.project.revision == revision and dict(session.project.design) == rows
-    posts = sorted(f"signal@{signalled['junction_id']}/turnout:{k}" for k in (0, 1))
+    posts = [f"signal@{signalled['junction_id']}/turnout:0"]
     assert sorted(preview["slots"]) == posts
     assert len(rows_of(blobs)) == len(posts)
     missing = sorted(preview["not_placed"], key=lambda item: item["slot"])
     assert [(item["slot"], item["key"]) for item in missing] == [
-        (f"signal@{early['junction_id']}/turnout:{k}", SIGNAL_BEFORE_START) for k in (0, 1)
+        (f"signal@{early['junction_id']}/turnout:0", SIGNAL_BEFORE_START)
     ]
     for item in missing:
         assert item["args"]["design"] == rail

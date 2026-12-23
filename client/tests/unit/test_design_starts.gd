@@ -242,11 +242,27 @@ func test_a_landxml_start_with_several_alignments_derives_the_one_the_user_picks
 		{"alignment_id": "a-1", "name": "Track 1"}, {"alignment_id": "a-2", "name": "Track 2"}]})
 	_replies["design.derive"] = _envelope("res", {"stored": true, "design_id": "d-2", "report": {}})
 	await files.new_project()
-	assert_dict(_sent[0]["params"]).is_equal({"crs": "EPSG:5514"})
+	assert_dict(_sent[0]["params"]).is_empty()  # T-297: the file's own CRS is the project's
+	assert_dict(_sent[1]["params"]).is_equal({"path": "user://a.xml"})
 	assert_array(_methods()).is_equal(["project.new", "import.landxml", "design.derive"])
 	assert_int(_picks).is_equal(1)
 	assert_dict(_sent[2]["params"]).is_equal({"alignment_id": "a-2"})
 	assert_dict(Session.take_pending_start()).is_equal({"kind": "edit", "design_id": "d-2"})
+
+
+## T-297: a file that names no CRS is imported again in the one the user chose.
+func test_a_landxml_file_without_a_crs_takes_the_chosen_one() -> void:
+	var files := _files({"start": NewProjectDialog.START_LANDXML, "path": "user://a.xml", "crs": "EPSG:32633"})
+	_replies["import.landxml"] = _envelope("err", {}, {"code": "E_CRS_REQUIRED", "message": "file carries no CRS; pass crs"})
+	await files.new_project()
+	assert_array(_methods()).is_equal(["project.new", "import.landxml", "import.landxml"])
+	assert_dict(_sent[2]["params"]).is_equal({"path": "user://a.xml", "crs": "EPSG:32633"})
+
+
+func test_the_keyed_warnings_of_an_imported_alignment_are_shown() -> void:
+	var ref := {"key": "import.other_crs", "args": {"declared": "EPSG:5514", "used": "EPSG:32633"}, "message": "another CRS"}
+	var text := ProjectFiles.import_warnings_text({"alignments": [{"warning_refs": [ref, {"key": "", "message": "plain"}]}]})
+	assert_str(text).is_equal(Messages.ref_text(ref))
 
 
 func test_a_refused_derivation_leaves_its_report_and_keeps_the_import() -> void:

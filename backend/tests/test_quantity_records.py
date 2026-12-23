@@ -33,6 +33,7 @@ def test_a_quantity_is_frozen_and_holds_the_contract_fields():
         "mode",
         "source",
         "facts",
+        "without",  # T-297: the ranges of a per-length quantity a junction counts instead, for a split
         "pairs",  # T-211 B: a volume's per-pair areas, for a split; not compared and never on the wire
     ]
     record = Quantity("e", "base", "track.length", "length", 1.0)

@@ -175,6 +175,7 @@ Paragraf bez názvu předpisu je z vyhl. 177/1995 Sb.
 | Tramvaj | Nejmenší osová vzdálenost kolejí | 3 m | § 53 odst. 2 | chyba |
 | Tramvaj | Nejmenší poloměr | 25 m | ČSN 73 6412, z druhotného zdroje | varování |
 | Tramvaj | Největší převýšení | 150 mm | typická hodnota | varování |
+| Tramvaj | Největší nedostatek převýšení | 100 mm | typická hodnota | varování |
 | Tramvaj | Vzdálenost hrany nástupiště | 1,35 m od osy | ČSN 73 6425 a ČSN 28 0318, z druhotného zdroje | varování |
 | Tramvaj | Výška hrany nástupiště | 0,16 m až 0,24 m | ČSN 73 6425, z druhotného zdroje | varování |
 | Trolejbus | Největší sklon komunikace | 12 % | § 66 odst. 3 | chyba |

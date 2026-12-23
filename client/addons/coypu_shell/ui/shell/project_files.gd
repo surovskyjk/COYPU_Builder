@@ -561,7 +561,7 @@ func _ask_start() -> Dictionary:
 func _start_project(choice: Dictionary) -> void:
 	var start := StringName(choice.get("start", START_EMPTY))
 	var params := {}
-	if choice.has("crs"):
+	if choice.has("crs") and start != NewProjectDialog.START_LANDXML:  # T-297: a LandXML file's own CRS comes first
 		params["crs"] = String(choice["crs"])
 	if start == NewProjectDialog.START_TEMPLATE:
 		params["template"] = String(choice.get("template", ""))
@@ -580,6 +580,8 @@ func _start_project(choice: Dictionary) -> void:
 			Session.set_pending_start({"kind": "draw"})
 		NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML, NewProjectDialog.START_IFC:
 			var imported := await _call(import_method(start), {"path": path}, IMPORT_TIMEOUT_SEC)
+			if start == NewProjectDialog.START_LANDXML and String(imported.error.get("code", "")) == "E_CRS_REQUIRED":
+				imported = await _call(import_method(start), {"path": path, "crs": String(choice.get("crs", ""))}, IMPORT_TIMEOUT_SEC)
 			_hide_opening()
 			if imported.type != "res":
 				Session.set_pending_message(_message(imported))
@@ -752,11 +754,16 @@ func _open_run(path: String) -> void:
 
 
 ## T-255: the warnings of an import as one status line, each through Messages from its key and arguments (as T-250's import dialog
-## shows them), for example that the archive saved no run for some vehicles. "" when there is none.
+## shows them), for example that the archive saved no run for some vehicles. "" when there is none. T-297: with the keyed warnings
+## of each imported alignment, for example that the file names another CRS.
 static func import_warnings_text(result: Dictionary) -> String:
 	var warnings: Array = result.get("warnings", [])
 	var refs: Array = result.get("warning_refs", [])
 	var lines := PackedStringArray()
+	for alignment: Dictionary in result.get("alignments", []):
+		for ref: Dictionary in alignment.get("warning_refs", []):
+			if not String(ref.get("key", "")).is_empty():
+				lines.append(Messages.ref_text(ref))
 	for index in maxi(warnings.size(), refs.size()):
 		var ref: Dictionary = refs[index] if index < refs.size() and refs[index] is Dictionary else {}
 		if index < warnings.size():
