@@ -14,6 +14,19 @@ project's place and time with its shadows, softer edges and the terrain and cont
 look in the view mode menu (the mode button in the **View** group, **Realistic ▾**), under **Look**. **Show editing
 overlays** in the same menu adds the handles and labels to either look.
 
+In the presentation look each surface is drawn as what it is: the ballast as stones, grass with its blades and
+patches, asphalt with its grit and worn places, concrete with its joints and stains, timber with its grain. Where
+the terrain carries no imagery it is grass on flat ground and bare earth on steep faces. The patterns fade into a
+plain colour with the distance.
+
+The trees of the context are drawn as several species in either look: limes, oaks, maples, birches and poplars
+among the broadleaved trees, spruces, pines and firs among the conifers. The species is only a picture. The data
+tell broadleaved trees, conifers and shrubs apart and nothing more, and each tree keeps its shape because it comes
+from the tree's place. In the presentation look the trees sway a little in the wind; they stand still in VR, in
+the pictures and videos you make, and when Windows is set to show no animations.
+
+![The presentation look: trees of several species beside a track, over ground without imagery](../img/28-trees-and-surfaces.png)
+
 ## The sun
 
 In the presentation look the sun stands where it stands at the project's place at the project's sun time. Set

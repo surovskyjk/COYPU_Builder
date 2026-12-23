@@ -9,8 +9,11 @@ extends Node3D
 ## The tile keeps each surface's arrays, its instance transforms and its object summaries, so [method pick] can find the object under a
 ## ray without reading the renderer. Every triangle of an object lies in its `object_ranges` span of the surface's indices. Each vertex
 ## carries the index of its object in UV2.x (-1 for a vertex no object owns), so [method set_selected_object] can tint one object. A tree
-## is bounded by a vertical cylinder of its transform, and a ray that meets the cylinder is tested against the drawn shape of its model
+## is bounded by a vertical cylinder of its transform, and a ray that meets the cylinder is tested against the drawn shape of its variant
 ## ([method TreeModels.proxy_hit]).
+##
+## The trees' variants and levels (T-277): each instance carries its choice and its tone, both a hash of its place in the tile, and
+## [method update_levels] gives each cell's node the detail level of its nearest tree's distance. Neither adds a node or a draw call.
 ##
 ## The look (T-245): every instance carries its set, 0 for today's trees and 1 for a woodland's extra set. Each cell draws its trees of
 ## set 0 in a node of their own, the node a reply without the extra set gives (its buffer, bounds and range centre alike), and its trees
@@ -52,6 +55,7 @@ var _instance_nodes: Dictionary = {}    # instance set name -> Array of MultiMes
 var _cell_members: Dictionary = {}      # instance set name -> Array (per cell node, in order) of the cell's instance indices (T-155 C)
 var _cell_of: Dictionary = {}           # instance set name -> PackedInt32Array: each instance index's cell node, in _instance_nodes order
 var _cell_centres: Dictionary = {}      # instance set name -> Array of Vector3: each cell node's centre, tile-local (for the range culling)
+var _cell_boxes: Dictionary = {}        # instance set name -> Array of AABB: the box of each cell node's trees, tile-local (T-277)
 var _tested_instances := 0              # instances the last pick tested against its ray
 var _opaque := false                    # T-245: the drawn nodes take the opaque variant of their material
 var _extra_drawn := false               # T-245: the extra tree set (set 1) is drawn and picked
@@ -73,6 +77,7 @@ static func build_job(job: Dictionary) -> void:
 	for spec: Dictionary in job.get("instance_specs", []):
 		var checked := _checked_instances(spec, object_count)
 		if not checked.is_empty():
+			TreeModels.prepare(String(checked["model"]))
 			instances.append(checked)
 	job["instances"] = instances
 
@@ -243,8 +248,8 @@ static func _cylinders_of(flat: PackedFloat32Array, count: int) -> PackedFloat32
 
 ## The `MultiMesh` buffer of an instance set, 16 floats an instance: the 3x4 transform, then the custom data. Godot keeps a transform as
 ## three rows, each the basis row's three components and the origin's component, so the blob's columns are transposed here. The custom
-## data is the colour variation (`r`) and the index of the instance's object (`g`, which a selected tree is tinted by). Built off the main
-## thread, so the tile's install is one assignment.
+## data is the colour variation (`r`), the index of the instance's object (`g`, which a selected tree is tinted by), and the choice of its
+## variant and its tone (`b`, `a`: T-277, [TreeModels]). Built off the main thread, so the tile's install is one assignment.
 static func _buffer_of(flat: PackedFloat32Array, owners: PackedInt32Array) -> PackedFloat32Array:
 	var buffer := PackedFloat32Array()
 	buffer.resize(16 * owners.size())
@@ -258,6 +263,8 @@ static func _buffer_of(flat: PackedFloat32Array, owners: PackedInt32Array) -> Pa
 			buffer[out + 4 * row + 3] = flat[at + 9 + row]
 		buffer[out + 12] = variation_of(i)
 		buffer[out + 13] = float(owners[i])
+		buffer[out + 14] = TreeModels.choice_of(flat[at + 9], flat[at + 11])
+		buffer[out + 15] = TreeModels.tone_of(flat[at + 9], flat[at + 11])
 	return buffer
 
 
@@ -399,9 +406,11 @@ func set_instance_sets(sets: Array) -> void:
 		var nodes: Array = []
 		var members: Array = []
 		var centres: Array = []
+		var boxes: Array[AABB] = []
 		for cell: Dictionary in entry["cells"]:
 			members.append(cell["members"])
 			centres.append(_cell_centre(cell["buffer"], int(cell["count"])))
+			boxes.append(_members_box(entry["cylinders"], cell["members"]))
 			var key: Vector2i = cell["key"]
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -417,12 +426,14 @@ func set_instance_sets(sets: Array) -> void:
 			node.set_meta(SET_META, tree_set)
 			node.visible = tree_set == 0 or _extra_drawn
 			node.set_instance_shader_parameter("selected_object", -1)
+			node.lod_bias = TreeModels.bias_of(0)
 			apply_range(node, ContextMaterials.range_of(String(entry["model"])))
 			add_child(node)
 			nodes.append(node)
 		_instance_nodes[String(entry["name"])] = nodes
 		_cell_members[String(entry["name"])] = members
 		_cell_centres[String(entry["name"])] = centres
+		_cell_boxes[String(entry["name"])] = boxes
 		var total := 0
 		for cell: Dictionary in entry["cells"]:
 			total += (cell["members"] as Array).size()
@@ -449,6 +460,29 @@ func apply_look(opaque: bool, extra_drawn: bool) -> void:
 			node.material_override = ContextMaterials.drawn_material(String(entry["model"]), opaque)
 			if int(node.get_meta(SET_META, 0)) != 0:
 				node.visible = extra_drawn
+
+
+## Draws each tree cell at the detail level of its nearest tree's distance from the camera at `from` (render space, as the tile's own
+## position), by its node's `lod_bias` (T-277, [method TreeModels.bias_of]). Main thread; it sets only what changes.
+func update_levels(from: Vector3) -> void:
+	var local_from := from - position
+	for set_name: String in _instance_nodes:
+		var nodes: Array = _instance_nodes[set_name]
+		var boxes: Array[AABB] = _cell_boxes[set_name]
+		for index: int in nodes.size():
+			var box := boxes[index]
+			var bias := TreeModels.bias_of(TreeModels.level_at(local_from.distance_to(local_from.clamp(box.position, box.end))))
+			var node := nodes[index] as MultiMeshInstance3D
+			if node.lod_bias != bias:
+				node.lod_bias = bias
+
+
+## The box round the cylinders of the instances `members` names, tile-local.
+static func _members_box(cylinders: PackedFloat32Array, members: Array) -> AABB:
+	var box := _cylinder_box(cylinders, int(members[0]))
+	for i: int in members:
+		box = box.merge(_cylinder_box(cylinders, i))
+	return box
 
 
 ## Whether the tile's nodes take the opaque variant of their materials (T-245).
@@ -505,8 +539,8 @@ func cell_count() -> int:
 
 
 ## The 16 floats a cell's `MultiMesh` buffer holds for one instance, as the tile's own data gives them: the three rows of the transform
-## (basis row r, then the origin's component r) and the colour variation and object index of the instance. [method _buffer_of] writes the
-## same layout from the blob, so a test can check the two agree.
+## (basis row r, then the origin's component r), the colour variation and object index of the instance, and the choice and the tone its
+## place gives. [method _buffer_of] writes the same layout from the blob, so a test can check the two agree.
 static func expected_row(placed: Transform3D, variation: float, owner: int) -> PackedFloat32Array:
 	var row := PackedFloat32Array()
 	row.resize(16)
@@ -517,6 +551,8 @@ static func expected_row(placed: Transform3D, variation: float, owner: int) -> P
 		row[4 * r + 3] = placed.origin[r]
 	row[12] = variation
 	row[13] = float(owner)
+	row[14] = TreeModels.choice_of(placed.origin.x, placed.origin.z)
+	row[15] = TreeModels.tone_of(placed.origin.x, placed.origin.z)
 	return row
 
 
@@ -686,7 +722,8 @@ func pick(from: Vector3, direction: Vector3) -> Dictionary:
 				# The cylinder bounds the tree; the tree is hit where its drawn shape is. The ray goes into the instance's unit model
 				# space through the inverse transform, which keeps `t` (an affine map of the ray).
 				var inverse := (entry["transforms"][i] as Transform3D).affine_inverse()
-				distance = TreeModels.proxy_hit(String(entry["model"]), inverse * local_from, inverse.basis * direction)
+				var variant := TreeModels.variant_of(TreeModels.choice_of(origin.x, origin.z), TreeModels.variant_count(String(entry["model"])))
+				distance = TreeModels.proxy_hit(String(entry["model"]), inverse * local_from, inverse.basis * direction, variant)
 				if distance < best_t:
 					best_t = distance
 					best = {"t": distance, "object": int(owners[i]), "surface": String(entry["name"]), "instance": true}

@@ -122,6 +122,7 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, surface_material)
 	# T-238 A: VR's pointing collision reads the triangles from here (a platform's swept mesh), not back from the graphics card.
 	MeshFaces.keep(mesh_built, positions, indices)
+	PresentationSurfaces.refresh(mesh_built)  # T-277: the presentation look's patterns
 	var board: Variant = board_box(positions, by_material, materials)
 	if board != null:
 		mesh_built.set_meta(BOARD_META, board)
@@ -203,6 +204,7 @@ func _model_material(material_name: String, rgba: Variant) -> StandardMaterial3D
 func _material(material_name: String) -> StandardMaterial3D:
 	if not _materials.has(material_name):
 		var made := StandardMaterial3D.new()
+		made.resource_name = PresentationSurfaces.OBJECT_PREFIX + material_name
 		made.albedo_color = colour_of(material_name)
 		made.roughness = 0.85
 		_materials[material_name] = made
