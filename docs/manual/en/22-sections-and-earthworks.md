@@ -65,6 +65,26 @@ A region can change a parameter of its section without a copy of the file. Under
 example `1:2` for `cut_slope`, and press **Enter**: the region uses it, and only this region. Clear the field
 to inherit again. Each change is one history entry, as every other region edit is.
 
+### Sleepers, fastenings and rails
+
+![Concrete, twin-block, timber and steel Y sleepers with their rail fastenings](../img/22-track-detail.png)
+
+A section also chooses what its track is made of. Three of its parameters take a name instead of a number:
+
+| Parameter | Names |
+|---|---|
+| `sleeper_type` | `concrete_mono` (one piece), `concrete_twin` (two blocks and a bar), `timber`, `steel_trough`, `steel_y`, `slab_block`, `none` |
+| `fastening_type` | `elastic_clip`, `tension_clamp`, `rigid_plate`, `none` |
+| `rail_profile` | `rail_heavy`, `rail_medium`, `rail_light`, `rail_grooved` (street track) |
+
+Set one in the parameters or as a region's own value, for example `timber`, and the 3D view draws the track so. The
+sizes follow too: `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing`, `rail_height`, `rail_head_width` and
+`rail_foot_width`. A name Builder does not know is refused with the list of those it takes.
+
+The fastenings show within about 60 m of the camera. The rail's top stays the track's level and the gauge stays the
+same, whatever you choose. A design without a section, and an imported track, gets concrete sleepers. The IFC export gives its
+sleepers and rails the type and the sizes, and a price item can choose by the type (`track_type`).
+
 ## Slopes, benches and ditches
 
 The example sections give their slopes, their ditch and their berms as parameters (`cut_slope`,

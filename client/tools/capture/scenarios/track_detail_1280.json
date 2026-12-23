@@ -1,0 +1,88 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "track_detail_overview",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 60,
+      "ui": "hidden"
+    }
+  ],
+  "track_detail": {
+    "section": "heavy_rail_ballasted_single",
+    "start_m": 14000.0,
+    "length_m": 30.0,
+    "distance_m": 3.6,
+    "pitch": 0.55,
+    "types": [
+      {
+        "shot": "track_detail_concrete",
+        "overrides": {
+          "sleeper_type": "concrete_mono",
+          "fastening_type": "tension_clamp",
+          "rail_profile": "rail_heavy"
+        }
+      },
+      {
+        "shot": "track_detail_twin",
+        "overrides": {
+          "sleeper_type": "concrete_twin",
+          "fastening_type": "elastic_clip",
+          "rail_profile": "rail_medium",
+          "sleeper_length": "2.4 m"
+        }
+      },
+      {
+        "shot": "track_detail_timber",
+        "overrides": {
+          "sleeper_type": "timber",
+          "fastening_type": "rigid_plate",
+          "rail_profile": "rail_medium"
+        }
+      },
+      {
+        "shot": "track_detail_y",
+        "overrides": {
+          "sleeper_type": "steel_y",
+          "fastening_type": "elastic_clip",
+          "rail_profile": "rail_medium",
+          "sleeper_spacing": "1.2 m",
+          "sleeper_length": "2.4 m"
+        }
+      },
+      {
+        "shot": "track_detail_trough",
+        "overrides": {
+          "sleeper_type": "steel_trough",
+          "fastening_type": "rigid_plate",
+          "rail_profile": "rail_light",
+          "sleeper_length": "2.4 m"
+        }
+      },
+      {
+        "shot": "track_detail_slab",
+        "overrides": {
+          "sleeper_type": "slab_block",
+          "fastening_type": "tension_clamp",
+          "rail_profile": "rail_heavy",
+          "sleeper_length": "2.4 m"
+        }
+      },
+      {
+        "shot": "track_detail_grooved",
+        "overrides": {
+          "sleeper_type": "none",
+          "fastening_type": "none",
+          "rail_profile": "rail_grooved"
+        }
+      }
+    ]
+  }
+}

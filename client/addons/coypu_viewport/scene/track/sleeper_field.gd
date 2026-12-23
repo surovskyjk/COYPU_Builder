@@ -10,6 +10,9 @@ extends MultiMeshInstance3D
 ## **ADR 0004**: like a [TrackChunk], a sleeper field is tile-local -- [method populate] subtracts the float64
 ## tile `anchor` from every instance position in float64 and places the node through [Origin] at it (ADR 0026 §3),
 ## or the float32 instance transforms would shimmer at corridor scale exactly as un-tiled vertices would.
+##
+## **T-279**: a field shows the sleepers of one [TrackRange], with its type's own body ([method populate_range]). [method populate] draws
+## the plain box on the one grid of a track whose reply lists no ranges.
 
 const DEFAULT_SPACING_M := 0.6  # sleeper pitch
 const _EPS := 1e-9
@@ -29,12 +32,13 @@ const SLEEPER_TOP_ABOVE_BALLAST_M := 0.015
 
 ## The body of the sleeper shader (T-144 B): the placeholder's look, and the x-ray zone as its alpha, dithered like the terrain's. The
 ## zone is the terrain's (see [method TerrainMaterial.xray_zone]), so the sleepers fade with the ground in X-ray and in no other mode.
+## A mesh's vertex colour, white where it has none, tints the look (T-279: the steel bar of a twin-block sleeper).
 const FADE_BODY := """
 uniform vec3 sleeper_albedo;
 uniform float sleeper_roughness;
 
 void fragment() {
-	ALBEDO = sleeper_albedo;
+	ALBEDO = sleeper_albedo * COLOR.rgb;
 	ROUGHNESS = sleeper_roughness;
 	METALLIC = 0.0;
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -45,6 +49,7 @@ void fragment() {
 
 static var _shared_mesh: BoxMesh
 static var _fade_material: ShaderMaterial
+static var _type_materials := {}
 static var _fade_shader: Shader
 
 
@@ -59,12 +64,27 @@ func _init() -> void:
 ## the x-ray zone (1 in every other mode). Built once, like the placeholder it replaces.
 static func fade_material() -> ShaderMaterial:
 	if _fade_material == null:
-		var look := TrackMaterials.sleeper_material()
-		_fade_material = ShaderMaterial.new()
-		_fade_material.shader = fade_shader()
-		_fade_material.set_shader_parameter("sleeper_albedo", TerrainMaterial.linear_vec3(look.albedo_color))
-		_fade_material.set_shader_parameter("sleeper_roughness", look.roughness)
+		_fade_material = _fading(TrackMaterials.sleeper_material())
 	return _fade_material
+
+
+## The material of a sleeper type (T-279): timber's is [method fade_material]; concrete's and steel's are made the same way from their
+## own looks, one for each look.
+static func material_of(sleeper_type: String) -> ShaderMaterial:
+	var look := TrackMaterials.for_sleeper(sleeper_type)
+	if look == TrackMaterials.sleeper_material():
+		return fade_material()
+	if not _type_materials.has(look.resource_name):
+		_type_materials[look.resource_name] = _fading(look)
+	return _type_materials[look.resource_name]
+
+
+static func _fading(look: StandardMaterial3D) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = fade_shader()
+	material.set_shader_parameter("sleeper_albedo", TerrainMaterial.linear_vec3(look.albedo_color))
+	material.set_shader_parameter("sleeper_roughness", look.roughness)
+	return material
 
 
 ## The sleepers' shader resource (T-144 B), in the flavour of [method TerrainMaterial.flavour]: alpha-to-coverage under MSAA, alpha hash
@@ -112,6 +132,40 @@ func populate(
 	multimesh.instance_count = kept.size()
 	for i in kept.size():
 		multimesh.set_instance_transform(i, kept[i])
+
+
+## Places the sleepers one [TrackRange] has in the chunk `[from_station, to_station)` (T-279): the type's own body at the range's own
+## stations, `last` when the range ends the track. The `excluded` ranges have none, as in [method populate].
+func populate_range(
+	table: AlignmentTable, track: TrackRange, from_station: float, to_station: float, last: bool, anchor: PackedFloat64Array,
+	excluded: Array = []
+) -> void:
+	Origin.place(self, anchor)
+	multimesh.mesh = SleeperMeshes.body(track)
+	material_override = material_of(track.sleeper_type)
+	var kept := range_transforms(table, track, track.indices_in(from_station, to_station, last), anchor, excluded)
+	multimesh.instance_count = kept.size()
+	for i in kept.size():
+		multimesh.set_instance_transform(i, kept[i])
+
+
+## The tile-local frames of the rail seats of a range's sleepers `[span.x, span.y)`, less the `excluded` ones: the track's frame, lowered
+## by the range's seat depth. Every other Y sleeper is turned round, so that its two arms alternate between the rails.
+static func range_transforms(
+	table: AlignmentTable, track: TrackRange, span: Vector2i, anchor: PackedFloat64Array, excluded: Array
+) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if span.y <= span.x:
+		return out
+	var turns := track.sleeper_type == TrackRange.STEEL_Y
+	var poses := table.poses(track.station_of(span.x), track.spacing_m, span.y - span.x)
+	for i in poses.size():
+		var k := span.x + i
+		if is_excluded(track.station_of(k), excluded):
+			continue
+		var placed := _placed(poses[i], anchor, track.seat_depth_m())
+		out.append(placed.rotated_local(Vector3.UP, PI) if turns and k % 2 == 1 else placed)
+	return out
 
 
 ## The sleeper stations of a whole track, `station_start + k * spacing_m` up to `station_end`, minus the closed `excluded` ranges.
@@ -176,11 +230,11 @@ static func transform_for_station(table: AlignmentTable, station: float, anchor:
 	return _placed(Transform3D(Basis(sample.rotation), sample.position), anchor)
 
 
-## A sleeper at the frame `pose` (the sampled rotation and position): tile-local, and dropped along the frame's own up axis. The
+## A sleeper at the frame `pose` (the sampled rotation and position): tile-local, and dropped by `drop_m` along the frame's own up axis. The
 ## origin is subtracted in float64, before the narrowing (T-233).
-static func _placed(pose: Transform3D, anchor: PackedFloat64Array) -> Transform3D:
+static func _placed(pose: Transform3D, anchor: PackedFloat64Array, drop_m: float = sleeper_drop_m()) -> Transform3D:
 	var offset := Vector3(pose.origin.x - anchor[0], pose.origin.y - anchor[1], pose.origin.z - anchor[2])
-	var local_position := offset - pose.basis.y * sleeper_drop_m()
+	var local_position := offset - pose.basis.y * drop_m
 	return Transform3D(pose.basis, local_position)
 
 

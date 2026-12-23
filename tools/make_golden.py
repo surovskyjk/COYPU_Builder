@@ -817,6 +817,28 @@ def _sleeper_case(name: str, start: float, end: float, spacing: float, excluded,
     }
 
 
+def _sleeper_range_case(name: str, ranges, excluded=()) -> dict:
+    """One case of a track whose runs differ in spacing (T-279): each run's grid start and its stations."""
+    from coypu_design.track import SleeperRun, lay_out, run_stations
+
+    runs = lay_out([SleeperRun(*item) for item in ranges])
+    return {
+        "name": name,
+        "excluded": [list(item) for item in excluded],
+        "ranges": [
+            {
+                "station_from": run.station_from,
+                "station_to": run.station_to,
+                "spacing_m": run.spacing_m,
+                "grid_start": run.grid_start,
+                "last": run is runs[-1],
+                "stations": [float(s) for s in run_stations(run, run is runs[-1], excluded)],
+            }
+            for run in runs
+        ],
+    }
+
+
 def sleepers() -> dict:
     """T-224 A: the sleeper stations of a track, one rule for the IFC export and the client. A station is
     `station_start + k * spacing_m` (a product, not an accumulated sum), a station inside a closed excluded
@@ -853,6 +875,13 @@ def sleepers() -> dict:
             [(0.0, boundary, False), (boundary, 500.0, True)],
         ),
     ]
+    range_cases = [
+        _sleeper_range_case("one_spacing", [(0.0, 20.1, 0.6), (20.1, 40.0, 0.6)]),
+        _sleeper_range_case("wider", [(0.0, 20.1, 0.6), (20.1, 40.0, 0.7)]),
+        _sleeper_range_case("closer", [(0.25, 20.0, 1.2), (20.0, 32.0, 0.5)], ((25.0, 27.0),)),
+        _sleeper_range_case("on_a_sleeper", [(0.0, 12.0, 0.6), (12.0, 24.0, 0.65)]),
+        _sleeper_range_case("slab_between", [(0.0, 10.0, 0.6), (10.0, 20.0, 0.0), (20.0, 30.0, 0.6)]),
+    ]
     return {
         "source_note": "The sleeper stations of a track (T-224 A): station_start + k * spacing_m, closed "
         "excluded ranges removed, chunks [lo, hi) with the last chunk closed at hi.",
@@ -866,6 +895,7 @@ def sleepers() -> dict:
             "drop_m": SLEEPER_DROP_M,
         },
         "cases": cases,
+        "range_cases": range_cases,
     }
 
 

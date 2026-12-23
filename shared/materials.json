@@ -27,6 +27,30 @@
       "roughness": 0.9
     },
     {
+      "name": "TrackMaterial_Sleeper_Concrete",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (for_sleeper)",
+      "base_colour": [
+        0.56,
+        0.55,
+        0.52,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    {
+      "name": "TrackMaterial_Sleeper_Steel",
+      "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (for_sleeper)",
+      "base_colour": [
+        0.31,
+        0.24,
+        0.2,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.8
+    },
+    {
       "name": "TrackMaterial_Ballast_Placeholder",
       "source": "client/addons/coypu_viewport/scene/track/track_materials.gd (ballast_material)",
       "base_colour": [

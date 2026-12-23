@@ -88,6 +88,7 @@ MESSAGES: Final[dict[str, str]] = {
         "'{name}' is a station variable, which the expressions read at each station: a parameter cannot "
         "take its name"
     ),
+    "section.track_type": "the parameter '{name}' takes one of these names: {options}",
     # the quantity engine (T-211 A, ADR 0027 §1)
     "quantities.unknown_measure": "'{name}' is not a measure family of the quantity engine",
     "quantities.unknown_key": "'{name}' is not a grouping key",

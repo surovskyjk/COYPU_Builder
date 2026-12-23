@@ -24,6 +24,13 @@ parameters:
   formation_edge_depth: formation_depth + formation_half_width * formation_crossfall
   # the cut ditch's depth below the formation edge: a region overrides it to give the ditch its own fall
   ditch_depth: 0.5 m
+  # the track's types, which the 3D view, the exports and the sleeper count follow: the names are those of
+  # the section contract
+  sleeper_type: concrete_mono
+  sleeper_length: 2 * sleeper_half_length
+  sleeper_spacing: 0.6 m
+  fastening_type: tension_clamp
+  rail_profile: rail_heavy
   # the daylight's slopes, ditch and berms, so the parameter form edits them
   cut_slope: "1:1.5"
   fill_slope: "1:1.5"
@@ -132,7 +139,7 @@ areas:
     points: [ballast_shoulder_2, ballast_toe_2, ballast_toe_2, ballast_shoulder_2]
 quantities:
   rail_length: 4 * length
-  sleepers: 2 * length / 0.6 m
+  sleepers: 2 * length / sleeper_spacing
 daylight:
   from: formation_edge
   max_reach_m: 60

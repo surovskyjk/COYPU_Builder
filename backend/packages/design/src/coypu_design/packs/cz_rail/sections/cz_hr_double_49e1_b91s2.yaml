@@ -17,11 +17,16 @@ parameters:
   rail_head_width: 67 mm
   rail_mass_per_m: 49.39 kg / 1 m
   fastening_height: 7 mm
+  rail_foot_width: 125 mm
+  rail_profile: rail_medium
+  fastening_type: tension_clamp
   # sleeper
   sleeper_length: 2.6 m
   sleeper_mass: 310 kg
   sleeper_height: 0.22 m
   sleeper_spacing: 600 mm
+  sleeper_width: 0.3 m
+  sleeper_type: concrete_mono
   # ballast bed
   ballast_min_depth: 350 mm
   ballast_crown: 1.7 m
@@ -337,6 +342,15 @@ sources:
   fastening_height:
     ref: "SŽDC S3 díl VII Tab. 9"
     note: "W 14 with the rail pad WS 7 for 49 E1; the 7 mm is read from the pad's type name"
+  rail_foot_width:
+    typical: true
+    note: "49 E1, a common value for the profile; it only shapes the drawn rail"
+  rail_profile:
+    ref: "SŽDC S3 díl IV Tab. 4"
+    note: "49 E1, drawn as the generic flat-bottom rail with this height and head width"
+  fastening_type:
+    ref: "SŽDC S3 díl VII Tab. 9"
+    note: "W 14, drawn as the generic tension clamp"
   sleeper_length:
     ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
     note: "B 91S, 2 600 mm, 310 kg; B 91S/2 for 49 E1"
@@ -349,6 +363,12 @@ sources:
   sleeper_spacing:
     ref: "SŽDC S3 díl XI Tab. 2"
     note: "continuous welded rail, spacing „u“ 1 666 × 600 mm; S3 díl VII Tab. 15: S 49 on concrete, „c“ or „u“"
+  sleeper_width:
+    typical: true
+    note: "typical width of a concrete sleeper; it only shapes the drawn sleeper"
+  sleeper_type:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 4.3.2"
+    note: "a concrete sleeper, drawn as the generic one-piece type"
   ballast_min_depth:
     ref: "SŽDC S3 díl X čl. 38"
     note: "under the sleeper below the rail nearer the formation, concrete sleepers: 350 mm through and main station tracks, 300 mm other station tracks, 250 mm sidings (+50 mm with mats, čl. 39)"

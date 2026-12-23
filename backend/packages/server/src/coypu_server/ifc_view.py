@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any
 
@@ -27,12 +27,11 @@ from coypu_design.junctions import FamilyError, JunctionInfeasible
 from coypu_design.quantities.records import QuantityResult
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.track import (
-    SLEEPER_DROP_M,
-    SLEEPER_HEIGHT_M,
-    SLEEPER_LENGTH_M,
-    SLEEPER_WIDTH_M,
+    SleeperRun,
+    TrackRange,
+    default_range,
     in_chunk,
-    sleeper_grid,
+    run_stations,
 )
 from coypu_document import migrations
 from coypu_io_ifc import spatial
@@ -59,7 +58,7 @@ from coypu_kernel.lrs import frames
 from coypu_kernel.sampling import bake_stations
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_protocol.spec import ErrorCode
-from coypu_server import ifc_elements
+from coypu_server import ifc_elements, track_detail
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.ifc_terrain import terrain_tiles as clip_terrain
@@ -75,8 +74,6 @@ JUNCTION_KIND = "junction"
 STRUCTURE_KIND = "structure"
 OBJECT_KIND = "object"
 NO_ROLE = ""
-SLEEPER_SPACING_M = 0.6
-"""The sleeper pitch the export uses, the same as the client's (`coypu_design.track.DEFAULT_SPACING_M`)."""
 _STATION_EPS_M = 1e-9
 
 
@@ -232,6 +229,15 @@ class TrackCapture:
     structure_ranges: tuple[tuple[float, float], ...]
     sections: tuple[CrossSection, ...] | None
     areas: tuple[tuple[tuple[str, tuple[str, ...]], ...], ...]
+    ranges: tuple[TrackRange, ...] = ()
+    """The sleepers, fastenings and rails along the track (T-279); none is the mode's default."""
+
+    def track_ranges(self) -> tuple[TrackRange, ...]:
+        if self.ranges:
+            return self.ranges
+        alignment = self.alignment
+        s0, s1 = float(alignment.station_start), float(alignment.station_end)
+        return (replace(default_range(s0, s1, alignment.mode.value), grid_start=s0),)
 
 
 @dataclass
@@ -259,17 +265,40 @@ class TrackElements:
         alignment = capture.alignment
         s0, s1 = alignment.station_start, alignment.station_end
         pieces = track_pieces(s0, s1, regions=capture.regions, blocked=capture.junction_ranges)
-        stations = sleeper_grid(s0, s1, SLEEPER_SPACING_M, excluded=capture.junction_ranges)
+        ranges = capture.track_ranges()
+        stations = [
+            run_stations(
+                SleeperRun(
+                    item.station_from,
+                    item.station_to,
+                    item.spacing_m if item.has_sleepers else 0.0,
+                    item.grid_start,
+                ),
+                last=item is ranges[-1],
+                excluded=capture.junction_ranges,
+            )
+            for item in ranges
+        ]
         for piece in pieces:
+            own = track_detail.range_at(ranges, (piece.lo + piece.hi) / 2.0)
             left, right = rail_world(
-                alignment, piece.lo, piece.hi, base_stations=self.base_stations(), pivot=alignment.cant.pivot
+                alignment,
+                piece.lo,
+                piece.hi,
+                base_stations=self.base_stations(),
+                pivot=alignment.cant.pivot,
+                track=own if own.explicit else None,
             )
             rails = (
                 ("rail_left", _mesh(left.vertices, left.indices)),
                 ("rail_right", _mesh(right.vertices, right.indices)),
             )
-            mask = in_chunk(stations, piece.lo, piece.hi, last=piece.hi >= s1 - _STATION_EPS_M)
-            sleepers = _sleeper_poses(alignment, stations[mask])
+            last = piece.hi >= s1 - _STATION_EPS_M
+            sleepers = tuple(
+                pose
+                for item, held in zip(ranges, stations, strict=True)
+                for pose in _sleeper_poses(alignment, held[in_chunk(held, piece.lo, piece.hi, last)], item)
+            )
             yield TrackPiece(
                 key=piece.key,
                 station_from=piece.lo,
@@ -277,6 +306,8 @@ class TrackElements:
                 start=frames(alignment, np.array([piece.lo]), alignment.cant.pivot).origin[0].copy(),
                 rails=rails,
                 sleepers=sleepers,
+                sleeper_type=own.sleeper_type if own.explicit else None,
+                rail_type=own.rail_profile if own.explicit else None,
             )
 
     def _build_corridor(self) -> Iterator[TrackPiece]:
@@ -316,23 +347,23 @@ def _solid_mesh(solid: Any) -> WorldMesh:
     )
 
 
-def _sleeper_poses(alignment: Alignment, stations: np.ndarray) -> tuple[BoxPose, ...]:
-    """The sleeper boxes at `stations`: each sleeper's frame (the track's), dropped along its up axis so that
-    its top sits as the client's does (`coypu_design.track.SLEEPER_DROP_M`).
+def _sleeper_poses(alignment: Alignment, stations: np.ndarray, item: TrackRange) -> tuple[BoxPose, ...]:
+    """The sleeper boxes at `stations` with the size of their range: each sleeper's frame (the track's),
+    dropped along its up axis so that its top is the range's rail seat (`TrackRange.sleeper_drop_m`).
     """
     if len(stations) == 0:
         return ()
     fr = frames(alignment, stations, alignment.cant.pivot)
-    origins = fr.origin - SLEEPER_DROP_M * fr.up
+    origins = fr.origin - item.sleeper_drop_m * fr.up
     return tuple(
         BoxPose(
             origin=origins[i].copy(),
             along=fr.tangent[i].copy(),
             across=fr.left[i].copy(),
             up=fr.up[i].copy(),
-            width_m=SLEEPER_WIDTH_M,
-            length_m=SLEEPER_LENGTH_M,
-            height_m=SLEEPER_HEIGHT_M,
+            width_m=item.sleeper_width_m,
+            length_m=item.sleeper_length_m,
+            height_m=item.sleeper_height_m,
         )
         for i in range(len(stations))
     )
@@ -430,6 +461,7 @@ def _track_capture(
         structure_ranges=structure,
         sections=sections,
         areas=tuple(areas),
+        ranges=track_detail.ranges_of(project, row_id, alignment),
     )
 
 
