@@ -109,6 +109,13 @@ def _obstacles(ctx: Context, design_id: str) -> Iterator[Issue]:
         own = slice(int(cuts.starts[k]), int(cuts.starts[k + 1]))
         if own.stop > own.start and (distance[own].min() <= 0.0 or top[own].max() <= low + TOLERANCE_M):
             distance[own] = np.inf
+    for name, width in ((HALF_WIDTH, line), (STATION_WIDTH, station_width)):
+        held = np.flatnonzero(limit == width) if width is not None else ()
+        if len(held):
+            near = held[int(np.argmin(distance[held]))]
+            shown = distance[near] if distance[near] <= limit.max() else None  # beyond it, not measured
+            place = {"design": design_id, "s_from": cuts.stations[near]}
+            ctx.measured(CHECK, ctx.rule(name, mode, speed), shown, width, least=True, unit="m", **place)
     for first, last in _runs(distance < limit - TOLERANCE_M, cuts.owner):
         worst = first + int(np.argmin(distance[first : last + 1]))
         obj = items[int(cuts.owner[first])]
@@ -201,6 +208,7 @@ def _track_end(ctx: Context, design_id: str) -> Iterator[Issue]:
     if view_continues(ctx.view, design_id) is None and view_category(ctx.view, design_id) != SIDING:
         return
     for station in _free_ends(ctx, design_id):
+        ctx.applied(END_CHECK, ctx.rule(REACH, mode, speed))
         if not _has_stop(ctx, design_id, station, reach):
             yield Issue.make(
                 END_CHECK,

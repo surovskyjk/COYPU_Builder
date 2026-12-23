@@ -151,8 +151,15 @@ def _bed(
     for name, limit in limits.items():
         if limit is None:
             continue
+        own = np.array([item == name for item in chosen], dtype=bool)
+        rule = ctx.rule(name, mode, speed)
+        known = np.flatnonzero(own & ~np.isnan(values))
+        if known.size:
+            near = known[int(np.argmin(values[known]))]
+            place = {"design": design_id, "s_from": stations[near]}
+            ctx.measured(check, rule, values[near], limit, least=True, unit="m", **place)
         with np.errstate(invalid="ignore"):
-            below = (values < limit - TOLERANCE_M) & np.array([item == name for item in chosen], dtype=bool)
+            below = (values < limit - TOLERANCE_M) & own
         for first, last in runs(below):
             worst = first + int(np.argmin(values[first : last + 1]))
             yield Issue.make(
@@ -165,7 +172,7 @@ def _bed(
                 limit=limit,
                 unit="m",
                 args={"design": design_id, "at": float(stations[worst])},
-                rule=ctx.rule(name, mode, speed),
+                rule=rule,
             )
 
 

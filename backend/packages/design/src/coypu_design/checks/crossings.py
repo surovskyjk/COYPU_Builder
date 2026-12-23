@@ -124,6 +124,24 @@ def _speed(ctx: Context, design_id: str) -> float | None:
     return ctx.view.line_speed_kmh(design_id)
 
 
+def _measured(
+    ctx: Context,
+    check: str,
+    design_id: str,
+    item: Crossing,
+    name: str,
+    value: float,
+    unit: str,
+    *,
+    least: bool,
+) -> None:
+    """Say what a check measured at a crossing (T-293)."""
+    mode, speed = ctx.view.mode(design_id), _speed(ctx, design_id)
+    place = {"design": design_id, "s_from": item.s_rail}
+    rule, limit = ctx.rule(name, mode, speed), ctx.given(name, mode, speed)
+    ctx.measured(check, rule, value, limit, least=least, unit=unit, **place)
+
+
 def _issue(
     ctx: Context,
     check: str,
@@ -157,6 +175,8 @@ def _max_speed(ctx: Context, design_id: str) -> Iterator[Issue]:
     if found is None or speed is None:
         return
     limit, items = found
+    for item in items:
+        _measured(ctx, "crossing.speed", design_id, item, MAX_SPEED, speed, "km/h", least=False)
     if speed > limit + TOLERANCE:
         for item in items:
             yield _issue(ctx, "crossing.speed", ALIGNMENT, design_id, item, MAX_SPEED, speed, limit, "km/h")
@@ -169,8 +189,11 @@ def _protection(ctx: Context, design_id: str) -> Iterator[Issue]:
         return
     limit, items = found
     if speed <= limit + TOLERANCE:
+        for item in items:
+            _measured(ctx, "crossing.protection", design_id, item, CROSS_SPEED, speed, "km/h", least=False)
         return
     for item in items:
+        ctx.applied("crossing.protection", ctx.rule(CROSS_SPEED, ctx.view.mode(design_id), speed))
         protection = "" if item.record is None else item.record.protection
         if protection not in (LIGHTS, BARRIERS):
             yield _issue(
@@ -194,6 +217,7 @@ def _angle(ctx: Context, design_id: str) -> Iterator[Issue]:
     limit, items = found
     for item in items:
         angle = math.degrees(math.asin(min(1.0, item.sine)))
+        _measured(ctx, "crossing.angle", design_id, item, ANGLE, angle, "°", least=True)
         if angle < limit - TOLERANCE:
             yield _issue(ctx, "crossing.angle", ALIGNMENT, design_id, item, ANGLE, angle, limit, "°")
 
@@ -214,6 +238,8 @@ def _road_width(ctx: Context, design_id: str) -> Iterator[Issue]:
     limit, items = found
     for item in items:
         width = _width_of(ctx, item)
+        if width is not None:
+            _measured(ctx, "crossing.road_width", design_id, item, WIDTH, width, "m", least=True)
         if width is not None and width < limit - TOLERANCE_M:
             yield _issue(ctx, "crossing.road_width", ALIGNMENT, design_id, item, WIDTH, width, limit, "m")
 
@@ -232,6 +258,7 @@ def _road_gradient(ctx: Context, design_id: str) -> Iterator[Issue]:
         stations = np.clip(stations, road.alignment.station_start, road.alignment.station_end)
         grade = np.abs(road.alignment.vertical.gradient(stations)) * 1000.0
         steepest = float(grade.max())
+        _measured(ctx, "crossing.road_gradient", design_id, item, GRADIENT, steepest, "‰", least=False)
         if steepest > limit + TOLERANCE:
             yield _issue(
                 ctx,
@@ -262,6 +289,7 @@ def _equipment(ctx: Context, design_id: str) -> Iterator[Issue]:
         if y.min() < 0.0 < y.max():
             continue  # it lies across the track: the crossing's deck
         distance = float(np.abs(y).min())
+        _measured(ctx, "crossing.equipment_distance", design_id, item, EQUIPMENT, distance, "m", least=True)
         if distance < limit - TOLERANCE_M:
             yield _issue(
                 ctx,

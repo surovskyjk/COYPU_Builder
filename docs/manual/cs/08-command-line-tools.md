@@ -195,6 +195,25 @@ uv run coypu-builder-backend ifc validate $env:COYPU_DATA\smoke.ifc
 Vypíše jeden řádek na každé zjištění a jejich počet, u platného souboru 0. `--json` vypíše výsledek jako JSON. Co se
 kontroluje, popisuje [kapitola 26](26-ifc.md#ověření).
 
+## check — kontrola projektu podle balíčků pravidel
+
+`check` spustí [kontroly](17-checks.md) projektu a vypíše jeden řádek pro každé pravidlo: vyhovuje, s vadami, nebo
+nezkontrolováno a proč, s mezí, nejhorší hodnotou a zdrojem.
+
+```powershell
+uv run coypu-builder-backend check line.coypub --report $env:COYPU_DATA\checks.pdf
+```
+
+| Volba | Význam | Výchozí |
+|---|---|---|
+| `path` | Soubor projektu (`.coypub`). Otevře se jen pro čtení. | — |
+| `--report <file>` | Zapíše také protokol: soubor `.xlsx` nebo `.pdf`. | žádný soubor |
+| `--language <en, cs>` | Jazyk souboru. | en |
+| `--force` | Nahradí existující soubor protokolu. | vypnuto |
+| `--no-corridors` | Nesestaví předem koridory. Pravidla zemních prací se pak nekontrolují. | vypnuto |
+| `--fail-on-issues` | Skončí kódem 3, má-li některé pravidlo vadu závažnosti chyba. | vypnuto |
+| `--json` | Vypíše řádky jako JSON. | vypnuto |
+
 ## serve — služba backendu
 
 `serve` spouští službu, se kterou komunikuje okno aplikace. Spouštěcí skript i okno ji spouštějí za vás

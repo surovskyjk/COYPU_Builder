@@ -120,6 +120,7 @@ FILE_WRITING = {
     "ifc.export",
     "gltf.export",
     "report.export",
+    "checks.export_report",  # T-293
     "drawing.export",
     "export.model_dxf",
     "design.export_landxml",

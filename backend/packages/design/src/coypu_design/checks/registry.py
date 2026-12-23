@@ -55,6 +55,7 @@ from coypu_design.checks.issues import (
     issue_id,
 )
 from coypu_design.checks.objects import CheckObject, CrossingRecord, JunctionExtent, WidthSpan
+from coypu_design.checks.outcomes import Recorder, outcomes
 from coypu_design.checks.speed import DEFICIENCY
 from coypu_design.rules.pack import RulePack
 
@@ -330,6 +331,9 @@ class Context:
         # refresh it. A check must give the same issues with it as without it.
         self.memo = memo
         self.category = ""  # of the design whose checks run
+        # What the checks of a full run say of each rule (T-293), under the mode and the design they run on.
+        self.record = Recorder() if span is None else None
+        self.running: tuple[str, str] = ("", "")
         self._checkpoint = checkpoint
 
     def checkpoint(self) -> None:
@@ -379,6 +383,32 @@ class Context:
         """Report `check` as not run: for want of the limit `name` (`no_limit`), or for `reason` on
         `objects`."""
         self.missing.add(NotChecked(check, name, reason, tuple(objects)))
+        if self.record is not None:
+            mode, design_id = self.running
+            self.record.skip(check, mode, name, reason, objects or ((design_id,) if design_id else ()))
+
+    def measured(
+        self,
+        check: str,
+        rule: str,
+        value: float | None,
+        limit: float | None,
+        *,
+        least: bool,
+        unit: str,
+        design: str,
+        s_from: float | None = None,
+        s_to: float | None = None,
+    ) -> None:
+        """Say what `check` measured against the pack entry `rule`, whether or not it is an issue (T-293): the
+        report shows the worst. A check calls it for each value, or for the worst of an array."""
+        if self.record is not None:
+            place = {"design": design, "s_from": s_from, "s_to": s_to}
+            self.record.measured(check, self.running[0], rule, value, limit, least=least, unit=unit, **place)
+
+    def applied(self, check: str, rule: str = "") -> None:
+        """Say that `check` held something against `rule` without one value to show (T-293)."""
+        self.measured(check, rule, None, None, least=True, unit="", design="")
 
     def rule(self, name: str, mode: str, speed_kmh: float | None) -> str:
         """The key of the pack entry `limit` reads for `name` (T-266): `bands.<v_max_kmh>.<name>` or `name`;
@@ -605,11 +635,13 @@ def run(
     ctx = Context(view, packs, ranges, checkpoint, memo)
     ids = list(view.design_ids())
     found: list[Issue] = []
+    mode_of: dict[int, str] = {}  # an issue object -> the mode its check ran in
     for done, design_id in enumerate(ids, start=1):
         ctx.checkpoint()
         if view.evaluation(design_id) is not None:
             mode = view.mode(design_id)
             ctx.category = view_category(view, design_id)
+            ctx.running = (mode, design_id)
             for check in registered:
                 if check.subject != DESIGN_SUBJECT or (ranges is not None and not check.span_local):
                     continue
@@ -623,17 +655,27 @@ def run(
                 if check.reads == ALIGNMENT_ONLY:
                     own = [_as_found(view, issue) for issue in own]
                 found.extend(issue for issue in own if ctx.meets_span(issue))
+                mode_of.update((id(issue), mode) for issue in own)
         if progress is not None:
             progress(done, len(ids))
+    ctx.running = ("", "")
     if ranges is None:
         found.extend(_import_issues(ctx, registered))
     found.sort(key=_order)
+    issues = _unique(found)
+    rules = ()
+    if ctx.record is not None:
+        for kept, issue in zip(found, issues, strict=True):
+            ctx.record.issue(mode_of.get(id(kept), ""), issue)
+        modes = [view.mode(design_id) for design_id in ids if view.evaluation(design_id) is not None]
+        rules = outcomes(ctx.record, registered, packs, modes)
     return CheckResult(
-        issues=tuple(_unique(found)),
+        issues=tuple(issues),
         not_checked=_merged_missing(ctx.missing),
         revision=view.revision,
         pack_hash={mode: item.hash for mode, item in sorted(packs.items())},
         span=ranges,
+        rules=rules,
     )
 
 

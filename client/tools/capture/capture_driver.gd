@@ -492,6 +492,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _show_panel_for_shot(String(shot["panel"]), String(shot["name"]))
 	if shot.has("panel_issue"):
 		await _select_issue_for_shot(String(shot["panel_issue"]), String(shot["name"]))
+	if shot.has("panel_report"):
+		await _select_rule_for_shot(String(shot["panel_report"]), String(shot["name"]))
 	if shot.has("sheet_structures"):
 		await _place_structures_for_shot(shot["sheet_structures"], String(shot["name"]))
 	if shot.has("sheet"):
@@ -7007,6 +7009,33 @@ func _select_issue_for_shot(check: String, shot_name: String) -> void:
 			_record_check("panel_issue", shot_name, not list.selected_issue().is_empty(), {"check": check, "issues": shown.size()})
 			return
 	_errors.append("shot '%s': the checks found no issue of %s" % [shot_name, check])
+
+
+## T-293: a shot's `panel_report`: the check report shown in the checks panel, with the first rule of that check that has issues, or
+## else its first, selected.
+func _select_rule_for_shot(check: String, shot_name: String) -> void:
+	var view := _shell.check_report()
+	view.show_report(true)
+	if not await _wait_until(func() -> bool: return not view.shown_rows().is_empty(), 20.0):
+		_errors.append("shot '%s': the check report has no rows" % shot_name)
+		return
+	var chosen: TreeItem = null
+	var item := view.tree().get_root().get_next_in_tree()
+	while item != null:
+		if item.get_metadata(0) is Dictionary and String(item.get_metadata(0)["check"]) == check:
+			if chosen == null or int(item.get_metadata(0)["issues"]) > int(chosen.get_metadata(0)["issues"]):
+				chosen = item
+		item = item.get_next_in_tree()
+	if chosen == null:
+		_errors.append("shot '%s': the check report has no rule of %s" % [shot_name, check])
+		return
+	chosen.select(0)
+	await _frames(20)
+	for _pass in 4:
+		view.tree().scroll_to_item(chosen, true)
+		await _frames(5)
+	_record_check("panel_report", shot_name, not view.selected_row().is_empty(), {"check": check, "rules": view.shown_rows().size(),
+		"totals": view.totals_text(), "stale": view.stale_text()})
 
 
 ## T-263: a sheet shot's `sheet_structures`, each placed on its design (by name) through `structure.place`, so the sheet shown next

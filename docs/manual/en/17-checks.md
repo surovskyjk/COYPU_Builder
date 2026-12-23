@@ -58,6 +58,31 @@ The list opens under the Inspector, which gives it the lower half of its column,
 
 With no pack active, the list says so and offers the four example packs.
 
+## The check report
+
+The list shows what is wrong. The **Report** tab above it shows every rule of the active packs, so you also see
+what passed and what could not be checked.
+
+![The check report under the Inspector, with a rule selected](../img/17-check-report.png)
+
+- The totals on top count the rules that **passed**, those **with issues** and those **not checked**.
+- Each line is one rule: its limit, the worst value found and the number of issues. A check with several rules,
+  for example one per speed, is a heading over them. A tick is a pass, a coloured disc an issue and a dash a rule
+  that was not checked.
+- The two dropdowns show one result or one rule pack. A click on a column's title sorts by it; the second click
+  turns the order round, and the third gives the first order back.
+- A click on a rule (or **Enter**) goes to the place of its worst value. The text below gives the result, the
+  place, the parameter of the pack and its source, and says **typical value** when no rule gives the limit. For a
+  rule that was not checked it says why: the pack has no such limit, the corridor is not built, no alignment has
+  that speed or category, or the project has nothing to check.
+- **Older than the design** means the design changed after the checks ran. **Run checks** beside it runs them.
+- **Export report…** writes the report in the language of the window: an Excel workbook with a summary and a
+  sheet for each group of checks, or a PDF on A4 pages. Both name the project, the packs with their hashes and
+  the date the rules are read at, and take the owner and the names of the people from the title block of the
+  first sheet set. **Cancel export** stops the writing, and no file is left.
+
+The same report comes from the [command line](08-command-line-tools.md#check--check-a-project-against-its-rule-packs).
+
 ## Checks in the view and in the bands
 
 - In the 3D view and in the plan view, an issue with stations is a coloured band along its design over those

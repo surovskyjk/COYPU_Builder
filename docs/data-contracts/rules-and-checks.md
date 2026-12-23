@@ -343,6 +343,12 @@ an `accepted` flag. An empty, unaccepted note removes it. Notes are undoable and
   `job.progress` per design. It is cancelled between designs and between chunks of spacing samples; a
   cancelled run records nothing. The result is cached by document revision: a second run at one revision is
   answered from the cache.
+- **Report.** A full run also keeps one row for each rule (`CheckResult.rules`, `checks/outcomes.py`, T-293), and
+  `checks.report` serves them: the check, the pack's entry with its limit and source, the worst value measured
+  and its place, the issues, and the result `passed`, `issue` or `not_checked` with its reason. The checks say
+  what they measured through `Context.measured` or `Context.applied`; a check that says neither has rows only
+  for its issues, and else reads as not checked. A live run keeps no rows. `checks.export_report` writes the rows
+  as XLSX or PDF.
 - **Reading.** `checks.issues` filters the last full run by mode, family, severity or object, and says `stale`
   when the document has changed since. After a run the server sends `checks.updated {revision,
   counts_by_severity}`.

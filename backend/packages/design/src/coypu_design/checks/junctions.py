@@ -93,6 +93,9 @@ def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
     on_track = [extent for extent in _on(ctx, design_id) if extent.id not in crossings]
     for first, second in zip(on_track, on_track[1:], strict=False):
         gap = second.s_from - first.s_to
+        rule = ctx.rule(SPACING_LIMIT, mode, speed)
+        place = {"design": design_id, "s_from": first.s_to, "s_to": second.s_from}
+        ctx.measured(SPACING_CHECK, rule, gap, limit, least=True, unit="m", **place)
         if gap >= limit - SPACING_TOLERANCE_M:
             continue
         yield Issue.make(
@@ -105,7 +108,7 @@ def _spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
             limit=limit,
             unit="m",
             args={"design": design_id, "first": first.id, "second": second.id},
-            rule=ctx.rule(SPACING_LIMIT, mode, speed),
+            rule=rule,
         )
 
 
@@ -114,6 +117,7 @@ def _in_transition(ctx: Context, design_id: str) -> Iterator[Issue]:
     on_track = _on(ctx, design_id)
     if evaluation is None or not on_track:
         return
+    ctx.applied(TRANSITION_CHECK)
     spans = list(transitions(evaluation.alignment))
     for extent in on_track:
         for kind, a, b in spans:
@@ -141,6 +145,7 @@ def _street_overlap(ctx: Context, design_id: str) -> Iterator[Issue]:
     for crossing in on_track:
         if crossing.id not in crossings:
             continue
+        ctx.applied(STREET_OVERLAP_CHECK)
         for other in on_track:
             if other.id == crossing.id or (other.id in crossings and other.id < crossing.id):
                 continue

@@ -357,6 +357,7 @@ def _clash(ctx: Context, design_id: str) -> Iterator[Issue]:
     if tolerance is None:
         return
     rule = ctx.rule(TOLERANCE, mode, speed)
+    ctx.applied(CHECK, rule)
     pairs = _candidates(ctx, design_id, ctx.intervals(design_id))
     boxed = [(a, b) for a, b in pairs if a.boxes and b.boxes and _aabb_overlap(a, b, tolerance)]
     for (a, b), depth in zip(boxed, _box_pairs(boxed), strict=True):

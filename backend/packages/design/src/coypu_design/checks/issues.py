@@ -13,7 +13,10 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
+
+if TYPE_CHECKING:
+    from coypu_design.checks.outcomes import RuleOutcome
 
 BUCKET_M: Final = 10.0
 ID_HEX: Final = 16
@@ -129,6 +132,8 @@ class CheckResult:
     revision: int | None = None
     pack_hash: Mapping[str, str] = field(default_factory=dict)
     span: tuple[SpanRange, ...] | None = None
+    rules: tuple[RuleOutcome, ...] = ()
+    """What each rule of the active packs gave (T-293); empty for a live run."""
 
     def counts_by_severity(self) -> dict[str, int]:
         """How many issues of each severity, every severity named."""
