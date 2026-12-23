@@ -1,0 +1,135 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a distance board to a separate distant signal of an
+# entry, route or exit signal: three boards 75 m apart up to 60 km/h, or four 100 m apart. Each value's source
+# is in the sources map at the end of the file; a typical value is one that no cited source gives: check it
+# before relying on it.
+schema: coypu/item/1
+name: cz_distance_board_distant
+description: >-
+  Distance board to a distant signal of an entry, route or exit signal: one to four black stripes that rise to
+  the right on a tall white board.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.6 m
+  post_radius: 30 mm
+  footing: 0.3 m
+  board_bottom: 0.6 m
+  board_width: 0.25 m
+  board_height: 0.985 m
+  marks: {text: "four", max_length: 10}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - base_level", segments: 10}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 3 mm, corner: 8 mm}
+    translation: ["-post_radius - 15 mm", 0, "board_bottom + board_height / 2"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 2 mm, corner: 8 mm}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_white
+  - plate:
+      outline:
+        polygon:
+          - ["0.5 * board_width", "-0.2691 * board_height"]
+          - ["-0.5 * board_width", "-0.1189 * board_height"]
+          - ["-0.5 * board_width", "-0.1967 * board_height"]
+          - ["0.5 * board_width", "-0.347 * board_height"]
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    part: stripe_1
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - ["0.5 * board_width", "-0.1134 * board_height"]
+          - ["-0.5 * board_width", "0.0369 * board_height"]
+          - ["-0.5 * board_width", "-0.041 * board_height"]
+          - ["0.5 * board_width", "-0.1913 * board_height"]
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    part: stripe_2
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - ["0.5 * board_width", "0.0396 * board_height"]
+          - ["-0.5 * board_width", "0.1899 * board_height"]
+          - ["-0.5 * board_width", "0.112 * board_height"]
+          - ["0.5 * board_width", "-0.0383 * board_height"]
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    part: stripe_3
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - ["0.5 * board_width", "0.1967 * board_height"]
+          - ["-0.5 * board_width", "0.347 * board_height"]
+          - ["-0.5 * board_width", "0.2691 * board_height"]
+          - ["0.5 * board_width", "0.1189 * board_height"]
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    part: stripe_4
+    material: paint_black
+aspects:
+  parameter: marks
+  states:
+    one: {stripe_2: retro_white, stripe_3: retro_white, stripe_4: retro_white}
+    two: {stripe_3: retro_white, stripe_4: retro_white}
+    three: {stripe_4: retro_white}
+    four: {}
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [distance board, approach marker, upozorňovadlo, vlak se blíží k samostatné předvěsti]
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the post's foot below the rail top"
+  parameters/post_radius:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
+    note: "posts of galvanised steel tube, 60 mm in diameter"
+  parameters/footing:
+    typical: true
+    note: "a prefabricated footing"
+  parameters/board_bottom:
+    typical: true
+    note: "the board's lower edge above the rail top"
+  parameters/board_width:
+    typical: true
+  parameters/board_height:
+    typical: true
+  geometry:
+    ref: "Vyhl. 173/1995 Sb., příloha č. 1"
+    note: "the shape and the colours of the face; its proportions are typical"
+  parameters/marks:
+    typical: true
+    note: "one, two, three or four stripes"

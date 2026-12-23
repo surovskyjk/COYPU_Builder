@@ -33,9 +33,19 @@ pack's `README.md` lists its files, the sources of its values, the values left t
 | Kind | What |
 |---|---|
 | Sections | single track on four rail and sleeper types, double track on two, and station tracks with a 550 mm and a 760 mm platform |
-| Items and assemblies | platform slab and canopy, main and dwarf signals, kilometre post, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
+| Items and assemblies | platform slab and canopy, the signs and signals below, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
 | Layout rules | platform, catenary, main signals and shunting signals |
 | Rule pack | cant, cant deficiency, track spacing, slopes, formation and drainage limits, the layout rules' limits, and five recording envelopes as gauges |
+
+![Czech speed boards, a warning board, temporary speed boards, a kilometre post and a gradient board in a row](../img/35-signs.png)
+
+The signs and signals are in the library's **Signs** and **Signals** groups, and their Czech names are search
+words: speed boards and their warnings, kilometre and hectometre posts, gradient boards, the boards before distant and
+main signals, stop and whistle boards, shunting and fouling point markers, the signs of the overhead line and of
+the train control system, and station signs with the name, the track, the sector and the way out. The signals are entry,
+exit, block, distant and repeater signals, two shunting signals and the crossing signal for drivers. Each
+shows the aspects its lamps allow (see [Signs and signals](18-library-and-placement.md#signs-and-signals)); a
+flashing lamp is drawn lit. The rule for main signals places the entry signal.
 
 Every single-track section has its formation edges 3.0 m and 3.2 m from the axis on a straight (6.20 m in all),
 and every double-track section its outer edges 3.2 m from the outer axes. A fill higher than 6 m breaks onto a

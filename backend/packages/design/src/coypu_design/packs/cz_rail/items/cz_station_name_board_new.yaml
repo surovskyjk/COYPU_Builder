@@ -1,0 +1,130 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a station name board after the design of 2025: the name
+# above a darker strip that leads to the platforms. Turn it by 90 degrees to read it from the track: the board
+# stands along the platform. The blues are generic. Each value's source is in the sources map at the end of
+# the file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_station_name_board_new
+description: >-
+  Station name board, design of 2025: the name above a darker blue strip with a second text, on both faces,
+  between two posts on a platform.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  floor_level: 0.55 m
+  board_bottom: floor_level + 2.5 m
+  board_width: 2.6 m
+  board_height: 0.8 m
+  letter_height: 0.32 m
+  side_margin: 0.12 m
+  post_radius: 40 mm
+  text: {text: "Řečany", max_length: 40}
+  second_text: {text: "1", max_length: 60}
+geometry:
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "board_width / 2 - 0.15 m", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height + 50 mm - floor_level", segments: 12}
+    translation: [0, "board_width / 2 - 0.15 m", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "board_width / 2 - 0.15 m", "board_bottom + board_height + 50 mm"]
+    material: plastic_black
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "0.15 m - board_width / 2", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height + 50 mm - floor_level", segments: 12}
+    translation: [0, "0.15 m - board_width / 2", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "0.15 m - board_width / 2", "board_bottom + board_height + 50 mm"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 5 mm, corner: 20 mm}
+    translation: ["-post_radius - 5 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_blue
+  - plate:
+      outline: {rectangle: {width: board_width, height: "0.3 * board_height"}}
+      thickness: 2 mm
+      corner: 20 mm
+    translation: ["-post_radius - 7 mm", 0, "board_bottom + 0.15 * board_height"]
+    material: paint_blue
+  - text:
+      value: second_text
+      height: "0.13 * board_height"
+      depth: 2 mm
+      max_width: "board_width - 2 * side_margin"
+    translation: ["-post_radius - 7 mm", 0, "board_bottom + 0.15 * board_height - 0.13 * board_height / 2"]
+    material: retro_white
+  - text: {value: text, height: letter_height, depth: 2 mm, max_width: "board_width - 2 * side_margin"}
+    translation: ["-post_radius - 5 mm", 0, "board_bottom + 0.65 * board_height + 5 mm - letter_height / 2"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 5 mm, corner: 20 mm}
+    translation: ["post_radius + 5 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_blue
+  - plate:
+      outline: {rectangle: {width: board_width, height: "0.3 * board_height"}}
+      thickness: 2 mm
+      corner: 20 mm
+    translation: ["post_radius + 7 mm", 0, "board_bottom + 0.15 * board_height"]
+    rotation: [0, 0, 180]
+    material: paint_blue
+  - text:
+      value: second_text
+      height: "0.13 * board_height"
+      depth: 2 mm
+      max_width: "board_width - 2 * side_margin"
+    translation: ["post_radius + 7 mm", 0, "board_bottom + 0.15 * board_height - 0.13 * board_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_white
+  - text: {value: text, height: letter_height, depth: 2 mm, max_width: "board_width - 2 * side_margin"}
+    translation: ["post_radius + 5 mm", 0, "board_bottom + 0.65 * board_height + 5 mm - letter_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, floor_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [station name, název stanice, tabule, nádraží, orientační systém]
+sources:
+  parameters/floor_level:
+    ref: "Vyhl. 177/1995 Sb., § 16(4)"
+    note: "the platform above the rail top"
+  parameters/board_bottom:
+    typical: true
+    note: "the clear height under the board"
+  parameters/board_width:
+    typical: true
+    note: "it follows the name: widen it for a long one"
+  parameters/board_height:
+    ref: "TNŽ Nápisy názvů železničních stanic a zastávek (2018)"
+    typical: true
+    note: "600 mm, read in a public extract only"
+  parameters/letter_height:
+    ref: "TNŽ Nápisy názvů železničních stanic a zastávek (2018)"
+    typical: true
+    note: "capitals of 360 mm, quoted from an older edition"
+  parameters/side_margin:
+    ref: "TNŽ Nápisy názvů železničních stanic a zastávek (2018)"
+    typical: true
+    note: "120 mm, read in a public extract only"
+  parameters/post_radius:
+    typical: true
+    note: "the two posts"
+  parameters/text:
+    typical: true
+    note: "an example"
+  parameters/second_text:
+    typical: true
+    note: "an example"
+  geometry:
+    typical: true
+    note: "two blues, the name above and the way below; the exact colours and letters are not public"

@@ -1,0 +1,113 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a distance board to a main signal (vzdálenostní
+# upozorňovadlo): three boards, with three, two and one triangles, the last nearest to the signal, at least 75
+# m apart up to 60 km/h and 100 m above. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_distance_board_main
+description: >-
+  Distance board to a main signal (vzdálenostní upozorňovadlo): white triangles on black. Marks: three, two,
+  then one on the board nearest to the signal.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.6 m
+  post_radius: 30 mm
+  footing: 0.3 m
+  board_bottom: 0.6 m
+  board_width: 0.45 m
+  board_height: 1.05 m
+  triangle_side: 330 mm
+  marks: {text: "three", max_length: 10}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - base_level", segments: 10}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 3 mm, corner: 15 mm}
+    translation: ["-post_radius - 15 mm", 0, "board_bottom + board_height / 2"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 2 mm, corner: 15 mm}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "board_width - 40 mm", height: "board_height - 40 mm"}}
+      thickness: 2 mm
+      corner: 4 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    material: paint_black
+  - plate: {outline: {triangle: {width: triangle_side, height: "0.866 * triangle_side"}}, thickness: 2 mm}
+    translation: ["-post_radius - 21 mm", 0, "board_bottom + 0.19 * board_height"]
+    part: triangle_1
+    material: retro_white
+  - plate: {outline: {triangle: {width: triangle_side, height: "0.866 * triangle_side"}}, thickness: 2 mm}
+    translation: ["-post_radius - 21 mm", 0, "board_bottom + 0.5 * board_height"]
+    part: triangle_2
+    material: retro_white
+  - plate: {outline: {triangle: {width: triangle_side, height: "0.866 * triangle_side"}}, thickness: 2 mm}
+    translation: ["-post_radius - 21 mm", 0, "board_bottom + 0.81 * board_height"]
+    part: triangle_3
+    material: retro_white
+aspects:
+  parameter: marks
+  states:
+    three: {}
+    two: {triangle_3: paint_black}
+    one: {triangle_3: paint_black, triangle_2: paint_black}
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [distance board, approach marker, vzdálenostní upozorňovadlo, vlak se blíží k hlavnímu návěstidlu]
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the post's foot below the rail top"
+  parameters/post_radius:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
+    note: "posts of galvanised steel tube, 60 mm in diameter"
+  parameters/footing:
+    typical: true
+    note: "a prefabricated footing"
+  parameters/board_bottom:
+    typical: true
+    note: "the board's lower edge above the rail top"
+  parameters/board_width:
+    typical: true
+  parameters/board_height:
+    typical: true
+  geometry:
+    ref: "Vyhl. 173/1995 Sb., příloha č. 1"
+    note: "the shape and the colours of the face; its proportions are typical"
+  parameters/triangle_side:
+    ref: "TNŽ 34 2605"
+    typical: true
+    note: "330 mm, or 220 mm for the small one, read in a public extract only"
+  parameters/marks:
+    typical: true
+    note: "three, two or one triangles"

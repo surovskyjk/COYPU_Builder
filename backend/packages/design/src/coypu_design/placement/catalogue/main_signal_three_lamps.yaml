@@ -1,0 +1,168 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product. The aspect is a text parameter: one of the names
+# under aspects, each with the lamps it lights.
+schema: coypu/item/1
+name: main_signal_three_lamps
+description: >-
+  A main light signal with three lamps on a mast with a ladder. Its aspect is one of: stop, clear, caution,
+  off.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  base_level: -0.8 m
+  mast_height: 4.3 m
+  mast_radius: 70 mm
+  head_width: 0.6 m
+  head_depth: 0.12 m
+  lamp_pitch: 0.28 m
+  lens_radius: 70 mm
+  head_height: 3 * lamp_pitch + 0.12 m
+  footing: 0.6 m
+  label: {text: "A1", max_length: 6}
+  band_height: 1 m
+  aspect: {text: "stop", max_length: 40}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: "2 * mast_radius", height: 20 mm, segments: 12}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - cylinder: {radius: mast_radius, height: "mast_height + head_height", segments: 12}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - frustum: {radius_bottom: "mast_radius + 10 mm", radius_top: 0, height: 60 mm, segments: 12}
+    translation: [0, 0, "base_level + mast_height + head_height"]
+    material: galvanised
+  - box: {size: [80 mm, 0.12 m, "head_height - 0.1 m"]}
+    translation: ["-mast_radius - 40 mm", 0, "base_level + mast_height + 50 mm"]
+    material: galvanised
+  - box: {size: [head_depth, "0.6 * head_width", "head_height - 60 mm"]}
+    translation: ["-mast_radius - 80 mm - head_depth / 2", 0, "base_level + mast_height + 30 mm"]
+    material: signal_head
+  - plate: {outline: {rectangle: {width: head_width, height: head_height}}, thickness: 2 mm, corner: 60 mm}
+    translation: ["-mast_radius - 80 mm - head_depth", 0, "base_level + mast_height + head_height / 2"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: head_width, height: head_height}}, thickness: 5 mm, corner: 60 mm}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + head_height / 2"]
+    material: signal_head
+  - tube: {radius: "lens_radius + 20 mm", inner_radius: "lens_radius + 14 mm", height: 0.12 m, segments: 14}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 2.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 14, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 2.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    part: yellow
+    material: lamp_off
+  - tube: {radius: "lens_radius + 20 mm", inner_radius: "lens_radius + 14 mm", height: 0.12 m, segments: 14}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 1.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 14, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 1.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    part: green
+    material: lamp_off
+  - tube: {radius: "lens_radius + 20 mm", inner_radius: "lens_radius + 14 mm", height: 0.12 m, segments: 14}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 0.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 14, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 80 mm - head_depth - 5 mm", 0, "base_level + mast_height + 60 mm + 0.5 * lamp_pitch"]
+    rotation: [0, -90, 0]
+    part: red
+    material: lamp_off
+  - plate: {outline: {rectangle: {width: 115 mm, height: band_height}}, thickness: 3 mm}
+    translation: ["-mast_radius - 8 mm", 0, "base_level + mast_height - 0.35 m - band_height / 2"]
+    material: retro_red
+  - plate: {outline: {rectangle: {width: 115 mm, height: "0.2 * band_height"}}, thickness: 2 mm}
+    translation: ["-mast_radius - 10 mm", 0, "base_level + mast_height - 0.35 m - 0.7 * band_height"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 115 mm, height: "0.2 * band_height"}}, thickness: 2 mm}
+    translation: ["-mast_radius - 10 mm", 0, "base_level + mast_height - 0.35 m - 0.3 * band_height"]
+    material: retro_white
+  - box: {size: [10 mm, 60 mm, band_height]}
+    translation: ["-mast_radius", 0, "base_level + mast_height - 0.35 m - band_height"]
+    material: galvanised
+  - box: {size: [10 mm, 80 mm, 0.16 m]}
+    translation: ["-mast_radius", 0, "base_level + mast_height - 0.17 m - 0.08 m"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.36 m, height: 0.22 m}}, thickness: 3 mm, corner: 12 mm}
+    translation: ["-mast_radius - 8 mm", 0, "base_level + mast_height - 0.17 m"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.34 m, height: 0.2 m}}, thickness: 2 mm, corner: 8 mm}
+    translation: ["-mast_radius - 10 mm", 0, "base_level + mast_height - 0.17 m"]
+    material: retro_red
+  - text: {value: label, height: 0.13, depth: 2 mm, max_width: 0.29 m}
+    translation: ["-mast_radius - 10 mm", 0, "base_level + mast_height - 0.17 m - 0.065 m"]
+    material: retro_white
+  - box: {size: [30 mm, 12 mm, "mast_height - 0.3 m"]}
+    translation: ["mast_radius + 0.17 m", 0.17 m, "base_level + 0.5 m"]
+    material: galvanised
+  - box: {size: [30 mm, 12 mm, "mast_height - 0.3 m"]}
+    translation: ["mast_radius + 0.17 m", -0.17 m, "base_level + 0.5 m"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.0417 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.125 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.2083 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.2917 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.375 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.4583 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.5417 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.625 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.7083 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.7917 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.875 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: [18 mm, 0.33 m, 18 mm]}
+    translation: ["mast_radius + 0.17 m", 0, "base_level + 0.5 m + 0.9583 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: ["mast_radius + 0.17 m", 40 mm, 12 mm]}
+    translation: ["(mast_radius + 0.17 m) / 2", 0, "base_level + 0.5 m + 0.12 * (mast_height - 0.3 m)"]
+    material: galvanised
+  - box: {size: ["mast_radius + 0.17 m", 40 mm, 12 mm]}
+    translation: ["(mast_radius + 0.17 m) / 2", 0, "base_level + 0.5 m + 0.88 * (mast_height - 0.3 m)"]
+    material: galvanised
+aspects:
+  parameter: aspect
+  states:
+    stop: {red: lamp_red}
+    clear: {green: lamp_green}
+    caution: {yellow: lamp_yellow}
+    off: {}
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  head:
+    translation: ["-mast_radius - 0.08 m - head_depth", 0, "base_level + mast_height + head_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+keywords: [main signal, light signal, home signal, hlavní návěstidlo, světelné návěstidlo, semafor]

@@ -1,0 +1,71 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: speed_warning_board
+description: >-
+  A board that warns of a lower speed ahead: a yellow triangle standing on its point, with the speed as a
+  text.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  base_level: -0.6 m
+  post_radius: 30 mm
+  footing: 0.3 m
+  board_bottom: 1.5 m
+  board_width: 0.8 m
+  board_height: 0.7 m
+  text: {text: "60", max_length: 4}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - base_level", segments: 10}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - plate: {outline: {triangle: {width: board_width, height: board_height}}, thickness: 3 mm, corner: 20 mm}
+    translation: ["-post_radius - 15 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [180, 0, 0]
+    material: galvanised
+  - plate: {outline: {triangle: {width: board_width, height: board_height}}, thickness: 2 mm, corner: 20 mm}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [180, 0, 0]
+    material: paint_black
+  - plate:
+      outline: {triangle: {width: "0.9 * board_width", height: "0.9 * board_height"}}
+      thickness: 2 mm
+      corner: 14 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + 0.517 * board_height"]
+    rotation: [180, 0, 0]
+    material: retro_yellow
+  - text: {value: text, height: "0.36 * board_height", depth: 2 mm, max_width: "0.52 * board_width"}
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + 0.7 * board_height - 0.36 * board_height / 2"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [speed warning, advance speed, předvěstník, rychlost]

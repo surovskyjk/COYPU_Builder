@@ -46,8 +46,8 @@ def _bollard_with(member: str) -> str:
 
 def test_every_catalogue_item_file_keeps_its_hash():
     names = sorted(path.name for path in CATALOGUE.iterdir() if path.name.endswith(".yaml"))
-    assert set(names) == set(HASHES_BEFORE_DRAWING)
-    for name in names:
+    assert set(HASHES_BEFORE_DRAWING) <= set(names)  # items added later (T-281) have no hash to keep
+    for name in HASHES_BEFORE_DRAWING:
         data = (CATALOGUE / name).read_bytes()
         assert b"\r" not in data, name
         assert text_hash(data.decode("utf-8")) == HASHES_BEFORE_DRAWING[name], name

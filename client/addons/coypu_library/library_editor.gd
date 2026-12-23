@@ -38,6 +38,7 @@ var _shell: UiShell
 var _request := Callable()
 var _meshes := ObjectMeshes.new()
 var _layer := ObjectLayer.new()
+var _signals := PlaybackSignals.new()  # T-281
 var _ghost := PlacementGhost.new()
 var _gizmo: ObjectGizmo
 var _card := PlacementCard.new()
@@ -105,6 +106,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_layers_defined = true
 	_layer.setup(_request, _meshes, Callable(self, "kind_of"), Session.layers())
 	_world.add_child(_layer)
+	_signals.setup(_layer, _meshes, Session.layers(), func() -> PlaybackController:
+		return _main.playback() if _main != null and _main.has_method(&"playback") else null)
+	_world.add_child(_signals)
 	_ghost.set_meshes(_meshes)
 	_world.add_child(_ghost)
 	_gizmo = ObjectGizmo.new(_request, Callable(self, "_on_gizmo_ghost"))
@@ -244,6 +248,10 @@ func dock() -> DockPanel:
 
 func layer() -> ObjectLayer:
 	return _layer
+
+
+func playback_signals() -> PlaybackSignals:
+	return _signals
 
 
 func meshes() -> ObjectMeshes:

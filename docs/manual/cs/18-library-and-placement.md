@@ -26,9 +26,11 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se otevře pod tlačítkem
 **Library**. Uvádí každou položku s malým obrázkem, názvem a licencí.
 
-- Pole **Search the library** ponechá položky, jejichž název, druh, popis nebo licence obsahuje všechna
-  zadaná slova.
-- Dva seznamy filtrují podle **druhu** (vybavení, mobiliář, části konstrukcí, vegetace) a podle **druhu
+- Pole **Search the library** ponechá položky, jejichž název, druh, popis, licence nebo hledaná slova obsahují
+  všechna zadaná slova. Mnoho položek má i české názvy a najdete je s háčky i bez nich: *návěstidlo* nebo
+  *navestidlo*.
+- Dva seznamy filtrují podle **druhu** (vybavení, mobiliář, části konstrukcí, vegetace, návěsti **Signs**,
+  návěstidla **Signals**) a podle **druhu
   dopravy** (železnice, tramvaj, trolejbus, obslužná komunikace).
 - **Hvězdička** označí položku jako oblíbenou. Oblíbené jsou na začátku seznamu a volba **Favourites only**
   skryje ostatní. Oblíbené se ukládají do nastavení, takže při dalším spuštění aplikace zůstanou.
@@ -37,6 +39,23 @@ V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se 
   [Sestavení sestavy](#sestavení-sestavy)).
 
 Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se seznam příště otevře rychle.
+
+## Návěsti a návěstidla
+
+![Knihovna s návěstidly, na každém obrázku je vidět návěstní štít](../img/18-signals.png)
+
+**Signs** obsahuje rychlostníky, tabule s kilometry, sklonovníky, tabule k pískání, zastavení a názvy stanic,
+**Signals** hlavní, předvěstní a seřaďovací návěstidla. Nepatří žádné konkrétní zemi; českou sadu přináší český
+balíček (viz [Český balíček pro železnici](35-czech-pack.md)). Obrázky ukazují jejich čelní stranu.
+
+- **Texty na tabuli** jsou parametry v Inspectoru: vyberte tabuli, napište nový text, například `80` nebo název
+  stanice, a stiskněte Enter. Příliš dlouhý název se na tabuli zúží; když tabuli rozšíříte, písmena si šířku
+  zachovají. Tabule s názvem stanice stojí podél nástupiště, při umístění ji proto otočte o 90°.
+- **Co návěstidlo ukazuje**, určuje parametr **Aspect**: vyberte ho ze seznamu, například *stop* (stůj),
+  *clear* (volno) nebo *caution* (výstraha).
+- **Při přehrávání jízdy** ukazuje hlavní návěstidlo, které vlak minul, stůj a návěstidlo před ním volno. Platí to
+  pro návěstidla na koleji vlaku, která jsou obrácená proti němu. Je to jen obraz: vybrané návěstidlo ukazuje svou
+  vlastní návěst a na začátku jízdy ji ukazují všechna. Vypnete to řádkem **Signals follow the train** pod Objects v panelu Layers.
 
 ## Import modelu
 

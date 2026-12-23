@@ -1,0 +1,159 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the crossing sign for the driver (přejezdník), at least
+# the braking distance before the crossing: 400, 700 or 1 000 m. The aspect is a text parameter: one of the
+# names under aspects. A flashing lamp is drawn lit. Each value's source is in the sources map at the end of
+# the file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_signal_crossing_driver
+description: >-
+  Crossing sign for the driver (přejezdník): two yellow lamps, and a white one above them once the crossing is
+  protected. A band of black and white stripes, a black label. Aspects: crossing_open, crossing_closed, off.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.8 m
+  mast_radius: 70 mm
+  lamp_level: 3 m
+  board_width: 0.85 m
+  board_height: 1 m
+  lens_radius: 0.1 m
+  footing: 0.6 m
+  board_bottom: lamp_level - 0.32 * board_height
+  band_height: 1 m
+  label: {text: "X 12,3", max_length: 10}
+  aspect: {text: "crossing_open", max_length: 40}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: "2 * mast_radius", height: 20 mm, segments: 12}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - cylinder: {radius: mast_radius, height: "board_bottom + board_height - base_level - 50 mm", segments: 12}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - box: {size: [0.15 m, "0.55 * board_width", "0.6 * board_height"]}
+    translation: ["-mast_radius - 75 mm", 0, "board_bottom + 0.2 * board_height"]
+    material: signal_head
+  - plate:
+      outline:
+        polygon:
+          - ["0.5 * board_width", "-0.5 * board_height"]
+          - ["0.5 * board_width", "0.05 * board_height"]
+          - ["0.2 * board_width", "0.5 * board_height"]
+          - ["-0.2 * board_width", "0.5 * board_height"]
+          - ["-0.5 * board_width", "0.05 * board_height"]
+          - ["-0.5 * board_width", "-0.5 * board_height"]
+      thickness: 5 mm
+      corner: 50 mm
+    translation: ["-mast_radius - 0.155 m", 0, "board_bottom + board_height / 2"]
+    material: signal_head
+  - tube: {radius: "lens_radius + 22 mm", inner_radius: "lens_radius + 15 mm", height: 0.25 m, segments: 16}
+    translation: ["-mast_radius - 0.155 m", "0.23 * board_width", "board_bottom + 0.32 * board_height"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 16, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 0.155 m", "0.23 * board_width", "board_bottom + 0.32 * board_height"]
+    rotation: [0, -90, 0]
+    part: yellow_left
+    material: lamp_off
+  - tube: {radius: "lens_radius + 22 mm", inner_radius: "lens_radius + 15 mm", height: 0.25 m, segments: 16}
+    translation: ["-mast_radius - 0.155 m", "-0.23 * board_width", "board_bottom + 0.32 * board_height"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 16, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 0.155 m", "-0.23 * board_width", "board_bottom + 0.32 * board_height"]
+    rotation: [0, -90, 0]
+    part: yellow_right
+    material: lamp_off
+  - tube: {radius: "lens_radius + 22 mm", inner_radius: "lens_radius + 15 mm", height: 0.25 m, segments: 16}
+    translation: ["-mast_radius - 0.155 m", 0, "board_bottom + 0.72 * board_height"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 16, rings: 2, from: 0, to: 90}
+    translation: ["-mast_radius - 0.155 m", 0, "board_bottom + 0.72 * board_height"]
+    rotation: [0, -90, 0]
+    part: white
+    material: lamp_off
+  - box: {size: [10 mm, 80 mm, 0.16 m]}
+    translation: ["-mast_radius", 0, "board_bottom - 0.17 m - 0.08 m"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.52 m, height: 0.22 m}}, thickness: 3 mm, corner: 12 mm}
+    translation: ["-mast_radius - 8 mm", 0, "board_bottom - 0.17 m"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.5 m, height: 0.2 m}}, thickness: 2 mm, corner: 8 mm}
+    translation: ["-mast_radius - 10 mm", 0, "board_bottom - 0.17 m"]
+    material: paint_black
+  - text: {value: label, height: 0.12, depth: 2 mm, max_width: 0.44 m}
+    translation: ["-mast_radius - 10 mm", 0, "board_bottom - 0.17 m - 0.06 m"]
+    material: retro_white
+  - box: {size: [10 mm, 60 mm, band_height]}
+    translation: ["-mast_radius", 0, "board_bottom - 0.35 m - band_height"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 115 mm, height: band_height}}, thickness: 3 mm}
+    translation: ["-mast_radius - 8 mm", 0, "board_bottom - 0.35 m - band_height / 2"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 115 mm, height: "0.2 * band_height"}}, thickness: 2 mm}
+    translation: ["-mast_radius - 10 mm", 0, "board_bottom - 0.35 m - 0.7 * band_height"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 115 mm, height: "0.2 * band_height"}}, thickness: 2 mm}
+    translation: ["-mast_radius - 10 mm", 0, "board_bottom - 0.35 m - 0.3 * band_height"]
+    material: retro_white
+aspects:
+  parameter: aspect
+  states:
+    crossing_open: {yellow_left: lamp_yellow, yellow_right: lamp_yellow}
+    crossing_closed: {yellow_left: lamp_yellow, yellow_right: lamp_yellow, white: lamp_white}
+    off: {}
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: ["-mast_radius - 0.155 m", 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+keywords: [level crossing, crossing signal, přejezdník, přejezd]
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the mast's foot, about at formation level below the rail top"
+  parameters/mast_radius:
+    typical: true
+  parameters/lamp_level:
+    typical: true
+    note: "the yellow lamps at least 3000 mm above the rail top, read in a public extract only"
+  parameters/board_width:
+    typical: true
+    note: "850 x 1000 mm, read in a public extract only"
+  parameters/board_height:
+    typical: true
+    note: "850 x 1000 mm, read in a public extract only"
+  parameters/lens_radius:
+    typical: true
+    note: "about 200 mm in diameter, read in a public extract only"
+  parameters/footing:
+    typical: true
+    note: "a prefabricated footing"
+  parameters/board_bottom:
+    typical: true
+  parameters/band_height:
+    ref: "TNŽ 34 2605"
+    typical: true
+    note: "as the bands of the main signals, read in a public extract only"
+  parameters/label:
+    typical: true
+    note: "X and the crossing's kilometre, an example"
+  geometry:
+    ref: "Vyhl. 173/1995 Sb., příloha č. 1"
+    note: "two yellow lamps, a white one above them and the black and white mast; its proportions are typical"
+  parameters/aspect:
+    typical: true
+    note: "the aspect it shows, one of those under aspects"
+  aspects:
+    ref: "Vyhl. 173/1995 Sb., příloha č. 1"
+    note: "the lamps of each aspect"

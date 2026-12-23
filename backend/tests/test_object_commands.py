@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import statistics
 import time
+from importlib import resources
 
 import numpy as np
 import pytest
@@ -143,7 +144,8 @@ async def test_the_catalogue_lists_the_project_first_and_filters():
     await ok(session, "catalogue.import", {"text": LAMP})
     entries = (await ok(session, "catalogue.list", {}))["entries"]
     assert entries[0]["name"] == "lamp_post" and entries[0]["source"] == "project"
-    assert len(entries) == 18  # the lamp and 17 starter definitions (T-197 added four)
+    starters = resources.files("coypu_design.placement").joinpath("catalogue").iterdir()
+    assert len(entries) == 1 + sum(1 for file in starters if file.name.endswith(".yaml"))  # the lamp first
     trams = (await ok(session, "catalogue.list", {"mode": "light_rail_tram"}))["entries"]
     assert {"lamp_post", "tram_pole_bracket"} <= {entry["name"] for entry in trams}
     assert "trolleybus_pole" not in {entry["name"] for entry in trams}

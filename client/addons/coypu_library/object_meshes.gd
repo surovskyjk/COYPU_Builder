@@ -180,6 +180,7 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 		if colours.has(material_name):
 			surface_material = _model_material(material_name, colours[material_name])
 		mesh_built.surface_set_material(mesh_built.get_surface_count() - 1, surface_material)
+		mesh_built.surface_set_name(mesh_built.get_surface_count() - 1, material_name)
 	# T-238 A: VR's pointing collision reads the triangles from here (a platform's swept mesh), not back from the graphics card.
 	MeshFaces.keep(mesh_built, positions, indices)
 	PresentationSurfaces.refresh(mesh_built)  # T-277: the presentation look's patterns

@@ -22,12 +22,14 @@ without any catalogue.
 | `kind` | `equipment`, `furniture`, `structure_part`, `vegetation` or `vehicle` |
 | `modes` | the modes the item serves (`heavy_rail`, `light_rail_tram`, `trolleybus`, `road_service`) |
 | `parameters` | at most 64, each a value with its unit (`5 m`, `90 deg`, `3`) or an expression of the parameters declared before it; or a text ([text parameters](#text-parameters)) |
-| `geometry` | at most 256 primitives, each one key of the list below plus `translation` [m], `rotation` [deg, about z, then y, then x] and `material` |
+| `geometry` | at most 256 primitives, each one key of the list below plus `translation` [m], `rotation` [deg, about z, then y, then x], `material` and, optional, a `part` name for the [aspects](#aspects-t-281) |
 | `attach_points` | at most 64 named frames: `translation` and `rotation` as above |
 | `anchoring` | `lrs` (on a track, follows it) or `world` (east, north, height, yaw; never follows) |
 | `height_ref` | `top_of_rail`, `formation`, `ground` or `absolute`: the default height reference when snapping |
 | `follows` | `track_plane` (the item rolls with the cant) or `level` (only the heading) |
 | `licence`, `attribution` | required |
+| `aspects` | optional: the materials a text parameter switches ([aspects](#aspects-t-281)) |
+| `keywords` | optional: at most 24 other names of up to 60 characters, in any language, which the library's search finds |
 | `ifc`, `quantities` | optional: the IFC class and the quantity rules, kept for the export |
 
 Primitives, in item-local axes (x forward along the track, y left, z up), metres:
@@ -151,6 +153,43 @@ them together.
 
 The four `sign_*` names also mark a board on which the client writes an object's own `text` (T-264). For
 letters made by the `text` primitive use a `retro_*` or `paint_*` face, or the client's label may cover them.
+
+#### Aspects (T-281)
+
+An item can show several **aspects**: the same shapes in other materials, chosen by a text parameter. A signal's
+lamps are the case it is made for, and the marks of a distance board another.
+
+```yaml
+parameters:
+  aspect: {text: "stop", max_length: 24}
+geometry:
+  - sphere: {radius: 0.1, from: 0, to: 90}
+    part: green
+    material: lamp_off
+  - sphere: {radius: 0.1, from: 0, to: 90}
+    translation: [0, 0, -0.28]
+    part: red
+    material: lamp_off
+aspects:
+  parameter: aspect
+  states:
+    stop: {red: lamp_red}
+    clear: {green: lamp_green}
+    "off": {}
+```
+
+- `part` names a primitive, once in the item. `states` holds up to 64 aspects, each the material of the parts it
+  changes; every other part keeps its own `material`.
+- `parameter` is a text parameter of the item, and its default is one of the states. A placement chooses another as
+  it chooses any text: `object.set {parameters: {aspect: "clear"}}`. A text that is no state is refused
+  (`placement.aspect`, with the states it knows).
+- `catalogue.list` gives the states as the parameter's `choices`, which the Inspector offers as a list, and an
+  aspect is part of the mesh key like every parameter.
+- A group of `object.instances` whose item has aspects sends `aspect_keys`, the mesh key of each. The client uses it
+  for one thing: while a run plays, a signal that has the two aspects `stop` and `clear` shows `stop` behind the
+  train's front and `clear` ahead of it. That is a picture only: the object keeps its own aspect, and
+  shows it while it is selected.
+- A flashing lamp is drawn lit.
 
 #### An example of all of them
 
@@ -343,7 +382,9 @@ relative to that origin, not to the base point, so every translation stays withi
 ADR 0026 §3). A client adds `origin` to a row's translation in float64 to get the base-point position.
 `object.mesh` sends one item mesh in its local axes (x forward, y left, z up), wound clockwise from outside:
 `positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
-SHA-256 of the item hash and its SI parameter values and texts, so the server meshes each pair once. An item's `model`
+SHA-256 of the item hash and its SI parameter values and texts, so the server meshes each pair once.
+`catalogue.list` gives each entry its `keywords` and its library `group`: `signs` for the IFC class `IfcSign`,
+`signals` for `IfcSignal`, else empty. An item's `model`
 geometry appends the model's mesh blob, and `colors` gives the RGBA of its materials ([models](models.md)).
 
 An object may have materials of the project as its own (T-278, [materials](materials.md)): its row's `materials` maps a
@@ -355,7 +396,12 @@ has no such field.
 `coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,
 insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fence_panel, bollard, bench,
 tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout rules (T-197, `systems.md`),
-contact_wire, platform_section, crossing_deck and barrier_arm. Each is original and procedural with round
+contact_wire, platform_section, crossing_deck and barrier_arm. T-281 adds signs and light signals of no country:
+speed_board, speed_warning_board, kilometre_board, gradient_board, whistle_board, stop_board, no_entry_board,
+power_off_board, power_on_board, platform_number_board, station_name_board and stop_post, and main_signal_two_lamps,
+main_signal_three_lamps, main_signal_five_lamps, distant_signal and shunting_signal. A sign's words are text
+parameters (`text`, and `length_text` on the gradient board, whose `direction` is 1 for a rise and -1 for a fall),
+and its face looks to -x. Each is original and procedural with round
 example values, `CC0-1.0`, attribution "COYPU Builder project".
 
 ## The drawing member (T-216 A, contract A7)

@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -168,6 +168,8 @@ var track_detail: Dictionary = {}
 var materials: Dictionary = {}
 ## T-266: the bundled Czech pack's pictures (see [method _read_czech_pack]); empty when the scenario has none.
 var czech_pack: Dictionary = {}
+## T-281: the pictures of the signs and the signals (see [method _read_signs_signals]); empty when the scenario has none.
+var signs_signals: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -368,6 +370,10 @@ func has_track_detail() -> bool:
 
 func has_materials() -> bool:
 	return not materials.is_empty()
+
+
+func has_signs_signals() -> bool:
+	return not signs_signals.is_empty()
 
 
 func has_czech_pack() -> bool:
@@ -621,6 +627,12 @@ func _read(root: Dictionary) -> void:
 			_read_materials(root["materials"] as Dictionary)
 		else:
 			_errors.append("materials must be an object")
+
+	if root.has("signs_signals"):
+		if root["signs_signals"] is Dictionary:
+			_read_signs_signals(root["signs_signals"] as Dictionary)
+		else:
+			_errors.append("signs_signals must be an object")
 
 	if root.has("assembly_editor"):
 		if root["assembly_editor"] is Dictionary:
@@ -1330,6 +1342,12 @@ func _read_radial_menu(raw: Dictionary) -> void:
 
 ## The keys of a `materials` block (T-278).
 const _MATERIALS_KEYS: Array[String] = ["pack", "image", "use", "name"]
+
+
+## The keys of a `signs_signals` block (T-281), of each of its views and of each item of a view.
+const _SIGNS_KEYS: Array[String] = ["pack", "library", "views", "playback_item"]
+const _SIGNS_VIEW_KEYS: Array[String] = ["name", "station", "spacing_m", "eye", "target", "items"]
+const _SIGNS_ITEM_KEYS: Array[String] = ["item", "parameters", "ds", "y", "z", "heading_deg"]
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 ## The keys of a `review_topics` block (T-230).
@@ -1539,6 +1557,35 @@ func _read_materials(raw: Dictionary) -> void:
 	else:
 		_errors.append("materials: use must map a surface's name to a material's")
 	materials = block
+
+
+## T-281: `{pack, library, views, playback_item}`. The bundled pack `pack` is imported; `library` lists `[shot name, group, search]` for
+## pictures of the library panel. Each view `{name, station, spacing_m, eye, target, items}` places its items on the first track at
+## `station` metres past its start and looks from `eye` to `target`, both `[ds, y, z]` from there: along the track, left of it and above
+## the rail. An item `{item, parameters, ds, y, z, heading_deg}` without a `y` stands `spacing_m` right of the one before it, the row in the
+## middle of the target. `playback_item` is the main signal placed behind and ahead of the train for the picture of a run.
+func _read_signs_signals(raw: Dictionary) -> void:
+	_reject_unknown_keys("signs_signals", raw, _SIGNS_KEYS)
+	for key: String in ["pack", "playback_item"]:
+		if not raw.get(key) is String or String(raw[key]).is_empty():
+			_errors.append("signs_signals: %s must be named" % key)
+	var views: Array = []
+	for view: Variant in raw.get("views", []):
+		if not view is Dictionary or not (view as Dictionary).get("items") is Array or String((view as Dictionary).get("name", "")).is_empty():
+			_errors.append("signs_signals: a view needs a name and its items")
+			continue
+		_reject_unknown_keys("signs_signals: views", view as Dictionary, _SIGNS_VIEW_KEYS)
+		for entry: Variant in view["items"]:
+			if not entry is Dictionary or String((entry as Dictionary).get("item", "")).is_empty():
+				_errors.append("signs_signals: an item of view %s must be named" % view["name"])
+			else:
+				_reject_unknown_keys("signs_signals: items", entry as Dictionary, _SIGNS_ITEM_KEYS)
+		for key: String in ["eye", "target"]:
+			if not view.get(key) is Array or (view[key] as Array).size() != 3:
+				_errors.append("signs_signals: %s of view %s must be [ds, y, z]" % [key, view["name"]])
+		views.append(view)
+	signs_signals = {"pack": String(raw.get("pack", "")), "library": raw.get("library", []), "views": views,
+		"playback_item": String(raw.get("playback_item", ""))}
 
 
 ## T-266: `{pack, section, override_parameter, override_value, cant_pi, cant_mm}`. The bundled pack `pack` (its folder's name) is

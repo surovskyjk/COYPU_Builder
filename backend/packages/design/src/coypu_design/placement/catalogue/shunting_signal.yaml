@@ -1,0 +1,77 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product. The aspect is a text parameter: one of the names
+# under aspects, each with the lamps it lights.
+schema: coypu/item/1
+name: shunting_signal
+description: >-
+  A low shunting signal on a footing. Its aspect is one of: shunting_stop, shunting_clear, off.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  base_level: -0.2 m
+  top: 0.75 m
+  head_width: 0.32 m
+  head_depth: 0.16 m
+  lamp_pitch: 0.2 m
+  lens_radius: 60 mm
+  head_height: 2 * lamp_pitch + 0.12 m
+  footing: 0.5 m
+  label: {text: "S1", max_length: 6}
+  aspect: {text: "shunting_stop", max_length: 40}
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - box: {size: [0.2 m, "0.7 * head_width", "top - head_height - base_level"]}
+    translation: [0, 0, base_level]
+    material: concrete
+  - box: {size: [head_depth, "0.8 * head_width", "head_height - 20 mm"]}
+    translation: [0, 0, "top - head_height"]
+    material: signal_head
+  - plate: {outline: {rectangle: {width: head_width, height: head_height}}, thickness: 5 mm, corner: 40 mm}
+    translation: ["-head_depth / 2 - 5 mm", 0, "top - head_height + head_height / 2"]
+    material: signal_head
+  - tube: {radius: "lens_radius + 16 mm", inner_radius: "lens_radius + 11 mm", height: 0.1 m, segments: 14}
+    translation: ["-head_depth / 2 - 5 mm", 0, "top - head_height + 0.1 m + 1.5 * lamp_pitch - 10 mm"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 14, rings: 2, from: 0, to: 90}
+    translation: ["-head_depth / 2 - 5 mm", 0, "top - head_height + 0.1 m + 1.5 * lamp_pitch - 10 mm"]
+    rotation: [0, -90, 0]
+    part: blue
+    material: lamp_off
+  - tube: {radius: "lens_radius + 16 mm", inner_radius: "lens_radius + 11 mm", height: 0.1 m, segments: 14}
+    translation: ["-head_depth / 2 - 5 mm", 0, "top - head_height + 0.1 m + 0.5 * lamp_pitch - 10 mm"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: lens_radius, segments: 14, rings: 2, from: 0, to: 90}
+    translation: ["-head_depth / 2 - 5 mm", 0, "top - head_height + 0.1 m + 0.5 * lamp_pitch - 10 mm"]
+    rotation: [0, -90, 0]
+    part: white
+    material: lamp_off
+  - plate: {outline: {rectangle: {width: "0.8 * head_width", height: 80 mm}}, thickness: 2 mm, corner: 5 mm}
+    translation: ["-head_depth / 2 - 7 mm", 0, "top - head_height + 50 mm"]
+    material: retro_blue
+  - text: {value: label, height: 0.055, depth: 2 mm, max_width: "0.7 * head_width"}
+    translation: ["-head_depth / 2 - 7 mm", 0, "top - head_height + 50 mm - 0.0275 m"]
+    material: retro_white
+aspects:
+  parameter: aspect
+  states:
+    shunting_stop: {blue: lamp_blue}
+    shunting_clear: {white: lamp_white}
+    off: {}
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  top:
+    translation: [0, 0, top]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+keywords: [shunting signal, dwarf signal, ground signal, seřaďovací návěstidlo, trpasličí návěstidlo]

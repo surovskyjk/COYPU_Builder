@@ -1,0 +1,76 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product. Its flag's name is on both faces.
+schema: coypu/item/1
+name: stop_post
+description: >-
+  A stop post: a round post with a flag that names the stop and a red ring at its top.
+kind: equipment
+modes: [light_rail_tram, trolleybus, road_service, heavy_rail]
+parameters:
+  floor_level: 0 m
+  height: 2.8 m
+  post_radius: 38 mm
+  flag_width: 0.7 m
+  flag_height: 0.3 m
+  text: {text: "Stop", max_length: 40}
+geometry:
+  - cylinder: {radius: "2.5 * post_radius", height: 20 mm, segments: 12}
+    translation: [0, 0, floor_level]
+    material: cast_iron
+  - cylinder: {radius: post_radius, height: height, segments: 12}
+    translation: [0, 0, floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "floor_level + height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 0.1 m, segments: 12}
+    translation: [0, 0, "floor_level + height - 0.15 m"]
+    material: paint_red
+  - box: {size: [6 mm, flag_width, flag_height]}
+    translation: [0, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: flag_width, height: flag_height}}, thickness: 2 mm}
+    translation: [-5 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2"]
+    material: retro_blue
+  - plate:
+      outline: {rectangle: {width: "flag_width - 30 mm", height: "flag_height - 30 mm"}}
+      thickness: 2 mm
+    translation: [-7 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2"]
+    material: retro_white
+  - text: {value: text, height: "0.42 * flag_height", depth: 2 mm, max_width: "flag_width - 80 mm"}
+    translation: [-7 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2 - 0.42 * flag_height / 2"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: flag_width, height: flag_height}}, thickness: 2 mm}
+    translation: [5 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_blue
+  - plate:
+      outline: {rectangle: {width: "flag_width - 30 mm", height: "flag_height - 30 mm"}}
+      thickness: 2 mm
+    translation: [7 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_white
+  - text: {value: text, height: "0.42 * flag_height", depth: 2 mm, max_width: "flag_width - 80 mm"}
+    translation: [7 mm, "-post_radius - flag_width / 2", "floor_level + height - 0.2 m - flag_height / 2 - 0.42 * flag_height / 2"]
+    rotation: [0, 0, 180]
+    material: paint_black
+  - box: {size: [50 mm, 0.34 m, 0.5 m]}
+    translation: ["-post_radius - 25 mm", 0, "floor_level + 1.1 m"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 0.28 m, height: 0.44 m}}, thickness: 2 mm}
+    translation: ["-post_radius - 52 mm", 0, "floor_level + 1.35 m"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, floor_level]
+  top:
+    translation: [0, 0, "floor_level + height"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [stop, halt, označník, zastávka, sloupek]

@@ -1,0 +1,65 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product. Turn it by 90 degrees to read it from the track.
+schema: coypu/item/1
+name: station_name_board
+description: >-
+  A station's name on a blue board between two posts, on both faces, on a platform. A longer name is narrowed
+  to the board: widen the board to keep its letters.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  floor_level: 0.55 m
+  board_bottom: floor_level + 2.0 m
+  board_width: 2.6 m
+  board_height: 0.6 m
+  letter_height: 0.3 m
+  side_margin: 0.12 m
+  post_radius: 40 mm
+  text: {text: "Station", max_length: 40}
+geometry:
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "board_width / 2 - 0.15 m", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height + 50 mm - floor_level", segments: 12}
+    translation: [0, "board_width / 2 - 0.15 m", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "board_width / 2 - 0.15 m", "board_bottom + board_height + 50 mm"]
+    material: plastic_black
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "0.15 m - board_width / 2", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height + 50 mm - floor_level", segments: 12}
+    translation: [0, "0.15 m - board_width / 2", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "0.15 m - board_width / 2", "board_bottom + board_height + 50 mm"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 5 mm, corner: 20 mm}
+    translation: ["-post_radius - 5 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_blue
+  - text: {value: text, height: letter_height, depth: 2 mm, max_width: "board_width - 2 * side_margin"}
+    translation: ["-post_radius - 5 mm", 0, "board_bottom + board_height / 2 + 5 mm - letter_height / 2"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 5 mm, corner: 20 mm}
+    translation: ["post_radius + 5 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_blue
+  - text: {value: text, height: letter_height, depth: 2 mm, max_width: "board_width - 2 * side_margin"}
+    translation: ["post_radius + 5 mm", 0, "board_bottom + board_height / 2 + 5 mm - letter_height / 2"]
+    rotation: [0, 0, 180]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, floor_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [station name, stop name, název stanice, zastávka, nádraží, stanice]

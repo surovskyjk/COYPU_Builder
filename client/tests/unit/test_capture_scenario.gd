@@ -1547,6 +1547,19 @@ func test_the_track_detail_block_reads_its_types_and_states_its_errors() -> void
 		assert_array(Array(file.errors())).append_failure_message(name).is_empty()
 
 
+## T-281: the signs_signals block reads its views and states its errors; the scenario of the pictures is valid.
+func test_the_signs_signals_block_reads_its_views_and_states_its_errors() -> void:
+	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/signs_signals_1280.json"))
+	assert_array(Array(file.errors())).is_empty()
+	assert_bool(file.has_signs_signals()).is_true()
+	assert_int((file.signs_signals["views"] as Array).size()).is_greater(5)
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "signs_signals": {"views": [{"name": "v", "items": [{}], "eye": [1]}], "extra": 1}}')
+	_assert_error_mentions(bad, "pack must be named")
+	_assert_error_mentions(bad, "an item of view v must be named")
+	_assert_error_mentions(bad, "eye of view v must be [ds, y, z]")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+
+
 ## T-266: the czech_pack block reads its pack, section, override and cant, with defaults, and states its errors; the chapter's scenario is
 ## valid and names a pack folder bundled with the backend.
 func test_the_czech_pack_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:

@@ -27,9 +27,59 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `sections/cz_hr_station_platform760_60e2_b91s1.yaml` | `coypu/section/1` | The same with a 760 mm platform |
 | `items/cz_platform_slab.yaml` | `coypu/item/1` | Platform body the platform rule sweeps (one extrusion) |
 | `items/cz_platform_canopy.yaml` | `coypu/item/1` | Canopy placeholder (three columns and a roof), placed by hand |
-| `items/cz_signal_main_mast.yaml` | `coypu/item/1` | Main light signal on a mast |
-| `items/cz_signal_shunting_dwarf.yaml` | `coypu/item/1` | Dwarf shunting signal |
-| `items/cz_km_post.yaml` | `coypu/item/1` | Kilometre post (staničník), placed by hand |
+| `items/cz_signal_block_mast.yaml` | `coypu/item/1` | Automatic block signal (oddílové návěstidlo autobloku) |
+| `items/cz_signal_crossing_driver.yaml` | `coypu/item/1` | Crossing sign for the driver (přejezdník) |
+| `items/cz_signal_distant_mast.yaml` | `coypu/item/1` | Separate distant signal (samostatná předvěst) |
+| `items/cz_signal_exit_mast.yaml` | `coypu/item/1` | Exit or route signal (odjezdové, cestové návěstidlo) |
+| `items/cz_signal_main_mast.yaml` | `coypu/item/1` | Entry signal (vjezdové návěstidlo) |
+| `items/cz_signal_repeater_mast.yaml` | `coypu/item/1` | Repeating distant signal (opakovací předvěst) |
+| `items/cz_signal_shunting_dwarf.yaml` | `coypu/item/1` | Dwarf shunting signal (trpasličí seřaďovací návěstidlo) |
+| `items/cz_signal_shunting_mast.yaml` | `coypu/item/1` | Shunting signal (seřaďovací návěstidlo) on a mast |
+| `items/cz_cross_board.yaml` | `coypu/item/1` | Board with a cross (tabulka s křížem) |
+| `items/cz_distance_board_block.yaml` | `coypu/item/1` | Distance board to a distant signal of a block or covering signal |
+| `items/cz_distance_board_distant.yaml` | `coypu/item/1` | Distance board to a distant signal of an entry, route or exit signal |
+| `items/cz_distance_board_main.yaml` | `coypu/item/1` | Distance board to a main signal (vzdálenostní upozorňovadlo) |
+| `items/cz_distant_board.yaml` | `coypu/item/1` | Board at a separate distant signal of an entry, route or exit signal (stanoviště samostatné předvěsti) |
+| `items/cz_distant_board_block.yaml` | `coypu/item/1` | Board at a separate distant signal of a block or covering signal |
+| `items/cz_etcs_end_board.yaml` | `coypu/item/1` | End of the train control area (konec oblasti ETCS) |
+| `items/cz_etcs_location_marker.yaml` | `coypu/item/1` | Train control location marker (lokalizační značka ETCS) |
+| `items/cz_etcs_start_board.yaml` | `coypu/item/1` | Start of the train control area (začátek oblasti ETCS) |
+| `items/cz_etcs_stop_marker.yaml` | `coypu/item/1` | Train control stop marker (stop značka ETCS) |
+| `items/cz_exit_sign.yaml` | `coypu/item/1` | Exit sign (východ) |
+| `items/cz_fouling_point_marker.yaml` | `coypu/item/1` | Fouling point marker (námezník) |
+| `items/cz_gradient_board.yaml` | `coypu/item/1` | Gradient sign (sklonovník) |
+| `items/cz_hectometre_stone.yaml` | `coypu/item/1` | Concrete hectometre post (hektometrovník) |
+| `items/cz_insulated_section_limit.yaml` | `coypu/item/1` | Limit of an insulated section (hranice izolovaného úseku) |
+| `items/cz_kilometre_stone.yaml` | `coypu/item/1` | Concrete kilometre post (kilometrovník) |
+| `items/cz_km_post.yaml` | `coypu/item/1` | Kilometre post (staničník) |
+| `items/cz_no_shunting_board.yaml` | `coypu/item/1` | Shunting prohibited (posun zakázán) |
+| `items/cz_ohl_end.yaml` | `coypu/item/1` | No overhead line in any direction (úsek bez trolejového vedení) |
+| `items/cz_ohl_lower.yaml` | `coypu/item/1` | Lower the pantograph (stáhněte sběrač) |
+| `items/cz_ohl_lower_ahead.yaml` | `coypu/item/1` | Expect to lower the pantograph (připravte se ke stažení sběrače) |
+| `items/cz_ohl_power_off.yaml` | `coypu/item/1` | Switch the power off (vypněte proud) |
+| `items/cz_ohl_power_off_ahead.yaml` | `coypu/item/1` | Expect power off (připravte se k vypnutí proudu) |
+| `items/cz_ohl_power_on.yaml` | `coypu/item/1` | Switch the power on (zapněte proud) |
+| `items/cz_ohl_raise.yaml` | `coypu/item/1` | Raise the pantograph (zdvihněte sběrač) |
+| `items/cz_platform_end_board.yaml` | `coypu/item/1` | End of the platform (konec nástupiště) |
+| `items/cz_sector_board.yaml` | `coypu/item/1` | Platform sector (sektor nástupiště) |
+| `items/cz_shunting_limit.yaml` | `coypu/item/1` | Shunting limit (označník) |
+| `items/cz_speed_board.yaml` | `coypu/item/1` | Speed board N (rychlostník N) |
+| `items/cz_speed_board_bars.yaml` | `coypu/item/1` | Speed board N with a black bar at each side (rychlostník N s pruhy) |
+| `items/cz_speed_board_ns.yaml` | `coypu/item/1` | Speed board NS (rychlostník NS) |
+| `items/cz_speed_warning_board.yaml` | `coypu/item/1` | Advance speed board (předvěstník) |
+| `items/cz_station_name_board.yaml` | `coypu/item/1` | Station name board (tabule s názvem stanice) |
+| `items/cz_station_name_board_new.yaml` | `coypu/item/1` | Station name board, design of 2025: the name above a darker blue strip with a second text, on both faces, between two posts on a platform |
+| `items/cz_station_name_board_old.yaml` | `coypu/item/1` | Station name board, older design (starší provedení) |
+| `items/cz_stop_approach_board.yaml` | `coypu/item/1` | The train nears a stop (vlak se blíží k zastávce) |
+| `items/cz_stop_board.yaml` | `coypu/item/1` | Stop board (Stůj) |
+| `items/cz_stop_post.yaml` | `coypu/item/1` | Stop post (sloupek zastávky) |
+| `items/cz_stopping_place_board.yaml` | `coypu/item/1` | Stopping place (místo zastavení) |
+| `items/cz_temporary_speed_end.yaml` | `coypu/item/1` | End of a temporary speed restriction (konec pomalé jízdy) |
+| `items/cz_temporary_speed_start.yaml` | `coypu/item/1` | Start of a temporary speed restriction (začátek pomalé jízdy) |
+| `items/cz_temporary_speed_warning.yaml` | `coypu/item/1` | Warning of a temporary speed restriction (předvěstní štít) |
+| `items/cz_track_number.yaml` | `coypu/item/1` | Track number (číslo koleje) |
+| `items/cz_trapezoid_board.yaml` | `coypu/item/1` | Trapezoid board (lichoběžníková tabulka), the limit of a station on a line with simplified operation |
+| `items/cz_whistle_post.yaml` | `coypu/item/1` | Whistle post (výstražný kolík, Pískejte) |
 | `items/cz_ocl_foundation.yaml` | `coypu/item/1` | Block foundation of an overhead-line mast |
 | `items/cz_ocl_mast.yaml` | `coypu/item/1` | Steel H mast with a cantilever bracket |
 | `items/cz_ocl_cantilever.yaml` | `coypu/item/1` | Cantilever with two tubes and insulators |
@@ -71,6 +121,27 @@ drawing.
   760 mm above the rail top in the track plane; the formation falls left at 5 % and runs under the platform to
   its back, where the earthworks start. Use either this section (the platform as part of the corridor) or the
   layout rule `cz_platform` (the platform as an object, which the gauge and clash checks see), not both.
+
+### The signs and the signals
+
+Each sign is one item: a grey sheet on a 60 mm post (or the posts of a name board) with its face built up in layers of
+2 mm: border, field, symbol and letters. The number, the letter or the name is a **text parameter**, so the Inspector
+changes it on a placed sign. Every face looks against the item's +x: a sign placed at a station with no turn faces a
+train that runs with rising stations; turn it by 180° for the other direction and a name board by 90°.
+
+- **Marks.** A distance board shows one to four stripes or one to three triangles by its text `marks`, a temporary speed
+  board an orange border by `border`, a kilometre post a yellow or striped plate by `plate`.
+- **Direction.** `direction` is 1 or -1: a gradient sign's point up or down, an arrow to the left or to the right.
+- **Signals.** The text `aspect` names what the lamps show, and the item's `aspects` list the names it takes: `stop`,
+  `clear`, `caution`, `speed_40_clear`, `speed_40_caution`, `call_on` and `off` on an entry signal. A flashing lamp is
+  drawn lit. The lamps stand from the top in the order yellow, green, red, white, yellow. The band on the mast tells the
+  signals apart: equal red and white stripes on an entry signal, white ones half as high on an exit or route signal,
+  plain white on an automatic block signal, blue and white on a shunting signal, black and white on the crossing sign
+  for the driver.
+- **Where they stand.** Distant signals, advance speed boards and crossing signs stand at least the braking distance
+  before what they announce: 400 m up to 60 km/h, 700 m up to 100 km/h and 1 000 m up to 160 km/h; an advance speed
+  board at least 300 m up to 60 km/h (Vyhl. 173/1995 Sb., příloha č. 1). Distance boards stand 75 m apart up to 60 km/h
+  and 100 m above.
 
 ### The rule pack and its gauges
 
@@ -148,6 +219,10 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Objects beyond 2 500 mm from the axis; signs between tracks below 759 mm and beyond 1 700 mm | Učební texty pro kurz mistrů tratí (2025), kap. 12.2.7 |
 | Sign posts of galvanised steel tube 60 mm (70 mm for larger boards) on a precast footing | Učební texty pro kurz mistrů tratí (2025), kap. 11.3 and 11.4 |
 | Side of fixed signals; kilometre posts (staničníky) | SŽ D1, čl. 79(1) and čl. 156 |
+| Shape, colours and meaning of the line signs, the signs for electric traction and the crossing sign for the driver | Vyhl. 173/1995 Sb., příloha č. 1 |
+| Order of the lamps, mast bands, labels and aspects of the light signals | ČD D1 (1997); check against the edition in force |
+| Train control markers | EN 16494 |
+| Platform height the station boards stand on | Vyhl. 177/1995 Sb., § 16(4) |
 | Contact wire heights 5.0 / 5.3 / 5.5 / 6.0 m (5.3 m on high-speed lines); mast axis at least 3.25 m from the track axis on high-speed lines | SŽ S11, čl. 12 Tab. 1, čl. 25(1) and 25(2) |
 | Recording envelopes EP 2,2, EP 2,5, EP 3,0 and the lower parts EP 45 and GIC3; which applies where | SŽ S11 ve znění Opravy 1 (2022), čl. 5, Přílohy A to E |
 | Cant 150 mm (Dlim), 160 mm (Dmax); platforms 60 / 110 mm; cant deficiency 100 mm | Učební texty pro kurz mistrů tratí (2025), kap. 8.2 (after ČSN 73 6360-1) |
@@ -166,6 +241,10 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Platform width | 3.0 m | ČSN 73 4959 and VL Ž8 are not among the sources |
 | Edge offset of a 760 mm platform | 1.69 m (the 550 mm value) | no source read gives it |
 | Canopy, signal, kilometre-post and overhead-line sizes | as in each file | the sources give look, side and clearances only |
+| Board sizes: speed boards 700 × 500 mm and 320 × 1070 mm, gradient sign 400 × 500 mm, advance speed board 700 mm | as named | public supply lists, not a rule |
+| Mast band 1 m × 115 mm, triangles of 330 mm, name board 600 mm with 360 mm letters | as named | read in public extracts of TNŽ 34 2605 and of the norm on station names, not in the documents |
+| Height of the boards | 0.6 m (speed), 1.2 to 2.2 m (others) | low speed boards are measured on site; no general rule was found |
+| Paint shades | the app's palette | the RAL shades are named in extracts only: white 9010, black 9005, blue 5010, yellow 1003 |
 | Contact wire height (nominal) | 5.5 m | ČSN 34 1530 ed. 2 and ČSN EN 50119 ed. 2 are not among the sources |
 | Mast offset | 3.6 m | from KTD Ž1 čl. 2.5 with a typical 0.8 m foundation |
 | Catenary stagger, offset, spans | 0.3 m, 0.4 m, 20 to 60 m | not given |
@@ -175,6 +254,9 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 
 ## Open points
 
+- **Signs the sources describe differently.** The warning shield of a temporary speed restriction stands on its side here
+  (older rules let it stand on its point); the gradient sign has the gradient above the length on a fall too; the board
+  with a cross is a hexagon; the blue of a station name board is given in two shades.
 - **The 3.2 m side.** KTD Ž1 čl. 2.2 gives 3.0 m and 3.2 m for a new single track without naming the side; the
   pack puts 3.2 m on the low side.
 - **Cable trough.** S4 čl. 16(4) d) asks 2.35 m from the axis; the ballast toe already lies beyond it here, so the

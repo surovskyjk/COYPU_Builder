@@ -7,6 +7,12 @@ extends RefCounted
 
 signal changed()
 
+## The letters with accents the search reads as plain ones (T-281).
+const PLAIN := {
+	"á": "a", "ä": "a", "č": "c", "ď": "d", "é": "e", "ě": "e", "í": "i", "ľ": "l", "ĺ": "l", "ň": "n", "ó": "o", "ô": "o", "ö": "o",
+	"ř": "r", "ŕ": "r", "š": "s", "ť": "t", "ú": "u", "ů": "u", "ü": "u", "ý": "y", "ž": "z",
+}
+
 var _entries: Array[Dictionary] = []
 var _settings: UserSettings
 var _search := ""
@@ -108,23 +114,37 @@ func set_favourite(sha256: String, on: bool) -> void:
 	changed.emit()
 
 
+## Where the library shows `entry`: its group ("signs" or "signals", T-281), or its kind when it has none.
+static func shelf_of(entry_shown: Dictionary) -> String:
+	var group := String(entry_shown.get("group", ""))
+	return group if not group.is_empty() else String(entry_shown.get("kind", ""))
+
+
+## `text` in small letters without their accents, so that a word typed without them finds the entry (T-281).
+static func folded(text: String) -> String:
+	var out := text.to_lower()
+	for letter: String in PLAIN:
+		out = out.replace(letter, String(PLAIN[letter]))
+	return out
+
+
 ## The entries the filters keep: favourites first, then by name. Every word of the search must appear in the entry's name, kind,
-## description or licence, in any case.
+## description, licence or search words, in any case and with or without its accents.
 func filtered() -> Array[Dictionary]:
-	var words := _search.to_lower().split(" ", false)
+	var words := folded(_search).split(" ", false)
 	var kept: Array[Dictionary] = []
 	for found: Dictionary in _entries:
-		if not _kind.is_empty() and String(found.get("kind", "")) != _kind:
+		if not _kind.is_empty() and shelf_of(found) != _kind:
 			continue
 		if not _mode.is_empty() and not (found.get("modes", []) as Array).has(_mode):
 			continue
 		var sha := String(found.get("sha256", ""))
 		if _favourites_only and not is_favourite(sha):
 			continue
-		var haystack := " ".join([
+		var haystack := folded(" ".join([
 			String(found.get("name", "")), String(found.get("kind", "")), String(found.get("description", "")),
-			String(found.get("licence", "")),
-		]).to_lower()
+			String(found.get("licence", "")), shelf_of(found), " ".join(PackedStringArray(found.get("keywords", []))),
+		]))
 		var matched := true
 		for word in words:
 			if not haystack.contains(word):
@@ -141,11 +161,11 @@ func filtered() -> Array[Dictionary]:
 	return kept
 
 
-## The kinds the entries declare, sorted.
+## The kinds the entries declare, with the groups of signs and of signals (T-281), sorted.
 func kinds() -> PackedStringArray:
 	var found := PackedStringArray()
 	for entry_found: Dictionary in _entries:
-		var kind_name := String(entry_found.get("kind", ""))
+		var kind_name := shelf_of(entry_found)
 		if not kind_name.is_empty() and not found.has(kind_name):
 			found.append(kind_name)
 	found.sort()

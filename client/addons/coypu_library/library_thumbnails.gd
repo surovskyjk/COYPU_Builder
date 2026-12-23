@@ -11,6 +11,12 @@ extends Node
 const DIRECTORY := "user://library_thumbnails"
 const SIZE_PX := 64
 const BACKGROUND := Color(0.16, 0.17, 0.19, 1.0)
+## Where a sign's face is seen from (T-281): an item's face looks to its -x, which is Godot's -x too.
+const FACE_VIEW := Vector3(-1.0, 0.12, 0.3)
+## Behind a sign or a signal: both a white board and a black signal head stand out from it.
+const FACE_BACKGROUND := Color(0.36, 0.43, 0.5, 1.0)
+const HEAD_MATERIAL := "signal_head"
+const FACE_MATERIALS: Array[String] = ["retro_", "paint_"]
 
 var _meshes: ObjectMeshes
 var _directory := DIRECTORY
@@ -45,6 +51,26 @@ func directory() -> String:
 ## How many thumbnails were rendered in this run: each key once, and none whose PNG was cached.
 func render_count() -> int:
 	return _renders
+
+
+## The box of a sign's face or a signal's head (T-281): of the mesh's surfaces in the materials of [constant FACE_MATERIALS]; null when
+## it has none. A signal is framed on its head alone, where its lamps are.
+static func face_box(mesh: ArrayMesh) -> Variant:
+	var heads := {}
+	var faces := {}
+	for surface in mesh.get_surface_count():
+		var material_name := mesh.surface_get_name(surface)
+		if material_name.begins_with(HEAD_MATERIAL):
+			heads[surface] = true
+		elif FACE_MATERIALS.any(func(prefix: String) -> bool: return material_name.begins_with(prefix)):
+			faces[surface] = true
+	var box: Variant = null
+	for surface: int in (heads if not heads.is_empty() else faces):
+		var arrays := mesh.surface_get_arrays(surface)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for index: int in arrays[Mesh.ARRAY_INDEX]:
+			box = AABB(positions[index], Vector3.ZERO) if box == null else (box as AABB).expand(positions[index])
+	return box
 
 
 ## The key a thumbnail of `entry` is kept by; empty when the entry draws nothing.
@@ -131,6 +157,7 @@ func _render(entry: Dictionary) -> Image:
 	add_child(viewport)
 	var bounds := AABB()
 	var first := true
+	var faced := false
 	for index in mini(keys.size(), transforms.size()):
 		var mesh := await _meshes.mesh(String(keys[index]))
 		if not is_instance_valid(viewport):
@@ -144,7 +171,10 @@ func _render(entry: Dictionary) -> Image:
 		TexturedMaterials.show_built(instance)  # T-278: the picture is kept for other projects too
 		instance.transform = transform
 		viewport.add_child(instance)
-		var box := transform * mesh.get_aabb()
+		# T-281: a sign or a signal is framed on its face, from the side its face looks to.
+		var face: Variant = face_box(mesh) if not String(entry.get("group", "")).is_empty() else null
+		faced = faced or face != null
+		var box := transform * (face as AABB if face != null else mesh.get_aabb())
 		bounds = box if first else bounds.merge(box)
 		first = false
 	if first:
@@ -160,6 +190,10 @@ func _render(entry: Dictionary) -> Image:
 	camera.near = radius * 0.05
 	camera.far = radius * 20.0
 	var eye := centre + Vector3(1.0, 0.75, 1.2).normalized() * radius / sin(deg_to_rad(camera.fov * 0.5))
+	if faced:
+		light.rotation_degrees = Vector3(-35.0, -70.0, 0.0)
+		environment.background_color = FACE_BACKGROUND
+		eye = centre + FACE_VIEW.normalized() * 0.64 * maxf(bounds.size.y, bounds.size.z) / tan(deg_to_rad(camera.fov * 0.5))
 	viewport.add_child(camera)
 	camera.look_at_from_position(eye, centre, Vector3.UP)
 	camera.current = true
