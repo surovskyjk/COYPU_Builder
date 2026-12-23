@@ -1,7 +1,7 @@
 class_name TrackMaterials
 extends RefCounted
 ## Three placeholder `StandardMaterial3D`s for the track scene (T-121) -- rail, sleeper, ballast -- and the road's (T-265),
-## distinguishable by albedo and roughness only, no textures, no shaders. T-144's view modes replace these
+## distinguishable by albedo and roughness only, no textures; a running rail alone has a shader (T-290). T-144's view modes replace these
 ## wholesale; the `resource_name`s below are the seam a future swap targets.
 ##
 ## Each material is built once and cached (static): dozens of chunks sharing one [Material] instance per
@@ -15,16 +15,16 @@ static var _road: StandardMaterial3D
 static var _concrete: StandardMaterial3D
 static var _steel: StandardMaterial3D
 static var _fastening: StandardMaterial3D
-static var _running: StandardMaterial3D
+static var _running: ShaderMaterial
 
 ## The bright band a running wheel keeps on a rail's head (T-279). A rail's texture coordinate `u` is the distance along its outline from
 ## the edge of its running surface, in metres (`coypu_io_mesh.profiles`), so the band is the first [constant RUNNING_BAND_M] of it.
 const RUNNING_BAND_M := 0.05
-const _BAND_TEXELS := 512
-# Factors of the rail's own look. The band is less metallic, so that it stays bright under a dark sky.
-const _BAND_ALBEDO := Color(7.0, 7.0, 7.0)
-const _BAND_ROUGHNESS := 1.3
-const _BAND_METALLIC := 0.4
+## The band's colour as a factor of the rail's own.
+const RUNNING_BAND_ALBEDO := 7.0
+## The least width of a running rail's top on the screen, in pixels.
+const RAIL_MIN_WIDTH_PX := 1.6
+const _RAIL_SHADER := preload("res://addons/coypu_viewport/scene/track/track_rail.gdshader")
 
 
 static func rail_material() -> StandardMaterial3D:
@@ -33,29 +33,30 @@ static func rail_material() -> StandardMaterial3D:
 	return _rail
 
 
-## A swept rail's material (T-279): [method rail_material]'s look, with the head's running band brighter and smoother. A turnout's rails
-## have another texture coordinate, so they keep the plain look.
-static func running_rail_material() -> StandardMaterial3D:
+## A swept rail's material (T-279): [method rail_material]'s look, with the head's running band brighter and smoother, and never thinner
+## on the screen than the shader's least width (T-290).
+static func running_rail_material() -> ShaderMaterial:
 	if _running == null:
-		_running = rail_material().duplicate() as StandardMaterial3D
-		_running.resource_name = "TrackMaterial_Rail_Running"
-		_running.albedo_texture = _band_texture(_BAND_ALBEDO, Color.WHITE)
-		_running.roughness_texture = _band_texture(Color(_BAND_ROUGHNESS, _BAND_ROUGHNESS, _BAND_ROUGHNESS), Color.WHITE)
-		_running.metallic_texture = _band_texture(Color(_BAND_METALLIC, _BAND_METALLIC, _BAND_METALLIC), Color.WHITE)
-		_running.texture_repeat = false
-		# A street's paving is level with the rail's top, so the rail is drawn a little nearer than it is: 1 cm at 20 m.
-		_running.use_z_clip_scale = true
-		_running.z_clip_scale = 0.9995
-		_running.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		_running = running_rail("TrackMaterial_Rail_Running", "rail", RUNNING_BAND_M, 0.026)
 	return _running
 
 
-## One row of [constant _BAND_TEXELS] texels over the first metre of the outline: `band` on the running surface, `rest` beyond it.
-static func _band_texture(band: Color, rest: Color) -> ImageTexture:
-	var image := Image.create(_BAND_TEXELS, 1, false, Image.FORMAT_RGBF)
-	for i in _BAND_TEXELS:
-		image.set_pixel(i, 0, band if float(i) + 0.5 < RUNNING_BAND_M * _BAND_TEXELS else rest)
-	return ImageTexture.create_from_image(image)
+## A running rail's material of its own, called `res_name` and known to the project's materials as `role`: its head's top is
+## `2 * half_top_m` wide and its first `band_m` bright.
+static func running_rail(res_name: String, role: String, band_m: float, half_top_m: float) -> ShaderMaterial:
+	var look := rail_material()
+	var made := ShaderMaterial.new()
+	made.resource_name = res_name
+	made.shader = _RAIL_SHADER
+	made.set_shader_parameter("albedo", look.albedo_color)
+	made.set_shader_parameter("metallic", look.metallic)
+	made.set_shader_parameter("roughness", look.roughness)
+	made.set_shader_parameter("band_m", band_m)
+	made.set_shader_parameter("band_albedo", RUNNING_BAND_ALBEDO)
+	made.set_shader_parameter("min_width_px", RAIL_MIN_WIDTH_PX)
+	made.set_shader_parameter("half_top_m", half_top_m)
+	made.set_meta(TexturedMaterials.NAMES_META, PackedStringArray([role]))
+	return made
 
 
 ## The look of a sleeper type (T-279): timber's is [method sleeper_material].
@@ -104,7 +105,7 @@ static func road_material() -> StandardMaterial3D:
 
 ## Picks the placeholder material for one `alignment.track_mesh` surface name ("rail_left" | "rail_right"
 ## | "ballast"); an unrecognised surface falls back to the rail look rather than crashing the chunk build.
-static func for_surface(surface: String) -> StandardMaterial3D:
+static func for_surface(surface: String) -> Material:
 	match surface:
 		"rail_left", "rail_right":
 			return running_rail_material()

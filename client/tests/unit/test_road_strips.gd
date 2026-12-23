@@ -158,7 +158,7 @@ func test_the_strip_is_the_backends_width_either_side_of_the_rows() -> void:
 	assert_int((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()).is_equal(6 * (first_pair.size() / 2 - 1))
 
 
-## T-278: a material that follows the road needs the offset and the station in metres on every vertex, a panel's risers included.
+## T-278: a material that follows the road needs the offset and the station in metres on every vertex.
 func test_the_strip_and_the_panel_carry_the_offset_and_the_station() -> void:
 	var strips := _strips()
 	await strips.show_only([_CROSSED] as Array[String])
@@ -168,15 +168,10 @@ func test_the_strip_and_the_panel_carry_the_offset_and_the_station() -> void:
 		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		assert_int(uvs.size()).is_equal(vertices.size())
 		var anchor: PackedFloat64Array = node.get_meta(&"anchor")
-		var panel := String(node.get_meta(RoadStrips.KIND_META)) == RoadStrips.PANEL_KIND
 		for i in vertices.size():
 			var vertex := vertices[i] + Origin.vector_of(anchor)
 			assert_float(uvs[i].x).is_equal_approx(vertex.z, 1e-4)
-			var lower := panel and i >= vertices.size() - 8 and i % 4 >= 2
-			if not lower:
-				assert_float(uvs[i].y).is_equal_approx(vertex.x, 1e-3)
-			else:
-				assert_float(absf(uvs[i].y - vertex.x)).is_equal_approx(vertices[i].distance_to(vertices[i - 2]), 1e-4)
+			assert_float(uvs[i].y).is_equal_approx(vertex.x, 1e-3)
 
 
 ## T-233: with the render origin a few kilometres away, each chunk sits at its anchor less the render origin, and its vertices are
@@ -301,8 +296,7 @@ func test_the_strip_builds_no_chunk_inside_a_gap_and_keeps_the_spans_stations() 
 
 
 ## T-270: the gap is one paved panel over its stations, the gap's reach either side, at the rail head: the row's height plus the rise at
-## its corners, taken linearly between its ends, less PANEL_BELOW_HEAD_M, with a riser at each end up to the strip's surface. It is in
-## the road material, and no chunk.
+## its corners, taken linearly between its ends, less PANEL_BELOW_HEAD_M. It is in the road material, and no chunk.
 func test_a_gap_is_a_paved_panel_at_the_rail_head() -> void:
 	var strips := _strips()
 	await strips.show_only([_CROSSED] as Array[String])
@@ -315,7 +309,7 @@ func test_a_gap_is_a_paved_panel_at_the_rail_head() -> void:
 	var anchor: PackedFloat64Array = panel.get_meta(&"anchor")
 	var vertices: PackedVector3Array = (panel.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var surface := 2 * (2 + int(_GAP_TO_M) - int(_GAP_FROM_M))
-	assert_int(vertices.size()).is_equal(surface + 8)
+	assert_int(vertices.size()).is_equal(surface)
 	for i in surface:
 		var vertex := vertices[i] + Origin.vector_of(anchor)
 		assert_float(vertex.x).is_between(_GAP_FROM_M - 1e-4, _GAP_TO_M + 1e-4)
@@ -325,18 +319,30 @@ func test_a_gap_is_a_paved_panel_at_the_rail_head() -> void:
 		var rise := lerpf(float(_GAP_RISE[0 if left else 1]), float(_GAP_RISE[2 if left else 3]), t)
 		assert_float(vertex.y).is_equal_approx(2.0 + rise - RoadStrips.PANEL_BELOW_HEAD_M, 1e-5)
 	assert_float(vertices[0].y + Origin.vector_of(anchor).y).is_equal_approx(2.0 + float(_GAP_RISE[0]) - RoadStrips.PANEL_BELOW_HEAD_M, 1e-5)
-	# The risers at the gap's ends: each joins the panel's end edge to the strip's surface at that station, so no seam opens.
-	for end in 2:
-		var station := _GAP_FROM_M if end == 0 else _GAP_TO_M
-		for k in 4:
-			var vertex := vertices[surface + 4 * end + k] + Origin.vector_of(anchor)
-			var left := k % 2 == 0
-			assert_float(vertex.x).is_equal_approx(station, 1e-4)
-			assert_float(vertex.z).is_equal_approx(-_WIDE_M if left else _WIDE_M, 1e-5)
-			var corner := float(_GAP_RISE[(0 if left else 1) + 2 * end]) - RoadStrips.PANEL_BELOW_HEAD_M
-			assert_float(vertex.y).is_equal_approx(2.0 + (corner if k < 2 else RoadStrips.LIFT_M), 1e-5)
 	for chunk in strips.chunks(_CROSSED):
 		assert_str(String(chunk.get_meta(RoadStrips.KIND_META))).is_equal(RoadStrips.KIND)
+
+
+## T-290: the strip runs from its own surface to the panel's edge over the last RAMP_M before the gap, each side to its own corner, so no
+## step and no seam is left; a ramp starts at a station of its own, and beyond it the strip keeps its lift.
+func test_the_strip_ramps_to_the_panels_edge_on_both_sides_of_a_gap() -> void:
+	var strips := _strips()
+	await strips.show_only([_CROSSED] as Array[String])
+	var met := {}
+	var starts := {}
+	for vertex in _base_vertices(strips, _CROSSED):
+		var side := 0 if vertex.z < 0.0 else 1
+		var after := vertex.x > (_GAP_FROM_M + _GAP_TO_M) / 2.0
+		var beside := vertex.x - _GAP_TO_M if after else _GAP_FROM_M - vertex.x
+		var corner := float(_GAP_RISE[side + (2 if after else 0)]) - RoadStrips.PANEL_BELOW_HEAD_M
+		var lift := lerpf(corner, RoadStrips.LIFT_M, clampf(beside / RoadStrips.RAMP_M, 0.0, 1.0))
+		assert_float(vertex.y).is_equal_approx(2.0 + lift, 1e-4)
+		if absf(beside) < 1e-4:
+			met[[side, after]] = true
+		if absf(beside - RoadStrips.RAMP_M) < 1e-4:
+			starts[[side, after]] = true
+	assert_int(met.size()).is_equal(4)
+	assert_int(starts.size()).is_equal(4)
 
 
 ## T-233 for the panel: with the render origin a few kilometres away, the panel sits at its anchor (the row at the gap's start) less the

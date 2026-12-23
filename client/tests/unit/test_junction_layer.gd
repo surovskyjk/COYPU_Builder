@@ -124,6 +124,69 @@ func test_a_mesh_has_a_surface_per_role_and_its_arrays_unchanged() -> void:
 	assert_array(Array(chunk.mesh.surface_get_arrays(1)[Mesh.ARRAY_INDEX])).is_equal([1, 3, 2])
 
 
+## T-290: the seats of the reply are drawn with the fastening of the main track's section: one node for those of both sides of the rail and
+## one for those of one side, each instance at its seat with +x across the rail, near the camera only and with no shadow.
+func test_the_bearers_carry_the_sections_fastening_at_each_seat() -> void:
+	var reply := _mesh_reply()
+	reply.result["track"] = _track_entry("tension_clamp")
+	reply.blobs["seats_0"] = PackedFloat32Array([
+		1.0, -0.18, 0.75, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
+		1.6, -0.18, 0.75, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0,
+		2.2, -0.18, 0.75, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
+	])
+	var node: Node3D = auto_free(JunctionLayer.build_mesh(reply, func(_role: String) -> Material: return StandardMaterial3D.new()))
+	var found := node.find_children("*", "MultiMeshInstance3D", true, false)
+	assert_int(found.size()).is_equal(2)
+	var both := found[0] as MultiMeshInstance3D
+	var one := found[1] as MultiMeshInstance3D
+	assert_int(both.multimesh.instance_count).is_equal(2)
+	assert_int(one.multimesh.instance_count).is_equal(1)
+	assert_vector(both.position).is_equal(Vector3(100.0, 2.0, -50.0))
+	assert_float(both.visibility_range_end).is_greater(JunctionLayer.FASTENINGS_NEAR_M)
+	assert_int(both.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var placed := JunctionLayer.fastening_nodes(reply.blobs["seats_0"], TrackRange.from_wire(reply.result["track"]), AABB())
+	for made in placed:
+		auto_free(made)
+	assert_object(one.multimesh.mesh).is_same(placed[1].multimesh.mesh)
+	reply.result["track"] = _track_entry("none")
+	var bare: Node3D = auto_free(JunctionLayer.build_mesh(reply, func(_role: String) -> Material: return StandardMaterial3D.new()))
+	assert_array(bare.find_children("*", "MultiMeshInstance3D", true, false)).is_empty()
+
+
+static func _track_entry(fastening: String) -> Dictionary:
+	return {"sleeper_type": "timber", "sleeper_length_m": 2.6, "sleeper_width_m": 0.26, "sleeper_height_m": 0.16, "spacing_m": 0.6,
+		"fastening_type": fastening, "fastening_height_m": 0.01, "rail_height_m": 0.172, "rail_head_width_m": 0.07,
+		"rail_foot_width_m": 0.147, "rail_centre_m": 0.7525}
+
+
+## T-290: every rail a wheel runs on has the bright band and the least width of the track's own; the check rail and the bearers do not.
+func test_a_junctions_running_rails_have_the_bright_band() -> void:
+	var layer := _layer()
+	for role: String in ["stock", "switch_blade", "closure", "crossing_nose", "wing", "through"]:
+		var made := layer.material_for(role) as ShaderMaterial
+		assert_object(made).append_failure_message(role).is_not_null()
+		assert_object(made.shader).is_same(TrackMaterials.running_rail_material().shader)
+		assert_array(TexturedMaterials.names_of(made)).is_equal(PackedStringArray([role]))
+	assert_object(layer.material_for("check")).is_instanceof(StandardMaterial3D)
+	assert_object(layer.material_for("bearer", "concrete_mono")).is_instanceof(StandardMaterial3D)
+
+
+## T-290: a change of another design's sections may give the main track other types, so the meshes are read again.
+func test_a_change_of_another_alignment_reads_the_meshes_again() -> void:
+	var saved := Session._alignments
+	Session._alignments = [{"alignment_id": "carrier"}] as Array[Dictionary]
+	var layer := _layer()
+	_flagged = false
+	await layer.refresh({"full": true})
+	var fetched := layer.mesh_fetches()
+	await layer.refresh({"changed": ["carrier"], "spans": []})
+	assert_int(layer.mesh_fetches()).is_equal(2 * fetched)
+	await layer.refresh({"changed": ["carrier"], "spans": [{"alignment_id": "carrier"}]})
+	assert_int(layer.mesh_fetches()).is_equal(2 * fetched)
+	Session._alignments = saved
+	await get_tree().process_frame
+
+
 ## Criterion 5 and mutant "the flagged marker hidden": the flagged junction has its marker, the sound one its mesh; once the junction is
 ## sound again (the undo of the main-track edit) the marker goes and its mesh is drawn.
 func test_a_flagged_junction_has_a_marker_and_an_outline_and_no_mesh() -> void:

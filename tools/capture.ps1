@@ -267,6 +267,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_street_signs_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_street_signs_sample.py failed (exit $LASTEXITCODE)" }
         }
+        # T-290: the synthetic tram crossing and the heavy-rail turnout of the track's pictures.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/track_visuals.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_track_visuals_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_track_visuals_sample.py failed (exit $LASTEXITCODE)" }
+        }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue
         Restore-ProxyVariables $proxyBefore
