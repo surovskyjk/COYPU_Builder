@@ -18,10 +18,12 @@ const COL_AMOUNT := 5
 const PRICED_COLUMNS := 6
 const PLAIN_COLUMNS := 5
 const COLUMN_MIN_PX: Array[float] = [96.0, 80.0, 80.0, 80.0, 72.0, 88.0]
-const ADDED_COLOUR := Color(0.3, 0.75, 0.4)
-const REMOVED_COLOUR := Color(0.9, 0.4, 0.35)
-const MUTED_COLOUR := Color(0.7, 0.72, 0.76)
-const STALE_COLOUR := Color(0.95, 0.62, 0.1)
+## The theme's colour of the change in a row, by its state; a changed row keeps the table's own.
+const CHANGE_TEXT := {
+	CompareDialog.STATE_ADDED: ThemeText.SUCCESS,
+	CompareDialog.STATE_REMOVED: ThemeText.ERROR,
+	CompareDialog.STATE_SAME: ThemeText.MUTED,
+}
 
 var _session: QuantitiesSession
 var _caption := Label.new()
@@ -194,12 +196,22 @@ func _numbers(row: TreeItem, a: float, b: float, difference: float, dimension: S
 	var state := state_of(a, b, difference)
 	row.set_text(COL_CHANGE, CompareDialog.filter_text(state))
 	row.set_metadata(COL_CHANGE, state)
-	if state == CompareDialog.STATE_ADDED:
-		row.set_custom_color(COL_CHANGE, ADDED_COLOUR)
-	elif state == CompareDialog.STATE_REMOVED:
-		row.set_custom_color(COL_CHANGE, REMOVED_COLOUR)
-	elif state == CompareDialog.STATE_SAME:
-		row.set_custom_color(COL_CHANGE, MUTED_COLOUR)
+	_colour_change(row, state)
+
+
+func _colour_change(row: TreeItem, state: String) -> void:
+	if CHANGE_TEXT.has(state):
+		row.set_custom_color(COL_CHANGE, ThemeText.colour(self, CHANGE_TEXT[state]))
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_THEME_CHANGED or _tree == null or _tree.get_root() == null:
+		return
+	var row := _tree.get_root().get_next_in_tree()
+	while row != null:
+		if row.get_metadata(COL_CHANGE) is String:
+			_colour_change(row, row.get_metadata(COL_CHANGE))
+		row = row.get_next_in_tree()
 
 
 func _amount_row(parent: TreeItem, line: Dictionary, currency: String) -> void:
@@ -275,7 +287,7 @@ func _build() -> void:
 	_stale.name = "Stale"
 	_stale.text = tr("A side is out of date: compute that variant again")
 	_stale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stale.add_theme_color_override(&"font_color", STALE_COLOUR)
+	_stale.theme_type_variation = &"WarningLabel"
 	_stale.visible = false
 	add_child(_stale)
 	_tree.name = "CompareTable"
@@ -287,6 +299,6 @@ func _build() -> void:
 	add_child(_tree)
 	_empty.name = "Empty"
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.add_theme_color_override(&"font_color", MUTED_COLOUR)
+	_empty.theme_type_variation = &"MutedLabel"
 	_empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_empty)

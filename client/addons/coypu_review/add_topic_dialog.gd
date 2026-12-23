@@ -66,7 +66,7 @@ func _init() -> void:
 	_components.name = "Components"
 	_components.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_components.custom_minimum_size.x = FIELD_W
-	_components.modulate = ReviewPanel.UNRESOLVED_COLOUR
+	_components.theme_type_variation = &"MutedLabel"
 	column.add_child(_components)
 	_view.name = "View"
 	column.add_child(_view)

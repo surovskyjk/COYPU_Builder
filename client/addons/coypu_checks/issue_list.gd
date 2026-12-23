@@ -17,7 +17,6 @@ extends VBoxContainer
 signal close_requested()
 
 const ICON_PX := 12
-const ACCEPTED_COLOUR := Color(0.55, 0.56, 0.6)
 const NOTE_MAX_CHARS := 500
 ## The longest source line a row shows (T-266): a longer one ends in an ellipsis, and the tooltip holds it whole.
 const SOURCE_LINE_CHARS := 72
@@ -31,6 +30,7 @@ var _header: Label
 var _state: Label
 var _close: Button
 var _no_pack: VBoxContainer
+var _unserved: VBoxContainer
 var _examples: VBoxContainer
 var _filter_row: GridContainer
 var _mode_filter: OptionButton
@@ -98,6 +98,24 @@ func example_buttons() -> Array[Button]:
 		if child is Button:
 			found.append(child)
 	return found
+
+
+## The buttons that make a bundled pack active for a mode no pack serves (T-301).
+func bundled_buttons() -> Array[Button]:
+	var found: Array[Button] = []
+	for child: Node in _unserved.get_children():
+		if child is Button:
+			found.append(child)
+	return found
+
+
+## What the list says is not checked for want of a pack (T-301), a line per mode, or "" when every design's mode has one.
+func unserved_text() -> String:
+	var lines := PackedStringArray()
+	for child: Node in _unserved.get_children():
+		if child is Label:
+			lines.append((child as Label).text)
+	return "\n".join(lines)
 
 
 func filter_controls() -> Array[OptionButton]:
@@ -242,6 +260,8 @@ func refresh() -> void:
 	var has_pack := _checks.has_active_pack()
 	_no_pack.visible = not has_pack
 	_fill_examples()
+	var unserved := _checks.unserved_modes()
+	_fill_unserved(unserved)
 	_fill_filters()
 	var selected := ""
 	var was := _tree.get_selected()
@@ -261,12 +281,14 @@ func refresh() -> void:
 		row.set_metadata(0, String(item.get("id", "")))
 		row.set_tooltip_text(0, row_tooltip(item, names))
 		if accepted:
-			row.set_custom_color(0, ACCEPTED_COLOUR)
+			row.set_custom_color(0, ThemeText.colour(self, ThemeText.MUTED))
 			row.set_icon_modulate(0, Color(1.0, 1.0, 1.0, 0.45))
 		if String(item.get("id", "")) == selected:
 			row.select(0)
 	_tree.visible = has_pack or not _shown.is_empty()
 	_empty.text = empty_sentence(_checks.has_result(), _checks.issues().size(), _checks.is_running()) if has_pack and _shown.is_empty() else ""
+	if _checks.issues().is_empty() and not unserved.is_empty() and unserved.size() == _design_mode_count():
+		_empty.text = ""  # no design was checked, so "found nothing" would read as a pass
 	_empty.visible = not _empty.text.is_empty()
 	_filter_row.visible = _tree.visible
 	_actions.visible = _tree.visible
@@ -399,6 +421,14 @@ static func severity_icon(severity: String) -> Texture2D:
 	return texture
 
 
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_THEME_CHANGED or _checks == null or _tree == null or _tree.get_root() == null:
+		return
+	for row in _tree.get_root().get_children():
+		if bool(_checks.issue(String(row.get_metadata(0))).get("accepted", false)):
+			row.set_custom_color(0, ThemeText.colour(self, ThemeText.MUTED))
+
+
 func _refresh_header() -> void:
 	if _checks == null:
 		return
@@ -465,6 +495,37 @@ func _footer_line(reason: String) -> String:
 		"corridor_not_built":
 			return tr("%s: no corridor of the design is built yet")
 	return tr("%s: the pack sets no limit")
+
+
+func _design_mode_count() -> int:
+	var modes := {}
+	for mode: Variant in ChecksSession.design_modes().values():
+		modes[mode] = true
+	return modes.size()
+
+
+## T-301: each mode of the project's designs that no active pack serves, first in the list, with the bundled packs that would serve it.
+func _fill_unserved(modes: Array[String]) -> void:
+	for child: Node in _unserved.get_children():
+		child.queue_free()
+		_unserved.remove_child(child)
+	for mode in modes:
+		var line := Label.new()
+		line.text = tr("Not checked: no active rule pack for %s") % ChecksSession.mode_title(mode)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = 200.0
+		line.theme_type_variation = ThemeText.WARNING
+		_unserved.add_child(line)
+		for pack: Dictionary in _checks.bundled_packs(mode):
+			var button := Button.new()
+			button.text = tr("Use %s") % String(pack.get("name", ""))
+			button.tooltip_text = button.text + "\n" + String(pack.get("description", ""))
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.clip_text = true
+			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			button.pressed.connect(func() -> void: _use_pack(mode, String(pack.get("hash", ""))))
+			_unserved.add_child(button)
+	_unserved.visible = not modes.is_empty()
 
 
 func _fill_examples() -> void:
@@ -549,6 +610,9 @@ func _build() -> void:
 	_state.visible = false
 	add_child(_state)
 
+	_unserved = VBoxContainer.new()
+	_unserved.name = "Unserved"
+	add_child(_unserved)
 	_no_pack = VBoxContainer.new()
 	_no_pack.name = "NoPack"
 	add_child(_no_pack)
@@ -668,7 +732,12 @@ func _on_example_pressed(pack: Dictionary) -> void:
 	var mode := ChecksSession.selected_mode()
 	if not modes.has(mode) and not modes.is_empty():
 		mode = String(modes[0])
-	var envelope := await _checks.set_active_pack(mode, String(pack.get("hash", "")))
+	await _use_pack(mode, String(pack.get("hash", "")))
+
+
+## Coroutine. Makes the pack `digest` the active one of `mode`.
+func _use_pack(mode: String, digest: String) -> void:
+	var envelope := await _checks.set_active_pack(mode, digest)
 	if envelope != null and envelope.type != "res":
 		var error := envelope.error
 		EventBus.status_message.emit(Messages.of_error(error))

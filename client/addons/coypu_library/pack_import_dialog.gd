@@ -380,7 +380,7 @@ func _build() -> void:
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.custom_minimum_size.x = WIDTH_PX - 40
-	_error.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	body.add_child(_error)
 	_file_dialog = FileDialog.new()

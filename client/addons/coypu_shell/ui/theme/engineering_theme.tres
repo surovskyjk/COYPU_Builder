@@ -1,9 +1,11 @@
-[gd_resource type="Theme" load_steps=81 format=3]
+[gd_resource type="Theme" load_steps=83 format=3]
 
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/check_off.svg" id="icon_off"]
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/radio_on_ink.svg" id="radio_on"]
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/radio_off_ink.svg" id="radio_off"]
+[ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/radio_on_paper.svg" id="radio_on_box"]
+[ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/radio_off_paper.svg" id="radio_off_box"]
 
 [sub_resource type="StyleBoxFlat" id="sb_1"]
 bg_color = Color(1, 1, 1, 1)
@@ -984,6 +986,10 @@ HintLabel/colors/font_color = Color(0.3569, 0.4039, 0.451, 1)
 HintLabel/font_sizes/font_size = 13
 ErrorLabel/base_type = &"Label"
 ErrorLabel/colors/font_color = Color(0.7059, 0.1373, 0.0941, 1)
+WarningLabel/base_type = &"Label"
+WarningLabel/colors/font_color = Color(0.5412, 0.298, 0, 1)
+SuccessLabel/base_type = &"Label"
+SuccessLabel/colors/font_color = Color(0.0784, 0.4, 0.2, 1)
 GroupCaption/base_type = &"Label"
 GroupCaption/colors/font_color = Color(0.3569, 0.4039, 0.451, 1)
 GroupCaption/font_sizes/font_size = 12
@@ -1081,6 +1087,10 @@ CheckBox/icons/checked = ExtResource("icon_on")
 CheckBox/icons/checked_disabled = ExtResource("icon_on")
 CheckBox/icons/unchecked = ExtResource("icon_off")
 CheckBox/icons/unchecked_disabled = ExtResource("icon_off")
+CheckBox/icons/radio_checked = ExtResource("radio_on_box")
+CheckBox/icons/radio_checked_disabled = ExtResource("radio_on_box")
+CheckBox/icons/radio_unchecked = ExtResource("radio_off_box")
+CheckBox/icons/radio_unchecked_disabled = ExtResource("radio_off_box")
 OptionButton/styles/normal = SubResource("sb_8")
 OptionButton/styles/hover = SubResource("sb_9")
 OptionButton/styles/pressed = SubResource("sb_10")
@@ -1220,6 +1230,14 @@ TabContainer/styles/tab_unselected = SubResource("tab_unselected")
 TabContainer/styles/tab_hovered = SubResource("tab_unselected")
 TabContainer/styles/tab_disabled = SubResource("tab_unselected")
 TabContainer/styles/tab_focus = SubResource("sb_12")
+TabBar/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
+TabBar/colors/font_unselected_color = Color(0.3569, 0.4039, 0.451, 1)
+TabBar/colors/font_hovered_color = Color(0.1216, 0.1608, 0.2, 1)
+TabBar/colors/font_disabled_color = Color(0.3569, 0.4039, 0.451, 1)
+TabBar/styles/tab_selected = SubResource("tab_selected")
+TabBar/styles/tab_unselected = SubResource("tab_unselected")
+TabBar/styles/tab_hovered = SubResource("tab_unselected")
+TabBar/styles/tab_disabled = SubResource("tab_unselected")
 TabBar/styles/tab_focus = SubResource("sb_12")
 ItemList/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
 ItemList/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)

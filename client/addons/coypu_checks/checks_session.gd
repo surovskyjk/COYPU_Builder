@@ -270,6 +270,21 @@ func packs_for(mode: String) -> Array[Dictionary]:
 	return found
 
 
+## The modes of the project's designs that no active pack serves (T-301), in [constant MODES]' order: nothing of theirs is checked.
+func unserved_modes() -> Array[String]:
+	var used := design_modes().values()
+	var found: Array[String] = []
+	for mode in MODES:
+		if used.has(mode) and active_hash(mode).is_empty():
+			found.append(mode)
+	return found
+
+
+## The packs shipped with their values' sources that serve `mode`.
+func bundled_packs(mode: String) -> Array[Dictionary]:
+	return packs_for(mode).filter(func(pack: Dictionary) -> bool: return String(pack.get("source", "")) == BUNDLED)
+
+
 ## The example packs shipped with the app (they carry made-up round values; the project's own pack governs).
 func example_packs() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []

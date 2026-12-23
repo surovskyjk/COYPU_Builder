@@ -246,10 +246,9 @@ func rebuild() -> void:
 		var sha := String(entry.get("sha256", ""))
 		var item := _tree.create_item(root)
 		item.set_metadata(0, sha)
-		# T-286: the licence stands under the name, so names that start alike still differ in the narrow dock. Both are in the theme's text
-		# colour: the placeholder grey was too faint on the light surface (T-199 item 4, at least 4.5 to 1).
+		# T-286: the licence stands under the name, so names that start alike still differ in the narrow dock. Both keep the Tree's
+		# own text colour, which follows the theme (T-301): a colour read here was the default theme's when the panel had none yet.
 		item.set_text(0, String(entry.get("name", "")) + "\n" + String(entry.get("licence", "")))
-		item.set_custom_color(0, get_theme_color(&"font_color", &"Tree"))
 		item.set_tooltip_text(0, _tooltip(entry))
 		item.set_tooltip_text(1, _tooltip(entry))
 		var favourite := _catalogue.is_favourite(sha)

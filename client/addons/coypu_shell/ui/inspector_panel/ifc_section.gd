@@ -12,8 +12,6 @@ extends VBoxContainer
 
 const USERDEFINED := "USERDEFINED"
 const SOURCES: Array[String] = ["override", "item", "table"]
-const CAPTION_COLOUR := Color(0.3569, 0.4039, 0.451)
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
 const LIST_HEIGHT_PX := 120.0
 ## The value of the type picker's first item: no predefined type.
 const NO_TYPE := ""
@@ -159,7 +157,7 @@ func _ready() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
 	Backend.document_changed.connect(_on_document_changed)
@@ -415,7 +413,7 @@ func _show_error(sentence: String) -> void:
 func _add_caption(text: String) -> void:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	label.theme_type_variation = &"MutedLabel"
 	add_child(label)
 
 
@@ -425,7 +423,7 @@ func _value_row(key: StringName, caption: String) -> Label:
 	var label := Label.new()
 	label.text = caption
 	label.custom_minimum_size.x = 110.0
-	label.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	label.theme_type_variation = &"MutedLabel"
 	row.add_child(label)
 	var value := Label.new()
 	value.name = "Value"
