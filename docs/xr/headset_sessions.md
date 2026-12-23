@@ -16,7 +16,9 @@ account names, and no screenshot that shows either.
 - [ ] The build is the one the record names: its version from the About dialog or the log's `version`.
 - [ ] `COYPU_DATA` points to the data folder; scenario 1's project opens on the desktop, with its terrain
       fetched. The route file is `client/addons/coypu_xr/route/vr_route_scenario1.json`.
-- [ ] The laptop runs on mains power, with its power plan on performance, and nothing else heavy is running.
+- [ ] The laptop runs on mains power, with its power plan on performance, and nothing else heavy is running. It was
+      switched on at least 15 minutes ago: a processor filled by other programs stops Builder for up to about 100 ms at a
+      time (T-296, F445).
 - [ ] Builder is started in VR mode, `tools\run_dev.ps1 -VR`, with its console visible to the worker.
 - [ ] The worker knows where the logs land: `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`.
 

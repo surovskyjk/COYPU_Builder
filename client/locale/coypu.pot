@@ -126,7 +126,7 @@ msgstr ""
 msgid "%s %s"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:980
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:982
 msgid "%s %s %s %s too many tiles to list; %s"
 msgstr ""
 
@@ -5346,7 +5346,7 @@ msgstr ""
 msgid "Image covers [m]"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:88 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:84 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:976
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:88 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:84 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
 msgid "Imagery"
 msgstr ""
 
@@ -9812,7 +9812,7 @@ msgstr ""
 msgid "Temporal anti-aliasing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:548 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:87 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:82 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:976
+#: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:548 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:115 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:87 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:82 client/addons/coypu_shell/ui/shell/ui_shell.gd:158 client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
 msgid "Terrain"
 msgstr ""
 
@@ -13014,11 +13014,11 @@ msgstr ""
 msgid "ground"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:980
 msgid "has"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:978
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:980
 msgid "have"
 msgstr ""
 
@@ -13086,11 +13086,11 @@ msgstr ""
 msgid "left"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:977
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
 msgid "level"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:977
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
 msgid "levels"
 msgstr ""
 
@@ -13220,7 +13220,7 @@ msgstr ""
 msgid "sheet template"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:981
 msgid "showing coarser levels."
 msgstr ""
 
@@ -13296,7 +13296,7 @@ msgstr ""
 msgid "the track"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:979
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:981
 msgid "those tiles show without imagery."
 msgstr ""
 

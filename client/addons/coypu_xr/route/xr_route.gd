@@ -23,7 +23,9 @@ extends Node
 ## **The log** (`coypu/xr_route_log/1`), written once to `user://xr_timing/<route>-<yyyymmdd-hhmmss>.json`: each segment's summary
 ## and the whole route's, in [FrameTimingMonitor]'s format (T-237, contract 5), with each segment's kind, planned and played duration
 ## and its events (the teleports with their targets and landings), the thresholds with the check of each, the refresh rate the session
-## asked for, and the frame cap the app ran with. The summaries are made once the route has ended, from the samples each segment
+## asked for, and the frame cap the app ran with. `longest_frames` holds the ten longest frames, each with its segment, station, spans and
+## what ran in it ([LongFrames], T-296); [method run_cli] prints the first three. `compilations` lists the frames that compiled a
+## pipeline. The summaries are made once the route has ended, from the samples each segment
 ## spanned, so no frame of the route pays for one.
 ##
 ## `--xr-route <file>` on the app's command line plays a route once the project is shown ([method run_cli]); under `--xr-mock` (the
@@ -46,6 +48,8 @@ const LOG_DIR := FrameTimingMonitor.LOG_DIR
 const BUDGET_SERIES: Array[String] = ["gpu_ms", "cpu_render_ms", "cpu_main_ms"]
 ## A segment whose time is within this of its duration has ended (the float sum of the frame times).
 const END_EPSILON_S := 1e-9
+## How many of the longest frames [method run_cli] prints.
+const LONGEST_PRINTED := 3
 
 var _session: XrSession
 var _rig: XrRig
@@ -69,6 +73,7 @@ var _turn_yaw_start := 0.0
 var _log := {}
 var _log_dir := LOG_DIR
 var _quit_when_done := false
+var _walk_station := 0.0  # where the walk's last teleport went
 
 
 ## Reads and checks a route file. Returns `{route, errors}`: the route as a [Dictionary], and the problems found (none for a good file).
@@ -297,8 +302,22 @@ func advance(delta: float) -> void:
 
 func _begin_measuring() -> void:
 	_warming = false
+	_monitor.set_context(_frame_context)
 	_monitor.start(String(_route.get("name", "route")), _budgets())
 	_start_segment(0)
+
+
+## Where the route is, for the log of the longest frames: the segment, its time and the cab's station, or the walk's nearest.
+func _frame_context() -> Dictionary:
+	var out := {"segment": "", "segment_time_s": _elapsed, "station_m": 0.0}
+	if _index < 0:
+		return out
+	out["segment"] = String((_route["segments"] as Array)[_index]["kind"])
+	if out["segment"] == "cab" and _playback != null and is_instance_valid(_playback) and _playback.is_bound():
+		out["station_m"] = _playback.lead_station()
+	elif out["segment"] == "walk":
+		out["station_m"] = _walk_station
+	return out
 
 
 func _budgets() -> Dictionary:
@@ -403,6 +422,7 @@ func _teleport(teleport: Dictionary) -> void:
 		_record_event("teleport", {"station_m": float(teleport["station_m"]), "landed": false})
 		return
 	var station := float(teleport["station_m"])
+	_walk_station = station
 	var spot := beside_track(table, station, float(teleport.get("offset_m", XrWalkMode.SIDE_M)))
 	var centre := table.position64_at(clampf(station, table.station_start(), table.station_end()))
 	# The walk's ground probe, straight down onto the pointing collision; without a hit yet, the track's height.
@@ -476,6 +496,8 @@ func _finish() -> void:
 		"thresholds": thresholds.duplicate(),
 		"checks": checks,
 		"passed": passed,
+		"longest_frames": _monitor.longest(),
+		"compilations": _monitor.compilations(),
 		"refresh": _session.refresh_report(),
 		"frame_cap": frame_cap(),
 	}
@@ -544,6 +566,8 @@ func run_cli(main: Node, path: String, quit_when_done: bool) -> void:
 		return
 	var log: Dictionary = await finished
 	print("XrRoute: log %s" % String(log.get("path", "")))
+	for entry: Dictionary in (log.get("longest_frames", []) as Array).slice(0, LONGEST_PRINTED):
+		print("XrRoute: long frame %s" % LongFrames.line(entry))
 	print("XrRoute: %s" % ("every threshold met" if bool(log["passed"]) else "a threshold missed"))
 	if _quit_when_done:
 		Backend.shutdown()

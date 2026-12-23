@@ -412,6 +412,7 @@ func _request_line(line: Dictionary, generation: int, alignment_id: String, tabl
 			break
 		var started := Time.get_ticks_usec()
 		_build_chunk_group(envelope, table)
+		StreamingClock.count(&"track_chunk")
 		charge_frame_budget(Time.get_ticks_usec() - started)
 	line["running"] = int(line["running"]) - 1
 	_pipeline_step.emit()
