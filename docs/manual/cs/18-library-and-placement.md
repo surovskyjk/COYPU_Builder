@@ -15,7 +15,8 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 | | **Place** | Umístí vybranou položku, jeden objekt po druhém |
 | | **Array** | Umístí vybranou položku podél koleje v daných roztečích |
 | | **Scatter** | Rozptýlí vybranou položku v ploše |
-| | **Import model…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
+| | **Import…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
+| | **Label** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
 | Snap | **Track** | Přichytí ukazatel k nejbližší koleji do 20 m |
 | | **Height** | Výška, do které se objekt umístí; aktuální volbu uvádí popisek tlačítka |
 | | **Attach** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
@@ -39,10 +40,10 @@ Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se s
 
 ## Import modelu
 
-**Import model…** přenese do knihovny vlastní 3D model jako novou položku: soubor glTF (`.gltf` nebo
+**Import…** přenese do knihovny vlastní 3D model jako novou položku: soubor glTF (`.gltf` nebo
 `.glb`), soubor OBJ s barvami ze souboru MTL nebo prvky souboru IFC.
 
-1. Klikněte na **Import model…** a tlačítkem **Choose…** vyberte soubor, nebo zadejte jeho úplnou cestu.
+1. Klikněte na **Import…** a tlačítkem **Choose…** vyberte soubor, nebo zadejte jeho úplnou cestu.
 2. **Up axis** a **Unit** určují, jak se soubor vykreslí. Ponechte volbu *The format's own*, pokud model
    nevychází položený na boku nebo ve špatném měřítku: soubory glTF a OBJ se čtou s osou y nahoru
    v metrech, soubory IFC s osou z nahoru v metrech.

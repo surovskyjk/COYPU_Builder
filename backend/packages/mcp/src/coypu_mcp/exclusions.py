@@ -66,6 +66,7 @@ EXCLUDED: Final[Mapping[str, str]] = {
     "drawing.font": BINARY_DISPLAY,
     "review.snapshot": BINARY_DISPLAY,
     "camera_path.bake": BINARY_DISPLAY,
+    "label.model": BINARY_DISPLAY,
 }
 """Each method the server does not expose, with its reason from `REASONS`."""
 

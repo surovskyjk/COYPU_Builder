@@ -51,6 +51,16 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gauge.name_taken` | `pack`, `name` | `the rule pack '{pack}' holds a gauge named '{name}' already: choose another name` |
 | `gauge.pack_edit` | `reason` | `the rule pack cannot take the gauge: {reason}` |
 | `gauge.pack_full` | `pack`, `limit` | `the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold` |
+| `place_label.bad_anchor` | — | `a label stands at a 'world' place or on a design ('lrs')` |
+| `place_label.bad_category` | `category`, `choices` | `'{category}' is not a label category: {choices}` |
+| `place_label.bad_colour` | — | `a label's colour is written #rrggbb` |
+| `place_label.bad_height` | `limit` | `a label stands 0 to {limit:g} m above its place` |
+| `place_label.bad_height_ref` | `value` | `'{value}' is not a height reference of a label: absolute or ground` |
+| `place_label.bad_importance` | — | `a label's importance is 1, 2 or 3` |
+| `place_label.bad_line` | `name`, `limit` | `the label's '{name}' is one line of at most {limit} characters with no control character` |
+| `place_label.no_text` | — | `a label needs a text` |
+| `place_label.not_number` | `name` | `the label's '{name}' is not a finite number within 1e8` |
+| `place_label.not_record` | `name` | `the label's '{name}' is missing or is not what it should be` |
 | `pricelist.currency` | `currency` | `the currency '{currency}' is not three upper-case letters, such as EUR` |
 | `pricelist.duplicate_code` | `code` | `the code '{code}' is used twice in this price list` |
 | `pricelist.match_quantity` | `code` | `the match of '{code}' names no 'quantity': give the quantity code it prices` |
@@ -103,6 +113,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | Key | Arguments | English template |
 | --- | --- | --- |
 | `camera_path.row_shape` | — | `a camera path row holds no camera path record` |
+| `place_label.row_shape` | — | `a place label row holds no place label record` |
 | `review.bad_id` | — | `a review topic's id is not a UUID` |
 | `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
 | `review.bad_sha` | — | `a snapshot is not a SHA-256` |
@@ -717,6 +728,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pack.too_many_files` | `limit` | `the pack holds more than {limit} definitions` |
 | `pack.too_many_rule_packs` | `limit` | `a project holds at most {limit} rule packs` |
 | `pack.unsafe_name` | `file` | `the pack names a file outside itself: '{file}'` |
+| `place_label.station_outside` | `station`, `start`, `end` | `the station {station:.3f} m is outside the design, which runs from {start:.3f} m to {end:.3f} m` |
+| `place_label.unknown` | `id` | `no place label has the id {id}` |
+| `place_label.unknown_design` | `id` | `the label names the design {id}, which the variant does not hold` |
 | `pricelist.cannot_read` | `name`, `reason` | `cannot read the price list '{name}': {reason}` |
 | `pricelist.definition` | `line`, `column`, `message` | `the price list does not load (line {line}, column {column}): {message}` |
 | `pricelist.import_one_of` | — | `give the price list's path or its text, not both and not neither` |

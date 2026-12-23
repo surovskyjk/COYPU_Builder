@@ -20,6 +20,8 @@ const KIND_JUNCTION := &"junction"
 const KIND_CORRIDOR := &"corridor"
 ## A placed structure (T-260): its id is the structure's entity id; the Structures addon's Inspector section shows it.
 const KIND_STRUCTURE := &"structure"
+## A place label (T-275): its id is the label's entity id; the Labels addon's Inspector section shows it.
+const KIND_LABEL := &"label"
 
 var _kind: StringName = KIND_NONE
 var _id := ""

@@ -68,6 +68,7 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "review.snapshot": "none",  # T-229 A: PNG bytes
     "review.attach_snapshot": "none",
     "camera_path.bake": "f64",  # T-235 B: a camera path's poses, float64 relative to the base point
+    "label.model": "f64",  # T-275: the kilometre marks of every track, float64 relative to the base point
 }
 
 # The far object of the precision checks: about 15 km from the base point, to the north-east.

@@ -21,6 +21,7 @@ from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sh
 from coypu_protocol.messages_gauges import GAUGE_METHODS  # T-264: a gauge outline imported into a rule pack
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
+from coypu_protocol.messages_labels import LABEL_METHODS  # T-275: the place labels
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
@@ -4463,6 +4464,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     GAUGE_METHODS,
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     SOURCE_METHODS,
+    # T-275: the place labels, three commands and three reads
+    LABEL_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

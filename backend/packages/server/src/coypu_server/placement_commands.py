@@ -61,6 +61,13 @@ def rule_generators():
     return module
 
 
+def place_labels():
+    """The place labels (T-275), imported when first used: they follow a design as the objects do."""
+    from coypu_server import label_commands as module
+
+    return module
+
+
 # --- wire and domain ----------------------------------------------------------------------------------------
 
 
@@ -771,6 +778,7 @@ def follow_spans(project: ProjectState, spans: Iterable[SpanChange]) -> set[RowK
     for change in changes:
         span = follow.Span(change.alignment_id, change.before, change.delta)
         keys |= _follow_one(project, span)
+    keys |= place_labels().follow_spans(project, changes)  # T-275
     return keys | rule_generators().follow_spans(project, changes)  # T-197: the rule generators run again
 
 
@@ -845,4 +853,5 @@ def detach_design(project: ProjectState, design_id: str) -> set[RowKey]:
             if isinstance(record_g.spec, ArraySpec) and record_g.spec.alignment == design_id:
                 flagged_g = replace(record_g, flags=_flags(record_g.flags, errors.ALIGNMENT_MISSING, True))
                 keys |= _put(project, row, placement_rows.generator_text(flagged_g), edited=False)
+    keys |= place_labels().detach_design(project, design_id)  # T-275
     return keys | rule_generators().detach_design(project, design_id)  # T-197

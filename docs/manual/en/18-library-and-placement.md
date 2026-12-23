@@ -15,7 +15,8 @@ All of it is on the ribbon's **Model** tab:
 | | **Place** | Places the chosen item, one object at a time |
 | | **Array** | Places the chosen item along a track at a spacing |
 | | **Scatter** | Scatters the chosen item in an area |
-| | **Import model…** | Brings a 3D model of your own into the library (see [Importing a model](#importing-a-model)) |
+| | **Import…** | Brings a 3D model of your own into the library (see [Importing a model](#importing-a-model)) |
+| | **Label** | Puts a name into the 3D view (see [chapter 4](04-viewport-and-navigation.md#names-in-the-3d-view)) |
 | Snap | **Track** | Snaps the pointer to the nearest track within 20 m |
 | | **Height** | The height an object is placed at; its tooltip names the current one |
 | | **Attach** | Snaps to an attach point of a placed object within 0.5 m, such as a mast's bracket |
@@ -39,10 +40,10 @@ The pictures are drawn the first time an item is shown and kept, so the list ope
 
 ## Importing a model
 
-**Import model…** brings a 3D model of your own into the library as a new item: a glTF file (`.gltf` or
+**Import…** brings a 3D model of your own into the library as a new item: a glTF file (`.gltf` or
 `.glb`), an OBJ file with the colours of its MTL file, or the elements of an IFC file.
 
-1. Click **Import model…**, then **Choose…** the file, or type its full path.
+1. Click **Import…**, then **Choose…** the file, or type its full path.
 2. **Up axis** and **Unit** say how the file is drawn. Leave them on *The format's own* unless the model
    comes in lying on its side or at the wrong size: glTF and OBJ files are read y-up in metres, IFC files
    z-up in metres.

@@ -52,6 +52,7 @@ from coypu_document import (
     coypub,
     definitions,
     design_tables,
+    label_rows,
     migrations,
     placement_rows,
     props,
@@ -5955,14 +5956,18 @@ def handle_variant_activate(session: Session, params: dict[str, Any] | None) -> 
     return msgspec.to_builtins(VariantActivateResult(id=record.id)), {}
 
 
+NOT_COMPARED = frozenset({camera_path_rows.KIND, label_rows.KIND})
+
+
 def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, VariantCompareParams)
     _variant_of(project, req.a)
     _variant_of(project, req.b)
-    # T-235 B: a camera path is a variant's view of the design, not a part of it, so it is not compared
-    rows_a = tuple(row for row in _design_rows_of(project, req.a) if row.kind != camera_path_rows.KIND)
-    rows_b = tuple(row for row in _design_rows_of(project, req.b) if row.kind != camera_path_rows.KIND)
+    # T-235 B: a camera path is a variant's view of the design, not a part of it, so it is not compared; nor
+    # is a place label (T-275)
+    rows_a = tuple(row for row in _design_rows_of(project, req.a) if row.kind not in NOT_COMPARED)
+    rows_b = tuple(row for row in _design_rows_of(project, req.b) if row.kind not in NOT_COMPARED)
     try:
         diffs = variants.compare(rows_a, rows_b)
     except ValueError as exc:

@@ -32,7 +32,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "labels"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -47,6 +47,10 @@ const OBJECT_KIND_PREFIX := "objects."
 ## under it. While the corridor shown is stale ([method set_corridor_stale]) the group's row has the warning icon, and its tooltip says so.
 const CORRIDOR_GROUP := "corridor"
 const CORRIDOR_CODE_PREFIX := "corridor."
+## The names in the 3D view (T-275): the Labels addon defines the group's layer and one layer per category, `labels.<category>`, each a row
+## under it.
+const LABELS_GROUP := "labels"
+const LABEL_CATEGORY_PREFIX := "labels."
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 static func context_titles() -> Dictionary:
 	return {
@@ -82,11 +86,32 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Junctions")
 		CORRIDOR_GROUP:
 			return TranslationServer.translate("Corridor")
+		LABELS_GROUP:
+			return TranslationServer.translate("Labels")
 	if layer_id.begins_with(CORRIDOR_CODE_PREFIX):
 		return String(corridor_code_titles().get(layer_id.trim_prefix(CORRIDOR_CODE_PREFIX), name))
 	if layer_id.begins_with(OBJECT_KIND_PREFIX):
 		return String(object_kind_titles().get(layer_id.trim_prefix(OBJECT_KIND_PREFIX), name))
+	if layer_id.begins_with(LABEL_CATEGORY_PREFIX):
+		return String(label_category_titles().get(layer_id.trim_prefix(LABEL_CATEGORY_PREFIX), name))
 	return name
+
+
+## The headings of the labels' categories (T-275).
+static func label_category_titles() -> Dictionary:
+	return {
+		"design": TranslationServer.translate("Track names"),
+		"km": TranslationServer.translate("Kilometres"),
+		"place": TranslationServer.translate("Places"),
+		"station": TranslationServer.translate("Stations", "place labels"),
+		"stop": TranslationServer.translate("Stops and platforms"),
+		"structure": TranslationServer.translate("Structures", "place labels"),
+		"junction": TranslationServer.translate("Junctions", "place labels"),
+		"road": TranslationServer.translate("Roads and crossings"),
+		"water": TranslationServer.translate("Water names"),
+		"building": TranslationServer.translate("Building names"),
+		"note": TranslationServer.translate("Notes"),
+	}
 
 
 ## The headings of the corridor's surface codes (T-180); a code not named here keeps its own name.
@@ -889,8 +914,8 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		for junction_row: Dictionary in _junction_rows:
 			_add_junction(group, junction_row, not shown)
 		return
-	if group_id == OBJECTS_GROUP or group_id == CORRIDOR_GROUP:
-		var prefix := OBJECT_KIND_PREFIX if group_id == OBJECTS_GROUP else CORRIDOR_CODE_PREFIX
+	if group_id == OBJECTS_GROUP or group_id == CORRIDOR_GROUP or group_id == LABELS_GROUP:
+		var prefix: String = {OBJECTS_GROUP: OBJECT_KIND_PREFIX, CORRIDOR_GROUP: CORRIDOR_CODE_PREFIX, LABELS_GROUP: LABEL_CATEGORY_PREFIX}[group_id]
 		if group_id == CORRIDOR_GROUP and not _corridor_stale.is_empty():
 			_badge(group, _corridor_stale)
 		for kind_layer: Dictionary in Session.layers().layers():

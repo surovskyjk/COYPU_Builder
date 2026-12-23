@@ -39,7 +39,7 @@ are examples, not standards.
 2. Import the ground: `<folder>/scenario_1/synthetic_ground.xml`, a LandXML surface, with EPSG:5514 as its
    horizontal system (see [Terrain, imagery and the ground profile](06-terrain-and-imagery.md)).
 3. The two items of the recipe, a buffer stop and a platform shelter, are item files of the catalogue
-   (`items/*.yaml`). **No tool of the app imports an item file yet**: **Import model…** reads glTF, OBJ and
+   (`items/*.yaml`). **No tool of the app imports an item file yet**: **Import…** reads glTF, OBJ and
    IFC models. The recipe reads them with `catalogue.import`, one step per file.
 4. On the **Review** tab, in the **Checks** group, choose the example pack of heavy rail. Its limits are the
    ones the platform and catenary rules read in steps 5 and 6 (see [Checks](17-checks.md)).

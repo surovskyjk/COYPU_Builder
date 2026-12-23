@@ -44,6 +44,7 @@ from coypu_document import (
     codec,
     design_codec,
     junction_rows,
+    label_rows,  # noqa: F401  (T-275: registers the place label's design table)
     migrations,
     placement_rows,
     review_rows,
