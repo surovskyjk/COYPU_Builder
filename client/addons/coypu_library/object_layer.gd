@@ -182,6 +182,28 @@ func centre_of(object_id: String) -> Variant:
 	return Origin.offset64(anchor, _basis_of(row) * mesh.get_aabb().get_center())
 
 
+## How far the first mesh of `object_id` reaches along its own x axis, which is its track's direction, in metres; 0 while its mesh is not
+## fetched (T-274: the step from an object to its copy).
+func size_of(object_id: String) -> float:
+	var rows: Array = _rows.get(object_id, [])
+	var mesh := _meshes.cached(String(rows[0][0])) if not rows.is_empty() and _meshes != null else null
+	return float(mesh.get_aabb().size.x) if mesh != null else 0.0
+
+
+## Whether the ray hits a triangle of `object_id` itself, not only its bounds ([method pick_ray]): the radial menu asks it before an object
+## with a wide reach, such as a mast with its bracket, hides the track below it (T-274).
+func is_hit_exactly(object_id: String, origin: Vector3, direction: Vector3) -> bool:
+	for pair: Array in _rows.get(object_id, []):
+		var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
+		if mesh == null or _hit_of(pair, origin, direction).is_empty():
+			continue
+		var inverse := _render_transform(pair[1]).affine_inverse()
+		var triangles := mesh.generate_triangle_mesh()
+		if triangles != null and not triangles.intersect_ray(inverse * origin, (inverse.basis * direction).normalized()).is_empty():
+			return true
+	return false
+
+
 ## The rows drawn for `object_id` in the base point's frame, 12 floats each, in float64: the MultiMesh buffer's rows with their group's
 ## origin added to the translation before any narrowing (T-233, F150).
 func rows_of(object_id: String) -> PackedFloat64Array:

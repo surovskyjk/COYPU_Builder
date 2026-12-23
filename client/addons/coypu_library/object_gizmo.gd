@@ -19,6 +19,8 @@ const OFFSET := &"offset"
 const HEIGHT := &"height"
 const PLANE := &"plane"
 const YAW := &"yaw"
+## The whole object on its track, station and offset together: dragged by [method LibraryEditor.start_move], with no handle drawn (T-274).
+const MOVE := &"move"
 const PICK_RADIUS_PX := 12.0
 const HANDLE_REACH_PX := 70.0
 const HANDLE_PX := 13.0
@@ -201,7 +203,7 @@ func reply() -> Dictionary:
 
 ## Starts dragging `handle` from `screen`. False when the pointer misses the handle's drag plane.
 func begin_drag(handle: StringName, screen: Vector2) -> bool:
-	if _object.is_empty() or not handle_names().has(handle) or _committing:
+	if _object.is_empty() or not (handle_names().has(handle) or handle == MOVE and is_lrs()) or _committing:
 		return false
 	var hit: Variant = _plane_hit(handle, screen)
 	if hit == null:
@@ -234,7 +236,7 @@ func drag_params(hit: Vector3) -> Dictionary:
 		"parameters": (_object.get("parameters", {}) as Dictionary).duplicate(),
 	}
 	match _dragging:
-		STATION, OFFSET:
+		STATION, OFFSET, MOVE:
 			var moved := Origin.offset64(_origin64, hit - _start_hit)
 			params["pointer"] = _pointer_of(moved, _height_of(placement))
 			params["snap"] = _track_snap()
@@ -242,7 +244,7 @@ func drag_params(hit: Vector3) -> Dictionary:
 			params["keep_z"] = float(placement.get("z", 0.0))
 			if _dragging == STATION:
 				params["keep_y"] = float(placement.get("y", 0.0))
-			else:
+			elif _dragging == OFFSET:
 				params["keep_s"] = float(placement.get("s", 0.0))
 		HEIGHT:
 			params["pointer"] = _pointer_of(_origin64, _height_of(placement))

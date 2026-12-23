@@ -133,6 +133,20 @@ func test_the_station_handle_moves_the_station_and_keeps_the_offset() -> void:
 	assert_array(moves[0]["params"]["ids"]).is_equal(["mast-1"])
 
 
+## T-274: an object picked up from the radial menu goes along its track and across it at once, and keeps its height.
+func test_an_object_picked_up_moves_its_station_and_offset_and_keeps_its_height() -> void:
+	var gizmo := _gizmo(_lrs_object(), Transform3D(Basis.IDENTITY, Vector3(20.0, 0.0, 0.0)))
+	await _drag(gizmo, ObjectGizmo.MOVE, Vector3(20.0, 0.0, 0.0), Vector3(26.0, 0.0, -6.0))
+	var preview: Dictionary = _calls_of("object.preview")[-1]["params"]
+	assert_bool(preview.has("keep_s") or preview.has("keep_y")).is_false()
+	var moved: Dictionary = _calls_of("object.move")[0]["params"]["placement"]
+	assert_float(float(moved["s"])).is_equal_approx(26.0, 0.11)
+	assert_float(float(moved["y"])).is_equal_approx(3.0, 0.11)
+	assert_float(float(moved["z"])).is_equal(0.3)
+	var world := _gizmo(_world_object(), Transform3D(Basis.IDENTITY, Vector3(20.0, 0.0, 0.0)))
+	assert_bool(world.begin_drag(ObjectGizmo.MOVE, _screen(Vector3(20.0, 0.0, 0.0)))).is_false()
+
+
 func test_the_offset_handle_keeps_the_station() -> void:
 	var gizmo := _gizmo(_lrs_object(), Transform3D(Basis.IDENTITY, Vector3(20.0, 0.0, 0.0)))
 	await _drag(gizmo, ObjectGizmo.OFFSET, Vector3(20.0, 0.0, 0.0), Vector3(22.0, 0.0, -6.0))

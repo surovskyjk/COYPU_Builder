@@ -183,8 +183,7 @@ func open_family_menu() -> void:
 		if String((group[0] as Dictionary).get("source", "")) == "project":
 			_menu.add_separator(tr("Imported"))
 		for family: Dictionary in group:
-			var kind := StructureInspectorSection.kind_text(String(family.get("kind", "")))
-			_menu.add_item(tr("%s — %s", "kind and family") % [kind, String(family.get("name", ""))], _menu_families.size())
+			_menu.add_item(family_title(family), _menu_families.size())
 			_menu.set_item_tooltip(_menu.item_count - 1, String(family.get("description", "")))
 			_menu_families.append(family)
 	if _menu_families.is_empty():
@@ -219,6 +218,12 @@ func start(family: String, design_id: String = "") -> bool:
 	EventBus.status_message.emit(_tool.prompt())
 	_refresh_ribbon()
 	return true
+
+
+## A family's name with its kind, as the menus list it.
+static func family_title(family: Dictionary) -> String:
+	return String(TranslationServer.translate("%s — %s", "kind and family")) % [
+		StructureInspectorSection.kind_text(String(family.get("kind", ""))), String(family.get("name", ""))]
 
 
 ## The families of `families` that serve `mode` (all when it is empty), as the menu groups them: the built-in ones, then the project's
@@ -541,6 +546,11 @@ func _refresh_section() -> void:
 
 func section() -> StructureInspectorSection:
 	return _section if _section != null and is_instance_valid(_section) else null
+
+
+## Coroutine. Deletes the structure `structure_id`: one `structure.delete`, one history entry (T-274: the radial menu's Delete).
+func delete_structure(structure_id: String) -> void:
+	await _on_delete_requested(structure_id)
 
 
 func _on_delete_requested(structure_id: String) -> void:

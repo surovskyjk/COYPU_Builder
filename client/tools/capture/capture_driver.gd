@@ -253,6 +253,8 @@ func _capture_all() -> void:
 		await _capture_double_track_section()
 	if _scenario.has_measure():
 		await _capture_measure()
+	if _scenario.has_radial_menu():
+		await _capture_radial_menu()
 	if _scenario.has_output():
 		await _capture_output()
 	if _scenario.has_review_topics():
@@ -2349,6 +2351,125 @@ func _shot_png(name: String, check: String = "alignment_drag") -> void:
 		_errors.append("%s: could not save %s (%s)" % [name, file, error_string(saved)])
 	_manifest_shots.append({"name": name, "file": file, "camera": "wayside", "ui": "visible", "source_boundaries": false, "attribution": ""})
 	_record_check(check, name, saved == OK, {"file": file})
+
+
+## T-274: the right-click ring (see [method CaptureScenario._read_radial_menu]), opened by the pointer through the app's own input: on the
+## design's track, its Add ring, on a signal placed from it, on the ground beside, and on an imported track, whose cross-section item says
+## why it cannot be chosen.
+func _capture_radial_menu() -> void:
+	var block: Dictionary = _scenario.radial_menu
+	var design_id := await _derive_first_import(_main.alignment_editor())
+	if design_id.is_empty():
+		_errors.append("radial_menu: no imported alignment could be derived into a design")
+		return
+	var table: AlignmentTable = await Session.fetch_alignment_table(design_id)
+	var station := table.station_start() + float(block["station_m"])
+	_shell.set_chrome_visible(true)
+	await _main.library_editor().refresh()
+	var presets: Array = block["presets"]
+	for preset: String in presets:
+		_shell.apply_preset(StringName(preset))
+		var signal_id := await _radial_shots(preset, table, station, float(block["distance_m"]))
+		if not signal_id.is_empty():
+			await Backend.request("object.delete", {"ids": [signal_id]})
+		await _frames(10)
+	# The tool that keeps the right click for itself.
+	_main.measure_editor().start()
+	await _right_click(_view_point(_main.view_camera(), table.position_at(station)))
+	_record_check("radial_menu_tool_keeps_click", "radial_menu_ground_%s" % presets[-1], not _main.radial_menu().menu().is_open(), {})
+	_main.measure_editor().end_tool()
+
+
+## Coroutine. The pictures of one preset; returns the id of the signal placed for them.
+func _radial_shots(preset: String, table: AlignmentTable, station: float, distance: float) -> String:
+	var menu: RadialMenu = _main.radial_menu().menu()
+	var at := table.position_at(station)
+	var camera := await _radial_view(at, distance)
+	if camera == null:
+		return ""
+	await _right_click(_view_point(camera, at))
+	await _hover_item(menu, "cross_section_here")
+	_record_check("radial_menu_track", "radial_menu_track_%s" % preset, menu.is_open() and menu.context().kind == RadialContext.TRACK
+		and absf(menu.context().station - station) < 1.0, {"hub": menu.hub_text(), "items": menu.items().size(), "scale": menu.ring_scale()})
+	await _shot_png("radial_menu_track_%s" % preset, "radial_menu")
+	menu.choose(menu.index_of("add"))
+	await _hover_item(menu, "add_signal")
+	await _shot_png("radial_menu_add_%s" % preset, "radial_menu")
+	Session.selection().clear()
+	menu.choose(menu.index_of("add_signal"))
+	if menu.is_open():
+		await _wait_s(1.5)  # the thumbnails render the first time the ring asks for them
+		menu.back()
+		menu.choose(menu.index_of("add_signal"))
+		await _hover_item(menu, String(menu.items()[0]["id"]))
+		await _shot_png("radial_menu_signals_%s" % preset, "radial_menu")
+		menu.choose(0)
+	await _wait_until(func() -> bool: return Session.selection().kind() == SelectionState.KIND_OBJECT, 10.0)
+	var signal_id := Session.selection().id()
+	var layer: ObjectLayer = _main.library_editor().layer()
+	await _wait_until(func() -> bool: return layer.centre_of(signal_id) != null and layer.size_of(signal_id) > 0.0, 10.0)
+	var centre: Variant = layer.centre_of(signal_id)
+	if not centre is PackedFloat64Array:
+		_errors.append("radial_menu: the signal placed from the ring is not drawn")
+		return ""
+	camera = await _radial_view(Origin.vector_of(centre), distance * 0.4)
+	await _right_click(_view_point(camera, Origin.vector_of(centre)))
+	await _hover_item(menu, "delete_object")
+	_record_check("radial_menu_object", "radial_menu_object_%s" % preset, menu.is_open() and menu.context().kind == RadialContext.OBJECT,
+		{"hub": menu.hub_text()})
+	await _shot_png("radial_menu_object_%s" % preset, "radial_menu")
+	menu.close()
+	camera = await _radial_view(at, distance)
+	var ahead := table.position_at(station + 1.0) - at
+	await _right_click(_view_point(camera, at + Vector3(ahead.z, 0.0, -ahead.x).normalized() * 11.0))
+	await _hover_item(menu, "measure_from_here")
+	_record_check("radial_menu_ground", "radial_menu_ground_%s" % preset, menu.is_open() and menu.context().on_ground(), {"hub": menu.hub_text()})
+	await _shot_png("radial_menu_ground_%s" % preset, "radial_menu")
+	menu.close()
+	# Near the view's corner, on an item that cannot be chosen.
+	var corner := _shell.view_rect().end - Vector2(30.0, 30.0)
+	await _right_click(corner)
+	menu.choose(menu.index_of("view"))
+	await _hover_item(menu, "hide_layer")
+	await _shot_png("radial_menu_corner_%s" % preset, "radial_menu")
+	menu.close()
+	return signal_id
+
+
+func _radial_view(at: Vector3, distance: float) -> Camera3D:
+	var manager: CameraManager = _main.camera_manager()
+	manager.fly_to(_f64(at))
+	(manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera).set_view(_DRAG_VIEW_YAW, 0.5, distance)
+	var camera := manager.active_camera()
+	if not await _await_still_camera(camera):
+		_errors.append("radial_menu: the camera did not come to rest")
+		return null
+	await _wait_settled("radial_menu")
+	return camera
+
+
+func _right_click(at: Vector2) -> void:
+	_move_pointer_free(at, at)
+	for pressed: bool in [true, false]:
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_RIGHT
+		button.pressed = pressed
+		button.position = at
+		button.global_position = at
+		Input.parse_input_event(button)
+		await get_tree().process_frame
+	await _wait_s(0.3)
+
+
+## Coroutine. Points at the item `id` of the ring shown, and lets the ring come to rest.
+func _hover_item(menu: RadialMenu, id: String) -> void:
+	var index := menu.index_of(id)
+	if index < 0:
+		_errors.append("radial_menu: the ring has no item '%s'" % id)
+		return
+	var at := RadialLayout.button_centre(index, menu.items().size(), menu.centre(), menu.ring_scale())
+	_move_pointer_free(at, menu.centre())
+	await _wait_s(0.3)
 
 
 ## T-193: the library and placement pictures (see [method CaptureScenario._read_library_placement]). The tools are driven by pointer and
