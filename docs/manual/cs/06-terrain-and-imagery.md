@@ -28,7 +28,8 @@ Klikněte na **Import…** ve skupině **Import** (nebo stiskněte **Ctrl+I**). 
 (import dat) vás provede pěti kroky, které jsou uvedeny v jeho horní části:
 **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result** (zdroj · kontrola · nastavení · import ·
 výsledek). Tlačítko **Back** (zpět) vrací na předchozí krok, **Cancel** (zrušit) okno zavře. Je-li hlavní
-tlačítko neaktivní, jeho popisek a řádek nad tlačítky uvádějí proč.
+tlačítko neaktivní, jeho popisek a řádek nad tlačítky uvádějí proč. Importovaná data patří do projektu: není-li
+žádný otevřený, první krok nabízí **New project…** (nový projekt).
 
 ### Import vlastních souborů
 

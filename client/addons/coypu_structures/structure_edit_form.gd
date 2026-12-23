@@ -11,7 +11,6 @@ signal applied(s_from: float, s_to: float, parameters: Dictionary)
 signal cancelled
 
 const FIELD_W := 96.0
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
 
 var _structure_id := ""
 var _family: Label
@@ -37,7 +36,7 @@ func _init() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
 	var actions := HBoxContainer.new()

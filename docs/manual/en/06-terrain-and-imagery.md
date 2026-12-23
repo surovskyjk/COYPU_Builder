@@ -26,7 +26,8 @@ service. The **Profile** tab then shows the ground under the track, with cut and
 
 Click **Import…** in the **Import** group (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
 **Back** returns to the previous step, **Cancel** closes the window. When the main button is disabled, its
-tooltip and the line above the buttons say why.
+tooltip and the line above the buttons say why. Imported data belongs to a project: while none is open, the first
+step offers **New project…**.
 
 ### Importing your own files
 

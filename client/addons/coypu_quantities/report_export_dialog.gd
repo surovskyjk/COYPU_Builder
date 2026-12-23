@@ -16,7 +16,6 @@ const EXPORT_TIMEOUT_SEC := 600.0
 const SIZE := Vector2i(520, 0)
 const PATH_W := 280.0
 const OVERWRITE_REFUSED := "report.overwrite_refused"
-const ERROR_COLOUR := Color(0.9, 0.4, 0.35)
 
 var _session: QuantitiesSession
 var _format := OptionButton.new()
@@ -195,7 +194,7 @@ func _send(path: String, overwrite: bool) -> IpcEnvelope:
 	_busy = true
 	get_ok_button().disabled = true
 	_status.text = tr("Writing the report…")
-	_status.remove_theme_color_override(&"font_color")
+	_status.theme_type_variation = &""
 	_status.visible = true
 	_show_files([])
 	_requests += 1
@@ -232,7 +231,7 @@ func _ask_overwrite(path: String) -> void:
 
 func _show_problem(text: String) -> void:
 	_status.text = text
-	_status.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_status.theme_type_variation = &"ErrorLabel"
 	_status.visible = true
 
 

@@ -19,8 +19,6 @@ signal edited(design_id: String)
 
 const SCOPE_REGION := 0
 const SCOPE_ALL := 1
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
-const CAPTION_COLOUR := Color(0.3569, 0.4039, 0.451)
 
 var _request := Callable()
 var _detail: Dictionary = {}
@@ -73,13 +71,13 @@ func _init() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
 	_notes = Label.new()
 	_notes.name = "Notes"
 	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notes.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	_notes.theme_type_variation = &"MutedLabel"
 	add_child(_notes)
 
 
@@ -327,7 +325,7 @@ func _add_parameter(parameter: String) -> void:
 	value.size_flags_stretch_ratio = 0.7
 	value.clip_text = true
 	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	value.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	value.theme_type_variation = &"MutedLabel"
 	row.add_child(value)
 	_parameters.add_child(row)
 	_fields[parameter] = line_edit

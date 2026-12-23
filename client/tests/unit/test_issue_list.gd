@@ -102,7 +102,7 @@ func test_an_accepted_issue_is_grey_last_and_shows_its_note() -> void:
 	assert_array(_ids(list)).is_equal(["open", "noted", "accepted"])
 	assert_str(list.row_text(2)).ends_with("\nAccepted: agreed")
 	assert_str(list.row_text(1)).ends_with("\nNote: look again")
-	assert_object(list.row_colour(2)).is_equal(IssueList.ACCEPTED_COLOUR)
+	assert_object(list.row_colour(2)).is_equal(ThemeText.colour(list.tree(), ThemeText.MUTED))
 
 
 ## T-266: an issue of a pack limit shows the rule and its source on one line under the message, cut with an ellipsis; the tooltip
@@ -424,6 +424,35 @@ func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	group.count_button().pressed.emit()
 	await get_tree().process_frame
 	assert_bool(shell.is_issue_list_open()).is_false()
+
+
+## T-301: a mode of the project's designs without a pack is named first in the list, with the bundled packs that would serve it, and
+## "The checks found nothing" is never said when no design was checked.
+func test_a_mode_without_a_pack_is_named_first_with_its_bundled_packs() -> void:
+	var checks := _session()
+	var tram := {"name": "Tram pack", "modes": ["light_rail_tram"], "hash": "tram-hash", "source": "bundled", "active_for": [], "error": null}
+	var rail := {"name": "Rail pack", "modes": ["heavy_rail"], "hash": "rail-hash", "source": "bundled", "active_for": [], "error": null}
+	checks._rule_packs = [tram, rail] as Array[Dictionary]
+	var list := _list(checks)
+	assert_str(list.unserved_text()).is_equal(
+		"Not checked: no active rule pack for Heavy rail\nNot checked: no active rule pack for Tram")
+	_with_pack(checks)
+	_result(checks, [])
+	assert_str(list.unserved_text()).is_equal("Not checked: no active rule pack for Tram")
+	assert_int((list.find_child("Unserved", true, false) as Control).get_index()).is_less(list.tree().get_index())
+	assert_str(list.empty_text()).append_failure_message("the heavy rail design was checked").is_equal("The checks found nothing.")
+	Session._alignments = Session._alignments.slice(1)
+	list.refresh()
+	assert_str(list.empty_text()).append_failure_message("only a tram design, and no pack for it").is_empty()
+	var buttons := list.bundled_buttons()
+	assert_array(buttons.map(func(button: Button) -> String: return button.text)).is_equal(["Use Tram pack"])
+	buttons[0].pressed.emit()
+	await get_tree().process_frame
+	var sets := _sent.filter(func(sent: Dictionary) -> bool: return sent["method"] == "rules.set_active")
+	assert_array(sets.map(func(sent: Dictionary) -> Dictionary: return sent["params"])).is_equal([{"mode": "light_rail_tram", "hash": "tram-hash"}])
+	Session._alignments = [] as Array[Dictionary]
+	list.refresh()
+	assert_bool((list.find_child("Unserved", true, false) as Control).visible).is_false()
 
 
 ## T-264 contract 6: an empty list says the checks found nothing once they ran with nothing to report; before a run it says they have

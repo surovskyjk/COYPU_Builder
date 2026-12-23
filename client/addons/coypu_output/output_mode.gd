@@ -6,7 +6,8 @@ extends PanelContainer
 ##
 ## A Render adds an item to the [OutputQueue] with the file name `<project>_<variant>_<kind>_<yyyymmdd-hhmmss>.png` in the results
 ## folder; without a folder it asks for one first. The still is made by [RealtimeStill] and the panorama by [Panorama360], which wait for
-## the view to settle. The panel lives in the 3D view, which has no theme of the app's, so it draws its own dark card.
+## the view to settle. The panel lives in the 3D view, which has no theme of the app's, so it takes the shell's, and again
+## when the interface style changes (T-301).
 ##
 ## Part B: a Video tab with the camera paths ([CameraPathEditor]) and the video's settings. A video is a PNG sequence written by
 ## [VideoWriter] into the folder `<project>_<variant>_video_<path>` in the results folder, so a second Render of the same path resumes
@@ -32,8 +33,6 @@ const PANORAMA_WIDTHS: Array[int] = [4096, 8192]
 const SNAPSHOT_SIZE := Vector2i(1920, 1080)
 const WIDTH_PX := 300.0
 const MARGIN_PX := 12.0
-const CARD_COLOUR := Color(0.08, 0.09, 0.11, 0.92)
-const BORDER_COLOUR := Color(1.0, 1.0, 1.0, 0.16)
 
 var _settings: UserSettings
 var _queue := OutputQueue.new()
@@ -82,7 +81,6 @@ func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(WIDTH_PX, 0.0)
-	add_theme_stylebox_override(&"panel", card_style())
 	_queue.name = "Queue"
 	_still.name = "Still"
 	_panorama.name = "Panorama"
@@ -112,6 +110,10 @@ func setup(world: SubViewport, camera_source: Callable, settle: ViewSettle, sett
 	_video.setup(world, camera_source, settle, _playback_source, _bind_run, _use_camera)
 	_paths.setup(camera_source, _use_camera, _playback_source)
 	var shell := dialog_parent as UiShell
+	if shell != null:
+		theme = shell.theme
+		if not shell.preset_changed.is_connected(_on_preset_changed):
+			shell.preset_changed.connect(_on_preset_changed)
 	if shell != null and shell.settings_dialog() != null:
 		shell.settings_dialog().bind_programs(settings)
 	var open_settings := Callable(self, "_open_program_settings") if shell != null else Callable()
@@ -303,6 +305,10 @@ func snapshot() -> String:
 	return path
 
 
+func _on_preset_changed(_id: StringName) -> void:
+	theme = (_dialog_parent as UiShell).theme
+
+
 ## The size of a snapshot of a view of `view` pixels: the view's own shape, at least as wide as [constant SNAPSHOT_SIZE].
 static func snapshot_size(view: Vector2i) -> Vector2i:
 	if view.x < 1 or view.y < 1:
@@ -339,16 +345,6 @@ func set_folder(path: String) -> void:
 	_settings.set_output_folder(path)
 	_settings.save()
 	_refresh_folder()
-
-
-static func card_style() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = CARD_COLOUR
-	box.border_color = BORDER_COLOUR
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(10)
-	return box
 
 
 ## The text of a size, its numbers through [Fmt].
@@ -520,7 +516,7 @@ func _build_rest(column: VBoxContainer) -> void:
 func _heading(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 0.7))
+	label.theme_type_variation = ThemeText.MUTED
 	return label
 
 

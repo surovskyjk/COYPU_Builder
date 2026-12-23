@@ -15,8 +15,6 @@ extends VBoxContainer
 ## A command the section sent was answered.
 signal committed(method: String, envelope: IpcEnvelope)
 
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
-const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 130.0
 ## The dimension `catalogue.list` gives a text parameter.
 const TEXT_DIMENSION := "text"
@@ -41,14 +39,14 @@ func _init() -> void:
 	add_child(_heading)
 	_flags.name = "Flags"
 	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_flags.add_theme_color_override(&"font_color", FLAG_COLOUR)
+	_flags.theme_type_variation = &"WarningLabel"
 	add_child(_flags)
 	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rows.name = "Rows"
 	add_child(_rows)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	add_child(_message)
 
 

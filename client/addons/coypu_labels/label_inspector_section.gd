@@ -6,8 +6,6 @@ extends VBoxContainer
 ##
 ## The owner binds [method bind] to a Callable `(method, params) -> IpcEnvelope`.
 
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
-const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 110.0
 const MAX_CHARS := 80
 const MAX_LAYER_CHARS := 100
@@ -27,10 +25,10 @@ func _init() -> void:
 	_heading.name = "Heading"
 	_heading.theme_type_variation = &"PanelTitle"
 	_flags.name = "Flags"
-	_flags.add_theme_color_override(&"font_color", FLAG_COLOUR)
+	_flags.theme_type_variation = &"WarningLabel"
 	_rows.name = "Rows"
 	_message.name = "Message"
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	for label: Label in [_heading, _flags, _message]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for child: Control in [_heading, _flags, _rows, _message]:
