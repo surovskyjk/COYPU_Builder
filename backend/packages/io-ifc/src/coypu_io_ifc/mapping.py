@@ -93,6 +93,7 @@ MAPPING: Final[tuple[MapRow, ...]] = (
     MapRow("cable_route", "trough", "IfcCableCarrierSegment", "CABLETRUNKINGSEGMENT", "site"),
     MapRow("cable_route", "pipe", "IfcCableCarrierSegment", "CONDUITSEGMENT", "site"),
     MapRow("cable_route", "route", "IfcCableCarrierSegment", USERDEFINED, "site"),
+    MapRow("cable_route", "trench", "IfcEarthworksCut", "TRENCH", "site"),  # T-291
 )
 """The first cut of ADR 0024 §3.
 
@@ -109,7 +110,8 @@ T-257's rows: IFC 4.3's `IfcWallTypeEnum` has no noise barrier, headwall or wing
 `ROOF` and `BASESLAB` slabs and its walls `SOLIDWALL`; IFC 4.3 has no tunnel class, so its elements go in the
 tunnel's facility part as a bored tunnel's lining does. An underpass is a bridge.
 
-T-282's rows: a cable route is one carrier of the type its pieces share, `CABLEROUTE` when they differ."""
+T-282's rows: a cable route is one carrier of the type its pieces share, `CABLEROUTE` when they differ.
+T-291's row: a route in open trenches only is the cut of its trench."""
 
 _BY_KEY: Final[Mapping[tuple[str, str], MapRow]] = {(row.kind, row.role): row for row in MAPPING}
 

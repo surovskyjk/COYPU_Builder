@@ -126,7 +126,13 @@ func test_the_report_names_what_was_written_and_what_was_not() -> void:
 	await dialog.run_export()
 	assert_str(dialog.report_text()).contains("7 entities written to kralupy.dxf")
 	assert_str(dialog.report_text()).contains("Alignments (Axis): 7")
-	assert_str(dialog.report_text()).contains("Not written: Bridge 1: it has no geometry (2)")
+	assert_str(dialog.report_text()).not_contains("no geometry")
+	# T-291: what was not written is a row of the issues, with its entity.
+	var rows := dialog.issues_list().get_root().get_children()
+	assert_int(rows.size()).is_equal(1)
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_MESSAGE)).is_equal("it has no geometry")
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_COUNT)).is_equal(Fmt.count(2, true))
+	assert_str(rows[0].get_child(0).get_text(ExportIssues.COLUMN_ENTITY)).is_equal("Bridge 1")
 
 
 func test_a_refusal_is_shown_and_a_cancel_sends_the_job() -> void:

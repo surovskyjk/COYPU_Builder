@@ -10,10 +10,12 @@ party's IFC model as context in the view.
 
 ## The IFC group
 
-The **Model** tab holds the **IFC** group after the **Systems** group. Its one button, **IFC ▾**, opens a menu with two
+The **Model** tab holds the **IFC** group after the **Systems** group. Its one button, **IFC ▾**, opens a menu with three
 commands:
 
 - **Export IFC…** opens the export dialog.
+- **Export glTF…** writes the 3D model for a viewer or another 3D program (see
+  [Exporting glTF](#exporting-gltf)).
 - **Import IFC alignments…** reads the alignments of an IFC 4.3 file into the project.
 
 ## Exporting
@@ -43,17 +45,34 @@ says why in one sentence and stays open, so you can change a field and try again
 The dialog stays open with the result:
 
 - the number of products written and the file's path;
-- the kinds of object the export left out because no IFC class is mapped to them, each with its count, or
-  **Every kind is mapped.**;
-- notes, when there are any. Sheets and sheet sets have no IFC class, so the export leaves them out and says
+- a list of what was left out or changed, when there is anything: each row has its reason, its count and the
+  object. Click an object to select it; close the dialog to see it in the view and the Inspector. Kinds of object
+  with no IFC class are in this list; without any, the dialog says **Every kind is mapped.** Sheets and sheet sets have no IFC class, so the export leaves them out and says
   so once: drawings are exported as PDF and DXF (see [Drawings](25-drawings.md)). An alignment segment shorter
   than 1 mm, such as the grade left when a design's last VPI stands a micrometre before its end, is merged
-  into the segment before it, so the alignment reads back, and a note counts the segments merged;
+  into the segment before it, so the alignment reads back, and a row counts the segments merged;
 - the findings of the validation, grouped by layer. Each finding is one sentence, with the GlobalId of the
   element it concerns. Press the copy button beside a GlobalId to copy it, then find that element in another
   program. **No findings: the file is valid.** says the file passed every check.
 
 The status bar repeats the number of products and whether the file is valid.
+
+## Exporting glTF
+
+**Export glTF…** writes one `.glb` file with the colours the app shows. Its fields:
+
+- **Save to** and **Existing file**: the full path; an existing file is replaced only when you tick the box.
+- **Variant**: the variant you work in is chosen.
+- **Range**: **The whole variant**, or **Along** one alignment, between two stations and widened by a margin on
+  every side (200 m by default). Alignments are offered for the variant you work in.
+- **Content**: the layers to write. **Terrain** is off by default, because it makes the file much larger.
+
+**Cancel** beside the progress line stops the export, and no file is written. The result lists what the file leaves out
+in the same way as the IFC export. A glTF file never holds cables, place labels, trees and shrubs, or the imagery on the
+ground.
+
+The exports of the **Drawings** tab list their issues in the same way: **Export…** by sheet, and **Model as DXF…** by
+object.
 
 ## Validation
 

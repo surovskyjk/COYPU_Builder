@@ -28,7 +28,7 @@ from coypu_design.sections.evaluate import CrossSection
 from coypu_io_ifc import payload as ifc_payload
 from coypu_io_ifc import schema_table
 from coypu_io_ifc.errors import refuse
-from coypu_io_ifc.export import EXPORT_JOB_TARGET, ExportOptions, decode_report
+from coypu_io_ifc.export import EXPORT_JOB_TARGET, ExportOptions, Keyed, decode_report
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.mapping import effective_class, object_class
 from coypu_io_ifc.validate import validate
@@ -36,11 +36,12 @@ from coypu_kernel.cancel import CancelToken
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.messages import MessageError
 from coypu_protocol import messages_ifc as wire
-from coypu_protocol.spec import ErrorCode, MessageRef
+from coypu_protocol.spec import ErrorCode, ExportIssueDTO, MessageRef
 from coypu_server import handlers
 from coypu_server.errors import ProtocolError
+from coypu_server.export_issues import objects_dto
 from coypu_server.ifc_view import OBJECT_KIND, canonical_id, entity_of, needs_heights, snapshot_of
-from coypu_server.session import Session, current_job
+from coypu_server.session import ProjectState, Session, current_job
 
 
 def _is_section(obj: object) -> bool:
@@ -137,6 +138,19 @@ def _options(req: wire.IfcExportParams) -> ExportOptions:
         raise _refusal(exc) from None
 
 
+def _issue(project: ProjectState, found: Keyed) -> ExportIssueDTO:
+    """A warning or a note of the export with the entities it is about (T-291). The export names an entity by
+    its UUID, which the project's rows may write another way."""
+    ids = [row_id for text in found.ids if (row_id := canonical_id(project, text)) is not None]
+    return ExportIssueDTO(
+        key=found.key,
+        message=found.message,
+        args=dict(found.args),
+        count=int(found.args.get("count", 1)),
+        objects=objects_dto(project, ids),
+    )
+
+
 async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
     project = _require_project(session)
     req = _convert(params, wire.IfcExportParams)
@@ -198,6 +212,7 @@ async def handle_ifc_export(session: Session, params: dict[str, Any] | None) -> 
         warning_refs=refs,
         notes=tuple(note.message for note in notes),
         note_refs=notes,
+        issues=tuple(_issue(project, item) for item in (*summary.warnings, *summary.notes)),
     )
     return msgspec.to_builtins(result), {}
 

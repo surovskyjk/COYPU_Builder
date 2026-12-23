@@ -32,6 +32,7 @@ from coypu_server.session import Session, current_job, report_progress
 
 EXPORTER_NAME = "COYPU Builder"
 MATERIALS_FILE = Path("shared") / "materials.json"
+MAX_MARGIN_M = 5000.0
 
 
 def _token() -> CancelToken:
@@ -82,8 +83,19 @@ def _extent(project: Any, variant_id: str, dto: wire.GltfExtentDTO | None) -> tu
         if box is None:
             raise _fail(ErrorCode.BAD_PARAMS, "gltf.no_extent")
         return box, None
-    if (dto.box is None) == (dto.polygon is None):
+    if [dto.box, dto.polygon, dto.along].count(None) != 2:
         raise _fail(ErrorCode.BAD_PARAMS, "gltf.bad_extent")
+    if dto.along is not None:
+        margin = float(dto.along.margin_m)
+        if not 0.0 <= margin <= MAX_MARGIN_M:
+            raise _fail(ErrorCode.BAD_PARAMS, "gltf.bad_margin", limit=round(MAX_MARGIN_M))
+        stations = (dto.along.station_from, dto.along.station_to)
+        found = scene_export.stretch_box(project, variant_id, dto.along.alignment_id, stations)
+        if found is None:
+            raise _fail(ErrorCode.BAD_PARAMS, "gltf.no_stretch")
+        return scene_export.Box(
+            found[0] - margin, found[1] - margin, found[2] + margin, found[3] + margin
+        ), None
     if dto.box is not None:
         min_e, min_n, max_e, max_n = dto.box
         if not (min_e < max_e and min_n < max_n):
@@ -153,7 +165,9 @@ async def _wire_layers(
                         )
                     except ProtocolError as exc:
                         layers["corridors"].append(
-                            scene_export.WireReply(design_id, refused=_refusal_reason("corridor", exc))
+                            scene_export.WireReply(
+                                design_id, refused=_refusal_reason("corridor", exc), error=exc
+                            )
                         )
                         continue
                     layers["corridors"].append(scene_export.WireReply(design_id, reply, blobs))
@@ -168,7 +182,7 @@ async def _wire_layers(
                     reply, blobs = await handlers.handle_context_mesh(session, place)
                 except ProtocolError as exc:
                     layers["context"].append(
-                        scene_export.WireReply(entity, refused=_refusal_reason("context", exc))
+                        scene_export.WireReply(entity, refused=_refusal_reason("context", exc), error=exc)
                     )
                     break
                 layers["context"].append(scene_export.WireReply(entity, reply, blobs))
@@ -181,7 +195,9 @@ async def _wire_layers(
                 reply, blobs = await handlers.handle_structure_mesh(session, {"id": structure["id"]})
             except ProtocolError as exc:
                 layers["structures"].append(
-                    scene_export.WireReply(structure["id"], refused=_refusal_reason("structure", exc))
+                    scene_export.WireReply(
+                        structure["id"], refused=_refusal_reason("structure", exc), error=exc
+                    )
                 )
                 continue
             layers["structures"].append(scene_export.WireReply(structure["id"], reply, blobs))
@@ -193,7 +209,7 @@ async def _wire_layers(
                 if getattr(exc, "key", None) == rule_meshes.NO_SWEPT_MESH:
                     continue  # a catenary-like generator: its member objects are drawn by the objects layer
                 layers["systems"].append(
-                    scene_export.WireReply(row.id, refused=_refusal_reason("system", exc))
+                    scene_export.WireReply(row.id, refused=_refusal_reason("system", exc), error=exc)
                 )
                 continue
             layers["systems"].append(scene_export.WireReply(row.id, reply, blobs))
@@ -277,5 +293,6 @@ async def handle_gltf_export(session: Session, params: dict[str, Any] | None) ->
         skipped=tuple(
             wire.GltfCountDTO(reason=reason, count=count) for reason, count in sorted(counts.skipped.items())
         ),
+        issues=counts.issues.dtos(project),
     )
     return msgspec.to_builtins(result), {}

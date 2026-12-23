@@ -103,9 +103,12 @@ entities that later tasks export. `MAPPING` in `mapping.py` is the table the val
 | cable_route | trough | IfcCableCarrierSegment | CABLETRUNKINGSEGMENT | site |
 | cable_route | pipe | IfcCableCarrierSegment | CONDUITSEGMENT | site |
 | cable_route | route | IfcCableCarrierSegment | USERDEFINED (`CABLEROUTE`) | site |
+| cable_route | trench | IfcEarthworksCut | TRENCH | site |
 
 A cable route (T-282) is one carrier of its troughs, pipes and poles, `CABLEROUTE` when it has more than one of them;
-a route in open trenches only has no carrier and is counted as deferred. A cable is swept along its line at the 3D
+its open trenches are one closed cut that voids the existing ground (T-291), at `trench/<route>`, or with the route's
+own GlobalId when the route has no carrier. The cut holds the `cable.trench.*` quantities, the excavation as
+`UndisturbedVolume`. A cable is swept along its line at the 3D
 view's radius.
 
 Two rows differ from ADR 0024 §3, as the 4.3 schema requires. `IfcBuiltElement` has no PredefinedType, so the tunnel

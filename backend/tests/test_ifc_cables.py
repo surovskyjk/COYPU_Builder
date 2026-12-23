@@ -1,8 +1,10 @@
 """T-282 contract 7: the cables of an IFC export: a cable as an `IfcCableSegment`, a route's pipes and trough
-as its carrier, the cabinet and the chamber as distribution elements, and their quantities on them."""
+as its carrier, the cabinet and the chamber as distribution elements, and their quantities on them. T-291: an
+open trench as an earthworks cut that voids the ground, with its volume."""
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from coypu_io_ifc.guid import global_id
@@ -48,6 +50,8 @@ def exported(tmp_path_factory):
         cable = {"name": "W1", "system": "lighting", "type": "4 x 10", "cores": 4, "route_id": ids["trough"]}
         cable |= {"from_id": ids["cabinet"], "to_id": ids["lamp"]}
         ids["cable"] = session.call("cable.add", {"cable": cable})["id"]
+        label = {"text": "Mill", "anchor": {"kind": "lrs", "alignment_id": design, "s": 10.0, "y": 0.0}}
+        ids["label"] = session.call("label.add", {"label": label})["id"]
         session.settle()
         out = tmp_path_factory.mktemp("cables") / "cables.ifc"
         reply = session.call("ifc.export", {"path": str(out), "overwrite": True})
@@ -70,9 +74,42 @@ def test_the_cable_and_the_carriers_are_elements_of_the_site(exported):
         "trough": ("IfcCableCarrierSegment", "CABLETRUNKINGSEGMENT", None),
         "mixed": ("IfcCableCarrierSegment", "USERDEFINED", "CABLEROUTE"),
     }
-    # an open trench has no carrier: counted, not written
-    assert reply["deferred"] == [{"kind": "cable_route", "count": 1}] and reply["unmapped"] == []
-    assert global_id(ids["open"]) not in {item.GlobalId for item in file.by_type("IfcRoot")}
+    assert reply["deferred"] == [] and reply["unmapped"] == [{"kind": "place_label", "count": 1}]
+    (issue,) = [
+        found for found in reply["issues"] if found["key"] == "ifc.unmapped"
+    ]  # T-291: with its entity
+    assert issue["objects"] == [{"kind": "place_label", "id": ids["label"], "name": "Mill"}]
+    assert issue["count"] == 1 and issue["message"] in reply["warnings"]
+
+
+def test_an_open_trench_is_a_cut_of_the_ground_with_its_volume(exported):
+    """T-291 (F436): a route in open trenches is its cut; a route with a carrier has the cut of its duct's
+    trench beside it, and the carrier does not hold the excavation."""
+    ids, out, _reply = exported
+    file = ifcopenshell.open(str(out))
+    cuts = {item.Name: item for item in file.by_type("IfcEarthworksCut")}
+    assert set(cuts) == {"open", "mixed trench"}  # a trough has none
+    assert cuts["open"].GlobalId == global_id(ids["open"])
+    records = {
+        name: element_util.get_psets(cut, qtos_only=True)["Qto_EarthworksCutBaseQuantities"]
+        for name, cut in cuts.items()
+    }
+    for name, length in (("open", 60.0), ("mixed trench", 50.0)):
+        cut = cuts[name]
+        assert cut.PredefinedType == "TRENCH" and cut.Representation is not None
+        assert element_util.get_container(cut).is_a("IfcSite")
+        (void,) = file.get_inverse(cut) & set(file.by_type("IfcRelVoidsElement"))
+        assert void.RelatingBuildingElement.is_a("IfcGeographicElement")
+        faces = cut.Representation.Representations[0].Items[0]
+        points = np.asarray(faces.Coordinates.CoordList, dtype=np.float64)
+        triangles = np.asarray(faces.CoordIndex, dtype=np.int64) - 1
+        a, b, c = (points[triangles[:, k]] for k in range(3))
+        solid = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0  # closed, and wound outwards
+        volume = records[name]["UndisturbedVolume"]
+        assert volume == pytest.approx(solid, rel=0.02), name
+        assert volume > 0.1 * length
+    carrier = element_util.get_psets(file.by_guid(global_id(ids["mixed"])), qtos_only=True)
+    assert not [code for held in carrier.values() for code in held if code.startswith("cable.trench")]
 
 
 def test_the_cabinet_and_the_chamber_are_distribution_elements(exported):

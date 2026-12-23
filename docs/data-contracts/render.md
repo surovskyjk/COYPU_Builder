@@ -95,7 +95,8 @@ plain group above it, without a transform, stays where it is.
 
 ### Materials
 
-A material's `base_colour`, `roughness` and `metallic` come from `shared/materials.json` (T-228). Its family comes
+A material's `base_colour`, `roughness` and `metallic` come from `shared/materials.json` (T-228), the colour converted
+from sRGB to the linear value Blender takes (T-291). A lamp's light comes with the glTF file. Its family comes
 from `coypu_io_render/materials.json`, whose families and name patterns are the client's presentation look's
 (`presentation_materials.json`, T-234); `test_material_families.py` keeps the two tables equal. A material name
 is matched by its core word (`ObjectMaterial_steel` → `steel`, `CorridorMaterial_ballast_Current` → `ballast`) or

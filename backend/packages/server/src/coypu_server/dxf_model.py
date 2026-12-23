@@ -69,7 +69,7 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_kernel.sampling import bake_stations
 from coypu_model.anchor import LrsAnchor
 from coypu_protocol import messages_dxf as wire
-from coypu_protocol.spec import ErrorCode
+from coypu_protocol.spec import ErrorCode, ExportObjectDTO
 from coypu_server import handlers, junction_core
 from coypu_server.drawing_context import (
     plan_members,
@@ -77,6 +77,7 @@ from coypu_server.drawing_context import (
     plan_structures_of,
     plan_terrain_of,
 )
+from coypu_server.export_issues import objects_dto
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.placement_scene import objects_of, scene
 from coypu_server.session import ProjectState, Session, current_job, report_progress
@@ -171,9 +172,13 @@ class ModelOptions:
         return any(layer.key == key and layer.on for layer in self.layers)
 
 
-def left_out(key: str, name: str = "", count: int = 1, **args: Any) -> wire.ModelDxfLeftOutDTO:
-    error = keyed(MESSAGES, key, **args)
-    return wire.ModelDxfLeftOutDTO(key=key, message=error.message, name=name, count=count, args=args)
+def left_out(
+    key: str, name: str = "", count: int = 1, objects: tuple[ExportObjectDTO, ...] = (), **args: Any
+) -> wire.ModelDxfLeftOutDTO:
+    message = keyed(MESSAGES, key, **args).message
+    return wire.ModelDxfLeftOutDTO(
+        key=key, message=message, name=name, count=count, args=args, objects=objects
+    )
 
 
 # --- the content ------------------------------------------------------------------------------------------
@@ -270,7 +275,8 @@ class _Collector:
     def track(self, track: PlanTrack, excluded: Sequence[tuple[float, float]]) -> None:
         span = self.span(track.alignment)
         if span is None:
-            self.left.append(left_out("dxf_model.outside_range", track.name))
+            design = ExportObjectDTO(migrations.ALIGNMENT_DESIGN_KIND, track.id, track.name)
+            self.left.append(left_out("dxf_model.outside_range", track.name, objects=(design,)))
             return
         self.boxes.append(_axis_points(track.alignment, _stations(track.alignment, span, 0.1))[:, :2])
         if self.options.on("alignment"):
@@ -560,9 +566,11 @@ def model_input(
         if entry is None:
             continue
         if row_id not in solved:
-            left.append(left_out("dxf_model.design_infeasible", entry.design.name))
+            design = objects_dto(project, (row_id,))
+            left.append(left_out("dxf_model.design_infeasible", entry.design.name, objects=design))
         elif entry.section_regions and row_id not in built and (options.on("corridor") or options.on("toe")):
-            left.append(left_out("dxf_model.corridor_not_built", entry.design.name))
+            design = objects_dto(project, (row_id,))
+            left.append(left_out("dxf_model.corridor_not_built", entry.design.name, objects=design))
     records = junction_core.rows(project, variant_id)
     drawn = {junction.id: junction for junction in junctions}
     placed = []
@@ -570,7 +578,8 @@ def model_input(
         if alignment_id is not None and alignment_id not in record.tracks():
             continue
         if junction_id not in drawn:
-            left.append(left_out("dxf_model.junction_unsolved"))
+            junction = objects_dto(project, (junction_id,))
+            left.append(left_out("dxf_model.junction_unsolved", objects=junction))
         elif kept(record.placement.main):
             placed.append((record.placement.main, float(record.placement.station), drawn[junction_id]))
     stack = getattr(terrain, "stack", None)
@@ -586,7 +595,8 @@ def model_input(
                 continue
             names[row.id] = record.name
             if row.id not in shown:
-                left.append(left_out("dxf_model.structure_no_plan", record.name))
+                structure = objects_dto(project, (row.id,))
+                left.append(left_out("dxf_model.structure_no_plan", record.name, objects=structure))
     objects = _objects(project, variant_id, left) if options.on("object") else ()
     imported = ()
     if alignment_id is None and options.on("imported"):
@@ -617,7 +627,8 @@ def _objects(
         return ()
     posed = scene(project, rows)
     if posed.skipped:
-        left.append(left_out("dxf_model.object_without_track", count=len(posed.skipped)))
+        without = objects_dto(project, tuple(posed.skipped))
+        left.append(left_out("dxf_model.object_without_track", count=len(posed.skipped), objects=without))
     height = {row_id: float(world[2, 3]) for row_id, world in zip(posed.ids, posed.worlds, strict=True)}
     anchor = {row.id: record.placement for row, record in rows}
     found = []

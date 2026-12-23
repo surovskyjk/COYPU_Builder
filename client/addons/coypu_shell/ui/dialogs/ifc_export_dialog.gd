@@ -1,8 +1,8 @@
 class_name IfcExportDialog
 extends ConfirmationDialog
 ## "Export IFC…" (T-227, contract 3): writes the IFC 4.3 file of a variant with `ifc.export`, then validates it with
-## `ifc.validate`, and shows the result: the products written, the kinds left unmapped with their counts, and the findings
-## grouped by layer, each a translated sentence from its key and arguments, with its GlobalId to copy.
+## `ifc.validate`, and shows the result: the products written, what was left out or changed with its entities ([ExportIssues], T-291),
+## and the findings grouped by layer, each a translated sentence from its key and arguments, with its GlobalId to copy.
 ##
 ## Rules this dialog enforces:
 ## - The path is checked before anything is sent: it must be absolute and end in `.ifc` ([method build_params]).
@@ -30,7 +30,7 @@ const IFC_EXTENSION := "ifc"
 const EXPORT_PHASE := "export"
 const CANCELLED_CODE := "E_CANCELLED"
 const WIDTH_PX := 720
-const RESULT_HEIGHT_PX := 220.0
+const RESULT_HEIGHT_PX := 160.0
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it with a stub.
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope:
@@ -58,7 +58,7 @@ var _cancel_job: Button
 var _result_box: VBoxContainer
 var _result_summary: Label
 var _unmapped: Label
-var _notes: Label  # the export's info notes (T-265)
+var _issues: ExportIssues
 var _findings: Tree
 var _file_dialog: FileDialog
 var _overwrite_dialog: ConfirmationDialog
@@ -145,25 +145,6 @@ static func layer_heading(layer: int, count: int) -> String:
 	return TranslationServer.translate("%s (%s)") % [String(names.get(layer, "")), Fmt.count(count, true)]
 
 
-## The unmapped kinds of an `ifc.export` result as one line, "kind × count" joined by commas, or "" when none.
-static func unmapped_text(result: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for item: Variant in result.get("unmapped", []):
-		if item is Dictionary:
-			parts.append(TranslationServer.translate("%s × %s") % [String(item.get("kind", "")), Fmt.count(int(item.get("count", 0)), true)])
-	return ", ".join(parts)
-
-
-## The info notes of an `ifc.export` result (T-265: the drawings left out, the tiny segments merged), one per line, each the translation
-## of its key with its arguments, else the backend's English; "" when there are none.
-static func notes_text(result: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for ref: Variant in result.get("note_refs", []):
-		if ref is Dictionary:
-			parts.append(finding_text(ref))
-	return "\n".join(parts)
-
-
 static func products_text(count: int) -> String:
 	return TranslationServer.translate_plural("%s product", "%s products", count) % Fmt.count(count, true)
 
@@ -231,8 +212,8 @@ func unmapped_label() -> Label:
 	return _unmapped
 
 
-func notes_label() -> Label:
-	return _notes
+func issues_list() -> ExportIssues:
+	return _issues
 
 
 func is_busy() -> bool:
@@ -458,10 +439,8 @@ func _fill_result(result: Dictionary, validation: Variant) -> void:
 		return
 	_result_box.visible = true
 	_result_summary.text = tr("%s written to %s.") % [products_text(int(result.get("products", 0))), String(result.get("path", ""))]
-	var unmapped := unmapped_text(result)
-	_unmapped.text = tr("Unmapped kinds: %s") % unmapped if not unmapped.is_empty() else tr("Every kind is mapped.")
-	_notes.text = notes_text(result)
-	_notes.visible = not _notes.text.is_empty()
+	_unmapped.visible = (result.get("unmapped", []) as Array).is_empty()  # the issues name those of the others
+	_issues.show_issues(result.get("issues", []))
 	var root := _findings.create_item()
 	if not validation is Dictionary:
 		var skipped := _findings.create_item(root)
@@ -618,15 +597,12 @@ func _build() -> void:
 	_result_box.add_child(_result_summary)
 	_unmapped = Label.new()
 	_unmapped.name = "Unmapped"
+	_unmapped.text = tr("Every kind is mapped.")
 	_unmapped.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_unmapped.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
 	_result_box.add_child(_unmapped)
-	_notes = Label.new()
-	_notes.name = "Notes"
-	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notes.custom_minimum_size = Vector2(WIDTH_PX - 40, 0)
-	_notes.visible = false
-	_result_box.add_child(_notes)
+	_issues = ExportIssues.new()
+	_result_box.add_child(_issues)
 	_findings = Tree.new()
 	_findings.name = "Findings"
 	_findings.columns = 2

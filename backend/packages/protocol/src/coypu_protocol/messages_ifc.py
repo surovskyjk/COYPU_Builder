@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import msgspec
 
-from coypu_protocol.spec import ErrorCode, MessageRef, MethodSpec, Stability
+from coypu_protocol.spec import ErrorCode, ExportIssueDTO, MessageRef, MethodSpec, Stability
 
 
 class IfcOptionsDTO(msgspec.Struct, frozen=True):
@@ -42,6 +42,7 @@ class IfcExportResult(msgspec.Struct, frozen=True):
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     notes: tuple[str, ...] = ()  # infos, not warnings: what was left out on purpose or merged (T-265)
     note_refs: tuple[MessageRef, ...] = ()  # parallel to `notes`
+    issues: tuple[ExportIssueDTO, ...] = ()  # the warnings and the notes, with their entities (T-291)
 
 
 class IfcValidateParams(msgspec.Struct, frozen=True):

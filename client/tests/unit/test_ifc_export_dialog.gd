@@ -70,6 +70,12 @@ func _export_result() -> Dictionary:
 		"path": _ABSOLUTE, "bytes": 1000, "products": 1234,
 		"unmapped": [{"kind": "lamp", "count": 3}, {"kind": "bench", "count": 1}],
 		"deferred": [], "warning_refs": [], "started_revision": 7,
+		"issues": [
+			{"key": "ifc.unmapped", "args": {"count": 3, "kind": "lamp"}, "message": "3 lamp entities have no IFC mapping and are not exported",
+				"count": 3, "objects": [{"kind": "object", "id": "o-1", "name": "Lamp 1"}, {"kind": "object", "id": "o-2", "name": ""}]},
+			{"key": "ifc.unmapped", "args": {"count": 1, "kind": "bench"}, "message": "1 bench entities have no IFC mapping and are not exported",
+				"count": 1, "objects": [{"kind": "object", "id": "o-3", "name": "Bench"}]},
+		],
 	}
 
 
@@ -160,8 +166,12 @@ func test_an_export_then_its_validation_show_the_unmapped_kinds_and_the_findings
 	assert_bool(sent["overwrite"]).is_false()
 	assert_str(String(sent["job_id"])).is_equal("job-1")
 	assert_dict(_sent[1]["params"]).is_equal({"path": _ABSOLUTE, "job_id": "job-2"})
-	assert_str(dialog.unmapped_label().text).contains("lamp × 3")
-	assert_str(dialog.unmapped_label().text).contains("bench × 1")
+	assert_bool(dialog.unmapped_label().visible).is_false()
+	var issues := dialog.issues_list().get_root().get_children()
+	assert_int(issues.size()).is_equal(2)
+	assert_str(issues[0].get_text(ExportIssues.COLUMN_MESSAGE)).contains("lamp")
+	assert_str(issues[0].get_text(ExportIssues.COLUMN_COUNT)).is_equal(Fmt.count(3, true))
+	assert_str(issues[1].get_text(ExportIssues.COLUMN_ENTITY)).is_equal("Bench")
 	assert_str(dialog.result_text()).contains(Fmt.count(1234, true))
 	var root := dialog.findings_tree().get_root()
 	var headings := root.get_children()
@@ -186,42 +196,37 @@ func test_a_clean_export_says_every_kind_is_mapped_and_the_file_is_valid() -> vo
 	dialog.path_field().text = _ABSOLUTE
 	var result := _export_result()
 	result["unmapped"] = []
+	result["issues"] = []
 	_replies["ifc.export"] = _envelope("res", result)
 	_replies["ifc.validate"] = _envelope("res", {"path": _ABSOLUTE, "findings": [], "counts": {}})
 	await dialog.run_export()
+	assert_bool(dialog.unmapped_label().visible).is_true()
 	assert_str(dialog.unmapped_label().text).is_equal(TranslationServer.translate("Every kind is mapped."))
+	assert_bool(dialog.issues_list().visible).is_false()
 	var children := dialog.findings_tree().get_root().get_children()
 	assert_str(children[children.size() - 1].get_text(0)).is_equal(TranslationServer.translate("No findings: the file is valid."))
 
 
-## T-265: the export's info notes (the drawings left out, the tiny segments merged) show below the unmapped kinds, one a line, each by
-## its key; an export without notes shows no notes line.
-func test_the_export_notes_show_once_each_below_the_unmapped_kinds() -> void:
+## T-265 and T-291: the export's info notes (the drawings left out, the tiny segments merged) are rows of the issues, each by its key.
+func test_the_export_notes_are_issues_with_their_counts() -> void:
 	var dialog := _dialog()
 	dialog.path_field().text = _ABSOLUTE
 	var result := _export_result()
 	result["unmapped"] = []
-	result["note_refs"] = [
-		{"key": "ifc.drawings_skipped", "args": {"count": 35}, "message": "35 sheets and sheet sets are not written: drawings are exported as PDF and DXF"},
-		{"key": "ifc.merged_segments", "args": {"count": 1}, "message": "1 alignment segments shorter than 1 mm are merged into their neighbours, so the alignments read back"},
+	result["issues"] = [
+		{"key": "ifc.drawings_skipped", "count": 35, "args": {"count": 35}, "message": "35 sheets and sheet sets are not written: drawings are exported as PDF and DXF"},
+		{"key": "ifc.merged_segments", "count": 1, "args": {"count": 1}, "message": "1 alignment segments shorter than 1 mm are merged into their neighbours, so the alignments read back"},
 	]
 	_replies["ifc.export"] = _envelope("res", result)
 	_replies["ifc.validate"] = _envelope("res", {"path": _ABSOLUTE, "findings": [], "counts": {}})
 	await dialog.run_export()
-	assert_bool(dialog.notes_label().visible).is_true()
-	var lines := dialog.notes_label().text.split("\n")
-	assert_int(lines.size()).is_equal(2)
-	assert_str(lines[0]).contains("drawings are exported as PDF and DXF")
-	assert_str(lines[1]).contains("shorter than 1 mm")
-	assert_str(dialog.unmapped_label().text).is_equal(TranslationServer.translate("Every kind is mapped."))
-	var plain := _dialog()
-	plain.path_field().text = _ABSOLUTE
-	result.erase("note_refs")
-	_replies["ifc.export"] = _envelope("res", result)
-	_replies["ifc.validate"] = _envelope("res", {"path": _ABSOLUTE, "findings": [], "counts": {}})
-	await plain.run_export()
-	assert_bool(plain.notes_label().visible).is_false()
-	assert_str(IfcExportDialog.notes_text({})).is_empty()
+	assert_bool(dialog.issues_list().visible).is_true()
+	var rows := dialog.issues_list().get_root().get_children()
+	assert_int(rows.size()).is_equal(2)
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_MESSAGE)).contains("drawings are exported as PDF and DXF")
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_COUNT)).is_equal(Fmt.count(35, true))
+	assert_str(rows[1].get_text(ExportIssues.COLUMN_MESSAGE)).contains("shorter than 1 mm")
+	assert_bool(dialog.unmapped_label().visible).is_true()
 
 
 func test_without_validation_only_the_export_is_sent() -> void:
@@ -342,13 +347,12 @@ func test_findings_of_an_unknown_layer_go_with_layer_2_and_the_texts_fall_back_t
 	assert_int((grouped[2] as Array).size()).is_equal(1)
 	assert_int((grouped[3] as Array).size()).is_equal(0)
 	assert_str(IfcExportDialog.finding_text({"key": "no.such.key", "args": null, "message": "plain English"})).is_equal("plain English")
-	assert_str(IfcExportDialog.unmapped_text({"unmapped": []})).is_empty()
 
 
 # --- the IFC group of the Model tab -------------------------------------------------------------------------------
 
 ## The ribbon has no File menu: the IFC group on the Model tab, after the Systems group (here the real one, as the Systems addon adds
-## it), is one IFC button whose menu holds Export IFC… and Import IFC alignments… (F-1 of T-227: two labelled buttons took the tab past
+## it), is one button whose menu holds Export IFC…, Export glTF… (T-291) and Import IFC alignments… (F-1 of T-227: two labelled buttons took the tab past
 ## 1280 px). The button reads "IFC ▾" in both presets, with the menu mark of the Mode and Systems menus. The tab fits at 1280 and 1920 px in both presets, the Sandbox one with at least
 ## 150 px to spare, and each menu entry opens its own flow.
 func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_1280_and_1920_px() -> void:
@@ -375,7 +379,7 @@ func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_12
 		assert_object(menu_button.get_parent().get_parent()).is_same(group)
 		assert_object(menu_button.icon).is_not_null()
 		assert_str(menu_button.tooltip_text).is_not_empty()
-		for id: StringName in [Ribbon.CMD_IFC_EXPORT, Ribbon.CMD_IFC_IMPORT_ALIGNMENTS]:
+		for id: StringName in [Ribbon.CMD_IFC_EXPORT, Ribbon.CMD_GLTF_EXPORT, Ribbon.CMD_IFC_IMPORT_ALIGNMENTS]:
 			assert_object(ribbon.button(id)).append_failure_message("%s is a menu entry, not a button" % id).is_null()
 		for preset: StringName in [&"engineering", &"sandbox"]:
 			shell.apply_preset(preset)
@@ -405,7 +409,8 @@ func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_12
 		assert_array(_received_commands).is_equal([Ribbon.CMD_IFC_MENU])
 		var menu := shell.ifc_menu()
 		assert_bool(menu.visible).is_true()
-		assert_int(menu.item_count).is_equal(2)
+		assert_int(menu.item_count).is_equal(3)
+		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_GLTF))).is_equal("Export glTF…")
 		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_EXPORT))).is_equal("Export IFC…")
 		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_IMPORT))).is_equal("Import IFC alignments…")
 		assert_float(float(menu.position.y)).is_greater_equal(menu_button.get_global_rect().end.y - 1.0)
@@ -414,6 +419,9 @@ func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_12
 		menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
 		assert_bool(shell.ifc_export_dialog().visible).is_true()
 		shell.ifc_export_dialog().hide()
+		menu.id_pressed.emit(UiShell.IFC_MENU_GLTF)
+		assert_bool(shell.gltf_export_dialog().visible).is_true()
+		shell.gltf_export_dialog().hide()
 		menu.id_pressed.emit(UiShell.IFC_MENU_IMPORT)
 		await get_tree().process_frame
 		assert_bool(shell.ifc_alignment_import().is_busy()).is_false()

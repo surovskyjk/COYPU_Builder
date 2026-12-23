@@ -247,6 +247,8 @@ func _capture_all() -> void:
 		await _capture_packs()
 	if _scenario.has_track_detail():
 		await _capture_track_detail()
+	if not _scenario.exports.is_empty():  # T-291
+		await ExportsCapture.new(self, _shell).run(_scenario.exports)
 	if not _scenario.cables.is_empty():  # T-282
 		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
 	if _scenario.has_czech_pack():
@@ -5583,9 +5585,9 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 	var menu := _shell.ifc_menu()
 	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
 	var anchor := menu_button.get_global_rect()
-	_record_check("ifc_export", "ifc_export_%s_menu" % preset, menu.visible and menu.item_count == 2 and under.position.y >= anchor.end.y - 1.0
+	_record_check("ifc_export", "ifc_export_%s_menu" % preset, menu.visible and menu.item_count == 3 and under.position.y >= anchor.end.y - 1.0
 		and absf(under.position.x - anchor.position.x) <= 1.0 and menu_button.text == "IFC" + Ribbon.MENU_MARK, {"menu": [under.position, under.size], "button": [anchor.position, anchor.size],
-		"entries": [menu.get_item_text(0), menu.get_item_text(1)], "caption": menu_button.text})
+		"entries": range(menu.item_count).map(menu.get_item_text), "caption": menu_button.text})
 	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")
 	menu.hide()
 	menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
