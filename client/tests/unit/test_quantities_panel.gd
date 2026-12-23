@@ -600,3 +600,12 @@ func test_the_quantities_capture_scenarios_parse_at_both_sizes() -> void:
 	var bad := Scenario.parse(JSON.stringify({"project": "p.coypu", "shots": [], "quantities": {"presets": ["dark"], "mast_count": -1,
 		"zoom": 2}}))
 	assert_int(bad.errors().size()).is_greater_equal(3)
+
+
+## T-302: the designs whose earthworks wait for a terrain stand on a line of their own, apart from the rows with no measure.
+func test_the_footer_tells_the_earthworks_that_wait_for_a_terrain() -> void:
+	var waiting := {"key": "a/earthworks", "entity_id": "a", "kind": "alignment_design", "reason": "no_terrain"}
+	var other := {"key": "bench-1", "entity_id": "bench-1", "kind": "object", "reason": "no_measure"}
+	assert_str(QuantitiesPanel.footer_text([waiting])).starts_with("The earthworks of 1 design are not measured")
+	assert_str(QuantitiesPanel.footer_text([other])).is_equal(QuantitiesPanel.not_measured_text(1))
+	assert_int(QuantitiesPanel.footer_text([waiting, other]).split("\n").size()).is_equal(2)

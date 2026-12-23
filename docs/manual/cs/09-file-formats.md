@@ -50,8 +50,8 @@ Jeden soubor je jedna databáze SQLite. Obsahuje:
 - u každého zdroje importovaného ze souborů: jeho nastavení, jeho původ (názvy souborů, kontrolní součty,
   licenci, uvedení autorství) a kopii samotných importovaných souborů, takže se projekt otevře i na jiném
   počítači;
-- u každého online zdroje pouze jeho nastavení. Data se při otevření projektu načtou znovu (z mezipaměti,
-  pokud tam ještě jsou);
+- u každého online zdroje pouze jeho nastavení. Při otevření projektu se přečtou tytéž soubory
+  z mezipaměti, nebo se data stáhnou znovu, pokud tam už nejsou;
 - viditelnost (oko) každého zdroje.
 
 Soubor se nejprve zapíše do dočasného souboru vedle cílového souboru a ten pak cílový soubor nahradí, takže

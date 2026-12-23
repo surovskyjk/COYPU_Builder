@@ -49,8 +49,8 @@ One file is one SQLite database. It holds:
 - the imported runs with their stops, and the trains. Runs computed in Builder are not saved; compute them again;
 - for every source imported from files: its settings, its provenance (file names, checksums, licence,
   attribution) and a copy of the imported files themselves, so the project opens on another computer;
-- for every online source: its settings only. The data is fetched again when the project is opened (from the
-  cache when it is still there);
+- for every online source: its settings only. Opening the project reads the same files from the cache, or fetches
+  the data again when they are no longer there;
 - the visibility (eye) of each source.
 
 The file is written to a temporary file beside the target first and then replaces the target, so an

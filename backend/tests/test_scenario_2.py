@@ -59,6 +59,7 @@ from fixtures.scenarios.assemble import (
 )
 from fixtures.synthetic.cuzk_service import SheetFeeds, synthetic_sheet_service
 from fixtures.synthetic.terrain import surface
+from quantity_support import exported_totals
 from timing_budget import assert_within_budget, measuring
 
 pytestmark = pytest.mark.scenario
@@ -316,6 +317,18 @@ def test_every_count_and_total_matches_expected(request, measured):
     assert measured["money"].keys() == expected["money"].keys()
     for key, value in expected["money"].items():
         assert Decimal(measured["money"][key]).quantize(CENT) == Decimal(value).quantize(CENT), key
+
+
+def test_the_reopened_project_measures_what_its_build_measured(first, opened):
+    """T-302: the build's process wrote the quantities it computed; the same project, opened in this process
+    and its corridors built again, gives every one of them."""
+    exported = exported_totals(first.exports / "quantities.csv")
+    again = {item["code"]: item["value"] for item in opened.call("quantities.get")["total"]}
+    assert again.keys() == exported.keys()
+    assert exported["earthworks.fill"] > 0.0
+    for code, value in exported.items():
+        assert math.isclose(again[code], value, rel_tol=REL), code
+    assert not [w for source in opened.project.sources.values() for w in source.raised_on_open]
 
 
 # --- criterion 1: the CLI build -----------------------------------------------------------------------------

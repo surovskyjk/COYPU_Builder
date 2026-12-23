@@ -49,6 +49,7 @@ from coypu_server.inproc import InProcessError, InProcessSession
 from coypu_server.recipes.runner import BuildError, run_recipe
 from coypu_server.recipes.schema import parse_recipe
 from fixtures.scenarios.assemble import EXPORTS_FOLDER, SCENARIOS, assemble_scenario
+from quantity_support import exported_totals
 from test_drawing_set_scenario import COINCIDENT_M
 from timing_budget import assert_within_budget, measuring
 
@@ -330,6 +331,21 @@ def test_every_count_and_total_matches_expected(request, measured):
     assert measured["money"].keys() == expected["money"].keys()
     for key, value in expected["money"].items():
         assert Decimal(measured["money"][key]).quantize(CENT) == Decimal(value).quantize(CENT), key
+
+
+def test_the_reopened_project_measures_what_its_build_measured(first, opened):
+    """T-302: the build's process wrote the quantities it computed; the same project, opened in this process
+    and its corridors built again, gives every one of them."""
+    exported = exported_totals(first.exports / "quantities.csv")
+    again = {
+        item["code"]: item["value"]
+        for item in opened.call("quantities.get", {"variant": opened.variants[BASE]})["total"]
+    }
+    assert again.keys() == exported.keys()
+    assert exported["earthworks.fill"] > 0.0
+    for code, value in exported.items():
+        assert math.isclose(again[code], value, rel_tol=REL), code
+    assert not [w for source in opened.project.sources.values() for w in source.raised_on_open]
 
 
 # --- criterion 1: the CLI build -----------------------------------------------------------------------------

@@ -123,6 +123,7 @@ func drawn_scale() -> float:
 
 ## The text under the plot, as two groups of pieces, each starting a line: the corridor's totals (the unit once, at the end), then the
 ## revision the corridor was built at, marked when it is stale, and the bars' scale (`bar_m3`, the volume of a full-height bar).
+## While a terrain of the project is not available, the first group says so in place of the totals.
 static func text_groups(result: Dictionary, bar_m3: float) -> Array:
 	if result.is_empty():
 		return []
@@ -139,6 +140,11 @@ static func text_groups(result: Dictionary, bar_m3: float) -> Array:
 		TranslationServer.translate("Revision %s (stale)") % revision if bool(result.get("stale", false))
 			else TranslationServer.translate("Revision %s") % revision,
 	])
+	var reason: Variant = result.get("stale_reason")
+	if reason is Dictionary:  # T-302: zeros would read as a result
+		var terrain := String(((reason as Dictionary).get("args", {}) as Dictionary).get("name", ""))
+		return [PackedStringArray([TranslationServer.translate("No volumes"),
+			TranslationServer.translate("the terrain '%s' is not available") % terrain]), notes]
 	if bar_m3 > 0.0:
 		notes.append(TranslationServer.translate("Bars to %s m³") % Fmt.number(bar_m3, 0))
 	return [totals, notes]

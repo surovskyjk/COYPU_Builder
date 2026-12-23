@@ -10,7 +10,9 @@ repository's synthetic terrain, and the sections are the synthetic built-in exam
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import itertools
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -381,6 +383,13 @@ daylight:
 SLAB_TRACK = "design-1"
 SLAB_LENGTH_M = 1000.0
 SLAB_GROUND_M = 190.0
+
+
+def exported_totals(path: Path) -> dict[str, float]:
+    """The value of each quantity code in the CSV report `path`, from its table of the whole project."""
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    start = lines.index("Quantity code,Dimension,Unit,Quantity,Records") + 1
+    return {row[0]: float(row[3]) for row in csv.reader(itertools.takewhile(bool, lines[start:]))}
 
 
 def flat_ground(e, n):  # type: ignore[no-untyped-def]

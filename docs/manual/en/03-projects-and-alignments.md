@@ -172,9 +172,17 @@ What a `.coypub` file contains:
 - the alignments, the runs and the trains;
 - for every source imported **from files**, a copy of those files, so the project can be opened on another
   computer;
-- for every **online source**, only its settings. When the project is opened, the data is fetched again
-  (from the local cache when it is still there). Without a network connection such a source opens as
-  unavailable and comes back the next time the project is opened with the service reachable.
+- for every **online source**, only its settings. When the project is opened, the very files the import read are
+  taken from the local cache. If they are no longer there, the data is fetched again. Without a network
+  connection such a source then opens as unavailable and comes back the next time the project is opened with the
+  service reachable.
+
+If the service has published other heights in the meantime, an online terrain that must be fetched again also
+opens as unavailable: your volumes were not computed on the new heights. **Data sources** gives the reason.
+Import the terrain again to use the new heights, then build the corridors again
+([A terrain that is not available](22-sections-and-earthworks.md#a-terrain-that-is-not-available)). To take a
+project with an online terrain to another computer without this risk, download the sheets and import them from
+files.
 
 When opening a project raised warnings, the status bar says *Opened with N warnings — see Data sources*;
 the list is in the **Data sources** window (chapter 6).

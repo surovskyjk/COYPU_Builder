@@ -746,7 +746,21 @@ def built(project: ProjectState, design_id: str) -> CorridorBuild:
     return found
 
 
+def ground_note(project: ProjectState) -> wire.CorridorNoteDTO | None:
+    """Why no earthworks are computed now (T-302): the first terrain source of the project that is shown and
+    not available, so the terrain left is not the one the project was made with. None when every terrain
+    is there; a hidden one is the user's own choice."""
+    for source in project.sources.values():
+        if not source.available and source.shown and source.dataset.kind == SourceKind.TERRAIN:
+            return _note("corridor.terrain_not_available", {"name": source.dataset.name})
+    return None
+
+
 def is_stale(project: ProjectState, entry: DesignEntry, build: CorridorBuild) -> bool:
+    """Whether the corridor no longer matches the document, or the project's terrain is not all there
+    (`ground_note`): then no build is current, so the quantities, the checks and the exports take none."""
+    if ground_note(project) is not None:
+        return True
     return inputs_of(project, entry, project.terrain_cache().revision) != build.inputs
 
 
@@ -895,6 +909,12 @@ def target_missing_notes(corridor: Corridor) -> tuple[wire.CorridorNoteDTO, ...]
     if start is not None:
         notes.append(_note("section.target_missing", {}, start, last))
     return tuple(notes)
+
+
+def build_notes(project: ProjectState, corridor: Corridor) -> tuple[wire.CorridorNoteDTO, ...]:
+    """The notes of a finished build: why it has no earthworks, if so (T-302), then its missing targets."""
+    missing = ground_note(project)
+    return (*(() if missing is None else (missing,)), *target_missing_notes(corridor))
 
 
 def profile_areas(corridor: Corridor) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

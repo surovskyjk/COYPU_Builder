@@ -44,6 +44,7 @@ const TAB_COMPARE := 2
 const COMPARE_W := 120.0
 const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
+const NO_TERRAIN := "no_terrain"  # the reason of a row whose earthworks wait for a terrain of the project (T-302)
 const KEY_CHOICES: Array[String] = ["wbs", "wbs:1", "wbs:2", "wbs:3", "track", "range", "status", "stage", "mode", "code"]
 
 var _session: QuantitiesSession
@@ -393,6 +394,20 @@ static func not_measured_text(count: int) -> String:
 	) % Fmt.count(count)
 
 
+## The footer of the rows not measured: the designs whose earthworks wait for a terrain of the project (T-302), then the others.
+static func footer_text(not_measured: Array) -> String:
+	var waiting := not_measured.filter(func(row: Variant) -> bool: return row is Dictionary and String(row.get("reason", "")) == NO_TERRAIN)
+	var lines := PackedStringArray()
+	if not waiting.is_empty():
+		lines.append(TranslationServer.translate_plural(
+			"The earthworks of %s design are not measured: a terrain of the project is not available. See Data sources.",
+			"The earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources.", waiting.size()
+		) % Fmt.count(waiting.size()))
+	if not_measured.size() > waiting.size():
+		lines.append(not_measured_text(not_measured.size() - waiting.size()))
+	return "\n".join(lines)
+
+
 ## The heading of the estimate's codes without a price.
 static func unpriced_text(count: int) -> String:
 	return TranslationServer.translate_plural("%s code no price item prices", "%s codes no price item prices", count) % Fmt.count(count)
@@ -414,7 +429,7 @@ func _fill_table() -> void:
 		_shape_column(_table, column)
 	var not_measured: Array = _session.result().get("not_measured", [])
 	_footer.visible = not not_measured.is_empty() and empty.is_empty()
-	_footer.text = not_measured_text(not_measured.size())
+	_footer.text = footer_text(not_measured)
 	if not empty.is_empty():
 		return
 	var root := _table.create_item()

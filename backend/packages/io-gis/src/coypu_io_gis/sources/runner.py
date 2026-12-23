@@ -30,7 +30,7 @@ from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased
 from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope, gis_extra_missing
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import canonical_query, clip_from_query, fetch, is_snapshot
-from coypu_io_gis.providers.fetch import ServiceUnreachable
+from coypu_io_gis.providers.fetch import CacheMiss, ServiceUnreachable
 from coypu_io_gis.sources import payload_codec
 from coypu_io_gis.sources.registry import (
     CrsTransform,
@@ -136,7 +136,6 @@ class ImportOutcome:
     cache_files: tuple[str, ...] = ()  # provider imports: the cache-relative files read (pinned when stored)
     files: tuple[StoredFile, ...] = ()  # file imports: the working copies, inputs first (T-145, A2)
     fetched_at: str | None = None  # provider imports: the newest recorded response time, UTC (T-156 A2)
-    from_cache: bool = False  # a provider open read the cache alone, the service being unreachable (F58)
     # the fingerprint of this parse and its products, for a source that embeds its data (T-181, F90)
     reading: StoredReading | None = None
     # the keyed form of each warning, parallel to `warnings` (T-250, F214); a plugin's sentence has no key
@@ -1166,7 +1165,7 @@ def run_provider_import(
     try:
         try:
             with fetch.responses_read() as responses:
-                fetched, from_cache = _fetched(provider, provider_id, normal, directory, offline_sha256)
+                fetched = _fetched(provider, provider_id, normal, directory, offline_sha256)
         finally:
             _FETCH_NOTES.reset(note_token)
         if not isinstance(fetched, (list, tuple)) or not fetched:
@@ -1195,7 +1194,6 @@ def run_provider_import(
             warning_refs=(*fetch_notes, *outcome_refs(outcome)),
             cache_files=tuple(files),
             fetched_at=_newest_fetch(cache, responses or files),
-            from_cache=from_cache,
         )
     finally:
         _PROVIDER_CONTEXT.reset(context_token)
@@ -1208,19 +1206,27 @@ def _fetched(
     normal: Mapping[str, object],
     directory: Path,
     offline_sha256: tuple[str, ...] | None,
-) -> tuple[Sequence[Path], bool]:
-    """The files of a provider import, and whether they came from the cache alone. The service is asked first.
-    Only an unreachable service (`ServiceUnreachable`: a connection error, a DNS failure, a timeout or a 5xx)
-    falls back to the cache, and only for an open that recorded the digests to check (`offline_sha256`, F58).
-    A provider without `cached` has no fallback. A 4xx is never a fallback: it is raised as it is."""
+) -> Sequence[Path]:
+    """The files of a provider import. An open that recorded the digests of the files it read
+    (`offline_sha256`) takes those very files from the cache when it holds them all, each one verified, and
+    asks the service nothing (T-302): a fetch would replace them by what the service publishes today. Only
+    when the cache lacks one is the service asked, and when it cannot be reached (`ServiceUnreachable`: a
+    connection error, a DNS failure, a timeout or a 5xx) the failure names what the cache lacks (F58). An
+    import, and a provider without `cached`, always ask the service."""
+    label = f"provider '{provider_id}'"
+    cached = getattr(provider, "cached", None)
+    missing: CacheMiss | None = None
+    if offline_sha256 is not None and cached is not None:
+        try:
+            return _call_reader(label, lambda: cached(normal, directory, offline_sha256))
+        except CacheMiss as miss:
+            missing = miss
     try:
-        return _call_reader(f"provider '{provider_id}'", lambda: provider.fetch(normal, directory)), False
+        return _call_reader(label, lambda: provider.fetch(normal, directory))
     except ServiceUnreachable:
-        cached = getattr(provider, "cached", None)
-        if offline_sha256 is None or cached is None:
+        if missing is None:
             raise
-        read = _call_reader(f"provider '{provider_id}'", lambda: cached(normal, directory, offline_sha256))
-        return read, True
+        raise missing from None
 
 
 def _newest_fetch(cache: provider_cache.ProviderCache, names: Sequence[str]) -> str | None:

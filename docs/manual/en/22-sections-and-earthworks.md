@@ -131,6 +131,17 @@ around them, so a rebuild after a small edit is quick.
 
 To rebuild at once after every edit, tick **Auto rebuild** in the cross-section panel. It is off by default.
 
+### A terrain that is not available
+
+A project can open without one of its terrains: its service cannot be reached, or now gives other heights than
+the ones the project was made with. Builder then computes no volumes, because the terrain that is left is not
+the one you designed on. The corridor stays stale, the **Volumes** row says *No volumes* and which terrain is
+not available, and the **Quantities** panel says which earthworks are not measured. A new build does not change
+this. Do one of these, then build the corridor again:
+
+- import the terrain again (chapter 6), which takes the heights the service gives now, so the volumes can change;
+- hide the terrain in **Data sources** to compute on the other terrain of the project.
+
 ## The cross-section panel
 
 **Cross-section** opens the panel under the Inspector (in the Sandbox style, as a card beside the

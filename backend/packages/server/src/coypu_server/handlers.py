@@ -909,8 +909,20 @@ KEPT_AS_READ_WARNING = (
 """The one warning a save gives for an unavailable source it wrote back as it was read (T-156 A2, fix 2)."""
 NOT_AVAILABLE_WARNING = "'{name}' is not available: {reason}"
 REASON_LIMIT = 300  # a reason given on open is at most this many characters (re-review item 2)
-REREAD_DIFFERS_WARNING = (
-    "'{name}': the reader now reads {count} objects differently than when it was imported"
+OTHER_TERRAIN_REASON = (
+    "the service now gives other heights than the ones this project was made with; re-import it to use them, "
+    "then build the corridors again"
+)
+"""The reason of a terrain whose files the cache no longer holds and the service now publishes differently
+(T-302): it opens unavailable, since the project's volumes were not computed on it."""
+READER_DIFFERS_WARNING = (
+    "'{name}': this version of the program reads {count} of its objects differently from the version that "
+    "imported it. Its files are the same, but volumes and heights can differ from earlier results: compare "
+    "them before you save, since a save keeps the new reading"
+)
+SERVICE_DIFFERS_WARNING = (
+    "'{name}': the service now gives {count} of its objects differently from when it was imported. The "
+    "project shows the new data, and a save keeps it"
 )
 """Warnings a session raises on open (A2 decision 6). They are never saved, so each open raises them again."""
 CHANGED_ON_OPEN_WARNING = (
@@ -1323,7 +1335,9 @@ def _regenerated(warning: str, name: str) -> bool:
         or warning.startswith(f"'{name}' is not available: ")
         or warning.startswith(f"'{name}' opened from the cache")
         or warning.startswith(f"'{name}' was saved before its data was kept")
-        or warning.startswith(f"'{name}': the reader now reads ")
+        or warning.startswith(f"'{name}': the reader now reads ")  # before T-302
+        or warning.startswith(f"'{name}': this version of the program reads ")
+        or warning.startswith(f"'{name}': the service now gives ")
         or warning.startswith(f"'{name}' was read differently by this version: ")
         or warning.startswith(f"'{name}' was read again: ")
     )
@@ -1366,9 +1380,6 @@ def _is_snapshot(provider_id: str) -> bool:
         return is_snapshot(find_provider(provider_id))
     except ValueError:
         return False
-
-
-_FROM_CACHE_WARNING = "'{name}' opened from the cache; the service could not be reached."
 
 
 def _reopen_source(
@@ -1470,7 +1481,7 @@ def _reopen_source(
                 token=token,
             )
             origin_record = outcome.dataset.origin
-        else:  # an open asks the service, and falls back to the cache only when it cannot be reached (F58)
+        else:  # the files the import read, from the cache, else what the service gives now (T-302)
             outcome = run_provider_import(
                 origin.provider_id,
                 json.loads(origin.query),
@@ -1496,17 +1507,20 @@ def _reopen_source(
         )
         changed = len(outcome.reconciliation.added) + len(outcome.reconciliation.changed)
         changed += len(outcome.reconciliation.removed)
+        other_data = isinstance(origin, ProviderOrigin) and origin_record.sha256 != origin.sha256
+        if changed and other_data and dataset.kind == SourceKind.TERRAIN:
+            notice = NOT_AVAILABLE_WARNING.format(name=name, reason=OTHER_TERRAIN_REASON)
+            return _unavailable(stored, kept, notice, OTHER_TERRAIN_REASON), None
         raised = list(outcome.warnings)
         not_kept = NOT_KEPT_WARNING.format(name=name, reason="")  # that warning already says it is read again
         if again is not None and not any(w.startswith(not_kept) for w in (*kept, *raised)):
             raised.append(READ_AGAIN_WARNING.format(name=name, reason=again))
-        if outcome.from_cache:
-            raised.append(_FROM_CACHE_WARNING.format(name=name))
         if legacy:
             raised.append(LEGACY_WARNING.format(name=name))
         context_file = isinstance(origin, FileOrigin) and dataset.kind in CONTEXT_OBJECT_KINDS
         if changed and not context_file:  # a context file's change is settled by `_settle_open` (T-156)
-            raised.append(REREAD_DIFFERS_WARNING.format(name=name, count=changed))
+            text = SERVICE_DIFFERS_WARNING if other_data else READER_DIFFERS_WARNING
+            raised.append(text.format(name=name, count=changed))
         raised_now = tuple(w for w in dict.fromkeys(raised) if w not in kept)
         coverage = clip_polygon(reread.settings.clip, alignments)
     except Cancelled:  # a cancel or the open's deadline ends the open, not this source (T-181)
@@ -4044,6 +4058,14 @@ def _bare_ground(stack: TerrainStack):
     return lambda e, n: stack.heights_and_source(e, n, bare_ground=True)
 
 
+def _earthworks_ground(project: ProjectState, cache: TerrainCache):
+    """The bare ground a corridor is built on: the terrain stack's, or no ground anywhere while a terrain of
+    the project is not available (T-302), so no volume comes from the terrain left without it."""
+    if corridor_sections.ground_note(project) is not None:
+        return _bare_ground(TerrainStack(()))
+    return _bare_ground(cache.stack)
+
+
 def _rebuild_of(previous: corridor_sections.CorridorBuild) -> Rebuild:
     """What the next sweep may reuse of the previous build: the hull of the spans the edits since changed,
     and their total change in length. With no span (an undo, a target or nothing changed), nothing moved
@@ -4070,7 +4092,7 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
             ErrorCode.BAD_PARAMS, f"spacing_m must be at least {MIN_SPACING_M:g} m, got {req.spacing_m}"
         )
     cache = await _ensure_terrain(session, project)
-    design = corridor_sections.corridor_design(project, entry, _bare_ground(cache.stack))
+    design = corridor_sections.corridor_design(project, entry, _earthworks_ground(project, cache))
     inputs = corridor_sections.inputs_of(project, entry, cache.revision)
     request = (req.station_from, req.station_to, req.spacing_m)
     previous = project.corridors.get(req.design_id)
@@ -4126,7 +4148,7 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
         terrain_revision=cache.revision,
         changed_chunks=changed,
         chunk_keys=corridor.chunks.keys,
-        notes=corridor_sections.target_missing_notes(corridor),
+        notes=corridor_sections.build_notes(project, corridor),
     )
     return msgspec.to_builtins(result), {}
 
@@ -4141,7 +4163,7 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
     if not math.isfinite(req.station):
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"station must be finite, got {req.station}")
     cache = await _ensure_terrain(session, project)
-    bare = _bare_ground(cache.stack)
+    bare = _earthworks_ground(project, cache)
     design = corridor_sections.corridor_design(project, entry, bare)
     packs = check_view.active_packs(project)
     gauged = str(entry.design.mode) in packs
@@ -4264,6 +4286,7 @@ def handle_corridor_volumes(session: Session, params: dict[str, Any] | None) -> 
         design_id=req.design_id,
         revision=corridor.revision or 0,
         stale=corridor_sections.is_stale(project, entry, build),
+        stale_reason=corridor_sections.ground_note(project),
         section_count=len(corridor.sections),
         station_start=float(corridor.sections[0].station),
         station_end=float(corridor.sections[-1].station),
@@ -4369,6 +4392,13 @@ def _with_corridor(profile: GroundProfile, build: corridor_sections.CorridorBuil
         return profile
 
 
+def _without_earthworks(profile: GroundProfile) -> GroundProfile:
+    """The profile with its ground line and no cut or fill, as over no ground (T-302)."""
+    none = np.zeros(len(profile.station))
+    unmeasured = np.ones(len(profile.station), dtype=bool)
+    return replace(with_corridor_areas(profile, profile.station, none, none, unmeasured), basis=profile.basis)
+
+
 async def handle_alignment_ground_profile(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """Read-only, off the event loop.
     The terrain stack is the analysis surface of the revision current when the request was ordered
@@ -4397,6 +4427,9 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
         for source_id in cache.source_ids
     )
     warnings = _rendered_warnings(project, cache)
+    missing = corridor_sections.ground_note(project)  # T-302: the line is drawn, no volume is computed
+    if missing is not None:
+        warnings = (missing.message, *warnings)
     build = corridor_sections.current(project, req.alignment_id)
     bare = None if stack is None else _bare_ground(stack)
     placed = structure_views.placed_on(project, req.alignment_id, bare)  # T-195: a design's structures
@@ -4407,6 +4440,8 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
         )
         if build is not None:
             profile = _with_corridor(profile, build)
+        if missing is not None:
+            profile = _without_earthworks(profile)
         profile = with_structures(profile, structure_views.cleared_ranges(placed))
         source, flags = _surface_model_marks(stack, alignment, stations, profile)
         blobs = {

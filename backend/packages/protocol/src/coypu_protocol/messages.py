@@ -2341,6 +2341,8 @@ class CorridorVolumesResult(msgspec.Struct, frozen=True):
     volumes: CorridorVolumesDTO
     bin_m: float = 100.0
     bins: tuple[VolumeBinDTO, ...] = ()  # the volumes per `bin_m`, which sum to the totals (T-180)
+    # T-302: a terrain of the project is not available, so the volumes are zero; a new build does not help
+    stale_reason: CorridorNoteDTO | None = None
 
 
 class AlignmentGetParams(msgspec.Struct, frozen=True):

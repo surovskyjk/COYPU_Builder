@@ -5781,6 +5781,7 @@ The cut, fill and topsoil volumes of the built corridor, per region, in total an
 | `volumes` | `CorridorVolumesDTO` | required |
 | `bin_m` | `float` | `100.0` |
 | `bins` | `tuple[VolumeBinDTO, ...]` | `()` |
+| `stale_reason` | `CorridorNoteDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 

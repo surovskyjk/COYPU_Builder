@@ -129,6 +129,17 @@ rychlé.
 Chcete-li koridor sestavovat znovu hned po každé úpravě, zaškrtněte **Auto rebuild** v panelu příčného řezu.
 Ve výchozím stavu je vypnuto.
 
+### Terén, který není dostupný
+
+Projekt se může otevřít bez některého ze svých terénů: jeho služba není dosažitelná, nebo teď dává jiné výšky
+než ty, se kterými projekt vznikl. Builder pak žádné kubatury nepočítá, protože zbylý terén není ten, na kterém
+jste navrhovali. Koridor zůstane zastaralý, řádek **Volumes** uvede *No volumes* (žádné kubatury)
+a který terén není dostupný, a panel **Quantities** řekne, které zemní práce nejsou změřeny. Nové
+sestavení to nezmění. Udělejte jedno z následujícího a pak koridor sestavte znovu:
+
+- importujte terén znovu (kapitola 6); převezmou se výšky, které služba dává teď, takže se kubatury mohou změnit;
+- skryjte terén v okně **Data sources**, chcete-li počítat na ostatním terénu projektu.
+
 ## Panel příčného řezu
 
 **Cross-section** otevře panel pod Inspektorem (ve stylu Sandbox jako kartu vedle Inspektoru). Ukazuje

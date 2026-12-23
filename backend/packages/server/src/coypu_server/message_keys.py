@@ -42,6 +42,11 @@ MESSAGES: Final[dict[str, str]] = {
         "a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points "
         "keep their own offsets there"
     ),
+    # T-302: why a corridor has no volumes while a terrain of the project is not there
+    "corridor.terrain_not_available": (
+        "the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use "
+        "the other terrain, then build the corridor again"
+    ),
     "envelope.no_project_crs": "project has no CRS; import an alignment first",
     # T-259: the opacity of an imagery source (source.update)
     "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",

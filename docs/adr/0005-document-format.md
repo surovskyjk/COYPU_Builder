@@ -28,3 +28,15 @@ Status: accepted (2026-09-06)
   settings on open (the user's decision, ROADMAP M4). Online sources store their query only.
 - **A closed codec.** Domain values are stored by a codec with a closed type registry. A project file never
   names a class to import.
+
+## Addendum (2026-12-23, T-302): an open never changes the ground under the volumes
+
+- **The files the import read come first.** An open takes an online terrain from the provider's cache when it
+  still holds every file with its recorded SHA-256, and then sends no request. Before, it asked the service
+  first, whose new edition replaced both the terrain and the cached files.
+- **Other heights are not the project's.** When the files must be fetched and their content differs, the source
+  opens unavailable with that reason, and a save keeps its record as it was read. Only a re-import takes the new
+  heights.
+- **No earthworks on what is left.** While a shown terrain source is not available, a corridor is built on no
+  ground and is `stale` with `stale_reason`, so the quantities, the checks and the exports take no volume from
+  it. Hiding the source is the user's choice to work on the other terrain.

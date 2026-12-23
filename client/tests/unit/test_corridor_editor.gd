@@ -10,6 +10,7 @@ const STALE_TEXT_START := "The corridor is stale"
 
 var _calls: Array = []
 var _stale := false
+var _reason: Variant = null
 var _changed: Variant = null
 var _cancel_next := false
 var _gate_open := true
@@ -18,6 +19,7 @@ var _gate_open := true
 func before_test() -> void:
 	_calls = []
 	_stale = false
+	_reason = null
 	_changed = null
 	_cancel_next = false
 	_gate_open = true
@@ -56,7 +58,7 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			reply.result = {"design_id": DESIGN, "code": params["code"], "revision": 4, "stale": _stale, "chunk_count": 4, "chunks": chunks}
 			return reply
 		"corridor.volumes":
-			return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 4, "stale": _stale, "section_count": 1001,
+			return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 4, "stale": _stale, "stale_reason": _reason, "section_count": 1001,
 				"station_start": 0.0, "station_end": 1000.0, "bin_m": 100.0, "volumes": {"cut_m3": 10.0, "fill_m3": 5.0},
 				"bins": [{"station_from": 0.0, "station_to": 100.0, "cut_m3": 10.0, "fill_m3": 5.0, "mass_haul_m3": 5.0}]})
 		"job.cancel":
@@ -181,6 +183,21 @@ func test_auto_rebuild_builds_a_stale_corridor_only_when_on() -> void:
 		await get_tree().process_frame
 	assert_str(String(_methods()[1])).is_equal("corridor.build")
 	assert_bool(editor.is_stale()).is_false()
+
+
+## T-302: while a terrain of the project is not available a new build does not help, so "Auto rebuild" starts none and the reason is told.
+func test_auto_rebuild_waits_while_a_terrain_is_not_available() -> void:
+	var editor := _editor()
+	await editor.build(DESIGN)
+	_stale = true
+	_reason = {"key": "corridor.terrain_not_available", "message": "the terrain 'ground' is not available", "args": {"name": "ground"}}
+	editor.auto_rebuild_override = func() -> bool: return true
+	_calls = []
+	await editor._on_document_changed({"revision": 5})
+	for i in 4:
+		await get_tree().process_frame
+	assert_array(_methods()).is_equal(["corridor.volumes"])
+	assert_str(editor.stale_reason()).is_equal("the terrain 'ground' is not available")
 
 
 ## Contract 2: the Layers panel's Corridor group carries the warning badge with its reason while the corridor is stale, and lists one row
