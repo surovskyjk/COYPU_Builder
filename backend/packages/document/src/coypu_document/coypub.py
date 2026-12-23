@@ -39,8 +39,8 @@ from coypu_design.alignment.parallel import DerivedTrack
 from coypu_design.cost.schema import KIND as PRICELIST_KIND
 from coypu_design.materials.schema import KIND as MATERIAL_KIND
 from coypu_design.wbs.schema import KIND as WBS_KIND
-from coypu_document import cache as provider_cache
 from coypu_document import (
+    cable_rows,  # T-282: the cable routes and the cables
     camera_path_rows,  # noqa: F401  (T-235 B: registers the camera path's design table)
     codec,
     design_codec,
@@ -52,6 +52,7 @@ from coypu_document import (
     sheet_rows,
     structure_rows,
 )
+from coypu_document import cache as provider_cache
 from coypu_document import engine_sources as kept_sources
 from coypu_document import store as project_store
 from coypu_document.definitions import DefinitionRecord
@@ -261,16 +262,17 @@ DOCUMENT_DEFINITION_KINDS = (
     frozenset({SECTION_DEFINITION_KIND, junction_rows.FAMILY_KIND, placement_rows.MODEL_KIND})
     | placement_rows.DEFINITION_KINDS
     | structure_rows.DEFINITION_KINDS
+    | cable_rows.DEFINITION_KINDS
     | sheet_rows.DEFINITION_KINDS
     | {WBS_KIND, PRICELIST_KIND, MATERIAL_KIND}
 )
 """The kinds of `definition` row the document holds and the commands record (ADR 0014 §4): the sections the
 designs use (T-179), the junction families the junctions name (T-187), the items and assemblies the placed
 objects name (T-191), the layout rules the rule generators name (T-197), the imported models (T-192), the
-structure families (T-195), the WBS templates the project applied (T-210), the drawing definitions the sheets
-name (T-215 B: `sheet`, `drawing_style`, `drawing_set`), the price lists the project embeds (T-212) and the
-materials (T-278). A rule pack's row (T-189) is written outside the commands, once by its content, and read
-from the working copy; the document leaves it in the table untouched."""
+structure families (T-195), the cable route types (T-282), the WBS templates the project applied (T-210), the
+drawing definitions the sheets name (T-215 B: `sheet`, `drawing_style`, `drawing_set`), the price lists the
+project embeds (T-212) and the materials (T-278). A rule pack's row (T-189) is written outside the commands,
+once by its content, and read from the working copy; the document leaves it in the table untouched."""
 MAX_DEFINITIONS = 1024
 MAX_DEFINITION_BYTES = 1024 * 1024  # the definition loader's own cap (`coypu_params.loader.MAX_BYTES`)
 
@@ -2274,6 +2276,16 @@ def _check_placement_rows(
             except structure_rows.StructureRowError as exc:
                 raise _damaged(name, "entity", f"{row.kind} '{row_id}': {exc}") from None
             if any(sha not in definitions for sha in structure_rows.named_hashes(structure)):
+                raise _damaged(
+                    name, "entity", f"{row.kind} '{row_id}' names a definition the file does not hold"
+                )
+            continue
+        if row.kind in cable_rows.CABLE_KINDS:
+            try:
+                hashes = cable_rows.named_hashes(row)
+            except ValueError as exc:
+                raise _damaged(name, "entity", f"{row.kind} '{row_id}': {exc}") from None
+            if any(sha not in definitions for sha in hashes):
                 raise _damaged(
                     name, "entity", f"{row.kind} '{row_id}' names a definition the file does not hold"
                 )

@@ -1,0 +1,14 @@
+# A built-in cable route type of COYPU Builder: synthetic, with round values made up for this file. It is not
+# taken from any standard or rule book. Give your project its own types before you rely on a check.
+schema: coypu/cable_route/1
+name: trench_cable
+description: A cable trench with a sand bed, cover tiles and a warning tape.
+form: trench
+parameters:
+  width_m: 0.35
+  depth_m: 0.8
+  bed_m: 0.05
+  sand_cover_m: 0.1
+  tile_m: 0.05
+  tape_depth_m: 0.3
+  spacing_m: 0.1

@@ -121,6 +121,7 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
 | `signals.approach_distance_m` | m | the signal layout rule (T-197 Part B) |
 | `signals.main.approach_distance_m`, `signals.shunting.approach_distance_m` | m | a signals rule that names its `signal_type` (T-261) |
+| `cables.cover.min`, `cables.under_track_cover.min`, `cables.separation.min`, `cables.track_distance.min`, `cables.foundation_distance.min` | m | the cable checks (T-282, `cables.md`), read without a speed |
 
 ### The example packs
 

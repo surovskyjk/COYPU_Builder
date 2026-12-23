@@ -68,6 +68,7 @@ each family, each track's corridor, each region and the surface areas, and raise
   with the reason `no_ground`).
 - `structure.tunnel.portal.count`: one per portal, at the tunnel's end.
 - `structure.wall.face_area`: the face, the height integrated along the wall's range.
+- `cable.…`: the pieces of the cable routes and the cables, listed in [cables](cables.md#quantities) (T-282).
 
 A record along a track carries its region's range or the object's station (`s_from == s_to`). A world-anchored
 object has `track_id`, `s_from` and `s_to` all `None`. A design with no current corridor has no earthworks,

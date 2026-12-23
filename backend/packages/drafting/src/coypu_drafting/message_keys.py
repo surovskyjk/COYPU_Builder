@@ -110,6 +110,13 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.schematic_crowded": (
         "the schematic's nodes do not fit {min_gap_mm:g} mm apart; they are drawn {gap_mm:g} mm apart"
     ),
+    # the wiring scheme (T-282)
+    "drawing.wiring_empty": "the variant has no cable to draw in the wiring scheme",
+    "drawing.wiring_crowded": (
+        "the wiring scheme needs {needed_w:.0f} × {needed_h:.0f} mm; its viewport is {width:.0f} × "
+        "{height:.0f} mm, so it is drawn closer together"
+    ),
+    "drawing.wiring_cut": "a chain of the wiring scheme is too long; the rest of it is not drawn",
     # T-217: the profile view.
     "drawing.profile_target": (
         "the profile viewport needs a station range on a design the variant holds; nothing is drawn"

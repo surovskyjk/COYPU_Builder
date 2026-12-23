@@ -245,6 +245,8 @@ func _capture_all() -> void:
 		await _capture_packs()
 	if _scenario.has_track_detail():
 		await _capture_track_detail()
+	if not _scenario.cables.is_empty():  # T-282
+		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
 	if _scenario.has_czech_pack():
 		await _capture_czech_pack()
 	if _scenario.has_materials():

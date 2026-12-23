@@ -189,6 +189,9 @@ class AnnotationView:
     def plan_objects(self) -> tuple[PlanObject, ...]:
         return self._objects
 
+    def plan_cables(self) -> tuple:
+        return ()
+
     def plan_structures(self) -> tuple:
         return ()
 

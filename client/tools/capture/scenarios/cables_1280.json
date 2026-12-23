@@ -1,0 +1,24 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "shots": [
+    {
+      "name": "cables_overview",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "time_s": 812.0,
+      "ribbon_tab": "model"
+    }
+  ],
+  "cables": {
+    "station": 13030.0,
+    "view_distance_m": 90.0,
+    "pitch": 0.5
+  }
+}

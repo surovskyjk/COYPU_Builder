@@ -1,0 +1,12 @@
+# A built-in cable route type of COYPU Builder: synthetic, with round values made up for this file. It is not
+# taken from any standard or rule book. Give your project its own types before you rely on a check.
+schema: coypu/cable_route/1
+name: trough_concrete
+description: A concrete cable trough beside the track, its lid at the surface.
+form: trough
+parameters:
+  width_m: 0.2
+  depth_m: 0.2
+  wall_m: 0.03
+  lid_m: 0.03
+  spacing_m: 0.04

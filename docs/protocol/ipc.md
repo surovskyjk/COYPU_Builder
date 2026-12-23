@@ -3456,6 +3456,202 @@ Bake a camera path into a pose table at `fps` (24, 25, 30, 50 or 60): frame k is
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
+### `cable.add_route`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a cable route to the active variant: its pieces in order, each with its type. Every piece is checked: its design, its range, its type's parameters. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `pieces` | `tuple[CablePieceDTO, ...]` | required |
+| `name` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.set_route`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a cable route's pieces or its name. Its cables follow. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `pieces` | `tuple[CablePieceDTO, ...] | None` | `None` |
+| `name` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.add`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a cable to a route, between two placed objects or two chainages. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `cable` | `CableSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a cable's values; they are checked as `cable.add` checks them. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `cable` | `CableSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.connect`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Connect placed objects to a feeding cabinet through a route: one cable to each, or one loop through all of them and back. A pair already joined by a cable of the same system on the same route gets none, so running it again adds nothing. One history entry for all the cables.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `cabinet_id` | `str` | required |
+| `route_id` | `str` | required |
+| `system` | `str` | required |
+| `object_ids` | `tuple[str, ...]` | `()` |
+| `role` | `str` | `''` |
+| `alignment_id` | `str` | `''` |
+| `s_from` | `float | None` | `None` |
+| `s_to` | `float | None` | `None` |
+| `mode` | `str` | `'each'` |
+| `type` | `str` | `''` |
+| `cores` | `int` | `1` |
+| `slack_m` | `float` | `2.0` |
+| `extra_pct` | `float` | `5.0` |
+| `current_a` | `float` | `0.0` |
+| `prefix` | `str` | `'W'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete cable routes and cables; a route takes its cables with it. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `cable.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The active variant's cable routes and cables with their lengths, the route types, the placed objects a cable can end at, and what the cable checks find against the active rule packs.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `systems` | `tuple[str, ...]` | required |
+| `types` | `tuple[CableRouteTypeDTO, ...]` | required |
+| `routes` | `tuple[CableRouteDTO, ...]` | required |
+| `cables` | `tuple[CableDTO, ...]` | required |
+| `objects` | `tuple[CableObjectDTO, ...]` | required |
+| `issues` | `tuple[CableIssueDTO, ...]` | required |
+| `not_checked` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
+### `cable.scene`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The meshes of the active variant's cable routes and cables for the 3D view, float32 in Godot axes relative to each group's origin near it, wound clockwise seen from outside.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `groups` | `tuple[CableSceneGroup, ...]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_{i}` | `<f4` | `(n, 3)` | The points of group i, relative to its origin [m]. |
+| `normals_{i}` | `<f4` | `(n, 3)` | The normals of group i; none for `cable_lines`. |
+| `indices_{i}` | `<i4` | `(m,)` | The triangles of group i; none for `cable_lines`. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
 ### `render.status`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `process_run`
@@ -5317,6 +5513,7 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `link_parameters` | `tuple[tuple[str, ...], ...]` | `()` |
 | `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 | `structures` | `tuple[SectionStructureDTO, ...]` | `()` |
+| `cables` | `tuple[SectionCableDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

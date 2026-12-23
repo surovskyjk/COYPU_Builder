@@ -72,6 +72,7 @@ export gives this one.
 """
 JUNCTION_KIND = "junction"
 STRUCTURE_KIND = "structure"
+CABLE_ROUTE_KIND = "cable_route"
 OBJECT_KIND = "object"
 NO_ROLE = ""
 _STATION_EPS_M = 1e-9
@@ -547,6 +548,8 @@ def snapshot_of(
     for row in rows:
         if row.kind == STRUCTURE_KIND:
             extra[row.id] = ifc_elements.structure_fields(project, row, heights)
+    if any(row.kind == CABLE_ROUTE_KIND for row in rows):
+        extra |= ifc_elements.cable_fields(project, chosen, heights)
     items = tuple(
         _entity(project, row, solves, extra.get(row.id)) for row in sorted(rows, key=lambda row: row.id)
     )
@@ -563,12 +566,14 @@ def snapshot_of(
 
 
 def needs_heights(project: ProjectState, variant_id: str | None) -> bool:
-    """Whether the export of `variant_id` reads the bare ground: the variant has a structure to lay out, or it
+    """Whether the export of `variant_id` reads the bare ground: the variant has a structure or a cable
+    route to lay out, or it
     is the active variant and its quantities are not held for the current history position."""
     from coypu_server import quantity_jobs
 
     chosen = variant_id or preferred_variant_id(project)
-    if any(row.kind == STRUCTURE_KIND and row.variant_id == chosen for row in project.design.values()):
+    laid_out = (STRUCTURE_KIND, CABLE_ROUTE_KIND)
+    if any(row.kind in laid_out and row.variant_id == chosen for row in project.design.values()):
         return True
     active = chosen == project.active_variant_id()
     return active and quantity_jobs._cache_key(project) not in project.quantity_results

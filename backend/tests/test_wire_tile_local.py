@@ -59,6 +59,7 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "object.instances": "origin",
     "structure.preview": "origin",
     "structure.mesh": "origin",
+    "cable.scene": "origin",
     "junction.preview": "table",
     "generator.mesh": "tile_origin",
     "junction.mesh": "tile_origin",
@@ -279,6 +280,18 @@ async def _far_kralupy(tmp_path: Path, monkeypatch) -> tuple:
         "import.run",
         {"settings": {"horizontal_crs": "EPSG:5514"}, "kind": "basemap", "path": str(drawing)},
     )
+    # a cable route 2 km long (T-282), so one origin for it all would be too far from its ends
+    trench = {
+        "kind": "along",
+        "type": "trench_cable",
+        "alignment_id": design,
+        "s_from": FAR_STATION_M - 2000.0,
+        "s_to": FAR_STATION_M,
+        "offset": 5.0,
+    }
+    route = await ok(session, "cable.add_route", {"pieces": [trench]})
+    laid = {"route_id": route["id"], "system": "telecom", "from_m": 0.0, "to_m": 1900.0}
+    await ok(session, "cable.add", {"cable": laid})
     ids = {
         "object": placed["object_id"],
         "junction": junction["junction_id"],
@@ -319,6 +332,7 @@ async def test_every_origin_method_is_within_1024m_of_its_origin_on_the_far_kral
         ("junction.mesh", {"id": ids["junction"]}),
         ("generator.mesh", {"id": ids["generator"]}),
         ("structure.mesh", {"id": ids["structure"]}),
+        ("cable.scene", {}),
         (
             "structure.preview",
             {

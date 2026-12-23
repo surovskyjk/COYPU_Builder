@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -170,6 +170,10 @@ var materials: Dictionary = {}
 var czech_pack: Dictionary = {}
 ## T-281: the pictures of the signs and the signals (see [method _read_signs_signals]); empty when the scenario has none.
 var signs_signals: Dictionary = {}
+
+
+## T-282: the cables' pictures (see [CablesCapture]); empty when the scenario has none.
+var cables: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -616,6 +620,11 @@ func _read(root: Dictionary) -> void:
 			_read_track_detail(root["track_detail"] as Dictionary)
 		else:
 			_errors.append("track_detail must be an object")
+	if root.has("cables"):
+		if root["cables"] is Dictionary:
+			_read_cables(root["cables"] as Dictionary)
+		else:
+			_errors.append("cables must be an object")
 	if root.has("czech_pack"):
 		if root["czech_pack"] is Dictionary:
 			_read_czech_pack(root["czech_pack"] as Dictionary)
@@ -1319,6 +1328,8 @@ const _STRUCTURES_KEYS: Array[String] = ["presets", "family", "range_m", "distan
 const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "platform_half_length_m", "cant_mm"]
 ## The keys of a `packs` block (T-261).
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
+## The keys of a `cables` block (T-282).
+const _CABLES_KEYS: Array[String] = ["design", "station", "view_distance_m", "pitch"]
 ## The keys of a `czech_pack` block (T-266).
 const _CZECH_PACK_KEYS: Array[String] = ["pack", "section", "override_parameter", "override_value", "cant_pi", "cant_mm"]
 ## T-274: `radial_menu` pictures the right-click ring in each of `presets`: on the track of the design derived from the first import,
@@ -1592,6 +1603,20 @@ func _read_signs_signals(raw: Dictionary) -> void:
 ## chosen from Import pack…'s Bundled menu and imported with its rule pack active; the section `section` is assigned to the first
 ## design with its `override_parameter` overridden by `override_value`, and its overrides are shot with their sources; the curve at
 ## PI `cant_pi` is given `cant_mm` of cant, above the pack's limit, and the issue is shot with its rule and source; then Pack details….
+## T-282: `{design, station, view_distance_m, pitch}`: the design by name and the station the cables start at.
+func _read_cables(raw: Dictionary) -> void:
+	var block := {"design": "", "station": 0.0, "view_distance_m": 90.0, "pitch": 0.5}
+	_reject_unknown_keys("cables", raw, _CABLES_KEYS)
+	if raw.get("design") is String:
+		block["design"] = raw["design"]
+	for key: String in ["station", "view_distance_m", "pitch"]:
+		if raw.has(key):
+			var value: Variant = _number("cables: " + key, raw[key])
+			if value != null:
+				block[key] = value
+	cables = block
+
+
 func _read_czech_pack(raw: Dictionary) -> void:
 	_reject_unknown_keys("czech_pack", raw, _CZECH_PACK_KEYS)
 	var block := {"pack": "", "section": "", "override_parameter": "fill_slope", "override_value": "1:1.75", "cant_pi": 1, "cant_mm": 170.0}

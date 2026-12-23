@@ -28,6 +28,7 @@ VIEW_KINDS: Final = (
     "cross_section",
     "detail",
     "schematic",
+    "wiring_scheme",  # T-282
     "legend",
     "notes",
     "table",  # T-284

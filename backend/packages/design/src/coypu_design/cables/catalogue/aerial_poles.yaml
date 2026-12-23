@@ -1,0 +1,10 @@
+# A built-in cable route type of COYPU Builder: synthetic, with round values made up for this file. It is not
+# taken from any standard or rule book. Give your project its own types before you rely on a check.
+schema: coypu/cable_route/1
+name: aerial_poles
+description: Cables on poles beside the track.
+form: aerial
+parameters:
+  height_m: 6.0
+  pole_spacing_m: 40.0
+  spacing_m: 0.3

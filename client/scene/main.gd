@@ -97,6 +97,7 @@ var _terrain: TerrainField
 var _context: ContextField
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
+var _cable_editor: CableEditor  # the cable routes and the cables of the Cables addon (T-282)
 var _corridor_editor: CorridorEditor  # the sections, the corridor and the cross-section of the Cross-section addon (T-180)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
@@ -359,6 +360,9 @@ func _ready() -> void:
 	add_child(_systems_editor)
 	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
 	_systems_editor.go_requested.connect(frame_station)
+	_cable_editor = CableEditor.new()  # T-282
+	add_child(_cable_editor)
+	_cable_editor.setup(self, _world as SubViewport, _shell)
 	_junction_editor = JunctionEditor.new()
 	add_child(_junction_editor)
 	_junction_editor.setup(self, _world as SubViewport, _shell)
@@ -473,7 +477,7 @@ func wire_output() -> void:
 	_view_settle.name = "ViewSettle"
 	add_child(_view_settle)
 	for source: Object in [_terrain, _context, _corridor, _corridor_editor.surfaces(), _library_editor.layer(), _structure_editor.meshes(),
-			_junction_editor.layer(), _systems_editor.swept()]:
+			_junction_editor.layer(), _systems_editor.swept(), _cable_editor.meshes()]:
 		_view_settle.register(source)
 	_register_settle_sources(self)
 	get_tree().node_added.connect(_on_node_added_for_settle)
@@ -868,6 +872,7 @@ func wire_sheets() -> void:
 	add_child(_sheets_editor)
 	_sheets_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_sheets_editor.on_command)
+	_cable_editor.scheme_requested.connect(func() -> void: _sheets_editor.open_wiring_scheme())  # T-282
 
 
 func sheets_editor() -> SheetsEditor:
@@ -1039,6 +1044,10 @@ func shell() -> UiShell:
 ## The structures of the Construct tab (T-195): the capture driver places a bridge through it.
 func structure_editor() -> StructureEditor:
 	return _structure_editor
+
+
+func cable_editor() -> CableEditor:
+	return _cable_editor
 
 
 ## The sections and the corridor (T-180): the capture driver builds a corridor through it.

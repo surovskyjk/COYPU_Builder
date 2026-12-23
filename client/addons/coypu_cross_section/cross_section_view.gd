@@ -104,6 +104,7 @@ var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
 var _drawn_gauge := PackedVector2Array()
 var _drawn_cuts: Array[Dictionary] = []
+var _drawn_cables: Array[Dictionary] = []  # T-282: `{id, part, points}` per part of a cable route drawn
 var _drawn_structures: Array[Dictionary] = []  # T-262: `{id, part, material, points, encloses}` per part drawn
 var _legend: Array[Dictionary] = []  # T-262: `{text, material}` per row of the legend drawn
 var _selection: Dictionary = {}  # the corridor selection (T-260): `{design_id, station, link_code, side, offset}`
@@ -427,7 +428,7 @@ func _bounds() -> Rect2:
 			var c := Vector2(float(pair[0]), float(pair[1]) - datum)
 			lo = lo.min(c)
 			hi = hi.max(c)
-	for part: Dictionary in _section.get("structures", []):
+	for part: Dictionary in _section.get("structures", []) + _section.get("cables", []):
 		for pair in part.get("polygon", []):
 			var s := Vector2(float(pair[0]), float(pair[1]) - datum)
 			lo = lo.min(s)
@@ -452,6 +453,7 @@ func _draw_canvas() -> void:
 	var font := _canvas.get_theme_default_font()
 	var font_size := _canvas.get_theme_default_font_size()
 	_draw_structures()
+	_drawn_cables = CableCuts.draw(_canvas, _section.get("cables", []) as Array, to_canvas)
 	_draw_ground()
 	_draw_gauge()
 	var offsets: Array = _section.get("offset", [])
@@ -640,6 +642,11 @@ func structure_at(at: Vector2) -> String:
 		elif Geometry2D.is_point_in_polygon(at, points):
 			return String(part["id"])
 	return ""
+
+
+## The parts of the cable routes drawn (T-282), as [method CableCuts.draw] gives them.
+func drawn_cables() -> Array[Dictionary]:
+	return _drawn_cables
 
 
 func drawn_gauge() -> PackedVector2Array:

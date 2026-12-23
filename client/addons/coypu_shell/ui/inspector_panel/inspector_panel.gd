@@ -33,6 +33,10 @@ const SUBJECT_CORRIDOR := &"corridor"
 const SUBJECT_STRUCTURE := &"structure"
 ## A place label (T-275): the panel draws only its heading, and the Labels addon appends its section after [signal rebuilt].
 const SUBJECT_LABEL := &"label"
+
+
+## A cable route or a cable (T-282): the Cables addon appends its section.
+const SUBJECT_CABLE := &"cable"
 static func context_headings() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Building"),
@@ -314,7 +318,7 @@ func _rebuild() -> void:
 			_build_source(id)
 		SUBJECT_CONTEXT:
 			_build_context()
-		SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL:
+		SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL, SUBJECT_CABLE:
 			pass
 		_:
 			_build_project()
@@ -394,6 +398,8 @@ func _heading_text() -> String:
 			return tr("Structure")
 		SUBJECT_LABEL:
 			return tr("Place label")
+		SUBJECT_CABLE:
+			return tr("Cables")
 	return tr("Project")
 
 
@@ -711,7 +717,7 @@ static func _value_text(value: Variant) -> String:
 
 ## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
 func _build_details(kind: StringName, id: String) -> void:
-	if kind in [SUBJECT_CONTEXT, SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL]:
+	if kind in [SUBJECT_CONTEXT, SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL, SUBJECT_CABLE]:
 		return
 	_details_button = Button.new()
 	_details_button.name = "DetailsToggle"
@@ -1335,6 +1341,8 @@ func _resolve_subject() -> Array:
 		return [SUBJECT_STRUCTURE, selection.id()]
 	if selection.kind() == SelectionState.KIND_LABEL:
 		return [SUBJECT_LABEL, selection.id()]
+	if selection.kind() == SelectionState.KIND_CABLE:
+		return [SUBJECT_CABLE, selection.id()]
 	return [SUBJECT_PROJECT, ""]
 
 

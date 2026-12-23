@@ -14,6 +14,7 @@ import msgspec
 
 from coypu_model.context_models import MAX_DRAWN_TRIANGLES  # T-246: a product too large to draw
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
+from coypu_protocol.messages_cable import CABLE_METHODS  # T-282: the cable routes and the cables
 from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: the camera paths
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
@@ -2227,6 +2228,20 @@ class SectionStructureDTO(msgspec.Struct, frozen=True):
     polygon: tuple[tuple[float, float], ...]
 
 
+class SectionCableDTO(msgspec.Struct, frozen=True):
+    """A part of the cables the section cuts (T-282): the id and name of its route or, for a cable,
+    its own, its part (`trench`, `sand`, `tiles`, `tape`, `trough`, `lid`, `pipe`, `pole` or `cable`),
+    its material code, a cable's system, and its closed polygon as `(offset, height)`
+    points, left positive."""
+
+    id: str
+    name: str
+    part: str
+    material: str
+    polygon: tuple[tuple[float, float], ...]
+    system: str = ""
+
+
 class CorridorSectionResult(msgspec.Struct, frozen=True):
     """One cross-section, in its own plane: offsets across (left positive) and absolute heights. A null height
     is a ground sample with no ground."""
@@ -2266,6 +2281,8 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     notes: tuple[CorridorNoteDTO, ...] = ()
     # T-262: the parts of the shown structures on the design that the section cuts, in structure order
     structures: tuple[SectionStructureDTO, ...] = ()
+    # T-282: the cable routes and the cables the section cuts, back to front
+    cables: tuple[SectionCableDTO, ...] = ()
 
 
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):
@@ -4488,6 +4505,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     REPORT_METHODS,
     # T-235 B: the camera paths and their bake (ADR 0025 §4)
     CAMERA_PATH_METHODS,
+    # T-282: the cable routes, the cables and their scene (ADR 0031)
+    CABLE_METHODS,
     # T-236 A: the Blender bridge: its status, the offline render and the encode (ADR 0025 §7)
     RENDER_METHODS,
     # T-255: the COYPU archive's scenarios, a read

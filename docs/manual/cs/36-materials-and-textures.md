@@ -56,3 +56,4 @@ pevným k zemi si v něm ponechá původní barvu.
 ---
 
 Předchozí: [Balíček české železnice a odkud pocházejí jeho hodnoty](35-czech-pack.md) · [Obsah](index.md)
+· Další: [Kabely a jejich zapojení](37-cables.md)

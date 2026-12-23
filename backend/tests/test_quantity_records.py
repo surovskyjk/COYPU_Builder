@@ -132,7 +132,7 @@ def test_a_subset_of_the_measures_computes_only_those():
 
 
 def test_all_the_measures_are_the_five_families_of_parts_a_and_b():
-    assert ALL_MEASURES == frozenset({"track", "corridor", "items", "junctions", "structures"})
+    assert ALL_MEASURES == frozenset({"track", "corridor", "items", "junctions", "structures", "cables"})
 
 
 def test_an_unknown_measure_is_refused_with_its_key():

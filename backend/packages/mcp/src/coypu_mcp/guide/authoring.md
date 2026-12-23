@@ -132,7 +132,7 @@ Make the example pack of the mode active, so the checks and the rules read its l
 catenary along the track by its rule.
 
 ```mcp-example
-rules_set_active {"mode": "heavy_rail", "hash": "4a844968eda0334409a2347222167d9560e74969b2612abe0f9c6326b94982f5"}
+rules_set_active {"mode": "heavy_rail", "hash": "fa49dfb7f4881297b85da5828646cced2c185ffb6f7df13d45e027b999d59e05"}
 generator_create {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": "example_catenary", "inputs": {"tracks": [{"design": "$main.design_id", "s_from": 13000.0, "s_to": 14000.0}], "side": -1}}, "name": "Catenary"} -> catenary
 ```
 

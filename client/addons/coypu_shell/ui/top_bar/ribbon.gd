@@ -65,6 +65,8 @@ const STRUCTURES_GROUP := &"structures"
 const SECTIONS_GROUP := &"sections"
 ## The Systems group (T-198): a control another addon brings ([method add_group]), on the Model tab after the snap toggles.
 const SYSTEMS_GROUP := &"systems"
+## T-282: the cable routes, the cables and their wiring scheme.
+const CABLES_GROUP := &"cables"
 ## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
 const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
@@ -79,7 +81,7 @@ const IFC_GROUP := &"ifc"
 const SHEETS_GROUP := &"sheets"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
-	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
+	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
 	OUTPUT_GROUP, SHEETS_GROUP,
 	&"view", &"app",
 ]
@@ -1022,6 +1024,7 @@ func _queue_fit() -> void:
 ## compact (Sandbox) ribbon shows every File command as an icon and has no menu.
 func fit_file_group() -> void:
 	_fit_queued = false
+	_fit_added_groups()
 	if _file_more == null or not is_instance_valid(_file_more):
 		return
 	var home: HBoxContainer = _tab_rows.get(TAB_HOME)
@@ -1047,6 +1050,27 @@ func fit_file_group() -> void:
 			_overflowed.append(id)
 			_file_more.visible = true
 	_fill_file_more()
+
+
+## T-282: the groups other addons add (`set_compact(bool)`) show their menu in the labelled ribbon too where their tab's row does not fit
+## [method available_width], the one added last first, and their buttons again as the width allows. The Home tab has its "More ▾" menu.
+func _fit_added_groups() -> void:
+	if _compact:
+		return
+	var limit := available_width() - FIT_SPARE_PX
+	var groups := _added_groups.values()
+	groups.reverse()
+	for tab: StringName in _tab_rows:
+		var own := groups.filter(func(entry: Dictionary) -> bool:
+			return entry["tab"] == tab and (entry["control"] as Control).has_method(&"set_compact"))
+		if tab == TAB_HOME or own.is_empty():
+			continue
+		for entry: Dictionary in own:
+			(entry["control"] as Control).call(&"set_compact", false)
+		for entry: Dictionary in own:
+			if _row_width(_tab_rows[tab]) <= limit:
+				break
+			(entry["control"] as Control).call(&"set_compact", true)
 
 
 func _file_button(id: StringName) -> Button:
@@ -1202,6 +1226,7 @@ static func group_titles() -> Dictionary:
 		QUANTITIES_GROUP: TranslationServer.translate("Quantities", "ribbon group"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
+		CABLES_GROUP: TranslationServer.translate("Cables"),
 		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
 		SHEETS_GROUP: TranslationServer.translate("Sheets", "ribbon group"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),

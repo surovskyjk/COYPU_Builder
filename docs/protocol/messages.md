@@ -11,6 +11,18 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `alignment.heading_kink` | `count`, `threshold_deg`, `kinks` | `the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, at {kinks}` |
 | `alignment.heading_kink_item` | `station`, `angle_deg` | `{station:.3f} m ({angle_deg:.3f}°)` |
 | `alignment.heading_kink_more` | `more` | `and {more} more` |
+| `cable.across_structure` | `form`, `kind`, `structure` | `the {form} runs through the {kind} '{structure}'` |
+| `cable.definition` | `source`, `line`, `column`, `detail` | `{source}:{line}:{column}: {detail}` |
+| `cable.missing_end` | `cable`, `end` | `the cable '{cable}' has no {end} end: connect it to a cabinet or an object` |
+| `cable.missing_track` | `piece` | `piece {piece} of the route has lost its track or its stations` |
+| `cable.near_foundation` | `form`, `value`, `object`, `limit` | `the {form} passes {value:.2f} m from the foundation of '{object}', below the limit of {limit:.2f} m` |
+| `cable.near_track` | `form`, `value`, `limit` | `the {form} runs {value:.2f} m from a track's axis, below the limit of {limit:.2f} m` |
+| `cable.parameter` | `name`, `value`, `form` | `'{name}' cannot be {value} for a {form}` |
+| `cable.parameter_missing` | `form`, `name` | `a {form} needs the parameter '{name}'` |
+| `cable.parameter_unknown` | `form`, `name` | `a {form} has no parameter '{name}'` |
+| `cable.parts_too_large` | `form` | `the parts of the {form} do not fit in it: make it wider or deeper` |
+| `cable.shallow` | `form`, `value`, `limit` | `the cover of the {form} is {value:.2f} m, below the limit of {limit:.2f} m` |
+| `cable.too_close` | `cable`, `other`, `value`, `limit` | `the cables '{cable}' and '{other}' run {value:.2f} m apart, below the limit of {limit:.2f} m` |
 | `camera_path.bad_fps` | `fps`, `choices` | `{fps} is not a frame rate a camera path is baked at: {choices}` |
 | `camera_path.bad_kind` | `kind` | `'{kind}' is not a camera path kind: keyframes, along_track or follow_run` |
 | `camera_path.bad_name` | `limit` | `a camera path's name is 1 to {limit} characters with no control character` |
@@ -121,6 +133,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
+| `cable.row_shape` | `name` | `a cable row's '{name}' is not what it must hold` |
 | `camera_path.row_shape` | — | `a camera path row holds no camera path record` |
 | `design.category_shape` | — | `the track category must be a text` |
 | `design.station_range_shape` | — | `a station range must hold its start and its end` |
@@ -220,6 +233,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.titleblock_missing_set` | `label`, `field`, `sheets`, `set` | `the title block's field {label} ({field}) has no value on {sheets} of the set's sheets ({set})` |
 | `drawing.view_unavailable` | `kind` | `no composer is registered for the viewport kind {kind}` |
 | `drawing.viewport_overflow` | `fits_to` | `the view does not fit its viewport at this scale; it is drawn at {fits_to:g} m` |
+| `drawing.wiring_crowded` | `needed_w`, `needed_h`, `width`, `height` | `the wiring scheme needs {needed_w:.0f} × {needed_h:.0f} mm; its viewport is {width:.0f} × {height:.0f} mm, so it is drawn closer together` |
+| `drawing.wiring_cut` | — | `a chain of the wiring scheme is too long; the rest of it is not drawn` |
+| `drawing.wiring_empty` | — | `the variant has no cable to draw in the wiring scheme` |
 | `drawing_set.alignment_unknown` | `id` | `the alignment {id} is not a track of the variant` |
 | `drawing_set.kind` | `kind`, `allowed` | `the sheet series kind {kind} is not one of {allowed}` |
 | `drawing_set.member_missing` | `kind`, `member` | `a {kind} series needs its member {member}` |
@@ -690,6 +706,26 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `build.step_failed` | `index`, `line`, `method`, `message` | `step {index} (line {line}), {method}: {message}` |
 | `build.time` | `text` | `--time must be an ISO 8601 date and time, got '{text}'` |
 | `build.validation_failed` | `kind`, `count`, `first` | `the {kind} export is not valid: {count} finding(s), the first: {first}` |
+| `cable.bad_cores` | `limit` | `a cable has 1 to {limit} cores` |
+| `cable.bad_level` | `level` | `'{level}' is not a level of a route piece: track or ground` |
+| `cable.bad_mode` | `mode` | `'{mode}' is not a way to connect objects: each or loop` |
+| `cable.bad_name` | `limit` | `a name has at most {limit} characters and no control character` |
+| `cable.bad_number` | `name` | `the cable's '{name}' is out of range` |
+| `cable.bad_piece` | `kind` | `'{kind}' is not a kind of route piece: along, cross or points` |
+| `cable.bad_role` | `role` | `'{role}' is not a role of a placed object` |
+| `cable.bad_system` | `system` | `'{system}' is not a cable system` |
+| `cable.no_path` | — | `the cable route has no piece on a design or on the ground` |
+| `cable.no_track` | `id` | `the active variant has no design with the id {id}` |
+| `cable.nothing_to_connect` | — | `there is no object to connect: choose some, or a wider range` |
+| `cable.nothing_to_delete` | — | `choose a cable route or a cable to delete` |
+| `cable.piece_count` | `limit` | `a cable route has 1 to {limit} pieces` |
+| `cable.same_ends` | — | `a cable cannot start and end at the same object` |
+| `cable.station_outside` | `station`, `start`, `end` | `station {station:.3f} m lies outside the design ({start:.3f} m to {end:.3f} m)` |
+| `cable.too_many_points` | `limit` | `a piece of a cable route has at most {limit} points` |
+| `cable.too_short` | — | `a piece of a cable route has no length` |
+| `cable.unknown` | `id` | `the active variant has no cable route or cable with the id {id}` |
+| `cable.unknown_end` | `id` | `the active variant has no placed object with the id {id}` |
+| `cable.unknown_type` | `ref` | `there is no cable route type '{ref}'` |
 | `camera_path.missing_source` | `id` | `the camera path {id} rides an alignment or a run that is gone; choose another one for it` |
 | `camera_path.run_without_alignment` | `id` | `the run {id} names no alignment, so a camera cannot ride it` |
 | `camera_path.run_without_trainset` | `id` | `the run {id} names no trainset, so a camera cannot ride it` |

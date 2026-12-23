@@ -75,6 +75,7 @@ from coypu_drafting.view import (
     register_view,
 )
 from coypu_drafting.views import plan_layers as layers
+from coypu_drafting.views.cables import beside, cable_annotation, cable_items
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import to_xyz
 
@@ -233,6 +234,8 @@ class PlanComposer:
             pen = _tunnel_pen(style) if structure.kind == "tunnel" else None
             model.extend(layers.structure_items(structure, pen))
             model.extend(structure_outline(structure, pen))
+        for cable in beside(view.plan_cables(), viewport.scale_n):  # T-282
+            model.extend(cable_items(cable))
 
         box = self._box(frame)
         interval = float(_option(viewport, "contour_interval_m", 0.0))
@@ -333,6 +336,9 @@ class PlanComposer:
                 )
             )
         parts.append(object_annotation(tuple(view.plan_objects()), transform, style, viewport.id))
+        parts.append(
+            cable_annotation(beside(view.plan_cables(), viewport.scale_n), transform, style, viewport.id)
+        )
         if viewport.dimensions:
             named = sorted(
                 {

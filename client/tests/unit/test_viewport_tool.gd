@@ -132,7 +132,7 @@ func test_edit_sheet_holds_the_arrange_mode_the_dimension_kinds_and_the_new_view
 	assert_str(menu.get_item_text(4)).is_equal("Dimension")
 	assert_object(menu.get_item_submenu_node(4)).is_same(page.dimension_menu())
 	assert_int(page.dimension_menu().item_count).is_equal(7)
-	assert_int(page.new_viewport_menu().item_count).is_equal(8)
+	assert_int(page.new_viewport_menu().item_count).is_equal(9)
 	assert_str(page.new_viewport_menu().get_item_text(0)).is_equal("Plan")
 	menu.id_pressed.emit(SheetsPage.EDIT_ARRANGE)
 	assert_bool(page.is_arranging()).is_true()
