@@ -162,6 +162,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "label.list": FeatureHandler("coypu_server.label_views", "handle_label_list"),
     "label.model": FeatureHandler("coypu_server.label_views", "handle_label_model"),
     "label.names": FeatureHandler("coypu_server.label_views", "handle_label_names"),
+    # T-285: a design's track category and station ranges, a command
+    "design.set_track_use": FeatureHandler("coypu_server.track_use", "handle_set_track_use", command=True),
 }
 
 

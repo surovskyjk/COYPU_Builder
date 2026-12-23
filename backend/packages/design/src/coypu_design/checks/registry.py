@@ -16,6 +16,14 @@ its args: the project finds that geometry and did not make it. Any other check, 
 design of any other status, keeps its severity. The rule is applied here, where `run` collects a check's
 issues, so the live checks and the full run agree.
 
+**Building rules (T-285).** A check marked `optional` measures a limit that few packs give: a pack without it
+runs no check and names none, where any other check reports `not_checked`. An issue whose pack entry is marked
+`typical` is a `warning`, since no cited rule stands behind the value; `SETTINGS` names the entries that are
+settings of the application, whose issues keep their severity.
+
+**Track categories (T-285).** A design may have a category (`main`, `siding`, ...). The pack of its mode is
+then read as `RulePack.in_category` gives it, for every check of that design.
+
 `DocumentView` is what a check reads: the designs by id, their evaluations, their mode, the reference of a
 derived track, and a design's line speed when it has one, and the objects (T-203): placed and generated
 objects, structures and platforms as `objects.CheckObject`, numbers only. The server implements it over the
@@ -46,7 +54,7 @@ from coypu_design.checks.issues import (
     SpanRange,
     issue_id,
 )
-from coypu_design.checks.objects import CheckObject, JunctionExtent
+from coypu_design.checks.objects import CheckObject, CrossingRecord, JunctionExtent, WidthSpan
 from coypu_design.checks.speed import DEFICIENCY
 from coypu_design.rules.pack import RulePack
 
@@ -61,6 +69,9 @@ NEW: Final = "new"
 ALIGNMENT_ONLY: Final = frozenset({"alignment_design"})
 DESIGN_SUBJECT: Final = "design"
 IMPORT_SUBJECT: Final = "import"
+SETTINGS: Final = frozenset({"clash.tolerance", "clearance.min"})
+"""The pack entries that are settings of the application, not rules: `typical` does not soften
+their issues."""
 
 
 class DocumentView(Protocol):
@@ -122,6 +133,22 @@ class DocumentView(Protocol):
         has no regions of its own; None otherwise (T-261)."""
         ...
 
+    def category(self, design_id: str) -> str:
+        """The design's track category (T-285); empty for a design without one."""
+        ...
+
+    def station_ranges(self, design_id: str) -> Sequence[tuple[float, float]]:
+        """The design's ranges that lie in a railway station, in station order (T-285)."""
+        ...
+
+    def crossings(self) -> Sequence[CrossingRecord]:
+        """The level crossings placed by rule, in a fixed order (T-285)."""
+        ...
+
+    def road_widths(self, design_id: str) -> Sequence[WidthSpan]:
+        """A road design's carriageway width along it, where a section gives it (T-285)."""
+        ...
+
 
 @dataclass(frozen=True)
 class StaticView:
@@ -141,6 +168,10 @@ class StaticView:
     imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments by id (T-256)
     kink_deg: float | None = None  # the kink threshold of the imports; None for the default (T-256)
     owners: Mapping[str, str] = field(default_factory=dict)  # a bound design's id -> the design binding it
+    categories: Mapping[str, str] = field(default_factory=dict)  # a design's track category (T-285)
+    stations: Mapping[str, Sequence[tuple[float, float]]] = field(default_factory=dict)  # station ranges
+    crossing_records: Sequence[CrossingRecord] = ()
+    widths: Mapping[str, Sequence[WidthSpan]] = field(default_factory=dict)  # a road's carriageway
 
     def design_ids(self) -> Sequence[str]:
         return sorted(self.evaluations)
@@ -156,6 +187,18 @@ class StaticView:
 
     def bound_by(self, design_id: str) -> str | None:
         return self.owners.get(design_id)
+
+    def category(self, design_id: str) -> str:
+        return self.categories.get(design_id, "")
+
+    def station_ranges(self, design_id: str) -> Sequence[tuple[float, float]]:
+        return self.stations.get(design_id, ())
+
+    def crossings(self) -> Sequence[CrossingRecord]:
+        return tuple(self.crossing_records)
+
+    def road_widths(self, design_id: str) -> Sequence[WidthSpan]:
+        return self.widths.get(design_id, ())
 
     def corridor(self, design_id: str) -> Corridor | None:
         return self.corridors.get(design_id)
@@ -242,6 +285,30 @@ def view_bound_by(view: DocumentView, design_id: str) -> str | None:
     return None if found is None else found(design_id)
 
 
+def view_category(view: DocumentView, design_id: str) -> str:
+    """A design's track category, or empty; empty for a view that holds none (T-285)."""
+    found = getattr(view, "category", None)
+    return "" if found is None else str(found(design_id) or "")
+
+
+def view_station_ranges(view: DocumentView, design_id: str) -> tuple[tuple[float, float], ...]:
+    """A design's station ranges, in order; none for a view that holds none (T-285)."""
+    found = getattr(view, "station_ranges", None)
+    return () if found is None else tuple((float(a), float(b)) for a, b in found(design_id))
+
+
+def view_crossings(view: DocumentView) -> tuple[CrossingRecord, ...]:
+    """The level crossings placed by rule; none for a view that holds none (T-285)."""
+    found = getattr(view, "crossings", None)
+    return () if found is None else tuple(found())
+
+
+def view_road_widths(view: DocumentView, design_id: str) -> tuple[WidthSpan, ...]:
+    """A road's carriageway widths; none for a view that holds none (T-285)."""
+    found = getattr(view, "road_widths", None)
+    return () if found is None else tuple(found(design_id))
+
+
 class Context:
     """What a check reads while it runs: the view, the pack of each mode, the span, and where it reports the
     limits it lacked. `checkpoint` raises when the run is cancelled."""
@@ -262,6 +329,7 @@ class Context:
         # What a check keeps from one run to the next (T-196): the caller holds it, the checks read and
         # refresh it. A check must give the same issues with it as without it.
         self.memo = memo
+        self.category = ""  # of the design whose checks run
         self._checkpoint = checkpoint
 
     def checkpoint(self) -> None:
@@ -269,7 +337,20 @@ class Context:
             self._checkpoint()
 
     def pack(self, mode: str) -> RulePack | None:
-        return self.packs.get(mode)
+        """The pack of a mode, as the category of the design whose checks run reads it (T-285)."""
+        found = self.packs.get(mode)
+        if found is None or not self.category or not found.categories:
+            return found
+        key = ("category", mode, self.category)
+        if key not in self.cache:
+            self.cache[key] = found.in_category(self.category)
+        return self.cache[key]  # type: ignore[return-value]
+
+    def given(self, name: str, mode: str, speed_kmh: float | None = None) -> float | None:
+        """The limit `name` where the pack gives it, else None, reporting nothing: what an `optional` check
+        reads (T-285)."""
+        pack = self.pack(mode)
+        return None if pack is None else pack.limit(name, mode, speed_kmh)
 
     def objects(self) -> tuple[CheckObject, ...]:
         """The view's objects, read once per run."""
@@ -399,7 +480,7 @@ CheckFn = Callable[[Context, str], Iterable[Issue]]
 class Check:
     """A registered check: its id, its family, the entity kinds it reads, the limits it needs, whether it can
     run on a span, and its function, called once per design, or once per imported alignment when its
-    `subject` is `import` (T-256)."""
+    `subject` is `import` (T-256). An `optional` check reports nothing for a limit the pack lacks (T-285)."""
 
     id: str
     family: str
@@ -408,6 +489,7 @@ class Check:
     span_local: bool
     fn: CheckFn
     subject: str = DESIGN_SUBJECT
+    optional: bool = False
 
 
 _CHECKS: dict[str, Check] = {}
@@ -432,9 +514,14 @@ def _load() -> None:
         alignment,
         clash,
         clearance,
+        crossings,
         earthworks,
+        free_space,
         junctions,
+        platforms,
         spacing,
+        stations,
+        trackbed,
     )
 
 
@@ -476,11 +563,18 @@ def _merged_missing(missing: set[NotChecked]) -> tuple[NotChecked, ...]:
 
 def sourced(issue: Issue, pack: RulePack | None) -> Issue:
     """An issue with the source of its `rule` in `pack` (T-266, ADR 0030); unchanged without a rule, a pack or
-    an entry."""
+    an entry. An error against a `typical` value is a warning (T-285), but for the entries of `SETTINGS`."""
     entry = None if pack is None or not issue.rule else pack.source_of(issue.rule)
     if entry is None:
         return issue
-    return replace(issue, source=entry.ref, typical=entry.typical, source_note=entry.note)
+    soft = entry.typical and issue.severity == "error" and issue.rule not in SETTINGS
+    return replace(
+        issue,
+        severity="warning" if soft else issue.severity,
+        source=entry.ref,
+        typical=entry.typical,
+        source_note=entry.note,
+    )
 
 
 def _as_found(view: DocumentView, issue: Issue) -> Issue:
@@ -515,11 +609,12 @@ def run(
         ctx.checkpoint()
         if view.evaluation(design_id) is not None:
             mode = view.mode(design_id)
+            ctx.category = view_category(view, design_id)
             for check in registered:
                 if check.subject != DESIGN_SUBJECT or (ranges is not None and not check.span_local):
                     continue
                 if ctx.pack(mode) is None:
-                    if ctx.touches(design_id):
+                    if ctx.touches(design_id) and not check.optional:
                         for name in check.limits:
                             ctx.not_checked(check.id, name)
                     continue

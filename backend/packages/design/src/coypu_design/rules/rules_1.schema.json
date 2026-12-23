@@ -60,6 +60,41 @@
         }
       }
     },
+    "categories": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "main",
+          "regional",
+          "siding",
+          "tram"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/limits"
+      }
+    },
+    "dated": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": [
+          "valid_from",
+          "limits"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "valid_from": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "limits": {
+            "$ref": "#/$defs/limits"
+          }
+        }
+      }
+    },
     "gauges": {
       "type": "object",
       "maxProperties": 32,
@@ -89,7 +124,7 @@
   "$defs": {
     "limits": {
       "type": "object",
-      "maxProperties": 64,
+      "maxProperties": 128,
       "propertyNames": {
         "minLength": 1,
         "maxLength": 64

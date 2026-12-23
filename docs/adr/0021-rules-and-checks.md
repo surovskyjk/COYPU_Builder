@@ -98,6 +98,22 @@ question O6).
        overlaps another junction's extent on that track by more than 1 mm (limit 0).
      - Two crossings of one street by the two tracks of a double line meet only on the street, so they are
        never an issue.
+   - **Building rules (amended 2026-12-23, T-285).**
+     - A pack may give the limits of stations, platforms, the ballast bed, the free space beside a track, a
+       track's end and level crossings. The checks that read them are **optional**: a pack without such a limit,
+       and a mode without a pack, runs none of them and reports no `not checked` for them. So a pack written
+       before them gives the results it gave.
+     - **Severity follows the source.** An issue against a limit marked `typical` (ADR 0030) is a warning, any
+       other an error. The gauge check's and the clash check's tolerances are settings, not rule values, so
+       their issues keep their severity.
+     - **Track category and stations.** A design may carry a track category (`main`, `regional`, `siding`,
+       `tram`) and a list of station ranges, both optional and undoable (`design.set_track_use`). A pack's
+       `categories` table replaces its general and band limits for a design of that category; the station limits
+       apply within the ranges. Without them the general limits apply.
+     - **Dated limits.** A pack's `dated` entries replace its common limits from a date on. The date is the
+       project setting `rules.date`, unset the current date, so one pack holds a rule before and after a change.
+     - **Bundled packs.** The rule packs of the bundled catalogue packs are listed beside the examples, with
+       the source `bundled`, and one is copied into the project when it is made active.
    - **Drainage in fill (amended 2026-12-20, T-252).** A side whose section daylights in fill at a station
      drains over its slope, so that station breaks a flat run, as a structure's cleared range does. In cut, the
      side's ditch invert, or its formation edge where it has no ditch, is checked as before.

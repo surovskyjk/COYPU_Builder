@@ -732,6 +732,35 @@ class JunctionExtent:
     kind: str = ""
 
 
+@dataclass(frozen=True)
+class CrossingRecord:
+    """A level crossing placed by rule (T-285): the generator's id, the rail and the road design, how it is
+    protected (`PROTECTIONS`) and its road's clear width in metres, None when the rule gives none. The
+    generator's objects have its id as their `group`."""
+
+    id: str
+    rail: str
+    road: str
+    protection: str
+    road_width: float | None = None
+
+
+CROSSES: Final = "crosses"
+LIGHTS: Final = "lights"
+BARRIERS: Final = "barriers"
+PROTECTIONS: Final = ("", CROSSES, LIGHTS, BARRIERS)
+"""How a crossing is protected: not at all, by warning crosses alone, by light signals, or by barriers."""
+
+
+@dataclass(frozen=True)
+class WidthSpan:
+    """A road's carriageway width over `[s_from, s_to]` of the road, in metres (T-285)."""
+
+    s_from: float
+    s_to: float
+    width: float
+
+
 @dataclass(frozen=True, eq=False)
 class Planes:
     """Cutting planes: each one's origin, normal (the track's tangent) and in-plane axes (the track frame's

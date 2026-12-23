@@ -386,6 +386,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "design.set_parallel_extent",  # T-244: the station extent of a derived track
         "design.detach",
         "design.set_line_speed",
+        "design.set_track_use",  # T-285: a design's track category and station ranges
         "history.undo",
         "history.redo",
         "history.goto",

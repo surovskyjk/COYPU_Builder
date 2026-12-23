@@ -35,6 +35,8 @@ const INFO := "info"
 const SEVERITIES: Array[String] = [ERROR, WARNING, INFO]
 const FAMILIES: Array[String] = ["alignment", "clearance", "clashes", "earthworks"]
 const BUILTIN := "builtin"
+## The source of a rule pack shipped in a catalogue pack, with the sources of its values (T-285).
+const BUNDLED := "bundled"
 const DEFAULT_MODE := "heavy_rail"
 const MODES: Array[String] = ["heavy_rail", "light_rail_tram", "trolleybus", "road_service"]
 ## The source the go-to names on [signal EventBus.station_hovered]: the profile and the plan view show it as a remote cursor.
@@ -649,8 +651,8 @@ static func issue_objects(item: Dictionary) -> Array[String]:
 ## filled through Fmt. A key the client does not know shows the backend's English. No English is ever parsed.
 static func sentence(item: Dictionary) -> String:
 	var key := String(item.get("key", ""))
-	var template := template_of(key)
 	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
+	var template := template_of(key, String(args.get("bound", "")))
 	if key == "checks.gauge_infringement" and args.has("widened") and int(args["widened"]) == 0:
 		template = TranslationServer.translate("{object} comes too close to the gauge of {design} at {at}; the pack gives no widening, so the outline is not widened")
 	if template.is_empty():
@@ -658,7 +660,7 @@ static func sentence(item: Dictionary) -> String:
 	return Messages.fill(template, display_args(item))
 
 
-static func template_of(key: String) -> String:
+static func template_of(key: String, bound := "") -> String:
 	match key:
 		"check.radius.min":
 			return TranslationServer.translate("The radius at PI {pi} is below the minimum")
@@ -704,7 +706,7 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("A street crossing overlaps another junction")
 		"check.alignment.heading_kink":
 			return TranslationServer.translate("The heading of {design} jumps at {at} between two imported elements")
-	return ""
+	return BuildingChecks.template_of(key, bound)
 
 
 ## The name of a check (the footer's "Not checked" lists them by it); a check the client does not know shows its id.
@@ -754,7 +756,7 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Street crossings over junctions")
 		"alignment.heading_kink":
 			return TranslationServer.translate("Heading kinks of an import")
-	return check
+	return BuildingChecks.title(check)
 
 
 ## The arguments of an issue as its sentence shows them: indices as counts, a speed in km/h, the other track by its name, a ramp's side
@@ -767,7 +769,7 @@ static func display_args(item: Dictionary) -> Dictionary:
 		match String(name):
 			"speed_kmh":
 				shown[name] = TranslationServer.translate("%s km/h") % Fmt.number(float(value), 0)
-			"other", "design", "object", "a", "b":
+			"other", "design", "object", "a", "b", "road":
 				shown[name] = object_name(String(value))
 			"at":
 				shown[name] = Fmt.station(float(value))
@@ -780,6 +782,8 @@ static func display_args(item: Dictionary) -> Dictionary:
 
 ## The value against the limit, with units: "200.0 m, limit 250 m". An unbounded value (a ramp of no length) says so.
 static func value_text(item: Dictionary) -> String:
+	if String(item.get("check", "")) == BuildingChecks.TRACK_END:
+		return ""
 	var unit := String(item.get("unit", ""))
 	var decimals := value_decimals(String(item.get("check", "")), unit)
 	var limit_text := "" if item.get("limit") == null else _with_unit(Fmt.number(float(item["limit"]), -1), unit)
@@ -792,6 +796,9 @@ static func value_text(item: Dictionary) -> String:
 static func value_decimals(check: String, unit: String) -> int:
 	if check == "track_spacing.min" or check == GAUGE_CHECK or check == CLASH_CHECK:
 		return 3
+	var building := BuildingChecks.decimals(check, unit)
+	if building >= 0:
+		return building
 	match unit:
 		"mm":
 			return 0
@@ -801,7 +808,7 @@ static func value_decimals(check: String, unit: String) -> int:
 
 
 static func _with_unit(number: String, unit: String) -> String:
-	return number if unit.is_empty() else "%s %s" % [number, unit]
+	return number + unit if unit.is_empty() or unit == BuildingChecks.ANGLE_UNIT else "%s %s" % [number, unit]
 
 
 ## The station range in km: "km 3.530 – km 3.740", one station when it has no length, "" when the issue has none.

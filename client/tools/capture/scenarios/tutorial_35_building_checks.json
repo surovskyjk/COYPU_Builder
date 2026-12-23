@@ -1,0 +1,30 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/building_rules.coypub",
+  "resolution": [
+    1280,
+    1300
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "tutorial_35_building_checks",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "wait_settled": true,
+      "ribbon_tab": "review",
+      "select_alignment": "Station track",
+      "panel": "checks",
+      "panel_issue": "crossing.protection",
+      "focus_design": {
+        "name": "Station track",
+        "station_m": 400.0,
+        "yaw": -0.4,
+        "pitch": 0.6,
+        "distance_m": 140.0
+      }
+    }
+  ]
+}

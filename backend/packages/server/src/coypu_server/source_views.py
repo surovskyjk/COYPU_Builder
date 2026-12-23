@@ -40,13 +40,17 @@ def details(project: ProjectState, digest: str) -> wire.RulesDetailsResult:
     pack = check_view.pack_by_hash(project, digest)
     if held is None or pack is None:
         raise refusal(ErrorCode.NOT_FOUND, keyed(MESSAGES, "gauge.unknown_pack", hash=digest))
-    text, builtin = held
+    text, shipped = held
+    source = check_view.PROJECT
+    if shipped:
+        example = check_view.builtin_by_hash(digest) is not None
+        source = check_view.BUILTIN if example else check_view.BUNDLED
     return wire.RulesDetailsResult(
         hash=pack.hash,
         name=pack.name,
         description=pack.description,
         modes=pack.modes,
-        source=check_view.BUILTIN if builtin else check_view.PROJECT,
+        source=source,
         limits=tuple(
             wire.PackLimitDTO(
                 key=entry.key,
@@ -56,6 +60,8 @@ def details(project: ProjectState, digest: str) -> wire.RulesDetailsResult:
                 unit=entry.unit,
                 v_max_kmh=entry.v_max_kmh,
                 source=source_dto(entry.source),
+                valid_from=entry.valid_from,
+                category=entry.category,
             )
             for entry in entries(pack, text)
         ),

@@ -113,6 +113,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | Key | Arguments | English template |
 | --- | --- | --- |
 | `camera_path.row_shape` | — | `a camera path row holds no camera path record` |
+| `design.category_shape` | — | `the track category must be a text` |
+| `design.station_range_shape` | — | `a station range must hold its start and its end` |
+| `design.station_ranges_order` | — | `the station ranges must run upwards and not overlap` |
 | `place_label.row_shape` | — | `a place label row holds no place label record` |
 | `review.bad_id` | — | `a review topic's id is not a UUID` |
 | `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
@@ -657,7 +660,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `design.category_unknown` | `category`, `categories` | `'{category}' is not a track category: one of {categories}, or none` |
 | `design.derive_tolerance` | `name`, `value`, `limit` | `the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}` |
+| `design.station_range` | `start`, `end`, `station_from`, `station_to` | `a station range runs upwards within the design, from {start:.3f} m to {end:.3f} m; got {station_from:g} m to {station_to:g} m` |
+| `design.station_ranges_max` | `limit`, `count` | `a design has at most {limit} station ranges, got {count}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |

@@ -4323,6 +4323,8 @@ A design with its derived values: each PI's position, deflection, tangent length
 | `generated` | `GeneratedDTO | None` | `None` |
 | `continues` | `ContinuesDTO | None` | `None` |
 | `line_speed_kmh` | `float | None` | `None` |
+| `category` | `str | None` | `None` |
+| `station_ranges` | `tuple[tuple[float, float], ...]` | `()` |
 | `section_regions` | `tuple[SectionRegionDTO, ...]` | `()` |
 
 **Blobs**
@@ -4478,6 +4480,32 @@ Set or clear a design's line speed, in km/h, as one undoable command (T-190). Th
 | `design_id` | `str` | required |
 | `revision` | `int` | required |
 | `line_speed_kmh` | `float | None` | required |
+| `checks` | `ChecksDTO | None` | `None` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `design.set_track_use`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set a design's track category and its station ranges, both at once, as one undoable command (T-285). The checks then take the rule pack's limits for that category, and its station limits within the ranges. Without them the general limits apply. An unknown category is refused with the key `design.category_unknown`, a range that does not run upwards within the design with `design.station_range`. The reply carries the live checks of the whole design.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `category` | `str | None` | `None` |
+| `station_ranges` | `tuple[tuple[float, float], ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `category` | `str | None` | required |
+| `station_ranges` | `tuple[tuple[float, float], ...]` | `()` |
 | `checks` | `ChecksDTO | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`

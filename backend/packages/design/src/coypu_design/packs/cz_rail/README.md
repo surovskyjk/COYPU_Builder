@@ -75,8 +75,30 @@ read off the dimensioned drawings of its Přílohy A to E: `ep_2_2_45` (EP 2,2 o
 `gauge.default` of čl. 5(2)), `ep_2_2_gic3`, `ep_2_5_45`, `ep_2_5_gic3` (the lines of čl. 5(4)) and `ep_3_0`.
 Their points are metres from the track centre and above the top of rail. A recording envelope is the space in
 which S11 has obstacles recorded, wider than a structure gauge: a platform edge or a dwarf signal stands inside
-it, so the gauge check reports those as issues to assess. The radius, the gradient and the speed bands are not
-in the pack, so the checks that read them report "not checked".
+it, so the gauge check reports those as issues to assess. The gradient of the open line, the cant ramps and the
+vertical curves are not in the pack, so the checks that read them report "not checked".
+
+The building rules (T-285) come from Vyhl. 177/1995 Sb. where it gives a number, and an issue against one of them is
+an error. The others are typical values, read from secondary sources or from the decree's former wording, and an
+issue against one is a warning.
+
+| Building rule | Value | Source | An issue is |
+|---|---|---|---|
+| Radius up to 50 km/h; above | 190 m; 300 m | Vyhl. 177/1995 Sb., § 13(2) and (4) | an error |
+| Radius of a siding (category) | 190 m | § 13(5) | an error |
+| Radius in a station; along a platform; along one up to 100 m | 600 m; 600 m; 300 m | § 13(2) to (4) | an error |
+| Gradient in a station | 1 ‰ | § 13(8) | an error |
+| Track spacing in a station | 4.75 m (a new station needs 5 m) | § 11(2) b) | an error |
+| Platform height | at least 0.55 m | § 16(4) | an error |
+| Platform edge from the axis, straight; curve | 1.67 m; 1.68 m | ČSN 73 4959, from secondary sources | a warning |
+| Ballast under a concrete sleeper; a timber one | 0.35 m; 0.30 m (siding 0.25 m; 0.20 m) | § 18(5) | an error |
+| Ballast crown | 3.4 m | § 18(7) | an error |
+| Free space beside the track, up to 3.05 m | 2.5 m, in a station 3.0 m | § 11(6) and (7), former wording | a warning |
+| Buffer stop at a free end | within 5 m | typical | a warning |
+| Level crossing: greatest line speed | 160 km/h | § 17(5) | an error |
+| Level crossing with crosses only: greatest line speed | 60 km/h | § 4(1) and (2) | an error |
+| Level crossing: angle, road width, road gradient within 4 m | 75°, 5 m, 3 % | ČSN 73 6380, from secondary sources | a warning |
+| Level crossing: equipment from the axis | 4 m | ČSN 73 6380 and ČSN 34 2650, from secondary sources | a warning |
 
 ## How to import it
 

@@ -114,6 +114,13 @@ def _regions_after(entry: DesignEntry, span: SpanChange, after: Alignment) -> tu
     return design_commands.follow_regions(entry.section_regions, span, after.station_start, after.station_end)
 
 
+def _stations_after(
+    entry: DesignEntry, span: SpanChange, after: Alignment
+) -> tuple[tuple[float, float], ...]:
+    """A leg's or a continuation's station ranges moved the same way (T-285)."""
+    return design_commands.follow_ranges(entry.station_ranges, span, after.station_start, after.station_end)
+
+
 def drop_design(project: ProjectState, design_id: str) -> set[RowKey]:
     """A leg removed with its junction or by a new solve: the objects and the structures on it are kept and
     flagged, as `design.delete` keeps them (T-191, T-195)."""
@@ -156,7 +163,10 @@ def write_legs(
                 after = evaluation_of(project.evaluations, leg_id, design).alignment
                 span = _span(leg_id, before, after)
                 regions = _regions_after(entry, span, after)
-                design_commands.store_entry(project, entry, design, status, regions=regions)
+                stations = _stations_after(entry, span, after)
+                design_commands.store_entry(
+                    project, entry, design, status, regions=regions, station_ranges=stations
+                )
                 applied.keys.add((ENTITY, leg_id))
                 applied.spans.append(span)
                 moved[leg_id] = (before, after)
@@ -345,7 +355,15 @@ def carry_continuation(
     continues = replace(entry.continues, flag=None)
     span = _span(entry.row.id, old, evaluation.alignment)
     regions = _regions_after(entry, span, evaluation.alignment)
-    key = design_commands.store_entry(project, entry, design, status, continues=continues, regions=regions)
+    key = design_commands.store_entry(
+        project,
+        entry,
+        design,
+        status,
+        continues=continues,
+        regions=regions,
+        station_ranges=_stations_after(entry, span, evaluation.alignment),
+    )
     project.evaluations.put(entry.row.id, key, evaluation)
     applied.keys.add((ENTITY, entry.row.id))
     applied.spans.append(span)

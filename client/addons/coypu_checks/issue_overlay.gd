@@ -2,10 +2,10 @@ class_name IssueOverlay
 extends Control
 ## The checks in the view (T-190, contract item 3): a screen-space overlay over the 3D view's viewport, as T-175's plan annotations
 ## are, so it draws in the 3D view and in the plan view alike. An issue with a station range is a coloured band along its object over
-## the range (red error, amber warning, blue info: T-144's diagnostics colours for the first two); an issue without one is a marker at
-## the object's start. Hovering a band or a marker shows the issue's sentence. In the Checks view mode the scene is dimmed and only the
-## markers are drawn, one at the middle of each issue's range, so the places with issues stand out. An object check's issue (T-203) is a
-## marker at its object's position, as the composition root's position source gives it, in both modes.
+## the range (red error, amber warning, blue info: T-144's diagnostics colours for the first two); an issue at one station is a marker
+## there, and one without a range a marker at the object's start. Hovering a band or a marker shows the issue's sentence. In the
+## Checks view mode the scene is dimmed and only markers are drawn, one at the middle of each issue's range, so the places with
+## issues stand out. An object check's issue (T-203) is a marker at its object's position, as the position source gives it.
 ##
 ## It computes no geometry: a point of a band is the frame table's position at a station ([method AlignmentTable.render_at]) of the
 ## issue's own range, projected to the view with the behind-camera and far-plane guards T-174's handles keep.
@@ -155,7 +155,8 @@ func _draw() -> void:
 		if table == null or table.row_count() == 0:
 			continue
 		var ranged := item.get("s_from") != null and item.get("s_to") != null
-		if ranged and not dim:
+		# An issue at one station, such as a level crossing's (T-285), has no length to draw a band over: it is a marker there.
+		if ranged and not dim and float(item["s_to"]) > float(item["s_from"]):
 			_draw_band(item, table, cam, colour, severity)
 		else:
 			var at := (float(item["s_from"]) + float(item["s_to"])) * 0.5 if ranged else table.station_start()

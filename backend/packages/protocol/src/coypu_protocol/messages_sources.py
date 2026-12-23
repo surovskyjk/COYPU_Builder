@@ -25,17 +25,21 @@ class SourceDTO(msgspec.Struct, frozen=True):
 
 
 class RulesDetailsParams(msgspec.Struct, frozen=True):
-    hash: str  # the SHA-256 of a built-in rule pack or one of the project's (`rules.list`)
+    hash: str  # the SHA-256 of a shipped rule pack or one of the project's (`rules.list`)
 
 
 class PackLimitDTO(msgspec.Struct, frozen=True):
-    key: str  # the entry's key: `<limit>` for a common one, `bands.<v_max_kmh>.<limit>` for a band's
+    # the entry's key: `<limit>` for a common one, `bands.<v_max_kmh>.<limit>` for a band's,
+    # `categories.<category>.<limit>` for a track category's, `dated.<YYYY-MM-DD>.<limit>` for a dated one
+    key: str
     name: str  # the limit's name
     text: str  # the value as the pack writes it, such as "150 mm" or "1:1.25"
     value: float | None = None  # in `unit`; null for `gauge.default` and `gauge.widening`
     unit: str = ""  # the unit `value` is in: "m", "mm", "‰", "" for a ratio, or the SI unit of an extension
     v_max_kmh: float | None = None  # the band's top speed; null for a common entry
     source: SourceDTO | None = None
+    valid_from: str = ""  # the date a dated limit replaces the common one from, YYYY-MM-DD (T-285)
+    category: str = ""  # the track category a limit is for (T-285)
 
 
 class PackGaugeDTO(msgspec.Struct, frozen=True):
@@ -50,7 +54,7 @@ class RulesDetailsResult(msgspec.Struct, frozen=True):
     name: str
     description: str = ""
     modes: tuple[str, ...] = ()
-    source: str = ""  # "builtin" or "project"
+    source: str = ""  # "builtin", "bundled" or "project"
     limits: tuple[PackLimitDTO, ...] = ()  # the common entries in the file's order, then each band's
     gauges: tuple[PackGaugeDTO, ...] = ()
 

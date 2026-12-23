@@ -51,6 +51,7 @@ from coypu_design.checks.objects import (
 from coypu_design.checks.registry import Check, Context, register
 from coypu_design.rules.pack import Widening
 from coypu_design.rules.schema import GAUGE_DEFAULT
+from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames
 
 FAMILY: Final = "clearance"
@@ -98,6 +99,11 @@ def band_speed(ctx: Context, design_id: str) -> float | None:
     if ev is None or pack is None:
         return None
     return speeds.curve_speed(pack, ctx.view.mode(design_id), None, 0.0, ev.design.base_mm)
+
+
+def level_at(alignment: Alignment, station: float) -> float:
+    """The height of the top of rail (or of the road) on the profile at one station."""
+    return float(alignment.vertical.elevation(np.array([station], dtype=np.float64))[0])
 
 
 def meets(stations: tuple[float, float], intervals: Sequence[tuple[float, float]] | None) -> bool:

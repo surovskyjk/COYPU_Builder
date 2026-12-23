@@ -88,6 +88,8 @@ const _SHOT_KEYS: Array[String] = [
 	"compute_dialog",
 	# T-242: the tutorial of chapter 32.
 	"focus_design", "sheet", "panel",
+	# T-285: the check whose first issue the `checks` panel selects.
+	"panel_issue",
 	# T-258: a sheet shot's close-up.
 	"sheet_zoom",
 	# T-263: structures placed before a sheet shot's sheet is shown.
@@ -912,6 +914,11 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["panel"] = raw["panel"]
 			else:
 				_errors.append("%s: panel must be one of %s, got %s" % [label, ", ".join(TUTORIAL_PANELS), JSON.stringify(raw["panel"])])
+		if raw.has("panel_issue"):
+			if raw["panel_issue"] is String and not (raw["panel_issue"] as String).is_empty() and raw.get("panel", "") == "checks":
+				shot["panel_issue"] = raw["panel_issue"]
+			else:
+				_errors.append("%s: panel_issue must be the id of a check, with the panel checks, got %s" % [label, JSON.stringify(raw["panel_issue"])])
 		if raw.has("sheet"):
 			if raw["sheet"] is String and not (raw["sheet"] as String).is_empty():
 				shot["sheet"] = raw["sheet"]

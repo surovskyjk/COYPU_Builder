@@ -1,6 +1,7 @@
 # COYPU Builder rule pack (coypu/rules/1), Czech heavy rail: the limits its sources give, the limits the
-# layout rules of this pack read, and the recording envelopes of SŽ S11 as gauges. A limit the pack leaves out
-# (the radius, the gradient and the speed bands) is reported as not checked.
+# layout rules of this pack read, the building rules of Vyhl. 177/1995 Sb. and the recording envelopes of SŽ
+# S11 as gauges. A limit the pack leaves out (the gradient of the open line, the cant ramps, the vertical
+# curves) is reported as not checked. An issue against a typical value is a warning, any other an error.
 # Each value's source is in the sources map at the end of the file; a typical value is one that no cited
 # source gives: check it before relying on the volumes.
 schema: coypu/rules/1
@@ -33,6 +34,36 @@ common:
   platform.edge_offset_m: 1.69 m
   platform.height_above_rail_m: 0.55 m
   signals.approach_distance_m: 50 m
+  # the barriers of the crossing rule, along the road from the rail's axis
+  crossing.barrier_distance_m: 4.5 m
+  # stations and platforms
+  track_spacing.station_min: 4.75 m
+  radius.station.min: 600 m
+  gradient.station.max: 1 ‰
+  radius.at_platform.min: 600 m
+  radius.at_short_platform.min: 300 m
+  platform.short_length.max: 100 m
+  platform.edge_height.min: 0.55 m
+  platform.edge_offset.min: 1.67 m
+  platform.edge_offset.min_curve: 1.68 m
+  # the ballast bed
+  ballast.concrete.min_depth: 0.35 m
+  ballast.timber.min_depth: 0.3 m
+  ballast.min_crown: 3.4 m
+  # the free space beside a track, and a siding's end
+  free_space.half_width: 2.5 m
+  free_space.station_half_width: 3 m
+  free_space.height: 3.05 m
+  free_space.low_height: 0.76 m
+  track_end.buffer_stop_reach: 5 m
+  # level crossings
+  crossing.max_speed: 160 km/h
+  crossing.cross_only.max_speed: 60 km/h
+  crossing.angle.min: 75 deg
+  crossing.road_width.min: 5 m
+  crossing.road_gradient.max: 3 %
+  crossing.road_gradient.reach_m: 4 m
+  crossing.equipment_distance.min: 4 m
   x_platform_edge_offset_min: 1.67 m
   x_platform_cant_max: 110 mm
   x_ramp_edge_offset: 1.725 m
@@ -42,6 +73,18 @@ common:
   x_ballast_min_depth: 350 mm
   x_cable_offset_min: 2.35 m
   x_obstacle_offset_min: 2.5 m
+bands:
+  - v_max_kmh: 50
+    limits:
+      radius.min: 190 m
+  - v_max_kmh: 200
+    limits:
+      radius.min: 300 m
+categories:
+  siding:
+    radius.min: 190 m
+    ballast.concrete.min_depth: 0.25 m
+    ballast.timber.min_depth: 0.2 m
 gauges:
   # the recording envelopes (evidenční prostor) of SŽ S11 čl. 5: y across from the track centre, z above
   # the top of rail, in metres
@@ -149,6 +192,91 @@ sources:
   signals.approach_distance_m:
     typical: true
     note: "typical distance of a signal before the toe of a facing turnout"
+  crossing.barrier_distance_m:
+    typical: true
+    note: "keeps the machine and the lowered arm beyond the 4.0 m of crossing.equipment_distance.min"
+  bands.50.radius.min:
+    ref: "Vyhl. 177/1995 Sb. § 13(4)"
+    note: "regional lines up to 50 km/h; 300 m for a rebuilt national line, 500 m where it stands on a new earthwork (§ 13(2))"
+  bands.200.radius.min:
+    ref: "Vyhl. 177/1995 Sb. § 13(2) and (4)"
+    note: "the least of the line values: 500 m for a national line on a new earthwork; above 200 km/h not checked"
+  categories.siding.radius.min:
+    ref: "Vyhl. 177/1995 Sb. § 13(5)"
+    note: "a siding's permit may allow less"
+  track_spacing.station_min:
+    ref: "Vyhl. 177/1995 Sb. § 11(2) b)"
+    note: "the least, for a rebuilt station; a new station needs 5 000 mm. Straight track and R >= 250 m, up to 200 km/h"
+  radius.station.min:
+    ref: "Vyhl. 177/1995 Sb. § 13(2) and (4)"
+    note: "a station's throat may go down to 300 m, its shunting tracks to 190 m: end the station range before it"
+  gradient.station.max:
+    ref: "Vyhl. 177/1995 Sb. § 13(8)"
+    note: "a new or modernised station"
+  radius.at_platform.min: "Vyhl. 177/1995 Sb. § 13(2) to (4)"
+  radius.at_short_platform.min:
+    ref: "Vyhl. 177/1995 Sb. § 13(2) to (4)"
+    note: "a platform edge up to 100 m long"
+  platform.short_length.max: "Vyhl. 177/1995 Sb. § 13(2) to (4)"
+  platform.edge_height.min:
+    ref: "Vyhl. 177/1995 Sb. § 16(4)"
+    note: "a new or rebuilt platform reached without crossing the track; an existing type is 380 mm high (§ 16(1))"
+  platform.edge_offset.min:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7, after ČSN 73 4959"
+    typical: true
+    note: "a 550 mm platform beside a straight track; ČSN 73 4959 itself is not among the sources"
+  platform.edge_offset.min_curve:
+    ref: "ČSN 73 4959, from a secondary source"
+    typical: true
+    note: "a 550 mm platform in a curve; ČSN 73 4959 itself is not among the sources"
+  ballast.concrete.min_depth: "Vyhl. 177/1995 Sb. § 18(5)"
+  ballast.timber.min_depth: "Vyhl. 177/1995 Sb. § 18(5)"
+  categories.siding.ballast.concrete.min_depth: "Vyhl. 177/1995 Sb. § 18(5)"
+  categories.siding.ballast.timber.min_depth: "Vyhl. 177/1995 Sb. § 18(5)"
+  ballast.min_crown:
+    ref: "Vyhl. 177/1995 Sb. § 18(7)"
+    note: "wider on the outside of a canted curve"
+  free_space.half_width:
+    ref: "Vyhl. 177/1995 Sb. § 11(6) and (7), former wording"
+    typical: true
+    note: "open line where nobody handles wagons; the wording in force names ČSN 73 6320, not among the sources"
+  free_space.station_half_width:
+    ref: "Vyhl. 177/1995 Sb. § 11(6) and (7), former wording"
+    typical: true
+    note: "the wording in force names ČSN 73 6320, not among the sources"
+  free_space.height:
+    ref: "Vyhl. 177/1995 Sb. § 11(6) and (7), former wording"
+    typical: true
+  free_space.low_height:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    typical: true
+    note: "a sign or dwarf signal between tracks stays below 759 mm"
+  track_end.buffer_stop_reach:
+    typical: true
+    note: "Vyhl. 177/1995 Sb. § 1(1) f) names the buffer stop as equipment; no source gives where it stands"
+  crossing.max_speed: "Vyhl. 177/1995 Sb. § 17(5)"
+  crossing.cross_only.max_speed:
+    ref: "Vyhl. 177/1995 Sb. § 4(1) and (2)"
+    note: "and a traffic moment up to 10 000, which the model does not hold; 100 km/h for a crossing of pedestrians only"
+  crossing.angle.min:
+    ref: "ČSN 73 6380, from a secondary source"
+    typical: true
+    note: "a new crossing; a rebuilt one is brought to 75° where it can be"
+  crossing.road_width.min:
+    ref: "ČSN 73 6380, from a secondary source"
+    typical: true
+    note: "also where the road itself is narrower"
+  crossing.road_gradient.max:
+    ref: "ČSN 73 6380, from a secondary source"
+    typical: true
+  crossing.road_gradient.reach_m:
+    ref: "ČSN 73 6380, from a secondary source"
+    typical: true
+    note: "read between two points this far from the track's axis"
+  crossing.equipment_distance.min:
+    ref: "ČSN 73 6380 and ČSN 34 2650, from a secondary source"
+    typical: true
+    note: "less where the road leaves no room and the owner of the track agrees"
   x_platform_edge_offset_min: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7 (ČSN 73 4959)"
   x_platform_cant_max:
     ref: "Učební texty pro kurz mistrů tratí (2025) kap. 8.2"
