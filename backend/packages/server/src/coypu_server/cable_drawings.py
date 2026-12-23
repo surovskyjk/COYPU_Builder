@@ -69,7 +69,7 @@ def wiring_of(network: CableNetwork) -> WiringNetwork | None:
         return None
     ends = {end for fact in facts for end in (fact.cable.from_id, fact.cable.to_id)}
     nodes = tuple(
-        WiringNode(item.id, item.name, item.role, item.station, item.alignment_id)
+        WiringNode(item.id, item.title, item.role, item.station, item.alignment_id)
         for item in network.objects.values()
         if item.id in ends
     )

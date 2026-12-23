@@ -135,7 +135,7 @@ def test_the_existing_ground_is_written_once_when_the_first_cut_needs_it_and_eac
     import ifcopenshell
 
     from coypu_io_ifc import spatial
-    from coypu_io_ifc.elements_track import Ground, _void
+    from coypu_io_ifc.elements_track import Ground, void
     from coypu_io_ifc.view import ProjectInfo
     from coypu_kernel.messages import MessageError
 
@@ -153,10 +153,10 @@ def test_the_existing_ground_is_written_once_when_the_first_cut_needs_it_and_eac
     cut = file.create_entity(
         "IfcEarthworksCut", GlobalId=global_id(uuid.UUID(int=2).hex), PredefinedType="CUT"
     )
-    _void(skeleton, ground, cut)
+    void(skeleton, ground, cut)
     voids = file.by_type("IfcRelVoidsElement")
     assert len(voids) == 1
     assert voids[0].RelatingBuildingElement.GlobalId == host.GlobalId
     assert voids[0].RelatedOpeningElement.GlobalId == cut.GlobalId
     with pytest.raises(MessageError):
-        _void(skeleton, None, cut)
+        void(skeleton, None, cut)

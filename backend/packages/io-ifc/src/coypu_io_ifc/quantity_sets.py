@@ -9,6 +9,7 @@ products they measure, the same numbers as the quantity report.
   or topsoil body, or the course of its code) of the piece that holds it. A part with no such piece (a
   junction's or a structure's span, or a piece whose body is empty) goes on the track's part.
 - Every other track record goes on the track's `TRACK` part.
+- A cable route's `cable.trench.*` records go on the cut of its trench (T-291).
 
 **Which set.** `QTO_MAP` maps a code (an exact code, or a pattern with one `*`) to a quantity of a standard
 base quantity set. A record goes there when that set applies to its product's class in ifcopenshell's 4.3
@@ -32,6 +33,7 @@ from typing import Any, Final
 from coypu_design.quantities.records import Quantity, QuantityResult
 from coypu_design.quantities.split import split
 from coypu_io_ifc import spatial
+from coypu_io_ifc.elements_structures import trench_path
 
 COYPU_QUANTITIES: Final = "COYPU_Quantities"
 SCHEMA: Final = "IFC4X3_ADD2"
@@ -40,6 +42,7 @@ QTO_MAP: Final[Mapping[str, tuple[str, str]]] = {
     "earthworks.topsoil": ("Qto_EarthworksCutBaseQuantities", "UndisturbedVolume"),
     "earthworks.fill": ("Qto_EarthworksFillBaseQuantities", "CompactedVolume"),
     "layer.*.volume": ("Qto_CourseBaseQuantities", "Volume"),
+    "cable.trench.excavation": ("Qto_EarthworksCutBaseQuantities", "UndisturbedVolume"),
     "track.length": ("Qto_FacilityPartBaseQuantities", "Length"),
     "structure.tunnel.length": ("Qto_FacilityPartBaseQuantities", "Length"),
     "structure.culvert.length": ("Qto_PipeSegmentBaseQuantities", "Length"),
@@ -63,6 +66,7 @@ MEASURE_TYPES: Final[Mapping[str, str]] = {
     "count": "Q_COUNT",
 }
 """The template's measure type of each record dimension, which a `QTO_MAP` entry's quantity must have."""
+TRENCH_PREFIX: Final = "cable.trench."
 SPLIT_PREFIXES: Final = ("earthworks.", "layer.")
 EARTHWORK_KINDS: Final = {"earthworks.cut": "cut", "earthworks.fill": "fill", "earthworks.topsoil": "topsoil"}
 STATION_TOL_M: Final = 1e-6
@@ -180,13 +184,16 @@ class QuantityWriter:
         for piece in self.pieces.get(design_id, ()):
             if piece.lo - STATION_TOL_M <= part.s_from and part.s_to <= piece.hi + STATION_TOL_M:
                 path = piece_path(design_id, code, piece.key)
-                if path is None:
-                    return None
-                try:
-                    return self.skeleton.file.by_guid(self.skeleton.gid(path))
-                except RuntimeError:  # the piece has no body of this kind: the part goes on the track
-                    return None
+                # a piece with no body of this kind has no product: the part goes on the track
+                return None if path is None else self._by_path(path)
         return None
+
+    def _by_path(self, path: str) -> Any | None:
+        """The product the export wrote for `path`, or None."""
+        try:
+            return self.skeleton.file.by_guid(self.skeleton.gid(path))
+        except RuntimeError:
+            return None
 
     def place(self, records: Iterable[Quantity]) -> None:
         """Puts each record, or each part of a split one, on its product. A record of an entity the export
@@ -202,6 +209,8 @@ class QuantityWriter:
                 assert record.track_id is not None
                 ranged.setdefault((track, record.track_id), []).append(record)
                 continue
+            if record.code.startswith(TRENCH_PREFIX):
+                product = self._by_path(trench_path(record.entity_id)) or product
             self._add(product, record, record.value)
         for (track, track_text), found in ranged.items():
             breakpoints = sorted({edge for piece in self.pieces[track] for edge in (piece.lo, piece.hi)})

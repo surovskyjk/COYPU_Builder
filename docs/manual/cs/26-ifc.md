@@ -11,9 +11,11 @@ kontext.
 ## Skupina IFC
 
 Karta pásu karet **Model** má za skupinou **Systems** (systémy) skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se dvěma příkazy (aplikace je zatím jen anglicky, proto jsou popisky anglické):
+otevře nabídku se třemi příkazy (aplikace je zatím jen anglicky, proto jsou popisky anglické):
 
 - **Export IFC…** (exportovat IFC) otevře dialog exportu.
+- **Export glTF…** (exportovat glTF) zapíše 3D model pro prohlížeč nebo jiný 3D program (viz
+  [Export glTF](#export-gltf)).
 - **Import IFC alignments…** (importovat osy IFC) načte do projektu osy ze souboru IFC 4.3.
 
 ## Export
@@ -45,17 +47,35 @@ větou a zůstane otevřený, takže můžete pole změnit a zkusit to znovu.
 Dialog zůstane otevřený s výsledkem:
 
 - počet zapsaných produktů a cesta k souboru;
-- druhy objektů, které export vynechal, protože jim není přiřazena žádná třída IFC, každý s počtem, nebo
-  **Every kind is mapped.** (každý druh je přiřazen);
-- poznámky, pokud nějaké jsou. Listy a sady listů nemají třídu IFC, takže je export vynechá a řekne to jednou:
+- seznam toho, co bylo vynecháno nebo změněno, pokud něco takového je: každý řádek má důvod, počet a objekt.
+  Kliknutím objekt vyberete; po zavření dialogu ho uvidíte v pohledu a v Inspectoru. V seznamu jsou i druhy objektů
+  bez třídy IFC; když žádné nejsou, dialog řekne **Every kind is mapped.** (každý druh je přiřazen). Listy a sady listů nemají třídu IFC, takže je export vynechá a řekne to jednou:
   výkresy se exportují do PDF a DXF (viz [Výkresy](25-drawings.md)). Úsek osy kratší než 1 mm, například sklon,
   který zbude, když poslední VPI návrhu stojí mikrometr před jeho koncem, se sloučí s úsekem před ním, aby
-  se osa přečetla zpět, a poznámka uvede počet sloučených úseků;
+  se osa přečetla zpět, a řádek uvede počet sloučených úseků;
 - nálezy ověření seskupené podle vrstvy. Každý nález je jedna věta s GlobalId prvku, kterého se týká. Tlačítkem
   kopírování vedle GlobalId ho zkopírujete a prvek pak najdete v jiném programu. **No findings: the file is
   valid.** (žádné nálezy: soubor je platný) říká, že soubor prošel všemi kontrolami.
 
 Stavový řádek zopakuje počet produktů a to, zda je soubor platný.
+
+## Export glTF
+
+**Export glTF…** zapíše jeden soubor `.glb` s barvami, které ukazuje aplikace. Pole dialogu:
+
+- **Save to** (uložit do) a **Existing file** (stávající soubor): úplná cesta; stávající soubor se nahradí, jen když
+  zaškrtnete políčko.
+- **Variant** (varianta): vybrána je varianta, ve které pracujete.
+- **Range** (rozsah): **The whole variant** (celá varianta), nebo **Along** (podél) jedné osy mezi dvěma staničeními,
+  s okrajem na všechny strany (výchozí 200 m). Osy se nabízejí pro variantu, ve které pracujete.
+- **Content** (obsah): zapisované vrstvy. **Terrain** (terén) je ve výchozím stavu vypnutý, protože soubor značně
+  zvětší.
+
+**Cancel** (zrušit) vedle řádku s postupem export zastaví a žádný soubor se nezapíše. Výsledek vypíše, co soubor
+vynechává, stejně jako export IFC. Soubor glTF nikdy neobsahuje kabely, popisky míst, stromy a keře ani snímky na terénu.
+
+Exporty na kartě **Drawings** (výkresy) vypisují své nedostatky stejně: **Export…** po listech a **Model as DXF…**
+(model jako DXF) po objektech.
 
 ## Ověření
 

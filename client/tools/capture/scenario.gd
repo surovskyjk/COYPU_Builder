@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -174,6 +174,8 @@ var signs_signals: Dictionary = {}
 
 ## T-282: the cables' pictures (see [CablesCapture]); empty when the scenario has none.
 var cables: Dictionary = {}
+## T-291: the pictures of the exports' issues (see [ExportsCapture]); empty when the scenario has none.
+var exports: Dictionary = {}
 
 
 ## T-280: the level crossing pictures (see [method _read_level_crossing]); empty when the file has none.
@@ -636,6 +638,11 @@ func _read(root: Dictionary) -> void:
 			_read_track_detail(root["track_detail"] as Dictionary)
 		else:
 			_errors.append("track_detail must be an object")
+	if root.has("exports"):
+		if root["exports"] is Dictionary:
+			_read_exports(root["exports"] as Dictionary)
+		else:
+			_errors.append("exports must be an object")
 	if root.has("cables"):
 		if root["cables"] is Dictionary:
 			_read_cables(root["cables"] as Dictionary)
@@ -1359,6 +1366,8 @@ const _LEVEL_CROSSING_KEYS: Array[String] = ["spacing_m", "angle_deg", "road_hal
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
 ## The keys of a `cables` block (T-282).
 const _CABLES_KEYS: Array[String] = ["design", "station", "view_distance_m", "pitch"]
+## The keys of an `exports` block (T-291).
+const _EXPORTS_KEYS: Array[String] = ["station", "length_m", "margin_m"]
 ## The keys of a `czech_pack` block (T-266).
 const _CZECH_PACK_KEYS: Array[String] = ["pack", "section", "override_parameter", "override_value", "cant_pi", "cant_mm"]
 ## T-274: `radial_menu` pictures the right-click ring in each of `presets`: on the track of the design derived from the first import,
@@ -1633,6 +1642,17 @@ func _read_signs_signals(raw: Dictionary) -> void:
 ## design with its `override_parameter` overridden by `override_value`, and its overrides are shot with their sources; the curve at
 ## PI `cant_pi` is given `cant_mm` of cant, above the pack's limit, and the issue is shot with its rule and source; then Pack details….
 ## T-282: `{design, station, view_distance_m, pitch}`: the design by name and the station the cables start at.
+func _read_exports(raw: Dictionary) -> void:
+	var block := {"station": 0.0, "length_m": 500.0, "margin_m": 50.0}
+	_reject_unknown_keys("exports", raw, _EXPORTS_KEYS)
+	for key: String in _EXPORTS_KEYS:
+		if raw.has(key):
+			var value: Variant = _number("exports: " + key, raw[key])
+			if value != null:
+				block[key] = value
+	exports = block
+
+
 func _read_cables(raw: Dictionary) -> void:
 	var block := {"design": "", "station": 0.0, "view_distance_m": 90.0, "pitch": 0.5}
 	_reject_unknown_keys("cables", raw, _CABLES_KEYS)

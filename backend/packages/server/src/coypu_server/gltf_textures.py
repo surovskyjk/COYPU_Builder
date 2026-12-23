@@ -47,11 +47,6 @@ def names_of(name: str) -> tuple[str, ...]:
     return ()
 
 
-def linear(value: float) -> float:
-    """An sRGB value from 0 to 1 as glTF's linear one."""
-    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
-
-
 class StandIns:
     """The definitions the project draws in place of its materials, as the export's materials."""
 
@@ -94,13 +89,15 @@ class StandIns:
         placed = found.mapping == "surface" or (on_item and found.mapping == "item")
         if found.images and not placed:
             return None
-        red, green, blue = (linear(value) for value in found.base_colour)
+        base = gltf.linear_rgba((*found.base_colour, found.opacity))
+        lit = min(found.glow, 1.0)
         return gltf.SceneMaterial(
             name=name,
-            base_colour=(red, green, blue, found.opacity),
+            base_colour=base,
             metallic=found.metallic,
             roughness=found.roughness,
-            emissive=tuple(min(value * found.glow, 1.0) for value in (red, green, blue)),  # type: ignore[arg-type]
+            emissive=(base[0] * lit, base[1] * lit, base[2] * lit),
+            emissive_strength=max(found.glow, 1.0),
             images=self._read(found),
             image_size=found.size_m,
         )

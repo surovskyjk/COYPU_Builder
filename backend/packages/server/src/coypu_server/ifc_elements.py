@@ -331,20 +331,27 @@ def structure_fields(project: ProjectState, row: Any, heights: Any) -> dict[str,
 # --- cables -----------------------------------------------------------------------------------------------
 
 CARRIERS: Final = ("trough", "pipe", "pole")
-"""The solids of a cable route that an export writes; an open trench is not an element (T-282)."""
+"""The solids of a cable route's carrier (T-282)."""
 
 
-def cable_body(meshes: tuple[Any, ...]) -> StructureBodies:
+def cable_body(meshes: tuple[Any, ...], trench: Any = None) -> StructureBodies:
+    """The bodies of a cable or a route: its carrier's solids joined, and its open trench (T-291)."""
     from coypu_design.cables.mesh import join
+    from coypu_io_ifc.elements_structures import TRENCH
 
-    joined = join(list(meshes))
-    triangles = np.asarray(joined.indices, dtype=np.int32).reshape(-1, 3)
-    return StructureBodies(body=WorldMesh(np.asarray(joined.vertices, dtype=np.float64), triangles))
+    def world(mesh: Any) -> WorldMesh:
+        triangles = np.asarray(mesh.indices, dtype=np.int32).reshape(-1, 3)
+        return WorldMesh(np.asarray(mesh.vertices, dtype=np.float64), triangles)
+
+    return StructureBodies(
+        body=world(join(list(meshes))) if meshes else None,
+        elements=() if trench is None else ((TRENCH, world(trench)),),
+    )
 
 
 def cable_fields(project: ProjectState, variant: str, heights: Any) -> dict[str, dict[str, Any]]:
     """The `EntityInfo` members of each cable route and cable of `variant`, by its row (T-282 contract 7)."""
-    from coypu_design.cables.mesh import cable_line, cable_tube, route_meshes
+    from coypu_design.cables.mesh import cable_line, cable_tube, route_meshes, trench_solid
     from coypu_server.cable_scene import network_of
 
     network = network_of(project, heights, variant)
@@ -352,10 +359,14 @@ def cable_fields(project: ProjectState, variant: str, heights: Any) -> dict[str,
     for row, record in network.rows:
         kinds = route_meshes(network.paths[row.id])
         carriers = [kind for kind in CARRIERS if kind in kinds]
+        trench = trench_solid(network.paths[row.id])
         role = carriers[0] if len(carriers) == 1 and carriers[0] != "pole" else "route"
+        if trench is not None and not carriers:
+            role = "trench"
         found[row.id] = {"name": record.name, "role": role}
-        if carriers:
-            found[row.id]["structure_bodies"] = partial(cable_body, tuple(kinds[kind] for kind in carriers))
+        if carriers or trench is not None:
+            meshes = tuple(kinds[kind] for kind in carriers)
+            found[row.id]["structure_bodies"] = partial(cable_body, meshes, trench)
     for row, record in network.cable_rows:
         found[row.id] = {"name": record.cable.name, "role": "cable"}
     facts = network.facts()
@@ -506,9 +517,11 @@ def export_paths(project: ProjectState) -> dict[str, str]:
     """The GlobalId of every path the IFC export can write for the project's entities, each to the id of the
     entity that owns it (contract 8): a track's part, lineside part, rails, sleepers, courses and earthworks;
     a junction's part, rails and bearers; an assembly's parts; a platform's part (its generator); a bridge's
-    parts and elements and a tunnel's lining. The piece keys and element indices are bounded supersets of
-    what an export writes, so a GlobalId of any export of the current document resolves."""
+    parts and elements, a tunnel's lining, and a cable route's trench. The piece keys and element indices are
+    bounded supersets of what an export writes, so a GlobalId of any export of the current document
+    resolves."""
     from coypu_io_ifc.elements_objects import platform_path
+    from coypu_io_ifc.elements_structures import trench_path
     from coypu_io_ifc.guid import global_id_for_path
     from coypu_server import placement_scene
 
@@ -535,6 +548,8 @@ def export_paths(project: ProjectState) -> dict[str, str]:
             paths = _object_paths(project, library, row)
         elif row.kind == placement_rows.GENERATOR_KIND:
             paths = [platform_path(row_id)]
+        elif row.kind == "cable_route":
+            paths = [trench_path(row_id)]
         else:
             continue
         for path in paths:

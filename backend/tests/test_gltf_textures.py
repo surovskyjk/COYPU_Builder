@@ -67,7 +67,7 @@ async def test_the_export_carries_the_images_of_the_track_and_of_an_object(tmp_p
     ]
     assert own and len(document["images"]) == 4
     factor = document["materials"][own[0]]["pbrMetallicRoughness"]["baseColorFactor"]
-    assert factor[0] == pytest.approx(gltf_textures.linear(0.5)) and factor[1] == 1.0
+    assert factor[0] == pytest.approx(gltf.linear(0.5)) and factor[1] == 1.0
     dressed = [
         mesh
         for mesh in document["meshes"]

@@ -440,6 +440,7 @@ def _drift_problems(table_doc: dict[str, Any]) -> list[str]:
             or not np.allclose(entry["base_colour"], rgba, atol=1e-9)
             or not np.allclose([entry["metallic"], entry["roughness"]], [metallic, roughness], atol=1e-9)
             or not np.allclose(entry.get("emissive", (0.0, 0.0, 0.0)), light, atol=1e-6)
+            or entry.get("emissive_strength", 1.0) != max(emission, 1.0)
         ):
             problems.append(f"ObjectMaterial_{name}")
     problems.extend(f"ObjectMaterial_{name}" for name in surfaces)  # a surface without a colour
@@ -487,14 +488,16 @@ def test_the_palette_of_the_items_is_in_every_table():
     read = {m.name: m for m in gltf.read_materials(list(table.values()))}
     glass = gltf._material(read["ObjectMaterial_glass"])
     assert glass["alphaMode"] == "BLEND" and glass["pbrMetallicRoughness"]["baseColorFactor"][3] < 1.0
-    assert gltf._material(read["ObjectMaterial_lamp_red"])["emissiveFactor"][0] == 1.0
+    assert gltf._material(read["ObjectMaterial_lamp_red"])["emissiveFactor"][0] == pytest.approx(1.0)
     assert set(gltf._material(read["ObjectMaterial_steel"])) == {"name", "pbrMetallicRoughness"}
 
 
 def test_the_drift_check_catches_an_edited_value():
     table_doc = json.loads(MATERIALS.read_text(encoding="utf-8"))
     table_doc["materials"][0]["roughness"] = 0.9
-    assert _drift_problems(table_doc) == ["TrackMaterial_Rail_Placeholder"]
+    lamp = next(m for m in table_doc["materials"] if m["name"] == "ObjectMaterial_lamp_red")
+    lamp["emissive_strength"] = 1.0
+    assert _drift_problems(table_doc) == ["TrackMaterial_Rail_Placeholder", "ObjectMaterial_lamp_red"]
 
 
 async def test_the_bend_export_is_timed_and_reported(tmp_path):

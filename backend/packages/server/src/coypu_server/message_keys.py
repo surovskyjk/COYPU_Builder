@@ -85,13 +85,27 @@ MESSAGES: Final[dict[str, str]] = {
     "gltf.overwrite_refused": "{path} exists; set overwrite to replace it",
     "gltf.cannot_write": "cannot write {path}: {reason}",
     "gltf.unknown_variant": "no variant has the id {id}",
-    "gltf.bad_extent": "give the extent as one box or one polygon, with a box of min below max",
+    "gltf.bad_extent": (
+        "give the extent as one box, one polygon or one stretch of an alignment, with a box of min below max"
+    ),
+    "gltf.bad_margin": "the margin around the stretch must be from 0 to {limit} m",
+    "gltf.no_stretch": "the alignment has no length between these stations in this variant",
     "gltf.polygon_needs_gis": "a polygon extent needs the backend's gis extra: run uv sync --extra gis",
     "gltf.no_extent": "the variant has no alignment to take an extent from; give an extent",
     "gltf.unsupported_layer": (
-        "{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects"
+        "{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, "
+        "objects, structures or systems"
     ),
     "gltf.bad_sun": "the sun needs a direction that is not zero and an illuminance that is not negative",
+    # T-291: what a glTF file leaves out
+    "gltf.outside_extent": "what lies outside the range is not written",
+    "gltf.corridor_not_built": "the corridor is not built, so it is not written: build it, then export again",
+    "gltf.object_without_item": "an object whose library item is missing is not written",
+    "gltf.structure_not_shown": "a structure that cannot be laid out is not written",
+    "gltf.vegetation": "trees and shrubs are not written: the app draws them with models of its own",
+    "gltf.cables": "cables and their routes are not written to a glTF file",
+    "gltf.labels": "place labels are not written to a glTF file",
+    "gltf.no_terrain": "the project has no terrain in the range, so no ground is written",
     "gltf.no_materials": "the material table shared/materials.json is not in this checkout",
     "junction.mode_mismatch": (
         "the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs "

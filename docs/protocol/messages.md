@@ -804,16 +804,26 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gauge.no_file` | `name` | `no such file: '{name}'` |
 | `gauge.path_not_absolute` | `path` | `the outline's path must be absolute, got '{path}'` |
 | `gauge.unknown_pack` | `hash` | `no rule pack has the hash '{hash}'; rules.list names them` |
-| `gltf.bad_extent` | — | `give the extent as one box or one polygon, with a box of min below max` |
+| `gltf.bad_extent` | — | `give the extent as one box, one polygon or one stretch of an alignment, with a box of min below max` |
+| `gltf.bad_margin` | `limit` | `the margin around the stretch must be from 0 to {limit} m` |
 | `gltf.bad_sun` | — | `the sun needs a direction that is not zero and an illuminance that is not negative` |
+| `gltf.cables` | — | `cables and their routes are not written to a glTF file` |
 | `gltf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
+| `gltf.corridor_not_built` | — | `the corridor is not built, so it is not written: build it, then export again` |
+| `gltf.labels` | — | `place labels are not written to a glTF file` |
 | `gltf.no_extent` | — | `the variant has no alignment to take an extent from; give an extent` |
 | `gltf.no_materials` | — | `the material table shared/materials.json is not in this checkout` |
+| `gltf.no_stretch` | — | `the alignment has no length between these stations in this variant` |
+| `gltf.no_terrain` | — | `the project has no terrain in the range, so no ground is written` |
+| `gltf.object_without_item` | — | `an object whose library item is missing is not written` |
+| `gltf.outside_extent` | — | `what lies outside the range is not written` |
 | `gltf.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
 | `gltf.path_suffix` | `path` | `the output file {path} must end in .glb` |
 | `gltf.polygon_needs_gis` | — | `a polygon extent needs the backend's gis extra: run uv sync --extra gis` |
+| `gltf.structure_not_shown` | — | `a structure that cannot be laid out is not written` |
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
-| `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, tracks, junctions or objects` |
+| `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
+| `gltf.vegetation` | — | `trees and shrubs are not written: the app draws them with models of its own` |
 | `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `kinematics.bad_directions` | `directions` | `directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}` |

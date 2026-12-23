@@ -79,9 +79,12 @@ def left_of(line: np.ndarray) -> np.ndarray:
     return np.column_stack([-mean[:, 1], mean[:, 0]]) / turn
 
 
-def sweep(line: np.ndarray, profile: Sequence[tuple[float, float]], *, smooth: bool = False) -> Mesh:
-    """A closed profile (across to the left, up), counter-clockwise seen along the line's direction from
-    behind with left to the left, swept along a line, its ends closed when it is convex (`smooth`)."""
+def sweep(
+    line: np.ndarray, profile: Sequence[tuple[float, float]], *, smooth: bool = False, capped: bool = False
+) -> Mesh:
+    """A profile (across to the left, up), clockwise seen along the line's direction from behind with left to
+    the left, swept along a line; `smooth` rounds its normals. The ends are open: the app looks along a route.
+    `capped` closes them, so that the mesh bounds a volume; the profile must be convex."""
     line, _none = _thinned(line)
     if len(line) < 2:
         return join([])
@@ -111,6 +114,13 @@ def sweep(line: np.ndarray, profile: Sequence[tuple[float, float]], *, smooth: b
         a, b = 2 * k * n, (2 * k + 1) * n
         i = np.arange(n - 1)
         index.append(np.stack([a + i, a + i + 1, b + i, b + i, a + i + 1, b + i + 1], axis=1).reshape(-1))
+    if capped:
+        fan = np.stack([np.zeros(count - 2), np.arange(1, count - 1), np.arange(2, count)], axis=1)
+        for at, side, turn in ((0, -1.0, fan), (n - 1, 1.0, fan[:, ::-1])):
+            along = side * np.array([flat_left[at, 1], -flat_left[at, 0], 0.0])
+            index.append((turn.astype(np.int64) + len(vertices)).reshape(-1))
+            vertices = np.vstack([vertices, points[at]])
+            normal = np.vstack([normal, np.tile(along, (count, 1))])
     return Mesh(vertices, normal, np.concatenate(index))
 
 
@@ -171,9 +181,7 @@ def route_meshes(path: RoutePath) -> dict[str, Mesh]:
             lid = [(-half, -v["lid_m"]), (half, -v["lid_m"]), (half, 0.0), (-half, 0.0)]
             found.setdefault("trough", []).extend([channel, sweep(surface, _clockwise(lid))])
         if form in (TRENCH, DUCT):
-            half, depth = v["width_m"] / 2.0, v["depth_m"]
-            box = [(-half, -depth), (half, -depth), (half, 0.0), (-half, 0.0)]
-            found.setdefault("trench", []).append(sweep(surface, _clockwise(box)))
+            found.setdefault("trench", []).append(sweep(surface, _trench_box(v)))
         if form in (DUCT, UNDER_TRACK):
             radius = v["pipe_diameter_m"] / 2.0
             pipes = [sweep(stretch.line, _circle(radius, at), smooth=True) for at in pipe_places(v)]
@@ -181,6 +189,19 @@ def route_meshes(path: RoutePath) -> dict[str, Mesh]:
         if form == AERIAL:
             found.setdefault("pole", []).append(_poles(stretch))
     return {kind: joined for kind, meshes in found.items() if len((joined := join(meshes)).vertices)}
+
+
+def _trench_box(values: Mapping[str, float]) -> list[tuple[float, float]]:
+    half, depth = values["width_m"] / 2.0, values["depth_m"]
+    return _clockwise([(-half, -depth), (half, -depth), (half, 0.0), (-half, 0.0)])
+
+
+def trench_solid(path: RoutePath) -> Mesh | None:
+    """The open trenches of a route as closed boxes, one to a stretch, whose volume is what is dug out
+    (T-291); None for a route with no trench."""
+    held = [stretch for stretch in path.stretches if stretch.form in (TRENCH, DUCT)]
+    joined = join([sweep(_surface_line(s), _trench_box(s.values), capped=True) for s in held])
+    return joined if len(joined.vertices) else None
 
 
 def cable_line(

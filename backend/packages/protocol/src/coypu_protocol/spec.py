@@ -54,6 +54,24 @@ class MessageRef(msgspec.Struct, frozen=True):
     message: str = ""
 
 
+class ExportObjectDTO(msgspec.Struct, frozen=True):
+    """An entity an export issue is about (T-291)."""
+
+    kind: str  # the entity kind: alignment_design, object, junction, structure, cable, sheet and so on
+    id: str
+    name: str = ""  # "" for one that has none
+
+
+class ExportIssueDTO(msgspec.Struct, frozen=True):
+    """What an export left out or changed, keyed (ADR 0019): `message` is the English of `key` with `args`."""
+
+    key: str
+    message: str
+    args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+    count: int = 1  # how many entities it holds for
+    objects: tuple[ExportObjectDTO, ...] = ()  # the first 100 of them, those the project holds
+
+
 class ErrorInfo(msgspec.Struct, frozen=True):
     code: str
     message: str  # the English of every error, joined with "; " when there are several (ADR 0019)

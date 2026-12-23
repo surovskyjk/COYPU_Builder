@@ -1,6 +1,6 @@
 {
   "schema": "coypu/materials/1",
-  "note": "The glTF scene export's material table (ADR 0025 section 6, ADR 0028 section 6). Each value is copied from the client's material definition named in its entry's source; backend/tests/test_gltf_scene_export.py fails when the two drift apart. Edit the client first, then this file.",
+  "note": "The glTF scene export's material table (ADR 0025 section 6, ADR 0028 section 6). Each value is copied from the client's material definition named in its entry's source; backend/tests/test_gltf_scene_export.py fails when the two drift apart. Edit the client first, then this file. The colours are the client's, in sRGB; the export turns them into glTF's linear ones. `emissive` is the colour times the emission energy up to 1, and `emissive_strength` is an energy above 1.",
   "materials": [
     {
       "name": "TrackMaterial_Rail_Placeholder",
@@ -517,7 +517,8 @@
         1.0,
         0.12,
         0.08
-      ]
+      ],
+      "emissive_strength": 2.0
     },
     {
       "name": "ObjectMaterial_lamp_yellow",
@@ -534,7 +535,8 @@
         1.0,
         0.72,
         0.1
-      ]
+      ],
+      "emissive_strength": 2.0
     },
     {
       "name": "ObjectMaterial_lamp_green",
@@ -551,7 +553,8 @@
         0.1,
         0.95,
         0.4
-      ]
+      ],
+      "emissive_strength": 2.0
     },
     {
       "name": "ObjectMaterial_lamp_blue",
@@ -568,7 +571,8 @@
         0.15,
         0.45,
         1.0
-      ]
+      ],
+      "emissive_strength": 2.0
     },
     {
       "name": "ObjectMaterial_lamp_white",
@@ -585,7 +589,8 @@
         1.0,
         0.97,
         0.88
-      ]
+      ],
+      "emissive_strength": 2.0
     },
     {
       "name": "ObjectMaterial_lamp_off",

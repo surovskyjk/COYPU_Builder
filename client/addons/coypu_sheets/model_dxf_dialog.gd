@@ -1,7 +1,7 @@
 class_name ModelDxfDialog
 extends ConfirmationDialog
 ## "Model as DXF…" of the Drawings tab (T-283, contract 3): writes the model in true coordinates as one DXF with `export.model_dxf`, one
-## job, and shows what was written by layer and what was left out, with the reason.
+## job, and shows what was written by layer and what was left out, with the reason and the entity ([ExportIssues], T-291).
 ##
 ## The layers are a small map the user edits: a tick, a name and a colour for each kind of content. The defaults come from
 ## `export.model_dxf_layers`, and the map is kept while the app runs. The rules of [DrawingExportDialog] hold: a checked path, a file
@@ -14,8 +14,8 @@ const EXPORT_TIMEOUT_SEC := 900.0
 const CANCELLED_CODE := "E_CANCELLED"
 const DIMENSIONS: Array[String] = ["2d", "3d"]
 const WIDTH_PX := 720
-const LAYERS_HEIGHT_PX := 220.0
-const REPORT_HEIGHT_PX := 96.0
+const LAYERS_HEIGHT_PX := 180.0
+const REPORT_HEIGHT_PX := 72.0
 const COLOUR_W_PX := 48.0
 const STATION_DECIMALS := 3
 
@@ -47,6 +47,7 @@ var _progress_row: HBoxContainer
 var _progress: Label
 var _error: Label
 var _report: RichTextLabel
+var _issues: ExportIssues
 var _open_folder: Button
 var _file_dialog: FileDialog
 var _job_id := ""
@@ -128,18 +129,12 @@ static func build_params(form: Dictionary) -> Dictionary:
 	return {"ok": true, "params": params}
 
 
-## The report of a reply as lines: what each layer holds, then what is not in the file and why.
+## The report of a reply as lines: what each layer holds.
 static func report_lines(result: Dictionary) -> PackedStringArray:
 	var titles := content_titles()
 	var lines := PackedStringArray()
 	for row: Dictionary in result.get("written", []):
 		lines.append("%s (%s): %s" % [titles.get(String(row.get("key", "")), String(row.get("key", ""))), String(row.get("name", "")), Fmt.count(int(row.get("entities", 0)), true)])
-	for row: Dictionary in result.get("left_out", []):
-		var reason := Messages.text(String(row.get("key", "")), row.get("args", {}), String(row.get("message", "")))
-		var entity := String(row.get("name", ""))
-		var count := int(row.get("count", 1))
-		var line := TranslationServer.translate("Not written: %s") % (reason if entity.is_empty() else "%s: %s" % [entity, reason])
-		lines.append(line if count <= 1 else "%s (%s)" % [line, Fmt.count(count, true)])
 	return lines
 
 
@@ -184,6 +179,10 @@ func error_text() -> String:
 
 func report_text() -> String:
 	return _report.get_parsed_text() if _report.visible else ""
+
+
+func issues_list() -> ExportIssues:
+	return _issues
 
 
 func is_busy() -> bool:
@@ -273,6 +272,7 @@ func run_export() -> Dictionary:
 	var lines := PackedStringArray([summary])
 	lines.append_array(report_lines(reply.result))
 	_show_report(lines)
+	_issues.show_issues(ExportIssues.of_model_dxf(reply.result))
 	exported.emit(_written, summary)
 	var outcome := _outcome(true, false, summary)
 	outcome["path"] = _written
@@ -370,6 +370,8 @@ func _show_report(lines: PackedStringArray) -> void:
 	_report.clear()
 	_report.add_text("\n".join(lines))
 	_report.visible = not lines.is_empty()
+	if lines.is_empty():
+		_issues.show_issues([])
 	_open_folder.visible = not lines.is_empty()
 
 
@@ -483,6 +485,8 @@ func _build() -> void:
 	_report.selection_enabled = true
 	_report.visible = false
 	column.add_child(_report)
+	_issues = ExportIssues.new()
+	column.add_child(_issues)
 	_open_folder = Button.new()
 	_open_folder.name = "OpenFolder"
 	_open_folder.text = tr("Open folder")

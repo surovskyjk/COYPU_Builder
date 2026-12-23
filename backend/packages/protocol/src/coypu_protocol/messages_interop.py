@@ -7,15 +7,26 @@ from __future__ import annotations
 
 import msgspec
 
-from coypu_protocol.spec import ErrorCode, MethodSpec, Stability
+from coypu_protocol.spec import ErrorCode, ExportIssueDTO, MethodSpec, Stability
+
+
+class GltfAlongDTO(msgspec.Struct, frozen=True):
+    """A stretch of an alignment (T-291): the box around it, widened by `margin_m`."""
+
+    alignment_id: str  # a design of the variant
+    station_from: float | None = None  # absolute metres; null is the alignment's start
+    station_to: float | None = None  # null is its end
+    margin_m: float = 200.0  # 0 to 5000
 
 
 class GltfExtentDTO(msgspec.Struct, frozen=True):
     """The area to export: a box (min E, min N, max E, max N) or a polygon of (E, N) pairs, in the project
-    CRS. Exactly one of the two is given; a polygon needs the backend's `gis` extra."""
+    CRS, or a stretch of an alignment. Exactly one of the three is given; a polygon needs the backend's `gis`
+    extra."""
 
     box: tuple[float, float, float, float] | None = None
     polygon: tuple[tuple[float, float], ...] | None = None
+    along: GltfAlongDTO | None = None
 
 
 class GltfCameraDTO(msgspec.Struct, frozen=True):
@@ -70,6 +81,7 @@ class GltfExportResult(msgspec.Struct, frozen=True):
     lights: int
     layers: tuple[str, ...]
     skipped: tuple[GltfCountDTO, ...] = ()  # what the export left out, by reason
+    issues: tuple[ExportIssueDTO, ...] = ()  # the same as sentences, with the entities (T-291)
 
 
 _EXPORT_ERRORS = (

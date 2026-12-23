@@ -63,7 +63,8 @@ async def test_the_gltf_export_holds_the_items_volume_and_its_lamps_light(tmp_pa
     assert found == pytest.approx(expected, rel=1e-4)  # float32 positions
     assert {"ObjectMaterial_lamp_green", "ObjectMaterial_retro_white"} <= names
     lamp = next(m for m in document["materials"] if m["name"] == "ObjectMaterial_lamp_green")
-    assert lamp["emissiveFactor"][1] > 0.9
+    assert lamp["emissiveFactor"] == pytest.approx(lamp["pbrMetallicRoughness"]["baseColorFactor"][:3])
+    assert lamp["extensions"]["KHR_materials_emissive_strength"]["emissiveStrength"] == 2.0  # T-291
 
 
 async def test_the_ifc_export_holds_the_items_volume(tmp_path):

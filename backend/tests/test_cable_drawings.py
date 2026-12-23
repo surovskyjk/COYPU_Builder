@@ -102,7 +102,8 @@ async def test_the_plan_the_section_and_the_scheme_show_the_cables(monkeypatch):
     assert sorted(symbols(sheet, scheme)) == ["wiring.lamp"] * 2 + ["wiring.signal"] * 4
     written = texts(sheet)
     assert "W1 12 x 1.5, 12 cores, 109.20 m" in written
-    assert "Signalling" in written and "Lighting" in written and "feeding_cabinet 100" in written
+    assert "Signalling" in written and "Lighting" in written and "Feeding cabinet 100" in written
+    assert not [text for text in written if "_" in text]  # T-291: titles, not the names of library items
     assert "R1: Signalling, 4×" in written and "R1: Lighting, 2×" in written
     assert {"cable.signalling", "cable.lighting"} <= set(sheet.legend.layers)
     assert not [issue for issue in sheet.issues if issue.key.startswith("drawing.wiring")]

@@ -112,7 +112,11 @@ def test_the_summary_counts_products_and_names_the_unmapped_kind(tmp_path):
     assert [(c.kind, c.count) for c in summary.unmapped] == [("run", 1)]
     assert summary.deferred == ()
     assert summary.cursor_revision == 7
-    assert any(w.key == "ifc.unmapped" and w.args["count"] == 1 for w in summary.warnings)
+    (warning,) = [w for w in summary.warnings if w.key == "ifc.unmapped"]
+    assert warning.args["count"] == 1
+    # T-291: the warning names the entity, and the report of the child process keeps it
+    run = next(item.id for item in FixedView().entities() if item.kind == "run")
+    assert warning.ids == summary.unmapped[0].ids == (run,)
 
 
 def test_a_cancelled_export_leaves_no_file(tmp_path):

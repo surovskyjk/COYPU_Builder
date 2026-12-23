@@ -2123,6 +2123,7 @@ Write the IFC 4.3 file of a variant (default: the preferred one): its georeferen
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `notes` | `tuple[str, ...]` | `()` |
 | `note_refs` | `tuple[MessageRef, ...]` | `()` |
+| `issues` | `tuple[ExportIssueDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_CRS_REQUIRED`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 
@@ -3147,6 +3148,7 @@ Write one binary glTF (GLB) of a variant's scene: the terrain at the finest leve
 | `lights` | `int` | required |
 | `layers` | `tuple[str, ...]` | required |
 | `skipped` | `tuple[GltfCountDTO, ...]` | `()` |
+| `issues` | `tuple[ExportIssueDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
 

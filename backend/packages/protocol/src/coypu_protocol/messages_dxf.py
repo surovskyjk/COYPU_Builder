@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import msgspec
 
-from coypu_protocol.spec import BlobSpec, ErrorCode, MethodSpec, Stability
+from coypu_protocol.spec import BlobSpec, ErrorCode, ExportObjectDTO, MethodSpec, Stability
 
 # --- the model as one DXF ---
 
@@ -63,6 +63,7 @@ class ModelDxfLeftOutDTO(msgspec.Struct, frozen=True):
     name: str = ""
     count: int = 1
     args: dict[str, str | int | float] = msgspec.field(default_factory=dict)
+    objects: tuple[ExportObjectDTO, ...] = ()  # the entities, the first 100 of them (T-291)
 
 
 class ModelDxfExportResult(msgspec.Struct, frozen=True):

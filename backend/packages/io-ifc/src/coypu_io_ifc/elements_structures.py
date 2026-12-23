@@ -23,8 +23,9 @@ T-257 adds:
 - **Noise wall.** An `IfcWall`, `USERDEFINED` with the object type `NOISEBARRIER`, in its track's part.
 
 T-282 adds a cable (`IfcCableSegment`) and a cable route's trough, pipes and poles (`IfcCableCarrierSegment`),
-each one element of the site with its row's GlobalId. A route in open trenches only has no carrier and is
-counted as deferred.
+each one element of the site with its row's GlobalId. T-291 adds the open trench of a route's trenches and
+ducts, an `IfcEarthworksCut` (`TRENCH`) that voids the existing ground: beside the carrier with the path
+`trench/<id>`, or with the row's GlobalId where the route has no carrier.
 
 Each element's local placement is at the mean of its body's vertices, and its body is tessellated relative to
 it, in float64 (ADR 0024 §6). A structure that was not laid out writes nothing, and the export counts it as
@@ -42,6 +43,7 @@ import numpy as np
 
 from coypu_io_ifc import mapping, spatial
 from coypu_io_ifc.elements_track import (
+    Ground,
     body_context,
     contain,
     face_set,
@@ -49,6 +51,7 @@ from coypu_io_ifc.elements_track import (
     placement,
     product_shape,
     shape,
+    void,
 )
 from coypu_io_ifc.guid import global_id
 from coypu_io_ifc.psets import PropertyWriter
@@ -62,6 +65,8 @@ NOISE_WALL: Final = "noise_wall"
 UNDERPASS: Final = "underpass"
 CABLE_KINDS: Final = ("cable", "cable_route")
 """The entities written as one element of the site, as a wall is of its track (T-282)."""
+TRENCH: Final = "trench"
+"""The key of a cable route's open trench among its bodies' elements (T-291)."""
 BRIDGE_PARTS: Final = ("deck", "pier", "abutment", "foundation")
 """A bridge's parts, in the order they are written."""
 PART_USAGE: Final = {
@@ -79,6 +84,10 @@ def bridge_part_path(structure_id: str, part: str) -> str:
 
 def bridge_element_path(structure_id: str, part: str, index: int) -> str:
     return f"bridge/{uuid.UUID(structure_id)}/{part}/{index}"
+
+
+def trench_path(route_id: str) -> str:
+    return f"trench/{uuid.UUID(route_id)}"
 
 
 def lining_path(structure_id: str, piece: str) -> str:
@@ -161,8 +170,10 @@ class StructureWriter:
         base: np.ndarray,
         variant_name: str,
         revision: int,
+        ground: Ground | None = None,
     ) -> None:
         self.skeleton = skeleton
+        self.ground = ground
         self.writer = writer
         self.base = base
         self.variant_name = variant_name
@@ -190,7 +201,9 @@ class StructureWriter:
             return self._underpass(entity, bodies)
         if entity.role == TUNNEL:
             return self._tunnel(entity, bodies)
-        if entity.kind in CABLE_KINDS or entity.role in (CULVERT, WALL, NOISE_WALL):
+        if entity.kind in CABLE_KINDS:
+            return self._cable(entity, bodies, resolved)
+        if entity.role in (CULVERT, WALL, NOISE_WALL):
             return self._element_on_track(entity, bodies, resolved)
         return None
 
@@ -317,6 +330,35 @@ class StructureWriter:
             made.append(element)
         contain(self.skeleton, part, made)
         return part
+
+    def _cable(
+        self, entity: EntityInfo, bodies: StructureBodies, resolved: tuple[str, str | None]
+    ) -> Any | None:
+        """A cable, or a route's carrier, and the cut of the route's open trench."""
+        carrier = self._element_on_track(entity, bodies, resolved)
+        trench = dict(bodies.elements).get(TRENCH)
+        if trench is None or not len(trench.triangles):
+            return carrier
+        if carrier is None:  # the trench is all there is of the route, so it is the route's element
+            whole = self._element_on_track(entity, StructureBodies(body=trench), resolved)
+            if whole is not None and whole.is_a("IfcEarthworksCut"):
+                void(self.skeleton, self.ground, whole)
+            return whole
+        row = mapping.row_of("cable_route", TRENCH)
+        assert row is not None
+        cut = _element(
+            self.skeleton,
+            row.ifc_class,
+            self.skeleton.gid(trench_path(entity.id)),
+            f"{entity.name} trench",
+            trench,
+            self.base,
+            (row.predefined_type, None),
+        )
+        identify(self.writer, cut, entity.id)
+        contain(self.skeleton, self.skeleton.site, [cut])
+        void(self.skeleton, self.ground, cut)
+        return carrier
 
     def _element_on_track(
         self, entity: EntityInfo, bodies: StructureBodies, resolved: tuple[str, str | None]

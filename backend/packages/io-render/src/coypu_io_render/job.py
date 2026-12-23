@@ -111,7 +111,8 @@ class Sky(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 
 class MaterialParams(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """A material's render parameters: the values of `shared/materials.json` and its family's noise."""
+    """A material's render parameters: the values of `shared/materials.json`, the colour in linear
+    RGB, and its family's noise."""
 
     base_colour: tuple[float, float, float, float]
     roughness: float
