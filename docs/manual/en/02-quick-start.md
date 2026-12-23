@@ -28,8 +28,8 @@ data outside `<checkout>`, for example `${COYPU_DATA}\Projects`.
 
 ![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, timeline and status bar](../img/02-main-window.png)
 
-*The window after opening the sample run. The train is drawn as a simple red body: vehicles are generated
-from their dimensions, not from a detailed model.*
+*The window after opening the sample run. The train is a generic model made from the vehicle's dimensions
+and colour (see [chapter 5](05-kinematic-playback.md#how-the-vehicles-look)).*
 
 Check what the window tells you:
 

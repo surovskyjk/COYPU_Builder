@@ -80,6 +80,8 @@ const _SHOT_KEYS: Array[String] = [
 	"mast_present", "pick_context", "wait_settled",
 	# T-245: the context-shadow check.
 	"context_shadow",
+	# T-276: another set of the vehicle catalogue on the run, with the camera beside it.
+	"vehicle",
 	# T-254: the Output panel open on one of its tabs.
 	"output_tab",
 	# T-255: the compute dialog.
@@ -853,6 +855,8 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["frame_s"] = frame_s
 		if raw.has("tint_poses"):
 			_read_tint_poses(label, raw["tint_poses"], shot)
+		if raw.has("vehicle"):
+			_read_vehicle(label, raw["vehicle"], shot)
 		if raw.has("orbit_view"):
 			# T-155 C fix 5: only an orbit shot has an orbit view; on a wayside or cab shot it would be silently ignored, so it is an error.
 			if raw.get("camera") != "orbit":
@@ -2431,6 +2435,24 @@ func _non_negative(label: String, value: Variant) -> Variant:
 		_errors.append("%s must not be negative, got %s" % [label, str(value)])
 		return null
 	return number
+
+
+## T-276: a shot's `vehicle` block: the catalogue key of the set, which car the camera stands at and where it stands.
+func _read_vehicle(label: String, raw: Variant, shot: Dictionary) -> void:
+	if not raw is Dictionary or not (raw as Dictionary).get("set") is String or String(raw["set"]).is_empty():
+		_errors.append("%s: vehicle must be an object that names a set" % label)
+		return
+	var block := {"set": raw["set"], "car": 0.0, "side_deg": 35.0, "distance_m": 14.0, "height_m": 3.0, "aim_back_m": 5.0, "aim_up_m": 1.8}
+	for key: String in raw:
+		if key == "set":
+			continue
+		if not block.has(key):
+			_errors.append("%s: vehicle has an unknown key '%s'" % [label, key])
+		elif raw[key] is float or raw[key] is int:
+			block[key] = float(raw[key])
+		else:
+			_errors.append("%s: vehicle: %s must be a number" % [label, key])
+	shot["vehicle"] = block
 
 
 ## T-155 C fix 4: a shot's `orbit_view`, the view an orbit shot is taken from: `yaw` in radians (any number), `pitch` in radians from the rig's

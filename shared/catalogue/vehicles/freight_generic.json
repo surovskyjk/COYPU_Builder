@@ -1,0 +1,78 @@
+{
+  "schema": "coypu-builder.vehicle-spec/1",
+  "name": "Generic freight train",
+  "aliases": [
+    "freight_generic"
+  ],
+  "mode": "heavy_rail",
+  "gauge_mm": 1435,
+  "cars": [
+    {
+      "name": "Diesel locomotive",
+      "length_m": 15.6,
+      "width_m": 3.0,
+      "height_m": 3.1,
+      "floor_height_m": 1.1,
+      "bogie_pivot_distance_m": 8.6,
+      "bogie_wheelbase_m": 2.4,
+      "wheel_diameter_m": 1.0,
+      "mesh": null,
+      "color": "#d08a1e",
+      "look": "loco_diesel"
+    },
+    {
+      "name": "Covered wagon",
+      "length_m": 22.0,
+      "width_m": 2.9,
+      "height_m": 3.2,
+      "floor_height_m": 1.0,
+      "bogie_pivot_distance_m": 17.0,
+      "bogie_wheelbase_m": 1.8,
+      "wheel_diameter_m": 0.92,
+      "mesh": null,
+      "color": "#7a4a3a",
+      "look": "wagon_covered"
+    },
+    {
+      "name": "Tank wagon",
+      "length_m": 15.8,
+      "width_m": 2.9,
+      "height_m": 3.2,
+      "floor_height_m": 1.0,
+      "bogie_pivot_distance_m": 11.4,
+      "bogie_wheelbase_m": 1.8,
+      "wheel_diameter_m": 0.92,
+      "mesh": null,
+      "color": "#8f969c",
+      "look": "wagon_tank"
+    },
+    {
+      "name": "Container wagon",
+      "length_m": 18.4,
+      "width_m": 2.8,
+      "height_m": 2.8,
+      "floor_height_m": 0.95,
+      "bogie_pivot_distance_m": 14.2,
+      "bogie_wheelbase_m": 1.8,
+      "wheel_diameter_m": 0.92,
+      "mesh": null,
+      "color": "#2d5f93",
+      "look": "wagon_container"
+    },
+    {
+      "name": "Open wagon",
+      "length_m": 13.0,
+      "width_m": 2.9,
+      "height_m": 2.4,
+      "floor_height_m": 1.0,
+      "bogie_pivot_distance_m": 8.5,
+      "bogie_wheelbase_m": 1.8,
+      "wheel_diameter_m": 0.92,
+      "mesh": null,
+      "color": "#5c6b52",
+      "look": "wagon_open"
+    }
+  ],
+  "coupling_gap_m": 1.2,
+  "provenance": "Round values for a generic vehicle of its kind, made up for the procedural models -- no real vehicle, drawing or fleet was measured, and none is named or implied. Verify against real data before use in clearance analysis."
+}

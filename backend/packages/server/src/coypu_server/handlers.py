@@ -2230,6 +2230,9 @@ def _car_spec_dto(car: CarSpec) -> CarSpecDTO:
         wheel_diameter_m=car.wheel_diameter_m,
         mesh=car.mesh,
         color=car.color,
+        look=car.look,
+        cab_ends=car.cab_ends,
+        pantographs=car.pantographs,
     )
 
 
