@@ -40,6 +40,8 @@ const OSM_FORMAT_ID := "osm-xml"
 const OSM_COPYRIGHT_URL := "https://www.openstreetmap.org/copyright"
 const CONTEXT_RANGE_M := 2500.0
 const ATTACH_PER_FRAME := 2
+## The trees' detail levels follow the camera once in this many frames (T-277).
+const LEVEL_EVERY_FRAMES := 6
 const MAX_CONTEXT_TILES := 96
 const MAX_REQUESTS := 2
 const BUSY_BACKOFF_START_SEC := 0.1
@@ -495,6 +497,8 @@ func _process(_delta: float) -> void:
 	advance(get_process_delta_time())
 	_select()
 	_apply_visibility()
+	if _frame % LEVEL_EVERY_FRAMES == 0:
+		_update_levels()
 	if _highlighted and Session.context_object().is_empty():
 		clear_highlight()
 	if _sources_dirty:
@@ -549,6 +553,16 @@ func _kind_shown(key: Vector3i) -> bool:
 func _apply_visibility() -> void:
 	for key: Vector3i in _tiles.keys():
 		(_tiles[key] as ContextTile).visible = _selected.has(key) and _kind_shown(key)
+
+
+## Gives the shown tiles' trees the detail level of their distance (T-277).
+func _update_levels() -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	var from := _camera.global_position
+	for tile: ContextTile in _tiles.values():
+		if tile.visible:
+			tile.update_levels(from)
 
 
 ## Frees the least recently used tiles beyond the cap of each kind. A tile the selection wants is never freed.

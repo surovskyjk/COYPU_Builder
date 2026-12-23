@@ -14,6 +14,17 @@ a čase projektu s jeho stíny, hladší hrany a terén a okolí kreslené do v�
 režimu pohledu (tlačítko režimu ve skupině **View**, **Realistic ▾**) pod **Look**. Volba **Show editing
 overlays** v téže nabídce přidá úchyty a popisky ke kterémukoli vzhledu.
 
+V prezentačním vzhledu je každý povrch nakreslen jako to, čím je: kolejové lože jako kameny, tráva se stébly a
+skvrnami, asfalt se zrny a ošlapanými místy, beton se spárami a zateklinami, dřevo s léty. Kde terén nemá ortofoto,
+je na rovině tráva a na strmých svazích holá zem. S rostoucí vzdáleností vzorky přecházejí v jednolitou barvu.
+
+Stromy okolí se v obou vzhledech kreslí jako několik druhů: z listnatých lípy, duby, javory, břízy a topoly,
+z jehličnatých smrky, borovice a jedle. Druh je jen obrázek. Data rozlišují pouze listnaté stromy, jehličnaté stromy
+a keře a každý strom si drží svůj tvar, protože ten vychází z jeho místa. V prezentačním vzhledu se stromy mírně
+kývají ve větru. Ve VR, na obrázcích a videích, která vytváříte, a při vypnutých animacích ve Windows stojí.
+
+![Prezentační vzhled: stromy několika druhů u koleje nad terénem bez ortofota](../img/28-trees-and-surfaces.png)
+
 ## Slunce
 
 V prezentačním vzhledu stojí slunce tam, kde stojí v místě projektu v čase slunce projektu. Čas nastavte v

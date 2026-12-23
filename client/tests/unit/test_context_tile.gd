@@ -243,6 +243,18 @@ static func _tree_set(model: String, rows: Array, owners: Array) -> Dictionary:
 	return {"name": model, "model": model, "transforms": flat, "object_index": PackedInt32Array(owners)}
 
 
+## The variant of the broadleaf that stands at `at` in the tile (T-277).
+static func _variant(at: Vector3) -> int:
+	return TreeModels.variant_of(TreeModels.choice_of(at.x, at.z), TreeModels.variant_count("tree_broadleaf"))
+
+
+## The half-width of that broadleaf's crown at the unit height `y`, for a crown radius of 1 m.
+static func _section(at: Vector3, y: float) -> float:
+	var proxy := TreeModels.proxy_of("tree_broadleaf", _variant(at))
+	var radii: Vector3 = proxy["radii"]
+	return radii.x * sqrt(1.0 - pow((y - (proxy["centre"] as Vector3).y) / radii.y, 2.0))
+
+
 static func _built_with_trees(sets: Array, object_count: int) -> Dictionary:
 	var job := {"surfaces": [], "instance_specs": sets, "object_count": object_count}
 	ContextTile.build_job(job)
@@ -429,6 +441,9 @@ func test_the_tree_buffer_carries_each_owner_index_in_green_and_each_variation_i
 	assert_int(buffer.size()).is_equal(32)
 	assert_float(buffer[13]).is_equal(0.0)
 	assert_float(buffer[29]).is_equal(1.0)
+	for i in 2:  # T-277: the choice of the variant and the tone, from the place the row itself holds
+		assert_float(buffer[16 * i + 14]).is_equal(TreeModels.choice_of(buffer[16 * i + 3], buffer[16 * i + 11]))
+		assert_float(buffer[16 * i + 15]).is_equal(TreeModels.tone_of(buffer[16 * i + 3], buffer[16 * i + 11]))
 	assert_float(buffer[12]).is_equal_approx(ContextTile.variation_of(0), 0.0000001)
 	assert_float(buffer[28]).is_equal_approx(ContextTile.variation_of(1), 0.0000001)
 
@@ -466,13 +481,13 @@ func test_a_camera_inside_one_crown_picks_the_second_tree_a_hundred_metres_on() 
 	# 0.2 m from the first trunk, at 1 m of height: inside its crown, so that tree is not hit.
 	var hit := tile.pick(Vector3(10.2, 1.0, -10.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(1)
-	assert_float(float(hit["t"])).is_equal_approx(110.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)) - 10.2, 0.0001)
+	assert_float(float(hit["t"])).is_equal_approx(110.0 - _section(Vector3(110.0, 0.0, -10.0), 0.5) - 10.2, 0.0001)
 	# The cylinder is only a bound: a start inside it gives 0, and the crown refuses that start (F3).
 	assert_float(ContextTile._cylinder_hit(Vector3(10.2, 1.0, -10.0), Vector3(1.0, 0.0, 0.0), Vector3(10.0, 0.0, -10.0), 1.0, 2.0)).is_equal(0.0)
 
 
 ## The camera inside a tree's cylinder but outside its crown picks the trunk beside it: the reviewer's case (radius 4 m, height 10 m,
-## the camera at (2.0, 1.7, -10.0) aimed along -x). The trunk's wall at x = 0.32 m is met at t = 1.68.
+## the camera at (2.0, 1.7, -10.0) aimed along -x). The trunk's wall is met at its variant's radius (T-277), 4 m a unit.
 func test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_beside_it() -> void:
 	var tile: ContextTile = auto_free(ContextTile.new())
 	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "tree"}])
@@ -481,7 +496,8 @@ func test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_besi
 	var hit := tile.pick(Vector3(2.0, 1.7, -10.0), Vector3(-1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(0)
 	assert_bool(bool(hit["instance"])).is_true()
-	assert_float(float(hit["t"])).is_equal_approx(1.68, 0.0001)
+	var trunk := float(TreeModels.proxy_of("tree_broadleaf", _variant(Vector3(0.0, 0.0, -10.0)))["trunk_radius"])
+	assert_float(float(hit["t"])).is_equal_approx(2.0 - 4.0 * trunk, 0.0001)
 
 
 ## F3: a camera inside a crown, aimed at the trunk beside it, picks nothing: the trunk's wall ahead does not count from inside the crown.
@@ -576,7 +592,7 @@ func test_a_ray_that_crosses_one_cluster_tests_none_of_the_other_clusters_instan
 	var hit := tile.pick(Vector3(-10.0, 1.0, -5.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(1)
 	# The crown of the tree at x = 5 m, met at its unit y 0.5 section: 15 m less that section's radius.
-	assert_float(float(hit["t"])).is_equal_approx(15.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
+	assert_float(float(hit["t"])).is_equal_approx(15.0 - _section(Vector3(5.0, 0.0, -5.0), 0.5), 0.0001)
 	# Three members in the crossed cluster; the two trees of the other cluster, a hundred metres off the ray, are not tested.
 	assert_int(tile.tested_instances()).append_failure_message("the pick tested %d instances, not the crossed cluster's 3" % tile.tested_instances()) \
 		.is_equal(3)
@@ -638,7 +654,7 @@ func test_the_near_tree_is_picked_when_the_crossed_clusters_are_listed_far_farth
 	tile.set_instance_sets(job["instances"])
 	var hit := tile.pick(Vector3(-10.0, 1.0, -5.0), Vector3(1.0, 0.0, 0.0))
 	assert_int(int(hit["object"])).is_equal(2)
-	assert_float(float(hit["t"])).is_equal_approx(15.0 - sqrt(1.0 - pow(0.12 / 0.38, 2.0)), 0.0001)
+	assert_float(float(hit["t"])).is_equal_approx(15.0 - _section(Vector3(5.0, 0.0, -5.0), 0.5), 0.0001)
 
 
 ## I04 (round 3): a camera 1.5 m from a crown's axis meets the drawn crown at its section, not the cylinder's wall at t = 0.5.
@@ -924,3 +940,39 @@ func test_each_cell_keeps_the_indices_of_its_own_instances_in_order() -> void:
 	assert_array(Array(cells[1]["members"])).is_equal([1, 3, 5])
 	assert_int(int(cells[1]["count"])).is_equal(3)
 	assert_float((cells[1]["buffer"] as PackedFloat32Array)[3]).is_equal(400.0)
+
+
+# --- T-277: the variants and the levels ----------------------------------------------------------------------------------------------
+
+## Each cell's trees are drawn at the level of the nearest one's distance, the tile's own place taken away, and no node is added.
+func test_each_cell_takes_the_level_of_its_nearest_tree() -> void:
+	var tile: ContextTile = auto_free(ContextTile.new())
+	tile.setup("vegetation", 0, 0, 1, PackedFloat64Array([0.0, 0.0, 0.0]), [{"id": "wood"}])
+	var job := _built_with_trees([_tree_set("tree_broadleaf", [
+		_tree_row(2.0, 8.0, Vector3(10.0, 0.0, -10.0)), _tree_row(2.0, 8.0, Vector3(300.0, 0.0, -10.0)),
+		_tree_row(2.0, 8.0, Vector3(800.0, 0.0, -10.0)),
+	], [0, 0, 0])], 1)
+	tile.set_instance_sets(job["instances"])
+	var nodes := tile.find_children("*", "MultiMeshInstance3D", true, false)
+	assert_int(nodes.size()).is_equal(3)
+	assert_array(_biases(nodes)).is_equal([TreeModels.bias_of(0), TreeModels.bias_of(0), TreeModels.bias_of(0)])
+	tile.position = Vector3(5000.0, 0.0, 0.0)
+	tile.update_levels(Vector3(5010.0, 2.0, -10.0))
+	assert_array(_biases(nodes)).is_equal([TreeModels.bias_of(0), TreeModels.bias_of(1), TreeModels.bias_of(2)])
+	tile.update_levels(Vector3(5800.0, 2.0, -10.0))
+	assert_array(_biases(nodes)).is_equal([TreeModels.bias_of(2), TreeModels.bias_of(1), TreeModels.bias_of(0)])
+	assert_int(tile.find_children("*", "MultiMeshInstance3D", true, false).size()).is_equal(3)
+
+
+static func _biases(nodes: Array) -> Array:
+	return nodes.map(func(node: Node) -> float: return (node as MultiMeshInstance3D).lod_bias)
+
+
+## The shader takes its variant from the instance's choice as the client does, and its shape from the model's texture.
+func test_the_tree_material_reads_the_variant_from_the_instance_and_the_shape_from_the_texture() -> void:
+	for model: String in ["tree_broadleaf", "tree_conifer", "shrub"]:
+		for material: ShaderMaterial in [ContextMaterials.for_key(model), ContextMaterials.opaque_for_key(model)]:
+			assert_object(material.get_shader_parameter("tree_vertices")).is_same(TreeModels.texture_of(model))
+			assert_int(int(material.get_shader_parameter("variant_count"))).is_equal(TreeModels.variant_count(model))
+			assert_bool(material.shader.code.contains("INSTANCE_CUSTOM.b")).is_true()
+			assert_bool(material.shader.code.contains("texelFetch(tree_vertices")).is_true()

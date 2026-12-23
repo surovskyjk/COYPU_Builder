@@ -76,7 +76,9 @@ What exists:
   - soft directional shadows with four cascades, reaching 600 m (engineering keeps Godot's 100 m);
   - procedural materials for ballast, concrete, steel, asphalt, grass and gravel (noise in the shader, no
     texture files), on the material names the backend sends. The terrain takes the grass family where its
-    tiles carry no photo (undraped, or draped with the shaded relief only);
+    tiles carry no photo (undraped, or draped with the shaded relief only). Since T-277 the design's own
+    surfaces (track, roads, corridor, junctions, structures, items) take their families too: the look swaps
+    a mesh's materials for patterned ones and gives them back when it changes;
   - finished ground on (I6), editing overlays (handles, ghosts, issue markers, labels) off unless chosen. An
     overlay's own `visible` is never written: the 3D overlays draw on a render layer of their own, which a
     camera leaves out of its cull mask whenever it becomes current, and the issue markers gate their own

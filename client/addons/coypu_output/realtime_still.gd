@@ -246,11 +246,13 @@ static func part_path(path: String) -> String:
 ## the sun follow the view's look (ADR 0025 §3).
 static func use_look(look: String) -> StringName:
 	var before := Session.view().look()
+	ViewLook.hold_still(true)
 	Session.view().set_look(StringName(look))
 	return before
 
 
 static func restore_look(look: StringName) -> void:
+	ViewLook.hold_still(false)
 	Session.view().set_look(look)
 
 
