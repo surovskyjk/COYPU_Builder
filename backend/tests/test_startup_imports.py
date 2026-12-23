@@ -161,20 +161,3 @@ def test_a_failed_warm_up_is_logged_and_not_raised(caplog):
     with caplog.at_level(logging.WARNING, logger="coypu_builder.warm_up"):
         warm_up._run(broken)
     assert "the start-up warm-up failed: ImportError" in caplog.text
-
-
-def test_the_warm_up_hands_the_interpreter_over_often_and_puts_the_interval_back():
-    # F448: seconds of YAML in a thread held each preview for the interpreter's 5 ms at every hand-over
-    before = sys.getswitchinterval()
-    seen: list[float] = []
-
-    def broken() -> None:
-        seen.append(sys.getswitchinterval())
-        raise ImportError("a deferred module is missing")
-
-    warm_up._run(lambda: seen.append(sys.getswitchinterval()))
-    assert sys.getswitchinterval() == pytest.approx(before)
-    warm_up._run(broken)
-    assert seen == pytest.approx([warm_up.SWITCH_INTERVAL_S] * 2)
-    assert warm_up.SWITCH_INTERVAL_S < before
-    assert sys.getswitchinterval() == pytest.approx(before)

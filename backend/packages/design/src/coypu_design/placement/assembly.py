@@ -20,11 +20,12 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Final
 
 import numpy as np
 
-from coypu_design.placement import errors
+from coypu_design.placement import errors, prepared
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import KIND as ITEM_KIND
 from coypu_design.placement.item import (
@@ -214,6 +215,16 @@ def _parse_to(definition: Definition, text: str, path: tuple[str | int, ...]) ->
     return part, point
 
 
+def checked_data(definition: Definition) -> dict[str, Any]:
+    """A definition's values, checked against `coypu/assembly/1`; a prepared one was checked beforehand."""
+    if isinstance(definition, prepared.Prepared):
+        return definition.data
+    try:
+        return _REGISTRY.validate(definition)
+    except DefinitionError as error:
+        raise definition_error(error) from None
+
+
 def assembly_of(definition: Definition, text: str) -> Assembly:
     """Check a loaded definition against `coypu/assembly/1`: its parameters, its parts' names and the parts
     each attaches to. The parts are resolved by `flatten`."""
@@ -229,10 +240,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
             count=len(raw_parts),
             limit=MAX_PARTS,
         )
-    try:
-        data = _REGISTRY.validate(definition)
-    except DefinitionError as error:
-        raise definition_error(error) from None
+    data = checked_data(definition)
     sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
     dims = dimensions_of(parameters)
@@ -310,9 +318,10 @@ def load_assembly(text: str, *, source: str) -> Assembly:
     return assembly_of(load_definition(text, source=source), text)
 
 
-def load_any(text: str, *, source: str) -> Definitions:
-    """An item or an assembly, by the kind its `schema` line declares."""
-    definition = load_definition(text, source=source)
+def load_any(text: str, *, source: str, shipped: Mapping[str, str] = MappingProxyType({})) -> Definitions:
+    """An item or an assembly, by the kind its `schema` line declares. `shipped` holds the prepared values of
+    the definitions a release ships (`placement.prepared`), which are not read from their YAML again."""
+    definition = prepared.find(text, shipped, source=source) or load_definition(text, source=source)
     if definition.schema.kind == KIND:
         return assembly_of(definition, text)
     if definition.schema.kind == ITEM_KIND:

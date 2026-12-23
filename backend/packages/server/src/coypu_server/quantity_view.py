@@ -43,7 +43,7 @@ from coypu_server import junction_core, structure_views, wbs_views
 from coypu_server import sections as corridor_sections
 from coypu_server.cable_scene import network_of
 from coypu_server.design_commands import active_entry
-from coypu_server.placement_catalogue import builtin, builtin_by_name
+from coypu_server.placement_catalogue import builtin, builtin_by_name, shipped
 from coypu_server.session import ProjectState
 from coypu_server.structure_scene import Heights
 
@@ -235,7 +235,7 @@ def definitions_of(project: ProjectState) -> tuple[dict[str, Item | Assembly], d
     for held in sorted(project.definitions.values(), key=lambda held: held.sha256):
         if held.kind not in ITEM_KINDS:
             continue
-        parsed[held.sha256] = load_any(held.text, source=held.name)
+        parsed[held.sha256] = load_any(held.text, source=held.name, shipped=shipped())
         names.setdefault((held.kind, held.name), held.sha256)
     return parsed, names
 

@@ -111,3 +111,6 @@ catalogues and unit prices (D22, D24, D45).
 - `params` depends on `ruamel.yaml` and `jsonschema`, and on nothing else of Builder's.
 - Every later feature that reads a definition goes through one loader and one expression evaluator, and so
   inherits the same safety caps and tests.
+- The reader is pure Python and takes 40 to 90 ms an item. The items and assemblies a release ships are therefore
+  read beforehand (T-288): `tools/gen_prepared_items.py` writes their checked values beside them, by the hash of
+  their text. The YAML stays the source, and any other text goes through the loader.
