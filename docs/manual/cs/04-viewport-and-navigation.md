@@ -179,6 +179,26 @@ cant.* (tato trať nemá převýšení). Hodnoty pocházejí z dat trasy; klient
 
 Režim, veličina i způsob obarvení se pamatují pro příští spuštění.
 
+## Jména ve 3D pohledu
+
+3D pohled pojmenovává to, co je kolem vás, na malých štítcích, které stojí na svých místech: koleje s kilometráží,
+stavby, výhybky, nástupiště a přejezdy a pojmenované vody a budovy z vašich zdrojů. Můžete přidat i vlastní jména.
+
+![3D pohled se štítky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
+
+- Štítky se nikdy nepřekrývají. Zůstává ten důležitější a bližší, další se objeví, když se přiblížíte. Štítek zmizí,
+  když jeho místo zakryje terén.
+- V panelu **Layers** skryje oko u **Labels** (štítky) všechny, oko u řádku pod ním jeden druh, například
+  **Kilometres** (kilometry).
+- Kliknutím na štítek vyberete to, co pojmenovává. Dvojklikem k němu přesunete pohled.
+
+Vlastní jméno přidáte na kartě **Model**: klikněte na **Label** (štítek) a potom na místo. Napište jméno,
+zvolte, co to je, a stiskněte **Enter**; **Esc** nástroj ukončí. Na koleji se štítek připojí k návrhu v daném staničení
+a sleduje jeho úpravy. Se stisknutou klávesou **Alt** zůstane na terénu.
+
+Vybraný štítek změníte v panelu **Inspector**: text a druhý řádek, kategorii, **Seen from** (z jaké dálky je vidět),
+výšku nad místem a barvu. **Delete label** (smazat štítek) ho odstraní. Každou změnu lze vrátit zpět.
+
 ## Nastavení
 
 Klikněte na **Settings…** ve skupině **Application** (nebo stiskněte **Ctrl+,**). Změny se uplatní

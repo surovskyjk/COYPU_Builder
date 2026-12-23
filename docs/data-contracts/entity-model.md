@@ -181,6 +181,28 @@ its set, its position and number, its title, its template and style (by hash), i
 viewports. Both are created with the status `new`. A sheet's rows never enter the content key of its drawing's
 cache. The layout is in `docs/data-contracts/drawings.md`.
 
+## Place labels: `place_label` (T-275)
+
+A design-table kind, stored as a design row of a variant with the status `new`: a name the 3D view shows at a place, for
+orientation. `coypu_design.place_label.PlaceLabel` holds and checks it, `coypu_document.label_rows` stores it:
+
+| Field | Meaning |
+|---|---|
+| `text`, `detail` | the name and an optional second line, each one line of at most 80 characters |
+| `anchor` | `{kind: "lrs", alignment_id, s, y, z}` on a design of its variant, or `{kind: "world", e, n, h}` in the project CRS |
+| `height_ref` | of a world anchor: `absolute`, or `ground`, whose `h` the backend read from the bare ground when the command ran |
+| `height_m` | how high the label stands above its anchor, 0 to 500 m |
+| `category` | `place`, `station`, `stop`, `structure`, `road`, `water` or `note` |
+| `colour` | `#rrggbb`, or null for the category's |
+| `importance` | 1 to 3; 3 is seen from farthest and keeps its place on the screen before the others |
+| `layer` | the row's layer, or empty |
+
+A label on a design follows its edits in the edit's own history entry, as a placed object does (ADR 0022 §6). One whose
+station leaves the design is flagged `placement.station_outside` and stands at the design's end; one whose design is
+deleted is flagged `placement.alignment_missing` and has no place. A new variant copies its labels onto its own designs,
+and `variant.compare` leaves them out, as it does camera paths. `label.model` and `label.names` name what the model and
+the context data already hold; those names are read, never stored.
+
 ## Defined elsewhere
 
 Two ADR 0006 entities live outside this module so that T-110, T-111 and T-113 could proceed in parallel:

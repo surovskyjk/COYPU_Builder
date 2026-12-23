@@ -220,6 +220,12 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "camera_path.run_without_trainset": "the run {id} names no trainset, so a camera cannot ride it",
     "camera_path.run_without_alignment": "the run {id} names no alignment, so a camera cannot ride it",
+    # T-275: the place labels; the spec's own refusals are the design package's
+    "place_label.unknown": "no place label has the id {id}",
+    "place_label.unknown_design": "the label names the design {id}, which the variant does not hold",
+    "place_label.station_outside": (
+        "the station {station:.3f} m is outside the design, which runs from {start:.3f} m to {end:.3f} m"
+    ),
     # T-236 A: a read connection may not make the backend run a program (`process_run`)
     "session.read_only_runs_program": (
         "this connection is read-only; '{method}' runs a program on the backend's machine"

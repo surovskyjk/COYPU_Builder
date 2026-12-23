@@ -134,6 +134,7 @@ const CMD_ARRAY := &"model.array"
 const CMD_SCATTER := &"model.scatter"
 const CMD_IMPORT_MODEL := &"model.import_model"
 const CMD_IMPORT_PACK := &"file.import_pack"
+const CMD_ADD_LABEL := &"model.add_label"
 const CMD_SNAP_TRACK := &"model.snap_track"
 const CMD_SNAP_HEIGHT := &"model.snap_height"
 const CMD_SNAP_ATTACH := &"model.snap_attach"
@@ -348,14 +349,21 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Scatter the chosen item in an area: click its corners, press Enter to close it, set the density, then press Enter again."),
 		},
 		{
-			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import model…"),
-			"short": TranslationServer.translate("Import"), "icon": "import_model",
+			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import…"),
+			"full": TranslationServer.translate("Import a model…"), "short": TranslationServer.translate("Import"), "icon": "import_model",
+			"icon_only": true,
 			"tip": TranslationServer.translate("Import a 3D model (glTF, GLB, OBJ or IFC) into the library, with its licence and attribution."),
 		},
 		{
 			"id": CMD_IMPORT_PACK, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import pack…"),
 			"short": TranslationServer.translate("Pack"), "icon": "import_pack",
 			"tip": TranslationServer.translate("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules and rule packs, into the project."),
+		},
+		{
+			"id": CMD_ADD_LABEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Label"),
+			"full": TranslationServer.translate("Add a place label"), "short": TranslationServer.translate("Label"), "icon": "add_label", "check": true,
+			"icon_only": true,
+			"tip": TranslationServer.translate("Name a place in the 3D view: click it, then type its name. On a track the label follows the design. Esc ends."),
 		},
 		{
 			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Track"),

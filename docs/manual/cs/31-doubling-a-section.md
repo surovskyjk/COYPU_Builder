@@ -38,7 +38,7 @@ ceny a rodiny jsou ukázky, ne normy.
 2. Naimportujte terén: `<složka>/scenario_1/synthetic_ground.xml`, plochu LandXML, s vodorovným systémem
    EPSG:5514 (viz [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md)).
 3. Dva prvky receptu, zarážedlo a přístřešek na nástupišti, jsou soubory prvků katalogu (`items/*.yaml`).
-   **Soubor prvku zatím žádný nástroj aplikace neimportuje**: **Import model…** čte modely glTF, OBJ a IFC.
+   **Soubor prvku zatím žádný nástroj aplikace neimportuje**: **Import…** čte modely glTF, OBJ a IFC.
    Recept je čte krokem `catalogue.import`, jedním pro každý soubor.
 4. Na kartě **Review** ve skupině **Checks** zvolte ukázkový balík pravidel pro železnici. Jeho limity čtou
    pravidla nástupišť a trakčního vedení v krocích 5 a 6 (viz [Kontroly](17-checks.md)).

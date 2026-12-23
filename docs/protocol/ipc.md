@@ -3731,6 +3731,135 @@ None.
 
 **Errors**: `E_NO_SESSION`
 
+### `label.add`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add a place label, a name shown in the 3D view, to the active variant. On a design it follows the design through every edit; at a place in the world its height is given or read from the ground. Returns its id and the revision. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `label` | `PlaceLabelDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `label.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a place label, checked as `label.add` checks it. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `label` | `PlaceLabelDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `label.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a place label. One history entry; undo restores its row byte for byte.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `label.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the active variant's place labels, each with the place of its anchor (float64, Godot axes relative to the base point). A label whose design was deleted is kept, flagged, with no place.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `labels` | `tuple[LabelEntryDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `label.model`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The names the model itself carries, for the 3D view's labels: the designs and imported alignments with a row at every whole 100 m, and the structures, platforms, crossings and junctions of the active variant with their places. A junction's own legs are left out.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `tracks` | `tuple[ModelTrackDTO, ...]` | required |
+| `places` | `tuple[ModelPlaceDTO, ...]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `station` | `<f8` | `(n,)` | The station of each row [m], a whole number of 100 m. |
+| `point` | `<f8` | `(n, 3)` | The track centre at each row, Godot axes relative to the base point [m]. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `label.names`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The names of the shown context data (watercourses and buildings), each on the bare ground. A name that many near features share is given once in about 800 m.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `names` | `tuple[ContextNameDTO, ...]` | required |
+| `truncated` | `bool` | `False` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

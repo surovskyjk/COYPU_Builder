@@ -176,6 +176,27 @@ cant.* The values come from the alignment data; the client only colours them.
 
 The mode, the quantity and the colouring are remembered for the next start.
 
+## Names in the 3D view
+
+The 3D view names what is around you, on small cards that stand on their places: the tracks with their kilometres,
+structures, junctions, platforms and crossings, and the named water and buildings of your sources. You can add names of
+your own.
+
+![The 3D view with name cards over a track: a station, a village, a bridge, a crossing, a stream and the kilometres](../img/04-place-labels.png)
+
+- Cards never cover each other. The more important and the nearer one stays, and others appear as you move closer. A
+  card fades when the terrain hides its place.
+- In the **Layers** panel, the eye of **Labels** hides all of them, and the eye of a row under it one kind, such as
+  **Kilometres**.
+- Click a card to select what it names. Double-click it to move the view there.
+
+To add a name, open the **Model** tab, click **Label** and click the place. Type the name, choose what it is and press
+**Enter**; **Esc** ends. On a track the label joins the design at that station and follows its edits. Hold **Alt** as you
+click to keep it on the ground instead.
+
+Select a label to change it in the **Inspector**: its text and second line, its category, **Seen from** (how far away
+it still shows), its height above the place and its colour. **Delete label** removes it. Every change can be undone.
+
 ## Settings
 
 Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once; **Close**

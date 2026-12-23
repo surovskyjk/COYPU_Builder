@@ -1,0 +1,504 @@
+extends GdUnitTestSuite
+## The names in the 3D view (T-275, acceptance criterion 2): the labels' places with the render origin shifted by kilometres, the overlap
+## rule and its hysteresis, the limit, the categories' switches, the terrain, the tracks' names and kilometres, adding, picking and editing.
+
+const SIZE := Vector2i(1280, 720)
+const FAR := [152340.25, 12.5, -98765.5]  # base-relative: 180 km from the base point
+const FRAME_S := 1.0 / 60.0
+const FRAME_BUDGET_MS := 0.5
+
+var _world: SubViewport
+var _camera: Camera3D
+var _calls: Array[Dictionary] = []
+var _replies := {}  # method -> result
+
+
+## A terrain that hides the points named.
+class _Hill:
+	extends TerrainOcclusion
+
+	var hidden := {}
+	var rays := 0
+
+	func hit_t(from: Vector3, direction: Vector3, max_t: float = INF) -> float:
+		rays += 1
+		for point: Vector3 in hidden:
+			var way := point - from
+			if way.normalized().dot(direction) > 0.99999:
+				return minf(max_t, way.length()) * 0.5
+		return INF
+
+
+## A tool of another editor.
+class _OtherTool:
+	extends RefCounted
+
+	var on := true
+
+	func is_active() -> bool:
+		return on
+
+
+func before_test() -> void:
+	_calls.clear()
+	_replies.clear()
+	Session.selection().clear()
+	_world = auto_free(SubViewport.new())
+	_world.size = SIZE
+	add_child(_world)
+	_camera = Camera3D.new()
+	_camera.far = 100000.0
+	_world.add_child(_camera)
+
+
+func after_test() -> void:
+	Session.selection().clear()
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func _layer() -> LabelLayer:
+	var layer := LabelLayer.new()
+	layer.setup(func() -> Camera3D: return _camera)
+	_world.add_child(layer)
+	layer.set_process(false)
+	await get_tree().process_frame
+	assert_vector(layer.size).is_equal(Vector2(SIZE))
+	return layer
+
+
+func _item(key: String, at: Array, category := LabelItem.PLACE, importance := 2) -> LabelItem:
+	var item := LabelItem.new()
+	item.key = key
+	item.text = key
+	item.category = category
+	item.position = PackedFloat64Array(at)
+	item.importance = importance
+	item.height_m = 8.0
+	return item
+
+
+## Runs the layer until nothing changes.
+func _settle(layer: LabelLayer) -> void:
+	for i in 600:
+		layer.step(FRAME_S, _camera)
+		if layer.is_settled():
+			return
+	fail("the layer did not settle in 600 frames")
+
+
+func _look(from: Vector3, at: Vector3) -> void:
+	_camera.position = from
+	_camera.look_at(at)
+
+
+func _assert_none_overlap(layer: LabelLayer) -> void:
+	var rects: Array = layer.shown_rects().values()
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			assert_bool((rects[i] as Rect2).intersects(rects[j])).override_failure_message("two cards overlap: %s, %s" % [rects[i], rects[j]]).is_false()
+
+
+# --- the place ------------------------------------------------------------------------------------------------------
+
+func test_a_label_stands_on_its_place_with_the_origin_shifted_by_kilometres() -> void:
+	var layer := await _layer()
+	Origin.shift_to(FAR[0] - 300.0, 0.0, FAR[2] + 200.0)
+	var place := Origin.local_of(PackedFloat64Array(FAR))
+	assert_float(place.length()).is_less(400.0)
+	_look(place + Vector3(60.0, 40.0, 90.0), place + Vector3(3.0, 0.0, 2.0))
+	layer.set_items([_item("far", FAR)] as Array[LabelItem])
+	_settle(layer)
+	var expected := _camera.unproject_position(place)
+	assert_vector(layer.anchor_of("far")).is_equal_approx(expected, Vector2(0.05, 0.05))
+	var rect: Rect2 = layer.shown_rects()["far"]
+	assert_float(rect.get_center().x).is_equal_approx(expected.x, 1.0)
+	assert_float(rect.end.y).is_less(expected.y - LabelLayer.LEADER_MIN_PX + 1.0)
+	# The origin moves on: the camera and the label move with it, and the label stays where it was on the screen.
+	var before := Origin.render_origin()
+	Origin.shift_to(FAR[0] + 1500.0, 0.0, FAR[2] - 900.0)
+	var after := Origin.render_origin()
+	_camera.position -= Vector3(after[0] - before[0], after[1] - before[1], after[2] - before[2])
+	_settle(layer)
+	assert_vector(layer.anchor_of("far")).is_equal_approx(expected, Vector2(0.2, 0.2))
+
+
+func test_the_leader_ends_above_the_place_and_keeps_its_length_within_limits() -> void:
+	var layer := await _layer()
+	var item := _item("a", [0.0, 0.0, 0.0])
+	_look(Vector3(0.0, 5.0, 12.0), Vector3(0.0, 4.0, 0.0))
+	layer.set_items([item] as Array[LabelItem])
+	_settle(layer)
+	var rect: Rect2 = layer.shown_rects().get("a", Rect2())
+	assert_float((layer.anchor_of("a") as Vector2).y - rect.end.y).is_equal_approx(LabelLayer.LEADER_MAX_PX, 1.0)
+	_look(Vector3(0.0, 300.0, 1500.0), Vector3.ZERO)
+	_settle(layer)
+	rect = layer.shown_rects()["a"]
+	assert_float((layer.anchor_of("a") as Vector2).y - rect.end.y).is_equal_approx(LabelLayer.LEADER_MIN_PX, 1.0)
+
+
+# --- which labels show ----------------------------------------------------------------------------------------------
+
+func test_the_more_important_label_stays_and_then_the_nearer() -> void:
+	var layer := await _layer()
+	_look(Vector3(0.0, 20.0, 200.0), Vector3.ZERO)
+	layer.set_items([_item("minor", [0.0, 0.0, 10.0], LabelItem.PLACE, 1), _item("major", [0.0, 0.0, -10.0], LabelItem.PLACE, 3)] as Array[LabelItem])
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["major"])
+	layer.set_items([_item("back", [0.0, 0.0, -60.0]), _item("front", [0.0, 0.0, 60.0])] as Array[LabelItem])
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["front"])
+
+
+func test_a_shown_label_holds_its_place_against_one_of_the_same_rank() -> void:
+	var layer := await _layer()
+	var a := _item("a", [0.0, 0.0, 20.0])
+	var b := _item("b", [0.0, 0.0, -20.0])
+	_look(Vector3(0.0, 60.0, 400.0), Vector3.ZERO)
+	layer.set_items([a, b] as Array[LabelItem])
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["a"])
+	# From the other side `b` is the nearer one. It would win if neither were shown, but `a` is.
+	_look(Vector3(0.0, 60.0, -400.0), Vector3.ZERO)
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["a"])
+	var fresh := await _layer()
+	fresh.set_items([a, b] as Array[LabelItem])
+	_settle(fresh)
+	assert_array(Array(fresh.shown_keys())).is_equal(["b"])
+
+
+func test_no_two_cards_overlap_and_at_most_sixty_show() -> void:
+	var layer := await _layer()
+	var random := RandomNumberGenerator.new()
+	random.seed = 275
+	var many: Array[LabelItem] = []
+	for i in 500:
+		many.append(_item("n%d" % i, [random.randf_range(-900.0, 900.0), random.randf_range(0.0, 40.0), random.randf_range(-900.0, 900.0)],
+			LabelItem.CATEGORIES[i % LabelItem.CATEGORIES.size()], 1 + i % 3))
+	_look(Vector3(0.0, 700.0, 900.0), Vector3.ZERO)
+	layer.set_items(many)
+	_settle(layer)
+	assert_int(layer.shown_keys().size()).is_between(30, LabelLayer.LIMIT)
+	_assert_none_overlap(layer)
+	# Room for all of them: the limit is what holds them back.
+	var apart: Array[LabelItem] = []
+	for i in 100:
+		apart.append(_item("%d" % i, [(i % 10 - 4.5) * 120.0, 0.0, (i / 10 - 4.5) * 90.0]))
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = 1000.0
+	_camera.position = Vector3(0.0, 500.0, 0.0)
+	_camera.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
+	layer.set_items(apart)
+	_settle(layer)
+	assert_int(layer.shown_keys().size()).is_equal(LabelLayer.LIMIT)
+	_assert_none_overlap(layer)
+
+
+func test_a_label_fades_beyond_the_distance_of_its_importance() -> void:
+	var layer := await _layer()
+	var minor := _item("minor", [0.0, 0.0, 0.0], LabelItem.PLACE, 1)
+	var major := _item("major", [400.0, 0.0, 0.0], LabelItem.PLACE, 3)
+	layer.set_items([minor, major] as Array[LabelItem])
+	_look(Vector3(0.0, 100.0, 500.0), Vector3.ZERO)
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).contains_exactly_in_any_order(["minor", "major"])
+	assert_float(layer.alpha_of("minor")).is_equal(1.0)
+	_look(Vector3(0.0, 100.0, 2.0 * LabelLayer.DISTANCE_M[0]), Vector3.ZERO)
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["major"])
+	assert_float(layer.alpha_of("minor")).is_equal(0.0)
+
+
+func test_a_label_behind_the_terrain_is_hidden_and_the_selected_one_is_not() -> void:
+	var layer := await _layer()
+	var hill := _Hill.new()
+	layer.set_occlusion(hill)
+	var open := _item("open", [-100.0, 0.0, 0.0])
+	var behind := _item("behind", [100.0, 0.0, 0.0])
+	hill.hidden[Vector3(100.0, 8.0, 0.0)] = true
+	_look(Vector3(0.0, 60.0, 300.0), Vector3.ZERO)
+	layer.set_items([open, behind] as Array[LabelItem])
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["open"])
+	assert_int(hill.rays).is_equal(2)  # each sight line is cast once while the camera stands
+	layer.set_selected("behind")
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).contains_exactly_in_any_order(["open", "behind"])
+
+
+func test_a_category_and_the_group_hide_their_labels() -> void:
+	var editor := _editor()
+	var layer := editor.layer()
+	layer.set_process(false)
+	editor.set_process(false)
+	await get_tree().process_frame
+	_look(Vector3(0.0, 100.0, 400.0), Vector3.ZERO)
+	layer.set_items([_item("p", [-100.0, 0.0, 0.0], LabelItem.PLACE), _item("w", [100.0, 0.0, 0.0], LabelItem.WATER)] as Array[LabelItem])
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).contains_exactly_in_any_order(["p", "w"])
+	Session.layers().set_visible("labels.water", false)
+	EventBus.layers_changed.emit()
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_equal(["p"])
+	Session.layers().set_visible("labels", false)
+	EventBus.layers_changed.emit()
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_empty()
+
+
+func test_five_hundred_labels_cost_less_than_half_a_millisecond_a_frame() -> void:
+	var layer := await _layer()
+	var random := RandomNumberGenerator.new()
+	random.seed = 500
+	var many: Array[LabelItem] = []
+	for i in 500:
+		many.append(_item("label %d" % i, [random.randf_range(-900.0, 900.0), 0.0, random.randf_range(-900.0, 900.0)], LabelItem.PLACE, 1 + i % 3))
+	_look(Vector3(0.0, 700.0, 900.0), Vector3.ZERO)
+	layer.set_items(many)
+	_settle(layer)
+	assert_int(layer.shown_keys().size()).is_greater(30)
+	var times: Array = []
+	for i in 240:  # the camera turns all the while, so every frame moves every card and the cycle never rests
+		_look(Vector3(900.0 * sin(i * 0.004), 700.0, 900.0 * cos(i * 0.004)), Vector3.ZERO)
+		var from := Time.get_ticks_usec()
+		layer.step(FRAME_S, _camera)
+		times.append(float(Time.get_ticks_usec() - from) / 1000.0)
+	TimingBudget.assert_within_budget(self, times, FRAME_BUDGET_MS, "label layer frame, 500 labels")
+
+
+# --- what the model names -------------------------------------------------------------------------------------------
+
+## Two tracks: a design 5 km along x, and one 500 m beside it; with the imported alignment the first was derived from.
+func _model(store: LabelStore) -> void:
+	var stations := PackedFloat64Array()
+	var points := PackedFloat64Array()
+	for track in 3:
+		for i in 51:
+			stations.append(1000.0 + 100.0 * i)
+			points.append_array(PackedFloat64Array([100.0 * i, 0.0, 500.0 if track == 1 else 0.0]))
+	store.set_model({"tracks": [
+		{"id": "d1", "name": "Main line", "first": 0, "count": 51, "design": true},
+		{"id": "d2", "name": "Siding", "first": 51, "count": 51, "design": true},
+		{"id": "a1", "name": "Main line", "first": 102, "count": 51, "design": false},
+	], "places": [
+		{"id": "s1", "kind": "structure", "name": "Mill bridge", "alignment_id": "d1", "station": 1450.0, "position": [450, 0, 0]},
+	]}, stations, points)
+
+
+func test_the_tracks_are_named_near_the_views_centre_with_the_kilometres_of_the_nearest() -> void:
+	var store := LabelStore.new()
+	_model(store)
+	var items := store.track_items(PackedFloat64Array([2240.0, 0.0, 100.0]), 500.0)
+	var names := items.filter(func(item: LabelItem) -> bool: return item.category == LabelItem.DESIGN)
+	assert_array(names.map(func(item: LabelItem) -> String: return item.key)).is_equal(["design:d1", "design:d2"])  # not the import's too
+	assert_array(Array((names[0] as LabelItem).position)).is_equal([2200.0, 0.0, 0.0])
+	var km := items.filter(func(item: LabelItem) -> bool: return item.category == LabelItem.KM)
+	assert_int(km.size()).is_equal(11)  # 1.0 to 6.0 every 500 m, the main line's only
+	assert_str((km[0] as LabelItem).text).is_equal(Fmt.station(1000.0, 1))
+	assert_array(Array((km[1] as LabelItem).position)).is_equal([500.0, 0.0, 0.0])
+	assert_float((km[2] as LabelItem).bias).is_greater((km[1] as LabelItem).bias)  # km 2.0 keeps its place before km 1.5
+	assert_float((km[2] as LabelItem).bias).is_less(0.0)
+	var aside := store.track_items(PackedFloat64Array([2240.0, 0.0, 100.0]), 500.0, 400.0)
+	assert_array(Array(aside[0].position)).is_equal([2600.0, 0.0, 0.0])
+	assert_str((store.placed_items()[0] as LabelItem).text).is_equal("Mill bridge")
+	assert_bool(store.placed_items()[0].select_kind == SelectionState.KIND_STRUCTURE).is_true()
+
+
+func test_the_kilometres_thin_out_with_the_distance_and_do_not_flicker_at_a_limit() -> void:
+	assert_float(LabelEditor.km_step(200.0, 0.0)).is_equal(100.0)
+	assert_float(LabelEditor.km_step(1200.0, 0.0)).is_equal(500.0)
+	assert_float(LabelEditor.km_step(9000.0, 0.0)).is_equal(1000.0)
+	assert_float(LabelEditor.km_step(LabelEditor.KM_500_FROM_M * 1.05, 100.0)).is_equal(100.0)
+	assert_float(LabelEditor.km_step(LabelEditor.KM_500_FROM_M * 1.05, 500.0)).is_equal(500.0)
+
+
+# --- using them -----------------------------------------------------------------------------------------------------
+
+func _fake(method: String, params: Dictionary) -> IpcEnvelope:
+	_calls.append({"method": method, "params": params.duplicate(true)})
+	await get_tree().process_frame
+	var reply := IpcEnvelope.new()
+	reply.type = "res"
+	reply.result = _replies.get(method, {})
+	return reply
+
+
+func _editor(framer := Callable()) -> LabelEditor:
+	var editor: LabelEditor = auto_free(LabelEditor.new())
+	add_child(editor)
+	editor.setup(null, _world, null, _world, framer)
+	editor.set_request_override(Callable(self, "_fake"))
+	return editor
+
+
+func _press(at: Vector2, double := false, alt := false) -> InputEventMouseButton:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = at
+	press.double_click = double
+	press.alt_pressed = alt
+	return press
+
+
+func _called(method: String) -> Array:
+	return _calls.filter(func(call: Dictionary) -> bool: return call["method"] == method)
+
+
+func test_a_click_selects_what_the_label_names_and_a_double_click_frames_it() -> void:
+	var framed: Array = []
+	var editor := _editor(func(at: PackedFloat64Array, _size: float) -> void: framed.append(at))
+	editor.set_process(false)
+	editor.layer().set_process(false)
+	await get_tree().process_frame
+	_look(Vector3(0.0, 100.0, 400.0), Vector3.ZERO)
+	var item := _item("structure:s1", [0.0, 0.0, 0.0], LabelItem.STRUCTURE)
+	item.select_kind = SelectionState.KIND_STRUCTURE
+	item.select_id = "s1"
+	editor.layer().set_items([item] as Array[LabelItem])
+	_settle(editor.layer())
+	var at := (editor.layer().shown_rects()["structure:s1"] as Rect2).get_center()
+	assert_bool(editor.handle_world_event(_press(Vector2(20.0, 20.0)))).is_false()
+	# While another editor's tool is on the click is the tool's.
+	var other := _OtherTool.new()
+	EventBus.tool_started.emit(other)
+	assert_bool(editor.handle_world_event(_press(at))).is_false()
+	other.on = false
+	assert_bool(editor.handle_world_event(_press(at))).is_true()
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_STRUCTURE, "s1")).is_true()
+	assert_array(framed).is_empty()
+	assert_bool(editor.handle_world_event(_press(at, true))).is_true()
+	assert_array(framed).is_equal([item.position])
+
+
+func test_add_label_takes_the_place_asks_the_text_and_puts_it_on_the_design() -> void:
+	var saved: Variant = Session.get("_alignments")
+	Session.set("_alignments", [{"alignment_id": "d1", "design": true, "name": "Main line"}] as Array[Dictionary])
+	var editor := _editor()
+	_look(Vector3(0.0, 100.0, 100.0), Vector3.ZERO)
+	_replies = {
+		"measure.points": {"points": [{"e": 0.0, "n": 0.0, "h": 0.0, "design_id": "d1", "s": 1250.5, "y": 1.2, "outside": false}]},
+		"label.add": {"id": "new", "revision": 7},
+		"label.list": {"revision": 7, "labels": [{"id": "new", "position": [0, 0, 0], "flags": [], "label": {"text": "Halt", "category": "stop"}}]},
+		"label.model": {},
+	}
+	editor.on_command(Ribbon.CMD_ADD_LABEL)
+	assert_bool(editor.is_active()).is_true()
+	assert_bool(editor.handle_world_event(_press(Vector2(640.0, 360.0)))).is_true()
+	assert_bool(editor.card().visible).is_true()
+	editor.card().submit()
+	assert_str((editor.card().find_child("Message", true, false) as Label).text).is_not_empty()  # a label needs a text
+	assert_array(_called("label.add")).is_empty()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	editor.card().text_field().text = " Halt "
+	editor.card().choose_category(LabelItem.STOP)
+	editor.card().submit()
+	for i in 6:
+		await get_tree().process_frame
+	var added: Dictionary = _called("label.add")[0]["params"]["label"]
+	assert_str(added["text"]).is_equal("Halt")
+	assert_str(added["category"]).is_equal("stop")
+	assert_dict(added["anchor"]).is_equal({"kind": "lrs", "alignment_id": "d1", "s": 1250.5, "y": 0.0, "z": 0.0})
+	assert_bool(editor.is_active()).is_false()
+	assert_bool(editor.card().visible).is_false()
+	assert_bool(Session.selection().is_selected(SelectionState.KIND_LABEL, "new")).is_true()
+	Session.set("_alignments", saved)
+
+
+func test_with_alt_and_away_from_a_track_the_label_stands_on_the_ground() -> void:
+	var editor := _editor()
+	Origin.shift_to(2000.0, 0.0, -3000.0)
+	_look(Vector3(0.0, 100.0, 100.0), Vector3.ZERO)
+	_replies = {"label.add": {"id": "new", "revision": 7}}
+	editor.start()
+	editor.handle_world_event(_press(Vector2(640.0, 360.0), false, true))
+	assert_array(_called("measure.points")).is_empty()
+	editor.card().text_field().text = "Meadow"
+	editor.card().submit()
+	await get_tree().process_frame
+	var anchor: Dictionary = _called("label.add")[0]["params"]["label"]["anchor"]
+	assert_str(anchor["kind"]).is_equal("world")
+	assert_str(anchor["height_ref"]).is_equal("ground")
+	var expected := Origin.from_render(Vector3.ZERO)
+	assert_float(anchor["e"]).is_equal_approx(expected[0], 0.05)
+	assert_float(anchor["n"]).is_equal_approx(expected[1], 0.05)
+
+
+## A stand-in for the view's right-click ring, which another addon brings.
+class _RingContext:
+	extends RefCounted
+
+	var kind := &"ground"
+	var position := PackedFloat64Array()
+
+
+func test_label_here_of_the_views_ring_asks_the_text_at_the_place_the_ring_was_opened_on() -> void:
+	var editor := _editor()
+	Origin.shift_to(2000.0, 0.0, -3000.0)
+	_look(Vector3(0.0, 100.0, 100.0), Vector3.ZERO)
+	assert_bool(editor.register_in_ring(_world)).is_false()  # no ring in this scene
+	var context := _RingContext.new()
+	assert_array(editor.ring_items(context)).is_empty()
+	context.position = PackedFloat64Array([2010.0, 0.0, -3000.0])
+	context.kind = RadialContext.OBJECT
+	assert_array(editor.ring_items(context)).is_empty()
+	context.kind = RadialContext.GROUND
+	var group: Dictionary = editor.ring_items(context)[0]
+	assert_str(group["id"]).is_equal("add")
+	(group["children"][0]["action"] as Callable).call()
+	assert_bool(editor.card().visible).is_true()
+	var asked: Dictionary = _called("measure.points")[0]["params"]["points"][0]
+	var expected := Origin.from_render(Vector3(10.0, 0.0, 0.0))
+	assert_float(asked["e"]).is_equal_approx(expected[0], 0.001)
+	assert_float(asked["n"]).is_equal_approx(expected[1], 0.001)
+	await get_tree().process_frame
+
+
+func test_another_tool_ends_add_label() -> void:
+	var editor := _editor()
+	editor.start()
+	EventBus.tool_started.emit(_OtherTool.new())
+	assert_bool(editor.is_active()).is_false()
+
+
+func test_the_inspectors_edit_sends_the_whole_label_with_the_one_value_changed() -> void:
+	var section: LabelInspectorSection = auto_free(LabelInspectorSection.new())
+	add_child(section)
+	section.bind(Callable(self, "_fake"))
+	var label := {"text": "Halt", "detail": "", "category": "stop", "importance": 2, "height_m": 8.0, "colour": null, "layer": "",
+		"anchor": {"kind": "lrs", "alignment_id": "d1", "s": 10.0, "y": 0.0, "z": 0.0}}
+	section.show_label({"id": "l1", "label": label, "flags": ["placement.alignment_missing"]})
+	assert_str((section.find_child("Flags", true, false) as Label).text).is_equal(LabelInspectorSection.flag_sentence("placement.alignment_missing"))
+	(section.control("text") as LineEdit).text_submitted.emit("Halt north")
+	(section.control("importance") as OptionButton).item_selected.emit(2)
+	(section.control("delete") as Button).pressed.emit()
+	var renamed := label.duplicate(true)
+	renamed["text"] = "Halt north"
+	var farther := label.duplicate(true)
+	farther["importance"] = 3
+	assert_array(_calls).is_equal([
+		{"method": "label.set", "params": {"id": "l1", "label": renamed}},
+		{"method": "label.set", "params": {"id": "l1", "label": farther}},
+		{"method": "label.delete", "params": {"id": "l1"}},
+	])
+	await get_tree().process_frame
+
+
+func test_the_layers_panel_has_a_labels_group_with_a_row_for_every_category() -> void:
+	var editor := _editor()
+	var panel: LayersPanel = auto_free(LayersPanel.new())
+	add_child(panel)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tree := panel.find_children("*", "Tree", true, false)[0] as Tree
+	var rows: Array[String] = []
+	var group := tree.get_root().get_first_child()
+	while group != null:
+		if String((group.get_metadata(0) as Dictionary).get("id", "")) == "labels":
+			for row: TreeItem in group.get_children():
+				rows.append(String((row.get_metadata(0) as Dictionary)["id"]))
+				assert_str(row.get_text(0)).is_not_equal(rows[-1].trim_prefix("labels."))
+		group = group.get_next()
+	assert_array(rows).is_equal(LabelItem.CATEGORIES.map(LabelItem.layer_id))
+	assert_bool(editor.is_active()).is_false()

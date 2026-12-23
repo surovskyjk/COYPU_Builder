@@ -127,6 +127,7 @@ var _output_mode: OutputMode  # the Output mode: stills and panoramas (T-235 A)
 var _review_editor: ReviewEditor  # the review topics (T-230)
 var _quantities_editor: QuantitiesEditor  # the quantities and the estimate (T-214 A)
 var _sheets_editor: SheetsEditor  # the Sheets page and the Drawings tab (T-221 A)
+var _label_editor: LabelEditor  # the names in the 3D view (T-275)
 
 var _timeline: TimelineState
 var _playback: PlaybackController
@@ -371,6 +372,7 @@ func _ready() -> void:
 	wire_review()
 	wire_quantities()
 	wire_sheets()
+	wire_labels(occlusion)
 	wire_radial_menu()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
@@ -895,6 +897,30 @@ func drawn_table(object_id: String) -> AlignmentTable:
 	return table if table != null else _design_tables.get(object_id) as AlignmentTable
 
 # --- end T-274 ---
+
+
+## The names in the 3D view (T-275): the layer lies under the tools' cards, and a double click on a label frames its place in the view shown.
+func wire_labels(occlusion: TerrainOcclusion) -> void:
+	_label_editor = LabelEditor.new()
+	add_child(_label_editor)
+	_label_editor.setup(self, _world as SubViewport, _shell, _world_node, frame_place, occlusion)
+	_shell.ribbon().command_invoked.connect(_label_editor.on_command)
+	_label_editor.register_in_ring.call_deferred(self)
+
+
+func label_editor() -> LabelEditor:
+	return _label_editor
+
+
+## Frames the place `at` (base-relative) with `size_m` around it, in the plan view or the 3D view, whichever is shown.
+func frame_place(at: PackedFloat64Array, size_m: float) -> void:
+	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+		_plan_view.frame_point(at, size_m)
+		return
+	var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	if orbit != null:
+		orbit.set_view(orbit.yaw(), orbit.pitch(), size_m)
+	_shell.frame_point(at)
 
 
 ## A review topic's component (T-230): its selection kind, its name and its place (base-relative, float64, or null when unknown); empty

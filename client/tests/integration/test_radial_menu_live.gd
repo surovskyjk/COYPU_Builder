@@ -228,6 +228,23 @@ func test_a_right_click_on_the_ground_offers_to_add_and_to_measure_and_a_tool_in
 	measure.end_tool()
 
 
+func test_label_here_joins_the_add_ring_and_opens_the_card_at_the_place() -> void:
+	if not await _scene():
+		return
+	await _stand_over(_axis_at(_station))
+	var ahead := Origin.vector_of(Origin.diff64(_axis_at(_station + 1.0), _axis_at(_station)))
+	var beside := _to_window(Origin.offset64(_axis_at(_station), Vector3.UP.cross(ahead).normalized(), 14.0))
+	await _click(beside, MOUSE_BUTTON_RIGHT)
+	await _choose("add")
+	assert_array(_ids()).contains(["label_here"])
+	await _choose("label_here")
+	var labels: LabelEditor = _main.label_editor()
+	assert_bool(await _until(func() -> bool: return labels.card().visible)).is_true()
+	assert_bool(_menu().is_open()).is_false()
+	labels.end_tool()
+	assert_bool(labels.card().visible).is_false()
+
+
 func test_the_keyboard_opens_it_on_the_selection_and_escape_leaves_edit_mode_alone() -> void:
 	if not await _scene():
 		return

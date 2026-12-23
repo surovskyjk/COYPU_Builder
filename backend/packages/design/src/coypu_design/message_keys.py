@@ -156,6 +156,19 @@ MESSAGES: Final[dict[str, str]] = {
     "camera_path.too_many_frames": (
         "the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it"
     ),
+    # T-275: the place labels' spec
+    "place_label.not_record": "the label's '{name}' is missing or is not what it should be",
+    "place_label.not_number": "the label's '{name}' is not a finite number within 1e8",
+    "place_label.no_text": "a label needs a text",
+    "place_label.bad_line": (
+        "the label's '{name}' is one line of at most {limit} characters with no control character"
+    ),
+    "place_label.bad_anchor": "a label stands at a 'world' place or on a design ('lrs')",
+    "place_label.bad_height_ref": "'{value}' is not a height reference of a label: absolute or ground",
+    "place_label.bad_category": "'{category}' is not a label category: {choices}",
+    "place_label.bad_importance": "a label's importance is 1, 2 or 3",
+    "place_label.bad_height": "a label stands 0 to {limit:g} m above its place",
+    "place_label.bad_colour": "a label's colour is written #rrggbb",
     # T-256: heading kinks between imported elements, and a design's tolerance of derivation (ADR 0015 §7)
     "alignment.heading_kink": (
         "the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, at {kinks}"

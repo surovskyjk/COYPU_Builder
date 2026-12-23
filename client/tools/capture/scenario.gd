@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -166,6 +166,10 @@ var double_track_section: Dictionary = {}
 var measure: Dictionary = {}
 ## T-274: the radial menu's pictures (see [method _read_radial_menu]); empty when the file has none.
 var radial_menu: Dictionary = {}
+
+
+## T-275: the pictures of the names in the 3D view (see [PlaceLabelsCapture]); empty when the file has none.
+var place_labels: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -611,6 +615,12 @@ func _read(root: Dictionary) -> void:
 			_read_measure(root["measure"] as Dictionary)
 		else:
 			_errors.append("measure must be an object")
+
+	if root.has("place_labels"):
+		if root["place_labels"] is Dictionary:
+			_read_place_labels(root["place_labels"] as Dictionary)
+		else:
+			_errors.append("place_labels must be an object")
 
 	if root.has("output"):
 		if root["output"] is Dictionary:
@@ -1640,6 +1650,28 @@ func _read_measure(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	measure = block
+
+
+const _PLACE_LABELS_KEYS: Array[String] = ["offset_m", "distance_m", "pitch", "categories"]
+
+
+## T-275: `place_labels` pictures the names in the 3D view around the station `offset_m` past the design's start, from `distance_m` at
+## `pitch` (radians); `categories` are the label categories the first pictures must show.
+func _read_place_labels(raw: Dictionary) -> void:
+	var block := {"offset_m": 1500.0, "distance_m": 520.0, "pitch": 0.5, "categories": []}
+	_reject_unknown_keys("place_labels", raw, _PLACE_LABELS_KEYS)
+	for key in ["offset_m", "distance_m", "pitch"]:
+		if raw.has(key):
+			var value: Variant = _number("place_labels: %s" % key, raw[key])
+			if value != null and value > 0.0:
+				block[key] = value
+			else:
+				_errors.append("place_labels: %s must be a positive number" % key)
+	if raw.get("categories", []) is Array:
+		block["categories"] = raw.get("categories", [])
+	else:
+		_errors.append("place_labels: categories must be an array")
+	place_labels = block
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.

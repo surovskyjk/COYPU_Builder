@@ -268,6 +268,9 @@ func _capture_all() -> void:
 	# T-221 A
 	if _scenario.has_sheets():
 		await _capture_sheets()
+	# T-275
+	if not _scenario.place_labels.is_empty():
+		await PlaceLabelsCapture.new(self, _main, _shell).run(_scenario.place_labels)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
