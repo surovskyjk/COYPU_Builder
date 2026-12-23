@@ -2331,10 +2331,11 @@ PlacementDTO = LrsPlacementDTO | WorldPlacementDTO
 
 class ParameterDTO(msgspec.Struct, frozen=True):
     name: str
-    default: float  # SI
-    dimension: str  # "length", "angle" or "number"
-    text: str  # as the definition writes it, e.g. "8 m"
+    default: float  # SI; 0 for a text
+    dimension: str  # "length", "angle", "number" or "text" (T-273)
+    text: str  # as the definition writes it, e.g. "8 m"; a text parameter's text
     source: SourceDTO | None = None  # T-266: its `sources:` entry (`parameters/<name>`), if any
+    max_length: int = 0  # T-273: the longest text a text parameter takes
 
 
 class CatalogueEntryDTO(msgspec.Struct, frozen=True):
@@ -2426,7 +2427,8 @@ class AssemblyRefusalDTO(msgspec.Struct, frozen=True):
 
 class AssemblyPreviewParams(msgspec.Struct, frozen=True):
     text: str
-    parameters: dict[str, float] = {}  # SI values of the assembly's own parameters; the others take defaults
+    # The assembly's own parameters, SI values and texts; the others take their defaults.
+    parameters: dict[str, float | str] = {}
     seq: int = 0
 
 
@@ -2512,7 +2514,7 @@ class SnapDTO(msgspec.Struct, frozen=True):
 class ObjectPreviewParams(msgspec.Struct, frozen=True):
     ref: str  # a definition's SHA-256 or name
     pointer: PointerDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     snap: SnapDTO = SnapDTO()
     seq: int = 0
     # T-193: a turn [rad, counter-clockwise] added to the snapped placement's heading (on a track) or yaw (in
@@ -2543,7 +2545,7 @@ class ObjectPreviewResult(msgspec.Struct, frozen=True):
 class ObjectPlaceParams(msgspec.Struct, frozen=True):
     ref: str
     placement: PlacementDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     name: str | None = None
 
 
@@ -2583,7 +2585,7 @@ class ObjectMoveResult(msgspec.Struct, frozen=True):
 
 class ObjectSetParams(msgspec.Struct, frozen=True):
     id: str
-    parameters: dict[str, float]
+    parameters: dict[str, float | str]
 
 
 class ObjectSetResult(msgspec.Struct, frozen=True):
@@ -2682,7 +2684,7 @@ class GeneratorCreateParams(msgspec.Struct, frozen=True):
     kind: str  # "array", "scatter" or "rule": the spec's own kind
     ref: str  # the item or assembly; for a rule, "" or the spec's rule
     spec: GeneratorSpecDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     name: str | None = None
 
 
@@ -2709,7 +2711,7 @@ class GeneratorPreviewParams(msgspec.Struct, frozen=True):
     kind: str  # "array", "scatter" or "rule": the spec's own kind
     ref: str
     spec: GeneratorSpecDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     seq: int = 0
 
 
@@ -2758,7 +2760,7 @@ class GeneratorMeshResult(msgspec.Struct, frozen=True):
 
 class GeneratorSetParams(msgspec.Struct, frozen=True):
     id: str
-    parameters: dict[str, float] | None = None
+    parameters: dict[str, float | str] | None = None
     spec: GeneratorSpecDTO | None = None
 
 
@@ -2780,7 +2782,7 @@ class ObjectDTO(msgspec.Struct, frozen=True):
     ref: str  # the SHA-256 of its definition
     definition: str  # "item" or "assembly"
     placement: PlacementDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     generator: str | None = None
     slot: str | None = None
     overrides: tuple[str, ...] = ()
@@ -2797,7 +2799,7 @@ class GeneratorDTO(msgspec.Struct, frozen=True):
     ref: str
     definition: str
     spec: GeneratorSpecDTO
-    parameters: dict[str, float] = {}
+    parameters: dict[str, float | str] = {}
     suppressed: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()
     count: int = 0

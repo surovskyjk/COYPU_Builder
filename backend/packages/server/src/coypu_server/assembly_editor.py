@@ -24,7 +24,7 @@ import numpy as np
 from coypu_design.placement import assembly_text, errors
 from coypu_design.placement.assembly import Definitions, Flattened, flatten_full, is_sha256
 from coypu_design.placement.errors import PlacementError
-from coypu_design.placement.item import text_hash
+from coypu_design.placement.item import ParamValue, text_hash
 from coypu_document.definitions import DefinitionRecord
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
@@ -88,7 +88,7 @@ def resolver(library: Library, parsed: assembly_text.Parsed):
 
 
 def flattened(
-    project: ProjectState, parsed: assembly_text.Parsed, parameters: Mapping[str, float]
+    project: ProjectState, parsed: assembly_text.Parsed, parameters: Mapping[str, ParamValue]
 ) -> Flattened:
     """The text's assembly flattened for its own `parameters`. Raises `PlacementError`."""
     assert parsed.assembly is not None

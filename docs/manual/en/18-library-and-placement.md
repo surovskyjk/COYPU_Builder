@@ -102,7 +102,8 @@ For a chosen part, the right column shows:
 - **Parameters passed down**: the parameters of the part's item. Empty, a parameter keeps the item's
   default, shown in grey. Type a value with its unit, such as `8 m`, or an expression of the assembly's
   parameters, such as `mast_height` or `mast_height + 0.5 m`, and press Enter. The arrow menu beside a
-  parameter fills in one of the assembly's parameters.
+  parameter fills in one of the assembly's parameters. A text, such as the name on a board, stands in double
+  quotes: `"Praha"`.
 - **Remove part** removes the part. A part that others are attached to cannot be removed until they are.
 
 With no part chosen, the right column shows the assembly's own **Parameters**: change a value and press
@@ -169,7 +170,8 @@ The card shows the stations, the side and offset, and how many objects the row h
 
 Click a placed object to select it. The Inspector shows its placement, its parameters and, when a row or a
 scatter made it, the settings of that row or scatter. Type a value and press Enter to change it; a change of
-a row's spacing or a scatter's density places the whole group again.
+a row's spacing or a scatter's density places the whole group again. A parameter that is a text, such as the
+name on a board, has a text field: type the new text and press Enter, and the letters change.
 
 The selected object has **handles**:
 

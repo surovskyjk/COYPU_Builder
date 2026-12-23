@@ -2924,7 +2924,7 @@ msgstr ""
 msgid "Delete…"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:182 client/addons/coypu_shell/ui/widgets/placement_card.gd:57
+#: client/addons/coypu_library/object_inspector_section.gd:198 client/addons/coypu_shell/ui/widgets/placement_card.gd:57
 msgid "Density [per ha]"
 msgstr ""
 
@@ -3228,7 +3228,7 @@ msgstr ""
 msgid "E %s, N %s, H %s"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:159
+#: client/addons/coypu_library/object_inspector_section.gd:170
 msgid "E [m]"
 msgstr ""
 
@@ -3884,7 +3884,7 @@ msgstr ""
 msgid "From station"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:176
+#: client/addons/coypu_library/object_inspector_section.gd:192
 msgid "From station [m]"
 msgstr ""
 
@@ -3944,7 +3944,7 @@ msgstr ""
 msgid "Generates the sheet set \"%s\" again in place: its sheets are replaced by those the drawing set draws now. The sheets keep their codes, and the set keeps its name and its title block. Undo brings the old sheets back."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:174
+#: client/addons/coypu_library/object_inspector_section.gd:190
 msgid "Generator: %s"
 msgstr ""
 
@@ -4052,7 +4052,7 @@ msgstr ""
 msgid "H"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:161
+#: client/addons/coypu_library/object_inspector_section.gd:172
 msgid "H [m]"
 msgstr ""
 
@@ -4108,7 +4108,7 @@ msgstr ""
 msgid "Height (m)"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:155
+#: client/addons/coypu_library/object_inspector_section.gd:166
 msgid "Height [m]"
 msgstr ""
 
@@ -4558,11 +4558,11 @@ msgstr ""
 msgid "Its range left the track: move it back onto the track to show it."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:82
+#: client/addons/coypu_library/object_inspector_section.gd:85
 msgid "Its station is no longer on its track, so it was kept where it was. Move it onto the track."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:84
+#: client/addons/coypu_library/object_inspector_section.gd:87
 msgid "Its track was deleted, so it is not drawn. Move it onto another track or delete it."
 msgstr ""
 
@@ -5078,7 +5078,7 @@ msgstr ""
 msgid "Minimum arc length"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:183 client/addons/coypu_shell/ui/widgets/placement_card.gd:58
+#: client/addons/coypu_library/object_inspector_section.gd:199 client/addons/coypu_shell/ui/widgets/placement_card.gd:58
 msgid "Minimum distance [m]"
 msgstr ""
 
@@ -5182,7 +5182,7 @@ msgstr ""
 msgid "N"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:160
+#: client/addons/coypu_library/object_inspector_section.gd:171
 msgid "N [m]"
 msgstr ""
 
@@ -5750,7 +5750,7 @@ msgstr ""
 msgid "Offset %s %s"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:154 client/addons/coypu_library/object_inspector_section.gd:179
+#: client/addons/coypu_library/object_inspector_section.gd:165 client/addons/coypu_library/object_inspector_section.gd:195
 msgid "Offset [m]"
 msgstr ""
 
@@ -6034,7 +6034,7 @@ msgstr ""
 msgid "Parallel track…"
 msgstr ""
 
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1210 client/addons/coypu_library/object_inspector_section.gd:165 client/addons/coypu_systems/rule_dialog.gd:668 client/addons/coypu_systems/rule_inspector_section.gd:311
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1210 client/addons/coypu_library/object_inspector_section.gd:176 client/addons/coypu_systems/rule_dialog.gd:668 client/addons/coypu_systems/rule_inspector_section.gd:311
 msgid "Parameters"
 msgstr ""
 
@@ -6186,15 +6186,15 @@ msgstr ""
 msgid "Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above."
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:144 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:386
+#: client/addons/coypu_library/object_inspector_section.gd:155 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:386
 msgid "Placed object"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:158
+#: client/addons/coypu_library/object_inspector_section.gd:169
 msgid "Placement in the world"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:152
+#: client/addons/coypu_library/object_inspector_section.gd:163
 msgid "Placement on the track"
 msgstr ""
 
@@ -7138,7 +7138,7 @@ msgstr ""
 msgid "Sections"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:184 client/addons/coypu_shell/ui/widgets/placement_card.gd:59
+#: client/addons/coypu_library/object_inspector_section.gd:200 client/addons/coypu_shell/ui/widgets/placement_card.gd:59
 msgid "Seed"
 msgstr ""
 
@@ -7394,7 +7394,7 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:178
+#: client/addons/coypu_library/object_inspector_section.gd:194
 msgid "Side (1 left, -1 right)"
 msgstr ""
 
@@ -7542,7 +7542,7 @@ msgstr ""
 msgid "Spacing (m)"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:180 client/addons/coypu_shell/ui/widgets/placement_card.gd:47
+#: client/addons/coypu_library/object_inspector_section.gd:196 client/addons/coypu_shell/ui/widgets/placement_card.gd:47
 msgid "Spacing [m]"
 msgstr ""
 
@@ -7606,7 +7606,7 @@ msgstr ""
 msgid "Station %s"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_library/object_inspector_section.gd:153 client/addons/coypu_quantities/breakpoints_bar.gd:224
+#: client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_library/object_inspector_section.gd:164 client/addons/coypu_quantities/breakpoints_bar.gd:224
 msgid "Station [m]"
 msgstr ""
 
@@ -9644,7 +9644,7 @@ msgstr ""
 msgid "To station"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:177
+#: client/addons/coypu_library/object_inspector_section.gd:193
 msgid "To station [m]"
 msgstr ""
 
@@ -9772,7 +9772,7 @@ msgstr ""
 msgid "Turn %s°"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:156
+#: client/addons/coypu_library/object_inspector_section.gd:167
 msgid "Turn [°]"
 msgstr ""
 
@@ -9808,7 +9808,7 @@ msgstr ""
 msgid "Type a number."
 msgstr ""
 
-#: client/addons/coypu_library/library_editor.gd:707 client/addons/coypu_library/object_inspector_section.gd:109
+#: client/addons/coypu_library/library_editor.gd:707 client/addons/coypu_library/object_inspector_section.gd:112
 msgid "Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."
 msgstr ""
 
@@ -10352,7 +10352,7 @@ msgstr ""
 msgid "Yaw %s°"
 msgstr ""
 
-#: client/addons/coypu_library/object_inspector_section.gd:162
+#: client/addons/coypu_library/object_inspector_section.gd:173
 msgid "Yaw [°]"
 msgstr ""
 
@@ -10678,7 +10678,7 @@ msgstr ""
 msgid "out %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:515 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1189 client/addons/coypu_library/object_inspector_section.gd:247 client/addons/coypu_systems/rule_dialog.gd:973
+#: client/addons/coypu_cross_section/section_regions_panel.gd:515 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1189 client/addons/coypu_library/object_inspector_section.gd:268 client/addons/coypu_systems/rule_dialog.gd:973
 msgid "overridden"
 msgstr ""
 
@@ -10854,7 +10854,7 @@ msgstr ""
 msgid "trolleybus"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_form.gd:282 client/addons/coypu_cross_section/section_regions_panel.gd:513 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1187 client/addons/coypu_library/object_inspector_section.gd:242 client/addons/coypu_systems/rule_dialog.gd:972
+#: client/addons/coypu_cross_section/section_parameter_form.gd:282 client/addons/coypu_cross_section/section_regions_panel.gd:513 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1187 client/addons/coypu_library/object_inspector_section.gd:263 client/addons/coypu_systems/rule_dialog.gd:972
 msgid "typical"
 msgstr ""
 

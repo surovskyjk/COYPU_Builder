@@ -4853,7 +4853,7 @@ Where an item or assembly would go at the pointer (D28's ghost): the backend sna
 |---|---|---|
 | `ref` | `str` | required |
 | `pointer` | `PointerDTO` | required |
-| `parameters` | `dict[str, float]` | `{}` |
+| `parameters` | `dict[str, float | str]` | `{}` |
 | `snap` | `SnapDTO` | `SnapDTO(track=True, station_step=0.0, offset_step=0.0, height_ref=None, attach=False)` |
 | `seq` | `int` | `0` |
 | `heading` | `float` | `0.0` |
@@ -4899,7 +4899,7 @@ Place an item or an assembly in the active variant: an LRS item on a track (`lrs
 |---|---|---|
 | `ref` | `str` | required |
 | `placement` | `LrsPlacementDTO | WorldPlacementDTO` | required |
-| `parameters` | `dict[str, float]` | `{}` |
+| `parameters` | `dict[str, float | str]` | `{}` |
 | `name` | `str | None` | `None` |
 
 **Result**
@@ -4949,7 +4949,7 @@ Set an object's parameters (SI numbers; the others keep their defaults). A gener
 | Field | Type | Default |
 |---|---|---|
 | `id` | `str` | required |
-| `parameters` | `dict[str, float]` | required |
+| `parameters` | `dict[str, float | str]` | required |
 
 **Result**
 
@@ -4998,7 +4998,7 @@ Make a generator and its objects: an `array` along a track (a constant spacing o
 | `kind` | `str` | required |
 | `ref` | `str` | required |
 | `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO` | required |
-| `parameters` | `dict[str, float]` | `{}` |
+| `parameters` | `dict[str, float | str]` | `{}` |
 | `name` | `str | None` | `None` |
 
 **Result**
@@ -5051,7 +5051,7 @@ What `generator.create` would make, without making it (T-193's array and scatter
 | `kind` | `str` | required |
 | `ref` | `str` | required |
 | `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO` | required |
-| `parameters` | `dict[str, float]` | `{}` |
+| `parameters` | `dict[str, float | str]` | `{}` |
 | `seq` | `int` | `0` |
 
 **Result**
@@ -5084,7 +5084,7 @@ Change a generator's parameters or spec and run it again: its objects are matche
 | Field | Type | Default |
 |---|---|---|
 | `id` | `str` | required |
-| `parameters` | `dict[str, float] | None` | `None` |
+| `parameters` | `dict[str, float | str] | None` | `None` |
 | `spec` | `ArraySpecDTO | ScatterSpecDTO | RuleSpecDTO | None` | `None` |
 
 **Result**
@@ -5968,7 +5968,7 @@ The assembly editor's view of an assembly's text (T-194), which need not be impo
 | Field | Type | Default |
 |---|---|---|
 | `text` | `str` | required |
-| `parameters` | `dict[str, float]` | `{}` |
+| `parameters` | `dict[str, float | str]` | `{}` |
 | `seq` | `int` | `0` |
 
 **Result**

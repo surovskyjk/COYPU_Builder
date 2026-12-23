@@ -207,6 +207,375 @@
       "roughness": 0.85
     },
     {
+      "name": "ObjectMaterial_paint_white",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_white\"], SURFACES[\"paint_white\"])",
+      "base_colour": [
+        0.93,
+        0.93,
+        0.91,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_black",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_black\"], SURFACES[\"paint_black\"])",
+      "base_colour": [
+        0.05,
+        0.05,
+        0.05,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_red",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_red\"], SURFACES[\"paint_red\"])",
+      "base_colour": [
+        0.76,
+        0.09,
+        0.08,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_blue",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_blue\"], SURFACES[\"paint_blue\"])",
+      "base_colour": [
+        0.05,
+        0.22,
+        0.55,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_yellow",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_yellow\"], SURFACES[\"paint_yellow\"])",
+      "base_colour": [
+        0.97,
+        0.77,
+        0.05,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_green",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_green\"], SURFACES[\"paint_green\"])",
+      "base_colour": [
+        0.06,
+        0.42,
+        0.2,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_orange",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_orange\"], SURFACES[\"paint_orange\"])",
+      "base_colour": [
+        0.93,
+        0.42,
+        0.05,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_grey",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_grey\"], SURFACES[\"paint_grey\"])",
+      "base_colour": [
+        0.55,
+        0.56,
+        0.57,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_dark_grey",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_dark_grey\"], SURFACES[\"paint_dark_grey\"])",
+      "base_colour": [
+        0.25,
+        0.26,
+        0.27,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_paint_brown",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"paint_brown\"], SURFACES[\"paint_brown\"])",
+      "base_colour": [
+        0.36,
+        0.21,
+        0.12,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    {
+      "name": "ObjectMaterial_retro_white",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"retro_white\"], SURFACES[\"retro_white\"])",
+      "base_colour": [
+        0.97,
+        0.97,
+        0.95,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.35,
+      "emissive": [
+        0.1164,
+        0.1164,
+        0.114
+      ]
+    },
+    {
+      "name": "ObjectMaterial_retro_yellow",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"retro_yellow\"], SURFACES[\"retro_yellow\"])",
+      "base_colour": [
+        1.0,
+        0.83,
+        0.1,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.35,
+      "emissive": [
+        0.12,
+        0.0996,
+        0.012
+      ]
+    },
+    {
+      "name": "ObjectMaterial_retro_red",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"retro_red\"], SURFACES[\"retro_red\"])",
+      "base_colour": [
+        0.86,
+        0.1,
+        0.09,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.35,
+      "emissive": [
+        0.1032,
+        0.012,
+        0.0108
+      ]
+    },
+    {
+      "name": "ObjectMaterial_retro_blue",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"retro_blue\"], SURFACES[\"retro_blue\"])",
+      "base_colour": [
+        0.07,
+        0.28,
+        0.68,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.35,
+      "emissive": [
+        0.0084,
+        0.0336,
+        0.0816
+      ]
+    },
+    {
+      "name": "ObjectMaterial_galvanised",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"galvanised\"], SURFACES[\"galvanised\"])",
+      "base_colour": [
+        0.66,
+        0.69,
+        0.71,
+        1.0
+      ],
+      "metallic": 0.5,
+      "roughness": 0.5
+    },
+    {
+      "name": "ObjectMaterial_cast_iron",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"cast_iron\"], SURFACES[\"cast_iron\"])",
+      "base_colour": [
+        0.2,
+        0.2,
+        0.21,
+        1.0
+      ],
+      "metallic": 0.4,
+      "roughness": 0.7
+    },
+    {
+      "name": "ObjectMaterial_aluminium",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"aluminium\"], SURFACES[\"aluminium\"])",
+      "base_colour": [
+        0.78,
+        0.79,
+        0.8,
+        1.0
+      ],
+      "metallic": 0.6,
+      "roughness": 0.4
+    },
+    {
+      "name": "ObjectMaterial_glass",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"glass\"], SURFACES[\"glass\"])",
+      "base_colour": [
+        0.75,
+        0.85,
+        0.88,
+        0.35
+      ],
+      "metallic": 0.0,
+      "roughness": 0.08
+    },
+    {
+      "name": "ObjectMaterial_plastic_black",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"plastic_black\"], SURFACES[\"plastic_black\"])",
+      "base_colour": [
+        0.07,
+        0.07,
+        0.08,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.5
+    },
+    {
+      "name": "ObjectMaterial_porcelain",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"porcelain\"], SURFACES[\"porcelain\"])",
+      "base_colour": [
+        0.9,
+        0.89,
+        0.85,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.25
+    },
+    {
+      "name": "ObjectMaterial_rubber",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"rubber\"], SURFACES[\"rubber\"])",
+      "base_colour": [
+        0.09,
+        0.09,
+        0.09,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    {
+      "name": "ObjectMaterial_lamp_red",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_red\"], SURFACES[\"lamp_red\"])",
+      "base_colour": [
+        1.0,
+        0.12,
+        0.08,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive": [
+        1.0,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "name": "ObjectMaterial_lamp_yellow",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_yellow\"], SURFACES[\"lamp_yellow\"])",
+      "base_colour": [
+        1.0,
+        0.72,
+        0.1,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive": [
+        1.0,
+        0.72,
+        0.1
+      ]
+    },
+    {
+      "name": "ObjectMaterial_lamp_green",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_green\"], SURFACES[\"lamp_green\"])",
+      "base_colour": [
+        0.1,
+        0.95,
+        0.4,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive": [
+        0.1,
+        0.95,
+        0.4
+      ]
+    },
+    {
+      "name": "ObjectMaterial_lamp_blue",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_blue\"], SURFACES[\"lamp_blue\"])",
+      "base_colour": [
+        0.15,
+        0.45,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive": [
+        0.15,
+        0.45,
+        1.0
+      ]
+    },
+    {
+      "name": "ObjectMaterial_lamp_white",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_white\"], SURFACES[\"lamp_white\"])",
+      "base_colour": [
+        1.0,
+        0.97,
+        0.88,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive": [
+        1.0,
+        0.97,
+        0.88
+      ]
+    },
+    {
+      "name": "ObjectMaterial_lamp_off",
+      "source": "client/addons/coypu_library/object_meshes.gd (COLOURS[\"lamp_off\"], SURFACES[\"lamp_off\"])",
+      "base_colour": [
+        0.13,
+        0.13,
+        0.14,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.3
+    },
+    {
       "name": "ObjectMaterial_Default",
       "source": "client/addons/coypu_library/object_meshes.gd (DEFAULT_COLOUR, roughness)",
       "base_colour": [

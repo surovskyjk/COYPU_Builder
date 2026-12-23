@@ -1,11 +1,19 @@
 """The primitives of an item turned into triangles (ADR 0022 §2): float64 positions and normals in the item's
-frame, flat-shaded except the side of a cylinder.
+frame, flat-shaded except the round side of a cylinder, a frustum, a sphere and a tube.
 
 Triangles are wound clockwise as seen from outside, Godot's front face, as the track meshes are. Every solid
 is closed, so its volume is the divergence theorem's sum (`volume`). A cylinder is the prism of its `segments`
 sides, so its volume is `segments / 2 · r² · sin(2π / segments) · height`, and a sweep is mitred at each
 corner of its path: with a profile centred on the path, its volume is the profile's area times the path's
 length. An imported model (`model`) has no triangles here.
+
+With `A(n) = n / 2 · sin(2π / n)`, the area of the polygon inside a unit circle, the solids of T-273 hold:
+
+- a frustum `A(n) · h / 3 · (r₀² + r₀r₁ + r₁²)`;
+- a sphere that sum over the bands between its rings;
+- a tube `A(n) · (r² - inner²) · h`;
+- a plate the area of its outline times its thickness;
+- a text the area of its letters times its depth.
 """
 
 from __future__ import annotations
@@ -16,6 +24,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from coypu_design.placement.glyphs import text_faces
 from coypu_design.placement.item import Primitive, ResolvedItem, polygon_area
 from coypu_design.placement.pose import as_matrix
 
@@ -214,6 +223,128 @@ def _sweep(
     _rings_mesh(builder, rings, points)
 
 
+def _band(
+    builder: _Builder,
+    lower: tuple[float, float],
+    upper: tuple[float, float],
+    slopes: tuple[tuple[float, float], tuple[float, float]],
+    segments: int,
+) -> None:
+    """The smooth side between two rings about z, each a `(radius, z)`; a radius of 0 is a point. `slopes` are
+    the radial and upward parts of the outward normal at the two rings."""
+    angles = 2.0 * math.pi * np.arange(segments) / segments
+    nxt = (np.arange(segments) + 1) % segments
+    here = np.arange(segments)
+    positions: list[np.ndarray] = []
+    normals: list[np.ndarray] = []
+    for (radius, z), (radial, rise) in ((lower, slopes[0]), (upper, slopes[1])):
+        turn = angles if radius > 0.0 else angles + math.pi / segments
+        cos, sin = np.cos(turn), np.sin(turn)
+        positions.append(np.column_stack([radius * cos, radius * sin, np.full(segments, z)]))
+        normals.append(np.column_stack([radial * cos, radial * sin, np.full(segments, rise)]))
+    triangles = []
+    if lower[0] > 0.0:
+        triangles.append(np.column_stack([here, nxt, (nxt if upper[0] > 0.0 else here) + segments]))
+    if upper[0] > 0.0:
+        triangles.append(np.column_stack([here, nxt + segments, here + segments]))
+    builder.add(np.vstack(positions), np.vstack(normals), np.vstack(triangles))
+
+
+def _disc(builder: _Builder, radius: float, z: float, segments: int, *, up: bool) -> None:
+    angles = 2.0 * math.pi * np.arange(segments) / segments
+    ring = np.column_stack([radius * np.cos(angles), radius * np.sin(angles), np.full(segments, z)])
+    fan = np.column_stack(
+        [np.zeros(segments - 2, dtype=np.int64), np.arange(1, segments - 1), np.arange(2, segments)]
+    )
+    builder.flat(ring, fan if up else fan[:, [0, 2, 1]])
+
+
+def _frustum(builder: _Builder, bottom: float, top: float, height: float, segments: int) -> None:
+    slant = math.hypot(height, bottom - top)
+    slope = (height / slant, (bottom - top) / slant)
+    _band(builder, (bottom, 0.0), (top, height), (slope, slope), segments)
+    if bottom > 0.0:
+        _disc(builder, bottom, 0.0, segments, up=False)
+    if top > 0.0:
+        _disc(builder, top, height, segments, up=True)
+
+
+def _sphere(builder: _Builder, radius: float, segments: int, rings: int, polar: tuple[float, float]) -> None:
+    """The rings from the polar angle `polar[0]` down to `polar[1]`, both measured from +z."""
+    angles = [polar[0] + (polar[1] - polar[0]) * i / rings for i in range(rings + 1)]
+    slopes = [(max(math.sin(a), 0.0), math.cos(a)) for a in angles]
+    if polar[0] <= 0.0:
+        slopes[0] = (0.0, 1.0)
+    if polar[1] >= math.pi:
+        slopes[-1] = (0.0, -1.0)
+    circles = [(radius * radial, radius * rise) for radial, rise in slopes]
+    for i in range(rings):
+        _band(builder, circles[i + 1], circles[i], (slopes[i + 1], slopes[i]), segments)
+    if circles[0][0] > 0.0:
+        _disc(builder, *circles[0], segments, up=True)
+    if circles[-1][0] > 0.0:
+        _disc(builder, *circles[-1], segments, up=False)
+
+
+def _tube(builder: _Builder, radius: float, inner: float, height: float, segments: int) -> None:
+    _band(builder, (radius, 0.0), (radius, height), ((1.0, 0.0), (1.0, 0.0)), segments)
+    first = len(builder.triangles)
+    _band(builder, (inner, 0.0), (inner, height), ((-1.0, 0.0), (-1.0, 0.0)), segments)
+    builder.triangles[first] = builder.triangles[first][:, [0, 2, 1]]
+    angles = 2.0 * math.pi * np.arange(segments) / segments
+    unit = np.column_stack([np.cos(angles), np.sin(angles)])
+    here = np.arange(segments)
+    nxt = (here + 1) % segments
+    ring = np.vstack(
+        [
+            np.column_stack([radius * unit, np.zeros(segments)]),
+            np.column_stack([inner * unit, np.zeros(segments)]),
+        ]
+    )
+    face = np.vstack(
+        [
+            np.column_stack([here, nxt, nxt + segments]),
+            np.column_stack([here, nxt + segments, here + segments]),
+        ]
+    )
+    builder.flat(ring + np.array([0.0, 0.0, height]), face)
+    builder.flat(ring, face[:, [0, 2, 1]])
+
+
+def _prism(
+    builder: _Builder,
+    points: np.ndarray,
+    rings: Sequence[tuple[int, int]],
+    triangles: np.ndarray,
+    ends: tuple[float, float],
+) -> None:
+    """A face of the (y, z) plane, with its holes, carried along x between `ends`."""
+    back = np.column_stack([np.full(len(points), ends[0]), points])
+    front = np.column_stack([np.full(len(points), ends[1]), points])
+    builder.flat(front, triangles)
+    builder.flat(back, triangles[:, [0, 2, 1]])
+    for start, stop in rings:
+        here = np.arange(start, stop)
+        nxt = np.roll(here, -1)
+        edge = points[nxt] - points[here]
+        length = np.hypot(edge[:, 0], edge[:, 1])
+        normal = np.column_stack([np.zeros(len(here)), edge[:, 1] / length, -edge[:, 0] / length])
+        corners = np.stack([back[here], back[nxt], front[nxt], front[here]], axis=1).reshape(-1, 3)
+        base = 4 * np.arange(len(here))[:, None]
+        sides = np.vstack([base + np.array([0, 1, 2]), base + np.array([0, 2, 3])])
+        builder.add(corners, np.repeat(normal, 4, axis=0), sides)
+
+
+def _plate(builder: _Builder, outline: Sequence[tuple[float, float]], thickness: float) -> None:
+    points = np.asarray(_ccw(outline))
+    _prism(builder, points, [(0, len(points))], triangulate(points), (0.0, thickness))
+
+
+def _text(builder: _Builder, primitive: Primitive) -> None:
+    for face in text_faces(primitive.value, primitive.height, primitive.align, primitive.max_width):
+        _prism(builder, face.points, face.rings, face.triangles, (-primitive.length, 0.0))
+
+
 def primitive_mesh(primitive: Primitive) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One primitive's positions, normals and counter-clockwise triangles, in the item's frame."""
     builder = _Builder()
@@ -225,6 +356,16 @@ def primitive_mesh(primitive: Primitive) -> tuple[np.ndarray, np.ndarray, np.nda
         _extrusion(builder, primitive.profile, primitive.length)
     elif primitive.kind == "sweep":
         _sweep(builder, primitive.profile, primitive.path)
+    elif primitive.kind == "frustum":
+        _frustum(builder, primitive.radius, primitive.radius_top, primitive.height, primitive.segments)
+    elif primitive.kind == "sphere":
+        _sphere(builder, primitive.radius, primitive.segments, primitive.rings, primitive.polar)
+    elif primitive.kind == "tube":
+        _tube(builder, primitive.radius, primitive.inner_radius, primitive.height, primitive.segments)
+    elif primitive.kind == "plate":
+        _plate(builder, primitive.profile, primitive.length)
+    elif primitive.kind == "text":
+        _text(builder, primitive)
     positions, normals, triangles = builder.result()
     matrix = as_matrix(primitive.transform)
     rot = matrix[:3, :3]

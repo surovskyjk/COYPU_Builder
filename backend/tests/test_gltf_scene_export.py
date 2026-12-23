@@ -6,6 +6,7 @@ their keys, and the drift check of `shared/materials.json` against the client's 
 from __future__ import annotations
 
 import asyncio
+import fnmatch
 import json
 import math
 import os
@@ -426,12 +427,22 @@ def _drift_problems(table_doc: dict[str, Any]) -> list[str]:
     elif "ROUGHNESS = 1.0" not in terrain or entry["roughness"] != 1.0:
         problems.append("TerrainMaterial_Neutral")
     objects = (CLIENT / "coypu_library/object_meshes.gd").read_text(encoding="utf-8")
+    surfaces = {
+        name: _floats(values) for name, values in re.findall(r'"([a-z_]+)": Vector3\(([^)]*)\)', objects)
+    }
     for name, colour in re.findall(r'"([a-z_]+)": Color\(([^)]*)\)', objects):
         entry = table.get(f"ObjectMaterial_{name}")
-        if entry is None or not np.allclose(entry["base_colour"][:3], _floats(colour), atol=1e-9):
+        rgba = [*_floats(colour), 1.0][:4]
+        metallic, roughness, emission = surfaces.pop(name, (0.0, 0.85, 0.0))
+        light = [value * min(emission, 1.0) for value in rgba[:3]]
+        if (
+            entry is None
+            or not np.allclose(entry["base_colour"], rgba, atol=1e-9)
+            or not np.allclose([entry["metallic"], entry["roughness"]], [metallic, roughness], atol=1e-9)
+            or not np.allclose(entry.get("emissive", (0.0, 0.0, 0.0)), light, atol=1e-6)
+        ):
             problems.append(f"ObjectMaterial_{name}")
-        elif entry["roughness"] != 0.85:
-            problems.append(f"ObjectMaterial_{name}")
+    problems.extend(f"ObjectMaterial_{name}" for name in surfaces)  # a surface without a colour
     default = re.search(r"const DEFAULT_COLOUR := Color\(([^)]*)\)", objects)
     entry = table.get("ObjectMaterial_Default")
     if (
@@ -446,6 +457,38 @@ def _drift_problems(table_doc: dict[str, Any]) -> list[str]:
 def test_shared_materials_match_the_client_definitions():
     table_doc = json.loads(MATERIALS.read_text(encoding="utf-8"))
     assert _drift_problems(table_doc) == []
+
+
+PALETTE = (
+    *(
+        f"paint_{colour}"
+        for colour in "white black red blue yellow green orange grey dark_grey brown".split(" ")
+    ),
+    *(f"retro_{colour}" for colour in "white yellow red blue".split(" ")),
+    *("galvanised", "cast_iron", "aluminium", "glass", "plastic_black", "porcelain", "rubber"),
+    *(f"lamp_{colour}" for colour in "red yellow green blue white off".split(" ")),
+)
+
+
+def test_the_palette_of_the_items_is_in_every_table():
+    """T-273, contract 4: each documented name is in the shared table, has a family or stands on the fallback
+    list of the look and of the render, and is listed in the placement contract. A lamp glows, `lamp_off` does
+    not, and glass is see-through in the export."""
+    table = {m["name"]: m for m in json.loads(MATERIALS.read_text(encoding="utf-8"))["materials"]}
+    look = json.loads((CLIENT / "coypu_viewport/view_looks/presentation_materials.json").read_bytes())
+    documented = (REPO / "docs" / "data-contracts" / "placement.md").read_text(encoding="utf-8")
+    patterns = [p for entry in look["families"].values() for p in entry["patterns"]] + look["fallback"]
+    for name in PALETTE:
+        assert f"ObjectMaterial_{name}" in table, name
+        assert any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns), name
+        assert f"`{name}`" in documented, name
+    glowing = {name for name in PALETTE if max(table[f"ObjectMaterial_{name}"].get("emissive", [0.0])) >= 0.5}
+    assert glowing == {f"lamp_{colour}" for colour in ("red", "yellow", "green", "blue", "white")}
+    read = {m.name: m for m in gltf.read_materials(list(table.values()))}
+    glass = gltf._material(read["ObjectMaterial_glass"])
+    assert glass["alphaMode"] == "BLEND" and glass["pbrMetallicRoughness"]["baseColorFactor"][3] < 1.0
+    assert gltf._material(read["ObjectMaterial_lamp_red"])["emissiveFactor"][0] == 1.0
+    assert set(gltf._material(read["ObjectMaterial_steel"])) == {"name", "pbrMetallicRoughness"}
 
 
 def test_the_drift_check_catches_an_edited_value():

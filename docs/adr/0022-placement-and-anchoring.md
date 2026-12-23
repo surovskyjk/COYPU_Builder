@@ -92,6 +92,18 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
    the stagger, a post its station. A support may move off the objects on its track and reports each move,
    offsets may change per station range, signals read their type's approach limit, and posts carry their
    board text as the object's `text`, which the client shows.
+10. **Richer item geometry (amended 2026-12-22, T-273).** `coypu/item/1` keeps its major; every addition is
+   optional, so no existing definition changes its text or its hash.
+   - **Primitives:** `frustum`, `sphere`, `tube`, `plate` and `text`, closed solids like the first four, so
+     quantities, checks and exports take them without a change of their own. A plate's face and the letters
+     look towards -x, the side a train running with rising stations sees.
+   - **Letters are data.** The outlines of Noto Sans Bold are flattened by `tools/make_glyphs.py` into a
+     module of `coypu_design.placement`. `design` reads no font and does no I/O (ADR 0012), and a text has the
+     same triangles on every machine. A character without an outline is refused, not replaced.
+   - **Text parameters:** a parameter is a number or a text. Only a `text` primitive reads a text, so an
+     expression never sees one. A text is part of the mesh key; the keys of numbers only are unchanged.
+   - **Materials are a closed, documented list** (`placement.md`), held in step by a test across the client,
+     the look, the render and the shared export table.
 
 ## Alternatives considered
 

@@ -108,10 +108,12 @@ def placement_of(value: Any) -> Placement:
     raise PlacementRowError("the placement is neither 'lrs' nor 'world'")
 
 
-def _parameters(value: Any) -> tuple[tuple[str, float], ...]:
+def _parameters(value: Any) -> tuple[tuple[str, float | str], ...]:
     if not isinstance(value, dict):
         raise PlacementRowError("the parameters are not a record")
-    return tuple(sorted((_text(key, "parameter"), _number(item, key)) for key, item in value.items()))
+    return tuple(
+        sorted((_text(k, "parameter"), v if isinstance(v, str) else _number(v, k)) for k, v in value.items())
+    )
 
 
 def _refs(value: Any) -> tuple[tuple[str, str], ...]:
@@ -133,7 +135,7 @@ class ObjectRecord:
     ref_kind: str
     name: str
     placement: Placement
-    parameters: tuple[tuple[str, float], ...] = ()
+    parameters: tuple[tuple[str, float | str], ...] = ()
     refs: tuple[tuple[str, str], ...] = ()
     generator: str | None = None
     slot: str | None = None
@@ -143,7 +145,7 @@ class ObjectRecord:
     """What the object shows, such as a post's station (T-261). Written only when it is not empty, so the text
     of every other object is unchanged."""
 
-    def parameter_map(self) -> dict[str, float]:
+    def parameter_map(self) -> dict[str, float | str]:
         return dict(self.parameters)
 
 
@@ -345,7 +347,7 @@ class GeneratorRecord:
     ref_kind: str
     name: str
     spec: GeneratorSpec
-    parameters: tuple[tuple[str, float], ...] = ()
+    parameters: tuple[tuple[str, float | str], ...] = ()
     refs: tuple[tuple[str, str], ...] = ()
     suppressed: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()

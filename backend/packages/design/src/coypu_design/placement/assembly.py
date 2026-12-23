@@ -5,7 +5,8 @@ names an item or an assembly (by name, or by the SHA-256 of its text), the param
 of the assembly's own parameters), and how it attaches: `to: "<part>.<point>"` names a point of an earlier
 part, and `point` its own point that is put exactly there. A part is named by its `name`, or by its index in
 the list when it has none. The first part is the root: it sits at the assembly's origin and attaches to
-nothing.
+nothing. A part passes a text to a text parameter as `{text: "Praha"}`, or by the name of the assembly's own
+text parameter (T-273).
 
 A point of a part that is itself an assembly is named `<subpart>.<point>`, so the points of an assembly are
 `<part>.<point>` all the way down. An attach may turn the part about the z axis of the attach frame by
@@ -27,16 +28,21 @@ from coypu_design.placement import errors
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import KIND as ITEM_KIND
 from coypu_design.placement.item import (
+    MAX_TEXT_LENGTH,
     NAME_PATTERN,
     PARAMETERS_SCHEMA,
     VALUE_SCHEMA,
     Item,
     ParamDef,
+    ParamValue,
+    Scope,
     at,
     compile_parameters,
     definition_error,
+    dimensions_of,
     item_of,
     load_definition,
+    numbers_of,
     parameter_scope,
     sources_of,
     text_hash,
@@ -56,6 +62,12 @@ MAX_DEPTH: Final = 8
 MAX_INSTANCES: Final = 4096
 SHA256_LENGTH: Final = 64
 
+PART_TEXT_SCHEMA: Final[Mapping[str, Any]] = {
+    "type": "object",
+    "required": ["text"],
+    "additionalProperties": False,
+    "properties": {"text": {"type": "string", "maxLength": MAX_TEXT_LENGTH}},
+}
 _REF: Final = {"type": "string", "minLength": 1, "maxLength": 80}
 _PART: Final = {
     "type": "object",
@@ -67,7 +79,7 @@ _PART: Final = {
         "parameters": {
             "type": "object",
             "propertyNames": {"pattern": NAME_PATTERN},
-            "additionalProperties": VALUE_SCHEMA,
+            "additionalProperties": {"anyOf": [*VALUE_SCHEMA["anyOf"], PART_TEXT_SCHEMA]},
         },
         "attach": {
             "type": "object",
@@ -112,17 +124,24 @@ _REGISTRY: Final = LazySchema(_registry)
 
 @dataclass(frozen=True)
 class PartValue:
-    """A parameter a part passes down: a number, or an expression of the assembly's parameters."""
+    """A parameter a part passes down: a number, an expression of the assembly's parameters, a text, or the
+    assembly's text parameter named `text_of`."""
 
     name: str
     number: float | None = None
     expr: Expr | None = None
+    text: str | None = None
+    text_of: str = ""
 
-    def get(self, scope: Mapping[str, Quantity]) -> Quantity:
+    def get(self, scope: Scope) -> Quantity | str:
+        if self.text_of:
+            return str(scope[self.text_of])
+        if self.text is not None:
+            return self.text
         if self.expr is None:
             return Quantity(float(self.number or 0.0), DIMENSIONLESS)
         try:
-            return self.expr.evaluate(scope)
+            return self.expr.evaluate(scope)  # type: ignore[arg-type]  # a text is never named
         except (ExpressionError, UnitError) as error:
             raise PlacementError(
                 errors.PARAMETER,
@@ -157,7 +176,7 @@ class Assembly:
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_height`)."""
 
-    def defaults(self) -> dict[str, float]:
+    def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
 
 
@@ -173,7 +192,7 @@ class Instance:
     assembly's frame (16 values, row by row). `part` is its path of part names, such as `mast` or `a.mast`."""
 
     item_hash: str
-    parameters: tuple[tuple[str, float], ...]
+    parameters: tuple[tuple[str, ParamValue], ...]
     local_transform: Transform
     part: str = ""
 
@@ -216,7 +235,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
         raise definition_error(error) from None
     sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
-    dims = {item.name: Quantity(1.0, item.dimension) for item in parameters}
+    dims = dimensions_of(parameters)
     parts: list[Part] = []
     names: set[str] = set()
     for index, raw in enumerate(data["parts"]):
@@ -234,9 +253,15 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
             if isinstance(value, int | float):
                 values.append(PartValue(key, number=float(value)))
                 continue
+            if isinstance(value, Mapping):
+                values.append(PartValue(key, text=str(value["text"])))
+                continue
+            if isinstance(dims.get(str(value)), str):
+                values.append(PartValue(key, text_of=str(value)))
+                continue
             try:
                 expression = compile_expr(str(value))
-                expression.check(dims)
+                expression.check(numbers_of(dims))
             except ExpressionError as error:
                 raise at(definition, (*path, "parameters", key), errors.EXPRESSION, error.message) from None
             values.append(PartValue(key, expr=expression))
@@ -314,7 +339,7 @@ class _Walk:
 def _expand(
     sha: str,
     definition: Definitions,
-    overrides: Mapping[str, float] | None,
+    overrides: Mapping[str, ParamValue] | None,
     walk: _Walk,
     stack: tuple[str, ...],
     prefix: str,
@@ -349,7 +374,7 @@ def _expand(
                 assembly=definition.name,
             )
         declared = _declared(child)
-        passed: dict[str, float] = {}
+        passed: dict[str, ParamValue] = {}
         for value in part.parameters:
             target = declared.get(value.name)
             if target is None:
@@ -365,6 +390,18 @@ def _expand(
             except PlacementError as error:
                 error.args_map["part"] = part.name
                 raise
+            if isinstance(quantity, str) or target.is_text:
+                if not (isinstance(quantity, str) and target.is_text):
+                    wanted = "a text" if target.is_text else "a number"
+                    raise PlacementError(
+                        errors.PARAMETER,
+                        f"the parameter '{value.name}' of '{child.name}' takes {wanted} (part '{part.name}')",
+                        parameter=value.name,
+                        owner=child.name,
+                        part=part.name,
+                    )
+                passed[value.name] = quantity
+                continue
             if quantity.dimension != target.dimension:
                 raise PlacementError(
                     errors.PARAMETER,
@@ -419,7 +456,7 @@ def about_z(angle: float) -> np.ndarray:
 
 
 def flatten_full(
-    definition: Definitions, parameters: Mapping[str, float] | None, resolve: Resolver
+    definition: Definitions, parameters: Mapping[str, ParamValue] | None, resolve: Resolver
 ) -> Flattened:
     """`flatten` with the attach points and the root item. An item flattens to itself."""
     instances, points, root = _expand(definition.sha256, definition, parameters, _Walk(resolve), (), "")
@@ -427,7 +464,7 @@ def flatten_full(
 
 
 def flatten(
-    assembly: Definitions, parameters: Mapping[str, float] | None, resolve: Resolver
+    assembly: Definitions, parameters: Mapping[str, ParamValue] | None, resolve: Resolver
 ) -> tuple[Instance, ...]:
     """One `Instance(item_hash, parameters, local_transform)` per item of `assembly`, in its frame. Each part
     sits where its own attach point meets its parent's, turned by its attach rotation about that point's z
