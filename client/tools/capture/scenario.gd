@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -200,6 +200,8 @@ var radial_menu: Dictionary = {}
 var place_labels: Dictionary = {}
 ## T-289: the pictures of the library's titles and the docks (see [LibraryDocksCapture]); empty when the file has none.
 var library_docks: Dictionary = {}
+## T-295: the pictures of several trains at once (see [RunPlansCapture]); empty when the file has none.
+var run_plans: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -720,6 +722,12 @@ func _read(root: Dictionary) -> void:
 			_read_library_docks(root["library_docks"] as Dictionary)
 		else:
 			_errors.append("library_docks must be an object")
+
+	if root.has("run_plans"):
+		if root["run_plans"] is Dictionary:
+			_read_run_plans(root["run_plans"] as Dictionary)
+		else:
+			_errors.append("run_plans must be an object")
 
 	if root.has("output"):
 		if root["output"] is Dictionary:
@@ -1957,6 +1965,25 @@ func _read_library_docks(raw: Dictionary) -> void:
 			library_docks["radius_min_m"] = value
 		else:
 			_errors.append("library_docks: radius_min_m must be a positive number")
+
+
+## T-295: `run_plans` takes a run each way on the two designs `tracks`, which stop at a platform between the stations `stop_from` and
+## `stop_to`, and pictures the plan made of them from `view_distance_m` at `pitch` and `yaw` (radians).
+func _read_run_plans(raw: Dictionary) -> void:
+	var block := {"tracks": [], "stop_from": 0.0, "stop_to": 0.0, "view_distance_m": 60.0, "pitch": 0.4, "yaw": 0.0}
+	var keys: Array[String] = []
+	keys.assign(block.keys())
+	_reject_unknown_keys("run_plans", raw, keys)
+	for key: String in ["stop_from", "stop_to", "view_distance_m", "pitch", "yaw"]:
+		if raw.has(key):
+			var value: Variant = _number("run_plans: %s" % key, raw[key])
+			if value != null:
+				block[key] = value
+	if raw.get("tracks") is Array and (raw["tracks"] as Array).size() == 2:
+		block["tracks"] = raw["tracks"]
+	else:
+		_errors.append("run_plans: tracks must name two designs")
+	run_plans = block
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.

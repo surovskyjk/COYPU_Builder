@@ -298,6 +298,12 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "camera_path.run_without_trainset": "the run {id} names no trainset, so a camera cannot ride it",
     "camera_path.run_without_alignment": "the run {id} names no alignment, so a camera cannot ride it",
+    # T-295: the service plans; the spec's own refusals are the design package's
+    "run_plan.unknown": "the variant holds no service plan with the id {id}",
+    "run_plan.unknown_run": "the project holds no run with the id {id}",
+    "run_plan.unusable_run": (
+        "the run {id} names no trainset, or no alignment of the active variant, so it cannot be a service"
+    ),
     # T-275: the place labels; the spec's own refusals are the design package's
     "place_label.unknown": "no place label has the id {id}",
     "place_label.unknown_design": "the label names the design {id}, which the variant does not hold",

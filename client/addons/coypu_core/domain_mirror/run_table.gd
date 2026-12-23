@@ -27,6 +27,9 @@ var _traction: PackedFloat32Array
 var _braking: PackedFloat32Array
 var _resistance: PackedFloat32Array
 var _has_forces := false
+## Where the run lies on the clock (T-295): it starts at `_start` of a clock `_span` long. An unshifted run is its own clock.
+var _start := 0.0
+var _span := -1.0
 
 
 static func from_envelope(envelope: IpcEnvelope) -> RunTable:
@@ -51,6 +54,37 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 	return table
 
 
+## This run on another clock (T-295): it starts at `start_s` of a clock `span_s` long, as a service of a plan does. The columns are
+## shared. Every time this table takes and gives is then the clock's; before its start the run stands at its first row, and after its end
+## at its last, at no speed.
+func shifted(start_s: float, span_s: float) -> RunTable:
+	var out := RunTable.new()
+	for field: String in ["_run_id", "_dt", "_duration", "_row_count", "_direction", "_stops", "_station", "_speed", "_accel", "_traction",
+			"_braking", "_resistance", "_has_forces"]:
+		out.set(field, get(field))
+	out._start = _start + start_s
+	out._span = maxf(span_s, out._start + _duration)
+	return out
+
+
+## When the run starts and ends on its clock: 0 and [method duration] unless it is [method shifted].
+func start_s() -> float:
+	return _start
+
+
+func end_s() -> float:
+	return _start + _duration
+
+
+func is_shifted() -> bool:
+	return _span >= 0.0
+
+
+## Whether the train is running (or stands at a stop) at `t`.
+func is_under_way(t: float) -> bool:
+	return t >= _start and t <= _start + _duration
+
+
 func run_id() -> String:
 	return _run_id
 
@@ -59,8 +93,9 @@ func dt() -> float:
 	return _dt
 
 
+## The length of the clock: the run's own duration, or the span it was [method shifted] onto.
 func duration() -> float:
-	return _duration
+	return _span if _span >= 0.0 else _duration
 
 
 func row_count() -> int:
@@ -85,11 +120,11 @@ func station_at(t: float) -> float:
 
 
 func speed_at(t: float) -> float:
-	return _sample(_speed, t)
+	return _sample(_speed, t) if not is_shifted() or is_under_way(t) else 0.0
 
 
 func accel_at(t: float) -> float:
-	return _sample(_accel, t)
+	return _sample(_accel, t) if not is_shifted() or is_under_way(t) else 0.0
 
 
 ## The first time at which the lead station reaches `s` (T-141), interpolated between the two rows that bracket it. For
@@ -113,11 +148,30 @@ func time_at_station(s: float) -> float:
 		else:
 			lo = mid + 1
 	if lo == 0:
-		return 0.0
+		return _start
 	var before := _station[lo - 1]
 	var after := _station[lo]
 	var frac := clampf((s - before) / (after - before), 0.0, 1.0)
-	return (float(lo - 1) + frac) * _dt
+	return _start + (float(lo - 1) + frac) * _dt
+
+
+## The last time at which the lead stands at `s` (T-295): the departure of a dwell there, else [method time_at_station]. NAN outside the
+## run's stations, and the run's end at its last one.
+func time_leaving_station(s: float) -> float:
+	var arrive := time_at_station(s)
+	if is_nan(arrive):
+		return NAN
+	var lo := 0
+	var hi := _station.size()
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if (_station[mid] < s - STATION_TOL_M) if _direction < 0 else (_station[mid] > s + STATION_TOL_M):
+			hi = mid
+		else:
+			lo = mid + 1
+	if lo == _station.size():
+		return end_s()
+	return maxf(arrive, _start + float(maxi(lo - 1, 0)) * _dt)
 
 
 ## One entry per stop the run reaches, in time order: `{stop, arrive_s, depart_s}`, where `stop` is the StopDTO dictionary. When the
@@ -129,12 +183,12 @@ func time_at_station(s: float) -> float:
 func stop_times() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for stop: Dictionary in _stops:
-		var arrive := _wire_time(stop, "arrive_s", NAN)
+		var arrive := _start + _wire_time(stop, "arrive_s", NAN)
 		if is_nan(arrive):
 			arrive = time_at_station(float(stop.get("station_m", 0.0)))
 			if is_nan(arrive):
 				continue
-		var depart := _wire_time(stop, "depart_s", minf(arrive + float(stop.get("dwell_s", 0.0)), _duration))
+		var depart := _start + _wire_time(stop, "depart_s", minf(arrive - _start + float(stop.get("dwell_s", 0.0)), _duration))
 		out.append({"stop": stop, "arrive_s": arrive, "depart_s": depart})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["arrive_s"]) < float(b["arrive_s"]))
 	return out
@@ -152,7 +206,7 @@ func _reaches(station: float, s: float) -> bool:
 
 ## 0.0 when the run carries no force data; check [method has_forces] first.
 func traction_at(t: float) -> float:
-	if not _has_forces:
+	if not _has_forces or (is_shifted() and not is_under_way(t)):
 		return 0.0
 	return _sample(_traction, t)
 
@@ -166,7 +220,7 @@ func _sample(column: PackedFloat32Array, t: float) -> float:
 	if n == 1 or _dt <= 0.0:
 		return column[0]
 
-	var clamped := clampf(t, 0.0, _duration)
+	var clamped := clampf(t - _start, 0.0, _duration)
 	var f := clamped / _dt
 	var i := int(floor(f))
 	if i >= n - 1:

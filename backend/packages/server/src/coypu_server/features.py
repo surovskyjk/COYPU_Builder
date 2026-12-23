@@ -158,6 +158,13 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
     "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
+    # T-295: the service plans, two commands and two reads
+    "run_plan.set": FeatureHandler("coypu_server.run_plan_commands", "handle_run_plan_set", command=True),
+    "run_plan.remove": FeatureHandler(
+        "coypu_server.run_plan_commands", "handle_run_plan_remove", command=True
+    ),
+    "run_plan.list": FeatureHandler("coypu_server.run_plan_views", "handle_run_plan_list"),
+    "run_plan.tracks": FeatureHandler("coypu_server.run_plan_views", "handle_run_plan_tracks"),
     # T-275: the place labels, three commands and three reads
     "label.add": FeatureHandler("coypu_server.label_commands", "handle_label_add", command=True),
     "label.set": FeatureHandler("coypu_server.label_commands", "handle_label_set", command=True),

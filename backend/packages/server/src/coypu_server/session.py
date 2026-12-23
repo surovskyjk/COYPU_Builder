@@ -295,6 +295,14 @@ class ComputedRuns:
         self.sets = kept[-COMPUTED_SETS:]
         return True
 
+    def carry(self, before: tuple[int, int], after: tuple[int, int]) -> None:
+        """The computes made at the position `before` belong to `after` too: a command that changes no input
+        of the engines leaves their runs current (T-295). An undo finds the first ones again."""
+        if before == after:
+            return
+        carried = [replace(held, position=after) for held in self.sets if held.position == before]
+        self.sets = (self.sets + carried)[-COMPUTED_SETS:]
+
     @property
     def current(self) -> dict[str, ComputedSet]:
         """Per alignment, the compute that read the newest revision, at any position."""

@@ -1,12 +1,13 @@
 class_name CrossingPlayback
 extends Node3D
-## The level crossings close for the train while a run plays (T-280, contract 2). Client only: the document's arms keep the angle their
-## `closed` parameter gives them, and nothing is written.
+## The level crossings close for the trains while a run or a service plan plays (T-280, contract 2; T-295). Client only: the document's arms
+## keep the angle their `closed` parameter gives them, and nothing is written.
 ##
 ## **When.** A crossing's window follows from the run's stations, once per run: the train arrives when its front reaches the deck, and
 ## clears it when its rear has left. The lights start `warning_time` before the arrival; the arms start down `arm_delay` later and take
 ## `arm_time`; `open_delay` after the train has cleared they go up again, and then the lights stop. A run that starts on the crossing
-## finds it closed, and one that ends on it leaves it closed. The times are the rule's parameters.
+## finds it closed, and one that ends on it leaves it closed. The times are the rule's parameters. In a plan each train has its window; two
+## that follow so closely that the arms would not be up in between are one, so the crossing closes for the first and opens after the last.
 ##
 ## **How.** Each arm of such a crossing is one node with the object's own mesh, turned about the item's x axis from the angle it was baked
 ## at; no mesh is built per angle. The [ObjectLayer] leaves those arms out meanwhile ([method ObjectLayer.set_drawn_elsewhere]). The lights
@@ -36,7 +37,7 @@ var _rule_of := Callable()  # (rule sha256) -> rule.list entry
 var _on := true
 var _shown_run: RunTable
 var _shown_patch := -1
-var _crossings: Array[Dictionary] = []  # {generator, window, times, arms: [{id, node, basis, baked}], lamps: [[left, right]]}
+var _crossings: Array[Dictionary] = []  # {generator, windows, times, arms: [{id, node, basis, baked}], lamps: [[left, right]]}
 var _arms := {}  # object id -> MeshInstance3D
 var _builds := 0
 
@@ -82,6 +83,38 @@ static func window_of(run: RunTable, length_m: float, from: float, to: float) ->
 	var arrive := -INF if direction * (start - near) >= 0.0 else run.time_at_station(near)
 	var clear := INF if direction * (far - finish) > 0.0 else run.time_at_station(far)
 	return {"arrive": arrive, "clear": INF if is_nan(clear) else clear}
+
+
+## The window of one train of a plan: a train that starts on the deck is there from its start only, and one that ends on it until its end.
+static func train_window(train: PlanTrain, from: float, to: float) -> Dictionary:
+	var window := window_of(train.run, train.length_m(), from, to)
+	if not window.is_empty() and train.run.is_shifted():
+		window["arrive"] = maxf(float(window["arrive"]), train.run.start_s())
+		window["clear"] = minf(float(window["clear"]), train.run.end_s())
+	return window
+
+
+## `windows` in the order of their arrivals, those joined whose arms would not be up before the next one's lights start.
+static func joined_windows(windows: Array, times: Dictionary) -> Array[Dictionary]:
+	var sorted := windows.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["arrive"]) < float(b["arrive"]))
+	var out: Array[Dictionary] = []
+	for window: Dictionary in sorted:
+		if not out.is_empty() and float(window["arrive"]) - float(times["warning_time"]) \
+				<= float(out[-1]["clear"]) + float(times["open_delay"]) + float(times["arm_time"]):
+			out[-1]["clear"] = maxf(float(out[-1]["clear"]), float(window["clear"]))
+		else:
+			out.append(window.duplicate())
+	return out
+
+
+## The state at `t` over `windows`, which [method joined_windows] made: that of the one whose lights flash then, else open.
+static func state_of(windows: Array[Dictionary], times: Dictionary, t: float) -> Dictionary:
+	for window: Dictionary in windows:
+		var state := state_at(window, times, t)
+		if bool(state["lights"]):
+			return state
+	return state_at({}, times, t)
 
 
 ## A crossing's state at `t`: `closed` from 0 (open) to 1 (closed), and whether its lights flash. `times` holds the rule's times.
@@ -152,7 +185,7 @@ func _on_time(_seconds: float) -> void:
 ## Builds the crossings again when the run or the placed objects changed.
 func _check() -> void:
 	var controller := _bound()
-	var run := controller.run_table() if controller != null else null
+	var run := _first_run(controller)
 	if run != _shown_run or (run != null and _layer != null and _layer.patch_count() != _shown_patch):
 		refresh()
 
@@ -166,7 +199,12 @@ func _bound() -> PlaybackController:
 	return controller as PlaybackController
 
 
-## Finds the crossings of the bound run and their arms and lights again; without a run, or switched off, the document's own are shown.
+## The run of the first train on the clock, which another bind changes and following another train of the plan does not.
+static func _first_run(controller: PlaybackController) -> RunTable:
+	return controller.trains()[0].run if controller != null and not controller.trains().is_empty() else null
+
+
+## Finds the crossings of the trains on the clock and their arms and lights again; without a run, or switched off, the document's own are shown.
 func refresh() -> void:
 	for node: Node in get_children():
 		(node as Node3D).visible = false
@@ -174,13 +212,12 @@ func refresh() -> void:
 	_arms.clear()
 	_crossings.clear()
 	var controller := _bound()
-	_shown_run = controller.run_table() if controller != null else null
+	_shown_run = _first_run(controller)
 	if _layer == null:
 		return
 	if controller != null:
-		var length := float(controller.trainset_length_m())
 		for generator_id: String in _layer.generator_ids():
-			_build(generator_id, controller, length)
+			_build(generator_id, controller.trains())
 		_builds += 1
 		crossings_found.emit(not _crossings.is_empty())
 	_layer.set_drawn_elsewhere(_arms.keys(), OWNER)
@@ -188,11 +225,12 @@ func refresh() -> void:
 	_pose()
 
 
-func _build(generator_id: String, controller: PlaybackController, length: float) -> void:
+func _build(generator_id: String, trains: Array[PlanTrain]) -> void:
 	var arms: Array = []
 	var lights: Array = []
-	var from := INF
-	var to := -INF
+	var tracks := {}
+	for train: PlanTrain in trains:
+		tracks[train.alignment_id()] = []
 	for object_id: String in _layer.object_ids():
 		var object := _layer.object(object_id)
 		if String(object.get("generator", "") if object.get("generator") != null else "") != generator_id:
@@ -203,16 +241,23 @@ func _build(generator_id: String, controller: PlaybackController, length: float)
 		elif role == LIGHT_ROLE:
 			lights.append(object_id)
 		elif role.begins_with(DECK_PREFIX):
-			var span := deck_span(object, controller.alignment_id())
-			if not span.is_empty():
-				from = minf(from, float(span[0]))
-				to = maxf(to, float(span[1]))
-	if arms.is_empty() and lights.is_empty() or from > to:
+			for alignment_id: String in tracks:
+				var span := deck_span(object, alignment_id)
+				var held: Array = tracks[alignment_id]
+				if not span.is_empty():
+					tracks[alignment_id] = span if held.is_empty() else [minf(held[0], span[0]), maxf(held[1], span[1])]
+	if arms.is_empty() and lights.is_empty():
 		return
-	var window := window_of(controller.run_table(), length, from, to)
-	if window.is_empty():
+	var windows: Array = []
+	for train: PlanTrain in trains:
+		var deck: Array = tracks[train.alignment_id()]
+		var window := train_window(train, float(deck[0]), float(deck[1])) if not deck.is_empty() else {}
+		if not window.is_empty():
+			windows.append(window)
+	if windows.is_empty():
 		return
-	var crossing := {"generator": generator_id, "window": window, "times": times_of(generator_id), "arms": [], "lamps": [],
+	var times := times_of(generator_id)
+	var crossing := {"generator": generator_id, "windows": joined_windows(windows, times), "times": times, "arms": [], "lamps": [],
 		"kind": _layer.kind_of(String((arms + lights)[0]))}
 	for object_id: String in arms:
 		_add_arm(object_id, crossing["arms"])
@@ -329,7 +374,7 @@ func _pose() -> void:
 	var t := controller.time()
 	var lamp := lamp_at(t)
 	for crossing: Dictionary in _crossings:
-		var state := state_at(crossing["window"], crossing["times"], t)
+		var state := state_of(crossing["windows"], crossing["times"], t)
 		for arm: Dictionary in crossing["arms"]:
 			var raised := (1.0 - float(state["closed"])) * float(arm["open"])
 			(arm["node"] as Node3D).basis = (arm["basis"] as Basis) * Basis(Vector3.RIGHT, raised - float(arm["baked"]))

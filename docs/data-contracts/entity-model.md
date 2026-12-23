@@ -203,6 +203,24 @@ deleted is flagged `placement.alignment_missing` and has no place. A new variant
 and `variant.compare` leaves them out, as it does camera paths. `label.model` and `label.names` name what the model and
 the context data already hold; those names are read, never stored.
 
+## Service plans: `run_plan` (T-295)
+
+A design-table kind, stored as a design row of a variant with the status `new`: several of the project's runs on one clock.
+`coypu_design.run_plan.RunPlan` holds and checks it, `coypu_document.run_plan_rows` stores it:
+
+| Field | Meaning |
+|---|---|
+| `name` | one line of at most 80 characters |
+| `services` | at most 60, which make at most 300 trains together |
+| `headway_s` | the diagram marks a train that follows another one closer than this, 120 s by default |
+
+A service has a `run`, its first `departure_s`, `trains` that depart every `repeat_s`, a `colour` and a `name`. A run id does not
+outlive a new compute, so the row keeps the run's identity beside its id: the alignment, the trainset, the direction, the
+tier and the pattern. `run_plan.list` gives the run each service has now: the stored one, else a run of the same identity,
+a current one before a stale one, else none. A plan is no input of the engines, so its commands leave the computed runs
+current. A new variant copies its plans onto its own designs, and `variant.compare` leaves them out. `run_plan.tracks`
+gives the stations of the derived parallel tracks on their reference, for the time-distance diagram.
+
 ## Defined elsewhere
 
 Two ADR 0006 entities live outside this module so that T-110, T-111 and T-113 could proceed in parallel:

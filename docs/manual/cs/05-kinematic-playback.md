@@ -221,6 +221,54 @@ Pohyb v čase:
 Na konci se hodiny zastaví. **Play** pak spustí jízdu znovu od začátku. Je-li zapnuto tlačítko opakování,
 jízda se spustí znovu sama.
 
+## Několik vlaků najednou
+
+**Plán** přehrává několik jízd podle jedněch hodin, například tramvaje obou směrů, které se potkají v
+zastávce. Je součástí projektu: každá jeho změna je jeden krok historie a ukládá se s projektem. Plán nic
+nepočítá. Každý jeho **spoj** (service) je jedna z jízd projektu, vypočtená nebo importovaná, která začne v
+zadaném čase a může se opakovat.
+
+![Dvě tramvaje stojí v opačných směrech u nástupišť zastávky a výběr na kartě Timeline ukazuje název plánu](../img/05-several-trains.png)
+
+1. Vypočtěte nebo importujte jízdy, pro každý směr jednu. Na dvoukolejné trati vypočtěte jízdu opačného
+   směru na druhé koleji ([Výpočet jízd](#výpočet-jízd)).
+2. Ve spodním panelu otevřete kartu **Trains** (vlaky) a klikněte na **Make a plan…** (vytvořit plán).
+3. Zvolte **Forward run** (jízda vpřed) a **Reverse run** (jízda zpět, nebo **None**, žádná), **Time between
+   departures** (čas mezi odjezdy) a **Trains each way** (počet vlaků v každém směru) a klikněte na
+   **Make**. Plán se otevře na svém začátku.
+4. Tlačítkem **Edit…** (upravit) plán změníte: každý řádek je spoj s jízdou, prvním odjezdem, počtem vlaků,
+   časem mezi nimi a barvou. **Add a service** (přidat spoj) přidá řádek.
+
+Hodiny plánu běží od 0 do příjezdu posledního vlaku a ovládací tlačítka fungují stejně jako u jedné
+jízdy. Kreslí se každý vlak, který je právě na cestě, nejvýše 24 najednou; vlak, který ještě neodjel
+nebo už dojel, je skrytý. Kamery, údaje, karta Profile a jízda ve VR sledují jeden z nich. Jiný vlak
+začnete sledovat kliknutím na něj ve 3D pohledu, na jeho čáru v diagramu nebo výběrem jména v seznamu
+vedle. Jednu jízdu přehrajete znovu tak, že ji zvolíte ve výběru jízdy, který plány uvádí pod nadpisem
+**Several trains** (několik vlaků).
+
+Přejezdy a návěstidla reagují na každý vlak: přejezd se uzavře pro první a otevře se za posledním,
+návěstidlo ukazuje stůj, dokud je mezi ním a dalším návěstidlem nějaký vlak.
+
+Po úpravě trati vypočtěte jízdy znovu: plán převezme novou jízdu na stejné koleji, se stejným vozidlem,
+směrem, stupněm a zastavováním. Spoj, jehož jízda už neexistuje, se vynechá a stavový řádek to oznámí.
+
+### Nákresný jízdní řád
+
+Karta **Trains** kreslí plán jako nákresný jízdní řád (grafikon): čas běží zleva doprava, vzdálenost zdola
+nahoru a každý vlak je čára v barvě svého spoje. Strmá čára je rychlý vlak, vodorovná stojící. Šedé pásy
+jsou zastávky. **Turn the axes** (otočit osy) dá vzdálenost vodorovně a čas shora dolů.
+
+Modrá čára jsou hodiny: tažením nebo kliknutím vedle čar se posunete v čase. Jeden diagram ukazuje jednu
+kolej a koleje z ní odvozené; jezdí-li plán po více tratích, zvolte trať nad seznamem vlaků.
+
+Červené kroužky označují místa, která stojí za pozornost, a seznam vedle diagramu je vyjmenuje; kliknutím
+přejdete na jejich čas:
+
+- dva vlaky, které se **potkají na jedné koleji** (meet on one track) tam, kde vedle neleží druhá kolej
+  trati. Kolejová rozvětvení se neberou v úvahu, takže krátká výhybna musí být kolejí trati;
+- vlak, který jede po téže koleji za jiným **blíže, než je mez** plánu (120 s, pokud ji v plánu nezměníte v
+  poli **Mark followers under**). Čas se měří od čela k čelu na jednom místě.
+
 ## Sledování vlaku kamerami
 
 Všechny tři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#tři-kamery)):

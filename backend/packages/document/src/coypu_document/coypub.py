@@ -49,6 +49,7 @@ from coypu_document import (
     migrations,
     placement_rows,
     review_rows,
+    run_plan_rows,  # noqa: F401  (T-295: registers the service plan's design table)
     sheet_rows,
     structure_rows,
 )

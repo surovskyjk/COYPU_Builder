@@ -291,6 +291,8 @@ func _capture_all() -> void:
 	# T-289
 	if not _scenario.library_docks.is_empty():
 		await LibraryDocksCapture.new(self, _main, _shell).run(_scenario.library_docks)
+	if not _scenario.run_plans.is_empty():  # T-295
+		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -3714,7 +3716,7 @@ func _capture_level_crossing() -> void:
 		return
 	var crossing: Dictionary = systems.crossing_playback().crossings()[0]
 	var times: Dictionary = crossing["times"]
-	var arrive := float((crossing["window"] as Dictionary)["arrive"])
+	var arrive := float((crossing["windows"][0] as Dictionary)["arrive"])
 	_shell.set_chrome_visible(false)
 	var side_eye := at - road_way * 19.0 + right * 4.0 + Vector3.UP * 3.0
 	for shot: Array in [["level_crossing_closing", arrive - float(times["warning_time"]) + float(times["arm_delay"]) + 0.5 * float(times["arm_time"])],

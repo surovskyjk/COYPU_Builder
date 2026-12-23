@@ -29,6 +29,8 @@ var _stop_times: Array[Dictionary] = []
 var _lead_station := 0.0
 var _speed := 0.0
 var _bound := false
+var _own: Array[PlanTrain] = []  # the bound run as the one train of its clock (T-295)
+var _plan: PlanPlayback
 var _was_playing := false
 var _shown_rate := 1.0
 var _shown_loop := false
@@ -59,6 +61,12 @@ func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, tim
 
 	_timeline.set_duration(run.duration())
 	_stop_times = run.stop_times()
+	var own := PlanTrain.new()
+	own.run = run
+	own.table = table
+	own.trainset = _trainset
+	own.node = trainset_node
+	_own = [own]
 	_was_playing = _timeline.is_playing()
 	_shown_rate = _timeline.rate()
 	_shown_loop = _timeline.is_looping()
@@ -82,12 +90,30 @@ func unbind() -> void:
 	_trainset = {}
 	_poses.clear()
 	_stop_times = []
+	_own = []
 	_lead_station = 0.0
 	_speed = 0.0
 
 
 func is_bound() -> bool:
 	return _bound
+
+
+## The service plan whose followed train is the bound run (T-295), or null for a run on its own. It outlives a [method bind], since following
+## another train binds again.
+func set_plan(plan: PlanPlayback) -> void:
+	_plan = plan
+
+
+func plan() -> PlanPlayback:
+	return _plan
+
+
+## Every train on the clock (T-295): the plan's, or the bound run alone; empty when unbound. The level crossings and the signals react to all.
+func trains() -> Array[PlanTrain]:
+	if _bound and is_instance_valid(_plan) and _plan.is_bound():
+		return _plan.trains()
+	return _own
 
 
 func lead_station() -> float:

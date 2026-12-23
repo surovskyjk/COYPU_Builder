@@ -170,6 +170,18 @@ MESSAGES: Final[dict[str, str]] = {
     "camera_path.too_many_frames": (
         "the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it"
     ),
+    # T-295: the service plans' spec
+    "run_plan.not_record": "the service plan's '{name}' is missing or is not what it should be",
+    "run_plan.not_number": "the service plan's '{name}' is not a finite number",
+    "run_plan.out_of_range": "the service plan's '{name}' is {value:g}, outside {low:g} to {high:g}",
+    "run_plan.bad_line": (
+        "the service plan's '{name}' is one line of at most {limit} characters with no control character"
+    ),
+    "run_plan.no_name": "a service plan needs a name",
+    "run_plan.bad_services": "a service plan holds 1 to {limit} services",
+    "run_plan.bad_trains": "a service runs at least one train, and a plan at most {limit} in all",
+    "run_plan.no_repeat": "a service of several trains needs the seconds between them",
+    "run_plan.bad_colour": "a service's colour is written #rrggbb",
     # T-275: the place labels' spec
     "place_label.not_record": "the label's '{name}' is missing or is not what it should be",
     "place_label.not_number": "the label's '{name}' is not a finite number within 1e8",

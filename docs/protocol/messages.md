@@ -103,6 +103,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `rule.sign_outside` | `station`, `design`, `start`, `end` | `the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to {end:.3f} m` |
 | `rule.sign_parameter` | `role`, `parameter` | `what the role '{role}' places has no text parameter '{parameter}'` |
 | `rule.sign_text` | `text`, `characters`, `parameter` | `the text '{text}' is longer than the {characters} characters the parameter '{parameter}' takes` |
+| `run_plan.bad_colour` | — | `a service's colour is written #rrggbb` |
+| `run_plan.bad_line` | `name`, `limit` | `the service plan's '{name}' is one line of at most {limit} characters with no control character` |
+| `run_plan.bad_services` | `limit` | `a service plan holds 1 to {limit} services` |
+| `run_plan.bad_trains` | `limit` | `a service runs at least one train, and a plan at most {limit} in all` |
+| `run_plan.no_name` | — | `a service plan needs a name` |
+| `run_plan.no_repeat` | — | `a service of several trains needs the seconds between them` |
+| `run_plan.not_number` | `name` | `the service plan's '{name}' is not a finite number` |
+| `run_plan.not_record` | `name` | `the service plan's '{name}' is missing or is not what it should be` |
+| `run_plan.out_of_range` | `name`, `value`, `low`, `high` | `the service plan's '{name}' is {value:g}, outside {low:g} to {high:g}` |
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
 | `section.fill_break_berms` | `side` | `the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them` |
 | `section.fill_break_pair` | `side` | `the {side} fill rule gives only one of break_height and lower_slope: give both, or neither` |
@@ -944,6 +953,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `review.snapshot_unknown` | `sha256` | `no snapshot has the SHA-256 {sha256}: attach it first, or it has expired` |
 | `review.unknown_issue` | `id` | `the newest check run has no issue with the id {id}` |
 | `review.unknown_topic` | `id` | `no review topic has the id {id}` |
+| `run_plan.unknown` | `id` | `the variant holds no service plan with the id {id}` |
+| `run_plan.unknown_run` | `id` | `the project holds no run with the id {id}` |
+| `run_plan.unusable_run` | `id` | `the run {id} names no trainset, or no alignment of the active variant, so it cannot be a service` |
 | `scene.sun.bad_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
 | `scene.sun.naive_time` | `time` | `the time '{time}' has no zone; give it as UTC, such as 2026-06-21T13:00:00Z` |
 | `scene.sun.no_location` | — | `the project has no CRS or base point, so it has no place for the sun` |
