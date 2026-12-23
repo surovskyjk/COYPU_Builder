@@ -443,6 +443,15 @@ func open_coypu_run() -> void:
 	_end()
 
 
+## Opens the COYPU run at `path` as a new project, with the prompt and no file picker: the start page's sample (T-306).
+func open_run_file(path: String) -> void:
+	if not _begin():
+		return
+	if await _confirm_discard():
+		await _open_run(path)
+	_end()
+
+
 ## Save: a never-saved project opens Save As; any other project is saved to its file, clean or not.
 func save_project() -> void:
 	if not _begin():

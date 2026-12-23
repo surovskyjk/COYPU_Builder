@@ -37,6 +37,7 @@ var _quantity: StringName = CURVATURE
 var _scale: StringName = RAMP
 var _look: StringName = ENGINEERING
 var _show_overlays := false
+var _ground_grid := true
 
 
 func mode() -> StringName:
@@ -102,4 +103,16 @@ func set_show_overlays(on: bool) -> void:
 	if on == _show_overlays:
 		return
 	_show_overlays = on
+	changed.emit()
+
+
+## The "Show ground grid" choice (T-306): the level grid the engineering look draws where no terrain is.
+func ground_grid() -> bool:
+	return _ground_grid
+
+
+func set_ground_grid(on: bool) -> void:
+	if on == _ground_grid:
+		return
+	_ground_grid = on
 	changed.emit()

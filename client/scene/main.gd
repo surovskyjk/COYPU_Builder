@@ -121,6 +121,7 @@ var _systems_editor: SystemsEditor  # the systems by rule of the Systems addon (
 var _junction_editor: JunctionEditor  # the junctions of the Junctions addon (T-188)
 var _measure_editor: MeasureEditor  # the measure tool of the Measure addon (T-202)
 var _sun_light: SunLight  # the presentation look's sun, posed from scene.sun (T-234)
+var _ground_grid: GroundGrid  # T-306
 var _xr: XrSession  # VR (T-237)
 var _xr_mock := false  # this scene registered the scripted XR interface (`--xr-mock`)
 var _view_settle: ViewSettle  # whether the view has settled, over every streaming source (T-235 A)
@@ -411,6 +412,13 @@ func camera_manager() -> CameraManager:
 	return _camera_manager
 
 
+## Shows or hides the engineering look's gradient and ground grid (T-306): a scenario for captures asks for what a user sees.
+func set_first_look(on: bool) -> void:
+	ViewLook.set_plain_background(not on)
+	_ground_grid.set_suppressed(not on)
+	_apply_look()
+
+
 ## The presentation look (T-234, ADR 0025 §2 and §3): the sun, and the look applied to the 3D view on every view change. The look's
 ## choice is the Look menu in the ribbon's View group, which the shell wires. The look changes how the scene is drawn, so this only
 ## wires them; it never changes the scene's content.
@@ -425,6 +433,14 @@ func wire_look() -> void:
 	EventBus.view_changed.connect(_on_look_changed)
 	EventBus.alignments_changed.connect(_on_sun_place_changed)
 	Origin.base_point_changed.connect(_on_sun_base_point_changed)
+	# T-306: the background follows the interface style, and a level grid stands in for a terrain.
+	_shell.preset_changed.connect(func(id: StringName) -> void: BackgroundGradient.set_light(id == UiPreset.ENGINEERING))
+	BackgroundGradient.set_light(_shell.active_preset_id() == UiPreset.ENGINEERING)
+	_ground_grid = GroundGrid.new()
+	_world_node.add_child(_ground_grid)
+	_ground_grid.setup(_terrain.covers, func() -> Variant:
+		return _camera_manager.focus_point() if _camera_manager.active_camera().is_inside_tree() else null)
+	_ground_grid.set_suppressed(ViewLook.plain_background())
 	_on_look_changed()
 
 
@@ -1663,6 +1679,7 @@ func _bootstrap_session() -> void:
 		# The backend came back without the project the client still shows (T-145 B, decision 7): the scene reloads.
 		_shell.project_files().backend_restarted()
 		return
+	_shell.start_page().set_project_known()
 	await Session.fetch_runs()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()

@@ -16,6 +16,23 @@ vlaku (vypočtenou programem COYPU).
 Než začnete, dokončete nastavení podle [kapitoly 1](01-installation.md) a vytvořte si mimo složku
 `<checkout>` složku pro vlastní data, například `${COYPU_DATA}\Projects`.
 
+## Úvodní karta
+
+Dokud není otevřen žádný projekt, je ve 3D pohledu karta **Start** (začátek):
+
+![Prázdné okno s kartou Start ve 3D pohledu: nový projekt, otevřít, otevřít ukázku a příručka](../img/02-start.png)
+
+- **New project…** (nový projekt) založí projekt ([kapitola 13](13-starting-a-design.md)) a **Open…** (otevřít)
+  otevře projekt, který už máte.
+- **Open the sample** (otevřít ukázku) otevře ukázkovou jízdu této kapitoly jedním krokem místo kroků 3 až 5
+  níže. Tlačítko je tu jen tehdy, když aplikace běží ze zdrojového kódu.
+- **Recent projects** (nedávné projekty) uvádí až pět projektů, nejnovější první. Projekt, jehož soubor už
+  neexistuje, je označen *(file missing)* (soubor chybí); klik ho ze seznamu odebere.
+- **Manual (F1)** (příručka) otevře tuto příručku. Klávesa **F1** to udělá z kteréhokoli okna aplikace. Stavový
+  řádek uvede, kde soubor příručky leží, pro případ, že ho žádný program v počítači neotevře.
+
+Tab přechází mezi tlačítky a Enter tlačítko stiskne. Karta zmizí, jakmile je projekt otevřen.
+
 ## Otevření ukázkové jízdy
 
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.

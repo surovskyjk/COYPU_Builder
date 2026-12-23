@@ -92,6 +92,7 @@ try {
     $parsed = [System.IO.File]::ReadAllText($scenarioPath) | ConvertFrom-Json
     if ($parsed.resolution -and @($parsed.resolution).Count -eq 2) { $resolution = @($parsed.resolution) }
     if ($parsed.project -is [string]) { $project = $parsed.project }
+    if ($project -eq "none") { $project = "" }  # T-306: a scenario of the start without a project
     if ($parsed.profile_idealised -eq $true) { $profileIdealised = $true }
 } catch {
     Write-Host "note: could not read the scenario here ($($_.Exception.Message)); the app will report it"

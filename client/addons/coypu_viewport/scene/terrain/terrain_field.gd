@@ -155,6 +155,22 @@ func lists() -> Dictionary:
 	return _lists
 
 
+## Whether a listed tile of the shown terrain lies under the base-relative plan point `(x, z)` (T-306). One look-up in the finest
+## listing: the tiles of a level are squares of one grid.
+func covers(x: float, z: float) -> bool:
+	if not _terrain_shown():
+		return false
+	for level in range(0, TerrainLod.MAX_LEVEL + 1):
+		var tiles: Dictionary = _lists.get(level, {})
+		if tiles.is_empty():
+			continue
+		var key: Vector2i = tiles.keys()[0]
+		var edge: float = tiles[key]["edge_m"]
+		var corner: Vector3 = tiles[key]["tile_origin"]
+		return tiles.has(key + Vector2i(floori((x - corner.x) / edge), floori((corner.z - z) / edge)))
+	return false
+
+
 ## The imagery listing: level -> {Vector2i(ix, iy) -> PackedStringArray source_ids}.
 func imagery_lists() -> Dictionary:
 	return _imagery_lists
