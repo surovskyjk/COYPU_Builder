@@ -931,7 +931,7 @@ msgid "0 shines like a mirror, 1 is matt."
 msgstr "0 se leskne jako zrcadlo, 1 je matné."
 
 msgid "0 turns the near band off. A value below 6 m is widened to the 6 m track clearance."
-msgstr "0 blízký pás vypne. Hodnota pod 6 m se rozšíří na 6 m volného prostoru u koleje."
+msgstr "0 pás vypne. Méně než 6 m se rozšíří na volných 6 m u koleje."
 
 msgid "1 km"
 msgstr "1 km"
@@ -1663,7 +1663,7 @@ msgid "At the pointer"
 msgstr "U ukazatele"
 
 msgid "Attach"
-msgstr "Bod připojení"
+msgstr "Připojení"
 
 msgid "Attach by {own} to {point}"
 msgstr "Připojit bodem {own} k bodu {point}"
@@ -1735,7 +1735,7 @@ msgid "Backend: %s"
 msgstr "Backend: %s"
 
 msgid "Balance %s m³"
-msgstr "Bilance %s m³"
+msgstr "Δ %s m³"
 
 msgid "Ballast"
 msgstr "Štěrk"
@@ -3388,7 +3388,7 @@ msgid "Edit material"
 msgstr "Upravit materiál"
 
 msgid "Edit sheet ▾"
-msgstr "Upravit list ▾"
+msgstr "Upravit ▾"
 
 msgid "Edit the plan"
 msgstr "Upravit plán"
@@ -3628,7 +3628,7 @@ msgid "Export BCF…\nWrite the topics, and the open check issues if you choose,
 msgstr "Exportovat BCF…\nZapíše připomínky, a pokud chcete, i otevřené vady z kontrol, do souboru BCF 3.0."
 
 msgid "Export CSV…"
-msgstr "Exportovat CSV…"
+msgstr "Do CSV…"
 
 msgid "Export IFC 4.3"
 msgstr "Exportovat IFC 4.3"
@@ -4363,7 +4363,7 @@ msgid "Import BCF…\nMerge the topics, comments and viewpoints of a BCF 3.0 fil
 msgstr "Importovat BCF…\nPřevezme připomínky, komentáře a pohledy ze souboru BCF 3.0. Jedno Zpět import odebere."
 
 msgid "Import CSV…"
-msgstr "Importovat CSV…"
+msgstr "Z CSV…"
 
 msgid "Import IFC alignments"
 msgstr "Importovat trasy IFC"
@@ -4537,7 +4537,7 @@ msgid "Insertion point"
 msgstr "Bod vložení"
 
 msgid "Inside a structure: no earthworks."
-msgstr "Uvnitř objektu: žádné zemní práce."
+msgstr "Uvnitř stavebního objektu: žádné zemní práce."
 
 msgid "Inspect"
 msgstr "Kontrola"
@@ -5713,7 +5713,7 @@ msgid "Not checked: %s"
 msgstr "Nezkontrolováno: %s"
 
 msgid "Not checked: no active rule pack for %s"
-msgstr "Nezkontrolováno: chybí aktivní balíček pravidel – %s"
+msgstr "Bez balíčku pravidel: %s"
 
 msgid "Not chosen"
 msgstr "Není zvolena"
@@ -6358,7 +6358,7 @@ msgid "Plan %s"
 msgstr "Plán %s"
 
 msgid "Plan view"
-msgstr "Půdorysný pohled"
+msgstr "Půdorys"
 
 msgid "Planning the set…"
 msgstr "Sada se plánuje…"
@@ -6955,7 +6955,7 @@ msgid "Revision %s"
 msgstr "Revize %s"
 
 msgid "Revision %s (stale)"
-msgstr "Revize %s (zastaralé)"
+msgstr "Revize %s (stará)"
 
 msgid "Revision cloud"
 msgstr "Obláček revize"
@@ -11034,6 +11034,26 @@ msgctxt "class source"
 msgid "From"
 msgstr "Původ"
 
+msgctxt "compact ribbon"
+msgid "Add topic"
+msgstr "Přidat"
+
+msgctxt "compact ribbon"
+msgid "Export"
+msgstr "Export"
+
+msgctxt "compact ribbon"
+msgid "Import"
+msgstr "Import"
+
+msgctxt "compact ribbon"
+msgid "Run checks"
+msgstr "Ověřit"
+
+msgctxt "compact ribbon"
+msgid "Structure"
+msgstr "Objekt"
+
 msgctxt "dimension"
 msgid "Horizontal"
 msgstr "Vodorovná"
@@ -11178,6 +11198,10 @@ msgctxt "ribbon group"
 msgid "Topics"
 msgstr "Připomínky"
 
+msgctxt "ribbon tab"
+msgid "Junctions"
+msgstr "Výhybky"
+
 msgctxt "run mark"
 msgid "computed"
 msgstr "vypočteno"
@@ -11189,6 +11213,10 @@ msgstr "vypočteno, zastaralé"
 msgctxt "run mark"
 msgid "stale"
 msgstr "zastaralé"
+
+msgctxt "sheet"
+msgid "Fit"
+msgstr "Celý"
 
 msgctxt "sheet set"
 msgid "Set"

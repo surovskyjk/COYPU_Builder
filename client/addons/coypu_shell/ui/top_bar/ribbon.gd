@@ -322,7 +322,7 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_PLACE_STRUCTURE, "group": STRUCTURES_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Structure…"),
-			"full": TranslationServer.translate("Place a structure…"), "short": TranslationServer.translate("Structure"), "icon": "structure_bridge",
+			"full": TranslationServer.translate("Place a structure…"), "short": TranslationServer.translate("Structure", "compact ribbon"), "icon": "structure_bridge",
 			"check": true,
 			"tip": TranslationServer.translate("Place a bridge, tunnel, culvert or wall on the selected design: pick its family, then click its start and its end on the track. Esc cancels."),
 		},
@@ -761,7 +761,7 @@ static func tab_title(tab: StringName) -> String:
 		TAB_EQUIP:
 			return TranslationServer.translate("Equip")
 		TAB_JUNCTIONS:
-			return TranslationServer.translate("Junctions")
+			return TranslationServer.translate("Junctions", "ribbon tab")
 		TAB_ANIMATE:
 			return TranslationServer.translate("Animate")
 		TAB_DRAWINGS:

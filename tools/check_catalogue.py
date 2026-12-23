@@ -3,11 +3,11 @@
     uv run --no-sync python ../tools/check_catalogue.py            # from backend/
     uv run --no-sync python ../tools/check_catalogue.py --update   # bring cs.po in line first
 
-It reads client/locale/cs.po and fails on an entry of the template that is missing or not translated, on an
-entry left over, on plural forms that are missing, on placeholders that differ from the source's, and on a line
-break or an outer space that got lost. `--update` keeps every translation whose source is unchanged, adds the
-new entries with an empty translation and drops the ones left over, in the template's order. It translates
-nothing: the check then names what is to be translated.
+It reads client/locale/cs.po and fails on an entry of the template that is missing or not translated, on
+an entry left over, on plural forms that are missing, on placeholders that differ from the source's, and
+on a line break or an outer space that got lost. `--update` keeps every translation whose source is
+unchanged, adds the new entries with an empty translation and drops the ones left over, in the template's
+order. It translates nothing: the check then names what is to be translated.
 """
 
 from __future__ import annotations

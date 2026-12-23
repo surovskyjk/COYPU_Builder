@@ -7,7 +7,7 @@ mobiliář jako lavičky a sloupky, části konstrukcí a vegetaci. Objekty umí
 koleje nebo rozptýleně v ploše. Objekt umístěný na koleji si pamatuje staničení a odsun, a proto se při
 úpravě koleje posune s ní.
 
-Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, proto uvádíme anglické popisky):
+Vše najdete na kartě pásu karet **Model** (příručka zatím popisuje anglické rozhraní, proto uvádíme anglické popisky):
 
 | Skupina | Tlačítko | Co dělá |
 |---|---|---|

@@ -641,7 +641,7 @@ func _build_toolbar() -> void:
 	_toolbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toolbar)
 	for spec: Array in [
-		["Fit", tr("Fit"), tr("Frame the whole sheet (Ctrl+0)."), _canvas.fit],
+		["Fit", tr("Fit", "sheet"), tr("Frame the whole sheet (Ctrl+0)."), _canvas.fit],
 		["ActualSize", tr("100 %"), tr("Show the sheet at its printed size: one paper millimetre is one millimetre of the screen."), _canvas.actual_size],
 		["ZoomOut", tr("−"), tr("Zoom out (Ctrl+-)."), _canvas.zoom_out],
 		["ZoomIn", tr("+"), tr("Zoom in (Ctrl+=)."), _canvas.zoom_in],
