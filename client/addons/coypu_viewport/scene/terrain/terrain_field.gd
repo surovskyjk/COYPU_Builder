@@ -727,6 +727,7 @@ func _install(job: Dictionary) -> void:
 	fresh.show_imagery(_imagery_visible())
 	fresh.set_boundaries(_boundaries)
 	add_child(fresh)
+	StreamingClock.count(&"terrain_tile")
 	if _tiles.has(key):
 		var replaced: TerrainTile = _tiles[key]
 		replaced.queue_free()
@@ -765,6 +766,7 @@ func _attach_imagery(job: Dictionary) -> void:
 	material.set_boundaries(_boundaries)
 	tile.set_imagery(material, _imagery_revision, PackedStringArray(job["source_ids"]), _imagery_visible())
 	_drapes_total += 1
+	StreamingClock.count(&"imagery_tile")
 	_sources_dirty = true
 
 

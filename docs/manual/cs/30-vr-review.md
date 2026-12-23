@@ -221,6 +221,18 @@ sekundu, přehraje trasu a vypíše hodnoty každé části a kontrolu každé z
 nastavenou na vaši složku s daty. `-AllowNetwork` dovolí prvnímu běhu stáhnout terén, který projekt potřebuje; bez
 něj běh zůstane bez sítě.
 
+### Když je dlouhý jediný snímek
+
+Jediný dlouhý snímek je cítit jako škubnutí. Záznam trasy uvádí deset nejdelších snímků (`longest_frames`): kdy a kde
+každý přišel, jak se jeho čas dělí na skripty (`process_ms`), práci odloženou na konec snímku (`deferred_ms`),
+vykreslení (`draw_ms`), fyziku a zbytek, a co v něm běželo: připojené dlaždice, odpovědi backendu, překlad shaderů.
+Konzole vypíše tři nejdelší a `run_vr_proxy.ps1` ke každému z nich vypíše, jak byl počítač v té sekundě
+vytížený.
+
+Dlouhý snímek, ve kterém nic neběželo a který je označený `THE PC WAS FULL`, způsobily jiné programy: když obsadí
+všechna jádra procesoru, nechá Windows Builder čekat, než na něj přijde řada. Před prohlídkou ve VR proto zavřete
+programy, které na pozadí hodně počítají, a po zapnutí počítače mu dejte několik minut, než dokončí spouštění.
+
 ## Bez brýlí
 
 Pro vývoj nahradí parametr `--xr-mock` mezi vlastními parametry Builderu (za `--`) prostředí OpenXR simulovanými

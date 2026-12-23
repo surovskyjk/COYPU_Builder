@@ -309,6 +309,7 @@ func test_the_log_has_every_segment_and_the_total_in_the_monitors_format() -> vo
 	assert_array(names).contains_exactly((route["thresholds"] as Dictionary).keys())
 	assert_bool(bool(written["passed"])).is_true()
 	assert_dict(written["frame_cap"] as Dictionary).contains_keys(["max_fps", "vsync"])
+	assert_bool(written.has("longest_frames") and written.has("compilations")).is_true()
 	assert_float(float(written["refresh"]["rate_hz"])).is_equal(MockXRInterface.REFRESH_HZ)
 	# Only the route's log is written: the monitor leaves the writing to it.
 	assert_int(DirAccess.get_files_at(_LOG_DIR).size()).is_equal(1)

@@ -17,6 +17,11 @@
   Run it on the target PC, never in CI. It opens one window, on the screen -Screen names (Godot numbers the screens from 0); a
   -Screen that is not a screen index is refused before anything starts.
 
+  The PC's own load is sampled once a second beside the run (Windows' typeperf, into pc_load.csv in the output folder): the processor,
+  the threads waiting for one, the free memory and the pages read from the disk. The script prints each of the route's three longest
+  frames with the load of its second. Other programs that fill the processor or the memory make long frames of their own (T-296,
+  F445), and a frame that ran while the PC was full is marked so. The gate does not change: such a run is repeated on a quiet PC.
+
   Network: like tools/capture.ps1, the backend and the app reach no host but loopback: the proxy variables name a closed loopback
   port. -AllowNetwork leaves the network open, for a first run that fills the provider cache of a project that keeps provider
   references (its terrain is fetched again when it opens).
@@ -138,6 +143,29 @@ function Get-TreeIds([int]$RootId) {
     return $found
 }
 
+# The load is "full" from this share of the processor, or below this much free memory.
+$fullCpu = 90
+$lowMemoryMb = 1000
+
+# The rows of a typeperf log: the time, the processor in %, the threads waiting, the free memory in MB and the pages read a second. A
+# row that is not complete (the first, or one cut off when typeperf was stopped) is left out.
+function Read-PcLoad([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $invariant = [Globalization.CultureInfo]::InvariantCulture
+    foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
+        $cells = @($line -split '","' | ForEach-Object { $_.Trim('"', ' ') })
+        $time = [DateTime]::MinValue
+        if ($cells.Count -ne 5 -or -not [DateTime]::TryParseExact($cells[0], 'MM/dd/yyyy HH:mm:ss.fff', $invariant, 'None', [ref]$time)) { continue }
+        $values = @(0.0, 0.0, 0.0, 0.0)
+        $whole = $true
+        for ($i = 0; $i -lt 4; $i++) {
+            $value = 0.0
+            if ([double]::TryParse($cells[$i + 1], 'Float', $invariant, [ref]$value)) { $values[$i] = $value } else { $whole = $false }
+        }
+        if ($whole) { [pscustomobject]@{ Time = $time; Cpu = $values[0]; Queue = $values[1]; FreeMb = $values[2]; PagesIn = $values[3] } }
+    }
+}
+
 if (-not $Out) {
     $Out = Join-Path $root ("captures\{0}-vr-proxy" -f (Get-Date -Format "yyyyMMdd-HHmmss"))
 }
@@ -170,10 +198,12 @@ if ($AllowNetwork) {
 $backendErr = Join-Path $Out "backend_stderr.log"
 $stdoutLog = Join-Path $Out "godot_stdout.log"
 $stderrLog = Join-Path $Out "godot_stderr.log"
+$loadCsv = Join-Path $Out "pc_load.csv"
 $started = Get-Date
 $backend = $null
 $backendTree = @{}
 $proc = $null
+$sampler = $null
 $timedOut = $false
 $failure = ""
 $survivors = @()
@@ -208,6 +238,12 @@ try {
 
     $godotArgs = @("--path", (Quote $client), "--resolution", $Resolution, "--screen", $Screen, "--disable-vsync", "--max-fps", "$MaxFps",
         "--", "--attach", "--xr-mock", "--project", (Quote $project), "--xr-route", (Quote $routePath))
+    # The counters' English names; a Windows that lacks them writes no rows, and the frames are then printed without the load.
+    try {
+        $counters = @('\Processor(_Total)\% Processor Time', '\System\Processor Queue Length', '\Memory\Available MBytes', '\Memory\Pages Input/sec')
+        $sampler = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\typeperf.exe") -PassThru -WindowStyle Hidden `
+            -ArgumentList ((@($counters | ForEach-Object { Quote $_ }) + @("-si", "1", "-f", "CSV", "-y", "-o", (Quote $loadCsv))) -join " ")
+    } catch { Write-Host "the PC's load is not sampled: $($_.Exception.Message)" }
     $env:APPDATA = $appData
     Write-Host ("app: screen {0}, {1}, vsync off, at most {2} frames a second" -f $Screen, $Resolution, $MaxFps)
     $proc = Start-Process -FilePath $godot.FullName -ArgumentList ($godotArgs -join " ") -PassThru -NoNewWindow `
@@ -226,6 +262,10 @@ try {
     if ($proc -and -not $proc.HasExited) {
         Stop-ProcessTree $proc.Id
         $null = $proc.WaitForExit(10000)
+    }
+    if ($sampler -and -not $sampler.HasExited) {
+        $sampler.Kill()
+        $null = $sampler.WaitForExit(5000)
     }
     if ($backend) {
         $tree = Get-TreeIds $backend.Id
@@ -308,6 +348,28 @@ if ($logPath -and (Test-Path -LiteralPath $logPath)) {
 } elseif ($exitCode -eq 0) {
     Write-Host "no route log was written"
     $exitCode = 1
+}
+
+# The longest frames, each beside the PC's load in the second it ended in.
+if ($logPath -and $log.longest_frames) {
+    $load = @(Read-PcLoad $loadCsv)
+    if ($load.Count -gt 0) {
+        $fullSeconds = @($load | Where-Object { $_.Cpu -ge $fullCpu }).Count
+        Write-Host ("  the PC: processor {0:N0} % on average, at least {1} % in {2} of {3} seconds; least free memory {4:N0} MB; at most {5:N0} pages read a second" -f `
+            ($load | Measure-Object Cpu -Average).Average, $fullCpu, $fullSeconds, $load.Count, ($load | Measure-Object FreeMb -Minimum).Minimum,
+            ($load | Measure-Object PagesIn -Maximum).Maximum)
+    }
+    foreach ($frame in @($log.longest_frames) | Select-Object -First 3) {
+        $ended = [DateTimeOffset]::FromUnixTimeMilliseconds([long]([double]$frame.at_unix * 1000)).LocalDateTime
+        # A row holds the second before it.
+        $second = $load | Where-Object { $_.Time -ge $ended } | Select-Object -First 1
+        $state = "the PC's load is not known"
+        if ($second) {
+            $state = "processor {0:N0} %, {1:N0} threads waiting, {2:N0} MB free, {3:N0} pages read" -f $second.Cpu, $second.Queue, $second.FreeMb, $second.PagesIn
+            if ($second.Cpu -ge $fullCpu -or $second.FreeMb -lt $lowMemoryMb) { $state += "  THE PC WAS FULL" }
+        }
+        Write-Host ("  long frame {0,6:N1} ms in {1,-5} at {2,5:N1} s: {3}" -f $frame.frame_ms, $frame.segment, $frame.segment_time_s, $state)
+    }
 }
 
 $engineErrors = @()

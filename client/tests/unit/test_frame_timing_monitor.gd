@@ -212,6 +212,30 @@ func test_the_main_thread_time_covers_each_frames_processing() -> void:
 	spinner.free()
 
 
+## T-296: the longest frames hold spans that add up to each frame, the context's fields, and the frame's own main-thread time. A context
+## the monitor was given is asked with no route running it.
+func test_the_longest_frames_have_spans_that_add_up_to_the_frame() -> void:
+	var spinner := Spinner.new()
+	add_child(spinner)
+	_monitor.set_context(func() -> Dictionary: return {"segment": "walk"})
+	_monitor.start("long")
+	for i in 8:
+		spinner.usec = 30000 if i == 4 else 0
+		await get_tree().process_frame
+	var kept := _monitor.longest()
+	_monitor.stop(false)
+	spinner.free()
+	assert_int(kept.size()).is_greater_equal(5)
+	assert_float(kept[0]["process_ms"]).is_greater_equal(30.0)
+	assert_float(kept[0]["cpu_main_ms"]).is_greater_equal(30.0)
+	for entry in kept:
+		assert_str(entry["segment"]).is_equal("walk")
+		var total := 0.0
+		for span in LongFrames.SPANS:
+			total += float(entry[span])
+		assert_float(total).is_equal_approx(entry["frame_ms"], 0.05)
+
+
 ## A node that charges a set streaming time to [StreamingClock] in each `_process`.
 class Charger extends Node:
 	var usec := 0
