@@ -27,7 +27,7 @@ from coypu_document import cache as provider_cache
 from coypu_document import codec as document_codec
 from coypu_document.coypub import StoredReading, now_iso
 from coypu_document.store import ProjectStore, StagedImport, StoredFile, aliased_inputs, oversize, quoted
-from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope
+from coypu_io_gis.envelope import EnvelopeOptions, GisExtraMissing, corridor_envelope, gis_extra_missing
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import canonical_query, clip_from_query, fetch, is_snapshot
 from coypu_io_gis.providers.fetch import ServiceUnreachable
@@ -549,10 +549,7 @@ def _shapely():
     try:
         return import_module("shapely")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'shapely' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("shapely") from exc
 
 
 def clip_polygon(clip: ClipRegion | None, alignments: Mapping[str, Alignment]):

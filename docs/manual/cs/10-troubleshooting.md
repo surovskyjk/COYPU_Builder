@@ -87,7 +87,7 @@ bez souřadnicového systému (*file carries no CRS; pass --crs*): doplňte do s
 | *The import is taking longer than expected — it may still finish; check the data sources before importing again* (import trvá déle, než se čekalo — ještě může skončit; před dalším importem zkontrolujte zdroje dat) | Nespouštějte hned stejný import znovu; podívejte se do panelu **Layers** (vrstvy), zda se zdroj objevil. |
 | *The backend did not answer in time — try again, or import fewer files* (backend neodpověděl včas — zkuste to znovu, nebo importujte méně souborů) | Importujte najednou méně souborů nebo použijte užší ořez. |
 | *The online sources could not be listed — the backend did not answer.* (online zdroje nelze vypsat — backend neodpověděl) | Počkejte, až stavový řádek ukáže **Backend: ready**, a dialog otevřete znovu. |
-| hlášení, které uvádí `uv sync --extra …` | Chybí doplněk backendu. Spusťte celý příkaz `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` ve složce `<checkout>\backend` a aplikaci restartujte. Kratší příkaz z hlášení by odebral ostatní doplňky. |
+| hlášení, které uvádí `uv sync --extra …` | Chybí doplněk backendu. Spusťte celý příkaz `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` ve složce `<checkout>\backend` a aplikaci restartujte. Kratší příkaz by odebral ostatní doplňky. |
 | *Something went wrong in the backend — the log has the details* (v backendu se něco pokazilo — podrobnosti jsou v protokolu) | Přečtěte si okno konzole backendu. |
 
 U online zdroje, který se stahuje předem, může limit stahování import zastavit dřív, než se cokoli stáhne.
@@ -105,7 +105,7 @@ Zvyšte v kroku 3 **Download limit** (limit stahování) nebo koridor zužte.
 | *The From station must be smaller than the To station.* (staničení From musí být menší než staničení To) | Hodnoty prohoďte nebo opravte. |
 | *Enter the output CRS as an EPSG number such as 4326, or leave it empty for the default.* (zadejte výstupní souřadnicový systém jako číslo EPSG, nebo pole ponechte prázdné) | Zadejte jen číslice. |
 | *That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.* (tento výstupní souřadnicový systém nelze použít; zadejte kód EPSG rovinného nebo zeměpisného 2D systému) | Kód patří výškovému, 3D nebo složenému systému. |
-| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* (backendu chybí doplněk GIS; spusťte ve složce backendu „uv sync --extra gis“, restartujte a zkuste to znovu) | Spusťte místo toho celý příkaz z [kapitoly 1](01-installation.md#nastavení-krok-za-krokem), aby ostatní doplňky zůstaly, a aplikaci restartujte. |
+| *The backend is missing its GIS add-on. Run "uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx" in the backend folder, restart, then try again.* (backendu chybí doplněk GIS; spusťte ve složce backendu „uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx“, restartujte a zkuste to znovu) | Spusťte příkaz z hlášení, který je stejný jako v [kapitole 1](01-installation.md#nastavení-krok-za-krokem), a aplikaci restartujte. |
 | *The project has no alignments to export. Import an alignment first.* (projekt nemá žádné trasy k exportu; nejprve importujte trasu) | Nejprve otevřete jízdu nebo trasu. |
 
 ## Karta Profile

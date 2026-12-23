@@ -51,6 +51,26 @@ static func station(station_m: float, decimals := 3) -> String:
 	return "km " + number(station_m / 1000.0, decimals)
 
 
+## The station a text names, in metres, or NAN: the one parser of every field that takes a station (T-305). With a unit the text is
+## in it: "km 13.306", "13.306 km", "13 306 m". Without one a whole number is metres ("13306"), and one with decimals is kilometres
+## ("13.306"), unless four or more digits stand before them ("13306.5"), which no line's kilometres have. Spaces part the thousands,
+## and a comma is a decimal separator, as a point is.
+static func parse_station(text: String) -> float:
+	var body := text.strip_edges().to_lower()
+	for space: String in [" ", "\u00a0", "\u202f", "\u2009"]:
+		body = body.replace(space, "")
+	body = body.replace(",", ".").replace("\u2212", "-")
+	var in_km := body.begins_with("km") or body.ends_with("km")
+	var in_m := not in_km and body.ends_with("m")
+	body = body.trim_prefix("km").trim_suffix("km") if in_km else body.trim_suffix("m")
+	if not body.is_valid_float():
+		return NAN
+	var point := body.find(".")
+	if not in_km and not in_m:
+		in_km = point >= 0 and body.substr(0, point).trim_prefix("-").trim_prefix("+").length() < 4
+	return roundf(body.to_float() * 1.0e9) / 1.0e6 if in_km else body.to_float()
+
+
 ## A speed given in metres per second, in km/h with one decimal: speed_kmh(20.0) is "72.0 km/h".
 static func speed_kmh(metres_per_second: float) -> String:
 	return number(maxf(metres_per_second, 0.0) * 3.6, 1) + " km/h"

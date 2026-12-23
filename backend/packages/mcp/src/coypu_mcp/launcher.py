@@ -10,7 +10,8 @@ import sys
 from collections.abc import Sequence
 
 MISSING_EXTRA_LINE = (
-    "coypu-builder-mcp: the MCP server is not installed; install the backend with --extra mcp"
+    "coypu-builder-mcp: the MCP server is not installed; in the backend folder run "
+    "uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx"
 )
 
 

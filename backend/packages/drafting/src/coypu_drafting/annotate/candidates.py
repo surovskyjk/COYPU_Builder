@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 import numpy as np
@@ -29,12 +29,14 @@ Side = Literal["left", "right"]
 class Candidate:
     """A label position: its offset from the request's anchor, its rotation and its justification.
     `leader_from`, when set, is where this position's leader starts, as an offset from the anchor (a run's
-    label on the inner side of the axis starts its leader beyond the rails there, T-253)."""
+    label on the inner side of the axis starts its leader beyond the rails there, T-253). `leader` asks for a
+    leader in this position alone, for a request that has none in its others (T-305)."""
 
     offset_mm: tuple[float, float]
     rotation_rad: float
     justify: str
     leader_from: tuple[float, float] | None = None
+    leader: bool = False
 
 
 DIRECTIONS: Final = (
@@ -150,4 +152,17 @@ def across_candidates(
         justify = "ml" if reads_along(angle) else "mr"
         anchor = sign * (reach_mm + gap_mm) * normal - reach_mm * normal
         out.append(Candidate((float(anchor[0]), float(anchor[1])), normalised(angle), justify))
+    return tuple(out)
+
+
+def far_candidates(
+    normal: np.ndarray | Sequence[float], reach_mm: float, far_mm: float
+) -> tuple[Candidate, ...]:
+    """The places of `across_candidates` moved out to `far_mm` beyond the tick, each with a leader from the
+    tick's end on its side (T-305)."""
+    normal = np.asarray(normal, dtype=np.float64)
+    out = []
+    for near, sign in zip(across_candidates(normal, reach_mm, far_mm), (1.0, -1.0), strict=True):
+        end = (sign - 1.0) * reach_mm * normal
+        out.append(replace(near, leader_from=(float(end[0]), float(end[1])), leader=True))
     return tuple(out)

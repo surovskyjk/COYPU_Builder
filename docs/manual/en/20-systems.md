@@ -150,8 +150,8 @@ a level crossing. Place them by hand, and set a sign's **text** in the Inspector
 
 The **Catenary** dialog has two more parts below the side:
 
-- **Mast offsets by station range**: **Add an offset range** adds a row with the design, **from km**, **to
-  km** and **offset m**. Between those stations the masts stand at that offset from the track centre instead
+- **Mast offsets by station range**: **Add an offset range** adds a row with the design, **from**, **to**
+  and **offset m**. Between those stations the masts stand at that offset from the track centre instead
   of the rule's **mast offset**. **Remove** takes a row away.
 - **Keep masts off platforms and structures**: a mast that would stand on a platform or a structure on its
   track, such as a noise wall or a bridge, or nearer to it than **Clearance [m]**, is moved along the track.

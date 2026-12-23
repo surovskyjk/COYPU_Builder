@@ -142,6 +142,11 @@ To see the base point, click one of the group headings in the **Layers** panel (
 | **Warnings** | What the import noticed about this alignment, when there is anything. |
 | **Details ▸** | Opens further rows: the alignment's internal id and its exact start and end stations. |
 
+**Typing a station.** Every field that takes a station shows it in kilometres, `km 13.306`, and reads each of these
+as the same place: `13.306`, `km 13.306`, `13306` and `13 306 m`. A whole number is metres, and a number with
+decimals is kilometres; with a unit, the unit decides. The field shows whole metres and keeps the exact value, which
+its tooltip gives.
+
 Renaming an alignment or changing the checkbox changes the project, so it becomes unsaved.
 
 ## Saving and opening projects

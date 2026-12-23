@@ -107,8 +107,8 @@ func test_the_heading_names_the_rule_its_kind_and_mode() -> void:
 	assert_str(section.summary_text()).contains(SystemsText.mode_title("heavy_rail"))
 	assert_float(section.field("parameter.mast_offset").value()).is_equal(3.25)
 	assert_float(section.field("parameter.contact_height").value()).is_equal(5.5)
-	assert_float(section.field("track.0.from").value()).is_equal(0.1)
-	assert_float(section.field("track.0.to").value()).is_equal(1.4)
+	assert_float(section.field("track.0.from").value()).is_equal(100.0)
+	assert_float(section.field("track.0.to").value()).is_equal(1400.0)
 
 
 ## Criterion 3 and mutant 4: a parameter edit sends exactly one `generator.set {id, parameters}`, never a `generator.create`.
@@ -148,7 +148,7 @@ func test_a_refused_value_shows_its_sentence_beside_the_field_and_is_put_back() 
 	var text := section.error_text("track.0.to")
 	assert_str(text).contains(Fmt.length_m(20.0))
 	assert_str(text).contains(Fmt.length_m(40.0))
-	assert_float(section.field("track.0.to").value()).is_equal(1.4)
+	assert_float(section.field("track.0.to").value()).is_equal(1400.0)
 	assert_str(section.error_text("parameter.mast_offset")).is_empty()
 	# A parameter's refusal goes beside that parameter.
 	_set_refusal = {"code": "bad_params", "key": "rule.parameter", "message": "bad", "args": {"parameter": "mast_offset"}}

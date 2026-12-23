@@ -2114,6 +2114,11 @@ func test_the_dialog_is_titled_import_data() -> void:
 	assert_str(dialog.title).is_equal("Import data")
 
 
+func test_every_city_model_format_has_a_name_a_reader_knows() -> void:
+	for format: String in ["cityjson", "citygml", "inspire-bu"]:
+		assert_bool(ImportDialog.format_labels().has(format)).append_failure_message(format).is_true()
+
+
 func test_format_labels_name_geopackage_geojson_shapefile_and_osm_xml() -> void:
 	assert_str(ImportDialog.format_label("gpkg")).is_equal("GeoPackage")
 	assert_str(ImportDialog.format_label("geojson")).is_equal("GeoJSON")

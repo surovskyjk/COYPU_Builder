@@ -249,7 +249,7 @@ func _add_number(key: String, caption: String, value: float, decimals: int, blan
 	label.text = caption
 	_fit_caption(label)
 	row.add_child(label)
-	var edit := NumberField.new()
+	var edit: NumberField = StationField.new() if key == "station" else NumberField.new()
 	edit.name = "Field"
 	edit.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
 	edit.display_decimals = decimals

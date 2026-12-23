@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from coypu_kernel.extras import SYNC_COMMAND
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
@@ -17,7 +18,7 @@ from coypu_server.errors import ProtocolError
 MESSAGES: Final[dict[str, str]] = {
     # the check report's file (T-293)
     "check_report.bad_format": "the check report is written as xlsx or pdf, got '{format}'",
-    "check_report.no_run": "the checks were not run yet; run checks.run first",
+    "check_report.no_run": "the checks were not run yet; run them first",
     "check_report.stale": (
         "the project was changed after these checks ran; the report says so on its first page"
     ),
@@ -46,8 +47,8 @@ MESSAGES: Final[dict[str, str]] = {
     "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",
     "source.opacity_range": "opacity must be a number from 0 to 1, got {opacity}",
     "envelope.no_alignments": "project has no alignments",
-    "envelope.unknown_alignment": "unknown alignment_id '{alignment_id}'",
-    "envelope.alignment_ids_empty": "alignment_ids must not be empty",
+    "envelope.unknown_alignment": "no alignment has the id '{alignment_id}'",
+    "envelope.alignment_ids_empty": "name at least one alignment",
     "envelope.epsg_required": "the project CRS has no EPSG code; pass epsg",
     "envelope.overwrite_refused": (
         "cannot write {path}: refusing to overwrite existing file(s): {names}; "
@@ -60,7 +61,7 @@ MESSAGES: Final[dict[str, str]] = {
     # T-283: a drawn line as a design
     "from_line.tolerance": "the tolerance must be from {low} to {high} m, got {value}",
     "from_line.unknown_line": "'{name}' has no line {line}",
-    "from_line.point_or_key": "give a point (e and n), or a source_id with a key",
+    "from_line.point_or_key": "give a point (e and n), or a source with the key of its line",
     "from_line.radius": "the point must be finite and the radius above 0 and at most {limit} m",
     "from_line.station": "the first station must be a finite number",
     "from_line.infeasible": "the line cannot be a design: {reason}",
@@ -96,7 +97,7 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "gltf.bad_margin": "the margin around the stretch must be from 0 to {limit} m",
     "gltf.no_stretch": "the alignment has no length between these stations in this variant",
-    "gltf.polygon_needs_gis": "a polygon extent needs the backend's gis extra: run uv sync --extra gis",
+    "gltf.polygon_needs_gis": f"a polygon extent needs the backend's gis extra: run {SYNC_COMMAND}",
     "gltf.no_extent": "the variant has no alignment to take an extent from; give an extent",
     "gltf.unsupported_layer": (
         "{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, "
@@ -218,11 +219,11 @@ MESSAGES: Final[dict[str, str]] = {
     "sheet.number_range": "a sheet's number is 1 to {limit}",
     "sheet.number_taken": "the sheet number {number} is already used in the set",
     "sheet.position": "the position {position} is outside the set, which holds {last} sheets",
-    "sheet.unknown_variant": "unknown variant_id '{id}'",
-    "sheet.unknown_set": "unknown sheet_set_id '{id}'",
-    "sheet.unknown_sheet": "unknown sheet_id '{id}'",
-    "sheet.unknown_viewport": "unknown viewport_id '{id}'",
-    "sheet.reorder_set": "sheet_ids must name every sheet of the set once, in the new order",
+    "sheet.unknown_variant": "no variant has the id '{id}'",
+    "sheet.unknown_set": "no sheet set has the id '{id}'",
+    "sheet.unknown_sheet": "no sheet has the id '{id}'",
+    "sheet.unknown_viewport": "no viewport has the id '{id}'",
+    "sheet.reorder_set": "the new order must name every sheet of the set once",
     "sheet.viewport_limit": "a sheet holds at most {limit} viewports",
     "drawing.definition_kind": "the definition '{ref}' is a {actual}, not a {expected}",
     "drawing.definition_unknown": "no template or style has the reference '{ref}'",
@@ -239,8 +240,8 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.set_alignment": "the variant holds no design with the id '{id}' to draw a set of",
     "drawing.set_changed": "the project changed while the set was planned; generate it again",
     "drawing.export_format": "the format '{format}' is not pdf, dxf, svg or png",
-    "drawing.export_no_sheets": "give the sheets to export: sheet_ids, or a sheet_set_id with sheets",
-    "drawing.export_both": "give sheet_ids or sheet_set_id, not both",
+    "drawing.export_no_sheets": "give the sheets to export, or a sheet set with sheets",
+    "drawing.export_both": "give the sheets or a sheet set, not both",
     "drawing.export_duplicate": "the sheet '{id}' is named twice",
     "drawing.export_suffix": "a {format} export is written to a {expected} file, not '{path}'",
     "drawing.export_no_folder": "no such folder: '{path}'",
@@ -259,7 +260,7 @@ MESSAGES: Final[dict[str, str]] = {
     "pricelist.not_text": "the price list '{name}' is not UTF-8 text",
     "pricelist.cannot_read": "cannot read the price list '{name}': {reason}",
     "pricelist.definition": "the price list does not load (line {line}, column {column}): {message}",
-    "pricelist.unknown": "no price list has the hash '{hash}': pricelist.list names them",
+    "pricelist.unknown": "no price list has the hash '{hash}'",
     "pricelist.none_active": "the project has no active price list: import one and make it active first",
     "estimate.no_quantities": (
         "no quantities are held for the variant '{variant}'; compute its quantities before an estimate"
@@ -337,7 +338,7 @@ MESSAGES: Final[dict[str, str]] = {
     "kinematics.bad_directions": (
         "directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}"
     ),
-    "coypu.scenarios.unknown_alignment": "unknown alignment_id '{alignment_id}'",
+    "coypu.scenarios.unknown_alignment": "no alignment has the id '{alignment_id}'",
     # T-256: the tolerances of `design.derive`
     "design.derive_tolerance": (
         "the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}"
@@ -394,7 +395,7 @@ MESSAGES: Final[dict[str, str]] = {
     # T-264: a gauge outline imported into a rule pack
     "gauge.path_not_absolute": "the outline's path must be absolute, got '{path}'",
     "gauge.no_file": "no such file: '{name}'",
-    "gauge.unknown_pack": "no rule pack has the hash '{hash}'; rules.list names them",
+    "gauge.unknown_pack": "no rule pack has the hash '{hash}'",
     "gauge.cannot_read": "cannot read '{name}': {reason}",
     "design.bad_name": "a design's name is one line of 1 to {limit} characters",
     # T-297: the refusals of what the user gave (`input_checks`)

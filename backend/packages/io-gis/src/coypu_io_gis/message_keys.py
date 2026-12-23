@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from typing import Final
 
+from coypu_kernel.extras import SYNC_COMMAND
+
 MESSAGES: Final[dict[str, str]] = {
     "import.no_crs": (
         "the source declares no coordinate reference system; choose one in the import settings, "
@@ -30,17 +32,19 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "gis.extra_missing": (
         "the '{module}' package is not installed; install the optional GIS dependencies "
-        "with `uv sync --extra gis`"
+        f"with `{SYNC_COMMAND}`"
     ),
     "envelope.unknown_crs": "unknown output CRS EPSG:{epsg}: {reason}",
     "envelope.crs_not_horizontal": "EPSG:{epsg} is not a horizontal 2D CRS (projected or geographic)",
     "envelope.refuse_overwrite": (
         "refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace"
     ),
-    "envelope.buffer_range": "buffer_m must be > 0 and at most {max_m:g} m, got {buffer_m}",
+    "envelope.buffer_range": "the buffer must be above 0 m and at most {max_m:g} m, got {buffer_m}",
     "envelope.cap": "cap must be 'round' or 'flat', got '{cap}'",
-    "envelope.simplify_negative": "simplify_m must be >= 0, got {simplify_m}",
-    "envelope.densify_not_positive": "densify_m must be > 0, got {densify_m}",
+    "envelope.simplify_negative": "the simplification tolerance must be 0 m or more, got {simplify_m}",
+    "envelope.densify_not_positive": (
+        "the greatest distance between points must be above 0 m, got {densify_m}"
+    ),
     "envelope.no_alignment": "at least one alignment is required",
     "envelope.range_needs_one": "a station range is only valid with exactly one alignment",
     "envelope.corridor_geometry": "cannot build the corridor geometry: {reason}",
@@ -55,7 +59,7 @@ MESSAGES: Final[dict[str, str]] = {
         "{what} is a compound CRS; its vertical part is recorded but heights are not transformed"
     ),
     "import.declared_crs_unparsed": "the declared CRS '{declared}' could not be parsed",
-    "import.crs_overridden": "horizontal_crs '{chosen}' overrides the CRS the source declares ('{declared}')",
+    "import.crs_overridden": "the chosen CRS '{chosen}' overrides the CRS the source declares ('{declared}')",
     "import.not_of_kind": (
         "{count} feature(s) do not belong to {kind} under the rules of the file and were skipped"
     ),
@@ -69,8 +73,8 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "provider.sheets_to_download": "{sheets} sheet(s), {mb:.1f} MB to download",
     "provider.over_max_total": (
-        "the selection is {mb:.1f} MB, over max_total_mb {limit:g}: the import will be refused unless the "
-        "limit is raised"
+        "the selection is {mb:.1f} MB, over the limit of {limit:g} MB: the import will be refused unless "
+        "the limit is raised"
     ),
     "provider.no_sheet": "no sheet overlaps the clip region",
     "cuzk.dmr5g_note": (
@@ -85,7 +89,7 @@ MESSAGES: Final[dict[str, str]] = {
         "DMR 4G is a 5 m height grid of the ground. Heights are Bpv (EPSG:5705) and are not transformed"
     ),
     "cuzk.ortho_note": (
-        "the orthophoto sheets are JPEG with world files and carry no CRS: horizontal_crs is EPSG:5514"
+        "the orthophoto sheets are JPEG with world files and carry no CRS: they are in EPSG:5514"
     ),
     "cuzk.no_ortho_sheet": "no orthophoto sheet overlaps the clip region",
     "cuzk.ortho_editions": "orthophoto editions: {editions}",
@@ -297,7 +301,8 @@ MESSAGES: Final[dict[str, str]] = {
     "landxml.crs_unknown": "the file declares {crs}, which is not a coordinate reference system pyproj knows",
     "landxml.surface_no_faces": "surface '{surface}' has no faces and will be skipped",
     "landxml.unknown_unit": (
-        "the linear unit '{unit}' is not recognised; set linear_unit_m if it is not metres"
+        "the linear unit '{unit}' is not recognised; set the length of one unit in metres if it is not "
+        "the metre"
     ),
     "landxml.no_visible_faces": "{label}: the surface has no visible faces",
     "landxml.non_finite": (

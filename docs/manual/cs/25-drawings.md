@@ -65,8 +65,7 @@ nepřiblížíte; soubory vždy obsahují každou čáru a každý text.
   (importovaná).
 - **Alignment** (osa): návrh aktivní varianty. Importovaná osa nemá návrh, dokud jej nezačnete (viz
   [Začátek návrhu](13-starting-a-design.md)).
-- **From** a **To** (od, do): úsek v absolutním staničení, v metrech. Vedle každého pole je staničení ve formátu
-  projektu. Úsek začíná jako celý návrh a musí v něm ležet.
+- **From** a **To** (od, do): úsek ve staničení, například `13.306` nebo `13306 m` (kapitola 3). Úsek začíná jako celý návrh a musí v něm ležet.
 - **Name** (název): název sady; prázdný použije název, který dává definice.
 - **Add an index sheet** (přidat list s přehledem): vloží za titulní list přehled: seznam listů sady, údaje o
   projektu a přehlednou situaci, na které rámeček každého listu situace nese jeho číslo. Přehled se sám řídí
@@ -140,7 +139,7 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
   - **Kind** (druh) výřezu legendy nebo poznámek, který se může změnit v ten druhý (výřez s obsahem modelu
     svůj druh nemění: smažte jej a přidejte jiný);
   - **Alignment** (osa), kterou kreslí, a její rozsah, **From station** a **To station** (od a do staničení)
-    v metrech, každé se staničením vedle, nebo **Station** (staničení) jednoho řezu. **Fit range** (přizpůsobit
+    nebo **Station** (staničení) jednoho řezu. **Fit range** (přizpůsobit
     rozsah) se objeví, když zjištění listu hlásí, že obsah přesahuje rám, a ukončí rozsah tam, kde se podle
     skladby ještě vejde;
   - **Orientation** (natočení) situace nebo detailu: podél osy, sever nahoru, nebo o úhel ve stupních;
@@ -221,6 +220,8 @@ v **Mark ▸**:
 - **Note with a leader** (poznámka s odkazovou čarou): stiskněte na bodě, ke kterému poznámka patří, táhněte tam,
   kde má stát její text, a napište jej.
 
+Text poznámky nebo odkazu, který by křížil čáru jiné značky, se nakreslí vedle svého místa, nejvýš 23 mm daleko,
+i s odkazovou čarou. Popisek staničení, který nemá místo u své rysky, stojí dál a vede k ní odkazová čára.
 Popisky listu se značkám vyhýbají. Popisek, pro který jiné volné místo není, zůstane tam, kde byl, a list mezi
 svými problémy uvede, který popisek značku kříží.
 

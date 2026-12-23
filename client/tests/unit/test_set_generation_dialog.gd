@@ -76,8 +76,8 @@ func test_only_the_designs_of_the_active_variant_are_offered_and_the_active_one_
 	assert_str(dialog.alignment_choice().get_item_text(dialog.alignment_choice().selected)).is_equal("Siding · design")
 	assert_float(dialog.from_field().value()).is_equal(200.0)
 	assert_float(dialog.to_field().value()).is_equal(800.0)
-	assert_str(dialog.from_station_text()).is_equal(Fmt.station(200.0, SetGenerationDialog.STATION_DECIMALS))
-	assert_str(dialog.to_station_text()).is_equal(Fmt.station(800.0, SetGenerationDialog.STATION_DECIMALS))
+	assert_str(dialog.from_field().text).is_equal(Fmt.station(200.0, SetGenerationDialog.STATION_DECIMALS))
+	assert_str(dialog.to_field().text).is_equal(Fmt.station(800.0, SetGenerationDialog.STATION_DECIMALS))
 
 
 ## An index sheet is asked for by its box alone, and a set generated again keeps the one it has: the box is not offered then (T-284).
@@ -108,7 +108,7 @@ func test_a_design_made_while_the_dialog_is_open_is_offered_and_the_chosen_one_k
 	assert_int(dialog.alignment_choice().item_count).is_equal(2)
 	assert_str(String(dialog.alignment_choice().get_item_metadata(dialog.alignment_choice().selected))).is_equal("d-1")
 	assert_float(dialog.from_field().value()).is_equal(2500.0)
-	assert_str(dialog.from_station_text()).is_equal(Fmt.station(2500.0, SetGenerationDialog.STATION_DECIMALS))
+	assert_str(dialog.from_field().text).is_equal(Fmt.station(2500.0, SetGenerationDialog.STATION_DECIMALS))
 
 
 func test_the_drawing_sets_come_from_the_templates_with_the_imported_ones_marked() -> void:

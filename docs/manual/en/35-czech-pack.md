@@ -134,7 +134,7 @@ Select a rail design. The Inspector has two entries the checks read, both option
 
 - **Track category**: main line, regional line, siding or tram track. The heavy-rail pack has its own limits for a
   siding. Without a category the general limits apply.
-- **In a station (from–to in m)**: the ranges of the design that lie in a station, such as `1200-1850; 2400-2600`.
+- **In a station (from–to in km)**: the ranges of the design that lie in a station, such as `1.200-1.850; 2.400-2.600`.
   The station limits hold only there.
 
 The two speed limits of a level crossing need the design's **Line speed**. The limits that change on a date

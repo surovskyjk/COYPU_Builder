@@ -404,14 +404,16 @@ func test_validate_topology_lists_the_warnings_and_a_click_goes_to_the_junction_
 	assert_array(cursor[-1]).is_equal(["main", 1100.0, JunctionEditor.CURSOR_SOURCE])
 
 
-## T-199 item 12: the station shows at the millimetre, in metres and in km; the float the backend sent is kept.
+## T-199 item 12 and T-305: the field shows the station in km, its tooltip and the chainage beside it give the millimetre; the
+## float the backend sent is kept.
 func test_a_junction_station_shows_the_millimetre_and_keeps_the_float() -> void:
 	var section: JunctionInspectorSection = auto_free(JunctionInspectorSection.new())
 	add_child(section)
 	section.bind(Callable(self, "_fake"))
 	section.show_junction(_record("station-mm", 3399.9639680445835, false))
 	var field := section.station_field()
-	assert_str(field.text).is_equal("3399.964")
+	assert_str(field.text).is_equal("km 3.400")
+	assert_str(field._get_tooltip(Vector2.ZERO)).contains("3399.964 m")
 	assert_float(field.value()).is_equal(3399.9639680445835)
 	var chainage := section.find_child("StationKm", true, false) as Label
 	assert_str(chainage.text).is_equal("km 3.399964")

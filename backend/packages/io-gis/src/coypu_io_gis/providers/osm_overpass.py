@@ -40,7 +40,7 @@ from xml.etree.ElementTree import ParseError
 import numpy as np
 
 from coypu_document import cache as provider_cache
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import GisExtraMissing, gis_extra_missing
 from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.providers import check_keys, clip_from_query, clip_in_crs, clip_to_query, fetch, tiling
 from coypu_io_gis.providers.tiling import Box
@@ -120,10 +120,7 @@ def _xml() -> tuple[Any, Any]:
     try:
         return import_module("defusedxml.ElementTree"), import_module("defusedxml.common")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'defusedxml' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("defusedxml") from exc
 
 
 def check_endpoint(url: str) -> str:

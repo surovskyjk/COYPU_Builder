@@ -143,6 +143,9 @@ static func format_labels() -> Dictionary:
 		"ifc": TranslationServer.translate("IFC model"),
 		"wms-descriptor": TranslationServer.translate("ČÚZK cadastral map service (.wms)"),
 		"cuzk-parcels": TranslationServer.translate("ČÚZK parcels"),
+		"cityjson": TranslationServer.translate("CityJSON city model"),
+		"citygml": TranslationServer.translate("CityGML city model"),
+		"inspire-bu": TranslationServer.translate("INSPIRE buildings"),
 	}
 
 
@@ -3281,9 +3284,9 @@ func _build_clip_row() -> Control:
 	_station_from = _station_box("StationFrom")
 	_station_to = _station_box("StationTo")
 	_row_station.add_child(_caption("From"))
-	_row_station.add_child(_with_unit(_station_from, UNIT_SUFFIX))
+	_row_station.add_child(_station_from)
 	_row_station.add_child(_caption("To"))
-	_row_station.add_child(_with_unit(_station_to, UNIT_SUFFIX))
+	_row_station.add_child(_station_to)
 	_corridor_box.add_child(_row_station)
 	group.add_child(_corridor_box)
 
@@ -3464,7 +3467,10 @@ func _with_unit(field: NumberField, unit: String) -> HBoxContainer:
 
 
 func _station_box(box_name: String) -> NumberField:
-	var field := _number_field(box_name, -INF, false, 1.0)
+	var field := StationField.new()
+	field.name = box_name
+	field.custom_minimum_size = Vector2(NUMBER_MIN_PX, 0)
+	field.text_changed.connect(_on_number_typed)
 	field.value_edited.connect(_on_corridor_changed)
 	return field
 

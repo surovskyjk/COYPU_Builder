@@ -229,7 +229,7 @@ func _refresh_cursor_buttons() -> void:
 	var known := is_finite(_cursor)
 	for button: Button in [_from_cursor, _to_cursor]:
 		button.disabled = not known
-		button.tooltip_text = Fmt.length_m(_cursor, 3) if known else tr("Hover the reference to take its station.")
+		button.tooltip_text = Fmt.station(_cursor) if known else tr("Hover the reference to take its station.")
 
 
 func _take_cursor(field: NumberField) -> void:
@@ -308,9 +308,8 @@ func _station_row(label_text: String, row_name: String, button_name: String, is_
 	label.text = label_text
 	label.custom_minimum_size.x = 120.0
 	row.add_child(label)
-	var field := NumberField.new()
+	var field := StationField.new()
 	field.name = row_name
-	field.display_decimals = 3
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	var button := Button.new()

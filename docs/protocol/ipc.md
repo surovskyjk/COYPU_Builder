@@ -1298,7 +1298,7 @@ Fetch one imagery display tile listed by `imagery.tiles`: a 512 x 512 RGB JPEG o
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
 
-Write the corridor envelope -- a buffer polygon of `buffer_m` half-width around the plan centreline of the chosen alignments -- as GeoJSON (.geojson, .json) or Shapefile (.shp), and return its metadata. `path` must be absolute and outside the repository, `buffer_m` at most 5000 m, `epsg` a projected or geographic 2D CRS, and an existing file is only replaced when `overwrite` is true. A station range needs exactly one alignment. Requires the backend's `gis` extra; without it the call fails with an error that names `uv sync --extra gis`.
+Write the corridor envelope -- a buffer polygon of `buffer_m` half-width around the plan centreline of the chosen alignments -- as GeoJSON (.geojson, .json) or Shapefile (.shp), and return its metadata. `path` must be absolute and outside the repository, `buffer_m` at most 5000 m, `epsg` a projected or geographic 2D CRS, and an existing file is only replaced when `overwrite` is true. A station range needs exactly one alignment. Requires the backend's `gis` extra; without it the call fails with an error that names the install command.
 
 **Params**
 

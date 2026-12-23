@@ -81,7 +81,7 @@ The most frequent reason is a file without a coordinate system (*file carries no
 | *The import is taking longer than expected — it may still finish; check the data sources before importing again* | Do not start the same import again at once; look in the **Layers** panel whether the source has appeared. |
 | *The backend did not answer in time — try again, or import fewer files* | Import fewer files at once, or use a narrower clip. |
 | *The online sources could not be listed — the backend did not answer.* | Wait until the status bar reads **Backend: ready** and open the dialog again. |
-| a message that names `uv sync --extra …` | An add-on of the backend is missing. Run the whole command `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` in `<checkout>\backend` and restart. The shorter command of the message would remove the other add-ons. |
+| a message that names `uv sync --extra …` | An add-on of the backend is missing. Run the whole command `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` in `<checkout>\backend` and restart: a shorter one would remove the other add-ons. |
 | *Something went wrong in the backend — the log has the details* | Read the backend's console window. |
 
 For an online source that is downloaded in advance, the download limit can stop the import before anything is
@@ -99,7 +99,7 @@ downloaded. Raise **Download limit** in step 3, or make the corridor narrower.
 | *The From station must be smaller than the To station.* | Swap or correct the values. |
 | *Enter the output CRS as an EPSG number such as 4326, or leave it empty for the default.* | Type digits only. |
 | *That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.* | The code is a vertical, 3D or compound system. |
-| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* | Run the whole command of [chapter 1](01-installation.md#set-up-step-by-step) instead, so that the other add-ons stay, and restart. |
+| *The backend is missing its GIS add-on. Run "uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx" in the backend folder, restart, then try again.* | Run the command of the message, which is that of [chapter 1](01-installation.md#set-up-step-by-step), and restart. |
 | *The project has no alignments to export. Import an alignment first.* | Open a run or an alignment first. |
 
 ## The Profile tab

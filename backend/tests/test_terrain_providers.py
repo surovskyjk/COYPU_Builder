@@ -287,7 +287,7 @@ def test_inspect_reports_the_selection_its_size_and_the_settings_it_proposes(cuz
     assert report.extent is not None and report.extent[0] < CLIP_BOX[0] and report.extent[2] > CLIP_BOX[2]
     assert not _file_gets(cuzk)  # inspect reads feeds only
     _, small = inspect_provider("cuzk-dmr5g", {**BBOX_QUERY, "max_total_mb": 0.001}, KROVAK, {})
-    assert any("over max_total_mb" in w for w in small.warnings)
+    assert any("over the limit of" in w for w in small.warnings)
     far = {"clip": {"type": "bbox", "min_e": 0.0, "min_n": 0.0, "max_e": 100.0, "max_n": 100.0}}
     _, none = inspect_provider("cuzk-dmr5g", far, KROVAK, {})
     assert none.counts["sheets"] == 0 and any("no sheet" in w for w in none.warnings)

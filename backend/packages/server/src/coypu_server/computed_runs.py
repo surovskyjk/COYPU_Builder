@@ -642,7 +642,7 @@ def speeds(project: ProjectState, req: SpeedsGetParams) -> tuple[SpeedsGetResult
     if computed is None:
         raise ProtocolError(
             ErrorCode.NOT_FOUND,
-            f"no speeds have been computed for alignment '{req.alignment_id}'; run kinematics.compute first",
+            f"no speeds have been computed for alignment '{req.alignment_id}'; compute them first",
             key=KEY_NO_RESULT,
             args={"alignment_id": req.alignment_id},
         )

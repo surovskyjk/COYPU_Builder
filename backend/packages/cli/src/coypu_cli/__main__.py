@@ -160,7 +160,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the IPC server (creates its own session token; see docs/protocol/attach.md)",
     )
     serve.add_argument("--port", type=int, default=0)
-    serve.add_argument("--project", default=None)
     serve.add_argument(
         "--exit-with-parent",
         type=_pid_argument,

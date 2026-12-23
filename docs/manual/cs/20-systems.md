@@ -152,7 +152,7 @@ zastávku a přejezd. Umístěte je ručně a jejich **text** nastavte v Inspekt
 
 Dialog **Catenary** má pod stranou dvě další části:
 
-- **Mast offsets by station range**: **Add an offset range** přidá řádek s návrhem, **from km**, **to km** a
+- **Mast offsets by station range**: **Add an offset range** přidá řádek s návrhem, **from**, **to** a
   **offset m**. Mezi těmi staničeními stojí stožáry v tomto odsunu od osy koleje místo **mast offset**
   pravidla. **Remove** řádek odebere.
 - **Keep masts off platforms and structures**: stožár, který by stál na nástupišti nebo objektu u své koleje,

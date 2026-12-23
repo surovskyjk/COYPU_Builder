@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import cast_nodata, companions_beside, content_hash, note, raster_driver
 from coypu_io_gis.sources.warned import reported, warned
@@ -43,10 +43,7 @@ def _rasterio() -> Any:
     try:
         return import_module("rasterio")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'rasterio' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("rasterio") from exc
 
 
 def clip_window(

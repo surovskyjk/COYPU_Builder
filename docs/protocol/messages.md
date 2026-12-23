@@ -24,7 +24,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `cable.shallow` | `form`, `value`, `limit` | `the cover of the {form} is {value:.2f} m, below the limit of {limit:.2f} m` |
 | `cable.too_close` | `cable`, `other`, `value`, `limit` | `the cables '{cable}' and '{other}' run {value:.2f} m apart, below the limit of {limit:.2f} m` |
 | `camera_path.bad_fps` | `fps`, `choices` | `{fps} is not a frame rate a camera path is baked at: {choices}` |
-| `camera_path.bad_kind` | `kind` | `'{kind}' is not a camera path kind: keyframes, along_track or follow_run` |
+| `camera_path.bad_kind` | `kind` | `'{kind}' is not a kind of camera path: a path has key frames, goes along a track or follows a run` |
 | `camera_path.bad_name` | `limit` | `a camera path's name is 1 to {limit} characters with no control character` |
 | `camera_path.bad_view` | `view` | `'{view}' is not a follow-run view: cab or chase` |
 | `camera_path.empty_range` | `s` | `the camera path starts and ends at station {s:.3f} m; give two stations` |
@@ -125,7 +125,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.track_type` | `name`, `options` | `the parameter '{name}' takes one of these names: {options}` |
 | `sources.unknown_key` | `name` | `the sources entry '{name}' names no value this file defines` |
 | `track.section_point_missing` | `held`, `code` | `the section holds {held} points of code '{code}'` |
-| `track.spacing_not_positive` | `spacing_m` | `spacing_m must be above 0, got {spacing_m}` |
+| `track.spacing_not_positive` | `spacing_m` | `the track spacing must be above 0 m, got {spacing_m}` |
 | `wbs.code_outside_parent` | `code`, `parent` | `the code '{code}' does not start with its parent's code '{parent}' and a dot` |
 | `wbs.duplicate_code` | `code` | `the code '{code}' is already a node of this template` |
 | `wbs.match_quantity` | — | `a WBS rule cannot match a quantity: the 'quantity' key belongs to price items` |
@@ -192,7 +192,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drafting.text_height` | — | `a text needs a positive cap height` |
 | `drafting.text_justify` | `justify`, `allowed` | `justify {justify!r} is not one of {allowed}` |
 | `drafting.text_role_face` | `name`, `face` | `text role {name!r} has face {face!r}` |
-| `drafting.text_role_height` | `name` | `text role {name!r} needs 0 < min_height_mm <= height_mm` |
+| `drafting.text_role_height` | `name` | `the text role {name!r} needs a least height above 0 mm and not above its own height` |
 | `drafting.viewport_frame` | `viewport_id` | `viewport {viewport_id!r} has an empty frame` |
 | `drafting.viewport_kind` | `kind`, `allowed` | `viewport kind {kind!r} is not one of {allowed}` |
 | `drawing.basemap_capped` | `px` | `the base map is drawn at {px} pixels a side, the most it takes` |
@@ -203,7 +203,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.callout_unavailable` | `label`, `kind` | `detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts` |
 | `drawing.context_unknown` | `kind` | `the context kind {kind} is not one of buildings, vegetation or water; it is not drawn` |
 | `drawing.contours_coarsened` | `step_m` | `the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes` |
-| `drawing.detail_base_unknown` | `base` | `the detail base {base} is not plan or cross_section; it is drawn as a plan` |
+| `drawing.detail_base_unknown` | `base` | `the detail base {base} is not a plan or a cross-section; it is drawn as a plan` |
 | `drawing.detail_rescaled` | `label`, `wanted`, `scale` | `detail {label} does not fit its sheet at 1:{wanted}, so it is drawn at 1:{scale}, the next preferred scale at which it fits` |
 | `drawing.detail_target` | `base` | `a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit` |
 | `drawing.detail_too_large` | `label`, `scale` | `detail {label} is larger than its sheet at 1:{scale}; it is cut to the sheet around its centre` |
@@ -217,7 +217,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |
 | `drawing.mark_revision` | `revision` | `a cloud names revision {revision}, which the sheet's revisions do not hold` |
-| `drawing.notes_no_slot` | `template` | `the template {template} has no slots.notes, so its sheets have no notes` |
+| `drawing.notes_no_slot` | `template` | `the template {template} has no place for notes, so its sheets have no notes` |
 | `drawing.notes_overflow` | `lines` | `{lines} lines of the notes do not fit their viewport and are not shown` |
 | `drawing.notes_too_long` | `chars`, `limit` | `the notes hold {chars} characters, more than {limit}; the rest is not shown` |
 | `drawing.object_label_field` | `object`, `field` | `the label of object {object} names {field}, which is not its name, its item or one of its parameters` |
@@ -263,14 +263,14 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing_set.schema` | `detail` | `{detail}` |
 | `drawing_set.title_field` | `kind`, `field` | `the title of a {kind} series names the field {field}, which a title cannot use` |
 | `drawing_style.date_format` | `directive` | `the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed` |
-| `drawing_style.hatch_unknown` | `hatch` | `hatch_by names the hatch {hatch}, which hatches do not declare` |
+| `drawing_style.hatch_unknown` | `hatch` | `the drawing style names the hatch {hatch}, which it does not declare` |
 | `drawing_style.label_field` | `label`, `field` | `the label {label} may not use the field {field}` |
 | `drawing_style.label_key` | `label` | `the label key {label} is not a key of this drawing language` |
 | `drawing_style.layer_unknown` | `layer` | `the layer {layer} that the drawing needs is not declared in layers` |
 | `drawing_style.linetype_unknown` | `linetype` | `the line type {linetype} is not declared in linetypes` |
 | `drawing_style.pen_unknown` | `pen` | `the pen {pen} is not declared in pens` |
 | `drawing_style.pen_width_snapped` | `pen`, `width`, `used` | `the pen {pen} is {width:g} mm wide, off the standard series of widths; it is drawn {used:g} mm wide` |
-| `drawing_style.role_unknown` | `role` | `the text role {role} is not declared in text_roles` |
+| `drawing_style.role_unknown` | `role` | `the text role {role} is not declared in the drawing style` |
 | `drawing_style.schema` | `detail` | `{detail}` |
 | `drawing_style.status_missing` | `status` | `the status {status} has no entry in statuses` |
 | `sheet.cell_outside` | `cell` | `the title block cell {cell} lies outside the frame` |
@@ -337,7 +337,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `cuzk.dmr5g_note` | — | `DMR 5G is a point cloud of ground key points, all of LAS class 8: keep every class (no filter is suggested). Heights are Bpv (EPSG:5705) and are not transformed` |
 | `cuzk.no_ortho_sheet` | — | `no orthophoto sheet overlaps the clip region` |
 | `cuzk.ortho_editions` | `editions` | `orthophoto editions: {editions}` |
-| `cuzk.ortho_note` | — | `the orthophoto sheets are JPEG with world files and carry no CRS: horizontal_crs is EPSG:5514` |
+| `cuzk.ortho_note` | — | `the orthophoto sheets are JPEG with world files and carry no CRS: they are in EPSG:5514` |
 | `dxf.block_in_itself` | `block` | `the block '{block}' refers to itself; the drawing is refused` |
 | `dxf.block_undefined` | `block` | `a block '{block}' is referred to but not defined; its insertions are skipped` |
 | `dxf.cut_off` | `name` | `'{name}' is not a readable DXF file: it is cut off or damaged` |
@@ -356,12 +356,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `dxf.unreadable` | `name`, `reason` | `'{name}' is not a readable DXF file: {reason}` |
 | `dxf_move.pairs` | — | `give one or two pairs of finite points: where the drawing is and where it belongs` |
 | `dxf_move.too_close` | `limit` | `the two points must be at least {limit} m apart, in the drawing and where they go` |
-| `envelope.buffer_range` | `max_m`, `buffer_m` | `buffer_m must be > 0 and at most {max_m:g} m, got {buffer_m}` |
+| `envelope.buffer_range` | `max_m`, `buffer_m` | `the buffer must be above 0 m and at most {max_m:g} m, got {buffer_m}` |
 | `envelope.build_failed` | `epsg`, `reason` | `cannot build the envelope in EPSG:{epsg}: {reason}` |
 | `envelope.cap` | `cap` | `cap must be 'round' or 'flat', got '{cap}'` |
 | `envelope.corridor_geometry` | `reason` | `cannot build the corridor geometry: {reason}` |
 | `envelope.crs_not_horizontal` | `epsg` | `EPSG:{epsg} is not a horizontal 2D CRS (projected or geographic)` |
-| `envelope.densify_not_positive` | `densify_m` | `densify_m must be > 0, got {densify_m}` |
+| `envelope.densify_not_positive` | `densify_m` | `the greatest distance between points must be above 0 m, got {densify_m}` |
 | `envelope.empty` | — | `the envelope geometry is empty` |
 | `envelope.no_alignment` | — | `at least one alignment is required` |
 | `envelope.no_epsg` | — | `the project CRS has no EPSG code; pass an output epsg` |
@@ -369,7 +369,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.prj_not_writable` | `epsg`, `reason` | `EPSG:{epsg} cannot be written as an ESRI .prj: {reason}` |
 | `envelope.range_needs_one` | — | `a station range is only valid with exactly one alignment` |
 | `envelope.refuse_overwrite` | `names` | `refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
-| `envelope.simplify_negative` | `simplify_m` | `simplify_m must be >= 0, got {simplify_m}` |
+| `envelope.simplify_negative` | `simplify_m` | `the simplification tolerance must be 0 m or more, got {simplify_m}` |
 | `envelope.unknown_crs` | `epsg`, `reason` | `unknown output CRS EPSG:{epsg}: {reason}` |
 | `envelope.unsupported_format` | `suffix` | `unsupported envelope format '{suffix}'; use .geojson, .json or .shp` |
 | `gauge.ambiguous` | `name`, `count`, `layers` | `'{name}' has {count} closed polylines, on the layers {layers}: choose the layer of the outline` |
@@ -387,7 +387,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `geojson.crs_member_empty` | — | `the crs member names no coordinate reference system; none is assumed` |
 | `geojson.crs_member_not_epsg` | `name` | `the crs member names '{name}', which is not an EPSG code; none is assumed` |
 | `geojson.rings_not_closed` | `count` | `{count} polygon ring(s) are not closed in the file; they are read as closed` |
-| `gis.extra_missing` | `module` | `` the '{module}' package is not installed; install the optional GIS dependencies with `uv sync --extra gis` `` |
+| `gis.extra_missing` | `module` | `` the '{module}' package is not installed; install the optional GIS dependencies with `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` `` |
 | `gpkg.attributes_dropped` | `count` | `{count} attribute value(s) dropped: binary values, nested or over the limits` |
 | `gpkg.empty_features` | `count` | `{count} feature(s) with no geometry, or an empty one, skipped` |
 | `gpkg.layer_crs_unread` | `layer` | `layer '{layer}' declares a coordinate reference system pyproj does not read` |
@@ -405,7 +405,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `imagery.too_many_redirects` | `label`, `url`, `count` | `{label}: {url}: more than {count} redirects` |
 | `import.compound_crs` | `what` | `{what} is a compound CRS; its vertical part is recorded but heights are not transformed` |
 | `import.crs_differs` | `listing` | `the files declare different coordinate reference systems ({listing}); none is assumed` |
-| `import.crs_overridden` | `chosen`, `declared` | `horizontal_crs '{chosen}' overrides the CRS the source declares ('{declared}')` |
+| `import.crs_overridden` | `chosen`, `declared` | `the chosen CRS '{chosen}' overrides the CRS the source declares ('{declared}')` |
 | `import.declared_crs_unparsed` | `declared` | `the declared CRS '{declared}' could not be parsed` |
 | `import.no_crs` | — | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed` |
 | `import.no_crs_files` | `files` | `the source declares no coordinate reference system; choose one in the import settings, it will not be guessed [{files}]` |
@@ -422,7 +422,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `landxml.non_finite` | `label`, `vertices`, `faces` | `{label}: dropped {vertices} vertices and {faces} faces with non-finite coordinates` |
 | `landxml.outside_clip` | `label` | `{label}: no triangle has a vertex inside the clip region (or all touch nodata heights)` |
 | `landxml.surface_no_faces` | `surface` | `surface '{surface}' has no faces and will be skipped` |
-| `landxml.unknown_unit` | `unit` | `the linear unit '{unit}' is not recognised; set linear_unit_m if it is not metres` |
+| `landxml.unknown_unit` | `unit` | `the linear unit '{unit}' is not recognised; set the length of one unit in metres if it is not the metre` |
 | `las.crs_unparsed` | `error`, `detail` | `the CRS record in the header could not be parsed ({error}: {detail})` |
 | `las.file_no_points` | `name` | `{name}: the file holds no points` |
 | `las.no_class_points` | `name`, `classes`, `present` | `{name}: no points with classes {classes}; this file's classes are {present}` |
@@ -452,7 +452,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `parcels.too_many_windows` | `windows`, `edge`, `limit` | `the clip needs {windows} windows of {edge:g} m, more than the limit of {limit} requests a fetch; use a smaller clip` |
 | `parcels.windows` | `windows`, `edge`, `limit` | `the clip is asked in {windows} windows of at most {edge:g} m a side; at most {limit} parcels are kept` |
 | `provider.no_sheet` | — | `no sheet overlaps the clip region` |
-| `provider.over_max_total` | `mb`, `limit` | `the selection is {mb:.1f} MB, over max_total_mb {limit:g}: the import will be refused unless the limit is raised` |
+| `provider.over_max_total` | `mb`, `limit` | `the selection is {mb:.1f} MB, over the limit of {limit:g} MB: the import will be refused unless the limit is raised` |
 | `provider.sheets_to_download` | `sheets`, `mb` | `{sheets} sheet(s), {mb:.1f} MB to download` |
 | `raster.bands` | `bands` | `the raster has {bands} bands; band 1 is read as the height` |
 | `raster.no_valid_heights` | `name` | `{name}: no valid heights inside the clip region (all nodata or outside the clip polygon)` |
@@ -522,7 +522,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.layer_conflict` | `layer` | `the layer {layer} is defined twice, with different pens` |
 | `drawing.layer_unknown` | `layer` | `the layer {layer} is not a layer of the drawing style` |
 | `drawing.linetype_conflict` | `linetype` | `the line type {linetype} is defined twice, with different dashes` |
-| `drawing.pdf_unavailable` | — | `PDF output needs the optional reportlab, which is not installed: run uv sync --extra pdf` |
+| `drawing.pdf_unavailable` | — | `PDF output needs the optional reportlab, which is not installed: run uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` |
 | `drawing.png_dpi` | `allowed`, `dpi` | `a picture of a sheet has {allowed} dots per inch, not {dpi}` |
 | `drawing.region_missing` | `viewport_id` | `the viewport {viewport_id} has model items but no model region` |
 | `drawing.symbol_unknown` | `name` | `the symbol {name} is not in the drawing style's symbol library` |
@@ -552,7 +552,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.child_reply` | `name` | `the IFC reader's answer for {name} is malformed` |
 | `ifc.contained_twice` | `name`, `count` | `{name} is contained or aggregated {count} times, not once` |
 | `ifc.crs_mismatch` | `file`, `project` | `the file's coordinate system {file} is not the project's, {project}` |
-| `ifc.deferred` | `count`, `kind` | `{count} {kind} entities are not written by this export` |
+| `ifc.deferred` | `kind`, `count` | `not written by this export: {kind} ({count})` |
 | `ifc.drawings_skipped` | `count` | `{count} sheets and sheet sets are not written: drawings are exported as PDF and DXF` |
 | `ifc.duplicate_global_id` | `global_id`, `count` | `the GlobalId {global_id} belongs to {count} objects` |
 | `ifc.file_not_found` | `path` | `no IFC file at {path}` |
@@ -594,15 +594,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `ifc.table_schema` | `found`, `expected` | `the product table is for {found}, not {expected}` |
 | `ifc.task_dates` | `name` | `{name}: the task finishes before it starts` |
 | `ifc.task_foreign_element` | `name`, `global_id` | `{name}: an assignment names the product {global_id}, which is not in the file's spatial structure` |
-| `ifc.type_without_class` | — | `a predefined type needs a class: give ifc_class with predefined_type` |
-| `ifc.unavailable` | — | `IFC import and export need the optional ifcopenshell, which is not installed: run uv sync --extra ifc` |
+| `ifc.type_without_class` | — | `a predefined type needs an IFC class: give both` |
+| `ifc.unavailable` | — | `IFC import and export need the optional ifcopenshell, which is not installed: run uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` |
 | `ifc.unknown_class` | `ifc_class` | `{ifc_class} is not a class of IFC 4.3` |
 | `ifc.unknown_entity` | `id` | `no entity has the id {id}` |
 | `ifc.unknown_kernel_segment` | `kind` | `the alignment has a segment of kind {kind}, which the IFC export does not write` |
 | `ifc.unknown_segment_type` | `predefined` | `the horizontal segment type {predefined} is not an IFC horizontal type` |
 | `ifc.unknown_type` | `predefined_type`, `ifc_class` | `{predefined_type} is not a predefined type of {ifc_class}` |
 | `ifc.unknown_variant` | `id` | `no variant has the id {id}` |
-| `ifc.unmapped` | `count`, `kind` | `{count} {kind} entities have no IFC mapping and are not exported` |
+| `ifc.unmapped` | `kind`, `count` | `no IFC mapping, so not exported: {kind} ({count})` |
 | `ifc.unreadable` | `name` | `{name} is not an IFC file that ifcopenshell can read` |
 | `ifc.unsupported_segment` | `alignment`, `layout`, `index`, `type` | `{alignment}: the {layout} segment {index} is a {type}, which the kernel does not represent, so the file is not imported` |
 | `ifc.value_not_finite` | — | `a property number is not finite` |
@@ -635,16 +635,16 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `report.bad_format` | `format` | `the report format must be csv or xlsx, got '{format}'` |
 | `report.bad_language` | `language` | `the report language must be en or cs, got '{language}'` |
 | `report.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
-| `report.compare_needs_variant` | — | `the compare section needs compare_with, the variant to compare with` |
+| `report.compare_needs_variant` | — | `the comparison section needs a second variant to compare with` |
 | `report.no_folder` | `path` | `the folder of {path} does not exist or is not a folder` |
-| `report.no_quantities` | `variant` | `the variant {variant} holds no computed quantities; run quantities.compute first` |
+| `report.no_quantities` | `variant` | `the variant {variant} holds no computed quantities; compute the quantities first` |
 | `report.no_sections` | — | `name at least one report section` |
 | `report.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
 | `report.path_suffix` | `format`, `expected`, `path` | `the {format} report path must end in {expected}, got '{path}'` |
 | `report.stale` | `position`, `current` | `the quantities are of history position {position}, not of the current one {current}; the report's summary says so` |
 | `report.target_is_folder` | `path`, `expected` | `{path} is a folder; give a file name ending in {expected}` |
 | `report.unknown_section` | `section`, `sections` | `'{section}' is not a report section; the sections are {sections}` |
-| `report.xlsx_unavailable` | — | `XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra xlsx` |
+| `report.xlsx_unavailable` | — | `XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` |
 
 ## coypu_io_render
 
@@ -697,7 +697,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 
 | Key | Arguments | English template |
 | --- | --- | --- |
-| `context.models_not_draped` | — | `a model's products are not draped outlines: context.tile serves buildings, vegetation and water, and context.mesh serves models` |
+| `context.models_not_draped` | — | `a model's products are not draped outlines: they are read as meshes, and only buildings, vegetation and water are read as tiles` |
 | `context.product_anchor` | — | `a context product's anchor must be a finite (E, N) pair` |
 | `context.product_containers` | `limit` | `a context product names at most {limit} containers` |
 | `context.product_frame_too_large` | `count`, `limit` | `{count} products of the model have more than {limit} triangles each, more than one context mesh frame holds: they are imported but not drawn` |
@@ -752,12 +752,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `camera_path.unknown_alignment` | `id` | `the camera path names the alignment {id}, which the variant does not hold` |
 | `camera_path.unknown_run` | `id` | `the camera path names the run {id}, which the project does not hold` |
 | `check_report.bad_format` | `format` | `the check report is written as xlsx or pdf, got '{format}'` |
-| `check_report.no_run` | — | `the checks were not run yet; run checks.run first` |
+| `check_report.no_run` | — | `the checks were not run yet; run them first` |
 | `check_report.stale` | — | `the project was changed after these checks ran; the report says so on its first page` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `corridor.no_sections` | `name` | `{name} has no section yet. Add a section region to it, then build the corridor.` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
-| `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `coypu.scenarios.unknown_alignment` | `alignment_id` | `no alignment has the id '{alignment_id}'` |
 | `crs.not_metres` | `name`, `crs` | `'{name}' ({crs}) does not give metres on a plane, and a project is measured in them: choose a projected system in metres, for example the national one or the UTM zone of the place` |
 | `crs.unknown` | `crs` | `'{crs}' is not a coordinate reference system the app knows: give a code such as EPSG:5514, or search for the system by its name` |
 | `design.bad_name` | `limit` | `a design's name is one line of 1 to {limit} characters` |
@@ -770,12 +770,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
 | `drawing.definition_unknown` | `ref` | `no template or style has the reference '{ref}'` |
-| `drawing.export_both` | — | `give sheet_ids or sheet_set_id, not both` |
+| `drawing.export_both` | — | `give the sheets or a sheet set, not both` |
 | `drawing.export_duplicate` | `id` | `the sheet '{id}' is named twice` |
 | `drawing.export_format` | `format` | `the format '{format}' is not pdf, dxf, svg or png` |
 | `drawing.export_is_folder` | `path` | `'{path}' is a folder; give a file name` |
 | `drawing.export_no_folder` | `path` | `no such folder: '{path}'` |
-| `drawing.export_no_sheets` | — | `give the sheets to export: sheet_ids, or a sheet_set_id with sheets` |
+| `drawing.export_no_sheets` | — | `give the sheets to export, or a sheet set with sheets` |
 | `drawing.export_overwrite` | `path` | `'{path}' exists; set overwrite to replace it` |
 | `drawing.export_suffix` | `format`, `expected`, `path` | `a {format} export is written to a {expected} file, not '{path}'` |
 | `drawing.export_time` | `time` | `the time '{time}' is not an ISO 8601 date and time` |
@@ -808,19 +808,19 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `dxf_model.unknown_design` | `id` | `no design has the id {id} in this variant` |
 | `dxf_move.snap` | `limit` | `the snap distance must be from 0 to {limit} m` |
 | `dxf_move.source` | `name` | `only a DXF drawing can be moved; '{name}' is not one` |
-| `envelope.alignment_ids_empty` | — | `alignment_ids must not be empty` |
+| `envelope.alignment_ids_empty` | — | `name at least one alignment` |
 | `envelope.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `envelope.epsg_required` | — | `the project CRS has no EPSG code; pass epsg` |
 | `envelope.no_alignments` | — | `project has no alignments` |
 | `envelope.no_project_crs` | — | `project has no CRS; import an alignment first` |
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
-| `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `envelope.unknown_alignment` | `alignment_id` | `no alignment has the id '{alignment_id}'` |
 | `estimate.no_quantities` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before an estimate` |
 | `file.empty` | `name` | `'{name}' is empty: save or export it again from the program that made it` |
 | `file.is_folder` | `name` | `'{name}' is a folder: choose a file in it` |
 | `file.not_found` | `path` | `no such file: {path}` |
 | `from_line.infeasible` | `reason` | `the line cannot be a design: {reason}` |
-| `from_line.point_or_key` | — | `give a point (e and n), or a source_id with a key` |
+| `from_line.point_or_key` | — | `give a point (e and n), or a source with the key of its line` |
 | `from_line.radius` | `limit` | `the point must be finite and the radius above 0 and at most {limit} m` |
 | `from_line.station` | — | `the first station must be a finite number` |
 | `from_line.tolerance` | `low`, `high`, `value` | `the tolerance must be from {low} to {high} m, got {value}` |
@@ -828,7 +828,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gauge.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
 | `gauge.no_file` | `name` | `no such file: '{name}'` |
 | `gauge.path_not_absolute` | `path` | `the outline's path must be absolute, got '{path}'` |
-| `gauge.unknown_pack` | `hash` | `no rule pack has the hash '{hash}'; rules.list names them` |
+| `gauge.unknown_pack` | `hash` | `no rule pack has the hash '{hash}'` |
 | `gltf.bad_extent` | — | `give the extent as one box, one polygon or one stretch of an alignment, with a box of min below max` |
 | `gltf.bad_margin` | `limit` | `the margin around the stretch must be from 0 to {limit} m` |
 | `gltf.bad_sun` | — | `the sun needs a direction that is not zero and an illuminance that is not negative` |
@@ -844,7 +844,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.outside_extent` | — | `what lies outside the range is not written` |
 | `gltf.overwrite_refused` | `path` | `{path} exists; set overwrite to replace it` |
 | `gltf.path_suffix` | `path` | `the output file {path} must end in .glb` |
-| `gltf.polygon_needs_gis` | — | `a polygon extent needs the backend's gis extra: run uv sync --extra gis` |
+| `gltf.polygon_needs_gis` | — | `a polygon extent needs the backend's gis extra: run uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` |
 | `gltf.structure_not_shown` | — | `a structure that cannot be laid out is not written` |
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
@@ -902,7 +902,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.not_text` | `name` | `the price list '{name}' is not UTF-8 text` |
 | `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
-| `pricelist.unknown` | `hash` | `no price list has the hash '{hash}': pricelist.list names them` |
+| `pricelist.unknown` | `hash` | `no price list has the hash '{hash}'` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
 | `recipe.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
@@ -976,15 +976,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.number_range` | `limit` | `a sheet's number is 1 to {limit}` |
 | `sheet.number_taken` | `number` | `the sheet number {number} is already used in the set` |
 | `sheet.position` | `position`, `last` | `the position {position} is outside the set, which holds {last} sheets` |
-| `sheet.reorder_set` | — | `sheet_ids must name every sheet of the set once, in the new order` |
+| `sheet.reorder_set` | — | `the new order must name every sheet of the set once` |
 | `sheet.revision` | — | `a revision is a rev of 1 to 16 characters, a YYYY-MM-DD date and no control characters` |
 | `sheet.revision_count` | `limit` | `a sheet holds at most {limit} revisions` |
 | `sheet.set_name` | — | `a sheet set's name is 1 to 200 characters, without control characters` |
 | `sheet.title` | — | `a sheet's title is 1 to 200 characters, without control characters` |
-| `sheet.unknown_set` | `id` | `unknown sheet_set_id '{id}'` |
-| `sheet.unknown_sheet` | `id` | `unknown sheet_id '{id}'` |
-| `sheet.unknown_variant` | `id` | `unknown variant_id '{id}'` |
-| `sheet.unknown_viewport` | `id` | `unknown viewport_id '{id}'` |
+| `sheet.unknown_set` | `id` | `no sheet set has the id '{id}'` |
+| `sheet.unknown_sheet` | `id` | `no sheet has the id '{id}'` |
+| `sheet.unknown_variant` | `id` | `no variant has the id '{id}'` |
+| `sheet.unknown_viewport` | `id` | `no viewport has the id '{id}'` |
 | `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
 | `sheet_set.title_block_code` | — | `a sheet's code is its own: give it on the sheet, not in the set` |
 | `sheet_set.title_block_date` | `value` | `the date of issue '{value}' is not an ISO date (YYYY-MM-DD)` |

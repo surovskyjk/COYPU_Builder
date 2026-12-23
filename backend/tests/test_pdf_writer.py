@@ -368,4 +368,4 @@ def test_the_refusal_names_the_pdf_extra_and_its_key(monkeypatch: pytest.MonkeyP
     with pytest.raises(DrawingWriterUnavailable) as raised:
         pdf_writer._reportlab_canvas()
     assert raised.value.key == "drawing.pdf_unavailable"
-    assert "uv sync --extra pdf" in raised.value.message
+    assert "--extra pdf" in raised.value.message

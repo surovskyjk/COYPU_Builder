@@ -17,7 +17,6 @@ const WIDTH_PX := 720
 const LAYERS_HEIGHT_PX := 180.0
 const REPORT_HEIGHT_PX := 72.0
 const COLOUR_W_PX := 48.0
-const STATION_DECIMALS := 3
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it with a stub.
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope:
@@ -247,7 +246,7 @@ func run_export() -> Dictionary:
 	_show_error("")
 	_show_report(PackedStringArray())
 	if _range_check.button_pressed and not (_from.is_valid() and _to.is_valid()):
-		_show_error(tr("Give the range as two stations in metres."))
+		_show_error(tr("Give the range as two stations, such as 13.306 and 13.850."))
 		return _outcome(false, false, error_text())
 	var built := build_params(collect_form())
 	if not bool(built["ok"]):
@@ -408,19 +407,15 @@ func _build() -> void:
 		_from.editable = on
 		_to.editable = on)
 	_range_row.add_child(_range_check)
-	_from = NumberField.new()
-	_to = NumberField.new()
+	_from = StationField.new()
+	_to = StationField.new()
 	for field: NumberField in [_from, _to]:
-		field.display_decimals = STATION_DECIMALS
 		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_range_row.add_child(_from)
 	var until := Label.new()
 	until.text = tr("to", "station range")
 	_range_row.add_child(until)
 	_range_row.add_child(_to)
-	var unit := Label.new()
-	unit.text = tr("m")
-	_range_row.add_child(unit)
 	grid.add_child(_range_row)
 
 	_add_label(grid, tr("Save to"))
