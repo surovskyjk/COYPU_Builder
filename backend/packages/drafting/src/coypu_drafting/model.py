@@ -22,7 +22,17 @@ LAYER_NAME: Final = re.compile(r"[a-z0-9_.-]{1,64}")
 COLOUR: Final = re.compile(r"#[0-9a-fA-F]{6}")
 JUSTIFY: Final = ("bl", "bc", "br", "ml", "mc", "mr", "tl", "tc", "tr")
 FACES: Final = ("regular", "bold")
-VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend", "notes")
+VIEW_KINDS: Final = (
+    "plan",
+    "profile",
+    "cross_section",
+    "detail",
+    "schematic",
+    "legend",
+    "notes",
+    "table",  # T-284
+    "key_plan",
+)
 TEXT_HEIGHTS_MM: Final = (1.8, 2.5, 3.5, 5.0, 7.0, 10.0, 14.0, 20.0)
 """The lettering heights of EN ISO 3098, smallest first (T-258): every composed text height is one of them."""
 PEN_WIDTHS_MM: Final = (0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0)
@@ -427,6 +437,23 @@ class Viewport:
 
 
 @dataclass(frozen=True)
+class Mark:
+    """A mark on the sheet itself, in paper millimetres (T-284, contract 4): a revision `cloud` around `rect`,
+    a detail `callout` around it (its `shape` a `rect` or a `circle`), or a `note` whose leader points at
+    `point`. `at` is where its text stands."""
+
+    id: str
+    kind: str
+    at: tuple[float, float]
+    rect: tuple[float, float, float, float] | None = None
+    point: tuple[float, float] | None = None
+    text: str = ""
+    shape: str = "rect"
+    target_sheet: str | None = None
+    target_viewport: str | None = None
+
+
+@dataclass(frozen=True)
 class Sheet:
     """A sheet (contract A2): its number, title, definitions by hash, fields, revisions and viewports."""
 
@@ -440,6 +467,7 @@ class Sheet:
     fields: Mapping[str, str]
     revisions: tuple[RevisionRow, ...]
     viewports: tuple[Viewport, ...]
+    marks: tuple[Mark, ...] = ()
 
 
 @dataclass(frozen=True, eq=False)

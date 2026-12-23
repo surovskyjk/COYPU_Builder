@@ -5,7 +5,7 @@
 Builder draws the design on paper sheets: plans along the alignment, the profile with its bands, cross-sections,
 details and a schematic. The backend composes each sheet from the design and the project, and writes the files.
 The app shows the sheets exactly as the backend composed them: it never moves a line or a label itself, so what
-you see on the page is what the PDF, DXF and SVG files hold.
+you see on the page is what the PDF, DXF, SVG and PNG files hold.
 
 ## The Drawings tab
 
@@ -16,7 +16,7 @@ The **Drawings** tab is the last tab of the ribbon. Its **Sheets** group holds:
 | **Sheets** (Ctrl+Shift+P) | Shows the Sheets page in place of the 3D view, or the 3D view again. The button stays pressed while the page is shown. |
 | **Generate set…** | Makes a sheet set of an alignment's drawings from a drawing set definition (see below). |
 | **New sheet** | Adds an empty sheet to the set of the selected sheet, with a sheet template and a drawing style you choose. |
-| **Export…** | Writes the selected sheets, or the whole set, as PDF, DXF or SVG files (see below). |
+| **Export…** | Writes the selected sheets, or the whole set, as PDF, DXF, SVG or PNG files (see below). |
 | **Import template…** | Reads a sheet template, a drawing style or a drawing set definition from a YAML file. |
 
 ## The Sheets page
@@ -30,8 +30,9 @@ the window under the floating cards, and the paper keeps clear of them.
 The page has four parts:
 
 - **The sheet list**, on the left: each sheet set with its sheets in order, each sheet as its number and
-  title. A second column counts the labels that could not be placed, and a grey dot marks a sheet not yet
-  composed for the project as it is now, such as every sheet of a set just generated but the one shown.
+  title. An icon at the end of the row marks a sheet with labels that could not be placed (a warning), or one not yet
+  composed for the project as it is now (a grey clock), such as every sheet of a set just generated but the one
+  shown; its tooltip gives the count. Drag the list's right edge to change its width.
   Double-click a sheet, or press Enter on it, to show it. **Sheet menu ▾** above the list and a right-click on
   a row open the menu: **New set…**, **New sheet…**, **Rename…**, **Delete…**, **Move up**, **Move down** and
   **Title block…** for the set of the selection (see The set's title block below). Dragging a sheet onto
@@ -47,7 +48,7 @@ The page has four parts:
 
 A sheet shown for the first time is framed with Fit. While the backend composes a sheet the page says so; a
 sheet it has composed before shows at once. After an edit or an undo the shown sheet is composed again, and the
-other sheets get their dot until you show them. Showing another sheet while one is being composed stops the
+other sheets get their clock until you show them. Showing another sheet while one is being composed stops the
 first.
 
 Thin lines are drawn one pixel wide when the zoom is small, and text smaller than about a pixel and a half is
@@ -66,6 +67,10 @@ left out until you zoom in; the files always hold every line and every text.
 - **From** and **To**: the range in absolute stations, in metres. The station in the project's own format is
   shown beside each field. The range starts as the whole design and must lie within it.
 - **Name**: the set's name; empty uses the name the definition gives.
+- **Add an index sheet**: puts a sheet after the cover with the list of the set's sheets, the project data and a
+  key plan, on which each plan sheet's frame carries that sheet's number. The index follows the set by itself when
+  you rename, add or move a sheet. A set of more sheets than its paper can list gets a larger index sheet. A set
+  generated again keeps the index it has.
 
 **Generate** makes the set in one step of the history, named after the set, and lists what the plan met, for
 example a stretch where no ground is known, or a detail drawn at a smaller scale than its definition asks
@@ -83,9 +88,10 @@ DXF names each layout by its sheet's code.
 
 - **Sheets**: the sheets selected in the list (Ctrl+click adds a sheet, Shift+click a run of them), or the whole
   set of the selected sheet.
-- **Formats**: PDF (one page per sheet), DXF (a drawing at true scale with one layout per sheet) and SVG (one
-  file per sheet). Each format you tick is one export, in turn.
-- **Save to**: the full path of the file. Each format takes its own extension. Several SVG sheets are written
+- **Formats**: PDF (one page per sheet), DXF (a drawing at true scale with one layout per sheet), SVG and PNG
+  (one file per sheet). Each format you tick is one export, in turn. A PNG is a picture at 150, 300 or 600 dots
+  per inch, chosen beside it; 300 suits a report, 600 a print.
+- **Save to**: the full path of the file. Each format takes its own extension. Several SVG or PNG sheets are written
   beside the path as `plan-1.svg`, `plan-2.svg` and so on.
 - **Replace existing files**: without it, an export that would replace a file is refused and names the file.
 
@@ -139,6 +145,7 @@ alike. The attribution of every source drawn is printed along the viewport's low
   The right column holds the content:
   - for a plan and a detail, the **Base map** under the design and the **Context** (buildings, vegetation,
     water);
+  - for a table, what it lists and its columns (see Tables below);
   - **In the sheet's legend**, off to leave the viewport's content out of the legend;
   - the **Layers** of the sheet's style, all ticked to draw every one; the **Statuses** drawn (existing, new,
     modified, to be removed); and the **Stage**, every stage, only one, or up to one;
@@ -146,11 +153,12 @@ alike. The attribution of every source drawn is printed along the viewport's low
 
   **Apply** sends only what changed, as one step of the history.
 - **Title block of the set…** opens the title block of the shown sheet's set (see below).
-- **New viewport ▸** adds a plan, a profile, a cross-section, a detail, a legend or notes: drag its rectangle
-  on the sheet (below). A plan or a profile draws the selected alignment's whole range, or the alignment of the
+- **New viewport ▸** adds a plan, a profile, a cross-section, a detail, a legend, notes, a table or a key plan:
+  drag its rectangle on the sheet (below). A plan or a profile draws the selected alignment's whole range, or the alignment of the
   sheet's first plan; a cross-section or a detail lies at the middle station of the sheet's first plan. A new
-  notes viewport opens its options.
+  notes viewport or table opens its options.
 - **Dimension ▸** places a dimension on a plan viewport (below).
+- **Mark ▸** draws a revision cloud, a detail callout or a note with a leader (below).
 - **Arrange viewports and labels** turns Arrange mode on or off.
 
 ### Arranging viewports and labels
@@ -196,8 +204,41 @@ not place.
 
 ![A label being dragged on a plan: its box follows the pointer, with a dashed line to the point it labels](../img/25-label-drag.png)
 
-Each edit, a move, a resize, a new or deleted viewport, a dimension or a label, is one step of the history:
+**Marks.** A mark lies on the sheet itself, over the viewports, so it stays where you put it when a viewport moves.
+Choose it in **Mark ▸**:
+
+- **Revision cloud**: drag a rectangle around what the revision changed. The cloud names the sheet's latest
+  revision in a triangle; its own dialog can name another.
+- **Detail callout**, a rectangle or a circle: drag it around the detail, then choose the sheet that draws it and
+  the viewport there. The callout reads, for example, `1 / 12`: the detail 1 on the sheet 12. When that sheet is
+  deleted the callout shows a question mark and the sheet's issues say so.
+- **Note with a leader**: press at the point the note is about, drag to where its text stands, and write it.
+
+A click selects a mark. Drag its outline to move all of it, or its text to move the text alone; the leader follows.
+A double click, or **Edit mark…** in its right-click menu, opens what it says, and **Delete** removes it.
+
+Each edit, a move, a resize, a new or deleted viewport, a dimension, a mark or a label, is one step of the history:
 **Undo** takes it back, and the sheet is composed as it was before.
+
+### Tables
+
+A table viewport lists data of the project on the sheet. Its options say what it is a **Table of**:
+
+| Table of | What it lists |
+|---|---|
+| **Alignment elements** | The straights, transitions and arcs of the range, with their stations, lengths, radii, cant and coordinates |
+| **Key points**, **Profile points** | The points where the elements meet, and the points of the profile |
+| **Junctions**, **Structures**, **Objects** | Those of the variant, or with **Only on one track, in a range** those along a track |
+| **Quantities** | The quantities computed last, summed to a level of the work breakdown; the table does not compute them |
+| **Land parcels crossed** | The parcels the corridors cross, with their areas |
+| **Project data**, **Sheets of the set** | The title block's values, and the set's sheets, as on an index sheet |
+
+**Heading** replaces the table's own. Under **Columns**, tick the columns to show, and set their order with **Move
+up** and **Move down**. A table too long for its viewport goes on in a second block beside the first; when that does
+not suffice, its last line says how many rows are left out, and so do the sheet's issues. Make the viewport larger,
+or add a second table over another range.
+
+![A plan sheet with a revision cloud of the revision B, and under it a table of the alignment's elements](../img/25-table-marks.png)
 
 ## The set's title block
 

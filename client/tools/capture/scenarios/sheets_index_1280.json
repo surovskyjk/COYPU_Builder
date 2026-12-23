@@ -1,0 +1,14 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "sheets_index_ribbon", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "drawings"}
+  ],
+  "sheets": {
+    "presets": ["engineering"],
+    "wait_s": 180.0,
+    "index": true
+  }
+}

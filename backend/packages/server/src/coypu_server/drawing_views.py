@@ -520,6 +520,7 @@ def _sheet_dto(row: Any, record: SheetRecord) -> wire.SheetDTO:
             for viewport in record.viewports
         ),
         next_viewport=record.next_viewport,
+        marks=tuple(msgspec.convert(sheet_rows.mark_json(mark), wire.MarkDTO) for mark in record.marks),
     )
 
 

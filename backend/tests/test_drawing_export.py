@@ -137,7 +137,9 @@ def test_an_existing_file_is_refused_without_overwrite_and_replaced_with_it(
 def test_the_format_the_suffix_the_time_and_the_sheets_are_checked(small, tmp_path: Path) -> None:
     session, set_id, ids = small
     target = str(tmp_path / "set.pdf")
-    assert _refused(session, sheet_set_id=set_id, format="png", path=target).key == "drawing.export_format"
+    assert _refused(session, sheet_set_id=set_id, format="gif", path=target).key == "drawing.export_format"
+    odd = _refused(session, sheet_set_id=set_id, format="png", path=str(tmp_path / "a.png"), dpi=72)
+    assert odd.key == "drawing.png_dpi"
     assert _refused(session, sheet_set_id=set_id, format="dxf", path=target).key == "drawing.export_suffix"
     bad_time = _refused(session, sheet_set_id=set_id, format="pdf", path=target, time="tomorrow")
     assert bad_time.key == "drawing.export_time"

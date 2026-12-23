@@ -69,7 +69,11 @@ class ViewportInfo:
 @dataclass(frozen=True)
 class SheetInfo:
     """A sheet of a set layout: its id, its number, its title, its index (from 1), its viewports, and its
-    code (`sheet.code`, `D-001`; empty for a sheet that has none, T-263)."""
+    code (`sheet.code`, `D-001`; empty for a sheet that has none, T-263).
+
+    The members after the code are what an index sheet lists (T-284): the (scale, vertical scale) pairs of its
+    scaled viewports, its paper (`A1`), its latest revision's mark and its date (ISO), and its plan viewports,
+    whose frames the key plan draws."""
 
     id: str
     number: int
@@ -77,6 +81,11 @@ class SheetInfo:
     index: int
     viewports: tuple[ViewportInfo, ...]
     code: str = ""
+    scales: tuple[tuple[int, int | None], ...] = ()
+    paper: str = ""
+    revision: str = ""
+    date: str = ""
+    plans: tuple[Viewport, ...] = ()
 
     @property
     def label(self) -> str:
@@ -459,6 +468,13 @@ class DrawingView(Protocol):
 
     def stage_names(self) -> Mapping[str, str]:
         """The name of each construction stage by its id (a set's `{stage}`)."""
+        ...
+
+    # T-284: the records of a table viewport.
+    def table_records(self, source: str, level: str) -> tuple[Mapping[str, Any], ...]:
+        """The rows of a document source (`tables.DOCUMENT_SOURCES`) by column name, stations absolute and
+        `track` a design id; `level` is the WBS level the quantities are summed to. A row with `coded` has
+        its `type`, `hand` and `item` as codes, which the table names in the style's words."""
         ...
 
 

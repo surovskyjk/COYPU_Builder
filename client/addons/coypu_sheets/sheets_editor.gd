@@ -44,6 +44,7 @@ func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
 	_page.setup(_session)
 	_page.sheet_requested.connect(show_sheet)
 	_page.regenerate_requested.connect(open_regenerate)
+	_page.list_width_chosen.connect(_on_list_width_chosen)
 	_generate.setup(_session)
 	_generate.generated.connect(_on_generated)
 	_export.exported.connect(func(_files: PackedStringArray, summary: String) -> void: EventBus.status_message.emit(summary))
@@ -59,6 +60,8 @@ func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
 	if _shell != null:
 		_shell.add_view_page(PAGE_ID, _page)
 		_page.set_free_area(_page_free_area)
+		if _shell.settings() != null:
+			_page.set_list_width(_shell.settings().sheet_list_width())
 		_shell.view_page_changed.connect(_on_view_page_changed)
 	else:
 		add_child(_page)
@@ -161,6 +164,13 @@ func _page_free_area() -> Rect2:
 func _active_alignment() -> String:
 	var selection := Session.selection()
 	return selection.id() if selection.kind() == SelectionState.KIND_ALIGNMENT else ""
+
+
+## The width the user dragged the sheet list to is kept for the next session (T-284).
+func _on_list_width_chosen(width: float) -> void:
+	if _shell != null and _shell.settings() != null:
+		_shell.settings().set_sheet_list_width(width)
+		_shell.settings().save()
 
 
 func _on_generated(result: Dictionary) -> void:

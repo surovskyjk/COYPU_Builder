@@ -1344,7 +1344,7 @@ const _STRUCTURE_SECTION_SHOT_KEYS: Array[String] = ["station", "shot"]
 const _STRUCTURE_PLACEMENT_KEYS: Array[String] = ["family", "s_from", "s_to", "click_side", "view_station", "view_angle_deg",
 	"view_side", "pitch", "distance_m", "shot"]
 ## The keys of a `sheets` block (T-221 A).
-const _SHEETS_KEYS: Array[String] = ["presets", "wait_s"]
+const _SHEETS_KEYS: Array[String] = ["presets", "wait_s", "index"]
 ## The keys of a `dxf_attach` block (T-283).
 const _DXF_ATTACH_KEYS: Array[String] = ["file", "line_at", "range", "wait_s"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
@@ -1999,10 +1999,13 @@ func _read_dxf_attach(raw: Variant) -> void:
 
 ## T-221 A: `sheets` derives a design from the first import and generates the built-in example drawing set over it through the
 ## Generate set dialog. In each preset it pictures the set's first plan sheet and its profile sheet on the Sheets page, each sheet waited
-## for up to `wait_s` seconds, and in the first preset the Generate set and Export dialogs. Nothing is written.
+## for up to `wait_s` seconds, and in the first preset the Generate set and Export dialogs. Nothing is written. With `index` true (T-284)
+## the set has an index sheet, and the pictures are of it and of a plan sheet with a table, a revision cloud, a callout and a note instead.
 func _read_sheets(raw: Dictionary) -> void:
 	_reject_unknown_keys("sheets", raw, _SHEETS_KEYS)
-	var block := {"presets": PRESETS.duplicate(), "wait_s": 60.0}
+	var block := {"presets": PRESETS.duplicate(), "wait_s": 60.0, "index": raw.get("index", false)}
+	if not block["index"] is bool:
+		_errors.append("sheets: index must be true or false")
 	if raw.has("presets"):
 		var presets: Array[String] = []
 		if raw["presets"] is Array and not (raw["presets"] as Array).is_empty():

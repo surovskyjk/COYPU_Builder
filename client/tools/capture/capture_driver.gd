@@ -5170,6 +5170,7 @@ func _capture_sheets() -> void:
 	await _frames(10)
 	if dialog.builtin_set_index() >= 0:
 		dialog.set_choice().select(dialog.builtin_set_index())
+	dialog.index_sheet_box().button_pressed = bool(block["index"])
 	await _frames(4)
 	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
@@ -5202,6 +5203,9 @@ func _capture_sheets() -> void:
 			sections = String(sheet_id)
 	if plan.is_empty() or profile.is_empty():
 		_errors.append("sheets: the set holds no plan sheet or no profile sheet")
+		return
+	if bool(block["index"]):
+		await _index_shots(editor, outcome["result"]["sheet_ids"], plan, wait_s)
 		return
 	for preset: String in presets:
 		_shell.apply_preset(StringName(preset))
@@ -5376,6 +5380,140 @@ func _capture_dxf_attach() -> void:
 	await _shot_png("dxf_attach_export", CHECK)
 	export.hide()
 	sheets.show_page(false)
+	await _frames(4)
+
+
+## T-284: the index sheet of the set, whole and close up; then a plan sheet with a table of its elements under a shortened plan, a revision
+## cloud, a callout to the next sheet and a note, drawn through the tool by mouse events; the table's options; and the Export dialog.
+func _index_shots(editor: SheetsEditor, sheet_ids: Array, plan: String, wait_s: float) -> void:
+	var page := editor.page()
+	var session := editor.session()
+	var canvas := page.canvas()
+	var tool := page.viewport_tool()
+	var window := Rect2(Vector2.ZERO, Vector2(get_window().size))
+	var composed := func(sheet_id: String) -> bool:
+		return not session.is_composing() and not session.composition(sheet_id).is_empty() and canvas.composition() == session.composition(sheet_id)
+	var has := func(sheet_id: String, prefix: String) -> bool:
+		return composed.call(sheet_id) and not ViewportTool.paper_paths(session.composition(sheet_id), [], prefix).is_empty()
+	var index := String(sheet_ids[1])  # after the cover
+	editor.show_sheet(index)
+	var drawn := await _wait_until(func() -> bool: return session.fonts_loaded() and composed.call(index), wait_s)
+	canvas.fit()
+	await _frames(6)
+	var kinds := ViewportTool.frames_of(canvas.composition()).map(func(frame: Dictionary) -> String: return String(frame["kind"]))
+	_record_check("sheets", "sheets_index", drawn and kinds.has("table") and kinds.has("key_plan"), {"kinds": kinds,
+		"issues": page.strip().issue_lines()})
+	await _shot_png("sheets_index", "sheets")
+	var fitted := canvas.zoom()
+	var paper := canvas.paper_size()
+	for part: Array in [["sheets_index_list", Vector2(0.25, 0.2)], ["sheets_index_key_plan", Vector2(0.75, 0.5)]]:
+		canvas.set_view(fitted * 2.6, canvas.fit_area().get_center() - paper * (part[1] as Vector2) * fitted * 2.6)
+		await _frames(6)
+		await _shot_png(String(part[0]), "sheets")
+	editor.show_sheet(plan)
+	await _wait_until(composed.bind(plan), wait_s)
+	var frame := {}
+	for candidate: Dictionary in ViewportTool.frames_of(canvas.composition()):
+		if String(candidate["kind"]) == "plan":
+			frame = candidate
+			break
+	var rect: Rect2 = frame["rect"]
+	var band := rect.size.y * 0.36
+	await session.send("sheet.set", {"sheet_id": plan, "revisions": [
+		{"rev": "A", "date": "2026-11-02", "description": "First issue", "by": "A. Drafter"},
+		{"rev": "B", "date": "2026-12-01", "description": "Curve moved", "by": "A. Drafter"}]})
+	await session.send("viewport.set", {"sheet_id": plan, "viewport_id": frame["id"], "rect": [rect.position.x, rect.position.y + band,
+		rect.size.x, rect.size.y - band]})
+	var design := Session.alignments().filter(func(entry: Dictionary) -> bool: return bool(entry.get("design", false)))[0] as Dictionary
+	var held: Dictionary = (await session.send("sheet.get", {"sheet_id": plan})).result
+	var table := ViewportTool.new_viewport("table", Rect2(rect.position.x + 5.0, rect.position.y + 2.0, rect.size.x - 10.0, band - 7.0), held, design)
+	for viewport: Dictionary in held["viewports"]:
+		if viewport["id"] == frame["id"]:
+			table["target"] = viewport["target"]
+	var added := await session.send("viewport.add", {"sheet_id": plan, "viewport": table})
+	var upper := Rect2(rect.position + Vector2(0.0, band), rect.size - Vector2(0.0, band))
+	await _wait_until(func() -> bool: return composed.call(plan) and ViewportTool.frames_of(canvas.composition()).any(
+		func(candidate: Dictionary) -> bool: return String(candidate["kind"]) == "table"), wait_s)
+	canvas.fit()
+	await _frames(2)
+	fitted = canvas.zoom()
+	paper = canvas.paper_size()
+	var drag := func(kind: String, from: Vector2, to: Vector2) -> void:
+		page.start_mark(kind)
+		tool.handle_event(_paper_button(canvas, from, true))
+		for step in range(1, 7):
+			var motion := InputEventMouseMotion.new()
+			motion.position = ViewportTool.paper_to_canvas(from.lerp(to, step / 6.0), paper.y, canvas.zoom(), canvas.pan())
+			tool.handle_event(motion)
+		tool.handle_event(_paper_button(canvas, to, false))
+	var at := func(x: float, y: float) -> Vector2: return upper.position + upper.size * Vector2(x, y)
+	drag.call("cloud", at.call(0.28, 0.4), at.call(0.42, 0.62))
+	await _wait_until(has.bind(plan, "mark:m1:"), wait_s)
+	drag.call("callout_circle", at.call(0.6, 0.42), at.call(0.68, 0.6))
+	var dialog := page.mark_dialog()
+	await _wait_until(func() -> bool: return dialog.visible, wait_s)
+	var next := sheet_ids.find(plan) + 1
+	for item in dialog.sheet_choice().item_count:
+		if String(dialog.sheet_choice().get_item_metadata(item)) == String(sheet_ids[next]):
+			dialog.sheet_choice().select(item)
+			dialog.sheet_choice().item_selected.emit(item)
+	await _wait_until(func() -> bool: return dialog.viewport_choice().item_count > 1, wait_s)
+	dialog.viewport_choice().select(1)
+	await _frames(6)
+	var box := Rect2(Vector2(dialog.position), Vector2(dialog.size))
+	_record_check("sheets", "sheets_callout_dialog", dialog.visible and window.encloses(box), {"dialog": [box.position, box.size]})
+	await _shot_png("sheets_callout_dialog", "sheets")
+	dialog.confirmed.emit()
+	dialog.hide()
+	await _wait_until(has.bind(plan, "mark:m2:"), wait_s)
+	drag.call("note", at.call(0.8, 0.5), at.call(0.84, 0.78))
+	await _wait_until(func() -> bool: return dialog.visible, wait_s)
+	dialog.note_edit().text = "Keep the existing\ndrain until stage 2"
+	dialog.confirmed.emit()
+	dialog.hide()
+	drawn = await _wait_until(has.bind(plan, "mark:m3:"), wait_s)
+	await _frames(6)
+	_record_check("sheets", "sheets_table_marks", drawn and added != null and added.type == "res", {"selection": tool.selection(),
+		"issues": page.strip().issue_lines()})
+	await _shot_png("sheets_table_marks", "sheets")
+	page.set_arranging(false)
+	for part: Array in [["sheets_marks_close", upper.position + upper.size * Vector2(0.38, 0.55), 3.2],
+			["sheets_callout_close", upper.position + upper.size * Vector2(0.72, 0.6), 3.2],
+			["sheets_table_close", Vector2(rect.position.x + 104.0, rect.position.y + band - 50.0), 4.2]]:
+		var zoom := fitted * float(part[2])
+		var centre: Vector2 = part[1]
+		canvas.set_view(zoom, canvas.fit_area().get_center() - Vector2(centre.x, paper.y - centre.y) * zoom)
+		await _frames(6)
+		await _shot_png(String(part[0]), "sheets")
+	# The sheet with the panels hidden, its plan and its table across the whole window.
+	_shell.set_chrome_visible(false)
+	await _frames(6)
+	var wide := canvas.fit_area().size.x / (rect.size.x * 0.62)
+	var centre := Vector2(rect.position.x + rect.size.x * 0.31, rect.position.y + band + 10.0)
+	canvas.set_view(wide, canvas.fit_area().get_center() - Vector2(centre.x, paper.y - centre.y) * wide)
+	await _frames(6)
+	await _shot_png("sheets_table_marks_wide", "sheets")
+	_shell.set_chrome_visible(true)
+	await _frames(6)
+	canvas.fit()
+	await page.open_viewport_options(String(added.result.get("viewport_id", "")))
+	await _frames(6)
+	var options := page.options_dialog()
+	box = Rect2(Vector2(options.position), Vector2(options.size))
+	_record_check("sheets", "sheets_table_options", options.table_options().is_visible_in_tree() and window.encloses(box),
+		{"dialog": [box.position, box.size]})
+	await _shot_png("sheets_table_options", "sheets")
+	options.hide()
+	var export := editor.export_dialog()
+	editor.on_command(Ribbon.CMD_SHEETS_EXPORT)
+	export.prepare(PackedStringArray([index, plan]), session.set_of_sheet(plan), "")
+	export.path_field().text = "/projects/drawings/plans.pdf"  # a fictional folder: the dialog is only shown
+	export.format_check("png").button_pressed = true
+	await _frames(4)
+	_record_check("sheets", "sheets_export_png", export.visible and not export.resolution_choice().disabled, {"note": export.note_text()})
+	await _shot_png("sheets_export_png", "sheets")
+	export.hide()
+	editor.show_page(false)
 	await _frames(4)
 
 

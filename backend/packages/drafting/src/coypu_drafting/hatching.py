@@ -15,7 +15,8 @@ thickness on paper is under the style's `solid_fill_below_mm` is filled solid in
 pen, else its layer's) instead. Its thickness is the narrower side of the rectangle with the path's area and
 perimeter (`thickness_m`): a wall's band, straight or curved, is its width, and a square its side. The paper
 millimetres are the model metres times 1000 over the viewport's scale, so a 0.2 m wall is 0.4 mm at 1:500,
-filled solid under a 1 mm limit, and 4 mm at 1:50, hatched.
+filled solid under a 1 mm limit, and 4 mm at 1:50, hatched. A layer with `solid_fill: false` keeps the hatch
+of its thin parts (T-284); the layer is the path's own or the one its key names.
 """
 
 from __future__ import annotations
@@ -78,6 +79,12 @@ def solid_of(item: Path, pattern: HatchPattern, style: DrawingStyle) -> Fill:
     return Fill("solid", pattern.pen.colour)
 
 
+def _keeps_hatch(item: Path, style: DrawingStyle) -> bool:
+    """Whether the path's layer, or the layer its key names, has the solid fill switched off (T-284)."""
+    named = item.key.split(":", 1)[0] if item.key else item.layer
+    return item.layer in style.unfilled_layers or named in style.unfilled_layers
+
+
 def hatched(
     items: tuple[Path | Image, ...], style: DrawingStyle, scale_n: float | None = None
 ) -> tuple[Path | Image, ...]:
@@ -91,7 +98,7 @@ def hatched(
         pattern = hatch_of(item, style) if isinstance(item, Path) else None
         if pattern is None:
             out.append(item)
-        elif limit_m > 0.0 and thickness_m(item.points) < limit_m:
+        elif limit_m > 0.0 and thickness_m(item.points) < limit_m and not _keeps_hatch(item, style):
             out.append(replace(item, fill=solid_of(item, pattern, style)))
         else:
             out.append(replace(item, fill=Fill("hatch", pattern.pen.colour, pattern)))

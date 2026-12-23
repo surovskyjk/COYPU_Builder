@@ -111,3 +111,19 @@ def test_the_legend_lists_a_solid_part_with_its_layers_name_and_a_solid_swatch()
     texts = [item.text for item in items if hasattr(item, "text")]
     assert neutral.layer(LAYER).label in texts and neutral.layer(LAYER).label == "Noise wall"
     assert bool(LegendEntries(solids=(LAYER,)))
+
+
+def test_a_layer_can_keep_the_hatch_of_its_thin_parts():
+    """T-284, contract 6: `solid_fill: false` on the wall's layer hatches it at 1:500, and only that layer."""
+    text = read_catalogue(BUILTIN_STYLES["neutral"])
+    lines = [
+        line.replace("plot: true", "plot: true, solid_fill: false") if f"name: {LAYER}," in line else line
+        for line in text.splitlines()
+    ]
+    changed = load_drawing_style("\n".join(lines) + "\n", source="test")
+    assert changed.unfilled_layers == {LAYER} and not style().unfilled_layers
+    (wall,) = hatched((band(0.2),), changed, 500)
+    assert wall.fill.kind == "hatch" and wall.fill.hatch.name == "concrete"
+    other = replace(band(0.2), layer="structure.wall", key="structure.wall:wall.area")
+    (still,) = hatched((other,), changed, 500)
+    assert still.fill.kind == "solid"

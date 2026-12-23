@@ -1914,6 +1914,14 @@ func test_the_structures_authoring_scenario_reads_its_placements() -> void:
 
 ## T-263: a sheet shot's `sheet_structures` are read with their design, stations and parameters; one outside a sheet shot, without its
 ## design, with its stations the wrong way round or with an unknown key is an error. The standards capture places its three.
+func test_a_sheets_block_may_ask_for_the_index_pictures() -> void:
+	var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/sheets_index_1280.json"))
+	assert_array(shipped.errors()).is_empty()
+	assert_bool(shipped.sheets["index"]).is_true()
+	var plain := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/sheets.json"))
+	assert_bool(plain.sheets["index"]).is_false()
+
+
 func test_a_sheet_shots_structures_are_read_and_checked() -> void:
 	var good := _shot('{"name": "a", "camera": "orbit", "sheet": "Plan ", "sheet_structures": [{"family": "noise_wall_3m",'
 		+ ' "design": "Track 1", "s_from": 10, "s_to": 50, "parameters": {"side": -1}}]}')

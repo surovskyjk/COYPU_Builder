@@ -1,7 +1,8 @@
 class_name SheetList
 extends Tree
 ## The sheet list of the Sheets page (T-221 A, contract 3): the sets of the active variant and their sheets, each sheet with its number,
-## its title, a stale dot and the count of the labels its newest held composition could not place (nothing before it is composed).
+## its title and one state icon (T-284, F359): a warning when labels of its newest held composition could not be placed, or a clock when
+## that composition is older than the project (or there is none). The icon's tooltip says how many labels, and whether it is stale.
 ##
 ## Double-click (or Enter) shows a sheet. The context menu, and the page's menu button, offer New set…, New sheet…, Rename…, Delete…, Move
 ## up, Move down and the set's Title block… (T-263); dragging a sheet onto another of its set reorders the set. The list sends nothing itself: it asks the page through
@@ -32,9 +33,13 @@ const ACTION_REGENERATE := &"regenerate"
 const ACTIONS: Array[StringName] = [ACTION_NEW_SET, ACTION_NEW_SHEET, ACTION_RENAME, ACTION_DELETE, ACTION_MOVE_UP, ACTION_MOVE_DOWN,
 	ACTION_TITLE_BLOCK, ACTION_REGENERATE]
 const COLUMN_TITLE := 0
-const COLUMN_UNPLACED := 1
-const COLUMN_STALE := 2
-const STALE_DOT := "●"
+const COLUMN_STATE := 1
+const STATE_W_PX := 20
+const STATE_ICON_PX := 14
+## The rows' indent: narrower than the theme's, so a name has more room.
+const ITEM_MARGIN_PX := 12
+const UNPLACED_ICON := preload("res://addons/coypu_shell/assets/icons/junction_warning.svg")
+const STALE_ICON := preload("res://addons/coypu_sheets/assets/icons/sheet_stale.svg")
 
 var _session: SheetsSession
 var _menu: PopupMenu
@@ -43,16 +48,15 @@ var _shown := ""
 
 func _init() -> void:
 	name = "SheetList"
-	columns = 3
+	columns = 2
 	hide_root = true
 	# Several sheets may be selected (Ctrl and Shift with a click) for an export of the selection.
 	select_mode = Tree.SELECT_MULTI
 	allow_rmb_select = true
 	set_column_expand(COLUMN_TITLE, true)
-	set_column_expand(COLUMN_UNPLACED, false)
-	set_column_custom_minimum_width(COLUMN_UNPLACED, 34)
-	set_column_expand(COLUMN_STALE, false)
-	set_column_custom_minimum_width(COLUMN_STALE, 18)
+	set_column_expand(COLUMN_STATE, false)
+	set_column_custom_minimum_width(COLUMN_STATE, STATE_W_PX)
+	add_theme_constant_override(&"item_margin", ITEM_MARGIN_PX)
 	item_activated.connect(_on_item_activated)
 	multi_selected.connect(_on_multi_selected)
 	item_mouse_selected.connect(_on_item_mouse_selected)
@@ -109,16 +113,9 @@ func refresh() -> void:
 			row.set_text_overrun_behavior(COLUMN_TITLE, TextServer.OVERRUN_TRIM_ELLIPSIS)
 			row.set_tooltip_text(COLUMN_TITLE, tr("%s (%s)") % [sheet_label(summary), String(summary.get("template_name", ""))])
 			row.set_metadata(COLUMN_TITLE, {"kind": "sheet", "id": sheet_id, "set": set_id})
-			var unplaced := _session.unplaced_count(sheet_id)
-			row.set_text(COLUMN_UNPLACED, Fmt.count(unplaced, true) if unplaced > 0 else "")
-			row.set_tooltip_text(COLUMN_UNPLACED, tr_n("%s label could not be placed", "%s labels could not be placed", unplaced) % Fmt.count(unplaced, true) if unplaced > 0 else "")
-			row.set_text_alignment(COLUMN_UNPLACED, HORIZONTAL_ALIGNMENT_RIGHT)
-			var stale := _session.is_stale(sheet_id)
-			row.set_text(COLUMN_STALE, STALE_DOT if stale else "")
-			row.set_tooltip_text(COLUMN_STALE, tr("Not composed for the project as it is now: composed when you open the sheet.") if stale else "")
-			# A note, not a fault: a set just generated has every sheet but the shown one waiting to be composed.
-			if stale:
-				row.set_custom_color(COLUMN_STALE, get_theme_color(&"font_color", &"MutedLabel") if has_theme_color(&"font_color", &"MutedLabel") else Color(0.55, 0.55, 0.55))
+			# The sheets have nothing to fold, so their names start where the set's does.
+			row.disable_folding = true
+			_show_state(row, _session.unplaced_count(sheet_id), _session.is_stale(sheet_id))
 	var kept := 0
 	for target: Dictionary in selected:
 		var keep := _row_of_target(target)
@@ -128,6 +125,36 @@ func refresh() -> void:
 	var shown := row_of(_shown) if not _shown.is_empty() else null
 	if kept == 0 and shown != null:
 		_select_row(shown)
+
+
+## The state icon of a sheet's row (see the class notes). A stale sheet is a note, not a fault, so its icon takes the muted colour: a
+## set just generated has every sheet but the shown one waiting to be composed.
+func _show_state(row: TreeItem, unplaced: int, stale: bool) -> void:
+	row.set_tooltip_text(COLUMN_STATE, state_tooltip(unplaced, stale))
+	if unplaced <= 0 and not stale:
+		return
+	row.set_icon(COLUMN_STATE, UNPLACED_ICON if unplaced > 0 else STALE_ICON)
+	row.set_icon_max_width(COLUMN_STATE, STATE_ICON_PX)
+	var colour := get_theme_color(&"font_color", &"Tree")
+	if stale:
+		colour = get_theme_color(&"font_color", &"MutedLabel") if has_theme_color(&"font_color", &"MutedLabel") else Color(0.55, 0.55, 0.55)
+	row.set_icon_modulate(COLUMN_STATE, colour)
+
+
+## The state icon's tooltip: the labels left out and whether the sheet waits to be composed, a line each, or "" with neither.
+static func state_tooltip(unplaced: int, stale: bool) -> String:
+	var lines := PackedStringArray()
+	if unplaced > 0:
+		lines.append(TranslationServer.translate_plural("%s label could not be placed", "%s labels could not be placed", unplaced) % Fmt.count(unplaced, true))
+	if stale:
+		lines.append(TranslationServer.translate("Not composed for the project as it is now: composed when you open the sheet."))
+	return "\n".join(lines)
+
+
+## The width in pixels a sheet's label has before it is cut: the title column less the row's indent, its gap and its margins.
+func label_room() -> float:
+	var margins := get_theme_constant(&"inner_item_margin_left") + get_theme_constant(&"inner_item_margin_right")
+	return float(get_column_width(COLUMN_TITLE) - get_theme_constant(&"item_margin") - get_theme_constant(&"h_separation") - margins)
 
 
 ## A set row's tooltip: its whole name and its count of sheets.
