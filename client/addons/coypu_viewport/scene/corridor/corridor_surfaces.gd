@@ -403,6 +403,7 @@ func _apply_materials() -> void:
 			var mesh := built.get_node_or_null("Mesh") as MeshInstance3D
 			if mesh != null and mesh.mesh != null:
 				mesh.mesh.surface_set_material(0, material)
+				PresentationSurfaces.refresh(mesh.mesh)
 
 
 func _apply_visibility() -> void:

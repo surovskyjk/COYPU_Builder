@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "A picture is being written."
 msgstr ""
 
-#: client/addons/coypu_output/realtime_still.gd:308
+#: client/addons/coypu_output/realtime_still.gd:310
 msgid "A picture of {width} × {height} pixels is too large for this graphics card. Choose a smaller size or no supersampling."
 msgstr ""
 
@@ -6846,7 +6846,7 @@ msgstr ""
 msgid "Rendering"
 msgstr ""
 
-#: client/addons/coypu_output/realtime_still.gd:321
+#: client/addons/coypu_output/realtime_still.gd:323
 msgid "Rendering was cancelled."
 msgstr ""
 
@@ -7658,7 +7658,7 @@ msgstr ""
 msgid "Snapshot"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:110
+#: client/addons/coypu_viewport/scene/context/context_field.gd:112
 msgid "Some buildings could not be shown: %s %s too dense or took too long to build. Import a smaller area or fewer sources."
 msgstr ""
 
@@ -8918,7 +8918,7 @@ msgstr ""
 msgid "The object is hidden. “Hidden objects…” in the menu of its source shows it again."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:466
+#: client/addons/coypu_viewport/scene/context/context_field.gd:468
 msgid "The object is not in a loaded tile, so it cannot be selected yet."
 msgstr ""
 
@@ -8966,7 +8966,7 @@ msgstr ""
 msgid "The outline is written into “%s” as a named gauge. A built-in pack is copied into the project first."
 msgstr ""
 
-#: client/addons/coypu_output/realtime_still.gd:312
+#: client/addons/coypu_output/realtime_still.gd:314
 msgid "The output settings are not valid: {field}"
 msgstr ""
 
@@ -9018,7 +9018,7 @@ msgstr ""
 msgid "The picture could not be sent, so no topic was made."
 msgstr ""
 
-#: client/addons/coypu_output/realtime_still.gd:317
+#: client/addons/coypu_output/realtime_still.gd:319
 msgid "The picture could not be written to {path}: {reason}"
 msgstr ""
 
@@ -11026,11 +11026,11 @@ msgstr ""
 msgid "those tiles show without imagery."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:109
+#: client/addons/coypu_viewport/scene/context/context_field.gd:111
 msgid "tile is"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:109
+#: client/addons/coypu_viewport/scene/context/context_field.gd:111
 msgid "tiles are"
 msgstr ""
 
@@ -11194,7 +11194,7 @@ msgstr ""
 msgid "{width} × {height} px"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/context/context_field.gd:91
+#: client/addons/coypu_viewport/scene/context/context_field.gd:93
 msgid "© OpenStreetMap contributors"
 msgstr ""
 

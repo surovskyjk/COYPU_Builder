@@ -85,6 +85,7 @@ static var _terrain_lod_scale := 1.0
 static var _vegetation_far_m := 0.0
 static var _applied: StringName = &""
 static var _vr_table := {}
+static var _still := false
 ## The values the VR look replaced, read as it was entered and written back as it is left (T-237).
 static var _before_vr := {}
 static var _shadow_size := -1
@@ -136,6 +137,9 @@ static func apply(look: StringName, env: WorldEnvironment, sun: DirectionalLight
 		_terrain_lod_scale = float(table["terrain_lod_scale"])
 	_set_vegetation(viewport, float(table["vegetation_far_m"]) if look == ViewState.VR else 0.0)
 	_applied = look
+	if viewport.is_inside_tree():
+		_watch_tree(viewport.get_tree())
+	PresentationSurfaces.apply(look, viewport)
 
 
 ## The far LOD distances' scale of the last look applied (1 in engineering, 2 in presentation).
@@ -365,6 +369,21 @@ static func draws_extra_trees(look: StringName) -> bool:
 ## it on every view change; it sends no request and adds or removes no node.
 static func apply_context(field: ContextField, view: ViewState) -> void:
 	field.set_look_state(context_opaque(view.look(), view.mode()), draws_extra_trees(view.look()))
+	ContextMaterials.set_sway(sways(view.look()))
+
+
+## Whether the wind moves the trees (T-277): in the presentation look alone, so never in VR, and not in a run for captures, while an
+## output holds the view still ([method hold_still]), nor when the system asks for less motion.
+static func sways(look: StringName) -> bool:
+	return look == ViewState.PRESENTATION and not _still and not CliArgs.from_cmdline().has("capture") \
+		and DisplayServer.accessibility_should_reduce_animation() != 1
+
+
+## Stills the trees while `on` (T-277): a still or a video frame is drawn when the view has settled, not at the clock's own pace, so a
+## sway would jump from frame to frame.
+static func hold_still(on: bool) -> void:
+	_still = on
+	ContextMaterials.set_sway(sways(_applied))
 
 
 ## Sets the directional shadow's reach and its three split fractions (T-234, round 5).
@@ -446,6 +465,8 @@ static func _watch_tree(tree: SceneTree) -> void:
 static func _on_node_added(node: Node) -> void:
 	if node is VisualInstance3D and _under_overlay(node):
 		(node as VisualInstance3D).layers = OVERLAY_LAYER
+	if PresentationSurfaces.is_on() and node is GeometryInstance3D:
+		PresentationSurfaces.dress_node(node)
 	if _vegetation_far_m > 0.0 and node is MultiMeshInstance3D:
 		_limit_vegetation(node as MultiMeshInstance3D)
 

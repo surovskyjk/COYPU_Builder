@@ -60,32 +60,35 @@ float xray_zone(vec3 world) {
 }
 """
 
-## The presentation look's ground (T-234): the grass family's value noise, in linear colour, so no texture file is needed. The global
+## The presentation look's ground (T-234, T-277): the grass family's meadow where it lies flat and bare earth where it is steep, from the
+## patterns the families share, so no texture file is needed. `facing` is the world normal, and `footprint` a pixel's size on the ground. The global
 ## `coypu_presentation_ground` is 1 in the presentation look. The undraped material draws it; the draped one draws it where its only
 ## imagery is the shaded relief (see [method relief_only_of]), so a real orthophoto keeps its photo.
 const GROUND_CODE := """
 global uniform float coypu_presentation_ground;
 
-float ground_hash(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
+#include "res://addons/coypu_viewport/view_looks/surface_patterns.gdshaderinc"
+
+// The ground's own normal, but the drawn face's where that is far steeper: a tile's skirt hangs from its edge with the edge's normals.
+vec3 ground_facing(vec3 normal, vec3 across, vec3 down) {
+	vec3 face = face_of(across, down, normal);
+	return abs(face.y) < 0.5 * abs(normal.y) ? face : normal;
 }
 
-float ground_noise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(ground_hash(i), ground_hash(i + vec3(1.0, 0.0, 0.0)), f.x),
-			mix(ground_hash(i + vec3(0.0, 1.0, 0.0)), ground_hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(ground_hash(i + vec3(0.0, 0.0, 1.0)), ground_hash(i + vec3(1.0, 0.0, 1.0)), f.x),
-			mix(ground_hash(i + vec3(0.0, 1.0, 1.0)), ground_hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-vec3 ground_colour(vec3 world) {
-	float n = 0.65 * ground_noise(world * 2.5) + 0.35 * ground_noise(world * 6.75);
-	float shade = 1.0 + 0.25 * (2.0 * n - 1.0);
-	return pow(vec3(0.30, 0.42, 0.20), vec3(2.2)) * shade;
+vec3 ground_colour(vec3 world, vec3 facing, float footprint) {
+	vec2 tilt = vec2(0.0);
+	float ragged = 0.16 * (plane_noise(world.xz * 0.8).x - 0.5);
+	float bare = 1.0 - smoothstep(0.70, 0.82, abs(facing.y) + ragged);
+	vec3 colour = vec3(0.0);
+	if (bare < 1.0) {
+		colour = pow(vec3(0.30, 0.42, 0.20), vec3(2.2)) * meadow(world.xz, footprint, tilt) * (1.0 - bare);
+	}
+	if (bare > 0.0) {
+		vec3 u;
+		vec3 v;
+		colour += pow(vec3(0.44, 0.35, 0.25), vec3(2.2)) * earth(surface_plane(world, facing, u, v), footprint) * bare;
+	}
+	return colour;
 }
 """
 
@@ -114,6 +117,9 @@ void fragment() {
 	// The derivatives come before the discard: after it, in non-uniform flow, they are undefined for the pixels that stay.
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
+	float footprint = length(fwidth(VERTEX));
+	vec3 place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 facing = ground_facing(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), dFdx(place), dFdy(place));
 	float alpha = texture(alpha_tex, UV).r;
 	if (has_alpha && alpha < 0.5) {
 		discard;
@@ -121,7 +127,7 @@ void fragment() {
 	vec3 colour = texture(albedo_tex, UV).rgb;
 	// The shaded relief is no photo: the presentation look draws the grass family over it (T-234).
 	if (relief_only && coypu_presentation_ground > 0.5 && !diagnostics_on) {
-		colour = ground_colour((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		colour = ground_colour(place, facing, footprint);
 	}
 	if (show_boundaries) {
 		float here = index_at(UV);
@@ -163,7 +169,8 @@ void fragment() {
 	if (diagnostics_on) {
 		base = vec3(dot(base, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
 	} else if (coypu_presentation_ground > 0.5) {
-		base = ground_colour(world);
+		vec3 facing = ground_facing(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), dFdx(world), dFdy(world));
+		base = ground_colour(world, facing, length(fwidth(VERTEX)));
 	}
 	ALBEDO = base;
 	ROUGHNESS = 1.0;

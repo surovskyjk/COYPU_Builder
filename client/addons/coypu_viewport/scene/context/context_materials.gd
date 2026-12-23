@@ -9,8 +9,8 @@ extends RefCounted
 ## `selected_object` to the object index of its picked object (UV2.x of the vertex), so that object is tinted; -1 tints none.
 ## A canopy's objects vary a little in colour: each object's share of the tint comes from its index (`variation`).
 ## The products of an imported IFC model (T-226) take the material of their class family ([constant MODEL_COLOURS]).
-## The water keys are answered by [WaterMaterial], and a tree model by the tree shader below, which reads the colour variation
-## each instance carries in its custom data.
+## The water keys are answered by [WaterMaterial], and a tree model by the tree shader below, which reads the variant and the colour
+## variation each instance carries in its custom data (T-277).
 ##
 ## The opaque variant (T-245, F175). A material that writes ALPHA is drawn in the transparent pass, which casts no shadow, so each
 ## surface and tree material has a twin that writes none ([method opaque_for_key]): the same colour, variation and selection tint,
@@ -100,10 +100,16 @@ void fragment() {
 }
 """ % DIAGNOSTICS_ALPHA)
 
-## The tree models' code: the colour of each instance varies by its custom data (`INSTANCE_CUSTOM.r`, in [0, 1)), so a woodland's trees
-## do not share one shade. Its owner index is `INSTANCE_CUSTOM.g`: the trees of the selected object (`selected_object`, an instance
-## uniform of the node) are tinted. The view state is the same as the surfaces'. It writes depth (`depth_draw_always`), as the water does:
-## both write ALPHA and so sort with the transparent surfaces, and without depth the water drawn after a tree covers it (T-155 C fix 3).
+## The tree models' code (T-155, T-277). The vertices come from the model's vertex texture ([method TreeModels.texture_of]), in the rows of
+## the instance's variant: `INSTANCE_CUSTOM.b` is its choice ([method TreeModels.choice_of]). Its colour varies by `INSTANCE_CUSTOM.a`
+## ([method TreeModels.tone_of]), from a bluer and darker to a yellower and lighter leaf, and by `INSTANCE_CUSTOM.r`, a small share of its
+## brightness. Its owner index is `INSTANCE_CUSTOM.g`: the trees of the selected object (`selected_object`, an instance uniform of the node)
+## are tinted. Each face is lit half as its crown's round and half as its own facet, taken from the derivatives, so the vertices are
+## shared and a face still reads as one.
+##
+## `sway_m` is the wind's reach at the top of a tree of 10 m, in metres, 0 for still trees ([method set_sway]); a bush sways as little as its
+## height asks. The view state is the same as the surfaces'. The code writes depth (`depth_draw_always`), as the water does: both write
+## ALPHA and so sort with the transparent surfaces, and without depth the water drawn after a tree covers it (T-155 C fix 3).
 const TREE_CODE := """
 shader_type spatial;
 render_mode depth_draw_always;
@@ -111,19 +117,47 @@ render_mode depth_draw_always;
 uniform vec4 albedo_colour : source_color = vec4(0.22, 0.44, 0.18, 1.0);
 uniform float roughness = 0.9;
 uniform vec4 select_colour : source_color = vec4(1.0, 0.85, 0.2, 1.0);
+uniform highp sampler2D tree_vertices : filter_nearest, repeat_disable;
+uniform int variant_count = 1;
+uniform float sway_m = 0.0;
 instance uniform int selected_object = -1;
 global uniform bool diagnostics_on;
 varying float shade;
-varying float owner;
+varying float tone;
+varying float leaf;
+varying vec3 tint;
+varying flat float owner;
 """ + TerrainMaterial.XRAY_CODE + ("""
 
 void vertex() {
 	shade = INSTANCE_CUSTOM.r;
 	owner = INSTANCE_CUSTOM.g;
+	tone = INSTANCE_CUSTOM.a;
+	int row = 2 * clamp(int(INSTANCE_CUSTOM.b * float(variant_count)), 0, variant_count - 1);
+	vec4 placed = texelFetch(tree_vertices, ivec2(VERTEX_ID, row), 0);
+	vec4 facing = texelFetch(tree_vertices, ivec2(VERTEX_ID, row + 1), 0);
+	uint bytes = uint(placed.a + 0.5);
+	tint = vec3(float(bytes & 255u), float((bytes >> 8u) & 255u), float(bytes >> 16u)) / 255.0;
+	leaf = facing.a;
+	VERTEX = placed.xyz;
+	// The engine turns a normal by the instance's basis alone, which scales it by the crown and the height: taking out their squares
+	// first leaves the normal of the drawn tree.
+	vec3 scale_2 = vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz));
+	NORMAL = normalize(facing.xyz / max(scale_2, vec3(1e-6)));
+	if (sway_m > 0.0) {
+		vec3 foot = MODEL_MATRIX[3].xyz;
+		float at = 0.9 * TIME + 0.06 * (foot.x + 0.6 * foot.z) + 4.0 * tone;
+		float gust = 0.6 * sin(at) + 0.4 * sin(2.3 * at + 1.7) + 0.35 * leaf * sin(3.1 * at + 9.0 * placed.y + 5.0 * placed.x);
+		vec3 wind = sway_m * 0.1 * sqrt(scale_2.y) * placed.y * placed.y * gust * vec3(0.86, 0.0, 0.51);
+		VERTEX += (transpose(mat3(MODEL_MATRIX)) * wind) / max(scale_2, vec3(1e-6));
+	}
 }
 
 void fragment() {
-	vec3 colour = albedo_colour.rgb * (0.85 + 0.3 * shade);
+	vec3 facet = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = normalize(NORMAL + 0.9 * (dot(facet, VIEW) < 0.0 ? -facet : facet));
+	vec3 leaves = albedo_colour.rgb * 2.0 * tint * mix(vec3(0.74, 0.86, 1.02), vec3(1.42, 1.16, 0.88), tone);
+	vec3 colour = mix(tint, leaves, step(0.5, leaf)) * (0.92 + 0.16 * shade);
 	if (selected_object >= 0 && abs(owner - float(selected_object)) < 0.5) {
 		colour = mix(colour, select_colour.rgb, 0.5);
 	}
@@ -138,6 +172,8 @@ void fragment() {
 	ALPHA_HASH_SCALE = 1.0;
 }
 """ % DIAGNOSTICS_ALPHA)
+## The wind's reach in the presentation look ([method set_sway]), in metres at the top of a tree of 10 m.
+const SWAY_M := 0.12
 
 static var _cache: Dictionary = {}
 static var _shader: Shader = null
@@ -145,6 +181,7 @@ static var _tree_shader: Shader = null
 static var _opaque_cache: Dictionary = {}
 static var _opaque_shader: Shader = null
 static var _opaque_tree_shader: Shader = null
+static var _sway_m := 0.0
 
 
 ## The material of `key`, made on first use, or null for a key with no material.
@@ -201,6 +238,21 @@ static func opaque_code(code: String) -> String:
 	return out.substr(0, start) + out.substr(end + tail.length())
 
 
+## Lets the wind move the trees of the opaque variant, or stills them (T-277, [method ViewLook.sways]); today's materials never move.
+static func set_sway(on: bool) -> void:
+	var reach := SWAY_M if on else 0.0
+	if reach == _sway_m:
+		return
+	_sway_m = reach
+	for key in TREE_KEYS:
+		if _opaque_cache.has(key):
+			(_opaque_cache[key] as ShaderMaterial).set_shader_parameter("sway_m", reach)
+
+
+static func sways() -> bool:
+	return _sway_m > 0.0
+
+
 static func _make(key: String, opaque := false) -> Material:
 	if TREE_KEYS.has(key):
 		var tree := ShaderMaterial.new()
@@ -208,6 +260,9 @@ static func _make(key: String, opaque := false) -> Material:
 		tree.set_shader_parameter("albedo_colour", TREE_COLOURS[key])
 		tree.set_shader_parameter("roughness", ROUGHNESS)
 		tree.set_shader_parameter("select_colour", SELECT_COLOUR)
+		tree.set_shader_parameter("tree_vertices", TreeModels.texture_of(key))
+		tree.set_shader_parameter("variant_count", TreeModels.variant_count(key))
+		tree.set_shader_parameter("sway_m", _sway_m if opaque else 0.0)
 		return tree
 	var colour: Variant = _colour_of(key)
 	if colour == null:
