@@ -32,6 +32,7 @@ from typing import Any
 import numpy as np
 
 from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.message_keys import MESSAGES
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -42,7 +43,9 @@ from coypu_io_gis.sources.registry import (
 )
 from coypu_io_gis.sources.runner import import_kind, note
 from coypu_io_gis.sources.warned import reported, warned
+from coypu_io_gis.vector.placement import placed, scale_of
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.messages import keyed
 from coypu_model.basemap import MAX_TEXT_CHARS, BaseMapLayer, BaseMapPoint, BaseMapPolyline, BaseMapText
 from coypu_model.sources import ImportSettings, SourceKind
 from coypu_protocol.messages import MessageRef
@@ -56,7 +59,7 @@ MAX_TEXTS = 200_000
 MAX_NESTING = 16  # the deepest a block may be nested in another; the top-level entities are level 0
 CHECK_EVERY = 10_000  # entities between two checks of the parse's token
 LOAD_POLL_S = 0.05  # how often the wait for ezdxf's load of a drawing looks at the parse's token
-DWG_REFUSAL = "This is a DWG drawing. Save it as DXF in your CAD application, then import the DXF."
+DWG_REFUSAL = MESSAGES["dxf.is_dwg"]
 DWG_SIGNATURE = re.compile(rb"AC10\d\d")
 # The binary DXF format's own file header, which the reader must match to detect a binary file.
 BINARY_SIGNATURE = b"AutoCAD Binary DXF"
@@ -109,7 +112,7 @@ def is_dxf_head(head: bytes) -> bool:
 def check_size(path: Path) -> None:
     size = Path(path).stat().st_size
     if size > MAX_DXF_BYTES:
-        raise ValueError(f"'{Path(path).name}' is {size} bytes, more than the limit of {MAX_DXF_BYTES} bytes")
+        raise keyed(MESSAGES, "dxf.too_big", name=Path(path).name, size=size, limit=MAX_DXF_BYTES)
 
 
 def load_drawing(path: Path, messages: list[MessageRef], token: CancelToken | None = None) -> Any:
@@ -121,7 +124,7 @@ def load_drawing(path: Path, messages: list[MessageRef], token: CancelToken | No
     with open(path, "rb") as stream:
         head = stream.read(6)
     if DWG_SIGNATURE.match(head):
-        raise ValueError(DWG_REFUSAL)
+        raise keyed(MESSAGES, "dxf.is_dwg")
     ezdxf_module()  # raises GisExtraMissing when the package is not installed
     if in_parse_scope():
         # the inspect and the read of one import parse the file once: the parse is kept by its content
@@ -168,14 +171,16 @@ def _recover(path: Path, name: str) -> tuple[Any, int]:
     try:
         return import_module("ezdxf").readfile(path), 0
     except (OSError, UnicodeError) as exc:
-        raise ValueError(f"'{name}' is not a readable DXF file: {exc}") from None
-    except dxf_error:
+        raise keyed(MESSAGES, "dxf.unreadable", name=name, reason=str(exc)) from None
+    except (dxf_error, StopIteration):
         pass
     recover = import_module("ezdxf.recover")
     try:
         drawing, auditor = recover.readfile(path)
     except (dxf_error, OSError, UnicodeError, ValueError) as exc:
-        raise ValueError(f"'{name}' is not a readable DXF file: {exc}") from None
+        raise keyed(MESSAGES, "dxf.unreadable", name=name, reason=str(exc)) from None
+    except (StopIteration, LookupError, AttributeError, TypeError):  # the file ends inside a structure
+        raise keyed(MESSAGES, "dxf.cut_off", name=name) from None
     return drawing, len(auditor.fixes)
 
 
@@ -372,8 +377,9 @@ class BaseMapCollector:
     keeps one record per entity (ADR 0009's keys), with one record per layer for its colour. `layers` is the
     walker that knows the drawing's layer table; it is set before the records are asked for."""
 
-    def __init__(self, polygon: Any) -> None:
+    def __init__(self, polygon: Any, scale: float = 1.0) -> None:
         self.polygon = polygon
+        self.scale = scale  # of the drawing's move: a text grows with it
         self.layers: Any = None
         self.objects: list[ImportedObject] = []
         self.layers_used: set[str] = set()
@@ -396,10 +402,7 @@ class BaseMapCollector:
             key = pending.key if index == 0 else f"{pending.key}#{index}"
             self.vertices += len(part)
             if self.vertices > MAX_VERTICES:
-                raise ValueError(
-                    f"the base map has more than {MAX_VERTICES:,} vertices after the clip; clip it to a "
-                    "smaller region"
-                )
+                raise keyed(MESSAGES, "dxf.too_many_vertices", limit=MAX_VERTICES)
             payload = BaseMapPolyline(pending.layer, pending.colour, np.ascontiguousarray(part))
             content = digest([b"line", pending.layer.encode(), bytes(pending.colour), part.tobytes()])
             self._record(key, content, payload, pending.layer)
@@ -409,7 +412,7 @@ class BaseMapCollector:
             return
         self.points += 1
         if self.points > MAX_POINTS:
-            raise ValueError(f"the base map has more than {MAX_POINTS:,} points after the clip")
+            raise keyed(MESSAGES, "dxf.too_many_points", limit=MAX_POINTS)
         label = pending.extra.get("label")
         payload = BaseMapPoint(pending.layer, pending.colour, projected[0].copy(), label)
         content = digest(
@@ -428,11 +431,11 @@ class BaseMapCollector:
             return
         self.texts += 1
         if self.texts > MAX_TEXTS:
-            raise ValueError(f"the base map has more than {MAX_TEXTS:,} texts after the clip")
+            raise keyed(MESSAGES, "dxf.too_many_texts", limit=MAX_TEXTS)
         direction = projected[1] - projected[0]
         rotation = math.degrees(math.atan2(direction[1], direction[0])) if np.hypot(*direction[:2]) else 0.0
         text = str(pending.extra["text"])[:MAX_TEXT_CHARS]
-        height = float(pending.extra["height_m"])
+        height = float(pending.extra["height_m"]) * self.scale
         payload = BaseMapText(pending.layer, pending.colour, projected[0].copy(), text, height, rotation)
         content = digest(
             [
@@ -662,11 +665,9 @@ class Walker:
     def _insert(self, entity, key, layer, colour, matrix, chain, depth) -> None:
         name = str(entity.dxf.name)
         if name in chain:
-            raise ValueError(f"the block '{name}' refers to itself; the drawing is refused")
+            raise keyed(MESSAGES, "dxf.block_in_itself", block=name)
         if depth + 1 > MAX_NESTING:
-            raise ValueError(
-                f"the block '{name}' is nested deeper than {MAX_NESTING} levels; the drawing is refused"
-            )
+            raise keyed(MESSAGES, "dxf.nested_too_deep", block=name, limit=MAX_NESTING)
         try:
             block = self.drawing.blocks.get(name)
         except Exception:
@@ -890,8 +891,14 @@ def read_basemap(
     drawing = load_drawing(path, messages, token)
     name = Path(path).name
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
-    collector = BaseMapCollector(clip_polygon)
-    walker = Walker(drawing, settings, Batch(transform, collector.emit, token), token, messages)
+    collector = BaseMapCollector(clip_polygon, scale_of(settings.placement))
+    walker = Walker(
+        drawing,
+        settings,
+        Batch(placed(transform, settings.placement), collector.emit, token),
+        token,
+        messages,
+    )
     collector.layers = walker
     walker.run(scale)
     walker.batch.flush()

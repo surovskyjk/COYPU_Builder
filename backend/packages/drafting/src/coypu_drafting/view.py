@@ -16,7 +16,7 @@ heights. The composer reads them on a worker thread and keeps no reference to th
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -241,11 +241,12 @@ class PlanRecordText:
 @dataclass(frozen=True, eq=False)
 class PlanRecords:
     """A base-map source's records in a box (T-259): its lines (style layer and (n, 2) E, N points) and texts,
-    and the attribution to print."""
+    and the attribution to print. `colours` holds each line's own colour as `#rrggbb` (T-283), or is empty."""
 
     lines: tuple[tuple[str, np.ndarray], ...]
     texts: tuple[PlanRecordText, ...]
     attribution: str
+    colours: tuple[str, ...] = ()
 
 
 # --- the cross-section members (T-218 A) ---
@@ -410,9 +411,16 @@ class DrawingView(Protocol):
         as imagery."""
         ...
 
-    def plan_records(self, source_id: str, box: Box) -> PlanRecords | None:
-        """A base-map source's records that meet the box; None for a source the project does not hold as a
-        base map."""
+    def plan_records(
+        self, source_id: str, box: Box, layers: Collection[str] | None = None
+    ) -> PlanRecords | None:
+        """A base-map source's records that meet the box, those of the drawing layers `layers` only when
+        given; None for a source the project does not hold as a base map."""
+        ...
+
+    def drawing_layers(self) -> tuple[tuple[str, str], ...]:
+        """The style layers the attached drawings are drawn on (T-283), each with the name its drawing gives
+        the layer: `basemap.dxf.<name>`."""
         ...
 
     def section_track(self, alignment_id: str) -> SectionTrack | None: ...

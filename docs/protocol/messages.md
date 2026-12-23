@@ -47,6 +47,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
 | `feature_lines.frames_shape` | `shape`, `sections` | `the section frames have shape {shape}; expected one row of four values per section ({sections} sections)` |
+| `from_line.too_many_vertices` | `count`, `limit` | `the line has {count} vertices, more than the limit of {limit}: simplify it in the drawing` |
+| `from_line.too_short` | — | `the line has fewer than two different points, so it cannot be a design` |
 | `gauge.bad_name` | `name` | `'{name}' is not a gauge name: lower-case letters, digits and underscores, starting with a letter, at most 40` |
 | `gauge.name_taken` | `pack`, `name` | `the rule pack '{pack}' holds a gauge named '{name}' already: choose another name` |
 | `gauge.pack_edit` | `reason` | `the rule pack cannot take the gauge: {reason}` |
@@ -158,6 +160,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drafting.viewport_frame` | `viewport_id` | `viewport {viewport_id!r} has an empty frame` |
 | `drafting.viewport_kind` | `kind`, `allowed` | `viewport kind {kind!r} is not one of {allowed}` |
 | `drawing.basemap_capped` | `px` | `the base map is drawn at {px} pixels a side, the most it takes` |
+| `drawing.basemap_options` | `option` | `the viewport's option {option} cannot be used as it is written; the nearest value is used` |
 | `drawing.basemap_unavailable` | — | `no held imagery covers the plan, so there is no base map` |
 | `drawing.callout_outside` | `label` | `the callout of detail {label} lies outside its parent viewport; it is not drawn` |
 | `drawing.callout_unavailable` | `label`, `kind` | `detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts` |
@@ -285,11 +288,24 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `cuzk.no_ortho_sheet` | — | `no orthophoto sheet overlaps the clip region` |
 | `cuzk.ortho_editions` | `editions` | `orthophoto editions: {editions}` |
 | `cuzk.ortho_note` | — | `the orthophoto sheets are JPEG with world files and carry no CRS: horizontal_crs is EPSG:5514` |
+| `dxf.block_in_itself` | `block` | `the block '{block}' refers to itself; the drawing is refused` |
 | `dxf.block_undefined` | `block` | `a block '{block}' is referred to but not defined; its insertions are skipped` |
+| `dxf.cut_off` | `name` | `'{name}' is not a readable DXF file: it is cut off or damaged` |
+| `dxf.is_dwg` | — | `This is a DWG drawing. Save it as DXF in your CAD application, then import the DXF.` |
+| `dxf.nested_too_deep` | `block`, `limit` | `the block '{block}' is nested deeper than {limit} levels; the drawing is refused` |
+| `dxf.no_geometry` | `name` | `'{name}' holds no lines, points or texts to show` |
+| `dxf.not_dxf` | `name` | `'{name}' is not a DXF file` |
 | `dxf.repaired` | `name`, `repairs` | `{name}: {repairs} repair(s) were made while the damaged drawing was recovered` |
+| `dxf.too_big` | `name`, `size`, `limit` | `'{name}' is {size} bytes, more than the limit of {limit} bytes` |
+| `dxf.too_many_points` | `limit` | `the base map has more than {limit:,} points after the clip` |
+| `dxf.too_many_texts` | `limit` | `the base map has more than {limit:,} texts after the clip` |
+| `dxf.too_many_vertices` | `limit` | `the base map has more than {limit:,} vertices after the clip; clip it to a smaller region` |
 | `dxf.types_skipped` | `name`, `listed` | `{name}: the entities of these types are skipped: {listed}` |
 | `dxf.unit` | `name`, `unit` | `{name}: the drawing's unit is {unit}` |
 | `dxf.unknown_unit` | `name`, `code` | `{name}: the drawing gives no known unit ($INSUNITS {code}); its coordinates are read as metres` |
+| `dxf.unreadable` | `name`, `reason` | `'{name}' is not a readable DXF file: {reason}` |
+| `dxf_move.pairs` | — | `give one or two pairs of finite points: where the drawing is and where it belongs` |
+| `dxf_move.too_close` | `limit` | `the two points must be at least {limit} m apart, in the drawing and where they go` |
 | `envelope.buffer_range` | `max_m`, `buffer_m` | `buffer_m must be > 0 and at most {max_m:g} m, got {buffer_m}` |
 | `envelope.build_failed` | `epsg`, `reason` | `cannot build the envelope in EPSG:{epsg}: {reason}` |
 | `envelope.cap` | `cap` | `cap must be 'round' or 'flat', got '{cap}'` |
@@ -457,6 +473,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.pdf_unavailable` | — | `PDF output needs the optional reportlab, which is not installed: run uv sync --extra pdf` |
 | `drawing.region_missing` | `viewport_id` | `the viewport {viewport_id} has model items but no model region` |
 | `drawing.symbol_unknown` | `name` | `the symbol {name} is not in the drawing style's symbol library` |
+| `dxf_model.layer_colour` | `name`, `colour` | `the layer '{name}' has the colour '{colour}', which is not #rrggbb` |
+| `dxf_model.layer_name` | `name` | `` '{name}' cannot be a DXF layer name: it is empty, too long, or has one of < > / \ " : ; ? * \| = ` `` |
+| `dxf_model.layer_two_colours` | `name` | `the layer '{name}' is given twice with different colours` |
+| `dxf_model.too_large` | `vertices`, `limit` | `the model has {vertices} vertices, more than the limit of {limit}: choose a shorter range or fewer layers` |
 
 ## coypu_io_ifc
 
@@ -634,6 +654,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `context.product_vertices` | — | `a context product's vertices must be a non-empty (n, 3) array of finite numbers` |
 | `import.insertion_point` | `limit` | `the insertion point must be three finite numbers, east, north and height, each within {limit} m` |
 | `import.insertion_rotation` | — | `the insertion rotation must be a finite angle from -360 to 360 degrees` |
+| `import.placement` | `limit` | `the drawing's move must be four finite numbers with a scale from 1/{limit:g} to {limit:g}` |
 | `reading.products_columns` | — | `the product's columns do not have one entry per payload` |
 | `reading.products_family` | — | `a payload of the product is not drawn with the family its class takes` |
 | `reading.products_lists` | — | `the product's lists do not have one entry per payload` |
@@ -686,6 +707,26 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.set_changed` | — | `the project changed while the set was planned; generate it again` |
 | `drawing.set_name` | — | `a drawing set's name is 1 to 200 characters` |
 | `drawing.too_large` | `points`, `limit` | `the drawing has {points} points, more than the {limit} it may hold` |
+| `dxf_model.contours_coarsened` | `step` | `the area is large: the contours are drawn from a grid of {step} m` |
+| `dxf_model.corridor_not_built` | — | `the corridor is not built, so its break lines are not written: build it, then export again` |
+| `dxf_model.design_infeasible` | — | `the design cannot be evaluated, so its track is not written` |
+| `dxf_model.dimension` | `dimension` | `the dimension '{dimension}' is not 2d or 3d` |
+| `dxf_model.junction_unsolved` | — | `a junction does not solve, so it is not written` |
+| `dxf_model.layer_key` | `layer` | `'{layer}' is not a layer of the model export, or it is given twice` |
+| `dxf_model.no_ground_area` | — | `no alignment is written, so there is no area to take the ground from` |
+| `dxf_model.no_layers` | — | `every layer is off: switch at least one on` |
+| `dxf_model.no_terrain` | — | `the project has no terrain, so the ground is not written` |
+| `dxf_model.nothing` | — | `there is nothing to write: the chosen layers and range hold no content` |
+| `dxf_model.number_range` | `name`, `low`, `high`, `value` | `{name} must be from {low} to {high}, got {value}` |
+| `dxf_model.object_without_track` | — | `objects whose track is missing are not written` |
+| `dxf_model.outside_range` | — | `the range lies outside the alignment` |
+| `dxf_model.range` | — | `a station range needs one alignment and a start below its end` |
+| `dxf_model.structure_no_plan` | — | `the structure has no plan outline yet` |
+| `dxf_model.triangles_coarsened` | `step` | `the area is large: the ground's triangles are {step} m wide` |
+| `dxf_model.triangles_need_3d` | — | `the ground's triangles are written in a 3D file only` |
+| `dxf_model.unknown_design` | `id` | `no design has the id {id} in this variant` |
+| `dxf_move.snap` | `limit` | `the snap distance must be from 0 to {limit} m` |
+| `dxf_move.source` | `name` | `only a DXF drawing can be moved; '{name}' is not one` |
 | `envelope.alignment_ids_empty` | — | `alignment_ids must not be empty` |
 | `envelope.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `envelope.epsg_required` | — | `the project CRS has no EPSG code; pass epsg` |
@@ -694,6 +735,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `estimate.no_quantities` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before an estimate` |
+| `from_line.infeasible` | `reason` | `the line cannot be a design: {reason}` |
+| `from_line.point_or_key` | — | `give a point (e and n), or a source_id with a key` |
+| `from_line.radius` | `limit` | `the point must be finite and the radius above 0 and at most {limit} m` |
+| `from_line.station` | — | `the first station must be a finite number` |
+| `from_line.tolerance` | `low`, `high`, `value` | `the tolerance must be from {low} to {high} m, got {value}` |
+| `from_line.unknown_line` | `name`, `line` | `'{name}' has no line {line}` |
 | `gauge.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
 | `gauge.no_file` | `name` | `no such file: '{name}'` |
 | `gauge.path_not_absolute` | `path` | `the outline's path must be absolute, got '{path}'` |

@@ -18,6 +18,7 @@ from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: 
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
+from coypu_protocol.messages_dxf import DXF_METHODS  # T-283: DXF both ways
 from coypu_protocol.messages_gauges import GAUGE_METHODS  # T-264: a gauge outline imported into a rule pack
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
@@ -504,6 +505,8 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     insertion_point: tuple[float, float, float] | None = None
     insertion_rotation_deg: float = 0.0
     opacity: float | None = None  # imagery (T-259): 0..1; None = the default, 0.8 for an overlay, else 1
+    # DXF (T-283): the drawing's move, (a, b, e0, n0), as `dxf.placement` answers it; None = no move
+    placement: tuple[float, float, float, float] | None = None
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -4487,6 +4490,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     SOURCE_METHODS,
     # T-275: the place labels, three commands and three reads
     LABEL_METHODS,
+    # T-283: a DXF's preview and file states, the model as one DXF, and a drawn line as a design
+    DXF_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

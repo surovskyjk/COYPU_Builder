@@ -23,8 +23,9 @@ sheet annotator.
 box at print resolution, an overlay (the cadastral map) on `basemap.cadastre` and other imagery on `basemap`;
 a source that cannot be drawn is left out with `drawing.basemap_unavailable`. `basemap_records` (base-map
 source ids) draws each source's records: the parcels' boundaries on `basemap.parcels`, their numbers on
-`basemap.parcel_numbers`, and a drawing's lines on `basemap`. The attribution of every source shown is
-printed along the viewport's lower edge in the `attribution` text role, each once.
+`basemap.parcel_numbers`, and a drawing's on a layer for each of its layers (`underlay`, T-283). The
+attribution of every source shown is printed along the viewport's lower edge in the `attribution` text role,
+each once.
 """
 
 from __future__ import annotations
@@ -62,6 +63,7 @@ from coypu_drafting.model import (
     WorldBox,
 )
 from coypu_drafting.transform import ViewTransform
+from coypu_drafting.underlay import Underlay, underlay_of
 from coypu_drafting.view import (
     ComposeContext,
     DrawingView,
@@ -248,8 +250,13 @@ class PlanComposer:
             if image is not None:
                 model.append(image[0])
                 attributions.append(image[1])
+        underlay = underlay_of(viewport.options)
+        if underlay.unreadable:
+            issues.append(
+                DrawingIssue("drawing.basemap_options", {"option": underlay.unreadable}, viewport.id)
+            )
         for source_id in _text_list(_option(viewport, "basemap_records", ())):
-            attribution = self._records(view, source_id, ctx, box, model, paper)
+            attribution = self._records(view, source_id, ctx, box, model, paper, underlay)
             if attribution is not None:
                 attributions.append(attribution)
         paper.extend(_attribution(attributions, frame, style))
@@ -452,14 +459,25 @@ class PlanComposer:
         box: Box,
         model: list[Path | Image],
         paper: list[Symbol | Text],
+        underlay: Underlay,
     ) -> str | None:
         """One `basemap_records` entry (T-259): its lines as model paths, its texts as paper texts inside the
-        frame, and its attribution."""
-        records = view.plan_records(source_id, box)
+        frame, and its attribution. `underlay` says which layers of a drawing, in which colours and at which
+        weight (T-283)."""
+        chosen = underlay.layers.get(source_id)
+        if chosen is None:
+            records = view.plan_records(source_id, box)
+        else:
+            records = view.plan_records(source_id, box, chosen)
         if records is None:
             return None
+        pens: dict[tuple[str, str], Pen | None] = {}
         for index, (layer, points) in enumerate(records.lines):
-            model.append(Path(points=points, closed=False, layer=layer, key=f"basemap:{source_id}:{index}"))
+            colour = records.colours[index] if index < len(records.colours) else ""
+            if (layer, colour) not in pens:
+                pens[layer, colour] = underlay.pen(ctx.style, layer, colour)
+            key = f"basemap:{source_id}:{index}"
+            model.append(Path(points=points, closed=False, layer=layer, pen=pens[layer, colour], key=key))
         transform = ctx.transform
         frame = transform.frame
         x, y, width, height = frame.rect

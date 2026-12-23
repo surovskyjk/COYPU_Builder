@@ -326,6 +326,7 @@ func _ready() -> void:
 	add_child(_export_dialog)
 	_import_dialog = ImportDialog.new()
 	add_child(_import_dialog)
+	get_tree().root.files_dropped.connect(open_dropped_files)
 	_ifc_export_dialog = IfcExportDialog.new()
 	_ifc_export_dialog.exported.connect(func(_result: Dictionary, summary: String) -> void: show_message(summary))
 	add_child(_ifc_export_dialog)
@@ -1112,6 +1113,26 @@ func open_envelope_export() -> void:
 func open_import_dialog() -> void:
 	_import_dialog.overpass_endpoint = _settings.overpass_endpoint()
 	_import_dialog.open(Session.alignments())
+
+
+## A drawing dropped on the window (T-283) opens the import dialog at its preview, as choosing it there does. Other files, and a drop while
+## a dialog is open, are answered on the status line. Resolves to whether the dialog opened.
+func open_dropped_files(paths: PackedStringArray) -> bool:
+	var drawings := PackedStringArray(Array(paths).filter(func(path: String) -> bool: return path.get_extension().to_lower() == "dxf"))
+	if drawings.is_empty():
+		show_message(tr("Only a DXF drawing can be dropped here. Open other files from the Import group."))
+		return false
+	if _modal_open():
+		show_message(tr("Close the open window first, then drop the drawing again."))
+		return false
+	open_import_dialog()
+	_import_dialog.set_files(drawings.slice(0, 1))
+	if not _import_dialog.reason_for_step(ImportDialog.STEP_SOURCE).is_empty():
+		return true
+	await _import_dialog.go_next()
+	if _import_dialog.step() == ImportDialog.STEP_INSPECT and _import_dialog.reason_for_step(ImportDialog.STEP_INSPECT).is_empty():
+		await _import_dialog.go_next()
+	return true
 
 
 ## The IFC menu under its ribbon button (T-227): Export IFC… and Import IFC alignments…, as the Recent menu opens under its own.

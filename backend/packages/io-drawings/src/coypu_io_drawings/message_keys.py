@@ -18,4 +18,14 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.linetype_conflict": "the line type {linetype} is defined twice, with different dashes",
     "drawing.symbol_unknown": "the symbol {name} is not in the drawing style's symbol library",
     "drawing.image_not_png": "the image {name} is not a PNG file",
+    # T-283: the model as one DXF
+    "dxf_model.layer_name": (
+        "'{name}' cannot be a DXF layer name: it is empty, too long, or has one of < > / \\ \" : ; ? * | = `"
+    ),
+    "dxf_model.layer_colour": "the layer '{name}' has the colour '{colour}', which is not #rrggbb",
+    "dxf_model.layer_two_colours": "the layer '{name}' is given twice with different colours",
+    "dxf_model.too_large": (
+        "the model has {vertices} vertices, more than the limit of {limit}: choose a shorter range or fewer "
+        "layers"
+    ),
 }

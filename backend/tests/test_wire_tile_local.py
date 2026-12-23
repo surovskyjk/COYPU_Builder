@@ -63,6 +63,7 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "generator.mesh": "tile_origin",
     "junction.mesh": "tile_origin",
     "assembly.preview": "none",
+    "dxf.preview": "none",  # T-283: a dialog's plan picture about the drawing's middle, never in the 3D view
     "drawing.compose": "none",  # T-215 B: paper millimetres, bounded by the sheet, and PNG bytes
     "drawing.font": "none",  # the font file's bytes
     "review.snapshot": "none",  # T-229 A: PNG bytes

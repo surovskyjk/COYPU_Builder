@@ -74,6 +74,9 @@ var _pending_change: Dictionary = {}
 var _hovering := -1
 var _draw := DrawDesignTool.new()
 var _csv: CsvDesignDialog
+var _from_line := LineDesignTool.new()  # a drawn line made a design (T-283)
+var _move_drawing := DrawingMoveTool.new()  # an attached drawing moved by picked points (T-283)
+var _ground: TerrainOcclusion  # the shown terrain, which a click on a draped drawing meets
 var _selected_vpi := -1
 var _escape_handler := Callable()
 var _parallel := ParallelTracks.new()
@@ -115,6 +118,23 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_draw.created.connect(_on_drawn)
 	_draw.refused.connect(_on_draw_refused)
 	_draw.cancelled.connect(_on_draw_cancelled)
+	_world.add_child(_from_line)
+	var line_dialog := LineDesignDialog.new()
+	(_shell if _shell != null else self as Node).add_child(line_dialog)
+	var requester := func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params)
+	var ground_t := func(from: Vector3, direction: Vector3, max_t: float) -> float: return _ground.hit_t(from, direction, max_t) if _ground != null else INF
+	_from_line.setup(_handles, requester, line_dialog, ground_t)
+	_world.add_child(_move_drawing)
+	var move_dialog := DrawingMoveDialog.new()
+	move_dialog.requester = requester
+	(_shell if _shell != null else self as Node).add_child(move_dialog)
+	_move_drawing.setup(_handles, move_dialog, ground_t)
+	if _shell != null and _shell.layers_panel() != null:
+		_shell.layers_panel().move_drawing_requested.connect(start_moving_drawing)
+		_shell.layers_panel().line_design_requested.connect(start_line_design)
+		_move_drawing.move_accepted.connect(func(source_id: String, placement: Array) -> void:
+			_shell.layers_panel().dxf_files().refresh(source_id, {"placement": placement}))
+	_from_line.created.connect(_on_line_design_made)
 	_csv = CsvDesignDialog.new()
 	# Under the shell, the dialog takes the preset's theme.
 	(_shell if _shell != null else self as Node).add_child(_csv)
@@ -192,6 +212,38 @@ func table() -> AlignmentTable:
 ## The Draw design tool (T-176).
 func draw_tool() -> DrawDesignTool:
 	return _draw
+
+
+## The terrain a click on a draped drawing meets (T-283). Without one, a click meets the plane at the base point's height.
+func set_ground(ground: TerrainOcclusion) -> void:
+	_ground = ground
+
+
+## Starts making a design from a line of an attached drawing (T-283): the next click picks the line.
+func start_line_design(_source_id: String = "") -> void:
+	_draw.cancel()
+	_move_drawing.cancel()
+	if _active:
+		leave()
+	_from_line.begin()
+
+
+## Starts moving the attached drawing `source_id` by picked points (T-283).
+func start_moving_drawing(source_id: String) -> void:
+	_draw.cancel()
+	_from_line.cancel()
+	if _active:
+		leave()
+	_move_drawing.begin(source_id)
+
+
+func drawing_move_tool() -> DrawingMoveTool:
+	return _move_drawing
+
+
+## The tool that makes a design from a line of an attached drawing (T-283).
+func line_design_tool() -> LineDesignTool:
+	return _from_line
 
 
 ## The dialog of Import CSV… and Export CSV… (T-176).
@@ -422,6 +474,8 @@ func _on_derived(design_id: String, _result: Dictionary) -> void:
 
 ## Starts the Draw design tool (T-176): edit mode is left first, and the new design is named after the designs there are.
 func start_drawing() -> void:
+	_from_line.cancel()
+	_move_drawing.cancel()
 	if _active:
 		leave()
 	_draw.begin(tr("Design %s") % Fmt.count(_design_count() + 1))
@@ -449,6 +503,11 @@ func _on_drawn(design_id: String) -> void:
 		return
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
 	await enter(design_id)
+
+
+func _on_line_design_made(design_id: String, result: Dictionary) -> void:
+	EventBus.status_message.emit(tr("Made the design. It lies within %s of the line.") % LineDesignDialog.deviation_text(float(result.get("deviation_m", 0.0))))
+	await _on_drawn(design_id)
 
 
 func _on_draw_refused(sentence: String) -> void:
@@ -515,6 +574,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo or _text_field_has_focus():
+		return
+	if _from_line.handle_key(key) or _move_drawing.handle_key(key):
+		get_viewport().set_input_as_handled()
 		return
 	if _draw.is_active():
 		if _draw.handle_key(key):

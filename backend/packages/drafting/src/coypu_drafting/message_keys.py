@@ -63,6 +63,9 @@ MESSAGES: Final[dict[str, str]] = {
         "the contours are drawn on a {step_m:g} m grid: the finer grid has too many nodes"
     ),
     "drawing.basemap_capped": "the base map is drawn at {px} pixels a side, the most it takes",
+    "drawing.basemap_options": (
+        "the viewport's option {option} cannot be used as it is written; the nearest value is used"
+    ),
     "drawing.basemap_unavailable": "no held imagery covers the plan, so there is no base map",
     "drawing.target_missing": "viewport '{viewport}' names the design '{id}' the variant lacks",
     "drawing.legend_full": "{count} legend entries do not fit in the legend frame",

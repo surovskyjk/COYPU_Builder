@@ -182,7 +182,6 @@ PENDING: dict[str, int] = {
     "backend/packages/io-gis/src/coypu_io_gis/terrain/raster.py": 9,
     "backend/packages/io-gis/src/coypu_io_gis/vector/citygml.py": 4,
     "backend/packages/io-gis/src/coypu_io_gis/vector/cityjson.py": 18,
-    "backend/packages/io-gis/src/coypu_io_gis/vector/dxf.py": 8,
     "backend/packages/io-gis/src/coypu_io_gis/vector/geojson.py": 7,
     "backend/packages/io-gis/src/coypu_io_gis/vector/geopackage.py": 18,
     "backend/packages/io-gis/src/coypu_io_gis/vector/inspire_bu.py": 10,

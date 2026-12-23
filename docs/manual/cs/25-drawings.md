@@ -103,8 +103,12 @@ oddělená čárkami:
   Každý dotaz má nejvýše 4096 pixelů na stranu, takže velký výřez se žádá po částech, a list na ně čeká nejvýše
   60 s. Když služba neodpoví, list se nakreslí bez mapy a jeho pruh problémů uvede `drawing.basemap_unavailable`.
 - **`basemap_records`**: zdroje podkladové mapy, například parcely ČÚZK nebo zaměření v DXF, kreslené ve
-  vrstvách stylu: `basemap.parcels` pro hranice, `basemap.parcel_numbers` pro čísla a `basemap` pro ostatní
-  záznamy.
+  vrstvách stylu: `basemap.parcels` pro hranice a `basemap.parcel_numbers` pro čísla. Připojený výkres se kreslí
+  ve vlastních vrstvách, `basemap.dxf.` a název jeho vrstvy.
+
+Dialog voleb výřezu vypisuje výkresy projektu pod nadpisem **Drawings under the design** (výkresy pod návrhem):
+zaškrtněte výkres, potom vrstvy, které se mají ukázat, jednu šedou nebo vlastní barvy výkresu a násobek tloušťky
+jeho čar.
 
 Mapa a záznamy se kreslí první, takže koleje a koridor leží nad nimi, v PDF, DXF i SVG. Autorství každého
 nakresleného zdroje se tiskne podél dolního okraje výřezu.

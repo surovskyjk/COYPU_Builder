@@ -346,6 +346,7 @@ func _ready() -> void:
 	var occlusion := TerrainOcclusion.of_field(_terrain)  # T-262: the terrain hides what lies under it
 	occlusion.set_xray_zone(xray_zone)  # T-268: but not where X-ray draws it see-through
 	_context.set_terrain_occlusion(occlusion)
+	_alignment_editor.set_ground(occlusion)  # T-283
 	_corridor_editor.set_structure_selector(_structure_editor.select_structure)  # T-262: a structure clicked in the cross-section
 	wire_plan_and_profile()
 	wire_checks()

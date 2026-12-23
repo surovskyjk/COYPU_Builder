@@ -47,8 +47,23 @@ MAX_ARC_TOLERANCE_M = 1.0  # the largest chord tolerance an arc may be flattened
 MIN_ARC_TOLERANCE_M = 0.001  # and the smallest (T-183)
 MAX_HIDDEN_LAYERS = 10_000  # the most layers a base map's settings may hide (T-183)
 MAX_DRAWING_UNIT_M = 1000.0  # the largest metres per drawing unit an override may give (T-183)
+MAX_PLACEMENT_SCALE = 1000.0  # T-283: the largest scale of a drawing's move, and 1 over its smallest
 MAX_INSERTION_M = 1e8  # T-226: the largest coordinate an insertion point may hold (ANCHOR_MAX_M below)
 MAX_INSERTION_ROTATION_DEG = 360.0
+
+
+def check_placement(placement: object) -> None:
+    """Refuse a drawing's move that is not four finite numbers with a scale from 1/MAX_PLACEMENT_SCALE to
+    MAX_PLACEMENT_SCALE (T-283)."""
+    if placement is None:
+        return
+    values = tuple(placement) if isinstance(placement, (tuple, list)) else ()
+    usable = len(values) == 4 and all(
+        isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        for value in values
+    )
+    if not usable or not 1.0 / MAX_PLACEMENT_SCALE <= math.hypot(values[0], values[1]) <= MAX_PLACEMENT_SCALE:
+        raise keyed(MODEL_MESSAGES, "import.placement", limit=MAX_PLACEMENT_SCALE)
 
 
 def check_insertion(point: object, rotation_deg: object) -> None:
@@ -165,9 +180,13 @@ class ImportSettings:
     # cadastral map 0.8, other imagery 1). source.update changes it, so the change is a command; the server
     # checks the range where it is set, and a stored value out of range is clamped where it is drawn.
     opacity: float | None = None
+    # DXF (T-283): the drawing's move after the CRS transform, (a, b, e0, n0): E' = a E - b N + e0 and
+    # N' = b E + a N + n0, a shift, a turn and one scale. None = where its coordinates put it.
+    placement: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         check_insertion(self.insertion_point, self.insertion_rotation_deg)
+        check_placement(self.placement)
         names = self.hidden_layers
         if len(names) > MAX_HIDDEN_LAYERS or len(set(names)) != len(names):
             raise ValueError(f"hidden_layers must be unique names, at most {MAX_HIDDEN_LAYERS}")

@@ -12,7 +12,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -673,8 +673,16 @@ class SnapshotView:
     ) -> PlanImagery | None:
         return self._drawn_sources.imagery(source_id, box, width_px, height_px)
 
-    def plan_records(self, source_id: str, box: tuple[float, float, float, float]) -> PlanRecords | None:
-        return self._drawn_sources.records(source_id, box)
+    def plan_records(
+        self,
+        source_id: str,
+        box: tuple[float, float, float, float],
+        layers: Collection[str] | None = None,
+    ) -> PlanRecords | None:
+        return self._drawn_sources.records(source_id, box, layers)
+
+    def drawing_layers(self) -> tuple[tuple[str, str], ...]:
+        return self._drawn_sources.drawing_layers()
 
     def section_track(self, alignment_id: str) -> SectionTrack | None:
         return self._sections.get(alignment_id)

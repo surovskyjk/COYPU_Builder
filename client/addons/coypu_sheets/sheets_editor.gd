@@ -7,11 +7,13 @@ extends Node
 ##   a set that is generated again in place (T-268);
 ## - **New sheet** opens the page's New sheet dialog for the current set;
 ## - **Export…** opens the [DrawingExportDialog] with the list's selection and its set;
-## - **Import template…** opens the [TemplateImport]'s file dialog.
+## - **Import template…** opens the [TemplateImport]'s file dialog;
+## - **Model as DXF…** opens the [ModelDxfDialog] (T-283).
 
 const PAGE_ID := &"sheets"
 const COMMANDS: Array[StringName] = [
 	Ribbon.CMD_SHEETS, Ribbon.CMD_SHEETS_GENERATE, Ribbon.CMD_SHEETS_NEW_SHEET, Ribbon.CMD_SHEETS_EXPORT, Ribbon.CMD_SHEETS_IMPORT_TEMPLATE,
+	Ribbon.CMD_MODEL_DXF,
 ]
 
 var _shell: UiShell
@@ -20,6 +22,7 @@ var _page := SheetsPage.new()
 var _generate := SetGenerationDialog.new()
 var _export := DrawingExportDialog.new()
 var _import := TemplateImport.new()
+var _model_dxf := ModelDxfDialog.new()
 
 
 func _init() -> void:
@@ -28,7 +31,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		for node: Variant in [_page, _generate, _export]:
+		for node: Variant in [_page, _generate, _export, _model_dxf]:
 			if is_instance_valid(node) and not (node as Node).is_inside_tree():
 				(node as Node).free()
 
@@ -50,6 +53,8 @@ func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
 	var host := _shell as Node if _shell != null else self as Node
 	host.add_child(_generate)
 	host.add_child(_export)
+	_model_dxf.exported.connect(func(_path: String, summary: String) -> void: EventBus.status_message.emit(summary))
+	host.add_child(_model_dxf)
 	_import.setup(_session, host)
 	if _shell != null:
 		_shell.add_view_page(PAGE_ID, _page)
@@ -75,13 +80,17 @@ func export_dialog() -> DrawingExportDialog:
 	return _export
 
 
+func model_dxf_dialog() -> ModelDxfDialog:
+	return _model_dxf
+
+
 func template_import() -> TemplateImport:
 	return _import
 
 
 ## The windows this feature opens; while one is shown it holds the keys.
 func windows() -> Array[Window]:
-	var found: Array[Window] = [_generate, _export]
+	var found: Array[Window] = [_generate, _export, _model_dxf]
 	found.append_array(_import.windows())
 	found.append_array(_page.windows())
 	return found
@@ -127,6 +136,8 @@ func on_command(id: StringName) -> void:
 			_export.open(_page.sheet_list().selected_sheet_ids(), set_id, String(_session.sheet_set(set_id).get("name", "")))
 		Ribbon.CMD_SHEETS_IMPORT_TEMPLATE:
 			_import.open()
+		Ribbon.CMD_MODEL_DXF:
+			_model_dxf.open(Session.alignments())
 
 
 ## Opens the Generate set dialog to generate the set `set_id` again in place (T-268), its name, codes and title block kept.

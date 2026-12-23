@@ -17,7 +17,7 @@ Tato kapitola uvádí všechny soubory, které COYPU Builder čte nebo zapisuje.
 | `.jpg`, `.jpeg`, `.png` + world file | Georeferencovaný obraz (snímky) | software GIS, ortofoto ČÚZK | **Import…** | — |
 | `.zip` | Kterýkoli z výše uvedených souborů terénu nebo obrazů, zabalený; mapové listy ČÚZK | ČÚZK, vy | **Import…** | `cuzk download` ukládá mapové listy ČÚZK |
 | `.wmts` | Popis služby ortofota ČÚZK | COYPU Builder (ve své mezipaměti) | **Import…** | online zdroj **ČÚZK ortofoto (WMTS)** |
-| `.dxf` | Výkres DXF: podkladová mapa (čáry, body, texty) nebo zaměření (body a zlomové čáry) | CAD software | **Import…** | — |
+| `.dxf` | Výkres DXF: podkladová mapa (čáry, body, texty) nebo zaměření (body a zlomové čáry) | CAD software, COYPU Builder | **Import…** nebo přetažení do okna | **Export…** (listy), **Model as DXF…** |
 | `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Export envelope…** (exportovat obálku), `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | Obálka koridoru jako Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | Seznam stažených mapových listů ČÚZK s kontrolními součty | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -102,6 +102,43 @@ Soubor DXF se odmítne s uvedením důvodu, pokud:
 - je větší než limit importu, nebo má více primitiv, než limit dovoluje.
 
 Poškozený soubor DXF se opraví, pokud jej čtečka opravit dokáže, a import uvede, kolik oprav provedl.
+
+### Připojení výkresu
+
+Přetáhněte soubor `.dxf` do okna, nebo jej zvolte přes **Import…**. Nastavení ukáže náhled: výkres v půdorysu
+s osami projektu, jak daleko od nich leží, a jeho vrstvy s barvami a počty. Zaškrtněte vrstvy, které se mají
+načíst. Výkres souřadnicový systém neudává, formulář proto začíná systémem projektu. Vzdálenost mnoha kilometrů
+znamená špatný souřadnicový systém, pořadí os nebo jednotku výkresu; změňte je a náhled se přizpůsobí.
+
+![Nastavení importu s náhledem výkresu](../img/09-dxf-preview.png)
+
+Když se soubor na disku změní, jeho řádek v panelu Vrstvy ukáže *changed on disk* (změněno na disku). Klepněte na
+řádek pravým tlačítkem a zvolte **Refresh from the file** (obnovit ze souboru), které jej znovu načte se stejným
+nastavením, nebo **Re-import…** pro jiný soubor. Projekt otevřený ze souboru zná název výkresu, ne jeho složku,
+takže tam použijte **Re-import…**.
+
+Výkres na špatném místě lze posunout: klepněte na jeho řádek pravým tlačítkem a zvolte **Move by points…**
+(posunout podle bodů). Klepněte na bod výkresu, potom na místo, kam patří, a totéž zopakujte pro druhý bod. Výkres
+se posune, otočí a změní měřítko; **Keep the drawing's size** (zachovat velikost výkresu) měřítko nemění a Enter po
+první dvojici výkres jen posune. Obnovení posun zachová.
+
+Připojený výkres může ležet pod půdorysem na listu
+([kapitola 25](25-drawings.md#katastr-a-parcely-na-půdorysu)).
+
+### Návrh z nakreslené čáry
+
+Klepněte pravým tlačítkem na řádek výkresu v panelu Vrstvy a zvolte **Make a design from a line…** (vytvořit návrh
+z čáry), potom klepněte na čáru ve 3D pohledu. Dialog vypíše přímé a oblouky, jak byla přečtena, a největší vzdálenost mezi čárou a návrhem,
+který se kreslí přes ni. Pro čáru kreslenou od ruky zvětšete toleranci. **Make design** (vytvořit návrh) přidá běžný
+návrh, který odstraní jeden krok zpět. Přechodnice se čte jako oblouky, ne jako přechodnice.
+
+### Model jako DXF
+
+**Model as DXF…** na kartě **Drawings** zapíše celou variantu, nebo úsek jedné koleje, ve skutečných souřadnicích
+v metrech, jako půdorys nebo s výškami. Dialog vypíše vrstvy s názvy a barvami a každou lze přejmenovat nebo
+vypnout. Osy jsou úsečky a oblouky, prvky jsou bloky se svým názvem, typem a staničením jako atributy. Vrstevnice
+a trojúhelníky terénu jsou vypnuté, dokud je nezaškrtnete. Zpráva spočítá, co se zapsalo, a jmenuje, co se
+vynechalo.
 
 ## Obálka koridoru (`.geojson`, `.shp`)
 

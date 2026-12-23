@@ -8,20 +8,22 @@ splits a larger box itself), within `SHEET_DEADLINE_S` for every source of the s
 requests fail, or that the deadline cuts off, gives no image, so the sheet renders without it. An overlay (the
 cadastral map) is an RGBA image on the style layer `basemap.cadastre`, other imagery an RGBA image on
 `basemap`. The records of a `cuzk-parcels` source are the parcels' boundaries on `basemap.parcels` and their
-numbers on `basemap.parcel_numbers`; a drawing's records go on `basemap`. On paper the overlay is drawn
-as the service gives it, not at the opacity the 3D view uses.
+numbers on `basemap.parcel_numbers`; a drawing's records go on a layer for each of its layers
+(`coypu_drafting.underlay`, T-283), and a viewport may choose among them. On paper the overlay is drawn as the
+service gives it, not at the opacity the 3D view uses.
 """
 
 from __future__ import annotations
 
 import math
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 import numpy as np
 
+from coypu_drafting.underlay import drawing_layer, paper_colour
 from coypu_drafting.view import PlanImagery, PlanRecords, PlanRecordText
 from coypu_io_gis.imagery import layer_for_payload
 from coypu_io_gis.imagery.basemap import rgba_png
@@ -35,7 +37,6 @@ SHEET_DEADLINE_S: Final = 60.0
 MAX_SIDE_PX: Final = 4096
 OVERLAY_LAYER: Final = "basemap.cadastre"
 IMAGERY_LAYER: Final = "basemap"
-RECORD_LAYER: Final = "basemap"
 PARCEL_LAYERS: Final[Mapping[str, str]] = {
     BOUNDARY_LAYER: "basemap.parcels",
     NUMBER_LAYER: "basemap.parcel_numbers",
@@ -179,15 +180,40 @@ class PlanSources:
         rgb[alpha == 0] = 255
         return PlanImagery(rgba_png(rgb, alpha), layer_name, held.attribution)
 
-    def records(self, source_id: str, box: tuple[float, float, float, float]) -> PlanRecords | None:
+    def drawing_layers(self) -> tuple[tuple[str, str], ...]:
+        """The sheet layers of the held drawings, each with the drawing's own name for it."""
+        names = {
+            payload.layer  # type: ignore[attr-defined]
+            for held in self._records.values()
+            if not held.parcels
+            for payload in held.payloads
+        }
+        found: dict[str, str] = {}
+        for name in sorted(names):
+            found.setdefault(drawing_layer(name), name)
+        return tuple(found.items())
+
+    def records(
+        self,
+        source_id: str,
+        box: tuple[float, float, float, float],
+        chosen: Collection[str] | None = None,
+    ) -> PlanRecords | None:
         held = self._records.get(source_id)
         if held is None:
             return None
         e0, n0, e1, n1 = box
         lines: list[tuple[str, np.ndarray]] = []
         texts: list[PlanRecordText] = []
+        colours: list[str] = []
+        layers: dict[str, str] = {}
         for payload in held.payloads:
-            layer = PARCEL_LAYERS.get(payload.layer, RECORD_LAYER) if held.parcels else RECORD_LAYER  # type: ignore[attr-defined]
+            name = payload.layer  # type: ignore[attr-defined]
+            if chosen is not None and name not in chosen:
+                continue
+            if name not in layers:
+                layers[name] = PARCEL_LAYERS.get(name, IMAGERY_LAYER) if held.parcels else drawing_layer(name)
+            layer = layers[name]
             if isinstance(payload, BaseMapPolyline):
                 points = payload.points[:, :2]
                 low = points.min(axis=0)
@@ -195,8 +221,9 @@ class PlanSources:
                 if low[0] > e1 or high[0] < e0 or low[1] > n1 or high[1] < n0:
                     continue
                 lines.append((layer, np.ascontiguousarray(points)))
+                colours.append(paper_colour(payload.colour))
             elif isinstance(payload, BaseMapText):
                 e, n = float(payload.anchor[0]), float(payload.anchor[1])
                 if e0 <= e <= e1 and n0 <= n <= n1 and math.isfinite(payload.rotation_deg):
                     texts.append(PlanRecordText(layer, (e, n), payload.text, float(payload.rotation_deg)))
-        return PlanRecords(tuple(lines), tuple(texts), held.attribution)
+        return PlanRecords(tuple(lines), tuple(texts), held.attribution, tuple(colours))

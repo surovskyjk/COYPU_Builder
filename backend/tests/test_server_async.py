@@ -378,6 +378,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "design.create",
         "design.derive",
         "design.create_from_points",
+        "design.from_line",  # T-283: a drawn line made a design
         "design.import_csv",
         "design.edit",
         "design.delete",

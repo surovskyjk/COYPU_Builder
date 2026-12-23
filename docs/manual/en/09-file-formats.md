@@ -17,7 +17,7 @@ This chapter lists every file COYPU Builder reads or writes.
 | `.jpg`, `.jpeg`, `.png` + world file | georeferenced image (imagery) | GIS software, ČÚZK orthophoto | **Import…** | — |
 | `.zip` | any of the terrain files or images above, packed; ČÚZK map sheets | ČÚZK, you | **Import…** | `cuzk download` saves ČÚZK sheets |
 | `.wmts` | descriptor of the ČÚZK orthophoto service | COYPU Builder (in its cache) | **Import…** | the online source **ČÚZK ortofoto (WMTS)** |
-| `.dxf` | DXF drawing: a base map (lines, points, texts) or a survey (points and breaklines) | CAD software | **Import…** | — |
+| `.dxf` | DXF drawing: a base map (lines, points, texts) or a survey (points and breaklines) | CAD software, COYPU Builder | **Import…**, or drop it on the window | **Export…** (sheets), **Model as DXF…** |
 | `.geojson`, `.json` | corridor envelope | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | corridor envelope as a Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | list of downloaded ČÚZK sheets with checksums | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -102,6 +102,42 @@ A DXF file is refused, naming the reason, when:
 - it is larger than the import limit, or it has more primitives than the limit allows.
 
 A damaged DXF file is repaired where the reader can, and the import reports how many repairs it made.
+
+### Attaching a drawing
+
+Drop a `.dxf` on the window, or choose it with **Import…**. The settings show a preview: the drawing in plan with
+the project's alignments over it, how far it lies from them, and its layers with their colours and counts. Tick
+the layers to load. A drawing declares no coordinate system, so the form starts with the project's. A distance of
+many kilometres means a wrong coordinate system, axis order or drawing unit; change it and the preview follows.
+
+![The import settings with the preview of a drawing](../img/09-dxf-preview.png)
+
+When the file changes on disk, its row in the Layers panel says *changed on disk*. Right-click the row and choose
+**Refresh from the file** to read it again with the same settings, or **Re-import…** to take another file. A
+project opened from its file knows the drawing's name but not its folder, so use **Re-import…** there.
+
+A drawing in the wrong place can be moved: right-click its row and choose **Move by points…**. Click a point of
+the drawing, then the place where it belongs, and do the same for a second point. The drawing is shifted, turned
+and scaled; **Keep the drawing's size** leaves the scale out, and Enter after the first pair only shifts it. A
+refresh keeps the move.
+
+An attached drawing can lie under a plan on a sheet
+([chapter 25](25-drawings.md#the-cadastre-and-the-parcels-on-a-plan)).
+
+### A design from a drawn line
+
+Right-click the drawing's row in the Layers panel and choose **Make a design from a line…**, then click the line
+in the 3D view. The dialog lists the straights and the arcs it was read as, and the largest distance between the line
+and the design, which is drawn over it. Raise the tolerance for a line drawn by hand. **Make design** adds an
+ordinary design, which one undo removes. A transition curve is read as arcs, not as a transition.
+
+### The model as a DXF
+
+**Model as DXF…** on the **Drawings** tab writes the whole variant, or a stretch of one track, in true
+coordinates in metres, as a plan or with heights. The dialog lists the layers with their names and colours, and
+each can be renamed or switched off. Alignments are lines and arcs, and objects are blocks with their name, type
+and station as attributes. Contours and terrain triangles are off until you tick them. The report counts what was
+written and names what was left out.
 
 ## Corridor envelope (`.geojson`, `.shp`)
 

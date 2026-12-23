@@ -68,3 +68,32 @@ survey.
 - The surface comes from the TIN builder that the LAS reader uses, with its edge limit. Breaklines are not
   enforced as constraints: they only add vertices, and a source warning says so, so a triangle may cross them.
 - A file with fewer than 3 points is refused, naming the count.
+
+## 4. Before and after the import (T-283)
+
+- `dxf.preview` reads a drawing with the coordinate system, axis order and unit of the import form and answers its
+  layers with their colours and entity counts, its extent, and a plan picture with the project's designs. The
+  picture holds the 4 000 longest lines, each thinned to 40 vertices. `distance_m` is the gap between the
+  drawing's box and the designs' box: a wrong coordinate system or axis order shows as kilometres. The limits of
+  section 1 hold.
+- `dxf.files` compares each file of the project's DXF sources with the SHA-256 its import recorded: `same`,
+  `changed` or `missing`. It is `unknown` in a project opened from its file, which keeps a drawing's name and not
+  its folder. A refresh is `import.run` with `reimport_of` and the source's own paths and settings.
+- `dxf.placement` turns one or two picked point pairs into a move: a shift, or a shift, a turn and one scale
+  (`keep_size` drops the scale, and the middles of the pairs meet). With `snap_m` a picked point goes to the
+  drawing's nearest vertex. The move is `settings.placement`, four numbers `(a, b, e0, n0)` applied after the CRS
+  transform: `E' = a E - b N + e0`, `N' = b E + a N + n0`. A new move follows the one the source has. An
+  `import.run` with `reimport_of` and that setting makes it, so it is one undo step, and a refresh keeps it.
+- Every refusal of the reader has a message key (`dxf.*`), a file that is cut off included.
+
+## 5. A drawn line as a design (T-283)
+
+`dxf.line_at` finds the shown base-map line nearest a point, and `design.from_line` makes it a design, one undo
+step. The recogniser is `coypu_design/alignment/from_line.py`.
+
+- Runs of vertices on one circle within 1 mm are arcs: a bulge and a flattened ARC are found again this way. The
+  rest is read from left to right as the longest straight or arc whose vertices stay within `tolerance_m`.
+- An arc needs four vertices and no corner sharper than 40°. An arc that turns more than 120° becomes two PIs.
+- A transition is not recognised. It is read as the arcs that fit it, and `deviation_m` says how well.
+- The profile runs between the line's own heights at its ends when its source shows them, else between the ground
+  heights there.

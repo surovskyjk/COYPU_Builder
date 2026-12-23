@@ -190,3 +190,18 @@ def test_the_buildings_are_wgs84_features_near_the_kralupy_alignment(
     lon, lat = collection["features"][0]["geometry"]["coordinates"][0][0]
     assert 14.0 < lon < 14.8
     assert 49.9 < lat < 50.6
+
+
+def test_the_attached_drawing_is_a_site_plan_with_a_siding(generator: ModuleType, tmp_path: Path) -> None:
+    ezdxf = pytest.importorskip("ezdxf")
+    path = tmp_path / "attached.dxf"
+    count = generator.write_attached_drawing(path)
+    drawing = ezdxf.readfile(path).modelspace()
+    assert len(drawing) == count
+    layers = {entity.dxf.layer for entity in drawing}
+    assert layers == {"KERB", "FENCE", "PLOT", "HOUSE", "NUMBER", "SIDING"}
+    (siding,) = drawing.query('LWPOLYLINE[layer=="SIDING"]')
+    vertices = np.array(siding.get_points("xyb"), dtype=np.float64)
+    chord = float(np.hypot(*(vertices[2, :2] - vertices[1, :2])))
+    bulge = abs(float(vertices[1, 2]))
+    assert chord * (1 + bulge * bulge) / (4 * bulge) == pytest.approx(300.0, abs=1e-6)

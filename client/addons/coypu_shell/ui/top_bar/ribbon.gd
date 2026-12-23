@@ -147,6 +147,7 @@ const CMD_SHEETS := &"sheets.page"
 const CMD_SHEETS_GENERATE := &"sheets.generate_set"
 const CMD_SHEETS_NEW_SHEET := &"sheets.new_sheet"
 const CMD_SHEETS_EXPORT := &"sheets.export"
+const CMD_MODEL_DXF := &"model.export_dxf"
 const CMD_SHEETS_IMPORT_TEMPLATE := &"sheets.import_template"
 const CMD_JUNCTION_TURNOUT := &"junction.turnout"
 const CMD_JUNCTION_CROSSOVER := &"junction.crossover"
@@ -441,6 +442,11 @@ static func default_commands() -> Array[Dictionary]:
 			"full": TranslationServer.translate("Export drawings…"), "short": TranslationServer.translate("Export"), "icon": "drawing_export",
 			"action": "sheets_export",
 			"tip": TranslationServer.translate("Export the selected sheets or the whole set as PDF, DXF or SVG files."),
+		},
+		{
+			"id": CMD_MODEL_DXF, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Model as DXF…"),
+			"full": TranslationServer.translate("Export the model as DXF…"), "short": TranslationServer.translate("Model DXF"), "icon": "model_dxf_export",
+			"tip": TranslationServer.translate("Export the model in true coordinates as one DXF: alignments, rails, break lines, structures and objects."),
 		},
 		{
 			"id": CMD_SHEETS_IMPORT_TEMPLATE, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Import template…"),

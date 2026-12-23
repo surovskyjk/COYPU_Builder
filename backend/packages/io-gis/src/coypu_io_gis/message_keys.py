@@ -306,6 +306,24 @@ MESSAGES: Final[dict[str, str]] = {
     "landxml.outside_clip": (
         "{label}: no triangle has a vertex inside the clip region (or all touch nodata heights)"
     ),
+    "dxf.not_dxf": "'{name}' is not a DXF file",
+    "dxf.no_geometry": "'{name}' holds no lines, points or texts to show",
+    "dxf.is_dwg": "This is a DWG drawing. Save it as DXF in your CAD application, then import the DXF.",
+    "dxf.too_big": "'{name}' is {size} bytes, more than the limit of {limit} bytes",
+    "dxf.unreadable": "'{name}' is not a readable DXF file: {reason}",
+    "dxf.cut_off": "'{name}' is not a readable DXF file: it is cut off or damaged",
+    "dxf.too_many_vertices": (
+        "the base map has more than {limit:,} vertices after the clip; clip it to a smaller region"
+    ),
+    "dxf.too_many_points": "the base map has more than {limit:,} points after the clip",
+    "dxf.too_many_texts": "the base map has more than {limit:,} texts after the clip",
+    "dxf.block_in_itself": "the block '{block}' refers to itself; the drawing is refused",
+    "dxf.nested_too_deep": (
+        "the block '{block}' is nested deeper than {limit} levels; the drawing is refused"
+    ),
+    # T-283: a drawing moved by picked points
+    "dxf_move.pairs": "give one or two pairs of finite points: where the drawing is and where it belongs",
+    "dxf_move.too_close": "the two points must be at least {limit} m apart, in the drawing and where they go",
     "dxf.repaired": "{name}: {repairs} repair(s) were made while the damaged drawing was recovered",
     "dxf.unknown_unit": (
         "{name}: the drawing gives no known unit ($INSUNITS {code}); its coordinates are read as metres"
