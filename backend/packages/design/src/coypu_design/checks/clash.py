@@ -149,22 +149,29 @@ def profile_bounds(ctx: Context, obj: CheckObject) -> np.ndarray | None:
     return bounds
 
 
-def _box_pairs(pairs: Sequence[tuple[CheckObject, CheckObject]]) -> np.ndarray:
-    """The penetration of each pair of box objects: the deepest over their box pairs, in one vectorised
-    test."""
-    if not pairs:
-        return np.zeros(0)
-    a_parts, b_parts, owner = [], [], []
-    for index, (a, b) in enumerate(pairs):
-        na, nb = len(a.arrays), len(b.arrays)
-        ia, ib = np.meshgrid(np.arange(na), np.arange(nb), indexing="ij")
-        a_parts.append(a.arrays.take(ia.ravel()))
-        b_parts.append(b.arrays.take(ib.ravel()))
-        owner.append(np.full(na * nb, index))
-    depth = box_penetration(concat(a_parts), concat(b_parts))
-    owners = np.concatenate(owner)
+def _box_pairs(pairs: Sequence[tuple[CheckObject, CheckObject]], tolerance: float) -> np.ndarray:
+    """The penetration of each pair of box objects, the deepest over their box pairs, in one vectorised test;
+    minus infinity where no two boxes' bounds overlap by more than `tolerance`, since a penetration is never
+    deeper than that. A wire with its droppers and a mast have many boxes, of which few come near."""
     out = np.full(len(pairs), -np.inf)
-    np.maximum.at(out, owners, depth)
+    if not pairs:
+        return out
+    items = {id(obj): obj for pair in pairs for obj in pair}
+    index = {key: k for k, key in enumerate(items)}
+    arrays = concat([obj.arrays for obj in items.values()])
+    counts = np.array([len(obj.arrays) for obj in items.values()], dtype=np.int64)
+    starts = np.cumsum(counts) - counts
+    first = np.array([index[id(a)] for a, _b in pairs], dtype=np.int64)
+    second = np.array([index[id(b)] for _a, b in pairs], dtype=np.int64)
+    sizes = counts[first] * counts[second]
+    owner = np.repeat(np.arange(len(pairs)), sizes)
+    q = np.arange(int(sizes.sum())) - np.repeat(np.cumsum(sizes) - sizes, sizes)
+    per = counts[second][owner]
+    a, b = starts[first][owner] + q // per, starts[second][owner] + q % per
+    reach = np.abs(arrays.axes * arrays.half[:, :, None]).sum(axis=1)
+    apart = np.abs(arrays.centres[a] - arrays.centres[b])
+    near = np.flatnonzero((reach[a] + reach[b] - apart > tolerance).all(axis=1))
+    np.maximum.at(out, owner[near], box_penetration(arrays.take(a[near]), arrays.take(b[near])))
     return out
 
 
@@ -360,7 +367,7 @@ def _clash(ctx: Context, design_id: str) -> Iterator[Issue]:
     ctx.applied(CHECK, rule)
     pairs = _candidates(ctx, design_id, ctx.intervals(design_id))
     boxed = [(a, b) for a, b in pairs if a.boxes and b.boxes and _aabb_overlap(a, b, tolerance)]
-    for (a, b), depth in zip(boxed, _box_pairs(boxed), strict=True):
+    for (a, b), depth in zip(boxed, _box_pairs(boxed, tolerance), strict=True):
         if depth > tolerance:
             yield _issue(a, b, design_id, float(depth), tolerance, rule)
     swept = [(a, b) for a, b in pairs if not (a.boxes and b.boxes) and _aabb_overlap(a, b, tolerance, ctx)]
@@ -371,7 +378,7 @@ def _clash(ctx: Context, design_id: str) -> Iterator[Issue]:
             yield _issue(a, b, design_id, depth, tolerance, rule)
     if ctx.span is None and design_id == _first_design(ctx):
         grid = [(a, b) for a, b in _grid_pairs(ctx) if _aabb_overlap(a, b, tolerance)]
-        for (a, b), depth in zip(grid, _box_pairs(grid), strict=True):
+        for (a, b), depth in zip(grid, _box_pairs(grid, tolerance), strict=True):
             if depth > tolerance:
                 yield _issue(a, b, NO_DESIGN, float(depth), tolerance, rule)
 

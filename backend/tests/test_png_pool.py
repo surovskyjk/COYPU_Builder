@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from multiprocessing.process import BaseProcess
 from pathlib import Path as FilePath
 
 import pytest
@@ -17,6 +18,7 @@ from coypu_io_drawings import png_pool
 from coypu_io_drawings.fonts import load_font_metrics
 from coypu_io_drawings.png import picture, write_png
 from coypu_io_drawings.png_pool import worker_count
+from coypu_io_mesh import repair
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.messages import MessageError
 from test_jobs import _alive
@@ -26,6 +28,13 @@ from timing_budget import timing_scale
 pytest.importorskip("PIL.Image")
 HANG_S = 120.0
 CANCEL_S = 1.0
+
+
+def drawing() -> list[BaseProcess]:
+    """The children that draw. The mesh repair's worker, one long-lived child by design, may have been started
+    by an earlier test and is none of them."""
+    worker = repair.worker_pid()
+    return [child for child in multiprocessing.active_children() if child.pid != worker]
 
 
 def sheets(count: int) -> list:
@@ -69,7 +78,7 @@ def test_the_children_write_the_bytes_of_the_calling_thread_in_the_sheets_order(
     assert files(tmp_path / "3") == files(tmp_path / "0")
     assert len(set(files(tmp_path / "3"))) == 9
     assert told[3] == told[0] == list(range(1, 10))
-    assert multiprocessing.active_children() == []
+    assert drawing() == []
 
 
 def test_the_children_draw_the_sheets_not_the_calling_thread():
@@ -104,7 +113,7 @@ def test_a_cancel_ends_every_child_within_a_second_and_leaves_no_file(tmp_path):
     worker = threading.Thread(target=run)
     worker.start()
     assert drawn.wait(HANG_S)
-    children = multiprocessing.active_children()
+    children = drawing()
     assert children
     start = time.perf_counter()
     token.cancel()
@@ -112,7 +121,7 @@ def test_a_cancel_ends_every_child_within_a_second_and_leaves_no_file(tmp_path):
     ((at, error),) = ended
     assert isinstance(error, Cancelled)
     assert at - start <= CANCEL_S * timing_scale()
-    assert multiprocessing.active_children() == [] and not any(child.is_alive() for child in children)
+    assert drawing() == [] and not any(child.is_alive() for child in children)
     assert list(tmp_path.iterdir()) == []
 
 
@@ -124,7 +133,7 @@ def test_a_sheet_a_child_cannot_draw_gives_the_writers_own_refusal(tmp_path):
             write_png(given, tmp_path / "set.png", metrics=load_font_metrics(), dpi=150, workers=workers)
         raised.append((caught.type, str(caught.value)))
     assert raised[0] == raised[1]
-    assert multiprocessing.active_children() == [] and list(tmp_path.iterdir()) == []
+    assert drawing() == [] and list(tmp_path.iterdir()) == []
 
 
 def test_the_sheets_of_children_that_die_are_drawn_by_the_calling_thread(tmp_path):
@@ -135,7 +144,7 @@ def test_the_sheets_of_children_that_die_are_drawn_by_the_calling_thread(tmp_pat
 
     def kill(done: int) -> None:
         if done == 1:
-            for child in multiprocessing.active_children():
+            for child in drawing():
                 child.kill()
                 child.join()
 

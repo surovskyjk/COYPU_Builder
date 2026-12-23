@@ -18,7 +18,16 @@ from coypu_design.checks import clash as clash_check
 from coypu_design.checks import clearance as gauge_check
 from coypu_design.checks import issue_id, restrict, run
 from coypu_design.checks.issues import NotChecked
-from coypu_design.checks.objects import BoxArrays, box_arrays, box_penetration
+from coypu_design.checks.objects import (
+    Box,
+    BoxArrays,
+    CheckObject,
+    Planes,
+    box_arrays,
+    box_penetration,
+    pair_spans,
+    pairs_near,
+)
 from coypu_kernel.modes import Mode
 from fixtures.synthetic.check_objects import boxed, example_pack, of, straight, upright, view
 
@@ -157,6 +166,48 @@ def test_boxes_turned_about_different_axes_and_apart_only_along_an_edge_cross_ax
     assert issue.value == pytest.approx(0.05, abs=1e-9)
 
 
+def _random_boxes(rng: np.random.Generator, count: int, spread: float) -> list[Box]:
+    boxes = []
+    for _ in range(count):
+        q, _r = np.linalg.qr(rng.normal(size=(3, 3)))
+        centre, half = rng.uniform(-spread, spread, 3), rng.uniform(0.05, 0.8, 3)
+        boxes.append(Box(tuple(centre), tuple(map(tuple, q.T)), tuple(half)))
+    return boxes
+
+
+def test_leaving_out_boxes_whose_bounds_are_apart_changes_no_penetration():
+    """`_box_pairs` tests only the box pairs whose bounds overlap (T-300's wires have many boxes): above the
+    tolerance it gives what every box pair gives."""
+    rng, tolerance = np.random.default_rng(300), 0.02
+    objects = [
+        CheckObject(f"o{k}", f"g{k}", "placed", "post", boxes=tuple(_random_boxes(rng, 1 + k % 8, 3.0)))
+        for k in range(24)
+    ]
+    pairs = [(a, b) for i, a in enumerate(objects) for b in objects[i + 1 :]]
+    every = []
+    for a, b in pairs:
+        ia, ib = np.meshgrid(np.arange(len(a.arrays)), np.arange(len(b.arrays)), indexing="ij")
+        every.append(box_penetration(a.arrays.take(ia.ravel()), b.arrays.take(ib.ravel())).max())
+    found = clash_check._box_pairs(pairs, tolerance)
+    deep = np.array(every) > tolerance
+    assert 20 < deep.sum() < len(pairs) - 20
+    assert found[deep].tolist() == np.array(every)[deep].tolist()
+    assert (found[~deep] <= tolerance).all()
+
+
+def test_the_pairs_near_a_plane_are_every_pair_whose_plane_meets_the_box():
+    rng = np.random.default_rng(301)
+    arrays = box_arrays(_random_boxes(rng, 60, 5.0))
+    normal = rng.normal(size=(40, 3))
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    planes = Planes(rng.uniform(-5.0, 5.0, (40, 3)), normal, normal, normal)
+    box, plane = (index.ravel() for index in np.meshgrid(np.arange(60), np.arange(40), indexing="ij"))
+    meets = np.flatnonzero(pair_spans(arrays, planes, box, plane)[0])
+    near = pairs_near(arrays, planes, box, plane)
+    assert 0 < len(meets) <= len(near) < len(box)
+    assert set(meets) <= set(near)
+
+
 def test_the_separating_axis_test_agrees_with_sampled_points_on_random_boxes():
     rng = np.random.default_rng(203)
     for _ in range(200):
@@ -166,8 +217,6 @@ def test_the_separating_axis_test_agrees_with_sampled_points_on_random_boxes():
             centre = rng.uniform(-1.0, 1.0, 3)
             half = rng.uniform(0.1, 0.8, 3)
             boxes.append((centre, q.T, half))
-        from coypu_design.checks.objects import Box
-
         a = box_arrays([Box(tuple(boxes[0][0]), tuple(map(tuple, boxes[0][1])), tuple(boxes[0][2]))])
         b = box_arrays([Box(tuple(boxes[1][0]), tuple(map(tuple, boxes[1][1])), tuple(boxes[1][2]))])
         depth = float(box_penetration(a, b)[0])
