@@ -1,0 +1,36 @@
+# COYPU Builder rule pack (coypu/rules/1), Czech trolleybuses: the road gradient of Vyhl. 177/1995 Sb. and the
+# values the overhead line's layout rule needs. A limit the pack leaves out is reported as not checked. An issue
+# against a typical value is a warning, any other an error.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives, or one read from a secondary source: check it before relying on it.
+schema: coypu/rules/1
+name: CZ trolleybus
+description: >-
+  Czech trolleybus limits: the road gradient of Vyhl. 177/1995 Sb.; the overhead line's spans are typical
+  values. Each value's source is in the pack's sources.
+modes:
+  - trolleybus
+common:
+  gradient.max: 12 %
+  clash.tolerance: 0.01 m
+  # the overhead line's span rule
+  catenary.stagger_m: 0.1 m
+  catenary.max_offset_m: 0.3 m
+  catenary.max_span_m: 40 m
+  catenary.min_span_m: 10 m
+sources:
+  gradient.max:
+    ref: "Vyhl. 177/1995 Sb. § 66(3)"
+    note: "the road the line runs on"
+  clash.tolerance:
+    typical: true
+    note: "the clash check's overlap tolerance, an app setting, not a rule value"
+  catenary.stagger_m:
+    typical: true
+  catenary.max_offset_m:
+    typical: true
+  catenary.max_span_m:
+    typical: true
+    note: "a secondary source: up to about 40 m between poles with a delta suspension"
+  catenary.min_span_m:
+    typical: true

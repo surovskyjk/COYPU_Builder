@@ -11,8 +11,8 @@ follows the real second track.
 The examples use the repository's synthetic pack, `backend/tests/fixtures/synthetic/packs/basic`. Its values
 are round numbers made up for the tests, not taken from any standard or catalogue.
 
-The app also comes with a pack of real values, the Czech heavy-rail pack: see
-[The Czech heavy-rail pack and where its values come from](35-czech-pack.md).
+The app also comes with packs of real values, the Czech packs: see
+[The Czech packs and where their values come from](35-czech-pack.md).
 
 ## What a pack holds
 

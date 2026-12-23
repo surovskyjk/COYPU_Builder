@@ -13,8 +13,9 @@ Dokud pro režim návrhu (heavy rail, tramvaj, trolejbus nebo účelová komunik
 nekontroluje se nic. Skupina **Checks** (Kontroly) na kartě **Review** pásu karet ukazuje aktivní balíček
 režimu vybraného návrhu:
 
-- rozbalovací seznam jmenuje aktivní balíček, nebo **No rule pack** (žádný balíček). Nabízí balíčky projektu a
-  ukázkové balíčky a končí položkou **Import rule pack…** (import balíčku);
+- rozbalovací seznam jmenuje aktivní balíček, nebo **No rule pack** (žádný balíček). Nabízí balíčky projektu,
+  přiložené balíčky se zdroji ([kapitola 35](35-czech-pack.md#stavební-pravidla)) a ukázkové balíčky a končí
+  položkou **Import rule pack…** (import balíčku);
 - **Import rule pack…** načte soubor balíčku (`.yaml`) do projektu. Pokrývá-li balíček režim, stane se jeho
   aktivním balíčkem. Balíček s chybou se odmítne a stavový řádek uvede řádek a sloupec;
 - výběr jiného balíčku nebo **No rule pack** je jedna změna: **Ctrl+Z** ji vrátí.

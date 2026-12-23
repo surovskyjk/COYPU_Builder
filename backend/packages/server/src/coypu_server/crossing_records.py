@@ -1,0 +1,81 @@
+"""The level crossings of the project as the checks read them (T-285): one record per generator of a layout
+rule of the kind `crossing`, and the carriageway widths of the roads.
+
+A crossing's protection is read from the roles its generator places: a role named for a barrier makes it
+`barriers`, one named for a light or a signal `lights`, and any other crossing has warning crosses alone. Its
+road's clear width is the generator's parameter `road_width`, else the rule's own value.
+
+A road's widths are those of its assigned sections only (`paved_widths.SECTION`): the mode's section and the
+fixed width are drawing defaults, and no check holds a road to a default.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+from coypu_design.checks.objects import BARRIERS, CROSSES, LIGHTS, CrossingRecord, WidthSpan
+from coypu_design.systems.engine import RuleSpec
+from coypu_document.placement_rows import GeneratorRecord
+from coypu_server import paved_widths
+from coypu_server.errors import ProtocolError
+from coypu_server.session import ProjectState
+
+CROSSING: Final = "crossing"
+ROAD_WIDTH: Final = "road_width"
+_ROLES: Final = (("barrier", BARRIERS), ("light", LIGHTS), ("signal", LIGHTS))
+
+
+def protection_of(roles: tuple[str, ...]) -> str:
+    """How a crossing is protected, from the names of the roles it places."""
+    for word, protection in _ROLES:
+        if any(word in role for role in roles):
+            return protection
+    return CROSSES
+
+
+def _record(project: ProjectState, generator_id: str, record: GeneratorRecord) -> CrossingRecord | None:
+    from coypu_server import rule_generators  # noqa: PLC0415  (a cycle through `commands`)
+
+    spec = record.spec
+    if not isinstance(spec, RuleSpec) or spec.road is None or not spec.tracks:
+        return None
+    try:
+        rule = rule_generators.rule_entry(project, record.ref).layout
+    except ProtocolError:
+        return None
+    if rule.kind != CROSSING:
+        return None
+    width = dict(record.parameters).get(ROAD_WIDTH)
+    if width is None:
+        width = next((item.default for item in rule.parameters if item.name == ROAD_WIDTH), None)
+    roles = spec.roles or (*rule.places, *(role for role, _ref in spec.places))
+    return CrossingRecord(
+        generator_id,
+        spec.tracks[0].design,
+        spec.road,
+        protection_of(roles),
+        None if width is None else float(width),
+    )
+
+
+def crossing_records(project: ProjectState) -> tuple[CrossingRecord, ...]:
+    """The crossings placed by rule, in the order of their generators' ids."""
+    from coypu_server import rule_generators  # noqa: PLC0415  (a cycle through `commands`)
+
+    found = (_record(project, row.id, record) for row, record in rule_generators._rule_generators(project))
+    return tuple(item for item in found if item is not None)
+
+
+def road_widths(project: ProjectState, design_ids: tuple[str, ...]) -> dict[str, tuple[WidthSpan, ...]]:
+    """The widths of each road of `design_ids` that has a section, by design."""
+    found: dict[str, tuple[WidthSpan, ...]] = {}
+    for design_id in design_ids:
+        entry = project.design_entry(design_id)
+        if entry is None or not entry.section_regions or not paved_widths.is_street(entry):
+            continue
+        found[design_id] = tuple(
+            WidthSpan(span.station_from, span.station_to, span.width_m)
+            for span in paved_widths.paved_spans(project, entry)
+            if span.source == paved_widths.SECTION
+        )
+    return found

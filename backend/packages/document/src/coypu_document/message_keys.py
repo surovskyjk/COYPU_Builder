@@ -1,4 +1,4 @@
-"""The keyed sentences of coypu_document (ADR 0019, T-210): the refusals of a project setting.
+"""The keyed sentences of coypu_document (ADR 0019, T-210): the refusals of its rows and of a project setting.
 
 Each key is a stable dotted name and its template holds the English of the sentence; `{name}` fields are the
 named arguments, with raw values. The server sends them on the wire through
@@ -13,6 +13,10 @@ MESSAGES: Final[dict[str, str]] = {
     "setting.unknown_key": "'{name}' is not a project setting",
     "setting.bad_value": "the project setting '{name}' takes {expected}",
     "sheet.row_shape": "the sheet row is not valid: {what}",
+    # T-285: a design row's track category and station ranges
+    "design.category_shape": "the track category must be a text",
+    "design.station_range_shape": "a station range must hold its start and its end",
+    "design.station_ranges_order": "the station ranges must run upwards and not overlap",
     "review.record": "a review topic is not a record",
     "review.bad_id": "a review topic's id is not a UUID",
     "review.bad_origin": "'{origin}' is not a topic origin",

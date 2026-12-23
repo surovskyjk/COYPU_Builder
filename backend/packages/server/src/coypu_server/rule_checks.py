@@ -89,21 +89,24 @@ def _active_dtos(project: ProjectState) -> tuple[wire.ActivePackDTO, ...]:
 
 
 def handle_rules_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
-    """The built-in packs, then the project's own, each with the modes it is active for."""
+    """The built-in packs, the bundled ones (T-285), then the project's own, each with the modes it is active
+    for."""
     project = _require_project(session)
     active_for: dict[str, list[str]] = {}
     for mode, digest in project.rules.active:
         active_for.setdefault(digest, []).append(mode)
     listed: list[wire.RulePackDTO] = []
     shown: set[str] = set()
-    for item in check_view.builtin_packs():
+    shipped = [(item, check_view.BUILTIN) for item in check_view.builtin_packs()]
+    shipped += [(item, check_view.BUNDLED) for item in check_view.bundled_packs()]
+    for item, source in shipped:
         pack = item.pack
         listed.append(
             wire.RulePackDTO(
                 name=item.file.rsplit(".", 1)[0] if pack is None else pack.name,
                 modes=() if pack is None else pack.modes,
                 hash=item.hash,
-                source=check_view.BUILTIN,
+                source=source,
                 description="" if pack is None else pack.description,
                 active_for=tuple(active_for.get(item.hash, ())),
                 error=item.error,
@@ -177,8 +180,8 @@ def _rules_import(session: Session, project: ProjectState, req: wire.RulesImport
 def _rules_set_active(
     session: Session, project: ProjectState, req: wire.RulesSetActiveParams
 ) -> CommandOutcome:
-    """Make a pack the active one of a mode, or leave the mode with none. A built-in pack is stored in the
-    project as it becomes active, so the project keeps the text it was checked against."""
+    """Make a pack the active one of a mode, or leave the mode with none. A built-in or bundled pack is stored
+    in the project as it becomes active, so the project keeps the text it was checked against."""
     if req.mode not in MODES:
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"unknown mode '{req.mode}'; one of {sorted(MODES)}")
     rules = project.rules
@@ -194,9 +197,9 @@ def _rules_set_active(
                 ErrorCode.BAD_PARAMS, f"the pack '{pack.name}' covers {list(pack.modes)}, not '{req.mode}'"
             )
         if req.hash not in rules.packs:
-            builtin = check_view.builtin_by_hash(req.hash)
-            if builtin is not None:
-                check_view.store_pack(project, pack, builtin.text)
+            shipped = check_view.shipped_by_hash(req.hash)
+            if shipped is not None:
+                check_view.store_pack(project, pack, shipped.text)
             rules = _with_pack(project, req.hash)
         active[req.mode] = req.hash
     changed = replace(rules, active=tuple(sorted(active.items())))

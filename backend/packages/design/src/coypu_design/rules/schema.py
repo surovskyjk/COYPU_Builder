@@ -9,7 +9,15 @@ limit has one dimension and is read in one unit (`LIMITS`). A name prefixed `x_`
 kept with any dimension, and no check reads it except `x_min_speed_kmh`, the speed the cant-excess check uses.
 
 `sources` (T-266, ADR 0030) says where each value comes from: a key is a limit of `common` by its name, a
-band's as `bands.<v_max_kmh>.<limit>`, or an outline as `gauges.<name>`.
+band's as `bands.<v_max_kmh>.<limit>`, an outline as `gauges.<name>`, or a dated limit as
+`dated.<valid_from>.<limit>`.
+
+`dated` (T-285) holds limits that change on a day: each entry's `limits` replace the common ones of the same
+name from its `valid_from` on.
+
+`categories` (T-285) holds the limits of a track category (`CATEGORIES`): they replace the common and the
+bands' ones of the same name on a design of that category. Their `sources` keys are
+`categories.<category>.<limit>`.
 """
 
 from __future__ import annotations
@@ -19,18 +27,22 @@ from typing import Any, Final
 
 from coypu_design.sources import SOURCES_SCHEMA
 from coypu_params.schema import Schema
-from coypu_params.units import DIMENSIONLESS, LENGTH, Dimension
+from coypu_params.units import DIMENSIONLESS, LENGTH, TIME, Dimension
 
 KIND: Final = "rules"
 MAJOR: Final = 1
 MODES: Final = ("heavy_rail", "light_rail_tram", "trolleybus", "road_service")
+CATEGORIES: Final = ("main", "regional", "siding", "tram")
+"""The track categories a design may have (T-285)."""
 EXTENSION_PREFIX: Final = "x_"
 MAX_BANDS: Final = 32
-MAX_LIMITS: Final = 64
+MAX_LIMITS: Final = 128
+MAX_DATED: Final = 16
 MAX_GAUGES: Final = 32
 MAX_GAUGE_POINTS: Final = 512
 MAX_V_KMH: Final = 1000
 
+VELOCITY: Final = LENGTH.over(TIME)
 RATIO: Final = ""
 """The unit of a plain ratio (a cut slope): the value is the dimensionless number itself."""
 
@@ -65,6 +77,34 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "signals.main.approach_distance_m": (LENGTH, "m"),
     "signals.shunting.approach_distance_m": (LENGTH, "m"),
     "crossing.barrier_distance_m": (LENGTH, "m"),
+    # the building rules (T-285, `checks.building` and its neighbours); a pack that leaves one out runs no
+    # check of it, and reports none
+    "track_spacing.station_min": (LENGTH, "m"),
+    "radius.station.min": (LENGTH, "m"),
+    "radius.at_platform.min": (LENGTH, "m"),
+    "radius.at_short_platform.min": (LENGTH, "m"),
+    "platform.short_length.max": (LENGTH, "m"),
+    "gradient.station.max": (DIMENSIONLESS, "‰"),
+    "gradient.at_platform.max": (DIMENSIONLESS, "‰"),
+    "platform.edge_height.min": (LENGTH, "m"),
+    "platform.edge_height.max": (LENGTH, "m"),
+    "platform.edge_offset.min": (LENGTH, "m"),
+    "platform.edge_offset.min_curve": (LENGTH, "m"),
+    "ballast.concrete.min_depth": (LENGTH, "m"),
+    "ballast.timber.min_depth": (LENGTH, "m"),
+    "ballast.min_crown": (LENGTH, "m"),
+    "free_space.half_width": (LENGTH, "m"),
+    "free_space.station_half_width": (LENGTH, "m"),
+    "free_space.height": (LENGTH, "m"),
+    "free_space.low_height": (LENGTH, "m"),
+    "track_end.buffer_stop_reach": (LENGTH, "m"),
+    "crossing.max_speed": (VELOCITY, "km/h"),
+    "crossing.cross_only.max_speed": (VELOCITY, "km/h"),
+    "crossing.angle.min": (DIMENSIONLESS, "deg"),
+    "crossing.road_width.min": (LENGTH, "m"),
+    "crossing.road_gradient.max": (DIMENSIONLESS, "‰"),
+    "crossing.road_gradient.reach_m": (LENGTH, "m"),
+    "crossing.equipment_distance.min": (LENGTH, "m"),
 }
 """Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns
 it in. A cant ramp's gradient in mm/m is a per-mil value. ADR 0021's `gauge.<name>` outlines are not
@@ -113,6 +153,24 @@ RULES_SCHEMA_1: Final[Mapping[str, Any]] = {
                 "additionalProperties": False,
                 "properties": {
                     "v_max_kmh": {"type": "number", "exclusiveMinimum": 0, "maximum": MAX_V_KMH},
+                    "limits": {"$ref": "#/$defs/limits"},
+                },
+            },
+        },
+        "categories": {
+            "type": "object",
+            "propertyNames": {"enum": list(CATEGORIES)},
+            "additionalProperties": {"$ref": "#/$defs/limits"},
+        },
+        "dated": {
+            "type": "array",
+            "maxItems": MAX_DATED,
+            "items": {
+                "type": "object",
+                "required": ["valid_from", "limits"],
+                "additionalProperties": False,
+                "properties": {
+                    "valid_from": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
                     "limits": {"$ref": "#/$defs/limits"},
                 },
             },

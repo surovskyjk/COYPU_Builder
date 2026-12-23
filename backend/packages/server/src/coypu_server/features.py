@@ -155,6 +155,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
     "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
+    # T-285: a design's track category and station ranges, a command
+    "design.set_track_use": FeatureHandler("coypu_server.track_use", "handle_set_track_use", command=True),
 }
 
 

@@ -3,9 +3,9 @@
 A setting is a row of `project_setting`, written and undone through the change-set recorder by the command
 `project.set_setting`. A key may be set only if it is named in `SETTINGS`, and each named key takes one kind
 of value: `sha256` is the SHA-256 of a definition the project holds, as 64 lower-case hexadecimal digits.
-`utc` is an ISO 8601 date and time with its zone (T-234), stored in UTC with a trailing Z. A null value
-removes the row, so the setting takes its default. A new setting names its key here, with its kind, and
-nowhere else.
+`utc` is an ISO 8601 date and time with its zone (T-234), stored in UTC with a trailing Z. `date` is an ISO
+8601 calendar date (T-285). A null value removes the row, so the setting takes its default. A new setting
+names its key here, with its kind, and nowhere else.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Final
 
 from coypu_document.message_keys import MESSAGES
@@ -39,14 +39,19 @@ derivation and the check `alignment.heading_kink` read it."""
 
 MAX_KINK_DEG: Final = 10.0
 
+RULES_DATE: Final = "rules.date"
+"""The date the rule packs are read at (T-285), as `YYYY-MM-DD`: a limit a pack gives from a later date on is
+not in force yet. Unset, it is the current date."""
+
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
     ACTIVE_PRICELIST: "sha256",
     IMPORT_KINK_DEG: "degrees",
+    RULES_DATE: "date",
 }
 """Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null.
-`degrees` is a number above 0 and at most `MAX_KINK_DEG`."""
+`degrees` is a number above 0 and at most `MAX_KINK_DEG`. `date` is a calendar date, `YYYY-MM-DD`."""
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 
@@ -71,6 +76,8 @@ def stored_text(key: str, value: Any) -> str | None:
         return canonical_text(_utc_text(key, value))
     if SETTINGS[key] == "degrees":
         return canonical_text(_degrees(key, value))
+    if SETTINGS[key] == "date":
+        return canonical_text(_date_text(key, value))
     return canonical_text(value)
 
 
@@ -89,6 +96,23 @@ def kink_deg(settings: Mapping[str, str]) -> float | None:
     default applies."""
     text = settings.get(IMPORT_KINK_DEG)
     return None if text is None else float(value_of(text))
+
+
+def _date_text(key: str, value: Any) -> str:
+    """A calendar date as `YYYY-MM-DD`; anything else is refused with `setting.bad_value`."""
+    try:
+        day = date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        day = None
+    if day is None or day.isoformat() != value:
+        raise keyed(MESSAGES, "setting.bad_value", name=key, expected="a date, such as 2026-06-21, or null")
+    return day.isoformat()
+
+
+def rules_date(settings: Mapping[str, str], today: date) -> date:
+    """The date the rule packs are read at (`rules.date`), else `today`."""
+    text = settings.get(RULES_DATE)
+    return today if text is None else date.fromisoformat(value_of(text))
 
 
 def _utc_text(key: str, value: Any) -> str:

@@ -1838,6 +1838,11 @@ func test_the_tutorial_shot_keys_are_checked() -> void:
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "focus_design": "Track 1"}'), "focus_design must be an object")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "panel": "history"}'), "panel must be one of")
 	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "sheet": ""}'), "sheet must be")
+	# T-285: the issue the checks panel selects.
+	var issue := _shot('{"name": "a", "camera": "orbit", "panel": "checks", "panel_issue": "radius.min"}')
+	assert_array(issue.errors()).is_empty()
+	assert_str(String(issue.shots[0]["panel_issue"])).is_equal("radius.min")
+	_assert_error_mentions(_shot('{"name": "a", "camera": "orbit", "panel": "estimate", "panel_issue": "radius.min"}'), "panel_issue must be")
 	# T-258: a sheet shot's close-up.
 	var zoomed := _shot('{"name": "a", "camera": "orbit", "sheet": "Sections ", "sheet_zoom": [0.25, 0.2, 6]}')
 	assert_array(zoomed.errors()).is_empty()

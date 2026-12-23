@@ -6,9 +6,12 @@ single track and the outer 3.2 m of a double track, and the single-track formati
 fill deeper than 6 m breaks onto the flatter lower slope. `catalogue.bundled_packs` lists the pack, its import
 copies every definition with its sources, and `rules.details` lists its limits and outlines with theirs.
 
-The hygiene test reads every file of the pack: no drive-letter or home-folder path, no e-mail, nothing of who
-built it or from whose copies, nothing about redistribution, and every `sources` entry with a reference unless
-it is typical.
+The rule packs beside it (T-285), for trams and trolleybuses, load too, and each limit of the three names its
+source or is typical.
+
+The hygiene test reads every file of the bundled packs: no drive-letter or home-folder path, no e-mail,
+nothing of who built it or from whose copies, nothing about redistribution, and every `sources` entry with a
+reference unless it is typical.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ import numpy as np
 import pytest
 
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
+from coypu_design.rules import load_pack
+from coypu_design.rules.details import entries
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.sweep import sweep
 from coypu_kernel.modes import Mode
@@ -36,6 +41,7 @@ from test_section_daylight_sides import side_points
 from test_sections import load, whole
 
 ROOT = Path(str(resources.files("coypu_design").joinpath("packs", "cz_rail")))
+BUNDLED = sorted(path for path in ROOT.parent.iterdir() if path.is_dir())
 KINDS = ("sections", "items", "assemblies", "layouts", "rules")
 SINGLE = sorted(p.name for p in (ROOT / "sections").glob("cz_hr_single_*.yaml"))
 DOUBLE = sorted(p.name for p in (ROOT / "sections").glob("cz_hr_double_*.yaml"))
@@ -263,7 +269,9 @@ FORBIDDEN = (
 )
 
 
-@pytest.mark.parametrize("path", sorted(p for p in ROOT.rglob("*") if p.is_file()), ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "path", sorted(p for p in ROOT.parent.rglob("*") if p.is_file()), ids=lambda p: p.name
+)
 def test_no_file_of_the_pack_holds_a_path_an_e_mail_or_who_built_it(path):
     text = _text(path)
     for pattern, what in FORBIDDEN:
@@ -272,7 +280,7 @@ def test_no_file_of_the_pack_holds_a_path_an_e_mail_or_who_built_it(path):
     assert "\r" not in text
 
 
-@pytest.mark.parametrize("path", sorted(ROOT.rglob("*.yaml")), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(ROOT.parent.rglob("*.yaml")), ids=lambda p: p.name)
 def test_every_sources_entry_has_a_reference_unless_it_is_typical(path):
     data = load_definition(_text(path), source=path.name).data
     for key, entry in (data.get("sources") or {}).items():
@@ -280,6 +288,14 @@ def test_every_sources_entry_has_a_reference_unless_it_is_typical(path):
             assert entry.strip(), key
             continue
         assert entry.get("typical") is True or str(entry.get("ref", "")).strip(), (path.name, key)
+
+
+@pytest.mark.parametrize("folder", BUNDLED, ids=lambda p: p.name)
+def test_every_limit_of_a_bundled_rule_pack_names_its_source_or_is_typical(folder):
+    (path,) = (folder / "rules").glob("*.yaml")
+    pack = load_pack(_text(path), source=path.name)
+    assert pack.name.startswith("CZ ") and (folder / "README.md").is_file()
+    assert not [entry.key for entry in entries(pack, _text(path)) if entry.source is None]
 
 
 def test_the_hygiene_patterns_catch_what_they_name():

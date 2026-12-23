@@ -13,7 +13,7 @@ extends VBoxContainer
 ##
 ## An alignment design also shows its Line speed (T-190): the speed in km/h every check of the design takes, read with `design.get`
 ## and set with `design.set_line_speed`, one history entry. An empty field means none: the checks take each curve's speed from the
-## rule pack.
+## rule pack. A rail design shows its Track category and its Stations below it ([TrackUseSection], T-285).
 
 ## Emitted when "Stages…" is pressed: the shell opens the Stages dialog.
 signal stages_requested()
@@ -44,6 +44,7 @@ var _line_speed: NumberField
 var _line_speed_error: Label
 var _line_speed_section: Control
 var _line_speed_value: Variant = null
+var _track_use: TrackUseSection
 ## "set.key" -> {"control": Control, "error": Label, "type": String}
 var _prop_fields := {}
 var _loading := false
@@ -127,6 +128,9 @@ func _ready() -> void:
 	_add_section(&"line_speed", tr("Line speed"), speed_row, _line_speed_error)
 	_line_speed_section = get_node("Section_line_speed")
 	_line_speed_section.visible = false
+	_track_use = TrackUseSection.new()
+	_track_use.edit_finished.connect(edit_finished.emit)
+	add_child(_track_use)
 	var heading := Label.new()
 	heading.name = "PropertiesHeading"
 	heading.text = tr("Properties")
@@ -175,6 +179,10 @@ func status_error() -> Label:
 
 func line_speed_field() -> NumberField:
 	return _line_speed
+
+
+func track_use() -> TrackUseSection:
+	return _track_use
 
 
 func line_speed_error() -> Label:
@@ -234,6 +242,7 @@ func reload() -> void:
 		return
 	if got.type != "res":
 		_loading = false
+		_track_use.show_design(object_id, {})
 		_object = {}
 		_show_columns()
 		return
@@ -245,13 +254,16 @@ func reload() -> void:
 	if generation != _generation:
 		return
 	_line_speed_value = null
+	var track_use := {}
 	if kind == ALIGNMENT_DESIGN_KIND:
 		var design := await Session.design_request("design.get", {"design_id": object_id})
 		if generation != _generation:
 			return
 		if design.type == "res":
 			_line_speed_value = design.result.get("line_speed_kmh")
+			track_use = design.result
 	_loading = false
+	_track_use.show_design(object_id, track_use)
 	_object = got.result
 	_schema = schema.result if schema.type == "res" else {}
 	_stages.clear()

@@ -1,18 +1,20 @@
-# 35. Balíček české železnice a odkud pocházejí jeho hodnoty
+# 35. České balíčky a odkud pocházejí jejich hodnoty
 
 [Obsah](index.md) · [English](../en/35-czech-pack.md)
 
-Aplikace obsahuje jeden katalogový balíček se skutečnými hodnotami: `cz_rail`, příčné řezy, položky, sestavy,
-pravidla rozmístění a balíček pravidel pro českou železnici. Každá hodnota v něm uvádí svůj zdroj, český předpis
-nebo normu s vydáním a článkem, nebo říká, že ji žádný citovaný zdroj neuvádí. Tato kapitola balíček importuje a
-ukazuje, kde aplikace zdroje zobrazuje: u parametru řezu, pod nálezem kontroly a v okně **Pack details…**.
+Aplikace obsahuje tři katalogové balíčky se skutečnými hodnotami: `cz_rail`, příčné řezy, položky, sestavy,
+pravidla rozmístění a balíček pravidel pro českou železnici, a `cz_tram` a `cz_trolleybus`, každý s jedním
+balíčkem pravidel. Každá hodnota v nich uvádí svůj zdroj, český předpis nebo normu s vydáním a článkem, nebo
+říká, že ji žádný citovaný zdroj neuvádí. Tato kapitola první balíček importuje a ukazuje, kde aplikace zdroje
+zobrazuje: u parametru řezu, pod nálezem kontroly a v okně **Pack details…**. Potom uvádí [stavební
+pravidla](#stavební-pravidla), která balíčky kontrolují, s jejich hodnotami.
 
 Citované dokumenty nejsou součástí aplikace. Hodnoty byly přečteny z vydání, která balíček uvádí. Než se na
 hodnotu spolehnete, ověřte ji podle platného vydání.
 
 ## Import přiloženého balíčku
 
-![Dialog Import pack s otevřenou nabídkou Bundled vedle Choose…, ve které je CZ heavy rail (cz_rail)](../img/35-bundled-menu.png)
+![Dialog Import pack s otevřenou nabídkou Bundled vedle Choose…, ve které jsou CZ heavy rail (cz_rail), CZ tram (cz_tram) a CZ trolleybus (cz_trolleybus)](../img/35-bundled-menu.png)
 
 Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
 
@@ -103,6 +105,75 @@ GIC3 a EP 3,0), odečtených z kótovaných obrázků jejích příloh. Evidenč
 překážky evidují, širší než průjezdný průřez. Hrana nástupiště nebo trpasličí návěstidlo v něm stojí, proto je
 kontrola obrysu hlásí jako nálezy k posouzení, ne jako chyby k odstranění. Samotný průjezdný průřez v balíčku
 není; README ho uvádí mezi otevřenými body.
+
+## Stavební pravidla
+
+![Panel Issues s aktivním českým balíčkem pro železnici: nálezy hrany nástupiště, sklonu ve stanici a přejezdu, každý s pravidlem a zdrojem](../img/35-building-checks.png)
+
+Balíčky pravidel tří režimů jsou v nabídce bez importu: v nabídce balíčků pravidel skupiny Checks pod nadpisem
+**Bundled packs (values with sources)**, pro návrh jejich režimu. Výběrem se balíček stane aktivním; projekt si
+pak uloží vlastní kopii.
+
+Tyto kontroly běží tam, kde aktivní balíček uvádí jejich mez, a mlčí tam, kde ji neuvádí. Nález proti hodnotě
+z vyhlášky je **chyba** (error). Nález proti **typické hodnotě**, tedy převzaté z druhotného zdroje nebo ze
+staršího znění, je **varování** (warning): než podle něj budete jednat, hodnotu ověřte.
+
+### Co kontrolám zadat
+
+Vyberte kolejový návrh. Inspektor má dva údaje, které kontroly čtou, oba nepovinné:
+
+- **Track category** (kategorie koleje): hlavní trať, regionální trať, vlečka nebo tramvajová kolej. Balíček pro
+  železnici má pro vlečku vlastní meze. Bez kategorie platí obecné meze.
+- **In a station (from–to in m)** (ve stanici, od–do v m): úseky návrhu, které leží ve stanici, například
+  `1200-1850; 2400-2600`. Staniční meze platí jen v nich.
+
+Dvě rychlostní meze přejezdu potřebují traťovou rychlost návrhu (**Line speed**). Meze, které se mění k určitému
+dni, se řídí nastavením projektu `rules.date`; když není nastaveno, řídí se dnešním datem.
+
+### Železnice
+
+| Kontrola | Mez | Zdroj | Nález je |
+|---|---|---|---|
+| Nejmenší poloměr | 190 m do 50 km/h, 300 m nad ni; 190 m na vlečce | Vyhl. 177/1995 Sb. § 13 odst. 2, 4 a 5 | chyba |
+| Poloměr ve stanici | 600 m | § 13 odst. 2 a 4 | chyba |
+| Poloměr podél nástupiště | 600 m; 300 m u nástupiště do 100 m | § 13 odst. 2 až 4 | chyba |
+| Sklon ve stanici | 1 ‰ | § 13 odst. 8 | chyba |
+| Osová vzdálenost kolejí | 4 m na trati, 4,75 m ve stanici | § 11 odst. 2 | chyba |
+| Výška hrany nástupiště | nejméně 0,55 m nad kolejnicí | § 16 odst. 4 | chyba |
+| Vzdálenost hrany nástupiště | 1,67 m od osy, v oblouku 1,68 m | ČSN 73 4959, z druhotných zdrojů | varování |
+| Štěrk pod pražcem | betonový 0,35 m, dřevěný 0,30 m; na vlečce 0,25 m a 0,20 m | § 18 odst. 5 | chyba |
+| Šířka koruny kolejového lože | 3,4 m | § 18 odst. 7 | chyba |
+| Volný prostor vedle koleje | 2,5 m od osy, ve stanici 3 m, do výšky 3,05 m | § 11 odst. 6 a 7, dřívější znění | varování |
+| Zarážedlo na konci koleje | do 5 m od volného konce kusé koleje | typická hodnota | varování |
+| Traťová rychlost na přejezdu | nejvýše 160 km/h | § 17 odst. 5 | chyba |
+| Zabezpečení přejezdu | jen výstražné kříže do 60 km/h | § 4 odst. 1 a 2 | chyba |
+| Úhel křížení na přejezdu | nejméně 75° | ČSN 73 6380, z druhotného zdroje | varování |
+| Šířka komunikace na přejezdu | nejméně 5 m | ČSN 73 6380, z druhotného zdroje | varování |
+| Sklon komunikace u přejezdu | nejvýše 3 % do 4 m od osy | ČSN 73 6380, z druhotného zdroje | varování |
+| Zařízení přejezdu vedle koleje | nejméně 4 m od osy | ČSN 73 6380 a ČSN 34 2650, z druhotného zdroje | varování |
+
+Paragraf bez názvu předpisu je z vyhl. 177/1995 Sb.
+
+### Tramvaje a trolejbusy
+
+| Režim | Kontrola | Mez | Zdroj | Nález je |
+|---|---|---|---|---|
+| Tramvaj | Největší sklon | 80 ‰ do 31. prosince 2026, 90 ‰ od 1. ledna 2027 | § 54 odst. 2 a jeho změna vyhl. 237/2026 Sb. | chyba |
+| Tramvaj | Nejmenší osová vzdálenost kolejí | 3 m | § 53 odst. 2 | chyba |
+| Tramvaj | Nejmenší poloměr | 25 m | ČSN 73 6412, z druhotného zdroje | varování |
+| Tramvaj | Největší převýšení | 150 mm | typická hodnota | varování |
+| Tramvaj | Vzdálenost hrany nástupiště | 1,35 m od osy | ČSN 73 6425 a ČSN 28 0318, z druhotného zdroje | varování |
+| Tramvaj | Výška hrany nástupiště | 0,16 m až 0,24 m | ČSN 73 6425, z druhotného zdroje | varování |
+| Trolejbus | Největší sklon komunikace | 12 % | § 66 odst. 3 | chyba |
+
+### Co nekontrolují
+
+- Přejezd jen s výstražnými kříži potřebuje také nízký dopravní moment, který model neobsahuje.
+- Dvě osy, které se kříží v úrovni, se počítají jako přejezd bez zabezpečení, dokud tam **Systems** přejezd
+  neumístí. Zabezpečení se čte z toho, co pravidlo přejezdu umísťuje: závoru, světlo, jinak výstražné kříže.
+- Větší osová vzdálenost tramvajových ani železničních kolejí v ostrém oblouku v balíčcích není, stejně jako
+  rozhledové trojúhelníky přejezdu.
+- Meze nerozlišují novou trať od rekonstruované: balíček obsahuje mírnější hodnotu a jeho poznámka uvádí druhou.
 
 ---
 
