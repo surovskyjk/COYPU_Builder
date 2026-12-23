@@ -290,7 +290,7 @@ func test_the_whole_set_is_written_as_svg_and_pdf_outside_the_repository() -> vo
 	dialog.scope_choice().select(1)
 	dialog.path_field().text = _folder().path_join("kralupy.svg")
 	for format: String in DrawingExportDialog.FORMATS:
-		dialog.format_check(format).button_pressed = format != "dxf"
+		dialog.format_check(format).button_pressed = format in ["svg", "pdf"]
 	var opened: Array[String] = []
 	dialog.folder_opener = func(folder: String) -> void: opened.append(folder)
 	var started := Time.get_ticks_msec()

@@ -19,7 +19,7 @@ const _CORRIDOR_SCRIPT_PATH := "res://addons/coypu_viewport/scene/track/track_co
 ## A chunk length at which the retired `ceil(span / 250)` client formula would stop 18 chunks short (F18).
 const _TRUNCATION_PROOF_CHUNK_LENGTH_M := 200.0
 const _KRALUPY_CHUNKS := 73
-const _KRALUPY_VERTICES := 440448
+const _KRALUPY_VERTICES := 587264  # T-279: a rail's outline has 14 points, not 10 (was 440448)
 const _KRALUPY_SLEEPERS := 30309  # T-224 A: each station once on the track's grid (was 30333, the chunks restarting their grid)
 
 var _alignment_id := ""
