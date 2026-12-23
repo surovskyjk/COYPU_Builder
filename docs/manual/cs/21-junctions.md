@@ -8,7 +8,7 @@ křížení jízdní cesty. Spojení umístíte na koleje návrhu; Builder vytvo
 a vykreslí jeho kolejnice a pražce. Když upravíte kolej, její spojení se posunou s ní.
 
 Každé spojení patří do **rodiny** (*family*): typu spojení s poloměrem, úhlem křížení a délkami. Builder
-obsahuje 13 smyšlených rodin pro železnici a tramvaj s okrouhlými učebnicovými hodnotami. Jsou to příklady,
+obsahuje smyšlené rodiny pro železnici a tramvaj s okrouhlými učebnicovými hodnotami. Jsou to příklady,
 nejsou převzaté z žádné normy ani předpisu; vlastní typy spojení pocházejí z vašich vlastních souborů rodin.
 
 Vše najdete na kartě pásu karet **Junctions** (aplikace je zatím jen anglicky, proto uvádíme anglické

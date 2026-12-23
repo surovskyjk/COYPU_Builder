@@ -16,6 +16,7 @@ All of it is on the ribbon's **Model** tab:
 | | **Array** | Places the chosen item along a track at a spacing |
 | | **Scatter** | Scatters the chosen item in an area |
 | | **Import…** | Brings a 3D model of your own into the library (see [Importing a model](#importing-a-model)) |
+| | **Import pack…** | Reads a pack of items, rules and sections (see [Catalogue packs and layout rules](33-catalogue-packs.md)) |
 | | **Label** | Puts a name into the 3D view (see [chapter 4](04-viewport-and-navigation.md#names-in-the-3d-view)) |
 | Snap | **Track** | Snaps the pointer to the nearest track within 20 m |
 | | **Height** | The height an object is placed at; its tooltip names the current one |

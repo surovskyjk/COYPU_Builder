@@ -54,8 +54,9 @@ the chapter in the finished project.
 
 The recipe also brings in a buffer-stop item (`items/buffer_stop_simple.yaml`) and two rules,
 `rules/tram_platform.yaml` and `rules/tram_catenary.yaml`: the shipped platform and catenary rules with their
-mode set to tram. **No tool:** the library imports glTF models, but not an item file or a rule file. The recipe
-uses its `catalogue.import` step with each file.
+mode set to tram. The recipe imports each file with a `catalogue.import` step. In the app, copy them into a folder of
+your own as a pack, the item into its subfolder `items` and the two rules into its subfolder `layouts`, and read it
+with **Import pack…** (see [Catalogue packs and layout rules](33-catalogue-packs.md)).
 
 ## Block 2: the tram line
 
@@ -155,11 +156,10 @@ The service road runs from the cross street's start south to the edge of the are
 with one curve of R 100 m and clothoids of 20 m, its profile from 179.893 m to 179.925 m. Its section is
 `trolleybus_road` with its parameter `lane_width` at 2.25 m for this region only: one carriageway of 4.5 m.
 
-**No tool:** a service-road design cannot be drawn in a tram project either, and a region cannot change a
-parameter of its section for itself. The recipe uses `design.create` with `mode: road_service`, its PI and its
-VPIs, and `section.assign` with `parameter_overrides: {lane_width: 2.25 m}`. In the app, the nearest is
-**Duplicate to edit** on the section and the parameter changed in the copy, which every region using the copy
-takes (see [Sections and earthworks](22-sections-and-earthworks.md)).
+**No tool:** a service-road design cannot be drawn in a tram project either. The recipe uses `design.create` with
+`mode: road_service`, its PI and its VPIs. The lane width has a tool: type `2.25 m` for `lane_width` under the
+region's **Parameter overrides** (see [A region's own
+values](22-sections-and-earthworks.md#a-regions-own-values)).
 
 ## The corridors
 
@@ -229,10 +229,8 @@ The recipe's exports, and where the app has them:
 
 | Step | Where | The recipe's method |
 |---|---|---|
-| Import an item file or a rule file | block 1 | `catalogue.import` with the file |
 | Draw a design in a mode other than the template's | blocks 3, 7 and 8 | `design.create_from_points` with `template`, or `design.create` with `mode` |
 | Start a design from a junction leg's end | block 4 | `design.create` with `continues: {leg, end}` |
-| Override a section parameter in one region | block 8 | `section.assign` with `parameter_overrides` |
 | Give a stage its dates | block 9 | `stage.create` with `planned_start` and `planned_end` |
 | Export a glTF model | results | the `gltf` entry of `exports`, with a box |
 

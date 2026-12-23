@@ -17,6 +17,7 @@ The **Drawings** tab is the last tab of the ribbon. Its **Sheets** group holds:
 | **Generate set…** | Makes a sheet set of an alignment's drawings from a drawing set definition (see below). |
 | **New sheet** | Adds an empty sheet to the set of the selected sheet, with a sheet template and a drawing style you choose. |
 | **Export…** | Writes the selected sheets, or the whole set, as PDF, DXF, SVG or PNG files (see below). |
+| **Model as DXF…** | Writes the model itself, not a sheet, as a DXF ([chapter 9](09-file-formats.md#the-model-as-a-dxf)). |
 | **Import template…** | Reads a sheet template, a drawing style or a drawing set definition from a YAML file. |
 
 ## The Sheets page
@@ -101,8 +102,11 @@ folder** opens their folder in the system's file manager.
 
 ## The cadastre and the parcels on a plan
 
-A plan viewport can draw an online map and base-map records beneath the design. Its options take source ids,
-separated by commas:
+A plan viewport can draw imagery, an online map and base-map records beneath the design. In the viewport's options
+dialog, **Base map under the design** draws the imagery the project holds.
+
+A drawing set definition or a recipe can also name the sources one by one, with two options that have no field in the
+dialog. Each takes source ids, separated by commas:
 
 - **`base_map_sources`**: imagery sources, such as the ČÚZK cadastral map, drawn at the sheet's print
   resolution. Each request is at most 4096 pixels a side, so a large viewport is asked in parts, and a sheet
@@ -112,7 +116,7 @@ separated by commas:
   layers: `basemap.parcels` for the boundaries and `basemap.parcel_numbers` for the numbers. An attached drawing
   is drawn on layers of its own, `basemap.dxf.` and the name of its layer.
 
-The viewport's options dialog lists the project's drawings under **Drawings under the design**: tick a drawing,
+The dialog lists the project's drawings under **Drawings under the design**: tick a drawing,
 then the layers to show, one grey or the drawing's own colours, and a factor on the width of its lines.
 
 The map and the records are drawn first, so the tracks and the corridor lie over them, in PDF, DXF and SVG

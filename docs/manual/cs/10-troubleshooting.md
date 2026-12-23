@@ -15,7 +15,7 @@ vypíše jeho cestu) nebo v konzoli, ze které jste spustili klienta.
 |---|---|
 | *uv not found; install with: winget install --id astral-sh.uv -e* (uv nenalezen; nainstalujte jej příkazem …) | Nainstalujte `uv` tímto příkazem, otevřete nové okno PowerShellu a zkuste to znovu. |
 | *Godot not installed; run tools\install_godot.ps1 first* (Godot není nainstalován; nejprve spusťte tools\install_godot.ps1) | Spusťte `tools\install_godot.ps1` ([kapitola 1](01-installation.md#nastavení-krok-za-krokem)). |
-| *the backend did not publish a discovery record on port 8765 within 60 s* (backend do 60 s nezveřejnil záznam pro vyhledání na portu 8765) | Backend se nespustil. Přečtěte si jeho soubor protokolu, jehož cestu uvádí hlášení i konzole. Obvyklé příčiny: nebylo vytvořeno prostředí backendu (`uv sync --extra gis` ve složce `<checkout>\backend`) nebo port používá jiný program; spusťte s jiným portem: `tools\run_dev.ps1 -Port 8766`. |
+| *the backend did not publish a discovery record on port 8765 within 60 s* (backend do 60 s nezveřejnil záznam pro vyhledání na portu 8765) | Backend se nespustil. Přečtěte si jeho soubor protokolu, jehož cestu uvádí hlášení i konzole. Obvyklé příčiny: nebylo vytvořeno prostředí backendu ([kapitola 1](01-installation.md#nastavení-krok-za-krokem)) nebo port používá jiný program; spusťte s jiným portem: `tools\run_dev.ps1 -Port 8766`. |
 
 ### Stavový řádek nedospěje k „Backend: ready“
 
@@ -55,9 +55,14 @@ Po neúspěšném **Open run…** (otevřít jízdu) Builder ponechá nový prá
 ### Po Open run… zůstane časová osa prázdná
 
 Karta **Timeline** (časová osa) stále uvádí *Open a COYPU run to play it here* (otevřete jízdu COYPU
-a přehrajte ji zde), přestože se jízda otevřela a kolej je vykreslena: vozidlo první jízdy není ve vestavěném
-katalogu aplikace Builder, takže nebylo možné sestavit vlak. Katalog obsahuje *DMU BR 650 (CD 840)*,
-*Generic BEMU* a *Generic low-floor tram*. V tomto sestavení nelze vozidlo doplnit.
+a přehrajte ji zde), přestože se soubor otevřel a kolej je vykreslena: projekt programu COYPU byl uložen bez jízd
+a stavový řádek to při otevření oznámil. Vypočtěte je v Builderu: vyberte trasu a klikněte na **Compute runs**
+(vypočítat jízdy) na kartě **Animate** ([kapitola 5](05-kinematic-playback.md#výpočet-jízd)).
+
+Jízdy vypočtené v Builderu se neukládají do projektového souboru. Po dalším otevření projektu je vypočtěte znovu.
+
+Vozidlo, které není v katalogu aplikace Builder, není důvodem prázdné časové osy: vykreslí se jako obecný vlak jeho
+délky.
 
 ### Soubor LandXML zadaný volbou --project nic nezobrazí
 
@@ -81,7 +86,7 @@ bez souřadnicového systému (*file carries no CRS; pass --crs*): doplňte do s
 | *The import is taking longer than expected — it may still finish; check the data sources before importing again* (import trvá déle, než se čekalo — ještě může skončit; před dalším importem zkontrolujte zdroje dat) | Nespouštějte hned stejný import znovu; podívejte se do panelu **Layers** (vrstvy), zda se zdroj objevil. |
 | *The backend did not answer in time — try again, or import fewer files* (backend neodpověděl včas — zkuste to znovu, nebo importujte méně souborů) | Importujte najednou méně souborů nebo použijte užší ořez. |
 | *The online sources could not be listed — the backend did not answer.* (online zdroje nelze vypsat — backend neodpověděl) | Počkejte, až stavový řádek ukáže **Backend: ready**, a dialog otevřete znovu. |
-| hlášení, které uvádí `uv sync --extra gis` | Chybí doplněk GIS. Spusťte `uv sync --extra gis` ve složce `<checkout>\backend` a aplikaci restartujte. |
+| hlášení, které uvádí `uv sync --extra …` | Chybí doplněk backendu. Spusťte celý příkaz `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` ve složce `<checkout>\backend` a aplikaci restartujte. Kratší příkaz z hlášení by odebral ostatní doplňky. |
 | *Something went wrong in the backend — the log has the details* (v backendu se něco pokazilo — podrobnosti jsou v protokolu) | Přečtěte si okno konzole backendu. |
 
 U online zdroje, který se stahuje předem, může limit stahování import zastavit dřív, než se cokoli stáhne.
@@ -99,7 +104,7 @@ Zvyšte v kroku 3 **Download limit** (limit stahování) nebo koridor zužte.
 | *The From station must be smaller than the To station.* (staničení From musí být menší než staničení To) | Hodnoty prohoďte nebo opravte. |
 | *Enter the output CRS as an EPSG number such as 4326, or leave it empty for the default.* (zadejte výstupní souřadnicový systém jako číslo EPSG, nebo pole ponechte prázdné) | Zadejte jen číslice. |
 | *That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.* (tento výstupní souřadnicový systém nelze použít; zadejte kód EPSG rovinného nebo zeměpisného 2D systému) | Kód patří výškovému, 3D nebo složenému systému. |
-| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* (backendu chybí doplněk GIS; spusťte ve složce backendu „uv sync --extra gis“, restartujte a zkuste to znovu) | Postupujte podle hlášení. |
+| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* (backendu chybí doplněk GIS; spusťte ve složce backendu „uv sync --extra gis“, restartujte a zkuste to znovu) | Spusťte místo toho celý příkaz z [kapitoly 1](01-installation.md#nastavení-krok-za-krokem), aby ostatní doplňky zůstaly, a aplikaci restartujte. |
 | *The project has no alignments to export. Import an alignment first.* (projekt nemá žádné trasy k exportu; nejprve importujte trasu) | Nejprve otevřete jízdu nebo trasu. |
 
 ## Karta Profile
@@ -139,12 +144,14 @@ Ano: **Export IFC…** v nabídce **IFC** na kartě **Model** zapíše soubor IF
 [IFC](26-ifc.md).
 
 **Mohu přehrát druhou jízdu projektu?**
-V tomto sestavení ne: okno přehrává první jízdu projektu.
+Ano: zvolte ji ve výběru jízdy vlevo v řádku posuvníku na kartě **Timeline**
+([kapitola 5](05-kinematic-playback.md#jízdy-seskupené-podle-vozidla)).
 
 **Kam se posílají moje data?**
 Klient komunikuje jen s backendem na vašem vlastním počítači (`127.0.0.1`). Backend se připojuje k internetu
-jen kvůli online zdrojům, které importujete (data Copernicus v jejich veřejném úložišti, služby ČÚZK),
-a kvůli příkazům `cuzk`.
+jen kvůli online zdrojům, které importujete (data Copernicus v jejich veřejném úložišti, služby ČÚZK,
+server OpenStreetMap), a kvůli příkazům `cuzk`. Projekt čte také asistent s umělou inteligencí, pokud jej sami připojíte
+([kapitola 8](08-command-line-tools.md#server-mcp-pro-asistenty-s-umělou-inteligencí-experimentální)).
 
 ---
 

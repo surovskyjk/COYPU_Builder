@@ -32,7 +32,7 @@ region. Escape returns the focus to the view from any region, and a click on the
 | `[`, `]` | Slows down or speeds up the playback rate |
 | 1, 2, 3 | Orbit, Wayside, Cab camera |
 | F | Follows the train with the camera |
-| V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics) |
+| V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics, Checks) |
 | B | Shows or hides the source boundaries |
 | Menu key, Shift+F10 | Opens [the right-click ring](#the-right-click-ring) for the selection |
 
@@ -63,7 +63,7 @@ it; press Enter first to keep the change.
 On the scrub row, Left and Right step the run by 1 s. The loop toggle is one of the transport buttons. On the run picker, Enter opens the list, Up and Down
 choose a run, and Enter confirms.
 
-## File and settings shortcuts
+## File, undo and settings shortcuts
 
 These work in any region, except while a text field has the focus or a dialog or menu is open.
 
@@ -73,6 +73,8 @@ These work in any region, except while a text field has the focus or a dialog or
 | Ctrl+O | Open a project |
 | Ctrl+S | Save the project |
 | Ctrl+Shift+S | Save the project as |
+| Ctrl+Z | Undoes the last change |
+| Ctrl+Y, Ctrl+Shift+Z | Redoes the change you undid |
 | Ctrl+I | Import sources |
 | Ctrl+E | Export the envelope |
 | Ctrl+, | Settings |

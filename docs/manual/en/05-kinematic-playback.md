@@ -2,19 +2,23 @@
 
 [Contents](index.md) · [Česky](../cs/05-kinematic-playback.md)
 
-A **run** is a train journey that COYPU simulated: for every moment, where the train is on the line and how
-fast it goes, plus the stops with their dwell times. COYPU Builder does not simulate anything itself. It
-replays the run exactly as COYPU computed it: the train is at the right station at the right time, its
-vehicles follow the curves, and the cant and the gradient tilt them.
+A **run** is a computed train journey: for every moment, where the train is on the line and how fast it goes,
+plus the stops with their dwell times. COYPU Builder replays a run exactly as it was computed: the train is at the
+right station at the right time, its vehicles follow the curves, and the cant and the gradient tilt them.
 
-Runs come from a COYPU project (`.coypu`), opened with **Open run…** ([chapter 3](03-projects-and-alignments.md#opening-a-coypu-run-coypu)).
-A LandXML alignment alone has no run, and the **Timeline** tab then says *Open a COYPU run to play it here*.
+Runs come from two places:
+
+- a COYPU project (`.coypu`) brings the runs COYPU computed, when you open it with **Open run…**
+  ([chapter 3](03-projects-and-alignments.md#opening-a-coypu-run-coypu));
+- **Compute runs** computes them in Builder, with the same engines ([below](#computing-runs)).
+
+Until the project has a run, the **Timeline** tab says *Open a COYPU run to play it here*.
 
 ## Which run is played
 
 A COYPU project can hold several runs; the **Inspector** shows their number under **Contents** (for example
-*1 alignment · 2 runs · 0 sources*). The window plays the **first run** of the project, on the first
-alignment. The other runs are kept in the project and saved with it.
+*1 alignment · 2 runs · 0 sources*). The window starts with the first run. To play another one, choose it in the
+run picker, at the left of the scrub row in the **Timeline** tab ([below](#runs-grouped-by-vehicle)).
 
 Every vehicle of the COYPU project becomes a train of the project, named as COYPU named it, whether COYPU
 saved a run for it or not. The train is drawn from Builder's built-in vehicle catalogue when the name matches

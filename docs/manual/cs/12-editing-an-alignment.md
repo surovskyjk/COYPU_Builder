@@ -109,7 +109,8 @@ aplikace.
 - Úprava se týká půdorysu a převýšení návrhu. Terén a letecké snímky se nemění.
 - Nezmění-li úprava délku, překreslí se jen ty části trati, kterých se dotkla. Změní-li délku, překreslí se
   trať od úpravy dál.
-- Návrh je uložen v projektu. Jeho export zpět do LandXML je samostatný krok, který tato stránka nepopisuje.
+- Návrh je uložen v projektu. Zpět do LandXML jej zapíše příkazový řádek
+  ([kapitola 8](08-command-line-tools.md#export--exporty-uloženého-projektu)); okno pro to příkaz nemá.
 
 ---
 

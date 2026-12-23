@@ -2,7 +2,7 @@
 
 [Contents](index.md) · [Česky](../cs/09-file-formats.md)
 
-This chapter lists every file COYPU Builder reads or writes.
+This chapter lists the files COYPU Builder reads and writes.
 
 ## Overview
 
@@ -10,7 +10,7 @@ This chapter lists every file COYPU Builder reads or writes.
 |---|---|---|---|---|
 | `.coypub` | COYPU Builder project | COYPU Builder | **Open…**, **Recent**, `--project` | **Save**, **Save As…** |
 | `.coypu` | COYPU project with alignment and simulated runs | COYPU | **Open run…**, `--project` | — |
-| `.xml` | LandXML 1.2 alignment | COYPU Feeder, COYPU, other design software | `--project`, `inspect`, `envelope`, `cuzk` | — |
+| `.xml` | LandXML 1.2 alignment | COYPU Feeder, COYPU, other design software | **New** › **From LandXML**, `--project`, `inspect`, `envelope`, `cuzk` | the commands `landxml export` and `export --landxml` ([chapter 8](08-command-line-tools.md)) |
 | `.tif`, `.tiff` | GeoTIFF height grid (terrain) or georeferenced image (imagery) | survey offices, GIS software, ČÚZK DMR 4G | **Import…** | — |
 | `.las`, `.laz` | LAS point cloud (terrain) | laser scanning, ČÚZK DMR 5G | **Import…** | — |
 | `.xml`, `.landxml` | LandXML surface (TIN terrain) | design software | **Import…** | — |
@@ -18,6 +18,18 @@ This chapter lists every file COYPU Builder reads or writes.
 | `.zip` | any of the terrain files or images above, packed; ČÚZK map sheets | ČÚZK, you | **Import…** | `cuzk download` saves ČÚZK sheets |
 | `.wmts` | descriptor of the ČÚZK orthophoto service | COYPU Builder (in its cache) | **Import…** | the online source **ČÚZK ortofoto (WMTS)** |
 | `.dxf` | DXF drawing: a base map (lines, points, texts) or a survey (points and breaklines) | CAD software, COYPU Builder | **Import…**, or drop it on the window | **Export…** (sheets), **Model as DXF…** |
+| `.wms`, `.parcels` | descriptors of the ČÚZK cadastral map and parcels | COYPU Builder (in its cache) | **Import…** | the online sources of the same names |
+| `.gpkg` | GeoPackage: buildings, vegetation, water | GIS software | **Import…** | — |
+| `.geojson`, `.json`, `.shp` | GeoJSON or Shapefile: buildings, vegetation, water | GIS software | **Import…** | — |
+| `.osm` | OpenStreetMap data (OSM XML): buildings, vegetation, water | OpenStreetMap | **Import…** | — |
+| `.gml`, `.xml`, `.json` | CityGML, INSPIRE or CityJSON buildings | survey offices | **Import…** | — |
+| `.ifc` | IFC 4.3: alignments to design from; any model as context | BIM software, COYPU Builder | **Import IFC alignments…**, **New**, **Import…** | **Export IFC…** ([chapter 26](26-ifc.md)) |
+| `.gltf`, `.glb`, `.obj` | 3D model of one object, for the library | 3D modelling software | **Import…** on the **Model** tab ([chapter 18](18-library-and-placement.md#importing-a-model)) | the command `export --gltf` writes the scene |
+| `.pdf`, `.svg`, `.png` | drawing sheets; pictures and video frames | COYPU Builder | — | **Export…** on the **Drawings** tab ([chapter 25](25-drawings.md#exporting)), the **Output** mode ([chapter 28](28-presentation-and-output.md)) |
+| `.csv` | a design's PIs and VPIs; quantities and cost | you, COYPU Builder | **Import CSV…** ([chapter 13](13-starting-a-design.md#importing-and-exporting-csv)) | **Export CSV…**, **Export report…** |
+| `.xlsx` | quantities and cost | COYPU Builder | — | **Export report…** ([chapter 24](24-quantities-and-cost.md#exporting-a-report)) |
+| `.bcf`, `.bcfzip` | review topics | BIM software, COYPU Builder | **Import BCF…** | **Export BCF…** ([chapter 27](27-review-topics.md)) |
+| `.yaml`, `.yml`; a folder or `.zip` of them | definitions: rule packs, sections, families, items, templates, price lists; catalogue packs | you | the import command of each kind, **Import pack…** ([chapter 33](33-catalogue-packs.md)) | — |
 | `.geojson`, `.json` | corridor envelope | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | corridor envelope as a Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | list of downloaded ČÚZK sheets with checksums | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -31,7 +43,10 @@ One file is one SQLite database. It holds:
 
 - the project's coordinate system and Project Base Point;
 - the alignments with their geometry, names, modes and the idealised-profile flag;
-- the runs with their stops, and the trains;
+- the designs, junctions, structures, objects, sheets and the rest of your work, with the variants, the stages and the
+  history;
+- the definitions the project uses, such as its rule packs, sections and families;
+- the imported runs with their stops, and the trains. Runs computed in Builder are not saved; compute them again;
 - for every source imported from files: its settings, its provenance (file names, checksums, licence,
   attribution) and a copy of the imported files themselves, so the project opens on another computer;
 - for every online source: its settings only. The data is fetched again when the project is opened (from the
@@ -49,12 +64,12 @@ A ZIP archive written by COYPU (format versions 1 and 2). Builder reads three ki
 (`project.json`), the dataset entry `karto/dataset.json` when it is present, and the embedded LandXML alignment
 (`assets/*.xml`). From these it takes the alignment (the optimised one when COYPU optimised
 it and the data passes the consistency checks), the simulated runs (time, station and speed), the stops with
-their dwell times and the vehicle of each run. Builder never writes `.coypu` files and does not change the
+their dwell times, the vehicles and the settings a run is computed with. Builder never writes `.coypu` files and does not change the
 file it opened.
 
 ## LandXML alignment (`.xml`)
 
-LandXML 1.2 with `Alignment`, `CoordGeom` (`Line`, `Curve`, `Spiral`), `Profile` / `ProfAlign` and `Cant`.
+Builder reads and writes LandXML 1.2 with `Alignment`, `CoordGeom` (`Line`, `Curve`, `Spiral`), `Profile` / `ProfAlign` and `Cant`.
 The rules for coordinates, stations, cant and the coordinate system are in
 [chapter 3](03-projects-and-alignments.md#what-builder-reads-from-landxml).
 

@@ -151,8 +151,7 @@ A structure is never deleted by an edit:
 ## In the project file
 
 A project keeps the text of each family its structures use, so it opens on another computer without the
-family files. A structure can also name an imported model; until model import is available, such a placement
-is refused.
+family files.
 
 ---
 

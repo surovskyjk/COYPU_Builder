@@ -17,6 +17,7 @@ Karta **Drawings** (výkresy) je poslední kartou pásu karet. Její skupina **S
 | **Generate set…** (vytvořit sadu) | Vytvoří sadu listů s výkresy jedné osy podle definice sady výkresů (viz níže). |
 | **New sheet** (nový list) | Přidá prázdný list do sady vybraného listu, se šablonou listu a stylem kresby, které zvolíte. |
 | **Export…** | Zapíše vybrané listy, nebo celou sadu, jako soubory PDF, DXF, SVG nebo PNG (viz níže). |
+| **Model as DXF…** (model jako DXF) | Zapíše samotný model, ne list, jako DXF ([kapitola 9](09-file-formats.md#model-jako-dxf)). |
 | **Import template…** (importovat šablonu) | Načte ze souboru YAML šablonu listu, styl kresby nebo definici sady výkresů. |
 
 ## Stránka listů
@@ -102,8 +103,11 @@ formáty, které ještě nezačaly, už nezačnou. Po skončení exportů dialog
 
 ## Katastr a parcely na půdorysu
 
-Výřez půdorysu může pod návrhem kreslit online mapu a záznamy podkladové mapy. Jeho volby berou ID zdrojů
-oddělená čárkami:
+Výřez půdorysu může pod návrhem kreslit snímky, online mapu a záznamy podkladové mapy. Volba **Base map under the
+design** (podkladová mapa pod návrhem) v dialogu voleb výřezu kreslí snímky, které projekt obsahuje.
+
+Definice sady výkresů nebo předpis mohou zdroje také vyjmenovat ve dvou volbách, pro které dialog pole nemá. Každá bere
+ID zdrojů oddělená čárkami:
 
 - **`base_map_sources`**: zdroje snímků, například katastrální mapa ČÚZK, kreslené v tiskovém rozlišení listu.
   Každý dotaz má nejvýše 4096 pixelů na stranu, takže velký výřez se žádá po částech, a list na ně čeká nejvýše
@@ -112,7 +116,7 @@ oddělená čárkami:
   vrstvách stylu: `basemap.parcels` pro hranice a `basemap.parcel_numbers` pro čísla. Připojený výkres se kreslí
   ve vlastních vrstvách, `basemap.dxf.` a název jeho vrstvy.
 
-Dialog voleb výřezu vypisuje výkresy projektu pod nadpisem **Drawings under the design** (výkresy pod návrhem):
+Dialog vypisuje výkresy projektu pod nadpisem **Drawings under the design** (výkresy pod návrhem):
 zaškrtněte výkres, potom vrstvy, které se mají ukázat, jednu šedou nebo vlastní barvy výkresu a násobek tloušťky
 jeho čar.
 

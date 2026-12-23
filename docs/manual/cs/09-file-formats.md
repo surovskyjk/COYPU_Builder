@@ -2,7 +2,7 @@
 
 [Obsah](index.md) · [English](../en/09-file-formats.md)
 
-Tato kapitola uvádí všechny soubory, které COYPU Builder čte nebo zapisuje.
+Tato kapitola uvádí soubory, které COYPU Builder čte a zapisuje.
 
 ## Přehled
 
@@ -10,7 +10,7 @@ Tato kapitola uvádí všechny soubory, které COYPU Builder čte nebo zapisuje.
 |---|---|---|---|---|
 | `.coypub` | Projekt COYPU Builder | COYPU Builder | **Open…** (otevřít), **Recent** (naposledy otevřené), `--project` | **Save** (uložit), **Save As…** (uložit jako) |
 | `.coypu` | Projekt programu COYPU s trasou a simulovanými jízdami | COYPU | **Open run…** (otevřít jízdu), `--project` | — |
-| `.xml` | Trasa LandXML 1.2 | COYPU Feeder, COYPU, jiný návrhový software | `--project`, `inspect`, `envelope`, `cuzk` | — |
+| `.xml` | Trasa LandXML 1.2 | COYPU Feeder, COYPU, jiný návrhový software | **New** › **From LandXML**, `--project`, `inspect`, `envelope`, `cuzk` | příkazy `landxml export` a `export --landxml` ([kapitola 8](08-command-line-tools.md)) |
 | `.tif`, `.tiff` | Výšková mřížka GeoTIFF (terén) nebo georeferencovaný obraz (snímky) | zeměměřické úřady, software GIS, ČÚZK DMR 4G | **Import…** | — |
 | `.las`, `.laz` | Mračno bodů LAS (terén) | laserové skenování, ČÚZK DMR 5G | **Import…** | — |
 | `.xml`, `.landxml` | Povrch LandXML (terén jako TIN) | návrhový software | **Import…** | — |
@@ -18,6 +18,18 @@ Tato kapitola uvádí všechny soubory, které COYPU Builder čte nebo zapisuje.
 | `.zip` | Kterýkoli z výše uvedených souborů terénu nebo obrazů, zabalený; mapové listy ČÚZK | ČÚZK, vy | **Import…** | `cuzk download` ukládá mapové listy ČÚZK |
 | `.wmts` | Popis služby ortofota ČÚZK | COYPU Builder (ve své mezipaměti) | **Import…** | online zdroj **ČÚZK ortofoto (WMTS)** |
 | `.dxf` | Výkres DXF: podkladová mapa (čáry, body, texty) nebo zaměření (body a zlomové čáry) | CAD software, COYPU Builder | **Import…** nebo přetažení do okna | **Export…** (listy), **Model as DXF…** |
+| `.wms`, `.parcels` | Popisy katastrální mapy a parcel ČÚZK | COYPU Builder (ve své mezipaměti) | **Import…** | online zdroje stejných názvů |
+| `.gpkg` | GeoPackage: budovy, vegetace, voda | software GIS | **Import…** | — |
+| `.geojson`, `.json`, `.shp` | GeoJSON nebo Shapefile: budovy, vegetace, voda | software GIS | **Import…** | — |
+| `.osm` | Data OpenStreetMap (OSM XML): budovy, vegetace, voda | OpenStreetMap | **Import…** | — |
+| `.gml`, `.xml`, `.json` | Budovy CityGML, INSPIRE nebo CityJSON | zeměměřické úřady | **Import…** | — |
+| `.ifc` | IFC 4.3: trasy, ze kterých lze navrhovat; jakýkoli model jako kontext | software BIM, COYPU Builder | **Import IFC alignments…**, **New**, **Import…** | **Export IFC…** ([kapitola 26](26-ifc.md)) |
+| `.gltf`, `.glb`, `.obj` | 3D model jednoho objektu do knihovny | software pro 3D modelování | **Import…** na kartě **Model** ([kapitola 18](18-library-and-placement.md#import-modelu)) | příkaz `export --gltf` zapíše scénu |
+| `.pdf`, `.svg`, `.png` | Výkresové listy; obrázky a snímky videa | COYPU Builder | — | **Export…** na kartě **Drawings** ([kapitola 25](25-drawings.md#export)), režim **Output** ([kapitola 28](28-presentation-and-output.md)) |
+| `.csv` | Body PI a VPI návrhu; výměry a náklady | vy, COYPU Builder | **Import CSV…** ([kapitola 13](13-starting-a-design.md#import-a-export-csv)) | **Export CSV…**, **Export report…** |
+| `.xlsx` | Výměry a náklady | COYPU Builder | — | **Export report…** ([kapitola 24](24-quantities-and-cost.md#export-sestavy)) |
+| `.bcf`, `.bcfzip` | Připomínky k revizi | software BIM, COYPU Builder | **Import BCF…** | **Export BCF…** ([kapitola 27](27-review-topics.md)) |
+| `.yaml`, `.yml`; složka nebo `.zip` s nimi | Definice: balíčky pravidel, řezy, rodiny, prvky, šablony, ceníky; katalogové balíčky | vy | příkaz pro import daného druhu, **Import pack…** ([kapitola 33](33-catalogue-packs.md)) | — |
 | `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Export envelope…** (exportovat obálku), `envelope` |
 | `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | Obálka koridoru jako Shapefile | COYPU Builder | `cuzk --envelope` | **Export envelope…**, `envelope` |
 | `cuzk_manifest.json` | Seznam stažených mapových listů ČÚZK s kontrolními součty | `cuzk download` | `cuzk download` | `cuzk download` |
@@ -31,7 +43,10 @@ Jeden soubor je jedna databáze SQLite. Obsahuje:
 
 - souřadnicový systém projektu a základní bod projektu;
 - trasy s jejich geometrií, názvy, druhy dopravy a označením idealizovaného výškového řešení;
-- jízdy s jejich zastaveními a vlaky;
+- návrhy, výhybky a křížení, mosty a jiné objekty, umístěné prvky, listy a zbytek vaší práce, s variantami, etapami
+  a historií;
+- definice, které projekt používá, například jeho balíčky pravidel, řezy a rodiny;
+- importované jízdy s jejich zastaveními a vlaky. Jízdy vypočtené v Builderu se neukládají; vypočtěte je znovu;
 - u každého zdroje importovaného ze souborů: jeho nastavení, jeho původ (názvy souborů, kontrolní součty,
   licenci, uvedení autorství) a kopii samotných importovaných souborů, takže se projekt otevře i na jiném
   počítači;
@@ -49,12 +64,12 @@ Jeden projektový soubor pojme nejvýše 256 zdrojů.
 Archiv ZIP zapsaný programem COYPU (verze formátu 1 a 2). Builder z něj čte tři druhy položek: data projektu
 (`project.json`), položku datové sady `karto/dataset.json`, pokud je přítomna, a vloženou trasu LandXML
 (`assets/*.xml`). Z nich převezme trasu (optimalizovanou, pokud ji COYPU optimalizoval a data projdou
-kontrolami konzistence), simulované jízdy (čas, staničení a rychlost), zastavení s dobami pobytu a vozidlo
-každé jízdy. Builder soubory `.coypu` nikdy nezapisuje a otevřený soubor nemění.
+kontrolami konzistence), simulované jízdy (čas, staničení a rychlost), zastavení s dobami pobytu, vozidla
+a nastavení, se kterým se jízda počítá. Builder soubory `.coypu` nikdy nezapisuje a otevřený soubor nemění.
 
 ## Trasa LandXML (`.xml`)
 
-LandXML 1.2 s prvky `Alignment`, `CoordGeom` (`Line`, `Curve`, `Spiral`), `Profile` / `ProfAlign` a `Cant`.
+Builder čte a zapisuje LandXML 1.2 s prvky `Alignment`, `CoordGeom` (`Line`, `Curve`, `Spiral`), `Profile` / `ProfAlign` a `Cant`.
 Pravidla pro souřadnice, staničení, převýšení a souřadnicový systém uvádí
 [kapitola 3](03-projects-and-alignments.md#co-builder-z-landxml-čte).
 

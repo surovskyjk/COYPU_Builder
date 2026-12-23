@@ -6,15 +6,15 @@ A **project** is everything COYPU Builder holds at one time: the alignments, the
 trains, and the terrain and imagery sources you imported. One project is open at a time. It lives in the
 backend and is written to one file, `<name>.coypub`, when you save.
 
-## Three ways to get an alignment into a project
+## Ways to get an alignment into a project
 
 | You have | How to open it | What you get |
 |---|---|---|
 | A COYPU Builder project, `.coypub` | **Open…** (**Ctrl+O**), the **Recent** list, or `--project <file>` at start | The project as it was saved. |
 | A COYPU project with a run, `.coypu` | **Open run…**, or `--project <file>` at start | A new project with the alignment, the runs, the stops and a train. |
-| A LandXML alignment, `.xml` | Only `--project <file>` at start (see below) | A new project with the alignment. No run, so nothing to play. |
-
-There is no ribbon command for a single LandXML file in this build.
+| A LandXML alignment, `.xml` | **New** (**Ctrl+N**), then **From LandXML**, or `--project <file>` at start | A new project with the alignment, and with **New** also a design made from it. It has no run until you [compute one](05-kinematic-playback.md#computing-runs). |
+| An IFC 4.3 file with alignments, `.ifc` | **New**, then **From IFC 4.3 alignments**; or **Import IFC alignments…** into the open project | The same, from the IFC file ([chapter 26](26-ifc.md#importing-alignments)). |
+| Nothing yet | **New**, then **Blank** or **From a template** | An empty project in which you draw the line ([chapter 13](13-starting-a-design.md)). |
 
 ### Opening a COYPU run (`.coypu`)
 
@@ -29,22 +29,25 @@ Builder then starts a new project named *Untitled* and reads from the `.coypu` f
 
 - the alignment geometry, from the LandXML file that COYPU embedded in the project;
 - every simulated run (time, station, speed along the line), its stops and their dwell times;
-- the vehicle of each run. Its name is looked up in Builder's small built-in catalogue of 3D vehicles; a
-  vehicle that is not in the catalogue produces the warning *vehicle N ('name') has no matching catalogue
-  entry*.
+- the vehicles. A vehicle whose name is in Builder's built-in catalogue is drawn as that vehicle, and any other
+  as a generic train of its length ([chapter 5](05-kinematic-playback.md#which-run-is-played)).
 
 If COYPU optimised the alignment (and so shifted its stationing), Builder rebuilds the optimised geometry
 from the project when its data passes a set of consistency checks. Otherwise it keeps the original embedded
 geometry and maps the run back onto it, and says so in a warning.
 
-The 3D view draws every alignment of a project by its mode and plays its **first run**. A heavy rail or
+The 3D view draws every alignment of a project by its mode and starts with its first run. A heavy rail or
 tram alignment is drawn as a track, with rails and sleepers, under **Track** in the **Layers** panel. A
-trolleybus or road alignment is drawn as a road, a carriageway strip with no rails, under **Road**. Other
-runs are kept in the project and listed, but not played.
+trolleybus or road alignment is drawn as a road, a carriageway strip with no rails, under **Road**. Choose
+another run in the run picker of the **Timeline** tab.
 
 ### Opening a LandXML alignment (`.xml`)
 
-A LandXML file is opened by naming it when the client starts. From `<checkout>`:
+Press **New** (**Ctrl+N**), choose **From LandXML**, the file and its coordinate system, and press **Create**
+([chapter 13](13-starting-a-design.md#the-new-project-dialog)). When the file holds several alignments, you pick the
+one the design is made from.
+
+A LandXML file can also be named when the client starts. From `<checkout>`:
 
 ```powershell
 tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>\line.xml
@@ -53,8 +56,8 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>
 Builder starts a new project and imports every `<Alignment>` of the file: the horizontal geometry (lines,
 circular curves, transition curves), the vertical profile and the cant.
 
-A file that cannot be imported leaves the window empty (the status bar reads **Alignments: none**); the
-reason is printed only in the console of the client. Check such a file first with the command-line tool,
+Started this way, a file that cannot be imported leaves the window empty (the status bar reads **Alignments:
+none**); the reason is printed only in the console of the client. Check such a file first with the command-line tool,
 which prints the reason directly:
 
 ```powershell

@@ -54,8 +54,10 @@ Otevřete soubor příkazem **Open** a kapitolu můžete sledovat v hotovém pro
 
 Předpis také přináší prvek zarážedla (`items/buffer_stop_simple.yaml`) a dvě pravidla,
 `rules/tram_platform.yaml` a `rules/tram_catenary.yaml`: dodaná pravidla nástupiště a trolejového vedení
-s režimem nastaveným na tramvaj. **Bez nástroje:** knihovna importuje modely glTF, ale ne soubor prvku ani soubor
-pravidla. Předpis používá pro každý soubor svůj krok `catalogue.import`.
+s režimem nastaveným na tramvaj. Předpis importuje každý soubor krokem
+`catalogue.import`. V aplikaci je zkopírujte do vlastní složky jako balíček, prvek do její podsložky `items` a obě
+pravidla do podsložky `layouts`, a načtěte ji příkazem **Import pack…** (viz
+[Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)).
 
 ## Blok 2: tramvajová trať
 
@@ -157,11 +159,10 @@ Obslužná komunikace vede od začátku příčné ulice na jih k okraji území
 obloukem R 100 m a klotoidami 20 m, s profilem od 179,893 m do 179,925 m. Její řez je `trolleybus_road`
 s parametrem `lane_width` 2,25 m jen pro tento úsek: jedna vozovka 4,5 m.
 
-**Bez nástroje:** ani návrh obslužné komunikace nejde v tramvajovém projektu nakreslit a úsek nemůže změnit
-parametr svého řezu jen pro sebe. Předpis používá `design.create` s `mode: road_service`, jejím bodem PI a body
-VPI, a `section.assign` s `parameter_overrides: {lane_width: 2.25 m}`. V aplikaci je nejblíž **Duplicate to
-edit** (zkopírovat k úpravě) u řezu a změna parametru v kopii, kterou převezme každý úsek, který kopii používá
-(viz [Příčné řezy a zemní práce](22-sections-and-earthworks.md)).
+**Bez nástroje:** ani návrh obslužné komunikace nejde v tramvajovém projektu nakreslit. Předpis používá
+`design.create` s `mode: road_service`, jejím bodem PI a body VPI. Šířka pruhu nástroj má: u úseku pod **Parameter
+overrides** napište pro `lane_width` hodnotu `2.25 m` (viz
+[Vlastní hodnoty úseku](22-sections-and-earthworks.md#vlastní-hodnoty-úseku)).
 
 ## Koridory
 
@@ -231,10 +232,8 @@ Exporty předpisu a kde je má aplikace:
 
 | Krok | Kde | Postup předpisu |
 |---|---|---|
-| Import souboru prvku nebo pravidla | blok 1 | `catalogue.import` se souborem |
 | Nakreslit návrh v jiném režimu, než má šablona | bloky 3, 7 a 8 | `design.create_from_points` s `template`, nebo `design.create` s `mode` |
 | Začít návrh na konci větve spojení | blok 4 | `design.create` s `continues: {leg, end}` |
-| Změnit parametr řezu v jednom úseku | blok 8 | `section.assign` s `parameter_overrides` |
 | Dát etapě termíny | blok 9 | `stage.create` s `planned_start` a `planned_end` |
 | Export modelu glTF | výsledky | položka `gltf` v `exports`, s obdélníkem |
 

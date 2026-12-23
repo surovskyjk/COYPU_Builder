@@ -39,8 +39,9 @@ are examples, not standards.
 2. Import the ground: `<folder>/scenario_1/synthetic_ground.xml`, a LandXML surface, with EPSG:5514 as its
    horizontal system (see [Terrain, imagery and the ground profile](06-terrain-and-imagery.md)).
 3. The two items of the recipe, a buffer stop and a platform shelter, are item files of the catalogue
-   (`items/*.yaml`). **No tool of the app imports an item file yet**: **Import…** reads glTF, OBJ and
-   IFC models. The recipe reads them with `catalogue.import`, one step per file.
+   (`items/*.yaml`). Press **Import pack…** on the **Model** tab and choose the folder `<folder>/scenario_1/`: it
+   takes the two items and leaves the folder's other files out (see
+   [Catalogue packs and layout rules](33-catalogue-packs.md)).
 4. On the **Review** tab, in the **Checks** group, choose the example pack of heavy rail. Its limits are the
    ones the platform and catenary rules read in steps 5 and 6 (see [Checks](17-checks.md)).
 
@@ -70,11 +71,10 @@ The existing track is the reference of the new one, so its own inputs come first
 
 6. Place the existing bridge: on the **Construct** tab, **Structure…**, the family *Bridge —
    bridge_beam_spans_max30*, then click the track at 16 640 m and at 16 760 m (see
-   [Structures](19-structures.md)). The recipe also gives this deck a reach of 1.975 m towards the second
-   track (`deck_left_m`), so that the two decks stay 50 mm apart, and sets the bridge's status to existing.
-   **The app has no tool yet for a structure's parameters or its status**: the Inspector's **Structures** list
-   shows the kind, the family and the range. The recipe sets the parameter in `structure.place` and the status
-   with `entity.set_status`.
+   [Structures](19-structures.md)). Give this deck a reach of 1.975 m towards the second track, so that the two
+   decks stay 50 mm apart: press **Edit** in the Inspector's **Structures** list and set `deck_left_m`. The recipe
+   also sets the bridge's status to existing. **The app has no tool yet for a structure's status**; the recipe
+   sets it with `entity.set_status`.
 
 ## 3. The second track
 
@@ -88,9 +88,9 @@ The existing track is the reference of the new one, so its own inputs come first
    17 400 m with *heavy_rail_ballasted_double* and its **Other track** set to Track 2, and 17 400 to 17 600 m
    with the single-track section again. The double-track section sweeps the earthworks of both tracks. Where
    the formation is flat in cut, the recipe deepens the ditch in a sawtooth, from 0.5 m at each high point to
-   the depth at each low point, region by region. **A region's own parameter value has no tool yet**: the
-   section's parameters in the Inspector change the section for every region that uses it. The recipe gives
-   each region its `parameter_overrides`, such as a ditch depth of 0.911 m.
+   the depth at each low point, region by region. Type such a value, for example a ditch depth of 0.911 m, under
+   the region's **Parameter overrides** (see [A region's own
+   values](22-sections-and-earthworks.md#a-regions-own-values)).
 3. Type **70** in the **Line speed** of Track 2 as well.
 
 ## 4. The junctions
@@ -175,9 +175,9 @@ signals in Stage 2.
    with the note *The platforms 200 m towards the bridge, and the new bridge one span longer.*
 2. In Variant B, select a platform and change its range in the Inspector's **Systems** section: 15 878 to 16
    038 m on Track 1, 15 869.015 to 16 029.015 m on Track 2.
-3. The new bridge ends at 16 819.048 m in Variant B. **A placed structure's range has no tool yet**; deleting
-   the bridge and placing it again would make a new bridge, not a longer one. The recipe changes the range
-   with `structure.set`.
+3. The new bridge ends at 16 819.048 m in Variant B. Press **Edit** on it in the Inspector's **Structures** list and
+   move its end, then **Apply**. The app snaps to whole metres, so type 16 819; the recipe sets the exact station with
+   `structure.set`.
 4. Switch back to Base. **Compare with** in the Variants dialog lists what differs between the two.
 
 ![The Variants dialog with Base, the preferred variant, and Variant B with its note](../img/31-variants.png)

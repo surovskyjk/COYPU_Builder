@@ -2,8 +2,8 @@
 
 [Obsah](index.md) · [English](../en/13-starting-a-design.md)
 
-Nový projekt může začít návrh čtyřmi způsoby: z ničeho, ze šablony projektu, z jízdy programu COYPU nebo ze
-souboru LandXML. Návrh lze také kdykoli nakreslit kliknutími a jeho body PI a VPI lze načíst ze souborů CSV
+Nový projekt může začít návrh z ničeho, ze šablony projektu, z jízdy programu COYPU, ze souboru LandXML nebo ze
+souboru IFC. Návrh lze také kdykoli nakreslit kliknutími a jeho body PI a VPI lze načíst ze souborů CSV
 a do nich zapsat. Každý způsob končí tím, že je návrh vybraný a v režimu úprav (viz
 [Úprava trasy](12-editing-an-alignment.md)).
 
@@ -18,6 +18,7 @@ změny. Dialog se ptá, jak začít:
 | **From a template** (ze šablony) | šablonu projektu | projekt převezme CRS šablony a otevře se nástroj Draw design; nakreslené oblouky dostanou poloměr a přechodnice šablony |
 | **From a COYPU run** (z jízdy COYPU) | soubor `.coypu` | jízda se naimportuje, z její trasy se odvodí návrh a ten se otevře v režimu úprav |
 | **From LandXML** (z LandXML) | soubor LandXML a jeho CRS | soubor se naimportuje; obsahuje-li více tras, jednu vyberete; z ní se odvodí návrh a otevře se v režimu úprav |
+| **From IFC 4.3 alignments** (z tras IFC 4.3) | soubor IFC a jeho CRS | totéž z tras souboru IFC ([kapitola 26](26-ifc.md#import-os)) |
 
 Nelze-li trasu zapsat jako návrh, projekt se otevře s importem a zpráva vypíše důvody, každý jednou větou.
 Importovaná trasa zůstane a lze ji používat jako dosud.

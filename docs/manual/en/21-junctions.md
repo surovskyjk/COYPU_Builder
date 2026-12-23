@@ -8,7 +8,7 @@ tracks of a design; Builder makes its new tracks, the **legs**, and draws its ra
 edit a track, its junctions move with it.
 
 Each junction is of a **family**: a junction type with its radius, crossing angle and lengths. Builder ships
-13 synthetic families with round textbook values for heavy rail and trams. They are examples, not taken from
+synthetic families with round textbook values for heavy rail and trams. They are examples, not taken from
 any standard or rule book; your own junction types come from your own family files.
 
 All of it is on the ribbon's **Junctions** tab:

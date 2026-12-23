@@ -4,12 +4,28 @@
 
 ## What COYPU Builder is
 
-COYPU Builder shows a railway alignment in 3D and plays a simulated train run along it. You open an
-alignment (LandXML) or a whole COYPU project with its run (`.coypu`), and Builder builds the track, puts a
-train on it and moves the train exactly as the simulation computed it: the right place at the right time,
-with cant and gradient applied. Around the track you can add terrain and aerial imagery from your own
-files or from online services, read the ground line under the track with cut and fill, and export the
-corridor around the line as a polygon for GIS work.
+COYPU Builder is a 3D design tool for lines: railways, trams, trolleybus streets and service roads. You start
+from an alignment (LandXML or IFC), from a COYPU project with its train runs (`.coypu`) or from nothing, and
+design the line, its track and what stands around it. Trains then run along it in 3D, at the right place at the
+right time, with cant and gradient applied.
+
+What you can do with it today:
+
+- **Look and play**: see the line in 3D, in plan and in profile, compute train runs and play them (chapters
+  [4](04-viewport-and-navigation.md), [5](05-kinematic-playback.md) and [15](15-profile-and-plan-view.md));
+- **Add the surroundings**: terrain, imagery, buildings, vegetation, water, drawings and models
+  ([6](06-terrain-and-imagery.md), [9](09-file-formats.md));
+- **Design alignments**: draw or derive a design, edit its plan, profile and cant, and add parallel tracks
+  ([12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [16](16-parallel-tracks.md));
+- **Design the line around them**: junctions ([21](21-junctions.md)), cross-sections and earthworks
+  ([22](22-sections-and-earthworks.md)), bridges, tunnels, culverts and walls ([19](19-structures.md)), platforms,
+  catenary, level crossings, signals and signs ([18](18-library-and-placement.md), [20](20-systems.md)), and
+  cables ([37](37-cables.md));
+- **Check, count and compare**: checks against a rule pack ([17](17-checks.md)), quantities and cost
+  ([24](24-quantities-and-cost.md)), variants and construction stages ([14](14-history-and-variants.md));
+- **Hand over**: drawing sheets ([25](25-drawings.md)), IFC ([26](26-ifc.md)), DXF ([9](09-file-formats.md)),
+  reports, review topics ([27](27-review-topics.md)), pictures and video ([28](28-presentation-and-output.md)), and
+  a review in VR ([30](30-vr-review.md)).
 
 The application has two parts that start together:
 
@@ -21,15 +37,13 @@ The application has two parts that start together:
 > release: you run it from its source code, as chapter 1 describes. This manual describes only what works
 > in the code today. The user interface is in English only, so the screenshots show English labels.
 
-Not available in this build: editing the track geometry.
-
 ## Where it sits in the COYPU family
 
 | Step | Tool | What it hands over |
 |---|---|---|
 | 1 | **COYPU Feeder** | A LandXML 1.2 alignment made from OpenStreetMap railway lines. |
 | 2 | **COYPU** | Cant, the permissible speed profile and the train run simulation, saved as a `.coypu` project. |
-| 3 | **COYPU Builder** | Reads the LandXML alignment or the `.coypu` project and shows the line and the run in 3D. |
+| 3 | **COYPU Builder** | Reads the LandXML alignment or the `.coypu` project and is where you design the line and see it and its runs in 3D. |
 
 COYPU Builder reads the LandXML written by COYPU Feeder and by COYPU, and the `.coypu` project file of
 COYPU. It does not change those files. Its own project file is `.coypub` (see
@@ -43,19 +57,21 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 3. [Projects, alignments and the Project Base Point](03-projects-and-alignments.md) — opening `.coypub`,
    `.coypu` and LandXML, coordinate systems, saving
 4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
-   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, settings (Checks: chapter 16)
-5. [Playing a train run](05-kinematic-playback.md) — the timeline, stops, playback rate, shortcuts
+   Orbit / Wayside / Cab, the right-click ring, the view modes, names in the 3D view, settings
+5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the timeline,
+   stops, playback rate, shortcuts
 6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online
-   sources, layers, attribution, the Profile tab
+   sources, layers, the cadastral map, attribution, the Profile tab
 7. [Corridor envelope and ČÚZK map sheets](07-corridor-envelope.md) — exporting the buffer polygon, finding
    and downloading the sheets that cover a line
-8. [Backend command-line tools](08-command-line-tools.md) — `inspect`, `envelope`, `cuzk`, `serve`
+8. [Backend command-line tools](08-command-line-tools.md) — every command of `coypu-builder-backend`, and
+   the server for AI assistants
 9. [File formats](09-file-formats.md) — every file the application reads and writes
 10. [Troubleshooting](10-troubleshooting.md) — error messages, timeouts, questions and answers
 11. [Keyboard](11-keyboard.md) — the four focus regions, moving between them with F6, and the keys of each one
 12. [Editing an alignment](12-editing-an-alignment.md) — making a design from an import, dragging PIs, the
     Inspector's values, keep chainage, undo
-13. [Starting a design](13-starting-a-design.md) — the four starts of a new project, project templates,
+13. [Starting a design](13-starting-a-design.md) — the ways to start a new project, project templates,
     drawing a design, PIs and VPIs in CSV
 14. [History, variants and construction stages](14-history-and-variants.md) — the History tab and going to a
     change, the variant switcher, the Variants, Compare and Stages dialogs, a design object's status, stage and

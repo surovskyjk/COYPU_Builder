@@ -4,11 +4,28 @@
 
 ## Co je COYPU Builder
 
-COYPU Builder zobrazuje železniční trasu ve 3D a přehrává po ní simulovanou jízdu vlaku. Otevřete trasu
-(LandXML) nebo celý projekt programu COYPU s jízdou (`.coypu`) a Builder sestaví kolej, postaví na ni vlak a
-pohybuje jím přesně tak, jak jízdu vypočetla simulace: ve správný čas na správném místě, s převýšením a sklonem.
-Kolem trati můžete doplnit terén a letecké snímky z vlastních souborů nebo z online služeb, zobrazit podélný
-řez terénem pod tratí se zářezy a násypy a exportovat obálku koridoru kolem trati jako polygon pro práci v GIS.
+COYPU Builder je 3D nástroj pro návrh tratí a ulic: železnic, tramvají, trolejbusových ulic a obslužných
+komunikací. Začnete trasou (LandXML nebo IFC), projektem programu COYPU s jízdami vlaků (`.coypu`) nebo úplně od
+nuly a navrhnete trať, její kolej i to, co stojí kolem ní. Vlaky po ní pak jezdí ve 3D, ve správný čas na správném
+místě, s převýšením a sklonem.
+
+Co s ním dnes můžete dělat:
+
+- **Prohlížet a přehrávat**: vidět trať ve 3D, v půdorysu a v podélném profilu, počítat jízdy vlaků a přehrávat je
+  (kapitoly [4](04-viewport-and-navigation.md), [5](05-kinematic-playback.md) a [15](15-profile-and-plan-view.md));
+- **Doplnit okolí**: terén, snímky, budovy, vegetaci, vodu, výkresy a modely
+  ([6](06-terrain-and-imagery.md), [9](09-file-formats.md));
+- **Navrhovat trasy**: nakreslit nebo odvodit návrh, upravovat jeho půdorys, podélný profil a převýšení a přidávat
+  souběžné koleje ([12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [16](16-parallel-tracks.md));
+- **Navrhovat trať kolem nich**: výhybky a křížení ([21](21-junctions.md)), příčné řezy a zemní práce
+  ([22](22-sections-and-earthworks.md)), mosty, tunely, propustky a zdi ([19](19-structures.md)), nástupiště,
+  trakční vedení, přejezdy, návěstidla a značky ([18](18-library-and-placement.md), [20](20-systems.md)) a kabely
+  ([37](37-cables.md));
+- **Kontrolovat, počítat a porovnávat**: kontroly podle balíčku pravidel ([17](17-checks.md)), výměry a náklady
+  ([24](24-quantities-and-cost.md)), varianty a stavební etapy ([14](14-history-and-variants.md));
+- **Předávat výsledky**: výkresové listy ([25](25-drawings.md)), IFC ([26](26-ifc.md)), DXF
+  ([9](09-file-formats.md)), sestavy, připomínky k revizi ([27](27-review-topics.md)), obrázky a video
+  ([28](28-presentation-and-output.md)) a prohlídku ve virtuální realitě ([30](30-vr-review.md)).
 
 Aplikace má dvě části, které se spouštějí společně:
 
@@ -21,15 +38,13 @@ Aplikace má dvě části, které se spouštějí společně:
 > Uživatelské rozhraní je pouze anglické, proto i snímky obrazovky ukazují anglické popisky. V textu jsou
 > popisky uvedeny tučně v původním znění, při prvním výskytu s českým překladem v závorce.
 
-V tomto sestavení zatím není k dispozici úprava geometrie koleje.
-
 ## Místo v rodině COYPU
 
 | Krok | Nástroj | Co předává dál |
 |---|---|---|
 | 1 | **COYPU Feeder** | Trasu ve formátu LandXML 1.2 vytvořenou z železničních tratí OpenStreetMap. |
 | 2 | **COYPU** | Převýšení, průběh dovolené rychlosti a simulaci jízdy vlaku, uložené jako projekt `.coypu`. |
-| 3 | **COYPU Builder** | Čte trasu LandXML nebo projekt `.coypu` a zobrazuje trať a jízdu ve 3D. |
+| 3 | **COYPU Builder** | Čte trasu LandXML nebo projekt `.coypu`; navrhujete v něm trať a vidíte ji i s jízdami ve 3D. |
 
 COYPU Builder čte LandXML zapsané programy COYPU Feeder a COYPU a projektový soubor `.coypu` programu COYPU.
 Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` (viz
@@ -43,18 +58,20 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
-   Orbit / Wayside / Cab, Realistic / Wireframe / X-ray / Diagnostics, nastavení (Checks: kapitola 16)
-5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — časová osa, zastavení, rychlost přehrávání, klávesy
+   Orbit / Wayside / Cab, prstenec pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
+5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, časová osa,
+   zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
-   zdrojů, vrstvy, uvádění autorství dat, karta Profile
+   zdrojů, vrstvy, katastrální mapa, uvádění autorství dat, karta Profile
 7. [Obálka koridoru a mapové listy ČÚZK](07-corridor-envelope.md) — export obalového polygonu, vyhledání a
    stažení mapových listů pokrývajících trať
-8. [Nástroje backendu pro příkazový řádek](08-command-line-tools.md) — `inspect`, `envelope`, `cuzk`, `serve`
+8. [Nástroje backendu pro příkazový řádek](08-command-line-tools.md) — všechny příkazy programu
+   `coypu-builder-backend` a server pro asistenty s umělou inteligencí
 9. [Formáty souborů](09-file-formats.md) — všechny soubory, které aplikace čte a zapisuje
 10. [Řešení problémů](10-troubleshooting.md) — chybová hlášení, časové limity, otázky a odpovědi
 11. [Klávesnice](11-keyboard.md) — čtyři oblasti zaostření, přepínání mezi nimi klávesou F6 a klávesy každé z nich
 12. [Úprava trasy](12-editing-an-alignment.md) — návrh z importu, tažení PI, hodnoty v Inspectoru, zachovat staničení, zpět
-13. [Začátek návrhu](13-starting-a-design.md) — čtyři začátky nového projektu, šablony projektu, kreslení návrhu, body PI a VPI v CSV
+13. [Začátek návrhu](13-starting-a-design.md) — způsoby, jak začít nový projekt, šablony projektu, kreslení návrhu, body PI a VPI v CSV
 14. [Historie, varianty a stavební etapy](14-history-and-variants.md) — karta History a přechod na změnu,
     přepínač variant, dialogy Variants, Compare a Stages, stav, etapa a vlastnosti objektu návrhu
 15. [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) — tažení VPI, pásy pod profilem,

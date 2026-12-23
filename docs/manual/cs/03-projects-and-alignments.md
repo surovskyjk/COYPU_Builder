@@ -6,15 +6,15 @@
 a leteckých snímků, které jste importovali. Otevřený je vždy jen jeden projekt. Uchovává jej backend a při
 uložení se zapíše do jednoho souboru `<name>.coypub`.
 
-## Tři způsoby, jak dostat trasu do projektu
+## Jak dostat trasu do projektu
 
 | Máte | Jak jej otevřít | Co získáte |
 |---|---|---|
 | Projekt COYPU Builder, `.coypub` | **Open…** (otevřít, **Ctrl+O**), seznam **Recent** (naposledy otevřené) nebo `--project <file>` při spuštění | Projekt ve stavu, v jakém byl uložen. |
 | Projekt programu COYPU s jízdou, `.coypu` | **Open run…** (otevřít jízdu) nebo `--project <file>` při spuštění | Nový projekt s trasou, jízdami, zastaveními a vlakem. |
-| Trasu LandXML, `.xml` | Pouze `--project <file>` při spuštění (viz níže) | Nový projekt s trasou. Bez jízdy, takže není co přehrávat. |
-
-V tomto sestavení není na pásu karet žádný příkaz pro otevření samostatného souboru LandXML.
+| Trasu LandXML, `.xml` | **New** (nový, **Ctrl+N**) a **From LandXML** (z LandXML), nebo `--project <file>` při spuštění | Nový projekt s trasou, při použití **New** i s návrhem, který z ní vznikne. Jízdu nemá, dokud ji [nevypočtete](05-kinematic-playback.md#výpočet-jízd). |
+| Soubor IFC 4.3 s trasami, `.ifc` | **New** a **From IFC 4.3 alignments** (z tras IFC 4.3), nebo **Import IFC alignments…** do otevřeného projektu | Totéž ze souboru IFC ([kapitola 26](26-ifc.md#import-os)). |
+| Zatím nic | **New** a **Blank** (prázdný) nebo **From a template** (ze šablony) | Prázdný projekt, ve kterém trať nakreslíte ([kapitola 13](13-starting-a-design.md)). |
 
 ### Otevření jízdy z programu COYPU (`.coypu`)
 
@@ -29,22 +29,25 @@ Builder poté založí nový projekt s názvem *Untitled* (bez názvu) a ze soub
 
 - geometrii trasy ze souboru LandXML, který COYPU do projektu vložil;
 - každou simulovanou jízdu (čas, staničení a rychlost podél trati), její zastavení a doby jejich pobytu;
-- vozidlo každé jízdy. Jeho název se vyhledá v malém vestavěném katalogu 3D vozidel aplikace Builder;
-  vozidlo, které v katalogu není, vyvolá varování *vehicle N ('name') has no matching catalogue entry*
-  (vozidlo N nemá v katalogu odpovídající položku).
+- vozidla. Vozidlo, jehož název je ve vestavěném katalogu aplikace Builder, se vykreslí podle katalogu, každé jiné
+  jako obecný vlak jeho délky ([kapitola 5](05-kinematic-playback.md#která-jízda-se-přehrává)).
 
 Pokud COYPU trasu optimalizoval (a tím posunul její staničení), Builder sestaví optimalizovanou geometrii
 z projektu, jestliže její data projdou sadou kontrol konzistence. Jinak ponechá původní vloženou geometrii,
 jízdu na ni zpětně namapuje a oznámí to varováním.
 
-3D pohled vykresluje každou trasu projektu podle jejího režimu a přehrává jeho **první jízdu**. Trasa
+3D pohled vykresluje každou trasu projektu podle jejího režimu a začíná jeho první jízdou. Trasa
 těžké železnice nebo tramvaje se kreslí jako kolej s kolejnicemi a pražci, v panelu **Layers** (vrstvy) pod
 **Track**. Trolejbusová nebo silniční trasa se kreslí jako silnice, pás vozovky bez kolejnic, pod **Road**.
-Ostatní jízdy zůstávají v projektu a jsou uvedeny v seznamech, ale nepřehrávají se.
+Jinou jízdu zvolíte ve výběru jízdy na kartě **Timeline** (časová osa).
 
 ### Otevření trasy LandXML (`.xml`)
 
-Soubor LandXML se otevře tak, že jej uvedete při spuštění klienta. Ze složky `<checkout>`:
+Stiskněte **New** (**Ctrl+N**), zvolte **From LandXML**, soubor a jeho souřadnicový systém a stiskněte **Create**
+(vytvořit; [kapitola 13](13-starting-a-design.md#dialog-new-project-nový-projekt)). Obsahuje-li soubor více tras,
+vyberete tu, ze které návrh vznikne.
+
+Soubor LandXML lze také uvést při spuštění klienta. Ze složky `<checkout>`:
 
 ```powershell
 tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>\line.xml
@@ -53,7 +56,7 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>
 Builder založí nový projekt a importuje všechny prvky `<Alignment>` ze souboru: směrové řešení (přímé,
 směrové oblouky, přechodnice), výškové řešení (niveletu) a převýšení.
 
-Soubor, který nelze importovat, nechá okno prázdné (stavový řádek ukazuje **Alignments: none**, tj. trasy:
+Při takovém spuštění nechá soubor, který nelze importovat, okno prázdné (stavový řádek ukazuje **Alignments: none**, tj. trasy:
 žádné); důvod se vypíše jen do konzole klienta. Takový soubor nejprve zkontrolujte nástrojem pro příkazový
 řádek, který důvod vypíše přímo:
 
