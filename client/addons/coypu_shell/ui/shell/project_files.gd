@@ -565,6 +565,9 @@ func _start_project(choice: Dictionary) -> void:
 		params["crs"] = String(choice["crs"])
 	if start == NewProjectDialog.START_TEMPLATE:
 		params["template"] = String(choice.get("template", ""))
+	if choice.has("place"):
+		var place: Array = choice["place"]
+		params["base_point"] = {"easting": float(place[0]), "northing": float(place[1]), "height": 0.0}
 	var importing := start in [NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML, NewProjectDialog.START_IFC]
 	var path := String(choice.get("path", ""))
 	if importing:

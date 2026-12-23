@@ -50,10 +50,10 @@ func _run_table(stations: Array = _STATIONS, direction: int = 1) -> RunTable:
 
 
 ## A controller bound to the canned run, paused at 0 s, with an empty consist.
-func _bound_controller(stations: Array = _STATIONS, direction: int = 1) -> PlaybackController:
+func _bound_controller(stations: Array = _STATIONS, direction: int = 1, length_m := 0.0) -> PlaybackController:
 	var controller := PlaybackController.new()
 	auto_free(controller)
-	var node := TrainsetNode.build({"trainset_id": "controller_test_trainset", "cars": []})
+	var node := TrainsetNode.build({"trainset_id": "controller_test_trainset", "cars": [], "length_m": length_m})
 	auto_free(node)
 	controller.bind(_alignment_table(), _run_table(stations, direction), node, TimelineState.new())
 	return controller
@@ -257,6 +257,19 @@ func test_seek_station_on_a_reverse_run() -> void:
 	controller.seek_station(20.0)
 	_assert_at(controller.time(), 2.0, "time on the reverse run")
 	_assert_at(controller.lead_station(), 20.0, "lead on the reverse run")
+
+
+func test_the_first_view_is_the_first_moment_the_whole_train_is_on_the_track() -> void:
+	var controller := _bound_controller(_STATIONS, 1, 15.0)
+	controller.show_whole_train()
+	_assert_at(controller.time(), 1.5, "the front is one train length past the track's start")
+	assert_bool(controller.is_playing()).is_false()
+	var reverse := _bound_controller([40.0, 30.0, 20.0, 10.0, 0.0], -1, 15.0)
+	reverse.show_whole_train()
+	_assert_at(reverse.lead_station(), 25.0, "lead on the reverse run")
+	var inside := _bound_controller([20.0, 30.0, 40.0], 1, 15.0)
+	inside.show_whole_train()
+	assert_float(inside.time()).append_failure_message("the whole train is on the track at 0").is_equal(0.0)
 
 
 # --- the lead after a seek while paused -------------------------------------------------------------------------------

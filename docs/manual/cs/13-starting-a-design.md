@@ -20,6 +20,11 @@ změny. Dialog se ptá, jak začít:
 | **From LandXML** (z LandXML) | soubor LandXML a CRS pro soubor, který žádný neuvádí | soubor se naimportuje; obsahuje-li více tras, jednu vyberete; z ní se odvodí návrh a otevře se v režimu úprav |
 | **From IFC 4.3 alignments** (z tras IFC 4.3) | soubor IFC a jeho CRS | totéž z tras souboru IFC ([kapitola 26](26-ifc.md#import-os)) |
 
+Prázdný projekt a projekt ze šablony se ptají i na místo (**Place**): E a N v metrech v CRS projektu, nebo
+**From a file…** (ze souboru), což vezme střed souboru s terénem, snímkem nebo výkresem. Model se kreslí kolem
+tohoto bodu, takže později naimportovaný terén leží pod návrhem. V EPSG:5514 lze zadat i kladné Y a X. Bez místa
+leží návrh v E 0, N 0 a první kreslení na to upozorní.
+
 Nelze-li trasu zapsat jako návrh, projekt se otevře s importem a zpráva vypíše důvody, každý jednou větou.
 Importovaná trasa zůstane a lze ji používat jako dosud.
 
@@ -44,7 +49,9 @@ ponechá kopii své šablony, takže pozdější změna souboru ho nezmění.
 
 ## Kreslení návrhu
 
-Na kartě **Construct** ve skupině Alignment stiskněte **Draw design** (nakreslit návrh). Pak ve 3D pohledu:
+Na kartě **Construct** ve skupině Alignment stiskněte **Draw design** (nakreslit návrh). Není-li otevřen
+žádný projekt, otevře se nejprve dialog New project. Prázdný projekt je vidět shora, dost široce pro oblouk
+s poloměrem šablony. Pak ve 3D pohledu:
 
 | Akce | Účinek |
 |---|---|
@@ -53,10 +60,14 @@ Na kartě **Construct** ve skupině Alignment stiskněte **Draw design** (nakres
 | Dvojklik nebo Enter | dokončí: první a poslední bod jsou konce, ostatní jsou body PI |
 | Esc | zruší; nic se nevytvoří |
 
-Pohled ukazuje jen body, na které jste klikli, a úsečky mezi nimi. Po dokončení vytvoří návrh backend: každý
+Pohled ukazuje jen body, na které jste klikli, a úsečky mezi nimi. Vedle ukazatele je délka až k němu, poloměr
+šablony v posledním bodě PI a největší poloměr, který se tam vejde. Bod PI, do kterého se poloměr nevejde, je
+větší a červený. Po dokončení vytvoří návrh backend: každý
 bod PI dostane poloměr a přechodnice šablony projektu (bez šablony žádné) a niveleta je mezi konci vodorovná,
-ve výšce terénu pod každým koncem, nebo 0 tam, kde terén není. Není-li návrh možný, například pro poloměr příliš
-ostrý lom, stavový řádek řekne proč a uvede bod PI; body zůstanou, takže můžete pokračovat.
+ve výšce terénu pod každým koncem, nebo 0 tam, kde terén není. Stavový řádek pak uvede jméno a délku návrhu.
+Není-li návrh možný, má stavový řádek jednu krátkou větu pro každý bod PI, který nevyhovuje, například *PI 1:
+a radius of 1000 m does not fit; 640 m does* (poloměr 1000 m se nevejde, 640 m ano). Body zůstanou: poslední
+odeberte klávesou Backspace a umístěte je dál od sebe.
 
 ## Import a export CSV
 

@@ -2291,7 +2291,7 @@ func _ribbon_key(key: InputEventKey) -> bool:
 	if not key.pressed or key.echo:
 		return false
 	var command := _ribbon.command_for_key(key)
-	if command.is_empty():
+	if command.is_empty() or not _ribbon.is_command_enabled(command):
 		return false
 	# The camera commands and the source boundaries (B) are view keys: they act only while the view has the focus (T-162).
 	if Ribbon.CAMERA_COMMANDS.has(command) or command == Ribbon.CMD_SOURCE_BOUNDARIES:
@@ -2503,6 +2503,7 @@ func _on_project_switched_elsewhere() -> void:
 
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
+	_ribbon.set_project_open(not String(state.get("project_id", "")).is_empty())
 	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
 	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):

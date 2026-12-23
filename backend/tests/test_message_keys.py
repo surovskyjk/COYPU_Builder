@@ -237,12 +237,12 @@ PENDING: dict[str, int] = {
     "backend/packages/server/src/coypu_server/design_commands.py": 5,
     "backend/packages/server/src/coypu_server/design_views.py": 1,
     "backend/packages/server/src/coypu_server/features.py": 1,
-    "backend/packages/server/src/coypu_server/handlers.py": 163,
+    "backend/packages/server/src/coypu_server/handlers.py": 162,
     "backend/packages/server/src/coypu_server/junction_follow.py": 1,
     "backend/packages/server/src/coypu_server/model_import.py": 11,
-    "backend/packages/server/src/coypu_server/placement_views.py": 7,
-    "backend/packages/server/src/coypu_server/rule_checks.py": 9,
-    "backend/packages/server/src/coypu_server/sections.py": 6,
+    "backend/packages/server/src/coypu_server/placement_views.py": 6,
+    "backend/packages/server/src/coypu_server/rule_checks.py": 8,
+    "backend/packages/server/src/coypu_server/sections.py": 5,
     "backend/packages/server/src/coypu_server/steps.py": 6,
 }
 

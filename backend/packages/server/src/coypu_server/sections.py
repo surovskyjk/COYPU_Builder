@@ -59,7 +59,7 @@ from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
 from coypu_kernel.geometry.alignment import Alignment
-from coypu_kernel.messages import render
+from coypu_kernel.messages import keyed, render
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_model.basemap import BaseMapPolyline
 from coypu_model.context import ContextFeature, GeometryType
@@ -72,7 +72,7 @@ from coypu_server.commands import CommandOutcome, SpanChange, command
 from coypu_server.design_cache import evaluation_of
 from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
-from coypu_server.message_keys import MESSAGES
+from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import DesignEntry, ProjectState, Session
 from coypu_server.sources_wire import sources_dto
 from coypu_server.structure_scene import clearances_of
@@ -361,9 +361,8 @@ def corridor_design(
     (T-260); a terrain source alone is read from `stack`, the terrain cache's stack by default. Refused with
     the sentence when the design has no regions or a region cannot be swept."""
     if not entry.section_regions:
-        raise ProtocolError(
-            ErrorCode.BAD_PARAMS, f"design '{entry.row.id}' has no sections: assign them with section.assign"
-        )
+        name = entry.design.name
+        raise refusal(ErrorCode.BAD_PARAMS, keyed(MESSAGES, "corridor.no_sections", name=name))
     regions = tuple(_region(project, record) for record in entry.section_regions)
     if stack is None:
         stack = project.terrain.stack

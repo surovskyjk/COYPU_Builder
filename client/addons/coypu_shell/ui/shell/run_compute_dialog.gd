@@ -24,6 +24,16 @@ const PUBLISHED_TIER := "TTP"
 ## `func(alignment_id: String) -> Dictionary` (a coroutine): the `coypu.scenarios` result, or `{"error": sentence}`. Tests replace it.
 var requester: Callable = func(alignment_id: String) -> Dictionary: return await Session.fetch_scenarios(alignment_id)
 
+## `func() -> Array` (a coroutine): the vehicles of the built-in catalogue (T-299). Tests replace it.
+var catalogue_reader: Callable = func() -> Array:
+	if Session.vehicle_catalogue().is_empty():
+		await Session.fetch_catalogue()
+	return Session.vehicle_catalogue()
+## `func(spec_key: String) -> Variant` (a coroutine): the trainset made from a catalogue vehicle, or null. Tests replace it.
+var vehicle_maker: Callable = func(spec_key: String) -> Variant: return await Session.create_trainset(spec_key)
+
+var _add: MenuButton
+var _offered: Array[Dictionary] = []
 var _compute: RunCompute
 var _alignment_id := ""
 var _scenarios: Dictionary = {}
@@ -189,6 +199,75 @@ func open_for(alignment_id: String) -> void:
 		_refresh()
 		return
 	prepare(alignment_id, read)
+	_offer(await catalogue_reader.call())
+
+
+## The catalogue vehicles that can run (they have running data), those of `mode` first, each group by title.
+static func offered_vehicles(catalogue: Array, mode: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for vehicle: Variant in catalogue:
+		if vehicle is Dictionary and (vehicle as Dictionary).get("dynamics") != null:
+			found.append(vehicle)
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var first := String(a.get("mode", "")) == mode
+		if first != (String(b.get("mode", "")) == mode):
+			return first
+		return String(a.get("name", "")).naturalnocasecmp_to(String(b.get("name", ""))) < 0)
+	return found
+
+
+## A catalogue vehicle in the list: its title and its mode.
+static func offered_text(vehicle: Dictionary) -> String:
+	var mode := String(vehicle.get("mode", ""))
+	return TranslationServer.translate("%s · %s") % [String(vehicle.get("name", "")), String(InspectorPanel.mode_names().get(mode, mode))]
+
+
+## Coroutine. Puts the catalogue vehicle `spec_key` in the project and shows it chosen, with the rest of the choice as it was.
+func add_vehicle(spec_key: String) -> void:
+	if _alignment_id.is_empty() or _loading:
+		return
+	var before := collect_form()
+	var alignment_id := _alignment_id
+	_loading = true
+	_refresh()
+	var made: Variant = await vehicle_maker.call(spec_key)
+	var read: Dictionary = await requester.call(alignment_id) if made is Dictionary else {}
+	_loading = false
+	if alignment_id != _alignment_id:
+		return
+	if not made is Dictionary or read.has("error"):
+		_refresh()
+		_show_error(String(read.get("error", tr("The vehicle could not be added."))))
+		return
+	var had_vehicles := not _vehicle_boxes.is_empty()
+	prepare(alignment_id, read)
+	if had_vehicles:
+		(before["vehicle_ids"] as Array).append(String((made as Dictionary).get("trainset_id", "")))
+		set_form(before)
+
+
+func add_vehicle_button() -> MenuButton:
+	return _add
+
+
+func _offer(catalogue: Array) -> void:
+	_offered = offered_vehicles(catalogue, _alignment_mode(_alignment_id))
+	var popup := _add.get_popup()
+	popup.clear()
+	for index in _offered.size():
+		popup.add_item(offered_text(_offered[index]), index)
+	_refresh()
+
+
+func _on_add_chosen(index: int) -> void:
+	add_vehicle(String(_offered[index].get("key", "")))
+
+
+static func _alignment_mode(alignment_id: String) -> String:
+	for summary: Dictionary in Session.alignments():
+		if String(summary.get("alignment_id", "")) == alignment_id:
+			return String(summary.get("mode", ""))
+	return ""
 
 
 ## Fills the dialog from a `coypu.scenarios` result without showing it (tests, and the capture driver which shows it itself). Every
@@ -390,13 +469,14 @@ func _refresh() -> void:
 	var form := collect_form()
 	var vehicles: Array = _scenarios.get("vehicles", [])
 	_count.text = count_text(vehicles, form["vehicle_ids"], form["tiers"], form["directions"]) if not vehicles.is_empty() else (
-		tr("Reading the vehicles…") if _loading else tr("The project has no vehicle to run."))
+		tr("Reading the vehicles…") if _loading else tr("The project has no vehicle to run. Add one with Add vehicle…"))
 	var busy := _compute != null and _compute.is_busy()
 	var count := run_count(vehicles, form["vehicle_ids"], form["tiers"], form["directions"])
 	get_ok_button().disabled = busy or _loading or _alignment_id.is_empty() or count == 0
 	get_cancel_button().disabled = busy
 	_cancel_job.visible = busy
 	_progress.visible = busy
+	_add.disabled = busy or _loading or _offered.is_empty()
 	for control: BaseButton in [_all, _none, _forward, _reverse, _preset, _pattern]:
 		control.disabled = busy or _loading
 	for box in _vehicle_boxes + _tier_boxes:
@@ -479,6 +559,13 @@ func _build() -> void:
 	_none.tooltip_text = tr("Choose no vehicle")
 	_none.pressed.connect(choose_all_vehicles.bind(false))
 	choose_row.add_child(_none)
+	_add = MenuButton.new()
+	_add.name = "AddVehicle"
+	_add.text = tr("Add vehicle…")
+	_add.flat = false
+	_add.tooltip_text = tr("Put a vehicle of the built-in catalogue into the project, so that it can run here")
+	_add.get_popup().id_pressed.connect(_on_add_chosen)
+	choose_row.add_child(_add)
 	vehicles.add_child(choose_row)
 	var scroll := ScrollContainer.new()
 	_vehicle_scroll = scroll

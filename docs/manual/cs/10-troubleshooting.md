@@ -54,8 +54,9 @@ Po neúspěšném **Open run…** (otevřít jízdu) Builder ponechá nový prá
 
 ### Po Open run… zůstane časová osa prázdná
 
-Karta **Timeline** (časová osa) stále uvádí *Open a COYPU run to play it here* (otevřete jízdu COYPU
-a přehrajte ji zde), přestože se soubor otevřel a kolej je vykreslena: projekt programu COYPU byl uložen bez jízd
+Karta **Timeline** (časová osa) stále uvádí *Compute runs on the Animate tab, or open a COYPU run, to
+play a train here* (vypočtěte jízdy na kartě Animate, nebo otevřete jízdu COYPU), přestože se soubor otevřel a kolej
+je vykreslena: projekt programu COYPU byl uložen bez jízd
 a stavový řádek to při otevření oznámil. Vypočtěte je v Builderu: vyberte trasu a klikněte na **Compute runs**
 (vypočítat jízdy) na kartě **Animate** ([kapitola 5](05-kinematic-playback.md#výpočet-jízd)).
 

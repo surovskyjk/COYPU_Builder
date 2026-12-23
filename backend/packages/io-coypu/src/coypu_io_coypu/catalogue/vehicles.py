@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from coypu_kernel.modes import Mode
-from coypu_kinematics.vehicle import CarSpec, VehicleSpec
+from coypu_kinematics.vehicle import CarSpec, TractionBand, VehicleDynamics, VehicleSpec
 
 CATALOGUE_SCHEMA = "coypu-builder.vehicle-spec/1"
 
@@ -130,6 +130,47 @@ def _parse_car(raw: object, index: int, path: Path) -> CarSpec:
     )
 
 
+def _parse_dynamics(raw: object, path: Path) -> VehicleDynamics | None:
+    """The optional `dynamics` of a file (T-299): what the engines need to run the vehicle. Speeds are in km/h
+    and forces in kN; a traction band `[from, to, force at from, force at to]` is linear in the speed."""
+    if raw is None:
+        return None
+    _require(isinstance(raw, dict), path, "dynamics must be an object")
+    assert isinstance(raw, dict)
+
+    def number(field: str) -> float:
+        return _require_number(raw.get(field), path, f"dynamics.{field}")
+
+    def row(value: object, size: int, field: str) -> list[float]:
+        _require(isinstance(value, list) and len(value) == size, path, f"{field} must be {size} numbers")
+        assert isinstance(value, list)
+        return [_require_number(item, path, field, allow_zero=True) for item in value]
+
+    traction = raw.get("traction")
+    _require(isinstance(traction, list) and len(traction) > 0, path, "dynamics.traction must be a list")
+    assert isinstance(traction, list)
+    bands = []
+    top = 0.0
+    for index, entry in enumerate(traction):
+        field = f"dynamics.traction[{index}]"
+        v0, v1, f0, f1 = row(entry, 4, field)
+        _require(v0 == top and v1 > v0, path, f"{field} must start at {top:g} km/h and end above it")
+        top = v1
+        slope = (f1 - f0) / ((v1 - v0) / 3.6)
+        bands.append(TractionBand(v0 / 3.6, v1 / 3.6, f0 - slope * v0 / 3.6, slope, 0.0))
+    davis = row(raw.get("davis"), 3, "dynamics.davis")
+    return VehicleDynamics(
+        mass_t=number("mass_t"),
+        rotating_mass_factor=number("rotating_mass_factor"),
+        max_speed_ms=number("max_speed_kmh") / 3.6,
+        brake_decel_ms2=number("brake_decel_ms2"),
+        davis_a=davis[0],
+        davis_b=davis[1],
+        davis_c=davis[2],
+        traction_bands=tuple(bands),
+    )
+
+
 def load_vehicle_spec(path: Path) -> VehicleSpec:
     path = Path(path)
     try:
@@ -181,7 +222,7 @@ def load_vehicle_spec(path: Path) -> VehicleSpec:
         cars=cars,
         coupling_gap_m=coupling_gap_m,
         aliases=tuple(aliases_raw),
-        dynamics=None,
+        dynamics=_parse_dynamics(raw.get("dynamics"), path),
         provenance=str(raw.get("provenance", "")),
     )
 

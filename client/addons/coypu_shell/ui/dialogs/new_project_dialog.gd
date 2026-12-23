@@ -12,6 +12,9 @@ extends ConfirmationDialog
 ## A template that does not load is listed, disabled, with its error. [method ask] is a coroutine that resolves to the
 ## choice ([method choice_of]), or to an empty Dictionary when the user cancels. [ProjectFiles] carries the choice out.
 
+## Where the project lies (T-299): a blank or a template start takes a place, E and N in its CRS, typed or read from the middle of a
+## terrain or drawing file. It becomes the project's base point. It may stay empty, and the drawing then warns once.
+
 signal chosen(choice: Dictionary)
 
 const START_BLANK := &"blank"
@@ -21,6 +24,7 @@ const START_LANDXML := &"landxml"
 const START_IFC := &"ifc"
 const STARTS: Array[StringName] = [START_BLANK, START_TEMPLATE, START_COYPU, START_LANDXML, START_IFC]
 const DEFAULT_CRS := "EPSG:5514"
+const KROVAK_CRS: Array[String] = ["EPSG:5514", "EPSG:5513", "EPSG:2065"]
 const WIDTH_PX := 640
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine), for the CRS search. Tests replace it.
@@ -39,6 +43,10 @@ var _path: LineEdit
 var _path_row: Control
 var _path_label: Label
 var _picker: FileDialog
+var _place_row: Control
+var _place_e: LineEdit
+var _place_n: LineEdit
+var _place_picker: FileDialog
 var _error: Label
 var _entries: Array[Dictionary] = []
 var _answered := true
@@ -59,8 +67,35 @@ func _init() -> void:
 
 # --- pure helpers (unit-tested) ----------------------------------------------------------------------------
 
+## A place typed as two texts, in the CRS `crs`: `{"place": [E, N]}`, `{}` when both are empty, or `{"error": sentence}`. A decimal comma
+## and spaces between thousands are accepted. In a Křovák CRS two positive values are Y (west) and X (south), so the signs change.
+static func place_of(e_text: String, n_text: String, crs: String) -> Dictionary:
+	var texts := PackedStringArray()
+	for text: String in [e_text, n_text]:
+		texts.append(text.replace(" ", "").replace("\u00a0", "").replace("\u202f", "").replace(",", ".").replace("−", "-"))
+	if texts[0].is_empty() and texts[1].is_empty():
+		return {}
+	if not (texts[0].is_valid_float() and texts[1].is_valid_float()):
+		return {"error": TranslationServer.translate("The place needs two numbers, E and N in metres. Leave both empty to go without.")}
+	var e := texts[0].to_float()
+	var n := texts[1].to_float()
+	if KROVAK_CRS.has(crs.to_upper()) and e > 0.0 and n > 0.0:
+		e = -e
+		n = -n
+	return {"place": [e, n]}
+
+
 ## The start a form asks for, or `{"error": sentence}`. `form` holds `start`, `crs`, `template` and `path`.
 static func choice_of(form: Dictionary) -> Dictionary:
+	var choice := _start_of(form)
+	if choice.has("error") or not StringName(choice["start"]) in [START_BLANK, START_TEMPLATE]:
+		return choice
+	var place := place_of(String(form.get("place_e", "")), String(form.get("place_n", "")), String(form.get("place_crs", form.get("crs", ""))))
+	choice.merge(place)
+	return choice
+
+
+static func _start_of(form: Dictionary) -> Dictionary:
 	var start := StringName(form.get("start", START_BLANK))
 	var crs := String(form.get("crs", "")).strip_edges()
 	var path := String(form.get("path", "")).strip_edges()
@@ -159,6 +194,7 @@ func select_start(start: StringName) -> void:
 	_crs_note.visible = start == START_LANDXML
 	_template_row.visible = start == START_TEMPLATE
 	_template_note.visible = start == START_TEMPLATE and not _template_note.text.is_empty()
+	_place_row.visible = start == START_BLANK or start == START_TEMPLATE
 	_path_row.visible = start == START_COYPU or start == START_LANDXML or start == START_IFC
 	_picker.clear_filters()
 	if start == START_COYPU:
@@ -211,7 +247,45 @@ func form() -> Dictionary:
 	var index := _templates.selected
 	if index >= 0 and index < _entries.size() and not _templates.is_item_disabled(index):
 		template = String(_entries[index].get("name", ""))
-	return {"start": _start, "crs": _crs.code(), "template": template, "path": _path.text}
+	return {
+		"start": _start, "crs": _crs.code(), "template": template, "path": _path.text,
+		"place_e": _place_e.text, "place_n": _place_n.text, "place_crs": place_crs(),
+	}
+
+
+## The CRS the place is given in: the template's in a template start, the chosen one otherwise.
+func place_crs() -> String:
+	var index := _templates.selected
+	if _start == START_TEMPLATE and index >= 0 and index < _entries.size():
+		var crs: Variant = _entries[index].get("crs")
+		return String(crs) if crs != null else ""
+	return _crs.code()
+
+
+func place_fields() -> Array[LineEdit]:
+	return [_place_e, _place_n]
+
+
+## Coroutine. Fills the place with the middle of the file at `path` (`import.inspect`): a terrain, a drawing or any other source file.
+func take_place_from(path: String) -> void:
+	_show_error("")
+	var envelope: IpcEnvelope = await requester.call("import.inspect", {"path": path})
+	if envelope == null or envelope.type != "res":
+		_show_error(Messages.of_error(envelope.error) if envelope != null else tr("The file could not be read."))
+		return
+	var extent: Variant = envelope.result.get("extent")
+	if not extent is Array or (extent as Array).size() != 4:
+		_show_error(tr("The file does not say where it lies."))
+		return
+	var declared: Variant = envelope.result.get("declared_crs")
+	if declared is String and not String(declared).is_empty() and String(declared) != place_crs():
+		if _start != START_BLANK:
+			_show_error(tr("The file is in %s and the template in %s. Type the place, or choose a blank project.") % [String(declared), place_crs()])
+			return
+		_crs.set_code(String(declared))
+	var box := extent as Array
+	_place_e.text = String.num_int64(roundi((float(box[0]) + float(box[2])) * 0.5))
+	_place_n.text = String.num_int64(roundi((float(box[1]) + float(box[3])) * 0.5))
 
 
 ## Presses Create: the choice is sent when the form is complete, and the dialog says what is missing otherwise.
@@ -323,6 +397,20 @@ func _build() -> void:
 	_template_note.custom_minimum_size.x = WIDTH_PX - 48
 	box.add_child(_template_note)
 
+	var place_row := HBoxContainer.new()
+	place_row.name = "PlaceRow"
+	place_row.add_child(_row_label(tr("Place")))
+	_place_e = _place_field(place_row, tr("E"), "PlaceE")
+	_place_n = _place_field(place_row, tr("N"), "PlaceN")
+	var from_file := Button.new()
+	from_file.name = "PlaceFromFile"
+	from_file.text = tr("From a file…")
+	from_file.tooltip_text = tr("Take the middle of a terrain, imagery or drawing file")
+	from_file.pressed.connect(func() -> void: _place_picker.popup_file_dialog())
+	place_row.add_child(from_file)
+	box.add_child(place_row)
+	_place_row = place_row
+
 	var path_row := HBoxContainer.new()
 	path_row.name = "PathRow"
 	_path_label = _row_label(tr("File"))
@@ -352,6 +440,26 @@ func _build() -> void:
 	_picker.use_native_dialog = true
 	_picker.file_selected.connect(func(path: String) -> void: _path.text = path)
 	add_child(_picker)
+	_place_picker = FileDialog.new()
+	_place_picker.access = FileDialog.ACCESS_FILESYSTEM
+	_place_picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_place_picker.use_native_dialog = true
+	_place_picker.title = tr("Choose a file that lies at the place")
+	_place_picker.file_selected.connect(take_place_from)
+	add_child(_place_picker)
+
+
+func _place_field(row: HBoxContainer, caption: String, node_name: String) -> LineEdit:
+	var label := Label.new()
+	label.text = caption
+	row.add_child(label)
+	var field := LineEdit.new()
+	field.name = node_name
+	field.placeholder_text = tr("metres")
+	field.tooltip_text = tr("Where the project lies, in its CRS. The model is drawn around this place.")
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(field)
+	return field
 
 
 func _row_label(text: String) -> Label:

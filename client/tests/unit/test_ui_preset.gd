@@ -137,6 +137,7 @@ func test_floating_panel_opacity_follows_the_setting() -> void:
 func test_ribbon_holds_only_commands_that_exist() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
+	ribbon.set_project_open(true)  # without a project most commands wait (T-299)
 	var ids := ribbon.command_ids()
 	assert_array(ids).contains_exactly_in_any_order([
 		Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
@@ -819,6 +820,7 @@ func test_the_model_tab_fits_1280_px_and_its_import_is_enabled() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ribbon := shell.ribbon()
+	ribbon.set_project_open(true)  # without a project most commands wait (T-299)
 	assert_array(ribbon.tab_ids()).contains([Ribbon.TAB_MODEL])
 	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP, Ribbon.IFC_GROUP])
 	var import_model := ribbon.button(Ribbon.CMD_IMPORT_MODEL)

@@ -215,6 +215,7 @@ func _contrast(a: Color, b: Color) -> float:
 func test_the_file_group_comes_first_in_both_presets() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
+	ribbon.set_project_open(true)
 	var row := ribbon.find_child("Groups", true, false)
 	assert_object(row).is_not_null()
 	for preset in [&"engineering", &"sandbox"]:

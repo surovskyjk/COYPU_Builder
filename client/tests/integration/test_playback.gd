@@ -300,7 +300,8 @@ func test_the_run_picker_rebinds_the_playback_at_zero_and_a_reload_starts_at_the
 	Session.set_import_coypu_result({"alignments": Session.alignments().duplicate(), "runs": []})
 	var reloaded = _instantiate_main()
 	assert_bool(await _await_run(reloaded, String(listed[0]["run_id"]))).append_failure_message("a reloaded scene did not start at the first run").is_true()
-	assert_float(reloaded.playback().time()).is_equal(0.0)
+	var front: float = reloaded.playback().lead_station() - reloaded.playback().run_table().station_at(0.0)
+	assert_float(absf(front)).append_failure_message("the first view has the whole train on the track (T-299)").is_less(200.0)
 	_restore_window()
 
 
@@ -531,6 +532,7 @@ func test_a_run_that_cannot_be_loaded_keeps_the_bound_run_and_says_why() -> void
 	for _frame in 2:
 		await get_tree().process_frame
 	assert_int(bar.run_picker().item_count).is_equal(3)
+	var before: float = main.playback().time()  # the first view has the whole train on the track (T-299)
 	await _choose_run(bar, 2)
 	assert_bool(await _await_status(main, "The run could not be loaded: ")).append_failure_message("no status line says why").is_true()
 	assert_str(String(main.shell().status_message_text())).append_failure_message("the status line is not the backend's reason").is_equal(
@@ -538,7 +540,7 @@ func test_a_run_that_cannot_be_loaded_keeps_the_bound_run_and_says_why() -> void
 	)
 	assert_str(_bound_run_id(main)).append_failure_message("the playback left the run it had").is_equal(String(listed[0]["run_id"]))
 	assert_int(bar.run_picker().selected).append_failure_message("the picker did not go back to the bound run").is_equal(0)
-	assert_float(main.playback().time()).is_equal(0.0)
+	assert_float(main.playback().time()).is_equal(before)
 	_restore_window()
 
 

@@ -47,6 +47,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
 | `design.derive_kinks` | `count`, `threshold_deg`, `angle_deg`, `station` | `the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, the first of {angle_deg:.3f}° at {station:.3f} m: a PI design has no kinks, so it cannot be derived; the import is kept as it is` |
 | `design.derive_tolerance_note` | `tolerance_mm`, `default_mm` | `derived within a position tolerance of {tolerance_mm:g} mm, above the default of {default_mm:g} mm` |
+| `design.draw_no_radius` | `pi` | `PI {pi}: no curve fits here, so move the point` |
+| `design.draw_radius` | `pi`, `radius`, `fits` | `PI {pi}: a radius of {radius:.0f} m does not fit; {fits:.0f} m does` |
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_start` | `over`, `half`, `span` | `the vertical curve at VPI 1 runs {over:.1f} m past the start VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
@@ -753,6 +755,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `check_report.no_run` | — | `the checks were not run yet; run checks.run first` |
 | `check_report.stale` | — | `the project was changed after these checks ran; the report says so on its first page` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
+| `corridor.no_sections` | `name` | `{name} has no section yet. Add a section region to it, then build the corridor.` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `crs.not_metres` | `name`, `crs` | `'{name}' ({crs}) does not give metres on a plane, and a project is measured in them: choose a projected system in metres, for example the national one or the UTM zone of the place` |
@@ -760,6 +763,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.bad_name` | `limit` | `a design's name is one line of 1 to {limit} characters` |
 | `design.category_unknown` | `category`, `categories` | `'{category}' is not a track category: one of {categories}, or none` |
 | `design.derive_tolerance` | `name`, `value`, `limit` | `the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}` |
+| `design.draw_points` | `limit` | `a drawing takes at most {limit} points, each with finite coordinates` |
 | `design.station_range` | `start`, `end`, `station_from`, `station_to` | `a station range runs upwards within the design, from {start:.3f} m to {end:.3f} m; got {station_from:g} m to {station_to:g} m` |
 | `design.station_ranges_max` | `limit`, `count` | `a design has at most {limit} station ranges, got {count}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
@@ -900,6 +904,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}': pricelist.list names them` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
+| `project.none_open` | — | `No project is open. Make a new project or open one first.` |
 | `recipe.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `recipe.data_unset` | `variable` | `the recipe needs the variable {variable}, which is not set` |
 | `recipe.export_exists` | `path` | `'{path}' exists; set overwrite to replace it` |

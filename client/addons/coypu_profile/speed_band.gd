@@ -435,7 +435,7 @@ func _compute_failure(envelope: IpcEnvelope) -> String:
 		return tr("The compute was stopped.")
 	var error: Dictionary = envelope.error
 	if String(error.get("code", "")) == EMPTY_CODE and String(error.get("key", "")) == KEY_NO_VEHICLES:
-		return tr("No vehicle of the project can be run by the engines. Open a COYPU run to bring its vehicles.")
+		return tr("No vehicle of the project can be run by the engines. Add one in Compute runs, or open a COYPU run to bring its vehicles.")
 	return tr("Compute speeds failed: %s") % Messages.of_error(error)
 
 

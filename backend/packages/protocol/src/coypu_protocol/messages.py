@@ -20,6 +20,7 @@ from coypu_protocol.messages_check_report import CHECK_REPORT_METHODS  # T-293: 
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
 from coypu_protocol.messages_crossings import CROSSING_METHODS  # T-280: the level crossings' reads
+from coypu_protocol.messages_draw import DRAW_METHODS  # T-299: what a drawing makes, a read
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_dxf import DXF_METHODS  # T-283: DXF both ways
 from coypu_protocol.messages_gauges import GAUGE_METHODS  # T-264: a gauge outline imported into a rule pack
@@ -4553,6 +4554,7 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     ROAD_METHODS,
     # T-280: where the roads cross the tracks, and a level crossing's sight triangles, two reads
     CROSSING_METHODS,
+    DRAW_METHODS,
     # T-264: a gauge outline imported into a rule pack, a command
     GAUGE_METHODS,
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads

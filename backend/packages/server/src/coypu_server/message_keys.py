@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from coypu_kernel.messages import MessageError
+from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 
@@ -421,12 +421,21 @@ MESSAGES: Final[dict[str, str]] = {
         "'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in "
         "the file's properties"
     ),
+    # T-299: the first hour, from an empty window to a running train
+    "project.none_open": "No project is open. Make a new project or open one first.",
+    "design.draw_points": "a drawing takes at most {limit} points, each with finite coordinates",
+    "corridor.no_sections": "{name} has no section yet. Add a section region to it, then build the corridor.",
 }
 
 
 def refusal(code: ErrorCode, error: MessageError) -> ProtocolError:
     """The wire refusal of a keyed error: its code, its English and its key with the named values."""
     return ProtocolError(code, error.message, key=error.key, args=error.message_args)
+
+
+def no_project() -> ProtocolError:
+    """The refusal of every request that needs a project when none is open."""
+    return refusal(ErrorCode.NO_PROJECT, keyed(MESSAGES, "project.none_open"))
 
 
 def refusal_of(code: ErrorCode, exc: BaseException) -> ProtocolError:

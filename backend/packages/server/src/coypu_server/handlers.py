@@ -452,7 +452,7 @@ from coypu_server.context_import import reader_available, refuse_draped_models, 
 from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
-from coypu_server.message_keys import refusal, refusal_of
+from coypu_server.message_keys import no_project, refusal, refusal_of
 from coypu_server.session import (
     AlignmentEntry,
     ContextCache,
@@ -512,7 +512,7 @@ def _require_hello(session: Session) -> None:
 def _require_project(session: Session) -> ProjectState:
     _require_hello(session)
     if session.project is None:
-        raise ProtocolError(ErrorCode.NO_PROJECT, "no project open; call project.new first")
+        raise no_project()
     return session.project
 
 

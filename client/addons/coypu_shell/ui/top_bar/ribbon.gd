@@ -196,7 +196,21 @@ const CAMERA_COMMANDS := {
 	CMD_CAMERA_PLAN: CameraManager.Mode.PLAN,
 }
 
+## The commands that work with no project open (T-299). Draw design is one: it opens New project first. Every other command is disabled
+## until there is a project, and its tooltip says so.
+const WITHOUT_PROJECT: Array[StringName] = [
+	CMD_FILE_NEW, CMD_FILE_OPEN, CMD_FILE_OPEN_RUN, CMD_FILE_RECENT, CMD_DRAW_DESIGN, CMD_SNAP_TRACK, CMD_SNAP_HEIGHT, CMD_SNAP_ATTACH,
+	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES, CMD_SETTINGS,
+]
+## The groups that hold controls instead of commands and need a project, as the commands above do.
+const PROJECT_GROUPS: Array[StringName] = [
+	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, JUNCTION_FAMILY_GROUP,
+]
+const NO_PROJECT_ALPHA := 0.5
+
 var _commands: Array[Dictionary] = []
+var _project_open := true
+var _switched_off := {}             # command id -> true: disabled by its owner, whether a project is open or not
 var _buttons := {}                  # command id -> Button
 var _captions: Array[Label] = []
 var _separators: Array[Control] = []
@@ -559,6 +573,7 @@ func build(commands: Array[Dictionary]) -> void:
 	_file_more = null
 	_file_import_pack = null
 	_overflowed.clear()
+	_switched_off.clear()
 	_commands = commands
 	for entry: Dictionary in _added_groups.values():
 		var added: Control = entry["control"]
@@ -610,6 +625,7 @@ func build(commands: Array[Dictionary]) -> void:
 	_fill_tab_menu()
 	_set_active_tab(_active_tab)
 	_apply_compact()
+	set_project_open(_project_open)
 
 
 ## Adds a group another addon builds (T-198: the Systems group): `control` sits in `tab`'s row at the group's place in
@@ -621,6 +637,8 @@ func add_group(group: StringName, tab: StringName, control: Control) -> void:
 	_insert_added(group)
 	_fill_tab_menu()
 	_apply_compact()
+	if PROJECT_GROUPS.has(group):
+		_apply_group_open(group)
 
 
 ## The control another addon added as `group`, or null.
@@ -842,8 +860,61 @@ func family_slot() -> HBoxContainer:
 
 ## Enables or disables the button of one command (T-188: a junction tool is enabled only for a family of its kind).
 func set_command_enabled(id: StringName, enabled: bool) -> void:
-	if _buttons.has(id):
-		(_buttons[id] as Button).disabled = not enabled
+	if enabled:
+		_switched_off.erase(id)
+	else:
+		_switched_off[id] = true
+	_apply_enabled(id)
+
+
+## The one rule of an empty window (T-299): with no project open, only the commands of [constant WITHOUT_PROJECT] can be pressed.
+func set_project_open(open: bool) -> void:
+	_project_open = open
+	for id: StringName in _buttons:
+		_apply_enabled(id)
+	for group: StringName in PROJECT_GROUPS:
+		_apply_group_open(group)
+	_fill_file_more()
+
+
+func is_project_open() -> bool:
+	return _project_open
+
+
+static func no_project_text() -> String:
+	return TranslationServer.translate("Needs a project: make a new one or open one first.")
+
+
+func _apply_enabled(id: StringName) -> void:
+	var command_button: Button = _buttons.get(id)
+	if command_button == null:
+		return
+	var waits := not _project_open and not WITHOUT_PROJECT.has(id)
+	command_button.disabled = waits or _switched_off.has(id)
+	var tip := String(command_button.get_meta(&"tip", command_button.tooltip_text))
+	command_button.set_meta(&"tip", tip)
+	command_button.tooltip_text = tr("%s\n%s") % [tip, no_project_text()] if waits else tip
+	if id == CMD_IMPORT_PACK and _file_import_pack != null and is_instance_valid(_file_import_pack):
+		_file_import_pack.disabled = command_button.disabled
+		_file_import_pack.tooltip_text = command_button.tooltip_text
+
+
+## A group of controls takes no press and no focus without a project; each control keeps its own state for when there is one.
+func _apply_group_open(group: StringName) -> void:
+	for row: Node in _tab_rows.values():
+		var column := row.get_node_or_null(NodePath(_group_node_name(group))) as Control
+		if column == null:
+			continue
+		column.modulate.a = 1.0 if _project_open else NO_PROJECT_ALPHA
+		column.mouse_filter = Control.MOUSE_FILTER_PASS if _project_open else Control.MOUSE_FILTER_STOP
+		column.tooltip_text = "" if _project_open else no_project_text()
+		for child: Node in column.get_children():
+			if child is Control:
+				var state := Control.MOUSE_BEHAVIOR_INHERITED if _project_open else Control.MOUSE_BEHAVIOR_DISABLED
+				(child as Control).mouse_behavior_recursive = state
+				(child as Control).focus_behavior_recursive = (
+					Control.FOCUS_BEHAVIOR_INHERITED if _project_open else Control.FOCUS_BEHAVIOR_DISABLED
+				)
 
 
 func is_command_enabled(id: StringName) -> bool:
@@ -917,7 +988,8 @@ func relabel(id: StringName, label: String, tip: String) -> void:
 		var command_button: Button = _buttons.get(id)
 		if command_button != null:
 			command_button.text = _text_of(command, _compact)
-			command_button.tooltip_text = tr("%s\n%s") % [label, tip]
+			command_button.set_meta(&"tip", tr("%s\n%s") % [label, tip])
+			_apply_enabled(id)
 		return
 
 
@@ -1092,6 +1164,8 @@ func _row_width(row: Control) -> float:
 
 
 func _fill_file_more() -> void:
+	if _file_more == null:
+		return
 	var popup := _file_more.get_popup()
 	popup.clear()
 	for index in _overflowed.size():
@@ -1409,7 +1483,9 @@ func _build_button(command: Dictionary) -> Button:
 	else:
 		command_button.pressed.connect(_on_pressed.bind(command["id"]))
 	# A command a later task brings is shown disabled, and its tooltip says so.
-	command_button.disabled = bool(command.get("disabled", false))
+	if bool(command.get("disabled", false)):
+		_switched_off[command["id"]] = true
+	command_button.disabled = _switched_off.has(command["id"])
 	return command_button
 
 
@@ -1431,7 +1507,7 @@ func _on_checked(_is_pressed: bool, id: StringName) -> void:
 func set_group_enabled(group: StringName, enabled: bool) -> void:
 	for command in _commands:
 		if command["group"] == group and _buttons.has(command["id"]):
-			(_buttons[command["id"]] as Button).disabled = not enabled
+			set_command_enabled(command["id"], enabled)
 
 
 func _apply_compact() -> void:

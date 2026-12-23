@@ -877,7 +877,7 @@ func _build() -> void:
 	_hint = Label.new()
 	_hint.name = "Hint"
 	_hint.theme_type_variation = &"MutedLabel"
-	_hint.text = tr("Open a COYPU run to play it here")
+	_hint.text = tr("Compute runs on the Animate tab, or open a COYPU run, to play a train here")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.visible = true

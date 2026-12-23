@@ -64,6 +64,7 @@ func _make_dialog(scenarios: Dictionary) -> RunComputeDialog:
 	compute.request_override = _pending_request
 	compute.cancel_override = _cancel
 	dialog.setup(compute)
+	dialog.catalogue_reader = func() -> Array: return []
 	dialog.requester = func(alignment_id: String) -> Dictionary:
 		_reads += 1
 		var read := scenarios.duplicate(true)

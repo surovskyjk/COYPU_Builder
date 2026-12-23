@@ -13,6 +13,7 @@ from pathlib import Path
 
 import msgspec
 
+from coypu_design.alignment import draw_fit
 from coypu_design.alignment.alignment_design import (
     VPI,
     AlignmentDesign,
@@ -35,6 +36,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import design_commands, placement_scene, templates
 from coypu_server.commands import CORRIDOR_SPANS_KEY, SPANS_KEY, CommandOutcome, SpanChange, command
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import refusal
 from coypu_server.session import ProjectState, Session
 
 DEFAULT_MODE = Mode.HEAVY_RAIL
@@ -163,10 +165,24 @@ def _create_from_points(session: Session, project: ProjectState, req: DrawReques
             end_heights=req.end_heights,
             **_gauge(req.template),
         )
-    except (Infeasible, ValueError) as exc:
+    except Infeasible as exc:
+        raise _draw_refusal(req, exc) from None
+    except ValueError as exc:
         raise design_commands.refusal_of(exc) from None
     reply = _store_new(project, design)
     return msgspec.to_builtins(reply), frozenset({(ENTITY, design_id)})
+
+
+def _draw_refusal(req: DrawRequest, exc: Infeasible) -> ProtocolError:
+    """One short sentence for each PI whose curve does not fit (T-299); the design's own reasons when it fails
+    for something else, such as two points at one place."""
+    found = draw_fit.problems(draw_fit.fit_points(req.params.points, curve_defaults(req.template)))
+    if not found:
+        return design_commands.refusal_of(exc)
+    if len(found) == 1:
+        return refusal(ErrorCode.BAD_PARAMS, found[0])
+    refs = [wire.MessageRef(key=item.key, args=item.message_args, message=item.message) for item in found]
+    return ProtocolError(ErrorCode.BAD_PARAMS, "; ".join(item.message for item in found), refs=refs)
 
 
 # --- design.import_csv ------------------------------------------------------------------------------------
