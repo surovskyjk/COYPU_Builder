@@ -61,6 +61,7 @@ from coypu_design.placement.item_library import (
 )
 from coypu_design.placement.outline import OUTLINES, OutlineError, outline_points
 from coypu_design.placement.pose import FOLLOWS, Transform, as_tuple, matrix_of
+from coypu_design.placement.title import TITLE_SCHEMA, Title, title_of
 from coypu_design.sources import (
     SOURCES_KEY,
     SOURCES_SCHEMA,
@@ -353,6 +354,7 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
             "items": {"type": "string", "minLength": 1, "maxLength": 60},
         },
         "library": LIBRARY_SCHEMA,
+        "title": TITLE_SCHEMA,
         "limits": LIMITS_SCHEMA,
         "sources": SOURCES_SCHEMA,
     },
@@ -1204,6 +1206,8 @@ class Item:
     """Words the library finds the item by beside its name and description, such as its name in Czech."""
     library: LibraryMember = NO_LIBRARY
     """How the library lists and shows it (T-286)."""
+    title: Title | None = None
+    """What the interface calls it, in each language (T-289)."""
 
     def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
@@ -1323,6 +1327,7 @@ def item_of(definition: Definition, text: str) -> Item:
         else None,
         keywords=tuple(data.get("keywords", ())),
         library=library_of(data.get("library")),
+        title=title_of(data.get("title")),
     )
     item.resolve()
     return item

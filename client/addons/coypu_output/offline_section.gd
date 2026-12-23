@@ -200,6 +200,10 @@ func blender_path_text() -> String:
 	return _blender_path.text
 
 
+func blender_path_tooltip() -> String:
+	return _blender_path.tooltip_text
+
+
 func progress_text() -> String:
 	return _progress_label.text
 
@@ -681,8 +685,9 @@ func _show_status() -> void:
 	var key := String(blender.get("reason_key", ""))
 	# A path is shown below the line unless the line names it already (the path errors).
 	var shows_path := path is String and not String(path).is_empty() and (key.is_empty() or key == "render.blender_too_old")
-	_blender_path.text = String(path) if shows_path else ""
-	_blender_path.tooltip_text = _blender_path.text
+	# T-289: the program's file name, its folder in the tooltip.
+	_blender_path.text = String(path).get_file() if shows_path else ""
+	_blender_path.tooltip_text = String(path) if shows_path else ""
 	_blender_path.visible = shows_path
 	_refresh_enabled()
 
@@ -767,9 +772,7 @@ func _build() -> void:
 	_blender_text.text = tr("Looking for Blender…")
 	add_child(_blender_text)
 	_blender_path.name = "BlenderPath"
-	_blender_path.clip_text = true
-	_blender_path.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_blender_path.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
+	_whole(_blender_path)
 	_blender_path.theme_type_variation = ThemeText.MUTED
 	_blender_path.visible = false
 	add_child(_blender_path)
@@ -788,17 +791,12 @@ func _build() -> void:
 	status_row.add_child(_settings_button)
 	add_child(status_row)
 
-	var grid := GridContainer.new()
-	grid.name = "Choices"
-	grid.columns = 3
-	grid.add_theme_constant_override(&"h_separation", 6)
-	add_child(grid)
-	_grid_row(grid, tr("Quality"), _quality, null)
+	_choice_row(tr("Quality"), _quality, null)
+	_choice_row(tr("Device"), _device, null)
 	_quality.name = "Quality"
 	_quality.add_item(tr("Draft: 64 samples"))
 	_quality.add_item(tr("Final: 512 samples, denoised"))
 	_quality.tooltip_text = tr("Draft for a quick look, Final for the picture you show. Final takes about eight times as long.")
-	_grid_row(grid, tr("Device"), _device, null)
 	_device.name = "Device"
 	_device.add_item(tr("Automatic"))
 	_device.add_item(tr("GPU"))
@@ -811,7 +809,7 @@ func _build() -> void:
 	_still_render.name = "RenderOfflineStill"
 	_still_render.text = tr("Render")
 	_still_render.pressed.connect(func() -> void: render(KIND_STILL))
-	_grid_row(grid, tr("Still"), _still_size, _still_render)
+	_choice_row(tr("Still"), _still_size, _still_render)
 	_panorama_width.name = "OfflinePanoramaWidth"
 	for width in OutputMode.PANORAMA_WIDTHS:
 		_panorama_width.add_item(OutputMode.size_text(width, width / 2))
@@ -819,13 +817,11 @@ func _build() -> void:
 	_panorama_render.name = "RenderOfflinePanorama"
 	_panorama_render.text = tr("Render")
 	_panorama_render.pressed.connect(func() -> void: render(KIND_PANORAMA))
-	_grid_row(grid, tr("Panorama"), _panorama_width, _panorama_render)
+	_choice_row(tr("Panorama"), _panorama_width, _panorama_render)
 
 	add_child(_heading(tr("Camera path")))
 	_path_name.name = "OfflinePathName"
-	_path_name.clip_text = true
-	_path_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_path_name.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
+	_whole(_path_name)
 	add_child(_path_name)
 	var path_row := HBoxContainer.new()
 	path_row.name = "OfflinePathRow"
@@ -878,9 +874,7 @@ func _build() -> void:
 
 	add_child(_heading(tr("Encode to MP4")))
 	_sequence_label.name = "Sequence"
-	_sequence_label.clip_text = true
-	_sequence_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_sequence_label.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
+	_whole(_sequence_label)
 	add_child(_sequence_label)
 	var encode_row := HBoxContainer.new()
 	encode_row.name = "EncodeRow"
@@ -900,9 +894,7 @@ func _build_progress() -> void:
 	_progress_box.name = "OfflineProgress"
 	_progress_box.visible = false
 	_progress_label.name = "OfflineProgressText"
-	_progress_label.clip_text = true
-	_progress_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_progress_label.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
+	_whole(_progress_label)
 	_progress_box.add_child(_progress_label)
 	var row := HBoxContainer.new()
 	row.name = "OfflineProgressRow"
@@ -919,19 +911,26 @@ func _build_progress() -> void:
 	_progress_box.add_child(row)
 
 
-func _grid_row(grid: GridContainer, text: String, choice: Control, button: Control) -> void:
-	var label := Label.new()
-	label.text = text
-	grid.add_child(label)
+## The name over the list, and `button` beside it, if any: with the name in a column of its own the longest choices were cut (T-289).
+func _choice_row(text: String, choice: OptionButton, button: Button) -> void:
+	add_child(_heading(text))
+	var row := HBoxContainer.new()
+	add_child(row)
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var option := choice as OptionButton
-	if option != null:
-		# The panel is narrow: a long choice is cut with an ellipsis rather than widening the panel; its tooltip says it all.
-		option.fit_to_longest_item = false
-		option.clip_text = true
-		option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	grid.add_child(choice)
-	grid.add_child(button if button != null else Control.new())
+	# The panel is narrow: a longer choice than the shipped ones is cut with an ellipsis rather than widening the panel.
+	choice.fit_to_longest_item = false
+	choice.clip_text = true
+	choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(choice)
+	if button != null:
+		row.add_child(button)
+
+
+## A label that shows its whole value, on more lines when it is long (T-289), and its tooltip under the pointer.
+func _whole(label: Label) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _heading(text: String) -> Label:

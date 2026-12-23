@@ -117,8 +117,9 @@ const REGION_ISSUES := &"issues"
 ## The 3D view as a page of [method show_view_page] (T-221 A).
 const WORLD_PAGE := &"world"
 const PANEL_ISSUES := &"issues"
-## The issue list's share of the right column when docked, and its card's width and greatest height when floating (T-190).
-const ISSUES_DOCK_SHARE := 0.5
+## The issue list's share of the right column, docked and floating (T-190): enough for six issues, the details and the
+## tabs of the check report at 1280 x 800 (T-289, T-293).
+const ISSUES_DOCK_SHARE := 0.68
 ## The same share while the panel shows the check report (T-293): a table needs more rows than half the column gives it.
 const REPORT_DOCK_SHARE := 0.76
 ## Set on a control whose mouse click must not move the focus off the view (T-162): the transport buttons and the scrub. A click on one
@@ -377,6 +378,7 @@ func _ready() -> void:
 	for stacked: Window in [_import_dialog, _change_report, _hidden_dialog, _height_dialog]:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
 	_settings_dialog = SettingsDialog.new()
+	_settings_dialog.bind_rules_date(_checks)
 	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
@@ -898,6 +900,8 @@ func use_settings(settings: UserSettings) -> void:
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	apply_view_settings()
+	if _issue_list != null:
+		_issue_list.set_details_size(_settings.issue_details_size())
 
 
 ## Restores the view's mode, quantity and scale from the user's settings into [Session.view] (T-144 A). Writes nothing.
@@ -2043,8 +2047,8 @@ func _place_view_pages(rect: Rect2) -> void:
 			_set_rect(page, rect)
 
 
-## The issue list (T-190): its panel, hidden until the Checks group's count button shows it. Docked, it takes the lower half of the right
-## column under the Inspector; floating, it is a card in the lower half of the Inspector's column, and the Inspector card shortens.
+## The issue list (T-190): its panel, hidden until the Checks group's count button shows it. Docked, it takes the lower part of the right
+## column under the Inspector; floating, it is a card in the lower part of the Inspector's column, and the Inspector card shortens.
 func _build_issue_list() -> void:
 	_issues_panel = DockPanel.create(PANEL_ISSUES, tr("Issues"), "")
 	_issues_panel.placeholder_label().visible = false
@@ -2054,6 +2058,10 @@ func _build_issue_list() -> void:
 	_issue_list.close_requested.connect(show_issue_list.bind(false))
 	_check_report = CheckReportView.beside(_issue_list, _checks)
 	_check_report.shown_changed.connect(_relayout)
+	_issue_list.set_details_size(_settings.issue_details_size())
+	_issue_list.details_resized.connect(func(sizes: Vector2) -> void:
+		_settings.set_issue_details_size(sizes)
+		_settings.save())
 	_issues_panel.visible = false
 	_chrome.add_child(_issues_panel)
 

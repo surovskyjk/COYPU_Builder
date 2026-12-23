@@ -37,10 +37,11 @@ used unless you choose FFmpeg.
 
 ## Rendering
 
-The Output mode's third tab, **Offline**, shows whether Blender was found, its version and its path, and why it
-cannot be used when it cannot (not found, with the places looked in, too old, or a path in the settings that names
-no Blender). **Check again** looks once more; **Settings…** opens the settings at the paths of Blender and FFmpeg.
-The renders are offered only while a supported Blender is found; otherwise their tooltips say why.
+The Output mode's third tab, **Offline**, shows whether Blender was found, its version and its program
+file; point at the file's name to read the whole path. When Blender cannot be used, the tab says why: not found,
+with the places looked in, too old, or a path in the settings that names no Blender. **Check again** looks once
+more; **Settings…** opens the settings at the paths of Blender and FFmpeg. The renders are offered only while a
+supported Blender is found; otherwise their tooltips say why.
 
 Choose the quality:
 - **Draft**: 64 samples per pixel, for a quick look;

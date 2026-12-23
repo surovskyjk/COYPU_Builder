@@ -1,8 +1,10 @@
 class_name IssueList
 extends VBoxContainer
-## The issue list (T-190, contract item 1): the body of the Issues panel, docked in Engineering and a pop-over in Sandbox. One row per
-## issue: its severity's icon, the sentence from its key and arguments, the object's name, the station range in km and the value
-## against the limit with units, then the user's note. Rows sort by severity, object and station; an accepted issue is grey and last.
+## The issue list (T-190, contract item 1): the body of the Issues panel, docked in Engineering and a pop-over in Sandbox. One line per
+## issue (T-289): its severity's icon, the sentence from its key and arguments, and where it starts in km. The details under the rows, or
+## beside them when the panel is wide, give the selected issue whole: the sentence, the object's name, the station range and the value
+## against the limit with units, the rule and its source, then the user's note. The divider between the two can be moved. Rows sort by
+## severity, object and station; an accepted issue is grey and last.
 ## The list filters by mode, family, severity and object. The header names the pack (with the first 8 hex digits of its hash), the
 ## revision checked, and "stale" until a run of the current revision finishes. The footer "Not checked" lists each check that did
 ## not run because the pack lacks its limit: never a pass.
@@ -15,14 +17,24 @@ extends VBoxContainer
 
 ## The close button was pressed.
 signal close_requested()
+## The user moved the divider: the details' width beside the rows and height under them, 0 for one not moved. The shell keeps it.
+signal details_resized(sizes: Vector2)
 
 const ICON_PX := 12
 const NOTE_MAX_CHARS := 500
 ## The longest source line a row shows (T-266): a longer one ends in an ellipsis, and the tooltip holds it whole.
 const SOURCE_LINE_CHARS := 72
 const ELLIPSIS := "…"
-## What a row's text leaves of the tree's width besides the icon: the icon's gap, the cell margins and the scroll bar.
-const ROW_MARGIN_PX := 44.0
+## From this width the details stand beside the rows (T-289).
+const WIDE_PX := 560.0
+## The details' size beside the rows (x) and under them (y): the default and the least.
+const DETAILS_PX := Vector2(260.0, 72.0)
+const DETAILS_LEAST_PX := Vector2(160.0, 40.0)
+const COLUMN_SENTENCE := 0
+const COLUMN_PLACE := 1
+## The gap beside a place, with room for the scroll bar.
+const PLACE_MARGIN_PX := 12
+const ROWS_LEAST_PX := 60.0
 const ANY := ""
 
 var _checks: ChecksSession
@@ -32,12 +44,18 @@ var _close: Button
 var _no_pack: VBoxContainer
 var _unserved: VBoxContainer
 var _examples: VBoxContainer
+var _filter_toggle: Button
 var _filter_row: GridContainer
+var _filters_open := false
 var _mode_filter: OptionButton
 var _family_filter: OptionButton
 var _severity_filter: OptionButton
 var _object_filter: OptionButton
+var _split: SplitContainer
 var _tree: Tree
+var _details_scroll: ScrollContainer
+var _details: Label
+var _details_px := Vector2.ZERO  # what the user dragged the divider to, 0 for the default
 var _empty: Label
 var _actions: HBoxContainer
 var _go: Button
@@ -122,6 +140,11 @@ func filter_controls() -> Array[OptionButton]:
 	return [_mode_filter, _family_filter, _severity_filter, _object_filter]
 
 
+## The button that shows and hides the filters (T-289): it says how many are set, so a hidden one is never forgotten.
+func filter_toggle() -> Button:
+	return _filter_toggle
+
+
 func go_button() -> Button:
 	return _go
 
@@ -178,11 +201,31 @@ func rebuilds() -> int:
 
 
 ## The text of row `index`: what a test reads.
-func row_text(index: int) -> String:
+func row_text(index: int, column := COLUMN_SENTENCE) -> String:
 	var root := _tree.get_root()
 	if root == null or index < 0 or index >= root.get_child_count():
 		return ""
-	return root.get_child(index).get_text(0)
+	return root.get_child(index).get_text(column)
+
+
+## The details of the selected issue as shown, or the sentence that asks for a selection.
+func details_text() -> String:
+	return _details.text
+
+
+func details_pane() -> ScrollContainer:
+	return _details_scroll
+
+
+## The container of the rows and the details, whose divider the user moves.
+func split() -> SplitContainer:
+	return _split
+
+
+## The details' size the user chose: the width beside the rows (x) and the height under them (y), 0 for the default.
+func set_details_size(sizes: Vector2) -> void:
+	_details_px = sizes
+	_place_divider()
 
 
 func row_colour(index: int) -> Color:
@@ -214,7 +257,7 @@ func select_row(index: int) -> void:
 		return
 	var item := root.get_child(index)
 	item.select(0)
-	_tree.scroll_to_item(item)
+	_show_selected()
 	_sync_actions()
 
 
@@ -276,29 +319,87 @@ func refresh() -> void:
 		var accepted := bool(item.get("accepted", false))
 		var severity := String(item.get("severity", ChecksSession.ERROR))
 		row.set_icon(0, severity_icon(severity))
-		row.set_text(0, row_line(item, names))
-		row.set_autowrap_mode(0, TextServer.AUTOWRAP_WORD_SMART)
+		row.set_text(0, ChecksSession.sentence(item))
+		row.set_text(COLUMN_PLACE, place_text(item))
+		row.set_text_alignment(COLUMN_PLACE, HORIZONTAL_ALIGNMENT_RIGHT)
 		row.set_metadata(0, String(item.get("id", "")))
-		row.set_tooltip_text(0, row_tooltip(item, names))
+		var tip := row_tooltip(item, names)
+		row.set_tooltip_text(0, tip)
+		row.set_tooltip_text(COLUMN_PLACE, tip)
 		if accepted:
-			row.set_custom_color(0, ThemeText.colour(self, ThemeText.MUTED))
+			for column in [0, COLUMN_PLACE]:
+				row.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
 			row.set_icon_modulate(0, Color(1.0, 1.0, 1.0, 0.45))
 		if String(item.get("id", "")) == selected:
 			row.select(0)
-	_tree.visible = has_pack or not _shown.is_empty()
+	_fit_place_column()
+	_split.visible = has_pack or not _shown.is_empty()
+	_details_scroll.visible = not _shown.is_empty()
 	_empty.text = empty_sentence(_checks.has_result(), _checks.issues().size(), _checks.is_running()) if has_pack and _shown.is_empty() else ""
 	if _checks.issues().is_empty() and not unserved.is_empty() and unserved.size() == _design_mode_count():
 		_empty.text = ""  # no design was checked, so "found nothing" would read as a pass
 	_empty.visible = not _empty.text.is_empty()
-	_filter_row.visible = _tree.visible
-	_actions.visible = _tree.visible
+	_filter_toggle.visible = _split.visible
+	_show_filters()
+	_go.visible = _split.visible
+	_accept.visible = _split.visible
 	_refresh_footer()
 	_sync_actions()
-	_fit_source_lines()
+	_show_selected.call_deferred()
 	_rebuilds += 1
 
 
-## The text of an issue's row: the sentence, then the object, the stations and the value against the limit, then the note.
+func _show_filters() -> void:
+	var active := _filters.values().filter(func(value: String) -> bool: return value != ANY).size()
+	_filter_toggle.text = tr("Filter") if active == 0 else tr("Filter (%s)") % Fmt.count(active)
+	_filter_toggle.set_pressed_no_signal(_filters_open)
+	_filter_row.visible = _split.visible and _filters_open
+
+
+## Where an issue starts, as its row says it, or "" for one without a station.
+static func place_text(item: Dictionary) -> String:
+	return "" if item.get("s_from") == null else Fmt.station(float(item["s_from"]))
+
+
+## Gives the column of the places the width of its widest text.
+func _fit_place_column() -> void:
+	var font := _tree.get_theme_font(&"font")
+	var font_size := _tree.get_theme_font_size(&"font_size")
+	var widest := 0.0
+	for item: Dictionary in _shown:
+		widest = maxf(widest, font.get_string_size(place_text(item), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	_tree.set_column_custom_minimum_width(COLUMN_PLACE, ceili(widest) + PLACE_MARGIN_PX if widest > 0.0 else 0)
+
+
+## Scrolls the selected row fully into view: a new row, a moved divider and a smaller panel may each have hidden it.
+func _show_selected() -> void:
+	var item := _tree.get_selected()
+	if item != null:
+		_tree.scroll_to_item(item)
+
+
+## Puts the details under the rows, or beside them in a wide panel, at the size the user chose or the default.
+func _place_divider() -> void:
+	if _split == null:
+		return
+	_split.vertical = size.x < WIDE_PX
+	var axis := Vector2.AXIS_Y if _split.vertical else Vector2.AXIS_X
+	var least := Vector2.ZERO
+	least[axis] = DETAILS_LEAST_PX[axis]
+	_details_scroll.custom_minimum_size = least
+	var wanted := _details_px[axis] if _details_px[axis] > 0.0 else DETAILS_PX[axis]
+	_split.split_offset = -roundi(maxf(wanted, DETAILS_LEAST_PX[axis]))  # from the far edge, since only the rows expand
+
+
+## Keeps where the user let the divider go.
+func _on_divider_released() -> void:
+	var axis := Vector2.AXIS_Y if _split.vertical else Vector2.AXIS_X
+	_details_px[axis] = _details_scroll.size[axis]
+	_show_selected()
+	details_resized.emit(_details_px)
+
+
+## The whole text of an issue: the sentence, then the object, the stations and the value against the limit, then the note.
 static func row_line(item: Dictionary, names: Dictionary) -> String:
 	var design := ChecksSession.issue_design(item)
 	var parts := PackedStringArray()
@@ -350,7 +451,7 @@ static func source_tooltip(item: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-## A row's tooltip: the severity and the row's text, with the whole source in place of the cut line.
+## A row's tooltip and the details of a selected issue: the severity and the issue's text, with the whole source in place of the cut line.
 static func row_tooltip(item: Dictionary, names: Dictionary) -> String:
 	var severity := String(item.get("severity", ChecksSession.ERROR))
 	var shown := row_line(item, names)
@@ -358,38 +459,6 @@ static func row_tooltip(item: Dictionary, names: Dictionary) -> String:
 	if not cut.is_empty():
 		shown = shown.replace("\n" + cut, "\n" + source_tooltip(item))
 	return TranslationServer.translate("%s: %s") % [ChecksSession.severity_title(severity), shown]
-
-
-## `text` cut so that it is at most `width` pixels wide in `font` at `font_size`, its end an ellipsis; `text` when it fits.
-static func fitted(text: String, font: Font, font_size: int, width: float) -> String:
-	if font == null or width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
-		return text
-	var keep := text.length()
-	while keep > 1:
-		keep -= 1
-		var cut := text.left(keep).strip_edges() + ELLIPSIS
-		if font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
-			return cut
-	return ELLIPSIS
-
-
-## The source line of each row cut to the row's width, so it stays one line however narrow the panel (T-266). Run after a rebuild
-## and when the tree's width changes; it changes only the rows' text.
-func _fit_source_lines() -> void:
-	var root := _tree.get_root()
-	if root == null:
-		return
-	var width := _tree.size.x - ICON_PX - ROW_MARGIN_PX
-	var font := _tree.get_theme_font(&"font")
-	var font_size := _tree.get_theme_font_size(&"font_size")
-	var names := ChecksSession.object_names()
-	for index in mini(root.get_child_count(), _shown.size()):
-		var item: Dictionary = _shown[index]
-		var line := source_line(item)
-		if line.is_empty():
-			continue
-		var text := row_line(item, names).replace("\n" + line, "\n" + fitted(line, font, font_size, width))
-		root.get_child(index).set_text(0, text)
 
 
 ## `text` cut to `limit` characters, its end an ellipsis.
@@ -426,7 +495,8 @@ func _notification(what: int) -> void:
 		return
 	for row in _tree.get_root().get_children():
 		if bool(_checks.issue(String(row.get_metadata(0))).get("accepted", false)):
-			row.set_custom_color(0, ThemeText.colour(self, ThemeText.MUTED))
+			for column in [0, COLUMN_PLACE]:
+				row.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
 
 
 func _refresh_header() -> void:
@@ -453,13 +523,16 @@ func _refresh_header() -> void:
 	_state.text = state
 	_state.visible = not state.is_empty()
 	var counts := _checks.open_counts()
-	_header.tooltip_text = tr("Open issues: %s") % ChecksSession.counts_text(counts)
+	_header.tooltip_text = "\n".join(PackedStringArray([_header.text, tr("Open issues: %s") % ChecksSession.counts_text(counts)])).strip_edges()
 
 
 func _refresh_footer() -> void:
 	var missing := _checks.not_checked()
 	_footer_toggle.visible = not missing.is_empty() and _checks.has_active_pack()
-	_footer_toggle.text = (tr("▾ Not checked (%s)") if _footer_open else tr("▸ Not checked (%s)")) % Fmt.count(missing.size())
+	# The number is in the tooltip: beside "Go to" and "Accept…" in a 310 px panel it was cut (T-289).
+	_footer_toggle.text = tr("▾ Not checked") if _footer_open else tr("▸ Not checked")
+	_footer_toggle.tooltip_text = tr("The checks the pack sets no limit for: they did not run, so they did not pass") + "\n" \
+			+ tr("Not checked: %s") % Fmt.count(missing.size())
 	var lines := PackedStringArray()
 	var no_pack := {}  # T-297: a mode without a pack is one line, not one for each of its checks
 	for entry: Dictionary in missing:
@@ -581,6 +654,7 @@ func _sync_actions() -> void:
 	var item := selected_issue()
 	_go.disabled = item.is_empty()
 	_accept.disabled = item.is_empty()
+	_details.text = tr("Select an issue to see its details.") if item.is_empty() else row_tooltip(item, ChecksSession.object_names())
 	_accept.text = tr("Reopen…") if bool(item.get("accepted", false)) else tr("Accept…")
 
 
@@ -593,9 +667,19 @@ func _build() -> void:
 	_header = Label.new()
 	_header.name = "Header"
 	_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_header.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_header.clip_text = true
 	_header.mouse_filter = Control.MOUSE_FILTER_PASS
 	top.add_child(_header)
+	_filter_toggle = Button.new()
+	_filter_toggle.name = "FilterToggle"
+	_filter_toggle.toggle_mode = true
+	_filter_toggle.focus_mode = Control.FOCUS_NONE
+	_filter_toggle.tooltip_text = tr("Show the filters: mode, family of checks, severity and object")
+	_filter_toggle.toggled.connect(func(on: bool) -> void:
+		_filters_open = on
+		_show_filters())
+	top.add_child(_filter_toggle)
 	_close = Button.new()
 	_close.name = "Close"
 	_close.text = "×"
@@ -645,21 +729,41 @@ func _build() -> void:
 	_empty.visible = false
 	add_child(_empty)
 
+	_split = SplitContainer.new()
+	_split.name = "Split"
+	_split.vertical = true
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_split.drag_ended.connect(_on_divider_released)
+	add_child(_split)
 	_tree = Tree.new()
 	_tree.name = "Issues"
 	_tree.hide_root = true
-	_tree.columns = 1
+	_tree.columns = 2
+	_tree.set_column_expand(COLUMN_PLACE, false)
+	_tree.set_column_clip_content(COLUMN_SENTENCE, true)
 	_tree.select_mode = Tree.SELECT_ROW
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tree.custom_minimum_size.y = 120.0
+	_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tree.custom_minimum_size.y = ROWS_LEAST_PX
 	_tree.focus_mode = Control.FOCUS_ALL
 	# The arrows move between rows and never take the keys out of the list: its neighbours are itself, as the view's are (T-162).
 	for side: String in ["left", "right", "top", "bottom"]:
 		_tree.set("focus_neighbor_" + side, NodePath("."))
 	_tree.item_activated.connect(go_to_selected)
-	_tree.resized.connect(_fit_source_lines)
-	_tree.item_selected.connect(_sync_actions)
-	add_child(_tree)
+	_tree.resized.connect(_show_selected)
+	_tree.item_selected.connect(_on_row_selected)
+	_split.add_child(_tree)
+	_details_scroll = ScrollContainer.new()
+	_details_scroll.name = "Details"
+	_details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_split.add_child(_details_scroll)
+	_details = Label.new()
+	_details.name = "Text"
+	_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_details_scroll.add_child(_details)
+	resized.connect(_place_divider)
+	_place_divider()
 
 	_actions = HBoxContainer.new()
 	_actions.name = "Actions"
@@ -681,10 +785,11 @@ func _build() -> void:
 	_footer_toggle.name = "NotCheckedToggle"
 	_footer_toggle.flat = true
 	_footer_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_footer_toggle.tooltip_text = tr("The checks the pack sets no limit for: they did not run, so they did not pass")
 	_footer_toggle.pressed.connect(_on_footer_toggled)
 	_footer_toggle.visible = false
-	add_child(_footer_toggle)
+	_footer_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer_toggle.clip_text = true
+	_actions.add_child(_footer_toggle)
 	_footer = Label.new()
 	_footer.name = "NotChecked"
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -720,6 +825,11 @@ func _filter_choice(node_name: String, kind: String, tip: String) -> OptionButto
 	choice.item_selected.connect(func(index: int) -> void: set_filter(kind, String(choice.get_item_metadata(index))))
 	_filter_row.add_child(choice)
 	return choice
+
+
+func _on_row_selected() -> void:
+	_sync_actions()
+	_show_selected()
 
 
 func _on_footer_toggled() -> void:

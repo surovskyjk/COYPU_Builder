@@ -2388,6 +2388,13 @@ class ParameterDTO(msgspec.Struct, frozen=True):
     limits: tuple[float, float] | None = None  # T-286: the least and the most value [SI], if the item says
 
 
+class TitleDTO(msgspec.Struct, frozen=True):
+    """What the interface calls a definition, in each of its languages (T-289)."""
+
+    en: str
+    cs: str
+
+
 class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     name: str
     definition: str  # "item" or "assembly"
@@ -2416,6 +2423,10 @@ class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     group: str = ""
     keywords: tuple[str, ...] = ()
     view: tuple[float, float] = (310.0, 27.0)
+    # T-289: the title a client shows in place of the name, which stays the identity; null: it shows the name
+    # with spaces for its underscores. `pack` is the bundled pack that ships a definition of this name, or ""
+    title: TitleDTO | None = None
+    pack: str = ""
 
 
 class CatalogueListParams(msgspec.Struct, frozen=True):
@@ -3255,6 +3266,7 @@ class ActivePackDTO(msgspec.Struct, frozen=True):
 class RulesListResult(msgspec.Struct, frozen=True):
     packs: tuple[RulePackDTO, ...] = ()
     active: tuple[ActivePackDTO, ...] = ()  # by mode
+    rules_date: str | None = None  # T-289: the project setting `rules.date`; null: the current date is read
 
 
 class RulesImportParams(msgspec.Struct, frozen=True):

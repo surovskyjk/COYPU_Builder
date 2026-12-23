@@ -131,7 +131,7 @@ func test_the_dock_gives_the_report_more_height_than_the_list() -> void:
 	shell.show_issue_list(true)
 	var list_height := shell.issues_panel().size.y
 	shell.check_report().show_report(true)
-	assert_float(shell.issues_panel().size.y).is_greater(list_height * 1.4)
+	assert_float(shell.issues_panel().size.y).is_greater(list_height * 1.1)
 	shell.check_report().show_report(false)
 	assert_float(shell.issues_panel().size.y).is_equal(list_height)
 

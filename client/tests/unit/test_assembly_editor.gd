@@ -480,9 +480,9 @@ func test_the_palette_lists_the_library_and_filters_by_name() -> void:
 	var names: Array = []
 	for row in editor.palette().get_root().get_children():
 		names.append(row.get_text(0))
-	assert_array(names).contains_exactly(["catenary_mast_h", "cantilever_simple", "bench"])
+	assert_array(names).contains_exactly(["Catenary mast h", "Cantilever simple", "Bench"])
 	var search := editor.find_child("Search", true, false) as LineEdit
 	search.text = "cant"
 	search.text_changed.emit("cant")
 	assert_int(editor.palette().get_root().get_child_count()).is_equal(1)
-	assert_str(editor.palette().get_root().get_child(0).get_text(0)).is_equal("cantilever_simple")
+	assert_str(editor.palette().get_root().get_child(0).get_text(0)).is_equal("Cantilever simple")

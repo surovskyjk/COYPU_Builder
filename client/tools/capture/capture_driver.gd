@@ -288,6 +288,9 @@ func _capture_all() -> void:
 	# T-275
 	if not _scenario.place_labels.is_empty():
 		await PlaceLabelsCapture.new(self, _main, _shell).run(_scenario.place_labels)
+	# T-289
+	if not _scenario.library_docks.is_empty():
+		await LibraryDocksCapture.new(self, _main, _shell).run(_scenario.library_docks)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
@@ -3420,7 +3423,7 @@ func _capture_systems() -> void:
 			curve = row
 	var presets: Array = block["presets"]
 	_shell.apply_preset(StringName(String(presets[0])))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.fly_to(_f64(positions[curve]))
@@ -3573,12 +3576,12 @@ func _capture_systems() -> void:
 	# The Systems group in each preset, and the dialog in the other presets.
 	for preset: Variant in presets:
 		_shell.apply_preset(StringName(String(preset)))
-		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
 		await _frames(20)
 		await _shot_png("systems_ribbon_%s" % preset, "systems")
 		var width := _shell.ribbon().get_combined_minimum_size().x
 		var limit := float(get_window().size.x) - (24.0 if String(preset) == "engineering" else 0.0)
-		_record_check("systems_ribbon_width", "systems_ribbon_%s" % preset, width <= limit, {"model_tab_px": width, "limit_px": limit})
+		_record_check("systems_ribbon_width", "systems_ribbon_%s" % preset, width <= limit, {"equip_tab_px": width, "limit_px": limit})
 	for preset: Variant in presets.slice(1):
 		_shell.apply_preset(StringName(String(preset)))
 		await systems.open_dialog(SystemsText.CROSSING)
@@ -3637,7 +3640,7 @@ func _capture_level_crossing() -> void:
 		_errors.append("level_crossing: the road could not be made: %s" % str(road.error))
 		return
 	_shell.apply_preset(&"engineering")
-	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
 	await _wait_s(1.0)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()

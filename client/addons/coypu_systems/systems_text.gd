@@ -70,7 +70,7 @@ static func unit_of(dimension: String) -> String:
 	return ""
 
 
-## A kind's label on its ribbon button (T-264): the title, shortened where the Model tab has no room for it at 1280 px.
+## A kind's label on its ribbon button (T-264): the title, shortened where the Equip tab has no room for it at 1280 px.
 ## The tooltip and the menu keep the whole title.
 static func button_title(kind: String) -> String:
 	match kind:

@@ -118,7 +118,7 @@ spojení nedostanou: hlavní kolej rodiny musí být tramvajová, takže silnici
 
 ## Blok 5: zastávka
 
-Na kartě **Model** ve skupině **Systems** zvolte **Platform ▾** a **Platform** a vyberte pravidlo `tram_platform` (viz
+Na kartě **Equip** ve skupině **Systems** zvolte **Platform ▾** a **Platform** a vyberte pravidlo `tram_platform` (viz
 [Systémy podle pravidla](20-systems.md)). Vyberte úsek 760 až 820 m na koleji Track 1, zvolte pravou stranu a stiskněte
 **Place**. Totéž udělejte na koleji Track 2 s levou stranou. Každé nástupiště je dlouhé 60 m, na vnější straně své
 koleje.

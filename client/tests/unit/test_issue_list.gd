@@ -73,13 +73,19 @@ func _ids(list: IssueList) -> Array:
 
 # --- rows ---------------------------------------------------------------------------------------------------------------------------
 
-## A row shows the sentence, the object, the stations in km and the value against the limit with units, and its severity's icon.
+## A row shows the sentence, the station it starts at and its severity's icon; the details of the selected one give the object, the
+## stations in km and the value against the limit with units (T-289).
 func test_a_row_shows_the_sentence_object_stations_and_value_against_limit() -> void:
 	var checks := _session()
 	_with_pack(checks)
 	var list := _list(checks)
 	_result(checks, [ChecksFakes.issue("r", DESIGN_A, 3530.0, 3740.0)])
-	assert_str(list.row_text(0)).is_equal("The radius at PI 2 is below the minimum\nAlpha · km 3.530 – km 3.740 · 200.0 m, limit 250 m")
+	assert_str(list.row_text(0)).is_equal("The radius at PI 2 is below the minimum")
+	assert_str(list.row_text(0, IssueList.COLUMN_PLACE)).is_equal("km 3.530")
+	assert_str(list.details_text()).is_equal("Select an issue to see its details.")
+	list.select_row(0)
+	assert_str(list.details_text()).is_equal(
+		"Error: The radius at PI 2 is below the minimum\nAlpha · km 3.530 – km 3.740 · 200.0 m, limit 250 m")
 	var icon := list.tree().get_root().get_child(0).get_icon(0)
 	assert_object(icon).is_same(IssueList.severity_icon("error"))
 	var centre := icon.get_image().get_pixel(IssueList.ICON_PX / 2, IssueList.ICON_PX / 2)
@@ -100,14 +106,16 @@ func test_an_accepted_issue_is_grey_last_and_shows_its_note() -> void:
 	noted["note"] = "look again"
 	_result(checks, [accepted, noted, ChecksFakes.issue("open", DESIGN_B, 9.0, 10.0)])
 	assert_array(_ids(list)).is_equal(["open", "noted", "accepted"])
-	assert_str(list.row_text(2)).ends_with("\nAccepted: agreed")
-	assert_str(list.row_text(1)).ends_with("\nNote: look again")
+	list.select_row(2)
+	assert_str(list.details_text()).ends_with("\nAccepted: agreed")
+	list.select_row(1)
+	assert_str(list.details_text()).ends_with("\nNote: look again")
 	assert_object(list.row_colour(2)).is_equal(ThemeText.colour(list.tree(), ThemeText.MUTED))
 
 
-## T-266: an issue of a pack limit shows the rule and its source on one line under the message, cut with an ellipsis; the tooltip
-## holds the whole reference and the entry's note. An issue of no limit shows no such line.
-func test_a_sourced_issue_shows_its_rule_and_source_and_the_tooltip_holds_it_whole() -> void:
+## T-266, T-289: the details and the tooltip of an issue of a pack limit hold the rule, the whole reference and the entry's note. An issue of
+## no limit shows no such line. The line cut to one row's length serves a short text elsewhere.
+func test_a_sourced_issue_shows_its_rule_and_source_whole_in_the_details_and_the_tooltip() -> void:
 	var checks := _session()
 	_with_pack(checks)
 	var list := _list(checks)
@@ -124,24 +132,15 @@ func test_a_sourced_issue_shows_its_rule_and_source_and_the_tooltip_holds_it_who
 	assert_str(whole).ends_with(IssueList.ELLIPSIS)
 	assert_int(whole.length()).is_less_equal(IssueList.SOURCE_LINE_CHARS)
 	assert_int(whole.length()).is_greater(IssueList.SOURCE_LINE_CHARS - 4)  # cut at the limit, its space before the ellipsis dropped
-	var lines := list.row_text(0).split("\n")
-	assert_int(lines.size()).is_equal(3)
-	var source_line := lines[2]
-	assert_str(source_line).starts_with("bands.120.radius.min · ")
-	assert_str(source_line).ends_with(IssueList.ELLIPSIS)
-	# one line however narrow the panel: the line is cut to the row's width
-	var font := list.tree().get_theme_font(&"font")
-	var font_size := list.tree().get_theme_font_size(&"font_size")
-	var width := list.tree().size.x - IssueList.ICON_PX - IssueList.ROW_MARGIN_PX
-	assert_float(width).is_greater(0.0)
-	assert_float(font.get_string_size(source_line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x).is_less_equal(width)
-	assert_str(IssueList.fitted("short", font, font_size, 1000.0)).is_equal("short")
+	list.select_row(0)
 	var tip := list.tree().get_root().get_child(0).get_tooltip_text(0)
 	assert_str(tip).contains("Rule: bands.120.radius.min")
 	assert_str(tip).contains("Source: " + reference)
 	assert_str(tip).contains("the row for an existing line")
 	assert_str(tip).not_contains(IssueList.ELLIPSIS)
-	assert_int(list.row_text(1).split("\n").size()).is_equal(2)
+	assert_str(list.details_text()).is_equal(tip)
+	list.select_row(1)
+	assert_int(list.details_text().split("\n").size()).is_equal(2)
 	assert_str(list.tree().get_root().get_child(1).get_tooltip_text(0)).not_contains("Rule:")
 
 
@@ -154,7 +153,9 @@ func test_a_typical_value_reads_typical_value() -> void:
 	typical["rule"] = "clearance.min"
 	typical["typical"] = true
 	_result(checks, [typical])
-	assert_str(list.row_text(0).split("\n")[2]).is_equal("clearance.min · typical value")
+	assert_str(IssueList.source_line(typical)).is_equal("clearance.min · typical value")
+	list.select_row(0)
+	assert_str(list.details_text()).contains("Source: typical value")
 	assert_str(list.tree().get_root().get_child(0).get_tooltip_text(0)).contains("Source: typical value")
 	assert_str(IssueList.elided("short", 10)).is_equal("short")
 
@@ -173,7 +174,12 @@ func test_the_filter_controls_narrow_the_rows() -> void:
 			severity.select(index)
 			severity.item_selected.emit(index)
 	assert_array(_ids(list)).is_equal(["b"])
+	assert_bool(severity.is_visible_in_tree()).is_false()
+	assert_str(list.filter_toggle().text).is_equal("Filter (1)")
+	list.filter_toggle().button_pressed = true
+	assert_bool(severity.is_visible_in_tree()).is_true()
 	list.set_filter("severity", "")
+	assert_str(list.filter_toggle().text).is_equal("Filter")
 	list.set_filter("mode", "heavy_rail")
 	assert_array(_ids(list)).is_equal(["a"])
 	list.set_filter("mode", "")
@@ -205,7 +211,8 @@ func test_a_check_the_pack_lacks_is_listed_as_not_checked() -> void:
 	var list := _list(checks)
 	_result(checks, [], 7, false, [{"check": "vertical_radius.min", "limit": "vertical_radius.min"}])
 	assert_bool(list.footer_toggle().visible).is_true()
-	assert_str(list.footer_toggle().text).contains("Not checked (1)")
+	assert_str(list.footer_toggle().text).is_equal("▸ Not checked")
+	assert_str(list.footer_toggle().tooltip_text).ends_with("Not checked: 1")
 	list.footer_toggle().pressed.emit()
 	assert_str(list.footer_text()).is_equal("Minimum vertical radius: the pack sets no limit")
 	assert_array(list.shown()).is_empty()
@@ -270,7 +277,7 @@ func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:
 	checks._rule_packs = packs
 	var list := _list(checks)
 	assert_bool(list.no_pack_box().visible).is_true()
-	assert_bool(list.tree().visible).is_false()
+	assert_bool(list.tree().is_visible_in_tree()).is_false()
 	var text := ""
 	for child: Node in list.no_pack_box().get_children():
 		if child is Label:
@@ -323,15 +330,16 @@ func test_accept_asks_for_a_note_and_the_row_updates_from_the_reply() -> void:
 	await await_millis(100)
 	assert_dict(_sent[-1]).is_equal({"method": "checks.note", "params": {"issue_id": "x", "text": "kept by agreement", "accepted": true}})
 	assert_array(_ids(list)).is_equal(["y", "x"])
-	assert_str(list.row_text(1)).ends_with("Accepted: kept by agreement")
+	list.select_row(1)
+	assert_str(list.details_text()).ends_with("Accepted: kept by agreement")
 
 
 # --- keys (acceptance criterion 6) -----------------------------------------------------------------------------------------------
 
-func _make_shell() -> UiShell:
+func _make_shell(shell_size := Vector2(1600.0, 900.0)) -> UiShell:
 	var host := Control.new()
 	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1600.0, 900.0)
+	host.size = shell_size
 	add_child(host)
 	auto_free(host)
 	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
@@ -390,8 +398,8 @@ func test_f6_reaches_the_list_and_arrows_enter_and_esc_work_there() -> void:
 	assert_str(String(shell.focus_regions().current())).is_equal(String(UiShell.REGION_VIEW))
 
 
-## The Checks group's count button opens and closes the list; the list, shown, takes the lower half of the Inspector's column in both
-## styles, and its rows wrap rather than cut their sentence.
+## The Checks group's count button opens and closes the list; the list, shown, takes the lower part of the Inspector's column in both
+## styles, and its details wrap rather than cut their sentence.
 func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	var shell := await _make_shell()
 	var checks := shell.checks()
@@ -411,8 +419,8 @@ func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	var inspector := (shell._panels[UiShell.PANEL_INSPECTOR] as Control).get_global_rect()
 	assert_float(panel.position.x).is_equal_approx(inspector.position.x, 0.5)
 	assert_float(panel.position.y).is_greater_equal(inspector.end.y - 0.5)
-	var row := shell.issue_list().tree().get_root().get_child(0)
-	assert_int(row.get_autowrap_mode(0)).is_equal(TextServer.AUTOWRAP_WORD_SMART)
+	var details := shell.issue_list().details_pane().get_child(0) as Label
+	assert_int(details.autowrap_mode).is_equal(TextServer.AUTOWRAP_WORD_SMART)
 	shell.apply_preset(&"sandbox")
 	await get_tree().process_frame
 	panel = shell.issues_panel().get_global_rect()
@@ -439,7 +447,7 @@ func test_a_mode_without_a_pack_is_named_first_with_its_bundled_packs() -> void:
 	_with_pack(checks)
 	_result(checks, [])
 	assert_str(list.unserved_text()).is_equal("Not checked: no active rule pack for Tram")
-	assert_int((list.find_child("Unserved", true, false) as Control).get_index()).is_less(list.tree().get_index())
+	assert_int((list.find_child("Unserved", true, false) as Control).get_index()).is_less(list.split().get_index())
 	assert_str(list.empty_text()).append_failure_message("the heavy rail design was checked").is_equal("The checks found nothing.")
 	Session._alignments = Session._alignments.slice(1)
 	list.refresh()
@@ -472,3 +480,92 @@ func test_an_empty_list_says_the_checks_found_nothing() -> void:
 	assert_str(list.empty_text()).is_equal("No issue matches the filters.")
 	list.set_filter("severity", IssueList.ANY)
 	assert_str(list.empty_text()).is_empty()
+
+
+# --- the details under the divider (T-289, F412) ---------------------------------------------------------------------------------
+
+## The rows whose whole height shows in the tree.
+func _rows_in_view(list: IssueList) -> Array[int]:
+	var tree := list.tree()
+	var top := float(tree.get_theme_stylebox(&"panel").get_margin(SIDE_TOP))
+	var bottom := tree.size.y - tree.get_theme_stylebox(&"panel").get_margin(SIDE_BOTTOM)
+	var shown: Array[int] = []
+	for index in tree.get_root().get_child_count():
+		var area := tree.get_item_area_rect(tree.get_root().get_child(index), 0)  # the scroll is in it already
+		if area.position.y >= top - 1.0 and area.end.y <= bottom + 1.0:
+			shown.append(index)
+	return shown
+
+
+func _many(count: int) -> Array:
+	var issues: Array = []
+	for index in count:
+		issues.append(ChecksFakes.issue("i%02d" % index, DESIGN_A, 100.0 * index, 100.0 * index + 20.0))
+	return issues
+
+
+## At 1280 x 800, in both presets, the list shows at least six whole rows beside the details, a selected row shows whole wherever it
+## is, and the dock needs no scroll bar of its own.
+func test_at_1280_the_list_shows_six_issues_and_a_selected_row_whole() -> void:
+	var shell := await _make_shell(Vector2(1280.0, 800.0))
+	var checks := shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	checks.set_request_override(_fake)
+	_with_pack(checks)
+	_result(checks, _many(30), 7, false, [{"check": "vertical_radius.min", "limit": "vertical_radius.min"}])
+	shell.show_issue_list(true)
+	var list := shell.issue_list()
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		shell.apply_preset(preset)
+		for frame in 4:
+			await get_tree().process_frame
+		assert_int(_rows_in_view(list).size()).append_failure_message("%s: list %s, tree %s, details %s" % [
+			preset, list.size, list.tree().size, list.details_pane().size]).is_greater_equal(6)
+		assert_float(list.get_combined_minimum_size().y).is_less_equal(list.size.y + 0.5)
+		assert_bool(list.split().vertical).is_true()
+		for index: int in [17, 29, 5, 0]:
+			list.select_row(index)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			assert_array(_rows_in_view(list)).append_failure_message("%s: row %d is not whole in view" % [preset, index]).contains([index])
+
+
+## The divider moves the details' height, the settings keep it, and a list made later starts with it; a wide list puts the details beside
+## the rows with a size of its own.
+func test_the_divider_keeps_its_place_and_a_wide_list_puts_the_details_beside_the_rows() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, _many(30))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(list.details_pane().size.y).is_equal_approx(IssueList.DETAILS_PX.y, 1.0)
+	var kept: Array[Vector2] = []
+	list.details_resized.connect(func(sizes: Vector2) -> void: kept.append(sizes))
+	list.select_row(20)
+	list.split().split_offset -= 90
+	await get_tree().process_frame
+	list.split().drag_ended.emit()
+	await get_tree().process_frame
+	assert_float(kept[-1].y).is_equal_approx(IssueList.DETAILS_PX.y + 90.0, 1.0)
+	assert_float(kept[-1].x).is_equal(0.0)
+	assert_array(_rows_in_view(list)).contains([20])
+	list.size = Vector2(900.0, 400.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(list.split().vertical).is_false()
+	assert_float(list.details_pane().size.x).is_equal_approx(IssueList.DETAILS_PX.x, 1.0)
+	assert_float(list.details_pane().global_position.x).is_greater(list.tree().get_global_rect().end.x - 1.0)
+	list.size = Vector2(320.0, 600.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(list.details_pane().size.y).is_equal_approx(IssueList.DETAILS_PX.y + 90.0, 1.0)
+	var path := "user://t289_details_%d.cfg" % Time.get_ticks_usec()
+	var settings := UserSettings.new(path)
+	settings.set_issue_details_size(Vector2(NAN, 10.0))
+	settings.set_issue_details_size(Vector2(-1.0, 10.0))
+	assert_vector(settings.issue_details_size()).is_equal(Vector2.ZERO)
+	settings.set_issue_details_size(kept[-1])
+	settings.save()
+	assert_vector(UserSettings.new(path).issue_details_size()).is_equal_approx(kept[-1], Vector2.ONE * 0.01)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
