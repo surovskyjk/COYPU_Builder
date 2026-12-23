@@ -43,6 +43,7 @@ GLB_MAGIC: Final = b"glTF"
 JSON_CHUNK: Final = 0x4E4F534A
 BIN_CHUNK: Final = 0x004E4942
 LIGHTS_EXTENSION: Final = "KHR_lights_punctual"
+TRANSFORM_EXTENSION: Final = "KHR_texture_transform"
 IDENTITY_ROTATION: Final = (0.0, 0.0, 0.0, 1.0)
 FLOAT: Final = 5126
 UNSIGNED_SHORT: Final = 5123
@@ -50,6 +51,15 @@ UNSIGNED_INT: Final = 5125
 _FRAMES: Final = ("local", "base")
 
 Frame = Literal["local", "base"]
+
+
+@dataclass(frozen=True, eq=False)
+class SceneImage:
+    """An image a material names, as its file holds it (T-278). Images with one `key` are written once."""
+
+    key: str
+    media_type: str  # "image/png" or "image/jpeg"
+    data: bytes
 
 
 @dataclass(frozen=True, eq=False)
@@ -63,6 +73,12 @@ class SceneMaterial:
     roughness: float = 1.0
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """The light it gives, linear RGB from 0 to 1: a lamp's colour (T-273)."""
+    images: Mapping[str, SceneImage] = field(default_factory=dict)
+    """By role, `colour`, `normal` and `roughness` (T-278). A roughness image is written only for a material
+    whose metallic value is 0: glTF reads the metal from the same image's blue."""
+    image_size: float = 1.0
+    """The length in the mesh's own coordinates one image covers. The coordinates of the track, the roads and
+    the corridor are metres of offset and station, so the size goes into `KHR_texture_transform`."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -172,6 +188,8 @@ class _Writer:
         self.mesh_index: dict[str, int] = {}
         self.cameras: list[dict[str, Any]] = []
         self.lights: list[dict[str, Any]] = []
+        self.images: list[dict[str, Any]] = []
+        self.image_index: dict[str, int] = {}
         self.primitives = 0
         self.triangles = 0
         self.node_count = 0
@@ -314,9 +332,34 @@ class _Writer:
         )
         return len(self.lights) - 1
 
+    def _texture(self, image: SceneImage, size: float) -> dict[str, Any]:
+        """The texture of `image`, which is written into the binary chunk the first time it is named. Texture
+        and image have one index: there is one sampler."""
+        if image.key not in self.image_index:
+            view = self.buffer.add(np.frombuffer(image.data, dtype=np.uint8))
+            self.image_index[image.key] = len(self.images)
+            self.images.append({"bufferView": view, "mimeType": image.media_type, "name": image.key})
+        info: dict[str, Any] = {"index": self.image_index[image.key]}
+        if size != 1.0:
+            info["extensions"] = {TRANSFORM_EXTENSION: {"scale": [1.0 / size, 1.0 / size]}}
+        return info
+
+    def _textured(self, material: SceneMaterial) -> dict[str, Any]:
+        entry = _material(material)
+        surface = entry["pbrMetallicRoughness"]
+        if "colour" in material.images:
+            surface["baseColorTexture"] = self._texture(material.images["colour"], material.image_size)
+        if "roughness" in material.images and material.metallic == 0.0:
+            surface["metallicRoughnessTexture"] = self._texture(
+                material.images["roughness"], material.image_size
+            )
+        if "normal" in material.images:
+            entry["normalTexture"] = self._texture(material.images["normal"], material.image_size)
+        return entry
+
     def document(self) -> tuple[dict[str, Any], bytes]:
         root = self._node(self.export.root)
-        materials = [_material(material) for material in self.export.materials]
+        materials = [self._textured(material) for material in self.export.materials]
         doc: dict[str, Any] = {
             "asset": {
                 "version": GLTF_VERSION,
@@ -332,14 +375,23 @@ class _Writer:
         if self.meshes:
             doc["meshes"] = self.meshes
             doc["accessors"] = self.accessors
+        if self.buffer.views:
             doc["bufferViews"] = self.buffer.views
             doc["buffers"] = [{"byteLength": len(self.buffer.data)}]
         if materials:
             doc["materials"] = materials
+        if self.images:
+            doc["images"] = self.images
+            doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+            doc["textures"] = [{"sampler": 0, "source": index} for index in range(len(self.images))]
         if self.cameras:
             doc["cameras"] = self.cameras
+        used = [LIGHTS_EXTENSION] if self.lights else []
+        if any(material.images and material.image_size != 1.0 for material in self.export.materials):
+            used.append(TRANSFORM_EXTENSION)
+        if used:
+            doc["extensionsUsed"] = used
         if self.lights:
-            doc["extensionsUsed"] = [LIGHTS_EXTENSION]
             doc["extensions"] = {LIGHTS_EXTENSION: {"lights": self.lights}}
         return doc, bytes(self.buffer.data)
 

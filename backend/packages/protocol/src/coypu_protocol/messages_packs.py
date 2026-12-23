@@ -1,8 +1,9 @@
 """Catalogue packs on the wire (T-261, ADR 0022 §3): `catalogue.inspect_pack`, a read, and
 `catalogue.import_pack`, a command.
 
-A pack is a folder or a ZIP that holds any of the folders `sections/`, `items/`, `assemblies/`, `layouts/`
-and `rules/`, each with its `*.yaml` (or `*.yml`) files; a ZIP may hold them under one top folder. The import
+A pack is a folder or a ZIP that holds any of the folders `sections/`, `items/`, `assemblies/`, `layouts/`,
+`rules/` and `materials/`, each with its `*.yaml` (or `*.yml`) files; a ZIP may hold them under one top
+folder. A material's images lie in `materials/` too, and its file names each by its path from it. The import
 schema-checks every file and refuses the whole pack on the first file that does not load, naming the file and
 the reason; nothing is half imported. It copies each definition into the project, so the project opens with
 no pack installed. A definition of the project with the same kind and name and another text is a conflict,
@@ -20,9 +21,9 @@ import msgspec
 
 from coypu_protocol.spec import ErrorCode, MethodSpec, Stability
 
-PACK_KINDS: tuple[str, ...] = ("section", "item", "assembly", "layout", "rules")
+PACK_KINDS: tuple[str, ...] = ("section", "item", "assembly", "layout", "rules", "material")
 """The kinds of a pack's definitions, in the order the import reads them; the folder of each is `sections/`,
-`items/`, `assemblies/`, `layouts/` and `rules/`."""
+`items/`, `assemblies/`, `layouts/`, `rules/` and `materials/`."""
 CHOICES: tuple[str, ...] = ("keep", "replace", "rename")
 
 
@@ -90,12 +91,13 @@ PACK_METHODS: tuple[MethodSpec, ...] = (
         name="catalogue.inspect_pack",
         summary=(
             "Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of "
-            "`sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' "
-            "counts by kind, the files it ignores (but for the pack's own at its root, a `README.md` in any "
-            "case and any `*.recipe.yaml`), the modes its rule packs cover, how many the project "
-            "holds already, and each conflict: a project definition of the same kind and name with another "
-            "text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load "
-            "refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing."
+            "`sections/`, `items/`, `assemblies/`, `layouts/`, `rules/` and `materials/`, and report its "
+            "definitions' counts by kind, the files it ignores (but for the pack's own at its root, a "
+            "`README.md` in any case and any `*.recipe.yaml`), the modes its rule packs cover, how many the "
+            "project holds already, and each conflict: a project definition of the same kind and name with "
+            "another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not "
+            "load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes "
+            "nothing."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

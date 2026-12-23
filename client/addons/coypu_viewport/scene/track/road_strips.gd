@@ -278,6 +278,7 @@ static func build_chunk(table: AlignmentTable, found: Array, from: float, to: fl
 	var anchor := table.position64_at(from)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()  # the offset and the station in metres (T-278), as the track's and the corridor's
 	var indices := PackedInt32Array()
 	for i in stations.size():
 		var s := stations[i]
@@ -287,6 +288,8 @@ static func build_chunk(table: AlignmentTable, found: Array, from: float, to: fl
 		var here := Origin.vector_of(Origin.diff64(table.position64_at(s), anchor)) + basis.y * LIFT_M
 		vertices.append(here - basis.x * width.x)
 		vertices.append(here + basis.x * width.y)
+		uvs.append(Vector2(-width.x, s))
+		uvs.append(Vector2(width.y, s))
 		normals.append(basis.y)
 		normals.append(basis.y)
 		if i > 0:
@@ -296,6 +299,7 @@ static func build_chunk(table: AlignmentTable, found: Array, from: float, to: fl
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -325,6 +329,7 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 	var anchor := table.position64_at(from)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for i in stations.size():
 		var s := stations[i]
@@ -336,6 +341,8 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 		var rise_right := lerpf(float(rise[1]), float(rise[3]), t) - PANEL_BELOW_HEAD_M
 		vertices.append(here - basis.x * left + basis.y * rise_left)
 		vertices.append(here + basis.x * right + basis.y * rise_right)
+		uvs.append(Vector2(-left, s))
+		uvs.append(Vector2(right, s))
 		normals.append(basis.y)
 		normals.append(basis.y)
 		if i > 0:
@@ -349,6 +356,11 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 		vertices.append(vertices[2 * end + 1])
 		vertices.append(here - basis.x * left)
 		vertices.append(here + basis.x * right)
+		# The end's face hangs from the panel's edge: its station runs on over the edge.
+		var on := -1.0 if end == 0 else 1.0
+		uvs.append_array(PackedVector2Array([uvs[2 * end], uvs[2 * end + 1],
+			Vector2(-left, stations[end] + on * vertices[a].distance_to(vertices[a + 2])),
+			Vector2(right, stations[end] + on * vertices[a + 1].distance_to(vertices[a + 3]))]))
 		var facing := basis.z if end == 0 else -basis.z
 		for k in 4:
 			normals.append(facing)
@@ -357,6 +369,7 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

@@ -141,6 +141,7 @@ func _render(entry: Dictionary) -> Image:
 		var transform := ObjectMeshes.transform_of(row, 0)
 		var instance := MeshInstance3D.new()
 		instance.mesh = mesh
+		TexturedMaterials.show_built(instance)  # T-278: the picture is kept for other projects too
 		instance.transform = transform
 		viewport.add_child(instance)
 		var box := transform * mesh.get_aabb()

@@ -105,6 +105,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     the Inspector, picking a structure
 35. [The Czech heavy-rail pack and where its values come from](35-czech-pack.md) — the pack bundled with the app,
     the sources of its values beside a section's parameter, under an issue and in Pack details…, its gauges
+36. [Materials and textures](36-materials-and-textures.md) — importing an image, its size and mapping, using it
+    for a surface or an object, the example materials
 
 ---
 

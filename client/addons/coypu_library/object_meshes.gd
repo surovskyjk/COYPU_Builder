@@ -185,6 +185,7 @@ func build(envelope: IpcEnvelope) -> ArrayMesh:
 	var board: Variant = board_box(positions, by_material, materials)
 	if board != null:
 		mesh_built.set_meta(BOARD_META, board)
+	TexturedMaterials.dress(mesh_built)  # T-278: the project's own materials
 	return mesh_built
 
 
@@ -253,6 +254,7 @@ func _model_material(material_name: String, rgba: Variant) -> StandardMaterial3D
 	if not _materials.has(key):
 		var made := StandardMaterial3D.new()
 		made.albedo_color = colour
+		made.set_meta(TexturedMaterials.NAMES_META, PackedStringArray([material_name]))
 		made.roughness = 0.85
 		if colour.a < 1.0:
 			made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -263,6 +265,7 @@ func _model_material(material_name: String, rgba: Variant) -> StandardMaterial3D
 func _material(material_name: String) -> StandardMaterial3D:
 	if not _materials.has(material_name):
 		var made := StandardMaterial3D.new()
+		made.resource_name = TexturedMaterials.OBJECT_PREFIX + material_name
 		made.albedo_color = colour_of(material_name)
 		var surface: Vector3 = SURFACES.get(material_name, Vector3(0.0, DEFAULT_ROUGHNESS, 0.0))
 		made.metallic = surface.x

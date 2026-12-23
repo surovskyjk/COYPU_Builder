@@ -103,4 +103,5 @@ pack; the README lists it among the open points.
 
 ---
 
-Previous: [Section targets and picking the corridor](34-targets-and-picking.md) · [Contents](index.md)
+Previous: [Section targets and picking the corridor](34-targets-and-picking.md) · [Contents](index.md) · Next:
+[Materials and textures](36-materials-and-textures.md)

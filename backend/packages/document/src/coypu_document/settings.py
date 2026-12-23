@@ -37,18 +37,27 @@ IMPORT_KINK_DEG: Final = "import.kink_deg"
 the derivation's default (`coypu_design.alignment.derive.DEFAULT_KINK_DEG`, 0.01°). The import, the
 derivation and the check `alignment.heading_kink` read it."""
 
+MATERIALS: Final = "materials.map"
+"""The project's material overrides (T-278): a material name to the SHA-256 of its `definition` row. Unset,
+every surface looks as it is built."""
+
 MAX_KINK_DEG: Final = 10.0
+MAX_MATERIAL_NAMES: Final = 256
 
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
     ACTIVE_PRICELIST: "sha256",
     IMPORT_KINK_DEG: "degrees",
+    MATERIALS: "materials",
 }
 """Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null.
-`degrees` is a number above 0 and at most `MAX_KINK_DEG`."""
+`degrees` is a number above 0 and at most `MAX_KINK_DEG`. `materials` is a map of at most `MAX_MATERIAL_NAMES`
+material names, each to a `sha256`."""
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
+MATERIAL_NAME: Final = re.compile(r"[^\x00-\x1f\x7f]{1,64}")
+"""A material name: an item's, or an imported model's, whose author chose it."""
 
 
 def canonical_text(value: Any) -> str:
@@ -71,7 +80,29 @@ def stored_text(key: str, value: Any) -> str | None:
         return canonical_text(_utc_text(key, value))
     if SETTINGS[key] == "degrees":
         return canonical_text(_degrees(key, value))
+    if SETTINGS[key] == "materials":
+        return _materials_text(key, value)
     return canonical_text(value)
+
+
+def _materials_text(key: str, value: Any) -> str | None:
+    """The text of an override map; an empty map is no setting."""
+    good = (
+        isinstance(value, dict)
+        and len(value) <= MAX_MATERIAL_NAMES
+        and all(isinstance(name, str) and MATERIAL_NAME.fullmatch(name) for name in value)
+        and all(isinstance(sha, str) and _SHA256.fullmatch(sha) for sha in value.values())
+    )
+    if not good:
+        expected = "a map of material names to SHA-256 hashes, or null"
+        raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
+    return canonical_text(value) if value else None
+
+
+def materials_map(settings: Mapping[str, str]) -> dict[str, str]:
+    """The project's override map: a material name to the SHA-256 of the definition that stands in for it."""
+    text = settings.get(MATERIALS)
+    return {} if text is None else dict(value_of(text))
 
 
 def _degrees(key: str, value: Any) -> float:

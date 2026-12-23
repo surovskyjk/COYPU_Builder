@@ -116,6 +116,7 @@ def test_every_file_loads_with_the_apps_pack_reader():
         "assembly": len(_files("assemblies")),
         "layout": len(_files("layouts")),
         "rules": len(_files("rules")),
+        "material": len(_files("materials")),
     }
     assert raw.ignored == ()
 

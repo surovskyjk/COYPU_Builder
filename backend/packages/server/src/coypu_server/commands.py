@@ -98,16 +98,20 @@ class Command:
     params: type
     label: Callable[[Any], str]
     execute: Executor
+    private: frozenset[str] = frozenset()  # the params the history does not keep, such as a file's path
 
 
 COMMANDS: dict[str, Command] = {}
 
 
-def command(name: str, params: type, label: Callable[[Any], str]) -> Callable[[Executor], Executor]:
-    """Register `execute` as the command `name`: its IPC method, its params type and its history label."""
+def command(
+    name: str, params: type, label: Callable[[Any], str], private: frozenset[str] = frozenset()
+) -> Callable[[Executor], Executor]:
+    """Register `execute` as the command `name`: its IPC method, its params type, its history label and the
+    params the history leaves out (T-278)."""
 
     def register(execute: Executor) -> Executor:
-        COMMANDS[name] = Command(name, params, label, execute)
+        COMMANDS[name] = Command(name, params, label, execute, private)
         return execute
 
     return register
@@ -391,7 +395,8 @@ def run(
     corridor_spans: tuple[SpanChange, ...] = tuple(result.pop(CORRIDOR_SPANS_KEY, ()))
     if not keys:
         return result
-    params = json.dumps(raw or {}, sort_keys=True, ensure_ascii=False)
+    kept = {key: value for key, value in (raw or {}).items() if key not in cmd.private}
+    params = json.dumps(kept, sort_keys=True, ensure_ascii=False)
     group_open = _OPEN_GROUP.get()
     if group_open is not None:
         group_open.add(cmd.name, params, frozenset(keys), session, project, snapshot, None)

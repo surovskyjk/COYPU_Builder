@@ -155,6 +155,21 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
     "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
+    # T-278: materials with textures: the reads, then the commands
+    "material.list": FeatureHandler("coypu_server.material_views", "handle_material_list"),
+    "material.inspect": FeatureHandler("coypu_server.material_views", "handle_material_inspect"),
+    "material.image": FeatureHandler("coypu_server.material_views", "handle_material_image"),
+    "material.import": FeatureHandler(
+        "coypu_server.material_commands", "handle_material_import", command=True
+    ),
+    "material.set": FeatureHandler("coypu_server.material_commands", "handle_material_set", command=True),
+    "material.remove": FeatureHandler(
+        "coypu_server.material_commands", "handle_material_remove", command=True
+    ),
+    "material.use": FeatureHandler("coypu_server.material_commands", "handle_material_use", command=True),
+    "object.set_material": FeatureHandler(
+        "coypu_server.material_commands", "handle_object_set_material", command=True
+    ),
 }
 
 

@@ -8,6 +8,7 @@ extends VBoxContainer
 ##   (T-273) has a text field, as long as the definition lets the text be;
 ## - a generator field sends `generator.set` with the generator's whole spec, the field's value replacing its own.
 ## The values shown are the backend's. A refusal shows its sentence under the section. A flagged object says why.
+## T-278: "Material…" gives the object, or one of its parts, a material of the project (`object.set_material`).
 ##
 ## The owner binds [method bind] to a Callable `(method, params) -> IpcEnvelope`.
 
@@ -28,6 +29,7 @@ var _heading := Label.new()
 var _flags := Label.new()
 var _rows := VBoxContainer.new()
 var _message := Label.new()
+var _material_menu: MenuButton
 var _fields := {}  # "placement.s", "parameter.<name>", "generator.offset_y", … -> LineEdit
 
 
@@ -199,6 +201,75 @@ func _build() -> void:
 			_number(tr("Minimum distance [m]"), "generator.min_distance_m", float(spec.get("min_distance_m", 0.0)), 3)
 			_number(tr("Seed"), "generator.seed", float(spec.get("seed", 0)))
 	visible = true
+
+
+## The row "Material…" (T-278): the project's `materials` (`material.list` entries) for the whole object, and in a submenu for each of its
+## `parts`, the material names of its mesh. Left out where the project has none and the object has no own.
+func show_materials(materials: Array, parts: PackedStringArray) -> void:
+	var own: Dictionary = _object.get("materials", {})
+	if materials.is_empty() and own.is_empty():
+		return
+	_caption(tr("Material"))
+	_material_menu = MenuButton.new()
+	_material_menu.name = "Material"
+	_material_menu.text = _material_text(own, materials)
+	_material_menu.flat = false
+	_material_menu.clip_text = true
+	_material_menu.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_material_menu.tooltip_text = tr("Give this object, or one of its parts, a material of the project.")
+	_rows.add_child(_material_menu)
+	var popup := _material_menu.get_popup()
+	_fill_materials(popup, "*", own, materials)
+	if parts.size() > 1:
+		popup.add_separator()
+		for part in parts:
+			var sub := PopupMenu.new()
+			sub.name = "Part_%s" % part.validate_node_name()
+			_fill_materials(sub, part, own, materials)
+			popup.add_submenu_node_item(MaterialsPage.surface_label(part), sub)
+
+
+func material_menu() -> MenuButton:
+	return _material_menu
+
+
+static func _material_text(own: Dictionary, materials: Array) -> String:
+	if own.is_empty():
+		return TranslationServer.translate("Material…")
+	var names := {}
+	for item: Dictionary in materials:
+		names[String(item["sha256"])] = String(item["name"])
+	var parts := PackedStringArray()
+	for key: String in own:
+		var given := String(names.get(String(own[key]), ""))
+		parts.append(given if key == "*" else "%s: %s" % [MaterialsPage.surface_label(key), given])
+	parts.sort()
+	return ", ".join(parts)
+
+
+func _fill_materials(popup: PopupMenu, part: String, own: Dictionary, materials: Array) -> void:
+	var held := String(own.get(part, ""))
+	popup.add_radio_check_item(tr("As it was made"))
+	popup.set_item_checked(0, held.is_empty())
+	for item: Dictionary in materials:
+		popup.add_radio_check_item(String(item["name"]))
+		popup.set_item_checked(popup.item_count - 1, String(item["sha256"]) == held)
+	popup.index_pressed.connect(func(index: int) -> void:
+		if index <= materials.size():
+			give_material(part, String((materials[index - 1] as Dictionary)["sha256"]) if index > 0 else ""))
+
+
+## Coroutine. Gives the object's `part` ("*" for all of them) the material `sha`; "" takes it away.
+func give_material(part: String, sha: String) -> IpcEnvelope:
+	var params := {"ids": [object_id()], "sha256": sha if not sha.is_empty() else null, "name": part}
+	var envelope: IpcEnvelope = await _send.call("object.set_material", params)
+	var done := envelope != null and envelope.type == "res"
+	if done:
+		_message.text = ""
+	else:
+		_message.text = Messages.of_error(envelope.error if envelope != null else {})
+	committed.emit("object.set_material", envelope)
+	return envelope
 
 
 static func _spacing_text(spacing: Variant) -> String:
