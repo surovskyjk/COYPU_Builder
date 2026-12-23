@@ -12,6 +12,10 @@ a chunk baked alone is bit-identical to the same chunk of the whole bake.
 `excluded` station ranges (the junctions on the track, T-187) leave the rails out: their ends become sample
 stations, and a rail surface is swept as one tube per run of stations outside them. The ballast is kept. A
 chunk no range touches is swept exactly as without them.
+
+`ranges` (the track's types along it, T-279) give each stretch its rail profile and its ballast's height. The
+ends of a stretch with another rail become sample stations, and a chunk that holds one is swept as one tube
+per stretch. Without ranges every rail is the plain silhouette of `profiles.rail_profile`.
 """
 
 from __future__ import annotations
@@ -22,7 +26,8 @@ from functools import lru_cache
 
 import numpy as np
 
-from coypu_io_mesh.profiles import Profile, ballast_profile, rail_profile
+from coypu_design.track.types import TrackRange
+from coypu_io_mesh.profiles import Profile, ballast_profile, rail_profile, typed_rail_profile
 from coypu_io_mesh.sweep import sweep_profile, tube_indices
 from coypu_kernel.crs import vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
@@ -32,6 +37,9 @@ from coypu_kernel.sampling import bake_stations
 
 _DUPLICATE_STATION_EPS_M = 1e-9
 RAIL_SURFACES = ("rail_left", "rail_right")
+BALLAST_BELOW_SEAT_M = 0.03
+"""How far the drawn ballast's top lies below the sleepers' rail seats in a range (T-279), so that the
+sleepers stand clear of it."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +71,16 @@ def _clockwise_tube(n_stations: int, k: int) -> np.ndarray:
 
 
 @dataclass(frozen=True, eq=False)
+class ProfileSpan:
+    """A stretch of the track swept with one set of profiles (T-279), by surface name."""
+
+    station_from: float
+    station_to: float
+    surfaces: tuple[tuple[str, Profile], ...]
+    key: tuple[object, ...] = ()  # what the profiles were made from, for a chunk's cache key
+
+
+@dataclass(frozen=True, eq=False)
 class TrackMeshLayout:
     """How an alignment is cut into track-mesh chunks, with no geometry baked. Chunk `i` runs from
     `boundaries[i]` to `boundaries[i + 1]` and is swept through `stations[first[i]:stop[i]]`, its first and
@@ -71,7 +89,7 @@ class TrackMeshLayout:
 
     alignment: Alignment
     pivot: RotationPivot
-    surfaces: tuple[tuple[str, Profile], ...]
+    spans: tuple[ProfileSpan, ...]  # in station order, without a gap
     boundaries: np.ndarray  # (c + 1,) float64 stations
     stations: np.ndarray  # (n,) float64, the sample stations of the whole alignment, every boundary included
     first: np.ndarray  # (c,) int64 index into `stations` of each chunk's first station
@@ -94,16 +112,13 @@ class TrackMeshLayout:
         """`(surface, vertex_count, index_count)` of each surface of the chunk, exactly as its bake has them:
         one vertex per ring and profile point, and two triangles per profile point between neighbouring
         rings. A rail surface counts the rings of its runs outside the excluded ranges."""
-        rings = self.ring_count(chunk_index)
-        runs = self.rail_runs(chunk_index)
         counts = []
-        for surface, profile in self.surfaces:
-            k = profile.points.shape[0]
-            if surface in RAIL_SURFACES and runs is not None:
-                lengths = [stop - start for start, stop in runs]
-                counts.append((surface, sum(lengths) * k, sum(n - 1 for n in lengths) * k * 6))
-            else:
-                counts.append((surface, rings * k, max(rings - 1, 0) * k * 6))
+        for surface in self.surface_names:
+            tubes = self.tubes(chunk_index, surface)
+            sizes = [(stop - start, profile.points.shape[0]) for start, stop, profile in tubes]
+            counts.append(
+                (surface, sum(n * k for n, k in sizes), sum(max(n - 1, 0) * k * 6 for n, k in sizes))
+            )
         return tuple(counts)
 
     def chunk_stations(self, chunk_index: int) -> np.ndarray:
@@ -120,6 +135,48 @@ class TrackMeshLayout:
         """The excluded ranges that overlap the chunk (a range that only meets its boundary does not)."""
         s_lo, s_hi = self.station_range(chunk_index)
         return tuple((lo, hi) for lo, hi in self.excluded if lo < s_hi and hi > s_lo)
+
+    @property
+    def surface_names(self) -> tuple[str, ...]:
+        return tuple(name for name, _profile in self.spans[0].surfaces)
+
+    def spans_in(self, chunk_index: int) -> tuple[ProfileSpan, ...]:
+        """The profile spans the chunk reaches into (one that only meets its boundary is not)."""
+        if len(self.spans) == 1:
+            return self.spans
+        s_lo, s_hi = self.station_range(chunk_index)
+        eps = _DUPLICATE_STATION_EPS_M
+        found = tuple(x for x in self.spans if x.station_from < s_hi - eps and x.station_to > s_lo + eps)
+        return found or self.spans[-1:]
+
+    def rails_in(self, chunk_index: int) -> tuple[tuple[object, ...], ...]:
+        """What the chunk's profiles are made from, for a cache key: its span's, with the stations when it
+        holds more than one."""
+        spans = self.spans_in(chunk_index)
+        if len(spans) == 1:
+            return (spans[0].key,)
+        return tuple((span.station_from, span.station_to, *span.key) for span in spans)
+
+    def tubes(self, chunk_index: int, surface: str) -> tuple[tuple[int, int, Profile], ...]:
+        """The tubes a surface of the chunk is swept as: `[start, stop)` of the chunk's rings, with a profile.
+        One tube over every ring where the chunk lies in one profile span and no excluded range touches it."""
+        spans = self.spans_in(chunk_index)
+        runs = self.rail_runs(chunk_index) if surface in RAIL_SURFACES else None
+        if runs is None:
+            runs = ((0, self.ring_count(chunk_index)),)
+        if len(spans) == 1:
+            profile = dict(spans[0].surfaces)[surface]
+            return tuple((start, stop, profile) for start, stop in runs)
+        stations = self.chunk_stations(chunk_index)
+        eps = _DUPLICATE_STATION_EPS_M
+        found = []
+        for start, stop in runs:
+            for span in spans:
+                a = max(start, int(np.searchsorted(stations, span.station_from - eps, side="left")))
+                b = min(stop, int(np.searchsorted(stations, span.station_to + eps, side="right")))
+                if b - a >= 2:
+                    found.append((a, b, dict(span.surfaces)[surface]))
+        return tuple(found)
 
     def rail_runs(self, chunk_index: int) -> tuple[tuple[int, int], ...] | None:
         """The runs `[start, stop)` of the chunk's rings its rails are swept through, or None when no excluded
@@ -197,6 +254,39 @@ def merge_ranges(
     return tuple(merged)
 
 
+def range_rails(gauge_mm: float, item: TrackRange) -> tuple[Profile, Profile]:
+    """The two rails of a range, with its type and sizes (T-279)."""
+    return typed_rail_profile(
+        gauge_mm, item.rail_profile, item.rail_height_m, item.rail_head_width_m, item.rail_foot_width_m
+    )
+
+
+def profile_spans(
+    alignment: Alignment, gauge_mm: float, ranges: Sequence[TrackRange] = ()
+) -> tuple[ProfileSpan, ...]:
+    """The stretches of `alignment` with one rail and one ballast height each, from the track's `ranges`; the
+    neighbours that share both are one stretch. Without ranges, one stretch of the plain silhouette."""
+    s0, s1 = float(alignment.station_start), float(alignment.station_end)
+    if not ranges:
+        left, right = rail_profile(gauge_mm)
+        ballast = ballast_profile(gauge_mm)
+        surfaces = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
+        return (ProfileSpan(s0, s1, surfaces),)
+    grouped: list[tuple[float, float, TrackRange]] = []
+    for item in ranges:
+        if grouped and grouped[-1][2].rail_key == item.rail_key:
+            grouped[-1] = (grouped[-1][0], item.station_to, item)
+        else:
+            grouped.append((item.station_from, item.station_to, item))
+    spans = []
+    for lo, hi, item in grouped:
+        left, right = range_rails(gauge_mm, item)
+        ballast = ballast_profile(gauge_mm, top_depth_m=item.seat_depth_m + BALLAST_BELOW_SEAT_M)
+        surfaces = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
+        spans.append(ProfileSpan(lo, hi, surfaces, item.rail_key))
+    return tuple(spans)
+
+
 def track_mesh_layout(
     alignment: Alignment,
     *,
@@ -206,16 +296,21 @@ def track_mesh_layout(
     gauge_mm: float | None = None,
     pivot: RotationPivot | None = None,
     excluded: Iterable[tuple[float, float]] = (),
+    ranges: Sequence[TrackRange] = (),
 ) -> TrackMeshLayout:
     """The chunks of `alignment`'s track mesh, their stations, tile origins and counts. It evaluates frames at
     the chunks' middle stations only, never sweeps a profile. `excluded` lists the station ranges whose rails
-    are left out."""
+    are left out. `ranges` are the track's types along it (T-279); none sweeps the plain silhouette."""
     gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
     pivot = pivot or alignment.cant.pivot
 
     boundaries = _chunk_boundaries(alignment, chunk_length_m, spacing_m)
-    ranges = merge_ranges(excluded, alignment.station_start, alignment.station_end)
-    cuts = np.array(sorted({s for pair in ranges for s in pair}), dtype=np.float64)
+    left_out = merge_ranges(excluded, alignment.station_start, alignment.station_end)
+    spans = profile_spans(alignment, gauge_mm, ranges)
+    cuts = np.array(
+        sorted({s for pair in left_out for s in pair} | {span.station_from for span in spans[1:]}),
+        dtype=np.float64,
+    )
     stations = _stations_with_boundaries(alignment, spacing_m, max_chord_error_m, boundaries, cuts)
     # The stations are sorted, so each chunk's stations within the duplicate tolerance of its boundaries are
     # one contiguous run of them.
@@ -224,22 +319,16 @@ def track_mesh_layout(
     middles = (boundaries[:-1] + boundaries[1:]) / 2.0
     tile_origins = np.round(frames(alignment, middles, pivot).origin)
 
-    left_rail, right_rail = rail_profile(gauge_mm)
-    surfaces: tuple[tuple[str, Profile], ...] = (
-        ("rail_left", left_rail),
-        ("rail_right", right_rail),
-        ("ballast", ballast_profile(gauge_mm)),
-    )
     return TrackMeshLayout(
         alignment=alignment,
         pivot=pivot,
-        surfaces=surfaces,
+        spans=spans,
         boundaries=boundaries,
         stations=stations,
         first=first.astype(np.int64),
         stop=stop.astype(np.int64),
         tile_origins=tile_origins,
-        excluded=ranges,
+        excluded=left_out,
     )
 
 
@@ -247,16 +336,19 @@ def _sliced(fr: TrackFrames, start: int, stop: int) -> TrackFrames:
     return TrackFrames(*(getattr(fr, item.name)[start:stop] for item in fields(TrackFrames)))
 
 
-def _runs(
-    profile: Profile, chunk_frames: TrackFrames, runs: tuple[tuple[int, int], ...]
+def _tubes(
+    chunk_frames: TrackFrames, tubes: tuple[tuple[int, int, Profile], ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """One tube per run of rings, in one vertex and one index buffer, wound as `tube_indices` winds."""
-    k = profile.points.shape[0]
-    if not runs:
+    """One tube per run of rings and profile, in one vertex and one index buffer, wound as `tube_indices`
+    winds."""
+    if not tubes:
         return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros(0, dtype=np.int32)
-    parts = [sweep_profile(profile, _sliced(chunk_frames, start, stop)) for start, stop in runs]
-    offsets = np.cumsum([0, *((stop - start) * k for start, stop in runs)])
-    triangles = [tube_indices(stop - start, k) + offsets[i] for i, (start, stop) in enumerate(runs)]
+    parts = [sweep_profile(profile, _sliced(chunk_frames, start, stop)) for start, stop, profile in tubes]
+    offsets = np.cumsum([0, *(len(part[0]) for part in parts)])
+    triangles = [
+        tube_indices(stop - start, profile.points.shape[0]) + offsets[i]
+        for i, (start, stop, profile) in enumerate(tubes)
+    ]
     return (
         np.concatenate([part[0] for part in parts]),
         np.concatenate([part[1] for part in parts]),
@@ -284,15 +376,17 @@ def chunk_world(layout: TrackMeshLayout, chunk_index: int) -> tuple[WorldSurface
     stations (`bake_track_chunks` makes the wire meshes of these, bit for bit as before).
     """
     chunk_frames = frames(layout.alignment, layout.chunk_stations(chunk_index), layout.pivot)
-    runs = layout.rail_runs(chunk_index)
+    whole = len(chunk_frames)
     surfaces: list[WorldSurface] = []
-    for surface, profile in layout.surfaces:
-        if surface in RAIL_SURFACES and runs is not None:
-            vertices, normals, uvs, triangles = _runs(profile, chunk_frames, runs)
-            indices = _clockwise(triangles)
-        else:
+    for surface in layout.surface_names:
+        tubes = layout.tubes(chunk_index, surface)
+        if len(tubes) == 1 and tubes[0][:2] == (0, whole):
+            profile = tubes[0][2]
             vertices, normals, uvs = sweep_profile(profile, chunk_frames)
-            indices = _clockwise_tube(len(chunk_frames), profile.points.shape[0])
+            indices = _clockwise_tube(whole, profile.points.shape[0])
+        else:
+            vertices, normals, uvs, triangles = _tubes(chunk_frames, tubes)
+            indices = _clockwise(triangles)
         surfaces.append(WorldSurface(surface, vertices, normals, uvs, indices))
     return tuple(surfaces)
 
@@ -349,16 +443,18 @@ def rail_world(
     base_stations: np.ndarray,
     gauge_mm: float | None = None,
     pivot: RotationPivot | None = None,
+    track: TrackRange | None = None,
 ) -> tuple[WorldSurface, WorldSurface]:
     """The two rails of the range `[s_lo, s_hi]` (a piece of a track with no excluded range inside it), in
-    float64 project coordinates, the left rail first. `base_stations` are `bake_stations` of the alignment
+    float64 project coordinates, the left rail first. `track` gives them the profile of its type (T-279);
+    without it they are the plain silhouette. `base_stations` are `bake_stations` of the alignment
     (1 m, the wire's spacing), so a range that is a chunk gives that chunk's rail vertices.
     """
     gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
     pivot = pivot or alignment.cant.pivot
     stations = piece_stations(base_stations, s_lo, s_hi)
     track_frames = frames(alignment, stations, pivot)
-    left_rail, right_rail = rail_profile(gauge_mm)
+    left_rail, right_rail = rail_profile(gauge_mm) if track is None else range_rails(gauge_mm, track)
     rails = []
     for profile in (left_rail, right_rail):
         vertices, normals, uvs = sweep_profile(profile, track_frames)
@@ -379,6 +475,7 @@ def bake_track_mesh(
     gauge_mm: float | None = None,
     pivot: RotationPivot | None = None,
     excluded: Iterable[tuple[float, float]] = (),
+    ranges: Sequence[TrackRange] = (),
 ) -> tuple[MeshChunk, ...]:
     layout = track_mesh_layout(
         alignment,
@@ -388,6 +485,7 @@ def bake_track_mesh(
         gauge_mm=gauge_mm,
         pivot=pivot,
         excluded=excluded,
+        ranges=ranges,
     )
     return bake_track_chunks(layout, range(layout.chunk_count))
 

@@ -64,6 +64,26 @@ tohoto návrhu přesměruje na kopii, kterou pak můžete měnit.
 a stiskněte **Enter**: úsek jej použije, a jen tento úsek. Vymazáním pole se úsek vrátí k zděděné hodnotě.
 Každá změna je jeden záznam historie, jako každá jiná úprava úseků.
 
+### Pražce, upevnění a kolejnice
+
+![Betonové, dvoublokové, dřevěné a ocelové pražce Y s upevněním kolejnic](../img/22-track-detail.png)
+
+Řez také určuje, z čeho je kolej složena. Tři jeho parametry přijímají název místo čísla:
+
+| Parametr | Názvy |
+|---|---|
+| `sleeper_type` | `concrete_mono` (jednodílný betonový), `concrete_twin` (dvoublokový s táhlem), `timber` (dřevěný), `steel_trough` (ocelový žlabový), `steel_y` (ocelový ve tvaru Y), `slab_block` (blok na desce), `none` (žádný) |
+| `fastening_type` | `elastic_clip` (pružná spona), `tension_clamp` (svěrka ve tvaru W), `rigid_plate` (podkladnice se svěrkami), `none` (žádné) |
+| `rail_profile` | `rail_heavy` (těžký), `rail_medium` (střední), `rail_light` (lehký), `rail_grooved` (žlábková kolejnice do ulice) |
+
+Zadejte název v parametrech nebo jako vlastní hodnotu úseku, například `timber`, a 3D pohled kolej podle něj nakreslí.
+Řídí se i rozměry: `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing`, `rail_height`, `rail_head_width` a
+`rail_foot_width`. Neznámý název Builder odmítne a vypíše ty, které přijímá.
+
+Upevnění je vidět asi do 60 m od kamery. Temeno kolejnice zůstává v úrovni koleje a rozchod se nemění, ať zvolíte
+cokoli. Návrh bez řezu i importovaná kolej mají betonové pražce. Export IFC dává pražcům a kolejnicím typ i rozměry a
+položka ceníku může podle typu vybírat (`track_type`).
+
 ## Svahy, lavičky a příkopy
 
 Ukázkové řezy zadávají své svahy, příkop a lavičky jako parametry (`cut_slope`, `fill_slope`, `ditch_width`,

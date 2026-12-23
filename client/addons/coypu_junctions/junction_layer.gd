@@ -38,7 +38,7 @@ var _corridors := {}  # leg design id -> TrackCorridor
 var _outline := MeshInstance3D.new()
 var _outline_mesh := ImmediateMesh.new()
 var _outline_material := StandardMaterial3D.new()
-var _materials := {}  # role -> Material
+var _materials := {}  # role, and a bearer's sleeper type -> Material
 var _selected := ""
 var _refreshing := false
 var _again := {}
@@ -346,7 +346,7 @@ func _adopt_mesh(id: String, key: String, envelope: IpcEnvelope) -> void:
 	if envelope == null or envelope.type != "res":
 		return
 	_fetch_count += 1
-	var node := build_mesh(envelope, Callable(self, "material_for"))
+	var node := build_mesh(envelope, Callable(self, "material_for").bind(String(envelope.result.get("sleeper_type", TrackRange.TIMBER))))
 	node.name = "Junction_%s" % id.left(8)
 	add_child(node)
 	_meshes[id] = node
@@ -402,15 +402,16 @@ static func build_mesh(envelope: IpcEnvelope, material_of: Callable) -> Node3D:
 	return root
 
 
-## The material of a role of the junction's mesh: the bearers take the sleepers' look, every rail role the rails', each its own
-## instance so a role can be told apart (and later given its own look).
-func material_for(role: String) -> Material:
-	if _materials.has(role):
-		return _materials[role]
-	var base: StandardMaterial3D = TrackMaterials.sleeper_material() if role == BEARER else TrackMaterials.rail_material()
+## The material of a role of the junction's mesh: the bearers take the look of the main track's sleepers (T-279), every rail role the
+## rails', each its own instance so a role can be told apart (and later given its own look).
+func material_for(role: String, sleeper_type: String = TrackRange.TIMBER) -> Material:
+	var key := "%s|%s" % [role, sleeper_type] if role == BEARER else role
+	if _materials.has(key):
+		return _materials[key]
+	var base: StandardMaterial3D = TrackMaterials.for_sleeper(sleeper_type) if role == BEARER else TrackMaterials.rail_material()
 	var material := base.duplicate() as StandardMaterial3D
 	material.resource_name = "Junction_%s" % role
-	_materials[role] = material
+	_materials[key] = material
 	return material
 
 

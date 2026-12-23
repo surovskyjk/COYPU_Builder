@@ -884,7 +884,7 @@ Bake a dense, render-ready frame table for one alignment.
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local (ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can learn the chunk count before paging by `chunk_index`; it bakes no geometry. `chunk_indices` returns several chunks in one reply, in ascending order without repeats (T-185). An index the alignment does not have is refused with E_NOT_FOUND, which names it; `chunk_index` and `chunk_indices` together are refused with E_BAD_PARAMS. Baked chunks are kept by the alignment's content, so an edit never serves a chunk baked before it.
+Bake two swept rails plus one default ballast prism for one alignment, chunked and tile-local (ADR 0004): every vertex is relative to its own chunk's tile_origin, never in absolute project coordinates. `metadata_only` returns every chunk's info and no blobs, so a client can learn the chunk count before paging by `chunk_index`; it bakes no geometry. `chunk_indices` returns several chunks in one reply, in ascending order without repeats (T-185). An index the alignment does not have is refused with E_NOT_FOUND, which names it; `chunk_index` and `chunk_indices` together are refused with E_BAD_PARAMS. Baked chunks are kept by the alignment's content, so an edit never serves a chunk baked before it. `ranges` lists the sleeper type, the fastening and the rail profile of every stretch, from the design's sections; the rails are swept with that profile (T-279).
 
 **Params**
 
@@ -904,6 +904,7 @@ Bake two swept rails plus one default ballast prism for one alignment, chunked a
 | `alignment_id` | `str` | required |
 | `chunks` | `tuple[TrackMeshChunkInfo, ...]` | required |
 | `excluded` | `tuple[tuple[float, float], ...]` | `()` |
+| `ranges` | `tuple[TrackRangeDTO, ...]` | `()` |
 
 **Blobs**
 
@@ -6243,6 +6244,7 @@ The mesh of one junction, chunked like `alignment.track_mesh` (float32, tile-loc
 | `revision` | `int` | required |
 | `materials` | `tuple[str, ...]` | `()` |
 | `chunks` | `tuple[JunctionMeshChunkDTO, ...]` | `()` |
+| `sleeper_type` | `str` | `'timber'` |
 
 **Blobs**
 

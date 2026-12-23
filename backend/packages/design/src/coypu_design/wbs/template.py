@@ -167,7 +167,7 @@ def load_template(text: str, *, source: str = "wbs") -> WbsTemplate:
 class Subject:
     """An entity as the WBS sees it: its id, the explicit `wbs_id` (its own, or its owner's when it is
     generated), and its facts, the keys of `match` (`kind`, `item`, `ifc_class`, `mode`, `status`,
-    `structure_kind`)."""
+    `structure_kind`, `track_types`)."""
 
     id: str
     wbs_id: str | None

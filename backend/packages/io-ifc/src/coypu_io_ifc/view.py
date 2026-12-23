@@ -60,7 +60,8 @@ class TrackPiece:
     """A piece of a track (T-224 A contract 1): its key `<region>.<span>.<chunk>`, its station range, the
     start point on the alignment (E, N, H) its local placement sits at, and its bodies. `rails` holds
     `rail_left` and `rail_right`, `courses` each area code, `earthworks` `cut` and `fill`; `sleepers` are
-    the boxes of its sleepers.
+    the boxes of its sleepers. `sleeper_type` and `rail_type` are the types its section names (T-279), None
+    where it names none.
     """
 
     key: str
@@ -71,6 +72,8 @@ class TrackPiece:
     sleepers: tuple[BoxPose, ...] = ()
     courses: tuple[tuple[str, WorldMesh], ...] = ()
     earthworks: tuple[tuple[str, WorldMesh], ...] = ()
+    sleeper_type: str | None = None
+    rail_type: str | None = None
 
 
 @dataclass(frozen=True, eq=False)

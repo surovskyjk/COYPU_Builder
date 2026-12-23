@@ -23,7 +23,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames, project_xy
 from coypu_kernel.sampling import bake_stations
 from coypu_protocol import messages as wire
-from coypu_server import junction_commands, junction_core, junction_messages, junction_network
+from coypu_server import junction_commands, junction_core, junction_messages, junction_network, track_detail
 from coypu_server.junction_core import FamilyEntry, Solved
 from coypu_server.placement_views import convert, require_project
 from coypu_server.session import ProjectState, Session
@@ -360,7 +360,13 @@ def mesh_work(project: ProjectState, junction_id: str) -> HandlerResult:
         index_count=len(mesh.indices),
     )
     result = wire.JunctionMeshResult(
-        junction_id=junction_id, revision=project.revision, materials=MATERIALS, chunks=(chunk,)
+        junction_id=junction_id,
+        revision=project.revision,
+        materials=MATERIALS,
+        chunks=(chunk,),
+        sleeper_type=track_detail.sleeper_type_at(
+            project, record.placement.main, solved.main, (lo + hi) / 2.0
+        ),
     )
     blobs = {
         "vertices_0": vector_to_godot(local, dtype=np.float32),

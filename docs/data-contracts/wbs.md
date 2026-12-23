@@ -33,6 +33,7 @@ A rule's `match` gives any of these keys; every given key must hold.
 | `mode` | is one of the alignment design's modes (`MODES`) |
 | `status` | is one of the row's statuses (`STATUSES`) |
 | `structure_kind` | is the structure family's kind: `bridge`, `tunnel`, `culvert` or `wall` |
+| `track_type` | names it among the sleeper, fastening and rail types of a section's quantity (T-279); a trailing `*` makes it a prefix. Only the records `section.*` have the fact, so it is a price item's key |
 
 A missing fact fails the key that names it. Unknown keys and values of the wrong form are refused by the schema or
 by `wbs.unknown_match_key` / `wbs.match_value`.

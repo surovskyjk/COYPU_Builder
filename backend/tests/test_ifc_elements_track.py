@@ -17,13 +17,14 @@ import pytest
 
 from coypu_design.quantities.engine import compute
 from coypu_design.quantities.measures_track import layer_volume
-from coypu_design.track import DEFAULT_SPACING_M, SLEEPER_DROP_M, in_chunk, sleeper_grid
+from coypu_design.track import DEFAULT_SPACING_M, in_chunk, sleeper_grid
 from coypu_io_ifc.elements_track import GROUND_PATH
 from coypu_io_ifc.export import ExportOptions, export
 from coypu_io_ifc.guid import global_id_for_path
 from coypu_io_ifc.psets import COYPU_IDENTITY
 from coypu_io_mesh.corridor_solids import _topsoil_rings, course_solids, earthwork_solids, lobe_boundaries
 from coypu_kernel.lrs import frames
+from coypu_server import track_detail
 from coypu_server.ifc_view import snapshot_of
 from quantity_support import LOADER, SLAB_LENGTH_M, SLAB_SECTION, SLAB_TRACK, build_kralupy, slab_view
 
@@ -270,6 +271,8 @@ def test_the_sleepers_of_each_piece_are_the_golden_rule_stations_of_its_range(ex
     for entity in _track_entities(view):
         alignment = entity.alignment
         stations = sleeper_grid(alignment.station_start, alignment.station_end, DEFAULT_SPACING_M)
+        ranges = track_detail.ranges_of(model.project, entity.id, alignment)
+        assert {item.spacing_m for item in ranges} == {DEFAULT_SPACING_M}
         for piece in _materialised(entity, "track_pieces"):
             last = piece.station_to >= alignment.station_end - 1e-9
             wanted = stations[in_chunk(stations, piece.station_from, piece.station_to, last)]
@@ -280,7 +283,9 @@ def test_the_sleepers_of_each_piece_are_the_golden_rule_stations_of_its_range(ex
             assert product is not None
             assert len(product.Representation.Representations[0].Items) == len(wanted)
             fr = frames(alignment, wanted[:1], alignment.cant.pivot)
-            expected = fr.origin[0] - SLEEPER_DROP_M * fr.up[0]
+            expected = (
+                fr.origin[0] - track_detail.range_at(ranges, float(wanted[0])).sleeper_drop_m * fr.up[0]
+            )
             assert np.max(np.abs(np.array(piece.sleepers[0].origin) - expected)) <= VERTEX_TOLERANCE_M
 
 

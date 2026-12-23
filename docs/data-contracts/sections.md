@@ -85,6 +85,28 @@ fingerprint holds them. The sweep's quiet test keeps its stations: the variables
 the curvature changes, which are kept stations already. A parameter may not take one of the names
 (`section.station_name`). The built-in sections read none of them.
 
+**The track's types (T-279).** A section chooses its track's look with plain parameters; `coypu_design.track.types`
+holds the names and their default sizes. All are optional.
+
+| Parameter | Takes |
+|---|---|
+| `sleeper_type` | `concrete_mono`, `concrete_twin`, `timber`, `steel_trough`, `steel_y`, `slab_block`, `none` |
+| `fastening_type` | `elastic_clip`, `tension_clamp`, `rigid_plate`, `none` |
+| `rail_profile` | `rail_heavy`, `rail_medium`, `rail_light`, `rail_grooved` |
+| `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing` | a length each; the type's own when absent or not above 0 |
+| `fastening_height` | the height between the rail seat and the rail's foot; the type's own when absent |
+| `rail_height`, `rail_head_width`, `rail_foot_width` | a length each; the profile's own when absent or not above 0 |
+
+A type name is a constant in every expression of a section, so it is written like any parameter's value
+(`sleeper_type: timber`), a region overrides it like any other, and it may stand in an `if`. A file or an override
+that gives one of the three type parameters anything but one of its names is refused with the names it takes
+(`section.track_type`). A section that names no type takes its mode's for each: heavy rail one-piece concrete sleepers with tension
+clamps on the heavy profile, a tram twin-block sleepers with elastic clips on the medium one. A section with `sleeper_type: none`
+has no fastening unless it names one.
+
+The ranges of a track (`track_ranges`) are its section regions with these values, and the mode's default where no region
+lies; `track-mesh.md` says how they reach the 3D view, the exports and the quantities.
+
 The loader refuses, each with a sentence and a position:
 
 - a unit error: a length where a ratio is needed, or the reverse;
@@ -99,7 +121,8 @@ The loader refuses, each with a sentence and a position:
 - a quantity whose dimension is not a length, an area, a volume, a mass or a count (`section.quantity_unit`);
 - a fill rule with only one of `break_height` and `lower_slope` (`section.fill_break_pair`), or with both and
   `berm_every_m` (`section.fill_break_berms`), naming the side (`shared`, `left` or `right`);
-- a parameter named `cant_side`, `curve_side` or `cant_m` (`section.station_name`).
+- a parameter named `cant_side`, `curve_side` or `cant_m` (`section.station_name`);
+- a `sleeper_type`, `fastening_type` or `rail_profile` that is not one of its names (`section.track_type`).
 
 A quantity whose value has no number under a region's overrides is refused when the region is evaluated
 (`section.quantity_value`).

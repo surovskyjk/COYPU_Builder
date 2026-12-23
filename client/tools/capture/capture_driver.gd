@@ -243,6 +243,8 @@ func _capture_all() -> void:
 		await _capture_systems()
 	if _scenario.has_packs():
 		await _capture_packs()
+	if _scenario.has_track_detail():
+		await _capture_track_detail()
 	if _scenario.has_czech_pack():
 		await _capture_czech_pack()
 	if _scenario.has_assembly_editor():
@@ -4128,6 +4130,70 @@ static func _widened_outline(text: String, half: float) -> String:
 		"    - [-%s, 0.6]" % wide,
 	])
 	return text.substr(0, start) + outline + text.substr(end)
+
+
+## T-279: the sleepers, fastenings and rails of each type close up (scenario `track_detail`), on one design whose section regions choose
+## them, and a view along the track. The corridor follows the section change by itself, so the pictures also show that it does.
+func _capture_track_detail() -> void:
+	var block: Dictionary = _scenario.track_detail
+	Session.view().set_look(StringName(block["look"]))
+	var design := await _derive_longest_import(_main.alignment_editor())
+	if design.is_empty():
+		_errors.append("track_detail: no imported alignment could be derived into a design")
+		return
+	var tracks: ParallelTracks = _main.drawn_tracks()
+	await _wait_until(func() -> bool: return tracks.has_track(design) and tracks.corridor(design).settled(), 60.0)
+	if not tracks.has_track(design):
+		_errors.append("track_detail: the design is not drawn")
+		return
+	var corridor: TrackCorridor = tracks.corridor(design)
+	_main.corridor().visible = false  # the import lies in the design's place
+	var section_ref := ""
+	var listed := await Backend.request("section.list", {})
+	for row: Dictionary in (listed.result if listed.type == "res" else {}).get("sections", []):
+		if String(row.get("name", "")) == String(block["section"]):
+			section_ref = String(row.get("section_ref", ""))
+	var types: Array = block["types"]
+	var start := float(block["start_m"])
+	var length := float(block["length_m"])
+	var regions := []
+	for i in types.size():
+		regions.append({"station_from": start + i * length, "station_to": start + (i + 1) * length, "section_ref": section_ref,
+			"parameter_overrides": types[i]["overrides"]})
+	var assigned := await Backend.request("section.assign", {"design_id": design, "regions": regions})
+	if assigned.type != "res":
+		_errors.append("track_detail: the regions could not be assigned: %s" % str(assigned.error))
+		return
+	await _wait_until(func() -> bool: return corridor.ranges().size() >= types.size() and corridor.settled(), 60.0)
+	var table: AlignmentTable = await Session.fetch_alignment_table(design, 1.0)
+	if table == null:
+		_errors.append("track_detail: the design's track could not be read")
+		return
+	for i in types.size():
+		await _track_detail_picture(corridor, String(types[i]["shot"]), table, start + (i + 0.5) * length, float(block["distance_m"]), float(block["pitch"]), 0.5)
+	await _track_detail_picture(corridor, "track_detail_along", table, start + 1.5 * length, 14.0, 0.16, 1.4)
+
+
+## Coroutine. One picture of the track at `station` from `distance_m`, `turn` radians round from beside it towards along it.
+func _track_detail_picture(corridor: TrackCorridor, shot: String, table: AlignmentTable, station: float, distance_m: float, pitch: float, turn: float) -> void:
+	_shell.set_chrome_visible(false)
+	var along := (table.position_at(station + 1.0) - table.position_at(station - 1.0)).normalized()
+	var looking := Vector3(along.z, 0.0, -along.x) * cos(turn) - along * sin(turn)
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	camera_manager.fly_to(table.position64_at(station))
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(atan2(looking.x, looking.z), pitch, distance_m)
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("track_detail %s: the camera did not come to rest within %.0f s" % [shot, _DRAG_STILL_TIMEOUT_S])
+		return
+	await _frames(30)
+	_record_check("track_detail", shot, corridor.ranges().size() > 1, {
+		"station": station, "ranges": corridor.ranges().size(), "sleepers": corridor.sleeper_instance_count(),
+		"fastenings": corridor.fastening_count(),
+		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		"primitives": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)})
+	await _shot_png(shot, "track_detail")
 
 
 ## T-180: the double-track corridor (scenario `double_track_section`). A design is derived from the longest import, PI `cant_pi` gets

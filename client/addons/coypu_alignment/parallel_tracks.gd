@@ -483,6 +483,8 @@ func _new_corridor(id: String) -> Object:
 	if track is Node:
 		(track as Node).name = "Track_%s" % id.validate_node_name()
 		add_child(track as Node)
+	if track is TrackCorridor:
+		(track as TrackCorridor).follow_sections()
 	return track
 
 

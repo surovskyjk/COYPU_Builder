@@ -18,7 +18,8 @@ implementation is `coypu_server/quantity_view.py`, a snapshot taken on the event
 - `status`, `stage_id`, `wbs_code` (the effective WBS of T-210, `None` when unassigned), `mode`;
 - `source`: the rule that made it, such as `corridor.volume`, `section:<sha256>.rail_length`, or
   `item:catenary_mast_h.steel_length`;
-- `facts`: the T-210 match facts (`kind`, `item`, `ifc_class`, `mode`, `status`).
+- `facts`: the T-210 match facts (`kind`, `item`, `ifc_class`, `mode`, `status`), and `track_types` on the records of a section that names its
+  sleepers, fastening or rails (T-279).
 
 `dimension` is one of `length`, `area`, `volume`, `mass` and `count`. A count is dimensionless: the unit `pcs`
 is the count dimension, so a `length / 0.6 m` is a count.

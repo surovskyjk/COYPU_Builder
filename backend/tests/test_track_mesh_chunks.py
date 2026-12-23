@@ -22,10 +22,18 @@ import pytest
 from websockets.asyncio.client import connect
 
 from coypu_design.alignment.alignment_design import evaluate
+from coypu_design.track.types import TrackRange, default_range
 from coypu_io_mesh import track
-from coypu_io_mesh.profiles import ballast_profile, rail_profile
+from coypu_io_mesh.profiles import DEFAULT_RAIL_HEIGHT_M, ballast_profile, rail_profile
 from coypu_io_mesh.sweep import sweep_profile, tube_indices
-from coypu_io_mesh.track import MeshChunk, bake_track_chunks, bake_track_mesh, track_mesh_layout
+from coypu_io_mesh.track import (
+    BALLAST_BELOW_SEAT_M,
+    MeshChunk,
+    bake_track_chunks,
+    bake_track_mesh,
+    range_rails,
+    track_mesh_layout,
+)
 from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import CantProfile, RotationPivot
@@ -72,7 +80,9 @@ def synthetic_alignments():
 # --- the reference: the whole-corridor bake, chunk by chunk ------------------------------------------------
 
 
-def _reference_bake(alignment, chunk_length_m: float, spacing_m: float, pivot=None) -> list[MeshChunk]:
+def _reference_bake(
+    alignment, chunk_length_m: float, spacing_m: float, pivot=None, sleepers: TrackRange | None = None
+) -> list[MeshChunk]:
     pivot = pivot or alignment.cant.pivot
     gauge_mm = alignment.cant.gauge_mm
     s0, s1 = alignment.station_start, alignment.station_end
@@ -84,8 +94,10 @@ def _reference_bake(alignment, chunk_length_m: float, spacing_m: float, pivot=No
     boundaries = np.clip(boundaries, s0, s1)
     merged = np.union1d(bake_stations(alignment, spacing_m, 0.002), boundaries)
     stations = merged[np.concatenate([[True], np.diff(merged) > 1e-9])]
-    left, right = rail_profile(gauge_mm)
-    profiles = (("rail_left", left), ("rail_right", right), ("ballast", ballast_profile(gauge_mm)))
+    left, right = rail_profile(gauge_mm) if sleepers is None else range_rails(gauge_mm, sleepers)
+    depth = DEFAULT_RAIL_HEIGHT_M if sleepers is None else sleepers.seat_depth_m + BALLAST_BELOW_SEAT_M
+    ballast = ballast_profile(gauge_mm, top_depth_m=depth)
+    profiles = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
 
     chunks = []
     for index in range(count):
@@ -268,13 +280,18 @@ def _blob_bytes(blobs: dict[str, np.ndarray]) -> dict[str, bytes]:
     return {name: array.tobytes() for name, array in blobs.items()}
 
 
+def _default_track(alignment) -> TrackRange:
+    """The one range of a track with no section, which the wire method draws (T-279)."""
+    return default_range(alignment.station_start, alignment.station_end, alignment.mode.value)
+
+
 def _expected_blobs(session: Session, design_id: str, chunk_index: int) -> dict[str, bytes]:
     """The chunk baked fresh from the design the project holds now, with no cache."""
     project = session.project
     assert project is not None
     alignment = evaluate(project.design_entry(design_id).design)
     blobs = {}
-    for chunk in _reference_bake(alignment, 250.0, 1.0):
+    for chunk in _reference_bake(alignment, 250.0, 1.0, sleepers=_default_track(alignment)):
         if chunk.chunk_index != chunk_index:
             continue
         suffix = f"{chunk.chunk_index}_{chunk.surface}"
@@ -353,7 +370,7 @@ async def test_an_import_replaced_under_the_same_id_is_never_served_stale():
     assert _blob_bytes(second) != _blob_bytes(first)
     expected = {
         f"{name}_0_{chunk.surface}": getattr(chunk, name).tobytes()
-        for chunk in _reference_bake(shifted, 250.0, 1.0)
+        for chunk in _reference_bake(shifted, 250.0, 1.0, sleepers=_default_track(shifted))
         if chunk.chunk_index == 0
         for name in BLOB_FIELDS
     }

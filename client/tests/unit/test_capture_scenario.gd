@@ -1531,6 +1531,22 @@ func test_the_packs_block_reads_its_fields_and_defaults_and_states_its_errors() 
 	assert_bool(DirAccess.dir_exists_absolute(folder.path_join("layouts"))).is_true()
 
 
+## T-279: the track_detail block reads its section, places and types, with defaults, and states its errors; the scenario files are valid.
+func test_the_track_detail_block_reads_its_types_and_states_its_errors() -> void:
+	var head := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "track_detail": '
+	var valid := Scenario.parse(head + '{"section": "s", "start_m": 50, "types": [{"shot": "t", "overrides": {"sleeper_type": "timber"}}]}}')
+	assert_array(Array(valid.errors())).is_empty()
+	assert_bool(valid.has_track_detail()).is_true()
+	assert_float(float(valid.track_detail["start_m"])).is_equal(50.0)
+	assert_float(float(valid.track_detail["length_m"])).is_equal(40.0)
+	var bad := Scenario.parse(head + '{"length_m": 0, "look": "noir", "types": [{"shot": "t"}], "extra": 1}}')
+	for mention: String in ["section must be named", "length_m must be positive", "look must be one of", "each type must have", "unknown key 'extra'"]:
+		_assert_error_mentions(bad, mention)
+	for name: String in ["track_detail_1280", "track_detail_street_1280"]:
+		var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/%s.json" % name))
+		assert_array(Array(file.errors())).append_failure_message(name).is_empty()
+
+
 ## T-266: the czech_pack block reads its pack, section, override and cant, with defaults, and states its errors; the chapter's scenario is
 ## valid and names a pack folder bundled with the backend.
 func test_the_czech_pack_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:

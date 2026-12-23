@@ -23,12 +23,13 @@ import hashlib
 import json
 import math
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.message_keys import MESSAGES
 from coypu_design.sources import Source, read_sources, unknown_key, unknown_message
+from coypu_design.track.types import TYPE_PARAMETERS, TYPE_VALUES, type_name, type_options
 from coypu_kernel.messages import MessageError, keyed, render
 from coypu_params import (
     DefinitionError,
@@ -455,6 +456,14 @@ class _Compiler:
         )
         order = self.order(parameters)
         values = self.values(parameters, order)
+        for name in TYPE_PARAMETERS:
+            if name in raw_parameters and not _names_a_type(name, values[name]):
+                raise self.keyed_fail(
+                    ("parameters", name),
+                    "section.track_type",
+                    name=name,
+                    options=", ".join(type_options(name)),
+                )
         components = self.components(data["components"], values)
         daylight = self.daylight(data.get("daylight"), components, values)
         areas = self.areas(data.get("areas", []), components)
@@ -568,7 +577,7 @@ class _Compiler:
         """The parameters in an order where each comes after the ones it names. Refuses an unknown name and a
         cycle, naming the cycle in its order."""
         names = {name for name, _ in parameters}
-        uses = {name: sorted(_parameter_names(expr)) for name, expr in parameters}
+        uses = {name: sorted(_parameter_names(expr, names)) for name, expr in parameters}
         for name, used in uses.items():
             for other in used:
                 if other not in names:
@@ -828,17 +837,29 @@ def _where(path: Sequence[str | int]) -> str:
     return "/".join(str(segment) for segment in path)
 
 
-def _parameter_names(expr: Expr) -> frozenset[str]:
-    """The names an expression reads besides the station variables: the parameters it depends on."""
-    return expr.names - frozenset(STATION_NAMES)
+def _parameter_names(expr: Expr, parameters: Container[str]) -> frozenset[str]:
+    """The names an expression reads besides the station variables and the track's type names: the parameters
+    it depends on. A type name that is one of the section's `parameters` is that parameter."""
+    return frozenset(
+        name
+        for name in expr.names
+        if name not in STATION_NAMES and (name in parameters or name not in TYPE_VALUES)
+    )
+
+
+def _names_a_type(name: str, value: Quantity) -> bool:
+    """Whether `value` is one of the names the track's type parameter `name` takes (T-279)."""
+    return value.dimension == DIMENSIONLESS and type_name(name, value.value) is not None
 
 
 def station_scope(
     cant_side: float = 0.0, curve_side: float = 0.0, cant_m: float = 0.0
 ) -> dict[str, Quantity]:
-    """The station variables as quantities (T-262, `STATION_NAMES`): the two sides are plain numbers, the cant
-    a length."""
+    """The names every expression reads besides the parameters: the station variables as quantities (T-262,
+    `STATION_NAMES`), the two sides plain numbers and the cant a length, and the track's type names (T-279,
+    `TYPE_VALUES`), which a parameter of the same name replaces."""
     return {
+        **{name: Quantity(value, DIMENSIONLESS) for name, value in TYPE_VALUES.items()},
         CANT_SIDE: Quantity(float(cant_side), DIMENSIONLESS),
         CURVE_SIDE: Quantity(float(curve_side), DIMENSIONLESS),
         CANT_M: Quantity(float(cant_m), LENGTH),
@@ -947,7 +968,7 @@ def _scope_of(
         except ExpressionError as error:
             raise SectionError(f"the override of '{name}': {error.message}") from None
     if overrides:
-        uses = {name: sorted(_parameter_names(expr)) for name, expr in exprs.items()}
+        uses = {name: sorted(_parameter_names(expr, exprs)) for name, expr in exprs.items()}
         for name, used in uses.items():
             unknown = [other for other in used if other not in exprs]
             if unknown:
@@ -982,6 +1003,9 @@ def _scope(
                 f"the override of '{name}' is {_dimension_name(scope[name].dimension)}, but the parameter "
                 f"is {_dimension_name(replaced[name].dimension)} (a unit error)"
             )
+        if replaced and name in replaced and name in TYPE_PARAMETERS and not _names_a_type(name, scope[name]):
+            options = ", ".join(type_options(name))
+            raise SectionError(render(MESSAGES, "section.track_type", {"name": name, "options": options}))
     return scope
 
 

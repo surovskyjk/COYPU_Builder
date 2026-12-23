@@ -27,9 +27,10 @@ from coypu_params import DefinitionError
 from test_sections import load as load_section
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
-BUILT_IN_DIGEST = "73adc69cc25e82440d7e063e83ae6fe3c6ee448f5e9fc1bd9b0639a2b985fa56"
+BUILT_IN_DIGEST = "d8a5077a6a786bf7200240badf53fb3b46545470c9854790805eda243b191804"
 """The SHA-256 over every built-in example section, rule pack, item, assembly and layout rule (name and
-digest per file), as they were before T-266: they stay byte-identical."""
+digest per file). They stay byte-identical: T-279 last changed it, when four sections named their track's
+types."""
 
 SECTION = """\
 schema: coypu/section/1
