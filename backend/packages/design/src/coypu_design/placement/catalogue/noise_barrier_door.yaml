@@ -1,0 +1,234 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: noise_barrier_door
+description: A bay of a noise barrier with an escape door that opens from both sides.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 4 m
+  height: 3 m
+limits:
+  length: [3 m, 6 m]
+  height: [2.5 m, 6 m]
+geometry:
+  # the steel posts
+  - box: {size: [0.16, 0.02, height]}
+    translation: [0, -0.09, 0]
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [0, 0.09, 0]
+    material: galvanised
+  - box: {size: [0.012, 0.16, height]}
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [length, -0.09, 0]
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [length, 0.09, 0]
+    material: galvanised
+  - box: {size: [0.012, 0.16, height]}
+    translation: [length, 0, 0]
+    material: galvanised
+  # the concrete base panel
+  - box: {size: ["length / 2 - 0.57 m", 0.12, 0.5]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", 0, 0]
+    material: concrete
+  - box: {size: ["length / 2 - 0.57 m", 0.1, "height - 0.56 m"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", 0, 0.5]
+    material: aluminium
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.0"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.0714"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.1429"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.2143"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.2857"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.3571"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.4286"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.5"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.5714"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.6429"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.7143"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.7857"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.8571"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.9286"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.57 m", 0.12, 0.5]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", 0, 0]
+    material: concrete
+  - box: {size: ["length / 2 - 0.57 m", 0.1, "height - 0.56 m"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", 0, 0.5]
+    material: aluminium
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.0"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.0714"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.1429"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.2143"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.2857"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.3571"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.4286"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.5"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.5714"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.6429"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.7143"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.7857"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.8571"]
+    material: paint_green
+  - box: {size: ["length / 2 - 0.67 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length - 0.5 * (length / 2 - 0.57 m)", -0.055, "0.53 m + (height - 0.62 m) * 0.9286"]
+    material: paint_green
+  # the panel over the door, the coping
+  - box: {size: [1.1, 0.1, "height - 2.21 m"]}
+    translation: ["length / 2", 0, 2.15]
+    material: paint_green
+  - box: {size: [length, 0.2, 0.05]}
+    translation: ["length / 2", 0, "height - 0.06 m"]
+    material: galvanised
+  # the door, its frame, its sign and its handles
+  - box: {size: [0.07, 0.16, 2.15]}
+    translation: ["length / 2 - 0.55 m", 0, 0]
+    material: galvanised
+  - box: {size: [0.07, 0.16, 2.15]}
+    translation: ["length / 2 + 0.55 m", 0, 0]
+    material: galvanised
+  - box: {size: [1.17, 0.16, 0.07]}
+    translation: ["length / 2", 0, 2.1]
+    material: galvanised
+  - box: {size: [1.02, 0.06, 2.06]}
+    translation: ["length / 2", 0, 0.03]
+    material: paint_grey
+  - box: {size: [1.02, 0.15, 0.03]}
+    translation: ["length / 2", 0, 0]
+    material: concrete
+  - box: {size: [0.8, 0.03, 0.05]}
+    translation: ["length / 2", -0.07, 1]
+    material: galvanised
+  - box: {size: [0.04, 0.05, 0.05]}
+    translation: ["length / 2 - 0.38 m", -0.05, 1]
+    material: galvanised
+  - box: {size: [0.04, 0.05, 0.05]}
+    translation: ["length / 2 + 0.38 m", -0.05, 1]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.4, height: 0.2}}, thickness: 0.003, corner: 0.02}
+    translation: ["length / 2", -0.034, 1.75]
+    rotation: [0, 0, 90]
+    material: paint_green
+  - plate:
+      outline:
+        polygon:
+          - [0.05, 0]
+          - [-0.02, 0.07]
+          - [-0.02, 0.025]
+          - [-0.12, 0.025]
+          - [-0.12, -0.025]
+          - [-0.02, -0.025]
+          - [-0.02, -0.07]
+      thickness: 0.002
+    translation: ["length / 2", -0.036, 1.75]
+    rotation: [0, 0, 90]
+    material: paint_white
+  - box: {size: [0.8, 0.03, 0.05]}
+    translation: ["length / 2", 0.07, 1]
+    material: galvanised
+  - box: {size: [0.04, 0.05, 0.05]}
+    translation: ["length / 2 - 0.38 m", 0.05, 1]
+    material: galvanised
+  - box: {size: [0.04, 0.05, 0.05]}
+    translation: ["length / 2 + 0.38 m", 0.05, 1]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.4, height: 0.2}}, thickness: 0.003, corner: 0.02}
+    translation: ["length / 2", 0.034, 1.75]
+    rotation: [0, 0, 270]
+    material: paint_green
+  - plate:
+      outline:
+        polygon:
+          - [0.05, 0]
+          - [-0.02, 0.07]
+          - [-0.02, 0.025]
+          - [-0.12, 0.025]
+          - [-0.12, -0.025]
+          - [-0.02, -0.025]
+          - [-0.02, -0.07]
+      thickness: 0.002
+    translation: ["length / 2", 0.036, 1.75]
+    rotation: [0, 0, 270]
+    material: paint_white
+  - cylinder: {radius: 0.015, height: 0.12, segments: 8}
+    translation: ["length / 2 - 0.5 m", -0.04, 0.3]
+    material: galvanised
+  - cylinder: {radius: 0.015, height: 0.12, segments: 8}
+    translation: ["length / 2 - 0.5 m", -0.04, 1]
+    material: galvanised
+  - cylinder: {radius: 0.015, height: 0.12, segments: 8}
+    translation: ["length / 2 - 0.5 m", -0.04, 1.75]
+    material: galvanised
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcWall
+  predefined_type: ELEMENTEDWALL
+quantities:
+  face_area: length * height
+keywords: [noise wall, escape door, emergency exit, protihluková stěna, únikové dveře, únikový východ, hluk]
+library:
+  group: street
+  view: [295, 14]

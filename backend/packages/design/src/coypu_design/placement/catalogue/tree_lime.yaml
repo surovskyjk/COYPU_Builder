@@ -1,0 +1,59 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tree_lime
+description: >-
+  A lime: a short trunk under a full egg-shaped crown.
+kind: vegetation
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 12 m
+  crown: 3.4 m
+limits:
+  height: [4 m, 30 m]
+  crown: [1 m, 7 m]
+geometry:
+  # the trunk
+  - frustum:
+      radius_bottom: "0.08 m + height * 0.018"
+      radius_top: "height * 0.012"
+      height: "height * 0.42"
+      segments: 10
+    material: bark
+  # the crown: eight round masses
+  - sphere: {radius: "crown * 0.72", segments: 10, rings: 6}
+    translation: [0, 0, "height * 0.36"]
+    material: foliage
+  - sphere: {radius: "crown * 0.62", segments: 10, rings: 6}
+    translation: ["crown * 0.36", "crown * 0.1", "height * 0.44"]
+    material: foliage
+  - sphere: {radius: "crown * 0.62", segments: 10, rings: 6}
+    translation: ["crown * -0.3", "crown * 0.24", "height * 0.46"]
+    material: foliage
+  - sphere: {radius: "crown * 0.62", segments: 10, rings: 6}
+    translation: [0, "crown * -0.36", "height * 0.45"]
+    material: foliage
+  - sphere: {radius: "crown * 0.7", segments: 10, rings: 6}
+    translation: ["crown * 0.12", "crown * 0.14", "height * 0.6"]
+    material: foliage
+  - sphere: {radius: "crown * 0.64", segments: 10, rings: 6}
+    translation: ["crown * -0.18", "crown * -0.1", "height * 0.64"]
+    material: foliage
+  - sphere: {radius: "crown * 0.52", segments: 10, rings: 6}
+    translation: ["crown * 0.16", "crown * -0.06", "height * 0.76"]
+    material: foliage
+  - sphere: {radius: "crown * 0.34", segments: 10, rings: 6}
+    translation: ["crown * -0.04", "crown * 0.06", "height * 0.88"]
+    material: foliage
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcGeographicElement
+  predefined_type: VEGETATION
+keywords: [tree, lime, linden, broadleaf, strom, lípa, listnáč, alej]
+library:
+  group: vegetation
+  view: [300, 8]

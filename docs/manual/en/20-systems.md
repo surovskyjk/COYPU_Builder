@@ -3,7 +3,7 @@
 [Česky](../cs/20-systems.md) · [Contents](index.md)
 
 A **system** is a set of objects that a **rule** places for you: masts and contact wire along a track, a
-platform along a track, poles and wires along a road, a level crossing where a road crosses a track, or
+platform along a track and its furniture, poles and wires along a road, a level crossing where a road crosses a track, or
 kilometre and hectometre posts along a track. You
 pick the range and the side, and the rule works out where each object stands from the limits of the active
 rule pack (see [Checks](17-checks.md)). The objects follow when you edit the track, and the rule runs again
@@ -21,14 +21,15 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 |---|---|
 | **Catenary** | Masts and a contact wire per span along a track range, spaced by the pack's span limits |
 | **Platform** | A platform along a track range, its edge at the pack's offset and height in the canted track plane |
+| **Platform furniture** | Shelters, lights, clocks, displays, benches and bins along a platform that a rule placed |
 | **Trolleybus** | Poles and a pair of trolleybus wires along a road range |
 | **Signals** | A signal post before each turnout on a track range, the pack's approach distance back from its toe |
 | **Crossing** | A whole level crossing where a road crosses one track or more: the deck, warning crosses, lights, barriers, signs and markings |
 | **Posts** | Kilometre and hectometre posts along a track range, each board showing its station |
 
-The buttons **Trolleybus** and **Crossing** have short labels, so the six kinds fit the Model tab at 1280
-pixels; their tooltips and the dialogs' titles give the whole names, **Trolleybus wires** and **Level
-crossing**.
+**Platform ▾** is a menu with two items, **Platform** and **Platform furniture**. The buttons **Trolleybus** and
+**Crossing** have short labels, so that the kinds fit the Model tab at 1280 pixels; their tooltips and the
+dialogs' titles give the whole names, **Trolleybus wires** and **Level crossing**.
 
 A button is greyed out when no rule of its kind is in the project or among the examples; its tooltip gives
 the reason. The examples hold no posts rule, so **Posts** stays grey until a pack with one is imported (see
@@ -99,6 +100,25 @@ The **Posts** dialog places kilometre and hectometre posts by a `posts` rule:
 
 The rule places a post at every round station of the range: a kilometre post at every 1000 m, a hectometre
 post at every other 100 m. Each post's board shows its station in kilometres, `1.2` at 1200 m.
+
+### Furniture of a platform
+
+![A platform with shelters, benches, bins, lights, a clock and displays placed by rule](../img/20-platform-furniture.png)
+
+Place the platform first. Then choose **Platform furniture** in the menu **Platform ▾**, pick a range anywhere on that platform, choose the same
+**Side**, and press **Place**. The furniture spreads over the whole platform:
+
+- **Shelter every**, **Bench every** and the like set the spacing. Each kind is spread evenly, with half a space
+  at both ends, and there is one at least. An item whose place is taken stands beside it instead.
+- **Shelter from the edge** and the like set the distance of the item's nearest part from the platform's edge.
+  **Clear of the edge** is the least distance for all of them.
+- **Clear of the ends** keeps both ends of the platform free.
+
+The furniture belongs to its platform. When you make the platform longer, move it, change its height or edit the
+track, the furniture is placed again in the same step. An item you moved by hand stays where you put it. When you
+delete the platform, the furniture stays, and the Inspector says that its platform is missing.
+
+An item that does not fit the platform's width is left out, and the Inspector lists it under the places not filled.
 
 ### The catenary's options
 

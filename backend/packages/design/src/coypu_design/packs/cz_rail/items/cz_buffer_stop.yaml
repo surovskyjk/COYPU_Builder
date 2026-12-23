@@ -1,0 +1,231 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a fixed buffer stop with the board that forbids shunting.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_buffer_stop
+description: A fixed buffer stop of rail frames, with the blue diamond that forbids shunting past it.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  beam_height: 1.05 m
+  buffer_spacing: 1.75 m
+limits:
+  beam_height: [0.9 m, 1.2 m]
+  buffer_spacing: [1.6 m, 1.9 m]
+geometry:
+  # the feet on their sleepers
+  - box: {size: [0.24, 2.4, 0.16]}
+    translation: [0.1, 0, -0.33]
+    material: wood
+  - box: {size: [0.24, 2.4, 0.16]}
+    translation: [0.8, 0, -0.33]
+    material: wood
+  - box: {size: [0.24, 2.4, 0.16]}
+    translation: [1.5, 0, -0.33]
+    material: wood
+  # the right frame: foot, post and brace, each a pair of flanges and a web
+  - box: {size: [1.9, 0.13, 0.02]}
+    translation: [0.8, -0.7535, -0.17]
+    material: paint_dark_grey
+  - box: {size: [1.9, 0.02, 0.12]}
+    translation: [0.8, -0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [1.9, 0.07, 0.035]}
+    translation: [0.8, -0.7535, -0.035]
+    material: paint_dark_grey
+  - box: {size: [0.02, 0.15, "beam_height + 0.36 m"]}
+    translation: [0.02, -0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [0.02, 0.15, "beam_height + 0.36 m"]}
+    translation: [0.16, -0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.02, "beam_height + 0.35 m"]}
+    translation: [0.09, -0.7535, -0.15]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.07, -0.05]
+        - [0.07, -0.05]
+        - [0.07, 0.05]
+        - [-0.07, 0.05]
+      path:
+        - [1.62, -0.7535, -0.02]
+        - [0.12, -0.7535, "beam_height + 0.05 m"]
+    material: paint_dark_grey
+  - box: {size: [0.3, 0.16, 0.02]}
+    translation: [1.55, -0.7535, 0]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [0.4, -0.7985, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [0.4, -0.7085, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [1.15, -0.7985, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [1.15, -0.7085, -0.15]
+    material: galvanised
+  # the left frame: foot, post and brace, each a pair of flanges and a web
+  - box: {size: [1.9, 0.13, 0.02]}
+    translation: [0.8, 0.7535, -0.17]
+    material: paint_dark_grey
+  - box: {size: [1.9, 0.02, 0.12]}
+    translation: [0.8, 0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [1.9, 0.07, 0.035]}
+    translation: [0.8, 0.7535, -0.035]
+    material: paint_dark_grey
+  - box: {size: [0.02, 0.15, "beam_height + 0.36 m"]}
+    translation: [0.02, 0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [0.02, 0.15, "beam_height + 0.36 m"]}
+    translation: [0.16, 0.7535, -0.15]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.02, "beam_height + 0.35 m"]}
+    translation: [0.09, 0.7535, -0.15]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.07, -0.05]
+        - [0.07, -0.05]
+        - [0.07, 0.05]
+        - [-0.07, 0.05]
+      path:
+        - [1.62, 0.7535, -0.02]
+        - [0.12, 0.7535, "beam_height + 0.05 m"]
+    material: paint_dark_grey
+  - box: {size: [0.3, 0.16, 0.02]}
+    translation: [1.55, 0.7535, 0]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [0.4, 0.7085, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [0.4, 0.7985, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [1.15, 0.7085, -0.15]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: 0.03, segments: 6}
+    translation: [1.15, 0.7985, -0.15]
+    material: galvanised
+  # the cross beam with its stripes
+  - box: {size: [0.16, 2.5, 0.36]}
+    translation: [-0.08, 0, "beam_height - 0.18 m"]
+    material: paint_red
+  - plate:
+      outline:
+        polygon:
+          - [-1.25, -0.18]
+          - [-1, -0.18]
+          - [-0.84, 0.18]
+          - [-1.09, 0.18]
+      thickness: 0.004
+    translation: [-0.164, 0, beam_height]
+    material: paint_white
+  - plate:
+      outline:
+        polygon:
+          - [-0.75, -0.18]
+          - [-0.5, -0.18]
+          - [-0.34, 0.18]
+          - [-0.59, 0.18]
+      thickness: 0.004
+    translation: [-0.164, 0, beam_height]
+    material: paint_white
+  - plate: {outline: {polygon: [[-0.25, -0.18], [0, -0.18], [0.16, 0.18], [-0.09, 0.18]]}, thickness: 0.004}
+    translation: [-0.164, 0, beam_height]
+    material: paint_white
+  - plate: {outline: {polygon: [[0.25, -0.18], [0.5, -0.18], [0.66, 0.18], [0.41, 0.18]]}, thickness: 0.004}
+    translation: [-0.164, 0, beam_height]
+    material: paint_white
+  - plate: {outline: {polygon: [[0.75, -0.18], [1, -0.18], [1.16, 0.18], [0.91, 0.18]]}, thickness: 0.004}
+    translation: [-0.164, 0, beam_height]
+    material: paint_white
+  - box: {size: [0.1, 1.4, 0.12]}
+    translation: [0.22, 0, "beam_height - 0.06 m"]
+    material: paint_dark_grey
+  - box: {size: [0.12, 1.4, 0.1]}
+    translation: [1, 0, -0.13]
+    material: paint_dark_grey
+  # the buffers and the lamp
+  - tube: {radius: 0.13, inner_radius: 0.07, height: 0.28, segments: 16}
+    translation: [-0.16, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.085, height: 0.5, segments: 12}
+    translation: [-0.14, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.22, height: 0.035, segments: 20}
+    translation: [-0.64, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.2156, radius_top: 0.132, height: 0.02, segments: 20}
+    translation: [-0.675, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - tube: {radius: 0.13, inner_radius: 0.07, height: 0.28, segments: 16}
+    translation: [-0.16, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.085, height: 0.5, segments: 12}
+    translation: [-0.14, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.22, height: 0.035, segments: 20}
+    translation: [-0.64, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.2156, radius_top: 0.132, height: 0.02, segments: 20}
+    translation: [-0.675, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.18, 0.2]}
+    translation: [0, 0, "beam_height + 0.35 m"]
+    material: plastic_black
+  - cylinder: {radius: 0.02, height: 0.16, segments: 8}
+    translation: [0, 0, "beam_height + 0.2 m"]
+    material: galvanised
+  - tube: {radius: 0.075, inner_radius: 0.062, height: 0.07, segments: 16}
+    translation: [-0.06, 0, "beam_height + 0.45 m"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.06, segments: 12, rings: 3, from: 0, to: 90}
+    translation: [-0.06, 0, "beam_height + 0.45 m"]
+    rotation: [0, -90, 0]
+    material: lamp_red
+  # the sign that forbids shunting: a blue diamond with a white border
+  - box: {size: [0.05, 0.05, 0.62]}
+    translation: [-0.08, -0.75, "beam_height + 0.1 m"]
+    material: galvanised
+  - plate: {outline: {diamond: {width: 0.5, height: 0.5}}, thickness: 0.003}
+    translation: [-0.115, -0.75, "beam_height + 0.55 m"]
+    material: retro_white
+  - plate: {outline: {diamond: {width: 0.4, height: 0.4}}, thickness: 0.002}
+    translation: [-0.117, -0.75, "beam_height + 0.55 m"]
+    material: retro_blue
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. and the notes in the sources map
+ifc:
+  class: IfcTrackElement
+  predefined_type: VEHICLESTOP
+keywords: [buffer stop, stop block, track end, zarážedlo, konec koleje, nárazník]
+library:
+  group: track
+  view: [212, 20]
+sources:
+  parameters/beam_height:
+    typical: true
+    note: "buffer height above the rail top from one operator's rule, seen in an excerpt only"
+  parameters/buffer_spacing:
+    typical: true
+    note: "buffer spacing from the same rule, seen in an excerpt only"

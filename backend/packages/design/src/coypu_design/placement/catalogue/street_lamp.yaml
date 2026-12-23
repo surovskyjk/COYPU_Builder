@@ -1,62 +1,87 @@
-# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
 # file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: street_lamp
-description: A street lamp, a tapered post in three parts with an arm and a flat lantern.
+description: >-
+  A street lamp with one arm towards the right of its x axis: turn it by 180 degrees for the other side of
+  the road.
 kind: equipment
 modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
 parameters:
   height: 8 m
-  reach: 1.5 m
+  arm: 1.5 m
+limits:
+  height: [5 m, 12 m]
+  arm: [0.6 m, 3 m]
 geometry:
-  - cylinder:
-      radius: 0.2 m
-      height: 0.05 m
-      segments: 12
-    material: steel
-  - cylinder:
-      radius: 0.09 m
-      height: 1.2 m
-      segments: 12
-    material: steel
-  - cylinder:
-      radius: 0.07 m
-      height: height / 2 - 1.2 m
-      segments: 12
-    translation: [0, 0, 1.2 m]
-    material: steel
-  - cylinder:
-      radius: 0.05 m
-      height: height / 2
-      segments: 12
-    translation: [0, 0, "height / 2"]
-    material: steel
-  - box:
-      size: [0.06 m, reach, 0.06 m]
-    translation: [0, "-reach / 2", "height - 0.1 m"]
-    material: steel
-  - box:
-      size: [0.28 m, 0.7 m, 0.1 m]
-    translation: [0, "-reach - 0.25 m", "height - 0.12 m"]
-    material: signal_head
-  - box:
-      size: [0.2 m, 0.5 m, 0.02 m]
-    translation: [0, "-reach - 0.25 m", "height - 0.14 m"]
-    material: insulator
-  - box:
-      size: [0.03 m, 0.1 m, 0.35 m]
-    translation: ["-0.09 m", 0, 0.6 m]
-    material: signal_head
-attach_points:
-  base:
-    translation: [0, 0, 0]
-  lantern:
-    translation: [0, "-reach - 0.25 m", "height - 0.12 m"]
+  # the column: three stages, a door and its foot
+  - cylinder: {radius: 0.2, height: 0.05, segments: 16}
+    material: concrete
+  - cylinder: {radius: 0.08, height: "height * 0.42", segments: 16}
+    material: galvanised
+  - frustum: {radius_bottom: 0.08, radius_top: 0.058, height: 0.08, segments: 16}
+    translation: [0, 0, "height * 0.42"]
+    material: galvanised
+  - cylinder: {radius: 0.058, height: "height * 0.28", segments: 16}
+    translation: [0, 0, "height * 0.42 + 0.08 m"]
+    material: galvanised
+  - frustum: {radius_bottom: 0.058, radius_top: 0.044, height: 0.06, segments: 16}
+    translation: [0, 0, "height * 0.7 + 0.08 m"]
+    material: galvanised
+  - cylinder: {radius: 0.044, height: "height * 0.3 - 0.6 m", segments: 12}
+    translation: [0, 0, "height * 0.7 + 0.1 m"]
+    material: galvanised
+  - box: {size: [0.09, 0.02, 0.4]}
+    translation: [0, 0.074, 0.6]
+    material: paint_dark_grey
+  - box: {size: [0.14, 0.02, 0.09]}
+    translation: [0, -0.074, 2]
+    material: paint_yellow
+  # an arm and its lamp
+  - sweep:
+      profile:
+        - [0.02772, 0.01148]
+        - [0.01148, 0.02772]
+        - [-0.01148, 0.02772]
+        - [-0.02772, 0.01148]
+        - [-0.02772, -0.01148]
+        - [-0.01148, -0.02772]
+        - [0.01148, -0.02772]
+        - [0.02772, -0.01148]
+      path:
+        - [0, 0, "height - 0.6 m"]
+        - [0, "-0.12 * arm", "height - 0.32 m"]
+        - [0, "-0.4 * arm", "height - 0.12 m"]
+        - [0, "-0.75 * arm", "height - 0.03 m"]
+        - [0, "-arm", height]
+    material: galvanised
+  - extrusion:
+      profile:
+        - [-0.12, 0]
+        - [0.12, 0]
+        - [0.14, 0.03]
+        - [0.05, 0.09]
+        - [-0.05, 0.09]
+        - [-0.14, 0.03]
+      length: 0.72
+    translation: [0, "-arm - 0.55 m", "height - 0.05 m"]
+    rotation: [0, 0, 90]
+    material: paint_dark_grey
+  - box: {size: [0.18, 0.46, 0.02]}
+    translation: [0, "-arm - 0.25 m", "height - 0.062 m"]
+    material: lamp_white
+  - cylinder: {radius: 0.025, height: 0.05, segments: 8}
+    translation: [0, "-arm - 0.1 m", "height + 0.035 m"]
+    material: plastic_black
 anchoring: lrs
-height_ref: ground
+height_ref: top_of_rail
 follows: level
 licence: CC0-1.0
 attribution: COYPU Builder project
 ifc:
   class: IfcLightFixture
   predefined_type: POINTSOURCE
+keywords: [light, lamp post, lighting, street, veřejné osvětlení, lampa, svítidlo, stožár]
+library:
+  group: street
+  view: [330, 6]

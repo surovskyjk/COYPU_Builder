@@ -1,0 +1,120 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: information_display
+description: >-
+  A passenger information display on two posts, with a header and lit lines on both sides, read along the
+  platform.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 2.5 m
+  width: 1.6 m
+  platform_name: {text: "Track 1", max_length: 12}
+limits:
+  height: [2.2 m, 4 m]
+  width: [1 m, 2.6 m]
+geometry:
+  # two posts and the case
+  - box: {size: [0.08, 0.08, "height + 0.05 m"]}
+    translation: [0, "-width / 2 + 0.25 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height + 0.05 m"]}
+    translation: [0, "width / 2 - 0.25 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.24, 0.2, 0.02]}
+    translation: [0, "-width / 2 + 0.25 m", 0]
+    material: galvanised
+  - box: {size: [0.24, 0.2, 0.02]}
+    translation: [0, "width / 2 - 0.25 m", 0]
+    material: galvanised
+  - box: {size: [0.16, width, 0.7]}
+    translation: [0, 0, height]
+    material: plastic_black
+  - box: {size: [0.3, "width + 0.06 m", 0.03]}
+    translation: [0, 0, "height + 0.7 m"]
+    material: paint_dark_grey
+  # the header and three lines of lit text
+  - plate: {outline: {rectangle: {width: "width - 0.08 m", height: 0.19}}, thickness: 0.003}
+    translation: [-0.081, 0, "height + 0.57 m"]
+    rotation: [0, 0, 0]
+    material: paint_blue
+  - text: {value: platform_name, height: 0.11, depth: 0.004, max_width: "width - 0.3 m"}
+    translation: [-0.081, 0, "height + 0.515 m"]
+    rotation: [0, 0, 0]
+    material: paint_white
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [-0.0815, "width * 0.36", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.34", 0.055]}
+    translation: [-0.0815, "width * 0.08", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [-0.0815, "width * -0.36", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [-0.0815, "width * 0.36", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.28", 0.055]}
+    translation: [-0.0815, "width * 0.12", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [-0.0815, "width * -0.36", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [-0.0815, "width * 0.36", "height + 0.1 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.22", 0.055]}
+    translation: [-0.0815, "width * 0.16", "height + 0.1 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [-0.0815, "width * -0.36", "height + 0.1 m"]
+    material: lamp_yellow
+  # the header and three lines of lit text, on the other side
+  - plate: {outline: {rectangle: {width: "width - 0.08 m", height: 0.19}}, thickness: 0.003}
+    translation: [0.081, 0, "height + 0.57 m"]
+    rotation: [0, 0, 180]
+    material: paint_blue
+  - text: {value: platform_name, height: 0.11, depth: 0.004, max_width: "width - 0.3 m"}
+    translation: [0.081, 0, "height + 0.515 m"]
+    rotation: [0, 0, 180]
+    material: paint_white
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [0.0815, "width * -0.36", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.34", 0.055]}
+    translation: [0.0815, "width * -0.08", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [0.0815, "width * 0.36", "height + 0.36 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [0.0815, "width * -0.36", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.28", 0.055]}
+    translation: [0.0815, "width * -0.12", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [0.0815, "width * 0.36", "height + 0.23 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.14", 0.055]}
+    translation: [0.0815, "width * -0.36", "height + 0.1 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.22", 0.055]}
+    translation: [0.0815, "width * -0.16", "height + 0.1 m"]
+    material: lamp_yellow
+  - box: {size: [0.004, "width * 0.1", 0.055]}
+    translation: [0.0815, "width * 0.36", "height + 0.1 m"]
+    material: lamp_yellow
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcAudioVisualAppliance
+  predefined_type: DISPLAY
+keywords: [display, departures, information, screen, informační tabule, panel, odjezdy, nástupiště]
+library:
+  group: platform
+  view: [205, 6]

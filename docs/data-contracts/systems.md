@@ -28,7 +28,7 @@ lines, 25,000 nodes, depth 32, and no anchors or aliases.
 schema: coypu/layout/1
 name: example_catenary              # 1-80 characters
 description: Masts along a track ...  # optional
-kind: catenary                      # catenary, platform, trolleybus, signals, crossing or posts
+kind: catenary                      # catenary, platform, trolleybus, signals, crossing, posts or platform_furniture
 mode: heavy_rail                    # the mode whose active pack the rule reads
 parameters:                         # each one the kind declares, a length with its unit
   mast_offset: 3 m
@@ -54,6 +54,8 @@ attribution: COYPU Builder project
 | `crossing` | rail | `deck`, `barrier`; with `protection`, the roles below | `road_width`, `barrier_offset`; with `protection`, the lengths and times below | `crossing.barrier_distance_m` |
 | `posts` (T-261) | all | `kilometre`; optional `hectometre` | `offset`; optional `kilometre_every`, `hectometre_every` | none |
 
+| `platform_furniture` (T-286) | rail | optional `shelter`, `light`, `clock`, `display`, `bench`, `bin` (one at least) | `edge_clearance`, `end_margin`; optional `<role>_every`, `<role>_offset` | none |
+
 T-261: an optional role may be named in `places` or left out, and an optional parameter may be declared in
 the file or left out; a generator may set an optional parameter either way. A signals rule may name
 `signal_type: main` or `signal_type: shunting`: it then lists and reads `signals.<type>.approach_distance_m`
@@ -71,7 +73,7 @@ Refusals, each with its line and column where there is one:
 | `rule.too_large` | the text is over 1 MiB |
 | `rule.definition` | not YAML, an anchor or alias, an unknown key, a missing field, a schema violation |
 | `rule.wrong_kind` | the schema line declares another definition kind |
-| `rule.unknown_kind` | `kind` is not one of the five |
+| `rule.unknown_kind` | `kind` is not one of the kinds above |
 | `rule.mode` | the kind does not serve `mode` |
 | `rule.unit` | a parameter is not a length, or has no unit |
 | `rule.parameter` | a parameter the kind does not declare, one missing, or a negative value |
@@ -93,6 +95,9 @@ Refusals, each with its line and column where there is one:
 - T-261: `role_parameters`, the parameters each placed definition declares by role (a value is passed to a
   definition only when it declares it; with no `role_parameters` none is passed, as before), and `obstacles`,
   `Obstacle(design, s_from, s_to, y_from, y_to, name)`: the platforms placed on the rule's tracks.
+- T-286: `platforms`, a `PlatformRange(design, side, s_from, s_to, edge, height, width)` per platform a rule
+  placed on the spec's designs, and `shapes`, the `RoleShape` of what each role places (its reach along x and
+  y, and that of its lowest 2.6 m). Only a platform-furniture rule is given them.
 
 It returns `RuleRun(slots, not_placed, moved)`: `ObjectSpec(role, ref, placement, parameters, text)` by slot
 key, the slots it could not place, each `NotPlaced(slot, key, message, args)`, and the supports `avoid` moved,
@@ -110,6 +115,7 @@ each a `NotPlaced` with `rule.mast_moved {design, from, to}`. A run is determini
 | `rule.no_intersection` | the road never crosses the rail's range, or runs parallel to it |
 | `rule.not_available {kind}` | a kind this build does not run (none now) |
 | `rule.mast_blocked {station}` | `avoid` finds no free place for a support (T-261) |
+| `rule.platform_missing {design}` | no platform by rule lies on the furniture's side within its range (T-286) |
 
 Slot keys are semantic, never positional across kinds:
 
@@ -122,6 +128,8 @@ Slot keys are semantic, never positional across kinds:
 | signals | `signal@<node>:<k>` (`k` the route's index in the node's routes) |
 | catenary portal (T-261) | `portal@<first>:<k>`, `wire@<first>:<k>`, `wire@<second>:<k>` |
 | posts (T-261) | `kilometre@<design>:<m>`, `hectometre@<design>:<m>` (`m` the station in whole metres) |
+
+| platform furniture (T-286) | `<role>@<design>:<k>` (`k` along the platform) |
 
 `k` counts along each design, over its ranges in station order, so a new mast renumbers only those after it.
 
@@ -153,6 +161,24 @@ length) and `width`. The item follows the **track plane**, so with cant its edge
 `origin + y·left + z·up` of the canted frame (`platform.edge`). The anchor is an LRS anchor, so the section
 follows design edits (T-191). The section item is a straight extrusion; drawing it swept along the curve is
 the client's (T-198) and uses that edge.
+
+### The furniture of a platform (T-286)
+
+A range picks the platform on its design and side that covers most of it, and the furniture spreads over the
+whole of that platform, from `a` to `b`, `L` long:
+
+- **Along.** A role gets `n = max(1, round(L / every))` places at `s_k = a + (k + 0.5) · L / n`. An item keeps
+  `end_margin` from both ends and 0.3 m from an item already placed. When its place is taken it goes to the
+  nearest free one, the later of two as near. The roles are placed in the order shelter, light, clock, display,
+  bench, bin.
+- **Across.** The item's nearest face lies `<role>_offset` from the edge in plan, never nearer than
+  `edge_clearance`. Its nearest face is that of everything it has, such as a lamp's arm; on a curve the bow of
+  its straight length is added. An item that reaches past the platform's back is `not_placed` with
+  `rule.platform_too_narrow {width, needed}`, and one with no free place with `rule.furniture_blocked`.
+- **Up.** The origin lies on the platform's surface, which rolls with the cant; a `level` item stands plumb
+  on it. Its front (−y) faces the track, so on the right it is turned by π.
+
+A role may place a definition that stands in the world, which no other rule may.
 
 ### Level crossings
 
@@ -265,6 +291,11 @@ A rule generator runs again in the same command when an input changes, and its s
   (ADR 0015 §6), then it runs;
 - `rules.set_active` for its rule's mode;
 - `generator.set` of its parameters or inputs;
+- a platform-furniture rule only (T-286): its platform changes. That is `generator.create`, `generator.set` and
+  `generator.delete` of a platform rule, and `object.move`, `object.set` and `object.delete` of a platform. A
+  furniture range that lay on a platform that moved clear of it, or to the other side, moves with it. In a
+  design edit and a change of the pack the furniture runs after the platforms. Without its platform it is kept
+  and flagged `rule.platform_missing`;
 - a signals rule only: a junction of its mode changes, so the derived network does. That is
   `junction.place`, `junction.set` and `junction.delete`; a junction solved again or flagged inside a design
   command (`design_commands.follow_changes`: junctions first, then the placed objects and the generators,

@@ -214,15 +214,19 @@ async def test_every_new_library_item_has_its_role():
         "cable_chamber": "chamber",
         "feeding_cabinet": "cabinet",
         "signalling_cabinet": "cabinet",
-        "switch_heating_cabinet": "cabinet",
+        "point_heating_cabinet": "cabinet",
         "street_lamp": "lamp",
-        "track_lubricator": "lubricator",
+        "rail_lubricator": "lubricator",
         "cable_marker_post": "object",
         "signal_post": "signal",
         "catenary_mast_assembly": "mast",
     }
     for index, ref in enumerate(roles):
-        await place(session, design_id, ref, 100.0 + 10.0 * index)
+        if ref in ("signalling_cabinet", "point_heating_cabinet"):  # these stand free of the track (T-286)
+            placement = {"kind": "world", "e": E0 + 10.0 * index, "n": N0 + 8.0, "h": 200.0, "yaw": 0.0}
+            await ok(session, "object.place", {"ref": ref, "placement": placement})
+        else:
+            await place(session, design_id, ref, 100.0 + 10.0 * index)
     listed = await ok(session, "cable.list")
     found = {item["name"].split()[0]: item["role"] for item in listed["objects"]}
     assert found == roles

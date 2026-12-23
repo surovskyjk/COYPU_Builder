@@ -3,7 +3,7 @@
 [Obsah](index.md) · [English](../en/20-systems.md)
 
 **Systém** je sada objektů, které za vás rozmístí **pravidlo**: stožáry a trolejový vodič podél koleje,
-nástupiště podél koleje, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice kříží
+nástupiště podél koleje a jeho vybavení, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice kříží
 kolej, nebo kilometrovníky a hektometrovníky podél koleje. Vy zvolíte úsek a stranu, pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku
 pravidel (viz [Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku
 pravidel se pravidlo spustí znovu.
@@ -21,13 +21,15 @@ to jedna nabídka **Systems ▾**.
 |---|---|
 | **Catenary** | Stožáry a trolejový vodič v každém poli podél úseku koleje, v roztečích podle mezí balíčku |
 | **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
+| **Platform furniture** | Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem |
 | **Trolleybus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
 | **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
 | **Crossing** | Celý železniční přejezd v místě, kde silnice kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
 | **Posts** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se staničením na své desce |
 
-Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se šest druhů vešlo na kartu Model při šířce
-1280 pixelů; jejich popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
+**Platform ▾** je nabídka se dvěma položkami, **Platform** (nástupiště) a **Platform furniture** (vybavení).
+Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se druhy vešly na kartu Model při šířce 1280
+pixelů; jejich bublinové popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.
 Ukázky žádné pravidlo pro sloupky nemají, proto **Posts** zůstává šedé, dokud nenaimportujete balíček, který
@@ -97,6 +99,25 @@ Dialog **Posts** rozmístí kilometrovníky a hektometrovníky podle pravidla dr
 
 Pravidlo postaví sloupek v každém kulatém staničení úseku: kilometrovník každých 1000 m, hektometrovník v
 každém dalším stu metrů. Deska každého sloupku ukazuje jeho staničení v kilometrech, `1.2` v 1200 m.
+
+### Vybavení nástupiště
+
+![Nástupiště s přístřešky, lavičkami, koši, svítidly, hodinami a informačními tabulemi umístěnými pravidlem](../img/20-platform-furniture.png)
+
+Nejprve umístěte nástupiště. Potom v nabídce **Platform ▾** zvolte **Platform furniture**, vyberte úsek kdekoli na tomto nástupišti, zvolte
+stejnou stranu (**Side**) a stiskněte **Place**. Vybavení se rozloží po celém nástupišti:
+
+- **Shelter every**, **Bench every** a podobná pole určují rozteč. Každý druh se rozloží rovnoměrně, s polovinou
+  rozteče na obou koncích, a vždy se umístí aspoň jeden kus. Prvek, jehož místo je obsazené, stojí vedle něj.
+- **Shelter from the edge** a podobná pole určují vzdálenost nejbližší části prvku od hrany nástupiště.
+  **Clear of the edge** je nejmenší vzdálenost pro všechny.
+- **Clear of the ends** nechává volné oba konce nástupiště.
+
+Vybavení patří ke svému nástupišti. Když nástupiště prodloužíte, posunete, změníte jeho výšku nebo upravíte kolej,
+vybavení se v tomtéž kroku rozmístí znovu. Prvek, který jste posunuli ručně, zůstane, kde je. Když nástupiště
+smažete, vybavení zůstane a Inspektor uvede, že jeho nástupiště chybí.
+
+Prvek, který se nevejde na šířku nástupiště, se neumístí a Inspektor ho uvede mezi nevyplněnými místy.
 
 ### Volby trolejového vedení
 

@@ -51,3 +51,6 @@ attribution: COYPU Builder project
 ifc:
   class: IfcElectricDistributionBoard
   predefined_type: DISTRIBUTIONBOARD
+keywords: [distribution board, power supply, napájecí rozvaděč, rozvaděč]
+library:
+  group: street

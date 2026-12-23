@@ -88,7 +88,7 @@ limits: []
 ```
 
 The pack's `pack_platform_low` is the same with 0.55 m, a 1.65 m edge offset and a plain slab. Place each with
-**Platform** in the **Systems** group (see [Systems by rule](20-systems.md)): the dialog lists the pack's rules
+**Platform ▾** and **Platform** in the **Systems** group (see [Systems by rule](20-systems.md)): the dialog lists the pack's rules
 beside the built-in one. The `section` role may place an assembly. It gets `length` and `width`, and the height
 and edge offset when it declares them.
 

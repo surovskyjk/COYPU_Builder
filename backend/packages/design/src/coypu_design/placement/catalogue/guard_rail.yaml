@@ -1,0 +1,112 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: guard_rail
+description: >-
+  A road guard rail: a corrugated steel beam on posts, its face towards the right of its x axis.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 4 m
+  height: 0.75 m
+limits:
+  length: [1 m, 8 m]
+  height: [0.5 m, 1.2 m]
+geometry:
+  # three posts and their spacers
+  - box: {size: [0.012, 0.1, "height - 0.03 m"]}
+    translation: [0.1 m, 0.05, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: [0.1 m, 0, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: [0.1 m, 0.1, 0]
+    material: galvanised
+  - box: {size: [0.1, 0.1, 0.18]}
+    translation: [0.1 m, -0.055, "height - 0.25 m"]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.03, segments: 6}
+    translation: [0.1 m, -0.045, "height - 0.155 m"]
+    rotation: [90, 0, 0]
+    material: paint_dark_grey
+  - box: {size: [0.012, 0.1, "height - 0.03 m"]}
+    translation: ["length / 2", 0.05, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: ["length / 2", 0, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: ["length / 2", 0.1, 0]
+    material: galvanised
+  - box: {size: [0.1, 0.1, 0.18]}
+    translation: ["length / 2", -0.055, "height - 0.25 m"]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.03, segments: 6}
+    translation: ["length / 2", -0.045, "height - 0.155 m"]
+    rotation: [90, 0, 0]
+    material: paint_dark_grey
+  - box: {size: [0.012, 0.1, "height - 0.03 m"]}
+    translation: ["length - 0.1 m", 0.05, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: ["length - 0.1 m", 0, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.01, "height - 0.03 m"]}
+    translation: ["length - 0.1 m", 0.1, 0]
+    material: galvanised
+  - box: {size: [0.1, 0.1, 0.18]}
+    translation: ["length - 0.1 m", -0.055, "height - 0.25 m"]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.03, segments: 6}
+    translation: ["length - 0.1 m", -0.045, "height - 0.155 m"]
+    rotation: [90, 0, 0]
+    material: paint_dark_grey
+  # the corrugated beam
+  - extrusion:
+      profile:
+        - [-0.09, 0]
+        - [-0.12, 0.03]
+        - [-0.12, 0.09]
+        - [-0.045, 0.13]
+        - [-0.045, 0.18]
+        - [-0.12, 0.22]
+        - [-0.12, 0.28]
+        - [-0.09, 0.31]
+        - [-0.078, 0.31]
+        - [-0.108, 0.28]
+        - [-0.108, 0.22]
+        - [-0.033, 0.18]
+        - [-0.033, 0.13]
+        - [-0.108, 0.09]
+        - [-0.108, 0.03]
+        - [-0.078, 0]
+      length: length
+    translation: [0, 0, "height - 0.31 m"]
+    material: galvanised
+  # reflectors
+  - box: {size: [0.05, 0.012, 0.09]}
+    translation: [0.4 m, -0.075, "height - 0.2 m"]
+    material: retro_yellow
+  - box: {size: [0.05, 0.012, 0.09]}
+    translation: ["length - 0.4 m", -0.075, "height - 0.2 m"]
+    material: retro_red
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRailing
+  predefined_type: GUARDRAIL
+quantities:
+  rail_length: length
+keywords: [guard rail, crash barrier, safety barrier, road, svodidlo, ocelové svodidlo, silnice]
+library:
+  group: street
+  view: [300, 18]

@@ -1,0 +1,183 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: bridge_screen
+description: >-
+  A protective screen for a bridge over overhead wires: a closed foot, a mesh above, and a warning sign on
+  the footway side.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 2 m
+  height: 1.8 m
+limits:
+  length: [0.8 m, 3 m]
+  height: [1.2 m, 3 m]
+geometry:
+  # the posts
+  - box: {size: [0.06, 0.08, height]}
+    translation: [0.03, 0, 0]
+    material: galvanised
+  - box: {size: [0.06, 0.08, height]}
+    translation: ["length - 0.03 m", 0, 0]
+    material: galvanised
+  - box: {size: [0.1, 0.2, 0.015]}
+    translation: [0.05, 0, 0]
+    material: galvanised
+  - box: {size: [0.1, 0.2, 0.015]}
+    translation: ["length - 0.05 m", 0, 0]
+    material: galvanised
+  # the closed foot
+  - box: {size: ["length - 0.12 m", 0.012, "height * 0.55"]}
+    translation: ["length / 2", 0, 0.05]
+    material: aluminium
+  - box: {size: ["length - 0.12 m", 0.04, 0.04]}
+    translation: ["length / 2", 0, 0.03]
+    material: galvanised
+  - box: {size: ["length - 0.12 m", 0.04, 0.04]}
+    translation: ["length / 2", 0, "height * 0.55 + 0.05 m"]
+    material: galvanised
+  - box: {size: ["length - 0.12 m", 0.04, 0.04]}
+    translation: ["length / 2", 0, "height - 0.04 m"]
+    material: galvanised
+  # the mesh above
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.0208 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.0625 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.1042 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.1458 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.1875 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.2292 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.2708 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.3125 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.3542 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.3958 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.4375 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.4792 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.5208 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.5625 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.6042 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.6458 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.6875 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.7292 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.7708 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.8125 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.8542 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.8958 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.9375 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "height * 0.45 - 0.09 m", segments: 4}
+    translation: ["0.06 m + 0.9792 * (length - 0.12 m)", 0, "height * 0.55 + 0.07 m"]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.6371"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.6943"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.7514"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.8086"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.8657"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.004, height: "length - 0.12 m", segments: 4}
+    translation: [0.06, 0, "height * 0.9229"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  # the warning on the footway side
+  - plate: {outline: {triangle: {width: 0.3, height: 0.264}}, thickness: 0.003, corner: 0.018}
+    translation: ["length / 2", -0.0095, "height * 0.4"]
+    rotation: [0, 0, 90]
+    material: paint_black
+  - plate: {outline: {triangle: {width: 0.252, height: 0.222}}, thickness: 0.002, corner: 0.012}
+    translation: ["length / 2", -0.0115, "height * 0.4 - 0.0045 m"]
+    rotation: [0, 0, 90]
+    material: retro_yellow
+  - plate:
+      outline:
+        polygon:
+          - [-0.0138, 0.069]
+          - [0.02208, -0.00276]
+          - [-0.00276, -0.00276]
+          - [0.01104, -0.069]
+          - [-0.02484, 0.0138]
+          - [0, 0.0138]
+          - [-0.03036, 0.069]
+      thickness: 0.002
+    translation: ["length / 2", -0.0135, "height * 0.4 - 0.03 m"]
+    rotation: [0, 0, 90]
+    material: paint_black
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRailing
+  predefined_type: USERDEFINED
+quantities:
+  face_area: length * height
+keywords:
+  [bridge, screen, overhead line, protection, ochranná síť, zábrana, protidotyková zábrana, trakční
+   vedení, most]
+library:
+  group: street
+  view: [290, 16]

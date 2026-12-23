@@ -150,7 +150,12 @@ async def test_the_catalogue_lists_the_project_first_and_filters():
     assert {"lamp_post", "tram_pole_bracket"} <= {entry["name"] for entry in trams}
     assert "trolleybus_pole" not in {entry["name"] for entry in trams}
     vegetation = (await ok(session, "catalogue.list", {"kind": "vegetation"}))["entries"]
-    assert [entry["name"] for entry in vegetation] == ["tree_simple"]
+    assert [entry["name"] for entry in vegetation] == [
+        "tree_birch",
+        "tree_lime",
+        "tree_simple",
+        "tree_spruce",
+    ]
     lamp = entries[0]
     assert [(p["name"], p["dimension"], p["default"]) for p in lamp["parameters"]] == [
         ("height", "length", 5.0)

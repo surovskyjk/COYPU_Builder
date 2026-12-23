@@ -126,7 +126,7 @@ static func field_of(key: String, args: Dictionary, road: String = "") -> String
 			return FIELD_ROAD
 		"rule.mode", "rule.track_missing":
 			return FIELD_ROAD if not road.is_empty() and String(args.get("design", "")) == road else FIELD_TRACKS
-		"rule.station_range", "rule.range_too_short", "rule.span_below_min":
+		"rule.station_range", "rule.range_too_short", "rule.span_below_min", "rule.platform_missing":
 			return FIELD_TRACKS
 		"rule.inputs":
 			if args.has("side"):

@@ -1,0 +1,69 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: sand_box
+description: A box of winter grit with a sloped lid, its front towards the right of its x axis.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+geometry:
+  # the feet and the body
+  - box: {size: [0.12, 0.5, 0.08]}
+    translation: [-0.35, 0, 0]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.5, 0.08]}
+    translation: [0.35, 0, 0]
+    material: paint_dark_grey
+  - extrusion: {profile: [[-0.28, 0], [0.28, 0], [0.34, 0.72], [-0.34, 0.52]], length: 1}
+    translation: [-0.5, 0, 0.08]
+    material: paint_yellow
+  # the lid, its edge and its handle
+  - extrusion:
+      profile:
+        - [-0.38, 0.49]
+        - [0.37, 0.71]
+        - [0.37, 0.77]
+        - [0.3, 0.79]
+        - [-0.38, 0.56]
+      length: 1.08
+    translation: [-0.54, 0, 0.08]
+    material: paint_dark_grey
+  - box: {size: [0.3, 0.05, 0.04]}
+    translation: [0, -0.4, 0.6]
+    material: plastic_black
+  - box: {size: [0.08, 0.05, 0.06]}
+    translation: [-0.3, 0.37, 0.78]
+    material: galvanised
+  - box: {size: [0.08, 0.05, 0.06]}
+    translation: [0.3, 0.37, 0.78]
+    material: galvanised
+  # the ribs and the label
+  - box: {size: [0.05, 0.03, 0.4]}
+    translation: [-0.42, -0.305, 0.13]
+    rotation: [4.77, 0, 0]
+    material: paint_yellow
+  - box: {size: [0.05, 0.03, 0.4]}
+    translation: [0.42, -0.305, 0.13]
+    rotation: [4.77, 0, 0]
+    material: paint_yellow
+  - plate: {outline: {rectangle: {width: 0.5, height: 0.18}}, thickness: 0.003, corner: 0.02}
+    translation: [0, -0.327, 0.4]
+    rotation: [0, 0, 90]
+    material: paint_white
+  - box: {size: [0.4, 0.003, 0.03]}
+    translation: [0, -0.3285, 0.42]
+    material: paint_dark_grey
+  - box: {size: [0.3, 0.003, 0.03]}
+    translation: [0, -0.3285, 0.35]
+    material: paint_dark_grey
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcFurniture
+  predefined_type: USERDEFINED
+keywords: [grit, sand, salt, winter, písek, posypový materiál, nádoba na posyp, zima]
+library:
+  group: street
+  view: [300, 20]

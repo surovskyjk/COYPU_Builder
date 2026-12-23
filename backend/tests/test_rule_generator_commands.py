@@ -29,6 +29,7 @@ BUILTIN = (
     "example_crossing",
     "example_level_crossing",
     "example_platform",
+    "example_platform_furniture",
     "example_signals",
     "example_trolleybus",
 )
@@ -73,6 +74,7 @@ async def test_rule_list_names_the_built_in_rules_and_every_one_is_available():
         "example_crossing",
         "example_level_crossing",
         "example_platform",
+        "example_platform_furniture",
         "example_signals",
     ]
     trolley = (await ok(session, "rule.list", {"mode": "trolleybus"}))["rules"]

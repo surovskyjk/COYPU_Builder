@@ -1,0 +1,133 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: timetable_case
+description: A glazed timetable case on two posts, its face towards the right of its x axis.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  width: 1.3 m
+  height: 2 m
+limits:
+  width: [0.7 m, 2.4 m]
+  height: [1.7 m, 2.4 m]
+geometry:
+  # two posts and the case with its roof
+  - cylinder: {radius: 0.035, height: "height + 0.05 m", segments: 12}
+    translation: ["-width / 2 + 0.02 m", 0.02, 0]
+    material: galvanised
+  - cylinder: {radius: 0.035, height: "height + 0.05 m", segments: 12}
+    translation: ["width / 2 - 0.02 m", 0.02, 0]
+    material: galvanised
+  - cylinder: {radius: 0.045, height: 0.02, segments: 12}
+    translation: ["-width / 2 + 0.02 m", 0.02, "height + 0.05 m"]
+    material: galvanised
+  - cylinder: {radius: 0.045, height: 0.02, segments: 12}
+    translation: ["width / 2 - 0.02 m", 0.02, "height + 0.05 m"]
+    material: galvanised
+  - box: {size: [width, 0.08, 1.05]}
+    translation: [0, 0, "height - 1.05 m"]
+    material: paint_dark_grey
+  - box: {size: ["width + 0.06 m", 0.16, 0.03]}
+    translation: [0, -0.02, height]
+    material: paint_dark_grey
+  # the sheets behind the glass
+  - box: {size: ["width - 0.1 m", 0.004, 0.82]}
+    translation: [0, -0.041, "height - 0.99 m"]
+    material: paint_white
+  - box: {size: ["width - 0.1 m", 0.004, 0.11]}
+    translation: [0, -0.041, "height - 0.14 m"]
+    material: paint_blue
+  - box: {size: ["width * 0.4", 0.002, 0.06]}
+    translation: ["width * -0.25", -0.044, "height - 0.25 m"]
+    material: paint_blue
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.32 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.38 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.44 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.5 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.56 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.62 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.68 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.74 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.8 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.86 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * -0.25", -0.044, "height - 0.92 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.06]}
+    translation: ["width * 0.25", -0.044, "height - 0.25 m"]
+    material: paint_blue
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.32 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.38 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.44 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.5 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.56 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.62 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.68 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.74 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.8 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.4", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.86 m"]
+    material: paint_dark_grey
+  - box: {size: ["width * 0.38", 0.002, 0.014]}
+    translation: ["width * 0.25", -0.044, "height - 0.92 m"]
+    material: paint_dark_grey
+  - box: {size: ["width - 0.08 m", 0.006, 0.96]}
+    translation: [0, -0.052, "height - 1 m"]
+    material: glass
+  - box: {size: [0.03, 0.02, 0.06]}
+    translation: ["width / 2 - 0.05 m", -0.05, "height - 0.56 m"]
+    material: galvanised
+attach_points:
+  base:
+    translation: ["-width / 2", 0, 0]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [timetable, notice, information, vitrína, jízdní řád, vývěska, informace]
+library:
+  group: platform
+  view: [290, 12]

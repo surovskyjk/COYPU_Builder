@@ -17,6 +17,8 @@ Geometry is a list of primitives, each with a local transform and a material:
 - `plate {outline, thickness, corner}`: a board in the (y, z) plane, its face at x = 0 towards -x;
 - `text {value, height, depth, align, max_width}`: raised letters in the (y, z) plane, from x = 0 towards -x.
 
+Two optional members, `library` and `limits` (T-286), are read by `item_library`.
+
 A parameter may also be a text (`{text: "Praha", max_length: 40}`), which a `text` primitive or the item's
 `aspects` read.
 
@@ -49,6 +51,14 @@ import numpy as np
 from coypu_design.placement import errors
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.glyphs import ALIGNS, missing
+from coypu_design.placement.item_library import (
+    LIBRARY_SCHEMA,
+    LIMITS_SCHEMA,
+    NO_LIBRARY,
+    LibraryMember,
+    bound,
+    library_of,
+)
 from coypu_design.placement.outline import OUTLINES, OutlineError, outline_points
 from coypu_design.placement.pose import FOLLOWS, Transform, as_tuple, matrix_of
 from coypu_design.sources import (
@@ -106,6 +116,7 @@ MAX_ASPECTS: Final = 64
 MAX_KEYWORDS: Final = 24
 AREA_EPS: Final = 1e-12
 ANGLE_EPS: Final = 1e-9
+LIMIT_EPS: Final = 1e-9
 NAME_PATTERN: Final = "^[a-z_][a-z0-9_]{0,63}$"
 SHA256_PATTERN: Final = "^[0-9a-f]{64}$"
 DRAWING_LAYER_PATTERN: Final = "^[a-z0-9_.-]{1,64}$"
@@ -340,6 +351,8 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
             "uniqueItems": True,
             "items": {"type": "string", "minLength": 1, "maxLength": 60},
         },
+        "library": LIBRARY_SCHEMA,
+        "limits": LIMITS_SCHEMA,
         "sources": SOURCES_SCHEMA,
     },
 }
@@ -476,7 +489,8 @@ def compile_value(
 @dataclass(frozen=True)
 class ParamDef:
     """A declared parameter: its expression (or number), its dimension and its default value in SI. A text
-    parameter has its text as `text` and `default`, and the longest text it takes as `max_length`."""
+    parameter has its text as `text` and `default`, and the longest text it takes as `max_length`. `limits`
+    are the least and the most value a number may take (T-286), or None."""
 
     name: str
     text: str
@@ -484,6 +498,7 @@ class ParamDef:
     default: ParamValue
     expr: Expr | None = None
     max_length: int = 0
+    limits: tuple[float, float] | None = None
 
     @property
     def is_text(self) -> bool:
@@ -534,6 +549,45 @@ def compile_parameters(definition: Definition, raw: Mapping[str, Any]) -> tuple[
     return tuple(out)
 
 
+def limited(
+    definition: Definition, parameters: tuple[ParamDef, ...], raw: Mapping[str, Any]
+) -> tuple[ParamDef, ...]:
+    """The parameters with the ranges `raw` (the `limits` member) gives them (T-286). A range that names no
+    number parameter, runs backwards or leaves the default out is refused at its line."""
+    known = {item.name: item for item in parameters if not item.is_text}
+    for name, pair in raw.items():
+        path = ("limits", name)
+        if name not in known:
+            raise at(
+                definition, path, errors.UNKNOWN_PARAMETER, f"no number parameter '{name}'", parameter=name
+            )
+        item = known[name]
+        low, high = (bound(value, item.dimension) for value in pair)
+        if low is None or high is None:
+            message = f"a limit of '{name}' is a value with the parameter's unit, such as {item.text!r}"
+            raise at(definition, path, errors.PARAMETER, message, parameter=name)
+        if not low <= float(item.default) <= high:
+            message = f"the default {item.default:g} is not from {low:g} to {high:g}"
+            raise at(definition, path, errors.PARAMETER, message, parameter=name)
+        known[name] = replace(item, limits=(low, high))
+    return tuple(known.get(item.name, item) for item in parameters)
+
+
+def _within(item: ParamDef, value: float, owner: str) -> None:
+    if item.limits is None or item.limits[0] - LIMIT_EPS <= value <= item.limits[1] + LIMIT_EPS:
+        return
+    low, high = item.limits
+    raise PlacementError(
+        errors.PARAMETER,
+        f"the parameter '{item.name}' of '{owner}' must be from {low:g} to {high:g}, not {value:g}",
+        parameter=item.name,
+        owner=owner,
+        value=value,
+        minimum=low,
+        maximum=high,
+    )
+
+
 def parameter_scope(
     parameters: Sequence[ParamDef], overrides: Mapping[str, ParamValue] | None, owner: str
 ) -> dict[str, Quantity | str]:
@@ -570,6 +624,7 @@ def parameter_scope(
                     parameter=item.name,
                     owner=owner,
                 )
+            _within(item, float(value), owner)
             scope[item.name] = Quantity(float(value), item.dimension)
         elif item.expr is None:
             scope[item.name] = Quantity(float(item.default), item.dimension)
@@ -1143,6 +1198,8 @@ class Item:
     aspects: Aspects | None = None
     keywords: tuple[str, ...] = ()
     """Words the library finds the item by beside its name and description, such as its name in Czech."""
+    library: LibraryMember = NO_LIBRARY
+    """How the library lists and shows it (T-286)."""
 
     def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
@@ -1205,6 +1262,7 @@ def item_of(definition: Definition, text: str) -> Item:
         raise definition_error(error) from None
     sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
+    parameters = limited(definition, parameters, data.get("limits", {}))
     dims = dimensions_of(parameters)
     shapes = tuple(_compile_shape(definition, raw, index, dims) for index, raw in enumerate(data["geometry"]))
     points = {
@@ -1252,6 +1310,7 @@ def item_of(definition: Definition, text: str) -> Item:
         if "aspects" in data
         else None,
         keywords=tuple(data.get("keywords", ())),
+        library=library_of(data.get("library")),
     )
     item.resolve()
     return item

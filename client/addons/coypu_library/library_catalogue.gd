@@ -2,7 +2,7 @@ class_name LibraryCatalogue
 extends RefCounted
 ## The library's entries and filters (T-193, contract: the library panel). The entries are `catalogue.list`'s, as the backend
 ## sends them: name, kind, modes, licence, attribution, anchoring, parameters, and the mesh keys and transforms a thumbnail draws.
-## The filters are a search text, a kind, a mode and favourites only. Favourites are kept in the user's settings by the entry's
+## The filters are a search text, a kind, a mode, a group (T-286) and favourites only. Favourites are kept in the user's settings by the entry's
 ## SHA-256, and saved at once, so they persist across a restart. No scene tree and no backend: the panel and the tests drive it.
 
 signal changed()
@@ -13,11 +13,15 @@ const PLAIN := {
 	"ř": "r", "ŕ": "r", "š": "s", "ť": "t", "ú": "u", "ů": "u", "ü": "u", "ý": "y", "ž": "z",
 }
 
+## The library's groups (T-281, T-286), in the order the filter shows them.
+const GROUPS: Array[String] = ["track", "platform", "signals", "signs", "street", "vegetation"]
+
 var _entries: Array[Dictionary] = []
 var _settings: UserSettings
 var _search := ""
 var _kind := ""
 var _mode := ""
+var _group := ""
 var _favourites_only := false
 
 
@@ -91,6 +95,17 @@ func mode() -> String:
 	return _mode
 
 
+## "" shows every group (T-286).
+func set_group(group: String) -> void:
+	if group != _group:
+		_group = group
+		changed.emit()
+
+
+func group() -> String:
+	return _group
+
+
 func set_favourites_only(on: bool) -> void:
 	if on != _favourites_only:
 		_favourites_only = on
@@ -114,12 +129,6 @@ func set_favourite(sha256: String, on: bool) -> void:
 	changed.emit()
 
 
-## Where the library shows `entry`: its group ("signs" or "signals", T-281), or its kind when it has none.
-static func shelf_of(entry_shown: Dictionary) -> String:
-	var group := String(entry_shown.get("group", ""))
-	return group if not group.is_empty() else String(entry_shown.get("kind", ""))
-
-
 ## `text` in small letters without their accents, so that a word typed without them finds the entry (T-281).
 static func folded(text: String) -> String:
 	var out := text.to_lower()
@@ -129,21 +138,23 @@ static func folded(text: String) -> String:
 
 
 ## The entries the filters keep: favourites first, then by name. Every word of the search must appear in the entry's name, kind,
-## description, licence or search words, in any case and with or without its accents.
+## description, licence, group or search words, in any case and with or without its accents.
 func filtered() -> Array[Dictionary]:
 	var words := folded(_search).split(" ", false)
 	var kept: Array[Dictionary] = []
 	for found: Dictionary in _entries:
-		if not _kind.is_empty() and shelf_of(found) != _kind:
+		if not _kind.is_empty() and String(found.get("kind", "")) != _kind:
 			continue
 		if not _mode.is_empty() and not (found.get("modes", []) as Array).has(_mode):
+			continue
+		if not _group.is_empty() and String(found.get("group", "")) != _group:
 			continue
 		var sha := String(found.get("sha256", ""))
 		if _favourites_only and not is_favourite(sha):
 			continue
 		var haystack := folded(" ".join([
 			String(found.get("name", "")), String(found.get("kind", "")), String(found.get("description", "")),
-			String(found.get("licence", "")), shelf_of(found), " ".join(PackedStringArray(found.get("keywords", []))),
+			String(found.get("licence", "")), String(found.get("group", "")), " ".join(PackedStringArray(found.get("keywords", []))),
 		]))
 		var matched := true
 		for word in words:
@@ -161,11 +172,29 @@ func filtered() -> Array[Dictionary]:
 	return kept
 
 
-## The kinds the entries declare, with the groups of signs and of signals (T-281), sorted.
+## The groups the entries name, in the order of [constant GROUPS], then any other.
+func groups() -> PackedStringArray:
+	var named := PackedStringArray()
+	for entry_found: Dictionary in _entries:
+		var group_name := String(entry_found.get("group", ""))
+		if not group_name.is_empty() and not named.has(group_name):
+			named.append(group_name)
+	named.sort()
+	var found := PackedStringArray()
+	for group_name in GROUPS:
+		if named.has(group_name):
+			found.append(group_name)
+	for group_name in named:
+		if not found.has(group_name):
+			found.append(group_name)
+	return found
+
+
+## The kinds the entries declare, sorted.
 func kinds() -> PackedStringArray:
 	var found := PackedStringArray()
 	for entry_found: Dictionary in _entries:
-		var kind_name := shelf_of(entry_found)
+		var kind_name := String(entry_found.get("kind", ""))
 		if not kind_name.is_empty() and not found.has(kind_name):
 			found.append(kind_name)
 	found.sort()

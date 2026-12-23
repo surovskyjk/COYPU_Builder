@@ -1,19 +1,32 @@
-# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
 # file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: bollard
-description: A round bollard.
+description: A round bollard with a domed head and a reflecting band.
 kind: furniture
 modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
 parameters:
   height: 1 m
   radius: 0.1 m
+limits:
+  height: [0.4 m, 1.4 m]
+  radius: [0.04 m, 0.2 m]
 geometry:
-  - cylinder:
-      radius: radius
-      height: height
-      segments: 16
-    material: steel
+  # the shaft on its ring, with its head
+  - cylinder: {radius: "radius * 1.4", height: 0.03, segments: 20}
+    material: cast_iron
+  - cylinder: {radius: radius, height: "height - radius * 0.6", segments: 20}
+    material: cast_iron
+  - tube: {radius: "radius * 1.12", inner_radius: "radius * 0.5", height: 0.03, segments: 20}
+    translation: [0, 0, "height - radius * 0.6 - 0.05 m"]
+    material: cast_iron
+  - sphere: {radius: "radius * 1.1663", segments: 20, rings: 3, from: 0, to: 59}
+    translation: [0, 0, "height - radius * 1.1663"]
+    material: cast_iron
+  # the band
+  - tube: {radius: "radius * 1.02", inner_radius: "radius * 0.8", height: 0.08, segments: 20}
+    translation: [0, 0, "height * 0.74"]
+    material: retro_white
 attach_points:
   top:
     translation: [0, 0, height]
@@ -24,3 +37,7 @@ licence: CC0-1.0
 attribution: COYPU Builder project
 ifc:
   class: IfcFurnishingElement
+keywords: [post, street, pavement, sloupek, zahrazovací sloupek, patník]
+library:
+  group: street
+  view: [300, 20]

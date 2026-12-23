@@ -58,3 +58,6 @@ attribution: COYPU Builder project
 ifc:
   class: IfcDistributionChamberElement
   predefined_type: INSPECTIONCHAMBER
+keywords: [manhole, inspection chamber, kabelová šachta, šachta]
+library:
+  group: track

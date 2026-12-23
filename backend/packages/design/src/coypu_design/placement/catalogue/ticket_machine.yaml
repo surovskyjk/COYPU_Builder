@@ -1,0 +1,118 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: ticket_machine
+description: >-
+  A ticket machine with a lit sign, a screen, a key pad and a tray, its front towards the right of its x
+  axis.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  label: {text: "Tickets", max_length: 12}
+geometry:
+  # the body on its plinth
+  - box: {size: [0.7, 0.4, 0.08]}
+    material: paint_dark_grey
+  - box: {size: [0.76, 0.46, 1.62]}
+    translation: [0, 0, 0.08]
+    material: paint_blue
+  - box: {size: [0.82, 0.54, 0.06]}
+    translation: [0, -0.02, 1.7]
+    material: paint_dark_grey
+  # the front: sign, screen, keys, slots and tray
+  - box: {size: [0.68, 0.02, 1.4]}
+    translation: [0, -0.24, 0.2]
+    material: paint_grey
+  - box: {size: [0.7, 0.03, 0.17]}
+    translation: [0, -0.245, 1.5]
+    material: lamp_white
+  - text: {value: label, height: 0.085, depth: 0.003, max_width: 0.62}
+    translation: [0, -0.2605, 1.545]
+    rotation: [0, 0, 90]
+    material: paint_black
+  - box: {size: [0.42, 0.03, 0.32]}
+    translation: [-0.09, -0.245, 1.12]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 0.37, height: 0.27}}, thickness: 0.003}
+    translation: [-0.09, -0.262, 1.28]
+    rotation: [0, 0, 90]
+    material: lamp_blue
+  - box: {size: [0.3, 0.003, 0.03]}
+    translation: [-0.09, -0.265, 1.2]
+    material: paint_white
+  - box: {size: [0.3, 0.003, 0.03]}
+    translation: [-0.09, -0.265, 1.255]
+    material: paint_white
+  - box: {size: [0.3, 0.003, 0.03]}
+    translation: [-0.09, -0.265, 1.31]
+    material: paint_white
+  - box: {size: [0.15, 0.03, 0.2]}
+    translation: [0.23, -0.245, 1.16]
+    material: plastic_black
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.187, -0.264, 1.185]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.187, -0.264, 1.228]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.187, -0.264, 1.271]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.187, -0.264, 1.314]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.23, -0.264, 1.185]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.23, -0.264, 1.228]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.23, -0.264, 1.271]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.23, -0.264, 1.314]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.273, -0.264, 1.185]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.273, -0.264, 1.228]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.273, -0.264, 1.271]
+    material: aluminium
+  - box: {size: [0.033, 0.012, 0.033]}
+    translation: [0.273, -0.264, 1.314]
+    material: aluminium
+  - box: {size: [0.14, 0.02, 0.05]}
+    translation: [0.23, -0.25, 0.98]
+    material: plastic_black
+  - box: {size: [0.14, 0.02, 0.05]}
+    translation: [-0.2, -0.25, 0.98]
+    material: plastic_black
+  - box: {size: [0.04, 0.012, 0.06]}
+    translation: [0.02, -0.253, 0.97]
+    material: lamp_green
+  - box: {size: [0.4, 0.05, 0.18]}
+    translation: [0, -0.23, 0.55]
+    material: plastic_black
+  - box: {size: [0.36, 0.01, 0.08]}
+    translation: [0, -0.258, 0.64]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.02, segments: 12}
+    translation: [0.3, -0.25, 0.84]
+    rotation: [90, 0, 0]
+    material: galvanised
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcElectricAppliance
+  predefined_type: VENDINGMACHINE
+keywords: [ticket, vending, fare, automat na jízdenky, jízdenky, jízdenkový automat]
+library:
+  group: platform
+  view: [295, 14]

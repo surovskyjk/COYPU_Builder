@@ -1,0 +1,397 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "equipment_start",
+      "camera": "orbit",
+      "time_s": 900.0,
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "model"
+    }
+  ],
+  "equipment": {
+    "scenes": [
+      {
+        "name": "equipment_platform_1280",
+        "at": "straight",
+        "platform": {
+          "from": -50,
+          "to": 50,
+          "width": 5.0,
+          "height": 0.55,
+          "furniture": true
+        },
+        "items": [
+          [
+            "tactile_strip",
+            -50,
+            1.7,
+            0.55,
+            0,
+            {
+              "length": 100.0,
+              "edge_distance": 0.8
+            }
+          ],
+          [
+            "platform_ramp",
+            60.5,
+            4.2,
+            -0.1,
+            180
+          ],
+          [
+            "platform_steps",
+            -52.3,
+            4.2,
+            -0.1,
+            0
+          ],
+          [
+            "railing",
+            -40,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -38,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -36,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -34,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -32,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -30,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -28,
+            6.6,
+            0.55,
+            0
+          ],
+          [
+            "railing",
+            -26,
+            6.6,
+            0.55,
+            0
+          ]
+        ],
+        "eye": [
+          -31.5,
+          -1.6,
+          2.9
+        ],
+        "look": [
+          -22.5,
+          3.9,
+          1.3
+        ]
+      },
+      {
+        "name": "equipment_track_end_1280",
+        "at": "end",
+        "items": [
+          [
+            "buffer_stop_fixed",
+            -1.5,
+            0,
+            0,
+            0
+          ],
+          [
+            "signalling_cabinet",
+            -6.5,
+            3.4,
+            -0.2,
+            0
+          ],
+          [
+            "point_heating_cabinet",
+            -10,
+            3.4,
+            -0.2,
+            0
+          ],
+          [
+            "tension_weight",
+            -8.2,
+            5.2,
+            -0.2,
+            0
+          ],
+          [
+            "hand_lever",
+            -8,
+            0,
+            0,
+            180
+          ],
+          [
+            "point_machine",
+            -11.5,
+            0,
+            0,
+            0
+          ],
+          [
+            "fouling_point_marker",
+            -5,
+            -1.9,
+            -0.1,
+            90
+          ],
+          [
+            "rail_lubricator",
+            -3.6,
+            0,
+            0,
+            0
+          ]
+        ],
+        "eye": [
+          -15.5,
+          -3.4,
+          3.2
+        ],
+        "look": [
+          -6,
+          1.2,
+          0.9
+        ]
+      },
+      {
+        "name": "equipment_stop_1280",
+        "at": "straight",
+        "along": -150,
+        "platform": {
+          "from": -20,
+          "to": 25,
+          "width": 9.0,
+          "height": 0.25
+        },
+        "items": [
+          [
+            "stop_shelter_set",
+            0,
+            3.9,
+            0.25,
+            0
+          ],
+          [
+            "tactile_strip",
+            -20,
+            1.7,
+            0.25,
+            0,
+            {
+              "length": 45.0,
+              "edge_distance": 0.8
+            }
+          ],
+          [
+            "bench",
+            8,
+            4.6,
+            0.25,
+            0
+          ],
+          [
+            "ticket_machine",
+            10.6,
+            4.6,
+            0.25,
+            0
+          ],
+          [
+            "sand_box",
+            12.8,
+            4.6,
+            0.25,
+            0
+          ],
+          [
+            "bollard",
+            -10,
+            6.9,
+            0.25,
+            0
+          ],
+          [
+            "bollard",
+            -8,
+            6.9,
+            0.25,
+            0
+          ],
+          [
+            "bollard",
+            -6,
+            6.9,
+            0.25,
+            0
+          ],
+          [
+            "bollard",
+            -4,
+            6.9,
+            0.25,
+            0
+          ],
+          [
+            "street_lamp",
+            -7,
+            7.6,
+            0.25,
+            0
+          ],
+          [
+            "street_lamp",
+            16,
+            7.6,
+            0.25,
+            0
+          ],
+          [
+            "guard_rail",
+            -12,
+            9.6,
+            0.25,
+            180
+          ],
+          [
+            "guard_rail",
+            -8,
+            9.6,
+            0.25,
+            180
+          ],
+          [
+            "guard_rail",
+            -4,
+            9.6,
+            0.25,
+            180
+          ],
+          [
+            "guard_rail",
+            0,
+            9.6,
+            0.25,
+            180
+          ],
+          [
+            "guard_rail",
+            4,
+            9.6,
+            0.25,
+            180
+          ],
+          [
+            "tree_lime",
+            5,
+            14,
+            0,
+            0
+          ],
+          [
+            "tree_birch",
+            -3,
+            13,
+            0,
+            40
+          ],
+          [
+            "tree_spruce",
+            14,
+            15,
+            0,
+            0
+          ],
+          [
+            "noise_barrier_door",
+            18,
+            10.2,
+            0.25,
+            0
+          ],
+          [
+            "noise_barrier_panel",
+            22,
+            10.2,
+            0.25,
+            0
+          ],
+          [
+            "fence_panel",
+            8,
+            10.2,
+            0.25,
+            0
+          ],
+          [
+            "fence_panel",
+            10,
+            10.2,
+            0.25,
+            0
+          ],
+          [
+            "fence_gate",
+            12,
+            10.2,
+            0.25,
+            0
+          ]
+        ],
+        "eye": [
+          -13,
+          -4.2,
+          3.6
+        ],
+        "look": [
+          2,
+          5.4,
+          1.6
+        ]
+      }
+    ],
+    "library_shot": "equipment_library_1280",
+    "library_group": "platform"
+  }
+}

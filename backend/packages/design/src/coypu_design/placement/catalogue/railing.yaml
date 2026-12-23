@@ -1,0 +1,99 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: railing
+description: One bay of a steel railing with bars between two posts, along its x axis.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 2 m
+  height: 1.1 m
+limits:
+  length: [0.8 m, 2.5 m]
+  height: [0.9 m, 1.4 m]
+geometry:
+  # the posts on their plates
+  - box: {size: [0.05, 0.05, "height - 0.03 m"]}
+    translation: [0.025, 0, 0]
+    material: galvanised
+  - box: {size: [0.05, 0.05, "height - 0.03 m"]}
+    translation: ["length - 0.025 m", 0, 0]
+    material: galvanised
+  - box: {size: [0.05, 0.14, 0.012]}
+    translation: [0.025, 0, 0]
+    material: galvanised
+  - box: {size: [0.05, 0.14, 0.012]}
+    translation: ["length - 0.025 m", 0, 0]
+    material: galvanised
+  # the handrail, the lower rails and the bars
+  - cylinder: {radius: 0.024, height: length, segments: 12}
+    translation: [0, 0, "height - 0.024 m"]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - box: {size: ["length - 0.1 m", 0.03, 0.03]}
+    translation: ["length / 2", 0, "height - 0.16 m"]
+    material: galvanised
+  - box: {size: ["length - 0.1 m", 0.03, 0.03]}
+    translation: ["length / 2", 0, 0.1]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.0357 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.1071 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.1786 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.25 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.3214 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.3929 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.4643 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.5357 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.6071 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.6786 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.75 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.8214 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.8929 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: "height - 0.27 m", segments: 6}
+    translation: ["0.05 m + 0.9643 * (length - 0.1 m)", 0, 0.12]
+    material: galvanised
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRailing
+  predefined_type: BALUSTRADE
+quantities:
+  railing_length: length
+keywords: [railing, guardrail, balustrade, handrail, zábradlí, madlo]
+library:
+  group: platform
+  view: [290, 16]

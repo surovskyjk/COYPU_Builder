@@ -26,11 +26,13 @@ All of it is on the ribbon's **Model** tab:
 In the Engineering layout the panel sits below the Layers panel; in the Sandbox layout it opens under the
 **Library** button. It lists every item with a small picture, its name and its licence.
 
-- **Search the library** keeps the items whose name, kind, description, licence or search words contain every
-  word you type. Many items also have Czech names, found with or without accents: *návěstidlo* or *navestidlo*.
-- The two lists filter by **kind** (equipment, furniture, structure parts, vegetation, **Signs**, **Signals**) and by **mode**
+- **Search the library** keeps the items whose name, kind, description, licence, group or search words contain
+  every word you type. Many items also have Czech names, found with or without accents: *návěstidlo* or
+  *navestidlo*.
+- The two lists filter by **kind** (equipment, furniture, structure parts, vegetation) and by **mode**
   (heavy rail, tram, trolleybus, service road).
-- The **star** marks an item as a favourite. Favourites come first, and **Favourites only** hides the rest.
+- The third list, beside **Favourites**, filters by **group**: track, platform, **Signals**, **Signs**, street, vegetation.
+- The **star** marks an item as a favourite. Favourites come first, and **Favourites** hides the rest.
   Favourites are kept in your settings, so they are there the next time you start the application.
 - Click an item to choose it for the tools; double-click it to choose it and start **Place**.
 - **New assembly…** and **Edit assembly…** open the assembly editor (see
@@ -53,6 +55,20 @@ and shunting signals. They are made up for no particular country; the Czech pack
 - **While a run plays**, a main signal the train has passed shows stop, and one ahead of it shows clear. It counts
   the signals on the train's own track that face the train. This is only a picture: the signal you select shows
   its own aspect, and at the start of the run they all do. Turn it off with **Signals follow the train** under Objects in the Layers panel.
+
+### The built-in equipment
+
+| Group | Items |
+|---|---|
+| Track | fixed and friction buffer stops, a wheel stop, a fouling point marker, a point machine, a hand lever, a rail lubricator, heating and signalling cabinets, a section insulator, a tensioning weight |
+| Platform | two shelters, a canopy, benches with and without a back, a bin, lights with one and two arms, a clock, a display, a ticket machine, a timetable case, a tactile strip, a railing, steps, a ramp |
+| Street | street lamps, a bollard, a fence and its gate, a noise barrier and its escape door, a guard rail, a screen for a bridge over wires, a grit box |
+| Vegetation | a spruce, a lime, a birch and a simple tree |
+
+Their sizes are round examples, not standards. Each has a few parameters, such as a length or a height, with a
+least and a greatest value; a value outside them is refused with both numbers. A shelter, a bench or a cabinet has its
+front on the right of its length, so on the left of a track with no turn it faces the track. To furnish a whole
+platform at once, use [Furniture of a platform](20-systems.md#furniture-of-a-platform).
 
 ## Importing a model
 

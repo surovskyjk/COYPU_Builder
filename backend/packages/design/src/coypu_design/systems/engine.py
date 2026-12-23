@@ -104,6 +104,34 @@ class Obstacle:
 
 
 @dataclass(frozen=True)
+class PlatformRange:
+    """A platform a rule placed (T-286): its design, side and stations, its edge's distance from the track
+    centre and its height above the rail top, both in the track plane, and its width."""
+
+    design: str
+    side: int
+    s_from: float
+    s_to: float
+    edge: float
+    height: float
+    width: float
+
+
+@dataclass(frozen=True)
+class RoleShape:
+    """What a role places, as a rule that keeps distances needs it (T-286): the definition's `follows`, its
+    reach along its x and y axes, and `stand` (x from, x to, y from, y to), the reach of its lower part, which
+    is what two items beside each other share the floor with."""
+
+    follows: str
+    x_from: float
+    x_to: float
+    y_from: float
+    y_to: float
+    stand: tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
 class NotPlaced:
     """A place the rule could not fill: its slot key and a keyed reason (ADR 0019)."""
 
@@ -130,7 +158,8 @@ class RuleInputs:
     `parameters` the generator's overrides of the rule's parameters (SI); `network` the derived network of
     T-187, which the signals read. T-261: `role_parameters` names the parameters each role's definition takes,
     so a run passes a definition only those it declares; `obstacles` are the objects a support avoids when the
-    spec asks it to."""
+    spec asks it to. T-286: `platforms` and the `shapes` of the roles, which the furniture of a platform
+    reads."""
 
     spec: RuleSpec
     alignments: Mapping[str, Alignment]
@@ -140,6 +169,8 @@ class RuleInputs:
     network: Any = None
     role_parameters: Mapping[str, frozenset[str]] = field(default_factory=dict)
     obstacles: tuple[Obstacle, ...] = ()
+    platforms: tuple[PlatformRange, ...] = ()
+    shapes: Mapping[str, RoleShape] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -240,7 +271,7 @@ Runner = Callable[[Context], RuleRun]
 
 
 def _runners() -> dict[str, Runner]:
-    from coypu_design.systems import catenary, level_crossing, platform, posts, signals, trolleybus
+    from coypu_design.systems import catenary, furniture, level_crossing, platform, posts, signals, trolleybus
 
     return {
         layout.CATENARY: catenary.run,
@@ -249,6 +280,7 @@ def _runners() -> dict[str, Runner]:
         layout.SIGNALS: signals.run,
         layout.CROSSING: level_crossing.run,
         layout.POSTS: posts.run,
+        layout.PLATFORM_FURNITURE: furniture.run,
     }
 
 

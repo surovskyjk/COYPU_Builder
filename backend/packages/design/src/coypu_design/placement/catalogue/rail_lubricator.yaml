@@ -1,0 +1,150 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: rail_lubricator
+description: >-
+  A rail lubricator: its cabinet, a post with a solar panel, and the applicators on the near rail.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  offset: 2.6 m
+  post_height: 2.6 m
+limits:
+  offset: [2 m, 5 m]
+  post_height: [2 m, 4 m]
+geometry:
+  # the cabinet on its plinth
+  - box: {size: [0.74, 0.44, 0.25]}
+    translation: [0, offset, -0.1]
+    material: concrete
+  - box: {size: [0.8, 0.5, 1]}
+    translation: [0, offset, 0.15]
+    material: paint_green
+  - box: {size: [0.86, 0.58, 0.04]}
+    translation: [0, offset, 1.15]
+    material: paint_green
+  - box: {size: [0.7, 0.4, 0.03]}
+    translation: [0, offset, 1.19]
+    material: paint_green
+  - box: {size: [0.705, 0.015, 0.9]}
+    translation: [0, "offset - 0.2575 m", 0.2]
+    material: paint_green
+  - box: {size: [0.03, 0.03, 0.14]}
+    translation: [0.29, "offset - 0.28 m", 0.65]
+    material: plastic_black
+  - box: {size: [0.432, 0.008, 0.012]}
+    translation: [0, "offset - 0.268 m", 1.02]
+    material: paint_dark_grey
+  - box: {size: [0.432, 0.008, 0.012]}
+    translation: [0, "offset - 0.268 m", 0.985]
+    material: paint_dark_grey
+  - box: {size: [0.432, 0.008, 0.012]}
+    translation: [0, "offset - 0.268 m", 0.95]
+    material: paint_dark_grey
+  - box: {size: [0.432, 0.008, 0.012]}
+    translation: [0, "offset - 0.268 m", 0.915]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [-0.355, "offset - 0.268 m", 0.3]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [-0.355, "offset - 0.268 m", 0.87]
+    material: galvanised
+  - plate: {outline: {triangle: {width: 0.2, height: 0.176}}, thickness: 0.003, corner: 0.012}
+    translation: [0, "offset - 0.266 m", 0.72]
+    rotation: [0, 0, 90]
+    material: paint_black
+  - plate: {outline: {triangle: {width: 0.168, height: 0.148}}, thickness: 0.002, corner: 0.008}
+    translation: [0, "offset - 0.268 m", 0.717]
+    rotation: [0, 0, 90]
+    material: retro_yellow
+  - plate:
+      outline:
+        polygon:
+          - [-0.0092, 0.046]
+          - [0.01472, -0.00184]
+          - [-0.00184, -0.00184]
+          - [0.00736, -0.046]
+          - [-0.01656, 0.0092]
+          - [0, 0.0092]
+          - [-0.02024, 0.046]
+      thickness: 0.002
+    translation: [0, "offset - 0.27 m", 0.7]
+    rotation: [0, 0, 90]
+    material: paint_black
+  # the post with the solar panel and the control unit
+  - cylinder: {radius: 0.04, height: post_height, segments: 12}
+    translation: [0.62, "offset + 0.1 m", 0]
+    material: galvanised
+  - box: {size: [0.26, 0.26, 0.03]}
+    translation: [0.62, "offset + 0.1 m", 0]
+    material: galvanised
+  - box: {size: [0.22, 0.14, 0.3]}
+    translation: [0.62, "offset - 0.01 m", "post_height - 1 m"]
+    material: paint_grey
+  - box: {size: [0.8, 0.03, 0.54]}
+    translation: [0.62, "offset - 0.1 m", "post_height - 0.42 m"]
+    rotation: [-30, 0, 0]
+    material: aluminium
+  - box: {size: [0.74, 0.01, 0.48]}
+    translation: [0.62, "offset - 0.103 m", "post_height - 0.383 m"]
+    rotation: [-30, 0, 0]
+    material: paint_blue
+  - cylinder: {radius: 0.008, height: 0.35, segments: 6}
+    translation: [0.62, "offset + 0.1 m", post_height]
+    material: plastic_black
+  # the hose and the applicator bars on the near rail
+  - sweep:
+      profile:
+        - [0.01848, 0.00765]
+        - [0.00765, 0.01848]
+        - [-0.00765, 0.01848]
+        - [-0.01848, 0.00765]
+        - [-0.01848, -0.00765]
+        - [-0.00765, -0.01848]
+        - [0.00765, -0.01848]
+        - [0.01848, -0.00765]
+      path:
+        - [0.3, "offset - 0.2 m", 0.05]
+        - [0.3, "offset - 0.45 m", -0.2]
+        - [0.3, 0.98, -0.24]
+        - [0.3, 0.88, -0.1]
+    material: rubber
+  - box: {size: [0.62, 0.05, 0.06]}
+    translation: [-0.4, 0.815, -0.09]
+    material: paint_yellow
+  - box: {size: [0.62, 0.05, 0.06]}
+    translation: [0.4, 0.815, -0.09]
+    material: paint_yellow
+  - cylinder: {radius: 0.014, height: 1.5, segments: 8}
+    translation: [-0.75, 0.86, -0.1]
+    rotation: [0, 90, 0]
+    material: galvanised
+  - box: {size: [0.07, 0.14, 0.05]}
+    translation: [-0.6, 0.86, -0.16]
+    material: paint_dark_grey
+  - box: {size: [0.07, 0.14, 0.05]}
+    translation: [-0.2, 0.86, -0.16]
+    material: paint_dark_grey
+  - box: {size: [0.07, 0.14, 0.05]}
+    translation: [0.2, 0.86, -0.16]
+    material: paint_dark_grey
+  - box: {size: [0.07, 0.14, 0.05]}
+    translation: [0.6, 0.86, -0.16]
+    material: paint_dark_grey
+  # a wheel sensor on the inner side of the rail
+  - box: {size: [0.16, 0.05, 0.06]}
+    translation: [-1, 0.68, -0.1]
+    material: plastic_black
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcDiscreteAccessory
+  predefined_type: RAIL_LUBRICATION
+keywords: [rail lubricator, greaser, curve, mazník, kolejový mazník, mazání]
+library:
+  group: track
+  view: [300, 22]

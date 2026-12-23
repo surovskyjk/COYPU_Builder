@@ -26,3 +26,6 @@ attribution: COYPU Builder project
 ifc:
   class: IfcSign
   predefined_type: MARKER
+keywords: [cable marker, označník kabelu, kabelový označník]
+library:
+  group: track

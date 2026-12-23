@@ -1,0 +1,79 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the guiding line of a platform.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tactile_strip
+description: >-
+  The guiding line with a warning function on a platform: its yellow part lies beside the safety strip.
+  Place it at the platform's edge.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 5 m
+  width: 0.4 m
+  yellow_width: 0.15 m
+  edge_distance: 0.8 m
+  platform_height: 0.55 m
+limits:
+  length: [0.4 m, 400 m]
+  width: [0.3 m, 0.5 m]
+  yellow_width: [0.1 m, 0.2 m]
+  edge_distance: [0.8 m, 1.3 m]
+  platform_height: [0.2 m, 0.8 m]
+geometry:
+  # the plain strip and its ribs
+  - box: {size: [length, "width - yellow_width", 0.006]}
+    translation: ["length / 2", "edge_distance + (width + yellow_width) / 2", platform_height]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.0833 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.25 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.4167 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.5833 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.75 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  - extrusion: {profile: [[-0.012, 0], [0.012, 0], [0.008, 0.005], [-0.008, 0.005]], length: length}
+    translation: [0, "edge_distance + yellow_width + 0.9167 * (width - yellow_width)", "platform_height + 0.006 m"]
+    material: paint_grey
+  # its yellow part beside the safety strip
+  - box: {size: [length, yellow_width, 0.007]}
+    translation: ["length / 2", "edge_distance + yellow_width / 2", platform_height]
+    material: retro_yellow
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. and the notes in the sources map
+ifc:
+  class: IfcCovering
+  predefined_type: FLOORING
+quantities:
+  strip_length: length
+keywords: [tactile, guiding strip, safety strip, vodicí linie, bezpečnostní pás, varovný pás, nevidomí]
+library:
+  group: platform
+  view: [250, 35]
+sources:
+  parameters/width:
+    ref: "Vyhl. 177/1995 Sb. § 16(1)"
+    note: "the decree asks for the line; the 400 mm come from guidance for blind passengers"
+  parameters/yellow_width:
+    ref: "guidance for blind passengers on platforms"
+    note: "the contrast part, 150 mm"
+  parameters/edge_distance:
+    typical: true
+    note: "the safety strip up to 160 km/h, 800 mm; 1 300 mm above it, up to 200 km/h"
+  parameters/platform_height:
+    ref: "Vyhl. 177/1995 Sb. § 16(4)"
+    note: "550 mm above the rail top"
+  parameters/length:
+    typical: true
+    note: "set it to the platform's length"

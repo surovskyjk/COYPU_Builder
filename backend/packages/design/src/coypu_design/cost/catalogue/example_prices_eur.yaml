@@ -545,26 +545,6 @@ items:
     unit: pcs
     unit_price: "5000.00"
     match: {quantity: item.feeding_cabinet.count}
-  - code: IT-SIGNAL-CABINET
-    name: Signalling cabinet
-    unit: pcs
-    unit_price: "4000.00"
-    match: {quantity: item.signalling_cabinet.count}
-  - code: IT-LAMP
-    name: Street lamp
-    unit: pcs
-    unit_price: "1500.00"
-    match: {quantity: item.street_lamp.count}
-  - code: IT-HEAT-CABINET
-    name: Switch heating cabinet
-    unit: pcs
-    unit_price: "6000.00"
-    match: {quantity: item.switch_heating_cabinet.count}
-  - code: IT-LUBRICATOR
-    name: Track lubricator
-    unit: pcs
-    unit_price: "10000.00"
-    match: {quantity: item.track_lubricator.count}
   - code: CB-EXCAVATION
     name: Cable trench excavation
     unit: m3
@@ -610,6 +590,247 @@ items:
     unit: m
     unit_price: "20.00"
     match: {quantity: "cable.laid.*"}
+  # the equipment of T-286: its own quantities, then its counts
+  - code: EQ-BRIDGE-SCREEN-M2
+    name: Bridge screen bay, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.bridge_screen.face_area}
+  - code: EQ-BUFFER-STOP-FRICTION-M
+    name: Friction buffer stop, by length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.buffer_stop_friction.slide_length}
+  - code: EQ-GUARD-RAIL-M
+    name: Guard rail bay, by length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.guard_rail.rail_length}
+  - code: EQ-NOISE-BARRIER-DOOR-M2
+    name: Noise barrier escape door, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.noise_barrier_door.face_area}
+  - code: EQ-NOISE-BARRIER-PANEL-M2
+    name: Noise barrier bay, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.noise_barrier_panel.face_area}
+  - code: EQ-PLATFORM-CANOPY-M2
+    name: Platform canopy, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.platform_canopy.roof_area}
+  - code: EQ-PLATFORM-SHELTER-M2
+    name: Platform shelter, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.platform_shelter.covered_area}
+  - code: EQ-PLATFORM-SHELTER-LARGE-M2
+    name: Large platform shelter, by area
+    unit: m2
+    unit_price: "150.00"
+    match: {quantity: item.platform_shelter_large.covered_area}
+  - code: EQ-PLATFORM-STEPS-STEP
+    name: Platform steps, by step
+    unit: pcs
+    unit_price: "150.00"
+    match: {quantity: item.platform_steps.steps}
+  - code: EQ-RAILING-M
+    name: Railing bay, by length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.railing.railing_length}
+  - code: EQ-TACTILE-STRIP-M
+    name: Tactile strip, by length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.tactile_strip.strip_length}
+  - code: EQ-BENCH-WITH-BACK
+    name: Bench with a back
+    unit: pcs
+    unit_price: "900.00"
+    match: {quantity: item.bench_with_back.count}
+  - code: EQ-BRIDGE-SCREEN
+    name: Bridge screen bay, erection
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.bridge_screen.count}
+  - code: EQ-BUFFER-STOP-FIXED
+    name: Fixed buffer stop
+    unit: pcs
+    unit_price: "4000.00"
+    match: {quantity: item.buffer_stop_fixed.count}
+  - code: EQ-BUFFER-STOP-FRICTION
+    name: Friction buffer stop
+    unit: pcs
+    unit_price: "12000.00"
+    match: {quantity: item.buffer_stop_friction.count}
+  - code: EQ-FENCE-GATE
+    name: Fence gate
+    unit: pcs
+    unit_price: "500.00"
+    match: {quantity: item.fence_gate.count}
+  - code: EQ-FOULING-POINT-MARKER
+    name: Fouling point marker
+    unit: pcs
+    unit_price: "60.00"
+    match: {quantity: item.fouling_point_marker.count}
+  - code: EQ-GUARD-RAIL
+    name: Guard rail bay, erection
+    unit: pcs
+    unit_price: "50.00"
+    match: {quantity: item.guard_rail.count}
+  - code: EQ-HAND-LEVER
+    name: Hand lever for points
+    unit: pcs
+    unit_price: "1200.00"
+    match: {quantity: item.hand_lever.count}
+  - code: EQ-INFORMATION-DISPLAY
+    name: Information display
+    unit: pcs
+    unit_price: "10000.00"
+    match: {quantity: item.information_display.count}
+  - code: EQ-LITTER-BIN
+    name: Litter bin
+    unit: pcs
+    unit_price: "400.00"
+    match: {quantity: item.litter_bin.count}
+  - code: EQ-NOISE-BARRIER-DOOR
+    name: Noise barrier escape door
+    unit: pcs
+    unit_price: "2500.00"
+    match: {quantity: item.noise_barrier_door.count}
+  - code: EQ-NOISE-BARRIER-PANEL
+    name: Noise barrier bay, erection
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.noise_barrier_panel.count}
+  - code: EQ-PLATFORM-CANOPY
+    name: Platform canopy
+    unit: pcs
+    unit_price: "60000.00"
+    match: {quantity: item.platform_canopy.count}
+  - code: EQ-PLATFORM-LAMP
+    name: Platform light, one arm
+    unit: pcs
+    unit_price: "1500.00"
+    match: {quantity: item.platform_lamp.count}
+  - code: EQ-PLATFORM-LAMP-DOUBLE
+    name: Platform light, two arms
+    unit: pcs
+    unit_price: "2000.00"
+    match: {quantity: item.platform_lamp_double.count}
+  - code: EQ-PLATFORM-RAMP
+    name: Platform ramp
+    unit: pcs
+    unit_price: "9000.00"
+    match: {quantity: item.platform_ramp.count}
+  - code: EQ-PLATFORM-SHELTER
+    name: Platform shelter
+    unit: pcs
+    unit_price: "9000.00"
+    match: {quantity: item.platform_shelter.count}
+  - code: EQ-PLATFORM-SHELTER-LARGE
+    name: Large platform shelter
+    unit: pcs
+    unit_price: "16000.00"
+    match: {quantity: item.platform_shelter_large.count}
+  - code: EQ-PLATFORM-STEPS
+    name: Platform steps
+    unit: pcs
+    unit_price: "3000.00"
+    match: {quantity: item.platform_steps.count}
+  - code: EQ-POINT-HEATING-CABINET
+    name: Point heating cabinet
+    unit: pcs
+    unit_price: "5000.00"
+    match: {quantity: item.point_heating_cabinet.count}
+  - code: EQ-POINT-MACHINE
+    name: Point machine
+    unit: pcs
+    unit_price: "15000.00"
+    match: {quantity: item.point_machine.count}
+  - code: EQ-RAIL-LUBRICATOR
+    name: Rail lubricator
+    unit: pcs
+    unit_price: "9000.00"
+    match: {quantity: item.rail_lubricator.count}
+  - code: EQ-RAILING
+    name: Railing bay
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.railing.count}
+  - code: EQ-SAND-BOX
+    name: Grit box
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.sand_box.count}
+  - code: EQ-SECTION-INSULATOR
+    name: Section insulator
+    unit: pcs
+    unit_price: "1500.00"
+    match: {quantity: item.section_insulator.count}
+  - code: EQ-SIGNALLING-CABINET
+    name: Signalling cabinet
+    unit: pcs
+    unit_price: "8000.00"
+    match: {quantity: item.signalling_cabinet.count}
+  - code: EQ-STATION-CLOCK
+    name: Station clock
+    unit: pcs
+    unit_price: "2500.00"
+    match: {quantity: item.station_clock.count}
+  - code: EQ-STREET-LAMP
+    name: Street lamp, one arm
+    unit: pcs
+    unit_price: "2000.00"
+    match: {quantity: item.street_lamp.count}
+  - code: EQ-STREET-LAMP-DOUBLE
+    name: Street lamp, two arms
+    unit: pcs
+    unit_price: "2800.00"
+    match: {quantity: item.street_lamp_double.count}
+  - code: EQ-TACTILE-STRIP
+    name: Tactile strip, laying
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.tactile_strip.count}
+  - code: EQ-TENSION-WEIGHT
+    name: Tensioning weight on a mast
+    unit: pcs
+    unit_price: "3500.00"
+    match: {quantity: item.tension_weight.count}
+  - code: EQ-TICKET-MACHINE
+    name: Ticket machine
+    unit: pcs
+    unit_price: "20000.00"
+    match: {quantity: item.ticket_machine.count}
+  - code: EQ-TIMETABLE-CASE
+    name: Timetable case
+    unit: pcs
+    unit_price: "700.00"
+    match: {quantity: item.timetable_case.count}
+  - code: EQ-TREE-BIRCH
+    name: Birch
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tree_birch.count}
+  - code: EQ-TREE-LIME
+    name: Lime
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.tree_lime.count}
+  - code: EQ-TREE-SPRUCE
+    name: Spruce
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tree_spruce.count}
+  - code: EQ-WHEEL-STOP
+    name: Wheel stop
+    unit: pcs
+    unit_price: "400.00"
+    match: {quantity: item.wheel_stop.count}
 adjustments:
   - {code: ADJ-SITE, name: Site setup, percent: 10, applies_to: subtotal}
   - {code: ADJ-CONTINGENCY, name: Contingency, percent: 15, applies_to: running}

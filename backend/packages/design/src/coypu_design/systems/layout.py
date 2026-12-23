@@ -41,8 +41,9 @@ TROLLEYBUS: Final = "trolleybus"
 SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
 POSTS: Final = "posts"
-KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS)
-AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS})
+PLATFORM_FURNITURE: Final = "platform_furniture"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, PLATFORM_FURNITURE)
+AVAILABLE: Final = frozenset(KINDS)
 """The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
 refused with `rule.not_available`."""
 
@@ -61,6 +62,8 @@ BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
 EQUIPMENT_DISTANCE: Final = "crossing.equipment_distance.min"
 DEFAULT_BARRIER_DISTANCE_M: Final = 4.0
 """What a whole level crossing stands clear by when the active pack does not define `BARRIER_DISTANCE`."""
+FURNITURE_ROLES: Final = ("shelter", "light", "clock", "display", "bench", "bin")
+"""What a platform-furniture rule may place (T-286), in the order it places them."""
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
 
 # T-280: the protections and the deck types of a whole level crossing, and what each places. A crossing rule
@@ -107,6 +110,9 @@ MAST_BLOCKED = "rule.mast_blocked"
 SIGNAL_TYPE = "rule.signal_type"
 TRACK_MISSING = "rule.track_missing"
 UNKNOWN_RULE = "rule.unknown_rule"
+PLATFORM_MISSING = "rule.platform_missing"
+PLATFORM_TOO_NARROW = "rule.platform_too_narrow"
+FURNITURE_BLOCKED = "rule.furniture_blocked"
 
 
 class RuleError(PlacementError):
@@ -227,6 +233,16 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         modes=MODES,
         optional_roles=("hectometre",),
         optional_parameters={"kilometre_every": LENGTH, "hectometre_every": LENGTH},
+    ),
+    PLATFORM_FURNITURE: KindSpec(
+        roles=(),
+        parameters={"edge_clearance": LENGTH, "end_margin": LENGTH},
+        limits=(),
+        modes=RAIL_MODES,
+        optional_roles=FURNITURE_ROLES,
+        optional_parameters={
+            f"{role}_{what}": LENGTH for role in FURNITURE_ROLES for what in ("every", "offset")
+        },
     ),
 }
 

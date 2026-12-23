@@ -45,7 +45,18 @@ GENERIC = (
     "stop_post",
     "whistle_board",
 )
-OTHERS = ("cz_contact_wire", "cz_crossing_", "cz_ocl_", "cz_platform_canopy", "cz_platform_slab")
+OTHERS = (
+    "cz_buffer_stop",
+    "cz_contact_wire",
+    "cz_crossing_",
+    "cz_lighting_column",
+    "cz_ocl_",
+    "cz_platform_canopy",
+    "cz_platform_railing",
+    "cz_platform_shelter",
+    "cz_platform_slab",
+    "cz_tactile_strip",
+)
 CZECH = tuple(sorted(p.stem for p in PACK.glob("*.yaml") if not p.stem.startswith(OTHERS)))
 MAX_TRIANGLES = 2500
 
@@ -289,10 +300,12 @@ def test_aspects_that_name_nothing_are_refused_when_the_item_loads(old, new):
 async def test_the_library_lists_the_groups_the_search_words_and_the_choices():
     session = await new_project()
     entries = {entry["name"]: entry for entry in (await ok(session, "catalogue.list"))["entries"]}
-    assert {name: entries[name]["group"] for name in ("speed_board", "main_signal_two_lamps", "bench")} == {
+    assert {
+        name: entries[name]["group"] for name in ("speed_board", "main_signal_two_lamps", "contact_wire")
+    } == {
         "speed_board": "signs",
         "main_signal_two_lamps": "signals",
-        "bench": "",
+        "contact_wire": "",
     }
     assert "rychlostník" in entries["speed_board"]["keywords"]
     parameters = {p["name"]: p for p in entries["main_signal_two_lamps"]["parameters"]}

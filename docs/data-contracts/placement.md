@@ -31,6 +31,7 @@ without any catalogue.
 | `aspects` | optional: the materials a text parameter switches ([aspects](#aspects-t-281)) |
 | `keywords` | optional: at most 24 other names of up to 60 characters, in any language, which the library's search finds |
 | `ifc`, `quantities` | optional: the IFC class and the quantity rules, kept for the export |
+| `library`, `limits` | optional: how the library shows the item, and what its parameters may be ([below](#library-and-limits-t-286)) |
 
 Primitives, in item-local axes (x forward along the track, y left, z up), metres:
 
@@ -103,6 +104,26 @@ primitives. Letters are placed by their widths without kerning.
 **Triangles.** Frustum `4n - 4` (a cone `2n - 2`), tube `8n`, whole sphere `2n(rings - 1)`, plate `4c - 4` for
 `c` corners (a rounded right angle has 5 points), and a letter 20 (L) to 330 (@), mostly about 150. Keep small
 round parts at 8 to 12 segments, and keep long texts for things people read from near by.
+
+### Library and limits (T-286)
+
+```yaml
+limits:                       # parameter: [least, most], each a value with its unit
+  length: [3 m, 6 m]
+library:
+  group: platform             # track, platform, street, vegetation or a name of a pack's own
+  view: [310, 15]             # where the thumbnail's eye stands: azimuth from +x towards +y, and elevation, degrees
+```
+
+A value outside its limits is refused with `placement.parameter {parameter, value, minimum, maximum}`: a
+default when the item loads, any other when it is placed or set. A limit names a number parameter of the item
+in that parameter's unit. An item without `limits` takes any value its geometry allows, and one without
+`library` is in the group of its IFC class (`signs`, `signals`) or in none. `catalogue.list` sends `group`,
+`keywords` and `view` per entry (an assembly's are its root item's) and `limits` per parameter.
+
+**The equipment** of the built-in catalogue (T-286) is in four groups: `track`, `platform`, `street` and
+`vegetation`. Furniture has its length along x and its front towards −y, so on the left of a track with no turn,
+or on the right turned by π, it faces the track. A clock and a display read along the track, from both ends.
 
 #### Text parameters
 
@@ -384,7 +405,7 @@ ADR 0026 §3). A client adds `origin` to a row's translation in float64 to get t
 `positions` and `normals` `<f4` (n, 3), `indices` `<u4`, `material` `<u2` per triangle. A mesh key is the
 SHA-256 of the item hash and its SI parameter values and texts, so the server meshes each pair once.
 `catalogue.list` gives each entry its `keywords` and its library `group`: `signs` for the IFC class `IfcSign`,
-`signals` for `IfcSignal`, else empty. An item's `model`
+`signals` for `IfcSignal`, else the `library` member's (T-286) or empty. An item's `model`
 geometry appends the model's mesh blob, and `colors` gives the RGBA of its materials ([models](models.md)).
 
 An object may have materials of the project as its own (T-278, [materials](materials.md)): its row's `materials` maps a
