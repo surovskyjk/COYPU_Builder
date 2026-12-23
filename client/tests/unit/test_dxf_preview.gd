@@ -169,6 +169,46 @@ func test_a_changed_and_a_missing_file_are_told_and_a_project_without_dxf_asks_n
 	assert_bool(files.can_refresh("s-3")).is_false()
 
 
+## F416: a project opened again knows the drawing's name only; the path kept in the user's settings gives the state and the refresh.
+func test_a_project_opened_again_finds_its_drawing_where_it_was() -> void:
+	var project := Session.project_id()
+	Session._project_id = "p-416"
+	var path := ProjectSettings.globalize_path("user://f416.dxf")
+	var write := func(text: String) -> void: FileAccess.open(path, FileAccess.WRITE).store_string(text)
+	write.call("drawing")
+	var sha := FileAccess.get_sha256(path)
+	var detail := {"id": "s-1", "kind": "basemap", "name": "Site", "format_id": "dxf",
+		"origin": {"type": "file", "paths": ["f416.dxf"], "sha256": [sha]}, "settings": {}}
+	Session.set_source_request_override(func(method: String, _params: Dictionary) -> IpcEnvelope:
+		return _envelope("res", detail if method == "source.get" else {"sources": [{"id": "s-1", "kind": "basemap", "format_id": "dxf", "name": "Site"}]}))
+	await Session.fetch_sources()
+	var settings := UserSettings.new()
+	var files := _files()
+	files.use_settings(settings)
+	_replies["dxf.files"] = _envelope("res", {"files": [{"source_id": "s-1", "path": path, "state": "same"}]})
+	await files.check()
+	assert_array(Array(settings.drawing_paths("p-416", "s-1"))).is_equal([path])
+	_replies["dxf.files"] = _envelope("res", {"files": [{"source_id": "s-1", "path": "f416.dxf", "state": "unknown"}]})
+	await files.check()
+	assert_str(files.state("s-1")).is_equal(DxfFiles.SAME)
+	assert_bool(files.can_refresh("s-1")).is_true()
+	write.call("drawing, changed")
+	await files.check()
+	assert_str(files.state("s-1")).is_equal(DxfFiles.CHANGED)
+	_replies["import.run"] = _envelope("err", {}, {}, {"code": "E_FORMAT", "message": "The file is cut off."})
+	await files.refresh("s-1")
+	assert_array((_sent[-1]["params"] as Dictionary)["paths"]).is_equal([path])
+	DirAccess.remove_absolute(path)
+	await files.check()
+	assert_str(files.state("s-1")).is_equal(DxfFiles.MISSING)
+	# Another computer keeps no path, and a kept path of another file does not count.
+	files.use_settings(UserSettings.new())
+	await files.check()
+	assert_str(files.state("s-1")).is_equal(DxfFiles.UNKNOWN)
+	assert_array(Array(DxfFiles.kept_paths(["a.dxf"], ["/x/b.dxf"]))).is_empty()
+	Session._project_id = project
+
+
 func test_a_refresh_imports_the_source_again_with_its_own_settings() -> void:
 	var detail := {
 		"id": "s-1", "kind": "basemap", "name": "Site", "format_id": "dxf", "origin": {"type": "file", "paths": [_PATH], "sha256": ["00"]},
