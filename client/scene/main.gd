@@ -371,6 +371,7 @@ func _ready() -> void:
 	wire_review()
 	wire_quantities()
 	wire_sheets()
+	wire_radial_menu()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -869,6 +870,31 @@ func sheets_editor() -> SheetsEditor:
 	return _sheets_editor
 
 # --- end T-221 A ---
+
+# --- T-274 ---
+
+var _radial_menu: RadialMenuWiring  # the right-click menu
+
+
+## The radial menu (T-274): the pick under the pointer, every feature's items and the tools that keep the right click. It is wired last, so
+## it reads the pointer and the keys before the editors do while it is open.
+func wire_radial_menu() -> void:
+	_radial_menu = RadialMenuWiring.new()
+	add_child(_radial_menu)
+	_radial_menu.setup(self, _world as SubViewport, _shell)
+
+
+func radial_menu() -> RadialMenuWiring:
+	return _radial_menu
+
+
+## The frame table of the track `object_id` as the 3D view draws it. An edit that leaves the geometry alone (a section set, say) drops the
+## session's table and nothing asks for it again, so the one kept for the plan overlay stands in for it.
+func drawn_table(object_id: String) -> AlignmentTable:
+	var table := checked_table(object_id)
+	return table if table != null else _design_tables.get(object_id) as AlignmentTable
+
+# --- end T-274 ---
 
 
 ## A review topic's component (T-230): its selection kind, its name and its place (base-relative, float64, or null when unknown); empty

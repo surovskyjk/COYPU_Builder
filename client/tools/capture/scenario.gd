@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -164,6 +164,8 @@ var junction_place: Dictionary = {}
 var double_track_section: Dictionary = {}
 ## T-202: the measure tool's pictures (see [method _read_measure]); empty when the file has none.
 var measure: Dictionary = {}
+## T-274: the radial menu's pictures (see [method _read_radial_menu]); empty when the file has none.
+var radial_menu: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -362,6 +364,10 @@ func has_double_track_section() -> bool:
 
 func has_measure() -> bool:
 	return not measure.is_empty()
+
+
+func has_radial_menu() -> bool:
+	return not radial_menu.is_empty()
 
 
 func has_output() -> bool:
@@ -595,6 +601,11 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("double_track_section must be an object")
 
+	if root.has("radial_menu"):
+		if root["radial_menu"] is Dictionary:
+			_read_radial_menu(root["radial_menu"] as Dictionary)
+		else:
+			_errors.append("radial_menu must be an object")
 	if root.has("measure"):
 		if root["measure"] is Dictionary:
 			_read_measure(root["measure"] as Dictionary)
@@ -1244,6 +1255,25 @@ const _SYSTEMS_KEYS: Array[String] = ["presets", "catenary_half_length_m", "plat
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
 ## The keys of a `czech_pack` block (T-266).
 const _CZECH_PACK_KEYS: Array[String] = ["pack", "section", "override_parameter", "override_value", "cant_pi", "cant_mm"]
+## T-274: `radial_menu` pictures the right-click ring in each of `presets`: on the track of the design derived from the first import,
+## `station_m` past its start, seen from `distance_m`, its Add ring, on a signal placed there, and on the ground beside it.
+func _read_radial_menu(raw: Dictionary) -> void:
+	_reject_unknown_keys("radial_menu", raw, ["presets", "station_m", "distance_m"])
+	var block := {"presets": PRESETS.duplicate(), "station_m": 1000.0, "distance_m": 45.0}
+	if raw.has("presets"):
+		block["presets"] = (raw["presets"] as Array).filter(func(preset: Variant) -> bool: return PRESETS.has(preset)) if raw["presets"] is Array else []
+		if (block["presets"] as Array).is_empty():
+			_errors.append("radial_menu: presets must name %s" % ", ".join(PRESETS))
+	for key: String in ["station_m", "distance_m"]:
+		if raw.has(key):
+			var value: Variant = _number("radial_menu: %s" % key, raw[key])
+			if value != null and value > 0.0:
+				block[key] = value
+			else:
+				_errors.append("radial_menu: %s must be a positive number" % key)
+	radial_menu = block
+
+
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 ## The keys of a `review_topics` block (T-230).

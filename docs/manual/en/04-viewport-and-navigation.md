@@ -109,6 +109,39 @@ the vehicle, so you see the cant in curves.
 
 ![The Cab camera: the track ahead, seen from the leading vehicle](../img/04-cab.png)
 
+## The right-click ring
+
+Click with the **right** button anywhere in the 3D view or in the plan view. A ring of icons opens around the
+pointer with what you can do at that place. The middle of the ring names what you clicked, for example
+*Track 1, km 12.345*, and selects it. Hold the pointer over an icon to read its name.
+
+![The right-click ring on a track: the track's name and chainage in the middle, eight round buttons around it, and the name Cross-section here beside the button under the pointer](../img/04-radial-menu.png)
+
+| You clicked | The ring offers |
+|---|---|
+| a track or its corridor | **Edit alignment** (or **Make an editable design…** for an imported track), **Add ▸**, **Cross-section here**, **Profile here**, **Line speed…** |
+| a placed object | **Edit its values**, **Move**, **Duplicate**, **Array…**, **Delete** |
+| a structure or a junction | **Edit**, **Delete**, **Cross-section here**, **Profile here** |
+| a building, a tree or water of a source | **Hide this object**, **Override height…** |
+| the ground | **Add ▸**, **Measure from here**, **View from here** |
+| anything | **View ▸**, **New review topic here…**, **Snapshot** |
+
+- **Add ▸** opens a second ring: a signal, a mast, a sign, a platform or a structure at the station you clicked,
+  or a tree on the ground. **From the library…** offers everything else. One click adds the object, and
+  **Ctrl+Z** takes it away again. A signal, a mast or a sign stands to the right of the track; click more than
+  2 m beside the axis to choose the place yourself.
+- **Move** picks the object up: it follows the pointer until you click. **Esc** leaves it where it was.
+- **View ▸** frames the place, shows its properties, copies its coordinates, hides its layer, or shows that
+  layer alone. Then **Show the other layers again** is in its place.
+- **Snapshot** writes a picture of the view at once, with no window to fill in. It goes into the results folder
+  of the **Output** panel, or into your pictures while you have not chosen one. The status bar shows its path.
+- A dimmed icon cannot be used there. Its name says why.
+
+Click the middle to go back from a second ring. A click outside the ring, a second right click or **Esc**
+closes it. You can also hold the right button, move towards an icon and release. A right **drag** opens
+nothing, and while you draw, place or measure, the right button belongs to that tool. The keys are in
+[chapter 11](11-keyboard.md#the-right-click-ring).
+
 ## View modes
 
 The mode button in the **View** group shows the current mode (**Realistic ▾**). Click it to open the menu, or
