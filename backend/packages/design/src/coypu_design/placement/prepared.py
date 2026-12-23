@@ -46,10 +46,7 @@ class Prepared(Definition):
     @property
     def data(self) -> dict[str, Any]:
         """A fresh copy of the values, as `Definition.data` gives one."""
-        found = json.loads(self._line)
-        if not isinstance(found, dict):
-            raise TypeError("a definition document is a mapping")
-        return found
+        return dict(json.loads(self._line))
 
     def _definition(self) -> Definition:
         if self._read is None:
