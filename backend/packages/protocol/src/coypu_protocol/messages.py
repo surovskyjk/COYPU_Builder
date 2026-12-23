@@ -1294,6 +1294,9 @@ class CarSpecDTO(msgspec.Struct, frozen=True):
     wheel_diameter_m: float
     mesh: str | None = None
     color: str = "#808080"
+    look: str = ""
+    cab_ends: str = ""
+    pantographs: int | None = None
 
 
 class VehicleSpecDTO(msgspec.Struct, frozen=True):

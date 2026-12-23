@@ -177,3 +177,91 @@ def test_trainset_from_spec_single_unit_matches_spec_length(catalogue):
     assert len(trainset.cars) == len(spec.cars)
     assert trainset.length_m == pytest.approx(spec.length_m)
     assert trainset.name == "Custom name"
+
+
+LOOKS = {
+    "emu_end",
+    "emu_mid",
+    "dmu_railcar",
+    "loco_electric",
+    "loco_diesel",
+    "coach",
+    "wagon_covered",
+    "wagon_tank",
+    "wagon_container",
+    "wagon_open",
+    "tram_classic_end",
+    "tram_lowfloor_end",
+    "tram_lowfloor_mid",
+    "trolleybus",
+    "bus",
+    "service_car",
+}
+
+
+def test_every_catalogue_car_states_a_known_look_and_the_set_covers_them_all():
+    catalogue = load_catalogue()
+    assert catalogue.errors == ()
+    seen = {car.look for spec in catalogue.values() for car in spec.cars}
+    assert seen == LOOKS
+    assert {car.cab_ends for spec in catalogue.values() for car in spec.cars} <= {
+        "",
+        "front",
+        "rear",
+        "both",
+        "none",
+    }
+
+
+def _file_with(tmp_path, **fields):
+    car = {
+        "name": "c",
+        "length_m": 20.0,
+        "width_m": 3.0,
+        "height_m": 3.0,
+        "floor_height_m": 1.0,
+        "bogie_pivot_distance_m": 12.0,
+        "bogie_wheelbase_m": 2.0,
+        "wheel_diameter_m": 0.9,
+        **fields,
+    }
+    path = tmp_path / "one.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema": CATALOGUE_SCHEMA,
+                "name": "X",
+                "mode": "heavy_rail",
+                "gauge_mm": 1435,
+                "cars": [car],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_a_look_that_is_missing_unknown_or_malformed_never_fails_the_file(tmp_path):
+    bare = load_vehicle_spec(_file_with(tmp_path)).cars[0]
+    assert (bare.look, bare.cab_ends, bare.pantographs) == ("", "", None)
+
+    later = load_vehicle_spec(_file_with(tmp_path, look="hover_train", cab_ends="top", pantographs=7)).cars[0]
+    assert (later.look, later.cab_ends, later.pantographs) == ("hover_train", "top", 7)
+
+    broken = load_vehicle_spec(_file_with(tmp_path, look=5, cab_ends=["front"], pantographs="two")).cars[0]
+    assert (broken.look, broken.cab_ends, broken.pantographs) == ("", "", None)
+    assert load_vehicle_spec(_file_with(tmp_path, pantographs=-1)).cars[0].pantographs is None
+
+
+def test_a_stored_car_without_the_look_fields_still_opens():
+    from coypu_document.codec import decode, encode
+    from coypu_kinematics.vehicle import CarSpec
+
+    car = load_catalogue()["tram_generic"].cars[1]
+    stored, blobs = encode(car)
+    assert decode(CarSpec, stored, blobs) == car
+    for field in ("look", "cab_ends", "pantographs"):
+        del stored[field]
+    old = decode(CarSpec, stored, blobs)
+    assert (old.look, old.cab_ends, old.pantographs) == ("", "", None)
+    assert old.length_m == car.length_m

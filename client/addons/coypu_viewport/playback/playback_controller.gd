@@ -267,6 +267,7 @@ func _refresh_pose() -> void:
 	for i in _trainset_node.car_count():
 		var car_pose: TrainsetKinematics.CarPose = _poses[i]
 		_trainset_node.car(i).apply_pose(car_pose.body, car_pose.bogie_front, car_pose.bogie_rear)
+		_trainset_node.car(i).roll_to(_lead_station)
 
 
 ## The render origin moved (T-233, Part B): the cars are placed per frame as `p - O`, and they are not registered nodes, so the consist is

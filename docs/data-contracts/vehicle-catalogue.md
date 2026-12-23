@@ -31,7 +31,10 @@ simulated with (mass, resistance, tractive effort) — imported separately from 
       "bogie_wheelbase_m": 1.8,
       "wheel_diameter_m": 0.77,
       "mesh": null,
-      "color": "#c8102e"
+      "color": "#c8102e",
+      "look": "dmu_railcar",
+      "cab_ends": "both",
+      "pantographs": 0
     }
   ],
   "coupling_gap_m": 0.0,
@@ -56,9 +59,29 @@ simulated with (mass, resistance, tractive effort) — imported separately from 
 | `cars[].bogie_wheelbase_m` | m | yes | must be `> 0` |
 | `cars[].wheel_diameter_m` | m | yes | must be `> 0` |
 | `cars[].mesh` | — | no, default `null` | catalogue-relative path to a glTF; Phase 2. `null` = procedural mesh (the only value Phase 1 produces) |
-| `cars[].color` | — | no, default `#808080` | `#RRGGBB` hex, used by the Phase 1 procedural mesh |
+| `cars[].color` | — | no, default `#808080` | `#RRGGBB` hex, the main colour of the procedural mesh; its stripe and roof colours are made from it |
+| `cars[].look` | — | no, default `""` | which procedural model the client draws, one of the words below (T-276) |
+| `cars[].cab_ends` | — | no, default `""` | `front`, `rear`, `both` or `none`: the ends with a driver's cab |
+| `cars[].pantographs` | — | no, default `null` | how many pantographs stand on the roof (or pairs of poles on a trolleybus); the client draws at most two |
 | `coupling_gap_m` | m | no, default `0.0` | must be `>= 0`; gap between consecutive cars, reused between repeated units by `Trainset.from_spec` |
 | `provenance` | — | no, default `""` | free text; must say plainly where the numbers came from, and if a dimension is a placeholder, say so. Never names a vendor, operator or infrastructure manager (privacy invariant, `CLAUDE.md`) |
+
+### How a car looks (T-276)
+
+`look` is one of `emu_end`, `emu_mid`, `dmu_railcar`, `loco_electric`, `loco_diesel`, `coach`, `wagon_covered`,
+`wagon_tank`, `wagon_container`, `wagon_open`, `tram_classic_end`, `tram_lowfloor_end`, `tram_lowfloor_mid`,
+`trolleybus`, `bus` and `service_car`. Each is a generic kind of vehicle, never one product.
+
+The three fields shape the drawing and nothing else: no clearance, length or run reads them. So they never fail
+a file. A missing, unknown or malformed value counts as unstated, and the client (`VehicleLook`) then judges the
+car by the mode, its length, its place in the set and the plain words of its name and the set's. The backend
+passes an unknown word on as it stands, so that an older backend does not hide a newer client's look.
+
+The body fills the box of `length_m` × `width_m` × `height_m`, whose underside is `floor_height_m` above the
+rails, within 1 mm. Couplers, gangways, mirrors, skirts, underframe equipment and pantographs stand out of it.
+A road vehicle has one axle at each of its two pivots, so its `bogie_pivot_distance_m` is the wheelbase, and
+`bogie_wheelbase_m` is any value smaller than the wheel's diameter. A rail car whose `bogie_wheelbase_m` is
+smaller than its wheel is drawn with single axles too.
 
 `key` is not a JSON field — it is the catalogue file's stem (`dmu_br650_cd840.json` → key
 `"dmu_br650_cd840"`), assigned by the loader.
