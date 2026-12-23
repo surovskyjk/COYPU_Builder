@@ -77,10 +77,12 @@ prostor vedle koleje, pokud pro ně balíček stanoví meze.
   Objekt, který se k obrysu přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je vadou přes
   staničení, kde se to děje. Její hodnota je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Dává-li
   balíček rozšíření v obloucích, obrys se o ně rozšíří; nedává-li žádné, použije se obrys tak, jak je, a vada to
-  řekne.
+  řekne. Každá část objektu se měří vlastním tvarem, takže nájezd u šikmého přejezdu se nehlásí kvůli prázdným
+  rohům kvádru kolem něj. Zarážedla, zarážky a přejezdová konstrukce mají na koleji stát: kontrolují se jen
+  proti sousedním kolejím.
 - **Object clashes** (kolize objektů) najde dva objekty, které se překrývají víc, než dovoluje tolerance kolizí
   z balíčku. Objekty jednoho generátoru spolu nikdy nekolidují, a stejně tak dva objekty připojené k sobě
-  (stožár a jeho základ). Nástupiště, mostovka a ostění tunelu se počítají jako svůj tvar tažený podél koleje.
+  (stožár a jeho základ) ani dvě pole zábradlí se společným sloupkem. Nástupiště, mostovka a ostění tunelu se počítají jako svůj tvar tažený podél koleje.
 
 Umístění, posunutí, změna nebo smazání objektu, běh generátoru a umístění nebo změna stavby se každé vracejí
 s průběžnými kontrolami staničení, na kterých objekty stojí, před změnou i po ní.

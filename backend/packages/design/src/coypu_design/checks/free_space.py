@@ -24,7 +24,15 @@ import numpy as np
 
 from coypu_design.checks.clearance import _cuts, _runs, band_speed, level_at, near_objects, projector
 from coypu_design.checks.issues import Issue
-from coypu_design.checks.objects import PLATFORM, STRUCTURE, Planes, concat, cut_box, pair_spans, rect_gap
+from coypu_design.checks.objects import (
+    PLATFORM,
+    STRUCTURE,
+    Planes,
+    concat,
+    cut_solid,
+    pair_spans,
+    rect_gap,
+)
 from coypu_design.checks.registry import (
     Check,
     Context,
@@ -138,11 +146,10 @@ def _measured(
     hit, centre, reach = pair_spans(arrays, planes, box, plane)
     np.maximum.at(top, plane[hit], (centre + reach)[hit, 1])
     gap = rect_gap(centre, reach, np.array([-widest, 0.0]), np.array([widest, height]))
-    corners = arrays.corners()
     for count, i in enumerate(np.flatnonzero(hit & (gap <= 0.0))):
         if count % 256 == 0:
             ctx.checkpoint()
-        polygon = cut_box(corners[box[i]], planes, int(plane[i]))
+        polygon = cut_solid(arrays.solid(int(box[i])), planes, int(plane[i]))
         if polygon is not None:
             distance[plane[i]] = min(distance[plane[i]], _nearest(polygon, height))
     return distance, top

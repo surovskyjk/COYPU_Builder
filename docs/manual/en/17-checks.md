@@ -78,10 +78,12 @@ the free space beside the track, when the pack sets their limits.
   comes closer to the outline than the pack's clearance, or enters it, is an issue over the stations where it
   does. Its value is the smallest distance in metres, negative inside the outline. When the pack gives a
   widening for curves, the outline is widened by it; when it gives none, the outline is used as it is and the
-  issue says so.
+  issue says so. Each part of an object is measured by its own shape, so a ramp beside a skew crossing is not
+  reported for the empty corners of the box around it. Buffer stops, wheel stops and a crossing's deck are meant
+  to stand on the track: they are checked against the neighbouring tracks only.
 - **Object clashes** finds two objects that overlap by more than the pack's clash tolerance. Objects of one
   generator never clash with each other, and neither do two objects attached to each other (a mast and its
-  foundation). A platform, a bridge deck and a tunnel lining count as their shape swept along the track.
+  foundation) or two bays of a railing that share a post. A platform, a bridge deck and a tunnel lining count as their shape swept along the track.
 
 Placing, moving, changing or deleting an object, running a generator and placing or changing a structure each
 come back with the live checks of the stations the objects stand on, before and after the change.

@@ -47,7 +47,8 @@ main signals, stop and whistle boards, shunting and fouling point markers, the s
 the train control system, and station signs with the name, the track, the sector and the way out. The signals are entry,
 exit, block, distant and repeater signals, two shunting signals and the crossing signal for drivers. Each
 shows the aspects its lamps allow (see [Signs and signals](18-library-and-placement.md#signs-and-signals)); a
-flashing lamp is drawn lit. The rule for main signals places the entry signal.
+flashing lamp is drawn lit. The rule for main signals places the entry signal. The rule for line signs places a
+gradient board where a gradient steeper than 5 ‰ starts.
 
 Every single-track section has its formation edges 3.0 m and 3.2 m from the axis on a straight (6.20 m in all),
 and every double-track section its outer edges 3.2 m from the outer axes. A fill higher than 6 m breaks onto a
@@ -150,7 +151,7 @@ follow the project setting `rules.date`; when it is not set, they follow the cur
 | Track spacing | 4 m on the line, 4.75 m in a station | § 11(2) | an error |
 | Platform edge height | at least 0.55 m above the rail | § 16(4) | an error |
 | Platform edge distance | 1.67 m from the axis, 1.68 m in a curve | ČSN 73 4959, from secondary sources | a warning |
-| Ballast under the sleeper | concrete 0.35 m, timber 0.30 m; siding 0.25 m and 0.20 m | § 18(5) | an error |
+| Ballast under the sleeper | concrete 0.35 m, timber 0.30 m; siding 0.25 m and 0.20 m; the section's sleeper type decides | § 18(5) | an error |
 | Ballast crown width | 3.4 m | § 18(7) | an error |
 | Free space beside the track | 2.5 m from the axis, 3 m in a station, up to 3.05 m high | § 11(6), (7), former wording | a warning |
 | Buffer stop at a track's end | within 5 m of a siding's free end | typical | a warning |

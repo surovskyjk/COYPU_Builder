@@ -110,7 +110,7 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `gradient.at_platform.max` | ‰ | `gradient.at_platform.max` (T-285) |
 | `platform.edge_height.min`, `platform.edge_height.max` | m | `platform.edge_height` (T-285), above the top of rail |
 | `platform.edge_offset.min`, `platform.edge_offset.min_curve` | m | `platform.edge_offset` (T-285), from the track's axis; the second one in a curve |
-| `ballast.concrete.min_depth`, `ballast.timber.min_depth` | m | `ballast.depth` (T-285): a sleeper of 200 kg or more is concrete |
+| `ballast.concrete.min_depth`, `ballast.timber.min_depth` | m | `ballast.depth` (T-285): concrete by the section's `sleeper_type` (`concrete_mono`, `concrete_twin`, `slab_block`); without one, a sleeper of 200 kg or more (T-292) |
 | `ballast.min_crown` | m | `ballast.crown` (T-285) |
 | `free_space.half_width`, `free_space.station_half_width`, `free_space.height`, `free_space.low_height` | m | `free_space.obstacle` (T-285): from the axis, up to the height; an object that stays below the low height is left out |
 | `track_end.buffer_stop_reach` | m | `track_end.buffer_stop` (T-285) |
@@ -248,11 +248,21 @@ cut is compared with the outline `gauge.default` names, widened by `gauge.wideni
 than `clearance.min`, or inside, is one issue: `objects` the object and the design, `value` the least signed
 distance (negative inside), `key` `checks.gauge_infringement`.
 
+What is cut is the outline of each primitive (T-292): an extrusion, a plate, a cylinder, a tube, a frustum, a
+sphere and each segment of a sweep by its own corners (their convex hull), a box, a text and an imported model
+by its box. The box is the fast first test. A solid that passes it is also cut at its corners' stations and
+where its distance is least, so `value` is the least distance along the whole object to 0.2 mm, not the least
+of the regular cuts. An object whose items are all `on_track` (`placement.md`), anchored on a design within
+1.5 m of its axis, is not checked against that design, only against the others.
+
 **Clash.** Pairs come from each design's station buckets, and from a 25 m world grid for objects near no
 design (full runs only: such a clash has no stations and an empty `args.design`). Two boxes are measured by
 the separating-axis test on all 15 axes; a box or a profile against a profile by cross-sections every 1 m or
 less. A pair is an issue when its depth exceeds `clash.tolerance`, unless both share a `group` or either lists
-the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`.
+the other in `contacts`: `objects` both, `value` the depth, `key` `checks.clash`. Two objects of one definition
+are contacts too when the attach point `start` of one lies within 0.1 m of the `end` of the other, as two bays
+of a railing that share a post (T-292). An `on_track` object makes no pair with the bridge that carries its
+track.
 
 **Earthworks and drainage (T-203 Part B).** They read the design's current corridor build (`corridor.build`,
 T-179): the sections, their daylight links (`daylight.<side>.<cut|fill>.<j>`, code `slope`) and their formation

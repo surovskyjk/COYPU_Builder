@@ -24,7 +24,8 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
 1. **`Placement = LrsAnchor | WorldAnchor`.** This amends ADR 0006.
    - `LrsAnchor(alignment, s, y, z, heading_offset)` is unchanged. Its world pose comes from `lrs.frames`,
      including the track plane and cant when the item asks for it (`follows: track_plane`), or level otherwise
-     (`follows: level`).
+     (`follows: level`). An item that says `on_track: true` is meant to stand on its track, and the checks do
+     not hold it against that track (T-292).
    - `WorldAnchor(e, n, h, yaw)` is float64 in the project CRS, and never moves when a track changes.
    - An item declares `anchoring: lrs | world` and a default height reference: `top_of_rail`, `formation`,
      `ground`, or `absolute`.

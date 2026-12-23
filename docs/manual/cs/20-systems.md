@@ -110,7 +110,8 @@ Nejprve umístěte nástupiště. Potom v nabídce **Platform ▾** zvolte **Pla
 stejnou stranu (**Side**) a stiskněte **Place**. Vybavení se rozloží po celém nástupišti:
 
 - **Shelter every**, **Bench every** a podobná pole určují rozteč. Každý druh se rozloží rovnoměrně, s polovinou
-  rozteče na obou koncích, a vždy se umístí aspoň jeden kus. Prvek, jehož místo je obsazené, stojí vedle něj.
+  rozteče na obou koncích, a vždy se umístí aspoň jeden kus. Prvek, jehož místo zabírá jiný prvek, stožár, schody,
+  zábradlí nebo návěst, se posune podél nástupiště, nejvýš o polovinu rozteče.
 - **Shelter from the edge** a podobná pole určují vzdálenost nejbližší části prvku od hrany nástupiště.
   **Clear of the edge** je nejmenší vzdálenost pro všechny.
 - **Clear of the ends** nechává volné oba konce nástupiště.
@@ -119,7 +120,7 @@ Vybavení patří ke svému nástupišti. Když nástupiště prodloužíte, pos
 vybavení se v tomtéž kroku rozmístí znovu. Prvek, který jste posunuli ručně, zůstane, kde je. Když nástupiště
 smažete, vybavení zůstane a Inspektor uvede, že jeho nástupiště chybí.
 
-Prvek, který se nevejde na šířku nástupiště, se neumístí a Inspektor ho uvede mezi nevyplněnými místy.
+Prvek, který se nevejde na šířku nástupiště nebo nenajde volné místo, se neumístí a Inspektor ho uvede mezi nevyplněnými místy.
 
 ### Značky a tabule
 
@@ -129,8 +130,9 @@ Dialog **Signs** rozmístí tabule, které čte řidič, pro oba směry podle pr
 
 - **Boards** určuje, co se umístí, z druhů, pro které má pravidlo prvek. **Speed boards** (rychlostníky) stojí
   při každé změně rychlosti. **Speed warning boards** (předvěstní štíty) stojí v předvěstní vzdálenosti před
-  nižší rychlostí. **Gradient boards** (sklonovníky) stojí při každé změně sklonu. **Station name boards**
-  (názvy stanic) stojí na obou koncích každého nástupiště.
+  nižší rychlostí. **Gradient boards** (sklonovníky) stojí při každé změně sklonu; pravidlo může
+  vynechat sklony menší než nejmenší označovaný (**Least gradient signed**, výška ku délce: 0,005 je 5 ‰).
+  **Station name boards** (názvy stanic) stojí na obou koncích každého nástupiště.
 - **Station name** je text tabulí s názvem. Prázdné pole použije název generátoru každého nástupiště.
 - **Side** je strana koleje, jak ji vidí řidič v každém směru. Na začátku je zvoleno **Right** (vpravo).
 - **Warning distance** (předvěstní vzdálenost), **Speed step** (krok rychlosti) a další parametry patří

@@ -40,7 +40,9 @@ from coypu_design.checks.objects import (
     SweptProfile,
     boxed,
     derived,
+    hulls_of,
 )
+from coypu_design.checks.solids import Hull
 from coypu_design.placement.assembly import Instance
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
@@ -58,22 +60,28 @@ from coypu_server.session import ProjectState
 
 MEMO_KEY: Final = ("check objects",)
 CONTACT_M: Final = 1e-3
+JOINT_M: Final = 0.1
+START: Final = "start"
+END: Final = "end"
 TUNNEL_LINING_M: Final = 0.4
 PLATFORM_SLOT: Final = "platform@"
 BRIDGE: Final = "bridge"
 TUNNEL: Final = "tunnel"
 FORMATION_DEPTH: Final = "formation_depth_m"
 INSTANCES: Final = 4096
+ON_TRACK_M: Final = 1.5  # an `on_track` item farther from the axis than this stands beside that track
 
 
 @dataclass(frozen=True, eq=False)
 class Built:
     """One row's geometry: its object (no contacts, no stations yet), its origin and its attach points in
-    project coordinates (an object's; a structure has none)."""
+    project coordinates (an object's; a structure has none), and for a bay of a row, an item with the attach
+    points `start` and `end`, its definition with these two points."""
 
     obj: CheckObject
     origin: np.ndarray | None = None
     points: np.ndarray | None = None
+    bay: tuple[str, np.ndarray, np.ndarray] | None = None
 
 
 class ObjectCache:
@@ -88,7 +96,8 @@ class ObjectCache:
         self.last: dict[str, CheckObject] = {}
         self.contacts: dict[str, frozenset[str]] | None = None
         # Each flattened instance's boxes in its definition's frame: matrices, local centres, half extents
-        self.instances: dict[Instance, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        # and each box's hull
+        self.instances: dict[Instance, tuple[np.ndarray, np.ndarray, np.ndarray, list[Hull | None]]] = {}
         # The rows, the alignments and the design order of the newest build, and its objects
         self.built: (
             tuple[list[DesignRow], dict[str, Alignment], tuple[str, ...], tuple[CheckObject, ...]] | None
@@ -124,10 +133,10 @@ def _item(library: Library, item_hash: str) -> Item | None:
 
 def _instance_boxes(
     project: ProjectState, library: Library, instance: Instance
-) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[Hull | None]] | None:
     """An instance's boxes in its definition's frame, kept in the object cache: each box's matrix (the
-    instance's transform, then its primitive's), its centre in that matrix's frame and its half extents.
-    None when its item or its model's blob is missing (not kept, so it is found once it is there)."""
+    instance's transform, then its primitive's), its centre in that matrix's frame with its half extents, and
+    its hull. None when its item or its model's blob is missing: not kept, so it is found once it is there."""
     from coypu_server import model_import  # it imports the commands, which import this module
 
     held = cache_of(project).instances.get(instance)
@@ -148,6 +157,7 @@ def _instance_boxes(
         as_matrix(instance.local_transform),
         matrices,
         np.concatenate([(lo + hi) / 2.0, (hi - lo) / 2.0], 1),
+        [local.hull for local in bounds],
     )
     instances = cache_of(project).instances
     if len(instances) >= INSTANCES:
@@ -156,22 +166,35 @@ def _instance_boxes(
     return found
 
 
-def _flat_boxes(project: ProjectState, library: Library, flat) -> tuple[np.ndarray, np.ndarray]:
-    """A flattened definition's boxes in its own frame: each box's matrix (B, 4, 4) and its centre in that
-    matrix's frame with its half extents (B, 6)."""
+def _on_track(library: Library, flat) -> bool:
+    """Whether every item of a flattened definition that has a shape is meant to stand on the track."""
+    items = [_item(library, instance.item_hash) for instance in flat.instances]
+    shaped = [item for item in items if item is not None and item.shapes]
+    return bool(shaped) and all(item.on_track for item in shaped)
+
+
+def _flat_boxes(
+    project: ProjectState, library: Library, flat
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """A flattened definition's boxes in its own frame: each box's matrix (B, 4, 4), its centre in that
+    matrix's frame with its half extents (B, 6), and the hulls as `BoxArrays` holds them."""
     matrices: list[np.ndarray] = []
     extents: list[np.ndarray] = []
+    hulls: list[Hull | None] = []
     for instance in flat.instances:
         found = _instance_boxes(project, library, instance)
         if found is not None and len(found[1]):
             matrices.append(found[0] @ found[1])
             extents.append(found[2])
+            hulls.extend(found[3])
     if not matrices:
-        return np.zeros((0, 4, 4)), np.zeros((0, 6))
-    return np.concatenate(matrices), np.concatenate(extents)
+        return np.zeros((0, 4, 4)), np.zeros((0, 6)), None
+    return np.concatenate(matrices), np.concatenate(extents), hulls_of(hulls)
 
 
-def _boxes(matrices: np.ndarray, extents: np.ndarray, world: np.ndarray) -> list[BoxArrays]:
+def _boxes(
+    matrices: np.ndarray, extents: np.ndarray, hulls: np.ndarray | None, world: np.ndarray
+) -> list[BoxArrays]:
     """The boxes of `(matrices, extents)` placed by each pose of `world` (k, 4, 4), as `world_boxes` places
     bounds: one `BoxArrays` per pose."""
     placed = world[:, None, :, :] @ matrices[None, :, :, :]
@@ -179,7 +202,7 @@ def _boxes(matrices: np.ndarray, extents: np.ndarray, world: np.ndarray) -> list
     centres = np.einsum("kbij,bj->kbi", rotation, extents[:, :3]) + placed[..., :3, 3]
     axes = np.swapaxes(rotation, -1, -2)
     half = extents[:, 3:]
-    return [BoxArrays(centres[k], axes[k], half) for k in range(len(world))]
+    return [BoxArrays(centres[k], axes[k], half, hulls) for k in range(len(world))]
 
 
 def _platform(library: Library, record: ObjectRecord, flat) -> SweptProfile | None:
@@ -315,33 +338,63 @@ def _build_objects(
         out[row.id] = Built(obj, world[index, :3, 3].copy(), _attach(flat, world[index : index + 1])[0])
     for indices in shared.values():
         flat = flats[indices[0]]
-        matrices, extents = _flat_boxes(project, library, flat)
+        matrices, extents, hulls = _flat_boxes(project, library, flat)
         if not len(matrices):
             continue
         group = world[indices]
         points = _attach(flat, group)
-        for k, (index, arrays) in enumerate(zip(indices, _boxes(matrices, extents, group), strict=True)):
+        on_track = _on_track(library, flat)
+        names = list(flat.attach_points)
+        ends = (names.index(START), names.index(END)) if START in names and END in names else None
+        for k, (index, arrays) in enumerate(
+            zip(indices, _boxes(matrices, extents, hulls, group), strict=True)
+        ):
             row, record = kept[index]
             kind = PLACED if record.generator is None else GENERATED
+            anchor = record.placement
+            stands = on_track and isinstance(anchor, LrsAnchor) and abs(anchor.y) <= ON_TRACK_M
             fields = {
                 "id": row.id,
                 "guid": record.guid,
                 "category": flat.root.kind,
                 "group": record.generator,
                 "role": (record.slot or "").partition("@")[0],
+                "on_track": anchor.alignment_id if stands else None,
             }
-            out[row.id] = Built(boxed(arrays, kind=kind, **fields), group[k, :3, 3].copy(), points[k])
+            obj = boxed(arrays, kind=kind, **fields)
+            bay = None if ends is None else (record.ref, points[k][ends[0]], points[k][ends[1]])
+            out[row.id] = Built(obj, group[k, :3, 3].copy(), points[k], bay)
     return out
+
+
+def boxes_of(project: ProjectState, rows: Sequence[tuple[DesignRow, ObjectRecord]]) -> dict[str, BoxArrays]:
+    """The boxes of objects as the rows are now, for a command that runs before the checks do: those the
+    checks hold where the row is unchanged, else built and not kept. An object with none is left out."""
+    held = cache_of(project).rows
+    anchors = _Anchors(project, {})
+    found: dict[str, Built | None] = {}
+    stale = []
+    for row, record in rows:
+        cached = held.get(row.id)
+        if cached is not None and _same(cached[0], _object_key(anchors, row, record)):
+            found[row.id] = cached[1]
+        else:
+            stale.append((row, record))
+    found.update(_build_objects(project, stale))
+    return {key: item.obj.arrays for key, item in found.items() if item is not None and item.obj.boxes}
 
 
 def contacts_of(built: Mapping[str, Built]) -> dict[str, frozenset[str]]:
     """Each object's contacts: the objects one of whose attach points its origin lies on (within
-    `CONTACT_M`), and those whose origin lies on one of its attach points."""
+    `CONTACT_M`), those whose origin lies on one of its attach points, and the next bays of its row: one
+    definition's objects whose `start` lies within `JOINT_M` of its `end`, as two bays of a railing that share
+    a post do (T-292)."""
     ids = list(built)
     point_owner: list[np.ndarray] = []
     points: list[np.ndarray] = []
     origin_owner: list[int] = []
     origins: list[np.ndarray] = []
+    bays: dict[str, list[int]] = {}
     for index, object_id in enumerate(ids):
         item = built[object_id]
         if item.points is not None and len(item.points):
@@ -350,40 +403,42 @@ def contacts_of(built: Mapping[str, Built]) -> dict[str, frozenset[str]]:
         if item.origin is not None:
             origins.append(item.origin)
             origin_owner.append(index)
-    if not points or not origins:
-        return {}
-    at = np.concatenate(points)
-    at_owner = np.concatenate(point_owner)
-    origin = np.array(origins)
-    owner = np.array(origin_owner)
-    # Candidates are the attach points in the origin's cell or one of its 26 neighbours, found by sorting the
+        if item.bay is not None:
+            bays.setdefault(item.bay[0], []).append(index)
+    pairs: list[tuple[int, int]] = []
+    if points and origins:
+        at_owner, owner = np.concatenate(point_owner), np.array(origin_owner)
+        a, b = _near_pairs(np.array(origins), np.concatenate(points), CONTACT_M)
+        pairs += zip(owner[a].tolist(), at_owner[b].tolist(), strict=True)
+    for members in bays.values():
+        ends = np.array([built[ids[index]].bay[1:] for index in members])  # type: ignore[index]
+        a, b = _near_pairs(ends[:, 0], ends[:, 1], JOINT_M)
+        pairs += [(members[x], members[y]) for x, y in zip(a.tolist(), b.tolist(), strict=True)]
+    found: dict[str, set[str]] = {}
+    for x, y in pairs:
+        if x != y:
+            found.setdefault(ids[x], set()).add(ids[y])
+            found.setdefault(ids[y], set()).add(ids[x])
+    return {object_id: frozenset(items) for object_id, items in found.items()}
+
+
+def _near_pairs(origin: np.ndarray, at: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray]:
+    """The pairs of a point of `origin` and one of `at` within `reach`, as their indices."""
+    # Candidates are the points in the origin's cell or one of its 26 neighbours, found by sorting the
     # points' cell keys: a key collision only adds a candidate, which the distance test then drops.
-    at_keys = _cell_keys(np.floor(at / CONTACT_M).astype(np.int64))
+    at_keys = _cell_keys(np.floor(at / reach).astype(np.int64))
     order = np.argsort(at_keys, kind="stable")
     sorted_keys = at_keys[order]
-    origin_cells = np.floor(origin / CONTACT_M).astype(np.int64)
-    queries = np.concatenate([_cell_keys(origin_cells + offset) for offset in _OFFSETS]).reshape(
-        len(_OFFSETS), len(origin)
-    )
+    cells = np.floor(origin / reach).astype(np.int64)
+    queries = np.concatenate([_cell_keys(cells + offset) for offset in _OFFSETS])
     lo = np.searchsorted(sorted_keys, queries, side="left")
     hi = np.searchsorted(sorted_keys, queries, side="right")
-    counts = (hi - lo).reshape(-1)
-    query_origin = np.tile(np.arange(len(origin)), len(_OFFSETS))
-    total = int(counts.sum())
-    if total == 0:
-        return {}
-    pair_origin = np.repeat(query_origin, counts)
-    starts = np.repeat(lo.reshape(-1), counts)
-    within = np.arange(total) - np.repeat(np.cumsum(counts) - counts, counts)
-    candidates = order[starts + within]
-    a = owner[pair_origin]
-    b = at_owner[candidates]
-    near = (a != b) & (np.linalg.norm(at[candidates] - origin[pair_origin], axis=1) <= CONTACT_M)
-    found: dict[str, set[str]] = {}
-    for x, y in zip(a[near].tolist(), b[near].tolist(), strict=True):
-        found.setdefault(ids[x], set()).add(ids[y])
-        found.setdefault(ids[y], set()).add(ids[x])
-    return {object_id: frozenset(items) for object_id, items in found.items()}
+    counts = hi - lo
+    pair_origin = np.repeat(np.tile(np.arange(len(origin)), len(_OFFSETS)), counts)
+    within = np.arange(len(pair_origin)) - np.repeat(np.cumsum(counts) - counts, counts)
+    candidates = order[np.repeat(lo, counts) + within]
+    near = np.linalg.norm(at[candidates] - origin[pair_origin], axis=1) <= reach
+    return pair_origin[near], candidates[near]
 
 
 _OFFSETS: Final = tuple(

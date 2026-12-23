@@ -8,7 +8,7 @@ the frame's own vectors, so the outline is tilted by the cant exactly as the sec
 here applies cant itself.
 
 An object's cut is infringing when its section comes within the pack's `clearance.min` of the outline, or
-enters it, as the gauge check decides it (`clearance.gauge`)."""
+enters it, as the gauge check decides it (`clearance.gauge`), and it is not meant to stand on this track."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from coypu_design.checks.clearance import (
     near_objects,
     profile_sections,
 )
-from coypu_design.checks.objects import Planes, cut_box, signed_distance
+from coypu_design.checks.objects import Planes, cut_solid, signed_distance
 from coypu_design.checks.registry import Context
 from coypu_kernel.lrs import frames
 
@@ -85,8 +85,8 @@ def gauge_section(ctx: Context, design_id: str, station: float) -> SectionGauge:
     for obj in near_objects(ctx, design_id, [(station, station)]):
         polygons: list[np.ndarray] = []
         if obj.boxes:
-            for corners in obj.arrays.corners():
-                found = cut_box(corners, planes, 0)
+            for index in range(len(obj.arrays)):
+                found = cut_solid(obj.arrays.solid(index), planes, 0)
                 if found is not None:
                     polygons.append(found)
         elif obj.profile is not None:
@@ -94,7 +94,11 @@ def gauge_section(ctx: Context, design_id: str, station: float) -> SectionGauge:
             if index.size:
                 polygons.append(sections[0])
         for polygon in polygons:
-            infringes = clearance is not None and signed_distance(polygon, widened) < clearance
+            infringes = (
+                clearance is not None
+                and obj.on_track != design_id
+                and signed_distance(polygon, widened) < clearance
+            )
             cut = _to_section(origin, left, up, np.asarray(polygon, dtype=np.float64))
             cuts.append(SectionCut(obj.id, tuple((float(a), float(b)) for a, b in cut), bool(infringes)))
     return SectionGauge(tuple((float(a), float(b)) for a, b in gauge), tuple(cuts))

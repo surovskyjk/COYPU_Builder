@@ -15,7 +15,8 @@ same speed. It may stand outside the range, on the same design; off the design i
 
 **Gradient boards.** A `gradient` board stands at every vertex of the vertical profile within the range where
 the gradient changes, with the gradient beyond it in per mille, positive when it climbs in the direction of
-travel, and the length to the next change, or to the design's end, in whole metres.
+travel, and the length to the next change, or to the design's end, in whole metres. With `gradient_from`, a
+direction whose gradient beyond the vertex is less than that, up or down, gets no board there.
 
 **Station names.** Each platform on a track of the range gets a `station_name` board at both ends: on the
 platform, `name_inset` (0.5 m unless set) in from its back, the first facing the trains that come along rising
@@ -56,6 +57,7 @@ NAME_INSET_M: Final = 0.5
 TOLERANCE_M: Final = 1e-6
 ROUNDING: Final = 1e-6
 SAME_GRADE: Final = 1e-6
+GRADE_ROUNDING: Final = 1e-9
 
 
 def refuse(key: str, **args: str | int | float) -> RuleError:
@@ -205,10 +207,13 @@ def _gradients(boards: _Boards, design: str, ranges: list[tuple[float, float]]) 
     edges = [alignment.station_start, *(float(stations[k]) for k in changes), alignment.station_end]
     signed = boards.context.rule.texts[GRADIENT].signed
     inside = [i for i, k in enumerate(changes) if _within(float(stations[k]), ranges)]
+    least = boards.context.parameters.get("gradient_from", 0.0) - GRADE_ROUNDING
     for number, i in enumerate(inside):
         k = changes[i]
         for way, sigma in DIRECTIONS:
             grade = sigma * float(grades[k if sigma > 0 else k - 1])
+            if abs(grade) < least:
+                continue
             length = edges[i + 2] - edges[i + 1] if sigma > 0 else edges[i + 1] - edges[i]
             boards.place(
                 slot(GRADIENT, design, way, number),
