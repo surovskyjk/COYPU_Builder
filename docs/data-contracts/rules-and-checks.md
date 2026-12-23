@@ -114,7 +114,8 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `platform.edge_offset.min`, `platform.edge_offset.min_curve` | m | `platform.edge_offset` (T-285), from the track's axis; the second one in a curve |
 | `ballast.concrete.min_depth`, `ballast.timber.min_depth` | m | `ballast.depth` (T-285): concrete by the section's `sleeper_type` (`concrete_mono`, `concrete_twin`, `slab_block`); without one, a sleeper of 200 kg or more (T-292) |
 | `ballast.min_crown` | m | `ballast.crown` (T-285) |
-| `free_space.half_width`, `free_space.station_half_width`, `free_space.height`, `free_space.low_height` | m | `free_space.obstacle` (T-285): from the axis, up to the height; an object that stays below the low height is left out |
+| `free_space.half_width`, `free_space.station_half_width`, `free_space.height`, `free_space.low_height` | m | `free_space.obstacle` (T-285): from the axis, up to the height; an object that stays below the low height, or that stands on a platform (T-304), is left out |
+| `platform.safe_strip.min` | m | `platform.safe_strip` (T-304): from the platform's edge, for what stands on the platform |
 | `track_end.buffer_stop_reach` | m | `track_end.buffer_stop` (T-285) |
 | `crossing.max_speed`, `crossing.cross_only.max_speed` | km/h | `crossing.speed`, `crossing.protection` (T-285) |
 | `crossing.angle.min` | degree | `crossing.angle` (T-285) |
@@ -202,6 +203,7 @@ run on a command's span.
 | `ballast.depth` | earthworks | the section's ballast under the sleeper | a run of sections thinner than the limit |
 | `ballast.crown` | earthworks | the width of the section's ballast crown | a run of sections narrower than the limit |
 | `free_space.obstacle` | clearance | an object's least distance from the axis, below the height | the object's cuts inside the space |
+| `platform.safe_strip` | clearance | the least distance from the platform's edge of an object that stands on the platform | the object's cuts inside the strip |
 | `track_end.buffer_stop` | clearance | a siding's free end with no object across the axis within the reach | the end |
 | `crossing.speed` | alignment | the rail's line speed where a road crosses at grade | the crossing |
 | `crossing.protection` | alignment | the line speed of a crossing with neither lights nor barriers | the crossing |

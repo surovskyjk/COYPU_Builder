@@ -155,6 +155,7 @@ the current date.
 | Ballast under the sleeper | concrete 0.35 m, timber 0.30 m; siding 0.25 m and 0.20 m; the section's sleeper type decides | § 18(5) | an error |
 | Ballast crown width | 3.4 m | § 18(7) | an error |
 | Free space beside the track | 2.5 m from the axis, 3 m in a station, up to 3.05 m high | § 11(6), (7), former wording | a warning |
+| Safe strip along a platform's edge | 0.8 m from the edge holds no object | § 16(1), its width from a secondary source | a warning |
 | Buffer stop at a track's end | within 5 m of a siding's free end | typical | a warning |
 | Line speed at a level crossing | at most 160 km/h | § 17(5) | an error |
 | Protection of a level crossing | warning crosses alone up to 60 km/h | § 4(1), (2) | an error |
@@ -177,6 +178,20 @@ A paragraph without a title is one of Vyhl. 177/1995 Sb.
 | Tram | Platform edge distance | 1.35 m from the axis | ČSN 73 6425 and ČSN 28 0318, from a secondary source | a warning |
 | Tram | Platform edge height | 0.16 m to 0.24 m | ČSN 73 6425, from a secondary source | a warning |
 | Trolleybus | Maximum grade of the road | 12 % | § 66(3) | an error |
+
+### What the pack's rules keep clear
+
+The pack's rules read the same limits, so what they place passes its checks:
+
+- A signal, a board or a mast stands at its rule's offset, or further out where the free space or the gauge asks it: a main
+  signal 2.9 m from the axis on the open line and 3.3 m in a station range. Set the station ranges in the Inspector:
+  the rules follow.
+- A board that would stand too close to the next track goes to the outer side of its own track, and the result says so.
+- Masts beside a platform stand behind it, and their cantilevers get longer.
+- Shelters, lights and name boards keep off the safe strip. What stands on a platform is not measured as beside the track.
+
+A signal or a speed board whose place lies along a platform still stands inside the platform: move the platform's end or
+the signal, and set the offset by hand.
 
 ### What they do not check
 

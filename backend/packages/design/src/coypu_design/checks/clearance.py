@@ -40,6 +40,7 @@ from coypu_design.checks.issues import Issue
 from coypu_design.checks.measure import Solids
 from coypu_design.checks.objects import (
     CUT_STEP_M,
+    PLATFORM,
     CheckObject,
     LazyStations,
     Planes,
@@ -65,6 +66,9 @@ FAMILY: Final = "clearance"
 CHECK: Final = "clearance.gauge"
 KEY: Final = "checks.gauge_infringement"
 CLEARANCE: Final = "clearance.min"
+PLATFORM_EDGE: Final = "platform.edge_offset.min"
+PLATFORM_LEVEL: Final = "platform.height_above_rail_m"
+PLATFORM_OVER_M: Final = 0.01
 OVERLAP_EPS_M: Final = 1e-6
 CURVED: Final = 1e-12  # 1/m: a smaller curvature is a straight, which is not widened
 WIDENINGS_KEPT: Final = 1 << 16  # widenings kept per expression across runs
@@ -401,6 +405,10 @@ def _runs(mask: np.ndarray, owner: np.ndarray | None = None) -> Iterator[tuple[i
     )
 
 
+def _top_of(platform: CheckObject) -> float:
+    return np.inf if platform.profile is None else max(z for _y, z in platform.profile.polygon)
+
+
 def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
     view = ctx.view
     mode = view.mode(design_id)
@@ -419,6 +427,10 @@ def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
     outline = _Outline(np.asarray(points, dtype=np.float64), widening, _widenings(ctx, widening))
     near = near_objects(ctx, design_id, ctx.intervals(design_id))
     near = [obj for obj in near if obj.on_track != design_id]
+    edge = ctx.given(PLATFORM_EDGE, mode, speed)
+    level = None if edge is None else ctx.given(PLATFORM_LEVEL, mode, speed)
+    if level is not None:  # `platform.edge_offset` holds a platform of the pack's height to its own distance
+        near = [obj for obj in near if obj.kind != PLATFORM or _top_of(obj) > level + PLATFORM_OVER_M]
     if near:
         ctx.applied(CHECK, rule)
     boxed = [obj for obj in near if obj.boxes]

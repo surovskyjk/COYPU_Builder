@@ -322,6 +322,8 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The platform is {width} wide, and the item needs {needed} from its edge.")
 		"rule.furniture_blocked":
 			return TranslationServer.translate("There is no free place on the platform within {within} of {station}, its place.")
+		"rule.other_side":
+			return TranslationServer.translate("The rule's side of {design} lies too close to the next track at {station}: it stands on the other side.")
 		"placement.alignment_missing":
 			return TranslationServer.translate("A design the rule reads was deleted: its objects are kept and not drawn.")
 	return ""

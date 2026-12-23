@@ -20,7 +20,8 @@ direction whose gradient beyond the vertex is less than that, up or down, gets n
 
 **Station names.** Each platform on a track of the range gets a `station_name` board at both ends: on the
 platform, `name_inset` (0.5 m unless set) in from its back, the first facing the trains that come along rising
-stations, the second those against them. Its text is the spec's `station_name`, else the platform's own name.
+stations, the second those against them. It keeps off the pack's safe strip along the edge, and a platform too
+narrow for that gets none (T-304). Its text is the spec's `station_name`, else the platform's own name.
 
 **What a definition is passed.** The rule's `texts` name the text parameter each text goes to (`text`, and
 `length_text` for a gradient's length, unless the file says otherwise). A definition that has a number
@@ -41,6 +42,7 @@ from typing import Final
 from coypu_design.message_keys import MESSAGES
 from coypu_design.systems import layout
 from coypu_design.systems.engine import Context, NotPlaced, ObjectSpec, RuleRun, check_tracks, slot
+from coypu_design.systems.free_space import foot_along, off_the_strip
 from coypu_design.systems.layout import RuleError
 from coypu_design.systems.speeds import SpeedSection, merged
 from coypu_kernel.messages import render
@@ -236,12 +238,28 @@ def _names(boards: _Boards, design: str, ranges: list[tuple[float, float]]) -> N
         name = context.inputs.spec.station_name or item.name
         outward = 1.0 if item.y_back >= item.y_edge else -1.0
         across = item.y_back - outward * min(inset, abs(item.y_back - item.y_edge))
-        for end, station, turn in (("start", item.s_from, 0.0), ("end", item.s_to, math.pi)):
+        place = off_the_strip(context, STATION_NAME, item.y_edge, item.y_back, across)
+        shape = context.inputs.shapes.get(STATION_NAME)
+        within = foot_along(context, STATION_NAME)
+        ends = (("start", item.s_from + within, 0.0), ("end", item.s_to - within, math.pi))
+        for end, station, turn in ends:
             key = slot(STATION_NAME, design, k, end)
             if not name:
                 boards.skip(key, layout.SIGN_NO_NAME, design=design, station=station)
                 continue
-            anchor = LrsAnchor(design, station, across, item.z, turn)
+            if place is None:
+                needed = context.inputs.beside.strip + shape.beside[3] - shape.beside[2]
+                width = abs(item.y_back - item.y_edge)
+                boards.not_placed.append(
+                    NotPlaced(
+                        key,
+                        layout.PLATFORM_TOO_NARROW,
+                        f"the platform is {width:.2f} m wide and the board needs {needed:.2f} m",
+                        {"width": width, "needed": needed},
+                    )
+                )
+                continue
+            anchor = LrsAnchor(design, station, place, item.z, turn)
             boards.place(key, STATION_NAME, anchor, {STATION_NAME: name}, {"floor_level": 0.0})
 
 

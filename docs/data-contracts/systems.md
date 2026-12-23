@@ -290,6 +290,27 @@ is refused with `rule.inputs`.
   declares `station` is passed the station in metres. A spacing that is not positive is refused with
   `rule.parameter`.
 
+### Free space beside the tracks (T-304)
+
+`systems/free_space.py` holds what a rule places to the limits the pack's checks read. A pack that gives none of
+them changes nothing.
+
+- **Offset.** Signals, the boards of a signs rule, posts and whistle boards stand at the greater of the rule's `offset`
+  and the limit of their place plus the half of the object that faces the track. The limit is
+  `free_space.station_half_width` where the object reaches into a station range, else `free_space.half_width`
+  (neither for an object no higher than `free_space.low_height`), and the pack's gauge outline with its widening
+  and `clearance.min` at the heights the object covers. The distance counts the cant, as the check does.
+- **Next track.** A signal or a board that would stand inside these limits of another track of its mode goes to the
+  other side of its own track, if that is free, and is listed in `moved` with `rule.other_side {design, station}`. It
+  steps back along the track from another board in that place.
+- **Masts.** A mast's `mast_offset` grows the same way. Beside a platform on its side it stands behind the platform,
+  with every pack, unless the spec avoids obstacles or gives an offset there. A mast definition with a `reach` gets
+  it longer by what its offset exceeds the rule file's own.
+- **On a platform.** Furniture and name boards keep `platform.safe_strip.min` from the edge. A platform too narrow for a
+  name board gets none (`rule.platform_too_narrow`).
+- **Not handled.** A signal or a board whose station lies along a platform on its side stands inside the platform, and a
+  portal keeps its `mast_offset`: the clash check reports both.
+
 ### Signs (T-287)
 
 A signs rule places boards for each direction of travel `σ`, `up` along rising stations and `down` against
@@ -375,6 +396,9 @@ A rule generator runs again in the same command when an input changes, and its s
   stand on. A signals generator that `follow_spans` already ran in that command, because it reads an edited
   design, is not run twice. A flagged junction is left out of the network, so its signals go; they come back
   with new GUIDs when the junction solves again (an undo restores the old ones);
+- a rule that reads the free space (T-304): the station ranges of a design it reads change
+  (`design.set_track_use`); a catenary rule also runs when a platform generator on its designs is made, changed or
+  deleted;
 - a signs rule only (T-287): `design.set_line_speed` of a design it reads, and a platform generator on one of
   them made, changed or deleted. Within one command the signs generators run after the others, so they read
   the platforms as the command leaves them.

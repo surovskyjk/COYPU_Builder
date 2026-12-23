@@ -557,6 +557,7 @@ def _load() -> None:
         earthworks,
         free_space,
         junctions,
+        platform_strip,
         platforms,
         spacing,
         stations,

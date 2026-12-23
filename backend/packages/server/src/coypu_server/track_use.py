@@ -17,7 +17,7 @@ from coypu_document.recorder import ENTITY
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import design_commands, handlers, junction_core
+from coypu_server import design_commands, handlers, junction_core, placement_commands
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import ProjectState, Session
@@ -76,7 +76,11 @@ def _design_set_track_use(
     design_commands.store_entry(
         project, entry, entry.design, entry.status, category=req.category, station_ranges=ranges
     )
-    return reply, frozenset({(ENTITY, req.design_id)})
+    keys = {(ENTITY, req.design_id)}
+    if ranges != entry.station_ranges:  # T-304: the free space beside the track is wider in a station
+        rules = placement_commands.rule_generators()
+        keys |= rules.rerun_signs(project, (req.design_id,), rules.BESIDE_KINDS)
+    return reply, frozenset(keys)
 
 
 def handle_set_track_use(session: Session, params: dict[str, Any] | None) -> Any:
