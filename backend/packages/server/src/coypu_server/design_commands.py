@@ -443,6 +443,20 @@ def junction_follow() -> Any:
     return module
 
 
+MAX_NAME_CHARS: Final = 80
+
+
+def design_name(text: str) -> str:
+    """A design's name as it is kept (T-297): one trimmed line of 1 to `MAX_NAME_CHARS` characters without a
+    control character, the rule of a place label's text. A file could not hold any other."""
+    name = text.strip()
+    if not 0 < len(name) <= MAX_NAME_CHARS or any(ord(c) < 32 or ord(c) == 127 for c in name):
+        raise server_refusal(
+            ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "design.bad_name", limit=MAX_NAME_CHARS)
+        )
+    return name
+
+
 def keep_default(status: str) -> bool:
     """ADR 0015 §6: the chainage is kept by default for an existing or modified design, not a new one."""
     return status != "new"
@@ -463,11 +477,12 @@ def _design_create(session: Session, project: ProjectState, req: wire.DesignCrea
         mode = Mode(req.mode)
     except ValueError:
         raise _refusal(f"unknown mode '{req.mode}'") from None
+    name = design_name(req.name)
     design_id = str(new_id())
     try:
         design = AlignmentDesign(
             id=design_id,
-            name=req.name,
+            name=name,
             mode=mode,
             station_start=0.0,
             pis=tuple(pi_of(pi) for pi in req.pis),
@@ -960,7 +975,10 @@ def _design_add_parallel(
     extent = extent_of(req.extent)
     design_id = str(new_id())
     where = "left" if req.side == parallel.LEFT else "right"
-    name = req.name if req.name is not None else f"{reference.design.name} ({where})"
+    if req.name is not None:
+        name = design_name(req.name)
+    else:
+        name = f"{reference.design.name[: MAX_NAME_CHARS - len(where) - 3]} ({where})"
     base = evaluation_of(project.evaluations, reference.row.id, reference.design)
     evaluation = parallel.derive_parallel_full(
         reference.design,

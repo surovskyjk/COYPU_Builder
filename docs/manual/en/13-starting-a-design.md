@@ -17,7 +17,7 @@ how to start:
 | **Blank** | the coordinate reference system (CRS); EPSG:5514 is filled in | an empty project opens with the Draw design tool |
 | **From a template** | a project template | the project takes the template's CRS, and the Draw design tool opens; the curves you draw take the template's radius and transitions |
 | **From a COYPU run** | a `.coypu` file | the run is imported, a design is derived from its alignment, and the design opens in edit mode |
-| **From LandXML** | a LandXML file and its CRS | the file is imported; when it holds several alignments you pick one; a design is derived from it and opens in edit mode |
+| **From LandXML** | a LandXML file, and a CRS for a file that names none | the file is imported; when it holds several alignments you pick one; a design is derived from it and opens in edit mode |
 | **From IFC 4.3 alignments** | an IFC file and its CRS | the same, from the alignments of the IFC file ([chapter 26](26-ifc.md#importing-alignments)) |
 
 If the alignment cannot be written as a design, the project opens with the import, and a message lists the

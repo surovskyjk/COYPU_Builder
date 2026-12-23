@@ -26,8 +26,10 @@ import numpy as np
 
 from coypu_document.readers import READER_NAME_MAX, reader_name_usable
 from coypu_io_gis.config import UserConfig, load_user_config
+from coypu_io_gis.message_keys import MESSAGES
 from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_kernel.crs import ProjectCRS
+from coypu_kernel.messages import keyed
 from coypu_model.sources import ImportSettings, SourceKind
 from coypu_protocol.messages import MessageRef
 
@@ -437,7 +439,10 @@ def reader_for(path: Path, format_id: str | None = None, kind: SourceKind | None
             broken.append(f"reader '{reader.format_id}' sniff failed: {type(exc).__name__}: {exc}")
     if broken:
         raise ReaderFailure("; ".join(broken))
-    raise ValueError(f"no registered reader recognises '{Path(path).name}'")
+    name = Path(path).name
+    if Path(path).is_file() and Path(path).stat().st_size == 0:
+        raise keyed(MESSAGES, "source.empty_file", name=name)
+    raise keyed(MESSAGES, "source.not_recognised", name=name)
 
 
 @dataclass(frozen=True)

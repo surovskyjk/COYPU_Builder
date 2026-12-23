@@ -59,7 +59,9 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
   the common value; above the top band only the common value applies; for a mode the pack does not list the
   answer is "no limit".
 - **A missing limit is never a pass.** A check whose limit the pack does not define reports
-  `not_checked: (check, limit, reason, objects)` with the reason `no_limit` and no objects, and no issue. The
+  `not_checked: (check, limit, reason, objects, mode)` with the reason `no_limit` and no objects, and no issue.
+  Where some pack is active but none for the design's mode, the reason is `no_pack` and `mode` names the mode
+  (T-297); `mode` is empty for every other reason. The
   element-length checks report a junction's generated legs, whose geometry is the junction family's, with the
   reason `junction_geometry` and the legs as the objects (T-252). One entry stands for each check, limit and
   reason, with the objects of every report of it.

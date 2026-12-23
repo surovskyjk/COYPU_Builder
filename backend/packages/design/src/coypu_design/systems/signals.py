@@ -3,10 +3,11 @@ derived network's turnouts (T-187), `approach_distance_m` back from the toe alon
 
 **Which routes.** Points face a train that enters a turnout at its toe. A `turnout` node of the derived
 network lists its routes from the toe (`toe -> main far side`, `toe -> leg`; a symmetrical turnout
-`toe -> each leg`), so every route of a turnout node enters it facing the points, and each gets one signal:
-a turnout has two, and a crossover's or a scissors' turnouts two each. The two signals of a turnout stand at
-the same place, one per route. A diamond (`crossing`) has no points, and a slip's routes are not listed by
-their facing direction, so neither is signalled; a buffer stop or a connection is no junction.
+`toe -> each leg`), so every route of a turnout node enters it facing the points. The routes that enter by one
+toe in one direction share one signal, which shows the way for each of them: a turnout has one, and a
+crossover's or a scissors' turnouts one each (T-297). A diamond (`crossing`) has no points, and a slip's
+routes are not listed by their facing direction, so neither is signalled; a buffer stop or a connection is no
+junction to signal.
 
 **Which turnouts.** A route is signalled when its toe lies on one of the spec's track ranges: its design is a
 range's design and its station lies in `[s_from, s_to]`. The ranges pick the turnouts; the signal itself may
@@ -20,8 +21,8 @@ is turned by π when the train runs towards decreasing stations, so its local +x
 signal that would fall before its design's start (or past its end, against the stations) is not placed:
 `rule.signal_before_start {design, station, start, end}`. It is never moved onto another design.
 
-Slot key: `signal@<node>:<k>`, `k` the route's index in the node's routes, so it survives a re-solve that
-keeps the node's id (T-187 derives node ids from the junction's id and role).
+Slot key: `signal@<node>:<k>`, `k` the index of the first of those routes in the node's, so it survives a
+re-solve that keeps the node's id (T-187 derives node ids from the junction's id and role).
 
 **Signal types (T-261).** A rule that names a `signal_type` (`main` or `shunting`) reads that type's approach
 limit, `signals.<type>.approach_distance_m`, in place of `signals.approach_distance_m`, so a main signal and a
@@ -114,11 +115,16 @@ def run(context: Context) -> RuleRun:
     links = {link.id: link for link in network.links}
     slots: dict[str, ObjectSpec] = {}
     not_placed: list[NotPlaced] = []
+    served: set[tuple[str, float, int]] = set()  # the toes and directions that have their signal
     for node in sorted(network.nodes, key=lambda item: item.id):
         for k, route in enumerate(facing_routes(node)):
             approach = approach_of(node, route[0], links)
             if approach is None or not _on_range(context, approach):
                 continue
+            toe = (approach.design, round(approach.s_toe, 6), approach.sigma)
+            if toe in served:
+                continue
+            served.add(toe)
             key = slot("signal", node.id, k)
             alignment = context.alignment(approach.design)
             station = station_of(approach, distance)

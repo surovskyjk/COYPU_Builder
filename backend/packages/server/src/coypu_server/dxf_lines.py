@@ -231,7 +231,7 @@ class FromLineRequest:
 def _design_from_line(session: Session, project: ProjectState, req: FromLineRequest) -> CommandOutcome:
     params = req.params
     design_id = str(new_id())
-    name = params.name.strip() or req.held.line.layer
+    name = design_commands.design_name(params.name) if params.name.strip() else req.held.line.layer
     try:
         made = _made(
             req.held,

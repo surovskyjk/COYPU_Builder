@@ -151,11 +151,12 @@ def _create_from_points(session: Session, project: ProjectState, req: DrawReques
     params = req.params
     if len(params.points) < 2:
         raise _refusal(f"a design needs at least 2 points, got {len(params.points)}")
+    name = design_commands.design_name(params.name)
     design_id = str(new_id())
     try:
         design = design_from_points(
             id=design_id,
-            name=params.name,
+            name=name,
             mode=_mode(req.template),
             points=params.points,
             defaults=curve_defaults(req.template),

@@ -847,6 +847,21 @@ static func code_title(code: String) -> String:
 	return code
 
 
+## What a volume includes (T-297), for the tooltip of its description; empty for a code whose title says it all.
+static func code_scope(code: String) -> String:
+	match code:
+		"earthworks.cut":
+			return TranslationServer.translate("From the ground without its topsoil down to the bottom of the sub-ballast")
+		"earthworks.fill":
+			return TranslationServer.translate("From the ground up to the bottom of the sub-ballast; the layers above it are counted on their own")
+		"earthworks.topsoil":
+			return TranslationServer.translate("The strip taken off the ground under the cut and the fill")
+	for plain: String in ["layer.ballast", "section.rail", "section.sleeper", "section.fastening", "section.ballast"]:
+		if code.begins_with(plain):
+			return TranslationServer.translate("Without the ranges where a junction lies")
+	return ""
+
+
 static func structure_title(kind: String) -> String:
 	match kind:
 		"bridge":
