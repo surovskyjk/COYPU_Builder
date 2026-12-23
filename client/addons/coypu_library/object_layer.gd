@@ -18,6 +18,8 @@ extends Node3D
 ## ([constant ObjectMeshes.BOARD_META]), turned with its row, under its kind's root, so it hides with its kind. Nothing floats above
 ## the post; a text whose mesh has not arrived yet is written when it does.
 ##
+## T-278: the objects with their own materials are groups of their own, one for each set of materials ([method TexturedMaterials.own_mesh]).
+##
 ## T-240: a pick with a reach ([method pick_ray]'s `max_m`, VR's pointer every frame) tests only the instances in the cells of
 ## [constant PICK_CELL_M] the ray's reach crosses, from an index of the instances' bounds built on the first such pick after a change.
 ## It answers as the pick over every instance does, within the reach.
@@ -204,6 +206,18 @@ func is_hit_exactly(object_id: String, origin: Vector3, direction: Vector3) -> b
 	return false
 
 
+## The material names of `object_id`'s meshes, sorted (T-278): the parts an own material can be given to.
+func material_names_of(object_id: String) -> PackedStringArray:
+	var found := {}
+	for pair: Array in _rows.get(object_id, []):
+		var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
+		for material_name in TexturedMaterials.mesh_names(mesh):
+			found[material_name] = true
+	var names := PackedStringArray(found.keys())
+	names.sort()
+	return names
+
+
 ## The rows drawn for `object_id` in the base point's frame, 12 floats each, in float64: the MultiMesh buffer's rows with their group's
 ## origin added to the translation before any narrowing (T-233, F150).
 func rows_of(object_id: String) -> PackedFloat64Array:
@@ -316,12 +330,14 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 			if _elsewhere.has(object_id):
 				continue
 			var kind := _kind(object_id)
-			var group_key := "%s|%s|%d|%d" % [kind, key, tile.x, tile.y]
+			var own: Dictionary = (_objects.get(object_id, {}) as Dictionary).get("materials", {})
+			var group_key := "%s|%s|%d|%d|%s" % [kind, key, tile.x, tile.y, TexturedMaterials.signature(own)]
 			if not wanted.has(group_key):
 				wanted[group_key] = {
 					"kind": kind,
 					"mesh_key": key,
 					"tile": tile,
+					"own": own,
 					"origin": origin,
 					"ids": PackedStringArray(),
 					"buffer": PackedFloat32Array(),
@@ -552,17 +568,17 @@ func _fill(node: MultiMeshInstance3D, group: Dictionary) -> void:
 	multimesh.buffer = buffer
 	var key := String(group["mesh_key"])
 	if multimesh.mesh == null and _meshes != null:
-		multimesh.mesh = _meshes.cached(key)
+		multimesh.mesh = TexturedMaterials.own_mesh(_meshes.cached(key), group["own"])
 		if multimesh.mesh == null:
-			_attach_mesh(node, key)
+			_attach_mesh(node, key, group["own"])
 
 
-func _attach_mesh(node: MultiMeshInstance3D, key: String) -> void:
+func _attach_mesh(node: MultiMeshInstance3D, key: String, own: Dictionary) -> void:
 	_attaching += 1
 	var fetched := await _meshes.mesh(key)
 	_attaching -= 1
 	if fetched != null and is_instance_valid(node):
-		node.multimesh.mesh = fetched
+		node.multimesh.mesh = TexturedMaterials.own_mesh(fetched, own)
 
 
 ## True when no refresh runs and no group waits for its mesh (T-235, [ViewSettle]).

@@ -38,7 +38,7 @@ from coypu_io_mesh.track import bake_track_chunks, merge_ranges, track_mesh_layo
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint, points_to_godot, quaternion_from_matrix
 from coypu_kernel.lrs import frames
-from coypu_server import junction_core, junction_views, model_import, track_detail
+from coypu_server import gltf_textures, junction_core, junction_views, model_import, track_detail
 from coypu_server.design_cache import evaluation_of
 from coypu_server.placement_scene import (
     GODOT_AXES,
@@ -139,8 +139,11 @@ class Counts:
 class Materials:
     """The export's material table: each named material once, in the order the scene first uses it."""
 
-    def __init__(self, table: Mapping[str, gltf.SceneMaterial]) -> None:
-        self._table = dict(table)
+    def __init__(
+        self, table: Mapping[str, gltf.SceneMaterial], stand_ins: gltf_textures.StandIns | None = None
+    ) -> None:
+        self._stand_ins = stand_ins  # T-278: the project's own materials
+        self._table = dict(table if stand_ins is None else stand_ins.table())
         self._index: dict[str, int] = {}
         self.items: list[gltf.SceneMaterial] = []
 
@@ -155,6 +158,22 @@ class Materials:
         self._index[name] = len(self.items)
         self.items.append(material)
         return self._index[name]
+
+    def of_object(self, part: str, own: Mapping[str, str], fallback: gltf.SceneMaterial | None) -> int:
+        """The index of an item's material `part`, by the object's own materials first (T-278)."""
+        name = f"ObjectMaterial_{part}"
+        made = None if self._stand_ins is None or not own else self._stand_ins.of_object(part, own)
+        if made is None:
+            return self.index(name, fallback)
+        key = f"{name}|{own.get(part, own.get(gltf_textures.ALL_PARTS))}"
+        if key not in self._index:
+            self._index[key] = len(self.items)
+            self.items.append(made)
+        return self._index[key]
+
+    def with_images(self) -> list[int]:
+        """The indices of the materials that draw images."""
+        return [index for index, material in enumerate(self.items) if material.images]
 
 
 def _entity_extras(project: ProjectState, row: DesignRow) -> dict[str, Any]:
@@ -446,6 +465,7 @@ def _item_mesh(
     item_hash: str,
     parameters: Any,
     materials: Materials,
+    own: Mapping[str, str],
 ) -> gltf.SceneMesh | None:
     record = library.record(item_hash)
     definition = None if record is None else library.parsed(record)
@@ -459,16 +479,22 @@ def _item_mesh(
             fallback = gltf.SceneMaterial(
                 name, tuple(float(v) for v in arrays.colors[name]), 0.0, OBJECT_ROUGHNESS
             )
-        slots.append(materials.index(f"ObjectMaterial_{name}", fallback))
+        slots.append(materials.of_object(name, own, fallback))
     table = np.asarray(slots, dtype=np.int64)
-    return gltf.SceneMesh(
-        key=f"item:{key}",
+    mesh = gltf.SceneMesh(
+        key=f"item:{_mesh_id(key, own)}",
         positions=np.asarray(arrays.positions, dtype=np.float64),
         normals=np.asarray(arrays.normals, dtype=np.float64),
         indices=_ccw(arrays.indices),
         material=table[np.asarray(arrays.material, dtype=np.int64)],
         frame="local",
     )
+    return gltf_textures.box_mapped(mesh, materials.with_images())
+
+
+def _mesh_id(key: str, own: Mapping[str, str]) -> str:
+    """One mesh for each mesh key and each set of an object's own materials (T-278)."""
+    return "|".join([key, *(f"{part}={own[part]}" for part in sorted(own))])
 
 
 def _object_nodes(
@@ -490,13 +516,23 @@ def _object_nodes(
         matrices = instance_matrices(flat, world)
         parts = []
         for instance, key, matrix in zip(flat.instances, mesh_keys(project, flat), matrices, strict=True):
-            if key not in meshes:
-                mesh = _item_mesh(project, library, key, instance.item_hash, instance.parameters, materials)
+            own = dict(record.materials)  # T-278
+            mesh_id = _mesh_id(key, own)
+            if mesh_id not in meshes:
+                mesh = _item_mesh(
+                    project,
+                    library,
+                    key,
+                    instance.item_hash,
+                    instance.parameters,
+                    materials,
+                    own,
+                )
                 if mesh is None:
                     counts.skip("object_without_item")
                     continue
-                meshes[key] = mesh
-            parts.append((meshes[key], matrix))
+                meshes[mesh_id] = mesh
+            parts.append((meshes[mesh_id], matrix))
         if not parts:
             continue
         name = record.name or object_id
@@ -590,6 +626,7 @@ def _wire_mesh(
     normals: np.ndarray | None,
     indices: np.ndarray,
     material: np.ndarray,
+    uvs: np.ndarray | None = None,
 ) -> gltf.SceneMesh:
     """A tile-local mesh from the wire's float32 vertices, which the wire sends clockwise (`_ccw` turns
     them)."""
@@ -601,6 +638,7 @@ def _wire_mesh(
         else np.ascontiguousarray(normals, dtype=np.float32),
         indices=_ccw(indices),
         material=material,
+        uvs=uvs,
         frame="local",
     )
 
@@ -646,6 +684,7 @@ def _corridor_nodes(
                     item.blobs[f"normals_{index}"],
                     indices,
                     _triangle_material(len(indices) // 3, corridor_material(table, code)),
+                    item.blobs[f"uvs_{index}"] if table.with_images() else None,  # T-278
                 )
                 children.append(
                     gltf.SceneNode(
@@ -810,6 +849,7 @@ def _system_nodes(
                 indices,
                 material,
             )
+            mesh = gltf_textures.box_mapped(mesh, table.with_images())  # T-278
             children.append(
                 gltf.SceneNode(
                     name=f"system {item.entity} chunk {index}",
@@ -846,7 +886,7 @@ def collect(
     """The scene of one plan. `terrain_tiles` are the baked tiles of the terrain layer (the caller bakes them
     on the event loop); every other layer is built here from the project's caches."""
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
-    table = Materials(materials)
+    table = Materials(materials, gltf_textures.StandIns(project, materials))
     counts = Counts()
     answers: Mapping[str, Sequence[WireReply]] = {} if wire is None else wire
     builders = {

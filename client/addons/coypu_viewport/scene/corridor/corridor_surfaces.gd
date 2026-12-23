@@ -404,6 +404,7 @@ func _apply_materials() -> void:
 			if mesh != null and mesh.mesh != null:
 				mesh.mesh.surface_set_material(0, material)
 				PresentationSurfaces.refresh(mesh.mesh)
+				TexturedMaterials.dress(mesh.mesh)  # T-278: the project's own materials
 
 
 func _apply_visibility() -> void:

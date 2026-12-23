@@ -1,7 +1,7 @@
 class_name PackImportDialog
 extends ConfirmationDialog
-## "Import pack…" (T-261, ADR 0022 §3): a catalogue pack, a folder or a ZIP holding sections, items, assemblies, layout rules and
-## rule packs, imported into the project as one undoable command. Choosing the pack sends `catalogue.inspect_pack`, and the dialog
+## "Import pack…" (T-261, ADR 0022 §3): a catalogue pack, a folder or a ZIP holding sections, items, assemblies, layout rules,
+## rule packs and materials, imported into the project as one undoable command. Choosing the pack sends `catalogue.inspect_pack`, and the dialog
 ## shows its summary: the count of each kind, the modes its rule packs cover, the files it ignores, how many the project holds
 ## already, and each conflict, a project definition of the same kind and name with another text, by its id, each with Keep, Replace
 ## or Rename. "Make its rule packs active" sets `activate`. Import sends `catalogue.import_pack` with the choices; on success the
@@ -25,7 +25,7 @@ const INSPECT_METHOD := "catalogue.inspect_pack"
 const IMPORT_METHOD := "catalogue.import_pack"
 const BUNDLED_METHOD := "catalogue.bundled_packs"
 ## The wire's kinds, in the order the summary lists them, and the choices of a conflict, in the order of the menu.
-const KINDS: Array[String] = ["section", "item", "assembly", "layout", "rules"]
+const KINDS: Array[String] = ["section", "item", "assembly", "layout", "rules", "material"]
 const CHOICES: Array[String] = ["keep", "replace", "rename"]
 const WIDTH_PX := 560
 const LABEL_COLUMN_PX := 220
@@ -75,6 +75,8 @@ static func kind_label(kind: String, count: int) -> String:
 			return TranslationServer.translate_plural("%s layout rule", "%s layout rules", count) % Fmt.count(count)
 		"rules":
 			return TranslationServer.translate_plural("%s rule pack", "%s rule packs", count) % Fmt.count(count)
+		"material":
+			return TranslationServer.translate_plural("%s material", "%s materials", count) % Fmt.count(count)
 	return "%s %s" % [Fmt.count(count), kind]
 
 
@@ -87,6 +89,8 @@ static func summary_lines(result: Dictionary) -> PackedStringArray:
 			counts[String(entry.get("kind", ""))] = int(entry.get("count", 0))
 	var parts := PackedStringArray()
 	for kind: String in KINDS:
+		if kind == "material" and int(counts.get(kind, 0)) == 0:
+			continue  # few packs have any
 		parts.append(kind_label(kind, int(counts.get(kind, 0))))
 	var lines := PackedStringArray([", ".join(parts)])
 	var modes: Array = result.get("modes", [])
@@ -162,7 +166,7 @@ static func template_of(key: String) -> String:
 		"pack.not_a_pack":
 			return TranslationServer.translate("{name} is neither a folder nor a ZIP. Choose the pack's folder or its ZIP.")
 		"pack.empty":
-			return TranslationServer.translate("{name} holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/ or rules/.")
+			return TranslationServer.translate("{name} holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/, rules/ or materials/.")
 		"pack.unsafe_name":
 			return TranslationServer.translate("The pack names a file outside itself, {file}, so it was not read.")
 		"pack.duplicate":

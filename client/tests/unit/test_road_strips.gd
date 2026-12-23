@@ -157,6 +157,27 @@ func test_the_strip_is_the_backends_width_either_side_of_the_rows() -> void:
 	assert_int((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size()).is_equal(6 * (first_pair.size() / 2 - 1))
 
 
+## T-278: a material that follows the road needs the offset and the station in metres on every vertex, a panel's risers included.
+func test_the_strip_and_the_panel_carry_the_offset_and_the_station() -> void:
+	var strips := _strips()
+	await strips.show_only([_CROSSED] as Array[String])
+	for node: MeshInstance3D in strips.chunks(_CROSSED) + strips.panels(_CROSSED):
+		var arrays := (node.mesh as ArrayMesh).surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		assert_int(uvs.size()).is_equal(vertices.size())
+		var anchor: PackedFloat64Array = node.get_meta(&"anchor")
+		var panel := String(node.get_meta(RoadStrips.KIND_META)) == RoadStrips.PANEL_KIND
+		for i in vertices.size():
+			var vertex := vertices[i] + Origin.vector_of(anchor)
+			assert_float(uvs[i].x).is_equal_approx(vertex.z, 1e-4)
+			var lower := panel and i >= vertices.size() - 8 and i % 4 >= 2
+			if not lower:
+				assert_float(uvs[i].y).is_equal_approx(vertex.x, 1e-3)
+			else:
+				assert_float(absf(uvs[i].y - vertex.x)).is_equal_approx(vertices[i].distance_to(vertices[i - 2]), 1e-4)
+
+
 ## T-233: with the render origin a few kilometres away, each chunk sits at its anchor less the render origin, and its vertices are
 ## small, relative to that anchor.
 func test_the_chunks_are_placed_from_their_anchors_with_the_origin_shifted() -> void:

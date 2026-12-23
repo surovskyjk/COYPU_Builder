@@ -418,6 +418,11 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "section.duplicate",
         "catalogue.import",  # T-191: the placement commands
         "catalogue.import_pack",  # T-261: a catalogue pack, one history entry
+        "material.import",  # T-278: materials with textures, each one history entry
+        "material.set",
+        "material.remove",
+        "material.use",
+        "object.set_material",
         "object.place",
         "object.move",
         "object.set",

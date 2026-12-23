@@ -34,12 +34,19 @@ from coypu_design.rules import RulePack
 from coypu_design.sections.schema import Section
 from coypu_design.systems.layout import Layout
 from coypu_document import coypub, placement_rows
-from coypu_document.definitions import DefinitionRecord
+from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.placement_rows import GENERATOR_KIND, OBJECT_KIND
 from coypu_document.recorder import DEFINITION, ENTITY, RowKey
 from coypu_protocol import messages_packs as wire
 from coypu_protocol.spec import ErrorCode
-from coypu_server import check_view, handlers, rule_generators, sections
+from coypu_server import (
+    check_view,
+    handlers,
+    material_commands,
+    material_views,
+    rule_generators,
+    sections,
+)
 from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as placement
 from coypu_server.commands import CommandOutcome, command
@@ -143,10 +150,11 @@ class _Saved:
     definitions: dict[str, DefinitionRecord]
     design: dict
     rules: coypub.RulesSetting
+    settings: dict[str, str]
 
     @classmethod
     def of(cls, project: ProjectState) -> _Saved:
-        return cls(dict(project.definitions), dict(project.design), project.rules)
+        return cls(dict(project.definitions), dict(project.design), project.rules, dict(project.settings))
 
     def restore(self, project: ProjectState) -> None:
         project.definitions.clear()
@@ -154,6 +162,8 @@ class _Saved:
         project.design.clear()
         project.design.update(self.design)
         project.rules = self.rules
+        project.settings.clear()
+        project.settings.update(self.settings)
 
 
 # --- the import ---------------------------------------------------------------------------------------------
@@ -180,6 +190,8 @@ def _record(item: Parsed) -> DefinitionRecord:
         return DefinitionRecord(
             item.sha256, sections.SECTION_KIND, item.name, None, YAML_MEDIA_TYPE, item.text
         )
+    if item.kind == "material":
+        return record_of("material", item.name, "1", item.text)
     if item.kind == "layout":
         assert isinstance(item.value, Layout)
         return rule_generators.record_of(item.text, item.value)
@@ -322,6 +334,8 @@ def import_pack(project: ProjectState, req: wire.CatalogueImportPackParams) -> C
         still = {item.parsed.id for item in conflicts}
         choices = choices_of(conflicts, {key: choice for key, choice in choices.items() if key in still})
     by_id: dict[str, Conflict] = {item.parsed.id: item for item in conflicts}
+    if raw.images:  # T-278: before the project changes; an import that then fails leaves them to the sweep
+        material_views.write_images(handlers._require_working(project), raw.images.values())
     saved = _Saved.of(project)
     try:
         return _apply(project, raw.name, parsed, by_id, choices, renames, req.activate)
@@ -368,6 +382,9 @@ def _apply(
             if item.kind == "section":
                 assert isinstance(item.value, Section)
                 work.sections.append((old, item.value))
+            elif item.kind == "material":
+                work.keys |= material_commands.repoint(project, old, item.sha256)[0]
+                _drop(work, old)
             else:
                 work.mapping[old] = item.sha256
     for old, section in work.sections:

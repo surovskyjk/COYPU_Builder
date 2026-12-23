@@ -1,0 +1,10 @@
+# COYPU Builder material (coypu/material/1), an example. tools/make_example_textures.py made its image.
+schema: coypu/material/1
+name: Example paving stones
+roughness: 0.9
+images:
+  colour: images/paving_stones_color.png
+size_m: 1.0
+mapping: surface
+licence: CC0-1.0
+source: COYPU Builder project, made from noise

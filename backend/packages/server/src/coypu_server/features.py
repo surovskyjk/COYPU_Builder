@@ -172,6 +172,21 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "dxf.placement": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_placement"),
     "dxf.line_at": FeatureHandler("coypu_server.dxf_lines", "handle_dxf_line_at"),
     "design.from_line": FeatureHandler("coypu_server.dxf_lines", "handle_design_from_line", command=True),
+    # T-278: materials with textures: the reads, then the commands
+    "material.list": FeatureHandler("coypu_server.material_views", "handle_material_list"),
+    "material.inspect": FeatureHandler("coypu_server.material_views", "handle_material_inspect"),
+    "material.image": FeatureHandler("coypu_server.material_views", "handle_material_image"),
+    "material.import": FeatureHandler(
+        "coypu_server.material_commands", "handle_material_import", command=True
+    ),
+    "material.set": FeatureHandler("coypu_server.material_commands", "handle_material_set", command=True),
+    "material.remove": FeatureHandler(
+        "coypu_server.material_commands", "handle_material_remove", command=True
+    ),
+    "material.use": FeatureHandler("coypu_server.material_commands", "handle_material_use", command=True),
+    "object.set_material": FeatureHandler(
+        "coypu_server.material_commands", "handle_object_set_material", command=True
+    ),
 }
 
 

@@ -104,8 +104,22 @@ A corridor surface uses `CorridorMaterial_<code>_Current`, the client's colour f
 surface uses the material named by its key (`building_wall`, `building_roof`, `canopy`, `canopy_edge`, `water`,
 `watercourse`), the client's colour from `context_materials.gd` and `water_material.gd`. The water entries carry the
 base colour only: the shader's look is T-234's. A swept system uses `ObjectMaterial_<name>` for its named material
-slots, falling back to the default. Textures are not written. `backend/tests/test_gltf_scene_export.py` checks the
+slots, falling back to the default. `backend/tests/test_gltf_scene_export.py` checks the
 corridor and context entries against those constants and fails when a material of the file is not in the table.
+
+The project's own materials (T-278, [materials](materials.md)) replace the entries of the names they stand in for, and
+those of the objects that have their own, with the definition's factors, in linear RGB, and its images:
+
+- An image is written once, its bytes unchanged, into the binary chunk. All textures share one repeating sampler.
+- A `surface` mapping uses the offset and the station in metres that the track, the junctions and the corridor carry, so
+  the image's size goes into `KHR_texture_transform` as a scale of `1 / size_m`. A reader without that extension draws
+  each image over 1 m.
+- An `item` mapping, and a `surface` one on an item, gets coordinates in metres here: each triangle is projected along the
+  axis of the item it faces most.
+- A `world` mapping has no coordinates in the file. A material with images under it is left out, and what it covers keeps
+  the colour it was made with.
+- A roughness image is written only for a material whose metallic value is 0, because glTF reads the metal from the same
+  image.
 
 ## The file
 
@@ -135,6 +149,6 @@ for the writer). The keys a caller meets are `gltf.path_suffix`, `gltf.overwrite
 
 ## Not in this version
 
-Textures and the presentation look's procedural materials; animation of runs and camera paths; Draco or meshopt
+The presentation look's procedural materials; an object's own material on a swept system; animation of runs and camera paths; Draco or meshopt
 compression; USD and FBX; import of a glTF scene (T-192 imports glTF objects); the vegetation instance sets (see the
 layers above).

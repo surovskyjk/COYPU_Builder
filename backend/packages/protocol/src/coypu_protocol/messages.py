@@ -23,6 +23,7 @@ from coypu_protocol.messages_gauges import GAUGE_METHODS  # T-264: a gauge outli
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
 from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF scene export
 from coypu_protocol.messages_labels import LABEL_METHODS  # T-275: the place labels
+from coypu_protocol.messages_materials import MATERIAL_METHODS  # T-278: materials with textures
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
@@ -2816,6 +2817,8 @@ class ObjectDTO(msgspec.Struct, frozen=True):
     status: str | None = None
     variant_id: str = ""
     text: str = ""  # what it shows, such as a post's station (T-261); empty for most
+    # T-278: its own materials, a material name (or "*" for all its parts) to a definition's SHA-256
+    materials: dict[str, str] = {}
 
 
 class GeneratorDTO(msgspec.Struct, frozen=True):
@@ -4496,6 +4499,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     LABEL_METHODS,
     # T-283: a DXF's preview and file states, the model as one DXF, and a drawn line as a design
     DXF_METHODS,
+    # T-278: materials with textures
+    MATERIAL_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

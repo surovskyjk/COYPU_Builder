@@ -1,0 +1,35 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_2.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "imports": [],
+  "shots": [
+    {
+      "name": "materials_1280_before",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {
+        "name": "Track 1",
+        "station_m": 347.3,
+        "yaw": -0.5,
+        "pitch": 0.5,
+        "distance_m": 13.0
+      },
+      "wait_settled": true,
+      "ribbon_tab": "model"
+    }
+  ],
+  "materials": {
+    "pack": "example_materials",
+    "image": "bricks_color.png",
+    "use": {
+      "ballast": "Example ballast",
+      "asphalt": "Example paving stones"
+    }
+  }
+}

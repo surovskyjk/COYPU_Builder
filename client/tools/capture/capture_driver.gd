@@ -247,6 +247,8 @@ func _capture_all() -> void:
 		await _capture_track_detail()
 	if _scenario.has_czech_pack():
 		await _capture_czech_pack()
+	if _scenario.has_materials():
+		await _capture_materials()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
@@ -2913,6 +2915,60 @@ func _capture_packs() -> void:
 	_shell.set_chrome_visible(true)
 	_record_check("packs_posts", "tutorial_33_post_kilometre", library.layer().text_count() > 0,
 		{"texts": library.layer().text_count(), "kilometre": kilometre, "hectometre": hectometre})
+
+
+## T-278: the materials' pictures (see [method CaptureScenario._read_materials]), from the camera of the last shot. The bundled pack is
+## imported; the library's Materials page is shot with one of its materials chosen, then the import dialog with an image of the pack on
+## its preview, and last the 3D view with the pack's materials in place of the surfaces the block names.
+func _capture_materials() -> void:
+	var block: Dictionary = _scenario.materials
+	var library: LibraryEditor = _main.library_editor()
+	var bundled := await Backend.request("catalogue.bundled_packs", {})
+	var folder := ""
+	for pack: Dictionary in bundled.result.get("packs", []):
+		if String(pack.get("name", "")) == String(block["pack"]):
+			folder = String(pack["path"])
+	var reply := await Backend.request("catalogue.import_pack", {"path": folder})
+	if reply.type != "res":
+		_errors.append("materials: the pack was not imported: %s" % str(reply.error))
+		return
+	await library.materials().refresh()
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	library.show_panel(true)
+	library.pages().show_page(LibraryPages.MATERIALS)
+	var by_name := {}
+	for item: Dictionary in library.materials().definitions():
+		by_name[String(item["name"])] = String(item["sha256"])
+	for surface: String in block["use"]:
+		library.materials_page().choose(String(by_name.get(block["use"][surface], "")))
+		var used := await library.materials_page().use_for(surface, true)
+		if used == null or used.type != "res":
+			_errors.append("materials: %s could not be used for %s: %s" % [block["use"][surface], surface, library.materials_page().message_text()])
+	await _frames(90)
+	var page := library.materials_page()
+	await _shot_png("%s_page" % block["name"], "materials")
+	_record_check("materials_page", "%s_page" % block["name"], page.grid().get_child_count() == by_name.size()
+		and page.get_combined_minimum_size().x <= 310.0, {"tiles": page.grid().get_child_count(), "min_width": page.get_combined_minimum_size().x,
+		"shared": library.materials().material_count(), "texture_bytes": library.materials().store().used_bytes()})
+	var dialog := library.material_dialog()
+	await dialog.open_import(folder.path_join("materials/images").path_join(String(block["image"])))
+	dialog.mapping_option().select(1)
+	dialog.mapping_option().item_selected.emit(1)
+	dialog.licence_field().text = "CC0-1.0"
+	dialog.source_field().text = "COYPU Builder"
+	await _frames(30)
+	await _shot_png("%s_import" % block["name"], "materials")
+	_record_check("materials_import", "%s_import" % block["name"], not dialog.textures().is_empty() and dialog.error_text().is_empty(),
+		{"found": dialog.found_text(), "error": dialog.error_text(), "size": dialog.size})
+	dialog.hide()
+	library.show_panel(false)
+	await _frames(30)
+	await _shot_png("%s_crossing" % block["name"], "materials")
+	Session.view().set_look(ViewState.PRESENTATION)
+	await _frames(60)
+	await _shot_png("%s_presentation" % block["name"], "materials")
+	Session.view().set_look(ViewState.ENGINEERING)
 
 
 ## T-266: the bundled Czech pack's pictures (see [method CaptureScenario._read_czech_pack]). Import pack… is opened from the Model tab's

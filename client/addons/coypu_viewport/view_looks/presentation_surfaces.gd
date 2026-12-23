@@ -90,6 +90,19 @@ static func dress(mesh: Mesh) -> void:
 		mesh.set_meta(MATERIALS_META, kept)
 
 
+## Dresses one surface of `mesh` that got its own material back while the look is on: a material of the project (T-278) stood in for it.
+static func dress_surface(mesh: Mesh, surface: int) -> void:
+	var own := mesh.surface_get_material(surface)
+	var twin := twin_of(own) if _on else null
+	if twin == null:
+		return
+	var kept: Array = (mesh.get_meta(MATERIALS_META, []) as Array).duplicate()
+	kept.resize(mesh.get_surface_count())
+	kept[surface] = own
+	mesh.surface_set_material(surface, twin)
+	mesh.set_meta(MATERIALS_META, kept)
+
+
 ## Dresses `mesh` after its materials were set again: what it was built with is what they are now.
 static func refresh(mesh: Mesh) -> void:
 	if mesh != null and mesh.has_meta(MATERIALS_META):

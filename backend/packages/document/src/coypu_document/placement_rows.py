@@ -144,6 +144,9 @@ class ObjectRecord:
     text: str = ""
     """What the object shows, such as a post's station (T-261). Written only when it is not empty, so the text
     of every other object is unchanged."""
+    materials: tuple[tuple[str, str], ...] = ()
+    """The object's own materials (T-278): a material name, or `*` for all its parts, to a definition's
+    SHA-256. Written only when there is one."""
 
     def parameter_map(self) -> dict[str, float | str]:
         return dict(self.parameters)
@@ -165,6 +168,8 @@ def object_text(record: ObjectRecord) -> str:
     }
     if record.text:
         value["text"] = record.text
+    if record.materials:
+        value["materials"] = dict(record.materials)
     return canonical(value)
 
 
@@ -193,6 +198,7 @@ def object_of(text: str) -> ObjectRecord:
         overrides=_texts(value.get("overrides", []), "overrides"),
         flags=_texts(value.get("flags", []), "flags"),
         text=_text(value.get("text", ""), "text") if value.get("text", "") != "" else "",
+        materials=_refs(value.get("materials", {})),
     )
 
 

@@ -106,7 +106,7 @@ func _init() -> void:
 	add_child(assemblies)
 	_import_pack.name = "ImportPack"
 	_import_pack.text = tr("Import pack…")
-	_import_pack.tooltip_text = tr("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules and rule packs, into the project.")
+	_import_pack.tooltip_text = tr("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules, rule packs and materials, into the project.")
 	_import_pack.clip_text = true
 	_import_pack.pressed.connect(func() -> void: import_pack_requested.emit())
 	add_child(_import_pack)

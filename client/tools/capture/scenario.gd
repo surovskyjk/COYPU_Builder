@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -162,6 +162,10 @@ var systems: Dictionary = {}
 var packs: Dictionary = {}
 ## T-279: the track's types close up (see [method _read_track_detail]); empty when the scenario has none.
 var track_detail: Dictionary = {}
+
+
+## T-278: the Materials page, the import preview and textured surfaces (see [method _read_materials]); empty when the scenario has none.
+var materials: Dictionary = {}
 ## T-266: the bundled Czech pack's pictures (see [method _read_czech_pack]); empty when the scenario has none.
 var czech_pack: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
@@ -360,6 +364,10 @@ func has_packs() -> bool:
 
 func has_track_detail() -> bool:
 	return not track_detail.is_empty()
+
+
+func has_materials() -> bool:
+	return not materials.is_empty()
 
 
 func has_czech_pack() -> bool:
@@ -607,6 +615,12 @@ func _read(root: Dictionary) -> void:
 			_read_czech_pack(root["czech_pack"] as Dictionary)
 		else:
 			_errors.append("czech_pack must be an object")
+
+	if root.has("materials"):
+		if root["materials"] is Dictionary:
+			_read_materials(root["materials"] as Dictionary)
+		else:
+			_errors.append("materials must be an object")
 
 	if root.has("assembly_editor"):
 		if root["assembly_editor"] is Dictionary:
@@ -1314,6 +1328,8 @@ func _read_radial_menu(raw: Dictionary) -> void:
 	radial_menu = block
 
 
+## The keys of a `materials` block (T-278).
+const _MATERIALS_KEYS: Array[String] = ["pack", "image", "use", "name"]
 ## The keys of a `measure` block (T-202).
 const _MEASURE_KEYS: Array[String] = ["presets", "bridge_offset_m", "range_m", "distance_m", "plan_view_size_m"]
 ## The keys of a `review_topics` block (T-230).
@@ -1505,6 +1521,24 @@ func _read_track_detail(raw: Dictionary) -> void:
 	if (block["types"] as Array).is_empty():
 		_errors.append("track_detail: types must be a non-empty array")
 	track_detail = block
+
+
+## T-278: `{pack, image, name, use}`. The bundled pack `pack` (its folder's name) is imported, and each entry of `use` puts the pack's
+## material of that name in place of a surface's; `image`, a file of the pack, is shown in the import dialog. `name` starts the pictures'
+## names.
+func _read_materials(raw: Dictionary) -> void:
+	_reject_unknown_keys("materials", raw, _MATERIALS_KEYS)
+	var block := {"pack": "", "image": "", "name": "materials_1280", "use": {}}
+	for key: String in ["pack", "image", "name"]:
+		if raw.get(key) is String and not String(raw[key]).is_empty():
+			block[key] = String(raw[key])
+		elif raw.has(key) or key != "name":
+			_errors.append("materials: %s must be named" % key)
+	if raw.get("use") is Dictionary and not (raw["use"] as Dictionary).is_empty():
+		block["use"] = raw["use"]
+	else:
+		_errors.append("materials: use must map a surface's name to a material's")
+	materials = block
 
 
 ## T-266: `{pack, section, override_parameter, override_value, cant_pi, cant_mm}`. The bundled pack `pack` (its folder's name) is

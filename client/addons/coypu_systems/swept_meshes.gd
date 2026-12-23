@@ -155,9 +155,11 @@ func apply(envelope: IpcEnvelope, drawn: Dictionary = {}) -> void:
 		var origin_values: Array = chunk.get("tile_origin", [0.0, 0.0, 0.0])
 		var origin := Origin.anchor_of(origin_values)
 		drawn[object_id] = true
+		var own: Dictionary = _layer.object(object_id).get("materials", {}) if _layer != null else {}
 		var held: Dictionary = _chunks.get(object_id, {})
 		if not held.is_empty() and held["vertices"] == vertices and held["indices"] == indices and held.get("origin") == origin:
 			Origin.place(held["node"] as Node3D, origin)
+			TexturedMaterials.wear((held["node"] as MeshInstance3D).mesh, own)  # T-278
 			continue
 		var blobs := {
 			"positions": vertices,
@@ -175,6 +177,7 @@ func apply(envelope: IpcEnvelope, drawn: Dictionary = {}) -> void:
 			node.name = "Swept_%s" % object_id.left(12)
 			add_child(node)
 		node.mesh = _meshes.build(mesh_envelope)
+		TexturedMaterials.wear(node.mesh, own)  # T-278: the object's own materials
 		Origin.place(node, origin)
 		_builds += 1
 		_chunks[object_id] = {"node": node, "generator": String(envelope.result.get("generator_id", "")), "vertices": vertices, "indices": indices, "origin": origin}

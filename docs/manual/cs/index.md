@@ -101,6 +101,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 35. [České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md) — balíčky přiložené k aplikaci, zdroje
     jejich hodnot u parametru řezu, pod nálezem a v Pack details…, průjezdné obrysy a stavební pravidla, která
     kontrolují
+36. [Materiály a textury](36-materials-and-textures.md) — import obrázku, jeho velikost a mapování, použití pro
+    povrch nebo objekt, ukázkové materiály
 
 ---
 

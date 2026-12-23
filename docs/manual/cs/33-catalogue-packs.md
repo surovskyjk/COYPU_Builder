@@ -16,7 +16,7 @@ K aplikaci jsou přiloženy i balíčky se skutečnými hodnotami, české balí
 
 ## Co balíček obsahuje
 
-Balíček je složka nebo její archiv ZIP s libovolnými z pěti podsložek. Každá obsahuje definiční soubory
+Balíček je složka nebo její archiv ZIP s libovolnými ze šesti podsložek. Každá obsahuje definiční soubory
 jednoho druhu:
 
 | Složka | Druh | Schéma |
@@ -26,9 +26,10 @@ jednoho druhu:
 | `assemblies/` | sestavy | `coypu/assembly/1` |
 | `layouts/` | pravidla rozmístění (viz [Systémy podle pravidla](20-systems.md)) | `coypu/layout/1` |
 | `rules/` | balíčky pravidel (viz [Kontroly](17-checks.md)) | `coypu/rules/1` |
+| `materials/` | materiály a jejich obrázky (viz [Materiály a textury](36-materials-and-textures.md)) | `coypu/material/1` |
 
 Soubory mají příponu `.yaml`, `.yml` nebo `.json`. Archiv ZIP může mít složky v kořeni nebo pod jednou horní
-složkou. Soubory mimo těchto pět složek, například `README.txt`, jsou uvedeny jako vynechané a nečtou se.
+složkou. Soubory mimo těchto šest složek, například `README.txt`, jsou uvedeny jako vynechané a nečtou se.
 Vlastní soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`, se nečtou a neuvádějí.
 
 ## Import balíčku
