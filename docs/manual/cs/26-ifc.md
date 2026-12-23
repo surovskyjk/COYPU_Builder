@@ -10,7 +10,7 @@ kontext.
 
 ## Skupina IFC
 
-Karta pásu karet **Model** má za skupinou **Systems** (systémy) skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
+Karta pásu karet **Model** má za skupinou **Snap** (přichycení) skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
 otevře nabídku se třemi příkazy (aplikace je zatím jen anglicky, proto jsou popisky anglické):
 
 - **Export IFC…** (exportovat IFC) otevře dialog exportu.

@@ -14,7 +14,7 @@ Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravid
 
 ## Skupina Systems
 
-Skupina **Systems** (Systémy) je na kartě pásu karet **Model** (aplikace je zatím jen anglicky, proto
+Skupina **Systems** (Systémy) je na kartě pásu karet **Equip** (aplikace je zatím jen anglicky, proto
 uvádíme anglické popisky). V rozvržení Engineering má pro každý druh jedno tlačítko, v rozvržení Sandbox je
 to jedna nabídka **Systems ▾**.
 
@@ -30,7 +30,7 @@ to jedna nabídka **Systems ▾**.
 | **Signs** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
 
 **Platform ▾** je nabídka se dvěma položkami, **Platform** (nástupiště) a **Platform furniture** (vybavení).
-Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se druhy vešly na kartu Model při šířce 1280
+Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se druhy vešly na kartu Equip při šířce 1280
 pixelů; jejich bublinové popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.
@@ -63,7 +63,7 @@ než nejkratší pole u úseku, silnice, která kolej nekříží, u silnice, z�
 
 ![Dialog Level crossing vedle označeného křížení silnice se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
 
-1. Na kartě Model klepněte na **Crossing**. Místa, kde silnice projektu kříží kolej, označí ve 3D pohledu kroužky.
+1. Na kartě Equip klepněte na **Crossing**. Místa, kde silnice projektu kříží kolej, označí ve 3D pohledu kroužky.
 2. Vyberte místo v seznamu **Crossing**, nebo klepněte na **Pick in the view** a pak na kroužek, ve 3D pohledu nebo v
    půdorysu. Koleje, silnice a šířka silnice se vyplní. Koleje blízko sebe tvoří jeden přejezd.
 3. **Protection** (zabezpečení) je **Warning crosses only** (jen výstražné kříže), **Lights** (světla), **Lights and half

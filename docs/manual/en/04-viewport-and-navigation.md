@@ -49,7 +49,8 @@ The **Home** tab:
 
 When the window is too narrow for the whole **File** group, as at 1280 pixels, its last commands move into
 its **More ▾** menu: first **Import pack…**, then **Open run…**, then **Save As…**. They come back as the window
-widens. **Import pack…** is also on the **Model** tab, in the **Library** group.
+widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
+library, the snapping and IFC; the **Equip** tab beside it holds the cables and the systems by rule.
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
 being opened or saved.
@@ -226,6 +227,7 @@ closes the window.
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
+| **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
 | **Diagnostics limits** | **Max cant (mm)**, **Min radius (m)** and **Max gradient (‰)** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
 The default limits are placeholders, not values taken from a standard; set your own:
@@ -247,7 +249,8 @@ The row of the mode of the drawn alignment is printed in bold and marked *(in us
 is shown in the **Inspector** ([chapter 3](03-projects-and-alignments.md#looking-at-an-alignment)).
 
 All settings, the camera choice excepted, are kept in the client's settings file (see
-[chapter 1](01-installation.md#where-settings-and-data-live)), not in the project.
+[chapter 1](01-installation.md#where-settings-and-data-live)), not in the project. **Date for rules** and the sun
+time are the project's own: they are kept in it and can be undone.
 
 ### The Sandbox style
 

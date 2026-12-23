@@ -153,8 +153,10 @@ func _build() -> void:
 	_fields.clear()
 	_choices.clear()
 	_message.text = ""
-	var name_text := String(_object.get("name", ""))
-	_heading.text = name_text if not name_text.is_empty() else String(_entry.get("name", tr("Placed object")))
+	var title := ItemTitle.of_object(_object, _entry)
+	_heading.text = title if not title.is_empty() else tr("Placed object")
+	_heading.tooltip_text = String(_entry.get("name", ""))
+	_heading.mouse_filter = Control.MOUSE_FILTER_PASS if not _heading.tooltip_text.is_empty() else Control.MOUSE_FILTER_IGNORE
 	var sentences := PackedStringArray()
 	for flag: Variant in _object.get("flags", []):
 		sentences.append(flag_sentence(String(flag)))

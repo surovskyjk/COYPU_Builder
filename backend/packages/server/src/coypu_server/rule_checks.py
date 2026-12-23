@@ -26,6 +26,7 @@ from coypu_design.checks import CheckResult
 from coypu_design.checks import run as run_checks
 from coypu_design.rules import load_pack
 from coypu_document import coypub
+from coypu_document import settings as project_settings
 from coypu_document.recorder import ENTITY
 from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError
@@ -131,7 +132,12 @@ def handle_rules_list(session: Session, params: dict[str, Any] | None) -> Handle
                 active_for=tuple(active_for.get(digest, ())),
             )
         )
-    result = wire.RulesListResult(packs=tuple(listed), active=_active_dtos(project))
+    day = project.settings.get(project_settings.RULES_DATE)
+    result = wire.RulesListResult(
+        packs=tuple(listed),
+        active=_active_dtos(project),
+        rules_date=None if day is None else project_settings.value_of(day),
+    )
     return msgspec.to_builtins(result), {}
 
 

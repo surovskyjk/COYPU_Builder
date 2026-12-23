@@ -978,7 +978,7 @@ func _fill_items() -> void:
 		var own := String(places.get(role, ""))
 		pick.add_item(tr("The rule's own (%s)") % own if not own.is_empty() else tr("The rule's own"))
 		for entry: Dictionary in _items:
-			pick.add_item(String(entry.get("name", "")))
+			pick.add_item(ItemTitle.of_entry(entry))
 			refs.append(String(entry.get("sha256", "")))
 		_item_refs[role] = refs
 		var at := refs.find(kept)

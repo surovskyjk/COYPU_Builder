@@ -25,10 +25,14 @@ All of it is on the ribbon's **Model** tab:
 ## The library panel
 
 In the Engineering layout the panel sits below the Layers panel; in the Sandbox layout it opens under the
-**Library** button. It lists every item with a small picture, its name and its licence.
+**Library** button. It lists every item with a small picture, its title and its licence. The titles are in the
+language of the interface, English or Czech. A long title takes two lines and ends in an ellipsis. Point at the
+item to read it whole, with the item's own name, such as `platform_lamp_double`, and the pack it comes from. The
+name is what rules and assemblies use; the title is only for reading. An item of your own may carry a `title`
+with both texts, and without one the library shows its name with spaces.
 
-- **Search the library** keeps the items whose name, kind, description, licence, group or search words contain
-  every word you type. Many items also have Czech names, found with or without accents: *návěstidlo* or
+- **Search the library** keeps the items whose title, name, kind, description, licence, group or search words
+  contain every word you type. It reads the titles in both languages, with or without accents: *návěstidlo* or
   *navestidlo*.
 - The two lists filter by **kind** (equipment, furniture, structure parts, vegetation) and by **mode**
   (heavy rail, tram, trolleybus, service road).

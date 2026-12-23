@@ -25,11 +25,15 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 ## Panel knihovny
 
 V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se otevře pod tlačítkem
-**Library**. Uvádí každou položku s malým obrázkem, názvem a licencí.
+**Library**. Uvádí každou položku s malým obrázkem, titulkem a licencí. Titulky jsou v jazyce rozhraní, česky
+nebo anglicky. Dlouhý titulek zabere dva řádky a končí výpustkou. Když na položku ukážete, přečtete si ho celý,
+i s vlastním názvem položky, například `platform_lamp_double`, a s balíčkem, ze kterého pochází. Název používají
+pravidla a sestavy, titulek slouží jen ke čtení. Vaše vlastní položka může mít `title` s oběma texty; bez něj
+knihovna ukáže její název s mezerami.
 
-- Pole **Search the library** ponechá položky, jejichž název, druh, popis, licence, skupina nebo hledaná slova
-  obsahují všechna zadaná slova. Mnoho položek má i české názvy a najdete je s háčky i bez nich: *návěstidlo*
-  nebo *navestidlo*.
+- Pole **Search the library** ponechá položky, jejichž titulek, název, druh, popis, licence, skupina nebo hledaná
+  slova obsahují všechna zadaná slova. Titulky čte v obou jazycích, s háčky i bez nich: *návěstidlo* nebo
+  *navestidlo*.
 - Dva seznamy filtrují podle **druhu** (vybavení, mobiliář, části konstrukcí, vegetace) a podle **druhu
   dopravy** (železnice, tramvaj, trolejbus, obslužná komunikace).
 - Třetí seznam vedle **Favourites** filtruje podle **skupiny**: kolej (Track), nástupiště (Platform), návěstidla

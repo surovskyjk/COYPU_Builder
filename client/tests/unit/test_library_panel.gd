@@ -64,10 +64,10 @@ func _panel(settings: UserSettings, thumbnails: LibraryThumbnails = null) -> Lib
 	return panel
 
 
-func test_every_row_shows_its_name_and_licence() -> void:
+func test_every_row_shows_its_title_and_licence() -> void:
 	var panel := _panel(UserSettings.new())
 	assert_array(panel.rows()).contains_exactly([BENCH, MAST, TREE])
-	assert_str(panel.row(MAST).get_text(0)).is_equal("catenary_mast_assembly\nCC0-1.0")
+	assert_str(panel.row(MAST).get_text(0)).is_equal("Catenary mast assembly\nCC0-1.0")
 	assert_str(panel.licence_text(MAST)).is_equal("CC0-1.0")
 	assert_str(panel.licence_text(TREE)).is_equal("CC-BY-4.0")
 	assert_str(panel.row(TREE).get_tooltip_text(0)).contains("The tree's author")

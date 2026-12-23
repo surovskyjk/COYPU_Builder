@@ -10,7 +10,7 @@ party's IFC model as context in the view.
 
 ## The IFC group
 
-The **Model** tab holds the **IFC** group after the **Systems** group. Its one button, **IFC ▾**, opens a menu with three
+The **Model** tab holds the **IFC** group after the **Snap** group. Its one button, **IFC ▾**, opens a menu with three
 commands:
 
 - **Export IFC…** opens the export dialog.

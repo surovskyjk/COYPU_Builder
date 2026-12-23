@@ -39,7 +39,7 @@ func run(block: Dictionary) -> void:
 	_table = await Session.fetch_alignment_table(_design, 1.0)
 	_shell.apply_preset(&"engineering")
 	_shell.set_chrome_visible(true)
-	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
 	var at := float(block["station"])
 	var cabinet := await _place("feeding_cabinet", at, 8.5)
 	await _place("cable_chamber", at + 74.0, 7.0)

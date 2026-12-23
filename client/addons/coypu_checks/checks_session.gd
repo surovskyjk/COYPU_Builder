@@ -85,6 +85,7 @@ var _timer: Timer
 var _rerun := false
 var _fetch_generation := 0
 var _packs_generation := 0
+var _rules_date := ""  # T-289: the project's `rules.date`, "" when the checks read today's date
 var _live_merges := 0
 var _fetches := 0
 ## `(object_id) -> String`: an object's name as the client shows it (the composition root reads its object layer), "" when unknown.
@@ -870,6 +871,8 @@ func refresh_packs() -> void:
 		return
 	_rule_packs = _dictionaries(envelope.result.get("packs", []))
 	_active = _dictionaries(envelope.result.get("active", []))
+	var day: Variant = envelope.result.get("rules_date")
+	_rules_date = String(day) if day is String else ""
 	packs_changed.emit()
 
 
@@ -928,6 +931,22 @@ func cancel_run() -> void:
 ## `digest` is empty. The packs are read again; the reply is returned, so a refusal is shown where the user acted.
 func set_active_pack(mode: String, digest: String) -> IpcEnvelope:
 	var envelope := await _call("rules.set_active", {"mode": mode, "hash": null if digest.is_empty() else digest})
+	if envelope != null and envelope.type == "res":
+		await refresh_packs()
+		_schedule_run()
+	return envelope
+
+
+## The date the project's checks read the rule packs at (T-289), as `YYYY-MM-DD`, or "" when they read today's.
+func rules_date() -> String:
+	return _rules_date
+
+
+## Coroutine. Keeps `day` (`YYYY-MM-DD`, or "" for today's date) as the project's `rules.date` (one undoable command) and checks again. The
+## reply is returned, so a refusal is shown where the user typed.
+func set_rules_date(day: String) -> IpcEnvelope:
+	var value: Variant = null if day.is_empty() else day
+	var envelope := await _call("project.set_setting", {"key": "rules.date", "value": value})
 	if envelope != null and envelope.type == "res":
 		await refresh_packs()
 		_schedule_run()

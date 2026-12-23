@@ -6,7 +6,7 @@ Návěstidla, svítidla, mazníky i trakční vedení napájejí kabely. V COYPU
 vedou, a pak určíte, který rozvaděč co napájí. Z toho plynou délky, výkop v příčném řezu, výměry i schéma
 zapojení. Když posunete kolej, posunou se s ní.
 
-Skupina **Cables** je na kartě **Model**: **Draw route**, **Connect…**, **Scheme** a **Cable table**.
+Skupina **Cables** je na kartě **Equip**: **Draw route**, **Connect…**, **Scheme** a **Cable table**.
 V rozvržení Sandbox, a když se do okna nevejdou, jsou všechny čtyři v jedné nabídce **Cables**.
 
 ## Kreslení trasy

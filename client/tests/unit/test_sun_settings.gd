@@ -46,3 +46,19 @@ func test_a_refused_sun_time_shows_the_backend_message() -> void:
 	auto_free(dialog)
 	dialog.show_sun_refusal("the sun time is not an ISO 8601 UTC time")
 	assert_str(dialog._sun_status.text).is_equal("the sun time is not an ISO 8601 UTC time")
+
+
+## The note under the program paths stands under its fields, and the rows after it have their names in the first column (T-289).
+func test_the_rows_after_the_program_paths_keep_the_columns() -> void:
+	var dialog: SettingsDialog = auto_free(SettingsDialog.new())
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(900, 700))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var lefts := {}
+	for label: Node in dialog.find_children("*", "Label", true, false):
+		if (label as Label).text in ["Anti-aliasing", "Sun", "Sun time (UTC)"]:
+			lefts[(label as Label).text] = (label as Label).global_position.x
+	assert_int(lefts.size()).is_equal(3)
+	assert_float(float(lefts["Sun"])).is_equal_approx(float(lefts["Anti-aliasing"]), 1.0)
+	assert_float(float(lefts["Sun time (UTC)"])).is_equal_approx(float(lefts["Anti-aliasing"]), 1.0)

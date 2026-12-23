@@ -1,9 +1,9 @@
 class_name SystemsGroup
 extends HBoxContainer
-## The Systems group of the Model tab (T-198): one button per rule kind of `rule.list` (catenary, platform, trolleybus wires, signals, level
+## The Systems group of the Equip tab (T-198): one button per rule kind of `rule.list` (catenary, platform, trolleybus wires, signals, level
 ## crossing, T-264's kilometre and hectometre posts, and T-287's signs). A kind whose rules all say `available: false`, or that has no
 ## rule, is disabled, with the reason in its tooltip. In the compact (Sandbox) ribbon the group is one "Systems" menu button listing the
-## same kinds, because the Model tab has no room for them. In the full ribbon, for the same reason, the platform's furniture shares the
+## same kinds, because the compact tab has no room for them. In the full ribbon, for the same reason, the platform's furniture shares the
 ## platform's button, Platform ▾, a menu of the two (T-286), and signals and crossings, and posts and signs, stand one above the other (T-287). The group owns no
 ## behaviour: choosing a kind emits [signal kind_chosen].
 

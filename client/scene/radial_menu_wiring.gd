@@ -333,7 +333,7 @@ func _describe(out: RadialContext, hit: Dictionary) -> void:
 		RadialContext.OBJECT:
 			var object: Dictionary = _main.library_editor().layer().object(out.id)
 			out.record = object
-			out.title = LibraryRadialItems.title_of(String(object.get("name", "")))
+			out.title = _main.library_editor().title_of_object(object)
 			if out.title.is_empty():
 				out.title = TranslationServer.translate("Object")
 			var by_kind := "%s.%s" % [ObjectLayer.LAYER_ID, _main.library_editor().kind_of(String(object.get("ref", "")))]

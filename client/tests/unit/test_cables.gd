@@ -305,7 +305,7 @@ class _Canvas:
 		drawn = CableCuts.draw(self, parts, func(y: float, h: float) -> Vector2: return Vector2(y, -h) * 20.0 + Vector2(0.0, 300.0))
 
 
-func test_the_group_joins_the_model_tab_as_a_menu_at_1280_px_and_as_buttons_at_1920_px() -> void:
+func test_the_group_joins_the_equip_tab_as_buttons_and_as_a_menu_in_the_compact_ribbon() -> void:
 	var window_size := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	var host := Control.new()
@@ -316,18 +316,18 @@ func test_the_group_joins_the_model_tab_as_a_menu_at_1280_px_and_as_buttons_at_1
 	host.add_child(shell)
 	await get_tree().process_frame
 	var ribbon := shell.ribbon()
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_MODEL, SystemsGroup.new())
+	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, SystemsGroup.new())
 	var group := CablesGroup.new()
-	ribbon.add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_MODEL, group)
+	ribbon.add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_EQUIP, group)
 	for preset: StringName in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
-		ribbon.set_active_tab(Ribbon.TAB_MODEL)
+		ribbon.set_active_tab(Ribbon.TAB_EQUIP)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var width := ribbon.get_combined_minimum_size().x
-		print("the Model tab with the Cables group, %s: %.0f px" % [preset, width])
+		print("the Equip tab with the Cables group, %s: %.0f px" % [preset, width])
 		assert_float(width).append_failure_message(String(preset)).is_less_equal(1280.0 - (Ribbon.FIT_SPARE_PX if preset == &"engineering" else 0.0))
-		assert_bool(group.is_compact()).is_true()
+		assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
 	shell.apply_preset(&"engineering")
 	get_window().size = Vector2i(1920, 1080)
 	host.size = Vector2(1920.0, 1080.0)

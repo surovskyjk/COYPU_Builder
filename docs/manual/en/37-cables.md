@@ -6,7 +6,7 @@ Signals, lamps, rail lubricators and the overhead line are fed by cables. In COY
 cables run, once, and then say which cabinet feeds what. The lengths, the trench in the cross-section, the
 quantities and the wiring scheme follow from that, and they follow the track when you move it.
 
-The **Cables** group is on the **Model** tab: **Draw route**, **Connect…**, **Scheme** and **Cable table**. In
+The **Cables** group is on the **Equip** tab: **Draw route**, **Connect…**, **Scheme** and **Cable table**. In
 the Sandbox layout, and where the window is too narrow for them, the four are in one **Cables** menu.
 
 ## Drawing a route

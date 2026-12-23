@@ -1,6 +1,6 @@
 class_name SystemsEditor
 extends Node
-## Systems by rule in the app (T-198): the Systems group on the Model tab, the dialog of each rule kind, the ghost while a range is picked
+## Systems by rule in the app (T-198): the Systems group on the Equip tab, the dialog of each rule kind, the ghost while a range is picked
 ## or a parameter edited, the swept meshes of the platforms, and the rule generator's section in the Inspector. `main.gd` adds it after the
 ## library editor, whose object layer and meshes it shares, and connects [signal go_requested] to its framing.
 ##
@@ -54,7 +54,7 @@ func _notification(what: int) -> void:
 			(part as Node).free()
 
 
-## Wires the editor in: the group joins the Model tab, the ghost and the swept meshes the 3D view, the dialog the editor, and the
+## Wires the editor in: the group joins the Equip tab, the ghost and the swept meshes the 3D view, the dialog the editor, and the
 ## Inspector and the backend's changes report to it. `library` gives the object layer and its meshes.
 func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEditor) -> void:
 	_main = main
@@ -87,7 +87,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_MODEL, _group)
+		_shell.ribbon().add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, _group)
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 		_checks = _shell.checks()
 		_checks.packs_changed.connect(_update_pack)

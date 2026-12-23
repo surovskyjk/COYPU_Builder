@@ -30,6 +30,7 @@ without any catalogue.
 | `on_track` | optional, `true` for an item meant to stand on the track, such as a buffer stop or a crossing's deck: the checks do not hold it against the track it stands on (T-292) |
 | `licence`, `attribution` | required |
 | `aspects` | optional: the materials a text parameter switches ([aspects](#aspects-t-281)) |
+| `title` | optional: `{en, cs}`, what the interface calls the item, 1 to 60 characters each ([titles](#titles-t-289)) |
 | `keywords` | optional: at most 24 other names of up to 60 characters, in any language, which the library's search finds |
 | `ifc`, `quantities` | optional: the IFC class and the quantity rules, kept for the export |
 | `library`, `limits` | optional: how the library shows the item, and what its parameters may be ([below](#library-and-limits-t-286)) |
@@ -121,6 +122,14 @@ default when the item loads, any other when it is placed or set. A limit names a
 in that parameter's unit. An item without `limits` takes any value its geometry allows, and one without
 `library` is in the group of its IFC class (`signs`, `signals`) or in none. `catalogue.list` sends `group`,
 `keywords` and `view` per entry (an assembly's are its root item's) and `limits` per parameter.
+
+#### Titles (T-289)
+
+An item or an assembly may carry `title: {en: Platform lamp, cs: Osvětlovací stožár}`. The interface shows it in
+its language; the `name` stays the identity. The shipped definitions carry none: theirs are in two tables by name,
+`coypu_design/placement/titles.json` and, by pack, `coypu_design/packs/titles.json`, so that a better wording moves
+no hash. A definition's own title wins. `catalogue.list` sends `title`, null without one, and `pack`, the bundled
+pack that ships a definition of this name, or empty.
 
 **The equipment** of the built-in catalogue (T-286) is in four groups: `track`, `platform`, `street` and
 `vegetation`. Furniture has its length along x and its front towards −y, so on the left of a track with no turn,

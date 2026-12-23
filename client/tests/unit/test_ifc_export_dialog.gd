@@ -351,11 +351,11 @@ func test_findings_of_an_unknown_layer_go_with_layer_2_and_the_texts_fall_back_t
 
 # --- the IFC group of the Model tab -------------------------------------------------------------------------------
 
-## The ribbon has no File menu: the IFC group on the Model tab, after the Systems group (here the real one, as the Systems addon adds
-## it), is one button whose menu holds Export IFC…, Export glTF… (T-291) and Import IFC alignments… (F-1 of T-227: two labelled buttons took the tab past
+## The ribbon has no File menu: the IFC group on the Model tab, whose systems moved to the Equip tab (T-289; here the real group, as the Systems
+## addon adds it), is one IFC button whose menu holds Export IFC…, Export glTF… (T-291) and Import IFC alignments… (F-1 of T-227: two labelled buttons took the tab past
 ## 1280 px). The button reads "IFC ▾" in both presets, with the menu mark of the Mode and Systems menus. The tab fits at 1280 and 1920 px in both presets, the Sandbox one with at least
 ## 150 px to spare, and each menu entry opens its own flow.
-func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_1280_and_1920_px() -> void:
+func test_the_ifc_group_closes_the_model_tab_and_the_tab_fits_at_1280_and_1920_px() -> void:
 	var window_size := get_window().size
 	for window_px: float in [1280.0, 1920.0]:
 		get_window().size = Vector2i(int(window_px), 720)
@@ -368,10 +368,9 @@ func test_the_ifc_group_is_on_the_model_tab_after_systems_and_the_tab_fits_at_12
 		host.add_child(shell)
 		await get_tree().process_frame
 		var ribbon := shell.ribbon()
-		ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_MODEL, SystemsGroup.new())
+		ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, SystemsGroup.new())
 		await get_tree().process_frame
-		assert_int(Ribbon.GROUP_ORDER.find(Ribbon.IFC_GROUP)).is_equal(Ribbon.GROUP_ORDER.find(Ribbon.SYSTEMS_GROUP) + 1)
-		assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).contains([Ribbon.IFC_GROUP])
+		assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP, Ribbon.IFC_GROUP])
 		var group := ribbon.find_child("IfcGroup", true, false) as Control
 		assert_object(group).is_not_null()
 		var menu_button := ribbon.button(Ribbon.CMD_IFC_MENU)

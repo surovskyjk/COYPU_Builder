@@ -138,7 +138,8 @@ Select a rail design. The Inspector has two entries the checks read, both option
   The station limits hold only there.
 
 The two speed limits of a level crossing need the design's **Line speed**. The limits that change on a date
-follow the project setting `rules.date`; when it is not set, they follow the current date.
+follow the **Date for rules** in **Settings…** (the project setting `rules.date`); when it is empty, they follow
+the current date.
 
 ### Heavy rail
 

@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -198,6 +198,8 @@ var radial_menu: Dictionary = {}
 
 ## T-275: the pictures of the names in the 3D view (see [PlaceLabelsCapture]); empty when the file has none.
 var place_labels: Dictionary = {}
+## T-289: the pictures of the library's titles and the docks (see [LibraryDocksCapture]); empty when the file has none.
+var library_docks: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -713,6 +715,11 @@ func _read(root: Dictionary) -> void:
 			_read_place_labels(root["place_labels"] as Dictionary)
 		else:
 			_errors.append("place_labels must be an object")
+	if root.has("library_docks"):
+		if root["library_docks"] is Dictionary:
+			_read_library_docks(root["library_docks"] as Dictionary)
+		else:
+			_errors.append("library_docks must be an object")
 
 	if root.has("output"):
 		if root["output"] is Dictionary:
@@ -1350,7 +1357,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
 ## integration 7 Review; T-188 Junctions).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "animate", "drawings"]
+const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "equip", "animate", "drawings"]
 ## The tabs of the Output panel a shot's `output_tab` may name, in the panel's order (T-254).
 const OUTPUT_TABS: Array[String] = ["pictures", "video", "offline"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
@@ -1937,6 +1944,19 @@ func _read_place_labels(raw: Dictionary) -> void:
 	else:
 		_errors.append("place_labels: categories must be an array")
 	place_labels = block
+
+
+## T-289: `library_docks` pictures the library's group `group` with the bundled pack `pack` by its Czech titles, then the issues found
+## with the least radius `radius_min_m`, the date for rules and the Offline tab.
+func _read_library_docks(raw: Dictionary) -> void:
+	_reject_unknown_keys("library_docks", raw, ["pack", "group", "radius_min_m"])
+	library_docks = {"pack": String(raw.get("pack", "cz_rail")), "group": String(raw.get("group", "")), "radius_min_m": 5000.0}
+	if raw.has("radius_min_m"):
+		var value: Variant = _number("library_docks: radius_min_m", raw["radius_min_m"])
+		if value != null and value > 0.0:
+			library_docks["radius_min_m"] = value
+		else:
+			_errors.append("library_docks: radius_min_m must be a positive number")
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.

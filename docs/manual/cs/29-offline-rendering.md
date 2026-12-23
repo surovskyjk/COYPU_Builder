@@ -39,11 +39,11 @@ oba, použije se Blender, pokud nezvolíte FFmpeg.
 
 ## Vykreslování
 
-Třetí karta režimu Output, **Offline**, ukazuje, zda byl Blender nalezen, jeho verzi a cestu, a když jej nelze
-použít, proč (nenalezen, i s místy, kde se hledal, příliš starý, nebo cesta v nastavení, která nejmenuje
-Blender). **Check again** (zkontrolovat znovu) hledá ještě jednou; **Settings…** otevře nastavení u cest
-k Blenderu a FFmpegu. Vykreslení se nabízejí, jen dokud je nalezen podporovaný Blender; jinak jejich popisky
-řeknou proč.
+Třetí karta režimu Output, **Offline**, ukazuje, zda byl Blender nalezen, jeho verzi a programový soubor;
+když na jméno souboru ukážete, přečtete si celou cestu. Když Blender nelze použít, karta řekne proč: nenalezen,
+i s místy, kde se hledal, příliš starý, nebo cesta v nastavení, která nejmenuje Blender. **Check again**
+(zkontrolovat znovu) hledá ještě jednou; **Settings…** otevře nastavení u cest k Blenderu a FFmpegu. Vykreslení
+se nabízejí, jen dokud je nalezen podporovaný Blender; jinak jejich popisky řeknou proč.
 
 Zvolte kvalitu:
 - **Draft** (náčrt): 64 vzorků na pixel, pro rychlý pohled;

@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## The Systems group of the Model tab (T-198, acceptance criteria 5 and 6). One button per rule kind of `rule.list`; a kind whose rules all
+## The Systems group of the Equip tab (T-198, acceptance criteria 5 and 6). One button per rule kind of `rule.list`; a kind whose rules all
 ## say `available: false` is disabled with the reason in its tooltip; the compact (Sandbox) ribbon shows one "Systems" menu button with
 ## the same kinds. With the group added, every tab fits: Engineering within 1256 px and Sandbox within 1280 px at 1280 px. The widths are
 ## printed for the report. The editor opens a kind's dialog only when `rule.list` says one of its rules is available.
@@ -204,7 +204,7 @@ func test_signals_open_their_dialog_only_when_the_rule_list_marks_them_available
 	editor.dialog().hide()
 
 
-## Criterion 6: the Model tab with the Systems group fits, and so does every other tab, in both presets at 1280 px.
+## Criterion 6: the Equip tab with the Systems group fits, and so does every other tab, in both presets at 1280 px.
 func test_every_tab_with_the_systems_group_fits_both_presets_at_1280_px() -> void:
 	var window_size := get_window().size
 	get_window().size = Vector2i(1280, 720)
@@ -218,7 +218,7 @@ func test_every_tab_with_the_systems_group_fits_both_presets_at_1280_px() -> voi
 	var ribbon := shell.ribbon()
 	var group := SystemsGroup.new()
 	group.set_rules(_rules())
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_MODEL, group)
+	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, group)
 	assert_object(ribbon.added_group(Ribbon.SYSTEMS_GROUP)).is_same(group)
 	for preset: StringName in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
@@ -232,7 +232,7 @@ func test_every_tab_with_the_systems_group_fits_both_presets_at_1280_px() -> voi
 			var width := ribbon.get_combined_minimum_size().x
 			print("T-198 ribbon tab %s in %s at 1280 px: %.1f px (limit %.1f)" % [tab, preset, width, limit])
 			assert_float(width).append_failure_message("the %s tab is %.1f px wide in %s" % [tab, width, preset]).is_less_equal(limit)
-		ribbon.set_active_tab(Ribbon.TAB_MODEL)
+		ribbon.set_active_tab(Ribbon.TAB_EQUIP)
 		await get_tree().process_frame
 		assert_bool(group.is_visible_in_tree()).append_failure_message(preset).is_true()
 	# A rebuild of the ribbon keeps the group.

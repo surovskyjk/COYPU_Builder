@@ -166,7 +166,7 @@ static func _entry_items(found: Array[Dictionary], role: StringName, icon: Strin
 		if editor.thumbnails().cached(entry) == null:
 			editor.thumbnails().thumbnail(entry)
 		children.append({
-			"id": "add:%s" % String(entry.get("sha256", "")), "text": title_of(String(entry.get("name", ""))), "order": children.size(),
+			"id": "add:%s" % String(entry.get("sha256", "")), "text": ItemTitle.of_entry(entry), "order": children.size(),
 			"icon": func() -> Variant:
 				var picture := editor.thumbnails().cached(entry)
 				return picture if picture != null else icon,
@@ -204,12 +204,6 @@ static func role_of(entry: Dictionary) -> StringName:
 	return &""
 
 
-## An entry's name as a person reads it: "signal_post" is "Signal post".
-static func title_of(entry_name: String) -> String:
-	var words := entry_name.replace("_", " ").strip_edges()
-	return words.left(1).to_upper() + words.substr(1)
-
-
 ## The offset (left positive) an item of `role` is placed at beside a track clicked at `clicked`.
 static func track_offset(role: StringName, clicked: float) -> float:
 	if not is_nan(clicked) and absf(clicked) > OWN_OFFSET_M:
@@ -241,7 +235,7 @@ static func add_here(entry: Dictionary, role: StringName, context: RadialContext
 		return
 	var placement := (previewed.result["placement"] as Dictionary).duplicate()
 	var placed := await editor.send("object.place", {"ref": String(entry.get("sha256", "")), "placement": placement, "parameters": {}})
-	_after_place(placed, TranslationServer.translate("%s added. Ctrl+Z removes it.") % title_of(String(entry.get("name", ""))))
+	_after_place(placed, TranslationServer.translate("%s added. Ctrl+Z removes it.") % ItemTitle.of_entry(entry))
 
 
 static func _after_place(envelope: IpcEnvelope, said: String) -> void:

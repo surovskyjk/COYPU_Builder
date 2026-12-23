@@ -107,7 +107,7 @@ Na kartě **Junctions** (viz [Výhybky a křížení](21-junctions.md)):
 
 ## 5. Zastávka
 
-1. Na kartě **Model** ve skupině **Systems** klikněte na **Platform ▾** a **Platform** (viz [Systémy podle
+1. Na kartě **Equip** ve skupině **Systems** klikněte na **Platform ▾** a **Platform** (viz [Systémy podle
    pravidla](20-systems.md)). S pravidlem *example_platform* vyberte 15 678 až 15 838 m na Track 1, vpravo, a
    umístěte **Platform 1**. Pak 15 669,015 až 15 829,015 m na Track 2, vlevo, pro **Platform 2**. Obě jsou
    dlouhé 160 m a mají střed u zastávky.

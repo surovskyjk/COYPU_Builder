@@ -141,7 +141,8 @@ Vyberte kolejový návrh. Inspektor má dva údaje, které kontroly čtou, oba n
   `1200-1850; 2400-2600`. Staniční meze platí jen v nich.
 
 Dvě rychlostní meze přejezdu potřebují traťovou rychlost návrhu (**Line speed**). Meze, které se mění k určitému
-dni, se řídí nastavením projektu `rules.date`; když není nastaveno, řídí se dnešním datem.
+dni, se řídí polem **Date for rules** v okně **Settings…** (nastavení projektu `rules.date`); když je prázdné,
+řídí se dnešním datem.
 
 ### Železnice
 

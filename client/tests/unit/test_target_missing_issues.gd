@@ -41,9 +41,11 @@ func test_each_unmet_range_is_a_row_with_its_target_region_and_range_and_going_t
 	checks.apply_issues({"issues": [_issue("a", 1205.0, 1395.0, 1), _issue("b", 1400.0, 1595.0, 2)], "not_checked": [],
 		"revision": 3, "stale": false, "packs": [{"mode": "heavy_rail", "hash": HASH, "name": "Example heavy rail"}]})
 	assert_int(list.shown().size()).is_equal(2)
-	assert_str(list.row_text(0)).is_equal(
+	assert_str(list.row_text(0)).is_equal("The section line misses the target edge of region 1 here")
+	assert_str(list.row_text(0, IssueList.COLUMN_PLACE)).is_equal("km 1.205")
+	assert_str(IssueList.row_line(list.shown()[0], ChecksSession.object_names())).is_equal(
 		"The section line misses the target edge of region 1 here\nTango · km 1.205 – km 1.395 · 190.0 m")
-	assert_str(list.row_text(1)).starts_with("The section line misses the target edge of region 2 here\n")
+	assert_str(list.row_text(1)).is_equal("The section line misses the target edge of region 2 here")
 	assert_str(ChecksSession.check_title("earthworks.target_missing")).is_equal("Unmet section targets")
 	var gone: Array = []
 	checks.go_requested.connect(func(item: Dictionary) -> void: gone.append(item))

@@ -1,8 +1,8 @@
 class_name LibraryPanel
 extends VBoxContainer
 ## The library browser (T-193, contract: the library panel): a search field, the kind, mode and group filters, Favourites only, and the
-## entries as rows. A row shows the entry's thumbnail and name, its licence under the name (T-286), and a star that marks it as a favourite; favourites
-## come first. Choosing a row picks the item the placement tools place; a double click starts the Place tool with it. The panel is
+## entries as rows. A row shows the entry's thumbnail and title (T-289), on two lines at most, its licence under the title (T-286), and a
+## star that marks it as a favourite; favourites come first. Choosing a row picks the item the placement tools place; a double click starts the Place tool with it. The panel is
 ## the body of a dock panel in the Engineering preset and of a pop-over in the Sandbox one; [LibraryEditor] moves it.
 ##
 ## New assembly… and Edit assembly… (T-194) open the assembly editor: the second, and a right click on an assembly's row, edit the
@@ -22,6 +22,8 @@ signal import_pack_requested()
 const STAR_BUTTON := 1
 const MENU_EDIT_ASSEMBLY := 1
 const THUMB_PX := 40
+## The width of a row beside its text: the thumbnail and the gaps around it.
+const ROW_SPARE_PX := 24.0
 
 var _catalogue: LibraryCatalogue
 var _thumbnails: LibraryThumbnails
@@ -128,6 +130,7 @@ func _init() -> void:
 		if id == MENU_EDIT_ASSEMBLY:
 			edit_assembly_requested.emit(_menu_sha))
 	add_child(_row_menu)
+	_tree.resized.connect(_fit_titles)
 	_tree.allow_rmb_select = true
 	_tree.item_mouse_selected.connect(_on_item_mouse_selected)
 
@@ -246,9 +249,9 @@ func rebuild() -> void:
 		var sha := String(entry.get("sha256", ""))
 		var item := _tree.create_item(root)
 		item.set_metadata(0, sha)
-		# T-286: the licence stands under the name, so names that start alike still differ in the narrow dock. Both keep the Tree's
+		# T-286: the licence stands under the title, so titles that start alike still differ in the narrow dock. Both keep the Tree's
 		# own text colour, which follows the theme (T-301): a colour read here was the default theme's when the panel had none yet.
-		item.set_text(0, String(entry.get("name", "")) + "\n" + String(entry.get("licence", "")))
+		item.set_text(0, _row_text(entry))
 		item.set_tooltip_text(0, _tooltip(entry))
 		item.set_tooltip_text(1, _tooltip(entry))
 		var favourite := _catalogue.is_favourite(sha)
@@ -286,7 +289,31 @@ static func _luminance(colour: Color) -> float:
 ## The licence text a row shows for `sha256`.
 func licence_text(sha256: String) -> String:
 	var item := row(sha256)
-	return item.get_text(0).get_slice("\n", 1) if item != null else ""
+	return item.get_text(0).get_slice("\n", item.get_text(0).get_slice_count("\n") - 1) if item != null else ""
+
+
+## A row's text: the title on at most two lines, then the licence.
+func _row_text(entry: Dictionary) -> String:
+	var title := ItemTitle.of_entry(entry)
+	var width := _tree.get_column_width(0) - THUMB_PX - ROW_SPARE_PX
+	if width > THUMB_PX:
+		title = ItemTitle.two_lines(title, _tree.get_theme_font(&"font"), _tree.get_theme_font_size(&"font_size"), width)
+	return title + "\n" + String(entry.get("licence", ""))
+
+
+## Breaks the titles again for the tree's new width.
+func _fit_titles() -> void:
+	if _catalogue == null or _tree.get_root() == null:
+		return
+	for item in _tree.get_root().get_children():
+		var text := _row_text(_catalogue.entry(String(item.get_metadata(0))))
+		if item.get_text(0) != text:
+			item.set_text(0, text)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _catalogue != null:
+		rebuild()
 
 
 func is_star_on(sha256: String) -> bool:
@@ -295,12 +322,13 @@ func is_star_on(sha256: String) -> bool:
 
 
 func _tooltip(entry: Dictionary) -> String:
-	var lines := PackedStringArray([String(entry.get("name", ""))])
+	var lines := PackedStringArray([ItemTitle.of_entry(entry), tr("Name: %s") % String(entry.get("name", ""))])
 	if not String(entry.get("description", "")).is_empty():
 		lines.append(String(entry.get("description", "")))
 	lines.append(tr("Kind: %s") % _kind_title(String(entry.get("kind", ""))))
 	if not String(entry.get("group", "")).is_empty():
 		lines.append(tr("Group: %s") % _group_title(String(entry.get("group", ""))))
+	lines.append(ItemTitle.pack_text(entry))
 	lines.append(tr("Licence: %s") % String(entry.get("licence", "")))
 	if not String(entry.get("attribution", "")).is_empty():
 		lines.append(tr("Attribution: %s") % String(entry.get("attribution", "")))

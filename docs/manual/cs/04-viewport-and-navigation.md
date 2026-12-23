@@ -50,7 +50,8 @@ Karta **Home**:
 
 Když je okno na celou skupinu **File** příliš úzké, například při šířce 1280 pixelů, přesunou se její poslední
 příkazy do její nabídky **More ▾** (další): nejdřív **Import pack…**, pak **Open run…**, pak **Save As…**. Když
-se okno rozšíří, vrátí se. **Import pack…** je také na kartě **Model** ve skupině **Library**.
+se okno rozšíří, vrátí se. **Import pack…** je také na kartě **Model** ve skupině **Library**. Karta **Model**
+obsahuje knihovnu, přichycení a IFC, karta **Equip** vedle ní kabely a systémy podle pravidel.
 
 Klávesové zkratky nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se
 projekt otevírá či ukládá.
@@ -229,6 +230,7 @@ okamžitě; tlačítko **Close** (zavřít) okno zavře.
 | **Panel translucency** (průsvitnost panelů) | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
 | **Anti-aliasing** (vyhlazování hran) | **Off** (vypnuto), **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |
 | **Temporal anti-aliasing** (časové vyhlazování hran) | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
+| **Date for rules** (datum pro pravidla) | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
 | **Diagnostics limits** (meze diagnostiky) | **Max cant (mm)** (největší převýšení), **Min radius (m)** (nejmenší poloměr) a **Max gradient (‰)** (největší sklon) pro každý druh dopravy: **Heavy rail** (železnice), **Tram** (tramvaj), **Trolleybus** (trolejbus), **Service road** (obslužná komunikace). 0 znamená bez omezení. Hodnota se uloží, když stisknete **Enter** nebo pole opustíte. | viz níže |
 
 Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nastavte si vlastní:
@@ -251,7 +253,8 @@ importy.
 trasy ukazuje **Inspector** ([kapitola 3](03-projects-and-alignments.md#prohlížení-trasy)).
 
 Všechna nastavení kromě volby kamery se ukládají do souboru nastavení klienta (viz
-[kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)), ne do projektu.
+[kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)), ne do projektu. **Date for rules** a čas
+slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 
 ### Styl Sandbox
 

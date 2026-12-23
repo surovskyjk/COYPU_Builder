@@ -45,6 +45,7 @@ var _bold_font: FontVariation  # the bold of the marked row's name (T-144 C)
 var _body: ScrollContainer  # the settings, scrolled when the window is short (T-154 C)
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
+var _rules_date: RulesDateRow  # T-289: the project's date for the rules
 var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
 var _program_refusal: Label  # T-236 B: why a typed program path is not kept
 var _program_dialog: FileDialog  # T-236 B: picks a program file
@@ -193,6 +194,16 @@ func show_programs_row() -> void:
 	_body.ensure_control_visible.call_deferred(_program_fields[PROGRAM_BLENDER])
 
 
+## Shows and keeps the project's date for the rules through `checks` (T-289).
+func bind_rules_date(checks: ChecksSession) -> void:
+	_rules_date.bind(checks)
+	about_to_popup.connect(_rules_date.refresh)
+
+
+func rules_date_row() -> RulesDateRow:
+	return _rules_date
+
+
 ## The Overpass server address field (T-154 C), for the dialog's tests.
 func overpass_field() -> LineEdit:
 	return _overpass_field
@@ -305,6 +316,8 @@ func _build() -> void:
 
 	_build_rendering(grid)
 	_build_sun(grid)
+	_rules_date = RulesDateRow.new()
+	column.add_child(_rules_date)
 	_build_diagnostics(column)
 	_build_overpass(column)
 
