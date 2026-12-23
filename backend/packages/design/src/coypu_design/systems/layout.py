@@ -122,6 +122,7 @@ SIGN_TEXT = "rule.sign_text"
 SIGN_NO_NAME = "rule.sign_no_name"
 SIGN_NO_SPEED = "rule.sign_no_speed"
 SIGN_PARAMETER = "rule.sign_parameter"
+OTHER_SIDE = "rule.other_side"
 
 
 class RuleError(PlacementError):

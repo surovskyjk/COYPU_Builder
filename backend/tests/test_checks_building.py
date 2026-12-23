@@ -555,7 +555,8 @@ def _busy() -> StaticView:
     """A document that breaks every rule here at once."""
 
     def objects(rail: Evaluation) -> tuple[CheckObject, ...]:
-        return (_platform(1.0, 0.1), upright("m", rail.alignment, 700.0, 1.0))
+        waiting = upright("f", rail.alignment, 250.0, 1.1, base=0.1)
+        return (_platform(1.0, 0.1), waiting, upright("m", rail.alignment, 700.0, 1.0))
 
     return _crossing(
         angle=40.0, grade=70.0, speed=170.0, protection=CROSSES, width=2.0, objects=objects,
@@ -566,7 +567,7 @@ def _busy() -> StaticView:
 @pytest.mark.parametrize("pack", [None, example_pack()], ids=["no pack", "an example pack"])
 def test_a_pack_without_the_limits_runs_none_of_the_checks_and_names_none(pack):
     optional = {check.id for check in checks() if check.optional}
-    assert len(optional) == 17
+    assert len(optional) == 18
     result = run(_busy(), pack)
     assert not {issue.check for issue in result.issues} & optional
     assert not {entry.check for entry in result.not_checked} & optional
@@ -582,6 +583,7 @@ def test_the_same_document_breaks_most_of_them_with_the_czech_pack():
         "crossing.road_gradient",
         "platform.edge_height",
         "platform.edge_offset",
+        "platform.safe_strip",
         "free_space.obstacle",
         "track_end.buffer_stop",
     } <= broken

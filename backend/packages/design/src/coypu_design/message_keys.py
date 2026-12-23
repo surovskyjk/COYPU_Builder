@@ -67,6 +67,11 @@ MESSAGES: Final[dict[str, str]] = {
         "the design '{design}' has no line speed, and the active rule pack has no speed band to take one from"
     ),
     "rule.sign_parameter": "what the role '{role}' places has no text parameter '{parameter}'",
+    # the free space beside a track (T-304)
+    "rule.other_side": (
+        "the rule's side of '{design}' lies too close to the next track at {station:.3f} m, so the object "
+        "stands on the other side"
+    ),
     # the WBS template and its match keys (T-210, ADR 0027 §6)
     "wbs.not_a_template": "a WBS template declares schema {schema}, not coypu/wbs/1",
     "wbs.duplicate_code": "the code '{code}' is already a node of this template",

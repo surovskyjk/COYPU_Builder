@@ -4,10 +4,11 @@ in the full run only.
 **Free space.** A walkway of `free_space.half_width` either side of the axis (`free_space.station_half_width`
 in a station range, where the pack gives it), up to `free_space.height` above the top of rail, holds no mast,
 signal or other object. Each object near the track is cut by the plane square to it, as the gauge check cuts
-it, and the part of each cut inside the height is measured from the axis. Left out are platforms and
-structures, a crossing's own objects (`crossing.equipment_distance` measures those), vehicles, an object that
-lies across the axis (a deck, a buffer stop), and one no higher than `free_space.low_height`, over which one
-may step. A run of stations with an object closer than the limit is one issue, valued at the least distance.
+it, and the part of each cut inside the height is measured from the axis. Left out are platforms and what
+stands on one (`checks.platform_strip` holds it to the platform's own limits, T-304), structures, a crossing's
+own objects (`crossing.equipment_distance` measures those), vehicles, an object that lies across the axis (a
+deck, a buffer stop), and one no higher than `free_space.low_height`, over which one may step. A run of
+stations with an object closer than the limit is one issue, valued at the least distance.
 
 **The end of a track.** A design that continues from a turnout's leg ends either at another track or free. A
 free end needs a buffer stop: an object across the axis, standing above the rail, within
@@ -33,6 +34,7 @@ from coypu_design.checks.objects import (
     pair_spans,
     rect_gap,
 )
+from coypu_design.checks.platforms import on_platform
 from coypu_design.checks.registry import (
     Check,
     Context,
@@ -87,6 +89,7 @@ def _obstacles(ctx: Context, design_id: str) -> Iterator[Issue]:
     station_width = ctx.given(STATION_WIDTH, mode, speed)
     low = ctx.given(LOW, mode, speed) or 0.0
     placed = {record.id for record in view_crossings(ctx.view)}
+    lifted = on_platform(ctx, design_id)
     items = [
         obj
         for obj in near_objects(ctx, design_id, None)
@@ -94,6 +97,7 @@ def _obstacles(ctx: Context, design_id: str) -> Iterator[Issue]:
         and obj.kind not in (PLATFORM, STRUCTURE)
         and obj.category != VEHICLE
         and obj.group not in placed
+        and obj.id not in lifted
     ]
     if not items:
         return

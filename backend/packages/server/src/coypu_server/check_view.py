@@ -457,6 +457,10 @@ _MESSAGES: Final[Mapping[str, str]] = {
         "an object at {at:.1f} m stands {value:.3f} m from the track axis, inside the free space of "
         "{limit:g} m"
     ),
+    "platform.safe_strip": (
+        "an object on the platform at {at:.1f} m stands {value:.3f} m from its edge, inside the safe strip "
+        "of {limit:g} m"
+    ),
     "track_end.buffer_stop": "the track ends at {at:.1f} m without a buffer stop",
     "crossing.speed": (
         "the road '{road}' crosses the rail at {at:.1f} m at grade, where the line speed of {value:g} km/h "

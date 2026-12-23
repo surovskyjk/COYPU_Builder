@@ -18,6 +18,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
+from coypu_design.checks.objects import Projector
+from coypu_design.rules.pack import Widening
 from coypu_design.systems import layout
 from coypu_design.systems.layout import Layout, RuleError
 from coypu_design.systems.speeds import SpeedSection
@@ -124,7 +126,8 @@ class PlatformRange:
 class RoleShape:
     """What a role places, as a rule that keeps distances needs it (T-286): the definition's `follows`, its
     reach along its x and y axes, and `stand` (x from, x to, y from, y to), the reach of its lower part, which
-    is what two items beside each other share the floor with."""
+    is what two items beside each other share the floor with. T-304: `beside` (x, y and z from and to) is its
+    reach above the top of rail, a support's up to the height of the free space; None when it has none."""
 
     follows: str
     x_from: float
@@ -132,6 +135,7 @@ class RoleShape:
     y_from: float
     y_to: float
     stand: tuple[float, float, float, float]
+    beside: tuple[float, float, float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,27 @@ class PlatformSpan:
     y_back: float
     z: float
     name: str = ""
+
+
+@dataclass(frozen=True)
+class Beside:
+    """What the active pack asks of an object beside a track (T-304), in metres, each None or empty when it
+    asks nothing: the free space's half widths, its height and the height one may step over; the gauge outline
+    `(y, z)` with its margin and its widening; and the safe strip along a platform's edge. `stations` holds
+    the station ranges of each track, `tracks` the tracks of the mode an object must clear, and `platforms`
+    the platforms a support stands behind."""
+
+    half_width: float | None = None
+    station_half_width: float | None = None
+    height: float | None = None
+    low_height: float = 0.0
+    outline: tuple[tuple[float, float], ...] | None = None
+    margin: float = 0.0
+    widening: Widening | None = None
+    strip: float | None = None
+    stations: Mapping[str, tuple[tuple[float, float], ...]] = field(default_factory=dict)
+    tracks: Mapping[str, Alignment] = field(default_factory=dict)
+    platforms: tuple[PlatformSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -178,7 +203,9 @@ class RuleInputs:
     spec asks it to. T-286: `platforms` and the `shapes` of the roles, which the furniture of a platform
     reads. T-287, for a signs rule: `role_texts` names each role's text parameters with their longest length,
     `speeds` holds each design's speed profile and `spans` the platforms on them. T-292: `standing` is what
-    stands on `platforms` already, which their furniture keeps clear of."""
+    stands on `platforms` already, which their furniture keeps clear of. T-304: `beside` is what an object
+    beside a track keeps clear of, None when the pack gives no such limit, and `reaches` the default `reach`
+    of each role's definition that has one, a cantilever's length."""
 
     spec: RuleSpec
     alignments: Mapping[str, Alignment]
@@ -194,6 +221,8 @@ class RuleInputs:
     speeds: Mapping[str, tuple[SpeedSection, ...]] = field(default_factory=dict)
     spans: tuple[PlatformSpan, ...] = ()
     standing: tuple[Obstacle, ...] = ()
+    beside: Beside | None = None
+    reaches: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -204,11 +233,21 @@ class Context:
     inputs: RuleInputs
     limits: Mapping[str, float]
     parameters: Mapping[str, float]
+    axes: dict[str, Projector] = field(default_factory=dict)
+    """The projectors of the tracks the run has asked for."""
 
     def alignment(self, design: str) -> Alignment:
         found = self.inputs.alignments.get(design)
         if found is None:
             raise RuleError(layout.TRACK_MISSING, f"the design '{design}' is missing", design=design)
+        return found
+
+    def projector(self, design: str) -> Projector:
+        found = self.axes.get(design)
+        if found is None:
+            beside = self.inputs.beside
+            near = beside.tracks.get(design) if beside is not None else None
+            found = self.axes[design] = Projector(self.alignment(design) if near is None else near)
         return found
 
     def passed(self, role: str, values: Mapping[str, float]) -> tuple[tuple[str, float], ...]:
@@ -320,6 +359,8 @@ def _runners() -> dict[str, Runner]:
 def run_rule(rule: Layout, inputs: RuleInputs) -> RuleRun:
     """Run a layout rule on its inputs. Pure: the same rule and inputs give the same slots. Every refusal is a
     `RuleError` with its key."""
+    from coypu_design.systems.free_space import beside_tracks
+
     runners = _runners()
     if rule.kind not in runners:
         raise RuleError(layout.UNKNOWN_KIND, f"'{rule.kind}' is not a rule kind", kind=rule.kind)
@@ -330,7 +371,8 @@ def run_rule(rule: Layout, inputs: RuleInputs) -> RuleRun:
     rule = with_places(rule, inputs.spec.places)
     values = rule.values(inputs.parameters)
     context = Context(rule, inputs, limits_of(rule, inputs.limits, values), values)
-    return only_roles(runners[rule.kind](context), rule, inputs.spec.roles)
+    run = beside_tracks(context, runners[rule.kind](context))
+    return only_roles(run, rule, inputs.spec.roles)
 
 
 def with_places(rule: Layout, places: tuple[tuple[str, str], ...]) -> Layout:

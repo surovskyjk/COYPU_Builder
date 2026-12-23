@@ -35,6 +35,8 @@ static func template_of(key: String, bound := "") -> String:
 			return TranslationServer.translate("The ballast crown at {at} is narrower than the minimum")
 		"free_space.obstacle":
 			return TranslationServer.translate("{object} stands in the free space beside the track at {at}")
+		"platform.safe_strip":
+			return TranslationServer.translate("{object} stands on the safe strip of the platform at {at}")
 		TRACK_END:
 			return TranslationServer.translate("The track ends at {at} without a buffer stop")
 		"crossing.speed":
@@ -75,6 +77,8 @@ static func title(check: String) -> String:
 			return TranslationServer.translate("Ballast crown width")
 		"free_space.obstacle":
 			return TranslationServer.translate("Free space beside the track")
+		"platform.safe_strip":
+			return TranslationServer.translate("Safe strip along a platform's edge")
 		TRACK_END:
 			return TranslationServer.translate("Buffer stop at a track's end")
 		"crossing.speed":

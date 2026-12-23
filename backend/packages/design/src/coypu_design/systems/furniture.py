@@ -15,8 +15,9 @@ half a space; when there is none it is left out, with `rule.furniture_blocked`. 
 order of `ROLES`, so a bin stands beside its bench.
 
 **Across it.** The nearest face of an item lies `<role>_offset` from the platform's edge, never nearer than
-`edge_clearance`, measured in plan over everything the item has, its arms too. On a curve the item's straight
-length is allowed for. An item that would reach past the platform's back is not placed.
+`edge_clearance` and the pack's safe strip (`platform.safe_strip.min`), measured in plan over everything the
+item has, its arms too. On a curve the item's straight length is allowed for. An item that would reach past
+the platform's back is not placed.
 
 **Up.** The feet stand on the platform's surface, which rolls with the track's cant, while a `level` item
 stands plumb. Its front, the item's −y, faces the track on either side.
@@ -134,7 +135,9 @@ def _furnish(
     if places > MAX_PLACES:
         raise RuleError(layout.INPUTS, f"a platform takes at most {MAX_PLACES} of one item", limit=MAX_PLACES)
     clearance = context.parameters["edge_clearance"]
-    near = max(context.parameters.get(f"{role}_offset", clearance), clearance)
+    beside = context.inputs.beside
+    strip = beside.strip if beside is not None and beside.strip is not None else 0.0
+    near = max(context.parameters.get(f"{role}_offset", clearance), clearance, strip)
     for k in range(places):
         key = slot(role, platform.design, k)
         wanted = platform.s_from + (k + 0.5) * length / places

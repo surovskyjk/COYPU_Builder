@@ -97,6 +97,7 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "free_space.station_half_width": (LENGTH, "m"),
     "free_space.height": (LENGTH, "m"),
     "free_space.low_height": (LENGTH, "m"),
+    "platform.safe_strip.min": (LENGTH, "m"),
     "track_end.buffer_stop_reach": (LENGTH, "m"),
     "crossing.max_speed": (VELOCITY, "km/h"),
     "crossing.cross_only.max_speed": (VELOCITY, "km/h"),

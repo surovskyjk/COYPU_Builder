@@ -312,9 +312,11 @@ async def _kralupy_systems() -> tuple[Session, str, str]:
     for design_id, side in ((d1, -1), (d2, 1)):
         end = check_view.session_view(session.project).evaluation(design_id).alignment.station_end
         for rule in ("example_catenary", "example_signals"):
-            await ok(
-                session, "generator.create", rule_params(rule, [(design_id, 0.0, end - 50.0)], side=side)
-            )
+            params = rule_params(rule, [(design_id, 0.0, end - 50.0)], side=side)
+            if rule == "example_catenary":  # masts left inside the platform by hand: the clashes to find
+                offsets = [{"design": design_id, "s_from": 5000.0, "s_to": 5300.0, "offset": 3.0}]
+                params["spec"]["inputs"]["offsets"] = offsets
+            await ok(session, "generator.create", params)
         await ok(
             session,
             "generator.create",

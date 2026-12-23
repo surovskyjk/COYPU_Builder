@@ -158,6 +158,7 @@ dni, se řídí polem **Date for rules** v okně **Settings…** (nastavení pro
 | Štěrk pod pražcem | betonový 0,35 m, dřevěný 0,30 m; na vlečce 0,25 m a 0,20 m; rozhoduje typ pražce v řezu | § 18 odst. 5 | chyba |
 | Šířka koruny kolejového lože | 3,4 m | § 18 odst. 7 | chyba |
 | Volný prostor vedle koleje | 2,5 m od osy, ve stanici 3 m, do výšky 3,05 m | § 11 odst. 6 a 7, dřívější znění | varování |
+| Bezpečnostní pás podél hrany nástupiště | do 0,8 m od hrany nesmí stát žádný objekt | § 16 odst. 1, šířka z druhotného zdroje | varování |
 | Zarážedlo na konci koleje | do 5 m od volného konce kusé koleje | typická hodnota | varování |
 | Traťová rychlost na přejezdu | nejvýše 160 km/h | § 17 odst. 5 | chyba |
 | Zabezpečení přejezdu | jen výstražné kříže do 60 km/h | § 4 odst. 1 a 2 | chyba |
@@ -180,6 +181,21 @@ Paragraf bez názvu předpisu je z vyhl. 177/1995 Sb.
 | Tramvaj | Vzdálenost hrany nástupiště | 1,35 m od osy | ČSN 73 6425 a ČSN 28 0318, z druhotného zdroje | varování |
 | Tramvaj | Výška hrany nástupiště | 0,16 m až 0,24 m | ČSN 73 6425, z druhotného zdroje | varování |
 | Trolejbus | Největší sklon komunikace | 12 % | § 66 odst. 3 | chyba |
+
+### Co pravidla balíčku nechávají volné
+
+Pravidla balíčku čtou stejné meze, takže to, co umístí, jeho kontrolami projde:
+
+- Návěstidlo, návěst nebo stožár stojí ve vzdálenosti podle svého pravidla, nebo dál, kde to žádá volný prostor nebo
+  průjezdný průřez: hlavní návěstidlo 2,9 m od osy na širé trati a 3,3 m ve staničním úseku. Staniční úseky nastavte
+  v Inspectoru, pravidla se jim přizpůsobí.
+- Návěst, která by stála příliš blízko sousední koleje, přejde na vnější stranu své koleje a výsledek to uvede.
+- Stožáry vedle nástupiště stojí za ním a jejich konzoly se prodlouží.
+- Přístřešky, světla a tabule s názvem stojí mimo bezpečnostní pás. Co stojí na nástupišti, se neměří jako objekt
+  vedle koleje.
+
+Návěstidlo nebo rychlostník, jehož místo leží podél nástupiště, stojí stále uvnitř nástupiště: posuňte konec nástupiště
+nebo návěstidlo a vzdálenost nastavte ručně.
 
 ### Co nekontrolují
 

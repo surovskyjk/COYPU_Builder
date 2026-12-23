@@ -55,6 +55,8 @@ common:
   free_space.station_half_width: 3 m
   free_space.height: 3.05 m
   free_space.low_height: 0.76 m
+  # the strip along a platform's edge that holds no object
+  platform.safe_strip.min: 0.8 m
   track_end.buffer_stop_reach: 5 m
   # level crossings
   crossing.max_speed: 160 km/h
@@ -251,6 +253,10 @@ sources:
     ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
     typical: true
     note: "a sign or dwarf signal between tracks stays below 759 mm"
+  platform.safe_strip.min:
+    ref: "Vyhl. 177/1995 Sb. § 16(1), its width from a secondary source"
+    typical: true
+    note: "up to 160 km/h; 1.3 m above it, up to 200 km/h"
   track_end.buffer_stop_reach:
     typical: true
     note: "Vyhl. 177/1995 Sb. § 1(1) f) names the buffer stop as equipment; no source gives where it stands"

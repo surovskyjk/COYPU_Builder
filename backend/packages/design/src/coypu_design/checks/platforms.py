@@ -16,6 +16,9 @@ The distance is held against `platform.edge_offset.min` where the track is strai
 `platform.edge_offset.min_curve` where it is curved when the pack gives that one. The height is held against
 `platform.edge_height.min` and `platform.edge_height.max`. A run of stations beyond a limit is one issue,
 valued at the worst of them.
+
+**What stands on a platform** (`on_platform`, T-304) has its foot inside the platform's plan, at its surface.
+It is not beside the track: `checks.platform_strip` holds it to the platform's own limits.
 """
 
 from __future__ import annotations
@@ -26,9 +29,9 @@ from typing import Final
 
 import numpy as np
 
-from coypu_design.checks.clearance import band_speed, near_objects, profile_sections
+from coypu_design.checks.clearance import band_speed, near_objects, profile_sections, projector
 from coypu_design.checks.issues import Issue
-from coypu_design.checks.objects import PLATFORM, CheckObject, Planes, cut_stations
+from coypu_design.checks.objects import PLATFORM, STRUCTURE, CheckObject, Planes, cut_stations
 from coypu_design.checks.registry import Check, Context, register
 from coypu_design.sections.evaluate import CrossSection
 from coypu_kernel.lrs import frames
@@ -43,6 +46,7 @@ OFFSET_MIN_CURVE: Final = "platform.edge_offset.min_curve"
 EDGE_CODE: Final = "platform_edge"
 EDGE_REACH_M: Final = 2.5
 NOSE_M: Final = 0.1
+FOOT_M: Final = 0.05  # how far off a platform's surface and plan the foot of what stands on it may lie
 TOLERANCE_M: Final = 5e-4
 STRAIGHT: Final = 1e-9  # 1/m: a smaller curvature is a straight
 _READS: Final = frozenset({"alignment_design", "object", "corridor"})
@@ -163,6 +167,78 @@ def along(ctx: Context, design_id: str) -> tuple[Along, ...]:
         ]
         ctx.cache[key] = (*objects, *_of_sections(ctx, design_id))
     return ctx.cache[key]  # type: ignore[return-value]
+
+
+def _top(polygon: np.ndarray, y: float) -> float:
+    """The height of a profile's surface at `y` across the track; -inf beside it."""
+    best = -np.inf
+    for p, q in zip(polygon, np.roll(polygon, -1, axis=0), strict=True):
+        low, high = min(p[0], q[0]), max(p[0], q[0])
+        if low - TOLERANCE_M <= y <= high + TOLERANCE_M:
+            share = 0.0 if high - low < TOLERANCE_M else (y - p[0]) / (q[0] - p[0])
+            best = max(best, p[1] + share * (q[1] - p[1]), p[1] if high - low < TOLERANCE_M else -np.inf)
+    return float(best)
+
+
+def _foot(obj: CheckObject) -> np.ndarray:
+    """The lowest corners of what an object stands on: of every part of it that comes down to its foot."""
+    corners = obj.arrays.corners()
+    low = corners[:, :, 2].min()
+    points = corners[corners[:, :, 2].min(axis=1) <= low + FOOT_M].reshape(-1, 3)
+    return points[points[:, 2] <= low + FOOT_M]
+
+
+def _stands(ctx: Context, foot: np.ndarray, platform: CheckObject) -> bool:
+    """Whether a foot lies on a platform object: inside its plan, at its surface."""
+    profile = platform.profile
+    ev = ctx.view.evaluation(profile.design_id) if profile is not None else None
+    axis = projector(ctx, profile.design_id) if ev is not None and profile is not None else None
+    if profile is None or ev is None or axis is None:
+        return False
+    s = axis.project(foot)[0]
+    if s.min() < profile.s_from - FOOT_M or s.max() > profile.s_to + FOOT_M:
+        return False
+    fr = frames(ev.alignment, s)
+    y, z = ((foot - fr.origin) * fr.left).sum(axis=1), ((foot - fr.origin) * fr.up).sum(axis=1)
+    polygon = np.asarray(profile.polygon, dtype=np.float64)
+    inside = y.min() >= polygon[:, 0].min() - FOOT_M and y.max() <= polygon[:, 0].max() + FOOT_M
+    return bool(inside and abs(float(z.mean()) - _top(polygon, float(y.mean()))) <= FOOT_M)
+
+
+def on_platform(ctx: Context, design_id: str) -> dict[str, tuple[CheckObject, Along | None]]:
+    """The objects near a design that stand on a platform (T-304), by id, each with that platform's edge along
+    this design; None when its edge does not turn to this track. Worked out once per run."""
+    key = ("on_platform", design_id)
+    if key in ctx.cache:
+        return ctx.cache[key]  # type: ignore[return-value]
+    near = near_objects(ctx, design_id, None)
+    platforms = [obj for obj in near if obj.kind == PLATFORM and obj.profile is not None]
+    sections = [item for item in along(ctx, design_id) if not item.objects]
+    edges = {item.objects[0]: item for item in along(ctx, design_id) if item.objects}
+    found: dict[str, tuple[CheckObject, Along | None]] = {}
+    ev, axis = ctx.view.evaluation(design_id), projector(ctx, design_id)
+    for obj in near if platforms or sections else ():
+        if not obj.boxes or obj.kind in (PLATFORM, STRUCTURE):
+            continue
+        foot = _foot(obj)
+        under = next((item for item in platforms if _stands(ctx, foot, item)), None)
+        if under is not None:
+            found[obj.id] = (obj, edges.get(under.id))
+            continue
+        for item in sections if ev is not None and axis is not None else ():
+            s = axis.project(foot)[0]
+            if s.min() < item.s_from - FOOT_M or s.max() > item.s_to + FOOT_M:
+                continue
+            fr = frames(ev.alignment, s)
+            y = np.abs(((foot - fr.origin) * fr.left).sum(axis=1))
+            up = float(
+                (((foot - fr.origin) * fr.up).sum(axis=1) - np.interp(s, item.stations, item.height)).mean()
+            )
+            if abs(up) <= FOOT_M and np.all(y >= np.interp(s, item.stations, item.offset) - FOOT_M):
+                found[obj.id] = (obj, item)
+                break
+    ctx.cache[key] = found
+    return found
 
 
 def runs(mask: np.ndarray) -> Iterator[tuple[int, int]]:

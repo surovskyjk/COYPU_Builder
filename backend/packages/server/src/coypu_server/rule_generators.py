@@ -40,15 +40,20 @@ from typing import Any, Final
 import msgspec
 import numpy as np
 
+from coypu_design.checks.clearance import CLEARANCE
+from coypu_design.checks.free_space import HALF_WIDTH, HEIGHT, LOW, STATION_WIDTH
+from coypu_design.checks.platform_strip import SAFE_STRIP
 from coypu_design.placement import errors, follow
 from coypu_design.placement.assembly import is_sha256
 from coypu_design.placement.item import LRS, Item
+from coypu_design.rules.pack import RulePack
 from coypu_design.structures.schema import WALL
-from coypu_design.systems import CATALOGUE, layout
+from coypu_design.systems import CATALOGUE, free_space, layout
 from coypu_design.systems import platform as platforms
 from coypu_design.systems.engine import (
     LEFT,
     RIGHT,
+    Beside,
     NotPlaced,
     ObjectSpec,
     Obstacle,
@@ -381,6 +386,17 @@ def role_parameters(roles: Mapping[str, Placeable] | None) -> dict[str, frozense
     }
 
 
+def role_reaches(roles: Mapping[str, Placeable] | None) -> dict[str, float]:
+    """The default `reach` of each role's definition that declares one (T-304). A definition that takes the
+    `wire_offset` works its reach out of it, so it is left out."""
+    reaches: dict[str, float] = {}
+    for role, placeable in (roles or {}).items():
+        declared = {item.name: item for item in placeable.definition.parameters}
+        if "reach" in declared and "wire_offset" not in declared and not declared["reach"].is_text:
+            reaches[role] = float(declared["reach"].default)
+    return reaches
+
+
 def role_texts(roles: Mapping[str, Placeable] | None) -> dict[str, dict[str, int]]:
     """The text parameters each role's definition declares, with their longest length (T-287)."""
     if roles is None:
@@ -476,13 +492,21 @@ def _platforms_on(project: ProjectState, designs: Iterable[str]) -> tuple[Platfo
     return tuple(found)
 
 
-def shapes_of(project: ProjectState, roles: Mapping[str, Placeable]) -> dict[str, RoleShape]:
-    """The shape of what each role places, with its own default parameters (T-286), from its meshes."""
+def shapes_of(
+    project: ProjectState,
+    roles: Mapping[str, Placeable],
+    only: Iterable[str] | None = None,
+    top: float = math.inf,
+) -> dict[str, RoleShape]:
+    """The shape of what each role (each of `only`, when given) places, with its own default parameters
+    (T-286), from its meshes. Its `beside` goes from the top of rail up to `top` (T-304)."""
     library = Library(project)
     found: dict[str, RoleShape] = {}
     for role, placeable in roles.items():
+        if only is not None and role not in only:
+            continue
         flat = library.flattened(placeable.sha256, placeable.refs, {})
-        parts = []
+        parts, clipped = [], []
         for instance, key in zip(flat.instances, mesh_keys(project, flat), strict=True):
             record = library.record(instance.item_hash)
             assert record is not None
@@ -491,6 +515,7 @@ def shapes_of(project: ProjectState, roles: Mapping[str, Placeable]) -> dict[str
             mesh = project.placement.mesh(key, item, instance.parameters, model_import.loader(project))
             at = np.asarray(instance.local_transform, dtype=np.float64).reshape(4, 4)
             parts.append(mesh.positions.astype(np.float64) @ at[:3, :3].T + at[:3, 3])
+            clipped.append(_between(parts[-1][mesh.indices.reshape(-1, 3)], 0.0, top))
         points = np.concatenate(parts)
         low, high = points.min(axis=0), points.max(axis=0)
         standing = points[points[:, 2] <= low[2] + STANDING_M]
@@ -499,8 +524,68 @@ def shapes_of(project: ProjectState, roles: Mapping[str, Placeable]) -> dict[str
             flat.root.follows,
             *(float(value) for value in (low[0], high[0], low[1], high[1])),
             (float(first[0]), float(last[0]), float(first[1]), float(last[1])),
+            _extent(np.concatenate(clipped)),
         )
     return found
+
+
+def _between(triangles: np.ndarray, low: float, high: float) -> np.ndarray:
+    """The corners of the parts of `triangles` (n, 3, 3) between two heights."""
+    corners = triangles.reshape(-1, 3)
+    found = [corners[(corners[:, 2] >= low) & (corners[:, 2] <= high)]]
+    p, q = corners, np.roll(triangles, -1, axis=1).reshape(-1, 3)
+    for level in (low, high):
+        across = (p[:, 2] - level) * (q[:, 2] - level) < 0.0
+        a, b = p[across], q[across]
+        found.append(a + (b - a) * ((level - a[:, 2]) / (b[:, 2] - a[:, 2]))[:, None])
+    return np.concatenate(found)
+
+
+def _extent(points: np.ndarray) -> tuple[float, float, float, float, float, float] | None:
+    if len(points) == 0:
+        return None
+    low, high = points.min(axis=0).tolist(), points.max(axis=0).tolist()
+    return (low[0], high[0], low[1], high[1], low[2], high[2])
+
+
+BESIDE_KINDS: Final = (*free_space.WAYSIDE, layout.CATENARY, layout.PLATFORM_FURNITURE)
+"""The kinds whose objects keep clear of a track by the limits of `Beside`."""
+
+
+def beside_of(project: ProjectState, rule: Layout, spec: RuleSpec, pack: RulePack | None) -> Beside | None:
+    """What the active pack asks of the rule's objects beside a track (T-304), at the pack's top speed band;
+    None when it gives neither a free space nor a safe strip, but for the platforms a support stands behind in
+    every pack. The station ranges and the tracks are those of the mode in the variant of the rule's
+    designs."""
+    if pack is None or rule.kind not in BESIDE_KINDS:
+        return None
+    speed = pack.top_speed_kmh
+    half, station, height, low, strip = (
+        pack.limit(name, rule.mode, speed) for name in (HALF_WIDTH, STATION_WIDTH, HEIGHT, LOW, SAFE_STRIP)
+    )
+    platforms = platform_spans(project, spec.designs()) if rule.kind == layout.CATENARY else ()
+    if half is None and strip is None:
+        return Beside(platforms=platforms) if platforms else None
+    variant = next((project.design_entry(design).variant_id for design in spec.designs()), None)
+    entries = {
+        design_id: entry
+        for design_id, entry in project.alignment_designs().items()
+        if entry.variant_id == variant and str(entry.design.mode) == rule.mode
+    }
+    tracks = {design_id: alignment_of(project, design_id) for design_id in entries}
+    return Beside(
+        half,
+        station,
+        height,
+        low or 0.0,
+        pack.gauge(rule.mode, speed),
+        pack.limit(CLEARANCE, rule.mode, speed) or 0.0,
+        pack.widening_of(rule.mode, speed),
+        strip,
+        {design_id: tuple(entry.station_ranges) for design_id, entry in entries.items()},
+        {design_id: alignment for design_id, alignment in tracks.items() if alignment is not None},
+        platforms,
+    )
 
 
 def structure_obstacles(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
@@ -592,6 +677,11 @@ def inputs_of(
     network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
     obstacles = obstacles_of(project, spec.designs()) if spec.avoid else ()
     furniture = rule.kind == layout.PLATFORM_FURNITURE
+    beside = beside_of(project, rule, spec, pack)
+    held = None if furniture else (*free_space.WAYSIDE.get(rule.kind, ()), "station_name", "mast")
+    top = math.inf
+    if beside is not None and beside.height is not None and rule.kind == layout.CATENARY:
+        top = beside.height
     under = _platforms_on(project, spec.designs()) if furniture else ()
     return RuleInputs(
         spec,
@@ -603,11 +693,13 @@ def inputs_of(
         role_parameters(roles),
         obstacles,
         under,
-        shapes_of(project, roles) if furniture and roles else {},
+        shapes_of(project, roles, held, top) if roles and (furniture or beside is not None) else {},
         role_texts(roles),
         speeds,
         platform_spans(project, spec.designs()) if signs else (),
         platform_obstacles.standing_on(project, under, alignments, generator) if under else (),
+        beside,
+        role_reaches(roles),
     )
 
 
@@ -982,9 +1074,13 @@ def rerun_furniture(project: ProjectState) -> set[RowKey]:
     return keys
 
 
-def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set[RowKey]:
+def rerun(
+    project: ProjectState, row: DesignRow, record: GeneratorRecord, *, only_changed: bool = False
+) -> set[RowKey]:
     """Run a rule generator again on its stored spec: matched by slot when the rule accepts it; when it
-    refuses, the objects are kept and the generator is flagged with the refusal's key."""
+    refuses, the objects are kept and the generator is flagged with the refusal's key. With `only_changed` a
+    run that would place what stands there already writes nothing (T-304): the slots of a copied variant name
+    the designs of the first, so a rerun would replace every object there."""
     assert isinstance(record.spec, RuleSpec)
     record_def = project.definitions.get(record.ref)
     if (
@@ -1013,8 +1109,23 @@ def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set
         )
         return placement._put(project, row, placement_rows.generator_text(flagged))
     clean = replace(record, flags=_clear_rule_flags(record.flags))
+    if only_changed and clean.flags == record.flags and _placed_already(project, row, run):
+        return set()
     keys, _counts = regenerate(project, row, clean, run, prepared.roles)
     return keys
+
+
+def _placed_already(project: ProjectState, row: DesignRow, run: RuleRun) -> bool:
+    """Whether the generator's objects are the run's: each role, placement, parameters and text, whatever the
+    slots are called."""
+    stands = [
+        ((record.slot or "").split("@")[0], record.placement, record.parameters, record.text)
+        for _output, record in placement.outputs_of(project, row.id)
+    ]
+    wanted = [
+        (key.split("@")[0], item.placement, item.parameters, item.text) for key, item in run.slots.items()
+    ]
+    return sorted(map(repr, stands)) == sorted(map(repr, wanted))
 
 
 def _remapped(project: ProjectState, spec: RuleSpec, span: follow.Span) -> RuleSpec:
@@ -1088,27 +1199,29 @@ def rerun_signals(project: ProjectState, modes: Iterable[str], *, ran: Iterable[
     return keys
 
 
-def rerun_signs(project: ProjectState, designs: Iterable[str]) -> set[RowKey]:
-    """Every signs generator that reads one of `designs`, run again in the same command (T-287): the design's
-    line speed, or a platform on it, changed."""
+def rerun_signs(
+    project: ProjectState, designs: Iterable[str], kinds: Iterable[str] = (layout.SIGNS,)
+) -> set[RowKey]:
+    """Every signs generator (each of `kinds`) that reads one of `designs`, run again in the same command
+    (T-287): the design's line speed, a platform on it or its station ranges changed."""
     wanted = set(designs)
     keys: set[RowKey] = set()
     for row, record in _rule_generators(project):
         spec = record.spec
         assert isinstance(spec, RuleSpec)
-        if wanted.intersection(spec.designs()) and _kind_of(project, record) == layout.SIGNS:
-            keys |= rerun(project, row, record)
+        if wanted.intersection(spec.designs()) and _kind_of(project, record) in kinds:
+            keys |= rerun(project, row, record, only_changed=True)
     return keys
 
 
 def rerun_signs_of(project: ProjectState, *records: GeneratorRecord) -> set[RowKey]:
-    """The signs generators on the tracks of a platform generator that was made, changed or deleted (its
-    record before and after); none for a generator of another kind."""
+    """The signs and the catenary generators on the tracks of a platform generator that was made, changed or
+    deleted (its record before and after); none for a generator of another kind."""
     designs: set[str] = set()
     for record in records:
         if isinstance(record.spec, RuleSpec) and _kind_of(project, record) == layout.PLATFORM:
             designs.update(record.spec.designs())
-    return rerun_signs(project, designs) if designs else set()
+    return rerun_signs(project, designs, (layout.SIGNS, layout.CATENARY)) if designs else set()
 
 
 def junction_modes(project: ProjectState, junction_ids: Iterable[str]) -> set[str]:

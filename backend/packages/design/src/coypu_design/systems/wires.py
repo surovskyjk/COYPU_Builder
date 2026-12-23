@@ -19,11 +19,12 @@ is one object per span, anchored at its first support and turned in plan to the 
 with its plan length and rise as parameters, so the item's swept tube runs exactly from support to support.
 
 **Offsets per range and objects avoided (T-261).** A support stands at the spec's offset for the station range
-that holds it (`RuleSpec.offsets`, the first range that holds it), else at the rule's. With `avoid`, a support
-that the march would put within `AVOID_MARGIN_M` of an obstacle on its track (a platform, by its station range
-and the band across it) is moved: back to the obstacle's start less the margin when the span it leaves stays
-at least `min_span`, else forward past its end plus the margin when the span stays within its bound. Each move
-is reported (`rule.mast_moved {design, from, to}`); a support that neither move frees is refused with
+that holds it (`RuleSpec.offsets`, the first range that holds it), else at the rule's, moved out behind a
+platform and clear of the track where the pack asks it (`free_space`, T-304). With `avoid`, a support that the
+march would put within `AVOID_MARGIN_M` of an obstacle on its track (a platform, by its station range and the
+band across it) is moved: back to the obstacle's start less the margin when the span it leaves stays at least
+`min_span`, else forward past its end plus the margin when the span stays within its bound. Each move is
+reported (`rule.mast_moved {design, from, to}`); a support that neither move frees is refused with
 `rule.mast_blocked {design, station}`. An obstacle longer than a span cannot be spanned: its masts take an
 offset beyond its edge instead. A support passes its definition the rule's `contact_height`, `system_height`,
 its own `stagger`, its `mast_offset` and the `wire_offset` from it to the wire, those that the definition
@@ -57,6 +58,7 @@ from coypu_design.systems.engine import (
     check_tracks,
     slot,
 )
+from coypu_design.systems.free_space import support_offsets
 from coypu_design.systems.layout import RuleError
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
@@ -434,7 +436,9 @@ def support_parameters(
 ) -> tuple[tuple[str, float], ...]:
     """What a support passes its definition (T-261): the rule's contact and system heights, how far the
     ground lies below the rail (`ground_drop`), its stagger, its offset and `wire_offset`, how far the contact
-    wire is from it across the track (T-300): those of them that the definition declares."""
+    wire is from it across the track (T-300): those of them that the definition declares. One that takes no
+    `wire_offset` and whose offset is not the rule file's own gets a `reach` longer or shorter by the
+    difference, so its cantilever still ends over the track (T-304)."""
     values = {
         "contact_height": context.parameters["contact_height"],
         "stagger": stagger,
@@ -444,6 +448,9 @@ def support_parameters(
     for name in ("system_height", "ground_drop"):
         if name in context.parameters:
             values[name] = context.parameters[name]
+    own = next((item.default for item in context.rule.parameters if item.name == "mast_offset"), offset)
+    if role in context.inputs.reaches and abs(offset - own) > TOLERANCE_M:
+        values["reach"] = context.inputs.reaches[role] + offset - own
     return context.passed(role, values)
 
 
@@ -489,10 +496,11 @@ def overhead(
         moves: list[Move] = []
         stations = march(alignment, track.s_from, track.s_to, limits, blocker(context, design, ys), moves)
         offsets = staggers(alignment, stations, limits.stagger)
+        own = support_offsets(context, support_role, design, stations, turn, support_offset)
         first = counts.get(design, 0)
         moved.extend(moved_report(design, support_role, first, moves))
         for index, s in enumerate(stations):
-            offset = offset_at(spec, design, s, support_offset)
+            offset = offset_at(spec, design, s, own[index])
             anchor = LrsAnchor(design, s, spec.side * offset, 0.0, turn)
             key = slot(support_role, design, first + index)
             parameters = support_parameters(context, support_role, offsets[index], offset)

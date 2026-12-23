@@ -100,6 +100,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `quantities.unknown_key` | `name` | `'{name}' is not a grouping key` |
 | `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
 | `quantities.variant_not_active` | `variant` | `quantities are computed for the active variant, not '{variant}'; activate it first` |
+| `rule.other_side` | `design`, `station` | `the rule's side of '{design}' lies too close to the next track at {station:.3f} m, so the object stands on the other side` |
 | `rule.sign_no_name` | `design`, `station` | `the platform on '{design}' at {station:.3f} m has no name to write on its boards` |
 | `rule.sign_no_speed` | `design` | `the design '{design}' has no line speed, and the active rule pack has no speed band to take one from` |
 | `rule.sign_outside` | `station`, `design`, `start`, `end` | `the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to {end:.3f} m` |
