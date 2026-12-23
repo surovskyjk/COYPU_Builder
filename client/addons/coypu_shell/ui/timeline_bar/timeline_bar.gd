@@ -15,6 +15,8 @@ extends VBoxContainer
 
 ## The user picked a run on the picker (T-146 D). The scene binds the playback to it; the bar does not change the clock itself.
 signal run_chosen(run_id: String)
+## The switch of the level crossings changed (T-280): on, they close for the train while a run plays.
+signal crossings_toggled(on: bool)
 
 ## The `origin` of a run the shared engines computed (T-170 B2), as `run.list` reports it.
 const COMPUTED_ORIGIN := "computed"
@@ -52,6 +54,7 @@ var _next: Button
 var _to_end: Button
 var _rate: OptionButton
 var _loop: Button
+var _crossings: Button
 var _picker: OptionButton
 var _picker_run_ids := PackedStringArray()  # the run of each picker item, in item order; "" for a vehicle's heading (T-255)
 var _listed_runs := 0  # the runs the picker lists, headings left out (T-255)
@@ -255,6 +258,7 @@ func _set_enabled(on: bool) -> void:
 		button.disabled = not on
 	_rate.disabled = not on
 	_loop.disabled = not on
+	_crossings.disabled = not on
 
 
 ## Rebuilds the picker from the project's runs, while a run is bound (T-146 D): each item is a run's name, else its trainset's name, else
@@ -770,6 +774,10 @@ func _build() -> void:
 	_loop.toggle_mode = true
 	_loop.toggled.connect(_on_loop_toggled)
 	transport.add_child(_loop)
+	_crossings = _transport_button("level_crossing", tr("Level crossings close for the train"), Callable())
+	_crossings.toggle_mode = true
+	_crossings.set_pressed_no_signal(true)
+	_crossings.toggled.connect(func(on: bool) -> void: crossings_toggled.emit(on))
 
 	# The readout: its values sit READOUT_GAP_PX apart.
 	var readout := HBoxContainer.new()
@@ -817,6 +825,9 @@ func _build() -> void:
 	_filter_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_filter_button.get_popup().id_pressed.connect(_on_filter_chosen)
 	_scrub_row.add_child(_filter_button)
+	_crossings.visible = false
+	_crossings.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # beside the picker: the row above is full at 1280
+	_scrub_row.add_child(_crossings)
 	_show_play_state()
 
 	_scrub = TimelineScrub.new()
@@ -938,6 +949,15 @@ func next_button() -> Button:
 
 func to_end_button() -> Button:
 	return _to_end
+
+
+func crossings_button() -> Button:
+	return _crossings
+
+
+## Shows the level crossings' switch: only while the bound run meets one, so the scrub keeps its width otherwise.
+func set_crossings_shown(shown: bool) -> void:
+	_crossings.visible = shown
 
 
 func rate_menu() -> OptionButton:

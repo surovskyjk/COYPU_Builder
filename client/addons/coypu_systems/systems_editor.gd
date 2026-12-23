@@ -14,7 +14,7 @@ signal go_requested(design_id: String, s: float)
 ## The newest `rule.list` was read.
 signal rules_changed()
 
-enum Pick { NONE, START, END }
+enum Pick { NONE, START, END, PLACE }
 
 var _main: Node
 var _world: SubViewport
@@ -25,6 +25,9 @@ var _group := SystemsGroup.new()
 var _dialog := RuleDialog.new()
 var _ghost := RuleGhost.new()
 var _swept := SweptMeshes.new()
+var _marks := CrossingMarks.new()
+var _crossing_playback := CrossingPlayback.new()
+var _sight_serial := 0
 var _section: RuleInspectorSection
 var _world_input: Node
 var _rules: Array = []
@@ -46,7 +49,7 @@ func _notification(what: int) -> void:
 	# The parts that never joined a parent (no shell, or no setup) leave with the editor.
 	if what != NOTIFICATION_PREDELETE:
 		return
-	for part: Variant in [_group, _dialog, _ghost, _swept]:
+	for part: Variant in [_group, _dialog, _ghost, _swept, _marks, _crossing_playback]:
 		if is_instance_valid(part) and (part as Node).get_parent() == null:
 			(part as Node).free()
 
@@ -64,12 +67,15 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 	_world.add_child(_ghost)
 	_swept.setup(_request, library.layer(), library.meshes(), Callable(self, "rule_kind"), Session.layers())
 	_world.add_child(_swept)
+	_world.add_child(_marks)
+	_world.add_child(_crossing_playback)
 	_world_input = _WorldInput.new(self)
 	_world.add_child(_world_input)
 	add_child(_dialog)
 	_dialog.visible = false
 	_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params)
 	_dialog.pick_requested.connect(start_pick)
+	_dialog.place_pick_requested.connect(start_place_pick)
 	_dialog.spec_changed.connect(_on_spec_changed)
 	_dialog.example_chosen.connect(_on_example_chosen)
 	_dialog.created.connect(_on_created)
@@ -86,6 +92,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 		_checks = _shell.checks()
 		_checks.packs_changed.connect(_update_pack)
 	library.layer().patched.connect(_on_layer_patched)
+	library.layer().set_group_of(Callable(SystemsText, "layer_kind"))
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.tool_started.connect(_on_tool_started)
 
@@ -117,6 +124,19 @@ func ghost() -> RuleGhost:
 
 func swept() -> SweptMeshes:
 	return _swept
+
+
+func marks() -> CrossingMarks:
+	return _marks
+
+
+func crossing_playback() -> CrossingPlayback:
+	return _crossing_playback
+
+
+## The run's playback, `() -> PlaybackController` or null: the level crossings close for its train (T-280).
+func set_playback(controller: Callable) -> void:
+	_crossing_playback.setup(_library.layer(), _library.meshes(), controller, Callable(self, "rule_of"))
 
 
 func section() -> RuleInspectorSection:
@@ -186,6 +206,8 @@ func open_dialog(kind: String) -> void:
 	_dialog.set_items(_catalogue_entries())
 	_dialog.open_for(kind, _rules, designs(), selected)
 	_update_pack()
+	if kind == SystemsText.CROSSING:
+		await _refresh_candidates()
 
 
 ## Coroutine. Opens the dialog on `generator` (an `object.list` rule generator) to edit it (T-264): OK sends one `generator.set`.
@@ -197,6 +219,26 @@ func open_generator_dialog(generator: Dictionary) -> void:
 	_dialog.set_items(_catalogue_entries())
 	_dialog.open_for_generator(generator, _rules, designs())
 	_update_pack()
+	if _dialog.kind() == SystemsText.CROSSING:
+		await _refresh_candidates()
+
+
+## Coroutine. Reads where the roads cross the tracks, for the dialog's list and the marks in the views (T-280).
+func _refresh_candidates() -> void:
+	var envelope: IpcEnvelope = await _request.call("crossing.candidates", {})
+	if envelope == null or envelope.type != "res" or not _ghost.is_active():
+		return
+	var found: Array = envelope.result.get("candidates", [])
+	_dialog.set_candidates(found)
+	_marks.show_candidates(found)
+
+
+## Starts picking a level crossing's place: the dialog hides until a click on a mark or Esc.
+func start_place_pick() -> void:
+	EventBus.tool_started.emit(self)
+	_pick = Pick.PLACE
+	_dialog.hide()
+	EventBus.status_message.emit(tr("Click a marked crossing of a road and a track. Esc cancels."))
 
 
 func _catalogue_entries() -> Array:
@@ -226,8 +268,8 @@ func _on_tool_started(owner: Object) -> void:
 func cancel_pick() -> void:
 	if _pick == Pick.NONE:
 		return
+	EventBus.status_message.emit(tr("Picking the range cancelled.") if _pick != Pick.PLACE else tr("Picking the crossing cancelled."))
 	_pick = Pick.NONE
-	EventBus.status_message.emit(tr("Picking the range cancelled."))
 	_dialog.popup_centered(Vector2i(560, 0))
 	var params := _dialog.params()
 	if not params.is_empty():
@@ -237,6 +279,9 @@ func cancel_pick() -> void:
 ## A pointer event of the 3D view, from the view's own input. True when the editor used it.
 func handle_world_event(event: InputEvent) -> bool:
 	if _pick == Pick.NONE:
+		return false
+	if event is InputEventMouseMotion and _pick == Pick.PLACE:
+		_marks.hover(_marks.nearest(_library.active_camera(), (event as InputEventMouseMotion).position))
 		return false
 	if event is InputEventMouseMotion:
 		_on_motion((event as InputEventMouseMotion).position)
@@ -281,7 +326,21 @@ func _on_motion(screen: Vector2) -> void:
 		_ghost.set_pointer(hit[0], hit[1], hit[2], _dialog.snap_ref())
 
 
-func _on_click(_screen: Vector2) -> void:
+func _on_place_click(screen: Vector2) -> void:
+	var index := _marks.nearest(_library.active_camera(), screen)
+	if index < 0:
+		EventBus.status_message.emit(tr("Click on a mark: a road crosses a track there."))
+		return
+	_pick = Pick.NONE
+	_dialog.popup_centered(Vector2i(560, 0))
+	_dialog.choose_place(index)
+	EventBus.status_message.emit(tr("Crossing chosen."))
+
+
+func _on_click(screen: Vector2) -> void:
+	if _pick == Pick.PLACE:
+		_on_place_click(screen)
+		return
 	var snap := _ghost.snap()
 	if snap.get("track_id") == null or snap.get("s") == null:
 		EventBus.status_message.emit(tr("Click on a track."))
@@ -350,6 +409,7 @@ func _on_created(_generator_id: String, _envelope: IpcEnvelope) -> void:
 func _end_dialog() -> void:
 	_pick = Pick.NONE
 	_ghost.end()
+	_marks.show_candidates([])
 
 
 func _focus_height() -> float:
@@ -375,10 +435,28 @@ func _on_layer_patched(_changed: int) -> void:
 		return
 	_section.show_generator(generator, rule_of(SystemsText.rule_sha(generator)), designs())
 	_section.refresh_status()
+	refresh_sight()
+
+
+## Coroutine. Reads the sight triangles of the level crossing the Inspector shows (T-280) and draws them; none for anything else.
+func refresh_sight() -> void:
+	_sight_serial += 1
+	var serial := _sight_serial
+	if _section == null or not is_instance_valid(_section) or not _section.is_level_crossing():
+		_marks.show_sight({})
+		return
+	var envelope: IpcEnvelope = await _request.call("crossing.sight", {"generator_id": _section.generator_id()})
+	if serial != _sight_serial or _section == null or not is_instance_valid(_section):
+		return
+	var result: Dictionary = envelope.result if envelope != null and envelope.type == "res" else {}
+	_marks.show_sight(result)
+	_section.set_sight(CrossingMarks.sight_texts(result))
 
 
 func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section = null
+	_sight_serial += 1
+	_marks.show_sight({})
 	if kind != InspectorPanel.SUBJECT_OBJECT or _shell == null:
 		return
 	var object := _library.layer().object(id)
@@ -404,6 +482,7 @@ func show_section(parent: Node, generator: Dictionary) -> RuleInspectorSection:
 	parent.add_child(_section)
 	_section.show_generator(generator, rule_of(SystemsText.rule_sha(generator)), designs())
 	_section.refresh_status()
+	refresh_sight()
 	return _section
 
 

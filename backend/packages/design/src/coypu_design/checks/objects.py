@@ -119,7 +119,8 @@ class CheckObject:
     `kind` is `placed`, `generated`, `structure` or `platform`; `category` its item's catalogue kind (a
     structure's family kind); `group` the assembly instance or generator it belongs to, or None; `contacts`
     the ids it is meant to touch. Its geometry is its `boxes` or its `profile`. `stations` maps each design it
-    comes within `NEAR_M` of to the `(s_from, s_to)` it occupies there."""
+    comes within `NEAR_M` of to the `(s_from, s_to)` it occupies there. `role` is what a layout rule placed
+    it as."""
 
     id: str
     guid: str
@@ -130,6 +131,7 @@ class CheckObject:
     boxes: tuple[Box, ...] = ()
     profile: SweptProfile | None = None
     stations: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    role: str = ""
 
     @cached_property
     def arrays(self) -> BoxArrays:

@@ -34,7 +34,8 @@ pack's `README.md` lists its files, the sources of its values, the values left t
 |---|---|
 | Sections | single track on four rail and sleeper types, double track on two, and station tracks with a 550 mm and a 760 mm platform |
 | Items and assemblies | platform slab and canopy, the signs and signals below, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
-| Layout rules | platform, catenary, main signals and shunting signals |
+| Level crossing items | warning crosses for one track and for more, the light box, the barrier arm, the three distance boards and the technology house |
+| Layout rules | platform, catenary, main signals, shunting signals and a level crossing |
 | Rule pack | cant, cant deficiency, track spacing, slopes, formation and drainage limits, the layout rules' limits, and five recording envelopes as gauges |
 
 ![Czech speed boards, a warning board, temporary speed boards, a kilometre post and a gradient board in a row](../img/35-signs.png)

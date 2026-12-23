@@ -65,6 +65,9 @@ class RuleSpec:
     assembly's name or SHA-256. A role its kind may place but the rule leaves out is added."""
     clearance: float | None = None
     """How far a support keeps from an object with `avoid` (T-264); None: `wires.AVOID_MARGIN_M`."""
+    protection: str = ""
+    deck_type: str = ""
+    """A whole level crossing's protection and deck type instead of the rule's own (T-280); empty: its own."""
 
     def designs(self) -> tuple[str, ...]:
         """Every design the rule reads, in the order it names them."""
@@ -169,13 +172,17 @@ def limits_of(
     rule: Layout, given: Mapping[str, float | None], parameters: Mapping[str, float] | None = None
 ) -> dict[str, float]:
     """The limits the rule reads, each one the pack must define: `rule.limit_missing {name}` otherwise. A
-    limit that a parameter with a value takes the place of (`KindSpec.covers`, T-261) is not read."""
+    limit that a parameter with a value takes the place of (`KindSpec.covers`, T-261) is not read. A whole
+    level crossing (T-280) stands clear by a default when the pack defines no `BARRIER_DISTANCE`, and also
+    reads `EQUIPMENT_DISTANCE` when the pack defines it."""
     found: dict[str, float] = {}
     covers = layout.KIND_SPECS[rule.kind].covers if rule.kind in layout.KIND_SPECS else {}
     for name in rule.limits:
         if parameters is not None and covers.get(name) in parameters:
             continue
         value = given.get(name)
+        if value is None and rule.protection and name == layout.BARRIER_DISTANCE:
+            value = layout.DEFAULT_BARRIER_DISTANCE_M
         if value is None or not math.isfinite(value):
             raise RuleError(
                 layout.LIMIT_MISSING,
@@ -185,6 +192,9 @@ def limits_of(
                 mode=rule.mode,
             )
         found[name] = float(value)
+    equipment = given.get(layout.EQUIPMENT_DISTANCE)
+    if equipment is not None and math.isfinite(equipment):
+        found[layout.EQUIPMENT_DISTANCE] = float(equipment)
     return found
 
 
@@ -230,14 +240,14 @@ Runner = Callable[[Context], RuleRun]
 
 
 def _runners() -> dict[str, Runner]:
-    from coypu_design.systems import catenary, crossings, platform, posts, signals, trolleybus
+    from coypu_design.systems import catenary, level_crossing, platform, posts, signals, trolleybus
 
     return {
         layout.CATENARY: catenary.run,
         layout.PLATFORM: platform.run,
         layout.TROLLEYBUS: trolleybus.run,
         layout.SIGNALS: signals.run,
-        layout.CROSSING: crossings.run,
+        layout.CROSSING: level_crossing.run,
         layout.POSTS: posts.run,
     }
 

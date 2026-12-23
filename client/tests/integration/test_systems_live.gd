@@ -357,8 +357,17 @@ func _group_snapshot() -> Dictionary:
 func _dialog_with_range(kind: String, s_from: float, s_to: float) -> RuleDialog:
 	await _editor.open_dialog(kind)
 	var dialog := _editor.dialog()
+	if kind == SystemsText.CROSSING:
+		_choose_rule(dialog, "example_crossing")
 	dialog.add_range(_design_id, s_from, s_to)
 	return dialog
+
+
+func _choose_rule(dialog: RuleDialog, rule_name: String) -> void:
+	for index in dialog.rules().size():
+		if String(dialog.rules()[index].get("name", "")) == rule_name:
+			dialog.rule_option().select(index)
+			dialog.rule_option().item_selected.emit(index)
 
 
 func _create(kind: String, s_from: float, s_to: float, road: String = "") -> String:
@@ -662,6 +671,52 @@ func test_a_level_crossing_draws_its_deck_and_barriers_and_a_parallel_road_is_re
 	assert_str(dialog.error_text(RuleDialog.FIELD_TRACKS)).is_empty()
 	assert_bool(dialog.visible).is_true()
 	assert_int(await _history_cursor()).is_equal(cursor)
+
+
+## T-280: a whole crossing chosen from the candidates is placed as one step on one layer, its arms lie at their open angle as sent, and
+## one undo removes all of it.
+func test_a_whole_crossing_is_chosen_from_the_marked_places_and_placed_in_one_step() -> void:
+	if not _require_ready():
+		return
+	var cursor := await _history_cursor()
+	await _editor.open_dialog(SystemsText.CROSSING)
+	var dialog := _editor.dialog()
+	assert_str(String(dialog.rule()["name"])).is_equal("example_level_crossing")
+	var place := dialog.crossing_options().place_option()
+	assert_int(_editor.marks().ring_count()).is_equal(place.item_count - 1)
+	var chosen := -1
+	for index in place.item_count - 1:
+		dialog.choose_place(index)
+		if dialog.road() == _road_a:
+			chosen = index
+			break
+	assert_int(chosen).is_not_equal(-1)
+	var ranges := dialog.tracks()
+	assert_int(ranges.size()).is_equal(1)
+	assert_bool(float(ranges[0]["s_from"]) < _s_a and _s_a < float(ranges[0]["s_to"])).is_true()
+	var made: Array = []
+	dialog.created.connect(func(generator_id: String, _envelope: IpcEnvelope) -> void: made.append(generator_id), CONNECT_ONE_SHOT)
+	var revision := _library.layer().revision()
+	assert_bool(await dialog.submit()).is_true()
+	await _wait_for_revision(revision + 1)
+	await _settle()
+	assert_int(await _history_cursor()).is_equal(cursor + 1)
+	assert_int(made.size()).is_equal(1)
+	if made.is_empty():
+		return
+	var generator_id := String(made[0])
+	var crossing := "%s+%s" % [_design_id, _road_a]
+	var slots := _slots_of(generator_id)
+	assert_array(slots.keys()).contains(["deck_rubber@%s:%s" % [crossing, _design_id], "light@%s:before" % crossing, "barrier_arm@%s:after" % crossing,
+		"cross@%s:before" % crossing, "stop_line@%s:after" % crossing, "cabinet@%s" % crossing])
+	assert_str(await _drawn_difference(generator_id)).is_empty()
+	for object_id: String in slots.values():
+		assert_str(_library.layer().kind_of(object_id)).is_equal(SystemsText.CROSSING_LAYER_KIND)
+	revision = _library.layer().revision()
+	await Backend.request("history.undo", {})
+	await _wait_for_revision(revision + 1)
+	await _settle()
+	assert_int(_objects_of(generator_id).size()).is_equal(0)
 
 
 ## Criterion 3's "Go to" in the app's own scene: the station cursor moves to the place, and the 3D view and the plan view frame it.

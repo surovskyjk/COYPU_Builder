@@ -64,6 +64,30 @@ steps:
         file: items/cz_kilometre_stone.yaml
   - catalogue.import:
       text:
+        file: items/cz_crossing_barrier_arm.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_board_160.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_board_240.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_board_80.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_cabinet.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_cross.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_cross_multi.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_crossing_light.yaml
+  - catalogue.import:
+      text:
         file: items/cz_km_post.yaml
   - catalogue.import:
       text:
@@ -204,6 +228,9 @@ steps:
   - catalogue.import:
       text:
         file: layouts/cz_catenary.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_level_crossing.yaml
   - catalogue.import:
       text:
         file: layouts/cz_platform.yaml

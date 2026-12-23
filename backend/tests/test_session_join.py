@@ -559,6 +559,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "dxf.line_at",  # T-283: how a drawn line reads as a design, read only
         "section.targets",  # T-260: what a section region can aim at, read only
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
+        "crossing.candidates",  # T-280: where the roads cross the tracks, read only
+        "crossing.sight",  # T-280: a level crossing's sight triangles, read only
         "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only
         "catalogue.bundled_packs",  # T-266: the catalogue packs shipped with the application, read only
         "material.list",  # T-278: the materials, their images, and the files a new one would take

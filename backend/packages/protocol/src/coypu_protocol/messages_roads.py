@@ -14,6 +14,8 @@ sends no blob. This module imports `spec.py` only.
   leave out the footprint of the crossing's rails along the street, so no rail lies under the strip.
   Each gap carries the carriageway's reach and the tram's rail head over the street's profile at its four
   corners, so the view draws it as a paved panel at the rail head.
+- A whole level crossing (T-280) brings its own deck and ramps: the spans leave its stations out, and it has
+  no gap, so nothing is drawn under the deck and its flangeways.
 """
 
 from __future__ import annotations
@@ -49,9 +51,11 @@ class PavedGapDTO(msgspec.Struct, frozen=True):
 class AlignmentPavedWidthsResult(msgspec.Struct, frozen=True):
     alignment_id: str
     mode: str  # heavy_rail | light_rail_tram | trolleybus | road_service
-    spans: tuple[PavedSpanDTO, ...] = ()  # none for a rail alignment; none inside a gap
+    spans: tuple[PavedSpanDTO, ...] = ()  # none for a rail alignment; none inside a gap or a level crossing
     gaps: tuple[PavedGapDTO, ...] = ()  # the tram crossings' cuts, in station order
     mode_section: str | None = None  # the name of the mode's section, None when there is none
+    # the generators whose stations the spans leave out, each with its two ramps: a change of one moves them
+    level_crossings: tuple[str, ...] = ()
 
 
 ROAD_METHODS: tuple[MethodSpec, ...] = (

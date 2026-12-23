@@ -229,6 +229,11 @@ def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
             value["places"] = {role: ref for role, ref in spec.places}
         if spec.clearance is not None:
             value["clearance"] = float(spec.clearance)
+        # T-280: a level crossing's own protection and deck type, written only when set
+        if spec.protection:
+            value["protection"] = spec.protection
+        if spec.deck_type:
+            value["deck_type"] = spec.deck_type
         return value
     if isinstance(spec, ArraySpec):
         spacing: Any = (
@@ -297,6 +302,8 @@ def _rule_spec(value: dict[str, Any]) -> RuleSpec:
         roles,
         places,
         None if clearance is None else _number(clearance, "clearance"),
+        _text(value.get("protection"), "protection") if "protection" in value else "",
+        _text(value.get("deck_type"), "deck_type") if "deck_type" in value else "",
     )
 
 

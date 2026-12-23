@@ -245,6 +245,32 @@ async def test_a_crossing_placed_by_rule_is_read_with_its_protection_and_its_wid
     assert width["value"] == 4.5 and width["severity"] == "warning"
 
 
+@pytest.mark.parametrize(
+    ("protection", "read"),
+    [("crosses", "crosses"), ("lights", "lights"), ("lights_half_barriers", "barriers"), ("", "barriers")],
+)
+async def test_a_whole_crossing_is_read_by_its_own_protection_and_only_its_equipment_keeps_clear(
+    protection, read
+):
+    session = await new_project()
+    rail = await design(session, "Rail", [(0.0, 0.0, None), (1000.0, 0.0, None)], "heavy_rail")
+    turn = math.radians(60.0)
+    start, end = [(500.0 + k * math.cos(turn), k * math.sin(turn), None) for k in (-300.0, 300.0)]
+    road = await design(session, "Road", [start, end], "road_service")
+    await activate_czech(session, "heavy_rail")
+    await ok(session, "design.set_line_speed", {"design_id": rail, "line_speed_kmh": 100.0})
+    params = rule_params("example_level_crossing", [(rail, 0.0, 1000.0)], road=road)
+    if protection:
+        params["spec"]["inputs"]["protection"] = protection
+    await ok(session, "generator.create", params)
+    (record,) = crossing_records.crossing_records(session.project)
+    assert record.protection == read
+    assert len(await issues(session, "crossing.protection")) == (1 if read == "crosses" else 0)
+    roles = {item.slot.partition("@")[0] for item in _objects(session)}
+    assert any(role.startswith("deck") for role in roles) and any(role.startswith("cross") for role in roles)
+    assert await issues(session, "crossing.equipment_distance") == []
+
+
 def _objects(session: Session) -> list[Any]:
     from coypu_document import placement_rows
 

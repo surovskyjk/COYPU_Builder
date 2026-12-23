@@ -277,6 +277,20 @@ func test_a_camera_move_projects_the_line_again_without_sampling_the_table_again
 	assert_int(sampled).is_equal(1)
 
 
+## T-280: a table's positions are base-relative, the camera is in render space: after a shift the line is drawn where the track is.
+func test_the_line_stays_on_the_track_after_an_origin_shift() -> void:
+	_scene()
+	await _settle()
+	var before: PackedVector2Array = PackedVector2Array(_annotations.projected_line().filter(func(at: Variant) -> bool: return at != null))
+	Origin.shift_to(1500.0, 0.0, 0.0)
+	_rig.update(0.0)
+	var after: PackedVector2Array = PackedVector2Array(_annotations.projected_line().filter(func(at: Variant) -> bool: return at != null))
+	Origin.shift_to(0.0, 0.0, 0.0)
+	assert_int(after.size()).is_equal(before.size()).is_greater(1)
+	for index in after.size():
+		assert_vector(after[index]).is_equal_approx(before[index], Vector2.ONE * 0.5)
+
+
 ## Integration 7: the projection with the inverse taken once gives the pixels [method PlanAnnotations.project] gives, nulls included.
 func test_the_line_and_the_edges_are_projected_as_each_point_alone_would_be() -> void:
 	_scene()

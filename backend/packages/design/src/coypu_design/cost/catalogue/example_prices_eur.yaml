@@ -314,6 +314,177 @@ items:
     unit: pcs
     unit_price: "6000.00"
     match: {quantity: item.crossing_deck.count}
+  # the parts of a whole level crossing
+  - code: IT-X-BARRIER-ARM
+    name: Crossing barrier arm
+    unit: pcs
+    unit_price: "1500.00"
+    match: {quantity: item.crossing_barrier_arm.count}
+  - code: IT-X-BARRIER-ARM-ARM
+    name: Crossing barrier arm, arm length
+    unit: m
+    unit_price: "50.00"
+    match: {quantity: item.crossing_barrier_arm.arm_length}
+  - code: IT-X-BARRIER-MACHINE
+    name: Crossing barrier machine
+    unit: pcs
+    unit_price: "9000.00"
+    match: {quantity: item.crossing_barrier_machine.count}
+  - code: IT-X-BOARD-FAR
+    name: Crossing board far
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.crossing_board_far.count}
+  - code: IT-X-BOARD-MIDDLE
+    name: Crossing board middle
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.crossing_board_middle.count}
+  - code: IT-X-BOARD-NEAR
+    name: Crossing board near
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.crossing_board_near.count}
+  - code: IT-X-CABINET
+    name: Crossing cabinet
+    unit: pcs
+    unit_price: "40000.00"
+    match: {quantity: item.crossing_cabinet.count}
+  - code: IT-X-CENTRE-LINE
+    name: Crossing centre line
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_centre_line.count}
+  - code: IT-X-CENTRE-LINE-MARKING
+    name: Crossing centre line, marking area
+    unit: m2
+    unit_price: "20.00"
+    match: {quantity: item.crossing_centre_line.marking_area}
+  - code: IT-X-DECK-ASPHALT
+    name: Crossing deck asphalt
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_deck_asphalt.count}
+  - code: IT-X-DECK-ASPHALT-DECK
+    name: Crossing deck asphalt, deck area
+    unit: m2
+    unit_price: "100.00"
+    match: {quantity: item.crossing_deck_asphalt.deck_area}
+  - code: IT-X-DECK-ASPHALT-BEAM
+    name: Crossing deck asphalt, beam length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.crossing_deck_asphalt.beam_length}
+  - code: IT-X-DECK-CONCRETE
+    name: Crossing deck concrete
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_deck_concrete.count}
+  - code: IT-X-DECK-CONCRETE-DECK
+    name: Crossing deck concrete, deck area
+    unit: m2
+    unit_price: "600.00"
+    match: {quantity: item.crossing_deck_concrete.deck_area}
+  - code: IT-X-DECK-CONCRETE-BEAM
+    name: Crossing deck concrete, beam length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.crossing_deck_concrete.beam_length}
+  - code: IT-X-DECK-RUBBER
+    name: Crossing deck rubber
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_deck_rubber.count}
+  - code: IT-X-DECK-RUBBER-DECK
+    name: Crossing deck rubber, deck area
+    unit: m2
+    unit_price: "900.00"
+    match: {quantity: item.crossing_deck_rubber.deck_area}
+  - code: IT-X-DECK-RUBBER-BEAM
+    name: Crossing deck rubber, beam length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.crossing_deck_rubber.beam_length}
+  - code: IT-X-DECK-TIMBER
+    name: Crossing deck timber
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_deck_timber.count}
+  - code: IT-X-DECK-TIMBER-DECK
+    name: Crossing deck timber, deck area
+    unit: m2
+    unit_price: "300.00"
+    match: {quantity: item.crossing_deck_timber.deck_area}
+  - code: IT-X-DECK-TIMBER-BEAM
+    name: Crossing deck timber, beam length
+    unit: m
+    unit_price: "80.00"
+    match: {quantity: item.crossing_deck_timber.beam_length}
+  - code: IT-X-GATE
+    name: Crossing gate
+    unit: pcs
+    unit_price: "1200.00"
+    match: {quantity: item.crossing_gate.count}
+  - code: IT-X-INFILL
+    name: Crossing infill
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_infill.count}
+  - code: IT-X-INFILL-PAVED
+    name: Crossing infill, paved area
+    unit: m2
+    unit_price: "60.00"
+    match: {quantity: item.crossing_infill.paved_area}
+  - code: IT-X-LIGHT
+    name: Crossing light
+    unit: pcs
+    unit_price: "2500.00"
+    match: {quantity: item.crossing_light.count}
+  - code: IT-X-RAMP
+    name: Crossing ramp
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_ramp.count}
+  - code: IT-X-RAMP-PAVED
+    name: Crossing ramp, paved area
+    unit: m2
+    unit_price: "60.00"
+    match: {quantity: item.crossing_ramp.paved_area}
+  - code: IT-X-STOP-LINE
+    name: Crossing stop line
+    unit: pcs
+    unit_price: "100.00"
+    match: {quantity: item.crossing_stop_line.count}
+  - code: IT-X-STOP-LINE-MARKING
+    name: Crossing stop line, marking area
+    unit: m2
+    unit_price: "20.00"
+    match: {quantity: item.crossing_stop_line.marking_area}
+  - code: IT-X-WARNING-CROSS
+    name: Crossing warning cross
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.crossing_warning_cross.count}
+  - code: IT-X-WARNING-CROSS-MULTI
+    name: Crossing warning cross multi
+    unit: pcs
+    unit_price: "350.00"
+    match: {quantity: item.crossing_warning_cross_multi.count}
+  - code: IT-X-WARNING-SIGN
+    name: Crossing warning sign
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.crossing_warning_sign.count}
+  - code: IT-X-WARNING-SIGN-BARRIERS
+    name: Crossing warning sign barriers
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.crossing_warning_sign_barriers.count}
+  - code: IT-X-WHISTLE-BOARD
+    name: Crossing whistle board
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.crossing_whistle_board.count}
   - code: IT-FENCE
     name: Fence panel
     unit: pcs

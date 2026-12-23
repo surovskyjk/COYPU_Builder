@@ -223,7 +223,11 @@ def rule_dto(rule: Layout, source: str) -> wire.RuleDTO:
         limits=rule.limits,
         parameters=tuple(
             wire.ParameterDTO(
-                item.name, item.default, "length", item.text, parameter_source(rule.sources, item.name)
+                item.name,
+                item.default,
+                layout.DIMENSION_NAMES[item.dimension],
+                item.text,
+                parameter_source(rule.sources, item.name),
             )
             for item in rule.parameters
         ),
@@ -232,6 +236,8 @@ def rule_dto(rule: Layout, source: str) -> wire.RuleDTO:
         description=rule.description,
         signal_type=rule.signal_type,
         optional=rule.optional,
+        protection=rule.protection,
+        deck_type=rule.deck_type,
     )
 
 
@@ -301,6 +307,8 @@ def spec_of(dto: wire.RuleSpecDTO, rule_sha: str) -> RuleSpec:
         tuple(dict.fromkeys(str(role) for role in dto.inputs.roles)),
         tuple(sorted((str(role), str(ref)) for role, ref in dto.inputs.places.items())),
         None if clearance is None else float(clearance),
+        str(dto.inputs.protection),
+        str(dto.inputs.deck_type),
     )
 
 
@@ -458,9 +466,9 @@ def inputs_of(
         alignments[design] = alignment
         modes[design] = str(entry.design.mode)
     pack = check_view.active_packs(project).get(rule.mode)
+    names = (*rule.limits, layout.EQUIPMENT_DISTANCE) if rule.kind == layout.CROSSING else rule.limits
     limits = {
-        name: None if pack is None else pack.limit(name, rule.mode, pack.top_speed_kmh)
-        for name in rule.limits
+        name: None if pack is None else pack.limit(name, rule.mode, pack.top_speed_kmh) for name in names
     }
     network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
     obstacles = obstacles_of(project, spec.designs()) if spec.avoid else ()

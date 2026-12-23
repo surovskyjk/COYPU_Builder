@@ -1,0 +1,43 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_light
+description: >-
+  A level crossing's light box, mounted on the post of the warning cross: two red lamps side by side, dark
+  until a train comes. The view flashes them in turn in playback.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  lamp_height: 2.1 m
+geometry:
+  - box: {size: [0.14, 0.78, 0.5]}
+    translation: [-0.07, 0, "lamp_height - 0.25 m"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 0.9, height: 0.62}}, thickness: 0.004, corner: 0.08}
+    translation: [-0.146, 0, "lamp_height"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.84, height: 0.56}}, thickness: 0.003, corner: 0.06}
+    translation: [-0.149, 0, "lamp_height"]
+    material: paint_black
+  - tube: {radius: 0.12, inner_radius: 0.112, height: 0.16, segments: 16}
+    translation: [-0.149, 0.24, "lamp_height"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.1, segments: 16, rings: 3, from: 0, to: 90}
+    translation: [-0.149, 0.24, "lamp_height"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.12, inner_radius: 0.112, height: 0.16, segments: 16}
+    translation: [-0.149, -0.24, "lamp_height"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.1, segments: 16, rings: 3, from: 0, to: 90}
+    translation: [-0.149, -0.24, "lamp_height"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc: {class: IfcSignal, predefined_type: MIXED}

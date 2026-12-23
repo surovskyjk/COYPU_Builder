@@ -27,6 +27,8 @@ const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
 const ROAD_KEY := "input.road"
+const PROTECTION_KEY := "input.protection"
+const DECK_KEY := "input.deck_type"
 const PARAMETER_PREFIX := "parameter."
 
 var _send := Callable()
@@ -43,6 +45,7 @@ var _rows := VBoxContainer.new()
 var _bin := Control.new()
 var _places := VBoxContainer.new()
 var _message := Label.new()
+var _sight := Label.new()
 var _fields := {}  # "track.<i>.from" / "track.<i>.to" / "parameter.<name>" -> NumberField; "input.side" / "input.road" -> OptionButton
 var _errors := {}  # field key -> Label
 var _road_ids: Array[String] = []
@@ -74,6 +77,10 @@ func _init() -> void:
 	add_child(_edit)
 	_rows.name = "Rows"
 	add_child(_rows)
+	_sight.name = "Sight"
+	_sight.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sight.visible = false
+	add_child(_sight)
 	_places.name = "NotPlaced"
 	add_child(_places)
 	_message.name = "Message"
@@ -209,6 +216,8 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			inputs["side"] = int(value)
 		elif key == ROAD_KEY:
 			inputs["road"] = String(value)
+		elif key == PROTECTION_KEY or key == DECK_KEY:
+			inputs[key.trim_prefix("input.")] = String(value)
 		elif key.begins_with("track."):
 			var index := key.get_slice(".", 1).to_int()
 			var end := "s_from" if key.get_slice(".", 2) == "from" else "s_to"
@@ -306,14 +315,56 @@ func _build() -> void:
 		road.item_selected.connect(func(index: int) -> void: commit(ROAD_KEY, _road_ids[index]))
 		_add_row(tr("Road"), road)
 		_keep_field(ROAD_KEY, road)
+		if not String(_rule.get("protection", "")).is_empty():
+			_choice(tr("Protection"), PROTECTION_KEY, CrossingOptions.PROTECTIONS, Callable(CrossingOptions, "protection_title"), _choice_of("protection"))
+			_choice(tr("Deck"), DECK_KEY, CrossingOptions.DECK_TYPES, Callable(CrossingOptions, "deck_title"), _choice_of("deck_type"))
 	var parameters := _parameters()
 	if not parameters.is_empty():
 		_caption(tr("Parameters"))
 		for parameter: Dictionary in _rule.get("parameters", []):
 			var name_key := String(parameter.get("name", ""))
-			_number(tr("%s [m]") % SystemsText.parameter_title(name_key), PARAMETER_PREFIX + name_key, float(parameters.get(name_key, 0.0)), 3)
+			_number(RuleDialog.caption_of(name_key, String(parameter.get("dimension", "length"))), PARAMETER_PREFIX + name_key, float(parameters.get(name_key, 0.0)), 3)
 	_fill_places()
 	visible = true
+
+
+## The generator's own choice of a level crossing's input, else its rule's (T-280).
+func _choice_of(input: String) -> String:
+	var own := String((_spec()["inputs"] as Dictionary).get(input, ""))
+	return own if not own.is_empty() else String(_rule.get(input, ""))
+
+
+## A choice committed as the numbers are, one `generator.set` each (T-280).
+func _choice(caption: String, key: String, names: Array[String], title_of: Callable, value: String) -> void:
+	var option := OptionButton.new()
+	option.fit_to_longest_item = false
+	option.clip_text = true
+	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	CrossingOptions.fill_options(option, names, title_of)
+	CrossingOptions.select_value(option, value)
+	option.item_selected.connect(func(index: int) -> void: commit(key, String(option.get_item_metadata(index))))
+	_add_row(caption, option)
+	_keep_field(key, option)
+
+
+## The option of a level crossing's protection or deck ([constant PROTECTION_KEY], [constant DECK_KEY]), or null.
+func choice_option(key: String) -> OptionButton:
+	return _fields.get(key) as OptionButton
+
+
+## Whether the generator is a whole level crossing (T-280), which has sight triangles.
+func is_level_crossing() -> bool:
+	return String(_rule.get("kind", "")) == SystemsText.CROSSING and not String(_rule.get("protection", "")).is_empty()
+
+
+## Shows what the road users see of the track, one sentence a line; none hides it.
+func set_sight(sentences: PackedStringArray) -> void:
+	_sight.text = "\n".join(sentences) if sentences.is_empty() else tr("Sight triangle") + "\n" + "\n".join(sentences)
+	_sight.visible = not sentences.is_empty()
+
+
+func sight_text() -> String:
+	return _sight.text if _sight.visible else ""
 
 
 func _fill_flags() -> void:
@@ -460,6 +511,8 @@ func _put_back(key: String) -> void:
 		var at := _road_ids.find(String((_spec()["inputs"] as Dictionary).get("road", "")))
 		if at >= 0:
 			(control as OptionButton).select(at)
+	elif (key == PROTECTION_KEY or key == DECK_KEY) and control is OptionButton:
+		CrossingOptions.select_value(control as OptionButton, _choice_of(key.trim_prefix("input.")))
 
 
 func _status_request(method: String, params: Dictionary) -> IpcEnvelope:

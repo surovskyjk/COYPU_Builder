@@ -1,0 +1,66 @@
+# COYPU Builder item (coypu/item/1), Czech roads: the light box of a level crossing (výstražník), on the post
+# of the warning cross. Placed by the layout rule cz_level_crossing. The view flashes the red lamps in playback.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_crossing_light
+description: >-
+  The light box of a level crossing: two red lamps side by side and a white one below, on a black shield
+  with a white edge.
+kind: equipment
+modes: [heavy_rail, trolleybus, road_service]
+parameters:
+  lamp_height: 2.2 m
+geometry:
+  - box: {size: [0.14, 0.78, 0.58]}
+    translation: [-0.07, 0, "lamp_height - 0.29 m"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 0.9, height: 0.7}}, thickness: 0.004, corner: 0.08}
+    translation: [-0.146, 0, "lamp_height"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.84, height: 0.64}}, thickness: 0.003, corner: 0.06}
+    translation: [-0.149, 0, "lamp_height"]
+    material: paint_black
+  - tube: {radius: 0.12, inner_radius: 0.112, height: 0.16, segments: 16}
+    translation: [-0.149, 0.24, "lamp_height + 0.12 m"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.1, segments: 16, rings: 3, from: 0, to: 90}
+    translation: [-0.149, 0.24, "lamp_height + 0.12 m"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.12, inner_radius: 0.112, height: 0.16, segments: 16}
+    translation: [-0.149, -0.24, "lamp_height + 0.12 m"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.1, segments: 16, rings: 3, from: 0, to: 90}
+    translation: [-0.149, -0.24, "lamp_height + 0.12 m"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.12, inner_radius: 0.112, height: 0.16, segments: 16}
+    translation: [-0.149, 0, "lamp_height - 0.17 m"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.1, segments: 16, rings: 3, from: 0, to: 90}
+    translation: [-0.149, 0, "lamp_height - 0.17 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the lamps cite the project standard of the crossing equipment (see sources)
+ifc: {class: IfcSignal, predefined_type: MIXED}
+sources:
+  geometry/4:
+    ref: "Základní technické požadavky na světelné výstražníky"
+    note: "two red lamps side by side that flash in turn and an optional white one; a black shield with a raised white edge"
+  geometry/3:
+    typical: true
+    note: "a lens 0.2 m across: 180 to 220 mm in use"
+  geometry/1:
+    typical: true
+    note: "0.9 x 0.7 m: no source read gives it"
+  parameters/lamp_height:
+    typical: true
+    note: "no source read gives it"

@@ -2,7 +2,8 @@
 or road alignment as until its corridor is built. It changes nothing: no history entry and no revision.
 
 A design of the active variant reads its sections (`paved_widths.paved_spans`), less the gaps its tram
-crossings cut (`paved_widths.crossing_gaps`, T-270); an imported alignment reads its mode's section
+crossings cut (`paved_widths.crossing_gaps`, T-270) and the stations its level crossings pave themselves
+(`paved_widths.level_crossing_cuts`, T-280); an imported alignment reads its mode's section
 (`paved_widths.import_spans`).
 """
 
@@ -29,11 +30,15 @@ def handle_alignment_paved_widths(session: Session, params: dict[str, Any] | Non
     design = active_designs(project).get(req.alignment_id)
     imported = project.alignments.get(req.alignment_id)
     gaps: tuple[paved_widths.CrossingGap, ...] = ()
+    level: dict[tuple[str, ...], tuple[float, float]] = {}
     if design is not None:
         mode = design.design.mode
         spans = paved_widths.paved_spans(project, design)
         gaps = paved_widths.crossing_gaps(project, design, spans)
-        spans = paved_widths.cut(spans, gaps)
+        level = paved_widths.level_crossing_cuts(project, design)
+        flat = (0.0, 0.0, 0.0, 0.0)
+        paved = tuple(paved_widths.CrossingGap(lo, hi, 0.0, 0.0, flat, (), ()) for lo, hi in level.values())
+        spans = paved_widths.cut(spans, (*gaps, *paved))
     elif imported is not None:
         mode = imported.alignment.mode
         spans = paved_widths.import_spans(project, imported.alignment)
@@ -62,5 +67,6 @@ def handle_alignment_paved_widths(session: Session, params: dict[str, Any] | Non
             for gap in gaps
         ),
         mode_section=None if section is None else section.name,
+        level_crossings=tuple(key for keys in level for key in keys),
     )
     return msgspec.to_builtins(result), {}

@@ -344,6 +344,41 @@ def crossing_gaps(
     return _merged(found)
 
 
+def level_crossing_cuts(
+    project: ProjectState, entry: DesignEntry
+) -> dict[tuple[str, ...], tuple[float, float]]:
+    """By generator and its two ramps, the stations of this road that a whole level crossing's deck and ramps
+    pave (T-280), from the start of one ramp to the start of the other: the strip leaves them out, so the
+    flangeways stay open. A crossing whose ramp falls off the road, and a bare deck and barriers, cut
+    nothing."""
+    from coypu_design.systems import layout
+    from coypu_design.systems.engine import RuleSpec
+    from coypu_model.anchor import LrsAnchor
+    from coypu_server.placement_scene import generators_of, objects_of
+
+    if entry.design.mode.value not in layout.ROAD_MODES:
+        return {}
+    road_id = entry.row.id
+    mine = {
+        row.id
+        for row, record in generators_of(project, entry.variant_id)
+        if isinstance(record.spec, RuleSpec) and record.spec.road == road_id
+    }
+    if not mine:
+        return {}
+    ends: dict[str, list[tuple[float, str]]] = {}
+    for row, record in objects_of(project, entry.variant_id):
+        if record.generator not in mine or not (record.slot or "").startswith("ramp@"):
+            continue
+        if isinstance(record.placement, LrsAnchor) and record.placement.alignment_id == road_id:
+            ends.setdefault(record.generator, []).append((float(record.placement.s), row.id))
+    return {
+        (key, *(ramp for _s, ramp in sorted(pair))): (min(pair)[0], max(pair)[0])
+        for key, pair in sorted(ends.items())
+        if len(pair) == 2
+    }
+
+
 def cut(spans: tuple[PavedSpan, ...], gaps: tuple[CrossingGap, ...]) -> tuple[PavedSpan, ...]:
     """`spans` with every gap left out: a span a gap overlaps keeps only its parts outside it, each ending
     exactly at the gap's stations."""
@@ -382,6 +417,7 @@ __all__ = [
     "cut",
     "import_spans",
     "is_street",
+    "level_crossing_cuts",
     "mode_section",
     "paved_spans",
     "width_spans",

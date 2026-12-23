@@ -1,0 +1,43 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the technology house of a level crossing (reléový
+# domek) beside the track. Placed by the layout rule cz_level_crossing, its door towards the track.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_crossing_cabinet
+description: >-
+  The technology house of a level crossing: a small light house with a door, a vent and a flat roof.
+kind: equipment
+modes: [heavy_rail, trolleybus, road_service]
+parameters: {}
+geometry:
+  - box: {size: [2.8, 2.8, 0.8]}
+    translation: [0, 0, -0.6]
+    material: concrete
+  - box: {size: [2.5, 2.5, 2.6]}
+    translation: [0, 0, 0.2]
+    material: paint_white
+  - box: {size: [2.8, 2.8, 0.12]}
+    translation: [0, 0, 2.8]
+    material: paint_dark_grey
+  - box: {size: [0.95, 0.05, 2]}
+    translation: [-0.4, "-1.255 m", 0.22]
+    material: paint_grey
+  - box: {size: [0.04, 0.04, 0.14]}
+    translation: [-0.02, "-1.29 m", 1.2]
+    material: paint_black
+  - box: {size: [0.5, 0.03, 0.3]}
+    translation: [0.7, "-1.255 m", 2.2]
+    material: paint_dark_grey
+  - box: {size: [0.6, 0.02, 0.4]}
+    translation: [0.7, "-1.255 m", 1.2]
+    material: paint_yellow
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; typical values (see sources)
+ifc: {class: IfcUnitaryControlElement, predefined_type: CONTROLPANEL}
+sources:
+  geometry/1:
+    typical: true
+    note: "2.5 x 2.5 x 2.8 m: no source read gives it"

@@ -51,7 +51,7 @@ attribution: COYPU Builder project
 | `platform` | rail | `section` | `width`; optional `edge_offset`, `height_above_rail` | `platform.edge_offset_m`, `platform.height_above_rail_m` |
 | `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
 | `signals` | rail | `signal` | `offset` | `signals.approach_distance_m`, or its type's (below) |
-| `crossing` | rail | `deck`, `barrier` | `road_width`, `barrier_offset` | `crossing.barrier_distance_m` |
+| `crossing` | rail | `deck`, `barrier`; with `protection`, the roles below | `road_width`, `barrier_offset`; with `protection`, the lengths and times below | `crossing.barrier_distance_m` |
 | `posts` (T-261) | all | `kilometre`; optional `hectometre` | `offset`; optional `kilometre_every`, `hectometre_every` | none |
 
 T-261: an optional role may be named in `places` or left out, and an optional parameter may be declared in
@@ -163,6 +163,28 @@ to 1e-12. The deck stands on the rail there, `road_width / |sin θ|` long. The b
 the crossing's road station ∓ `barrier_distance_m`, `barrier_offset` to the right before and to the left
 after, turned by π. A barrier that would fall off the road is `not_placed` with `rule.station_range`. Only
 the first crossing in the range is used.
+
+**A whole crossing (T-280).** A rule with a `protection` (`crosses`, `lights`, `lights_half_barriers`,
+`lights_full_barriers`, `gates_pedestrian`) and a `deck_type` (`rubber`, `concrete`, `timber`, `asphalt`) places the
+parts below; a rule without one runs as above. A generator's inputs may set either (`protection`, `deck_type`).
+Every named track is solved as above and the tracks form one crossing: the first in the road's direction is met from
+`before`, the last from `after`. A slot is `<role>@<first track>+<road>[:<track>][:before|after][:left|:<n>]`.
+
+- **Decks** (`deck_<type>`): one per track, along the rail, `skew` = −cot θ so the ends follow the road, `taper` from
+  the road's two widths. **`infill`** paves between two decks, **`ramp`** leads the road up to the outer beams.
+- **Approaches.** A post, a machine or a pivot stands so that no part of it is nearer to the outer track's centre than
+  the greater of the pack's `crossing.barrier_distance_m` (4 m when it has none) and `crossing.equipment_distance.min`:
+  its centre is at least that limit and 0.6 m away, measured square to the track. `post_clearance` is its distance from the road's edge. `after` mirrors `before` through the crossing.
+- **Roles.** Only the machine and the arm (`barrier_machine`, `barrier_arm`) hold `barrier` in their role, and only `light`
+  holds `light`, so an object's role tells the protection.
+- **Moving arms.** An arm's parameter `closed` (0 open, 1 level) and `open_angle` give its angle. The client turns the
+  arms and flashes the lamps in playback from the run's stations; the document keeps `closed: 0`.
+- **Times**: `warning_time` before the train's front is on the deck the lights start; `arm_delay` later the arms
+  take `arm_time` to come down.
+- **Not placed**: a part off the road's or the track's end has the reason `rule.station_range`; the others are placed.
+- **Sight** (`crossing.sight`): for each approach, track and direction the length `line speed · clear_time`, seen from
+  `eye_distance` before the outer track and `eye_height` over the road to `target_height` over the rail, against the
+  terrain. A track without a line speed is listed in `no_speed`. `crossing.candidates` lists where roads cross tracks.
 
 ### Signals
 

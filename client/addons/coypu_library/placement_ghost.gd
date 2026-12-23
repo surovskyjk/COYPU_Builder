@@ -26,6 +26,8 @@ func _enter_tree() -> void:
 
 func _init() -> void:
 	name = "PlacementGhost"
+	# The rows are base-relative: the node is placed at the origin, so they are drawn less the render origin, as the junction ghost's are.
+	Origin.place(self, PackedFloat64Array([0.0, 0.0, 0.0]))
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_material.albedo_color = GHOST_COLOUR

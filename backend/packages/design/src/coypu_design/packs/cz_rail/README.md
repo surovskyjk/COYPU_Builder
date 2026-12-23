@@ -80,6 +80,14 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `items/cz_track_number.yaml` | `coypu/item/1` | Track number (číslo koleje) |
 | `items/cz_trapezoid_board.yaml` | `coypu/item/1` | Trapezoid board (lichoběžníková tabulka), the limit of a station on a line with simplified operation |
 | `items/cz_whistle_post.yaml` | `coypu/item/1` | Whistle post (výstražný kolík, Pískejte) |
+| `items/cz_crossing_cross.yaml` | `coypu/item/1` | Warning cross A 32a on its post, one track |
+| `items/cz_crossing_cross_multi.yaml` | `coypu/item/1` | Warning cross A 32b, two tracks or more |
+| `items/cz_crossing_light.yaml` | `coypu/item/1` | Light box of a level crossing (výstražník) |
+| `items/cz_crossing_barrier_arm.yaml` | `coypu/item/1` | Barrier arm; it moves in playback |
+| `items/cz_crossing_board_240.yaml` | `coypu/item/1` | Distance board A 31a, 240 m |
+| `items/cz_crossing_board_160.yaml` | `coypu/item/1` | Distance board A 31b, 160 m |
+| `items/cz_crossing_board_80.yaml` | `coypu/item/1` | Distance board A 31c, 80 m |
+| `items/cz_crossing_cabinet.yaml` | `coypu/item/1` | Technology house of a level crossing |
 | `items/cz_ocl_foundation.yaml` | `coypu/item/1` | Block foundation of an overhead-line mast |
 | `items/cz_ocl_mast.yaml` | `coypu/item/1` | Steel H mast with a cantilever bracket |
 | `items/cz_ocl_cantilever.yaml` | `coypu/item/1` | Cantilever with two tubes and insulators |
@@ -90,6 +98,7 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `assemblies/cz_ocl_portal_two_track.yaml` | `coypu/assembly/1` | Portal over two tracks: two masts, a beam, two hangers |
 | `layouts/cz_platform.yaml` | `coypu/layout/1` | Platform by rule (edge and height from the rule pack) |
 | `layouts/cz_catenary.yaml` | `coypu/layout/1` | Masts and contact wire by the span rule |
+| `layouts/cz_level_crossing.yaml` | `coypu/layout/1` | A whole level crossing by rule |
 | `layouts/cz_signals_main.yaml` | `coypu/layout/1` | Main signals before facing turnouts |
 | `layouts/cz_signals_shunting.yaml` | `coypu/layout/1` | Dwarf shunting signals before facing turnouts |
 | `rules/cz_heavy_rail.yaml` | `coypu/rules/1` | Rule pack: the limits the sources give, the layout rules' limits and the recording envelopes |
@@ -227,6 +236,7 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Recording envelopes EP 2,2, EP 2,5, EP 3,0 and the lower parts EP 45 and GIC3; which applies where | SŽ S11 ve znění Opravy 1 (2022), čl. 5, Přílohy A to E |
 | Cant 150 mm (Dlim), 160 mm (Dmax); platforms 60 / 110 mm; cant deficiency 100 mm | Učební texty pro kurz mistrů tratí (2025), kap. 8.2 (after ČSN 73 6360-1) |
 | Platform height 760 mm (gauge zones for 550 and 760 mm platforms) | EN 15273-3:2025, Annex G |
+| Warning crosses A 32a and A 32b, distance boards A 31a, b and c at 240, 160 and 80 m, the warning sign above the first | Vyhl. 294/2015 Sb. |
 
 ## Typical values
 
@@ -238,6 +248,8 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Cable trough width and depth | 0.40 m, 0.25 m | the trough types are in VL Ž18 |
 | Topsoil stripping depth | 0.15 m | KTD Ž5 gives the layer spread on slopes |
 | Fill slope below the break | 1:1.75 | KTD Ž2 leaves it to a stability calculation |
+| Clear distance of a level crossing's equipment from the outer track | 4.0 m | ČSN 73 6380 is not among the sources |
+| Light box, lamp and cross heights, barrier stripes, technology house | see the items | no source read gives them |
 | Platform width | 3.0 m | ČSN 73 4959 and VL Ž8 are not among the sources |
 | Edge offset of a 760 mm platform | 1.69 m (the 550 mm value) | no source read gives it |
 | Canopy, signal, kilometre-post and overhead-line sizes | as in each file | the sources give look, side and clearances only |

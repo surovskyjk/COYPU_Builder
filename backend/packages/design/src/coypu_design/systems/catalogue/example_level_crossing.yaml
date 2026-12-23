@@ -1,0 +1,53 @@
+# An example layout rule shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs the limits
+# the rule reads, so import it and make it the active pack before you rely on a layout.
+schema: coypu/layout/1
+name: example_level_crossing
+description: >-
+  A whole level crossing: the deck over every track, crosses, lights and barriers, the road's signs and
+  markings and a cabinet. An example, not a standard.
+kind: crossing
+mode: heavy_rail
+protection: lights_half_barriers
+deck_type: rubber
+parameters:
+  road_width: 6 m
+  post_clearance: 1 m
+  warning_distance: 150 m
+  board_far_distance: 150 m
+  board_middle_distance: 100 m
+  board_near_distance: 50 m
+  no_overtaking_length: 30 m
+  cabinet_offset: 6 m
+  whistle_distance: 200 m
+  warning_time: 30 s
+  arm_delay: 8 s
+  arm_time: 10 s
+  clear_time: 12 s
+  eye_distance: 5 m
+places:
+  deck_rubber: crossing_deck_rubber
+  deck_concrete: crossing_deck_concrete
+  deck_timber: crossing_deck_timber
+  deck_asphalt: crossing_deck_asphalt
+  infill: crossing_infill
+  ramp: crossing_ramp
+  cross: crossing_warning_cross
+  cross_multi: crossing_warning_cross_multi
+  light: crossing_light
+  barrier_machine: crossing_barrier_machine
+  barrier_arm: crossing_barrier_arm
+  gate: crossing_gate
+  warning_sign: crossing_warning_sign
+  warning_sign_gated: crossing_warning_sign_barriers
+  board_far: crossing_board_far
+  board_middle: crossing_board_middle
+  board_near: crossing_board_near
+  stop_line: crossing_stop_line
+  no_overtaking: crossing_centre_line
+  cabinet: crossing_cabinet
+  whistle: crossing_whistle_board
+limits:
+  - crossing.barrier_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project

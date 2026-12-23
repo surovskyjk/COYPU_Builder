@@ -30,6 +30,8 @@ signal updated(generator_id: String, envelope: IpcEnvelope)
 signal pick_requested()
 ## The inputs or a parameter changed: `params` are `generator.preview`'s (without `seq`), or empty while the inputs are incomplete.
 signal spec_changed(params: Dictionary)
+## "Pick in the view" of a level crossing was pressed (T-280): the owner takes a click on a marked place and calls [method choose_place].
+signal place_pick_requested()
 ## An example pack was chosen for `mode` (the "No rule pack" offer).
 signal example_chosen(mode: String, digest: String)
 
@@ -99,6 +101,7 @@ var _offsets: Array[Dictionary] = []  # {design, s_from, s_to, offset}
 var _add_offset := Button.new()
 var _avoid := CheckBox.new()
 var _clearance := NumberField.new()
+var _crossing := CrossingOptions.new()
 
 
 func _init() -> void:
@@ -217,7 +220,8 @@ func open_for(kind: String, rules: Array, designs: Array, selected: String = "")
 	_posts_kind.select(Posts.BOTH)
 	ok_button_text = tr("Place")
 	_clear_errors()
-	_select_rule(0)
+	_crossing.set_candidates([])
+	_select_rule(default_rule(_rules))
 	_fill_offsets()
 	popup_centered(Vector2i(560, 0))
 
@@ -283,6 +287,8 @@ func open_for_generator(generator: Dictionary, rules: Array, designs: Array) -> 
 		var refs: Array = _item_refs.get(role, [""])
 		var at := refs.find(String(places.get(role, "")))
 		pick.select(at if at >= 0 else 0)
+	_crossing.set_candidates([])
+	_crossing.set_inputs(inputs)
 	_fill_offsets()
 	_apply_kind()
 	_changed()
@@ -412,7 +418,61 @@ func extra_inputs() -> Dictionary:
 		if _avoid.button_pressed:
 			out["avoid"] = true
 			out["clearance"] = _clearance.value()
+	elif _kind == SystemsText.CROSSING:
+		out.merge(_crossing.inputs())
 	return out
+
+
+## The rule a new generator starts with: a whole level crossing (T-280) before a bare deck and barriers, the project's own before the
+## example; for another kind the first.
+static func default_rule(rules: Array[Dictionary]) -> int:
+	var found := -1
+	for index in rules.size():
+		if String(rules[index].get("protection", "")).is_empty():
+			continue
+		if String(rules[index].get("source", "")) == "project":
+			return index
+		if found < 0:
+			found = index
+	return maxi(found, 0)
+
+
+func crossing_options() -> CrossingOptions:
+	return _crossing
+
+
+## Takes the places where the roads cross the tracks (`crossing.candidates`).
+func set_candidates(candidates: Array) -> void:
+	_crossing.set_candidates(candidates)
+	_crossing.show_place(road(), _tracks)
+
+
+## Chooses the place `index` of the candidates, as a click on its mark does.
+func choose_place(index: int) -> void:
+	_crossing.choose(index)
+
+
+## The inputs of a chosen place: its tracks, its road, the road's width, and a rule of its mode when the chosen one serves another.
+func _on_candidate(candidate: Dictionary) -> void:
+	var mode := String(candidate.get("mode", ""))
+	if _generator_id.is_empty() and rule_mode() != mode:
+		var serving := rules_for(_all_rules, _kind, mode)
+		if not serving.is_empty() and String(serving[0].get("mode", "")) == mode:
+			_rules = serving
+			_fill_rules()
+			_select_rule(default_rule(_rules))
+	_tracks.clear()
+	for track: Dictionary in candidate.get("tracks", []):
+		_tracks.append({"design": String(track.get("design_id", "")), "s_from": float(track.get("s_from", 0.0)), "s_to": float(track.get("s_to", 0.0))})
+	_fill_tracks()
+	var at := _road_ids.find(String(candidate.get("road_id", "")))
+	if at >= 0:
+		_road.select(at)
+	var width: NumberField = _fields.get(PARAMETER_PREFIX + "road_width")
+	if width != null and float(candidate.get("road_width", 0.0)) > 0.0:
+		width.set_value(snappedf(float(candidate["road_width"]), 0.01))
+	_clear_errors()
+	_changed()
 
 
 ## The item `role` places instead of the rule's own (its SHA-256), or "" for the rule's own.
@@ -631,6 +691,10 @@ func _build() -> void:
 	_rule_info.add_theme_color_override(&"font_color", Color(0.72, 0.74, 0.78))
 	_body.add_child(_rule_info)
 	_error_label(FIELD_RULE)
+	_body.add_child(_crossing)  # a chosen place fills the tracks and the road below it
+	_crossing.candidate_chosen.connect(_on_candidate)
+	_crossing.edited.connect(_changed)
+	_crossing.pick_requested.connect(func() -> void: place_pick_requested.emit())
 
 	_caption(tr("Track ranges"))
 	_track_rows.name = "Tracks"
@@ -805,6 +869,7 @@ func _fill_items() -> void:
 func _apply_kind() -> void:
 	_posts_box.visible = _kind == SystemsText.POSTS
 	_catenary_box.visible = _kind == SystemsText.CATENARY
+	_crossing.visible = _kind == SystemsText.CROSSING
 	var roles := posts_roles(_posts_kind.selected)
 	for role: String in POST_ROLES:
 		var pick: OptionButton = _item_picks[role]
@@ -943,6 +1008,7 @@ func _select_rule(index: int) -> void:
 	_fill_parameters()
 	_fill_limits()
 	_fill_items()
+	_crossing.set_rule(chosen)
 	_apply_kind()
 	_changed()
 
@@ -1026,7 +1092,16 @@ static func _unit_of(dimension: String) -> String:
 			return "m"
 		"angle":
 			return "°"
+		"time":
+			return "s"
 	return ""
+
+
+## A parameter's caption with its unit, for a row that has no room for the unit beside the field.
+static func caption_of(name_key: String, dimension: String) -> String:
+	var unit := _unit_of(dimension)
+	var title_text := SystemsText.parameter_title(name_key)
+	return title_text if unit.is_empty() else "%s [%s]" % [title_text, unit]
 
 
 func _fill_tracks() -> void:

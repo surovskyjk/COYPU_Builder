@@ -20,7 +20,8 @@ The limits are the rail's pack's, and every issue stands on the rail design, at 
 - `crossing.road_gradient`: the road's steepest grade within `crossing.road_gradient.reach_m` of the rail's
   axis, on either approach, against `crossing.road_gradient.max`.
 - `crossing.equipment_distance`: the least distance from the rail's axis to an object of the crossing that
-  does not lie across it (a cross, a light, a barrier) against `crossing.equipment_distance.min`.
+  protects it (a cross, a light, a barrier, a gate: `EQUIPMENT_ROLES`) against
+  `crossing.equipment_distance.min`. Its deck, ramps, boards and markings belong near the rail.
 """
 
 from __future__ import annotations
@@ -48,6 +49,8 @@ WIDTH: Final = "crossing.road_width.min"
 GRADIENT: Final = "crossing.road_gradient.max"
 REACH: Final = "crossing.road_gradient.reach_m"
 EQUIPMENT: Final = "crossing.equipment_distance.min"
+EQUIPMENT_ROLES: Final = ("cross", "light", "signal", "barrier", "gate")
+"""What the roles of a crossing's protection begin with; an object without a role is held to the distance."""
 AT_GRADE_M: Final = 1.0
 SAMPLE_M: Final = 5.0
 TOLERANCE_M: Final = 5e-4
@@ -253,7 +256,7 @@ def _equipment(ctx: Context, design_id: str) -> Iterator[Issue]:
     records = {item.record.id: item for item in items if item.record is not None}
     for obj in near_objects(ctx, design_id, None):
         item = None if obj.group is None else records.get(obj.group)
-        if item is None or not obj.boxes:
+        if item is None or not obj.boxes or (obj.role and not obj.role.startswith(EQUIPMENT_ROLES)):
             continue
         _s, y, _along, _heading, _kappa = axis.project(obj.arrays.corners().reshape(-1, 3))
         if y.min() < 0.0 < y.max():

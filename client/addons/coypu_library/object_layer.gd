@@ -47,6 +47,7 @@ const TEXT_COLOUR := Color(0.04, 0.04, 0.04)
 var _request: Callable
 var _meshes: ObjectMeshes
 var _kind_of := Callable()  # (ref) -> kind
+var _group_of := Callable()  # (object entry) -> kind or ""
 var _groups := {}  # group key -> {kind, mesh_key, tile, origin: PackedFloat64Array, ids: PackedStringArray, buffer: PackedFloat32Array, node}
 var _kind_roots := {}  # kind -> Node3D
 var _objects := {}  # object id -> ObjectDTO dictionary
@@ -65,6 +66,7 @@ var _attaching := 0  # the groups waiting for their mesh (T-235)
 var _revision := -1
 var _layers: LayerState
 var _elsewhere := {}  # object id -> true: drawn by another layer in place of its instance (T-198)
+var _elsewhere_of := {}  # owner -> {object id -> true}: who draws them (T-280)
 var _last_listed := {}
 var _last_instances: IpcEnvelope
 ## The bounded pick's index (T-240): plan cell -> Array of [object id, pair index], base-relative; rebuilt when the rows change or a
@@ -100,6 +102,17 @@ func setup(request: Callable, meshes: ObjectMeshes, kind_of: Callable = Callable
 
 func set_request(request: Callable) -> void:
 	_request = request
+
+
+## `group_of` maps an `object.list` entry to the kind it is grouped and shown by instead of its item's kind, or "" (T-280: a level
+## crossing's parts are one layer).
+func set_group_of(group_of: Callable) -> void:
+	_group_of = group_of
+
+
+## The kind `object_id` is grouped and shown by.
+func kind_of(object_id: String) -> String:
+	return _kind(object_id)
 
 
 ## How many patches ran ([method refresh] or [method apply]).
@@ -232,6 +245,16 @@ func rows_of(object_id: String) -> PackedFloat64Array:
 	return out
 
 
+## The instances of `object_id` as `[mesh key, row]` pairs, the rows base-relative in float64, also of an object drawn elsewhere.
+func base_rows_of(object_id: String) -> Array:
+	return _rows.get(object_id, [])
+
+
+## Whether the objects of `kind` are shown by their layers.
+func shows(kind: String) -> bool:
+	return _shown(kind)
+
+
 ## Every group's node, buffer and members, for the tests and the capture driver.
 func groups() -> Array:
 	return _sorted_groups()
@@ -283,11 +306,16 @@ func is_refreshing() -> bool:
 
 
 ## Objects another layer draws in place of their instance (T-198: a platform section's swept mesh). They keep their rows for picking
-## and the Inspector, but no MultiMesh draws them. A change patches the layer at once.
-func set_drawn_elsewhere(ids: Array) -> void:
-	var next := {}
+## and the Inspector, but no MultiMesh draws them. A change patches the layer at once. Each `owner` names its own objects, and one owner's
+## list leaves the others' alone (T-280).
+func set_drawn_elsewhere(ids: Array, owner_key: StringName = &"swept") -> void:
+	var own := {}
 	for object_id: Variant in ids:
-		next[String(object_id)] = true
+		own[String(object_id)] = true
+	_elsewhere_of[owner_key] = own
+	var next := {}
+	for held: Dictionary in _elsewhere_of.values():
+		next.merge(held)
 	if next == _elsewhere:
 		return
 	_elsewhere = next
@@ -504,6 +532,10 @@ func _index_for_pick() -> void:
 
 func _kind(object_id: String) -> String:
 	var entry: Dictionary = _objects.get(object_id, {})
+	if _group_of.is_valid():
+		var group := String(_group_of.call(entry))
+		if not group.is_empty():
+			return group
 	var kind := ""
 	if _kind_of.is_valid():
 		kind = String(_kind_of.call(String(entry.get("ref", ""))))
