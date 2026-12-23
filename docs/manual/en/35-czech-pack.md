@@ -31,8 +31,8 @@ pack's `README.md` lists its files, the sources of its values, the values left t
 | Kind | What |
 |---|---|
 | Sections | single track on four rail and sleeper types, double track on two, and station tracks with a 550 mm and a 760 mm platform |
-| Items and assemblies | platform slab and canopy, main and dwarf signals, kilometre post, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
-| Layout rules | platform, catenary, main signals and shunting signals |
+| Items and assemblies | platform slab, canopy, shelter, railing and guiding line, buffer stop, fouling point marker, lighting column, main and dwarf signals, kilometre post, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
+| Layout rules | platform and its furniture, catenary, main signals and shunting signals |
 | Rule pack | cant, cant deficiency, track spacing, slopes, formation and drainage limits, the layout rules' limits, and five recording envelopes as gauges |
 
 Every single-track section has its formation edges 3.0 m and 3.2 m from the axis on a straight (6.20 m in all),

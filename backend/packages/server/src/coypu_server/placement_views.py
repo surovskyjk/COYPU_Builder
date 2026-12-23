@@ -9,6 +9,7 @@ per key, in the item's frame (`object.mesh`).
 
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -98,6 +99,7 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
             item.text,
             parameter_source(definition.sources, item.name),
             item.max_length,
+            item.limits,
         )
         for item in definition.parameters
     )
@@ -127,10 +129,14 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         mesh_keys=tuple(mesh_keys(library.project, flat)),
         instance_transforms=tuple(tuple(float(value) for value in row) for row in rows),
         text=record.text if record is not None and not isinstance(definition, Item) else "",
+        group=flat_root.library.group,
+        words=flat_root.library.words,
+        view=flat_root.library.view,
     )
 
 
-def handle_catalogue_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+async def handle_catalogue_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    await asyncio.to_thread(catalogue.builtin)  # the first call parses every file, or waits for the warm-up
     project = require_project(session)
     req = convert(params, wire.CatalogueListParams)
     library = Library(project)

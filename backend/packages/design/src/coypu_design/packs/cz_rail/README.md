@@ -27,6 +27,12 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `sections/cz_hr_station_platform760_60e2_b91s1.yaml` | `coypu/section/1` | The same with a 760 mm platform |
 | `items/cz_platform_slab.yaml` | `coypu/item/1` | Platform body the platform rule sweeps (one extrusion) |
 | `items/cz_platform_canopy.yaml` | `coypu/item/1` | Canopy placeholder (three columns and a roof), placed by hand |
+| `items/cz_platform_shelter.yaml` | `coypu/item/1` | Glazed platform shelter with a bench and a timetable |
+| `items/cz_platform_railing.yaml` | `coypu/item/1` | One bay of a 1.1 m railing at a subway, a ramp or the back of a platform |
+| `items/cz_tactile_strip.yaml` | `coypu/item/1` | Guiding line with a warning function (vodicí linie), its yellow part beside the safety strip |
+| `items/cz_buffer_stop.yaml` | `coypu/item/1` | Fixed buffer stop with the blue diamond that forbids shunting |
+| `items/cz_fouling_marker.yaml` | `coypu/item/1` | Fouling point marker (námezník) |
+| `items/cz_lighting_column.yaml` | `coypu/item/1` | Lighting column of three stages with one arm |
 | `items/cz_signal_main_mast.yaml` | `coypu/item/1` | Main light signal on a mast |
 | `items/cz_signal_shunting_dwarf.yaml` | `coypu/item/1` | Dwarf shunting signal |
 | `items/cz_km_post.yaml` | `coypu/item/1` | Kilometre post (staničník), placed by hand |
@@ -39,6 +45,7 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `assemblies/cz_ocl_mast_cantilever.yaml` | `coypu/assembly/1` | Foundation, mast and cantilever: the catenary rule's support |
 | `assemblies/cz_ocl_portal_two_track.yaml` | `coypu/assembly/1` | Portal over two tracks: two masts, a beam, two hangers |
 | `layouts/cz_platform.yaml` | `coypu/layout/1` | Platform by rule (edge and height from the rule pack) |
+| `layouts/cz_platform_furniture.yaml` | `coypu/layout/1` | Furniture of a platform by rule, clear of the safety strip and the guiding line |
 | `layouts/cz_catenary.yaml` | `coypu/layout/1` | Masts and contact wire by the span rule |
 | `layouts/cz_signals_main.yaml` | `coypu/layout/1` | Main signals before facing turnouts |
 | `layouts/cz_signals_shunting.yaml` | `coypu/layout/1` | Dwarf shunting signals before facing turnouts |
@@ -116,6 +123,9 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Ditch: trapezoidal, sides 1:1.5, bottom at least 0.40 m wide, at least 0.35 m below a sloped formation's edge and 0.15 m below the earth formation's edge; unpaved fall 4 to 25 ‰ | KTD Ž3 (ČD Ž 3.11), čl. 12 to 15 |
 | Topsoil on slopes 0.10 to 0.15 m; vegetated slopes at most 1:1.25 | KTD Ž5, čl. 14 |
 | Track spacing 4 000 mm open line, 5 000 mm stations | Vyhl. 177/1995 Sb., § 11(2) |
+| A guiding line on platforms; a shelter or a waiting area at a stop | Vyhl. 177/1995 Sb., § 16(1) and § 21 |
+| Guiding line 400 mm wide, its contrast part 150 mm | guidance for blind passengers on platforms |
+| Fouling point marker 1 000 × 200 × 140 mm | a manufacturer's data sheet |
 | Platform height 550 mm; side ramps 1 100 mm at 1 725 mm | Vyhl. 177/1995 Sb., § 16(4) and (5) |
 | Platform edge 1 670 mm minimum, 1 690 mm recommended; in-service tolerance −0 / +50 mm | Učební texty pro kurz mistrů tratí (2025), kap. 12.2.7; SŽ S11, čl. 9(2) |
 | Objects beyond 2 500 mm from the axis; signs between tracks below 759 mm and beyond 1 700 mm | Učební texty pro kurz mistrů tratí (2025), kap. 12.2.7 |
@@ -139,6 +149,12 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Platform width | 3.0 m | ČSN 73 4959 and VL Ž8 are not among the sources |
 | Edge offset of a 760 mm platform | 1.69 m (the 550 mm value) | no source read gives it |
 | Canopy, signal, kilometre-post and overhead-line sizes | as in each file | the sources give look, side and clearances only |
+| Safety strip at the platform's edge | 0.8 m (up to 160 km/h) | seen in an excerpt; 1.3 m above that, up to 200 km/h |
+| Shelter size; the spacing and distances of platform furniture | 4.0 × 1.6 × 2.5 m; as in the layout rule | ČSN 73 4959 is not among the sources |
+| Buffer height and spacing of a buffer stop | 1.05 m, 1.75 m | one operator's rule, seen in an excerpt |
+| Track spacing at a fouling point marker | 3.75 m | seen in an excerpt |
+| Railing height at subways and ramps | 1.1 m | seen in an excerpt |
+| Lighting column stages, door, reach | 159 / 114 / 89 mm, 85 × 400 mm from 0.6 m up, 1.5 m | makers' catalogues, seen in excerpts |
 | Contact wire height (nominal) | 5.5 m | ČSN 34 1530 ed. 2 and ČSN EN 50119 ed. 2 are not among the sources |
 | Mast offset | 3.6 m | from KTD Ž1 čl. 2.5 with a typical 0.8 m foundation |
 | Catenary stagger, offset, spans | 0.3 m, 0.4 m, 20 to 60 m | not given |

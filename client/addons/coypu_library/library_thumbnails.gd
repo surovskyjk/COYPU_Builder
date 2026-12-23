@@ -1,16 +1,20 @@
 class_name LibraryThumbnails
 extends Node
 ## The library's thumbnails (T-193, contract: the library panel). A thumbnail is rendered once per mesh key, in an off-screen
-## [SubViewport] with its own world, and kept twice: in memory, and as a PNG under `user://library_thumbnails/`, so a later run reads
+## [SubViewport] with its own world, and kept twice: in memory, and as a PNG under [constant DIRECTORY], so a later run reads
 ## it instead of rendering again. An entry of one instance is keyed by its mesh key; an assembly by the SHA-256 of its mesh keys and
 ## their transforms, which together say what it draws.
 ##
 ## The meshes and the transforms are the backend's ([ObjectMeshes], the catalogue entry's `instance_transforms`); the camera is framed
 ## on their bounds, which is a view, not geometry. [method set_renderer] replaces the render for a test: `(entry) -> Image`.
 
-const DIRECTORY := "user://library_thumbnails"
+## Renamed when the look of a thumbnail changes (T-286: its background), so an older picture is not read back.
+const DIRECTORY := "user://library_thumbnails_2"
 const SIZE_PX := 64
-const BACKGROUND := Color(0.16, 0.17, 0.19, 1.0)
+## Where the eye stands when the entry names no `view` (T-286): azimuth from the item's x axis towards its y axis, and elevation, degrees.
+const DEFAULT_VIEW := Vector2(310.0, 27.0)
+## Between the white and the black items, so both stand out (T-286).
+const BACKGROUND := Color(0.45, 0.49, 0.54, 1.0)
 
 var _meshes: ObjectMeshes
 var _directory := DIRECTORY
@@ -106,6 +110,18 @@ func thumbnail(entry: Dictionary) -> Texture2D:
 	return texture
 
 
+## The unit vector from the item to the eye of its thumbnail, in Godot axes: the entry's `view` (T-286), which its definition chooses to
+## show its best side.
+static func eye_direction(entry: Dictionary) -> Vector3:
+	var view := DEFAULT_VIEW
+	var given: Variant = entry.get("view")
+	if given is Array and (given as Array).size() == 2:
+		view = Vector2(float(given[0]), float(given[1]))
+	var azimuth := deg_to_rad(view.x)
+	var elevation := deg_to_rad(view.y)
+	return Vector3(cos(azimuth) * cos(elevation), sin(elevation), -sin(azimuth) * cos(elevation))
+
+
 func _render(entry: Dictionary) -> Image:
 	if _renderer.is_valid():
 		return await _renderer.call(entry)
@@ -158,7 +174,7 @@ func _render(entry: Dictionary) -> Image:
 	camera.fov = 35.0
 	camera.near = radius * 0.05
 	camera.far = radius * 20.0
-	var eye := centre + Vector3(1.0, 0.75, 1.2).normalized() * radius / sin(deg_to_rad(camera.fov * 0.5))
+	var eye := centre + eye_direction(entry) * radius / sin(deg_to_rad(camera.fov * 0.5))
 	viewport.add_child(camera)
 	camera.look_at_from_position(eye, centre, Vector3.UP)
 	camera.current = true

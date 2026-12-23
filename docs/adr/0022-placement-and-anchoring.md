@@ -104,6 +104,14 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
      expression never sees one. A text is part of the mesh key; the keys of numbers only are unchanged.
    - **Materials are a closed, documented list** (`placement.md`), held in step by a test across the client,
      the look, the render and the shared export table.
+11. **Equipment, its limits, and rules that read objects (amended 2026-12-23, T-286).**
+   - `coypu/item/1` gains two optional members: `limits`, the least and greatest value of a parameter, which
+     refuse a value outside them, and `library`, the group, search words and thumbnail view of an item.
+   - A layout rule may read the objects another rule placed: `platform_furniture` stands its objects on a
+     platform section, so it runs after the platforms, and in the same command as each change of its platform.
+     A chain is one step deep; no rule reads what the furniture placed.
+   - That rule alone may place a `world` definition on a track: an object keeps the anchor its rule gave it,
+     and a move along the track is accepted for it.
 
 ## Alternatives considered
 

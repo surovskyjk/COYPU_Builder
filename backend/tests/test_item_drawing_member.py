@@ -10,21 +10,23 @@ import pytest
 
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import DrawingMember, item_of, load_definition, load_item, text_hash
+from test_items_assemblies import STARTER
 
 CATALOGUE = resources.files("coypu_design.placement") / "catalogue"
 
 # The SHA-256 of each starter item's file bytes at the commit before the `drawing` member (a07a769). A change
-# to a catalogue file would change its identity in every project that holds it, so these must not move.
+# to a catalogue file changes its identity, so these must not move by accident. T-286 redrew three of them on
+# purpose: a project keeps the definition it holds, by its hash, and gets the new one when it places it anew.
 HASHES_BEFORE_DRAWING = {
     "barrier_arm.yaml": "609a24544f64543d8d5e2c0ea87a9eca8a4baaa4b46deb99a03ba5d5ca92dd4c",
-    "bench.yaml": "bd3a7cb48b23066cba11a45606b0ad35ff7b7bcefe911646b0e0fa1ecc46b2c6",
-    "bollard.yaml": "d6d4e78d9df6c7574ce7ca9e3773b14ee1d071a9ace5b6d02b31b7311eb1790b",
+    "bench.yaml": "8f2bacb6ccb629101c5884fd4b9d12db52c349ff05ca9f1b55981df7c641805d",  # T-286
+    "bollard.yaml": "bd210407f2d910959c18d6eeb50d1f210b149a5d12fb65fbd721c0d50a1eff38",  # T-286
     "cantilever_simple.yaml": "1a9e5c27d693ffe1c1c1517fddfc3e3a0256143aea1a68eb557ffdfa88bd1dbf",
     "catenary_mast_assembly.yaml": "a5cd8baeb86c2bcbb27ddafc1890f28b0278e73c139f7cafdd50e846040e7268",
     "catenary_mast_h.yaml": "7915383bd91f2cf426f5ba13ab873e77a3191a29f97e31eb430ef86dbf5ad5aa",
     "contact_wire.yaml": "7035ace62d862ef3895601b27ee49de25f2d3828dfb76dc5cb7355a15b10d861",
     "crossing_deck.yaml": "cfdbbf797bdeb537ca66388329e326d9f47e62b8f61a0f546ee8249b1b3a367f",
-    "fence_panel.yaml": "2c09da2fd42918445a2422d888076ffce5f312cde9792f34decbebf203c02a9a",
+    "fence_panel.yaml": "e70c1a287d097dc5cb2e7dd813a2915b09403109f58aa9bbe971bb8b2d2601a7",  # T-286
     "foundation_block.yaml": "80390f085c404bf0612fb5e6c26f3fc3ecb0c0288fa3c54f386d368094532178",
     "insulator_simple.yaml": "d1a587f0ab75cb86f49bcff80e50ea15ffe7b2bb3cca22e319dda459d7a38ecf",
     "platform_edge_block.yaml": "c818f278d02c17e23e05c9e2610dcfe71ce9ed0975be7fde8c13eb81b56f6a15",
@@ -46,8 +48,8 @@ def _bollard_with(member: str) -> str:
 
 def test_every_catalogue_item_file_keeps_its_hash():
     names = sorted(path.name for path in CATALOGUE.iterdir() if path.name.endswith(".yaml"))
-    assert set(names) == set(HASHES_BEFORE_DRAWING)
-    for name in names:
+    assert set(names) == set(HASHES_BEFORE_DRAWING) | {f"{name}.yaml" for name in STARTER}
+    for name in HASHES_BEFORE_DRAWING:
         data = (CATALOGUE / name).read_bytes()
         assert b"\r" not in data, name
         assert text_hash(data.decode("utf-8")) == HASHES_BEFORE_DRAWING[name], name

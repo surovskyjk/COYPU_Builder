@@ -31,6 +31,7 @@ from fixtures.synthetic.placement import (
     saved,
 )
 from fixtures.synthetic.project_wire import Client
+from test_items_assemblies import STARTER
 
 PLACE_BUDGET_MS = 100.0
 
@@ -143,12 +144,17 @@ async def test_the_catalogue_lists_the_project_first_and_filters():
     await ok(session, "catalogue.import", {"text": LAMP})
     entries = (await ok(session, "catalogue.list", {}))["entries"]
     assert entries[0]["name"] == "lamp_post" and entries[0]["source"] == "project"
-    assert len(entries) == 18  # the lamp and 17 starter definitions (T-197 added four)
+    assert len(entries) == 1 + len(STARTER)
     trams = (await ok(session, "catalogue.list", {"mode": "light_rail_tram"}))["entries"]
     assert {"lamp_post", "tram_pole_bracket"} <= {entry["name"] for entry in trams}
     assert "trolleybus_pole" not in {entry["name"] for entry in trams}
     vegetation = (await ok(session, "catalogue.list", {"kind": "vegetation"}))["entries"]
-    assert [entry["name"] for entry in vegetation] == ["tree_simple"]
+    assert [entry["name"] for entry in vegetation] == [
+        "tree_birch",
+        "tree_lime",
+        "tree_simple",
+        "tree_spruce",
+    ]
     lamp = entries[0]
     assert [(p["name"], p["dimension"], p["default"]) for p in lamp["parameters"]] == [
         ("height", "length", 5.0)

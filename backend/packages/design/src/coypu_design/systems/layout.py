@@ -41,8 +41,9 @@ TROLLEYBUS: Final = "trolleybus"
 SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
 POSTS: Final = "posts"
-KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS)
-AVAILABLE: Final = frozenset({CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS})
+PLATFORM_FURNITURE: Final = "platform_furniture"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, PLATFORM_FURNITURE)
+AVAILABLE: Final = frozenset(KINDS)
 """The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
 refused with `rule.not_available`."""
 
@@ -58,6 +59,8 @@ SIGNAL_TYPES: Final = ("main", "shunting")
 """The signal types a signals rule may name (T-261): each reads its own approach limit, `TYPED_APPROACH`."""
 TYPED_APPROACH: Final = "signals.{type}.approach_distance_m"
 BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
+FURNITURE_ROLES: Final = ("shelter", "light", "clock", "display", "bench", "bin")
+"""What a platform-furniture rule may place (T-286), in the order it places them."""
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
 
 # --- the keys of every refusal (ADR 0019) -------------------------------------------------------------------
@@ -85,6 +88,9 @@ MAST_BLOCKED = "rule.mast_blocked"
 SIGNAL_TYPE = "rule.signal_type"
 TRACK_MISSING = "rule.track_missing"
 UNKNOWN_RULE = "rule.unknown_rule"
+PLATFORM_MISSING = "rule.platform_missing"
+PLATFORM_TOO_NARROW = "rule.platform_too_narrow"
+FURNITURE_BLOCKED = "rule.furniture_blocked"
 
 
 class RuleError(PlacementError):
@@ -155,6 +161,16 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         modes=MODES,
         optional_roles=("hectometre",),
         optional_parameters={"kilometre_every": LENGTH, "hectometre_every": LENGTH},
+    ),
+    PLATFORM_FURNITURE: KindSpec(
+        roles=(),
+        parameters={"edge_clearance": LENGTH, "end_margin": LENGTH},
+        limits=(),
+        modes=RAIL_MODES,
+        optional_roles=FURNITURE_ROLES,
+        optional_parameters={
+            f"{role}_{what}": LENGTH for role in FURNITURE_ROLES for what in ("every", "offset")
+        },
     ),
 }
 

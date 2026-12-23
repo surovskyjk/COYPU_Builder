@@ -2336,6 +2336,7 @@ class ParameterDTO(msgspec.Struct, frozen=True):
     text: str  # as the definition writes it, e.g. "8 m"; a text parameter's text
     source: SourceDTO | None = None  # T-266: its `sources:` entry (`parameters/<name>`), if any
     max_length: int = 0  # T-273: the longest text a text parameter takes
+    limits: tuple[float, float] | None = None  # T-286: the least and the most value [SI], if the item says
 
 
 class CatalogueEntryDTO(msgspec.Struct, frozen=True):
@@ -2360,6 +2361,11 @@ class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     instance_transforms: tuple[tuple[float, ...], ...] = ()
     # T-194: an assembly's text, which "Edit assembly…" opens; empty for an item
     text: str = ""
+    # T-286: the item's (an assembly's root item's) `library` member: its group ("" for none), more search
+    # words, and the direction a thumbnail looks from, azimuth and elevation in degrees
+    group: str = ""
+    words: tuple[str, ...] = ()
+    view: tuple[float, float] = (310.0, 27.0)
 
 
 class CatalogueListParams(msgspec.Struct, frozen=True):
@@ -3720,7 +3726,7 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         mutates=False,
         params=CatalogueListParams,
         result=CatalogueListResult,
-        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT),
+        errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.BUSY),
     ),
     MethodSpec(
         name="catalogue.import",

@@ -2,16 +2,22 @@ class_name LibraryCatalogue
 extends RefCounted
 ## The library's entries and filters (T-193, contract: the library panel). The entries are `catalogue.list`'s, as the backend
 ## sends them: name, kind, modes, licence, attribution, anchoring, parameters, and the mesh keys and transforms a thumbnail draws.
-## The filters are a search text, a kind, a mode and favourites only. Favourites are kept in the user's settings by the entry's
+## The filters are a search text, a kind, a mode, a group (T-286) and favourites only. Favourites are kept in the user's settings by the entry's
 ## SHA-256, and saved at once, so they persist across a restart. No scene tree and no backend: the panel and the tests drive it.
 
 signal changed()
+
+## The library groups of the built-in equipment (T-286), in the order the filter shows them.
+const GROUPS: Array[String] = ["track", "platform", "street", "vegetation"]
+const MARKED := "áčďéěíňóřšťúůýž"
+const PLAIN := "acdeeinorstuuyz"
 
 var _entries: Array[Dictionary] = []
 var _settings: UserSettings
 var _search := ""
 var _kind := ""
 var _mode := ""
+var _group := ""
 var _favourites_only := false
 
 
@@ -85,6 +91,17 @@ func mode() -> String:
 	return _mode
 
 
+## "" shows every group (T-286).
+func set_group(group: String) -> void:
+	if group != _group:
+		_group = group
+		changed.emit()
+
+
+func group() -> String:
+	return _group
+
+
 func set_favourites_only(on: bool) -> void:
 	if on != _favourites_only:
 		_favourites_only = on
@@ -109,22 +126,24 @@ func set_favourite(sha256: String, on: bool) -> void:
 
 
 ## The entries the filters keep: favourites first, then by name. Every word of the search must appear in the entry's name, kind,
-## description or licence, in any case.
+## description, licence, group or search words (T-286: Czech and English), in any case and with or without its diacritics.
 func filtered() -> Array[Dictionary]:
-	var words := _search.to_lower().split(" ", false)
+	var words := folded(_search).split(" ", false)
 	var kept: Array[Dictionary] = []
 	for found: Dictionary in _entries:
 		if not _kind.is_empty() and String(found.get("kind", "")) != _kind:
 			continue
 		if not _mode.is_empty() and not (found.get("modes", []) as Array).has(_mode):
 			continue
+		if not _group.is_empty() and String(found.get("group", "")) != _group:
+			continue
 		var sha := String(found.get("sha256", ""))
 		if _favourites_only and not is_favourite(sha):
 			continue
-		var haystack := " ".join([
+		var haystack := folded(" ".join([
 			String(found.get("name", "")), String(found.get("kind", "")), String(found.get("description", "")),
-			String(found.get("licence", "")),
-		]).to_lower()
+			String(found.get("licence", "")), String(found.get("group", "")), " ".join(PackedStringArray(found.get("words", []))),
+		]))
 		var matched := true
 		for word in words:
 			if not haystack.contains(word):
@@ -139,6 +158,32 @@ func filtered() -> Array[Dictionary]:
 			return fa
 		return String(a.get("name", "")) < String(b.get("name", "")))
 	return kept
+
+
+## `text` in lower case with the Czech letters' marks taken off, so "lavicka" finds "lavička".
+static func folded(text: String) -> String:
+	var lower := text.to_lower()
+	for index in MARKED.length():
+		lower = lower.replace(MARKED[index], PLAIN[index])
+	return lower
+
+
+## The groups the entries name, in the order of [constant GROUPS], then any other.
+func groups() -> PackedStringArray:
+	var named := PackedStringArray()
+	for entry_found: Dictionary in _entries:
+		var group_name := String(entry_found.get("group", ""))
+		if not group_name.is_empty() and not named.has(group_name):
+			named.append(group_name)
+	named.sort()
+	var found := PackedStringArray()
+	for group_name in GROUPS:
+		if named.has(group_name):
+			found.append(group_name)
+	for group_name in named:
+		if not found.has(group_name):
+			found.append(group_name)
+	return found
 
 
 ## The kinds the entries declare, sorted.

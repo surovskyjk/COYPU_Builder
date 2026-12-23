@@ -1,0 +1,69 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the fouling point marker.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_fouling_marker
+description: >-
+  A concrete fouling point marker (námezník). Lay it across the gap where the axes of the two tracks are
+  3.75 m apart.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 1 m
+  width: 0.2 m
+  height: 0.14 m
+limits:
+  length: [0.8 m, 1.2 m]
+  width: [0.15 m, 0.25 m]
+  height: [0.1 m, 0.2 m]
+geometry:
+  # the beam lies across the gap: black ends, a white middle
+  - extrusion:
+      profile:
+        - ["-0.5 * length", 0]
+        - ["-0.35 * length", 0]
+        - ["-0.35 * length", height]
+        - ["-0.5 * length + 0.4 * height", height]
+        - ["-0.5 * length", "0.6 * height"]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_black
+  - extrusion:
+      profile:
+        - ["-0.35 * length", 0]
+        - ["0.35 * length", 0]
+        - ["0.35 * length", height]
+        - ["-0.35 * length", height]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_white
+  - extrusion:
+      profile:
+        - ["0.35 * length", 0]
+        - ["0.5 * length", 0]
+        - ["0.5 * length", "0.6 * height"]
+        - ["0.5 * length - 0.4 * height", height]
+        - ["0.35 * length", height]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_black
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. and the notes in the sources map
+ifc:
+  class: IfcSign
+  predefined_type: MARKER
+library:
+  group: track
+  words: [fouling point, clearance marker, turnout, námezník, výhybka]
+  view: [215, 35]
+sources:
+  parameters/length:
+    ref: "manufacturer's data sheet of a concrete fouling point marker, 1000 × 200 × 140 mm"
+    note: "the place, 3 750 mm between the track axes, is typical"
+  parameters/width:
+    ref: "the same data sheet"
+  parameters/height:
+    ref: "the same data sheet"

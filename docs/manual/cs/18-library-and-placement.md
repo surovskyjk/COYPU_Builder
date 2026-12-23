@@ -25,17 +25,33 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 V rozvržení Engineering je panel pod panelem Layers, v rozvržení Sandbox se otevře pod tlačítkem
 **Library**. Uvádí každou položku s malým obrázkem, názvem a licencí.
 
-- Pole **Search the library** ponechá položky, jejichž název, druh, popis nebo licence obsahuje všechna
-  zadaná slova.
+- Pole **Search the library** ponechá položky, jejichž název, druh, popis, licence nebo hledaná slova obsahují
+  všechna zadaná slova. Vestavěné vybavení má česká i anglická hledaná slova; `lavicka` najde i `lavička`.
 - Dva seznamy filtrují podle **druhu** (vybavení, mobiliář, části konstrukcí, vegetace) a podle **druhu
   dopravy** (železnice, tramvaj, trolejbus, obslužná komunikace).
-- **Hvězdička** označí položku jako oblíbenou. Oblíbené jsou na začátku seznamu a volba **Favourites only**
+- Třetí seznam vedle **Favourites** filtruje podle **skupiny**: kolej (Track), nástupiště (Platform), ulice
+  (Street), vegetace (Vegetation).
+- **Hvězdička** označí položku jako oblíbenou. Oblíbené jsou na začátku seznamu a volba **Favourites**
   skryje ostatní. Oblíbené se ukládají do nastavení, takže při dalším spuštění aplikace zůstanou.
 - Kliknutím položku vyberete pro nástroje, dvojklikem ji vyberete a rovnou spustíte **Place**.
 - **New assembly…** a **Edit assembly…** otevřou editor sestav (viz
   [Sestavení sestavy](#sestavení-sestavy)).
 
 Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se seznam příště otevře rychle.
+
+### Vestavěné vybavení
+
+| Skupina | Položky |
+|---|---|
+| Kolej | pevné a brzdicí zarážedlo, zarážka kol, námezník, přestavník, ruční stavěcí páka, kolejnicový mazník, skříň ohřevu výhybek a zabezpečovacího zařízení, úsekový dělič, napínací závaží |
+| Nástupiště | dva přístřešky, zastřešení, lavičky s opěradlem a bez něj, koš, svítidla s jedním a dvěma rameny, hodiny, informační tabule, automat na jízdenky, vitrína s jízdním řádem, vodicí linie, zábradlí, schody, rampa |
+| Ulice | pouliční svítidla, sloupek, plot a branka, protihluková stěna a únikové dveře v ní, svodidlo, ochranná zábrana mostu nad trolejovým vedením, nádoba na posyp |
+| Vegetace | smrk, lípa, bříza a jednoduchý strom |
+
+Rozměry jsou zaokrouhlené ukázky, nikoli normy. Každá položka má několik parametrů, například délku nebo výšku,
+s nejmenší a největší hodnotou; hodnota mimo ně se odmítne a hlášení uvede obě meze. Přístřešek, lavička nebo
+skříň má přední stranu vpravo od své délky, takže vlevo od koleje bez natočení stojí čelem ke koleji. Celé nástupiště
+vybavíte najednou podle části [Vybavení nástupiště](20-systems.md#vybavení-nástupiště).
 
 ## Import modelu
 

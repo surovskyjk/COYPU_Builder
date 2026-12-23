@@ -1,7 +1,8 @@
 class_name SystemsGroup
 extends HBoxContainer
 ## The Systems group of the Model tab (T-198): one button per rule kind of `rule.list` (catenary, platform, trolleybus wires, signals, level
-## crossing, and T-264's kilometre and hectometre posts). A kind whose rules all say `available: false`, or that has no rule, is disabled, with the reason in its tooltip. In the compact
+## crossing, and T-264's kilometre and hectometre posts). The Model tab has no room for an eighth button at 1280 px, so the platform's
+## furniture (T-286) shares the platform's: Platform ▾ is a menu of the two. A kind whose rules all say `available: false`, or that has no rule, is disabled, with the reason in its tooltip. In the compact
 ## (Sandbox) ribbon the group is one "Systems" menu button listing the same kinds, because the Model tab has no room for five. The group
 ## owns no behaviour: choosing a kind emits [signal kind_chosen].
 
@@ -10,6 +11,8 @@ signal kind_chosen(kind: String)
 const ICON_DIR := "res://addons/coypu_systems/assets/icons/"
 const ICON_PX := 18
 const MENU_MARK := " ▾"
+## The kinds in the menu of Platform ▾ (T-286).
+const PLATFORM_KINDS: Array[String] = [SystemsText.PLATFORM, SystemsText.PLATFORM_FURNITURE]
 
 var _buttons := {}  # kind -> Button
 var _menu := MenuButton.new()
@@ -23,13 +26,22 @@ func _init() -> void:
 	add_theme_constant_override(&"separation", 2)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for kind in SystemsText.KINDS:
-		var button := Button.new()
+		if kind == SystemsText.PLATFORM_FURNITURE:
+			_buttons[kind] = _buttons[SystemsText.PLATFORM]
+			_enabled[kind] = false
+			_reasons[kind] = SystemsText.unavailable_reason(kind, false)
+			continue
+		var button: Button = MenuButton.new() if kind == SystemsText.PLATFORM else Button.new()
 		button.name = "System_" + kind
 		button.theme_type_variation = &"RibbonButton"
 		button.focus_mode = Control.FOCUS_NONE
 		button.icon = load_icon(kind)
 		button.add_theme_constant_override(&"icon_max_width", ICON_PX)
-		button.pressed.connect(_on_kind_pressed.bind(kind))
+		if kind == SystemsText.PLATFORM:
+			(button as MenuButton).flat = false
+			(button as MenuButton).get_popup().id_pressed.connect(_on_menu_pressed)
+		else:
+			button.pressed.connect(_on_kind_pressed.bind(kind))
 		add_child(button)
 		_buttons[kind] = button
 		_enabled[kind] = false
@@ -84,6 +96,7 @@ func reason(kind: String) -> String:
 	return String(_reasons.get(kind, ""))
 
 
+## The button of `kind`; the platform's furniture has the platform's.
 func button(kind: String) -> Button:
 	return _buttons.get(kind)
 
@@ -105,6 +118,8 @@ func choose(kind: String) -> void:
 
 func _apply() -> void:
 	for kind in SystemsText.KINDS:
+		if kind == SystemsText.PLATFORM_FURNITURE:
+			continue
 		var button: Button = _buttons[kind]
 		button.visible = not _compact
 		button.text = SystemsText.button_title(kind)  # T-264: two shorter labels make room for Posts
@@ -112,14 +127,23 @@ func _apply() -> void:
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		button.tooltip_text = _tooltip(kind)
+	var platforms: MenuButton = _buttons[SystemsText.PLATFORM]
+	platforms.text += MENU_MARK
+	platforms.disabled = not PLATFORM_KINDS.any(is_kind_enabled)
+	platforms.tooltip_text = "\n\n".join(PLATFORM_KINDS.map(_tooltip))
+	_fill(platforms.get_popup(), PLATFORM_KINDS)
 	_menu.visible = _compact
 	_menu.text = tr("Systems") + MENU_MARK
-	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms, trolleybus wires, signals, level crossings and posts by rule along a track.")
-	var popup := _menu.get_popup()
+	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms and their furniture, trolleybus wires, signals, level crossings and posts by rule along a track.")
+	_fill(_menu.get_popup(), SystemsText.KINDS)
+
+
+## Lists `kinds` in `popup`, each item's id its place in [constant SystemsText.KINDS].
+func _fill(popup: PopupMenu, kinds: Array[String]) -> void:
 	popup.clear()
-	for kind in SystemsText.KINDS:
+	for kind in kinds:
 		var index := popup.item_count
-		popup.add_icon_item(load_icon(kind), SystemsText.kind_title(kind), index)
+		popup.add_icon_item(load_icon(kind), SystemsText.kind_title(kind), menu_index(kind))
 		popup.set_item_disabled(index, not is_kind_enabled(kind))
 		popup.set_item_tooltip(index, _tooltip(kind))
 		popup.set_item_icon_max_width(index, ICON_PX)

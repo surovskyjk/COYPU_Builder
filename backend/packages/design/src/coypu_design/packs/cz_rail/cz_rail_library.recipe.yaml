@@ -13,10 +13,19 @@ steps:
   # the items first: the assemblies and the layout rules name them
   - catalogue.import:
       text:
+        file: items/cz_buffer_stop.yaml
+  - catalogue.import:
+      text:
         file: items/cz_contact_wire.yaml
   - catalogue.import:
       text:
+        file: items/cz_fouling_marker.yaml
+  - catalogue.import:
+      text:
         file: items/cz_km_post.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_lighting_column.yaml
   - catalogue.import:
       text:
         file: items/cz_ocl_cantilever.yaml
@@ -37,6 +46,12 @@ steps:
         file: items/cz_platform_canopy.yaml
   - catalogue.import:
       text:
+        file: items/cz_platform_railing.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_platform_shelter.yaml
+  - catalogue.import:
+      text:
         file: items/cz_platform_slab.yaml
   - catalogue.import:
       text:
@@ -44,6 +59,9 @@ steps:
   - catalogue.import:
       text:
         file: items/cz_signal_shunting_dwarf.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tactile_strip.yaml
   # the assemblies, then the layout rules
   - catalogue.import:
       text:
@@ -57,6 +75,9 @@ steps:
   - catalogue.import:
       text:
         file: layouts/cz_platform.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_platform_furniture.yaml
   - catalogue.import:
       text:
         file: layouts/cz_signals_main.yaml
