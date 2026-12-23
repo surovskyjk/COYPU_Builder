@@ -10,12 +10,12 @@ current composition is cached is served from the cache, and every other one is p
 `export_sheets` runs on a worker thread under the job's token. It composes the sheets the cache did not hold
 (progress phase `composing`, sheets done of total), checks the DXF's image files, and writes the file (phase
 `writing`): a PDF of one page per sheet, a DXF release 2018 at true scale whose model regions sit at the CRS
-bounds of the project's tracks (`layout_regions`), or one SVG per sheet. Every file is written beside its
-target and renamed once all are complete, so a cancel leaves no file. `time` fixes every date in the files.
-Each composition made here is returned with its wire answer (`drawing_views.composition_of`), and the handler
-stores it in the cache on the event loop, so the next export, or the app's view of the sheet, is served
-from it. The export's issues name a title-block field the sheets of a set lack once, with the count of those
-sheets (`titleblock.merged_missing`, T-263).
+bounds of the project's tracks (`layout_regions`), or one SVG or PNG per sheet (T-284). Every file
+is written beside its target and renamed once all are complete, so a cancel leaves no file. `time` fixes every
+date in the files. Each composition made here is returned with its wire answer
+(`drawing_views.composition_of`), and the handler stores it in the cache on the event loop, so the next
+export, or the app's view of the sheet, is served from it. The export's issues name a title-block field the
+sheets of a set lack once, with the count of those sheets (`titleblock.merged_missing`, T-263).
 """
 
 from __future__ import annotations
@@ -34,7 +34,9 @@ from coypu_drafting.regions import layout_regions
 from coypu_drafting.titleblock import merged_missing
 from coypu_io_drawings.dxf import write_dxf
 from coypu_io_drawings.fonts import load_font_metrics
+from coypu_io_drawings.message_keys import MESSAGES as WRITER_MESSAGES
 from coypu_io_drawings.pdf import write_pdf
+from coypu_io_drawings.png import SAMPLES, write_png
 from coypu_io_drawings.svg import sheet_paths, write_svg
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import MessageError, keyed
@@ -61,8 +63,11 @@ from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.session import ProjectState, Session, current_job, report_progress
 
-FORMATS: Final = ("pdf", "dxf", "svg")
-SUFFIXES: Final = {"pdf": ".pdf", "dxf": ".dxf", "svg": ".svg"}
+FORMATS: Final = ("pdf", "dxf", "svg", "png")
+SUFFIXES: Final = {"pdf": ".pdf", "dxf": ".dxf", "svg": ".svg", "png": ".png"}
+PER_SHEET: Final = ("svg", "png")
+"""The formats of one file per sheet."""
+DEFAULT_DPI: Final = 300
 CODE_FIELD: Final = "sheet.code"
 TABLE_PREFIX: Final = "xsec:"
 """The key of a cross-section's point table text: `xsec:<station mm>:<index>:<offset|height>`."""
@@ -160,9 +165,9 @@ def export_state(
 
 
 def target_files(path: Path, export_format: str, count: int) -> tuple[Path, ...]:
-    """The files a writer makes for `count` sheets, besides the DXF's images: the target, or for SVG the
-    file of each sheet (`sheet_paths`)."""
-    if export_format == "svg":
+    """The files a writer makes for `count` sheets, besides the DXF's images: the target, or for SVG
+    and PNG the file of each sheet (`sheet_paths`)."""
+    if export_format in PER_SHEET:
         return sheet_paths(path, count)
     return (path,)
 
@@ -255,6 +260,7 @@ def export_sheets(
     time: datetime | None = None,
     cancel: CancelToken | None = None,
     progress: Progress | None = None,
+    dpi: int = DEFAULT_DPI,
 ) -> ExportResult:
     """Composes and writes the sheets `sheet_ids` of `state` (see the module). Raises `Cancelled` with no file
     written when `cancel` is cancelled, and a keyed `MessageError` when a file would be replaced without
@@ -289,6 +295,8 @@ def export_sheets(
         written = write_dxf(composed, regions, target, time=time, cancel=token, layout_names=names)
     elif export_format == "pdf":
         written = write_pdf(composed, target, metrics=metrics, time=time, cancel=token)
+    elif export_format == "png":
+        written = write_png(composed, target, metrics=metrics, dpi=dpi, cancel=token)
     else:
         written = write_svg(composed, target, metrics=metrics, cancel=token)
     report(WRITING, 1, 1)
@@ -403,6 +411,11 @@ async def handle_drawing_export(session: Session, params: dict[str, Any] | None)
     project = handlers._require_project(session)
     req = handlers._convert(params, wire.DrawingExportParams)
     when = _time(req.time)
+    if req.dpi not in SAMPLES:
+        allowed = ", ".join(str(item) for item in SAMPLES)
+        raise refusal(
+            ErrorCode.BAD_PARAMS, keyed(WRITER_MESSAGES, "drawing.png_dpi", dpi=req.dpi, allowed=allowed)
+        )
     sheet_ids = _sheet_ids(project, req)
     path = checked_target(req.path, req.format, len(sheet_ids), req.overwrite)
     ground, sections = _reads(project, sheet_ids)
@@ -436,6 +449,7 @@ async def handle_drawing_export(session: Session, params: dict[str, Any] | None)
                 time=when,
                 cancel=token,
                 progress=report_progress,
+                dpi=req.dpi,
             ),
         )
     except MessageError as exc:

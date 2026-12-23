@@ -26,7 +26,11 @@ its file, line and column and a `drawing_set.*` key.
   in station order, and each names the plan strip that holds its centre as its parent (`PlannedSheet.parents`;
   the caller writes the parent's ids once the sheets have them);
 - a cover (a legend over the drawing area, scoped to the whole set: T-258) and a schematic are one sheet
-  each.
+  each;
+- an index (T-284) is one sheet: the list of the set's sheets on the left, the project data over the key plan
+  on the right (`index_viewports`). It takes its own template, or where the list is too long for it the first
+  one of the set that holds it (`index_layout`). All three parts read the set as it is, so the sheet keeps
+  itself up to date. `with_index` adds one to a definition that has none, after its cover.
 
 A series of any kind may give `notes` (T-258): a text of at most `MAX_NOTE_CHARS` characters over the title's
 fields, which each of its sheets holds in a notes viewport in its template's `slots.notes`; a template with no
@@ -43,14 +47,14 @@ import hashlib
 import math
 import string
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Protocol
 
 import numpy as np
 
 from coypu_design.alignment.chainage import displayed_station
 from coypu_drafting.definitions import DrawingDefinitionError, DrawingStyle, SheetTemplate
-from coypu_drafting.formats import BAND_ROWS, STATUSES, format_chainage
+from coypu_drafting.formats import BAND_ROWS, STATUSES, format_chainage, style_label
 from coypu_drafting.message_keys import MESSAGES
 from coypu_drafting.model import (
     AlignmentRange,
@@ -92,6 +96,7 @@ from coypu_drafting.views.plan_layers import (
     junction_items,
 )
 from coypu_drafting.views.profile import profile_layout, profile_options
+from coypu_drafting.views.table import BLOCK_GAP_MM, rows_per_block
 from coypu_kernel.lrs import project_xy
 from coypu_kernel.messages import keyed
 from coypu_params.errors import DefinitionError
@@ -102,13 +107,14 @@ SET_KIND: Final = "drawing_set"
 MAJOR: Final = 1
 BUILTIN_SETS: Final[Mapping[str, str]] = {"default": "drawing_set_default.yaml"}
 """The built-in set definitions by name, each a file of the drafting catalogue."""
-SERIES_KINDS: Final = ("cover", "plan", "profile", "cross_sections", "detail", "schematic")
+SERIES_KINDS: Final = ("cover", "index", "plan", "profile", "cross_sections", "detail", "schematic")
 TITLE_FIELDS: Final = ("set", "from", "to", "stage", "label", "n")
 COMMON_MEMBERS: Final = ("kind", "template", "title")
 OPTIONAL_COMMON: Final = ("notes",)
 """The members every kind may give (T-258)."""
 SERIES_MEMBERS: Final[Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
     "cover": ((), ()),
+    "index": ((), ()),
     "plan": (
         ("scale",),
         ("overlap_m", "extend_m", "orientation", "layers", "statuses", "options", "per_stage"),
@@ -134,6 +140,14 @@ PLATFORM_STEP_M: Final = 1.0
 DETAIL_TITLE_MM: Final = 8.0
 """The top of a detail's drawing area left for its title (`label.detail_title` sits above the frame)."""
 DEFAULT_MARGIN_M: Final = 10.0
+INDEX_GAP_MM: Final = 6.0
+"""The space between the parts of an index sheet, and round them, clear of the centring marks."""
+INDEX_LIST_SHARES: Final = (0.5, 0.66)
+INDEX_BLOCK_MM: Final = 120.0
+"""The width a block of the list of sheets is reckoned with."""
+INDEX_DATA_SHARE: Final = 0.38
+"""The list's shares of the drawing area's width, the wider one for a list in two blocks, and the project
+data's of its height."""
 INSIDE_MM: Final = 1e-9
 
 _NAME: Final = {"type": "string", "minLength": 1, "maxLength": 200}
@@ -546,6 +560,75 @@ class _Draft:
 def _rect(template: SheetTemplate) -> tuple[float, float, float, float]:
     area = template.drawing_area
     return (area.x_mm, area.y_mm, area.w_mm, area.h_mm)
+
+
+def with_index(definition: DrawingSet, style: DrawingStyle) -> DrawingSet:
+    """`definition` with an index sheet after its leading covers (T-284, contract 3), on its first series'
+    template and titled in the style's language; unchanged when it has an index already."""
+    if any(series.kind == "index" for series in definition.series):
+        return definition
+    at = next(
+        (index for index, series in enumerate(definition.series) if series.kind != "cover"),
+        len(definition.series),
+    )
+    title = style_label(style.labels, "table.title.sheets", {}, style.number_formats)
+    index = Series(kind="index", template=definition.series[0].template, title=_escaped(title))
+    return replace(definition, series=(*definition.series[:at], index, *definition.series[at:]))
+
+
+def _escaped(title: str) -> str:
+    return title.replace("{", "{{").replace("}", "}}")
+
+
+def index_layout(
+    definition: DrawingSet, series: Series, definitions: SetDefinitions, style: DrawingStyle, sheets: int
+) -> tuple[str, tuple[Viewport, ...]]:
+    """The template (by SHA-256) and the viewports of an index of `sheets` sheets: the index's own template
+    where the list fits it, else the first template of the set that holds the whole list, else the largest."""
+    best: tuple[int, str, tuple[Viewport, ...]] | None = None
+    for ref in dict.fromkeys((series.template, *(other.template for other in definition.series))):
+        digest, template = definitions.template(ref)
+        rect = _rect(template)
+        rows = rows_per_block(rect[3] - 2.0 * INDEX_GAP_MM, style)
+        for share in INDEX_LIST_SHARES:
+            width = share * (rect[2] - 2.0 * INDEX_GAP_MM)
+            room = rows * max(1, int((width + BLOCK_GAP_MM) / (INDEX_BLOCK_MM + BLOCK_GAP_MM)))
+            if best is None or room > best[0]:
+                best = (room, digest, index_viewports(rect, share))
+            if room >= sheets:
+                return best[1], best[2]
+    assert best is not None
+    return best[1], best[2]
+
+
+def index_viewports(
+    rect: tuple[float, float, float, float], share: float = INDEX_LIST_SHARES[0]
+) -> tuple[Viewport, ...]:
+    """The viewports of an index sheet over its drawing area: the list of sheets on `share` of its width, the
+    project data, the key plan."""
+    x, y = rect[0] + INDEX_GAP_MM, rect[1] + INDEX_GAP_MM
+    width, height = rect[2] - 2.0 * INDEX_GAP_MM, rect[3] - 2.0 * INDEX_GAP_MM
+    listed = share * width
+    right, room = x + listed + INDEX_GAP_MM, width - listed - INDEX_GAP_MM
+    data = INDEX_DATA_SHARE * height
+    parts = (
+        ("table", (x, y, listed, height), {"source": "sheets"}),
+        ("table", (right, y + height - data, room, data), {"source": "project_data"}),
+        ("key_plan", (right, y, room, height - data - INDEX_GAP_MM), {}),
+    )
+    return tuple(
+        Viewport(
+            id=f"v{number}",
+            kind=kind,
+            rect=part,
+            scale_n=1,
+            vertical_n=None,
+            target=NoTarget(),
+            orientation=Angle(0.0),
+            options=options,
+        )
+        for number, (kind, part, options) in enumerate(parts, start=1)
+    )
 
 
 def _track(view: DrawingView, alignment_id: str) -> PlanTrack:
@@ -1023,6 +1106,8 @@ def plan_set(
                 options={"scope": "set"},
             )
             add(_Draft(index, series.kind, template_digest, fields(lo, hi), (viewport,)))
+        elif series.kind == "index":
+            add(_Draft(index, series.kind, template_digest, fields(lo, hi), ()))
         elif series.kind == "plan":
             plan_lo = max(lo - series.extend_m, start)
             plan_hi = min(hi + series.extend_m, end)
@@ -1103,7 +1188,9 @@ def plan_set(
         values = {**draft.fields, "n": code}
         series = definition.series[draft.series]
         title = series.title.format(**values)
-        viewports = draft.viewports
+        template, viewports = draft.template, draft.viewports
+        if draft.kind == "index":  # laid out here, where the number of sheets is known
+            template, viewports = index_layout(definition, series, definitions, style, len(drafts))
         if series.notes:
             slot = definitions.template(series.template)[1].notes_slot
             if slot is None:
@@ -1120,7 +1207,7 @@ def plan_set(
                 number=number,
                 code=code,
                 title=_clean_title(title, set_name),
-                template=draft.template,
+                template=template,
                 style=style_digest,
                 viewports=viewports,
                 kind=draft.kind,

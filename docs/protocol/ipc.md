@@ -2382,6 +2382,7 @@ Change a sheet's title, number, template, style, title-block fields or revision 
 | `style` | `str | None` | `None` |
 | `fields` | `dict[str, str] | None` | `None` |
 | `revisions` | `tuple[RevisionDTO, ...] | None` | `None` |
+| `marks` | `tuple[MarkDTO, ...] | None` | `None` |
 
 **Result**
 
@@ -2463,6 +2464,7 @@ A sheet's record with its viewports.
 | `revisions` | `tuple[RevisionDTO, ...]` | required |
 | `viewports` | `tuple[ViewportDTO, ...]` | required |
 | `next_viewport` | `int` | required |
+| `marks` | `tuple[MarkDTO, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
@@ -2698,6 +2700,7 @@ Make a sheet set of a track's drawings from a `drawing_set/1` (a built-in name o
 | `name` | `str | None` | `None` |
 | `variant` | `str | None` | `None` |
 | `replace` | `str | None` | `None` |
+| `index_sheet` | `bool | None` | `None` |
 
 **Result**
 
@@ -2726,6 +2729,7 @@ Write sheets (`sheet_ids`, or every sheet of `sheet_set_id`) as one PDF, one DXF
 | `overwrite` | `bool` | `False` |
 | `time` | `str | None` | `None` |
 | `job_id` | `str | None` | `None` |
+| `dpi` | `int` | `300` |
 
 **Result**
 

@@ -18,4 +18,5 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing.linetype_conflict": "the line type {linetype} is defined twice, with different dashes",
     "drawing.symbol_unknown": "the symbol {name} is not in the drawing style's symbol library",
     "drawing.image_not_png": "the image {name} is not a PNG file",
+    "drawing.png_dpi": "a picture of a sheet has {allowed} dots per inch, not {dpi}",
 }

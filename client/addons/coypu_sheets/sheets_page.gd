@@ -24,10 +24,14 @@ extends Control
 signal sheet_requested(sheet_id: String)
 ## The list's Regenerate… asks for the set `set_id` to be generated again in place (T-268): the editor opens its Generate set dialog for it.
 signal regenerate_requested(set_id: String)
+## The user dragged the list's edge to `width` pixels, or double-clicked it to have the default width again (0).
+signal list_width_chosen(width: float)
 
-const LIST_W_PX := 240.0
-## T-268 (F359): 32 px wider than before, so more of a name shows at 1280 px; the toolbar still has its least width beside it.
-const LIST_NARROW_W_PX := 232.0
+const LIST_W_PX := 320.0
+## T-284 (F359): at 1280 px the list takes what the toolbar leaves it, so 24 characters of a sheet's name show.
+const LIST_NARROW_W_PX := 292.0
+const LIST_LEAST_W_PX := 160.0
+const LIST_EDGE_W_PX := 6.0
 ## Below this width of the free area the list takes its narrow width.
 const NARROW_AREA_PX := 760.0
 const GAP_PX := 6.0
@@ -40,16 +44,21 @@ const EDIT_TITLE_BLOCK := 2
 const EDIT_NEW_VIEWPORT := 3
 const EDIT_DIMENSION := 4
 const EDIT_ARRANGE := 6
+const EDIT_MARK := 7
 ## New viewport ▸: the kinds of [constant ViewportTool.ADD_KINDS], from this id on.
 const NEW_VIEWPORT_FIRST := 10
 ## Dimension ▸: the kinds of [constant DimensionTool.KINDS], from this id on.
 const DIMENSION_FIRST := 20
+## The Mark submenu's ids start here, in [constant MarkTool.KINDS]'s order (T-284).
+const MARK_FIRST := 40
 const CONTEXT_OPTIONS := 100
 const CONTEXT_DELETE_VIEWPORT := 101
 const CONTEXT_HIDE_LABEL := 110
 const CONTEXT_RESET_LABEL := 111
 const CONTEXT_DIMENSION_TEXT := 120
 const CONTEXT_DELETE_DIMENSION := 121
+const CONTEXT_EDIT_MARK := 130
+const CONTEXT_DELETE_MARK := 131
 const HINT_MARGIN_PX := 8.0
 ## A new notes viewport's place on the paper, from its bottom-left corner, in millimetres; its size is at most the paper's fraction.
 const NOTES_ORIGIN_MM := Vector2(25.0, 15.0)
@@ -59,6 +68,8 @@ const NOTES_PAPER_FRACTION := 0.3
 var _session: SheetsSession
 var _canvas: SheetCanvas
 var _side: PanelContainer
+var _side_edge: Control
+var _chosen_list_w := 0.0  # the width the user dragged the list to, or 0 for the default
 var _list: SheetList
 var _menu_button: Button
 var _strip: IssuesStrip
@@ -86,6 +97,8 @@ var _title_block: TitleBlockDialog
 var _edit: MenuButton
 var _new_viewport: PopupMenu
 var _dimension_menu: PopupMenu
+var _mark_menu: PopupMenu
+var _mark_dialog: MarkDialog
 var _tool: ViewportTool
 var _hint: PanelContainer
 var _hint_label: Label
@@ -164,8 +177,23 @@ func side_panel() -> Control:
 	return _side
 
 
+## The list's right edge, dragged to change the list's width; a double click brings the default back.
+func side_edge() -> Control:
+	return _side_edge
+
+
 func toolbar() -> Control:
 	return _toolbar
+
+
+func zoom_label() -> Label:
+	return _zoom_label
+
+
+## Gives the list the width `width` (0: the default); the page keeps it inside what the toolbar leaves.
+func set_list_width(width: float) -> void:
+	_chosen_list_w = maxf(width, 0.0)
+	_layout()
 
 
 func menu_button() -> Button:
@@ -186,7 +214,7 @@ func new_sheet_dialog() -> ConfirmationDialog:
 
 func windows() -> Array[Window]:
 	return [_prompt, _confirm, _new_sheet, _list.menu(), _properties, _options, _title_block, _edit.get_popup(), _new_viewport, _dimension_menu,
-		_context, _viewport_confirm, _dimension_prompt]
+		_context, _viewport_confirm, _dimension_prompt, _mark_menu, _mark_dialog]
 
 
 func properties_dialog() -> SheetPropertiesDialog:
@@ -213,6 +241,15 @@ func new_viewport_menu() -> PopupMenu:
 ## The Dimension submenu of Edit sheet ▾.
 func dimension_menu() -> PopupMenu:
 	return _dimension_menu
+
+
+## The Mark submenu of Edit sheet ▾ (T-284).
+func mark_menu() -> PopupMenu:
+	return _mark_menu
+
+
+func mark_dialog() -> MarkDialog:
+	return _mark_dialog
 
 
 ## Arrange mode's tool over the canvas.
@@ -450,6 +487,8 @@ func _layout() -> void:
 	var list_w := _list_width(free)
 	_side.position = free.position
 	_side.size = Vector2(list_w, free.size.y)
+	_side_edge.position = Vector2(free.position.x + list_w, free.position.y)
+	_side_edge.size = Vector2(LIST_EDGE_W_PX, free.size.y)
 	var fit := canvas_fit_area()
 	_strip.position = Vector2(fit.position.x, free.end.y - IssuesStrip.HEIGHT_PX)
 	_strip.size = Vector2(fit.size.x, IssuesStrip.HEIGHT_PX)
@@ -463,8 +502,32 @@ func _layout() -> void:
 		_canvas.fit()
 
 
+## The list's width: the chosen one, else the default for the free area; never so wide that the toolbar loses a button.
 func _list_width(free: Rect2) -> float:
-	return LIST_NARROW_W_PX if free.size.x < NARROW_AREA_PX else LIST_W_PX
+	var wanted := _chosen_list_w
+	if wanted <= 0.0:
+		wanted = LIST_NARROW_W_PX if free.size.x < NARROW_AREA_PX else LIST_W_PX
+	var least := maxf(LIST_LEAST_W_PX, _side.get_combined_minimum_size().x)
+	return clampf(wanted, least, maxf(free.size.x - GAP_PX - _toolbar.get_combined_minimum_size().x, least))
+
+
+func _on_edge_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
+		if button.double_click:
+			set_list_width(0.0)
+			list_width_chosen.emit(0.0)
+		elif not button.pressed and _chosen_list_w > 0.0:
+			list_width_chosen.emit(_chosen_list_w)
+		_side_edge.accept_event()
+		return
+	var motion := event as InputEventMouseMotion
+	if motion != null and motion.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		var free := free_area()
+		set_list_width(maxf(_side_edge.position.x + motion.position.x - free.position.x, LIST_LEAST_W_PX))
+		# What is kept is the width shown, so a drag past the most the page allows leaves no slack to drag back.
+		_chosen_list_w = _side.size.x
+		_side_edge.accept_event()
 
 
 # --- sheet ------------------------------------------------------------------------------------------------------------
@@ -553,6 +616,12 @@ func _build_side() -> void:
 	_list = SheetList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_list)
+	_side_edge = Control.new()
+	_side_edge.name = "SideEdge"
+	_side_edge.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	_side_edge.tooltip_text = tr("Drag to change the list's width; double-click for the default width.")
+	_side_edge.gui_input.connect(_on_edge_input)
+	add_child(_side_edge)
 
 
 func _build_toolbar() -> void:
@@ -579,6 +648,8 @@ func _build_toolbar() -> void:
 	_zoom_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toolbar.add_child(_zoom_label)
+	# The canvas tells of a change of view only: without this the readout is empty until a sheet is shown (F390).
+	_update_zoom_label()
 	_edit = MenuButton.new()
 	_edit.name = "EditSheet"
 	_edit.text = tr("Edit sheet ▾")
@@ -599,7 +670,7 @@ func _build_toolbar() -> void:
 		_new_viewport.set_item_tooltip(index, tr("Drag the new viewport's rectangle on the sheet."))
 	_new_viewport.id_pressed.connect(func(id: int) -> void: start_add_viewport(ViewportTool.ADD_KINDS[id - NEW_VIEWPORT_FIRST]))
 	menu.add_submenu_node_item(tr("New viewport"), _new_viewport, EDIT_NEW_VIEWPORT)
-	menu.set_item_tooltip(3, tr("A plan, a profile, a cross-section, a detail, a legend or notes, drawn by dragging its rectangle."))
+	menu.set_item_tooltip(3, tr("A plan, a profile, a cross-section, a detail, a legend, notes, a table or a key plan, drawn by dragging its rectangle."))
 	_dimension_menu = PopupMenu.new()
 	_dimension_menu.name = "Dimension"
 	for index in DimensionTool.KINDS.size():
@@ -607,6 +678,14 @@ func _build_toolbar() -> void:
 	_dimension_menu.id_pressed.connect(func(id: int) -> void: start_dimension(DimensionTool.KINDS[id - DIMENSION_FIRST]))
 	menu.add_submenu_node_item(tr("Dimension"), _dimension_menu, EDIT_DIMENSION)
 	menu.set_item_tooltip(4, tr("Place a dimension on a plan viewport: click its points, then where its line goes."))
+	_mark_menu = PopupMenu.new()
+	_mark_menu.name = "Mark"
+	for index in MarkTool.KINDS.size():
+		_mark_menu.add_item(MarkTool.kind_label(MarkTool.KINDS[index]), MARK_FIRST + index)
+		_mark_menu.set_item_tooltip(index, MarkTool.hint(MarkTool.KINDS[index]))
+	_mark_menu.id_pressed.connect(func(id: int) -> void: start_mark(MarkTool.KINDS[id - MARK_FIRST]))
+	menu.add_submenu_node_item(tr("Mark"), _mark_menu, EDIT_MARK)
+	menu.set_item_tooltip(5, tr("A revision cloud, a detail callout or a note with a leader, drawn on the sheet itself."))
 	menu.add_separator("", 5)
 	menu.add_check_item(tr("Arrange viewports and labels"), EDIT_ARRANGE)
 	menu.set_item_tooltip(menu.get_item_index(EDIT_ARRANGE), tr("Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."))
@@ -657,6 +736,21 @@ func start_dimension(kind: String) -> void:
 	_tool.start_dimension(kind)
 
 
+## Mark ▸ `kind`: Arrange mode turns on and the next drag on the sheet draws the mark.
+func start_mark(kind: String) -> void:
+	if not _require_shown():
+		return
+	_tool.start_mark(kind)
+
+
+## Coroutine: asks what `mark` says; its callout may name the sheets of the shown sheet's set.
+func ask_mark(mark: Dictionary) -> void:
+	var fetch := func(sheet_id: String) -> Dictionary:
+		var got := await _session.send("sheet.get", {"sheet_id": sheet_id})
+		return got.result if got != null and got.type == "res" else {}
+	await _mark_dialog.open(mark, _session.sheet_set(_session.set_of_sheet(_shown)).get("sheets", []), fetch)
+
+
 ## Asks to delete the viewport `viewport_id`, naming it; Delete in the dialog sends `viewport.delete`.
 func confirm_delete_viewport(viewport_id: String) -> void:
 	var frame := ViewportTool.frame_of(ViewportTool.frames_of(_canvas.composition()), viewport_id)
@@ -681,6 +775,10 @@ func run_context(id: int) -> void:
 			ask_dimension_text(String(target.get("viewport", "")), String(target.get("id", "")))
 		CONTEXT_DELETE_DIMENSION:
 			_tool.delete_dimension(String(target.get("viewport", "")), String(target.get("id", "")))
+		CONTEXT_EDIT_MARK:
+			_tool.edit_mark(String(target.get("id", "")))
+		CONTEXT_DELETE_MARK:
+			_tool.delete_mark(String(target.get("id", "")))
 
 
 ## Coroutine: asks for the text of the dimension `id` of `viewport_id`, its current override in the field.
@@ -707,6 +805,9 @@ func open_context(target: Dictionary, at: Vector2) -> void:
 		"dimension":
 			_context.add_item(tr("Dimension text…"), CONTEXT_DIMENSION_TEXT)
 			_context.add_item(tr("Delete dimension"), CONTEXT_DELETE_DIMENSION)
+		"mark":
+			_context.add_item(tr("Edit mark…"), CONTEXT_EDIT_MARK)
+			_context.add_item(tr("Delete mark"), CONTEXT_DELETE_MARK)
 		_:
 			return
 	_context.position = Vector2i(at)
@@ -723,8 +824,9 @@ func _connect_tool() -> void:
 	_tool.context_requested.connect(open_context)
 	_tool.message.connect(func(text: String) -> void: _strip.show_error(text))
 	_tool.viewport_added.connect(func(viewport_id: String, kind: String) -> void:
-		if kind == "notes":
+		if kind in ["notes", "table"]:
 			open_viewport_options(viewport_id))
+	_tool.mark_edit_requested.connect(ask_mark)
 	_tool.state_changed.connect(_update_hint)
 	_tool.mode_changed.connect(func(on: bool) -> void:
 		var menu := _edit.get_popup()
@@ -850,6 +952,9 @@ func _build_dialogs() -> void:
 	_dimension_prompt.text_confirmed.connect(func(text: String) -> void:
 		_tool.set_dimension_text(String(_prompt_dimension.get("viewport", "")), String(_prompt_dimension.get("id", "")), text))
 	add_child(_dimension_prompt)
+	_mark_dialog = MarkDialog.new()
+	_mark_dialog.accepted.connect(func(mark: Dictionary) -> void: _tool.put_mark(mark))
+	add_child(_mark_dialog)
 
 
 func _fill_new_sheet_choices() -> void:

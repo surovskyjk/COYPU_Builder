@@ -178,7 +178,7 @@ def test_a_set_definition_held_by_hash_is_generated_and_its_numbering_and_style_
 
 def test_a_bad_set_definition_is_refused_at_import_with_its_key_and_position(scenario: Scenario) -> None:
     with pytest.raises(InProcessError) as caught:
-        scenario.call("drawing.import_definition", {"text": SMALL.replace("kind: cover", "kind: index")})
+        scenario.call("drawing.import_definition", {"text": SMALL.replace("kind: cover", "kind: cards")})
     assert caught.value.key == "drawing_set.kind"
     assert (caught.value.message_args["line"], caught.value.message_args["column"]) == (6, 11)
 

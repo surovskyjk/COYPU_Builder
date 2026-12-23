@@ -44,6 +44,7 @@ var _designs: Array[Dictionary] = []
 var _busy := false
 var _hint: Label
 var _name_label: Label
+var _index_sheet: CheckBox
 var _replace := ""  # the set regenerated in place, or empty (T-268)
 
 
@@ -115,6 +116,8 @@ static func build_params(form: Dictionary) -> Dictionary:
 	var set_name := String(form.get("name", "")).strip_edges()
 	if not set_name.is_empty():
 		params["name"] = set_name
+	if bool(form.get("index_sheet", false)):
+		params["index_sheet"] = true
 	return {"ok": true, "params": params}
 
 
@@ -200,6 +203,10 @@ func prepare_regenerate(alignments: Array[Dictionary], active_alignment: String,
 	_set_mode(set_id, set_name)
 
 
+func index_sheet_box() -> CheckBox:
+	return _index_sheet
+
+
 ## The set the form regenerates, or empty when it generates a new one.
 func replaced_set() -> String:
 	return _replace
@@ -217,6 +224,7 @@ func _set_mode(set_id: String, set_name: String) -> void:
 	_hint.text = regenerate_note(set_name) if regenerating else _generate_hint()
 	_name.visible = not regenerating
 	_name_label.visible = not regenerating
+	_index_sheet.visible = not regenerating  # a set regenerated keeps the index sheet it has
 
 
 ## [method open] without showing the window (tests and the capture driver).
@@ -272,6 +280,7 @@ func collect_form() -> Dictionary:
 		"range": range_of(design) if not design.is_empty() else null,
 		"name": _name.text,
 		"replace": _replace,
+		"index_sheet": _index_sheet.button_pressed,
 	}
 
 
@@ -418,6 +427,11 @@ func _build() -> void:
 	_name.max_length = 200
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(_name)
+	_index_sheet = CheckBox.new()
+	_index_sheet.name = "IndexSheet"
+	_index_sheet.text = tr("Add an index sheet")
+	_index_sheet.tooltip_text = tr("After the cover: the list of the set's sheets, the project data and a key plan with every plan sheet's frame. It follows the set as the set changes.")
+	column.add_child(_index_sheet)
 
 	_progress = Label.new()
 	_progress.name = "Progress"

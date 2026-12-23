@@ -136,6 +136,23 @@ func test_the_note_names_the_files_and_the_svg_files_per_sheet() -> void:
 	assert_str(DrawingExportDialog.path_for("/a/b/plan", "svg")).is_equal("/a/b/plan.svg")
 
 
+func test_a_png_goes_at_the_chosen_resolution_and_writes_a_file_per_sheet() -> void:
+	var dialog := _dialog()
+	assert_bool(dialog.resolution_choice().disabled).is_true()
+	dialog.format_check("png").button_pressed = true
+	assert_bool(dialog.resolution_choice().disabled).is_false()
+	dialog.resolution_choice().select(DrawingExportDialog.RESOLUTIONS.find(600))
+	assert_str(dialog.note_text()).contains("plan-1.png")
+	await dialog.run_export()
+	var exports := _exports()
+	assert_int(exports.size()).is_equal(2)
+	assert_bool(exports[0].has("dpi")).is_false()
+	assert_str(String(exports[1]["format"])).is_equal("png")
+	assert_int(int(exports[1]["dpi"])).is_equal(600)
+	var plain := DrawingExportDialog.build_params({"path": _ABSOLUTE, "formats": ["png"], "scope": "set", "sheet_set_id": "set-1"})
+	assert_int(int(plain["jobs"][0]["dpi"])).is_equal(300)
+
+
 func test_progress_follows_the_running_job_only() -> void:
 	var dialog := _dialog()
 	_gate_open = false

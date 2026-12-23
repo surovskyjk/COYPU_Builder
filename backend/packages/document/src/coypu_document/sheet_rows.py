@@ -37,7 +37,17 @@ DEFINITION_KINDS: Final = frozenset({"sheet", "drawing_style", "drawing_set"})
 `drawing_set/1`
 (T-220 loads the last one)."""
 
-VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend", "notes")
+VIEW_KINDS: Final = (
+    "plan",
+    "profile",
+    "cross_section",
+    "detail",
+    "schematic",
+    "legend",
+    "notes",
+    "table",  # T-284
+    "key_plan",
+)
 STATUSES: Final = ("existing", "new", "modified", "to_be_removed")
 STAGE_MODES: Final = ("only", "up_to")
 DIMENSION_KINDS: Final = (
@@ -58,6 +68,11 @@ MAX_REVISIONS: Final = 256
 MAX_VIEWPORTS: Final = 256
 MAX_DIMENSIONS: Final = 256
 MAX_LABEL_OVERRIDES: Final = 1024
+MARK_KINDS: Final = ("cloud", "callout", "note")
+MARK_SHAPES: Final = ("rect", "circle")
+MAX_MARKS: Final = 256
+MAX_MARK_CHARS: Final = 500
+MAX_MARK_MM: Final = 10_000.0
 MAX_LAYER_PATTERNS: Final = 64
 MAX_STATIONS: Final = 10000
 MAX_NUMBER: Final = 1_000_000
@@ -196,9 +211,28 @@ class ViewportRecord:
 
 
 @dataclass(frozen=True)
+class MarkRecord:
+    """A mark drawn on the sheet itself, in paper millimetres (T-284, contract 4): a revision `cloud`, a
+    detail `callout` or a `note`. `rect` (x, y, width, height) is what a cloud or a callout encloses, `point`
+    what a note's leader points at, and `at` where the text stands. `text` is the cloud's revision, the
+    callout's name or the note. A callout names a sheet (`target_sheet`) and a viewport of it."""
+
+    id: str
+    kind: str
+    at: tuple[float, float]
+    rect: tuple[float, float, float, float] | None = None
+    point: tuple[float, float] | None = None
+    text: str = ""
+    shape: str = "rect"
+    target_sheet: str | None = None
+    target_viewport: str | None = None
+
+
+@dataclass(frozen=True)
 class SheetRecord:
     """A sheet (contract 14). `position` is the sheet's place in its set, from 0. `next_viewport` is the
-    number the next viewport takes, so an id is never reused within the sheet."""
+    number the next viewport takes, so an id is never reused within the sheet. `marks` are written only when
+    there are some, so the text of a sheet without them is as it was before T-284."""
 
     sheet_set: str
     position: int
@@ -210,6 +244,7 @@ class SheetRecord:
     revisions: tuple[RevisionRecord, ...] = ()
     viewports: tuple[ViewportRecord, ...] = ()
     next_viewport: int = 1
+    marks: tuple[MarkRecord, ...] = ()
 
     def viewport(self, viewport_id: str) -> ViewportRecord | None:
         for viewport in self.viewports:
@@ -493,24 +528,84 @@ def _option(value: Any) -> Any:
     raise _refuse("an option is not a number, text, true or false")
 
 
+def mark_json(mark: MarkRecord) -> dict[str, Any]:
+    return {
+        "id": mark.id,
+        "kind": mark.kind,
+        "at": list(mark.at),
+        "rect": None if mark.rect is None else list(mark.rect),
+        "point": None if mark.point is None else list(mark.point),
+        "text": mark.text,
+        "shape": mark.shape,
+        "target_sheet": mark.target_sheet,
+        "target_viewport": mark.target_viewport,
+    }
+
+
+def _millimetres(value: Any, what: str, count: int) -> tuple[float, ...]:
+    found = tuple(_number(item, what) for item in _list(value, what, count))
+    if len(found) != count or any(abs(item) > MAX_MARK_MM for item in found):
+        raise _refuse(what)
+    return found
+
+
+def marks_of(value: Any) -> tuple[MarkRecord, ...]:
+    """The marks of a sheet from their JSON, checked: known kinds and shapes, one id each, and the geometry
+    each kind needs."""
+    out: list[MarkRecord] = []
+    for item in _list(value, "the marks", MAX_MARKS):
+        raw = _object(item, "a mark")
+        kind = _choice(raw.get("kind"), "a mark's kind", MARK_KINDS)
+        rect = raw.get("rect")
+        point = raw.get("point")
+        if kind == "note":
+            rect = None
+            point = _millimetres(point, "a note's point", 2)
+        else:
+            point = None
+            rect = _millimetres(rect, "a mark's rectangle", 4)
+            if rect[2] <= 0.0 or rect[3] <= 0.0:
+                raise _refuse("a mark's rectangle")
+        targets = [raw.get(key) for key in ("target_sheet", "target_viewport")]
+        sheet, viewport = (None if name is None else _text(name, "a mark's target", 64) for name in targets)
+        out.append(
+            MarkRecord(
+                id=_text(raw.get("id"), "a mark's id", 64),
+                kind=kind,
+                at=_millimetres(raw.get("at"), "a mark's text point", 2),
+                rect=rect,
+                point=point,
+                text=_text(raw.get("text", ""), "a mark's text", MAX_MARK_CHARS),
+                shape=_choice(raw.get("shape", MARK_SHAPES[0]), "a mark's shape", MARK_SHAPES),
+                target_sheet=sheet if kind == "callout" else None,
+                target_viewport=viewport if kind == "callout" else None,
+            )
+        )
+    ids = [mark.id for mark in out]
+    if len(set(ids)) != len(ids) or "" in ids:
+        raise _refuse("two marks of the sheet have one id")
+    return tuple(out)
+
+
 def sheet_text(record: SheetRecord) -> str:
-    return canonical(
-        {
-            "sheet_set": record.sheet_set,
-            "position": record.position,
-            "number": record.number,
-            "title": record.title,
-            "template": record.template,
-            "style": record.style,
-            "fields": dict(sorted(record.fields.items())),
-            "revisions": [
-                {"rev": row.rev, "date": row.date, "description": row.description, "by": row.by}
-                for row in record.revisions
-            ],
-            "viewports": [viewport_json(viewport) for viewport in record.viewports],
-            "next_viewport": record.next_viewport,
-        }
-    )
+    raw = {
+        "sheet_set": record.sheet_set,
+        "position": record.position,
+        "number": record.number,
+        "title": record.title,
+        "template": record.template,
+        "style": record.style,
+        "fields": dict(sorted(record.fields.items())),
+        "revisions": [
+            {"rev": row.rev, "date": row.date, "description": row.description, "by": row.by}
+            for row in record.revisions
+        ],
+        "viewports": [viewport_json(viewport) for viewport in record.viewports],
+        "next_viewport": record.next_viewport,
+    }
+    if record.marks:
+        raw["marks"] = [mark_json(mark) for mark in record.marks]
+    return canonical(raw)
 
 
 def sheet_of(text: str) -> SheetRecord:
@@ -542,6 +637,7 @@ def sheet_of(text: str) -> SheetRecord:
         revisions=revisions,
         viewports=viewports,
         next_viewport=_integer(raw.get("next_viewport"), "next_viewport", 1, MAX_VIEWPORTS * 16),
+        marks=marks_of(raw.get("marks", [])),
     )
 
 
@@ -608,8 +704,14 @@ def copy_sheet_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRow:
     """The copy of a sheet in another variant: its set is the copy of that set, and each design its viewports
     name is the copy of that design, as the same variant copy makes them (`design_tables.copy_id`)."""
     record = sheet_of(row.data)
+    marks = tuple(  # a callout of a copied sheet names the copy of its target (T-284)
+        mark
+        if mark.target_sheet is None
+        else replace(mark, target_sheet=design_tables.copy_id(variant_id, mark.target_sheet))
+        for mark in record.marks
+    )
     moved = remap_record(
-        replace(record, sheet_set=design_tables.copy_id(variant_id, record.sheet_set)),
+        replace(record, sheet_set=design_tables.copy_id(variant_id, record.sheet_set), marks=marks),
         lambda identity: design_tables.copy_id(variant_id, identity),
     )
     return replace(row, id=new_id, variant_id=variant_id, data=sheet_text(moved))
