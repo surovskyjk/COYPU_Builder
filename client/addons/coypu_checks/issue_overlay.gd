@@ -7,10 +7,19 @@ extends Control
 ## Checks view mode the scene is dimmed and only markers are drawn, one at the middle of each issue's range, so the places with
 ## issues stand out. An object check's issue (T-203) is a marker at its object's position, as the position source gives it.
 ##
+## In a perspective view a band gets thinner with the distance (F433, [method band_width_px]): a band of one width on the screen looked
+## like a bar standing at the horizon. A parallel view, the plan, has no distance and keeps the full width.
+##
 ## It computes no geometry: a point of a band is the frame table's position at a station ([method AlignmentTable.render_at]) of the
 ## issue's own range, projected to the view with the behind-camera and far-plane guards T-174's handles keep.
 
 const BAND_WIDTH_PX := 7.0
+## A band has its full width up to this far from the camera, then a width in proportion to 1 / distance, never under the least one.
+const BAND_FULL_WIDTH_M := 150.0
+const BAND_MIN_WIDTH_PX := 1.5
+## The soft edge either side of a band, and the least step on the screen between two points its ribbon is built through.
+const BAND_FEATHER_PX := 1.0
+const BAND_MIN_STEP_PX := 1.0
 const ACCEPTED_ALPHA := 0.35
 const MARKER_RADIUS_PX := 7.0
 const HOVER_PICK_PX := 10.0
@@ -100,6 +109,24 @@ static func band_stations(s_from: float, s_to: float) -> PackedFloat64Array:
 	return out
 
 
+## The width in pixels of a band at `distance_m` from a perspective camera: [constant BAND_WIDTH_PX] up to
+## [constant BAND_FULL_WIDTH_M], then in proportion to 1 / distance, not under [constant BAND_MIN_WIDTH_PX].
+static func band_width_px(distance_m: float) -> float:
+	return clampf(BAND_WIDTH_PX * BAND_FULL_WIDTH_M / maxf(distance_m, BAND_FULL_WIDTH_M), BAND_MIN_WIDTH_PX, BAND_WIDTH_PX)
+
+
+## `widths` with none wider than `points` is long on the screen, so a stretch seen end on, or a short one far away, is no bar across the
+## track; not under [constant BAND_MIN_WIDTH_PX].
+static func capped_widths(points: PackedVector2Array, widths: PackedFloat32Array) -> PackedFloat32Array:
+	var length := 0.0
+	for i in points.size() - 1:
+		length += points[i].distance_to(points[i + 1])
+	var out := PackedFloat32Array()
+	for width: float in widths:
+		out.append(minf(width, maxf(length, BAND_MIN_WIDTH_PX)))
+	return out
+
+
 ## The issue of `drawn` within `radius_px` of `at`: a marker by its centre, a band by its nearest segment. The last drawn wins.
 static func pick(drawn: Array[Dictionary], at: Vector2, radius_px: float) -> String:
 	var found := ""
@@ -169,29 +196,91 @@ func _draw_band(item: Dictionary, table: AlignmentTable, cam: Camera3D, colour: 
 	var s_from := float(item["s_from"])
 	var s_to := float(item["s_to"])
 	var points := PackedVector2Array()
+	var widths := PackedFloat32Array()
 	var all := PackedVector2Array()
+	var all_widths := PackedFloat32Array()
+	var perspective := cam.projection != Camera3D.PROJECTION_ORTHOGONAL
 	for station: float in band_stations(s_from, s_to):
-		var pixel: Variant = project(cam, table.render_at(station))
+		var world := table.render_at(station)
+		var pixel: Variant = project(cam, world)
 		if pixel == null:
-			_flush_band(points, colour)
+			all_widths.append_array(_flush_band(points, widths, colour, perspective))
 			points = PackedVector2Array()
+			widths = PackedFloat32Array()
 			continue
 		points.append(pixel)
+		widths.append(band_width_px(cam.global_position.distance_to(world)) if perspective else BAND_WIDTH_PX)
 		all.append(pixel)
-	_flush_band(points, colour)
+	all_widths.append_array(_flush_band(points, widths, colour, perspective))
 	if all.is_empty():
 		return
 	_drawn.append({
 		"id": String(item.get("id", "")), "kind": "band", "severity": severity, "colour": colour, "s_from": s_from, "s_to": s_to,
-		"points": all,
+		"points": all, "widths": all_widths,
 	})
 
 
-func _flush_band(points: PackedVector2Array, colour: Color) -> void:
+## Draws one unbroken run of a band and returns the widths it drew, one per point.
+func _flush_band(points: PackedVector2Array, widths: PackedFloat32Array, colour: Color, perspective: bool) -> PackedFloat32Array:
+	var drawn := capped_widths(points, widths) if perspective else widths
 	if points.size() == 1:
-		draw_circle(points[0], BAND_WIDTH_PX * 0.5, colour)
-	elif points.size() > 1:
+		draw_circle(points[0], drawn[0] * 0.5, colour)
+	elif points.size() > 1 and drawn.count(BAND_WIDTH_PX) == drawn.size():
 		draw_polyline(points, colour, BAND_WIDTH_PX, true)
+	elif points.size() > 1:
+		_draw_ribbon(points, drawn, colour)
+	return drawn
+
+
+## A band whose width changes along it: four vertices across at each point, the two outer ones transparent for a soft edge.
+func _draw_ribbon(points: PackedVector2Array, widths: PackedFloat32Array, colour: Color) -> void:
+	var ribbon := ribbon_of(points, widths)
+	var vertices: PackedVector2Array = ribbon["vertices"]
+	if vertices.is_empty():
+		draw_circle(points[0], widths[0] * 0.5, colour)
+		return
+	var clear := Color(colour, 0.0)
+	var colours := PackedColorArray()
+	for i in vertices.size():
+		colours.append(colour if i % 4 == 1 or i % 4 == 2 else clear)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), ribbon["indices"], vertices, colours)
+
+
+## The ribbon through `points` with `widths`: `{vertices, indices}`, at each point the outer left, left, right and outer right vertex.
+## A point under [constant BAND_MIN_STEP_PX] from the one before is left out, so far points that fall together give no jagged edge;
+## the last point is always kept. Empty when every point falls on the first.
+static func ribbon_of(points: PackedVector2Array, widths: PackedFloat32Array) -> Dictionary:
+	var kept := PackedInt32Array([0])
+	for i in range(1, points.size()):
+		if points[i].distance_to(points[kept[kept.size() - 1]]) >= BAND_MIN_STEP_PX:
+			kept.append(i)
+	var last := points.size() - 1
+	if kept[kept.size() - 1] != last:
+		if kept.size() > 1:
+			kept.resize(kept.size() - 1)
+		if points[last] != points[kept[kept.size() - 1]]:
+			kept.append(last)
+	var vertices := PackedVector2Array()
+	var indices := PackedInt32Array()
+	if kept.size() < 2:
+		return {"vertices": vertices, "indices": indices}
+	for k in kept.size():
+		var here := points[kept[k]]
+		var before := points[kept[maxi(k - 1, 0)]]
+		var after := points[kept[mini(k + 1, kept.size() - 1)]]
+		var along := (here - before).normalized() + (after - here).normalized()
+		if along.is_zero_approx():
+			along = after - here if after != here else here - before
+		var across := along.normalized().orthogonal()
+		var half := widths[kept[k]] * 0.5
+		vertices.append_array(PackedVector2Array([
+			here + across * (half + BAND_FEATHER_PX), here + across * half, here - across * half, here - across * (half + BAND_FEATHER_PX),
+		]))
+		if k > 0:
+			var a := 4 * (k - 1)
+			for strip in 3:
+				indices.append_array(PackedInt32Array([a + strip, a + strip + 1, a + strip + 4, a + strip + 1, a + strip + 5, a + strip + 4]))
+	return {"vertices": vertices, "indices": indices}
 
 
 func _draw_marker(item: Dictionary, table: AlignmentTable, cam: Camera3D, station: float, colour: Color, severity: String) -> void:

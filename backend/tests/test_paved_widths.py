@@ -10,7 +10,8 @@ the 3D view draws a street as.
   solver's rails along the street, gauge faces and heads, `0.5 · width / tan(angle) + (gauge / 2 + head) ·
   sin(angle)` either side of the crossing for straight tracks, so no rail end lies under the strip at any
   angle, with the tram's rail head over the street's profile at its corners. Two crossings whose gaps
-  overlap make one gap; without a crossing there is none.
+  overlap, or lie closer than `GAP_JOIN_M`, make one gap; without a crossing there is none.
+- No span is shorter than `MIN_SPAN_M`, at a region's end or beside a gap.
 - A rail design has no spans; an unknown id is not found.
 """
 
@@ -280,6 +281,59 @@ async def test_two_crossings_whose_gaps_overlap_make_one_gap():
         (0.0, gap["station_from"]),
         (gap["station_to"], pytest.approx(2.0 * CROSSING_HALF_LENGTH_M)),
     ]
+
+
+@pytest.mark.parametrize(("apart_m", "count"), [(0.49, 1), (1.5, 2)])
+async def test_gaps_closer_than_the_joining_length_make_one_gap(apart_m: float, count: int):
+    """T-272: a double track's two gaps 0.49 m apart are one gap from the first's start to the second's end,
+    with no sliver of strip between them; 1.5 m apart they stay two, with the strip between them."""
+    session, tram, street = await _crossed()
+    first = await place(session, "tram_street_crossing", tram, TRAM_STATION, second=street)
+    reach = _footprint(2.0 * BUILTIN_LANE_M, ANGLE_DEG, _rail_half_width(session, first["junction_id"]))
+    along = 2.0 * reach + apart_m
+    distance = along * math.sin(math.radians(ANGLE_DEG))
+    parallel = await ok(
+        session, "design.add_parallel", {"reference_id": tram, "side": 1, "rule": {"d": distance}}
+    )
+    second = await place(session, "tram_street_crossing", parallel["design_id"], TRAM_STATION, second=street)
+    got = await ok(session, "alignment.paved_widths", {"alignment_id": street})
+    gaps = got["gaps"]
+    assert len(gaps) == count and len(got["spans"]) == count + 1
+    assert gaps[-1]["station_to"] - gaps[0]["station_from"] == pytest.approx(along + 2.0 * reach, abs=GAP_M)
+    ids = sorted([first["junction_id"], second["junction_id"]])
+    assert sorted(item for gap in gaps for item in gap["junction_ids"]) == ids
+    edges = [0.0, *(gap[key] for gap in gaps for key in ("station_from", "station_to"))]
+    ends = [span[key] for span in got["spans"] for key in ("station_from", "station_to")]
+    assert ends == [*edges, pytest.approx(2.0 * CROSSING_HALF_LENGTH_M)]
+
+
+async def test_no_span_is_shorter_than_a_millimetre():
+    """F396: a region that ends half a millimetre from the street's end, or from the next region, is taken up
+    to it; one that ends 2 mm from the end keeps the span between. A piece shorter than a millimetre beside a
+    gap is left out."""
+    session, ids = await _project()
+    end = (await _spans(session, ids["trolleybus"]))[0][1]
+    await _assign(session, ids["trolleybus"], 0.0005, end - 0.0005)
+    assert [span[:2] for span in await _spans(session, ids["trolleybus"])] == [(0.0, end)]
+    await _assign(session, ids["trolleybus"], 0.0, end - 0.002)
+    assert [span[:2] for span in await _spans(session, ids["trolleybus"])] == [
+        (0.0, end - 0.002),
+        (end - 0.002, end),
+    ]
+    (ref,) = [
+        item["section_ref"]
+        for item in (await ok(session, "section.list"))["sections"]
+        if item["name"] == "trolleybus_road"
+    ]
+    regions = [
+        {"station_from": lo, "station_to": hi, "section_ref": ref}
+        for lo, hi in ((0.0, 200.0), (200.0005, end))
+    ]
+    await ok(session, "section.assign", {"design_id": ids["trolleybus"], "regions": regions})
+    assert [span[:2] for span in await _spans(session, ids["trolleybus"])] == [(0.0, 200.0), (200.0, end)]
+    span = paved_widths.PavedSpan(0.0, 50.0, 3.5, 3.5)
+    gap = paved_widths.CrossingGap(10.0, 49.9995, 3.5, 3.5, (0.0, 0.0, 0.0, 0.0), (), ())
+    assert [(s.station_from, s.station_to) for s in paved_widths.cut((span,), (gap,))] == [(0.0, 10.0)]
 
 
 async def test_at_30_degrees_no_rail_end_lies_under_the_strip():

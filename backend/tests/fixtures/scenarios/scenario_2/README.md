@@ -108,8 +108,9 @@ The turnout's diverging leg, `tram_turnout_r50_1in5 diverging`, is a seventh des
   344.239 to 351.310 m on Track 2. Their extents on the street are 5 m (the family's `b_m`) either side of
   the crossing. The street's strip leaves out each crossing's rails, gauge faces and heads, along the street:
   `0.5 · 7.0 / tan 81.9° + (1.435 / 2 + 0.06) · sin 81.9°` = 1.269 m either side, 94.158 to 96.697 m and
-  97.189 to 99.727 m. The 3D view draws each gap as a paved panel at the rails' head, 4 to 5 cm under the
-  street's profile there.
+  97.189 to 99.727 m. The two lie 0.49 m apart, under the 1 m at which gaps join, so the street has one gap,
+  94.158 to 99.727 m. The 3D view draws it as a paved panel just under the rails' head, which lies 4 to 5 cm
+  under the street's profile there.
 - **The junction:** the turnout on Track 1 at 300 m (hand left, towards rising stations), before the cross
   street. The branch continues from the leg's end (`continues`): a lead of 0.5 m, an arc of R 30 m turning to
   heading 80°, and a straight 12 m west of the cross street to its end at 296.221 m. The crossing

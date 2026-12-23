@@ -46,6 +46,7 @@ from coypu_server import app
 from coypu_server.drawing_context import sheet_of_row
 from coypu_server.handlers import _alignment_of
 from coypu_server.inproc import ORIGIN, InProcessSession
+from coypu_server.paved_widths import GAP_JOIN_M
 from fixtures.scenarios.assemble import (
     EXPORTS_FOLDER,
     SCENARIO_2,
@@ -443,23 +444,23 @@ def _street_crossings(opened: Opened) -> list[dict[str, Any]]:
 
 def test_each_track_crosses_the_cross_street_and_the_streets_strip_is_cut_there(opened):
     """T-270, contract 4: a street crossing on each track, with the cross street as its second track, solved
-    with no flag. The street's carriageway (`alignment.paved_widths`) has a gap for each: the footprint of its
-    rails along the street, `0.5 · width / tan(angle) + (gauge / 2 + head) · sin(angle)` either side of the
-    crossing for straight tracks, with no span inside it."""
+    with no flag. Each cuts the footprint of its rails along the street, `0.5 · width / tan(angle) + (gauge /
+    2 + head) · sin(angle)` either side of the crossing for straight tracks. The two cuts lie 0.49 m apart, so
+    the street's carriageway (`alignment.paved_widths`) has one gap over both, with no span inside it (T-272).
+    """
     crossings = _street_crossings(opened)
     street = opened.designs[STREET]
     assert sorted(item["placement"]["main"] for item in crossings) == sorted(
         [opened.designs[TRACK_1], opened.designs[TRACK_2]]
     )
     widths = opened.call("alignment.paved_widths", {"alignment_id": street})
-    gaps = {gap["junction_ids"][0]: gap for gap in widths["gaps"]}
-    assert len(widths["gaps"]) == 2 and all(len(gap["junction_ids"]) == 1 for gap in widths["gaps"])
-    assert sorted(gaps) == sorted(item["id"] for item in crossings)
+    (gap,) = widths["gaps"]
+    assert sorted(gap["junction_ids"]) == sorted(item["id"] for item in crossings)
     names = {design: name for name, design in opened.designs.items()}
+    cuts: list[tuple[float, float]] = []
     for item in crossings:
         assert (item["status"], item["reason"], item["placement"]["second"]) == ("ok", None, street), item
         main = item["placement"]["main"]
-        gap = gaps[item["id"]]
         (tram,) = [extent for extent in item["extent"] if extent["track"] == main]
         middle = 0.5 * (tram["station_start"] + tram["station_end"])
         on_tram = frames(opened.alignment(names[main]), np.array([middle]))
@@ -469,13 +470,16 @@ def test_each_track_crosses_the_cross_street_and_the_streets_strip_is_cut_there(
         angle = math.atan2(abs(t1[0] * t2[1] - t1[1] * t2[0]), abs(float(np.dot(t1, t2))))
         width = gap["left_m"] + gap["right_m"]
         half = 0.5 * width / math.tan(angle) + STREET_RAILS_HALF_M * math.sin(angle)
-        assert 0.5 * (gap["station_from"] + gap["station_to"]) == pytest.approx(at, abs=GAP_MM * 1e-3)
-        assert 0.5 * (gap["station_to"] - gap["station_from"]) == pytest.approx(half, abs=GAP_MM * 1e-3)
+        cuts.append((at - half, at + half))
         print(
-            f"{names[main]} crosses the street at {at:.3f} m, {math.degrees(angle):.3f} degrees: gap "
-            f"{gap['station_from']:.3f} to {gap['station_to']:.3f} m",
-            gap["rise_m"],
+            f"{names[main]} crosses the street at {at:.3f} m, {math.degrees(angle):.3f} degrees: cut "
+            f"{at - half:.3f} to {at + half:.3f} m"
         )
+    cuts.sort()
+    print(f"the gap: {gap['station_from']:.3f} to {gap['station_to']:.3f} m, rise {gap['rise_m']}")
+    assert 0.0 < cuts[1][0] - cuts[0][1] < GAP_JOIN_M
+    assert gap["station_from"] == pytest.approx(cuts[0][0], abs=GAP_MM * 1e-3)
+    assert gap["station_to"] == pytest.approx(cuts[1][1], abs=GAP_MM * 1e-3)
     for span in widths["spans"]:
         for gap in widths["gaps"]:
             outside = (
