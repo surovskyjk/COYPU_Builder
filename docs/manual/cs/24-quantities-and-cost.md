@@ -7,6 +7,9 @@ a umístěné prvky. Každé změřené množství má kód, například `track.
 backend je sečte po skupinách. Je-li aktivní ceník, také je ocení do rozpočtu. Klient jen ukazuje čísla
 backendu: sám žádné množství ani částku nesčítá ani nezaokrouhluje.
 
+Žádný materiál se nepočítá dvakrát: výkop i násyp končí na spodním líci podkladní vrstvy, ornice a každá vrstva
+kolejového lože mají vlastní kódy a v místě výhybky se místo kolejnic a pražců koleje počítají její vlastní.
+
 ## Skupina Quantities
 
 Karta **Review** má za skupinou **Topics** (připomínky) skupinu **Quantities** (výměry):

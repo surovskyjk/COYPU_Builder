@@ -279,6 +279,16 @@ def test_a_mode_without_an_active_pack_reports_every_limit():
         "gradient.max",
         "track_spacing.min",
     }
+    missing = [entry for entry in without_corridor(result.not_checked) if entry.check == "radius.min"]
+    assert {(entry.reason, entry.mode) for entry in missing} == {("no_pack", "light_rail_tram")}
+
+
+def test_without_any_pack_no_mode_is_named():
+    """The panel says once that no pack is active at all; naming a mode there would say it twice."""
+    result = run(StaticView({"d": evaluate_full(_design())}), {})
+    assert {(entry.reason, entry.mode) for entry in without_corridor(result.not_checked)} == {
+        ("no_limit", "")
+    }
 
 
 # --- criterion 4: stable ids ---------------------------------------------------------------------------

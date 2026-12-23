@@ -140,7 +140,7 @@ def user_sections() -> tuple[Listed, ...]:
         except (OSError, UnicodeDecodeError) as exc:
             listed.append(Listed(path.name, USER, None, None, f"{path.name}:1:1: {exc}"))
             continue
-        listed.append(_load(path.name, USER, text))
+        listed.append(_user_section(path.name, text))
     return tuple(listed)
 
 
@@ -162,10 +162,16 @@ def _info(listed: Listed) -> wire.SectionInfo:
     )
 
 
+@functools.lru_cache(maxsize=2 * MAX_USER_SECTIONS)
+def _user_section(name: str, text: str) -> Listed:
+    """A section of the user's folder, parsed once for each name and text (T-297)."""
+    return _load(name, USER, text)
+
+
 def project_sections(project: ProjectState, known: Iterable[str]) -> tuple[Listed, ...]:
     held = set(known)
     return tuple(
-        _load(record.name, PROJECT, record.text)
+        project.section_parses.parsed(record.text, functools.partial(_load, record.name, PROJECT))
         for sha, record in sorted(project.definitions.items())
         if record.kind == SECTION_KIND and sha not in held
     )

@@ -3206,12 +3206,14 @@ class NotCheckedDTO(msgspec.Struct, frozen=True):
     needs (or the build it reads, which `limit` then names), `junction_geometry` for a junction's generated
     legs, whose element lengths are the family's (T-252): `objects` names those legs, and `corridor_not_built`
     for a check that reads a corridor no design has built yet (T-254): `objects` names the design (T-261), or
-    the design that owns the regions of a design bound only as its other track."""
+    the design that owns the regions of a design bound only as its other track. `no_pack` is a check on a
+    design whose `mode` has no active pack, while another mode has one (T-297)."""
 
     check: str
     limit: str
     reason: str = "no_limit"
     objects: tuple[str, ...] = ()
+    mode: str = ""
 
 
 class CheckRangeDTO(msgspec.Struct, frozen=True):

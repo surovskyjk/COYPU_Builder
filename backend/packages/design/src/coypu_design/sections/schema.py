@@ -931,18 +931,22 @@ def resolve(
 
 
 def quantities_of(
-    section: Section, overrides: Mapping[str, str] | None, length_m: float
+    section: Section,
+    overrides: Mapping[str, str] | None,
+    length_m: float,
+    lengths: Mapping[str, float] | None = None,
 ) -> dict[str, Quantity]:
     """The section's quantities for a region of `length_m` metres, with the region's `overrides` in place of
-    its parameters' expressions: each name to its value, with its dimension (ADR 0027 §3). Empty when the
-    section declares none. A value that has no number raises a keyed `MessageError`
+    its parameters' expressions: each name to its value, with its dimension (ADR 0027 §3). `lengths` gives
+    a quantity a length of its own, by name: less a junction's range (T-297). Empty when the section
+    declares none. A value that has no number raises a keyed `MessageError`
     (`section.quantity_value`)."""
     if not section.quantities:
         return {}
     scope: dict[str, Quantity] = dict(_scope_of(section, overrides))
-    scope[LENGTH_NAME] = Quantity(length_m, LENGTH)
     result: dict[str, Quantity] = {}
     for item in section.quantities:
+        scope[LENGTH_NAME] = Quantity((lengths or {}).get(item.name, length_m), LENGTH)
         try:
             result[item.name] = item.expr.evaluate(scope)
         except ExpressionError as error:

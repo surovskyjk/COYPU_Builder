@@ -172,6 +172,7 @@ A paragraph without a title is one of Vyhl. 177/1995 Sb.
 | Tram | Minimum track spacing | 3 m | § 53(2) | an error |
 | Tram | Minimum radius | 25 m | ČSN 73 6412, from a secondary source | a warning |
 | Tram | Maximum cant | 150 mm | typical | a warning |
+| Tram | Maximum cant deficiency | 100 mm | typical | a warning |
 | Tram | Platform edge distance | 1.35 m from the axis | ČSN 73 6425 and ČSN 28 0318, from a secondary source | a warning |
 | Tram | Platform edge height | 0.16 m to 0.24 m | ČSN 73 6425, from a secondary source | a warning |
 | Trolleybus | Maximum grade of the road | 12 % | § 66(3) | an error |

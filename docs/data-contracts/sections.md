@@ -196,8 +196,11 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   - **Ground samples.** The ground is sampled at Phase 1's offsets (multiples of `sample_spacing_m` up to
     `max_reach_m`, and the reach), plus every break of the datum and of the two daylight rules. It is linear in
     between.
-  - **The datum** is the upper envelope of the `formation` links between the outermost left and right
-    `from` points.
+  - **The datum** is the bottom the earth is worked to, between the outermost left and right `from` points: the
+    upper envelope of the `subgrade` links where the section has them, and of its `formation` links elsewhere.
+    So the fill ends under the sub-ballast and the cut reaches down to its underside; a step between the two
+    stands vertical at the `from` point (T-297). A structure that stands on the formation still reads the
+    formation (`earthwork_datum`).
   - **The daylight.** Each side is classed cut or fill by the ground at its start point. It is walked outward
     on its rule (ditch then cut slope, or fill slope with berms) to the first sample where the rule meets the
     ground. The crossing is interpolated.
@@ -207,7 +210,9 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
     to the ground, the ground beyond the last sample taken as level. The area between the ground and the
     ditch is added to the section's cut and fill, and its width to the topsoil strip.
   - **Areas.** Cut and fill are integrated between the two daylights and split at every zero crossing. The
-    topsoil strip is `topsoil_depth` times the width integrated.
+    topsoil strip is `topsoil_depth` times the width integrated. Each cubic metre is counted once (T-297): the
+    cut is measured from the ground lowered by `topsoil_depth`, so the strip inside it is topsoil and not cut,
+    and the fill up from the original ground, so a refill of the strip under an embankment is not counted.
   - **Flags** are Phase 1's:
     - 1: no ground under the axis;
     - 2: a side open within the reach, with its areas computed to the reach;

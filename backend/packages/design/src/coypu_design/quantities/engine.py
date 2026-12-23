@@ -111,13 +111,14 @@ def compute(
         if family == TRACK:
             records.extend(track_records(ctx, tracks))
         elif family == CORRIDOR:
+            junctions = {track.entity_id: track.junctions for track in tracks}
             for track in tracks:
                 if checkpoint is not None:
                     checkpoint()
                 fact = view.corridor(track.entity_id)
                 if fact is None:
                     continue
-                found, used = corridor_records(ctx, track, fact, checkpoint)
+                found, used = corridor_records(ctx, track, fact, checkpoint, junctions)
                 records.extend(found)
                 hashes.update(used)
         elif family == ITEMS:

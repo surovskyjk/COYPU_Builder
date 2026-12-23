@@ -21,6 +21,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
+from xml.etree.ElementTree import ParseError
 
 import msgspec
 import numpy as np
@@ -400,6 +401,7 @@ from coypu_server import (
     design_commands,
     design_start,
     design_views,
+    input_checks,
     junction_core,
     junction_views,
     measure_views,
@@ -626,6 +628,10 @@ WRITING_OPEN_WARNING = (
 """The warning of an unreadable lock written in the last two seconds: another process is writing it now."""
 UNWRITABLE_OPEN_WARNING = "This folder cannot be written, so '{name}' is open read-only."
 """The warning of a file whose folder takes no lock file: it is open read-only, with no holder named."""
+READ_ONLY_FILE_WARNING = (
+    "The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name."
+)
+"""The warning of a project file that takes no write (T-297): said on opening, not at the first save."""
 FOR_READING_WARNING = (
     "'{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without "
     "reading only to edit it."
@@ -826,7 +832,7 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
     if not crs_text and template is not None and template.template is not None:
         epsg = template.template.crs_epsg
         crs_text = None if epsg is None else f"EPSG:{epsg}"
-    crs = ProjectCRS(crs_text) if crs_text else None
+    crs = input_checks.project_crs(crs_text) if crs_text else None
     base = (
         BasePoint(req.base_point.easting, req.base_point.northing, req.base_point.height)
         if req.base_point is not None
@@ -1849,6 +1855,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     saved = False
     new_lock: project_lock.HeldLock | None = None
     lock_warnings: tuple[str, ...] = ()
+    input_checks.writable(target)
     try:
         new_lock, lock_warnings = await _lock_for_save(session, project, target)
         saved_at = coypub.now_iso()
@@ -1958,8 +1965,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     path = Path(req.path)
     if not path.is_absolute():
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{req.path}'")
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    input_checks.input_file(path)
     plugin_report()  # allow-listed plugin readers must be registered before a source is read again
     lock = await _open_lock(session, path, read_only=req.read_only)
     store = ProjectStore.create()
@@ -2078,6 +2084,10 @@ async def _open_lock(session: Session, path: Path, *, read_only: bool) -> _OpenL
         return _OpenLock(
             None, None, "it was opened for reading", (FOR_READING_WARNING.format(name=path.name),)
         )
+    if input_checks.is_read_only(path):
+        return _OpenLock(
+            None, None, input_checks.READ_ONLY_FILE_WHY, (READ_ONLY_FILE_WARNING.format(name=path.name),)
+        )
     current = session.project
     if current is not None and current.lock is not None and current.lock.path == project_lock.lock_path(path):
         return _OpenLock(current.lock, None, "", (), reused=True)
@@ -2117,12 +2127,13 @@ def _import_alignments(
     `raws` must be non-empty; callers raise `E_EMPTY` themselves so the message can name the file vs. the
     archive asset.
     The flag says whether the vertical profile is idealised (T-137) and is stored on each alignment."""
-    crs = ProjectCRS(crs_override) if crs_override else project.crs
+    crs = input_checks.project_crs(crs_override) if crs_override else project.crs
     if crs is None:
         epsg = raws[0].epsg
         if epsg is None:
             raise ProtocolError(ErrorCode.CRS_REQUIRED, "file carries no CRS; pass crs")
-        crs = ProjectCRS(f"EPSG:{epsg}")
+        crs = input_checks.project_crs(f"EPSG:{epsg}")
+    other_crs = input_checks.other_crs_warning(raws, crs)
     if project.crs is None:
         project.crs = crs
 
@@ -2131,6 +2142,9 @@ def _import_alignments(
     kink_deg = project_settings.kink_deg(project.settings)
     for raw in raws:
         conversion = to_alignment(raw, crs, kink_deg=kink_deg)
+        if other_crs is not None and not summaries:  # once a file, on its first alignment
+            conversion.report.warnings.insert(0, other_crs.message)
+            conversion.report.keyed[other_crs.message] = other_crs
         aln = conversion.alignment
         alignment_id = str(new_id())
         project.alignments[alignment_id] = AlignmentEntry(
@@ -2347,8 +2361,7 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
     project = _require_project(session)
     req = _convert(params, ImportLandxmlParams)
     path = Path(req.path)
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    input_checks.input_file(path)
     report_progress("reading", 0)
     raws, data = await _offload(session, _read_landxml_file, path)
     if not raws:
@@ -2400,7 +2413,10 @@ def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
 
     token = parse_jobs.default_token(path.name)
     data = path.read_bytes()
-    return read_landxml(data, token=token), data
+    try:
+        return read_landxml(data, token=token), data
+    except ParseError as error:
+        raise input_checks.not_xml(path.name, data, error) from None
 
 
 @dataclass(frozen=True)
@@ -2517,8 +2533,7 @@ async def handle_import_coypu(session: Session, params: dict[str, Any] | None) -
     project = _require_project(session)
     req = _convert(params, ImportCoypuParams)
     path = Path(req.path)
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    input_checks.input_file(path)
     report_progress("reading", 0)
     raws, stops, bundle, (format_version, line, archive_warnings), sources = await _offload(
         session, _read_coypu_bundle_with_sources, path
@@ -2671,8 +2686,7 @@ async def handle_import_kinematics(session: Session, params: dict[str, Any] | No
     project = _require_project(session)
     req = _convert(params, ImportKinematicsParams)
     path = Path(req.path)
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    input_checks.input_file(path)
     stops_path = None
     if req.stops_path is not None:
         stops_path = Path(req.stops_path)
@@ -2817,8 +2831,7 @@ def _source_path(raw: str) -> Path:
     path = Path(raw)
     if not path.is_absolute():
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"path must be absolute, got '{raw}'")
-    if not path.is_file():
-        raise ProtocolError(ErrorCode.NOT_FOUND, f"no such file: {path}")
+    input_checks.input_file(path)
     return path
 
 

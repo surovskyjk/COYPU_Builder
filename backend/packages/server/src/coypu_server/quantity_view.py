@@ -99,6 +99,7 @@ def track_facts(project: ProjectState) -> tuple[TrackFact, ...]:
                 mode=_text(entry.design.mode),
                 station_from=float(alignment.station_start),
                 station_to=float(alignment.station_end),
+                junctions=junction_core.excluded_on(project, row.id),
             )
         )
     return tuple(found)

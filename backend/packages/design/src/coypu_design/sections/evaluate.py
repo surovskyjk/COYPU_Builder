@@ -16,10 +16,14 @@ pivot). The crossing is solved on the target's own stations, never read at the r
 
 **Earthworks** follow Phase 1's rules, generalised: the ground is sampled at the round offsets of
 `sample_spacing_m` out to `max_reach_m`, plus every break of the datum and of the daylight rules, and taken as
-linear between samples. The datum is the upper envelope of the `formation` links between the daylight start
-points, and each side's daylight rule beyond them. Each side is classed cut or fill by the ground at its start
+linear between samples. The datum is the upper envelope of the `subgrade` links between the daylight start
+points, or of the `formation` links in a section with no `subgrade`, and each side's daylight rule beyond
+them. So a layer between the subgrade and the formation (a sub-ballast) is a layer alone, never fill as well,
+and the cut reaches the bottom of it (T-297). Each side is classed cut or fill by the ground at its start
 point, walked outward to its daylight, and the areas are integrated from daylight to daylight, split at every
-crossing. A side that finds no ground within the reach is open: flag 2, and its areas run to the reach.
+crossing. The cut leaves out the stripped topsoil, which is the topsoil area's: it is the area below the
+ground lowered by `topsoil_depth`. The fill runs to the original ground. A side that finds no ground within
+the reach is open: flag 2, and its areas run to the reach.
 
 **Double track (T-261).** A section that names its `other_track` mirrors its one-sided components when the
 other track lies on the right (`Section.sides`), and at each station its spacing parameter takes the bound
@@ -87,7 +91,10 @@ WALL_CODE: Final = "wall"
 """The code of a wall's vertical face: a daylight link with a surface of its own (not part of `top`)."""
 
 DATUM_CODES: Final = frozenset({"formation"})
-"""The link codes the earthworks datum is built from, between the daylight start points."""
+"""The link codes of the formation, the surface the track's layers stand on."""
+SUBGRADE_CODES: Final = frozenset({"subgrade"})
+"""The link codes the cut and fill are measured to, between the daylight start points, in a section that has
+them. Any other section's are measured to its `DATUM_CODES`."""
 DITCH_CODE: Final = "ditch"
 SLOPE_CODE: Final = "slope"
 BERM_CODE: Final = "berm"
@@ -99,6 +106,7 @@ STATION_TOL_M: Final = 1e-6
 _CHUNK_POINTS: Final = 200_000
 _TARGET_ITERATIONS: Final = 30
 _TARGET_TOL_M: Final = 1e-9
+_EDGE_TOL_M: Final = 1e-9  # a datum link that ends this close to a start point reaches it
 _SAMPLE_TOL: Final = 1e-9  # in units of the sample spacing: an offset this close to a break is that break
 
 Heights = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
@@ -272,6 +280,8 @@ class CrossSection:
     # T-262: the names of the point targets (the section's own, `target_offset.to` and `target_level.to`)
     # missing at this station, sorted; empty where flag 64 is not set
     missing_targets: tuple[str, ...] = ()
+    # T-297: the depth of the topsoil strip the cut leaves out (0 where the section has no earthworks)
+    topsoil_depth: float = 0.0
 
     def point(self, key: str) -> tuple[float, float]:
         index = self.key.index(key)
@@ -999,6 +1009,17 @@ def _linear_parts(width: np.ndarray, da: np.ndarray, db: np.ndarray) -> tuple[np
     return cut, fill
 
 
+def _parts_of(
+    width: np.ndarray, da: np.ndarray, db: np.ndarray, strip: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """(cut, fill) of pieces as `_linear_parts` gives them, the cut from the ground lowered by the topsoil
+    `strip`: the topsoil taken off a cut is not dug a second time."""
+    cut, fill = _linear_parts(width, da, db)
+    if strip > 0.0:
+        cut = _linear_parts(width, da - strip, db - strip)[0]
+    return cut, fill
+
+
 def _sorted_rows(values: np.ndarray, *carried: np.ndarray) -> tuple[np.ndarray, ...]:
     """Each row sorted ascending with NaN last, and the arrays in `carried` in the same order."""
     order = np.argsort(values, axis=1, kind="stable")
@@ -1049,7 +1070,7 @@ class _Layouts:
     left: np.ndarray
     right: np.ndarray
     centre: np.ndarray
-    datum_x: np.ndarray  # (m, d)
+    datum_x: np.ndarray  # (m, d), its ends at the start points, at the datum's own height there
     datum_h: np.ndarray
     datum_count: np.ndarray
     xl: np.ndarray
@@ -1063,9 +1084,27 @@ def _nearest(x: np.ndarray, to: np.ndarray) -> np.ndarray:
     return np.argmin(np.where(np.isfinite(x), np.abs(x - to[:, None]), np.inf), axis=1)
 
 
-def _layouts(rule: _Rule, points: np.ndarray, starts: np.ndarray, datum: np.ndarray) -> _Layouts:
+def _height_at(
+    x0: np.ndarray, h0: np.ndarray, x1: np.ndarray, h1: np.ndarray, at: np.ndarray, otherwise: np.ndarray
+) -> np.ndarray:
+    """The highest datum link of each row at the offset `at` (m,), its ends included; `otherwise` where no
+    link reaches it. The links are (m, d) each, as in `_envelope`."""
+    a = at[:, None]
+    lo, hi = np.minimum(x0, x1) - _EDGE_TOL_M, np.maximum(x0, x1) + _EDGE_TOL_M
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = np.clip((a - x0) / (x1 - x0), 0.0, 1.0)
+    h = np.where((a >= lo) & (a <= hi), h0 + t * (h1 - h0), np.nan)
+    found = np.where(np.isfinite(h), h, -np.inf).max(axis=1, initial=-np.inf)
+    return np.where(np.isfinite(found), found, otherwise)
+
+
+def _layouts(
+    rule: _Rule, points: np.ndarray, starts: np.ndarray, datum: np.ndarray, below: bool = False
+) -> _Layouts:
     """The earthworks input of a group of sections sharing one skeleton: `points` (m, k, 2) are their output
     points, `starts` the indices of the daylight start points and `datum` (d, 2) the ends of the datum links.
+    `below` marks a datum of subgrade links, which passes under the start points: it ends at its own height
+    there, where a formation ends at the start points themselves.
 
     The offsets are Phase 1's base offsets with every datum break and every daylight rule break from either
     start added exactly; a base offset within 1e-9 spacings of a break is that break, and breaks within that
@@ -1087,20 +1126,24 @@ def _layouts(rule: _Rule, points: np.ndarray, starts: np.ndarray, datum: np.ndar
     )
     xl, hl = points[rows, li, 0], points[rows, li, 1]
     xr, hr = points[rows, ri, 0], points[rows, ri, 1]
+    end_r, end_l = hr, hl
     if len(datum):
-        ex, eh = _envelope(
+        ends = (
             points[:, datum[:, 0], 0],
             points[:, datum[:, 0], 1],
             points[:, datum[:, 1], 0],
             points[:, datum[:, 1], 1],
         )
+        if below:
+            end_r, end_l = _height_at(*ends, xr, hr), _height_at(*ends, xl, hl)
+        ex, eh = _envelope(*ends)
         inside = (ex > xr[:, None]) & (ex < xl[:, None])
         ex, eh = np.where(inside, ex, np.nan), np.where(inside, eh, np.nan)
     else:
         ex = eh = np.full((m, 0), np.nan)
     dx, dh = _sorted_rows(
         np.concatenate([xr[:, None], ex, xl[:, None]], axis=1),
-        np.concatenate([hr[:, None], eh, hl[:, None]], axis=1),
+        np.concatenate([end_r[:, None], eh, end_l[:, None]], axis=1),
     )
     datum_count = np.isfinite(dx).sum(axis=1)
     width = int(datum_count.max(initial=0))
@@ -1176,12 +1219,13 @@ class _ToeDitch:
 
 
 def _toe_ditch(
-    ditch: DitchValues, toe: tuple[float, float], side: int, xs: np.ndarray, gs: np.ndarray
+    ditch: DitchValues, toe: tuple[float, float], side: int, xs: np.ndarray, gs: np.ndarray, strip: float
 ) -> _ToeDitch:
     """The ditch dug beyond a fill's toe `toe` on side `side`: its inner face falls `depth` at `slope_in`
     from the toe, its bottom runs `width`, and its outer face rises at `slope_out` until it meets the ground,
     the samples `xs`, `gs` beyond the toe taken as linear between them and level past the last. Its cut is
-    the area between the ground and the ditch, split at every crossing as the sections' areas are."""
+    the area between the ground less its topsoil `strip` and the ditch, split at every crossing as the
+    sections' areas are."""
     x_toe, h_toe = toe
     u_ground = np.concatenate([[0.0], np.abs(np.asarray(xs, dtype=np.float64) - x_toe)])
     h_ground = np.concatenate([[h_toe], np.asarray(gs, dtype=np.float64)])
@@ -1216,7 +1260,7 @@ def _toe_ditch(
     width = np.diff(pieces)
     da = ground_h(pieces[:-1]) - ditch_h(pieces[:-1])
     db = ground_h(pieces[1:]) - ditch_h(pieces[1:])
-    cut, fill = _linear_parts(width, da, db)
+    cut, fill = _parts_of(width, da, db, strip)
     corners = [a, b] if b > a else [a]
     points = [(x_toe + side * u, float(ditch_h(u))) for u in corners if u < end]
     points.append((x_toe + side * end, float(ditch_h(end))))
@@ -1231,6 +1275,7 @@ def _earthworks(
     (m, 2), left then right, marks the sides a wall closes at their start point (T-195): no slope, no area
     beyond the start, and the daylight at the start point on the ground."""
     m = len(lay.count)
+    strip = float(rule.values.topsoil_depth)
     results = [_EarthResult() for _ in range(m)]
     x = lay.x
     lengths = lay.count
@@ -1293,7 +1338,7 @@ def _earthworks(
             end_h[r] = side_template[r, k] + f * (side_template[r, k + 1] - side_template[r, k])
         use = piece & finite_pair & (live & ~wall)[:, None]
         rr, kk = np.nonzero(use)
-        c, fl = _linear_parts(width[rr, kk], da[rr, kk], db[rr, kk])
+        c, fl = _parts_of(width[rr, kk], da[rr, kk], db[rr, kk], strip)
         cut_total += np.bincount(rr, weights=c, minlength=m)
         fill_total += np.bincount(rr, weights=fl, minlength=m)
         width_total += np.bincount(rr, weights=width[rr, kk], minlength=m)
@@ -1323,7 +1368,7 @@ def _earthworks(
             codes = list(profile.codes[: len(path) - 1])
             if not cut[r] and found[r] and side_rule.toe_ditch is not None:
                 keep = np.isfinite(gs[r]) & (np.abs(xs[r] - xe[r]) > reach)
-                ditch = _toe_ditch(side_rule.toe_ditch, path[-1], side, xs[r][keep], gs[r][keep])
+                ditch = _toe_ditch(side_rule.toe_ditch, path[-1], side, xs[r][keep], gs[r][keep], strip)
                 path.extend(ditch.points)
                 codes.extend([DITCH_CODE] * len(ditch.points))
                 cut_total[r] += ditch.cut
@@ -1345,7 +1390,7 @@ def _earthworks(
         use = valid & finite_pair & grounded[:, None]
         rr, kk = np.nonzero(use)
         width = (xb - xa)[rr, kk]
-        c, fl = _linear_parts(width, (ga - ta)[rr, kk], (gb - tb)[rr, kk])
+        c, fl = _parts_of(width, (ga - ta)[rr, kk], (gb - tb)[rr, kk], strip)
         cut_total += np.bincount(rr, weights=c, minlength=m)
         fill_total += np.bincount(rr, weights=fl, minlength=m)
         width_total += np.bincount(rr, weights=width, minlength=m)
@@ -1386,6 +1431,7 @@ class _Skeleton:
     link_keys: tuple[str, ...]
     starts: np.ndarray  # output indices of the daylight start points
     datum: np.ndarray  # (d, 2) output indices of the ends of the datum links
+    below: bool  # whether the datum is the subgrade's
 
 
 def _skeleton(template: _Template, missing: frozenset[int]) -> _Skeleton:
@@ -1434,7 +1480,7 @@ def _skeleton(template: _Template, missing: frozenset[int]) -> _Skeleton:
         keys.append(f"{AXIS}.{frame or 'alignment'}.{plane}")
         planes.append(plane)
     link_array = np.asarray(links, dtype=np.int32).reshape(-1, 2)
-    datum = [k for k, code in enumerate(link_codes) if code in DATUM_CODES]
+    datum = _datum_links(link_codes)
     return _Skeleton(
         order=np.asarray(order, dtype=np.int64),
         codes=tuple(codes),
@@ -1446,6 +1492,7 @@ def _skeleton(template: _Template, missing: frozenset[int]) -> _Skeleton:
         link_keys=tuple(link_keys),
         starts=np.asarray(starts, dtype=np.int64),
         datum=link_array[datum].astype(np.int64),
+        below=any(link_codes[k] in SUBGRADE_CODES for k in datum),
     )
 
 
@@ -1544,7 +1591,9 @@ def evaluate_sections(
                     group.rule = rules.get(template.daylight)
                     if group.rule is None:
                         group.rule = rules[template.daylight] = _Rule.of(template.daylight)
-                    group.layouts = _layouts(group.rule, points, skeleton.starts, skeleton.datum)
+                    group.layouts = _layouts(
+                        group.rule, points, skeleton.starts, skeleton.datum, skeleton.below
+                    )
                 groups.append(group)
         _ground(design, fr, groups)
         rows_out: list[CrossSection | None] = [None] * (hi - lo)
@@ -1664,7 +1713,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
     kinds = ("none", "none")
     ground_offset = ground_height = _EMPTY
     ground_h = math.nan
-    cut = fill = topsoil = 0.0
+    cut = fill = topsoil = strip = 0.0
     state = group.states[i] if group.states else ()
     cleared = state == (CLEAR,)
     if cleared:
@@ -1686,6 +1735,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
             ground_offset, ground_height = lay.x[i, :size], group.ground[i, :size]
             ground_h = float(group.ground[i, lay.centre[i]])
             cut, fill, topsoil = result.cut, result.fill, result.topsoil
+            strip = float(rule.topsoil_depth)
             flags |= result.flags
             daylight_offset[:] = result.daylight_offset
             daylight_height[:] = result.daylight_height
@@ -1754,6 +1804,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
         cut_area=cut,
         fill_area=fill,
         topsoil_area=topsoil,
+        topsoil_depth=strip,
         flags=flags,
         targets=targets,
         parameters=template.parameters,
@@ -1782,12 +1833,41 @@ def _daylight_path(section: CrossSection, mark: str) -> list[int]:
     return [k for _, k in sorted(found)]
 
 
+def _datum_links(link_codes: Sequence[str]) -> list[int]:
+    """The links the cut and fill are measured to: the subgrade's, or the formation's where there is none."""
+    below = [k for k, code in enumerate(link_codes) if code in SUBGRADE_CODES]
+    return below or [k for k, code in enumerate(link_codes) if code in DATUM_CODES]
+
+
 def earthwork_datum(section: CrossSection) -> tuple[np.ndarray, np.ndarray]:
-    """The earthworks' datum of `section` (the module docstring): the upper envelope of its formation links
-    between its daylight start points (`_envelope`, the engine's own), and each side's daylight path beyond
-    them. Returned as `(offset, height)` from the right daylight to the left one, so a vertical face (a
-    wall's) keeps its two points in order. Empty where the section has no daylight, as in a clear range.
+    """The top of the finished earthworks of `section`, what a structure stands on: the upper envelope of its
+    formation links between its daylight start points (`_envelope`, the engine's own), and each side's
+    daylight path beyond them. Returned as `(offset, height)` from the right daylight to the left one, so a
+    vertical face (a wall's) keeps its two points in order. Empty where the section has no daylight, as in a
+    clear range. The cut and fill are measured to `earthwork_surface`, which is this one in a section with no
+    subgrade.
     """
+    return _surface(section, [j for j, code in enumerate(section.link_code) if code in DATUM_CODES], False)
+
+
+def earthwork_surface(section: CrossSection) -> tuple[np.ndarray, np.ndarray]:
+    """The surface the cut and fill of `section` are measured to (the module docstring), as `earthwork_datum`
+    gives the finished one: its subgrade where it has one, with a vertical face at each start point."""
+    ids = _datum_links(section.link_code)
+    return _surface(section, ids, any(section.link_code[j] in SUBGRADE_CODES for j in ids))
+
+
+def surface_at(sx: np.ndarray, sy: np.ndarray, extra: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The surface `(sx, sy)` with the offsets `extra` that lie between its ends added on it. A vertical face
+    keeps its two points, so the area between two such lines is exact."""
+    inside = extra[(extra > sx[0]) & (extra < sx[-1]) & ~np.isin(extra, sx)]
+    new = np.unique(inside)
+    x = np.concatenate([sx, new])
+    order = np.argsort(x, kind="stable")
+    return x[order], np.concatenate([sy, np.interp(new, sx, sy)])[order]
+
+
+def _surface(section: CrossSection, ids: list[int], below: bool) -> tuple[np.ndarray, np.ndarray]:
     left = _daylight_path(section, "L")
     right = _daylight_path(section, "R")
     if not left and not right:
@@ -1796,20 +1876,30 @@ def earthwork_datum(section: CrossSection) -> tuple[np.ndarray, np.ndarray]:
     height = np.asarray(section.height, dtype=np.float64)
     lo = float(offset[right[0]]) if right else -math.inf
     hi = float(offset[left[0]]) if left else math.inf
-    ids = [j for j, code in enumerate(section.link_code) if code in DATUM_CODES]
     inner_x = inner_h = _EMPTY
+    foot: dict[int, float] = {}
     if ids:
         links = np.asarray(section.links, dtype=np.int64).reshape(-1, 2)[ids]
-        ex, eh = _envelope(
+        ends = (
             offset[links[:, 0]][None, :],
             height[links[:, 0]][None, :],
             offset[links[:, 1]][None, :],
             height[links[:, 1]][None, :],
         )
+        ex, eh = _envelope(*ends)
+        if below:
+            for path in (right, left):
+                if path:
+                    at, h = offset[path[0]], height[path[0]]
+                    foot[path[0]] = float(_height_at(*ends, np.array([at]), np.array([h]))[0])
         keep = np.isfinite(ex[0]) & (ex[0] > lo) & (ex[0] < hi)
         inner_x, inner_h = ex[0][keep], eh[0][keep]
     points = [(offset[k], height[k]) for k in reversed(right)]
+    if right and foot.get(right[0], height[right[0]]) != height[right[0]]:
+        points.append((offset[right[0]], foot[right[0]]))
     points += list(zip(inner_x.tolist(), inner_h.tolist(), strict=True))
+    if left and foot.get(left[0], height[left[0]]) != height[left[0]]:
+        points.append((offset[left[0]], foot[left[0]]))
     points += [(offset[k], height[k]) for k in left]
     return np.array([x for x, _ in points], dtype=np.float64), np.array(
         [h for _, h in points], dtype=np.float64

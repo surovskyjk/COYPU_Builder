@@ -161,6 +161,9 @@ of the stretch shown. Under them, the first line gives the corridor's total cut,
 second the revision it was built at, marked "(stale)" when the corridor is stale. Text that does not fit a
 narrow window is left out, never cut off.
 
+Each cubic metre is counted once: the cut runs from the ground without its topsoil down to the bottom of the
+sub-ballast, the fill from the ground up to that level, and the layers above it are measured on their own.
+
 A range with no earthworks, such as a bridge, has no bars.
 
 ## A gauge outline from a drawing

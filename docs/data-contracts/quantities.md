@@ -44,13 +44,20 @@ each family, each track's corridor, each region and the surface areas, and raise
 
 - `track.length`: each track design over its station range.
 - `earthworks.cut`, `earthworks.fill`, `earthworks.topsoil`: the corridor volumes of each section region, with
-  the structure spans excluded (T-195). The records equal `corridor.volumes` of the region.
+  the structure spans excluded (T-195). The records equal `corridor.volumes` of the region. The cut runs from the
+  ground without its topsoil down to the bottom of the sub-ballast, the fill from the ground up to it, and the
+  topsoil is the strip taken off both; the layers above are `layer.*`, so no volume is in two of them (T-297).
 - `layer.<code>.volume`: a section's area polygon (`areas`, see `sections.md`) at every swept section,
   integrated by average end area over the pairs that the volumes use. A pair with a no-ground or a structure
   section is skipped, and no layer is bridged across a region.
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region, from the
   same joins the surface uses.
 - `section.<name>`: a section's own quantity (`quantities`), per region, with `length` the region's length.
+- **Where a junction lies** (T-297). The junction counts its own rails, sleepers and fastenings, so a section
+  leaves out the ranges that the track's drawing leaves out: its quantities whose name begins with `rail`,
+  `sleeper`, `fastening` or `ballast`, and its layers named so (`ballast`, `ballast_2`). A section of two tracks
+  loses only the share of the track the junction is on. The formation, the sub-ballast, the earthworks and the
+  cable trough run through. The ballast under a turnout is not measured by the junction yet, and is in no code.
 - `item.<name>.count`: one per placed object of the item. For an assembly, one per flattened part, with the
   part's own item name.
 - `item.<name>.<quantity>`: the item's `quantities` expressions, with the object's parameters in scope. For an
@@ -87,7 +94,7 @@ last closed at the track's end (`coypu_design/quantities/split.py`):
   station between the pair's two sections, so the parts of a pair sum to its volume. A volume keeps its per-pair
   areas in `pairs` (float64 arrays), which are not compared and never sent on the wire;
 - a per-length quantity (`track.length`, `section.*`, `surface.*`, a structure's length or area) is split in
-  proportion to each range's length;
+  proportion to each range's length, less the part of it a junction takes (`without`, T-297);
 - a point quantity goes to the range that holds its station, and a station on a breakpoint to the range that
   starts there;
 - a record on another track, or with no station, is kept whole with no range (the `no station` row).

@@ -13,13 +13,17 @@
 - `section.<name>`: a section's own quantity, per region, with `length` the region's length. Its facts name
   the sleeper, fastening and rail types the section names (T-279), so a price item can choose by them.
 
+The cut and fill are measured to the section's subgrade where it has one, else to its formation, and the cut
+leaves out the stripped topsoil (`sections.evaluate`). The rails, sleepers, fastenings and ballast leave out
+the junctions' ranges, where the junction has its own (`junction_ranges`, T-297).
+
 A record along a track carries the region's range. A design with no current corridor has its earthworks,
 layer, surface and section records absent; the run lists what it measured."""
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Final
 
 import numpy as np
@@ -27,6 +31,7 @@ import numpy as np
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context, dimension_name
+from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
 from coypu_design.quantities.records import Pairs, Quantity
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection
@@ -147,10 +152,15 @@ def _earthworks_pairs(members: Sequence[CrossSection], area_of: str) -> Pairs:
 
 
 def corridor_records(
-    ctx: Context, track: TrackFact, fact: CorridorFact, checkpoint: Callable[[], None] | None = None
+    ctx: Context,
+    track: TrackFact,
+    fact: CorridorFact,
+    checkpoint: Callable[[], None] | None = None,
+    junctions: Mapping[str, Ranges] | None = None,
 ) -> tuple[list[Quantity], set[str]]:
     """The records of one design's current corridor, and the hashes of the sections it read. `checkpoint` is
-    called before the surface areas and before each region (a job's cancel check)."""
+    called before the surface areas and before each region (a job's cancel check). `junctions` holds the
+    junctions' ranges of the variant's other tracks by their id, for a section that holds two tracks."""
     entity = ctx.entities[track.entity_id]
     corridor = fact.corridor
     design = fact.design
@@ -188,9 +198,10 @@ def corridor_records(
         if not members:
             continue
         section: Section = region.section
+        taken = taken_of(region, members, {**(junctions or {}), "": track.junctions})
         hashes.add(section.sha256)
         for area in section.areas:
-            pairs = layer_pairs(members, area.points, area.code)
+            pairs = without_ranges(layer_pairs(members, area.points, area.code), taken.of_area(section, area))
             records.append(
                 ctx.record(
                     entity,
@@ -218,7 +229,11 @@ def corridor_records(
                 )
             )
         overrides = dict(region.parameter_overrides)
-        values = quantities_of(section, overrides, region.station_to - region.station_from)
+        lo, hi = region.station_from, region.station_to
+        lengths = {
+            item.name: measured_length(lo, hi, taken.of_quantity(item.name)) for item in section.quantities
+        }
+        values = quantities_of(section, overrides, hi - lo, lengths)
         types = named_types(resolve(section, overrides).parameters) if values else ()
         section_facts = {**facts, "track_types": types} if types else facts
         for name, quantity in values.items():
@@ -230,6 +245,7 @@ def corridor_records(
                     quantity.value,
                     section_facts,
                     source=f"section:{section.sha256}.{name}",
+                    without=taken.of_quantity(name),
                     **span,
                 )
             )

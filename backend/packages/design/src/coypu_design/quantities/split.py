@@ -10,7 +10,8 @@ lies in.
   a pair is interpolated linearly in station between the pair's two sections, so the two parts of a pair sum
   to its volume.
 - A per-length quantity (a record over a range that is not a volume: `track.length`, `section.*`, `surface.*`,
-  a structure's length or area) is split in proportion to the length of each range.
+  a structure's length or area) is split in proportion to the length of each range, less the junctions'
+  ranges the record is measured without (T-297).
 - A point quantity (an object, a junction, a pier, a portal) goes to the range that holds its station, a
   station on a breakpoint to the range that starts there.
 - A record on another track, or with no station, is kept whole with no range: it falls into the `no station`
@@ -27,6 +28,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
 from coypu_design.message_keys import MESSAGES
+from coypu_design.quantities.junction_ranges import measured_length
 from coypu_design.quantities.records import Pairs, Quantity
 from coypu_kernel.messages import keyed
 
@@ -75,17 +77,18 @@ def _part(record: Quantity, bounds: tuple[float, float], value: float) -> Quanti
     lo, hi = bounds
     s_from = lo if record.s_from is None else max(lo, record.s_from)
     s_to = hi if record.s_to is None else min(hi, record.s_to)
-    return replace(record, value=value, s_from=s_from, s_to=s_to, pairs=None)
+    return replace(record, value=value, s_from=s_from, s_to=s_to, pairs=None, without=())
 
 
 def _length_parts(record: Quantity, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
     assert record.s_from is not None and record.s_to is not None
-    length = record.s_to - record.s_from
+    length = measured_length(record.s_from, record.s_to, record.without)
     parts = []
     for lo, hi in ranges:
         p0, p1 = max(lo, record.s_from), min(hi, record.s_to)
         if p1 > p0:
-            parts.append(_part(record, (p0, p1), record.value * (p1 - p0) / length))
+            share = measured_length(p0, p1, record.without) / length if length > 0.0 else 0.0
+            parts.append(_part(record, (p0, p1), record.value * share))
     return parts
 
 

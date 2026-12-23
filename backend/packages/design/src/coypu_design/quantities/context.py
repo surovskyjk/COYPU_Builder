@@ -65,6 +65,7 @@ class Context:
         s_to: float | None = None,
         mode: str | None = None,
         pairs: Pairs | None = None,
+        without: tuple[tuple[float, float, float], ...] = (),
     ) -> Quantity:
         """The record of `code` for `entity`, with the entity's lineage, status, stage and effective WBS."""
         return Quantity(
@@ -82,5 +83,6 @@ class Context:
             mode=mode,
             source=source,
             facts=dict(facts),
+            without=without,
             pairs=pairs,
         )

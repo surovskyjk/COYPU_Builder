@@ -229,9 +229,9 @@ command sees the junctions that command changed. `RuleInputs.network` is that `N
 is refused with `rule.inputs`.
 
 - **Facing routes.** A `turnout` node lists its routes from the toe (`toe → main far side`, `toe → leg`; a
-  symmetrical turnout `toe → each leg`), so every route of a turnout enters it facing the points: one signal
-  per route, two per turnout and two per turnout of a crossover or a scissors. The two signals of a turnout
-  stand at the same place. A diamond (`crossing`) has no points and gets none; a slip's routes are not listed
+  symmetrical turnout `toe → each leg`), so every route of a turnout enters it facing the points. The routes that
+  enter by one toe in one direction share one signal, which carries the first route's key: one per turnout, and
+  one per turnout of a crossover or a scissors (T-297). A diamond (`crossing`) has no points and gets none; a slip's routes are not listed
   by their facing direction, so slips get none either. Buffer stops and connections are no junctions.
 - **Which turnouts.** A route is signalled when its toe lies on one of the spec's track ranges: its design is
   a range's design and its station lies in `[s_from, s_to]`. The ranges pick the turnouts; the signal itself

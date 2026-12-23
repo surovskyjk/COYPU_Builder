@@ -54,12 +54,14 @@ class EntityFact:
 
 @dataclass(frozen=True)
 class TrackFact:
-    """A track design of the variant: its mode and its station range, in absolute metres."""
+    """A track design of the variant: its mode and its station range, in absolute metres. `junctions` holds
+    the station ranges whose rails and sleepers are a junction's: the ones the track's drawing leaves out."""
 
     entity_id: str
     mode: str
     station_from: float
     station_to: float
+    junctions: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)

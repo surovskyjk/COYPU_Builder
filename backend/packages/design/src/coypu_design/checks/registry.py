@@ -48,6 +48,7 @@ from coypu_design.alignment.parallel import cross_stations
 from coypu_design.checks.issues import (
     EXISTING_ARG,
     NO_LIMIT,
+    NO_PACK,
     CheckResult,
     Issue,
     NotChecked,
@@ -410,6 +411,14 @@ class Context:
         """Say that `check` held something against `rule` without one value to show (T-293)."""
         self.measured(check, rule, None, None, least=True, unit="", design="")
 
+    def no_limit(self, check: str, name: str, mode: str) -> None:
+        """Report `check` as not run for want of the limit `name`: with active packs but none for `mode`, it
+        is the pack that is missing, and the entry names the mode (T-297)."""
+        if self.packs and mode not in self.packs:
+            self.missing.add(NotChecked(check, name, NO_PACK, (), mode))
+        else:
+            self.not_checked(check, name)
+
     def rule(self, name: str, mode: str, speed_kmh: float | None) -> str:
         """The key of the pack entry `limit` reads for `name` (T-266): `bands.<v_max_kmh>.<name>` or `name`;
         empty without a pack for the mode."""
@@ -430,7 +439,7 @@ class Context:
         if value is None:
             unknown_speed = speed_kmh is None or math.isnan(speed_kmh)
             reason = DEFICIENCY if pack is not None and unknown_speed and pack.defines(name) else name
-            self.not_checked(check, reason)
+            self.no_limit(check, reason, mode)
         return value
 
     # --- the span ---------------------------------------------------------------------------------------
@@ -584,11 +593,14 @@ def _order(issue: Issue) -> tuple:
 
 
 def _merged_missing(missing: set[NotChecked]) -> tuple[NotChecked, ...]:
-    """One entry per check, limit and reason, with the objects of every report of it, sorted."""
-    objects: dict[tuple[str, str, str], set[str]] = {}
+    """One entry per check, limit, reason and mode, with the objects of every report of it, sorted."""
+    objects: dict[tuple[str, str, str, str], set[str]] = {}
     for item in missing:
-        objects.setdefault((item.check, item.limit, item.reason), set()).update(item.objects)
-    return tuple(NotChecked(*key, tuple(sorted(ids))) for key, ids in sorted(objects.items()))
+        objects.setdefault((item.check, item.limit, item.reason, item.mode), set()).update(item.objects)
+    return tuple(
+        NotChecked(check, limit, reason, tuple(sorted(ids)), mode)
+        for (check, limit, reason, mode), ids in sorted(objects.items())
+    )
 
 
 def sourced(issue: Issue, pack: RulePack | None) -> Issue:
@@ -648,7 +660,7 @@ def run(
                 if ctx.pack(mode) is None:
                     if ctx.touches(design_id) and not check.optional:
                         for name in check.limits:
-                            ctx.not_checked(check.id, name)
+                            ctx.no_limit(check.id, name, mode)
                     continue
                 own = _unique(sorted(check.fn(ctx, design_id), key=_order))
                 own = [sourced(issue, ctx.pack(mode)) for issue in own]

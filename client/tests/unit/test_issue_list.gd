@@ -211,6 +211,21 @@ func test_a_check_the_pack_lacks_is_listed_as_not_checked() -> void:
 	assert_array(list.shown()).is_empty()
 
 
+## T-297: a mode with no pack of its own is one line that names the mode; the pack's own gaps stay as they were.
+func test_a_mode_without_a_pack_is_one_line_that_names_it() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	_result(checks, [], 7, false, [
+		{"check": "cant.max", "limit": "cant.max", "reason": "no_pack", "mode": "road_service"},
+		{"check": "radius.min", "limit": "radius.min", "reason": "no_pack", "mode": "road_service"},
+		{"check": "vertical_radius.min", "limit": "vertical_radius.min", "reason": "no_limit"}])
+	list.footer_toggle().pressed.emit()
+	assert_str(list.footer_text()).is_equal(
+		"Minimum vertical radius: the pack sets no limit\n%s: no rule pack is active for this mode (checks not run: 2)"
+		% ChecksSession.mode_title("road_service"))
+
+
 ## T-252: a check that left out a junction's generated legs says so in the footer, not that the pack lacks a limit.
 func test_a_check_that_left_out_a_junctions_legs_says_so() -> void:
 	var checks := _session()

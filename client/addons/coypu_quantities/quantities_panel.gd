@@ -472,7 +472,9 @@ func _code_row(parent: TreeItem, labels: PackedStringArray, item_sum: Dictionary
 	row.set_text(COL_CODE, code)
 	row.set_tooltip_text(COL_CODE, code)
 	row.set_text(COL_DESCRIPTION, QuantitiesSession.code_title(code))
-	row.set_tooltip_text(COL_DESCRIPTION, tr("%s, from %s") % [QuantitiesSession.code_title(code), QuantitiesSession.records_text(int(item_sum.get("count", 0)))])
+	var described := tr("%s, from %s") % [QuantitiesSession.code_title(code), QuantitiesSession.records_text(int(item_sum.get("count", 0)))]
+	var scope := QuantitiesSession.code_scope(code)
+	row.set_tooltip_text(COL_DESCRIPTION, described if scope.is_empty() else tr("%s\n%s") % [described, scope])
 	row.set_text(COL_QUANTITY, QuantitiesSession.quantity_text(float(item_sum.get("value", 0.0)), dimension))
 	row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
 	row.set_text(COL_UNIT, QuantitiesSession.unit_text(dimension))

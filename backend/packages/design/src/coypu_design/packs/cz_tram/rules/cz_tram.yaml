@@ -14,6 +14,7 @@ modes:
 common:
   radius.min: 25 m
   cant.max: 150 mm
+  cant_deficiency.max: 100 mm
   gradient.max: 80 ‰
   track_spacing.min: 3 m
   track_spacing.max_search_m: 8 m
@@ -41,6 +42,9 @@ sources:
   cant.max:
     typical: true
     note: "secondary sources give 100 mm and 150 mm: the milder one; use the operator's own value"
+  cant_deficiency.max:
+    typical: true
+    note: "about 0.65 m/s2 across the track, what the speed boards are worked out from; no cited source gives it"
   gradient.max:
     ref: "Vyhl. 177/1995 Sb. § 54(2)"
     note: "until 31 December 2026"

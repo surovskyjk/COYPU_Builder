@@ -459,6 +459,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `shp.prj_unread` | — | `the .prj names a coordinate reference system pyproj does not read; none is assumed` |
 | `shp.ring_orientation` | — | `ring orientation disagrees with its nesting in some records: rings are read by containment, so an exterior may run counter-clockwise` |
 | `shp.skipped` | `count`, `reason` | `{count} skipped: {reason}` |
+| `source.empty_file` | `name` | `'{name}' is empty: export or download it again` |
+| `source.not_recognised` | `name` | `no registered reader recognises '{name}'` |
 | `survey.breaklines` | `name`, `count` | `{name}: {count} breakline(s) add their vertices to the surface; they are not enforced as constraints, so a triangle may cross them` |
 | `survey.no_height_attribute` | `block`, `attribute` | `the block '{block}' has no attribute '{attribute}' with a number; its Z gives the height` |
 | `survey.types_not_read` | `name`, `listed` | `{name}: the entities of these types are not part of the survey: {listed}` |
@@ -744,6 +746,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `crs.not_metres` | `name`, `crs` | `'{name}' ({crs}) does not give metres on a plane, and a project is measured in them: choose a projected system in metres, for example the national one or the UTM zone of the place` |
+| `crs.unknown` | `crs` | `'{crs}' is not a coordinate reference system the app knows: give a code such as EPSG:5514, or search for the system by its name` |
+| `design.bad_name` | `limit` | `a design's name is one line of 1 to {limit} characters` |
 | `design.category_unknown` | `category`, `categories` | `'{category}' is not a track category: one of {categories}, or none` |
 | `design.derive_tolerance` | `name`, `value`, `limit` | `the derivation's {name} is {value:g}; it must be above 0 and at most {limit:g}` |
 | `design.station_range` | `start`, `end`, `station_from`, `station_to` | `a station range runs upwards within the design, from {start:.3f} m to {end:.3f} m; got {station_from:g} m to {station_to:g} m` |
@@ -798,6 +803,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `envelope.overwrite_refused` | `path`, `names` | `cannot write {path}: refusing to overwrite existing file(s): {names}; set overwrite (CLI: --force) to replace` |
 | `envelope.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `estimate.no_quantities` | `variant` | `no quantities are held for the variant '{variant}'; compute its quantities before an estimate` |
+| `file.empty` | `name` | `'{name}' is empty: save or export it again from the program that made it` |
+| `file.is_folder` | `name` | `'{name}' is a folder: choose a file in it` |
+| `file.not_found` | `path` | `no such file: {path}` |
 | `from_line.infeasible` | `reason` | `the line cannot be a design: {reason}` |
 | `from_line.point_or_key` | — | `give a point (e and n), or a source_id with a key` |
 | `from_line.radius` | `limit` | `the point must be finite and the radius above 0 and at most {limit} m` |
@@ -829,12 +837,14 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
 | `gltf.vegetation` | — | `trees and shrubs are not written: the app draws them with models of its own` |
 | `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
+| `import.other_crs` | `declared`, `used` | `the file names {declared}, but its coordinates were read as {used}, the project's: if the track lies in the wrong place, start a new project from this file` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
 | `kinematics.bad_directions` | `directions` | `directions must be 1 (forward), -1 (reverse) or both, once each, not {directions}` |
 | `kinematics.bad_pattern` | `patterns`, `pattern` | `pattern must be one of {patterns}, not '{pattern}'` |
 | `kinematics.no_published_speed` | — | `the tier TTP is the archive's published line speed, and this project keeps none: import a COYPU archive that carries it` |
 | `kinematics.not_certified` | `vehicle`, `tier` | `{vehicle} is certified below the cant deficiency of tier {tier}, so it has no run on that tier` |
 | `kinematics.own_profile` | `profile`, `tier` | `runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply` |
+| `landxml.not_xml` | `name`, `line`, `column` | `'{name}' is not a whole XML file: it breaks off or is damaged at line {line}, column {column}. Export it again from the program that made it` |
 | `material.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
 | `material.image_part` | `parts`, `part` | `the image has {parts} part(s), counted from 0; there is no part {part}` |
 | `material.name_taken` | `name` | `the project has another material named '{name}': choose another name` |
@@ -880,6 +890,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}': pricelist.list names them` |
+| `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `recipe.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `recipe.data_unset` | `variable` | `the recipe needs the variable {variable}, which is not set` |
 | `recipe.export_exists` | `path` | `'{path}' exists; set overwrite to replace it` |

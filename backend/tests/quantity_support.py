@@ -37,7 +37,7 @@ from coypu_document.design_tables import DesignRow
 from coypu_document.migrations import ALIGNMENT_DESIGN_KIND
 from coypu_document.placement_rows import OBJECT_KIND
 from coypu_model.anchor import LrsAnchor
-from coypu_server import quantity_view, wbs_views
+from coypu_server import junction_core, quantity_view, wbs_views
 from coypu_server import sections as corridor_sections
 from coypu_server.design_commands import active_entry
 from coypu_server.inproc import InProcessSession
@@ -276,6 +276,7 @@ class ServerView:
                     mode=str(stored.design.mode),
                     station_from=float(alignment.station_start),
                     station_to=float(alignment.station_end),
+                    junctions=junction_core.excluded_on(self._project, row.id),
                 )
             )
         return found

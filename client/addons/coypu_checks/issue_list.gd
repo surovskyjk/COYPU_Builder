@@ -431,8 +431,15 @@ func _refresh_footer() -> void:
 	_footer_toggle.visible = not missing.is_empty() and _checks.has_active_pack()
 	_footer_toggle.text = (tr("▾ Not checked (%s)") if _footer_open else tr("▸ Not checked (%s)")) % Fmt.count(missing.size())
 	var lines := PackedStringArray()
+	var no_pack := {}  # T-297: a mode without a pack is one line, not one for each of its checks
 	for entry: Dictionary in missing:
-		lines.append(_footer_entry(entry))
+		if String(entry.get("reason", "")) == "no_pack":
+			var mode := String(entry.get("mode", ""))
+			no_pack[mode] = int(no_pack.get(mode, 0)) + 1
+		else:
+			lines.append(_footer_entry(entry))
+	for mode: String in no_pack:
+		lines.append(tr("%s: no rule pack is active for this mode (checks not run: %s)") % [ChecksSession.mode_title(mode), Fmt.count(int(no_pack[mode]))])
 	_footer.text = "\n".join(lines)
 	_footer.visible = _footer_open and _footer_toggle.visible
 

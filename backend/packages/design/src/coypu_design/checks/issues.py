@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 BUCKET_M: Final = 10.0
 ID_HEX: Final = 16
 NO_LIMIT: Final = "no_limit"
+NO_PACK: Final = "no_pack"
 JUNCTION_GEOMETRY: Final = "junction_geometry"
 CORRIDOR_MISSING: Final = "corridor_not_built"
 EXISTING_ARG: Final = "existing"
@@ -33,12 +34,14 @@ class NotChecked(NamedTuple):
     """A check that did not run, never a pass: its id, the limit it needed, why (`no_limit`: the active pack
     lacks the limit, or the build it reads, which the limit then names; `junction_geometry`: the objects are a
     junction's generated legs, whose geometry is the family's, ADR 0021 §2; `corridor_not_built`: no corridor
-    of the design is built yet, T-254) and the objects it left out (none for a missing limit)."""
+    of the design is built yet, T-254; `no_pack`: there are active packs, but none for the mode, which `mode`
+    names, T-297) and the objects it left out (none for a missing limit)."""
 
     check: str
     limit: str
     reason: str = NO_LIMIT
     objects: tuple[str, ...] = ()
+    mode: str = ""
 
 
 SpanRange = tuple[str, float, float]

@@ -8,6 +8,10 @@ the layers of the track bed, the structures and the placed objects. Each measure
 it also prices them into an estimate. The client only shows the backend's numbers: it never adds or rounds a
 quantity or an amount itself.
 
+No material is counted twice: the cut and the fill end at the bottom of the sub-ballast, the topsoil and each
+layer of the track bed have their own codes, and where a turnout lies its own rails and sleepers are counted
+instead of the track's.
+
 ## The Quantities group
 
 The **Review** tab holds the **Quantities** group after the **Topics** group:

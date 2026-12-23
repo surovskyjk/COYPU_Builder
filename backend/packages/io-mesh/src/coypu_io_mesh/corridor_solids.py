@@ -35,7 +35,7 @@ import numpy as np
 
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
-from coypu_design.sections.evaluate import CrossSection, earthwork_datum
+from coypu_design.sections.evaluate import CrossSection, earthwork_surface, surface_at
 from coypu_kernel.messages import keyed
 
 LOBE_AREA_RELATIVE: Final = 1e-8
@@ -483,20 +483,31 @@ def _ground(section: CrossSection) -> tuple[np.ndarray, np.ndarray]:
 
 def lobe_boundaries(section: CrossSection) -> tuple[list[np.ndarray], list[np.ndarray]]:
     """The boundaries of the cut and the fill lobes of `section` before resampling, each a counter-clockwise
-    polygon (n, 2) of (offset, height): the part of the ground above (cut) or below (fill) the earthworks'
-    datum (`earthwork_datum`), between their crossings.
+    polygon (n, 2) of (offset, height): the part of the ground, lowered by the stripped topsoil, above (cut)
+    and of the ground below (fill) the surface the earthworks are measured to (`earthwork_surface`), between
+    their crossings.
     """
     gx, gy = _ground(section)
-    sx, sy = earthwork_datum(section)
+    sx, sy = earthwork_surface(section)
     if len(gx) < 2 or len(sx) < 2:
         return [], []
     x0 = max(float(sx[0]), float(gx[0]))
     x1 = min(float(sx[-1]), float(gx[-1]))
     if not x1 > x0:
         return [], []
-    grid = np.unique(np.concatenate([[x0, x1], gx[(gx >= x0) & (gx <= x1)], sx[(sx >= x0) & (sx <= x1)]]))
+    grid, s = surface_at(sx, sy, np.concatenate([[x0, x1], gx]))
+    inside = (grid >= x0) & (grid <= x1)
+    grid, s = grid[inside], s[inside]
     g = np.interp(grid, gx, gy)
-    s = np.interp(grid, sx, sy)
+    strip = section.topsoil_depth
+    if strip > 0.0:
+        return _bounded(grid, g - strip, s)[0], _bounded(grid, g, s)[1]
+    return _bounded(grid, g, s)
+
+
+def _bounded(grid: np.ndarray, g: np.ndarray, s: np.ndarray) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """The boundaries where the line `g` lies above (cut) and below (fill) the surface `s`, both given at the
+    offsets `grid`, which repeats an offset where the surface has a vertical face."""
     d = g - s
     at = np.flatnonzero(d[:-1] * d[1:] < 0.0)
     t = d[at] / (d[at] - d[at + 1])
@@ -515,7 +526,8 @@ def lobe_boundaries(section: CrossSection) -> tuple[list[np.ndarray], list[np.nd
             boundary = np.vstack(
                 [np.column_stack([xa[run], ga[run]]), np.column_stack([xa[run][::-1], sa[run][::-1]])]
             )
-            bucket.append(boundary)
+            repeated = np.all(boundary == np.roll(boundary, 1, axis=0), axis=1)
+            bucket.append(boundary[~repeated])
     return cut, fill
 
 

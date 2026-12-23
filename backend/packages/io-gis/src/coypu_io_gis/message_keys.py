@@ -398,4 +398,7 @@ MESSAGES: Final[dict[str, str]] = {
     "gauge.self_crossing": "the outline crosses itself at its edge {index}",
     "gauge.bad_row": "line {line} of '{name}' is not a pair of numbers: an offset and a height in metres",
     "gauge.too_large": "'{name}' is {bytes} bytes, more than the {limit} bytes an outline table may be",
+    # T-297: a file no reader takes
+    "source.empty_file": "'{name}' is empty: export or download it again",
+    "source.not_recognised": "no registered reader recognises '{name}'",
 }

@@ -33,7 +33,9 @@ class Pairs:
 @dataclass(frozen=True)
 class Quantity:
     """One quantity of one entity: its code, dimension and SI value, where it lies, and its facts. `pairs`
-    is set on a volume by average end area and is not compared."""
+    is set on a volume by average end area and is not compared. `without` holds the ranges a quantity per
+    length is not measured over, each `(from, to, share)` with the share of it that is left out (T-297), so
+    that a split gives each part its own length."""
 
     entity_id: str
     lineage: str
@@ -49,6 +51,7 @@ class Quantity:
     mode: str | None = None
     source: str = ""
     facts: Mapping[str, object] = field(default_factory=dict)
+    without: tuple[tuple[float, float, float], ...] = field(default=(), compare=False, repr=False)
     pairs: Pairs | None = field(default=None, compare=False, repr=False)
 
 

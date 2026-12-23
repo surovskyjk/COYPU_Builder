@@ -390,6 +390,31 @@ MESSAGES: Final[dict[str, str]] = {
     "gauge.no_file": "no such file: '{name}'",
     "gauge.unknown_pack": "no rule pack has the hash '{hash}'; rules.list names them",
     "gauge.cannot_read": "cannot read '{name}': {reason}",
+    "design.bad_name": "a design's name is one line of 1 to {limit} characters",
+    # T-297: the refusals of what the user gave (`input_checks`)
+    "crs.unknown": (
+        "'{crs}' is not a coordinate reference system the app knows: give a code such as EPSG:5514, or "
+        "search for the system by its name"
+    ),
+    "crs.not_metres": (
+        "'{name}' ({crs}) does not give metres on a plane, and a project is measured in them: choose a "
+        "projected system in metres, for example the national one or the UTM zone of the place"
+    ),
+    "import.other_crs": (
+        "the file names {declared}, but its coordinates were read as {used}, the project's: if the track "
+        "lies in the wrong place, start a new project from this file"
+    ),
+    "file.is_folder": "'{name}' is a folder: choose a file in it",
+    "file.not_found": "no such file: {path}",
+    "file.empty": "'{name}' is empty: save or export it again from the program that made it",
+    "landxml.not_xml": (
+        "'{name}' is not a whole XML file: it breaks off or is damaged at line {line}, column {column}. "
+        "Export it again from the program that made it"
+    ),
+    "project.file_read_only": (
+        "'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in "
+        "the file's properties"
+    ),
 }
 
 

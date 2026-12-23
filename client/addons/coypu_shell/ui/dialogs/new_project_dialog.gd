@@ -5,7 +5,7 @@ extends ConfirmationDialog
 ## - Blank: the user chooses the CRS; the new project opens with the Draw design tool.
 ## - Template: a project template (`template.list`) gives the CRS and the defaults of the curves; the Draw design tool opens.
 ## - From a COYPU run: the `.coypu` is imported and a design derived from its alignment.
-## - From LandXML: the file is imported in the CRS the user chooses, and a design derived from the alignment the user picks.
+## - From LandXML: the file is imported in its own CRS, or in the one the user chooses when it names none (T-297), and a design derived from the alignment the user picks.
 ## - From IFC 4.3 alignments (T-227): the file's alignments are imported with `import.ifc_alignments` into a project of the CRS
 ##   the user chooses, and a design derived from the alignment the user picks.
 ##
@@ -31,6 +31,7 @@ var _start: StringName = START_BLANK
 var _start_buttons: Dictionary = {}
 var _crs: CrsPicker
 var _crs_row: Control
+var _crs_note: Label
 var _templates: OptionButton
 var _template_row: Control
 var _template_note: Label
@@ -155,6 +156,7 @@ func select_start(start: StringName) -> void:
 	for key: StringName in _start_buttons:
 		(_start_buttons[key] as CheckBox).set_pressed_no_signal(key == start)
 	_crs_row.visible = start == START_BLANK or start == START_LANDXML or start == START_IFC
+	_crs_note.visible = start == START_LANDXML
 	_template_row.visible = start == START_TEMPLATE
 	_template_note.visible = start == START_TEMPLATE and not _template_note.text.is_empty()
 	_path_row.visible = start == START_COYPU or start == START_LANDXML or start == START_IFC
@@ -297,6 +299,12 @@ func _build() -> void:
 	crs_row.add_child(_crs)
 	box.add_child(crs_row)
 	_crs_row = crs_row
+	_crs_note = Label.new()
+	_crs_note.name = "CrsNote"
+	_crs_note.text = tr("Used only when the file names no CRS of its own.")
+	_crs_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_crs_note.custom_minimum_size.x = WIDTH_PX - 48
+	box.add_child(_crs_note)
 
 	var template_row := HBoxContainer.new()
 	template_row.name = "TemplateRow"

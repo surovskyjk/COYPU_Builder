@@ -543,7 +543,9 @@ def issue_dto(issue: Issue, notes: Mapping[str, coypub.IssueNote]) -> wire.Check
 
 def not_checked_dtos(result: CheckResult) -> tuple[wire.NotCheckedDTO, ...]:
     return tuple(
-        wire.NotCheckedDTO(check=item.check, limit=item.limit, reason=item.reason, objects=item.objects)
+        wire.NotCheckedDTO(
+            check=item.check, limit=item.limit, reason=item.reason, objects=item.objects, mode=item.mode
+        )
         for item in result.not_checked
     )
 

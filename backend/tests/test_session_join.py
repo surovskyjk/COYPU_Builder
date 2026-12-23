@@ -191,7 +191,7 @@ async def test_a_read_scope_refuses_a_state_change_and_still_answers_its_reads(s
     try:
         await _app(server_url, stack)
         read = await _connect(server_url, {"join": "app", "scope": "read"}, stack)
-        refused = await read.call("project.new", {"crs": "EPSG:4326"})
+        refused = await read.call("project.new", {"crs": "EPSG:32633"})
         assert _code(refused) == ErrorCode.FORBIDDEN.value
         assert "read-only" in refused.error.message
         assert (await read.call("project.get")).result["crs"] == "EPSG:5514"
@@ -234,13 +234,13 @@ async def test_writes_of_two_connections_run_one_after_the_other_in_arrival_orde
         assert asyncio.get_running_loop().time() - began < 0.25
         assert ("end", "EPSG:5514") not in order
         # a write of the other connection waits for the first one to finish
-        reply = await writer.call("project.new", {"crs": "EPSG:4326"})
+        reply = await writer.call("project.new", {"crs": "EPSG:32633"})
         assert reply.type == "res", reply.error
         assert order == [
             ("start", "EPSG:5514"),
             ("end", "EPSG:5514"),
-            ("start", "EPSG:4326"),
-            ("end", "EPSG:4326"),
+            ("start", "EPSG:32633"),
+            ("end", "EPSG:32633"),
         ]
         assert (await app.reply("a")).type == "res"
     finally:
@@ -321,7 +321,7 @@ async def test_when_the_app_closes_joined_connections_get_session_ended_then_no_
         ended = await read.event("session.ended")
         assert ended.result == {"reason": "app_closed"} and ended.id == ""
         assert _code(await read.call("project.get")) == ErrorCode.NO_SESSION.value
-        assert _code(await read.call("project.new", {"crs": "EPSG:4326"})) == ErrorCode.NO_SESSION.value
+        assert _code(await read.call("project.new", {"crs": "EPSG:32633"})) == ErrorCode.NO_SESSION.value
         assert (await read.call("session.ping", {})).type == "res"
     finally:
         await _close_all(stack)
@@ -382,7 +382,7 @@ async def test_a_cancelled_queued_write_does_not_let_the_next_write_start_early(
         second = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
         await app.ws.send(_req("w1", "project.new", {"crs": "EPSG:5514"}))  # runs for 0.6 s
         await _until(lambda: ("start", "EPSG:5514") in order)
-        await second.ws.send(_req("w2", "project.new", {"crs": "EPSG:4326"}))  # queued behind w1
+        await second.ws.send(_req("w2", "project.new", {"crs": "EPSG:32633"}))  # queued behind w1
         await app.ws.send(_req("w3", "project.new", {"crs": "EPSG:3857"}))  # queued behind w2
         await asyncio.sleep(0.05)
         await second.ws.close()  # w2 is cancelled while it still waits
@@ -722,7 +722,7 @@ async def test_a_repeat_hello_cannot_raise_a_read_connection_to_full(server_url)
             "session.hello", {"client": "pytest", "client_version": "0", "join": "app", "scope": "full"}
         )
         assert _code(escalated) == ErrorCode.BAD_PARAMS.value
-        assert _code(await read.call("project.new", {"crs": "EPSG:4326"})) == ErrorCode.FORBIDDEN.value
+        assert _code(await read.call("project.new", {"crs": "EPSG:32633"})) == ErrorCode.FORBIDDEN.value
         same = await read.call(
             "session.hello", {"client": "pytest", "client_version": "0", "join": "app", "scope": "read"}
         )
@@ -898,7 +898,7 @@ async def test_a_joined_close_or_overflow_keeps_a_started_write_in_the_order_unt
     async def held_new(session, params):
         crs = params["crs"]
         order.append(("start", crs))
-        if crs == "EPSG:4326":
+        if crs == "EPSG:32633":
             await asyncio.to_thread(release.wait)
         order.append(("end", crs))
         return real_new(session, params)
@@ -921,8 +921,8 @@ async def test_a_joined_close_or_overflow_keeps_a_started_write_in_the_order_unt
             # close reply waits behind them until websockets' close timeout. This test measures the write
             # order, not that wait.
             server_side.ws.close_timeout = 0.2
-        await joined.ws.send(_req("j", "project.new", {"crs": "EPSG:4326"}))
-        await _until(lambda: ("start", "EPSG:4326") in order)
+        await joined.ws.send(_req("j", "project.new", {"crs": "EPSG:32633"}))
+        await _until(lambda: ("start", "EPSG:32633") in order)
         if how == "close":
             await joined.ws.close()
         else:
@@ -932,12 +932,12 @@ async def test_a_joined_close_or_overflow_keeps_a_started_write_in_the_order_unt
         await _until(lambda: server_side not in server_side.session.members)
         await app.ws.send(_req("a", "project.new", {"crs": "EPSG:5514"}))
         await asyncio.sleep(0.3)
-        assert order == [("start", "EPSG:4326")]
+        assert order == [("start", "EPSG:32633")]
         release.set()
         assert (await app.reply("a")).type == "res"
         assert order == [
-            ("start", "EPSG:4326"),
-            ("end", "EPSG:4326"),
+            ("start", "EPSG:32633"),
+            ("end", "EPSG:32633"),
             ("start", "EPSG:5514"),
             ("end", "EPSG:5514"),
         ]
@@ -1359,7 +1359,7 @@ async def test_a_joined_new_is_refused_while_the_app_project_has_unsaved_changes
         before = (await app.call("project.get")).result
         writer = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
 
-        refused = await writer.call("project.new", {"crs": "EPSG:4326"})
+        refused = await writer.call("project.new", {"crs": "EPSG:32633"})
 
         assert _code(refused) == ErrorCode.BUSY.value
         assert (await app.call("project.get")).result == before

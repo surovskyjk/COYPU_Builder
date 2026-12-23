@@ -159,6 +159,9 @@ první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druh�
 s označením „(stale)“, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá, nikdy se
 neusekne.
 
+Každý metr krychlový se počítá jednou: výkop sahá od terénu bez ornice po spodní líc podkladní vrstvy, násyp od
+terénu po tutéž úroveň a vrstvy nad ní se měří samostatně.
+
 Úsek bez zemních prací, například most, sloupce nemá.
 
 ## Průjezdný průřez z výkresu
