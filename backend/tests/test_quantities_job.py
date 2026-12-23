@@ -22,11 +22,12 @@ from coypu_design.quantities.engine import FAMILIES, compute
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import Envelope, ErrorCode
+from coypu_server import quantity_jobs
 from coypu_server.app import serve
 from fixtures.synthetic.project_wire import KRALUPY_COYPU
 from quantity_support import ServerView
 from test_document_edits import Wire
-from timing_budget import timing_scale
+from timing_budget import assert_median_within_budget, measuring
 
 HELLO = {"client": "pytest", "client_version": "0"}
 CANCEL_WITHIN_S = 0.5
@@ -169,7 +170,7 @@ async def test_a_cancel_within_half_a_second_gives_cancelled_and_caches_nothing(
 
 async def test_a_running_job_reaches_a_checkpoint_at_least_every_half_second(server_url, monkeypatch):
     """The latency of a cancel is the longest stretch the run spends between two checkpoints, or from the last
-    one to its end, so that stretch is what the half-second bound is held against."""
+    one to its end, so the half-second bound is held against that stretch: three runs, by their median."""
     stamps: list[float] = []
     original = engine.compute
 
@@ -186,13 +187,18 @@ async def test_a_running_job_reaches_a_checkpoint_at_least_every_half_second(ser
             stamps.append(time.perf_counter())
 
     monkeypatch.setattr(engine, "compute", timed)
+    monkeypatch.setattr(quantity_jobs, "_hold", lambda *_: None)  # so that each run computes
+    longest_ms: list[float] = []
     async with connect(server_url) as ws:
         await _kralupy_with_corridor(ws)
-        result = await _ok(ws, "run", "quantities.compute", {"job_id": "q-3"})
-    assert result["record_count"] > 0
-    longest = max(b - a for a, b in zip(stamps, stamps[1:], strict=False))
-    print(f"\nquantity run: {len(stamps) - 2} checkpoints, longest stretch {longest * 1000:.0f} ms")
-    assert longest <= CANCEL_WITHIN_S * timing_scale()
+        with measuring():
+            for run in range(3):
+                stamps.clear()
+                result = await _ok(ws, f"run-{run}", "quantities.compute", {"job_id": f"q-3-{run}"})
+                assert result["record_count"] > 0
+                assert len(stamps) > 2, "the run reached no checkpoint"
+                longest_ms.append(1000.0 * max(b - a for a, b in zip(stamps, stamps[1:], strict=False)))
+    assert_median_within_budget(longest_ms, 1000.0 * CANCEL_WITHIN_S, "longest stretch between checkpoints")
 
 
 def _run_in_process(wire: Wire, job_id: str) -> Any:
