@@ -28,7 +28,6 @@ signal assigned(envelope: IpcEnvelope)
 const OTHER_TRACK_ROLE := "other_track"
 const MIN_LENGTH_M := 1.0
 const SELECTED_COLOUR := Color(0.16, 0.42, 0.75)
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
 ## A target picker's width: it lists every alignment, and a long name is cut with an ellipsis rather than widening the Inspector.
 const PICKER_W := 140.0
 
@@ -74,7 +73,7 @@ func _init() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
 

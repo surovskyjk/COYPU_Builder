@@ -149,6 +149,29 @@ func test_the_more_important_label_stays_and_then_the_nearer() -> void:
 	assert_array(Array(layer.shown_keys())).is_equal(["front"])
 
 
+## T-301: a kilometre under a track's name was crossed by the name's leader, which stands on the same place.
+func test_no_leader_crosses_another_card() -> void:
+	var layer := await _layer()
+	_look(Vector3(0.0, 40.0, 120.0), Vector3.ZERO)
+	var name_above := _item("name", [0.0, 0.0, 0.0], LabelItem.PLACE, 3)
+	name_above.height_m = 30.0
+	var chip := _item("chip", [0.0, 0.0, 0.0], LabelItem.PLACE, 1)
+	chip.height_m = 1.0
+	var beside := _item("beside", [60.0, 0.0, 0.0], LabelItem.PLACE, 2)
+	layer.set_items([chip, beside, name_above] as Array[LabelItem])
+	_settle(layer)
+	var rects := layer.shown_rects()
+	assert_array(rects.keys()).contains(["name", "beside"])
+	for key: String in rects:
+		var rect: Rect2 = rects[key]
+		var foot: Vector2 = layer.anchor_of(key)
+		var leader := LabelLayer.leader_rect(foot, foot.round().y - rect.end.y)
+		for other: String in rects:
+			if other != key:
+				assert_bool((rects[other] as Rect2).intersects(leader)).append_failure_message("%s's leader crosses %s" % [key, other]).is_false()
+	assert_array(rects.keys()).not_contains(["chip"])
+
+
 func test_a_shown_label_holds_its_place_against_one_of_the_same_rank() -> void:
 	var layer := await _layer()
 	var a := _item("a", [0.0, 0.0, 20.0])

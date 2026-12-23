@@ -105,7 +105,7 @@ func _ready() -> void:
 	_problem = Label.new()
 	_problem.name = "Problem"
 	_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_problem.add_theme_color_override(&"font_color", Color(0.7059, 0.1373, 0.0941))
+	_problem.theme_type_variation = &"ErrorLabel"
 	_problem.visible = false
 	column.add_child(_problem)
 	visibility_changed.connect(_on_visibility_changed)

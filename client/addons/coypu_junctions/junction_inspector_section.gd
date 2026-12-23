@@ -11,8 +11,6 @@ extends VBoxContainer
 ## A command the section sent was answered.
 signal committed(method: String, envelope: IpcEnvelope)
 
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
-const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 110.0
 ## Metres to the millimetre in the station field; the chainage in km to the metre's thousandth, which is the millimetre (T-199 item 12).
 const STATION_METRE_DECIMALS := 3
@@ -46,7 +44,7 @@ func _init() -> void:
 	add_child(_rows)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	add_child(_message)
 
 
@@ -168,9 +166,9 @@ func _build() -> void:
 	var flagged := String(_junction.get("status", "")) == "flagged"
 	_status.text = status_sentence(_junction)
 	if flagged:
-		_status.add_theme_color_override(&"font_color", FLAG_COLOUR)
+		_status.theme_type_variation = &"WarningLabel"
 	else:
-		_status.remove_theme_color_override(&"font_color")
+		_status.theme_type_variation = &""
 	_station = NumberField.new()
 	_station.name = "Station"
 	_station.display_decimals = STATION_METRE_DECIMALS

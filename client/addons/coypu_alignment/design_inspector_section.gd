@@ -12,7 +12,6 @@ signal keep_chainage_toggled(on: bool)
 
 const TRANSITION_KINDS: Array[String] = ["none", "clothoid", "cubic_parabola", "bloss"]
 const SHAPES: Array[String] = ["", "linear", "bloss"]
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 120.0
 const FIELD_WIDTH_PX := 110.0
 ## The room a picker's arrow takes beside its longest item (T-199 item 3).
@@ -315,7 +314,7 @@ func _fit_caption(label: Label) -> void:
 func _add_error_label(key: String) -> Label:
 	var error := Label.new()
 	error.name = "Error_" + key
-	error.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	error.theme_type_variation = &"ErrorLabel"
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rows.add_child(error)
 	return error

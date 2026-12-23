@@ -8,7 +8,6 @@ extends VBoxContainer
 ##
 ## The owner binds [method bind] to a Callable `(method, params) -> IpcEnvelope`, a coroutine (`Backend.request` in the application).
 
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 120.0
 const FIELD_WIDTH_PX := 110.0
 const ROW_FIELD_WIDTH_PX := 64.0
@@ -50,7 +49,7 @@ func _ready() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	add_child(_error)
 	_detach = Button.new()
 	_detach.name = "Detach"

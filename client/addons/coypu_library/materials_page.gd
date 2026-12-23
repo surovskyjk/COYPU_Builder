@@ -15,7 +15,6 @@ const TILE_PX := 76
 ## The side of a tile's picture, and the height of its name, two lines.
 const PICTURE_PX := 60
 const NAME_PX := 40
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 
 var _send := Callable()
 var _materials: TexturedMaterials
@@ -71,7 +70,7 @@ func _init() -> void:
 	add_child(_actions)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	add_child(_message)
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"

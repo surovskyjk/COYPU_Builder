@@ -32,8 +32,6 @@ const TEMPLATE_EXAMPLE := 0
 const TEMPLATE_FILE := 1
 const TEMPLATE_PATTERNS := "*.yaml, *.yml"
 const IN_USE := "wbs.in_use"
-const ERROR_COLOUR := Color(0.9, 0.4, 0.35)
-const MUTED_COLOUR := Color(0.7, 0.72, 0.76)
 
 var _session: QuantitiesSession
 var _selection := Callable()
@@ -573,9 +571,9 @@ func _show_status(text: String, problem := false) -> void:
 	_status.text = text
 	_status.visible = not text.is_empty()
 	if problem:
-		_status.add_theme_color_override(&"font_color", ERROR_COLOUR)
+		_status.theme_type_variation = &"ErrorLabel"
 	else:
-		_status.remove_theme_color_override(&"font_color")
+		_status.theme_type_variation = &""
 
 
 func _refresh_buttons() -> void:

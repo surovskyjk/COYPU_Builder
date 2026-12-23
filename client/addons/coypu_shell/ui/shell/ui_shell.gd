@@ -125,10 +125,6 @@ const REPORT_DOCK_SHARE := 0.76
 ## while the view has the focus leaves the view focused, so the arrow keys still step the run.
 const KEEPS_VIEW_FOCUS_META := &"keeps_view_focus"
 
-const _STATE_OK_COLOR := Color("16A34A")
-const _STATE_BAD_COLOR := Color("DC2626")
-const _STATE_PENDING_COLOR := Color("D97706")
-
 ## The File-group shortcuts (T-145 B): the input action each takes, and the command it runs.
 const FILE_SHORTCUTS := {
 	ProjectFiles.SHORTCUT_NEW: Ribbon.CMD_FILE_NEW,
@@ -375,6 +371,9 @@ func _ready() -> void:
 	_stages_dialog.visibility_changed.connect(_on_stages_dialog_visibility)
 	add_child(_stages_dialog)
 	_import_dialog.reimported.connect(_on_reimported)
+	_import_dialog.new_project_requested.connect(func() -> void:
+		_import_dialog.hide()
+		_project_files.new_project())
 	for stacked: Window in [_import_dialog, _change_report, _hidden_dialog, _height_dialog]:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
 	_settings_dialog = SettingsDialog.new()
@@ -1051,6 +1050,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 		_apply_status_label_metrics(_status_sources, _status_message)
 	if _status_variant != null:
 		_apply_status_label_metrics(_status_variant, _status_alignments)
+	_refresh_status()  # the backend's state is in the theme's colours
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
 	_place(_ribbon, _ribbon_slot, floating)
@@ -2926,13 +2926,13 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
-func _state_color(state: Backend.State) -> Color:
+func _state_text(state: Backend.State) -> StringName:
 	match state:
 		Backend.State.READY:
-			return _STATE_OK_COLOR
+			return ThemeText.SUCCESS
 		Backend.State.FAILED, Backend.State.DISCONNECTED:
-			return _STATE_BAD_COLOR
-	return _STATE_PENDING_COLOR
+			return ThemeText.ERROR
+	return ThemeText.WARNING
 
 
 ## The information the T-103 overlay showed, in one line of segments.
@@ -2942,7 +2942,7 @@ func _refresh_status() -> void:
 	var state := Backend.state()
 	var state_name: String = Backend.State.keys()[state].to_lower()
 	_status_backend.text = tr("Backend: %s") % state_name
-	_status_backend.add_theme_color_override(&"font_color", _state_color(state))
+	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).

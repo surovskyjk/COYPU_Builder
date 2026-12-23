@@ -26,7 +26,7 @@ static func _decimal_separator() -> String:
 
 ## A number with `decimals` fixed decimals: number(2.5, 2) is "2.50". With a negative `decimals` the number is shown as
 ## it is, without trailing zeros: number(2.5, -1) is "2.5", number(60.0, -1) is "60". `machine` keeps "." as the decimal
-## point, for a text field that reads the text back: number(2.5, 1, true) is "2.5" in every locale.
+## point, for a text field that reads the text back: number(2.5, 1, true) is "2.5" in every locale. A value that rounds to nought has no sign: number(-0.001, 1) is "0.0".
 static func number(value: float, decimals: int, machine := false) -> String:
 	var text: String
 	if decimals < 0:
@@ -35,6 +35,8 @@ static func number(value: float, decimals: int, machine := false) -> String:
 			text = text.rstrip("0").rstrip(".")
 	else:
 		text = ("%." + str(decimals) + "f") % value
+	if text.begins_with("-") and text.trim_prefix("-").replace(".", "").replace("0", "").is_empty():
+		text = text.trim_prefix("-")
 	return text if machine else text.replace(".", _decimal_separator())
 
 

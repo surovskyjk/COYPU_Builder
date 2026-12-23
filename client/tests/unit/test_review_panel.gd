@@ -258,7 +258,7 @@ func test_an_unresolved_global_id_is_greyed_with_a_tooltip() -> void:
 	assert_int(labels.size()).is_equal(1)
 	var label := labels[0] as Label
 	assert_str(label.text).is_equal(GLOBAL_ID)
-	assert_that(label.modulate).is_equal(ReviewPanel.UNRESOLVED_COLOUR)
+	assert_that(label.theme_type_variation).is_equal(ThemeText.MUTED)
 	assert_str(label.tooltip_text).is_not_empty()
 	(buttons[0] as Button).pressed.emit()
 	assert_str(Session.selection().id()).is_equal(MAST_A)

@@ -17,7 +17,6 @@ const LABEL_COLUMN_PX := 130
 const FIELD_PX := 230
 ## The side an image is halved to for the preview.
 const PREVIEW_PX := 1024
-const ERROR_COLOUR := Color(0.85, 0.3, 0.25)
 
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope: return await Backend.request(method, params)
 
@@ -126,7 +125,7 @@ func _build() -> void:
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.custom_minimum_size.x = 200.0
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	body.add_child(_error)
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM

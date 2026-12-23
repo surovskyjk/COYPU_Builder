@@ -56,7 +56,9 @@ The list opens under the Inspector, which gives it the lower half of its column,
 - **Not checked** at the bottom lists each check that did not run because the pack sets no limit for it. Such a
   check did not pass: it was not made.
 
-With no pack active, the list says so and offers the four example packs.
+With no pack active, the list says so and offers the four example packs. A mode that your designs use and no
+active pack serves is named at the top of the list, **Not checked: no active rule pack for Tram** for example,
+with a button for each bundled pack that serves it. **The checks found nothing** speaks only of the other modes.
 
 ## The check report
 

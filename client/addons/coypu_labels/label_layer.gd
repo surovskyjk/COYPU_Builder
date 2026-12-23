@@ -91,6 +91,7 @@ var _cursor := 0
 var _order := PackedFloat64Array()
 var _taken := {}  # candidate index -> true
 var _taken_rects: Array[Rect2] = []
+var _taken_leaders: Array[Rect2] = []  # T-301: a leader keeps clear of the other cards, as the cards do of each other
 var _blocked: Array[Rect2] = []
 var _dirty := true
 var _fading := false
@@ -372,6 +373,7 @@ func _scan() -> void:
 	_cursor = 0
 	_taken.clear()
 	_taken_rects.clear()
+	_taken_leaders.clear()
 	_blocked = ViewClearance.blocked(self)
 
 
@@ -387,12 +389,14 @@ func _solve() -> void:
 		if _project(i):
 			var rect := _at_rect
 			var gap := GAP_SHOWN_PX if _is_wanted(_items[i].key) else GAP_NEW_PX
-			if _is_free(rect, gap):
+			var leader := leader_rect(_at_foot, _at_lift)
+			if _is_free(rect, leader, gap):
 				var sight := _sight_of(i)
 				if sight == 1 or _items[i].key == _selected_key:
 					_taken[i] = true
 				if sight != 2 or _items[i].key == _selected_key:
 					_taken_rects.append(rect)  # a label whose sight line waits keeps its room
+					_taken_leaders.append(leader)
 		_cursor += 1
 	if _cursor < _order.size() and _taken.size() < LIMIT:
 		return
@@ -400,12 +404,20 @@ func _solve() -> void:
 	_phase = Phase.IDLE
 
 
-func _is_free(rect: Rect2, gap: float) -> bool:
+## The strip a leader of length `lift` covers above its place `foot`, in view pixels.
+static func leader_rect(foot: Vector2, lift: float) -> Rect2:
+	return Rect2(foot.round() - Vector2(1.5, lift), Vector2(3.0, lift))
+
+
+func _is_free(rect: Rect2, leader: Rect2, gap: float) -> bool:
 	if not Rect2(Vector2.ZERO, size).encloses(rect) or not ViewClearance.rect_clear(rect, _blocked):
 		return false
 	var wide := rect.grow(gap)
 	for other: Rect2 in _taken_rects:
-		if other.intersects(wide):
+		if other.intersects(wide) or other.intersects(leader):
+			return false
+	for other: Rect2 in _taken_leaders:
+		if other.intersects(rect):
 			return false
 	return true
 

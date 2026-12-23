@@ -236,6 +236,24 @@ func test_a_slope_is_written_as_one_to_n() -> void:
 	assert_str(CheckReportView.quantity_text(row, 0.8)).is_equal("1:%s" % Fmt.number(1.25, 2))
 
 
+func test_a_rule_not_checked_takes_the_muted_text_of_the_style_shown() -> void:
+	var view := await _view(_report(_rows()))
+	for path: String in ["engineering_theme", "sandbox_theme", "engineering_theme"]:
+		var theme: Theme = load("res://addons/coypu_shell/ui/theme/%s.tres" % path)
+		(view.get_parent() as Control).theme = theme
+		await get_tree().process_frame
+		var seen := 0
+		for parent in _items(view.tree().get_root()):
+			var rows: Array[TreeItem] = [parent]
+			rows.append_array(_items(parent))
+			for item in rows:
+				var row: Variant = item.get_metadata(0)
+				if row is Dictionary and String((row as Dictionary)["result"]) == "not_checked":
+					seen += 1
+					assert_object(item.get_custom_color(0)).is_equal(theme.get_color(&"font_color", &"MutedLabel"))
+		assert_int(seen).is_greater(0)
+
+
 func test_each_result_has_its_own_icon() -> void:
 	var icons := {}
 	for row: Dictionary in _rows():

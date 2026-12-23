@@ -770,7 +770,7 @@ func _build() -> void:
 	_blender_path.clip_text = true
 	_blender_path.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_blender_path.custom_minimum_size = Vector2(TEXT_WIDTH_PX, 0.0)
-	_blender_path.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 0.7))
+	_blender_path.theme_type_variation = ThemeText.MUTED
 	_blender_path.visible = false
 	add_child(_blender_path)
 	var status_row := HBoxContainer.new()
@@ -937,5 +937,5 @@ func _grid_row(grid: GridContainer, text: String, choice: Control, button: Contr
 func _heading(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override(&"font_color", Color(1.0, 1.0, 1.0, 0.7))
+	label.theme_type_variation = ThemeText.MUTED
 	return label

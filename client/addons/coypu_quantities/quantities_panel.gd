@@ -43,8 +43,6 @@ const TAB_ESTIMATE := 1
 const TAB_COMPARE := 2
 const COMPARE_W := 120.0
 const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
-const STALE_COLOUR := Color(0.95, 0.62, 0.1)
-const MUTED_COLOUR := Color(0.7, 0.72, 0.76)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
 const KEY_CHOICES: Array[String] = ["wbs", "wbs:1", "wbs:2", "wbs:3", "track", "range", "status", "stage", "mode", "code"]
 
@@ -783,7 +781,7 @@ func _build() -> void:
 	_stale.name = "Stale"
 	_stale.text = tr("Quantities are out of date: compute again")
 	_stale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stale.add_theme_color_override(&"font_color", STALE_COLOUR)
+	_stale.theme_type_variation = &"WarningLabel"
 	_stale.visible = false
 	add_child(_stale)
 
@@ -827,13 +825,13 @@ func _build() -> void:
 	quantities.add_child(_table)
 	for label: Label in [_table_empty, _estimate_empty]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_color_override(&"font_color", MUTED_COLOUR)
+		label.theme_type_variation = &"MutedLabel"
 		label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_table_empty.name = "Empty"
 	quantities.add_child(_table_empty)
 	_footer.name = "NotMeasured"
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_footer.add_theme_color_override(&"font_color", MUTED_COLOUR)
+	_footer.theme_type_variation = &"MutedLabel"
 	_footer.visible = false
 	quantities.add_child(_footer)
 	var actions := HBoxContainer.new()

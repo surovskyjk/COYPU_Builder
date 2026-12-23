@@ -342,7 +342,7 @@ func _build() -> void:
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.custom_minimum_size.x = WIDTH_PX - 48
-	_error.add_theme_color_override(&"font_color", Color(1.0, 0.55, 0.45))
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	box.add_child(_error)
 

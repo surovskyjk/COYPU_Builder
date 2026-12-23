@@ -55,7 +55,10 @@ Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní po
 - **Not checked** (nezkontrolováno) dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
   Taková kontrola neprošla: neprovedla se.
 
-Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky.
+Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Režim, který vaše návrhy
+používají a žádný aktivní balíček nepokrývá, je uveden nahoře v seznamu, například **Not checked: no active rule
+pack for Tram** (nezkontrolováno: pro tramvaj není aktivní balíček), s tlačítkem pro každý přiložený balíček,
+který jej pokrývá. Hlášení **The checks found nothing** se týká jen ostatních režimů.
 
 ## Protokol o kontrolách
 

@@ -13,7 +13,6 @@ const EXPORT_TIMEOUT_SEC := 600.0
 const SIZE := Vector2i(520, 0)
 const PATH_W := 280.0
 const OVERWRITE_REFUSED := "report.overwrite_refused"
-const ERROR_COLOUR := Color(0.9, 0.4, 0.35)
 
 var _view: CheckReportView
 var _format := OptionButton.new()
@@ -182,10 +181,7 @@ func _ask_overwrite(path: String) -> void:
 
 func _say(text: String, is_problem: bool) -> void:
 	_status.text = text
-	if is_problem:
-		_status.add_theme_color_override(&"font_color", ERROR_COLOUR)
-	else:
-		_status.remove_theme_color_override(&"font_color")
+	_status.theme_type_variation = ThemeText.ERROR if is_problem else &""
 	_status.visible = true
 
 

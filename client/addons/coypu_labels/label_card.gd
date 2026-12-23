@@ -42,7 +42,7 @@ func _init() -> void:
 	column.add_child(_category)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", LabelInspectorSection.REFUSAL_COLOUR)
+	_message.add_theme_color_override(&"font_color", ThemeText.ON_DARK_ERROR)
 	_message.visible = false
 	column.add_child(_message)
 	visible = false

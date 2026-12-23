@@ -49,7 +49,6 @@ const FIELD_OFFSETS := "offsets"
 const FIELD_AVOID := "avoid"
 const FIELD_SIGNS := "signs"
 const PARAMETER_PREFIX := "parameter."
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 150.0
 const SIDE_LEFT := 1
 const SIDE_RIGHT := -1
@@ -755,7 +754,7 @@ func _build() -> void:
 	_row(tr("Rule"), _rule_pick)
 	_rule_info.name = "RuleInfo"
 	_rule_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rule_info.add_theme_color_override(&"font_color", Color(0.72, 0.74, 0.78))
+	_rule_info.theme_type_variation = &"MutedLabel"
 	_body.add_child(_rule_info)
 	_error_label(FIELD_RULE)
 	_body.add_child(_crossing)  # a chosen place fills the tracks and the road below it
@@ -961,7 +960,7 @@ func _error_label_in(parent: Node, field_key: String) -> void:
 	var label := Label.new()
 	label.name = "Error_" + field_key.replace(".", "_")
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	label.theme_type_variation = &"ErrorLabel"
 	label.visible = false
 	parent.add_child(label)
 	_errors[field_key] = label
@@ -1075,7 +1074,7 @@ func _error_label(field_key: String) -> void:
 	var label := Label.new()
 	label.name = "Error_" + field_key.replace(".", "_")
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	label.theme_type_variation = &"ErrorLabel"
 	label.visible = false
 	_body.add_child(label)
 	_errors[field_key] = label
@@ -1184,7 +1183,7 @@ func _fill_parameters() -> void:
 		var error := Label.new()
 		error.name = "Error_parameter_" + name_key
 		error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		error.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+		error.theme_type_variation = &"ErrorLabel"
 		error.visible = false
 		_parameter_rows.add_child(error)
 		_errors[PARAMETER_PREFIX + name_key] = error

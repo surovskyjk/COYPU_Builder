@@ -11,6 +11,9 @@ func after_test() -> void:
 func test_number_keeps_the_fixed_decimals_of_the_old_format() -> void:
 	assert_str(Fmt.number(2.5, 2)).is_equal("2.50")
 	assert_str(Fmt.number(-0.4, 1)).is_equal("-0.4")
+	for nought: Array in [[-0.0, 1, "0.0"], [-0.04, 1, "0.0"], [-0.4, 0, "0"], [-0.0, -1, "0"], [-0.05, 2, "-0.05"], [-10.0, 0, "-10"]]:
+		assert_str(Fmt.number(nought[0], nought[1])).append_failure_message(str(nought)).is_equal(nought[2])
+	assert_str(Fmt.station(-1.0e-9)).is_equal("km 0.000")
 	assert_str(Fmt.number(1234.5, 1)).is_equal("1234.5")
 	assert_str(Fmt.number(7.0, 0)).is_equal("7")
 

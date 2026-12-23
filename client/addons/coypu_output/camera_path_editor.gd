@@ -558,11 +558,11 @@ class PathTimeline:
 
 	func _draw() -> void:
 		var bar := Rect2(Vector2(0.0, size.y * 0.35), Vector2(size.x, size.y * 0.3))
-		draw_rect(bar, Color(1.0, 1.0, 1.0, 0.18))
+		draw_rect(bar, Color(get_theme_color(&"font_color", &"Label"), 0.18))
 		if _duration <= 0.0:
 			return
 		for t in _keys:
 			var x := clampf(t / _duration, 0.0, 1.0) * size.x
-			draw_rect(Rect2(Vector2(x - 2.0, size.y * 0.2), Vector2(4.0, size.y * 0.6)), Color(0.95, 0.75, 0.25))
+			draw_rect(Rect2(Vector2(x - 2.0, size.y * 0.2), Vector2(4.0, size.y * 0.6)), ThemeText.colour(self, ThemeText.WARNING))
 		var head := clampf(_playhead / _duration, 0.0, 1.0) * size.x
-		draw_line(Vector2(head, 0.0), Vector2(head, size.y), Color(0.45, 0.75, 1.0), 2.0)
+		draw_line(Vector2(head, 0.0), Vector2(head, size.y), get_theme_color(&"checkbox_checked_color", &"CheckBox"), 2.0)

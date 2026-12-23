@@ -8,8 +8,8 @@ extends PanelContainer
 signal keep_chainage_toggled(on: bool)
 
 const OFFSET_PX := Vector2(28.0, 22.0)
-const WARNING_MARK_COLOUR := Color(1.0, 0.62, 0.12)
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
+const WARNING_MARK_COLOUR := ThemeText.ON_DARK_WARNING
+const REFUSAL_COLOUR := ThemeText.ON_DARK_ERROR
 
 var _title: Label
 var _readouts: Label

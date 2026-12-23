@@ -462,15 +462,17 @@ func _build_programs(grid: GridContainer) -> void:
 	_program_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_program_refusal.custom_minimum_size = Vector2(520, 0)
 	_program_refusal.visible = false
-	grid.add_child(Control.new())
-	grid.add_child(_program_refusal)
 	var note := Label.new()
 	note.theme_type_variation = &"HintLabel"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(520, 0)
 	note.text = tr("Offline rendering uses Blender 4.2 or newer, and encoding to MP4 uses Blender or FFmpeg. Only a program whose file is named blender or ffmpeg is run. Leave a field empty to let COYPU Builder look for the program.")
+	# The refusal shares the note's cell: a hidden control is no cell of a grid, and the rows below would move by one (T-301).
+	var messages := VBoxContainer.new()
+	messages.add_child(_program_refusal)
+	messages.add_child(note)
 	grid.add_child(Control.new())
-	grid.add_child(note)
+	grid.add_child(messages)
 
 
 ## Keeps a typed program path when it is absolute or empty, and says why when it is not (the last path stays).

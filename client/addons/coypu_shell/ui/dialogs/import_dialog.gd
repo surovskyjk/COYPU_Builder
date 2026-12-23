@@ -21,6 +21,8 @@ extends ConfirmationDialog
 ## A re-import finished (T-156 B1): the `import.run` result (with its `changes` report) and the source's overrides as they stood before the
 ## run, so the report can name each one the re-import dropped.
 signal reimported(result: Dictionary, overrides: Array)
+## "New project…" on the Source step, which offers it while no project is open (T-301).
+signal new_project_requested
 
 const STEP_SOURCE := 1
 const STEP_INSPECT := 2
@@ -264,6 +266,7 @@ var _import_as: OptionButton
 var _file_dialog: FileDialog
 var _files_label: Label
 var _source_error_label: Label
+var _new_project: Button
 var _inspect_busy: Label
 var _report_box: VBoxContainer
 var _import_busy: Label
@@ -1737,7 +1740,9 @@ func _refresh_buttons() -> void:
 	var hint_text := _hint.text
 	_hint.text = reason
 	_hint.visible = not reason.is_empty()
-	_hint.theme_type_variation = &"" if direct_run else &"ErrorLabel"
+	# T-301: what the Source step still waits for is the next thing to do, not something that went wrong.
+	_hint.theme_type_variation = &"" if direct_run else ThemeText.MUTED if _step == STEP_SOURCE else ThemeText.ERROR
+	_new_project.visible = Session.project_id().is_empty()
 	# A hint line that appears or changes makes the window taller, so the window is fitted again.
 	if _hint.visible != hint_shown or _hint.text != hint_text:
 		_fit_later()
@@ -2998,6 +3003,12 @@ func _build_source_page() -> Control:
 	_online.tooltip_text = tr("Download a source from one of the online services listed below")
 	_online.pressed.connect(show_online_sources)
 	buttons.add_child(_online)
+	_new_project = Button.new()
+	_new_project.name = "NewProject"
+	_new_project.text = tr("New project…")
+	_new_project.tooltip_text = tr("Create the project the imported data will belong to")
+	_new_project.pressed.connect(new_project_requested.emit)
+	buttons.add_child(_new_project)
 	page.add_child(buttons)
 	_files_label = _wrapped_label(tr("Nothing chosen yet."), &"MutedLabel")
 	page.add_child(_files_label)

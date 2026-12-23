@@ -148,7 +148,7 @@ func _fill() -> void:
 		for column in COLUMNS:
 			item.set_tooltip_text(column, tip)
 		if bool(row["typical"]):
-			item.set_custom_color(2, Color(0.6, 0.62, 0.66))
+			item.set_custom_color(2, ThemeText.colour(_tree, ThemeText.MUTED))
 
 
 func _build() -> void:

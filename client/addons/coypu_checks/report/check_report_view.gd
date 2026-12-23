@@ -412,6 +412,20 @@ func refresh() -> void:
 	_show_selected.call_deferred()
 
 
+## A row's colour is copied into the item, so it is read again when the style changes.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_THEME_CHANGED or _tree == null or _tree.get_root() == null:
+		return
+	for parent in _tree.get_root().get_children():
+		var rows: Array[TreeItem] = [parent]
+		rows.append_array(parent.get_children())
+		for item in rows:
+			var row: Variant = item.get_metadata(COLUMN_RULE)
+			if row is Dictionary and String((row as Dictionary).get("result", "")) == NOT_CHECKED:
+				for column in COLUMNS:
+					item.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
+
+
 ## Coroutine. Brings the selected rule into sight. A wrapped row has its height only once it was drawn, so the scroll is
 ## made again until the rows above have theirs.
 func _show_selected() -> void:
@@ -445,7 +459,7 @@ func _fill_row(item: TreeItem, row: Dictionary, inside: bool, selected: String) 
 		if column != COLUMN_RULE:
 			item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
 		if String(row.get("result", "")) == NOT_CHECKED:
-			item.set_custom_color(column, IssueList.ACCEPTED_COLOUR)
+			item.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
 	if not selected.is_empty() and _key_of(row) == selected:
 		item.select(COLUMN_RULE)
 

@@ -21,8 +21,6 @@ extends VBoxContainer
 signal section_changed(previous_ref: String, section_ref: String)
 
 const REFUSED_KEY := "section.refused"
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
-const CAPTION_COLOUR := Color(0.3569, 0.4039, 0.451)
 ## The least widths of a parameter row's caption, field and value (T-268, F376): the row fits the Inspector at 1280 px, and each part
 ## takes a share of what the panel has beyond them.
 const CAPTION_MIN_W_PX := 64.0
@@ -57,7 +55,7 @@ func _init() -> void:
 	_note = Label.new()
 	_note.name = "Note"
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	_note.theme_type_variation = &"MutedLabel"
 	add_child(_note)
 	_rows = VBoxContainer.new()
 	_rows.name = "Parameters"
@@ -298,13 +296,13 @@ func _add_row(parameter: Dictionary, read_only: bool) -> void:
 	value.size_flags_stretch_ratio = 0.7
 	value.clip_text = true
 	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	value.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	value.theme_type_variation = &"MutedLabel"
 	row.add_child(value)
 	block.add_child(row)
 	var error := Label.new()
 	error.name = "Error"
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	error.theme_type_variation = &"ErrorLabel"
 	error.visible = false
 	block.add_child(error)
 	_rows.add_child(block)

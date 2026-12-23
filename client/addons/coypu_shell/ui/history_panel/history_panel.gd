@@ -22,7 +22,6 @@ const COLUMN_TIME := 1
 const COLUMN_ORIGIN := 2
 ## How much of the font colour a redo entry keeps.
 const DIMMED_ALPHA := 0.45
-const UNTRACKED_COLOUR := Color("B45309")
 const CURSOR_TINT := Color(0.25, 0.5, 0.95, 0.16)
 ## The By column's least width, and the room beside its text (the cell's margins and the column's separation).
 const ORIGIN_MIN_PX := 90
@@ -272,12 +271,12 @@ func _add_entry_row(root: TreeItem, meta: Dictionary, text: String, time_text: S
 	meta["untracked"] = untracked
 	meta["current"] = current
 	item.set_metadata(COLUMN_CHANGE, meta)
-	# The Tree's own font colour, read from the Tree so the active preset's theme gives it; the rows are drawn again on a theme change.
-	var colour := _tree.get_theme_color(&"font_color")
+	# The Tree's own font colour, read by the panel: at a theme change its children still give the last theme's (T-301).
+	var colour := get_theme_color(&"font_color", &"Tree")
 	if dimmed:
 		colour.a *= DIMMED_ALPHA
 	for column in _tree.columns:
-		item.set_custom_color(column, UNTRACKED_COLOUR if untracked and not dimmed else colour)
+		item.set_custom_color(column, ThemeText.colour(self, ThemeText.WARNING) if untracked and not dimmed else colour)
 		if current:
 			item.set_custom_bg_color(column, CURSOR_TINT)
 	var tooltip := ""

@@ -240,7 +240,9 @@ func test_the_licence_column_reads_at_4_5_to_1_or_better_on_the_light_surface() 
 	panel.bind(catalogue, null)
 	var tree := panel.find_child("Entries", true, false) as Tree
 	assert_object(tree).is_not_null()
-	var colour := panel.row(MAST).get_custom_color(0)
+	# T-301: a colour of the row's own would stay the default theme's when the row was made before the panel had its theme.
+	assert_that(panel.row(MAST).get_custom_color(0)).is_equal(Color())
+	var colour := tree.get_theme_color(&"font_color")
 	var surfaces := {
 		"plain": (theme.get_stylebox(&"panel", &"DockPanel") as StyleBoxFlat).bg_color,
 		"hovered": (tree.get_theme_stylebox(&"hovered", &"Tree") as StyleBoxFlat).bg_color,

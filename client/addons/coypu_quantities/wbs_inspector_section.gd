@@ -15,7 +15,6 @@ const WHY_EXPLICIT := "explicit"
 const WHY_UNASSIGNED := "unassigned"
 const WHY_RULE_PREFIX := "rule "
 const RULES_ITEM := 0
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 
 var _nodes: Array[Dictionary] = []
 var _id := ""
@@ -55,7 +54,7 @@ func _init() -> void:
 	add_child(_picker)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	_message.visible = false
 	add_child(_message)
 
