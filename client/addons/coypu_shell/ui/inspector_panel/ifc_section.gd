@@ -43,6 +43,10 @@ var _pending := 0
 var _loading := false
 
 
+static func objects_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s object", "%s objects", count) % Fmt.count(count, true)
+
+
 ## The sentence for where a class comes from.
 static func source_text(source: Variant) -> String:
 	match String(source) if source != null else "":
@@ -101,6 +105,8 @@ func _ready() -> void:
 	_gid_value.name = "GlobalId"
 	_gid_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gid_value.clip_text = true
+	_gid_value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_gid_value.mouse_filter = Control.MOUSE_FILTER_PASS
 	gid_row.add_child(_gid_value)
 	_copy = Button.new()
 	_copy.name = "CopyGlobalId"
@@ -131,6 +137,8 @@ func _ready() -> void:
 	_type_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_type_choice.fit_to_longest_item = false
 	_type_choice.clip_text = true
+	_type_choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_type_choice.item_selected.connect(func(index: int) -> void: _type_choice.tooltip_text = _type_choice.get_item_text(index))
 	type_row.add_child(_type_choice)
 	add_child(type_row)
 	var buttons := HBoxContainer.new()
@@ -339,16 +347,17 @@ func _show_entries() -> void:
 		_class_value.text = tr("Several classes")
 		_type_value.text = tr("Several types")
 		_source_value.text = ""
-		_gid_value.text = tr("%s objects") % Fmt.count(_entries.size(), true)
+		_gid_value.text = objects_text(_entries.size())
 	else:
 		var ifc_class: Variant = first.get("ifc_class")
 		_class_value.text = String(ifc_class) if ifc_class != null else tr("None")
 		var predefined: Variant = first.get("predefined_type")
 		_type_value.text = String(predefined) if predefined != null else tr("None")
 		_source_value.text = source_text(first.get("source"))
-		_gid_value.text = String(first.get("global_id", "")) if not several else tr("%s objects") % Fmt.count(_entries.size(), true)
+		_gid_value.text = String(first.get("global_id", "")) if not several else objects_text(_entries.size())
 	_copy.disabled = first.is_empty() or several
-	_gid_value.tooltip_text = _gid_value.text
+	for value: Label in [_class_value, _type_value, _source_value, _gid_value]:
+		value.tooltip_text = value.text
 	_fill_classes()
 	if not first.is_empty() and first.get("ifc_class") != null:
 		choose_class(String(first["ifc_class"]), String(first.get("predefined_type", "")) if first.get("predefined_type") != null else "")
@@ -395,6 +404,7 @@ func _fill_types(selected: String) -> void:
 			if String(_type_choice.get_item_metadata(index)) == USERDEFINED:
 				pick = index
 	_type_choice.select(pick)
+	_type_choice.tooltip_text = _type_choice.text
 
 
 func _show_error(sentence: String) -> void:
@@ -421,6 +431,8 @@ func _value_row(key: StringName, caption: String) -> Label:
 	value.name = "Value"
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	value.clip_text = true
+	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	value.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(value)
 	add_child(row)
 	return value

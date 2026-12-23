@@ -74,7 +74,8 @@ static func rows(details: Dictionary) -> Array[Dictionary]:
 	for limit: Dictionary in details.get("limits", []):
 		out.append(_row(String(limit.get("key", "")), String(limit.get("text", "")), limit.get("source")))
 	for gauge: Dictionary in details.get("gauges", []):
-		var points := TranslationServer.translate("%s points") % Fmt.count(int(gauge.get("points", 0)))
+		var count := int(gauge.get("points", 0))
+		var points := TranslationServer.translate_plural("%s point", "%s points", count) % Fmt.count(count)
 		if bool(gauge.get("default", false)):
 			points += " · " + TranslationServer.translate("default")
 		out.append(_row(GAUGES_PREFIX + String(gauge.get("name", "")), points, gauge.get("source")))
@@ -113,7 +114,12 @@ func copy_rows() -> void:
 		copier.call(text)
 	else:
 		DisplayServer.clipboard_set(text)
-	EventBus.status_message.emit(tr("Copied %s rows of the pack") % Fmt.count(rows(_details).size()))
+	EventBus.status_message.emit(copied_text(rows(_details).size()))
+
+
+## The status line after Copy, for `count` rows.
+static func copied_text(count: int) -> String:
+	return TranslationServer.translate_plural("Copied %s row of the pack", "Copied %s rows of the pack", count) % Fmt.count(count)
 
 
 static func _row(key: String, value: String, source: Variant) -> Dictionary:

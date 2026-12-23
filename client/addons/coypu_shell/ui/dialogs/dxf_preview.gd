@@ -132,6 +132,17 @@ static func unpack_lines(xy: PackedFloat32Array, counts: PackedInt32Array) -> Ar
 	return found
 
 
+## A layer's tooltip: its name and how many lines, points and texts it holds.
+static func layer_text(layer_name: String, layer: Dictionary) -> String:
+	var lines := int(layer.get("lines", 0))
+	var points := int(layer.get("points", 0))
+	var texts := int(layer.get("texts", 0))
+	return TranslationServer.translate("%s: %s, %s, %s") % [layer_name,
+		TranslationServer.translate_plural("%s line", "%s lines", lines) % Fmt.count(lines, true),
+		TranslationServer.translate_plural("%s point", "%s points", points) % Fmt.count(points, true),
+		TranslationServer.translate_plural("%s text", "%s texts", texts) % Fmt.count(texts, true)]
+
+
 ## The sentence under the picture: how much the drawing holds, its unit, and where it lies.
 static func place_text(result: Dictionary) -> String:
 	var entities := 0
@@ -139,7 +150,8 @@ static func place_text(result: Dictionary) -> String:
 		entities += int(layer.get("entities", 0))
 	var parts := PackedStringArray([TranslationServer.translate_plural("%s entity.", "%s entities.", entities) % Fmt.count(entities, true)])
 	if int(result.get("lines_drawn", 0)) < int(result.get("lines", 0)):
-		parts.append(TranslationServer.translate("The picture shows the %s longest lines.") % Fmt.count(int(result["lines_drawn"]), true))
+		var drawn := int(result.get("lines_drawn", 0))
+		parts.append(TranslationServer.translate_plural("The picture shows the %s longest line.", "The picture shows the %s longest lines.", drawn) % Fmt.count(drawn, true))
 	var distance: Variant = result.get("distance_m")
 	if distance == null:
 		parts.append(TranslationServer.translate("The project has no alignment to compare its place with."))
@@ -287,9 +299,7 @@ func _fill_layers(layers: Array) -> void:
 		# The theme tints a button's icon; a swatch keeps its colour.
 		for state: StringName in [&"icon_normal_color", &"icon_pressed_color", &"icon_hover_color", &"icon_hover_pressed_color", &"icon_focus_color"]:
 			check.add_theme_color_override(state, Color.WHITE)
-		check.tooltip_text = tr("%s: %s lines, %s points, %s texts") % [
-			layer_name, Fmt.count(int(layer.get("lines", 0)), true), Fmt.count(int(layer.get("points", 0)), true), Fmt.count(int(layer.get("texts", 0)), true),
-		]
+		check.tooltip_text = layer_text(layer_name, layer)
 		check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		check.set_meta(&"layer_name", layer_name)
 		check.button_pressed = not (_wanted is Array) or (_wanted as Array).has(layer_name)

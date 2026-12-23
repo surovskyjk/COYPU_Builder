@@ -311,6 +311,9 @@ func _build() -> void:
 	_keep_field(SIDE_KEY, side)
 	if kind == SystemsText.CROSSING:
 		var road := OptionButton.new()
+		road.fit_to_longest_item = false
+		road.clip_text = true
+		road.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_road_ids.clear()
 		for design: Dictionary in _designs:
 			if SystemsText.ROAD_MODES.has(String(design.get("mode", ""))):
@@ -319,6 +322,7 @@ func _build() -> void:
 		var at := _road_ids.find(String(inputs.get("road", "")))
 		if at >= 0:
 			road.select(at)
+			road.tooltip_text = road.text
 		road.item_selected.connect(func(index: int) -> void: commit(ROAD_KEY, _road_ids[index]))
 		_add_row(tr("Road"), road)
 		_keep_field(ROAD_KEY, road)

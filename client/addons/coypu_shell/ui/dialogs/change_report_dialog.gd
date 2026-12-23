@@ -215,6 +215,15 @@ func activate_item(tab: int, index: int) -> void:
 	_on_item_activated(index, tab)
 
 
+## The sentence for `count` changes dropped with their objects; `more` when others are listed by name above it.
+static func dropped_text(count: int, more: bool) -> String:
+	if more:
+		return TranslationServer.translate_plural("%s more of your changes was on a removed object and was dropped with it.",
+			"%s more of your changes were on removed objects and were dropped with them.", count) % Fmt.count(count, true)
+	return TranslationServer.translate_plural("%s of your changes was on a removed object and was dropped with it.",
+		"%s of your changes were on removed objects and were dropped with them.", count) % Fmt.count(count, true)
+
+
 ## The summary line of a report: "12 added, 3 changed, 1 removed, 2 140 unchanged", with the counts grouped by thousands.
 static func summary_line(report: Dictionary) -> String:
 	return TranslationServer.translate("%s added, %s changed, %s removed, %s unchanged") % [
@@ -348,9 +357,9 @@ func _show_orphans(report: Dictionary, overrides: Array[Dictionary], overrides_k
 				_orphan_lines.append(orphan_text(by_id[String(object_id)]))
 				shown += 1
 	if shown == 0:
-		_orphan_lines.append(tr("%s of your changes were on removed objects and were dropped with them.") % Fmt.count(count, true))
+		_orphan_lines.append(dropped_text(count, false))
 	elif count > shown:
-		_orphan_lines.append(tr("%s more of your changes were on removed objects and were dropped with them.") % Fmt.count(count - shown, true))
+		_orphan_lines.append(dropped_text(count - shown, true))
 	for line: String in _orphan_lines:
 		var label := Label.new()
 		label.name = "Orphan"

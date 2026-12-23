@@ -290,16 +290,18 @@ func refresh() -> void:
 
 
 ## Fits the section into the view: its points, its daylight points, the ground between them, and the gauge outline and
-## every object cut at the station, so an outline taller than the section stays in the view.
+## every object cut at the station, so an outline taller than the section stays in the view. The section is fitted above the legend,
+## whose rows lie along the canvas's lower edge (T-272); a legend taller than three quarters of the canvas covers its foot.
 func fit() -> void:
 	var bounds := _bounds()
-	var area := _canvas.size
+	var legend := minf(legend_height(), _canvas.size.y * 0.75)
+	var area := _canvas.size - Vector2(0.0, legend)
 	if bounds.size.x <= 0.0 or area.x <= 0.0 or area.y <= 0.0:
 		return
 	var grown := bounds.grow_individual(bounds.size.x * FIT_MARGIN, bounds.size.y * FIT_MARGIN + 1.0,
 		bounds.size.x * FIT_MARGIN, bounds.size.y * FIT_MARGIN + 1.0)
 	_scale = clampf(minf(area.x / grown.size.x, area.y / maxf(grown.size.y, 1e-6)), MIN_SCALE, MAX_SCALE)
-	_centre = grown.get_center()
+	_centre = grown.get_center() - Vector2(0.0, legend * 0.5 / _scale)
 	_canvas.queue_redraw()
 
 
@@ -564,9 +566,9 @@ func _draw_hatch(points: PackedVector2Array) -> void:
 		k += HATCH_PX
 
 
-## The legend of the structures drawn (T-262): one row per structure and material, in the canvas's lower left, each a swatch and the
-## structure's name with the material's, cut to the canvas's width.
-func _draw_legend(font: Font, font_size: int) -> void:
+## The legend's rows for the section shown (T-262): one per structure and material.
+func _legend_entries() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
 	var seen := {}
 	for part: Dictionary in _section.get("structures", []):
 		var code := String(part.get("material", ""))
@@ -577,11 +579,30 @@ func _draw_legend(font: Font, font_size: int) -> void:
 		var name_text := String(part.get("name", ""))
 		if name_text.is_empty():
 			name_text = String(part.get("family", ""))
-		_legend.append({"text": TranslationServer.translate("%s: %s") % [name_text, material_name(code)], "material": code,
+		rows.append({"text": TranslationServer.translate("%s: %s") % [name_text, material_name(code)], "material": code,
 			"id": String(part.get("id", ""))})
+	return rows
+
+
+static func _legend_row_height(font: Font, font_size: int) -> float:
+	return maxf(font.get_height(font_size), LEGEND_SWATCH_PX) + 2.0
+
+
+## The height the legend's box takes from the canvas's lower edge up, in pixels; 0 without a legend.
+func legend_height() -> float:
+	var count := _legend_entries().size()
+	if count == 0:
+		return 0.0
+	return LEGEND_PAD_PX + 2.0 + count * _legend_row_height(_canvas.get_theme_default_font(), _canvas.get_theme_default_font_size())
+
+
+## The legend of the structures drawn (T-262), in the canvas's lower left: each row a swatch and the structure's name with the
+## material's, cut to the canvas's width.
+func _draw_legend(font: Font, font_size: int) -> void:
+	_legend = _legend_entries()
 	if _legend.is_empty():
 		return
-	var row_h := maxf(font.get_height(font_size), LEGEND_SWATCH_PX) + 2.0
+	var row_h := _legend_row_height(font, font_size)
 	var width := _canvas.size.x - 2.0 * LEGEND_PAD_PX - LEGEND_SWATCH_PX - 6.0
 	var y := _canvas.size.y - LEGEND_PAD_PX - row_h * _legend.size()
 	_canvas.draw_rect(Rect2(Vector2(LEGEND_PAD_PX - 2.0, y - 2.0), Vector2(_canvas.size.x - 2.0 * LEGEND_PAD_PX + 4.0,

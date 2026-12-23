@@ -191,3 +191,40 @@ func test_the_corridor_editor_hands_a_clicked_structure_to_the_structure_editor_
 	for i in 5:
 		await get_tree().process_frame
 	get_window().size = window_size
+
+
+## The fit leaves the legend its room (T-272): with one, two and three rows every part, the piers' feet included, is drawn above the
+## legend's box, inside the canvas, and the section's middle lies in the middle of the space above the legend.
+func test_the_fit_keeps_the_piers_feet_clear_of_a_legend_of_one_two_and_three_rows() -> void:
+	var heights := PackedFloat32Array()
+	for count in [1, 2, 3]:
+		var reply := _reply()
+		for extra in count - 1:
+			var parts: Array = reply["structures"]
+			parts.append({"id": "bridge-%d" % (extra + 2), "name": "Bridge %d" % (extra + 2), "kind": "bridge",
+				"family": "bridge_beam_spans_max30", "part": "pier", "material": "concrete", "polygon": PIER})
+		var view := CrossSectionView.new()
+		view.size = Vector2(310.0, 360.0)
+		add_child(view)
+		auto_free(view)
+		view.set_request(func(_method: String, _params: Dictionary) -> IpcEnvelope: return ChecksFakes.envelope("res", reply))
+		view.show_design(DESIGN, true, 1.0)
+		await get_tree().process_frame
+		await view.request_station(STATION)
+		view.fit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_int(view.legend_rows().size()).is_equal(count)
+		var canvas_h := view.canvas().size.y
+		var top := canvas_h - view.legend_height()
+		var foot := -INF
+		var head := INF
+		for part: Dictionary in view.drawn_structures():
+			for p: Vector2 in (part["points"] as PackedVector2Array):
+				foot = maxf(foot, p.y)
+				head = minf(head, p.y)
+		assert_float(foot).append_failure_message("%d rows: the feet at %.1f, the legend's top at %.1f" % [count, foot, top]).is_less(top)
+		assert_float(head).append_failure_message("%d rows" % count).is_greater(0.0)
+		heights.append(view.legend_height())
+	assert_float(heights[1]).is_greater(heights[0])
+	assert_float(heights[2] - heights[1]).is_equal_approx(heights[1] - heights[0], 0.01)

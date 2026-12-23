@@ -236,6 +236,11 @@ func _show_problem(text: String) -> void:
 	_status.visible = true
 
 
+## A written file as the dialog lists it: its path and its size.
+static func file_text(path: String, bytes: int) -> String:
+	return TranslationServer.translate_plural("%s (%s byte)", "%s (%s bytes)", bytes) % [path, Fmt.count(bytes, true)]
+
+
 func _show_files(files: Array) -> void:
 	for child: Node in _files.get_children():
 		_files.remove_child(child)
@@ -244,7 +249,7 @@ func _show_files(files: Array) -> void:
 		if not file is Dictionary:
 			continue
 		var line := Label.new()
-		line.text = tr("%s (%s bytes)") % [String(file.get("path", "")), Fmt.count(int(file.get("bytes", 0)), true)]
+		line.text = file_text(String(file.get("path", "")), int(file.get("bytes", 0)))
 		line.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		_files.add_child(line)
 	_files.visible = _files.get_child_count() > 0

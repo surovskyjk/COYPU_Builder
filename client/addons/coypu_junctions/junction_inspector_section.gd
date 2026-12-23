@@ -191,6 +191,7 @@ func _build() -> void:
 	var direction_label := Label.new()
 	direction_label.name = "Direction"
 	direction_label.text = direction_text(int(placement.get("direction", 1)))
+	direction_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_row(tr("Direction"), direction_label)
 	var buttons := HBoxContainer.new()
 	buttons.name = "Buttons"
@@ -220,7 +221,8 @@ func _build() -> void:
 			var link := LinkButton.new()
 			link.name = "Leg_%s" % key
 			link.text = String(_leg_names.get(design, key))
-			link.tooltip_text = tr("Selects the leg's design.")
+			link.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			link.tooltip_text = "\n".join(PackedStringArray([link.text, tr("Selects the leg's design.")]))
 			link.pressed.connect(func() -> void: Session.selection().select(SelectionState.KIND_ALIGNMENT, design))
 			_rows.add_child(link)
 			_leg_links[design] = link

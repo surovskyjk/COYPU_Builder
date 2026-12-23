@@ -213,12 +213,14 @@ static func summary_of(result: Dictionary) -> String:
 	if names.size() == 1:
 		shown = names[0]
 	elif names.size() > 1:
-		shown = TranslationServer.translate("%s and %s more files") % [names[0], Fmt.count(names.size() - 1)]
-	return TranslationServer.translate("Envelope written: %s (%s) | %s km² | %s vertices") % [
+		var more := names.size() - 1
+		shown = TranslationServer.translate_plural("%s and %s more file", "%s and %s more files", more) % [names[0], Fmt.count(more)]
+	var vertices := int(result.get("vertex_count", 0))
+	return TranslationServer.translate("Envelope written: %s (%s) | %s km² | %s") % [
 		shown,
 		folder,
 		Fmt.number(area_km2, 2),
-		Fmt.count(int(result.get("vertex_count", 0))),
+		TranslationServer.translate_plural("%s vertex", "%s vertices", vertices) % Fmt.count(vertices),
 	]
 
 

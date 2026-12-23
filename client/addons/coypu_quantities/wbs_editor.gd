@@ -196,7 +196,7 @@ func _fill() -> void:
 		var explicit := int(node.get("explicit", 0))
 		item.set_text(COL_OBJECTS, Fmt.count(explicit) if explicit > 0 else "")
 		item.set_text_alignment(COL_OBJECTS, HORIZONTAL_ALIGNMENT_RIGHT)
-		item.set_tooltip_text(COL_OBJECTS, tr("%s objects of the active variant are assigned to this node") % Fmt.count(explicit))
+		item.set_tooltip_text(COL_OBJECTS, node_objects_text(explicit))
 		item.set_metadata(COL_CODE, String(node.get("id", "")))
 		items[String(node.get("id", ""))] = item
 	var template := _session.wbs_template_name()
@@ -492,9 +492,33 @@ func apply_file(path: String) -> IpcEnvelope:
 func _apply(params: Dictionary) -> IpcEnvelope:
 	var envelope := await _command("wbs.apply_template", params)
 	if envelope != null and envelope.type == "res":
-		_show_status(tr("Template applied: %s, %s new nodes") % [String(envelope.result.get("name", "")),
-			Fmt.count(int(envelope.result.get("created", 0)))])
+		_show_status(applied_text(String(envelope.result.get("name", "")), int(envelope.result.get("created", 0))))
 	return envelope
+
+
+# --- the count sentences (T-272, F389) -------------------------------------------------------------------------
+
+static func applied_text(template: String, created: int) -> String:
+	return TranslationServer.translate("Template applied: %s, %s") % [template,
+		TranslationServer.translate_plural("%s new node", "%s new nodes", created) % Fmt.count(created)]
+
+
+static func node_objects_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s object of the active variant is assigned to this node",
+		"%s objects of the active variant are assigned to this node", count) % Fmt.count(count)
+
+
+## The status line after **Assign selection**, or after **Clear** with `clear`.
+static func assigned_text(count: int, clear: bool) -> String:
+	if clear:
+		return TranslationServer.translate_plural("%s object is placed by the template's rules again",
+			"%s objects are placed by the template's rules again", count) % Fmt.count(count)
+	return TranslationServer.translate_plural("%s object assigned", "%s objects assigned", count) % Fmt.count(count)
+
+
+static func assign_tip(count: int) -> String:
+	return TranslationServer.translate_plural("Assign the %s selected object to the selected node",
+		"Assign the %s selected objects to the selected node", count) % Fmt.count(count)
 
 
 ## The ids **Assign selection** sends: the selection's, each once.
@@ -516,8 +540,7 @@ func assign_selection(clear := false) -> IpcEnvelope:
 		return null
 	var envelope := await _command("entity.set_wbs", {"ids": Array(ids), "wbs_id": null if clear else node})
 	if envelope != null and envelope.type == "res":
-		_show_status(tr("%s objects assigned") % Fmt.count(int(envelope.result.get("changed", 0))) if not clear
-			else tr("%s objects are placed by the template's rules again") % Fmt.count(int(envelope.result.get("changed", 0))))
+		_show_status(assigned_text(int(envelope.result.get("changed", 0)), clear))
 	return envelope
 
 
@@ -563,7 +586,7 @@ func _refresh_buttons() -> void:
 	var count := selection_ids().size()
 	_assign.disabled = not has_node or count == 0
 	_clear.disabled = count == 0
-	_assign.tooltip_text = tr("Assign the %s selected objects to the selected node") % Fmt.count(count) if count > 0 \
+	_assign.tooltip_text = assign_tip(count) if count > 0 \
 		else tr("Select objects in the view or a row of the Quantities panel first")
 	_clear.tooltip_text = tr("Clear the selected objects' own node: the template's rules place them again")
 

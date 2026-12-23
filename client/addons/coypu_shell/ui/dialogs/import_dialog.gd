@@ -441,6 +441,13 @@ static func summary_of(result: Dictionary, kind: String) -> String:
 	]
 
 
+## A raster's size in words: its pixels and its bands.
+static func raster_text(counts: Dictionary) -> String:
+	var bands := int(counts.get("bands", 1))
+	return TranslationServer.translate("%s × %s pixels, %s") % [Fmt.count(int(counts["width"])), Fmt.count(int(counts["height"])),
+		TranslationServer.translate_plural("%s band", "%s bands", bands) % Fmt.count(bands)]
+
+
 ## A copy of the backend's suggested settings with every key present and the types the wire expects: point classes
 ## are whole numbers (JSON numbers arrive as floats), and the optional numbers are `null` when unset.
 static func normalised_settings(raw: Dictionary) -> Dictionary:
@@ -1379,18 +1386,18 @@ func _load_sources() -> void:
 	_reimport.add_item(tr("— none —"))
 	for source in _sources:
 		var objects := int(source.get("object_count", 0))
-		_reimport.add_item(tr("%s · %s %s") % [String(source.get("name", "")), Fmt.count(objects), _unit_word(objects, _kind)])
+		_reimport.add_item(tr("%s · %s") % [String(source.get("name", "")), held_text(objects, _kind)])
 	_reimport.select(1 if _reimport_locked and not _sources.is_empty() else 0)
 	# A locked re-import names its source and cannot be changed (T-156 B1): the choice is set and disabled.
 	_reimport.disabled = _reimport_locked or _sources.is_empty()
 	_reimport_note.text = tr("No earlier source of this kind and format") if _sources.is_empty() else _re_import_note()
 
 
-## The word for `count` of what a source of `kind` holds: "feature" for a context kind (T-150 C), "object" for terrain and imagery.
-func _unit_word(count: int, kind: String) -> String:
+## `count` of what a source of `kind` holds, in words: features for a context kind (T-150 C), objects for terrain and imagery.
+static func held_text(count: int, kind: String) -> String:
 	if VECTOR_KINDS.has(kind):
-		return "feature" if count == 1 else "features"
-	return "object" if count == 1 else "objects"
+		return TranslationServer.translate_plural("%s feature", "%s features", count) % Fmt.count(count)
+	return TranslationServer.translate_plural("%s object", "%s objects", count) % Fmt.count(count)
 
 
 func _re_import_note() -> String:
@@ -2869,7 +2876,7 @@ func _transformation_text() -> String:
 func _counts_text() -> String:
 	var counts: Dictionary = _report.get("counts", {})
 	if _is_raster():
-		return tr("%s × %s pixels, %s band(s)") % [Fmt.count(int(counts["width"])), Fmt.count(int(counts["height"])), Fmt.count(int(counts.get("bands", 1)))]
+		return raster_text(counts)
 	if counts.has("points"):
 		var points := int(counts["points"])
 		return tr_n("%s point", "%s points", points) % Fmt.count(points)

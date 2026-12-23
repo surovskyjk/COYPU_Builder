@@ -181,6 +181,17 @@ func open_counts() -> Dictionary:
 	return counts
 
 
+## The counts of [method open_counts] in words, each noun in the form its count takes: "1 error, 2 warnings, 3 info".
+static func counts_text(counts: Dictionary) -> String:
+	var errors := int(counts.get(ERROR, 0))
+	var warnings := int(counts.get(WARNING, 0))
+	return ", ".join(PackedStringArray([
+		TranslationServer.translate_plural("%s error", "%s errors", errors) % Fmt.count(errors),
+		TranslationServer.translate_plural("%s warning", "%s warnings", warnings) % Fmt.count(warnings),
+		TranslationServer.translate("%s info") % Fmt.count(int(counts.get(INFO, 0))),
+	]))
+
+
 func open_count() -> int:
 	var total := 0
 	for value: Variant in open_counts().values():

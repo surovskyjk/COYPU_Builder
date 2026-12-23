@@ -387,6 +387,19 @@ func _currency() -> String:
 	return String(_session.estimate().get("currency", ""))
 
 
+## The footer's sentence for `count` objects or parts without a quantity.
+static func not_measured_text(count: int) -> String:
+	return TranslationServer.translate_plural(
+		"%s object or part was not measured: its kind declares no measure, or a pier has no ground under it",
+		"%s objects or parts were not measured: their kind declares no measure, or a pier has no ground under it", count
+	) % Fmt.count(count)
+
+
+## The heading of the estimate's codes without a price.
+static func unpriced_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s code no price item prices", "%s codes no price item prices", count) % Fmt.count(count)
+
+
 func _fill_table() -> void:
 	_table.clear()
 	var empty := _empty_text()
@@ -403,7 +416,7 @@ func _fill_table() -> void:
 		_shape_column(_table, column)
 	var not_measured: Array = _session.result().get("not_measured", [])
 	_footer.visible = not not_measured.is_empty() and empty.is_empty()
-	_footer.text = tr("%s objects or parts were not measured: their kind declares no measure, or a pier has no ground under it") % Fmt.count(not_measured.size())
+	_footer.text = not_measured_text(not_measured.size())
 	if not empty.is_empty():
 		return
 	var root := _table.create_item()
@@ -459,7 +472,7 @@ func _code_row(parent: TreeItem, labels: PackedStringArray, item_sum: Dictionary
 	row.set_text(COL_CODE, code)
 	row.set_tooltip_text(COL_CODE, code)
 	row.set_text(COL_DESCRIPTION, QuantitiesSession.code_title(code))
-	row.set_tooltip_text(COL_DESCRIPTION, tr("%s, from %s records") % [QuantitiesSession.code_title(code), Fmt.count(int(item_sum.get("count", 0)))])
+	row.set_tooltip_text(COL_DESCRIPTION, tr("%s, from %s") % [QuantitiesSession.code_title(code), QuantitiesSession.records_text(int(item_sum.get("count", 0)))])
 	row.set_text(COL_QUANTITY, QuantitiesSession.quantity_text(float(item_sum.get("value", 0.0)), dimension))
 	row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
 	row.set_text(COL_UNIT, QuantitiesSession.unit_text(dimension))
@@ -639,7 +652,7 @@ func _fill_estimate() -> void:
 		var row := _estimate.create_item(parent)
 		row.set_text(COL_CODE, String(line.get("code", "")))
 		row.set_text(COL_DESCRIPTION, String(line.get("name", "")))
-		row.set_tooltip_text(COL_DESCRIPTION, tr("%s records") % Fmt.count(int(line.get("count", 0))))
+		row.set_tooltip_text(COL_DESCRIPTION, QuantitiesSession.records_text(int(line.get("count", 0))))
 		row.set_text(COL_QUANTITY, QuantitiesSession.item_quantity_text(String(line.get("quantity", "")), String(line.get("unit", ""))))
 		row.set_tooltip_text(COL_QUANTITY, String(line.get("quantity", "")))
 		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -671,7 +684,7 @@ func _fill_estimate() -> void:
 		return
 	var heading := _estimate.create_item(root)
 	heading.set_text(COL_CODE, tr("Unpriced"))
-	heading.set_text(COL_DESCRIPTION, tr("%s codes no price item prices") % Fmt.count(unpriced.size()))
+	heading.set_text(COL_DESCRIPTION, unpriced_text(unpriced.size()))
 	heading.set_metadata(COL_CODE, {"kind": "unpriced"})
 	for item: Variant in unpriced:
 		if not item is Dictionary:
@@ -679,7 +692,7 @@ func _fill_estimate() -> void:
 		var row := _estimate.create_item(heading)
 		row.set_text(COL_CODE, String(item.get("code", "")))
 		row.set_text(COL_DESCRIPTION, QuantitiesSession.code_title(String(item.get("code", ""))))
-		row.set_tooltip_text(COL_DESCRIPTION, tr("%s records") % Fmt.count(int(item.get("count", 0))))
+		row.set_tooltip_text(COL_DESCRIPTION, QuantitiesSession.records_text(int(item.get("count", 0))))
 		var dimension := String(item.get("dimension", ""))
 		row.set_text(COL_QUANTITY, QuantitiesSession.quantity_text(String(item.get("value", "")).to_float(), dimension))
 		row.set_tooltip_text(COL_QUANTITY, String(item.get("value", "")))

@@ -61,6 +61,16 @@ static func status_names() -> Dictionary:
 	}
 
 
+static func _stage_hint() -> String:
+	return TranslationServer.translate("The construction stage the object is built or removed in.")
+
+
+## Selects the stage `index`, with its whole name in the tooltip.
+func _select_stage(index: int) -> void:
+	_stage.select(index)
+	_stage.tooltip_text = "\n".join(PackedStringArray([_stage.text, _stage_hint()])) if not _stage.text.is_empty() else _stage_hint()
+
+
 static func set_names() -> Dictionary:
 	return {
 		"classification": TranslationServer.translate("Classification"),
@@ -93,7 +103,8 @@ func _ready() -> void:
 	# A stage's name is clipped, its whole text the tooltip: the row's width must not grow with the longest name (T-207 A, F119 Stages button).
 	_stage.fit_to_longest_item = false
 	_stage.clip_text = true
-	_stage.tooltip_text = tr("The construction stage the object is built or removed in.")
+	_stage.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_stage.tooltip_text = _stage_hint()
 	_stage.item_selected.connect(_on_stage_selected)
 	stage_row.add_child(_stage)
 	_stages_button = Button.new()
@@ -317,7 +328,7 @@ func _show_columns() -> void:
 		_stage.set_item_metadata(_stage.item_count - 1, String(stage.get("id", "")))
 	_stage.add_item(tr("No stage"))
 	_stage.set_item_metadata(_stage.item_count - 1, null)
-	_stage.select(_stage_index(_object.get("stage_id")))
+	_select_stage(_stage_index(_object.get("stage_id")))
 	_line_speed_section.visible = has and String(_object.get("kind", "")) == ALIGNMENT_DESIGN_KIND
 	_line_speed.editable = _pending == 0
 	_put_line_speed()
@@ -408,7 +419,8 @@ func _add_prop(set_name: String, key: String, spec: Dictionary, value: Variant) 
 	label.text = words.left(1).to_upper() + words.substr(1)
 	label.custom_minimum_size = Vector2(110, 0)
 	label.clip_text = true
-	label.tooltip_text = key
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.tooltip_text = "\n".join(PackedStringArray([label.text, key]))
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(label)
 	var type := field_type(spec, value)
@@ -421,6 +433,11 @@ func _add_prop(set_name: String, key: String, spec: Dictionary, value: Variant) 
 			control = check
 		"choice":
 			var choice := OptionButton.new()
+			choice.fit_to_longest_item = false
+			choice.clip_text = true
+			choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice.item_selected.connect(func(index: int) -> void: choice.tooltip_text = choice.get_item_text(index))
 			choice.add_item(no_choice_text())
 			for option: Variant in spec.get("choices", []):
 				choice.add_item(String(option))
@@ -476,6 +493,7 @@ func _put_stored(path: String) -> void:
 				if position > 0 and value != null and choice.get_item_text(position) == str(value):
 					index = position
 			choice.select(index)
+			choice.tooltip_text = choice.text
 		"number":
 			var number := control as NumberField
 			if value is int or value is float:
@@ -584,7 +602,7 @@ func _on_stage_selected(index: int) -> void:
 		return
 	if envelope.type == "res":
 		_object["stage_id"] = stage_id
-	_stage.select(_stage_index(_object.get("stage_id")))
+	_select_stage(_stage_index(_object.get("stage_id")))
 
 
 ## Coroutine. One command. A refusal's sentence goes to `error` (the caller puts the stored value back); the reply is returned.

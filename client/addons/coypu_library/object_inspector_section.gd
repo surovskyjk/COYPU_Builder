@@ -222,7 +222,7 @@ func show_materials(materials: Array, parts: PackedStringArray) -> void:
 	_material_menu.flat = false
 	_material_menu.clip_text = true
 	_material_menu.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_material_menu.tooltip_text = tr("Give this object, or one of its parts, a material of the project.")
+	_material_menu.tooltip_text = "\n".join(PackedStringArray([_material_menu.text, tr("Give this object, or one of its parts, a material of the project.")]))
 	_rows.add_child(_material_menu)
 	var popup := _material_menu.get_popup()
 	_fill_materials(popup, "*", own, materials)
@@ -321,13 +321,17 @@ func _offer(key: String, choices: Array) -> void:
 	field.visible = false
 	var button := OptionButton.new()
 	button.name = "Choices"
+	button.fit_to_longest_item = false
 	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.tooltip_text = tr("Choose one of the texts this parameter takes.")
 	for choice: Variant in choices:
 		button.add_item(String(choice))
 	button.select(choices.find(field.text))
+	var hint := tr("Choose one of the texts this parameter takes.")
+	button.tooltip_text = "\n".join(PackedStringArray([button.text, hint])) if not button.text.is_empty() else hint
 	button.item_selected.connect(func(index: int) -> void:
+		button.tooltip_text = "\n".join(PackedStringArray([String(choices[index]), hint]))
 		field.text = String(choices[index])
 		commit(key, field.text))
 	var row := HBoxContainer.new()
@@ -385,8 +389,10 @@ func caption_tooltip(key: String) -> String:
 	return "" if field == null else (field.get_parent().get_child(0) as Label).tooltip_text
 
 
+## One row: the caption, the tags of [method _annotate] and the field. The row flows (T-272, F391): where the card is too narrow for a
+## caption with its tags and the field side by side, the field takes the next line over the whole width.
 func _add_row(caption: String, key: String, field: LineEdit) -> void:
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	var label := Label.new()
 	label.text = caption
 	label.tooltip_text = caption

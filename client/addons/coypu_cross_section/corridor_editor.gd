@@ -279,9 +279,15 @@ func build(design_id: String = "") -> IpcEnvelope:
 	if _view.design_id() == design:
 		_view.show_design(design, true, float(result.get("spacing_m", SPACING_M)))
 		await _view.refresh()
-	EventBus.status_message.emit(tr("Corridor built: %s sections, %s computed, %s surface chunks read.") % [
-		Fmt.count(int(result.get("section_count", 0))), Fmt.count(int(result.get("recomputed", 0))), Fmt.count(_surfaces.last_fetched().size())])
+	EventBus.status_message.emit(built_text(int(result.get("section_count", 0)), int(result.get("recomputed", 0)), _surfaces.last_fetched().size()))
 	return envelope
+
+
+## The status bar's line for a finished build: its sections, how many of them were computed, and the surface chunks read.
+static func built_text(sections: int, computed: int, chunks: int) -> String:
+	return TranslationServer.translate("Corridor built: %s, %s computed, %s.") % [
+		TranslationServer.translate_plural("%s section", "%s sections", sections) % Fmt.count(sections), Fmt.count(computed),
+		TranslationServer.translate_plural("%s surface chunk read", "%s surface chunks read", chunks) % Fmt.count(chunks)]
 
 
 ## Coroutine. Stops the build in flight (`job.cancel`): the backend keeps nothing of it, so the corridor shown stays as it was.
@@ -372,7 +378,8 @@ static func progress_text(progress: Dictionary) -> String:
 	var done: Variant = progress.get("done")
 	var total: Variant = progress.get("total")
 	if done != null and total != null and int(total) > 0:
-		return TranslationServer.translate("Building the corridor: %s of %s sections…") % [Fmt.count(int(done)), Fmt.count(int(total))]
+		return TranslationServer.translate_plural("Building the corridor: %s of %s section…", "Building the corridor: %s of %s sections…", int(total)) % [
+			Fmt.count(int(done)), Fmt.count(int(total))]
 	return TranslationServer.translate("Building the corridor…")
 
 

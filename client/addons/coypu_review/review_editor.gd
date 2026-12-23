@@ -475,17 +475,33 @@ func import_file(path: String) -> IpcEnvelope:
 
 ## The import's counts as one sentence.
 static func import_summary(result: Dictionary) -> String:
-	var text := TranslationServer.translate("BCF imported: %s topics added, %s updated, %s unchanged; %s comments and %s viewpoints added.") % [
-		Fmt.count(int(result.get("topics_added", 0))), Fmt.count(int(result.get("topics_updated", 0))),
-		Fmt.count(int(result.get("topics_unchanged", 0))), Fmt.count(int(result.get("comments_added", 0))),
-		Fmt.count(int(result.get("viewpoints_added", 0)))]
+	var topics := int(result.get("topics_added", 0))
+	var comments := int(result.get("comments_added", 0))
+	var viewpoints := int(result.get("viewpoints_added", 0))
+	var text := TranslationServer.translate("BCF imported: %s added, %s updated, %s unchanged; %s and %s added.") % [
+		TranslationServer.translate_plural("%s topic", "%s topics", topics) % Fmt.count(topics),
+		Fmt.count(int(result.get("topics_updated", 0))), Fmt.count(int(result.get("topics_unchanged", 0))),
+		TranslationServer.translate_plural("%s comment", "%s comments", comments) % Fmt.count(comments),
+		TranslationServer.translate_plural("%s viewpoint", "%s viewpoints", viewpoints) % Fmt.count(viewpoints)]
 	var unresolved := int(result.get("unresolved_components", 0))
 	var dropped := int(result.get("snapshots_dropped", 0))
 	if unresolved > 0:
-		text += " " + TranslationServer.translate("%s components name no object of this project.") % Fmt.count(unresolved)
+		text += " " + TranslationServer.translate_plural("%s component names no object of this project.", "%s components name no object of this project.", unresolved) % Fmt.count(unresolved)
 	if dropped > 0:
-		text += " " + TranslationServer.translate("%s pictures were not PNG files of at most 15 MiB and were left out.") % Fmt.count(dropped)
+		text += " " + TranslationServer.translate_plural("%s picture was not a PNG file of at most 15 MiB and was left out.",
+			"%s pictures were not PNG files of at most 15 MiB and were left out.", dropped) % Fmt.count(dropped)
 	return text
+
+
+## The export's counts as one sentence, with the name of the file written.
+static func export_summary(result: Dictionary, file_name: String) -> String:
+	var topics := int(result.get("topics", 0))
+	var issues := int(result.get("issue_topics", 0))
+	var pictures := int(result.get("snapshots", 0))
+	return TranslationServer.translate("BCF written: %s and %s, %s, to %s") % [
+		TranslationServer.translate_plural("%s topic", "%s topics", topics) % Fmt.count(topics),
+		TranslationServer.translate_plural("%s check issue", "%s check issues", issues) % Fmt.count(issues),
+		TranslationServer.translate_plural("%s picture", "%s pictures", pictures) % Fmt.count(pictures), file_name]
 
 
 func _on_export_requested() -> void:
@@ -503,9 +519,7 @@ func export_to(path: String, selected_only: bool, include_open_issues: bool, ove
 	if envelope == null:
 		return null
 	if envelope.type == "res":
-		var result := envelope.result
-		_message(tr("BCF written: %s topics and %s check issues, %s pictures, to %s") % [Fmt.count(int(result.get("topics", 0))),
-			Fmt.count(int(result.get("issue_topics", 0))), Fmt.count(int(result.get("snapshots", 0))), path.get_file()])
+		_message(export_summary(envelope.result, path.get_file()))
 	elif Backend.is_cancelled(envelope):
 		_message(tr("The BCF export was cancelled; no file was written"))
 	else:

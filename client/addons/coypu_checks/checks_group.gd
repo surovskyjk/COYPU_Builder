@@ -191,9 +191,7 @@ func _refresh_counts() -> void:
 	var counts := _checks.open_counts()
 	for severity: String in ChecksSession.SEVERITIES:
 		(_count_labels[severity] as Label).text = Fmt.count(int(counts[severity]))
-	_count.tooltip_text = tr("Open issues: %s errors, %s warnings, %s info. Show the issue list.") % [
-		Fmt.count(int(counts[ChecksSession.ERROR])), Fmt.count(int(counts[ChecksSession.WARNING])), Fmt.count(int(counts[ChecksSession.INFO])),
-	]
+	_count.tooltip_text = tr("Open issues: %s. Show the issue list.") % ChecksSession.counts_text(counts)
 	_fit_count.call_deferred()
 
 

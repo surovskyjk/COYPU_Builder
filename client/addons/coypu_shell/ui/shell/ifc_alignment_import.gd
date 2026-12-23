@@ -120,12 +120,13 @@ static func has_changes(result: Dictionary) -> bool:
 static func status_line(file_name: String, result: Dictionary) -> String:
 	var count := (result.get("alignments", []) as Array).size()
 	if (result.get("changes", []) as Array).is_empty():
-		return TranslationServer.translate("'%s' imported: %s alignments.") % [file_name, Fmt.count(count, true)]
+		return TranslationServer.translate_plural("'%s' imported: %s alignment.", "'%s' imported: %s alignments.", count) % [file_name, Fmt.count(count, true)]
 	var largest := 0.0
 	for change: Variant in result.get("changes", []):
 		if change is Dictionary and change.get("max_position_m") != null:
 			largest = maxf(largest, float(change["max_position_m"]))
-	return TranslationServer.translate("'%s' re-imported: %s alignments replaced, largest move %s.") % [
+	return TranslationServer.translate_plural("'%s' re-imported: %s alignment replaced, largest move %s.",
+		"'%s' re-imported: %s alignments replaced, largest move %s.", count) % [
 		file_name, Fmt.count(count, true), Fmt.length_m(largest, 3)]
 
 

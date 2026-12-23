@@ -423,9 +423,7 @@ func _refresh_header() -> void:
 	_state.text = state
 	_state.visible = not state.is_empty()
 	var counts := _checks.open_counts()
-	_header.tooltip_text = tr("Open issues: %s errors, %s warnings, %s info") % [
-		Fmt.count(int(counts[ChecksSession.ERROR])), Fmt.count(int(counts[ChecksSession.WARNING])), Fmt.count(int(counts[ChecksSession.INFO])),
-	]
+	_header.tooltip_text = tr("Open issues: %s") % ChecksSession.counts_text(counts)
 
 
 func _refresh_footer() -> void:
