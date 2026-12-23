@@ -26,6 +26,7 @@ func _init() -> void:
 	name = "StructureMeshes"
 	Origin.origin_shifted.connect(func(_delta: Vector3) -> void: PickBodies.sync_under(self))
 	_material.resource_name = PresentationSurfaces.OBJECT_PREFIX + "concrete"  # T-277: the presentation look's pattern
+	_material.set_meta(TexturedMaterials.NAMES_META, PackedStringArray(["structure", "concrete"]))
 	_material.albedo_color = COLOUR
 	_material.roughness = 0.9
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED  # a tunnel is seen from inside as well as from outside

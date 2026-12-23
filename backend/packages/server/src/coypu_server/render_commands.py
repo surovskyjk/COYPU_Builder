@@ -36,7 +36,7 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_render as wire
 from coypu_protocol import paths
 from coypu_protocol.spec import ErrorCode
-from coypu_server import camera_path_views, gltf_views, handlers, scene_views
+from coypu_server import camera_path_views, gltf_textures, gltf_views, handlers, scene_views
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import refusal
 from coypu_server.session import Session, current_job, report_progress
@@ -339,12 +339,14 @@ async def handle_render_offline(session: Session, params: dict[str, Any] | None)
             export["extent"] = msgspec.to_builtins(spec.extent)
         await gltf_views.handle_gltf_export(session, export)
         job_outputs, cameras = _job_outputs(session, folder, planned, req.overwrite)
+        # T-278: the project's own materials; their images come with the scene file
+        stand_ins = gltf_textures.StandIns(handlers._require_project(session), gltf_views._materials())
         job = render_job.RenderJob(
             outputs=tuple(job_outputs),
             origin=render_job.origin_of(cameras),
             scene=SCENE_FILE,
             sun=sun,
-            materials=families.material_table(gltf_views._materials().values()),
+            materials=families.material_table(stand_ins.table().values()),
             render=render_job.RenderSettings(
                 samples=spec.quality.samples,
                 denoise=spec.quality.denoise,

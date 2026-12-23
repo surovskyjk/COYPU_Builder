@@ -53,6 +53,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gauge.name_taken` | `pack`, `name` | `the rule pack '{pack}' holds a gauge named '{name}' already: choose another name` |
 | `gauge.pack_edit` | `reason` | `the rule pack cannot take the gauge: {reason}` |
 | `gauge.pack_full` | `pack`, `limit` | `the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold` |
+| `material.image_broken` | `name`, `reason` | `{name} cannot be read as an image: {reason}` |
+| `material.image_side` | `name`, `width`, `height`, `limit` | `{name} is {width} x {height} pixels; an image may have at most {limit} a side` |
+| `material.image_too_large` | `name`, `limit` | `{name} is larger than {limit} MB` |
+| `material.image_type` | `name` | `{name} is not a PNG or a JPEG image` |
+| `material.not_a_material` | `schema` | `a material declares schema {schema}, not coypu/material/1` |
+| `material.reference` | `reference` | `'{reference}' names no image of the project: a material names an image as texture: and its SHA-256` |
 | `place_label.bad_anchor` | — | `a label stands at a 'world' place or on a design ('lrs')` |
 | `place_label.bad_category` | `category`, `choices` | `'{category}' is not a label category: {choices}` |
 | `place_label.bad_colour` | — | `a label's colour is written #rrggbb` |
@@ -763,6 +769,20 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `kinematics.no_published_speed` | — | `the tier TTP is the archive's published line speed, and this project keeps none: import a COYPU archive that carries it` |
 | `kinematics.not_certified` | `vehicle`, `tier` | `{vehicle} is certified below the cant deficiency of tier {tier}, so it has no run on that tier` |
 | `kinematics.own_profile` | `profile`, `tier` | `runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply` |
+| `material.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
+| `material.image_part` | `parts`, `part` | `the image has {parts} part(s), counted from 0; there is no part {part}` |
+| `material.name_taken` | `name` | `the project has another material named '{name}': choose another name` |
+| `material.no_file` | `name` | `no such file or folder: '{name}'` |
+| `material.no_images` | `name` | `{name} holds no PNG or JPEG image` |
+| `material.no_objects` | — | `ids must not be empty` |
+| `material.no_role` | `name` | `{name} holds images, but no name ends in _color, _normal or _roughness: choose one image instead` |
+| `material.path_not_absolute` | `path` | `the image's path must be absolute, got '{path}'` |
+| `material.surface_name` | `name` | `'{name}' is not a material name: 1 to 64 characters in one line` |
+| `material.too_many` | `limit` | `a project keeps at most {limit} materials` |
+| `material.two_for_role` | `name`, `role`, `first`, `second` | `{name} holds two {role} images, {first} and {second}: choose one, or keep each set in its own folder` |
+| `material.unknown` | `sha256` | `the project holds no material '{sha256}'` |
+| `material.unknown_image` | `sha256` | `no material of the project holds the image '{sha256}'` |
+| `material.value` | `reason` | `the material is not valid: {reason}` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
 | `pack.activate_twice` | `mode` | `the pack holds two rule packs for the mode '{mode}': make one active by hand` |

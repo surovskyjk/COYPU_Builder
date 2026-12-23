@@ -122,6 +122,7 @@ def test_every_file_loads_with_the_apps_pack_reader():
         "assembly": len(_files("assemblies")),
         "layout": len(_files("layouts")),
         "rules": len(_files("rules")),
+        "material": len(_files("materials")),
     }
     assert raw.ignored == ()
 
@@ -269,10 +270,23 @@ FORBIDDEN = (
 )
 
 
+def png_chunks(data: bytes) -> set[str]:
+    """The kinds of chunk in a PNG file."""
+    assert data.startswith(bytes((0x89,)) + b"PNG")
+    found, at = set(), 8
+    while at < len(data):
+        found.add(data[at + 4 : at + 8].decode("ascii"))
+        at += 12 + int.from_bytes(data[at : at + 4], "big")
+    return found
+
+
 @pytest.mark.parametrize(
     "path", sorted(p for p in ROOT.parent.rglob("*") if p.is_file()), ids=lambda p: p.name
 )
 def test_no_file_of_the_pack_holds_a_path_an_e_mail_or_who_built_it(path):
+    if path.suffix == ".png":  # a picture says something only in its text chunks: it has none
+        assert png_chunks(path.read_bytes()) <= {"IHDR", "PLTE", "gAMA", "sRGB", "pHYs", "IDAT", "IEND"}
+        return
     text = _text(path)
     for pattern, what in FORBIDDEN:
         found = pattern.search(text)
@@ -290,7 +304,7 @@ def test_every_sources_entry_has_a_reference_unless_it_is_typical(path):
         assert entry.get("typical") is True or str(entry.get("ref", "")).strip(), (path.name, key)
 
 
-@pytest.mark.parametrize("folder", BUNDLED, ids=lambda p: p.name)
+@pytest.mark.parametrize("folder", [p for p in BUNDLED if (p / "rules").is_dir()], ids=lambda p: p.name)
 def test_every_limit_of_a_bundled_rule_pack_names_its_source_or_is_typical(folder):
     (path,) = (folder / "rules").glob("*.yaml")
     pack = load_pack(_text(path), source=path.name)

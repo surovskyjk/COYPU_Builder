@@ -65,6 +65,7 @@ EXCLUDED: Final[Mapping[str, str]] = {
     "drawing.compose": BINARY_DISPLAY,
     "drawing.font": BINARY_DISPLAY,
     "review.snapshot": BINARY_DISPLAY,
+    "material.image": BINARY_DISPLAY,
     "camera_path.bake": BINARY_DISPLAY,
     "label.model": BINARY_DISPLAY,
 }

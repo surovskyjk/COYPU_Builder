@@ -175,4 +175,5 @@ A paragraph without a title is one of Vyhl. 177/1995 Sb.
 
 ---
 
-Previous: [Section targets and picking the corridor](34-targets-and-picking.md) · [Contents](index.md)
+Previous: [Section targets and picking the corridor](34-targets-and-picking.md) · [Contents](index.md) · Next:
+[Materials and textures](36-materials-and-textures.md)

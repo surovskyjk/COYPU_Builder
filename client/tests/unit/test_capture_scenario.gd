@@ -1570,6 +1570,22 @@ func test_the_czech_pack_block_reads_its_fields_and_defaults_and_states_its_erro
 	assert_bool(DirAccess.dir_exists_absolute(folder.path_join("sections"))).is_true()
 
 
+## T-278: the materials block reads its pack, its image and the surfaces it dresses, and states its errors; the scenario file is valid
+## and names a bundled pack that holds the image.
+func test_the_materials_block_reads_its_fields_and_states_its_errors() -> void:
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "materials": {"pack": "p", "use": {}, "extra": 1}}')
+	_assert_error_mentions(bad, "image must be named")
+	_assert_error_mentions(bad, "use must map")
+	_assert_error_mentions(bad, "unknown key 'extra'")
+	assert_bool(Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}]}').has_materials()).is_false()
+	var file := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/materials_1280.json"))
+	assert_array(Array(file.errors())).is_empty()
+	assert_bool(file.has_materials()).is_true()
+	var image := ProjectSettings.globalize_path("res://").path_join("../backend/packages/design/src/coypu_design/packs").path_join(
+		String(file.materials["pack"])).path_join("materials/images").path_join(String(file.materials["image"])).simplify_path()
+	assert_bool(FileAccess.file_exists(image)).is_true()
+
+
 ## T-194: the assembly editor block reads its presets and orbit time, with defaults, and states its errors; the scenario file is valid.
 func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "assembly_editor": {"presets": ["sandbox"]}}')

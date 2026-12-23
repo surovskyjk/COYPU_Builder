@@ -321,6 +321,25 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "pack.too_many_rule_packs": "a project holds at most {limit} rule packs",
     "pack.activate_twice": "the pack holds two rule packs for the mode '{mode}': make one active by hand",
+    # T-278: materials with textures
+    "material.path_not_absolute": "the image's path must be absolute, got '{path}'",
+    "material.no_file": "no such file or folder: '{name}'",
+    "material.cannot_read": "cannot read '{name}': {reason}",
+    "material.no_images": "{name} holds no PNG or JPEG image",
+    "material.no_role": (
+        "{name} holds images, but no name ends in _color, _normal or _roughness: choose one image instead"
+    ),
+    "material.two_for_role": (
+        "{name} holds two {role} images, {first} and {second}: choose one, or keep each set in its own folder"
+    ),
+    "material.unknown": "the project holds no material '{sha256}'",
+    "material.unknown_image": "no material of the project holds the image '{sha256}'",
+    "material.image_part": "the image has {parts} part(s), counted from 0; there is no part {part}",
+    "material.value": "the material is not valid: {reason}",
+    "material.name_taken": "the project has another material named '{name}': choose another name",
+    "material.too_many": "a project keeps at most {limit} materials",
+    "material.surface_name": "'{name}' is not a material name: 1 to 64 characters in one line",
+    "material.no_objects": "ids must not be empty",
     # T-263: a set's title block and unique sheet codes
     "sheet.code_taken": "the sheet code '{code}' is already used by another sheet of the variant",
     "sheet_set.title_block_code": "a sheet's code is its own: give it on the sheet, not in the set",

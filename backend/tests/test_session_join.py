@@ -561,6 +561,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
         "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only
         "catalogue.bundled_packs",  # T-266: the catalogue packs shipped with the application, read only
+        "material.list",  # T-278: the materials, their images, and the files a new one would take
+        "material.inspect",
+        "material.image",
         "variant.compare",
         "entity.props_schema",
         "entity.get",

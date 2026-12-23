@@ -12,7 +12,8 @@ extends Node
 ## command changed when `document.changed` names it, a follow after a track edit included. Import model… opens the
 ## [ModelImportDialog]; the item it makes is chosen in the library. New assembly… and Edit assembly… in the library open the
 ## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library. Import pack…, on the Model tab and in the library, opens the
-## [PackImportDialog] (T-261).
+## [PackImportDialog] (T-261). The library's second page is the project's materials (T-278): the editor owns [TexturedMaterials], which
+## draws them, the [MaterialsPage] and its [MaterialDialog].
 
 ## A commit's reply was drawn: its time from the click or the Enter to the patched layer [ms].
 signal commit_drawn(method: String, milliseconds: float)
@@ -65,6 +66,11 @@ var _catalogue_loaded := false
 var _import_dialog: ModelImportDialog
 var _pack_dialog: PackImportDialog
 var _assembly_editor: AssemblyEditor
+var _materials := TexturedMaterials.new()
+var _material_tiles := MaterialTiles.new()
+var _materials_page := MaterialsPage.new()
+var _material_dialog: MaterialDialog
+var _pages: LibraryPages
 
 
 func _init() -> void:
@@ -149,7 +155,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		open_assembly_editor(String(_catalogue.entry(sha).get("text", ""))))
 	_dock = DockPanel.create(PANEL_ID, tr("Library"), "")
 	_dock.placeholder_label().visible = false
-	_dock.body().add_child(_panel)
+	_setup_materials()
+	_pages = LibraryPages.new(_panel, _materials_page)
+	_dock.body().add_child(_pages)
 	_dock.visible = false
 	# Parked, hidden, under the editor until the shell's layout places it: never a node outside the tree.
 	add_child(_dock)
@@ -163,6 +171,41 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_refresh_ribbon()
 
 
+## The project's materials (T-278): the list and what is drawn with it, the page, and the dialog.
+func _setup_materials() -> void:
+	_materials.setup(_request)
+	add_child(_materials)
+	_material_tiles.set_request(_request)
+	add_child(_material_tiles)
+	_material_dialog = MaterialDialog.new()
+	_material_dialog.requester = _request
+	(_shell if _shell != null else self as Node).add_child(_material_dialog)
+	_materials_page.bind(_request, _materials, _material_tiles)
+	_materials_page.import_requested.connect(func() -> void:
+		end_tool()
+		_material_dialog.open_import())
+	_materials_page.edit_requested.connect(func(sha: String) -> void: _material_dialog.open_edit(_materials.definition(sha)))
+	_material_dialog.saved.connect(func(sha: String) -> void:
+		await _materials.refresh()
+		_materials_page.choose(sha))
+
+
+func materials() -> TexturedMaterials:
+	return _materials
+
+
+func materials_page() -> MaterialsPage:
+	return _materials_page
+
+
+func material_dialog() -> MaterialDialog:
+	return _material_dialog
+
+
+func pages() -> LibraryPages:
+	return _pages
+
+
 ## Test seam: the Callable `(method, params) -> IpcEnvelope` the editor sends through. Empty restores `Backend.request`.
 func set_request_override(override: Callable) -> void:
 	_request = override if override.is_valid() else Callable(Backend, "request")
@@ -172,6 +215,11 @@ func set_request_override(override: Callable) -> void:
 	_place.set_request(_request)
 	_array.set_request(_request)
 	_scatter.set_request(_request)
+	_materials.set_request(_request)
+	_material_tiles.set_request(_request)
+	_materials_page.set_request(_request)
+	if _material_dialog != null:
+		_material_dialog.requester = _request
 	if _import_dialog != null:
 		_import_dialog.requester = override if override.is_valid() else Callable(_import_dialog, "_backend_request")
 	if _assembly_editor != null:
@@ -773,6 +821,8 @@ func _focus_height() -> float:
 
 
 func _on_document_changed(change: Dictionary) -> void:
+	if int(change.get("revision", -1)) > _materials.revision() or bool(change.get("full", false)):
+		_materials.refresh()
 	if int(change.get("revision", -1)) <= _layer.revision() and not bool(change.get("full", false)):
 		return
 	await _layer.refresh()
@@ -783,7 +833,10 @@ func _on_project_changed(_info: Variant = null) -> void:
 	_gizmo.clear()
 	_catalogue_loaded = false
 	if Backend.state() == Backend.State.READY:
+		_materials.refresh()
 		await refresh()
+	else:
+		_materials.clear()
 
 
 func _on_selection_changed() -> void:
@@ -833,6 +886,7 @@ func _show_section() -> void:
 	if object.get("generator") != null:
 		generator = _layer.generator(String(object["generator"]))
 	_section.show_object(object, _catalogue.entry(String(object.get("ref", ""))), generator)
+	_section.show_materials(_materials.definitions(), _layer.material_names_of(String(object.get("id", ""))))
 
 
 ## The shell's placer puts the panel beside the Layers panel (T-214 B, contract 10): docked below it, or in the floating column of cards

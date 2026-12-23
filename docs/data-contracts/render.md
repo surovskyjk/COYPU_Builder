@@ -102,6 +102,9 @@ is matched by its core word (`ObjectMaterial_steel` → `steel`, `CorridorMateri
 whole (`building_wall`). A family adds procedural noise: `noise_scale` (per metre) and `noise_strength` (the look's
 variation) shade the base colour's value. A name no pattern matches has no family and no noise.
 
+Where a material of the project stands in for a name (T-278, [materials](materials.md)), the table has its values, and its
+images come with the scene's glTF: the bridge leaves a base colour that an image feeds as it is, without noise.
+
 ## The poses file `coypu/render_poses/1`
 
 `camera_path.bake`'s arrays, as raw little-endian bytes behind a JSON header:

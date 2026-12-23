@@ -67,6 +67,7 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "drawing.compose": "none",  # T-215 B: paper millimetres, bounded by the sheet, and PNG bytes
     "drawing.font": "none",  # the font file's bytes
     "review.snapshot": "none",  # T-229 A: PNG bytes
+    "material.image": "none",  # T-278: a material's PNG or JPEG bytes
     "review.attach_snapshot": "none",
     "camera_path.bake": "f64",  # T-235 B: a camera path's poses, float64 relative to the base point
     "label.model": "f64",  # T-275: the kilometre marks of every track, float64 relative to the base point

@@ -346,6 +346,10 @@ ADR 0026 §3). A client adds `origin` to a row's translation in float64 to get t
 SHA-256 of the item hash and its SI parameter values and texts, so the server meshes each pair once. An item's `model`
 geometry appends the model's mesh blob, and `colors` gives the RGBA of its materials ([models](models.md)).
 
+An object may have materials of the project as its own (T-278, [materials](materials.md)): its row's `materials` maps a
+material name of its mesh, or `*` for all of them, to the SHA-256 of a `coypu/material/1` definition. A row without any
+has no such field.
+
 ## Starter catalogue
 
 `coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,

@@ -85,8 +85,20 @@ def packs_root() -> Path:
     return Path(str(resources.files(PACKS_PACKAGE) / PACKS_FOLDER))
 
 
+def _of_readme(folder: Path) -> tuple[str, str]:
+    """A pack's title and description from its `README.md`: the first heading and the paragraph under it
+    (T-278, a pack without rule packs); the folder's name and none without them."""
+    file = folder / "README.md"
+    if not file.is_file():
+        return folder.name, ""
+    parts = [part.strip() for part in file.read_bytes().decode("utf-8").split("\n\n")]
+    if len(parts) < 2 or not parts[0].startswith("# "):
+        return folder.name, ""
+    return parts[0][2:].strip(), " ".join(parts[1].split())
+
+
 def _bundled(folder: Path) -> wire.BundledPackDTO:
-    title, description = folder.name, ""
+    title, description = _of_readme(folder)
     rules = folder / RULES_FOLDER
     files = sorted(p for p in rules.iterdir() if p.suffix in SUFFIXES) if rules.is_dir() else []
     for file in files:

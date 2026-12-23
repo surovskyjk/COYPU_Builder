@@ -20,7 +20,7 @@ from fixtures.synthetic.placement import ok, refused, saved
 from fixtures.synthetic.systems import design, new_project, objects, rule_params
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
-COUNTS = {"section": 1, "item": 6, "assembly": 3, "layout": 7, "rules": 1}
+COUNTS = {"section": 1, "item": 6, "assembly": 3, "layout": 7, "rules": 1, "material": 0}
 TOTAL = sum(COUNTS.values())
 
 

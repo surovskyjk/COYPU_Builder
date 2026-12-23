@@ -199,4 +199,13 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     # T-266: a value's source (`sources.py`, ADR 0030)
     "sources.unknown_key": "the sources entry '{name}' names no value this file defines",
+    # T-278: a material definition and its images (`materials/`)
+    "material.not_a_material": "a material declares schema {schema}, not coypu/material/1",
+    "material.reference": (
+        "'{reference}' names no image of the project: a material names an image as texture: and its SHA-256"
+    ),
+    "material.image_type": "{name} is not a PNG or a JPEG image",
+    "material.image_too_large": "{name} is larger than {limit} MB",
+    "material.image_side": "{name} is {width} x {height} pixels; an image may have at most {limit} a side",
+    "material.image_broken": "{name} cannot be read as an image: {reason}",
 }

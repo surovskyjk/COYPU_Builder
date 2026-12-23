@@ -3561,7 +3561,7 @@ The scenarios of the COYPU archive that made an alignment (T-255): the cells of 
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
 
-Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of `sections/`, `items/`, `assemblies/`, `layouts/` and `rules/`, and report its definitions' counts by kind, the files it ignores (but for the pack's own at its root, a `README.md` in any case and any `*.recipe.yaml`), the modes its rule packs cover, how many the project holds already, and each conflict: a project definition of the same kind and name with another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing.
+Read a catalogue pack (T-261), a folder or a ZIP at an absolute `path` that holds any of `sections/`, `items/`, `assemblies/`, `layouts/`, `rules/` and `materials/`, and report its definitions' counts by kind, the files it ignores (but for the pack's own at its root, a `README.md` in any case and any `*.recipe.yaml`), the modes its rule packs cover, how many the project holds already, and each conflict: a project definition of the same kind and name with another text, by its id `<kind>/<name>`. Every file is schema-checked; the first that does not load refuses the pack with `pack.invalid_file` and its file and reason. A read: it changes nothing.
 
 **Params**
 
@@ -4071,6 +4071,213 @@ Make a design from a drawn line of a base map: its straights and arcs become PIs
 | `deviation_m` | `float` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_BUSY`, `E_READ_ONLY`
+
+### `material.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The project's materials with textures (T-278), by name: each definition's values, its images' sizes, the material names it stands in for and how many objects have it as their own, with the project's override map and the names to offer for one. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `materials` | `tuple[MaterialDTO, ...]` | required |
+| `overrides` | `dict[str, str]` | required |
+| `names` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `material.inspect`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Read the images at an absolute `path` (T-278) without changing anything: a PNG or JPEG file, or a folder whose files are recognised by their endings, such as `bricks_color`, `bricks_normal` and `bricks_roughness`. Each image's role, size and dimensions, and a name for the material. An image over 4096 pixels a side or 16 MB, of another type, or broken is refused.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `images` | `tuple[MaterialFileDTO, ...]` | required |
+| `ignored` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `material.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a material of the images `material.inspect` finds at `path` (T-278), as one undoable step. The images are stored unchanged, once by their content; the path is not kept. `size_m` is the length one image covers. `mapping` lays the images along the project's axes (`world`), along a corridor's stations and offsets (`surface`) or in an item's own frame (`item`). A licence and a source line are required.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `licence` | `str` | required |
+| `source` | `str` | required |
+| `name` | `str` | `''` |
+| `base_colour` | `tuple[float, float, float]` | `(1.0, 1.0, 1.0)` |
+| `roughness` | `float | None` | `None` |
+| `metallic` | `float` | `0.0` |
+| `opacity` | `float` | `1.0` |
+| `glow` | `float` | `0.0` |
+| `size_m` | `float` | `1.0` |
+| `mapping` | `str` | `'world'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `name` | `str` | required |
+| `stored` | `bool` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `material.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change a material's values (T-278); a value left out stays. The changed definition replaces the old one everywhere the project uses it, in one undo step.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `name` | `str | None` | `None` |
+| `base_colour` | `tuple[float, float, float] | None` | `None` |
+| `roughness` | `float | None` | `None` |
+| `metallic` | `float | None` | `None` |
+| `opacity` | `float | None` | `None` |
+| `glow` | `float | None` | `None` |
+| `size_m` | `float | None` | `None` |
+| `mapping` | `str | None` | `None` |
+| `licence` | `str | None` | `None` |
+| `source` | `str | None` | `None` |
+| `drop_images` | `tuple[str, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `material.remove`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Remove a material (T-278). What used it looks as it did without it; undo brings the material and its uses back.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `names` | `tuple[str, ...]` | required |
+| `objects` | `int` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `material.use`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Let a material of the project stand in for a material name (T-278), such as `ballast`, `asphalt`, `concrete` or `sleeper`, wherever the project draws it; null removes the override.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `sha256` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `overrides` | `dict[str, str]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `object.set_material`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Give placed objects a material of the project as their own (T-278), for all their parts or for one of their material names; it goes before the project's override. Null removes it.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `sha256` | `str | None` | `None` |
+| `name` | `str` | `'*'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`
+
+### `material.image`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+One part of an image's bytes, as they were imported (T-278): a PNG or a JPEG, for the client to decode. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `part` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `sha256` | `str` | required |
+| `media_type` | `str` | required |
+| `width` | `int` | required |
+| `height` | `int` | required |
+| `part` | `int` | required |
+| `parts` | `int` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `data` | `|u1` | `(n,)` | the part's bytes |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
 ### `entity.set_status`
 
