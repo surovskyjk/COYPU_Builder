@@ -30,6 +30,11 @@ func after() -> void:
 		_main.queue_free()
 	if _previous_window != Vector2i.ZERO:
 		get_window().size = _previous_window
+	# The corridor's layer is hidden by the first case, and a layer defined already keeps its state for the suites after this one.
+	for entry: Dictionary in Session.layers().layers():
+		var layer_id := String(entry["layer_id"])
+		if layer_id == CorridorSurfaces.LAYER_ID or layer_id.begins_with(CorridorSurfaces.LAYER_PREFIX):
+			Session.layers().undefine(layer_id)
 	Session._drop_project_caches()
 	Backend.shutdown()
 
