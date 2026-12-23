@@ -341,6 +341,7 @@ func apply(listed: Dictionary, instances: IpcEnvelope) -> void:
 					"origin": origin,
 					"ids": PackedStringArray(),
 					"buffer": PackedFloat32Array(),
+					"aspects": group.get("aspect_keys", {}),  # aspect -> mesh key (T-281), for PlaybackSignals
 				}
 			# Packed arrays are values: each is taken out, grown and put back.
 			var held: Dictionary = wanted[group_key]

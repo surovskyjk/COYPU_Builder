@@ -172,6 +172,92 @@ items:
     unit: m2
     unit_price: "400.00"
     match: {quantity: structure.wall.face_area}
+  # signs and signals
+  - code: SG-DISTANT
+    name: Distant signal
+    unit: pcs
+    unit_price: "9000.00"
+    match: {quantity: item.distant_signal.count}
+  - code: SG-GRADIENT
+    name: Gradient board
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.gradient_board.count}
+  - code: SG-KILOMETRE
+    name: Kilometre board
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.kilometre_board.count}
+  - code: SG-MAIN-2
+    name: Main signal with two lamps
+    unit: pcs
+    unit_price: "10000.00"
+    match: {quantity: item.main_signal_two_lamps.count}
+  - code: SG-MAIN-3
+    name: Main signal with three lamps
+    unit: pcs
+    unit_price: "12000.00"
+    match: {quantity: item.main_signal_three_lamps.count}
+  - code: SG-MAIN-5
+    name: Main signal with five lamps
+    unit: pcs
+    unit_price: "15000.00"
+    match: {quantity: item.main_signal_five_lamps.count}
+  - code: SG-NO-ENTRY
+    name: No entry board
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.no_entry_board.count}
+  - code: SG-PLATFORM-NUMBER
+    name: Platform number board
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.platform_number_board.count}
+  - code: SG-POWER-OFF
+    name: Power off board
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.power_off_board.count}
+  - code: SG-POWER-ON
+    name: Power on board
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.power_on_board.count}
+  - code: SG-SHUNTING
+    name: Shunting signal
+    unit: pcs
+    unit_price: "6000.00"
+    match: {quantity: item.shunting_signal.count}
+  - code: SG-SPEED
+    name: Speed board
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.speed_board.count}
+  - code: SG-SPEED-WARNING
+    name: Speed warning board
+    unit: pcs
+    unit_price: "300.00"
+    match: {quantity: item.speed_warning_board.count}
+  - code: SG-STATION-NAME
+    name: Station name board
+    unit: pcs
+    unit_price: "1200.00"
+    match: {quantity: item.station_name_board.count}
+  - code: SG-STOP-BOARD
+    name: Stop board
+    unit: pcs
+    unit_price: "250.00"
+    match: {quantity: item.stop_board.count}
+  - code: SG-STOP-POST
+    name: Stop post
+    unit: pcs
+    unit_price: "600.00"
+    match: {quantity: item.stop_post.count}
+  - code: SG-WHISTLE
+    name: Whistle board
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.whistle_board.count}
   # the starter items: their own quantities, then their counts
   - code: IT-MAST-STEEL
     name: Mast steel

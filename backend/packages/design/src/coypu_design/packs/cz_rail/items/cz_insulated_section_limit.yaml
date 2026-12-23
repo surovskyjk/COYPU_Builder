@@ -1,0 +1,53 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: the limit of an insulated section (hranice izolovaného
+# úseku). Each value's source is in the sources map at the end of the file; a typical value is one that no
+# cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_insulated_section_limit
+description: >-
+  Limit of an insulated section (hranice izolovaného úseku): a white post with a red head and a black stripe.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  base_level: -0.6 m
+  height: 1.2 m
+  side: 0.14 m
+  head_height: 0.3 m
+geometry:
+  - box: {size: [side, side, "height - head_height - base_level"]}
+    translation: [0, 0, base_level]
+    material: retro_white
+  - box: {size: [side, side, head_height]}
+    translation: [0, 0, "height - head_height"]
+    material: retro_red
+  - extrusion: {profile: [["-side / 2", 0], ["side / 2", 0], [0, 50 mm]], length: side}
+    translation: ["-side / 2", 0, height]
+    material: retro_red
+  - box: {size: ["side + 4 mm", "side + 4 mm", 70 mm]}
+    translation: [0, 0, "height - head_height - 0.15 m"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [insulated section, track circuit, hranice izolovaného úseku]
+sources:
+  parameters/base_level:
+    typical: true
+    note: "the post's foot below the rail top"
+  parameters/height:
+    typical: true
+    note: "above the rail top"
+  parameters/side:
+    typical: true
+  parameters/head_height:
+    typical: true
+  geometry:
+    ref: "Vyhl. 173/1995 Sb., příloha č. 1"
+    note: "a white post with a coloured head; its proportions are typical"

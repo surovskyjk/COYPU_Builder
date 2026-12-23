@@ -36,9 +36,19 @@ body.
 | Druh | Co |
 |---|---|
 | Příčné řezy | jednokolejná trať na čtyřech typech kolejnic a pražců, dvoukolejná na dvou a staniční koleje s nástupištěm 550 mm a 760 mm |
-| Položky a sestavy | deska a přístřešek nástupiště, hlavní a trpasličí návěstidlo, kilometrovník, základ, stožár, konzola, příčník portálu, věšák a trolejový vodič trakčního vedení |
+| Položky a sestavy | deska a přístřešek nástupiště, návěsti a návěstidla popsaná níže, základ, stožár, konzola, příčník portálu, věšák a trolejový vodič trakčního vedení |
 | Pravidla rozmístění | nástupiště, trakční vedení, hlavní návěstidla a seřaďovací návěstidla |
 | Balíček pravidel | meze převýšení, nedostatku převýšení, osové vzdálenosti kolejí, sklonů svahů, pláně a odvodnění, meze pravidel rozmístění a pět evidenčních prostorů jako průjezdné obrysy |
+
+![České rychlostníky, předvěstník, návěsti pro pomalou jízdu, kilometrovník a sklonovník v řadě](../img/35-signs.png)
+
+Návěsti a návěstidla najdete v knihovně ve skupinách **Signs** a **Signals** a hledat je můžete česky: rychlostníky
+a předvěstníky, kilometrovníky a hektometrovníky, sklonovníky, vzdálenostní upozorňovadla, tabule před zakázaným
+úsekem a pro pískání, označníky a námezníky, návěsti pro elektrický provoz a pro ETCS a tabule ve stanici s názvem,
+číslem koleje, sektorem a východem. Návěstidla jsou vjezdové, odjezdové, oddílové, předvěst a opakovací
+předvěst, dvě seřaďovací a přejezdník. Každé ukazuje návěsti, které jeho světla dovolují (viz [Návěsti
+a návěstidla](18-library-and-placement.md#návěsti-a-návěstidla)); přerušované světlo se kreslí jako stálé.
+Pravidlo pro hlavní návěstidla rozmisťuje vjezdové návěstidlo.
 
 Každý jednokolejný řez má v přímé hrany pláně 3,0 m a 3,2 m od osy (celkem 6,20 m) a každý dvoukolejný vnější
 hrany 3,2 m od vnějších os. Násyp vyšší než 6 m se láme do mírnějšího sklonu. U jednokolejné trati se příčný

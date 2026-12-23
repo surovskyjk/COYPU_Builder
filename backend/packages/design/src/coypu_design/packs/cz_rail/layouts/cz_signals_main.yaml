@@ -11,7 +11,7 @@ description: >-
 kind: signals
 mode: heavy_rail
 parameters:
-  offset: 2.8 m
+  offset: 2.9 m
 places:
   signal: cz_signal_main_mast
 limits:
@@ -21,4 +21,4 @@ attribution: COYPU Builder project; the values cite SŽ D1, Učební texty 2025 
 sources:
   parameters/offset:
     ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
-    note: "the head's nearest point beyond 2 500 mm from the axis: 2.5 m + half the 0.4 m head + 0.1 m"
+    note: "the head's nearest point beyond 2 500 mm from the axis: 2.5 m + half the 0.6 m head + 0.1 m"

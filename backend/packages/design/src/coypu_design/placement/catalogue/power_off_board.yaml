@@ -1,0 +1,77 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: power_off_board
+description: >-
+  Switch the traction power off: a blue diamond with a white symbol, on a post beside the track.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus]
+parameters:
+  base_level: -0.6 m
+  post_radius: 30 mm
+  footing: 0.3 m
+  board_bottom: 2 m
+  board_width: 0.7 m
+  board_height: 0.7 m
+geometry:
+  - box: {size: [footing, footing, footing]}
+    translation: [0, 0, "base_level - footing"]
+    material: concrete
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - base_level", segments: 10}
+    translation: [0, 0, base_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - plate: {outline: {diamond: {width: board_width, height: board_height}}, thickness: 3 mm}
+    translation: ["-post_radius - 15 mm", 0, "board_bottom + board_height / 2"]
+    material: galvanised
+  - plate: {outline: {diamond: {width: board_width, height: board_height}}, thickness: 2 mm}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_white
+  - plate:
+      outline: {diamond: {width: "0.818 * board_width", height: "0.818 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_blue
+  - plate:
+      outline: {rectangle: {width: "0.09 * board_width", height: "0.14 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 21 mm", "0.14 * board_width", "board_bottom + 0.61 * board_height"]
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.09 * board_width", height: "0.14 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 21 mm", "-0.14 * board_width", "board_bottom + 0.61 * board_height"]
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.37 * board_width", height: "0.09 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 21 mm", 0, "board_bottom + 0.37 * board_height"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, base_level]
+  board:
+    translation: [0, 0, "board_bottom + board_height / 2"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [power, neutral section, overhead line, trolej, vypněte proud, stáhněte sběrač]

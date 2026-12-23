@@ -2363,6 +2363,7 @@ class ParameterDTO(msgspec.Struct, frozen=True):
     text: str  # as the definition writes it, e.g. "8 m"; a text parameter's text
     source: SourceDTO | None = None  # T-266: its `sources:` entry (`parameters/<name>`), if any
     max_length: int = 0  # T-273: the longest text a text parameter takes
+    choices: tuple[str, ...] = ()  # T-281: the only texts it takes (a signal's aspects); empty for any
 
 
 class CatalogueEntryDTO(msgspec.Struct, frozen=True):
@@ -2387,6 +2388,10 @@ class CatalogueEntryDTO(msgspec.Struct, frozen=True):
     instance_transforms: tuple[tuple[float, ...], ...] = ()
     # T-194: an assembly's text, which "Edit assembly…" opens; empty for an item
     text: str = ""
+    # T-281: the library's group by the item's IFC class, "signs" or "signals", else empty; and the words the
+    # library's search finds the entry by beside its name and description
+    group: str = ""
+    keywords: tuple[str, ...] = ()
 
 
 class CatalogueListParams(msgspec.Struct, frozen=True):
@@ -2890,6 +2895,8 @@ class InstanceGroupDTO(msgspec.Struct, frozen=True):
     tile: tuple[int, int] = (0, 0)  # the 512 m context tile (`context.tile_of`) of the group's objects
     # Godot axes relative to the project base point: the tile's south-west corner (`context.tile_origin`)
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # T-281: the mesh key of each aspect the group's item can show, by its name; empty without aspects
+    aspect_keys: dict[str, str] = {}
 
 
 class ObjectInstancesResult(msgspec.Struct, frozen=True):

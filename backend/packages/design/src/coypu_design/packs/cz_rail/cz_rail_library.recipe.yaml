@@ -16,7 +16,58 @@ steps:
         file: items/cz_contact_wire.yaml
   - catalogue.import:
       text:
+        file: items/cz_cross_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_distance_board_block.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_distance_board_distant.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_distance_board_main.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_distant_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_distant_board_block.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_etcs_end_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_etcs_location_marker.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_etcs_start_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_etcs_stop_marker.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_exit_sign.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_fouling_point_marker.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_gradient_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_hectometre_stone.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_insulated_section_limit.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_kilometre_stone.yaml
+  - catalogue.import:
+      text:
         file: items/cz_km_post.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_no_shunting_board.yaml
   - catalogue.import:
       text:
         file: items/cz_ocl_cantilever.yaml
@@ -34,16 +85,115 @@ steps:
         file: items/cz_ocl_portal_beam.yaml
   - catalogue.import:
       text:
+        file: items/cz_ohl_end.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_lower.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_lower_ahead.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_power_off.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_power_off_ahead.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_power_on.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_ohl_raise.yaml
+  - catalogue.import:
+      text:
         file: items/cz_platform_canopy.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_platform_end_board.yaml
   - catalogue.import:
       text:
         file: items/cz_platform_slab.yaml
   - catalogue.import:
       text:
+        file: items/cz_sector_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_shunting_limit.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_block_mast.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_crossing_driver.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_distant_mast.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_exit_mast.yaml
+  - catalogue.import:
+      text:
         file: items/cz_signal_main_mast.yaml
   - catalogue.import:
       text:
+        file: items/cz_signal_repeater_mast.yaml
+  - catalogue.import:
+      text:
         file: items/cz_signal_shunting_dwarf.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_signal_shunting_mast.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_speed_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_speed_board_bars.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_speed_board_ns.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_speed_warning_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_station_name_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_station_name_board_new.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_station_name_board_old.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_stop_approach_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_stop_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_stop_post.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_stopping_place_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_temporary_speed_end.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_temporary_speed_start.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_temporary_speed_warning.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_track_number.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_trapezoid_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_whistle_post.yaml
   # the assemblies, then the layout rules
   - catalogue.import:
       text:

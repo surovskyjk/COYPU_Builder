@@ -1,0 +1,67 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: a concrete kilometre post (kilometrovník), about a
+# third of it in the ground. Each value's source is in the sources map at the end of the file; a typical value
+# is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_kilometre_stone
+description: >-
+  Concrete kilometre post (kilometrovník): a white precast block with black numbers on both faces, about a
+  third of it in the ground.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  ground_level: -0.6 m
+  length: 0.2 m
+  width: 0.5 m
+  height: 1.68 m
+  exposed: 0.66 * height
+  text: {text: "12", max_length: 4}
+geometry:
+  - box: {size: [length, width, "height - 60 mm"]}
+    translation: [0, 0, "ground_level + exposed - height"]
+    material: paint_white
+  - extrusion:
+      profile: [["-width / 2", 0], ["width / 2", 0], ["width / 2 - 60 mm", 60 mm], ["60 mm - width / 2", 60 mm]]
+      length: length
+    translation: ["-length / 2", 0, "ground_level + exposed - 60 mm"]
+    material: paint_white
+  - text: {value: text, height: 0.26, depth: 2 mm, max_width: "width - 60 mm"}
+    translation: ["-length / 2", 0, "ground_level + exposed - 0.35 m - 0.13 m"]
+    material: paint_black
+  - text: {value: text, height: 0.26, depth: 2 mm, max_width: "width - 60 mm"}
+    translation: ["length / 2", 0, "ground_level + exposed - 0.35 m - 0.13 m"]
+    rotation: [0, 0, 180]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, ground_level]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [kilometre post, kilometre stone, staničník, kilometrovník]
+sources:
+  parameters/ground_level:
+    typical: true
+    note: "the ground beside the track below the rail top"
+  parameters/length:
+    typical: true
+    note: "200 x 500 x 1680 mm as a maker of precast markers gives it"
+  parameters/width:
+    typical: true
+    note: "200 x 500 x 1680 mm as a maker of precast markers gives it"
+  parameters/height:
+    typical: true
+    note: "200 x 500 x 1680 mm as a maker of precast markers gives it"
+  parameters/exposed:
+    typical: true
+    note: "the part above the ground"
+  geometry:
+    ref: "SŽ D1 čl. 156"
+    note: "a low prism with the kilometre and the hectometre"
+  parameters/text:
+    typical: true
+    note: "the kilometre, an example"

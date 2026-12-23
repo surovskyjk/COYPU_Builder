@@ -249,6 +249,8 @@ func _capture_all() -> void:
 		await _capture_czech_pack()
 	if _scenario.has_materials():
 		await _capture_materials()
+	if _scenario.has_signs_signals():
+		await _capture_signs_signals()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
@@ -2969,6 +2971,169 @@ func _capture_materials() -> void:
 	await _frames(60)
 	await _shot_png("%s_presentation" % block["name"], "materials")
 	Session.view().set_look(ViewState.ENGINEERING)
+
+
+## T-281: the signs and the signals (see [method CaptureScenario._read_signs_signals]): the library's groups, each view's row of items, and
+## a run whose train has just passed a main signal, which shows stop, with the next one clear.
+func _capture_signs_signals() -> void:
+	var block: Dictionary = _scenario.signs_signals
+	var library: LibraryEditor = _main.library_editor()
+	var design_id := await _open_first_design(_main.alignment_editor(), "signs_signals")
+	if design_id.is_empty() or not await _play_computed_run("signs_signals"):
+		return
+	_main.alignment_editor().leave()
+	Session.selection().clear()
+	_shell.set_chrome_visible(true)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	library.on_command(Ribbon.CMD_IMPORT_PACK)
+	var dialog := library.pack_dialog()
+	await dialog.refresh_bundled()
+	for index in dialog.bundled_packs().size():
+		if String((dialog.bundled_packs()[index] as Dictionary).get("name", "")) == String(block["pack"]):
+			await dialog.choose_bundled(index)
+	await dialog.import_pack()
+	dialog.hide()
+	await library.refresh_catalogue()
+	library.show_panel(true)
+	await _frames(5)
+	# The library takes the whole left column, over Layers, so that the pictures hold more than three rows.
+	var card: Node = library.panel()
+	while card != null and not card is DockPanel:
+		card = card.get_parent()
+	if card != null:
+		(card as DockPanel).anchor_top = 0.0
+	for shot: Array in block["library"]:
+		library.catalogue().set_kind(String(shot[1]))
+		library.catalogue().set_search(String(shot[2]))
+		await _wait_until(func() -> bool: return library.catalogue().filtered().all(func(entry: Dictionary) -> bool:
+			return library.thumbnails().cached(entry) != null), 60.0)
+		await _frames(20)
+		await _shot_png(String(shot[0]), "signs_signals")
+		_record_check("signs_signals_library", String(shot[0]), not library.catalogue().filtered().is_empty(), {"entries": library.catalogue().filtered().size()})
+	library.catalogue().set_kind("")
+	library.catalogue().set_search("")
+	library.show_panel(false)
+	var playback: PlaybackController = _main.playback()
+	var alignment_id := playback.alignment_id()
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": alignment_id, "spacing_m": 5.0})
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	if positions.size() < 3:
+		_errors.append("signs_signals: the track has no frame table")
+		return
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.set_mode(CameraManager.Mode.ORBIT)
+	_shell.set_chrome_visible(false)
+	for view: Dictionary in block["views"]:
+		var station := float(stations[0]) + float(view.get("station", 0.0))
+		var items: Array = view["items"]
+		var spacing := float(view.get("spacing_m", 1.0))
+		for index in items.size():
+			var spec: Dictionary = items[index]
+			var y := float(spec.get("y", float(view["target"][1]) + spacing * (0.5 * (items.size() - 1) - index)))
+			if not await _place_on_track(library, String(spec["item"]), spec.get("parameters", {}), alignment_id, station + float(spec.get("ds", 0.0)), y,
+					float(spec.get("z", 0.0)), deg_to_rad(float(spec.get("heading_deg", 0.0)))):
+				return
+		await library.refresh()
+		Session.layers().set_visible(PlaybackSignals.LAYER_ID, false)  # the rows show the aspects they were placed with
+		if not await _look_on_track(stations, positions, station, view["eye"], view["target"]):
+			return
+		await _shot_png(String(view["name"]), "signs_signals")
+	# A signal's aspects in the Inspector.
+	for object_id: String in library.layer().object_ids():
+		if library.layer().object(object_id).get("parameters", {}).get("aspect", "") == "speed_40_caution":
+			Session.selection().select(SelectionState.KIND_OBJECT, object_id)
+	_shell.set_chrome_visible(true)
+	await _frames(20)
+	var section := library.section()
+	var choices := section.choices_of("parameter.aspect") if section != null else null
+	if choices != null:
+		choices.show_popup()
+	await _frames(20)
+	await _shot_png("signs_signals_inspector", "signs_signals")
+	_record_check("signs_signals_inspector", "signs_signals_inspector", choices != null and choices.get_popup().item_count == 7, {})
+	if choices != null:
+		choices.get_popup().hide()
+	Session.selection().clear()
+	_shell.set_chrome_visible(false)
+	# The run: the front has passed the first signal by 4 m, the second is still ahead.
+	var lead := playback.lead_station()
+	var sense := playback.run_table().direction()
+	for ahead: float in [-4.0, 14.0]:
+		if not await _place_on_track(library, String(block["playback_item"]), {}, alignment_id, lead + sense * ahead, -3.0 * sense, 0.0,
+				0.0 if sense > 0 else PI):
+			return
+	await library.refresh()
+	Session.layers().set_visible(PlaybackSignals.LAYER_ID, true)
+	if not await _look_on_track(stations, positions, lead, [-11.0 * sense, -5.0 * sense, 4.7], [14.0 * sense, -2.8 * sense, 3.9]):
+		return
+	await _shot_png("signs_signals_playback", "signs_signals")
+	var shown := []
+	for object_id: String in library.layer().object_ids():
+		var aspect := library.playback_signals().shown_aspect(object_id)
+		if not aspect.is_empty() and absf(float(library.layer().object(object_id)["placement"]["s"]) - lead) < 30.0:
+			shown.append(aspect)
+	shown.sort()
+	_record_check("signs_signals_playback", "signs_signals_playback", shown == ["clear", "stop"], {"shown": shown})
+	_shell.set_chrome_visible(true)
+
+
+## Computes the selected design's runs for its first vehicle and binds the first of them, in the middle of the run. False with an error.
+func _play_computed_run(label: String) -> bool:
+	var dialog := _shell.run_compute().dialog()
+	_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	await _until(func() -> bool: return dialog.visible and not dialog.vehicle_boxes().is_empty(), "%s: the compute dialog did not list the vehicles" % label)
+	for index in dialog.vehicle_boxes().size():
+		dialog.vehicle_boxes()[index].button_pressed = index == 0
+	var reply := await dialog.run_compute()
+	if reply == null or reply.type != "res":
+		_errors.append("%s: the runs were not computed: %s" % [label, dialog.error_text()])
+		return false
+	await _until(func() -> bool: return not _shell.run_compute().is_busy() and _computed_runs_listed() > 0, "%s: no computed run reached the picker" % label)
+	dialog.hide()
+	var chosen := ""
+	for summary: Dictionary in Session.runs():
+		if chosen.is_empty() and String(summary.get("origin", "")) == "computed":
+			chosen = String(summary["run_id"])
+	_shell.run_chosen.emit(chosen)
+	await _until(func() -> bool: return _main.playback() != null and _main.playback().is_bound() \
+		and _main.playback().run_table().run_id() == chosen, "%s: the computed run was not bound" % label)
+	var playback: PlaybackController = _main.playback()
+	playback.seek(0.5 * playback.duration())
+	await _frames(5)
+	return true
+
+
+## Places one catalogue item on a track, for a picture. False with the refusal among the errors.
+func _place_on_track(library: LibraryEditor, item: String, parameters: Dictionary, alignment_id: String, s: float, y: float, z: float, heading: float) -> bool:
+	var sha := _entry_sha(library, item)
+	var placement := {"kind": "lrs", "alignment_id": alignment_id, "s": s, "y": y, "z": z, "heading_offset": heading}
+	var reply := await Backend.request("object.place", {"ref": sha, "placement": placement, "parameters": parameters})
+	if reply == null or reply.type != "res":
+		_errors.append("signs_signals: %s could not be placed: %s" % [item, str(reply.error) if reply != null else "no reply"])
+		return false
+	return true
+
+
+## Looks from `eye` to `target`, both `[ds, y, z]` from the track's point at `station`, and waits for the view to settle.
+func _look_on_track(stations: PackedFloat32Array, positions: PackedVector3Array, station: float, eye: Array, target: Array) -> bool:
+	var row := _row_near(stations, station)
+	var tangent := (positions[mini(row + 1, positions.size() - 1)] - positions[maxi(row - 1, 0)]).normalized()
+	var next := mini(row + 1, positions.size() - 1)
+	var base := positions[row] + tangent * (station - float(stations[row])) if next != row else positions[row]
+	var left := Vector3(tangent.z, 0.0, -tangent.x).normalized()
+	var from := base + tangent * float(eye[0]) + left * float(eye[1]) + Vector3.UP * float(eye[2])
+	var to := base + tangent * float(target[0]) + left * float(target[1]) + Vector3.UP * float(target[2])
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	rig.set_view(0.0, 0.1, from.distance_to(to))
+	rig.look_from(_f64(from), (to - from).normalized())
+	if not await _await_still_camera(camera_manager.active_camera()):
+		_errors.append("signs_signals: the camera did not come to rest")
+		return false
+	await _wait_until(func() -> bool: return _main.library_editor().layer().settled(), 60.0)
+	await _frames(30)
+	return true
 
 
 ## T-266: the bundled Czech pack's pictures (see [method CaptureScenario._read_czech_pack]). Import pack… is opened from the Model tab's

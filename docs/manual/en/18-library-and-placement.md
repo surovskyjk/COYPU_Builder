@@ -26,9 +26,9 @@ All of it is on the ribbon's **Model** tab:
 In the Engineering layout the panel sits below the Layers panel; in the Sandbox layout it opens under the
 **Library** button. It lists every item with a small picture, its name and its licence.
 
-- **Search the library** keeps the items whose name, kind, description or licence contains every word you
-  type.
-- The two lists filter by **kind** (equipment, furniture, structure parts, vegetation) and by **mode**
+- **Search the library** keeps the items whose name, kind, description, licence or search words contain every
+  word you type. Many items also have Czech names, found with or without accents: *návěstidlo* or *navestidlo*.
+- The two lists filter by **kind** (equipment, furniture, structure parts, vegetation, **Signs**, **Signals**) and by **mode**
   (heavy rail, tram, trolleybus, service road).
 - The **star** marks an item as a favourite. Favourites come first, and **Favourites only** hides the rest.
   Favourites are kept in your settings, so they are there the next time you start the application.
@@ -37,6 +37,22 @@ In the Engineering layout the panel sits below the Layers panel; in the Sandbox 
   [Building an assembly](#building-an-assembly)).
 
 The pictures are drawn the first time an item is shown and kept, so the list opens quickly afterwards.
+
+## Signs and signals
+
+![The library filtered to the signals, each picture showing the signal's head](../img/18-signals.png)
+
+**Signs** holds speed, distance, gradient, whistle, stop and station name boards; **Signals** holds main, distant
+and shunting signals. They are made up for no particular country; the Czech pack brings the Czech set (see
+[The Czech heavy-rail pack](35-czech-pack.md)). Their pictures show the face.
+
+- **The words on a sign** are parameters in the Inspector: select the sign, type the new text, such as `80` or
+  a station's name, and press Enter. A name too long for its board is narrowed; widen the board to keep its
+  letters. A station name board stands along the platform: turn it by 90° when you place it.
+- **What a signal shows** is its **Aspect**: choose it from the list, for example *stop*, *clear* or *caution*.
+- **While a run plays**, a main signal the train has passed shows stop, and one ahead of it shows clear. It counts
+  the signals on the train's own track that face the train. This is only a picture: the signal you select shows
+  its own aspect, and at the start of the run they all do. Turn it off with **Signals follow the train** under Objects in the Layers panel.
 
 ## Importing a model
 

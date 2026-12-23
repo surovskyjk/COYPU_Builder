@@ -137,6 +137,7 @@ static func object_kind_titles() -> Dictionary:
 		"structure_part": TranslationServer.translate("Structure parts"),
 		"vegetation": TranslationServer.translate("Vegetation", "object kind"),
 		"vehicle": TranslationServer.translate("Vehicles"),
+		"aspects": TranslationServer.translate("Signals follow the train"),  # T-281: PlaybackSignals' switch
 	}
 
 

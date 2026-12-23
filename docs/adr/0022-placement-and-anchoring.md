@@ -104,6 +104,11 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
      expression never sees one. A text is part of the mesh key; the keys of numbers only are unchanged.
    - **Materials are a closed, documented list** (`placement.md`), held in step by a test across the client,
      the look, the render and the shared export table.
+11. **Aspects are data of an item (amended 2026-12-23, T-281).** An item may name parts of its geometry and list
+   aspects, each the materials of those parts, chosen by one of its text parameters. No code knows a signal, a lamp
+   or an order of colours: the server resolves an aspect to materials, and an aspect has its own mesh key. The client
+   shows signals behind and ahead of a playing train as `stop` and `clear` by those keys alone, as a view that never
+   writes to the project. The library's groups of signs and signals follow the item's IFC class, not a new field.
 
 ## Alternatives considered
 

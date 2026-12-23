@@ -18,7 +18,7 @@ import msgspec
 import numpy as np
 
 from coypu_design.placement import snap as snapping
-from coypu_design.placement.assembly import Definitions
+from coypu_design.placement.assembly import Definitions, Instance
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
@@ -79,6 +79,10 @@ def base_of(project: ProjectState) -> BasePoint:
 # --- catalogue.list -----------------------------------------------------------------------------------------
 
 
+LIBRARY_GROUPS = {"IfcSign": "signs", "IfcSignal": "signals"}
+"""The library group of an entry by the IFC class of its item, or of its assembly's first part (T-281)."""
+
+
 def _dimension(text: str, dimension: object) -> str:
     if dimension == LENGTH:
         return "length"
@@ -90,6 +94,7 @@ def _dimension(text: str, dimension: object) -> str:
 def entry_dto(library: Library, sha: str, definition: Definitions, source: str) -> wire.CatalogueEntryDTO:
     flat_root = library.placeable(sha).root
     assert flat_root is not None
+    aspects = definition.aspects if isinstance(definition, Item) else None
     parameters = tuple(
         wire.ParameterDTO(
             item.name,
@@ -98,6 +103,7 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
             item.text,
             parameter_source(definition.sources, item.name),
             item.max_length,
+            tuple(aspects.states) if aspects is not None and item.name == aspects.parameter else (),
         )
         for item in definition.parameters
     )
@@ -127,6 +133,8 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         mesh_keys=tuple(mesh_keys(library.project, flat)),
         instance_transforms=tuple(tuple(float(value) for value in row) for row in rows),
         text=record.text if record is not None and not isinstance(definition, Item) else "",
+        group=LIBRARY_GROUPS.get(flat_root.ifc_class or "", ""),
+        keywords=definition.keywords if isinstance(definition, Item) else (),
     )
 
 
@@ -265,6 +273,21 @@ def handle_object_mesh(session: Session, params: dict[str, Any] | None) -> Handl
     return msgspec.to_builtins(reply), blobs
 
 
+def aspect_keys(library: Library, part: Instance) -> dict[str, str]:
+    """The mesh key of each aspect an instance's item declares (T-281), its other parameters kept: what the
+    client draws a signal with while a train runs. Empty for an item without aspects."""
+    record = library.record(part.item_hash)
+    definition = None if record is None else library.parsed(record)
+    if not isinstance(definition, Item) or definition.aspects is None:
+        return {}
+    given = dict(part.parameters)
+    found: dict[str, str] = {}
+    for name in definition.aspects.states:
+        given[definition.aspects.parameter] = name
+        found[name] = library.project.placement.key_for(part.item_hash, tuple(sorted(given.items())))
+    return found
+
+
 def instances(
     project: ProjectState, tile: tuple[int, int] | None
 ) -> tuple[wire.ObjectInstancesResult, np.ndarray]:
@@ -273,13 +296,17 @@ def instances(
     tile's origin (ADR 0026 §3)."""
     base = base_of(project)
     posed = scene(project, objects_of(project))
+    library = Library(project)
+    aspects: dict[str, dict[str, str]] = {}
     by_group: dict[tuple[str, tuple[int, int]], tuple[list[str], list[np.ndarray]]] = {}
     for object_id, flat, world in zip(posed.ids, posed.flats, posed.worlds, strict=True):
         cell = tile_of((float(world[0, 3]), float(world[1, 3])))
         if tile is not None and cell != tuple(tile):
             continue
         matrices = instance_matrices(flat, world)
-        for key, matrix in zip(mesh_keys(project, flat), matrices, strict=True):
+        for part, key, matrix in zip(flat.instances, mesh_keys(project, flat), matrices, strict=True):
+            if key not in aspects:
+                aspects[key] = aspect_keys(library, part)
             ids, held = by_group.setdefault((key, cell), ([], []))
             ids.append(object_id)
             held.append(matrix)
@@ -297,6 +324,7 @@ def instances(
                 object_ids=tuple(ids),
                 tile=cell,
                 origin=origin,
+                aspect_keys=aspects[key],
             )
         )
         stacked.extend(held)

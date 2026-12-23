@@ -31,6 +31,7 @@ var _rows := VBoxContainer.new()
 var _message := Label.new()
 var _material_menu: MenuButton
 var _fields := {}  # "placement.s", "parameter.<name>", "generator.offset_y", … -> LineEdit
+var _choices := {}  # the keys of the parameters that take one of a few texts -> OptionButton (T-281)
 
 
 func _init() -> void:
@@ -152,6 +153,7 @@ func _build() -> void:
 	for child in _rows.get_children():
 		child.queue_free()
 	_fields.clear()
+	_choices.clear()
 	_message.text = ""
 	var name_text := String(_object.get("name", ""))
 	_heading.text = name_text if not name_text.is_empty() else String(_entry.get("name", tr("Placed object")))
@@ -176,12 +178,16 @@ func _build() -> void:
 	var parameters := _parameters()
 	if not parameters.is_empty():
 		_caption(tr("Parameters"))
-		for parameter: Dictionary in _entry.get("parameters", []):
+		# The texts first (T-281): what a sign says and what a signal shows are changed far more often than a size.
+		var declared: Array = _entry.get("parameters", [])
+		var is_text := func(parameter: Dictionary) -> bool: return parameters.get(String(parameter.get("name", "")), 0.0) is String
+		for parameter: Dictionary in declared.filter(is_text) + declared.filter(func(p: Dictionary) -> bool: return not is_text.call(p)):
 			var parameter_name := String(parameter.get("name", ""))
 			var held: Variant = parameters.get(parameter_name, 0.0)
 			if held is String:
 				_text(parameter_name.capitalize(), "parameter." + parameter_name, held)
 				(_fields["parameter." + parameter_name] as LineEdit).max_length = int(parameter.get("max_length", 0))
+				_offer("parameter." + parameter_name, parameter.get("choices", []))
 			else:
 				_number(parameter_name.capitalize(), "parameter." + parameter_name, float(held))
 			_annotate("parameter." + parameter_name, parameter.get("source"), _overrides(parameter))
@@ -304,6 +310,38 @@ func _text(caption: String, key: String, value: String) -> void:
 	field.text = value
 	_add_row(caption, key, field)
 	field.text_submitted.connect(func(text: String) -> void: commit(key, text))
+
+
+## T-281: a parameter whose definition names the texts it takes, such as a signal's aspect, is a list of them in place of the
+## text field, on a row of its own under the caption, where the longest text fits; choosing one commits it.
+func _offer(key: String, choices: Array) -> void:
+	if choices.is_empty():
+		return
+	var field := _fields[key] as LineEdit
+	field.visible = false
+	var button := OptionButton.new()
+	button.name = "Choices"
+	button.clip_text = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.tooltip_text = tr("Choose one of the texts this parameter takes.")
+	for choice: Variant in choices:
+		button.add_item(String(choice))
+	button.select(choices.find(field.text))
+	button.item_selected.connect(func(index: int) -> void:
+		field.text = String(choices[index])
+		commit(key, field.text))
+	var row := HBoxContainer.new()
+	var space := Control.new()
+	space.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
+	row.add_child(space)
+	row.add_child(button)
+	_rows.add_child(row)
+	_choices[key] = button
+
+
+## The list of the texts the parameter of `key` takes, or null when it takes any.
+func choices_of(key: String) -> OptionButton:
+	return _choices.get(key)
 
 
 ## Whether the object gives `parameter` (a catalogue entry's parameter) a value of its own, other than the definition's.

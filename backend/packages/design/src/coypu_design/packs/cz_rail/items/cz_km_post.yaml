@@ -1,40 +1,111 @@
 # COYPU Builder item (coypu/item/1), Czech heavy rail: a kilometre post (staničník), placed by hand. SŽ D1 čl.
-# 156: a white rectangular board with the kilometre above the hectometre (yellow before a level crossing with
-# PZZ, orange stripes where the emergency brake is overridden), or a low concrete or stone prism. On the open
-# line its nearest point lies beyond 2 500 mm from the axis (Učební texty pro kurz mistrů tratí (2025) kap.
-# 12.2.7): place the post at about 2.7 m. Local +x points along the track; the board faces both ways.
+# 156: a white rectangular board with the kilometre above the hectometre, yellow before a level crossing with
+# a crossing safety system, with orange stripes where the emergency brake is overridden. On the open line its
+# nearest point lies beyond 2 500 mm from the axis (Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7):
+# place the post at about 2.7 m. Vyhl. 177/1995 Sb. puts odd numbers on the left and even ones on the right.
 # Each value's source is in the sources map at the end of the file; a typical value is one that no cited
-# source gives: check it before relying on the volumes.
+# source gives: check it before relying on it.
 schema: coypu/item/1
 name: cz_km_post
 description: >-
-  A kilometre post: a galvanised tube on a prefabricated footing with a board across the track. Placeholder
-  solids; the board's size is typical (D1 shows it in a figure only).
+  Kilometre post (staničník): the kilometre above, the hectometre below, on both faces. Its plate is white,
+  yellow before a protected level crossing, or has orange stripes.
 kind: equipment
 modes: [heavy_rail]
 parameters:
   base_level: -0.6 m
-  post_radius: 0.03 m
+  post_radius: 30 mm
+  footing: 0.3 m
   board_bottom: 1.2 m
   board_width: 0.3 m
   board_height: 0.45 m
-  board_thickness: 0.02 m
-  footing: 0.3 m
+  text: {text: "12", max_length: 4}
+  hectometre: {text: "3", max_length: 1}
+  plate: {text: "white", max_length: 20}
 geometry:
-  - box:
-      size: [footing, footing, footing]
+  - box: {size: [footing, footing, footing]}
     translation: [0, 0, "base_level - footing"]
     material: concrete
-  - cylinder:
-      radius: post_radius
-      height: board_bottom + board_height - base_level
-      segments: 12
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - base_level", segments: 10}
     translation: [0, 0, base_level]
-    material: steel
-  - box:
-      size: [board_thickness, board_width, board_height]
-    translation: ["post_radius + board_thickness / 2", 0, board_bottom]
-    material: concrete
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_height"]
+    material: plastic_black
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.25 * board_height - 15 mm"]
+    material: galvanised
+  - tube: {radius: "post_radius + 4 mm", inner_radius: post_radius, height: 30 mm, segments: 10}
+    translation: [0, 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - box: {size: [12 mm, 50 mm, 30 mm]}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.75 * board_height - 15 mm"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 3 mm, corner: 10 mm}
+    translation: ["-post_radius - 15 mm", 0, "board_bottom + board_height / 2"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 2 mm, corner: 10 mm}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + board_height / 2"]
+    part: field
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.94 * board_width", height: "0.06 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + 0.96 * board_height"]
+    part: stripes
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.94 * board_width", height: "0.06 * board_height"}}
+      thickness: 2 mm
+    translation: ["-post_radius - 19 mm", 0, "board_bottom + 0.04 * board_height"]
+    part: stripes
+    material: retro_white
+  - text: {value: text, height: "0.36 * board_height", depth: 2 mm, max_width: "board_width - 40 mm"}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + 0.7 * board_height - 0.36 * board_height / 2"]
+    material: paint_black
+  - text: {value: hectometre, height: "0.36 * board_height", depth: 2 mm, max_width: "board_width - 40 mm"}
+    translation: ["-post_radius - 17 mm", 0, "board_bottom + 0.28 * board_height - 0.36 * board_height / 2"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 3 mm, corner: 10 mm}
+    translation: ["post_radius + 15 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [0, 0, 180]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 2 mm, corner: 10 mm}
+    translation: ["post_radius + 17 mm", 0, "board_bottom + board_height / 2"]
+    rotation: [0, 0, 180]
+    part: field
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.94 * board_width", height: "0.06 * board_height"}}
+      thickness: 2 mm
+    translation: ["post_radius + 19 mm", 0, "board_bottom + 0.96 * board_height"]
+    rotation: [0, 0, 180]
+    part: stripes
+    material: retro_white
+  - plate:
+      outline: {rectangle: {width: "0.94 * board_width", height: "0.06 * board_height"}}
+      thickness: 2 mm
+    translation: ["post_radius + 19 mm", 0, "board_bottom + 0.04 * board_height"]
+    rotation: [0, 0, 180]
+    part: stripes
+    material: retro_white
+  - text: {value: text, height: "0.36 * board_height", depth: 2 mm, max_width: "board_width - 40 mm"}
+    translation: ["post_radius + 17 mm", 0, "board_bottom + 0.7 * board_height - 0.36 * board_height / 2"]
+    rotation: [0, 0, 180]
+    material: paint_black
+  - text: {value: hectometre, height: "0.36 * board_height", depth: 2 mm, max_width: "board_width - 40 mm"}
+    translation: ["post_radius + 17 mm", 0, "board_bottom + 0.28 * board_height - 0.36 * board_height / 2"]
+    rotation: [0, 0, 180]
+    material: paint_black
+aspects:
+  parameter: plate
+  states:
+    white: {}
+    yellow: {field: retro_yellow, stripes: retro_yellow}
+    striped: {stripes: paint_orange}
 attach_points:
   base:
     translation: [0, 0, base_level]
@@ -44,29 +115,37 @@ anchoring: lrs
 height_ref: top_of_rail
 follows: level
 licence: CC0-1.0
-attribution: COYPU Builder project; the values cite SŽ D1, Učební texty pro kurz mistrů tratí 2025 (see sources)
+attribution: COYPU Builder project; the values cite the documents its sources name
 ifc:
   class: IfcSign
+  predefined_type: PICTORAL
+keywords: [kilometre post, hectometre, staničník, kilometrovník, hektometrovník]
 sources:
   parameters/base_level:
     typical: true
-    note: "the post's foot below the rail top, typical"
+    note: "the post's foot below the rail top"
   parameters/post_radius:
     ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
-    note: "posts of galvanised steel tube, diameter 60 mm (70 mm for larger boards)"
+    note: "posts of galvanised steel tube, 60 mm in diameter"
+  parameters/footing:
+    typical: true
+    note: "a prefabricated footing"
   parameters/board_bottom:
     typical: true
-    note: "typical height of the board's bottom above the rail top"
+    note: "the board's lower edge above the rail top"
   parameters/board_width:
     typical: true
   parameters/board_height:
     typical: true
-    note: "typical (kilometre above hectometre)"
-  parameters/board_thickness:
-    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.3"
+  geometry:
+    ref: "SŽ D1 čl. 156"
+    note: "the shape and the colours of the face; its proportions are typical"
+  parameters/text:
     typical: true
-    note: "the board is a sheet of at least 1 mm with a double fold; the solid is thicker for display"
-  parameters/footing:
-    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 11.4"
+    note: "the kilometre, an example"
+  parameters/hectometre:
     typical: true
-    note: "a prefabricated concrete footing; no cited source gives its size"
+    note: "the hectometre, 0 to 9"
+  parameters/plate:
+    typical: true
+    note: "white, yellow or striped"

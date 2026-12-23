@@ -24,6 +24,7 @@ from coypu_design.sections.schema import SectionDefinitionError
 from coypu_design.sources import MAX_NOTE, MAX_REF, UNKNOWN_KEY, KeyedDefinitionError, Source
 from coypu_design.systems.layout import RuleError, load_layout
 from coypu_params import DefinitionError
+from test_item_drawing_member import HASHES_BEFORE_DRAWING
 from test_sections import load as load_section
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
@@ -220,6 +221,8 @@ def test_the_built_in_example_files_are_unchanged_and_cite_no_source():
                 continue
             data = entry.read_bytes()
             assert b"\nsources:" not in data, entry.name
+            if package == "placement" and entry.name not in HASHES_BEFORE_DRAWING:
+                continue  # a starter item added since (T-281)
             digest.update(
                 f"{package}/{entry.name}:".encode() + hashlib.sha256(data).hexdigest().encode() + b"\n"
             )

@@ -17,7 +17,12 @@ Geometry is a list of primitives, each with a local transform and a material:
 - `plate {outline, thickness, corner}`: a board in the (y, z) plane, its face at x = 0 towards -x;
 - `text {value, height, depth, align, max_width}`: raised letters in the (y, z) plane, from x = 0 towards -x.
 
-A parameter may also be a text (`{text: "Praha", max_length: 40}`), which only a `text` primitive reads.
+A parameter may also be a text (`{text: "Praha", max_length: 40}`), which a `text` primitive or the item's
+`aspects` read.
+
+`aspects` (T-281) says what a signal shows: `parameter` is the text parameter that names the aspect, and
+`states` gives each aspect the material of some primitives, by the `part` name those carry. A part an aspect
+does not name keeps its own material, which for a lamp is a dark one.
 
 Every geometric value is a number or an expression. A number is metres for a length, degrees for a rotation
 and a count for `segments`; an expression must have the dimension of its field (a length, or a plain number:
@@ -36,7 +41,7 @@ import re
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 import numpy as np
@@ -97,6 +102,8 @@ MAX_PRIMITIVES: Final = 256
 MAX_POINTS: Final = 256
 MAX_PARAMETERS: Final = 64
 MAX_ATTACH_POINTS: Final = 64
+MAX_ASPECTS: Final = 64
+MAX_KEYWORDS: Final = 24
 AREA_EPS: Final = 1e-12
 ANGLE_EPS: Final = 1e-9
 NAME_PATTERN: Final = "^[a-z_][a-z0-9_]{0,63}$"
@@ -193,6 +200,7 @@ _TEXT: Final = {
         "max_width": VALUE_SCHEMA,
     },
 }
+_MATERIAL: Final = {"type": "string", "minLength": 1, "maxLength": 64}
 _PRIMITIVE: Final = {
     "type": "object",
     "additionalProperties": False,
@@ -240,9 +248,30 @@ _PRIMITIVE: Final = {
         "text": _TEXT,
         "translation": VECTOR_SCHEMA,
         "rotation": VECTOR_SCHEMA,
-        "material": {"type": "string", "minLength": 1, "maxLength": 64},
+        "material": _MATERIAL,
+        "part": {"type": "string", "pattern": NAME_PATTERN},
     },
     "oneOf": [{"required": [kind]} for kind in PRIMITIVE_KINDS],
+}
+_ASPECTS: Final = {
+    "type": "object",
+    "required": ["parameter", "states"],
+    "additionalProperties": False,
+    "properties": {
+        "parameter": {"type": "string", "pattern": NAME_PATTERN},
+        "states": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": MAX_ASPECTS,
+            "propertyNames": {"pattern": NAME_PATTERN},
+            "additionalProperties": {
+                "type": "object",
+                "maxProperties": MAX_PRIMITIVES,
+                "propertyNames": {"pattern": NAME_PATTERN},
+                "additionalProperties": _MATERIAL,
+            },
+        },
+    },
 }
 ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -303,6 +332,13 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
                 "layer": {"type": "string", "pattern": DRAWING_LAYER_PATTERN},
                 "label": {"type": "string", "minLength": 1, "maxLength": 200},
             },
+        },
+        "aspects": _ASPECTS,
+        "keywords": {
+            "type": "array",
+            "maxItems": MAX_KEYWORDS,
+            "uniqueItems": True,
+            "items": {"type": "string", "minLength": 1, "maxLength": 60},
         },
         "sources": SOURCES_SCHEMA,
     },
@@ -596,6 +632,8 @@ class Shape:
     frame: Frame
     material: str
     model_frame: Frame | None = None
+    part: str = ""
+    """The name the item's aspects know it by; empty when they do not."""
 
 
 @dataclass(frozen=True)
@@ -998,6 +1036,7 @@ def _compile_shape(definition: Definition, raw: Mapping[str, Any], index: int, d
         frame=compile_frame(definition, raw, base, dims),
         material=str(raw.get("material", "default")),
         model_frame=model_frame,
+        part=str(raw.get("part", "")),
     )
 
 
@@ -1024,6 +1063,60 @@ class DrawingMember:
 
 
 @dataclass(frozen=True)
+class Aspects:
+    """What an item with lamps can show (T-281): the text parameter that names the aspect, and for each
+    aspect the material of every part it changes."""
+
+    parameter: str
+    states: Mapping[str, Mapping[str, str]]
+
+    def materials(self, scope: Scope, owner: str) -> Mapping[str, str]:
+        """The materials by part for the aspect the parameters name; an aspect the item lacks is refused."""
+        name = str(scope[self.parameter])
+        if name not in self.states:
+            known = ", ".join(self.states)
+            raise PlacementError(
+                errors.ASPECT,
+                f"'{owner}' has no aspect '{name}'; it has {known}",
+                parameter=self.parameter,
+                aspect=name,
+                known=known,
+                owner=owner,
+            )
+        return self.states[name]
+
+
+def compile_aspects(
+    definition: Definition,
+    raw: Mapping[str, Any],
+    parameters: Sequence[ParamDef],
+    shapes: Sequence[Shape],
+) -> Aspects:
+    name = raw["parameter"]
+    if not any(item.name == name and item.is_text for item in parameters):
+        raise at(
+            definition,
+            ("aspects", "parameter"),
+            errors.ASPECT,
+            f"'{name}' is not a text parameter of the item",
+            parameter=name,
+        )
+    parts = {shape.part for shape in shapes if shape.part}
+    for aspect, materials in raw["states"].items():
+        for part in materials:
+            if part not in parts:
+                raise at(
+                    definition,
+                    ("aspects", "states", aspect, part),
+                    errors.ASPECT,
+                    f"no primitive has the part name '{part}'",
+                    aspect=aspect,
+                    part=part,
+                )
+    return Aspects(name, {aspect: dict(materials) for aspect, materials in raw["states"].items()})
+
+
+@dataclass(frozen=True)
 class Item:
     """A loaded and checked `coypu/item/1`."""
 
@@ -1047,6 +1140,9 @@ class Item:
     drawing: DrawingMember | None = None
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/height`)."""
+    aspects: Aspects | None = None
+    keywords: tuple[str, ...] = ()
+    """Words the library finds the item by beside its name and description, such as its name in Czech."""
 
     def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
@@ -1065,7 +1161,11 @@ class Item:
                     _RESOLVED.move_to_end(key)
                     return found
         scope = self.scope(overrides)
-        primitives = tuple(resolve_shape(shape, scope) for shape in self.shapes)
+        lit = {} if self.aspects is None else self.aspects.materials(scope, self.name)
+        primitives = tuple(
+            resolve_shape(replace(shape, material=lit[shape.part]) if shape.part in lit else shape, scope)
+            for shape in self.shapes
+        )
         points = {name: as_tuple(frame.matrix(scope)) for name, frame in self.attach_points.items()}
         resolved = ResolvedItem(self, scope_values(scope), primitives, points)
         if key is not None:
@@ -1148,6 +1248,10 @@ def item_of(definition: Definition, text: str) -> Item:
         source=definition.source,
         drawing=drawing,
         sources=sources,
+        aspects=compile_aspects(definition, data["aspects"], parameters, shapes)
+        if "aspects" in data
+        else None,
+        keywords=tuple(data.get("keywords", ())),
     )
     item.resolve()
     return item
