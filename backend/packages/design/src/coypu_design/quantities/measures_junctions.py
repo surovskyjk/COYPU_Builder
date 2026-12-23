@@ -4,7 +4,9 @@ Per junction, at its station on its main track (a point record):
 
 - `junction.count`: one per junction;
 - `junction.rail.<role>.length`: the length of its rail lines of each role;
-- `junction.bearer.count` and `junction.bearer.length`: its bearers.
+- `junction.bearer.count` and `junction.bearer.length`: its bearers;
+- `layer.ballast.volume`: its ballast, by the code and unit of the plain track's, which stops at its range
+  (T-303, `junction_ballast`).
 
 A rail line is a polyline of (s, y) points in the main track's LRS (`junctions.components`). Its length is the
 length of that polyline in plan: each point is put on the plan by the main track as solved, and the chords
@@ -17,18 +19,20 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Final
 
 import numpy as np
 
 from coypu_design.junctions.components import RailLine
 from coypu_design.quantities.context import Context
+from coypu_design.quantities.junction_ballast import BALLAST
 from coypu_design.quantities.records import Quantity
 from coypu_design.quantities.view import KIND_JUNCTION, JunctionFact
 from coypu_kernel.geometry.alignment import Alignment
 
 COUNT_DIMENSION: Final = "count"
+BALLAST_CODE: Final = f"layer.{BALLAST}.volume"
 
 
 def rail_length(line: RailLine, main: Alignment) -> float:
@@ -52,8 +56,11 @@ def _facts(fact: JunctionFact, status: str | None) -> dict[str, object]:
     return facts
 
 
-def junction_records(ctx: Context, junctions: Sequence[JunctionFact]) -> list[Quantity]:
-    """The count, rail and bearer measures of every junction of the variant."""
+def junction_records(
+    ctx: Context, junctions: Sequence[JunctionFact], ballast: Mapping[str, float] | None = None
+) -> list[Quantity]:
+    """The count, rail, bearer and ballast measures of every junction of the variant. `ballast` holds the
+    volumes of `junction_ballast` by the junction's id."""
     records: list[Quantity] = []
     for fact in junctions:
         entity = ctx.entities[fact.entity_id]
@@ -100,4 +107,8 @@ def junction_records(ctx: Context, junctions: Sequence[JunctionFact]) -> list[Qu
                 **span,
             )
         )
+        volume = (ballast or {}).get(fact.entity_id)
+        if volume is not None:
+            source = f"junction:{fact.family_name}.{BALLAST}"
+            records.append(ctx.record(entity, BALLAST_CODE, "volume", volume, facts, source=source, **span))
     return records

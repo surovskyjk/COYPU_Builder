@@ -493,6 +493,8 @@ class _Instance:
     aims: tuple[_Aim, ...] = ()
     # T-262: per aim, the section's names of its offset and level targets
     aim_names: tuple[tuple[str | None, str | None], ...] = ()
+    # T-303: the points that end on a link: (point, the template's points at the link's ends)
+    ends: tuple[tuple[int, int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -553,6 +555,7 @@ def _template(
                     count,
                     links,
                     *_aims(region, component, numbers, side),
+                    ends=_ends(instances, component, side),
                 )
             )
             owner_frames.extend([frame] * len(component.points))
@@ -634,6 +637,19 @@ def role_targets(design: CorridorDesign) -> list[str]:
             if role in p.region.section.roles
         }
     )
+
+
+def _ends(
+    instances: Sequence[_Instance], component: ComponentDef, side: int
+) -> tuple[tuple[int, int, int], ...]:
+    """The points of one instance that end on a link of an earlier one on the same side (T-303)."""
+    found = []
+    for j, point in enumerate(component.points):
+        if point.extend_to is not None:
+            name, link = point.extend_to.component, point.extend_to.link
+            held = next(item for item in instances if item.component == name and item.side == side)
+            found.append((j, *held.links[link][:2]))
+    return tuple(found)
 
 
 def _find_attach(
@@ -751,8 +767,8 @@ def _place(
     instances are missing at each row, (m, instances): a target the section line misses, or an instance
     attached to one, and which rows have a point whose target line is missing there (m,). A track-plane
     instance is rotated by its frame's roll about its anchor; a level one is not. A point that aims at a line
-    is then moved onto it (`_aim`). `missing_names`, when given, receives the rows where each target name is
-    missing (T-262)."""
+    is then moved onto it (`_aim`), and one that ends on a link onto that link (`_end`). `missing_names`, when
+    given, receives the rows where each target name is missing (T-262)."""
     m = len(rows)
     positions = np.full((m, template.point_count, 2), np.nan)
     live = np.zeros((m, len(template.instances)), dtype=bool)
@@ -784,10 +800,34 @@ def _place(
         if instance.aims:
             missing = _aim(instance, ax, ah, roll, px, py, lines or {}, rows, missing_names, ok)
             aim_missing |= ok & missing
+        for j, a, b in instance.ends:
+            base = (ax, ah) if j == 0 else (px[:, j - 1], py[:, j - 1])
+            _end(j, base, positions[:, a], positions[:, b], px, py)
         stop = instance.first + len(instance.local)
         positions[:, instance.first : stop, 0] = np.where(ok[:, None], px, np.nan)
         positions[:, instance.first : stop, 1] = np.where(ok[:, None], py, np.nan)
     return positions, ~live, aim_missing
+
+
+def _end(
+    j: int,
+    base: tuple[np.ndarray, np.ndarray],
+    a: np.ndarray,
+    b: np.ndarray,
+    px: np.ndarray,
+    py: np.ndarray,
+) -> None:
+    """Moves point `j` along its line from `base` to where it meets the line through `a` and `b`, in place in
+    `px` and `py` (T-303). The link counts as endless, so a slope steeper than the link always ends on it.
+    Where the two lines do not meet ahead of `base`, or the link is missing, the point keeps its place."""
+    dx, dy = px[:, j] - base[0], py[:, j] - base[1]
+    ex, ey = b[:, 0] - a[:, 0], b[:, 1] - a[:, 1]
+    cross = dx * ey - dy * ex
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = ((a[:, 0] - base[0]) * ey - (a[:, 1] - base[1]) * ex) / cross
+        met = np.isfinite(t) & (t > 0.0)
+        px[:, j] = np.where(met, base[0] + t * dx, px[:, j])
+        py[:, j] = np.where(met, base[1] + t * dy, py[:, j])
 
 
 def _aim(

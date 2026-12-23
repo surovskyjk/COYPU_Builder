@@ -13,12 +13,16 @@ parameters:
   sleeper_half_length: 1.3 m
   ballast_shoulder: 0.4 m
   ballast_top_depth: 0.2 m
-  ballast_depth: 0.65 m
+  # the depth of the bed's bottom on the axis, where the formation lies
+  ballast_depth: 0.8 m
   ballast_run: "1.5"
-  ballast_toe: sleeper_half_length + ballast_shoulder + (ballast_depth - ballast_top_depth) * ballast_run
-  formation_depth: 0.8 m
+  formation_depth: ballast_depth
   formation_half_width: 3.5 m
   formation_crossfall: 4 %
+  # where the bed's side, a slope of 1 in ballast_run, meets the formation on a level track; the toe ends on
+  # the formation wherever the cant tilts the bed
+  ballast_toe: (ballast_depth - ballast_top_depth + (sleeper_half_length + ballast_shoulder) / ballast_run) / (1 / ballast_run - formation_crossfall)
+  ballast_toe_depth: formation_depth + ballast_toe * formation_crossfall
   formation_edge_depth: formation_depth + formation_half_width * formation_crossfall
   # the track's types, which the 3D view, the exports and the sleeper count follow: the names are those of
   # the section contract
@@ -45,6 +49,18 @@ components:
       - code: rail_head
         dx: rail_head_half
         dy: 0 m
+  - id: formation
+    side: both
+    plane: level
+    points:
+      - code: formation_axis
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: formation_half_width
+        dy: -formation_edge_depth
+    links:
+      - {from: 0, to: 1, code: formation}
   - id: ballast
     side: both
     plane: track
@@ -56,36 +72,29 @@ components:
         dy: -ballast_top_depth
       - code: ballast_toe
         dx: ballast_toe
-        dy: -ballast_depth
+        dy: -ballast_toe_depth
+        extend_to: {component: formation, link: 0}
     links:
       - {from: 0, to: 1, code: top}
       - {from: 1, to: 2, code: top}
-  - id: formation
-    side: both
-    plane: level
-    points:
-      - dx: 0 m
-        dy: -formation_depth
-      - code: formation_edge
-        dx: formation_half_width
-        dy: -formation_edge_depth
-    links:
-      - {from: 0, to: 1, code: formation}
   - id: cess
     side: both
-    attach: ballast_toe
+    attach: formation_edge
     plane: level
     points:
       - code: cess_edge
-        dx: formation_half_width - ballast_toe
-        dy: ballast_depth - formation_edge_depth
+        dx: 0 m
+        dy: 0 m
+      - dx: ballast_toe - formation_half_width
+        dy: formation_edge_depth - ballast_toe_depth
+        extend_to: {component: ballast, link: 1}
     links:
-      - {from: attach, to: 0, code: top}
+      - {from: 1, to: 0, code: top}
 # Example values only: the layer and the quantities below are synthetic round numbers, not taken from
 # any standard, rule book or operator.
 areas:
   - code: ballast
-    points: [ballast_shoulder, ballast_toe, ballast_toe, ballast_shoulder]
+    points: [ballast_shoulder, ballast_toe, formation_axis, ballast_toe, ballast_shoulder]
 quantities:
   rail_length: 2 * length
   sleepers: length / sleeper_spacing

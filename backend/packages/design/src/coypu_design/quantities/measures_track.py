@@ -6,12 +6,14 @@
   (T-179), with the structure spans excluded there (T-195).
 
 - `layer.<code>.volume`: a section's area polygon at every swept section, integrated by average end area
-  over the pairs that the volumes use (no-ground and structure pairs skipped, never across regions).
+  over the pairs that the volumes use (no-ground and structure pairs skipped, never across regions). It is
+  the volume of the layer's outline, so the ballast includes the space its sleepers take.
 
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region.
 
 - `section.<name>`: a section's own quantity, per region, with `length` the region's length. Its facts name
-  the sleeper, fastening and rail types the section names (T-279), so a price item can choose by them.
+  the sleeper, fastening and rail types the section names (T-279), so a price item can choose by them. A
+  count, such as sleepers or kerbs, is rounded up to a whole number per region (T-303).
 
 The cut and fill are measured to the section's subgrade where it has one, else to its formation, and the cut
 leaves out the stripped topsoil (`sections.evaluate`). The rails, sleepers, fastenings and ballast leave out
@@ -32,7 +34,7 @@ from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context, dimension_name
 from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
-from coypu_design.quantities.records import Pairs, Quantity
+from coypu_design.quantities.records import COUNT, Pairs, Quantity, whole_count
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.sections.schema import Section, quantities_of, resolve
@@ -237,12 +239,13 @@ def corridor_records(
         types = named_types(resolve(section, overrides).parameters) if values else ()
         section_facts = {**facts, "track_types": types} if types else facts
         for name, quantity in values.items():
+            dimension = dimension_name(quantity.dimension, section.name, name)
             records.append(
                 ctx.record(
                     entity,
                     f"section.{name}",
-                    dimension_name(quantity.dimension, section.name, name),
-                    quantity.value,
+                    dimension,
+                    whole_count(quantity.value) if dimension == COUNT else quantity.value,
                     section_facts,
                     source=f"section:{section.sha256}.{name}",
                     without=taken.of_quantity(name),

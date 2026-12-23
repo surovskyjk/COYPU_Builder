@@ -25,6 +25,8 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
     - `target_offset: {to, side, min?, max?}`, with `side` `left` or `right` and the bounds as length
       expressions, `min` not above `max`;
     - `target_level: {to}`.
+    - `extend_to: {component, link}` instead of a target (T-303): a link, by its index, between two points
+      of an earlier component that is on every side this one is.
     - `to` is a name (letters, digits, `_`, `.`, `-`; at most 64), bound in the region.
   - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
@@ -190,6 +192,12 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
     the point keeps its untargeted value and the section sets flag 64.
   - **The aim of each line** is computed once per station before the section is placed, so a target changes
     nothing in a section that has none: the built-in sections' results are bit-identical.
+- **A slope that ends on a link** (T-303). With `extend_to`, a point's `dx` and `dy` give only a direction: its
+  line runs from the component's previous point (the attach point for the first one) and ends where it meets the
+  link's line, which counts as endless. Both are taken as they lie in the section, so a slope in the tilted track
+  plane ends on the level formation at any cant. Where they do not meet ahead, the point keeps its offsets. The
+  ballast slopes of the built-in and Czech sections end on the formation so, and the cess runs from the
+  formation's edge back to the slope.
 - **Keys.** Every point and link carries a key such as `ballast.L.2`, `daylight.R.0`, or
   `axis.alignment.track`, so the sweep can join the same point across sections.
 - **Earthworks** generalise Phase 1.

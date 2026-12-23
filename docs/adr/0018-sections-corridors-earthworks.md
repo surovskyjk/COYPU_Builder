@@ -77,6 +77,9 @@ their codes. The format is decided here, before P2.M3.
      - **A missing target.** Where a line is missing, the point keeps its untargeted value, and its section
        carries flag 64. `corridor.build` reports each station range once, as the note
        `section.target_missing`.
+   - **A slope that ends on a link (amended 2026-12-23, T-303).** `extend_to: {component, link}` on a point
+     runs its line on to a link of an earlier component: the ballast, tilted with the track, ends on the
+     formation, which stays level.
    - **Daylight surface (amended 2026-12-22, T-260).** A region's `daylight_surface` names the ground that
      its daylight meets:
      - `stack`, the default, is the terrain stack as before;

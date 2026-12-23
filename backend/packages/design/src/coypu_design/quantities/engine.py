@@ -12,6 +12,7 @@ from typing import Final
 
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context
+from coypu_design.quantities.junction_ballast import junction_ballast
 from coypu_design.quantities.measures_cables import cable_records
 from coypu_design.quantities.measures_items import item_records
 from coypu_design.quantities.measures_junctions import junction_records
@@ -124,7 +125,10 @@ def compute(
         elif family == ITEMS:
             records.extend(item_records(ctx, view.objects()))
         elif family == JUNCTIONS:
-            records.extend(junction_records(ctx, view.junctions()))
+            placed = view.junctions()
+            corridors = {t.entity_id: fact for t in tracks if (fact := view.corridor(t.entity_id))}
+            ballast = junction_ballast(placed, tracks, corridors) if placed else {}
+            records.extend(junction_records(ctx, placed, ballast))
         elif family == CABLES:
             records.extend(cable_records(ctx, view.cables()))
         else:

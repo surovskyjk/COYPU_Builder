@@ -74,17 +74,22 @@ class Taken:
     by_role: Mapping[str, Ranges]
     tracks: tuple[str | None, ...]
 
-    def of_area(self, section: Section, area: AreaDef) -> Ranges:
-        """The ranges an area is left out of: none for one that runs through."""
-        if not is_plain_track(area.code):
-            return ()
+    def role_of(self, section: Section, area: AreaDef) -> str | None:
+        """The role of the track an area lies on: the one target all its points follow, else None, the
+        section's own track."""
         homes: dict[str, set[str | None]] = {}
         for component in section.components:
             for point in component.points:
                 if point.code:
                     homes.setdefault(point.code, set()).add(component.target)
         roles = {role for code in area.points for role in homes.get(code, {None})}
-        role = next(iter(roles)) if len(roles) == 1 else None
+        return next(iter(roles)) if len(roles) == 1 else None
+
+    def of_area(self, section: Section, area: AreaDef) -> Ranges:
+        """The ranges an area is left out of: none for one that runs through."""
+        if not is_plain_track(area.code):
+            return ()
+        role = self.role_of(section, area)
         return self.own if role is None else self.by_role.get(role, ())
 
     def of_quantity(self, name: str) -> tuple[tuple[float, float, float], ...]:

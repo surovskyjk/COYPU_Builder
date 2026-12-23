@@ -8,7 +8,15 @@ backend je sečte po skupinách. Je-li aktivní ceník, také je ocení do rozpo
 backendu: sám žádné množství ani částku nesčítá ani nezaokrouhluje.
 
 Žádný materiál se nepočítá dvakrát: výkop i násyp končí na spodním líci podkladní vrstvy, ornice a každá vrstva
-kolejového lože mají vlastní kódy a v místě výhybky se místo kolejnic a pražců koleje počítají její vlastní.
+kolejového lože mají vlastní kódy a v místě výhybky se místo kolejnic, pražců a štěrku koleje počítají její
+vlastní.
+
+- **Štěrk** je objem obrysu lože v řezu, takže zahrnuje i místo, které zabírají pražce. Pokud váš ceník měří štěrk
+  bez pražců, jejich objem odečtěte. Pod výhybkou a křížením je lože široké jako její pražce a na obou koncích
+  o rozšíření lože z řezu; lože sousední koleje se znovu nepočítá. Má kód `layer.ballast.volume` jako štěrk
+  koleje a patří ke křížení nebo výhybce.
+- **Pražce, obrubníky a další kusy**, které řez počítá ze své délky, se v každém úseku řezu zaokrouhlí nahoru na
+  celé kusy a rozpočet oceňuje celé kusy.
 
 ## Skupina Quantities
 
