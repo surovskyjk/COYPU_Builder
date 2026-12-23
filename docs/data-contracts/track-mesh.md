@@ -74,6 +74,17 @@ two surfaces from overlapping (a literal `z=0` top would put the ballast prism *
 it does not claim to model an actual sleeper's thickness or footprint. One shape, no interval variation, no
 cess or ditches (out of scope, per the roadmap's fidelity decision).
 
+**With ranges the bed follows the section (T-290).** `range_ballast(gauge_mm, item)` makes a range's bed:
+
+- Its half width at the top is `TrackRange.ballast_half_width_m`: half the sleeper's length and the shoulder. The
+  shoulder is the section's `ballast_shoulder`, or what its `ballast_crown` (a half width from the axis) leaves beside
+  the sleeper, never less than 0; 0.2 m where the section names neither. A track without sleepers takes the length of
+  the longest type, 2.6 m.
+- Its sides run `ballast_run` metres out for each metre down: the section's `ballast_run`, or 1 over its
+  `ballast_slope`; 1.5 where it names neither.
+- A street track, grooved rails with no sleepers, has no bed (`has_ballast`): the `ballast` surface is empty there,
+  with a vertex count of 0 where a whole chunk has none.
+
 ## Sweeping: `coypu_io_mesh/sweep.py`
 
 ```python
@@ -120,7 +131,12 @@ and UVs are not changed by that swap.
 `TrackRange` is a stretch of a track with one sleeper type and its sizes and spacing, one fastening and one rail profile.
 `track_ranges(start, end, mode, regions)` makes them from the design's section regions (`sections.md`), with the mode's
 default between them, so they cover the track without a gap; `coypu_server/track_detail.py: ranges_of` is the one reader for
-the wire, the glTF scene and the IFC export. An import has no sections, so it is one default range.
+the wire, the glTF scene and the IFC export. An import has no sections of its own, so it is one default range.
+
+**The second track of a double section (T-290).** Where another design's section carries this track, that is, a component
+in the track's plane has the track as its target, the track takes that section's types and bed over the region. The region's
+ends are read at their feet on this track. The track's own regions come first, and the carried ones fill the gaps between
+them; only designs of the track's own variant count.
 
 **One sleeper rule.** The sleepers of a range stand at `grid_start + k * spacing` in `[from, to)`, and at `to` too in the
 last range (`sleepers.run_stations`). `sleepers.lay_out` sets the grid starts: a range with its neighbour's spacing goes on with
@@ -132,7 +148,11 @@ starts at its own start. `shared/golden/sleepers.json: range_cases` pins it for 
 type's body), and a corridor one `FasteningField` for the sleepers within 60 m of the camera (`FasteningMeshes`: at most
 700 triangles with the sleeper's), one `MultiMesh` for each type in sight. A sleeper's frame is the track's, lowered by the rail's and the
 fastening's height, so its rail seat is y = 0 and a pad's top is the rail's foot. The main corridor asks for the ranges again after a
-`document.changed` that names its design without a span, and is built again when they differ.
+`document.changed` that names its design, or another alignment, without a span, and is built again when they differ.
+
+**A rail at a distance (T-290).** A running rail is drawn by `track_rail.gdshader`: the bright band on the first 5 cm of `u`,
+and the two edges of the head's top (`u` under 8 cm) moved on the screen until the top is 1.6 pixels wide, the far edge up
+and the near edge kept. The least width is full to 200 m and gone at 800 m, and off in shadows and in an orthogonal view.
 
 **In the exports and quantities.** The IFC export sweeps the rails and boxes the sleepers with the range's sizes and gives both the
 type's name as `ObjectType`, where the section names a type or a size; elsewhere the file is as before. A sleeper stays one box
@@ -231,7 +251,8 @@ class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
 
 A `TrackRangeDTO` has `station_from`, `station_to`, `sleeper_type`, `sleeper_length_m`, `sleeper_width_m`,
 `sleeper_height_m`, `spacing_m` (0: no sleepers), `grid_start`, `fastening_type`, `fastening_height_m`, `rail_profile`,
-`rail_height_m`, `rail_head_width_m`, `rail_foot_width_m` and `rail_centre_m`.
+`rail_height_m`, `rail_head_width_m`, `rail_foot_width_m`, `rail_centre_m`, `ballast_half_width_m` (0: no ballast) and
+`ballast_run`.
 
 `chunks` carries one `TrackMeshChunkInfo` per `(chunk_index, surface)` pair actually returned. `gauge_mm`,
 `pivot` and `max_chord_error_m` are not exposed on the wire — the handler always uses the alignment's own

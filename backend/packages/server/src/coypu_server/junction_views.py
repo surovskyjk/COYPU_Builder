@@ -9,6 +9,7 @@ symmetrical rule and the junctions on legs included, and changes nothing.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 
 import msgspec
@@ -17,7 +18,8 @@ import numpy as np
 from coypu_design.alignment.alignment_design import evaluate_full
 from coypu_design.junctions import JunctionInfeasible, leg_keys
 from coypu_design.junctions.components import JunctionComponents
-from coypu_io_mesh.junction_mesh import MATERIALS, junction_mesh
+from coypu_design.track.types import NONE, TrackRange
+from coypu_io_mesh.junction_mesh import MATERIALS, fastening_seats, junction_mesh, rail_foot_width_m
 from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames, project_xy
@@ -344,11 +346,26 @@ def mesh_work(project: ProjectState, junction_id: str) -> HandlerResult:
         raise junction_core.refusal_of(exc) from None
     family = solved.family.family
     head = 0.072 if family.rail is None else float(family.rail.head_width_m)
+    lo, hi = _extent_on_main(solved)
+    ranges = track_detail.ranges_of(project, record.placement.main, solved.main)
+    own = replace(
+        track_detail.range_at(ranges, (lo + hi) / 2.0),
+        rail_head_width_m=head,
+        rail_foot_width_m=rail_foot_width_m(head),
+    )
+    components = solved.solution.components
+    if not own.has_sleepers:  # a track in paving shows none, inside a junction as beside it
+        components = replace(components, bearers=())
+    sides = rail_sides(project, solved)
     mesh = junction_mesh(
-        solved.main, solved.solution.components, rail_sides(project, solved), head_width_m=head
+        solved.main,
+        components,
+        sides,
+        head_width_m=head,
+        rail_height_m=own.rail_height_m,
+        fastening_height_m=own.fastening_height_m,
     )
     base = base_of(project)
-    lo, hi = _extent_on_main(solved)
     centre = frames(solved.main, np.array([(lo + hi) / 2.0])).origin[0]
     tile = np.round(centre)
     local = mesh.vertices - tile
@@ -364,9 +381,8 @@ def mesh_work(project: ProjectState, junction_id: str) -> HandlerResult:
         revision=project.revision,
         materials=MATERIALS,
         chunks=(chunk,),
-        sleeper_type=track_detail.sleeper_type_at(
-            project, record.placement.main, solved.main, (lo + hi) / 2.0
-        ),
+        sleeper_type=own.sleeper_type,
+        track=track_detail.range_dto(own, solved.main.cant.gauge_mm),
     )
     blobs = {
         "vertices_0": vector_to_godot(local, dtype=np.float32),
@@ -374,8 +390,24 @@ def mesh_work(project: ProjectState, junction_id: str) -> HandlerResult:
         "uvs_0": mesh.uvs.astype(np.float32),
         "indices_0": mesh.indices.astype("<i4"),
         "material_0": mesh.material.astype("<u2"),
+        "seats_0": _seat_rows(solved, components, sides, head, own, tile),
     }
     return msgspec.to_builtins(result), blobs
+
+
+def _seat_rows(solved: Solved, components, sides, head: float, own: TrackRange, tile) -> np.ndarray:
+    """The fastenings of the bearers as the reply's `seats_<i>` rows; none where the section has none."""
+    if own.fastening_type == NONE:
+        return np.zeros((0, 10), dtype=np.float32)
+    seats = fastening_seats(solved.main, components, sides, head_width_m=head, seat_depth_m=own.seat_depth_m)
+    return np.column_stack(
+        [
+            vector_to_godot(seats.origin - tile, dtype=np.float32),
+            vector_to_godot(seats.across, dtype=np.float32),
+            vector_to_godot(seats.up, dtype=np.float32),
+            seats.both.astype(np.float32),
+        ]
+    )
 
 
 def _extent_on_main(solved: Solved) -> tuple[float, float]:

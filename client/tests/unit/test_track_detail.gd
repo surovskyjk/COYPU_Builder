@@ -244,6 +244,50 @@ func test_a_corridor_that_follows_its_sections_is_built_again_only_for_other_ran
 	await get_tree().process_frame
 
 
+## T-290: another design's section may carry this track as its second one, so a change that names another alignment asks for the ranges
+## again, also after that design is gone; one that names something else does not.
+func test_a_change_of_another_alignment_asks_for_the_ranges_again() -> void:
+	var saved := Session._alignments
+	Session._alignments = [{"alignment_id": "carrier"}] as Array[Dictionary]
+	var corridor := _corridor(_table(100), [_entry("concrete_mono", "tension_clamp")], 100.0)
+	var answer := {"asked": 0}
+	corridor.set_ranges_source(func(_id: String, _length: float, _spacing: float) -> Array:
+		answer["asked"] += 1
+		return [_entry("concrete_mono", "tension_clamp")])
+	await corridor._on_document_changed({"changed": ["carrier"], "spans": [], "full": false})
+	assert_int(answer["asked"]).is_equal(1)
+	Session._alignments = [] as Array[Dictionary]
+	await corridor._on_document_changed({"changed": [], "removed": ["carrier"], "spans": [], "full": false})
+	assert_int(answer["asked"]).is_equal(2)
+	await corridor._on_document_changed({"changed": ["an-item"], "removed": ["another"], "spans": [], "full": false})
+	await corridor._on_document_changed({"changed": ["carrier"], "spans": [{"alignment_id": "carrier"}], "full": false})
+	assert_int(answer["asked"]).is_equal(2)
+	Session._alignments = saved
+
+
+## T-290: the ballast's width is in the ranges, so a section with another shoulder builds the track again.
+func test_another_ballast_width_is_another_track() -> void:
+	var wide := _entry("concrete_mono", "tension_clamp")
+	wide["ballast_half_width_m"] = 1.7
+	var one: Array[TrackRange] = [_track("concrete_mono", "tension_clamp")]
+	var other: Array[TrackRange] = [TrackRange.from_wire(wide)]
+	assert_bool(TrackCorridor.same_track(one, other)).is_false()
+
+
+## T-290: a turnout's bearer has the fastening of one seat, on both sides of the rail, or on the side of +x alone, clear of the other rail.
+func test_a_single_seat_has_its_fastening_on_both_sides_or_on_one() -> void:
+	for fastening: String in ["elastic_clip", "tension_clamp", "rigid_plate"]:
+		var track := _track("timber", fastening)
+		var both := FasteningMeshes.single(track, true).get_aabb()
+		var one := FasteningMeshes.single(track, false).get_aabb()
+		var foot := track.rail_foot_width_m / 2.0
+		assert_float(both.position.x).append_failure_message(fastening).is_less(-foot - 0.05)
+		assert_float(one.position.x).append_failure_message(fastening).is_greater_equal(-foot - 1e-4)
+		assert_float(one.end.x).is_equal_approx(both.end.x, 1e-5)
+		assert_int(FasteningMeshes.single_parts(track, false).triangle_count()).is_less(FasteningMeshes.single_parts(track, true).triangle_count())
+	assert_int(FasteningMeshes.single_parts(_track("timber", "none"), true).triangle_count()).is_equal(0)
+
+
 ## The designs drawn beside the corridor follow their sections too.
 func test_a_track_drawn_beside_the_corridor_follows_its_sections() -> void:
 	var tracks: ParallelTracks = auto_free(ParallelTracks.new())
@@ -252,8 +296,14 @@ func test_a_track_drawn_beside_the_corridor_follows_its_sections() -> void:
 	assert_bool(Backend.document_changed.is_connected(corridor._on_document_changed)).is_true()
 
 
-## The rail's band: the running surface, the first centimetres of the texture coordinate, is brighter than the rest of the rail.
+## The rail's band: the running surface, the first centimetres of the texture coordinate, is brighter than the rest of the rail. The shader
+## also draws the head's top at least a pixel wide (T-290), and the project's own rail material still finds it by its name.
 func test_the_running_band_is_brighter_than_the_web() -> void:
-	var image := (TrackMaterials.running_rail_material().albedo_texture as ImageTexture).get_image()
-	assert_float(image.get_pixel(5, 0).r).is_greater(1.5 * image.get_pixel(200, 0).r)
+	var made := TrackMaterials.running_rail_material()
+	assert_float(float(made.get_shader_parameter("band_m"))).is_equal(TrackMaterials.RUNNING_BAND_M)
+	assert_float(float(made.get_shader_parameter("band_albedo"))).is_greater(1.5)
+	assert_float(float(made.get_shader_parameter("min_width_px"))).is_greater_equal(1.0)
+	assert_array(TexturedMaterials.names_of(made)).is_equal(PackedStringArray(["rail"]))
+	assert_int(TexturedMaterials.mapping_for(made, "surface")).is_equal(TexturedMaterials.SURFACE)
+	assert_int(TexturedMaterials.mapping_for(made, "item")).is_equal(TexturedMaterials.WORLD)
 	assert_object(TrackMaterials.for_surface("rail_left")).is_same(TrackMaterials.running_rail_material())

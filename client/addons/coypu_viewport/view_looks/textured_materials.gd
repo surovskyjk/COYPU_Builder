@@ -223,7 +223,8 @@ func sha_for(material: Material, own: Dictionary = {}) -> String:
 ## How a definition's images lie on a surface of `material`: an item has no stations, so `surface` is `item` there; a surface of the track,
 ## the roads or the corridor has no frame of its own, so `item` is `world` there.
 static func mapping_for(material: Material, wanted: String) -> int:
-	if material.has_meta(NAMES_META) or material.resource_name.begins_with(OBJECT_PREFIX):
+	var of_track := material.resource_name.begins_with(TRACK_PREFIX) or material.resource_name.begins_with(JUNCTION_PREFIX)
+	if not of_track and (material.has_meta(NAMES_META) or material.resource_name.begins_with(OBJECT_PREFIX)):
 		return WORLD if wanted == "world" else ITEM
 	return SURFACE if wanted == "surface" else WORLD
 

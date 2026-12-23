@@ -1,0 +1,165 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/track_visuals.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "track_visuals_side_5",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -0.4,
+        "pitch": 0.3,
+        "distance_m": 5.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_side_26",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -0.4,
+        "pitch": 0.12,
+        "distance_m": 26.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_side_80",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -0.4,
+        "pitch": 0.06,
+        "distance_m": 80.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_side_150",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -0.4,
+        "pitch": 0.05,
+        "distance_m": 150.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_cab_5",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -1.5708,
+        "pitch": 0.35,
+        "distance_m": 5.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_cab_30",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -1.5708,
+        "pitch": 0.09,
+        "distance_m": 30.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_cab_80",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -1.5708,
+        "pitch": 0.035,
+        "distance_m": 80.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_cab_150",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Tram 1",
+        "station_m": 200.0,
+        "yaw": -1.5708,
+        "pitch": 0.02,
+        "distance_m": 150.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_turnout",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Main 1",
+        "station_m": 204.0,
+        "yaw": -0.7,
+        "pitch": 0.55,
+        "distance_m": 5.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_turnout_frog",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Main 1",
+        "station_m": 228.0,
+        "yaw": -0.7,
+        "pitch": 0.6,
+        "distance_m": 7.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "track_visuals_double",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "hidden",
+      "focus_design": {
+        "name": "Main 1",
+        "station_m": 120.0,
+        "yaw": -1.2,
+        "pitch": 0.35,
+        "distance_m": 9.0
+      },
+      "wait_settled": true
+    }
+  ]
+}

@@ -24,13 +24,13 @@ from websockets.asyncio.client import connect
 from coypu_design.alignment.alignment_design import evaluate
 from coypu_design.track.types import TrackRange, default_range
 from coypu_io_mesh import track
-from coypu_io_mesh.profiles import DEFAULT_RAIL_HEIGHT_M, ballast_profile, rail_profile
+from coypu_io_mesh.profiles import ballast_profile, rail_profile
 from coypu_io_mesh.sweep import sweep_profile, tube_indices
 from coypu_io_mesh.track import (
-    BALLAST_BELOW_SEAT_M,
     MeshChunk,
     bake_track_chunks,
     bake_track_mesh,
+    range_ballast,
     range_rails,
     track_mesh_layout,
 )
@@ -95,8 +95,7 @@ def _reference_bake(
     merged = np.union1d(bake_stations(alignment, spacing_m, 0.002), boundaries)
     stations = merged[np.concatenate([[True], np.diff(merged) > 1e-9])]
     left, right = rail_profile(gauge_mm) if sleepers is None else range_rails(gauge_mm, sleepers)
-    depth = DEFAULT_RAIL_HEIGHT_M if sleepers is None else sleepers.seat_depth_m + BALLAST_BELOW_SEAT_M
-    ballast = ballast_profile(gauge_mm, top_depth_m=depth)
+    ballast = ballast_profile(gauge_mm) if sleepers is None else range_ballast(gauge_mm, sleepers)
     profiles = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
 
     chunks = []

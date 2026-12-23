@@ -18,9 +18,9 @@ extends Node3D
 ## no chunk is built inside it: chunks run over each stretch of spans that join, from the spans' own stations. Each gap is drawn as a
 ## paved panel ([constant PANEL_KIND]) at the tram's rail head, [constant PANEL_BELOW_HEAD_M] under it, so the rails show over the whole
 ## crossing and no hole opens down to the ground. The panel is the street's rows over the gap offset by the gap's reach and lifted by
-## the backend's rise of the rail head over the street's profile at the gap's corners, taken linearly between them. At each end of the
-## gap a riser closes the step from the panel up to the strip's surface ([constant LIFT_M] over the profile), so no seam shows the ground
-## between them.
+## the backend's rise of the rail head over the street's profile at the gap's corners, taken linearly between them. Over the last
+## [constant RAMP_M] before a gap the strip runs from its own surface ([constant LIFT_M] over the profile) to the panel's edge (T-290), so
+## no seam shows the ground between them and no step stands in front of the rails.
 ##
 ## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
 
@@ -34,6 +34,8 @@ const KIND := "road"
 const PANEL_KIND := "road_panel"
 ## A crossing's panel lies this far under the tram's rail head, so the rail heads show above it without flickering.
 const PANEL_BELOW_HEAD_M := 0.005
+## The strip meets a gap's panel over this length.
+const RAMP_M := 1.5
 
 var _request := Callable()
 var _table_source := Callable()
@@ -159,7 +161,7 @@ func refresh(id: String) -> void:
 		var end := stretches[k + 1]
 		while at < end - STATION_EPS_M:
 			var to := minf(at + CHUNK_LENGTH_M, end)
-			var chunk := build_chunk(table, found, at, to)
+			var chunk := build_chunk(table, found, at, to, cuts)
 			if chunk != null:
 				chunk.name = "Chunk%d" % index
 				node.add_child(chunk)
@@ -272,10 +274,41 @@ static func chunk_stations(table: AlignmentTable, found: Array, from: float, to:
 	return out
 
 
-## One chunk of a strip from `from` to `to`: two vertices per station, the left and the right edge, lifted by [constant LIFT_M]
+## The height of a gap's panel over the street's profile at `station`, `offset` metres right of the axis (left is negative).
+static func panel_rise(gap: Dictionary, station: float, offset: float) -> float:
+	var from := float(gap.get("station_from", 0.0))
+	var to := float(gap.get("station_to", from))
+	var rise: Array = gap.get("rise_m", [0.0, 0.0, 0.0, 0.0])
+	var left := float(gap.get("left_m", 0.0))
+	var width := left + float(gap.get("right_m", 0.0))
+	var t := clampf((station - from) / (to - from), 0.0, 1.0) if to - from > STATION_EPS_M else 0.0
+	var u := clampf((offset + left) / width, 0.0, 1.0) if width > STATION_EPS_M else 0.0
+	return lerpf(lerpf(float(rise[0]), float(rise[2]), t), lerpf(float(rise[1]), float(rise[3]), t), u) - PANEL_BELOW_HEAD_M
+
+
+## The height of the strip over the street's profile at `station`, `offset` metres right of the axis: [constant LIFT_M], and on the ramp to
+## the nearest of `cuts` a linear run to its panel's edge.
+static func lift_at(cuts: Array, station: float, offset: float) -> float:
+	var nearest := RAMP_M
+	var lift := LIFT_M
+	for gap: Dictionary in cuts:
+		var from := float(gap.get("station_from", 0.0))
+		var to := float(gap.get("station_to", from))
+		var beside := maxf(maxf(from - station, station - to), 0.0)
+		if to - from > STATION_EPS_M and beside < nearest:
+			nearest = beside
+			lift = lerpf(panel_rise(gap, station, offset), LIFT_M, beside / RAMP_M)
+	return lift
+
+
+## One chunk of a strip from `from` to `to`: two vertices per station, the left and the right edge, lifted by [method lift_at]
 ## along the frame's up axis, relative to the anchor (the row at `from`, stored in the `anchor` meta). Null with fewer than two stations.
-static func build_chunk(table: AlignmentTable, found: Array, from: float, to: float) -> MeshInstance3D:
-	var stations := chunk_stations(table, found, from, to)
+static func build_chunk(table: AlignmentTable, found: Array, from: float, to: float, cuts: Array = []) -> MeshInstance3D:
+	var edges := found.duplicate()
+	for gap: Dictionary in cuts:  # a ramp starts at a station of its own
+		edges.append({"station_from": float(gap.get("station_from", 0.0)) - RAMP_M})
+		edges.append({"station_from": float(gap.get("station_to", 0.0)) + RAMP_M})
+	var stations := chunk_stations(table, edges, from, to)
 	if stations.size() < 2:
 		return null
 	var anchor := table.position64_at(from)
@@ -288,9 +321,9 @@ static func build_chunk(table: AlignmentTable, found: Array, from: float, to: fl
 		var sample := table.sample(s)
 		var basis := Basis(sample.rotation)
 		var width := width_at(found, s)
-		var here := Origin.vector_of(Origin.diff64(table.position64_at(s), anchor)) + basis.y * LIFT_M
-		vertices.append(here - basis.x * width.x)
-		vertices.append(here + basis.x * width.y)
+		var here := Origin.vector_of(Origin.diff64(table.position64_at(s), anchor))
+		vertices.append(here - basis.x * width.x + basis.y * lift_at(cuts, s, -width.x))
+		vertices.append(here + basis.x * width.y + basis.y * lift_at(cuts, s, width.y))
 		uvs.append(Vector2(-width.x, s))
 		uvs.append(Vector2(width.y, s))
 		normals.append(basis.y)
@@ -325,7 +358,6 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 	var to := float(gap.get("station_to", from))
 	if to - from <= STATION_EPS_M:
 		return null
-	var rise: Array = gap.get("rise_m", [0.0, 0.0, 0.0, 0.0])
 	var left := float(gap.get("left_m", 0.0))
 	var right := float(gap.get("right_m", 0.0))
 	var stations := chunk_stations(table, [], from, to)
@@ -336,14 +368,11 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 	var indices := PackedInt32Array()
 	for i in stations.size():
 		var s := stations[i]
-		var t := (s - from) / (to - from)
 		var sample := table.sample(s)
 		var basis := Basis(sample.rotation)
 		var here := Origin.vector_of(Origin.diff64(table.position64_at(s), anchor))
-		var rise_left := lerpf(float(rise[0]), float(rise[2]), t) - PANEL_BELOW_HEAD_M
-		var rise_right := lerpf(float(rise[1]), float(rise[3]), t) - PANEL_BELOW_HEAD_M
-		vertices.append(here - basis.x * left + basis.y * rise_left)
-		vertices.append(here + basis.x * right + basis.y * rise_right)
+		vertices.append(here - basis.x * left + basis.y * panel_rise(gap, s, -left))
+		vertices.append(here + basis.x * right + basis.y * panel_rise(gap, s, right))
 		uvs.append(Vector2(-left, s))
 		uvs.append(Vector2(right, s))
 		normals.append(basis.y)
@@ -351,23 +380,6 @@ static func build_panel(table: AlignmentTable, gap: Dictionary) -> MeshInstance3
 		if i > 0:
 			var a := 2 * (i - 1)
 			indices.append_array(PackedInt32Array([a, a + 2, a + 1, a + 1, a + 2, a + 3]))
-	for end in [0, stations.size() - 1]:
-		var basis := Basis(table.sample(stations[end]).rotation)
-		var here := Origin.vector_of(Origin.diff64(table.position64_at(stations[end]), anchor)) + basis.y * LIFT_M
-		var a := vertices.size()
-		vertices.append(vertices[2 * end])
-		vertices.append(vertices[2 * end + 1])
-		vertices.append(here - basis.x * left)
-		vertices.append(here + basis.x * right)
-		# The end's face hangs from the panel's edge: its station runs on over the edge.
-		var on := -1.0 if end == 0 else 1.0
-		uvs.append_array(PackedVector2Array([uvs[2 * end], uvs[2 * end + 1],
-			Vector2(-left, stations[end] + on * vertices[a].distance_to(vertices[a + 2])),
-			Vector2(right, stations[end] + on * vertices[a + 1].distance_to(vertices[a + 3]))]))
-		var facing := basis.z if end == 0 else -basis.z
-		for k in 4:
-			normals.append(facing)
-		indices.append_array(PackedInt32Array([a, a + 2, a + 1, a + 1, a + 2, a + 3]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

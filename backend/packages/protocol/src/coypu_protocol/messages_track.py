@@ -33,3 +33,7 @@ class TrackRangeDTO(msgspec.Struct, frozen=True):
     rail_head_width_m: float
     rail_foot_width_m: float
     rail_centre_m: float  # from the track's axis to each rail's centre
+    # The ballast's half width at its top and the run of its side for each metre down (T-290); 0 for a track
+    # with no ballast.
+    ballast_half_width_m: float = 0.0
+    ballast_run: float = 0.0

@@ -81,6 +81,10 @@ Set one in the parameters or as a region's own value, for example `timber`, and 
 sizes follow too: `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing`, `rail_height`, `rail_head_width` and
 `rail_foot_width`. A name Builder does not know is refused with the list of those it takes.
 
+The ballast is as wide as the section says: its `ballast_shoulder` past the sleepers' ends, or its `ballast_crown` from the
+track's axis. A street track, with grooved rails and no sleepers, has no ballast. The second track of a double section
+takes that section's sleepers, fastenings and rails, unless it has a section of its own there.
+
 The fastenings show within about 60 m of the camera. The rail's top stays the track's level and the gauge stays the
 same, whatever you choose. A design without a section, and an imported track, gets concrete sleepers. The IFC export gives its
 sleepers and rails the type and the sizes, and a price item can choose by the type (`track_type`).

@@ -78,6 +78,8 @@ Placing a junction is one step in the history: one **Undo** takes it away, with 
 
 The junction's rails, check rails, crossing noses and bearers are drawn in the 3D view, and its legs are
 drawn as tracks. The track under the junction carries no sleepers there: the junction's bearers stand in.
+Each bearer holds its rails with the fastening of the main track's section, and changes with it. A crossing on a
+street track, which has no sleepers, shows no bearers either.
 
 Click a junction to select it. The Inspector shows:
 

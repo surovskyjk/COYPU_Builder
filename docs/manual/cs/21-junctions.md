@@ -76,7 +76,8 @@ umístíte. Křižovatková výhybka potřebuje dvě přímé koleje; **Tab** ot
 Umístění spojení je jeden krok historie: jedno **Undo** (zpět) ho odebere i s jeho větvemi.
 
 Kolejnice, přídržnice, hroty srdcovek a pražce spojení se vykreslí ve 3D pohledu a jeho větve se vykreslí
-jako koleje. Kolej pod spojením tam nemá pražce: nahrazují je pražce spojení.
+jako koleje. Kolej pod spojením tam nemá pražce: nahrazují je pražce spojení. Každý z nich drží kolejnice
+upevněním podle řezu hlavní koleje a mění se s ním. Přejezd na koleji v ulici, která pražce nemá, je také neukazuje.
 
 Kliknutím spojení vyberete. Inspector ukáže:
 

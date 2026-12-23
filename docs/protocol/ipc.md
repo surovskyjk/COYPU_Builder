@@ -6757,6 +6757,7 @@ The mesh of one junction, chunked like `alignment.track_mesh` (float32, tile-loc
 | `materials` | `tuple[str, ...]` | `()` |
 | `chunks` | `tuple[JunctionMeshChunkDTO, ...]` | `()` |
 | `sleeper_type` | `str` | `'timber'` |
+| `track` | `TrackRangeDTO | None` | `None` |
 
 **Blobs**
 

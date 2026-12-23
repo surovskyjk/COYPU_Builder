@@ -10,7 +10,11 @@ extends Node3D
 ## a junction's anchor (its node: the toe of a turnout, the crossing of a diamond) is the frame table's position at its station.
 ##
 ## [method refresh] reads `junction.list` again and rebuilds only what changed: a junction whose record changed, or whose tracks the
-## change names (an edit of its main track moves its rails), gets its mesh again.
+## change names (an edit of its main track moves its rails), gets its mesh again. A change of another design's sections gives every
+## junction its mesh again too, since such a section may carry the junction's track as its second one (T-290).
+##
+## The bearers hold the rails with the fastening of the main track's section (T-290): the reply lists the seats, and the layer draws the
+## fastening's mesh at each, in at most two [MultiMeshInstance3D]s a junction, near the camera only.
 
 ## The junctions were read again: `count` of them.
 signal refreshed(count: int)
@@ -24,6 +28,14 @@ const MARKER_TEXT := "⚠"
 const MARKER_LIFT_M := 4.0
 const PICK_RADIUS_PX := 28.0
 const BEARER := "bearer"
+## A check rail carries no wheel on its top, so it has no bright band.
+const CHECK := "check"
+## The top of a junction's rail head, in metres; its edges are square, so the band leaves a narrow dark line at one side.
+const HEAD_TOP_M := 0.07
+const HEAD_BAND_M := 0.062
+## The fastenings are drawn within this distance of the junction's bounds, as the track's are ([constant FasteningField.NEAR_M]).
+const FASTENINGS_NEAR_M := 60.0
+const SEAT_FLOATS := 10
 ## The junction meshes fetched at once (T-205 E), the same limit as the corridor's chunks (T-180).
 const MESH_IN_FLIGHT := 4
 
@@ -261,6 +273,7 @@ func _refresh_once(change: Dictionary) -> void:
 		for entity: Variant in change.get(key, []):
 			named[String(entity)] = true
 	var full := bool(change.get("full", false))
+	var sections := TrackCorridor.names_an_alignment(change)
 	var seen := {}
 	_junctions.clear()
 	_order.clear()
@@ -296,7 +309,7 @@ func _refresh_once(change: Dictionary) -> void:
 			_place_marker(id)
 			continue
 		var key := JSON.stringify(record)
-		var touched := full or named.has(id)
+		var touched := full or sections or named.has(id)
 		for track in _tracks_of(record):
 			touched = touched or named.has(track)
 		if _meshes.has(id) and _mesh_keys.get(id, "") == key and not touched:
@@ -399,18 +412,60 @@ static func build_mesh(envelope: IpcEnvelope, material_of: Callable) -> Node3D:
 		instance.mesh = mesh
 		Origin.place(instance, Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0])))
 		root.add_child(instance)
+		var seats: PackedFloat32Array = envelope.blobs.get("seats_%d" % index, PackedFloat32Array())
+		var track: Variant = envelope.result.get("track")
+		if track is Dictionary and not seats.is_empty():
+			for node in fastening_nodes(seats, TrackRange.from_wire(track), mesh.get_aabb()):
+				node.name = "Fastenings%d_%d" % [index, root.get_child_count()]
+				Origin.place(node, Origin.anchor_of(info.get("tile_origin", [0.0, 0.0, 0.0])))
+				root.add_child(node)
 	return root
 
 
-## The material of a role of the junction's mesh: the bearers take the look of the main track's sleepers (T-279), every rail role the
-## rails', each its own instance so a role can be told apart (and later given its own look).
+## The fastenings at `seats` (rows of [constant SEAT_FLOATS]: the seat, the direction across the rail, up, and 1 for both sides of the
+## rail or 0 for one), as one node for those of both sides and one for those of one side. `bounds` is the junction's mesh.
+static func fastening_nodes(seats: PackedFloat32Array, track: TrackRange, bounds: AABB) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	if not track.has_fastenings():
+		return out
+	for both: bool in [true, false]:
+		var held: Array[Transform3D] = []
+		for row in seats.size() / SEAT_FLOATS:
+			var at := row * SEAT_FLOATS
+			if (seats[at + 9] > 0.5) != both:
+				continue
+			var across := Vector3(seats[at + 3], seats[at + 4], seats[at + 5])
+			var up := Vector3(seats[at + 6], seats[at + 7], seats[at + 8])
+			held.append(Transform3D(Basis(across, up, across.cross(up)), Vector3(seats[at], seats[at + 1], seats[at + 2])))
+		if held.is_empty():
+			continue
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = MultiMesh.new()
+		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		node.multimesh.mesh = FasteningMeshes.single(track, both)
+		node.multimesh.instance_count = held.size()
+		for i in held.size():
+			node.multimesh.set_instance_transform(i, held[i])
+		node.material_override = TrackMaterials.fastening_material()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = bounds
+		node.visibility_range_end = FASTENINGS_NEAR_M + bounds.size.length() / 2.0
+		out.append(node)
+	return out
+
+
+## The material of a role of the junction's mesh: the bearers take the look of the main track's sleepers (T-279), a rail a wheel runs on
+## the running rail's with its bright band (T-290), a check rail the plain rail's. Each is its own instance, so a role can be told apart.
 func material_for(role: String, sleeper_type: String = TrackRange.TIMBER) -> Material:
 	var key := "%s|%s" % [role, sleeper_type] if role == BEARER else role
 	if _materials.has(key):
 		return _materials[key]
-	var base: StandardMaterial3D = TrackMaterials.for_sleeper(sleeper_type) if role == BEARER else TrackMaterials.rail_material()
-	var material := base.duplicate() as StandardMaterial3D
-	material.resource_name = "Junction_%s" % role
+	var material: Material
+	if role == BEARER or role == CHECK:
+		material = (TrackMaterials.for_sleeper(sleeper_type) if role == BEARER else TrackMaterials.rail_material()).duplicate()
+		material.resource_name = "Junction_%s" % role
+	else:
+		material = TrackMaterials.running_rail("Junction_%s" % role, role, HEAD_BAND_M, HEAD_TOP_M / 2.0)
 	_materials[key] = material
 	return material
 
