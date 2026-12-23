@@ -336,9 +336,8 @@ func test_pose_reuses_the_same_carpose_objects_across_repeated_calls() -> void:
 		).is_true()
 
 
-## Reports the per-call wall-clock cost of [method TrainsetKinematics.pose] for a three-car consist, for
-## this task's closing report (AC5). Not a hard perf gate -- CI hardware varies -- just a sanity ceiling
-## far above what a healthy 60 Hz budget (~16.6 ms/frame) requires, plus a `print()` of the real number.
+## The per-call wall-clock cost of [method TrainsetKinematics.pose] for a three-car consist (AC5): the mean of
+## each of ten batches of 500 calls, against 1 ms, far under a 60 Hz frame (~16.6 ms).
 func test_pose_per_call_cost_is_well_under_the_60hz_frame_budget() -> void:
 	var sample_index := 2  # station_lead=16850.0 -- sharpest curve, the most work index_of/sample do
 	var sample: Dictionary = _golden["samples"][sample_index]
@@ -349,20 +348,16 @@ func test_pose_per_call_cost_is_well_under_the_60hz_frame_budget() -> void:
 
 	TrainsetKinematics.pose(table, _golden["trainset"], station, direction, out_poses)  # warm up
 
-	var iterations := 5000
-	var started_usec := Time.get_ticks_usec()
-	for _i in iterations:
-		TrainsetKinematics.pose(table, _golden["trainset"], station, direction, out_poses)
-	var elapsed_usec := Time.get_ticks_usec() - started_usec
-	var per_call_usec := float(elapsed_usec) / float(iterations)
+	var calls := 500
+	var per_call_ms: Array[float] = []
+	for _batch in 10:
+		var started_usec := Time.get_ticks_usec()
+		for _i in calls:
+			TrainsetKinematics.pose(table, _golden["trainset"], station, direction, out_poses)
+		per_call_ms.append(float(Time.get_ticks_usec() - started_usec) / 1000.0 / float(calls))
 
-	print(
-		"TrainsetKinematics.pose() (3 cars, sharpest-curve sample): %.2f us/call over %d calls"
-		% [per_call_usec, iterations]
-	)
-	assert_float(per_call_usec).append_failure_message(
-		"pose() took %.2f us/call -- unexpectedly far above the 60 Hz frame budget" % per_call_usec
-	).is_less(TimingBudget.scaled(self, 1000.0))
+	print("TrainsetKinematics.pose() (3 cars, sharpest-curve sample): %s ms/call" % str(per_call_ms))
+	TimingBudget.assert_within_budget(self, per_call_ms, 1.0, "pose() for three cars, one call", false)
 
 
 ## trainset-chain.md §4: a car whose two pivots collapse onto one station (here, `bogie_pivot_distance_m ==

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import statistics
 import threading
 import time as clock
 from datetime import datetime
@@ -25,10 +26,10 @@ from coypu_io_drawings.dxf import _builtin_symbols, _dxf_layer, _lineweight, wri
 from coypu_io_drawings.report import WriteReport, unavailable
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.messages import MessageError
-from timing_budget import assert_median_within_budget, timing_scale
+from timing_budget import assert_median_within_budget, assert_within_budget, measuring
 
 WRITE_TIME = datetime(2026, 12, 15, 9, 30, 0)
-CANCEL_S = 0.5
+CANCEL_MS = 500.0
 LAYOUT_NAMES = {"sheet-plan": "1 Plan", "sheet-detail": "2 Detail", "sheet-profile": "3 Profile"}
 GUID = re.compile(r"\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}")
 PAPER_LAYER = "coypu.viewports"
@@ -388,24 +389,26 @@ def warm_writer(tmp_path_factory: pytest.TempPathFactory) -> None:
 def test_a_cancelled_write_leaves_no_file_and_returns_within_half_a_second(
     tmp_path: Path, warm_writer: None
 ) -> None:
+    """Ten writes, each cancelled 50 ms later into it than the one before."""
     budget = fx.budget_sheets()
     budget_regions = fx.regions(budget)
-    token = CancelToken()
-    cancelled_at: list[float] = []
+    waits_ms: list[float] = []
+    with measuring():
+        for number in range(1, 11):
+            token = CancelToken()
+            cancelled_at: list[float] = []
 
-    def cancel() -> None:
-        cancelled_at.append(clock.perf_counter())
-        token.cancel()
+            def cancel(token: CancelToken = token, cancelled_at: list[float] = cancelled_at) -> None:
+                cancelled_at.append(clock.perf_counter())
+                token.cancel()
 
-    timer = threading.Timer(0.05, cancel)
-    timer.start()
-    path = tmp_path / "cancelled.dxf"
-    with pytest.raises(Cancelled):
-        write_dxf(budget, budget_regions, path, time=WRITE_TIME, cancel=token)
-    elapsed = clock.perf_counter() - cancelled_at[0]
-    timer.cancel()
-    assert elapsed < CANCEL_S * timing_scale()
-    assert list(tmp_path.iterdir()) == []
+            timer = threading.Timer(0.05 * number, cancel)
+            timer.start()
+            with pytest.raises(Cancelled):
+                write_dxf(budget, budget_regions, tmp_path / "cancelled.dxf", time=WRITE_TIME, cancel=token)
+            waits_ms.append((clock.perf_counter() - cancelled_at[0]) * 1000.0)
+            assert list(tmp_path.iterdir()) == []
+    assert_within_budget(waits_ms, CANCEL_MS, "a cancelled DXF write's return")
 
 
 def test_the_built_in_symbols_are_loaded_once_per_process() -> None:
@@ -427,16 +430,24 @@ def test_no_stretch_of_a_twenty_sheet_write_goes_half_a_second_without_a_cancel_
 ) -> None:
     """A cancel returns within 0.5 s wherever it lands (task_219 criterion 7), so no stretch between two
     checks, from the call to its return, may be longer. CI run 49869512269 found two: the built-in symbols
-    loaded on every write, and the serialisation ran 0.6 s unchecked."""
+    loaded on every write, and the serialisation ran 0.6 s unchecked.
+
+    Equal writes make the same checks, so each stretch is timed in three writes and judged by its median: a
+    stretch without a check is long in all three, and a pause of the machine in one (535 ms in run
+    51240899229, where the longest is about 80 ms on a developer's machine)."""
     budget = fx.budget_sheets()
     budget_regions = fx.regions(budget)
-    token = _StampedToken()
-    started = clock.perf_counter()
-    write_dxf(budget, budget_regions, tmp_path / "measured.dxf", time=WRITE_TIME, cancel=token)
-    stamps = [started, *token.stamps, clock.perf_counter()]
-    longest = max(later - earlier for earlier, later in pairwise(stamps))
-    print(f"\n{len(token.stamps)} checks, longest stretch {longest * 1000:.0f} ms")
-    assert longest < CANCEL_S * timing_scale()
+    writes: list[list[float]] = []
+    with measuring():
+        for number in range(3):
+            token = _StampedToken()
+            started = clock.perf_counter()
+            write_dxf(budget, budget_regions, tmp_path / f"{number}.dxf", time=WRITE_TIME, cancel=token)
+            stamps = [started, *token.stamps, clock.perf_counter()]
+            writes.append([(later - earlier) * 1000.0 for earlier, later in pairwise(stamps)])
+    longest = max(zip(*writes, strict=True), key=statistics.median)
+    print(f"\n{len(writes[0])} stretches a write")
+    assert_median_within_budget(list(longest), CANCEL_MS, "the longest stretch without a cancel check")
 
 
 def test_a_write_that_cannot_create_its_file_leaves_nothing_behind(tmp_path: Path, sheets, regions) -> None:

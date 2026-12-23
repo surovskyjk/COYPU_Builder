@@ -325,9 +325,10 @@ func _settle() -> void:
 
 ## Presses and releases the left button at the centre of `control`, the way the OS delivers it: the pointer is warped there, then
 ## the motion, the press and the release go through Input.parse_input_event. The dialog is a window, so the centre is taken in
-## screen coordinates, which is where the pointer is. A disabled control does not react.
+## screen coordinates, which is where the pointer is, and only once the window is fitted to its page (F449): a fit between the
+## measure and the press moves the control from under the pointer. A disabled control does not react.
 func _click(control: Control) -> void:
-	await _settle()
+	await _wait_for_fit(control.get_window() as ImportDialog)
 	await _click_point(control.get_screen_position() + control.size / 2.0)
 
 
@@ -363,13 +364,22 @@ func _show(control: Control) -> void:
 	await _settle()
 
 
+## Waits until `dialog` is fitted to its page and that layout is taken.
+func _wait_for_fit(dialog: ImportDialog) -> void:
+	await _settle()
+	var deadline := Time.get_ticks_msec() + int(_READY_TIMEOUT_SEC * 1000.0)
+	while dialog.is_fitting() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_bool(dialog.is_fitting()).append_failure_message("the window is still being fitted").is_false()
+
+
 ## Waits until `dialog` shows `step_number` with no request in flight, then until its window is fitted to the new page, so
 ## that a click on the page lands where the button is. False when that takes longer than the live timeout.
 func _wait_for_step(dialog: ImportDialog, step_number: int) -> bool:
 	var deadline := Time.get_ticks_msec() + int(_READY_TIMEOUT_SEC * 1000.0)
 	while Time.get_ticks_msec() < deadline:
 		if dialog.step() == step_number and not dialog.is_busy():
-			await _settle()
+			await _wait_for_fit(dialog)
 			return true
 		await get_tree().process_frame
 	return false
@@ -392,11 +402,9 @@ func test_a_two_table_geopackage_imports_only_the_layers_ticked_by_mouse() -> vo
 		return
 	get_window().size = _WINDOW_SIZE
 	var dialog := _dialog()
-	dialog.prepare([])
 	dialog.screen_rect = Rect2i(Vector2i.ZERO, _WINDOW_SIZE)
+	dialog.open([])
 	dialog.set_files(PackedStringArray([gpkg]))
-	dialog.popup_centered()
-	await _settle()
 
 	# The kind: a click opens the Import as list, and a click on its Vegetation item chooses it, as the user does.
 	await _click(dialog.import_as_choice())

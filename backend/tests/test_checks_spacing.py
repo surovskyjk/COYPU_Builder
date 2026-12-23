@@ -20,8 +20,9 @@ from coypu_design.checks.alignment import curves
 from coypu_design.checks.issues import NotChecked
 from coypu_design.rules import load_pack
 from coypu_kernel.modes import Mode
+from timing_budget import assert_within_budget, measuring
 
-FULL_BUDGET_S = 2.0
+FULL_BUDGET_MS = 2000.0
 
 
 def _pack(minimum: str = "4.2 m", search: str | None = None, extra: str = "") -> str:
@@ -61,10 +62,12 @@ def _spacing(result):
 
 def test_the_4_m_derived_track_against_4_2_m_gives_one_issue_over_the_whole_run(kralupy_reference):
     derived = _derived(kralupy_reference, SpacingRule(4.0))
-    start = time.perf_counter()
-    result = run(_view(kralupy_reference, derived), load_pack(_pack()))
-    elapsed = time.perf_counter() - start
-    print(f"\nfull run, Kralupy and its derived track: {elapsed * 1000:.0f} ms")
+    times_ms: list[float] = []
+    with measuring():
+        for _ in range(10):
+            start = time.perf_counter()
+            result = run(_view(kralupy_reference, derived), load_pack(_pack()))
+            times_ms.append((time.perf_counter() - start) * 1000.0)
     (issue,) = _spacing(result)
     h = derived.alignment.horizontal
     assert issue.s_from == pytest.approx(float(h.stations[0]), abs=1e-6)
@@ -77,7 +80,7 @@ def test_the_4_m_derived_track_against_4_2_m_gives_one_issue_over_the_whole_run(
     # the pack names no other limit, so the alignment checks are reported, never passed; spacing was run
     assert NotChecked("track_spacing.min", "track_spacing.min") not in result.not_checked
     assert NotChecked("radius.min", "radius.min") in result.not_checked
-    assert elapsed < FULL_BUDGET_S
+    assert_within_budget(times_ms, FULL_BUDGET_MS, "a full run on Kralupy and its derived track")
 
 
 def test_a_limit_the_derived_track_meets_gives_no_issue(kralupy_reference):

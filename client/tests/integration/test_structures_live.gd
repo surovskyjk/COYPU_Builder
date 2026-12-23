@@ -143,7 +143,7 @@ func test_two_clicks_place_a_bridge_with_its_ghost_drawn_in_profile_and_bands_an
 	await get_tree().create_timer(0.2).timeout
 	var rate := float(tool.ghost_update_count() - before) / elapsed
 	print("T-195 structure hover: %.1f ghost updates/s over %.2f s" % [rate, elapsed])
-	assert_float(rate).is_greater_equal(_MIN_GHOSTS_PER_SEC)
+	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _MIN_GHOSTS_PER_SEC))
 	assert_bool(tool.ghost().visible).is_true()
 	var layout: Dictionary = tool.last_preview().get("layout", {})
 	assert_float(float(layout.get("s_to", 0.0))).is_equal(s_to)

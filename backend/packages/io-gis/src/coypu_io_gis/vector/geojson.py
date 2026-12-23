@@ -11,7 +11,7 @@ no area.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -62,7 +62,7 @@ class _Skip(Exception):
         self.reason = reason
 
 
-def _load(path: Path) -> Any:
+def _load(path: Path, check: Callable[[], None]) -> Any:
     name = Path(path).name
     size = Path(path).stat().st_size
     if size > MAX_GEOJSON_BYTES:
@@ -73,7 +73,7 @@ def _load(path: Path) -> Any:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels") from None
     except msgspec.DecodeError as exc:
         raise ValueError(f"'{name}' is not valid JSON: {exc}") from None
-    if nesting_depth(document) > MAX_NESTING:
+    if nesting_depth(document, check) > MAX_NESTING:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels")
     return document
 
@@ -190,13 +190,13 @@ def _rings(rings: list[Any], unclosed: list[int]) -> list[np.ndarray]:
 
 def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The file's features and warnings. A module-level function, so a large file is parsed in a child process
-    (`coypu_io_gis/jobs.py`). It checks `token` before the decode and before each feature (T-163)."""
+    (`coypu_io_gis/jobs.py`). It checks `token` before the decode, while it measures the nesting and before
+    each feature (T-163)."""
     from coypu_io_gis.jobs import check_deadline, default_token  # deferred (ADR 0012)
 
     token = default_token(Path(path).name) if token is None else token
     check_deadline(token)
-    document = _load(path)
-    check_deadline(token)
+    document = _load(path, lambda: check_deadline(token))
     if not isinstance(document, dict):
         raise ValueError(f"'{Path(path).name}' is not a GeoJSON object")
     kind = document.get("type")

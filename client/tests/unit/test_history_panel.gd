@@ -8,6 +8,7 @@ const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _THEME := "res://addons/coypu_shell/ui/theme/engineering_theme.tres"
 ## The History tab's first page must be drawn within this time (T-182 acceptance).
 const _FIRST_PAGE_BUDGET_MS := 200.0
+const _FIRST_PAGES := 10
 
 var _replies: Dictionary = {}
 var _requests: Array[Dictionary] = []
@@ -392,16 +393,18 @@ func test_the_history_tab_is_third_reads_when_shown_and_f6_then_tab_reach_the_li
 	shell.close_dialogs()
 
 
-## Acceptance: the History tab draws its first page of 200 entries within 200 ms of being shown.
+## Acceptance: the History tab draws its first page of 200 entries within 200 ms of being shown, in ten shells.
 func test_the_first_page_draws_within_the_budget() -> void:
 	_replies["history.list"] = _journal(10000, 10000)
-	var shell := await _make_shell()
-	var started := Time.get_ticks_usec()
-	shell.select_bottom_tab(UiShell.BOTTOM_TAB_HISTORY)
-	var panel := shell.history_panel()
-	while panel.is_loading() or panel.entries().is_empty():
-		await get_tree().process_frame
-	var elapsed_ms := (Time.get_ticks_usec() - started) / 1000.0
-	print("T-182 history tab first page: %.1f ms" % elapsed_ms)
-	assert_int(panel.rows().size()).is_equal(1 + 1 + 200)
-	assert_float(elapsed_ms).is_less(TimingBudget.scaled(self, _FIRST_PAGE_BUDGET_MS))
+	var times: Array[float] = []
+	for attempt in _FIRST_PAGES:
+		var shell := await _make_shell()
+		var started := Time.get_ticks_usec()
+		shell.select_bottom_tab(UiShell.BOTTOM_TAB_HISTORY)
+		var panel := shell.history_panel()
+		while panel.is_loading() or panel.entries().is_empty():
+			await get_tree().process_frame
+		times.append(float(Time.get_ticks_usec() - started) / 1000.0)
+		assert_int(panel.rows().size()).is_equal(1 + 1 + 200)
+		shell.get_parent().free()
+	TimingBudget.assert_within_budget(self, times, _FIRST_PAGE_BUDGET_MS, "the History tab's first page", false)

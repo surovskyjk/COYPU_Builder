@@ -14,6 +14,13 @@ const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _WAIT_SEC := 120.0
 const _SET_WAIT_SEC := 600.0
 const _FOLDER := "user://t221_sheets_live"
+## ADR 0023 §11's budgets: a sheet composed, and an export cancelled.
+const _COMPOSE_LIMIT_MS := 2000.0
+const _COMPOSES := 10
+const _CANCEL_LIMIT_MS := 500.0
+const _CANCELS := 10
+## The whole set's export takes 1.5 to 3 s: this is a guard against one that hangs, so it is one sample and unscaled.
+const _EXPORT_GUARD_MS := 60000.0
 
 var _design_id := ""
 var _host: Control
@@ -145,6 +152,26 @@ func _sheet_titled(prefix: String, skip: Array[String] = []) -> String:
 	return ""
 
 
+## Coroutine: shows [constant _COMPOSES] sheets whose titles start with `prefix` one after the other, `first` (already composed) counted
+## with its time `first_ms`, and returns the time each compose took. None of the others may have been composed before.
+func _compose_times(prefix: String, first: String, first_ms: float) -> Array[float]:
+	var times: Array[float] = [first_ms]
+	var shown: Array[String] = [first]
+	while times.size() < _COMPOSES:
+		var sheet_id := _sheet_titled(prefix, shown)
+		assert_str(sheet_id).append_failure_message("the set has only %d sheets titled %s" % [shown.size(), prefix]).is_not_empty()
+		if sheet_id.is_empty():
+			break
+		assert_bool(_editor.session().composition(sheet_id).is_empty()).is_true()
+		var from := _log.size()
+		_editor.show_sheet(sheet_id)
+		assert_bool(await _wait_until(func() -> bool: return not _editor.session().composition(sheet_id).is_empty())).is_true()
+		var compose: Array = _composes_of(sheet_id, from).back()
+		times.append(float(int(compose[4]) - int(compose[3])))
+		shown.append(sheet_id)
+	return times
+
+
 func test_the_example_set_is_generated_over_the_design_and_its_first_plan_sheet_shown() -> void:
 	if not _require_ready():
 		return
@@ -194,10 +221,13 @@ func test_the_example_set_is_generated_over_the_design_and_its_first_plan_sheet_
 	for sheet_id in _sheet_ids:
 		titles.append(String(_editor.session().sheet(sheet_id).get("title", "")))
 	print("T-221 A live: the set of %d sheets generated in %d ms: %s" % [_sheet_ids.size(), generate_ms, " | ".join(titles)])
-	# ADR 0023 §11's budgets, on the Kralupy design (the sheet is not in the cache: the set was just made).
-	assert_float(float(int(composes[0][4]) - int(composes[0][3]))).is_less_equal(TimingBudget.scaled(self, 2000.0))
 	print("T-221 A live: the first plan sheet composed in %d ms (ADR 0023 §11: an A1 plan sheet within 2 s), %d points, %d unplaced" % [
 		int(composes[0][4]) - int(composes[0][3]), int(draw_list["points"]), _editor.session().unplaced_count(_plan_id)])
+	# ADR 0023 §11's budgets, on the Kralupy design (no sheet is in the cache: the set was just made).
+	var times := await _compose_times("Plan ", _plan_id, float(int(composes[0][4]) - int(composes[0][3])))
+	TimingBudget.assert_within_budget(self, times, _COMPOSE_LIMIT_MS, "an A1 plan sheet composed")
+	_editor.show_sheet(_plan_id)
+	assert_bool(await _wait_until(func() -> bool: return _editor.page().shown_sheet() == _plan_id and not _editor.session().is_composing())).is_true()
 
 
 func test_showing_another_sheet_during_a_compose_cancels_the_first() -> void:
@@ -243,8 +273,8 @@ func test_showing_another_sheet_during_a_compose_cancels_the_first() -> void:
 	_editor.show_sheet(first)
 	assert_bool(await _wait_until(func() -> bool: return not session.composition(first).is_empty())).is_true()
 	var profile: Array = _composes_of(first, again)[0]
-	assert_float(float(int(profile[4]) - int(profile[3]))).is_less_equal(TimingBudget.scaled(self, 2000.0))
-	print("T-221 A live: the profile sheet composed in %d ms (ADR 0023 §11: a sheet within 2 s)" % (int(profile[4]) - int(profile[3])))
+	var times := await _compose_times("Profile ", first, float(int(profile[4]) - int(profile[3])))
+	TimingBudget.assert_within_budget(self, times, _COMPOSE_LIMIT_MS, "a profile sheet composed")
 
 
 func test_cancelling_the_export_of_the_whole_set_at_its_first_progress_leaves_no_file() -> void:
@@ -257,27 +287,28 @@ func test_cancelling_the_export_of_the_whole_set_at_its_first_progress_leaves_no
 	dialog.path_field().text = _folder().path_join("cancelled.pdf")
 	for format: String in DrawingExportDialog.FORMATS:
 		dialog.format_check(format).button_pressed = format == "pdf"
-	var seen: Array[Dictionary] = []
-	var cancelled_at := [0]
-	var on_progress := func(job_id: String, progress: Dictionary) -> void:
-		if job_id == dialog.job_id() and seen.is_empty():
-			seen.append(progress)
-			cancelled_at[0] = Time.get_ticks_msec()
-			dialog.cancel_running()
-	Backend.job_progress.connect(on_progress)
-	var outcome: Dictionary = await dialog.run_export()
-	var stopped_ms := Time.get_ticks_msec() - int(cancelled_at[0])
-	Backend.job_progress.disconnect(on_progress)
-	assert_int(seen.size()).append_failure_message("the export ended before its first progress").is_equal(1)
+	var stops: Array[float] = []
+	for attempt in _CANCELS:
+		var seen: Array[Dictionary] = []
+		var cancelled_at := [0]
+		var on_progress := func(job_id: String, progress: Dictionary) -> void:
+			if job_id == dialog.job_id() and seen.is_empty():
+				seen.append(progress)
+				cancelled_at[0] = Time.get_ticks_msec()
+				dialog.cancel_running()
+		Backend.job_progress.connect(on_progress)
+		var outcome: Dictionary = await dialog.run_export()
+		stops.append(float(Time.get_ticks_msec() - int(cancelled_at[0])))
+		Backend.job_progress.disconnect(on_progress)
+		assert_int(seen.size()).append_failure_message("the export ended before its first progress").is_equal(1)
+		assert_bool(bool(outcome["cancelled"])).append_failure_message(String(outcome["message"])).is_true()
+		assert_bool(bool(outcome["ok"])).is_false()
+		assert_str(dialog.error_text()).is_not_empty()
+		assert_bool(FileAccess.file_exists(_folder().path_join("cancelled.pdf"))).is_false()
+		assert_array(Array(DirAccess.get_files_at(_folder()))).is_empty()
+	print("T-221 A live: the exports cancelled at their first progress stopped %s ms after the cancel" % str(stops))
 	# ADR 0023 §11: an export is cancellable within 0.5 s.
-	assert_float(float(stopped_ms)).is_less_equal(TimingBudget.scaled(self, 500.0))
-	assert_bool(bool(outcome["cancelled"])).append_failure_message(String(outcome["message"])).is_true()
-	assert_bool(bool(outcome["ok"])).is_false()
-	assert_str(dialog.error_text()).is_not_empty()
-	assert_bool(FileAccess.file_exists(_folder().path_join("cancelled.pdf"))).is_false()
-	assert_array(Array(DirAccess.get_files_at(_folder()))).is_empty()
-	print("T-221 A live: the export cancelled at its first progress %s; it stopped %d ms after the cancel (ADR 0023 §11: within 0.5 s)" % [
-		str(seen[0]), stopped_ms])
+	TimingBudget.assert_within_budget(self, stops, _CANCEL_LIMIT_MS, "a cancelled export of the whole set")
 
 
 func test_the_whole_set_is_written_as_svg_and_pdf_outside_the_repository() -> void:
@@ -312,7 +343,7 @@ func test_the_whole_set_is_written_as_svg_and_pdf_outside_the_repository() -> vo
 	dialog.open_folder()
 	assert_int(opened.size()).is_equal(1)
 	assert_str(opened[0].replace("\\", "/").to_lower()).is_equal(_folder().to_lower())
-	assert_float(float(export_ms)).is_less_equal(TimingBudget.scaled(self, 60000.0))
+	assert_float(float(export_ms)).is_less_equal(_EXPORT_GUARD_MS)
 	print("T-221 A live: the whole set of %d sheets written as SVG and PDF in %d ms (ADR 0023 §11: the scenario set within 60 s)" % [
 		_sheet_ids.size(), export_ms])
 

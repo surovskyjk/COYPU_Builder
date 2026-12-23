@@ -7,6 +7,8 @@ extends GdUnitTestSuite
 
 var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
+const _CANCEL_LIMIT_MS := 1000.0
+const _CANCELS := 10
 const _REFRESH_TIMEOUT_SEC := 10.0
 const _COYPU_FIXTURE_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 
@@ -121,27 +123,29 @@ func test_an_edit_marks_the_computed_runs_stale_and_a_new_compute_clears_the_mar
 
 
 ## A compute of inputs the session does not hold (another tier) runs the engines in a child; a cancel ends it with `E_CANCELLED`, and the
-## runs the mirror holds do not change.
+## runs the mirror holds do not change. Ten computes are cancelled, each 0.1 s later into its child than the one before.
 func test_a_cancel_ends_the_compute_and_leaves_the_runs() -> void:
 	if not _require_ready():
 		return
 	var before := Session.runs().duplicate(true)
-	var job := Session.new_job_id()
-	var pending := {"done": false, "reply": null}
-	var send := func() -> void:
-		pending["reply"] = await Backend.request("kinematics.compute", {"alignment_id": _alignment_id, "tiers": ["I130"], "job_id": job}, 600.0)
-		pending["done"] = true
-	send.call()
-	await get_tree().create_timer(1.0).timeout
-	assert_bool(pending["done"]).append_failure_message("the compute ended before its cancel").is_false()
-	var started := Time.get_ticks_msec()
-	var cancelled := await Session.cancel_job(job)
-	assert_str(cancelled.type).is_equal("res")
-	while not pending["done"] and Time.get_ticks_msec() - started < 5000:
-		await get_tree().create_timer(_POLL_STEP_SEC).timeout
-	var elapsed_ms := Time.get_ticks_msec() - started
-	print("T-170 live cancel: the reply came %d ms after job.cancel" % elapsed_ms)
-	assert_bool(Backend.is_cancelled(pending["reply"])).append_failure_message(str(pending["reply"])).is_true()
-	assert_float(float(elapsed_ms)).is_less(TimingBudget.scaled(self, 1000.0))
+	var waits: Array[float] = []
+	for attempt in _CANCELS:
+		var job := Session.new_job_id()
+		var pending := {"done": false, "reply": null}
+		var send := func() -> void:
+			pending["reply"] = await Backend.request("kinematics.compute", {"alignment_id": _alignment_id, "tiers": ["I130"], "job_id": job}, 600.0)
+			pending["done"] = true
+		send.call()
+		await get_tree().create_timer(0.1 * float(attempt + 1)).timeout
+		assert_bool(pending["done"]).append_failure_message("the compute ended before its cancel").is_false()
+		var started := Time.get_ticks_msec()
+		var cancelled := await Session.cancel_job(job)
+		assert_str(cancelled.type).is_equal("res")
+		while not pending["done"] and Time.get_ticks_msec() - started < 5000:
+			await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		waits.append(float(Time.get_ticks_msec() - started))
+		assert_bool(Backend.is_cancelled(pending["reply"])).append_failure_message(str(pending["reply"])).is_true()
+	print("T-170 live cancel: the replies came %s ms after job.cancel" % str(waits))
+	TimingBudget.assert_within_budget(self, waits, _CANCEL_LIMIT_MS, "a cancelled compute's reply", false)
 	await Session.fetch_runs()
 	assert_array(Session.runs()).is_equal(before)

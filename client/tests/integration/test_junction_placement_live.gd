@@ -404,7 +404,7 @@ func test_the_ghost_keeps_30_updates_a_second_with_one_preview_in_flight() -> vo
 	print("T-188 live: ghost %.1f updates/s over %.2f s, %d previews sent, %d pointer moves, frame p50 %.2f ms, p95 %.2f ms" % [
 		rate, seconds, _editor.tool().previews_sent() - previews, step, _percentile(frames, 0.5), _percentile(frames, 0.95)])
 	assert_float(seconds).is_greater_equal(_HOVER_SEC)
-	assert_float(rate).is_greater_equal(_GHOST_RATE_MIN)
+	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _GHOST_RATE_MIN))
 	assert_int(_editor.tool().max_in_flight()).is_equal(1)
 	_editor.end_tool()
 

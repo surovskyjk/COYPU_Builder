@@ -9,8 +9,10 @@ var _READY_TIMEOUT_SEC := IpcProcessSupervisor.startup_timeout_sec()
 const _POLL_STEP_SEC := 0.05
 const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.xml"
 const _DRAG_SEC := 1.5
+const _SHORT_DRAG_SEC := 0.1
 const _MIN_GHOSTS_PER_SEC := 30.0
 const _COMMIT_LIMIT_MS := 300.0
+const _COMMITS := 10
 const _WAIT_SEC := 20.0
 
 var _alignment_id := ""
@@ -98,6 +100,7 @@ func _drag(panel: ProfilePanel, index: int, pixels: Vector2, seconds: float) -> 
 
 
 ## Acceptance criterion 2: at least 30 ghost updates a second during the drag, one preview in flight, and the commit shown within 300 ms.
+## The commits are that drag's and nine short drags', each to a height of its own.
 func test_a_scripted_vpi_drag_previews_at_30_per_second_and_commits_within_300_ms() -> void:
 	if not _require_ready():
 		return
@@ -114,14 +117,20 @@ func test_a_scripted_vpi_drag_previews_at_30_per_second_and_commits_within_300_m
 	var serial := panel.bands_serial()
 	var rate := await _drag(panel, 2, Vector2(0.0, -24.0), _DRAG_SEC)
 	print("T-175 VPI drag: %.1f ghost updates/s, %d previews, max %d in flight" % [rate, layer.tool().previews_sent(), layer.tool().max_in_flight()])
-	assert_float(rate).is_greater_equal(_MIN_GHOSTS_PER_SEC)
+	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _MIN_GHOSTS_PER_SEC))
 	assert_int(layer.tool().max_in_flight()).is_equal(1)
-	var target_height := layer.tool().target_height()
-	await layer.release_drag()
-	assert_bool(await _until(func() -> bool: return panel.bands_serial() > serial and not layer.is_waiting_for_commit())).is_true()
-	print("T-175 VPI commit: %.1f ms" % layer.last_commit_ms())
-	assert_float(layer.last_commit_ms()).is_less(TimingBudget.scaled(self, _COMMIT_LIMIT_MS))
-	assert_float(layer.vpi_height(2)).is_equal(target_height)
+	var commits: Array[float] = []
+	for attempt in _COMMITS:
+		if attempt > 0:
+			serial = panel.bands_serial()
+			await _drag(panel, 2, Vector2(0.0, 20.0 + float(attempt) if attempt % 2 == 1 else -20.0 - float(attempt)), _SHORT_DRAG_SEC)
+		var target_height := layer.tool().target_height()
+		await layer.release_drag()
+		assert_bool(await _until(func() -> bool: return panel.bands_serial() > serial and not layer.is_waiting_for_commit())).is_true()
+		commits.append(layer.last_commit_ms())
+		assert_float(layer.vpi_height(2)).is_equal(target_height)
+	print("T-175 VPI commits: %s ms" % str(commits))
+	TimingBudget.assert_within_budget(self, commits, _COMMIT_LIMIT_MS, "a VPI's commit shown", false)
 	panel.leave_design()
 
 
