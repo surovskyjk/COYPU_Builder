@@ -91,6 +91,24 @@ SQLite's default, `synchronous=FULL`, and the saved file is flushed before it re
 offer of §2 stays possible: after an app crash the working copy holds every commit, and after a power loss
 every commit up to the last one flushed.
 
+**Amended 2026-12-22 (T-271).** No command pays for a checkpoint. The same helper turns SQLite's automatic
+checkpoint off (`wal_autocheckpoint=0`), so no commit copies the log into the database. SQLite also checkpoints
+when the last connection closes, so the session's own connection opens when the project is installed and is
+held until its release: a command that commits on a worker's connection never closes the last one. The session
+does the checkpoint instead, off the event loop: after a reply, once no request has arrived for 250 ms and none
+still runs, a `PASSIVE` checkpoint runs on a connection of its own when the log holds at least 1000 pages not
+yet copied. It takes no writer lock, so a command that arrives meanwhile commits beside it. A burst of commands
+that leaves no idle moment is checkpointed all the same, 10 s after its first reply and every 10 s from then
+on. Past 16 000 pages the idle checkpoint is a `RESTART`, after a `PASSIVE` one, so that after a burst of
+commands with no idle moment the next commit writes the log from its start again. Save runs a `TRUNCATE`
+checkpoint before it copies the working copy, and Close and the session's end run one before the connection
+closes, so the working copy is then one file with an empty log. In process, with no idle moment, the same rule
+runs after each call. What a crash can lose is the same in kind as T-267 left it: an app crash loses nothing,
+and an operating-system crash or a power loss may lose the commits since the log was last flushed, never the
+file. The amount differs in one case. A checkpoint flushes the log, and before this change one ran at every
+1000 pages, so about 1000 pages of commits were at risk; now up to 10 s of a burst are at risk beside them.
+Save and Close flush everything.
+
 ## Alternatives rejected
 
 - **Variants as separate files.** Context and terrain would be duplicated, and comparison would need two

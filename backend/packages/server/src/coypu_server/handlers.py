@@ -794,11 +794,17 @@ def _replace_project(session: Session, project: ProjectState, pinned: tuple[Impo
     The old project's pins are released first, then the new project's sources are pinned, then the new
     project is assigned, and the old store is discarded last.
     An exception between these steps cannot leave the old project without its store, and source ids repeat
-    across Save As copies, so the old pins go before the new ones."""
+    across Save As copies, so the old pins go before the new ones.
+    The new working copy's connection opens once the pins are made, so a failed pin leaves no file open in the
+    store that is then discarded. It is held until the project is released: SQLite checkpoints when the last
+    connection closes, so without it a command that commits on a worker's own connection would pay for that
+    (T-271)."""
     old = session.project
     release_provider_pins(old)
     for outcome in pinned:
         pin_provider_source(outcome)  # on the event loop: a connection that closed mid-open pins nothing
+    if project.working is not None:
+        project.working.open()
     session.project = project
     if old is not None and project.lock is not None and old.lock is project.lock:
         old.lock = None  # a reopen of the same file keeps its lock: the new project holds it now

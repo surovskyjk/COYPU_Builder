@@ -15,7 +15,7 @@ from typing import Any
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame
 from coypu_protocol.messages import Envelope
-from coypu_server import app
+from coypu_server import app, idle_checkpoint
 from coypu_server.commands import DocumentChange
 from coypu_server.handlers import release_project
 from coypu_server.session import ProjectState, Session
@@ -64,6 +64,7 @@ class InProcessSession:
             v=PROTOCOL_VERSION, id=str(self._counter), type="req", method=method, params=params
         )
         frame = self._run(app._dispatch(self._session, envelope, origin=ORIGIN))
+        idle_checkpoint.after_call(self._session)  # no idle moment in process: the log bounded here (T-271)
         reply, _tail = decode_frame(frame)
         self.last_change = self._session.pending_change  # the socket path announces it; in process it is kept
         self._session.pending_change = None

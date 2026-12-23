@@ -6,8 +6,8 @@ extends GdUnitTestSuite
 ## 1. A mast array along the curve with a spacing table, a world fence row placed with Ctrl+click, and a PI drag through T-174's
 ##    tool: the masts follow (the rows drawn equal `object.instances`), the fence does not move, and undo restores both.
 ## 2. A 2 s hover updates the ghost at least 30 times a second; a place commits and draws within 300 ms, an array of 400 masts within
-##    500 ms, each judged by the median and tail of its samples (three arrays: one committed, undone and committed again twice). The
-##    frame times and every sample are printed.
+##    500 ms, each judged by the median and tail of its samples (ten arrays, each but the last undone before the next: T-209 D's
+##    rule of at least ten samples, T-271). The frame times and every sample are printed.
 ## 3. 5000 scattered trees draw as one MultiMesh per mesh key and tile, and cost at most 4 ms of frame time at the 95th percentile.
 ##
 ## `after()` shuts the backend down.
@@ -20,7 +20,7 @@ const _OFFSET_M := 3.5
 const _PLACE_LIMIT_MS := 300.0
 const _PLACES := 10
 const _ARRAY_LIMIT_MS := 500.0
-const _ARRAY_SAMPLES := 3
+const _ARRAY_SAMPLES := 10
 const _GHOST_RATE_MIN := 30.0
 const _HOVER_SEC := 2.0
 const _FRAME_COST_LIMIT_MS := 4.0
