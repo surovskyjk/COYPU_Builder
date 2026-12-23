@@ -69,8 +69,9 @@ With no pack active, the list says so and offers the four example packs.
 
 ## Objects: the gauge and clashes
 
-Two checks read the objects of the project: the objects you place, the ones a rule generates (catenary masts,
-signals, platforms), and the bridges and tunnels.
+Some checks read the objects of the project: the objects you place, the ones a rule generates (catenary masts,
+signals, platforms), and the bridges and tunnels. These two are the main ones; others look at platforms, crossings and
+the free space beside the track, when the pack sets their limits.
 
 - **Gauge clearance** cuts each object near a design across the track at its ends and at least every metre,
   with the track's cant, and compares the cut with the structure gauge outline the pack names. An object that

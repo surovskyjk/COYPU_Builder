@@ -16,6 +16,7 @@ Vše najdete na kartě pásu karet **Model** (aplikace je zatím jen anglicky, p
 | | **Array** | Umístí vybranou položku podél koleje v daných roztečích |
 | | **Scatter** | Rozptýlí vybranou položku v ploše |
 | | **Import…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
+| | **Import pack…** | Načte balíček prvků, pravidel a řezů (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)) |
 | | **Label** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
 | Snap | **Track** | Přichytí ukazatel k nejbližší koleji do 20 m |
 | | **Height** | Výška, do které se objekt umístí; aktuální volbu uvádí popisek tlačítka |

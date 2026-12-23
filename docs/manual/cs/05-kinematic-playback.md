@@ -2,21 +2,24 @@
 
 [Obsah](index.md) · [English](../en/05-kinematic-playback.md)
 
-**Jízda** je cesta vlaku, kterou simuloval program COYPU: pro každý okamžik to, kde se vlak na trati nachází
-a jak rychle jede, a k tomu zastavení s dobami pobytu. COYPU Builder sám nic nesimuluje. Přehrává jízdu
-přesně tak, jak ji vypočetl COYPU: vlak je ve správný čas ve správném staničení, jeho vozidla sledují
-oblouky a převýšení i sklon je naklánějí.
+**Jízda** je vypočtená cesta vlaku: pro každý okamžik to, kde se vlak na trati nachází a jak rychle jede, a k tomu
+zastavení s dobami pobytu. COYPU Builder přehrává jízdu přesně tak, jak byla vypočtena: vlak je ve správný čas ve
+správném staničení, jeho vozidla sledují oblouky a převýšení i sklon je naklánějí.
 
-Jízdy pocházejí z projektu programu COYPU (`.coypu`), který otevřete tlačítkem **Open run…** (otevřít jízdu;
-[kapitola 3](03-projects-and-alignments.md#otevření-jízdy-z-programu-coypu-coypu)). Samotná trasa LandXML
-žádnou jízdu nemá; karta **Timeline** (časová osa) pak uvádí *Open a COYPU run to play it here* (otevřete
+Jízdy pocházejí ze dvou míst:
+
+- projekt programu COYPU (`.coypu`) přinese jízdy, které vypočetl COYPU, když jej otevřete tlačítkem **Open run…**
+  (otevřít jízdu; [kapitola 3](03-projects-and-alignments.md#otevření-jízdy-z-programu-coypu-coypu));
+- **Compute runs** (vypočítat jízdy) je vypočte přímo v Builderu stejnými výpočetními jádry ([níže](#výpočet-jízd)).
+
+Dokud projekt žádnou jízdu nemá, karta **Timeline** (časová osa) uvádí *Open a COYPU run to play it here* (otevřete
 jízdu COYPU a přehrajte ji zde).
 
 ## Která jízda se přehrává
 
 Projekt programu COYPU může obsahovat několik jízd; **Inspector** (inspektor) ukazuje jejich počet pod
-položkou **Contents** (obsah; například *1 alignment · 2 runs · 0 sources*). Okno přehrává **první jízdu**
-projektu, a to na první trase. Ostatní jízdy zůstávají v projektu a ukládají se s ním.
+položkou **Contents** (obsah; například *1 alignment · 2 runs · 0 sources*). Okno začíná první jízdou. Jinou
+zvolíte ve výběru jízdy vlevo v řádku posuvníku na kartě **Timeline** ([níže](#jízdy-seskupené-podle-vozidla)).
 
 Každé vozidlo projektu COYPU se stane vlakem projektu, pojmenovaným tak, jak ho pojmenoval COYPU, ať pro
 něj COYPU jízdu uložil, nebo ne. Vlak se vykreslí podle vestavěného katalogu vozidel aplikace Builder, shoduje-li

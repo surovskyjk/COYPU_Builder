@@ -115,8 +115,8 @@ application.
 - Editing covers the plan and the cant of a design. The terrain and the imagery are not changed.
 - When an edit keeps the length, only the parts of the track it touches are redrawn. When it changes the
   length, the track from the edit onwards is redrawn.
-- The design is stored in the project. Exporting it back to LandXML is a separate step, which this page does
-  not describe.
+- The design is stored in the project. The command line writes it back to LandXML
+  ([chapter 8](08-command-line-tools.md#export--the-exports-of-a-saved-project)); the window has no command for it.
 
 ---
 

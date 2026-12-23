@@ -35,16 +35,26 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
    ```
 
 3. Otevřete nové okno PowerShellu, aby znalo nový příkaz `uv`.
-4. Přejděte do složky backendu a vytvořte jeho prostředí včetně doplňku GIS:
+4. Přejděte do složky backendu a vytvořte jeho prostředí se všemi doplňky:
 
    ```powershell
    cd <checkout>\backend
-   uv sync --extra gis
+   uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
    ```
 
-   Vznikne tak složka `<checkout>\backend\.venv`. Doplněk `gis` přináší knihovny, které čtou terén a letecké
-   snímky, exportují obálku koridoru a komunikují se službami ČÚZK. Bez něj trasa, jízda i přehrávání
-   fungují dál, ale tyto funkce skončí hlášením, které uvádí příkaz `uv sync --extra gis`.
+   Vznikne tak složka `<checkout>\backend\.venv`. Každé `--extra` je jeden doplněk:
+
+   | Doplněk | K čemu je potřeba |
+   |---|---|
+   | `gis` | Terén, snímky a další mapová data, obálka koridoru, služby ČÚZK |
+   | `ifc` | Import, export a kontrola souborů IFC |
+   | `pdf` | Výkresové listy v PDF |
+   | `xlsx` | Sestavy jako sešit Excelu |
+   | `mcp` | Server pro asistenty s umělou inteligencí ([kapitola 8](08-command-line-tools.md#server-mcp-pro-asistenty-s-umělou-inteligencí-experimentální)) |
+
+   Bez některého doplňku zbytek aplikace funguje dál a funkce, která jej potřebuje, skončí hlášením.
+   **Vždy zadejte celý příkaz.** `uv sync` odstraní každý doplněk, který příkaz neuvádí, takže samotné
+   `uv sync --extra gis` by ostatní čtyři odebralo.
 5. Stáhněte Godot do složky `<checkout>\tools\godot`:
 
    ```powershell
@@ -92,6 +102,7 @@ data](#kde-jsou-uložena-nastavení-a-data)) a jmenuje se `run_dev-backend-<datu
 |---|---|
 | `-Port <number>` | Místní port backendu. Výchozí hodnota je `8765`. |
 | `-NoBackend` | Nespouštět backend; klient se připojí k backendu, který už běží. |
+| `-VR` | Spustit v režimu VR ([kapitola 30](30-vr-review.md#spuštění-v-režimu-vr)). |
 | `-Editor` | Místo aplikace otevřít editor Godotu (pro vývojáře). |
 | `-Screen <index>` | Obrazovka, na které se okno otevře, počítáno od 0. Cokoli jiného než celé číslo je odmítnuto dřív, než se cokoli spustí. |
 
@@ -160,11 +171,11 @@ stáhnou znovu.
    git pull
    ```
 
-3. Aktualizujte prostředí backendu:
+3. Aktualizujte prostředí backendu stejným příkazem jako při nastavení:
 
    ```powershell
    cd backend
-   uv sync --extra gis
+   uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
    ```
 
 4. Spusťte znovu `..\tools\install_godot.ps1`. Novější Godot stáhne jen tehdy, když skript požaduje verzi,

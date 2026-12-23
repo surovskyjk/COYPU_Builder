@@ -2,7 +2,7 @@
 
 [Contents](index.md) · [Česky](../cs/04-viewport-and-navigation.md)
 
-This chapter describes the parts of the window, the three cameras, the four view modes and the **Settings**
+This chapter describes the parts of the window, the three cameras, the view modes and the **Settings**
 window. The screenshots show the default **Engineering** interface style.
 
 ## The parts of the window
@@ -11,16 +11,30 @@ window. The screenshots show the default **Engineering** interface style.
 
 | Part | Where | What it does |
 |---|---|---|
-| Ribbon | top | All commands, in the groups **File**, **Import**, **Corridor**, **View** and **Application**. Every button has a tooltip with its full name and its shortcut. |
-| **Layers** | left | The **Track**, **Terrain** and **Imagery** groups with their visibility eyes, one row per alignment and per imported source, and the **Terrain opacity** slider. |
-| 3D view | middle | The track, the train, the terrain and the imagery. |
-| **Inspector** | right | The properties of what is selected in the **Layers** panel; with nothing selected, the project. |
-| **Timeline** / **Profile** | below the 3D view | Two tabs: the playback controls of the run ([chapter 5](05-kinematic-playback.md)) and the ground profile under the alignment ([chapter 6](06-terrain-and-imagery.md#the-profile-tab)). |
+| Ribbon | top | The commands, on the tabs **Home**, **Construct**, **Review**, **Junctions**, **Model**, **Animate** and **Drawings**. Every button has a tooltip with its full name and its shortcut. |
+| **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
+| 3D view | middle | The line, the train and everything around them. |
+| **Inspector** | right | The properties of what is selected, in the **Layers** panel or in the view; with nothing selected, the project. |
+| **Timeline** / **Profile** / **History** | below the 3D view | Three tabs: the playback controls of the run ([chapter 5](05-kinematic-playback.md)), the profile of the alignment over the ground ([chapter 6](06-terrain-and-imagery.md#the-profile-tab), and [15](15-profile-and-plan-view.md) for editing it), and the project's changes ([chapter 14](14-history-and-variants.md#the-history-tab)). |
 | Status bar | bottom | The state of the backend, the project name, its coordinate system, the alignments, messages, and on the right the attribution of the terrain and imagery on screen. |
 
 The smallest window size is 1280 × 680 pixels.
 
 ### The ribbon
+
+Click a tab to see its commands. In the Sandbox style the tabs are one menu button that names the current tab.
+
+| Tab | What it is for | Described in |
+|---|---|---|
+| **Home** | Files, importing data, the envelope, the cameras and the settings (see the next table) | this chapter and chapters 3, 6 and 7 |
+| **Construct** | Designs, variants, structures, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
+| **Review** | Checks, review topics, quantities and measuring | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
+| **Junctions** | Placing turnouts and other junctions, and checking the network | [21](21-junctions.md) |
+| **Model** | The library, placing objects, labels, cables, systems by rule and IFC | [18](18-library-and-placement.md), [37](37-cables.md), [20](20-systems.md), [26](26-ifc.md) |
+| **Animate** | Computing runs, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
+| **Drawings** | Sheets, and the model as a DXF | [25](25-drawings.md), [9](09-file-formats.md#the-model-as-a-dxf) |
+
+The **Home** tab:
 
 | Group | Button | Shortcut | Described in |
 |---|---|---|---|
@@ -147,7 +161,7 @@ nothing, and while you draw, place or measure, the right button belongs to that 
 The mode button in the **View** group shows the current mode (**Realistic ▾**). Click it to open the menu, or
 press **V** to switch to the next mode. The mode changes only the 3D view; the panels stay the same.
 
-![The view mode menu, open below the mode button: the modes Realistic, Wireframe, X-ray and Diagnostics, then Curvature, Cant and Gradient, then Ramp and Limits](../img/04-view-mode-menu.png)
+![The view mode menu, open below the mode button: the modes Realistic, Wireframe, X-ray, Diagnostics and Checks, then Curvature, Cant and Gradient, then Ramp and Limits, then the look](../img/04-view-mode-menu.png)
 
 | Mode | What you see |
 |---|---|
@@ -155,9 +169,11 @@ press **V** to switch to the next mode. The mode changes only the 3D view; the p
 | **Wireframe** | The edges of all surfaces instead of filled surfaces. |
 | **X-ray** | The terrain becomes see-through in a circle around the point the camera looks at, so you can see the track where it runs in a cutting or a tunnel. The circle grows with the camera's distance (60 % of it, between 40 m and 1500 m). |
 | **Diagnostics** | The track is coloured by curvature, cant or gradient, and drawn on top of everything; the terrain turns grey. A legend appears in the lower left corner of the 3D view. |
+| **Checks** | The scene is dimmed and shows only a marker at each issue the checks found ([chapter 17](17-checks.md#checks-in-the-view-and-in-the-bands)). |
 
 The second part of the menu chooses what **Diagnostics** shows: **Curvature**, **Cant** or **Gradient**. The
-third part chooses how it is coloured:
+third part chooses how it is coloured. The last part, **Look**, is described in
+[chapter 28](28-presentation-and-output.md#the-presentation-look). How **Diagnostics** is coloured:
 
 - **Ramp** — a continuous colour scale over the line's own range. Curvature: red for a left curve, blue for a
   right curve, white for straight track; the legend also names the tightest curve (*tightest curve R = … m*).
@@ -202,7 +218,7 @@ it still shows), its height above the place and its colour. **Delete label** rem
 Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once; **Close**
 closes the window.
 
-![The Settings window: interface style, panel translucency, rendering options and the Diagnostics limits table](../img/04-settings.png)
+![The Settings window: interface style, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
 
 | Setting | Choices | Default |
 |---|---|---|
@@ -216,10 +232,16 @@ The default limits are placeholders, not values taken from a standard; set your 
 
 | Mode | Max cant (mm) | Min radius (m) | Max gradient (‰) |
 |---|---|---|---|
-| **Heavy rail** | 150 | 300 | 12.5 |
-| **Tram** | 100 | 25 | 70 |
+| **Heavy rail** | 160 | 150 | 40 |
+| **Tram** | 150 | 20 | 80 |
 | **Trolleybus** | 0 | 15 | 80 |
 | **Service road** | 0 | 15 | 120 |
+
+These limits only colour the view. The limits the checks use come from the rule pack ([chapter 17](17-checks.md)).
+
+The window also sets the time of the **Sun** ([chapter 28](28-presentation-and-output.md#the-sun)), the program files of
+**Blender** and **FFmpeg** ([chapter 29](29-offline-rendering.md)) and the **OpenStreetMap server** that online
+imports ask.
 
 The row of the mode of the drawn alignment is printed in bold and marked *(in use)*. The mode of an alignment
 is shown in the **Inspector** ([chapter 3](03-projects-and-alignments.md#looking-at-an-alignment)).

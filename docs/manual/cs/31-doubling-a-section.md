@@ -38,8 +38,8 @@ ceny a rodiny jsou ukázky, ne normy.
 2. Naimportujte terén: `<složka>/scenario_1/synthetic_ground.xml`, plochu LandXML, s vodorovným systémem
    EPSG:5514 (viz [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md)).
 3. Dva prvky receptu, zarážedlo a přístřešek na nástupišti, jsou soubory prvků katalogu (`items/*.yaml`).
-   **Soubor prvku zatím žádný nástroj aplikace neimportuje**: **Import…** čte modely glTF, OBJ a IFC.
-   Recept je čte krokem `catalogue.import`, jedním pro každý soubor.
+   Stiskněte **Import pack…** na kartě **Model** a zvolte složku `<složka>/scenario_1/`: načtou se oba prvky a
+   ostatní soubory složky se vynechají (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)).
 4. Na kartě **Review** ve skupině **Checks** zvolte ukázkový balík pravidel pro železnici. Jeho limity čtou
    pravidla nástupišť a trakčního vedení v krocích 5 a 6 (viz [Kontroly](17-checks.md)).
 
@@ -67,11 +67,10 @@ Stávající kolej je referenční kolejí nové, proto její vlastní vstupy p�
 ![Karta Profile pro Track 1 v 16 696 m na mostě: kolejnice nad syntetickým terénem, se zářezem a násypem](../img/31-profile.png)
 
 6. Umístěte stávající most: na kartě **Construct** **Structure…**, rodina *Bridge — bridge_beam_spans_max30*,
-   pak klikněte na kolej v 16 640 m a v 16 760 m (viz [Objekty](19-structures.md)). Recept dává této mostovce
-   také dosah 1,975 m směrem ke druhé koleji (`deck_left_m`), aby obě mostovky zůstaly 50 mm od sebe, a
-   nastaví mostu stav existující. **Pro parametry a stav objektu aplikace zatím nástroj nemá**: seznam
-   **Structures** v Inspectoru ukazuje druh, rodinu a úsek. Recept nastaví parametr v kroku `structure.place`
-   a stav krokem `entity.set_status`.
+   pak klikněte na kolej v 16 640 m a v 16 760 m (viz [Objekty](19-structures.md)). Dejte této mostovce
+   dosah 1,975 m směrem ke druhé koleji, aby obě mostovky zůstaly 50 mm od sebe: v Inspectoru v seznamu
+   **Structures** stiskněte **Edit** a nastavte `deck_left_m`. Recept také nastaví mostu stav existující.
+   **Pro stav mostu aplikace zatím nástroj nemá**; recept jej nastaví krokem `entity.set_status`.
 
 ## 3. Druhá kolej
 
@@ -85,9 +84,8 @@ Stávající kolej je referenční kolejí nové, proto její vlastní vstupy p�
    *heavy_rail_ballasted_double* a jeho **Other track** nastavenou na Track 2, a 17 400 až 17 600 m opět s
    jednokolejným řezem. Dvoukolejný řez vytvoří zemní práce obou kolejí. Kde je pláň v zářezu vodorovná,
    recept prohlubuje příkop pilovitě, od 0,5 m v každém vrcholu po hloubku v každém dně, úsek po úseku.
-   **Vlastní hodnota parametru úseku zatím nástroj nemá**: parametry řezu v Inspectoru mění řez pro každý
-   úsek, který jej používá. Recept dává každému úseku jeho `parameter_overrides`, například hloubku příkopu
-   0,911 m.
+   Takovou hodnotu, například hloubku příkopu 0,911 m, napište u úseku pod **Parameter overrides** (viz
+   [Vlastní hodnoty úseku](22-sections-and-earthworks.md#vlastní-hodnoty-úseku)).
 3. Do **Line speed** Track 2 napište také **70**.
 
 ## 4. Výhybky a spojky
@@ -168,8 +166,9 @@ zarážedlo, nástupiště, přístřešky, trakční vedení a návěstidla do 
    poznámkou *The platforms 200 m towards the bridge, and the new bridge one span longer.*
 2. Ve Variant B vyberte nástupiště a změňte jeho úsek v oddílu **Systems** v Inspectoru: 15 878 až 16 038 m na
    Track 1, 15 869,015 až 16 029,015 m na Track 2.
-3. Nový most ve Variant B končí v 16 819,048 m. **Úsek umístěného objektu zatím nástroj nemá**; smazáním a
-   novým umístěním by vznikl nový most, ne delší. Recept úsek změní krokem `structure.set`.
+3. Nový most ve Variant B končí v 16 819,048 m. V Inspectoru v seznamu **Structures** u něj
+   stiskněte **Edit**, posuňte jeho konec a stiskněte **Apply**. Aplikace přichytává na celé metry, napište tedy
+   16 819; přesné staničení nastaví recept krokem `structure.set`.
 4. Přepněte zpět na Base. **Compare with** v dialogu Variants vypíše, čím se obě liší.
 
 ![Dialog Variants s Base, preferovanou variantou, a s Variant B a její poznámkou](../img/31-variants.png)

@@ -2,9 +2,9 @@
 
 [Contents](index.md) · [Česky](../cs/08-command-line-tools.md)
 
-The backend of COYPU Builder is also a command-line program, `coypu-builder-backend`. It checks LandXML files,
-writes corridor envelopes and finds ČÚZK map sheets without opening the window. Its messages and output are in
-English.
+The backend of COYPU Builder is also a command-line program, `coypu-builder-backend`. It checks and writes
+LandXML files, builds a project from a recipe, writes a project's exports and reports, checks IFC files, writes
+corridor envelopes and finds ČÚZK map sheets, all without opening the window. Its messages and output are in English.
 
 ## How to run it
 
@@ -35,9 +35,15 @@ In the examples, `$env:COYPU_DATA` stands for your data folder. Set it once in a
 | `envelope` | Writes the corridor envelope of a LandXML file as GeoJSON or Shapefile. |
 | `cuzk sheets` | Lists the ČÚZK map sheets that a corridor touches, with their sizes. |
 | `cuzk download` | Downloads those map sheets. |
+| `landxml export` | Writes the alignments of a LandXML file or a `.coypu` project as LandXML 1.2. |
+| `build` | Builds a project (`.coypub`) from a recipe, a text file with the steps. |
+| `export` | Writes the exports of a saved project: LandXML, IFC, glTF, DXF, drawings, a report, BCF. |
+| `report` | Writes the quantities and the estimate of a saved project as CSV or XLSX. |
+| `ifc validate` | Checks an IFC 4.3 file. |
 | `serve` | Runs the backend service for the window. You normally do not start it yourself. |
 
-`envelope` and `cuzk` need the GIS add-on (`uv sync --extra gis`).
+Some commands need an add-on of [chapter 1](01-installation.md#set-up-step-by-step): `envelope` and `cuzk` need
+`gis`, `ifc` needs `ifc`, a PDF needs `pdf` and an XLSX report `xlsx`.
 
 ## inspect — check a LandXML file
 
@@ -136,6 +142,58 @@ The workflow and the output are described in
 [chapter 7](07-corridor-envelope.md#finding-and-downloading-čúzk-map-sheets). The list of sheets is cached in
 `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\`.
 
+## landxml export — write alignments as LandXML
+
+```powershell
+uv run coypu-builder-backend landxml export $env:COYPU_DATA\run.coypu -o $env:COYPU_DATA\line.xml
+```
+
+It writes every alignment of the source, a LandXML file or a COYPU project. `--crs` gives the coordinate system when
+the source has none. `--krovak-tokens negative` writes Křovák points as negative East and North values; without it
+they are written as positive Y and X. `--force` replaces an existing file.
+
+## build — a project from a recipe
+
+```powershell
+uv run coypu-builder-backend build tests\fixtures\recipes\kralupy_smoke\recipe.yaml -o $env:COYPU_DATA\smoke.coypub
+```
+
+A recipe is a YAML file that lists the steps of a project: imports, designs, junctions and so on. The example is a
+small one from the repository, and chapters [31](31-doubling-a-section.md) and [32](32-a-tram-line.md) use larger ones.
+`--force` replaces an existing file, and `--keep-partial` keeps the project as it stood when a step fails. The format is
+described in [build-recipe.md](../../data-contracts/build-recipe.md).
+
+## export — the exports of a saved project
+
+```powershell
+uv run coypu-builder-backend export $env:COYPU_DATA\smoke.coypub --ifc $env:COYPU_DATA\smoke.ifc
+```
+
+Name one or more exports, each with its file: `--ifc`, `--landxml`, `--gltf`, `--model_dxf`, `--drawings`, `--report` and
+`--bcf`. `--landxml` also needs `--design <id>`, the design to write. `--variant <id>` exports another variant, and
+`--force` replaces existing files. The project file is not changed. With `--variant`, close the project in
+the window first, because the command then needs the file to itself.
+
+## report — quantities and cost
+
+```powershell
+uv run coypu-builder-backend report $env:COYPU_DATA\smoke.coypub --out $env:COYPU_DATA\smoke.xlsx --sections summary quantities
+```
+
+`--sections` chooses among `summary`, `quantities`, `estimate`, `unpriced`, `compare` and `records`. Without it the
+report holds the quantities and the estimate, and the estimate needs a price list active in the project.
+`--language cs` writes the labels in Czech. The sections are described in
+[chapter 24](24-quantities-and-cost.md#exporting-a-report).
+
+## ifc validate — check an IFC file
+
+```powershell
+uv run coypu-builder-backend ifc validate $env:COYPU_DATA\smoke.ifc
+```
+
+It prints one line per finding, or the number of findings, 0 for a valid file. `--json` prints the result as JSON. What
+it checks is described in [chapter 26](26-ifc.md#validation).
+
 ## serve — the backend service
 
 `serve` runs the service that the window talks to. The start script and the window start it for you
@@ -154,10 +212,26 @@ and it writes a record with the port and its session token to a file that only y
 ## The MCP server for AI assistants (experimental)
 
 The repository also contains `coypu-builder-mcp`, a server for the Model Context Protocol (MCP). With it, an AI
-assistant that supports MCP can read a saved COYPU Builder project: its alignments, sources, runs and ground
-profile. It is read-only unless it is started with `--allow-writes`, and it works on a private copy of a project,
-never on the project open in the window. It is experimental. How to set it up is described in
-[docs/mcp.md](../../mcp.md).
+assistant that supports MCP can work with a COYPU Builder project.
+
+> **The assistant works on the project you have open.** When COYPU Builder is running, the server joins it, and the
+> assistant sees the open project as it is now, with the changes you have not saved.
+
+What the assistant may do depends on how the server was started:
+
+| Started | With COYPU Builder running | Without it |
+|---|---|---|
+| without `--allow-writes` (the default) | It reads the open project. It cannot change it, and it cannot open another one in its place. | It opens saved projects and reads them. It writes no file. |
+| with `--allow-writes` | **It can change the open project**, save it, write files, and open or make another project in the window. | It can change the projects it opens or makes, save them and write files. |
+
+- Every change the assistant makes is one entry in the **History** tab, marked **Assistant**, and **Ctrl+Z** takes it
+  back. A saved or written file is not taken back by undo.
+- While the open project has unsaved changes, the assistant cannot replace it with another one.
+- Start the server with `--allow-writes` only when you want the assistant to change things, and save your project
+  first.
+- What the assistant reads goes to the AI service you connected it to.
+
+The server is experimental. How to set it up is described in [docs/mcp.md](../../mcp.md).
 
 ---
 
