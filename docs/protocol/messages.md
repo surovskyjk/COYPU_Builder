@@ -98,6 +98,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `quantities.unknown_key` | `name` | `'{name}' is not a grouping key` |
 | `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
 | `quantities.variant_not_active` | `variant` | `quantities are computed for the active variant, not '{variant}'; activate it first` |
+| `rule.sign_no_name` | `design`, `station` | `the platform on '{design}' at {station:.3f} m has no name to write on its boards` |
+| `rule.sign_no_speed` | `design` | `the design '{design}' has no line speed, and the active rule pack has no speed band to take one from` |
+| `rule.sign_outside` | `station`, `design`, `start`, `end` | `the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to {end:.3f} m` |
+| `rule.sign_parameter` | `role`, `parameter` | `what the role '{role}' places has no text parameter '{parameter}'` |
+| `rule.sign_text` | `text`, `characters`, `parameter` | `the text '{text}' is longer than the {characters} characters the parameter '{parameter}' takes` |
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
 | `section.fill_break_berms` | `side` | `the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them` |
 | `section.fill_break_pair` | `side` | `the {side} fill rule gives only one of break_height and lower_slope: give both, or neither` |

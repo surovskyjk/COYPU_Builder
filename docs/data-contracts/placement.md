@@ -426,6 +426,18 @@ parameters (`text`, and `length_text` on the gradient board, whose `direction` i
 and its face looks to -x. Each is original and procedural with round
 example values, `CC0-1.0`, attribution "COYPU Builder project".
 
+T-287 added the street and tram signs, each an `IfcSign` or `IfcSignal` whose face looks to -x:
+
+- beside a road: give_way_sign, stop_sign, priority_road_sign, speed_limit_sign, no_overtaking_sign,
+  tram_warning_sign, pedestrian_crossing_sign, one_way_sign, parking_sign and direction_board (a level
+  crossing's own signs are T-280's `crossing_*` items);
+- along a tram line: tram_stop_post, tram_stop_name_board, tram_speed_sign, tram_speed_warning_sign,
+  tram_speed_end_sign, tram_gradient_sign, tram_signal, tram_signal_stop, tram_switch_signal and
+  tram_section_board.
+
+What a sign says is a text parameter: `text` (a speed, a name, a number), `lines` on a stop post and
+`length_text` on a gradient sign. The direction board mirrors with `side: -1`.
+
 ## The drawing member (T-216 A, contract A7)
 
 An item may carry an optional `drawing` member; an item without one, and every starter catalogue file, keeps its

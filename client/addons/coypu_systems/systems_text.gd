@@ -12,9 +12,12 @@ const SIGNALS := "signals"
 const CROSSING := "crossing"
 const POSTS := "posts"
 const PLATFORM_FURNITURE := "platform_furniture"
-## The rule kinds, in the order the Systems group shows them (T-264: the kilometre and hectometre posts; T-286: the furniture
-## beside the platform it stands on).
-const KINDS: Array[String] = [CATENARY, PLATFORM, PLATFORM_FURNITURE, TROLLEYBUS, SIGNALS, CROSSING, POSTS]
+const SIGNS := "signs"
+## The rule kinds, in the order the Systems group shows them (T-286: the furniture beside the platform it stands on; T-264: the
+## kilometre and hectometre posts, then T-287's signs).
+const KINDS: Array[String] = [CATENARY, PLATFORM, PLATFORM_FURNITURE, TROLLEYBUS, SIGNALS, CROSSING, POSTS, SIGNS]
+## The factor from a parameter's SI value to the unit it is shown in, by its dimension: a speed is held in m/s and shown in km/h.
+const KMH_PER_MPS := 3.6
 const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
 const ROAD_MODES: Array[String] = ["trolleybus", "road_service"]
 ## The arguments that are lengths in metres.
@@ -39,7 +42,32 @@ static func kind_title(kind: String) -> String:
 			return TranslationServer.translate("Posts")
 		PLATFORM_FURNITURE:
 			return TranslationServer.translate("Platform furniture")
+		SIGNS:
+			return TranslationServer.translate("Signs")
 	return kind.capitalize()
+
+
+## The value of a parameter of `dimension` as the user reads and types it, from its SI value: a speed in km/h, anything else unchanged.
+static func to_shown(dimension: String, value: float) -> float:
+	return snappedf(value * KMH_PER_MPS, 1e-6) if dimension == "speed" else value
+
+
+## The SI value of what the user typed for a parameter of `dimension` ([method to_shown] the other way round).
+static func from_shown(dimension: String, value: float) -> float:
+	return value / KMH_PER_MPS if dimension == "speed" else value
+
+
+static func unit_of(dimension: String) -> String:
+	match dimension:
+		"length":
+			return "m"
+		"angle":
+			return "°"
+		"time":
+			return "s"
+		"speed":
+			return "km/h"
+	return ""
 
 
 ## A kind's label on its ribbon button (T-264): the title, shortened where the Model tab has no room for it at 1280 px.
@@ -70,6 +98,8 @@ static func kind_tip(kind: String) -> String:
 			return TranslationServer.translate("Kilometre and hectometre posts along a track range, each board showing its station.")
 		PLATFORM_FURNITURE:
 			return TranslationServer.translate("Shelters, lights, clocks, displays, benches and bins along a platform that a rule placed. They follow the platform when it changes.")
+		SIGNS:
+			return TranslationServer.translate("Speed boards and their warnings, gradient boards and station names along a track range, for both directions.")
 	return ""
 
 
@@ -119,6 +149,8 @@ static func limit_title(name: String) -> String:
 			return TranslationServer.translate("Signal approach distance")
 		"crossing.barrier_distance_m":
 			return TranslationServer.translate("Barrier distance")
+		"cant_deficiency.max":
+			return TranslationServer.translate("Largest cant deficiency")
 	return name
 
 
@@ -222,6 +254,16 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Bin every")
 		"bin_offset":
 			return TranslationServer.translate("Bin from the edge")
+		"warning_distance":
+			return TranslationServer.translate("Warning distance")
+		"speed_step":
+			return TranslationServer.translate("Speed step")
+		"warning_drop":
+			return TranslationServer.translate("Warn from a drop of")
+		"shortest_section":
+			return TranslationServer.translate("Shortest section")
+		"name_inset":
+			return TranslationServer.translate("Name board inset")
 	return name.capitalize()
 
 
@@ -256,6 +298,16 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The rule refused its inputs when it ran again.")
 		"rule.role":
 			return TranslationServer.translate("The rule places no {role}: choose the posts it places.")
+		"rule.sign_outside":
+			return TranslationServer.translate("it would stand at {station}, off {design} ({start}–{end}).")
+		"rule.sign_text":
+			return TranslationServer.translate("the text “{text}” is longer than the {characters} characters the item takes.")
+		"rule.sign_no_name":
+			return TranslationServer.translate("the platform at {station} has no name. Type a station name, or name the platform's generator.")
+		"rule.sign_no_speed":
+			return TranslationServer.translate("{design} has no speed to show: give it a line speed, or make a rule pack with speed bands active.")
+		"rule.sign_parameter":
+			return TranslationServer.translate("The item placed for “{role}” has no text parameter “{parameter}”, which the rule writes to.")
 		"rule.signal_before_start":
 			return TranslationServer.translate("Signal not placed: it would stand at {station}, before the start of {design} ({start}–{end}).")
 		"rule.platform_missing":
@@ -426,6 +478,14 @@ static func slot_title(slot: String) -> String:
 			return TranslationServer.translate("Bench %s") % tail
 		"bin":
 			return TranslationServer.translate("Bin %s") % tail
+		"speed":
+			return TranslationServer.translate("Speed board")
+		"warning":
+			return TranslationServer.translate("Speed warning board")
+		"gradient":
+			return TranslationServer.translate("Gradient board")
+		"station_name":
+			return TranslationServer.translate("Station name board")
 	return slot
 
 

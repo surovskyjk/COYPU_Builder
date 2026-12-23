@@ -1,0 +1,52 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: Tabule s názvem zastávky. Drawn anew from
+# the described geometry. Its face looks towards the traffic that runs with the stations; place it turned by
+# 180 degrees for the other direction. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tram_stop_name_board
+description: >-
+  A stop's name in white on a blue board between two posts, with the name as its text.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2.2 m
+  width: 2.4 m
+  post_radius: 0.03 m
+  text: {text: "Náměstí", max_length: 40}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.1667 * width, segments: 12}
+    translation: [0, -0.45 * width, 0]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: board_bottom + 0.1667 * width, segments: 12}
+    translation: [0, 0.45 * width, 0]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: width, height: 0.1667 * width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.0833 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 0.1667 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.0833 * width"]
+    material: retro_blue
+  - text: {value: text, height: 0.09 * width, depth: 2 mm, max_width: 0.9 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.0473 * width"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "the clear height over a footpath"
+  parameters/width:
+    typical: true
+    note: "follows the text"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

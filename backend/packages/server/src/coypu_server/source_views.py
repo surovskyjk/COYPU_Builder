@@ -32,6 +32,7 @@ HandlerResult = tuple[dict[str, Any], dict[str, Any]]
 PACKS_PACKAGE: Final = "coypu_design"
 PACKS_FOLDER: Final = "packs"
 RULES_FOLDER: Final = "rules"
+README: Final = "README.md"
 SUFFIXES: Final = (".yaml", ".yml")
 
 
@@ -85,20 +86,20 @@ def packs_root() -> Path:
     return Path(str(resources.files(PACKS_PACKAGE) / PACKS_FOLDER))
 
 
-def _of_readme(folder: Path) -> tuple[str, str]:
-    """A pack's title and description from its `README.md`: the first heading and the paragraph under it
-    (T-278, a pack without rule packs); the folder's name and none without them."""
-    file = folder / "README.md"
+def _readme(folder: Path) -> tuple[str, str]:
+    """A pack's title and description from its README (T-287): what follows `<folder>: ` in its first
+    heading, and its first paragraph; the folder's name and "" without one."""
+    file = folder / README
     if not file.is_file():
         return folder.name, ""
-    parts = [part.strip() for part in file.read_bytes().decode("utf-8").split("\n\n")]
-    if len(parts) < 2 or not parts[0].startswith("# "):
-        return folder.name, ""
-    return parts[0][2:].strip(), " ".join(parts[1].split())
+    heading, _, rest = file.read_text(encoding="utf-8").strip().partition("\n")
+    title = heading.lstrip("# ").removeprefix(f"{folder.name}: ").strip()
+    return title or folder.name, " ".join(rest.strip().split("\n\n", 1)[0].split())
 
 
 def _bundled(folder: Path) -> wire.BundledPackDTO:
-    title, description = _of_readme(folder)
+    """A pack by its rule pack's name and description, or by its README when it has no rule pack."""
+    title, description = _readme(folder)
     rules = folder / RULES_FOLDER
     files = sorted(p for p in rules.iterdir() if p.suffix in SUFFIXES) if rules.is_dir() else []
     for file in files:

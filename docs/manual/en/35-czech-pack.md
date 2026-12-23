@@ -2,19 +2,20 @@
 
 [Contents](index.md) · [Česky](../cs/35-czech-pack.md)
 
-The app comes with three catalogue packs of real values: `cz_rail`, Czech heavy-rail sections, items,
-assemblies, layout rules and a rule pack, and `cz_tram` and `cz_trolleybus`, a rule pack each. Every value in
-them names its source, a Czech rule book or standard by its edition and article, or says that no cited source
-gives it. This chapter imports the first pack and shows where the app shows those sources: beside a section's
-parameter, under a check issue and in **Pack details…**. It then lists the [building
-rules](#the-building-rules) the packs check, with their values.
+The app comes with four catalogue packs of real values: `cz_rail`, Czech heavy-rail sections, items,
+assemblies, layout rules and a rule pack, `cz_street`, street and tram signs (see [The street
+pack](#the-street-pack)), and `cz_tram` and `cz_trolleybus`, a rule pack each. Every value in them names its
+source, a Czech rule book or standard by its edition and article, or says that no cited source gives it. This
+chapter imports the first pack and shows where the app shows those sources: beside a section's parameter, under
+a check issue and in **Pack details…**. It then lists the [building rules](#the-building-rules) the packs check,
+with their values.
 
 The cited documents are not part of the app. The values were read from the editions the pack names. Check each
 value against the edition in force before you rely on it.
 
 ## Importing the bundled pack
 
-![The Import pack dialog with its Bundled menu open beside Choose…, listing CZ heavy rail (cz_rail), CZ tram (cz_tram) and CZ trolleybus (cz_trolleybus)](../img/35-bundled-menu.png)
+![The Import pack dialog with its Bundled menu open beside Choose…, listing CZ heavy rail (cz_rail), Czech street and tram signs (cz_street), CZ tram (cz_tram), CZ trolleybus (cz_trolleybus) and Example materials (example_materials)](../img/35-bundled-menu.png)
 
 1. Press **Import pack…** (see [Catalogue packs and layout rules](33-catalogue-packs.md#importing-a-pack)).
 2. Press **Bundled ▾** beside **Choose…**. It lists the packs that come with the app, by title; hold the pointer
@@ -23,7 +24,7 @@ value against the edition in force before you rely on it.
 4. Tick **Make its rule packs active**, so that `CZ heavy rail` becomes the rule pack of heavy rail, and press
    **Import**.
 
-![The summary of the bundled pack: 8 sections, 11 items, 2 assemblies, 4 layout rules and 1 rule pack, for heavy rail, with Make its rule packs active ticked](../img/35-bundled-summary.png)
+![The summary of the bundled pack: 8 sections, 74 items, 2 assemblies, 7 layout rules and 1 rule pack, for heavy rail, with Make its rule packs active ticked](../img/35-bundled-summary.png)
 
 The import is the import of any pack: one command, undone with **Undo**, and copied into the project. The
 pack's `README.md` lists its files, the sources of its values, the values left typical and its open points.
@@ -35,7 +36,7 @@ pack's `README.md` lists its files, the sources of its values, the values left t
 | Sections | single track on four rail and sleeper types, double track on two, and station tracks with a 550 mm and a 760 mm platform |
 | Items and assemblies | platform slab, canopy, shelter, railing and guiding line, buffer stop, fouling point marker, lighting column, the signs and signals below, the overhead line's foundation, mast, cantilever, portal beam, dropper and contact wire |
 | Level crossing items | warning crosses for one track and for more, the light box, the barrier arm, the three distance boards and the technology house |
-| Layout rules | platform and its furniture, catenary, main signals, shunting signals and a level crossing |
+| Layout rules | platform and its furniture, catenary, main signals, shunting signals, a line's speed boards and station names, and a level crossing |
 | Rule pack | cant, cant deficiency, track spacing, slopes, formation and drainage limits, the layout rules' limits, and five recording envelopes as gauges |
 
 ![Czech speed boards, a warning board, temporary speed boards, a kilometre post and a gradient board in a row](../img/35-signs.png)
@@ -183,6 +184,25 @@ A paragraph without a title is one of Vyhl. 177/1995 Sb.
   the packs, nor are the sight triangles at a crossing.
 - The limits do not tell a new line from a rebuilt one: the pack holds the milder value, and its note names the
   other.
+
+## The street pack
+
+The second bundled pack is **Czech street and tram signs (cz_street)**. Import it the same way. It holds no rule
+pack, so there is nothing to make active: its layout rule reads the tram rule pack of your project.
+
+| Kind | What |
+|---|---|
+| Road signs | P 4, P 6, P 2, B 20a, B 21a, A 25, A 29, A 30, the distance boards A 31a to A 31c, the warning crosses A 32a and A 32b, IP 6, IP 4b, IP 11a and a direction board |
+| Tram items | the stop post with IJ 4d, a stop name board, speed boards and the warning shield, the zone sign, light signals, a switch signal and three overhead line signs |
+| Layout rule | `cz_tram_signs`: speed boards, warning shields before a drop of 30 km/h or more, and stop names |
+
+The look and the meaning of the road signs and of the tram light signals follow Vyhl. 294/2015 Sb. The sizes
+are typical values, and each says so. The faces are simplified drawings: check a sign against the decree
+before you print it. The tram boards differ between networks, so check your operator's own rules.
+
+![All 31 items of the street pack: the road signs in the two upper rows, then the overhead line signs, light signals and speed boards, and below them the stop name board, the stop post, a switch signal and a zone sign](../img/35-street-signs.png)
+
+A sign faces the traffic that runs with the stations. Turn it by 180° for the other direction.
 
 ---
 

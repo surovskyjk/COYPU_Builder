@@ -234,6 +234,8 @@ def spec_value(spec: GeneratorSpec) -> dict[str, Any]:
             value["protection"] = spec.protection
         if spec.deck_type:
             value["deck_type"] = spec.deck_type
+        if spec.station_name:  # T-287
+            value["station_name"] = spec.station_name
         return value
     if isinstance(spec, ArraySpec):
         spacing: Any = (
@@ -304,6 +306,7 @@ def _rule_spec(value: dict[str, Any]) -> RuleSpec:
         None if clearance is None else _number(clearance, "clearance"),
         _text(value.get("protection"), "protection") if "protection" in value else "",
         _text(value.get("deck_type"), "deck_type") if "deck_type" in value else "",
+        _text(value.get("station_name", ""), "station_name"),
     )
 
 

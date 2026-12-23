@@ -31,6 +31,7 @@ BUILTIN = (
     "example_platform",
     "example_platform_furniture",
     "example_signals",
+    "example_signs",
     "example_trolleybus",
 )
 MIN_SPAN = 20.0  # catenary.min_span_m of the example heavy-rail pack

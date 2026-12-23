@@ -6,6 +6,7 @@ is CC0-1.0 and closed. Also the mutant 'the attach-point transform order swapped
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from importlib import resources
 
 import numpy as np
@@ -17,6 +18,7 @@ from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item, load_item
 from coypu_design.placement.pose import as_matrix, rotation
 from coypu_design.placement.primitives import item_mesh, volume
+from fixtures.synthetic.closed_mesh import open_edges
 from test_equipment_catalogue import EQUIPMENT
 from test_sign_items import GENERIC
 
@@ -380,6 +382,29 @@ STARTER = {
     "stop_shelter_set",  # T-286, with the equipment `test_equipment_catalogue` names
     *EQUIPMENT,
 }
+SIGNS = {  # T-287: the street and tram signs, counterparts of the cz_street pack's
+    "direction_board",
+    "give_way_sign",
+    "no_overtaking_sign",
+    "one_way_sign",
+    "parking_sign",
+    "pedestrian_crossing_sign",
+    "priority_road_sign",
+    "speed_limit_sign",
+    "stop_sign",
+    "tram_gradient_sign",
+    "tram_section_board",
+    "tram_signal",
+    "tram_signal_stop",
+    "tram_speed_end_sign",
+    "tram_speed_sign",
+    "tram_speed_warning_sign",
+    "tram_stop_name_board",
+    "tram_stop_post",
+    "tram_switch_signal",
+    "tram_warning_sign",
+}
+MAX_SIGN_TRIANGLES = 2500
 
 
 def test_the_starter_catalogue_is_complete_original_and_closed():
@@ -389,7 +414,7 @@ def test_the_starter_catalogue_is_complete_original_and_closed():
     texts = [path.read_bytes().decode("utf-8") for path in folder.iterdir() if path.name.endswith(".yaml")]
     assert all("\r" not in text for text in texts)
     loaded, _resolve = _library(*texts)
-    assert {definition.name for definition in loaded} == STARTER
+    assert {definition.name for definition in loaded} == STARTER | SIGNS
     for definition in loaded:
         assert definition.licence == "CC0-1.0"
         assert definition.attribution == "COYPU Builder project"
@@ -402,3 +427,24 @@ def test_the_starter_catalogue_is_complete_original_and_closed():
         assert items[name].anchoring == "world"
     assert items["trolleybus_pole"].modes == ("trolleybus",)
     assert items["tram_pole_bracket"].modes == ("light_rail_tram",)
+
+
+@pytest.mark.parametrize("name", sorted(SIGNS))
+def test_every_sign_is_closed_light_and_has_an_ifc_class(name):
+    """T-287, criterion 1. The boards that mirror are read on both sides, and every text at its longest."""
+    text = (resources.files("coypu_design.placement") / "catalogue" / f"{name}.yaml").read_bytes().decode()
+    item = load_item(text, source=name)
+    assert item.ifc_class in ("IfcSign", "IfcSignal")
+    mirrors = any(parameter.name == "side" for parameter in item.parameters)
+    for values in ({}, {"side": -1.0}) if mirrors else ({},):
+        mesh = item_mesh(item.resolve(values))
+        assert len(mesh.triangles) < MAX_SIGN_TRIANGLES
+        assert open_edges(mesh) == 0
+        assert volume(mesh.positions, mesh.triangles) > 0.0
+
+
+def test_open_edges_counts_the_edges_of_a_missing_face():
+    text = _item("box", "  - box: {size: [1 m, 2 m, 3 m]}\n    material: concrete\n")
+    mesh = item_mesh(load_item(text, source="test.yaml").resolve())
+    assert open_edges(mesh) == 0
+    assert open_edges(replace(mesh, triangles=mesh.triangles[1:])) == 3

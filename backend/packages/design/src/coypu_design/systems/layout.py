@@ -42,7 +42,8 @@ SIGNALS: Final = "signals"
 CROSSING: Final = "crossing"
 POSTS: Final = "posts"
 PLATFORM_FURNITURE: Final = "platform_furniture"
-KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, PLATFORM_FURNITURE)
+SIGNS: Final = "signs"
+KINDS: Final = (CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS, PLATFORM_FURNITURE, SIGNS)
 AVAILABLE: Final = frozenset(KINDS)
 """The kinds this build runs. A kind that is known but not in this set loads and lists, and a run of it is
 refused with `rule.not_available`."""
@@ -64,6 +65,8 @@ DEFAULT_BARRIER_DISTANCE_M: Final = 4.0
 """What a whole level crossing stands clear by when the active pack does not define `BARRIER_DISTANCE`."""
 FURNITURE_ROLES: Final = ("shelter", "light", "clock", "display", "bench", "bin")
 """What a platform-furniture rule may place (T-286), in the order it places them."""
+CANT_DEFICIENCY: Final = "cant_deficiency.max"
+"""What a curve's speed is read from (`checks.speed.curve_speed`), for a signs rule's speed boards (T-287)."""
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
 
 # T-280: the protections and the deck types of a whole level crossing, and what each places. A crossing rule
@@ -113,10 +116,41 @@ UNKNOWN_RULE = "rule.unknown_rule"
 PLATFORM_MISSING = "rule.platform_missing"
 PLATFORM_TOO_NARROW = "rule.platform_too_narrow"
 FURNITURE_BLOCKED = "rule.furniture_blocked"
+TEXTS = "rule.texts"
+SIGN_OUTSIDE = "rule.sign_outside"
+SIGN_TEXT = "rule.sign_text"
+SIGN_NO_NAME = "rule.sign_no_name"
+SIGN_NO_SPEED = "rule.sign_no_speed"
+SIGN_PARAMETER = "rule.sign_parameter"
 
 
 class RuleError(PlacementError):
     """A layout rule, its inputs or its run is refused: a stable key, its raw arguments and the English."""
+
+
+SPEED: Final = LENGTH.over(TIME)
+
+
+@dataclass(frozen=True)
+class SignText:
+    """How a signs rule writes one text (T-287): the text parameter of the placed definition it goes to, what
+    a speed is divided by first (10 writes 80 km/h as `8`), and whether a gradient carries its sign."""
+
+    parameter: str
+    divide: float = 1.0
+    signed: bool = True
+
+
+SIGN_TEXTS: Final[Mapping[str, SignText]] = {
+    "speed": SignText("text"),
+    "warning": SignText("text"),
+    "gradient": SignText("text"),
+    "gradient_length": SignText("length_text"),
+    "station_name": SignText("text"),
+}
+"""The texts a signs rule writes, each with what a rule that does not name it takes."""
+_DIVIDED: Final = frozenset({"speed", "warning"})
+_SIGNED: Final = frozenset({"gradient"})
 
 
 @dataclass(frozen=True)
@@ -244,16 +278,31 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
             f"{role}_{what}": LENGTH for role in FURNITURE_ROLES for what in ("every", "offset")
         },
     ),
+    SIGNS: KindSpec(
+        roles=(),
+        parameters={"offset": LENGTH, "warning_distance": LENGTH},
+        limits=(CANT_DEFICIENCY,),
+        modes=RAIL_MODES,
+        optional_roles=("speed", "warning", "gradient", "station_name"),
+        optional_parameters={
+            "speed_step": SPEED,
+            "warning_drop": SPEED,
+            "shortest_section": LENGTH,
+            "name_inset": LENGTH,
+        },
+    ),
 }
 
 _WANTED: Final[Mapping[Dimension, str]] = {
     LENGTH: "a length",
     TIME: "a time",
+    SPEED: "a speed",
     DIMENSIONLESS: "a plain number",
 }
 DIMENSION_NAMES: Final[Mapping[Dimension, str]] = {
     LENGTH: "length",
     TIME: "time",
+    SPEED: "speed",
     DIMENSIONLESS: "number",
 }
 """A rule parameter's dimension as `rule.list` names it."""
@@ -288,6 +337,23 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         "signal_type": {"enum": list(SIGNAL_TYPES)},
         "protection": {"enum": list(PROTECTIONS)},
         "deck_type": {"enum": list(DECK_TYPES)},
+        "texts": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                name: {
+                    "type": "object",
+                    "required": ["parameter"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "parameter": {"type": "string", "pattern": NAME_PATTERN},
+                        **({"divide": {"type": "number", "exclusiveMinimum": 0}} if name in _DIVIDED else {}),
+                        **({"signed": {"type": "boolean"}} if name in _SIGNED else {}),
+                    },
+                }
+                for name in SIGN_TEXTS
+            },
+        },
         "parameters": {
             "type": "object",
             "maxProperties": MAX_PARAMETERS,
@@ -358,6 +424,8 @@ class Layout:
     """A crossing rule's protection and deck type (T-280), both empty in a rule of T-197's form."""
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_offset`)."""
+    texts: Mapping[str, SignText] = field(default_factory=dict)
+    """How a signs rule writes each of its texts (T-287), by its name in `SIGN_TEXTS`; empty otherwise."""
 
     @property
     def available(self) -> bool:
@@ -463,6 +531,14 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
     if protection:
         deck_type = deck_type or DECK_TYPES[0]
     needed_roles, needed_parameters = needs(kind, protection, deck_type)
+    if "texts" in data and kind != SIGNS:
+        raise _at(
+            definition,
+            ("texts",),
+            TEXTS,
+            f"only a signs rule names its texts, not a {kind} rule",
+            at_key=True,
+        )
     allowed = spec.all_parameters
     parameters: list[RuleParameter] = []
     raw = data["parameters"]
@@ -558,6 +634,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         protection=protection,
         deck_type=deck_type,
         sources=sources,
+        texts={} if kind != SIGNS else {**SIGN_TEXTS, **_texts_of(data.get("texts", {}))},
     )
 
 
@@ -567,6 +644,13 @@ def needs(kind: str, protection: str = "", deck_type: str = "") -> tuple[tuple[s
     if kind == CROSSING and protection:
         return (f"deck_{deck_type}", *PROTECTION_ROLES[protection]), ("road_width",)
     return KIND_SPECS[kind].roles, tuple(KIND_SPECS[kind].parameters)
+
+
+def _texts_of(raw: Mapping[str, Mapping[str, Any]]) -> dict[str, SignText]:
+    return {
+        name: SignText(str(item["parameter"]), float(item.get("divide", 1.0)), bool(item.get("signed", True)))
+        for name, item in raw.items()
+    }
 
 
 def reads(kind: str, signal_type: str = "") -> tuple[str, ...]:

@@ -1,0 +1,52 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: Předvěstní štít. Drawn anew from the
+# described geometry. Its face looks towards the traffic that runs with the stations; place it turned by 180
+# degrees for the other direction. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tram_speed_warning
+description: >-
+  The tram warning shield before a lower speed: the speed in tens of km/h as its text, on a yellow triangle
+  on its point.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.5 m
+  post_radius: 0.03 m
+  text: {text: "3", max_length: 3}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.7794 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.5 * size, 0.866 * size], [-0.5 * size, 0.866 * size], [0, 0]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.5 * size, 0.866 * size], [-0.5 * size, 0.866 * size], [0, 0]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.41 * size, 0.8141 * size], [-0.41 * size, 0.8141 * size], [0, 0.1039 * size]]}, thickness: 2 mm, corner: 0.03 * size}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_yellow
+  - text: {value: text, height: 0.3 * size, depth: 2 mm, max_width: 0.42 * size}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.47 * size"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "no cited source gives the height"
+  parameters/size:
+    typical: true
+    note: "no cited source gives the shield's shape and size; the railway's triangle, reduced"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

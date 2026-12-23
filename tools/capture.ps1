@@ -27,8 +27,9 @@
   afterwards; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/history_variants.coypub also gets that project
   (tools/write_history_sample.py) in the same folder; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/exit_*.coypub
   gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder; a scenario whose project is
-  ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there, and one
-  whose project is ${COYPU_CAPTURE_SAMPLES}/building_rules.coypub gets that of tools/write_building_rules_sample.py.
+  ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there, one
+  whose project is ${COYPU_CAPTURE_SAMPLES}/building_rules.coypub gets that of tools/write_building_rules_sample.py, and one whose
+  project is ${COYPU_CAPTURE_SAMPLES}/street_signs.coypub gets the street signs project (tools/write_street_signs_sample.py).
   COYPU_CAPTURE_SCREEN, when set to a screen index (Godot numbers the screens from 0), opens the capture's window on
   that screen, so a capture can run on another monitor than the one in use.
 .PARAMETER Scenario
@@ -260,6 +261,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scenario_2_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_scenario_2_sample.py failed (exit $LASTEXITCODE)" }
             $env:COYPU_TEST_SHEET_FEEDS = [System.IO.File]::ReadAllText((Join-Path $samplesDir "scenario_2.feeds")).Trim()
+        }
+        # T-287: the synthetic tram stop and street crossing with the signs of the bundled cz_street pack.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/street_signs.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_street_signs_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_street_signs_sample.py failed (exit $LASTEXITCODE)" }
         }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue

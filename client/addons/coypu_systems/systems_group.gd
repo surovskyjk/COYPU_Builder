@@ -1,10 +1,11 @@
 class_name SystemsGroup
 extends HBoxContainer
 ## The Systems group of the Model tab (T-198): one button per rule kind of `rule.list` (catenary, platform, trolleybus wires, signals, level
-## crossing, and T-264's kilometre and hectometre posts). The Model tab has no room for an eighth button at 1280 px, so the platform's
-## furniture (T-286) shares the platform's: Platform ▾ is a menu of the two. A kind whose rules all say `available: false`, or that has no rule, is disabled, with the reason in its tooltip. In the compact
-## (Sandbox) ribbon the group is one "Systems" menu button listing the same kinds, because the Model tab has no room for five. The group
-## owns no behaviour: choosing a kind emits [signal kind_chosen].
+## crossing, T-264's kilometre and hectometre posts, and T-287's signs). A kind whose rules all say `available: false`, or that has no
+## rule, is disabled, with the reason in its tooltip. In the compact (Sandbox) ribbon the group is one "Systems" menu button listing the
+## same kinds, because the Model tab has no room for them. In the full ribbon, for the same reason, the platform's furniture shares the
+## platform's button, Platform ▾, a menu of the two (T-286), and signals and crossings, and posts and signs, stand one above the other (T-287). The group owns no
+## behaviour: choosing a kind emits [signal kind_chosen].
 
 signal kind_chosen(kind: String)
 
@@ -13,8 +14,12 @@ const ICON_PX := 18
 const MENU_MARK := " ▾"
 ## The kinds in the menu of Platform ▾ (T-286).
 const PLATFORM_KINDS: Array[String] = [SystemsText.PLATFORM, SystemsText.PLATFORM_FURNITURE]
+## The kinds that share a column of the full ribbon, a small button each with its icon beside the label.
+const STACKS: Array[Array] = [[SystemsText.SIGNALS, SystemsText.CROSSING], [SystemsText.POSTS, SystemsText.SIGNS]]
+const STACKED_ICON_PX := 14
 
 var _buttons := {}  # kind -> Button
+var _stacks: Array[VBoxContainer] = []  # one per entry of STACKS
 var _menu := MenuButton.new()
 var _enabled := {}  # kind -> bool
 var _reasons := {}  # kind -> String, "" when enabled
@@ -25,6 +30,12 @@ func _init() -> void:
 	name = "Systems"
 	add_theme_constant_override(&"separation", 2)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for index in STACKS.size():
+		var stack := VBoxContainer.new()
+		stack.name = "Stack%d" % index
+		stack.add_theme_constant_override(&"separation", 0)
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		_stacks.append(stack)
 	for kind in SystemsText.KINDS:
 		if kind == SystemsText.PLATFORM_FURNITURE:
 			_buttons[kind] = _buttons[SystemsText.PLATFORM]
@@ -36,16 +47,18 @@ func _init() -> void:
 		button.theme_type_variation = &"RibbonButton"
 		button.focus_mode = Control.FOCUS_NONE
 		button.icon = load_icon(kind)
-		button.add_theme_constant_override(&"icon_max_width", ICON_PX)
+		button.add_theme_constant_override(&"icon_max_width", STACKED_ICON_PX if stack_of(kind) >= 0 else ICON_PX)
 		if kind == SystemsText.PLATFORM:
 			(button as MenuButton).flat = false
 			(button as MenuButton).get_popup().id_pressed.connect(_on_menu_pressed)
 		else:
 			button.pressed.connect(_on_kind_pressed.bind(kind))
-		add_child(button)
+		(_stacks[stack_of(kind)] if stack_of(kind) >= 0 else self as Node).add_child(button)
 		_buttons[kind] = button
 		_enabled[kind] = false
 		_reasons[kind] = SystemsText.unavailable_reason(kind, false)
+	for stack in _stacks:
+		add_child(stack)
 	_menu.name = "SystemsMenu"
 	_menu.theme_type_variation = &"RibbonButton"
 	_menu.focus_mode = Control.FOCUS_NONE
@@ -55,6 +68,11 @@ func _init() -> void:
 	_menu.get_popup().id_pressed.connect(_on_menu_pressed)
 	add_child(_menu)
 	_apply()
+
+
+## The place in [constant STACKS] of the column `kind` stands in, or -1.
+static func stack_of(kind: String) -> int:
+	return STACKS.find_custom(func(kinds: Array) -> bool: return kinds.has(kind))
 
 
 static func load_icon(kind: String) -> Texture2D:
@@ -124,17 +142,21 @@ func _apply() -> void:
 		button.visible = not _compact
 		button.text = SystemsText.button_title(kind)  # T-264: two shorter labels make room for Posts
 		button.disabled = not is_kind_enabled(kind)
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		var stacked := stack_of(kind) >= 0
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if stacked else HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if stacked else VERTICAL_ALIGNMENT_TOP
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT if stacked else HORIZONTAL_ALIGNMENT_CENTER
 		button.tooltip_text = _tooltip(kind)
 	var platforms: MenuButton = _buttons[SystemsText.PLATFORM]
 	platforms.text += MENU_MARK
 	platforms.disabled = not PLATFORM_KINDS.any(is_kind_enabled)
 	platforms.tooltip_text = "\n\n".join(PLATFORM_KINDS.map(_tooltip))
 	_fill(platforms.get_popup(), PLATFORM_KINDS)
+	for stack in _stacks:
+		stack.visible = not _compact
 	_menu.visible = _compact
 	_menu.text = tr("Systems") + MENU_MARK
-	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms and their furniture, trolleybus wires, signals, level crossings and posts by rule along a track.")
+	_menu.tooltip_text = tr("Systems\nPlace catenary, platforms and their furniture, trolleybus wires, signals, level crossings, posts and signs by rule along a track.")
 	_fill(_menu.get_popup(), SystemsText.KINDS)
 
 

@@ -1,0 +1,48 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: the speed boards N of a line at every change of
+# its speed, the advance speed boards before each fall, and a station name board at both ends of a platform,
+# for both directions. Choose side right in its inputs; the left track of a double-track line takes side left.
+# The speeds follow from the design's curves and cant, the active pack's cant_deficiency.max and the design's
+# line speed. Gradient signs are placed by hand: 5 per mille and less is not signed.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the boards.
+schema: coypu/layout/1
+name: cz_line_signs
+description: >-
+  cz_speed_board at every change of speed, cz_speed_warning_board before a fall with the speed in tens of
+  km/h, and cz_station_name_board at both ends of a platform.
+kind: signs
+mode: heavy_rail
+parameters:
+  offset: 2.95 m
+  warning_distance: 700 m
+  speed_step: 10 km/h
+  shortest_section: 200 m
+  name_inset: 1.2 m
+places:
+  speed: cz_speed_board
+  warning: cz_speed_warning_board
+  station_name: cz_station_name_board
+texts:
+  speed: {parameter: text}
+  warning: {parameter: text, divide: 10}
+  station_name: {parameter: text}
+limits:
+  - cant_deficiency.max
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Učební texty 2025 (see sources)
+sources:
+  parameters/offset:
+    ref: "Učební texty pro kurz mistrů tratí (2025) kap. 12.2.7"
+    note: "the board's nearest point beyond 2 500 mm from the axis: 2.5 m + half the 0.7 m board + 0.1 m"
+  parameters/warning_distance:
+    typical: true
+    note: "one of the usual braking distances of 400, 700 and 1 000 m; set the line's own"
+  parameters/speed_step:
+    typical: true
+    note: "whole tens, as the advance board shows them"
+  parameters/shortest_section:
+    typical: true
+    note: "a faster length shorter than this keeps the lower speed; no cited source gives it"
+  parameters/name_inset:
+    typical: true
+    note: "half the 2.2 m board and 0.1 m, so that it stands wholly on the platform"
