@@ -84,7 +84,8 @@ func test_the_settings_dialog_shows_no_untranslated_text() -> void:
 	var shell := await _shell()
 	shell.open_settings()
 	await get_tree().process_frame
-	var found := _untranslated(shell.settings_dialog(), "settings", [])
+	# Each language is offered under its own name, whichever is shown (T-307).
+	var found := _untranslated(shell.settings_dialog(), "settings", [shell.settings_dialog().language_choice()])
 	assert_array(found).append_failure_message("untranslated visible text: %s" % ", ".join(found)).is_empty()
 
 
