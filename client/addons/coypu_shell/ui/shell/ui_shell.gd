@@ -193,6 +193,7 @@ var _panels := {}                  # panel id -> DockPanel
 var _side_cards := SideCards.new()  # the other addons' cards beside the Layers and the Inspector panels (T-214 B, contract 10)
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
 var _profile_h := PROFILE_H        # the Profile tab's height; taller while a design is edited (T-175)
+var _added_bottom_tabs := {}       # tab name -> its index, of the tabs an addon added (T-295)
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _history_panel: HistoryPanel   # the History tab (T-182)
@@ -777,11 +778,22 @@ func refresh_run_picker() -> void:
 	_timeline_bar.refresh_picker()
 
 
+## Adds a tab after the shell's own (T-295): `tab_name` is what [method select_bottom_tab] takes, and the slot has the Profile tab's usual
+## height while it is chosen.
+func add_bottom_tab(tab_name: StringName, page: Control, title: String) -> void:
+	_bottom_tabs.add_child(page)
+	_added_bottom_tabs[tab_name] = _bottom_tabs.get_tab_count() - 1
+	_bottom_tabs.set_tab_title(_added_bottom_tabs[tab_name], title)
+
+
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
 ## starts on the Timeline.
 func bottom_tab() -> StringName:
 	for tab_name: StringName in _BOTTOM_TAB_INDEX:
 		if _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[tab_name]:
+			return tab_name
+	for tab_name: StringName in _added_bottom_tabs:
+		if _bottom_tabs.current_tab == _added_bottom_tabs[tab_name]:
 			return tab_name
 	return BOTTOM_TAB_TIMELINE
 
@@ -789,10 +801,10 @@ func bottom_tab() -> StringName:
 ## Selects a bottom tab by name (T-137 B); the slot grows to [constant PROFILE_H] for the Profile tab. The capture driver and
 ## the tests use this; an unknown name is an error and changes nothing.
 func select_bottom_tab(tab_name: StringName) -> void:
-	if not _BOTTOM_TAB_INDEX.has(tab_name):
+	if not _BOTTOM_TAB_INDEX.has(tab_name) and not _added_bottom_tabs.has(tab_name):
 		push_error("UiShell: there is no bottom tab named '%s'" % tab_name)
 		return
-	_bottom_tabs.current_tab = _BOTTOM_TAB_INDEX[tab_name]
+	_bottom_tabs.current_tab = _BOTTOM_TAB_INDEX.get(tab_name, _added_bottom_tabs.get(tab_name, 0))
 	_on_bottom_tab_changed(_bottom_tabs.current_tab)
 
 
@@ -1937,7 +1949,7 @@ func _fit_bottom_tabs(floating: bool) -> void:
 func _bottom_height(floating: bool) -> float:
 	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE]:
 		return _profile_h
-	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]:
+	if _bottom_tabs != null and _bottom_tabs.current_tab >= _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]:
 		return PROFILE_H
 	if not floating:
 		return DOCK_BOTTOM_H

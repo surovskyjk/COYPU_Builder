@@ -4106,6 +4106,89 @@ None.
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
 
+### `run_plan.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Store a service plan, several trains that run at once, in the active variant: a new one, or in place of the plan `id`. Each service is a run of `run.list` with a departure in seconds, an optional repeat and a colour. Returns its id and the revision. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `plan` | `RunPlanDTO` | required |
+| `id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `run_plan.remove`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a service plan. One history entry; undo restores its row byte for byte.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `run_plan.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the active variant's service plans, each service with the run it has now: the run it was stored with, or a computed run of the same alignment, trainset, direction, tier and pattern.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `plans` | `tuple[RunPlanEntryDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `run_plan.tracks`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The tracks of a plan's time-distance diagrams: per alignment its services run on, that alignment (a derived track's reference) and every parallel track derived from it, each with its stations beside the alignment's own.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `diagrams` | `tuple[PlanDiagramDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
 ### `export.model_dxf_layers`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

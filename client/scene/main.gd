@@ -382,6 +382,7 @@ func _ready() -> void:
 	wire_quantities()
 	wire_sheets()
 	wire_labels(occlusion)
+	wire_run_plans()
 	wire_radial_menu()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
@@ -568,7 +569,8 @@ func _bind_run_for_path(run_id: String) -> bool:
 
 
 func _bound_run_is(run_id: String) -> bool:
-	return _playback != null and _playback.is_bound() and _playback.run_table() != null and _playback.run_table().run_id() == run_id
+	return _playback != null and _playback.is_bound() and _playback.plan() == null and _playback.run_table() != null \
+		and _playback.run_table().run_id() == run_id
 
 
 ## What the Output mode keeps clear of: the panels and the ribbon over the view, and the Measure panel while it shows.
@@ -920,6 +922,38 @@ func wire_labels(occlusion: TerrainOcclusion) -> void:
 
 func label_editor() -> LabelEditor:
 	return _label_editor
+
+
+# --- T-295 ---
+
+var _run_plans: RunPlansEditor
+
+
+## Several trains at once (T-295): the Trains tab, the plans on the timeline's picker and the trains in the view.
+func wire_run_plans() -> void:
+	_run_plans = RunPlansEditor.new()
+	add_child(_run_plans)
+	_run_plans.setup(self, _world as SubViewport, _shell)
+	_run_plans.plan_bound.connect(_on_plan_bound)
+	_run_plans.plan_ended.connect(_on_run_chosen)
+
+
+func run_plans() -> RunPlansEditor:
+	return _run_plans
+
+
+## Binds the playback, the cameras and VR to the train a plan follows, on the plan's clock. The plan owns the train's node.
+func _on_plan_bound(train: PlanTrain, clock: TimelineState) -> void:
+	_run_choice = ""
+	_requested_run_id = ""  # any run chosen now is bound again
+	var before := _trainset_node
+	_trainset_node = null
+	_timeline = clock
+	_bind_playback(train.table, train.run, train.node, _run_plans.playback())
+	if before != null:
+		before.queue_free()
+
+# --- end T-295 ---
 
 
 ## Frames the place `at` (base-relative) with `size_m` around it, in the plan view or the 3D view, whichever is shown.
@@ -1685,6 +1719,8 @@ func _build_track_corridor(alignment_id: String) -> void:
 ## the bound run listed does not rebind, so the clock keeps its place. A run the playback refused is not tried again until its key changes.
 func _on_runs_changed() -> void:
 	var wanted := _wanted_run()
+	if _run_plans != null and _run_plans.is_playing() and _run_choice.is_empty():
+		wanted = {}  # a plan plays and no run was chosen since (T-295)
 	if not wanted.is_empty():
 		var run_id := _text_of(wanted, "run_id")
 		var key := _run_key(wanted)
@@ -1827,19 +1863,25 @@ func _bind_run(table: AlignmentTable, run: RunTable, trainset_dto: Dictionary) -
 		_trainset_node.queue_free()
 	_trainset_node = TrainsetNode.build(trainset_dto)
 	_world_node.add_child(_trainset_node)
-
-	if _playback == null:
-		_playback = PlaybackController.new()
-		_world_node.add_child(_playback)
 	var timeline := TimelineState.new()
 	if _timeline != null:
 		timeline.set_rate(_timeline.rate())
 		timeline.set_loop(_timeline.is_looping())
 	_timeline = timeline
-	_playback.bind(table, run, _trainset_node, _timeline)
+	_bind_playback(table, run, _trainset_node, null)
 	_playback.pause()
+	if _run_plans != null:
+		_run_plans.leave()
 
-	_camera_manager.bind_subject(_trainset_node, _playback)
+
+## Binds the controller, the cameras, the shell and VR to the train of `node`; `plan` is the plan it belongs to, or null (T-295).
+func _bind_playback(table: AlignmentTable, run: RunTable, node: TrainsetNode, plan: PlanPlayback) -> void:
+	if _playback == null:
+		_playback = PlaybackController.new()
+		_world_node.add_child(_playback)
+	_playback.set_plan(plan)
+	_playback.bind(table, run, node, _timeline)
+	_camera_manager.bind_subject(node, _playback)
 	_shell.bind_playback(_playback)
 	if _xr != null:
-		_xr.bind_subject(_trainset_node, _playback, table)
+		_xr.bind_subject(node, _playback, table)

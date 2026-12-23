@@ -29,7 +29,8 @@
   gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder; a scenario whose project is
   ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there, one
   whose project is ${COYPU_CAPTURE_SAMPLES}/building_rules.coypub gets that of tools/write_building_rules_sample.py, and one whose
-  project is ${COYPU_CAPTURE_SAMPLES}/street_signs.coypub gets the street signs project (tools/write_street_signs_sample.py).
+  project is ${COYPU_CAPTURE_SAMPLES}/street_signs.coypub gets the street signs project (tools/write_street_signs_sample.py),
+  and ${COYPU_CAPTURE_SAMPLES}/run_plans.coypub the same with a tram and its runs (tools/write_run_plans_sample.py).
   COYPU_CAPTURE_SCREEN, when set to a screen index (Godot numbers the screens from 0), opens the capture's window on
   that screen, so a capture can run on another monitor than the one in use.
 .PARAMETER Scenario
@@ -271,6 +272,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
         if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/track_visuals.coypub')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_track_visuals_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_track_visuals_sample.py failed (exit $LASTEXITCODE)" }
+        }
+        # T-295: the same project with a tram and a run each way.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/run_plans.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_run_plans_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_run_plans_sample.py failed (exit $LASTEXITCODE)" }
         }
     } catch {
         Remove-Item -LiteralPath $samplesDir -Recurse -Force -ErrorAction SilentlyContinue

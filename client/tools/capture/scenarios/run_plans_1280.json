@@ -1,0 +1,17 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/run_plans.coypub",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {"name": "run_plans_before", "camera": "orbit", "settle_frames": 30, "wait_settled": true, "ui": "visible", "preset": "engineering", "ribbon_tab": "animate"}
+  ],
+  "run_plans": {
+    "tracks": ["Track 1", "Track 2"],
+    "stop_from": 184.0,
+    "stop_to": 216.0,
+    "view_distance_m": 62.0,
+    "pitch": 0.42,
+    "yaw": -0.75
+  }
+}

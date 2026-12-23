@@ -473,6 +473,8 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "camera_path.create",  # T-235 B: the camera paths' commands
         "camera_path.set",
         "camera_path.delete",
+        "run_plan.set",  # T-295: the service plans' commands
+        "run_plan.remove",
         "label.add",  # T-275: the place labels' commands
         "label.set",
         "label.delete",

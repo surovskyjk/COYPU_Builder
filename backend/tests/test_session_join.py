@@ -548,6 +548,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "scene.sun",  # T-234: the sun of the project's place, read only
         "camera_path.list",  # T-235 B: the camera paths are read, never changed
         "camera_path.bake",  # T-235 B: a path's pose table, read only
+        "run_plan.list",  # T-295: the service plans and their tracks are read, never changed
+        "run_plan.tracks",
         "label.list",  # T-275: the place labels and the model's own names are read, never changed
         "label.model",
         "label.names",

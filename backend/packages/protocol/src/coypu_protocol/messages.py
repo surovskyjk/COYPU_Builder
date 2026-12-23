@@ -32,6 +32,7 @@ from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
 from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carriageway
+from coypu_protocol.messages_run_plan import RUN_PLAN_METHODS  # T-295: several trains at once
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
 from coypu_protocol.messages_sources import SOURCE_METHODS, SourceDTO  # T-266: values and their sources
@@ -4558,6 +4559,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     SOURCE_METHODS,
     # T-275: the place labels, three commands and three reads
     LABEL_METHODS,
+    # T-295: the service plans, two commands and two reads
+    RUN_PLAN_METHODS,
     # T-283: a DXF's preview and file states, the model as one DXF, and a drawn line as a design
     DXF_METHODS,
     # T-278: materials with textures

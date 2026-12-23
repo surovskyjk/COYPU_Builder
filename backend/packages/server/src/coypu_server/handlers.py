@@ -58,6 +58,7 @@ from coypu_document import (
     placement_rows,
     props,
     recorder,
+    run_plan_rows,
     variants,
 )
 from coypu_document import engine_sources as kept_sources
@@ -5668,16 +5669,19 @@ async def handle_alignment_envelope(session: Session, params: dict[str, Any] | N
     return msgspec.to_builtins(wire), {}
 
 
-def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+def run_summaries(project: ProjectState) -> tuple[RunSummary, ...]:
     """The imported runs, then the computed ones (T-170 B2)."""
-    project = _require_project(session)
     identities = project.engine_sources.run_identities
     summaries = tuple(
         _run_summary(run_id, entry, _run_stale(project, entry), identities.get(run_id, (None, None)))
         for run_id, entry in project.runs.items()
     )
-    summaries += computed_runs.computed_summaries(project)
-    return msgspec.to_builtins(RunListResult(runs=summaries)), {}
+    return summaries + computed_runs.computed_summaries(project)
+
+
+def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    project = _require_project(session)
+    return msgspec.to_builtins(RunListResult(runs=run_summaries(project))), {}
 
 
 def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -6003,7 +6007,7 @@ def handle_variant_activate(session: Session, params: dict[str, Any] | None) -> 
     return msgspec.to_builtins(VariantActivateResult(id=record.id)), {}
 
 
-NOT_COMPARED = frozenset({camera_path_rows.KIND, label_rows.KIND})
+NOT_COMPARED = frozenset({camera_path_rows.KIND, label_rows.KIND, run_plan_rows.KIND})
 
 
 def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -6012,7 +6016,7 @@ def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> H
     _variant_of(project, req.a)
     _variant_of(project, req.b)
     # T-235 B: a camera path is a variant's view of the design, not a part of it, so it is not compared; nor
-    # is a place label (T-275)
+    # is a place label (T-275) or a service plan (T-295)
     rows_a = tuple(row for row in _design_rows_of(project, req.a) if row.kind not in NOT_COMPARED)
     rows_b = tuple(row for row in _design_rows_of(project, req.b) if row.kind not in NOT_COMPARED)
     try:
