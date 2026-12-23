@@ -14,6 +14,8 @@ signal listed_changed()
 signal scheme_requested()
 signal _refresh_ended()
 
+## How far beside the pointer a route is still met, in pixels, the nearest first (F435).
+const PICK_RINGS_PX: Array[float] = [0.0, 3.0, 6.0]
 const ROUTE_CARD := &"cable_route"
 const TABLE_CARD := &"cable_table"
 const CARD_ORDER := 3
@@ -310,6 +312,37 @@ func show_table(shown: bool) -> void:
 
 func is_table_shown() -> bool:
 	return _table_shown
+
+
+## The pick of a click in the 3D view (F435), as [method ContextPicker.add_source] takes it: the route under the ray, or the nearest one
+## within a few pixels of it, since a trench seen from afar is thinner than a pixel. The Cables layer or X-ray shows the routes in the ground.
+func pick(from: Vector3, direction: Vector3) -> Dictionary:
+	for ring: float in PICK_RINGS_PX:
+		var best := {}
+		for ray: Array in _rays(from, direction, ring):
+			var hit := _meshes.pick_ray(ray[0], ray[1])
+			if not hit.is_empty() and (best.is_empty() or float(hit["t"]) < float(best["t"])):
+				best = hit
+		if not best.is_empty():
+			var id := String(best["id"])
+			return {"t": best["t"], "on_top": best["on_top"], "select": func() -> void: select_cable(id)}
+	return {}
+
+
+## The ray itself for a ring of nought pixels, else eight around it. A perspective camera turns them, an orthogonal one moves them.
+func _rays(from: Vector3, direction: Vector3, ring_px: float) -> Array:
+	var camera := _world.get_camera_3d() if _world != null else null
+	if ring_px <= 0.0 or camera == null:
+		return [[from, direction]] if ring_px <= 0.0 else []
+	var height_px := maxf(float(_world.size.y), 1.0)
+	var flat := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var step := ring_px * (camera.size if flat else 2.0 * tan(deg_to_rad(camera.fov) * 0.5)) / height_px
+	var out: Array = []
+	for index in 8:
+		var turn := index * TAU / 8.0
+		var aside := (camera.global_basis.x * cos(turn) + camera.global_basis.y * sin(turn)) * step
+		out.append([from + aside, direction] if flat else [from, (direction + aside).normalized()])
+	return out
 
 
 ## Selects the route or the cable `id`: the Inspector shows it.

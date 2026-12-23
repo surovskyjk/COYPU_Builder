@@ -30,6 +30,7 @@ earthworks, or the ground, for one farther out. **Apply** changes the route in o
 
 A trench lies in the ground, so you see it, its pipes and its cables only while the **Cables** layer is on in the
 Layers panel, or in the **X-ray** view. Drawing a route turns the layer on. Troughs and poles are always shown.
+Click a route in the 3D view to select it: the Inspector shows it, and the table marks its row.
 
 ## Cabinets, chambers and what they feed
 

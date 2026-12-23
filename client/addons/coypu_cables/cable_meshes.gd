@@ -27,6 +27,7 @@ var _generation := 0
 var _in_flight := 0
 var _groups: Array = []
 var _triangles := {}
+var _pick_meshes := {}  # F435: mesh instance -> its TriangleMesh, made on the first ray near it
 
 
 func _init() -> void:
@@ -78,6 +79,8 @@ func show_scene(groups: Array, blobs: Dictionary) -> void:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(_above if above else _below).add_child(instance)
 		Origin.place(instance, Origin.anchor_of(group.get("origin", [0.0, 0.0, 0.0])))
+		if kind != "cable_lines":
+			instance.set_meta(&"route_id", String(group.get("route_id", "")))
 		@warning_ignore("integer_division")
 		_triangles[kind] = int(_triangles.get(kind, 0)) + int(group.get("index_count", 0)) / 3
 
@@ -153,6 +156,40 @@ func clear() -> void:
 			child.free()
 	_groups = []
 	_triangles.clear()
+	_pick_meshes.clear()
+
+
+## The route the ray from `from` along `direction` (render space) meets first: `{id, t, on_top}`, or `{}` (F435). `on_top` says that it
+## lies in the ground and is drawn over what is above it, so nothing hides it: such a route is met before one above the ground.
+func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
+	for parent: Node3D in [_below, _above]:
+		var best := {}
+		if not parent.is_visible_in_tree():
+			continue
+		for instance: MeshInstance3D in parent.get_children():
+			if not instance.has_meta(&"route_id"):
+				continue
+			var t := _hit_t(instance, from, direction.normalized())
+			if t <= FAR_M and (best.is_empty() or t < float(best["t"])):
+				best = {"id": String(instance.get_meta(&"route_id")), "t": t, "on_top": parent == _below}
+		if not best.is_empty():
+			return best
+	return {}
+
+
+func _hit_t(instance: MeshInstance3D, from: Vector3, direction: Vector3) -> float:
+	var placed := instance.global_transform
+	var inverse := placed.affine_inverse()
+	var local_from := inverse * from
+	var local_direction := (inverse.basis * direction).normalized()
+	var box := instance.mesh.get_aabb().grow(0.01)
+	if not box.has_point(local_from) and box.intersects_ray(local_from, local_direction) == null:
+		return INF
+	if not _pick_meshes.has(instance):
+		_pick_meshes[instance] = instance.mesh.generate_triangle_mesh()
+	var triangles: TriangleMesh = _pick_meshes[instance]
+	var hit := triangles.intersect_ray(local_from, local_direction) if triangles != null else {}
+	return from.distance_to(placed * (hit["position"] as Vector3)) if not hit.is_empty() else INF
 
 
 ## True when no `cable.scene` is in flight ([ViewSettle]).

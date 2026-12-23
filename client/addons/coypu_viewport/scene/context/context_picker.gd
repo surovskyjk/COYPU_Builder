@@ -35,6 +35,8 @@ func setup(field: ContextField) -> void:
 
 ## Adds a pick of another scene to a click (T-260). `source` is `(from: Vector3, direction: Vector3) -> Dictionary`, the ray in global
 ## space: `{t, select}` with `t` the hit's distance along the ray and `select` a Callable that selects what was hit, or `{}` for a miss.
+## `on_top: true` says that the thing is drawn over what is in front of it, as a cable route in the ground is (F435): its hit wins, and
+## neither the terrain nor anything nearer hides it.
 func add_source(source: Callable) -> void:
 	_sources.append(source)
 
@@ -120,8 +122,12 @@ func _click(screen: Vector2) -> void:
 ## A click along the ray from `from` along `direction` (render space): selects the nearest hit the terrain does not hide, or clears
 ## the selection.
 func click_ray(from: Vector3, direction: Vector3) -> void:
-	var found := hit_ray(from, direction)
 	var other := sources_hit(from, direction)
+	if bool(other.get("on_top", false)):
+		_field.clear_highlight()
+		(other["select"] as Callable).call()
+		return
+	var found := hit_ray(from, direction)
 	var nearest := minf(float(found.get("t", INF)), float(other.get("t", INF)))
 	if _occluder.is_valid() and nearest < INF:
 		var terrain_t := float(_occluder.call(from, direction, nearest + TerrainOcclusion.BEHIND_SLACK_M))
@@ -148,7 +154,10 @@ func sources_hit(from: Vector3, direction: Vector3) -> Dictionary:
 		if not source.is_valid():
 			continue
 		var hit: Dictionary = source.call(from, direction)
-		if not hit.is_empty() and (best.is_empty() or float(hit["t"]) < float(best["t"])):
+		if hit.is_empty():
+			continue
+		var over := int(bool(hit.get("on_top", false))) - int(bool(best.get("on_top", false)))
+		if best.is_empty() or over > 0 or over == 0 and float(hit["t"]) < float(best["t"]):
 			best = hit
 	return best
 
