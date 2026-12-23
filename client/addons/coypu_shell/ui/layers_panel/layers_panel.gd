@@ -43,6 +43,8 @@ const JUNCTIONS_GROUP := "junctions"
 ## The trolleybus and road alignments (T-265): the main scene defines the group's layer; their rows are under it, the rail ones under Track.
 const ROAD_GROUP := "road"
 const ROW_JUNCTION := &"junction"
+## A place label that the view cannot show, since its design was deleted (F407).
+const ROW_LABEL := &"place_label"
 const ICON_WARNING := "junction_warning"
 ## The placed objects (T-193): the Library addon defines the group's layer and one layer per kind, `objects.<kind>`, each a row under it.
 const OBJECTS_GROUP := "objects"
@@ -240,6 +242,8 @@ var _last_error := ""
 var _rebuild_queued := false
 ## The junctions' rows (T-188): `{id, text, flagged, tooltip}` each, in the order the Junctions addon gives them.
 var _junction_rows: Array[Dictionary] = []
+## The place labels without a place (F407): `{id, text, tooltip}` each, as the Labels addon gives them.
+var _label_rows: Array[Dictionary] = []
 ## T-264: the name a junction leg's design is listed by ("Turnout 1 · diverging"), by its design id.
 var _leg_names := {}
 var _corridor_stale := ""
@@ -557,6 +561,8 @@ func select_row(item: TreeItem) -> void:
 			Session.selection().select(SelectionState.KIND_SOURCE, row_id)
 		ROW_JUNCTION:
 			Session.selection().select(SelectionState.KIND_JUNCTION, row_id)
+		ROW_LABEL:
+			Session.selection().select(SelectionState.KIND_LABEL, row_id)
 		_:
 			Session.selection().clear()
 
@@ -962,6 +968,9 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 		for kind_layer: Dictionary in Session.layers().layers():
 			if String(kind_layer.get("layer_id", "")).begins_with(prefix):
 				_add_kind_layer(group, kind_layer, not shown)
+		if group_id == LABELS_GROUP:
+			for label_row: Dictionary in _label_rows:
+				_add_label(group, label_row)
 		return
 	for source: Dictionary in sources:
 		if String(source.get("kind", "")) == group_id:
@@ -1006,6 +1015,22 @@ func _badge(item: TreeItem, reason: String) -> void:
 func set_junction_rows(rows: Array[Dictionary]) -> void:
 	_junction_rows = rows.duplicate(true)
 	_queue_rebuild()
+
+
+## The place labels the view cannot show (F407), each `{id, text, tooltip}`: a row under the Labels group is the one place to find them.
+func set_label_rows(rows: Array[Dictionary]) -> void:
+	if rows == _label_rows:
+		return
+	_label_rows = rows.duplicate(true)
+	_queue_rebuild()
+
+
+func _add_label(group: TreeItem, label_row: Dictionary) -> void:
+	var item := _tree.create_item(group)
+	item.set_text(0, String(label_row.get("text", "")))
+	item.set_metadata(0, {"kind": ROW_LABEL, "id": String(label_row.get("id", ""))})
+	item.set_selectable(0, true)
+	_badge(item, String(label_row.get("tooltip", "")))
 
 
 func junction_rows() -> Array[Dictionary]:
@@ -1260,6 +1285,8 @@ func _sync_selection_highlight() -> void:
 		target = row(ROW_SOURCE, selection.id())
 	elif selection.kind() == SelectionState.KIND_JUNCTION:
 		target = row(ROW_JUNCTION, selection.id())
+	elif selection.kind() == SelectionState.KIND_LABEL:
+		target = row(ROW_LABEL, selection.id())
 	elif not _chosen_row.is_empty():
 		target = row(StringName(_chosen_row.get("kind", &"")), String(_chosen_row.get("id", "")))
 	# Tree.set_selected emits item_selected, which is for the user's choice (T-162): this change is the panel's own.
