@@ -14,6 +14,8 @@ const _CRS := "EPSG:5514"
 ## Over the backend's 8 MiB threshold, so the parse runs in a child process, and large enough that it runs for a while.
 const _BUILDINGS := 100000
 const _STOP_TIMEOUT_SEC := 30.0
+const _STOP_LIMIT_MS := 1000.0
+const _CANCELS := 10
 ## The saved project of the open: as many buildings as the inspection, in four sources. An open reads each from its stored
 ## products (T-181), a fraction of a second each, and looks at its Cancel before each one, so the Cancel stops it soon.
 const _OPEN_SOURCES := 4
@@ -94,35 +96,38 @@ func test_the_import_dialogs_cancel_stops_a_parsing_inspection_shows_stopping_an
 	assert_str(created.type).is_equal("res")
 	Session.set_project_info(created.result)
 	var big := _large_buildings(_BUILDINGS)
-	var dialog := ImportDialog.new()
-	add_child(dialog)
-	auto_free(dialog)
-	dialog.requester = _recording_requester
-	dialog.popup_centered()
-	dialog.prepare([])
-	await _await_until(func() -> bool: return _replies.has("import.formats"), 10.0)
-	dialog.set_files(PackedStringArray([big]))
-	dialog.go_next()
-	assert_bool(await _await_until(func() -> bool: return not dialog.job_id().is_empty(), 5.0)).is_true()
-	# the backend parses the file, then holds the inspection until its Cancel (the test seam)
-	assert_bool(dialog.is_busy()).append_failure_message("the inspection ended before the Cancel").is_true()
-	dialog.get_cancel_button().pressed.emit()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_bool(dialog.visible).is_true()
-	assert_bool(dialog.is_stopping()).is_true()
-	assert_str(dialog.busy_line()).contains(tr("Stopping…"))
-	var started := Time.get_ticks_msec()
-	assert_bool(await _await_until(func() -> bool: return not dialog.visible, _STOP_TIMEOUT_SEC)).is_true()
-	var stopped_ms := Time.get_ticks_msec() - started
-	print("T-163 B: the inspection stopped %d ms after its Cancel" % stopped_ms)
-	assert_float(float(stopped_ms)).is_less(TimingBudget.scaled(self, 1000.0))
-	assert_str(String((_replies["import.inspect"] as IpcEnvelope).error.get("code", ""))).is_equal(Backend.CANCELLED_CODE)
-	assert_bool((_replies["job.cancel"] as IpcEnvelope).result.get("cancelled", false)).is_true()
-	assert_bool(dialog.is_busy()).is_false()
-	dialog.prepare([])
-	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SOURCE)
-	assert_int(Backend.state()).is_equal(Backend.State.READY)
+	var stops: Array[float] = []
+	for attempt in _CANCELS:
+		_replies.clear()
+		var dialog := ImportDialog.new()
+		add_child(dialog)
+		dialog.requester = _recording_requester
+		dialog.popup_centered()
+		dialog.prepare([])
+		await _await_until(func() -> bool: return _replies.has("import.formats"), 10.0)
+		dialog.set_files(PackedStringArray([big]))
+		dialog.go_next()
+		assert_bool(await _await_until(func() -> bool: return not dialog.job_id().is_empty(), 5.0)).is_true()
+		# the backend parses the file, then holds the inspection until its Cancel (the test seam)
+		assert_bool(dialog.is_busy()).append_failure_message("the inspection ended before the Cancel").is_true()
+		dialog.get_cancel_button().pressed.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_bool(dialog.visible).is_true()
+		assert_bool(dialog.is_stopping()).is_true()
+		assert_str(dialog.busy_line()).contains(tr("Stopping…"))
+		var started := Time.get_ticks_msec()
+		assert_bool(await _await_until(func() -> bool: return not dialog.visible, _STOP_TIMEOUT_SEC)).is_true()
+		stops.append(float(Time.get_ticks_msec() - started))
+		assert_str(String((_replies["import.inspect"] as IpcEnvelope).error.get("code", ""))).is_equal(Backend.CANCELLED_CODE)
+		assert_bool((_replies["job.cancel"] as IpcEnvelope).result.get("cancelled", false)).is_true()
+		assert_bool(dialog.is_busy()).is_false()
+		dialog.prepare([])
+		assert_int(dialog.step()).is_equal(ImportDialog.STEP_SOURCE)
+		assert_int(Backend.state()).is_equal(Backend.State.READY)
+		dialog.free()
+	print("T-163 B: the inspections stopped %s ms after their Cancel" % str(stops))
+	TimingBudget.assert_within_budget(self, stops, _STOP_LIMIT_MS, "a cancelled inspection's dialog closed", false)
 
 
 func test_the_open_shows_its_progress_and_its_cancel_leaves_the_project() -> void:
@@ -216,7 +221,9 @@ func test_the_open_shows_its_progress_and_its_cancel_leaves_the_project() -> voi
 	assert_bool(await _await_until(func() -> bool: return files.opening_window() == null, _STOP_TIMEOUT_SEC)).is_true()
 	var stopped_ms := Time.get_ticks_msec() - started
 	print("T-163 B: the open stopped %d ms after its Cancel" % stopped_ms)
-	assert_float(float(stopped_ms)).is_less(TimingBudget.scaled(self, 1000.0))
+	# One sample: a guard against an open that waits for what it no longer needs, so it is unscaled. That the Cancel was in time is
+	# proved below, by the open's own answer; it takes about 0.1 s.
+	assert_float(float(stopped_ms)).is_less(_STOP_LIMIT_MS)
 	Backend.job_progress.disconnect(on_progress)
 	var late := "the open finished before its Cancel reached the backend"
 	assert_str(String((replies["project.open"] as IpcEnvelope).error.get("code", ""))).append_failure_message(late).is_equal(Backend.CANCELLED_CODE)

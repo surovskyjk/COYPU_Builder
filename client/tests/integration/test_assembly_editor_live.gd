@@ -18,6 +18,7 @@ const _POLL_STEP_SEC := 0.05
 const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.xml"
 const _OFFSET_M := 3.5
 const _DROP_LIMIT_MS := 100.0
+const _DROP_SAMPLES := 10
 const _FRAME_LIMIT_MS := 16.7
 const _MISS_M := 0.3
 
@@ -125,6 +126,15 @@ func _drop(editor: AssemblyEditor, entry_name: String, point: String = "") -> bo
 	return taken
 
 
+## Drops the starter's five parts into the empty assembly of `editor`.
+func _drop_the_starter(editor: AssemblyEditor) -> void:
+	await _drop(editor, "foundation_block")
+	await _drop(editor, "catenary_mast_h", "foundation_block.top")
+	await _drop(editor, "cantilever_simple", "catenary_mast_h.bracket")
+	await _drop(editor, "insulator_simple", "cantilever_simple.a")
+	await _drop(editor, "insulator_simple", "cantilever_simple.b")
+
+
 ## Types `typed` into the grid's field `field_name` and presses Enter, then waits for the edit and its preview.
 func _type(editor: AssemblyEditor, field_name: String, typed: String) -> void:
 	var field := editor.grid().find_child(field_name, true, false) as LineEdit
@@ -157,11 +167,7 @@ func test_the_starter_built_in_the_editor_saves_to_the_starter_byte_for_byte() -
 	var editor := await _library.open_assembly_editor("")
 	assert_bool(editor.visible).is_true()
 	assert_str(editor.text()).is_equal(AssemblyEditor.NEW_ASSEMBLY)
-	await _drop(editor, "foundation_block")
-	await _drop(editor, "catenary_mast_h", "foundation_block.top")
-	await _drop(editor, "cantilever_simple", "catenary_mast_h.bracket")
-	await _drop(editor, "insulator_simple", "cantilever_simple.a")
-	await _drop(editor, "insulator_simple", "cantilever_simple.b")
+	await _drop_the_starter(editor)
 	assert_int(editor.parts().size()).is_equal(5)
 	for pair: Array in [["foundation_block", "foundation"], ["catenary_mast_h", "mast"], ["cantilever_simple", "cantilever"],
 			["insulator_simple", "insulator_a"], ["insulator_simple_2", "insulator_b"]]:
@@ -210,13 +216,20 @@ func test_the_starter_built_in_the_editor_saves_to_the_starter_byte_for_byte() -
 	assert_str(String(starter_entry["text"]).sha256_text()).is_equal(String(result["sha256"]))
 	assert_bool(editor.is_modified()).is_false()
 	print("T-194 live: the starter in %d drops and %d steps; each drop drawn in %s ms" % [_drops.size(), undo_steps, str(_drops)])
-	_check_drops()
+	await _check_drops()
 	editor.hide()
 
 
+## Judges the drops of the test. The starter is dropped again, in an assembly that is not saved, until there are [constant _DROP_SAMPLES].
 func _check_drops() -> void:
-	for milliseconds: float in _drops:
-		assert_float(milliseconds).append_failure_message("drops took %s ms" % str(_drops)).is_less_equal(TimingBudget.scaled(self, _DROP_LIMIT_MS))
+	while _drops.size() < _DROP_SAMPLES:
+		var before := _drops.size()
+		var editor := await _library.open_assembly_editor("")
+		await _drop_the_starter(editor)
+		editor.hide()
+		if _drops.size() == before:
+			return
+	TimingBudget.assert_within_budget(self, _drops, _DROP_LIMIT_MS, "a dropped part drawn")
 
 
 ## Criterion 6: orbiting the preview keeps the frame p95 within 16.7 ms.
@@ -374,7 +387,7 @@ func test_an_assembly_built_in_the_editor_is_arrayed_along_the_curve_and_follows
 	assert_str(_library.chosen()).append_failure_message("the saved assembly is chosen in the library").is_equal(sha)
 	assert_str(_sha("editor_mast")).is_equal(sha)
 	editor.hide()
-	_check_drops()
+	await _check_drops()
 	# T-193's array along the sharpest curve, 3.5 m left of it, every 60 m.
 	var curve := _curve_row()
 	var start := _row_at(_stations[curve] - 300.0)

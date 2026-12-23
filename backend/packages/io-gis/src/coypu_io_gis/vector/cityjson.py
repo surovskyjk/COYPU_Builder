@@ -22,7 +22,7 @@ A ring with fewer than three vertices is dropped, and a degenerate exterior drop
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -73,7 +73,7 @@ class _Skip(Exception):
         self.reason = reason
 
 
-def _load(path: Path) -> Any:
+def _load(path: Path, check: Callable[[], None]) -> Any:
     name = path.name
     size = path.stat().st_size
     if size > MAX_CITYJSON_BYTES:
@@ -84,7 +84,7 @@ def _load(path: Path) -> Any:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels") from None
     except msgspec.DecodeError as exc:
         raise ValueError(f"'{name}' is not valid JSON: {exc}") from None
-    if nesting_depth(document) > MAX_NESTING:
+    if nesting_depth(document, check) > MAX_NESTING:
         raise ValueError(f"'{name}' is nested deeper than {MAX_NESTING} levels")
     return document
 
@@ -388,14 +388,14 @@ def parse_file(path: Path, *, token: CancelToken | None = None) -> ParsedFile:
     """The buildings of a CityJSON file as raw footprints in the file's own coordinates, with the warnings.
 
     A module-level function, so a large file is parsed in a child process (`coypu_io_gis/jobs.py`). It checks
-    `token` between buildings (T-163)."""
+    `token` before the decode, while it measures the nesting and between buildings (T-163)."""
     from coypu_io_gis import jobs  # deferred (ADR 0012)
 
     path = Path(path)
     name = path.name
     token = jobs.default_token(name) if token is None else token
     jobs.check_deadline(token)  # the start: refused before the file is read
-    document = _load(path)
+    document = _load(path, lambda: jobs.check_deadline(token))
     if not isinstance(document, dict) or document.get("type") != "CityJSON":
         raise ValueError(f"'{name}' is not a CityJSON file")
     _version(document, name)

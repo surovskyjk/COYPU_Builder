@@ -47,7 +47,7 @@ from test_document_edits import Wire
 from test_job_cancel import _reply, _send
 from test_parallel_tracks import _create_params
 from test_sections import builtin, line_design, load, straight, user_section, whole
-from timing_budget import timing_scale
+from timing_budget import assert_median_within_budget, assert_within_budget, measuring
 
 ELEVATION = 200.0
 GROUND = 195.0
@@ -55,8 +55,10 @@ DEPTH = 0.8
 FILL = ELEVATION - DEPTH - GROUND  # 4.2 m of fill under a level formation
 SLOPE = 1.5  # horizontal per vertical
 TRANSITION_M = 50.0
-BUDGET_S = 20.0  # criterion 6
-CANCEL_S = 0.5
+BUDGET_MS = 20_000.0  # criterion 6
+BUILDS = 3
+CANCEL_MS = 500.0
+CANCELS = 10
 
 
 def flat_section(name: str, half_width: str, extra: str = "") -> str:
@@ -366,37 +368,43 @@ def _in_thread(fn):
 
 
 def test_kralupy_double_track_at_1_m_builds_within_budget_in_a_worker_thread(kralupy_double):
-    token = CancelToken()
-    started = time.perf_counter()
-    thread, out = _in_thread(lambda: sweep(kralupy_double, spacing_m=1.0, token=token))
-    thread.join()
-    elapsed = time.perf_counter() - started
-    assert "error" not in out, out.get("error")
-    corridor = out["result"]
-    assert len(corridor.sections) > 18_000
-    assert corridor.volumes.cut_m3 > 0.0 and corridor.volumes.fill_m3 > 0.0
-    print(f"kralupy double at 1 m: {len(corridor.sections)} sections in {elapsed:.2f} s")
-    assert elapsed <= BUDGET_S * timing_scale()
+    times_ms: list[float] = []
+    with measuring():
+        for _ in range(BUILDS):
+            token = CancelToken()
+            started = time.perf_counter()
+            thread, out = _in_thread(lambda token=token: sweep(kralupy_double, spacing_m=1.0, token=token))
+            thread.join()
+            times_ms.append((time.perf_counter() - started) * 1000.0)
+            assert "error" not in out, out.get("error")
+            corridor = out["result"]
+            assert len(corridor.sections) > 18_000
+            assert corridor.volumes.cut_m3 > 0.0 and corridor.volumes.fill_m3 > 0.0
+    assert_median_within_budget(times_ms, BUDGET_MS, "sweep of Kralupy's double track at 1 m")
 
 
 def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double):
-    token = CancelToken()
-    seen: list[int] = []
-    thread, out = _in_thread(
-        lambda: sweep(kralupy_double, spacing_m=1.0, token=token, progress=lambda d, t: seen.append(d))
-    )
-    deadline = time.perf_counter() + 10.0
-    while not seen and time.perf_counter() < deadline:
-        time.sleep(0.01)
-    assert seen, "the sweep reported no progress"
-    cancelled_at = time.perf_counter()
-    token.cancel()
-    thread.join()
-    waited = time.perf_counter() - cancelled_at
-    print(f"cancelled after {waited * 1000:.0f} ms")
-    assert isinstance(out.get("error"), Cancelled)
-    assert "result" not in out
-    assert waited <= CANCEL_S * timing_scale()
+    waits_ms: list[float] = []
+    with measuring():
+        for _ in range(CANCELS):
+            token = CancelToken()
+            seen: list[int] = []
+            thread, out = _in_thread(
+                lambda token=token, seen=seen: sweep(
+                    kralupy_double, spacing_m=1.0, token=token, progress=lambda d, t: seen.append(d)
+                )
+            )
+            deadline = time.perf_counter() + 10.0
+            while not seen and time.perf_counter() < deadline:
+                time.sleep(0.01)
+            assert seen, "the sweep reported no progress"
+            cancelled_at = time.perf_counter()
+            token.cancel()
+            thread.join()
+            waits_ms.append((time.perf_counter() - cancelled_at) * 1000.0)
+            assert isinstance(out.get("error"), Cancelled)
+            assert "result" not in out
+    assert_within_budget(waits_ms, CANCEL_MS, "a cancelled sweep's end", inclusive=True)
 
 
 # --- surfaces ----------------------------------------------------------------------------------------------
@@ -519,25 +527,26 @@ def _journal(wire) -> list:
 
 
 async def test_corridor_build_of_kralupys_double_track_at_1_m_is_a_job_within_budget(monkeypatch):
+    """Each build is in a project of its own: a second one in the same project recomputes nothing."""
     use_ground(monkeypatch, rolling)
-    wire = Wire()
-    reference = await kralupy_double_track(wire.ok)
-    started, journal = wire.project.revision, _journal(wire)
-    began = time.perf_counter()
-    reply, _blobs, _events = await wire.call(
-        "corridor.build", {"design_id": reference, "spacing_m": 1.0, "uniform": True, "job_id": "build-1"}
-    )
-    elapsed = time.perf_counter() - began
-    assert reply.type == "res", reply.error
-    built = reply.result
-    assert built["started_revision"] == started and built["revision"] == started
-    assert built["section_count"] > 18_000 and built["recomputed"] == built["section_count"]
-    assert built["volumes"]["cut_m3"] > 0.0 and built["volumes"]["fill_m3"] > 0.0
-    assert "top" in built["codes"] and built["chunk_count"] > 70
-    assert wire.project.revision == started and _journal(wire) == journal  # a build records nothing
-    count = built["section_count"]
-    print(f"\ncorridor.build, Kralupy double track at 1 m: {count} sections in {elapsed:.2f} s")
-    assert elapsed <= BUDGET_S * timing_scale()
+    times_ms: list[float] = []
+    params = {"spacing_m": 1.0, "uniform": True, "job_id": "build-1"}
+    for _ in range(BUILDS):
+        wire = Wire()
+        reference = await kralupy_double_track(wire.ok)
+        started, journal = wire.project.revision, _journal(wire)
+        with measuring():
+            began = time.perf_counter()
+            reply, _blobs, _events = await wire.call("corridor.build", {"design_id": reference, **params})
+            times_ms.append((time.perf_counter() - began) * 1000.0)
+        assert reply.type == "res", reply.error
+        built = reply.result
+        assert built["started_revision"] == started and built["revision"] == started
+        assert built["section_count"] > 18_000 and built["recomputed"] == built["section_count"]
+        assert built["volumes"]["cut_m3"] > 0.0 and built["volumes"]["fill_m3"] > 0.0
+        assert "top" in built["codes"] and built["chunk_count"] > 70
+        assert wire.project.revision == started and _journal(wire) == journal  # a build records nothing
+    assert_median_within_budget(times_ms, BUDGET_MS, "corridor.build of Kralupy's double track at 1 m")
 
 
 async def test_job_cancel_stops_kralupys_corridor_build_within_half_a_second_and_it_keeps_nothing(
@@ -557,29 +566,30 @@ async def test_job_cancel_stops_kralupys_corridor_build_within_half_a_second_and
         await ok("session.hello", HELLO)
         reference = await kralupy_double_track(ok)
         project, journal = await ok("project.get"), await ok("history.list")
-        params = {"design_id": reference, "spacing_m": 1.0, "job_id": "b-1"}
-        await _send(ws, "build", "corridor.build", params)
-        async with asyncio.timeout(30):
-            while True:
-                envelope, _tail = decode_frame(await ws.recv_unfiltered())
-                if envelope.type == "evt" and envelope.method == "job.progress":
-                    assert envelope.result["job_id"] == "b-1" and envelope.result["phase"] == "sections"
-                    break
-                assert envelope.id != "build", "the build ended before it reported any progress"
-        cancelled_at = time.perf_counter()
-        await _send(ws, "cancel", "job.cancel", {"job_id": "b-1"})
-        cancel = await _reply(ws, "cancel")
-        build = await _reply(ws, "build")
-        waited = time.perf_counter() - cancelled_at
-        assert cancel.type == "res" and cancel.result == {"cancelled": True}
-        assert (build.type, build.error.code) == ("err", ErrorCode.CANCELLED)
-        assert build.error.message == "'corridor.build' was cancelled"
+        waits_ms: list[float] = []
+        for job_id in (f"b-{number}" for number in range(CANCELS)):
+            params = {"design_id": reference, "spacing_m": 1.0, "job_id": job_id}
+            await _send(ws, job_id, "corridor.build", params)
+            async with asyncio.timeout(30):
+                while True:
+                    envelope, _tail = decode_frame(await ws.recv_unfiltered())
+                    if envelope.type == "evt" and envelope.method == "job.progress":
+                        assert envelope.result["job_id"] == job_id and envelope.result["phase"] == "sections"
+                        break
+                    assert envelope.id != job_id, "the build ended before it reported any progress"
+            cancelled_at = time.perf_counter()
+            await _send(ws, f"cancel-{job_id}", "job.cancel", {"job_id": job_id})
+            cancel = await _reply(ws, f"cancel-{job_id}")
+            build = await _reply(ws, job_id)
+            waits_ms.append((time.perf_counter() - cancelled_at) * 1000.0)
+            assert cancel.type == "res" and cancel.result == {"cancelled": True}
+            assert (build.type, build.error.code) == ("err", ErrorCode.CANCELLED)
+            assert build.error.message == "'corridor.build' was cancelled"
         assert await ok("project.get") == project and await ok("history.list") == journal
         await _send(ws, "v", "corridor.volumes", {"design_id": reference})
         kept = await _reply(ws, "v")
         assert (kept.type, kept.error.code) == ("err", ErrorCode.NOT_FOUND)  # nothing was kept
-    print(f"\ncorridor.build cancelled after {waited * 1000:.0f} ms")
-    assert waited <= CANCEL_S * timing_scale()
+    assert_within_budget(waits_ms, CANCEL_MS, "a cancelled corridor.build's reply", inclusive=True)
 
 
 async def _line_with_flat_section(wire, monkeypatch, tmp_path) -> tuple[str, float, float, str]:

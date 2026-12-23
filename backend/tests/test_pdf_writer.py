@@ -27,7 +27,7 @@ from coypu_io_drawings.report import DrawingWriterUnavailable
 from coypu_io_drawings.svg import write_svg
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.messages import MessageError
-from timing_budget import assert_median_within_budget, timing_scale
+from timing_budget import assert_median_within_budget, assert_within_budget, measuring
 
 WRITE_TIME = datetime(2026, 12, 15, 9, 30, 0)
 PT_PER_MM = 72.0 / 25.4
@@ -328,23 +328,27 @@ def test_a_write_that_cannot_create_its_file_is_a_keyed_refusal(tmp_path: Path, 
 
 
 def test_a_cancelled_write_leaves_no_file_and_returns_within_half_a_second(tmp_path: Path) -> None:
+    """Ten writes, each cancelled 20 ms later into it than the one before."""
     budget = fx.budget_sheets()
-    token = CancelToken()
-    cancelled_at: list[float] = []
+    waits_ms: list[float] = []
+    with measuring():
+        for number in range(1, 11):
+            token = CancelToken()
+            cancelled_at: list[float] = []
 
-    def cancel() -> None:
-        cancelled_at.append(clock.perf_counter())
-        token.cancel()
+            def cancel(token: CancelToken = token, cancelled_at: list[float] = cancelled_at) -> None:
+                cancelled_at.append(clock.perf_counter())
+                token.cancel()
 
-    timer = threading.Timer(0.05, cancel)
-    timer.start()
-    path = tmp_path / "cancelled.pdf"
-    with pytest.raises(Cancelled):
-        pdf_writer.write_pdf(budget, path, metrics=METRICS, time=WRITE_TIME, cancel=token)
-    elapsed = clock.perf_counter() - cancelled_at[0]
-    timer.cancel()
-    assert elapsed < 0.5 * timing_scale()
-    assert list(tmp_path.iterdir()) == []
+            timer = threading.Timer(0.02 * number, cancel)
+            timer.start()
+            with pytest.raises(Cancelled):
+                pdf_writer.write_pdf(
+                    budget, tmp_path / "cancelled.pdf", metrics=METRICS, time=WRITE_TIME, cancel=token
+                )
+            waits_ms.append((clock.perf_counter() - cancelled_at[0]) * 1000.0)
+            assert list(tmp_path.iterdir()) == []
+    assert_within_budget(waits_ms, 500.0, "a cancelled PDF write's return")
 
 
 def test_the_budget_holds_for_twenty_sheets_of_a_hundred_thousand_vertices(tmp_path: Path) -> None:

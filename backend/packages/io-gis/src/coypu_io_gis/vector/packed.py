@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 _TYPES = (GeometryType.POINT, GeometryType.LINE, GeometryType.POLYGON)
 _CODE = {geometry: code for code, geometry in enumerate(_TYPES)}
+CONTAINERS_PER_CHECK = 4096  # objects and lists `nesting_depth` walks between two checks, about 5 ms
 
 # The array fields of `PackedRaws`, in declared order, with the dtype and ndim each must have on the wire. The
 # records blob is not in it: it crosses as one section of its own (T-151 B, fix round 3).
@@ -130,12 +131,18 @@ def check_packed(packed: PackedRaws) -> None:
         raise ValueError("a polygon lies outside the pieces")
 
 
-def nesting_depth(document: Any) -> int:
+def nesting_depth(document: Any, check: Callable[[], None] = lambda: None) -> int:
     """The deepest container in a decoded JSON document, found iteratively, so that a deep file cannot
-    exhaust the stack. Only containers are pushed: a scalar has no children to count."""
+    exhaust the stack. Only containers are pushed: a scalar has no children to count. The walk takes longer
+    than the decode, so it calls `check` before every `CONTAINERS_PER_CHECK` containers: a parse passes the
+    check of its token."""
     deepest = 0
+    walked = 0
     stack: list[tuple[Any, int]] = [(document, 1)]
     while stack:
+        if walked % CONTAINERS_PER_CHECK == 0:
+            check()
+        walked += 1
         item, depth = stack.pop()
         if isinstance(item, dict):
             children: Iterable[Any] = item.values()

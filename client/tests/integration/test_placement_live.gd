@@ -378,7 +378,7 @@ func test_the_ghost_keeps_30_updates_a_second_and_the_commits_draw_in_time() -> 
 	var rate := float(_editor.place_tool().ghost_updates() - updates) / seconds
 	print("T-193 live: ghost %.1f updates/s over %.2f s, %d pointer moves, frame p50 %.2f ms, p95 %.2f ms" % [
 		rate, seconds, step, _percentile(frames, 0.5), _percentile(frames, 0.95)])
-	assert_float(rate).is_greater_equal(_GHOST_RATE_MIN)
+	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _GHOST_RATE_MIN))
 	assert_int(_editor.place_tool().loop().max_in_flight()).is_equal(1)
 	# Places: click to the patched layer, _PLACES times 12 m apart (Ctrl keeps the tool), judged by their median and tail (F126).
 	var place_ms: Array = []

@@ -29,12 +29,14 @@ from coypu_server.app import serve
 from coypu_server.commands import SpanChange
 from fixtures.synthetic.project_wire import KRALUPY_COYPU
 from test_document_edits import Wire
+from timing_budget import assert_within_budget, measuring
 
 HELLO = {"client": "pytest", "client_version": "0"}
 EXAMPLE = "example_heavy_rail.yaml"
-CANCEL_WITHIN_S = 0.5
+CANCEL_WITHIN_MS = 500.0
 LIVE_BUDGET_MS = 30.0
-FULL_BUDGET_S = 2.0
+FULL_BUDGET_MS = 2000.0
+SAMPLES = 10
 SPAN_M = 2000.0
 SHARP_RADIUS_M = 200.0
 SHARP_PI = 4  # Kralupy's PI 4: R 363.5 m, an arc from about 3530 m to 3740 m
@@ -396,59 +398,66 @@ async def _kralupy_with_parallel(ws) -> None:
 
 
 async def test_the_full_run_is_a_job_with_progress_and_finishes_within_its_budget(server_url):
+    """Ten runs, each in a new project: a second run in one project finds the designs already evaluated."""
+    times_ms: list[float] = []
     async with connect(server_url) as ws:
-        await _kralupy_with_parallel(ws)
-        assert (await _ok(ws, "stale", "checks.issues"))["stale"] is True
-        start = time.perf_counter()
-        await _send(ws, "run", "checks.run", {"job_id": "full"})
-        progress: list[dict[str, Any]] = []
-        updated: list[dict[str, Any]] = []
-        while True:
-            envelope = await _frame(ws)
-            if envelope.method == "job.progress":
-                progress.append(envelope.result)
-            elif envelope.method == "checks.updated":
-                updated.append(envelope.result)
-            elif envelope.id == "run":
-                break
-        elapsed = time.perf_counter() - start
-        assert envelope.type == "res", envelope.error
-        result = envelope.result
-        issues = await _ok(ws, "issues", "checks.issues", {"family": "clearance"})
-    print(f"\nfull run over the wire: {elapsed * 1000:.0f} ms, {result['issue_count']} issues")
-    assert progress and progress[0] == {"job_id": "full", "phase": "designs", "done": 0, "total": 2}
-    assert elapsed < FULL_BUDGET_S
-    assert issues["stale"] is False and issues["revision"] == result["revision"]
-    (spacing,) = issues["issues"]
-    assert spacing["check"] == "track_spacing.min" and spacing["limit"] == 4.2
-    if updated:  # the event follows the reply
-        assert updated[0]["revision"] == result["revision"]
+        for number in range(SAMPLES):
+            await _kralupy_with_parallel(ws)
+            assert (await _ok(ws, f"stale-{number}", "checks.issues"))["stale"] is True
+            job = f"full-{number}"
+            progress: list[dict[str, Any]] = []
+            updated: list[dict[str, Any]] = []
+            with measuring():
+                start = time.perf_counter()
+                await _send(ws, job, "checks.run", {"job_id": job})
+                while True:
+                    envelope = await _frame(ws)
+                    if envelope.method == "job.progress":
+                        progress.append(envelope.result)
+                    elif envelope.method == "checks.updated":
+                        updated.append(envelope.result)
+                    elif envelope.id == job:
+                        break
+                times_ms.append((time.perf_counter() - start) * 1000.0)
+            assert envelope.type == "res", envelope.error
+            result = envelope.result
+            assert result["cached"] is False
+            issues = await _ok(ws, f"issues-{number}", "checks.issues", {"family": "clearance"})
+            assert progress and progress[0] == {"job_id": job, "phase": "designs", "done": 0, "total": 2}
+            assert issues["stale"] is False and issues["revision"] == result["revision"]
+            (spacing,) = issues["issues"]
+            assert spacing["check"] == "track_spacing.min" and spacing["limit"] == 4.2
+            if updated:  # the event follows the reply
+                assert updated[0]["revision"] == result["revision"]
+    assert_within_budget(times_ms, FULL_BUDGET_MS, "a full check run over the wire")
 
 
 async def test_a_cancelled_run_ends_within_half_a_second_and_records_nothing(server_url):
+    waits_ms: list[float] = []
     async with connect(server_url) as ws:
         await _kralupy_with_parallel(ws)
         before = await _ok(ws, "get", "project.get")
-        await _send(ws, "run", "checks.run", {"job_id": "full"})
-        while True:
-            envelope = await _frame(ws)
-            if envelope.method == "job.progress":
-                break
-        await asyncio.sleep(0.05)
-        start = time.perf_counter()
-        await _send(ws, "cancel", "job.cancel", {"job_id": "full"})
-        replies: dict[str, Envelope] = {}
-        while len(replies) < 2:
-            envelope = await _frame(ws)
-            if envelope.id in ("cancel", "run"):
-                replies[envelope.id] = envelope
-        latency = time.perf_counter() - start
+        for number in range(SAMPLES):
+            job, cancel = f"full-{number}", f"cancel-{number}"
+            await _send(ws, job, "checks.run", {"job_id": job})
+            while True:
+                envelope = await _frame(ws)
+                if envelope.method == "job.progress" and envelope.result["job_id"] == job:
+                    break
+            await asyncio.sleep(0.05)
+            start = time.perf_counter()
+            await _send(ws, cancel, "job.cancel", {"job_id": job})
+            replies: dict[str, Envelope] = {}
+            while len(replies) < 2:
+                envelope = await _frame(ws)
+                if envelope.id in (cancel, job):
+                    replies[envelope.id] = envelope
+            waits_ms.append((time.perf_counter() - start) * 1000.0)
+            assert replies[cancel].result == {"cancelled": True}
+            assert (replies[job].type, replies[job].error.code) == ("err", ErrorCode.CANCELLED)
         after = await _ok(ws, "get2", "project.get")
         issues = await _ok(ws, "issues", "checks.issues")
-    print(f"\ncheck run cancel latency: {latency * 1000:.0f} ms")
-    assert replies["cancel"].result == {"cancelled": True}
-    assert (replies["run"].type, replies["run"].error.code) == ("err", ErrorCode.CANCELLED)
-    assert latency < CANCEL_WITHIN_S
+    assert_within_budget(waits_ms, CANCEL_WITHIN_MS, "a cancelled check run's reply")
     assert after["revision"] == before["revision"]
     assert issues["stale"] is True and issues["revision"] is None and issues["issues"] == []
 
@@ -456,7 +465,7 @@ async def test_a_cancelled_run_ends_within_half_a_second_and_records_nothing(ser
 # --- criterion 7: the live budget ---------------------------------------------------------------------------
 
 
-def _live_median_ms(project, design_id: str, start: float, repeats: int = 25) -> float:
+def _live_ms(project, design_id: str, start: float, repeats: int = 25) -> list[float]:
     span = SpanChange(design_id, (start, start + SPAN_M), (start, start + SPAN_M), 0.0)
     check_view.live(project, (span,), ())  # the evaluations and the pack are cached after a commit too
     times = []
@@ -464,14 +473,15 @@ def _live_median_ms(project, design_id: str, start: float, repeats: int = 25) ->
         t0 = time.perf_counter()
         check_view.live(project, (span,), ())
         times.append((time.perf_counter() - t0) * 1000.0)
-    return statistics.median(times)
+    return times
 
 
 async def test_the_live_checks_on_a_2_km_span_of_kralupy_add_at_most_30_ms(kralupy_wire):
     wire, design_id = kralupy_wire
-    medians = [_live_median_ms(wire.project, design_id, start) for start in (0.0, 3000.0, 15000.0)]
-    print(f"\nlive checks, 2 km spans of Kralupy: medians {[round(m, 2) for m in medians]} ms")
-    assert max(medians) <= LIVE_BUDGET_MS
+    for start in (0.0, 3000.0, 15000.0):
+        with measuring():
+            times_ms = _live_ms(wire.project, design_id, start)
+        assert_within_budget(times_ms, LIVE_BUDGET_MS, f"live checks from {start:.0f} m", inclusive=True)
 
 
 async def test_the_live_spacing_check_beside_a_derived_track_is_measured(kralupy_wire):
@@ -479,9 +489,9 @@ async def test_the_live_spacing_check_beside_a_derived_track_is_measured(kralupy
     beside a 4 m derived track, reported, with a limit the track meets and one it breaks everywhere."""
     wire, design_id = kralupy_wire
     await wire.ok("design.add_parallel", {"reference_id": design_id, "side": 1, "rule": {"d": 4.0}})
-    met = _live_median_ms(wire.project, design_id, 3000.0, repeats=5)
+    met = statistics.median(_live_ms(wire.project, design_id, 3000.0, repeats=5))
     await _activate(wire, _spacing_pack())
-    broken = _live_median_ms(wire.project, design_id, 3000.0, repeats=3)
+    broken = statistics.median(_live_ms(wire.project, design_id, 3000.0, repeats=3))
     print(f"\nlive checks beside a derived track: {met:.1f} ms (met), {broken:.1f} ms (whole-track run)")
     assert met < broken
 

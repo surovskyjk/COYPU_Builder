@@ -21,7 +21,7 @@ from coypu_io_gis import jobs
 from coypu_io_gis.terrain.landxml_surface import LandXmlSurfaceReader
 from coypu_io_gis.terrain.las import LasReader
 from coypu_io_gis.terrain.raster import GeoTiffReader
-from coypu_io_gis.vector import geojson, osm_xml
+from coypu_io_gis.vector import cityjson, geojson, osm_xml, packed
 from coypu_io_gis.vector.citygml import CityGmlReader
 from coypu_io_gis.vector.cityjson import CityJsonReader
 from coypu_io_gis.vector.geopackage import GeoPackageReader
@@ -29,11 +29,13 @@ from coypu_io_gis.vector.inspire_bu import InspireBuReader
 from coypu_io_landxml import reader as landxml_reader
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
 from coypu_model.sources import ImportSettings
-from timing_budget import timing_scale
+from timing_budget import assert_within_budget, measuring, timing_scale
 
 FIXTURE = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
-# a refusal may come a little after its deadline (one check) but never seconds after it
+# A refusal may come a little after its deadline (one check) but never seconds after it. A read refused before
+# it starts takes milliseconds: there this is a guard against one that runs on, so it stays unscaled.
 PROMPT_S = 1.0
+SLOW_READS = 10
 
 
 def _feature_collection(count: int) -> bytes:
@@ -86,10 +88,40 @@ def test_the_default_deadline_is_read_at_the_call_and_refuses_a_slow_read_prompt
     source = tmp_path / "slow.geojson"
     source.write_bytes(_feature_collection(50_000))
     monkeypatch.setattr(jobs, "PARSE_DEADLINE_S", 0.05)
-    started = time.monotonic()
-    with pytest.raises(ValueError, match="took longer than 0.05 s to read"):
-        geojson.parse_file(source)
-    assert time.monotonic() - started < 0.05 + PROMPT_S
+    late_ms: list[float] = []
+    with measuring():
+        for _ in range(SLOW_READS):
+            started = time.monotonic()
+            with pytest.raises(ValueError, match="took longer than 0.05 s to read"):
+                geojson.parse_file(source)
+            late_ms.append((time.monotonic() - started - 0.05) * 1000.0)
+    # the decode is the one stretch without a check: the walk that measures the nesting checks as it goes
+    assert_within_budget(late_ms, PROMPT_S * 1000.0, "a slow read's refusal after its deadline")
+
+
+def test_the_walk_that_measures_the_nesting_checks_every_stride_of_containers():
+    document = [[index] for index in range(3 * packed.CONTAINERS_PER_CHECK)]
+    checks: list[None] = []
+    assert packed.nesting_depth(document, lambda: checks.append(None)) == 2
+    assert len(checks) == 4  # one before each stride of the 3 x stride + 1 containers
+
+
+@pytest.mark.parametrize(
+    ("parse", "write", "name"),
+    [
+        pytest.param(geojson.parse_file, lambda path: _points(path), "slow.geojson", id="geojson"),
+        pytest.param(cityjson.parse_file, lambda path: _cityjson(path), "slow.city.json", id="cityjson"),
+    ],
+)
+def test_a_read_that_expires_while_its_nesting_is_measured_is_refused_there(
+    parse, write, name, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(packed, "CONTAINERS_PER_CHECK", 2)
+    token = _ExpiresAtCall(raise_on=4)
+    with pytest.raises(ValueError, match="took longer than its limit"):
+        parse(write(tmp_path / name), token=token)
+    # the start and three strides of the walk; the GeoJSON loop's one feature would only be the third check
+    assert token.calls == 4
 
 
 def test_a_slow_osm_scan_is_refused_by_its_token_at_the_stride(tmp_path):
@@ -196,6 +228,11 @@ def _citygml(path: Path) -> Path:
         '<core:CityModel xmlns:core="http://www.opengis.net/citygml/2.0"/>\n',
         encoding="utf-8",
     )
+    return path
+
+
+def _points(path: Path) -> Path:
+    path.write_bytes(_feature_collection(1))
     return path
 
 
@@ -333,7 +370,7 @@ def test_a_cancel_of_the_callers_token_ends_a_job_child_within_a_second(tmp_path
     token.cancel()
     thread.join(timeout=10.0)
     assert not thread.is_alive()
-    assert time.monotonic() - cancelled_at < 1.0
+    assert time.monotonic() - cancelled_at < 1.0 * timing_scale()
     assert len(outcome) == 1 and isinstance(outcome[0], Cancelled)
 
 

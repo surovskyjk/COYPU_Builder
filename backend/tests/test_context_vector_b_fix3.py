@@ -104,6 +104,7 @@ def test_f1_three_hundred_rings_sharing_a_corner_are_refused_naming_the_touching
     started = time.perf_counter()
     with pytest.raises(ValueError, match="MAX_TOUCHING_VERTICES = 1000000"):
         ShapefileReader().inspect(path)
+    # one sample: a guard against counting every contact before the refusal (about 0.1 s now)
     assert time.perf_counter() - started < 2.0
 
 

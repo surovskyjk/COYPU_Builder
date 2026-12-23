@@ -200,6 +200,7 @@ def test_two_thousand_outer_and_two_thousand_inner_rings_finish_in_under_five_se
     started = time.perf_counter()
     report = OsmXmlReader().inspect(path)
     elapsed = time.perf_counter() - started
+    # one sample: a guard against a join or a nesting test that is quadratic in the rings (about 0.7 s now)
     assert elapsed < 5.0
     assert report.counts == {"polygon": 1}
 
@@ -226,6 +227,7 @@ def test_a_shapefile_record_of_twelve_thousand_pairs_finishes_in_under_ten_secon
     started = time.perf_counter()
     report = ShapefileReader().inspect(tmp_path / "pairs.shp")
     elapsed = time.perf_counter() - started
+    # one sample: a guard against a pairing that tests every hole against every outer ring (about 2.5 s now)
     assert elapsed < 10.0
     assert report.counts == {"polygon": 1}
 

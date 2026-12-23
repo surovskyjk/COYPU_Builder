@@ -14,6 +14,7 @@ const _MASTS := 50
 const _SPACING_M := 20.0
 const _WAIT_SEC := 60.0
 const _STALE_BUDGET_MS := 200.0
+const _STALE_EDITS := 10
 const _KEYS: Array[String] = ["wbs:1", "track"]
 const _TURNOUT := "heavy_rail_turnout_r300_1in9"
 const _TURNOUT_STATION := 5000.0
@@ -171,7 +172,8 @@ func test_compute_shows_progress_fills_the_table_and_a_grouping_keeps_the_total(
 	assert_int(rows).is_greater(2)
 
 
-## Acceptance criterion 2: an edit to a VPI shows the stale marker within 200 ms of its reply, and Compute clears it.
+## Acceptance criterion 2: an edit to a VPI shows the stale marker within 200 ms of its reply, and Compute clears it. The edit is made
+## ten times: each undo but the last brings the computed quantities back, and the marker goes.
 func test_an_edit_to_a_vpi_shows_the_stale_marker_within_200_ms_and_compute_clears_it() -> void:
 	if not _ready_or_skip():
 		return
@@ -182,13 +184,17 @@ func test_an_edit_to_a_vpi_shows_the_stale_marker_within_200_ms_and_compute_clea
 	var vpis: Array = design.result.get("vpis", [])
 	assert_int(vpis.size()).is_greater_equal(3)
 	var edit := {"kind": "move_vpi", "index": 1, "station": float(vpis[1]["station"]), "height": float(vpis[1]["height"]) + 0.5}
-	var edited := await Backend.request("design.edit", {"design_id": _design_id, "edit": edit})
-	var replied := Time.get_ticks_usec()
-	assert_str(edited.type).append_failure_message("design.edit: %s" % str(edited.error)).is_equal("res")
-	assert_bool(await _until(func() -> bool: return _editor.group().stale_marker().visible)).is_true()
-	var elapsed_ms := float(Time.get_ticks_usec() - replied) / 1000.0
-	print("T-214 A stale marker %.1f ms after the edit's reply" % elapsed_ms)
-	assert_float(elapsed_ms).is_less_equal(TimingBudget.scaled(self, _STALE_BUDGET_MS))
+	var shown: Array[float] = []
+	for attempt in _STALE_EDITS:
+		if attempt > 0:
+			assert_str((await Backend.request("history.undo", {})).type).is_equal("res")
+			assert_bool(await _until(func() -> bool: return not _editor.group().stale_marker().visible)).is_true()
+		var edited := await Backend.request("design.edit", {"design_id": _design_id, "edit": edit})
+		var replied := Time.get_ticks_usec()
+		assert_str(edited.type).append_failure_message("design.edit: %s" % str(edited.error)).is_equal("res")
+		assert_bool(await _until(func() -> bool: return _editor.group().stale_marker().visible)).is_true()
+		shown.append(float(Time.get_ticks_usec() - replied) / 1000.0)
+	TimingBudget.assert_within_budget(self, shown, _STALE_BUDGET_MS, "the stale marker after the edit's reply")
 	assert_bool(_editor.panel().stale_label().visible).is_true()
 	await _compute()
 	assert_bool(await _until(func() -> bool: return not _editor.group().stale_marker().visible)).is_true()

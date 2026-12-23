@@ -10,6 +10,7 @@ const _POLL_STEP_SEC := 0.05
 const _XML_RELATIVE_PATH := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.xml"
 const _SPACING_M := 1.0
 const _COMMIT_LIMIT_MS := 300.0
+const _COMMITS := 10
 
 var _alignment_id := ""
 
@@ -126,31 +127,38 @@ func _pis(id: String) -> Array:
 	return state.result.get("pis", [])
 
 
+## The PI moves [constant _COMMITS] times, each to a place of its own, so that no commit reads what an earlier one kept. Every commit is
+## timed, and every patched table is compared with a full refetch.
 func test_moving_a_pi_patches_the_span_to_the_same_table_as_a_full_refetch_within_the_commit_limit() -> void:
 	if not _require_ready():
 		return
 	var id := await _derive()
 	assert_str(id).is_not_empty()
-	var before_table := await _full(id)
+	var table := await _full(id)
 	var pi: Dictionary = (await _pis(id))[1]
-	var edit := {"kind": "move_pi", "index": 1, "e": float(pi["e"]) + 2.0, "n": float(pi["n"]) - 1.0}
+	var commits: Array[float] = []
+	var span_m := 0.0
+	for attempt in _COMMITS:
+		var out := 1.0 + 0.1 * float(attempt)
+		var edit := {"kind": "move_pi", "index": 1, "e": float(pi["e"]) + 2.0 * out, "n": float(pi["n"]) - 1.0 * out}
 
-	var started := Time.get_ticks_usec()
-	var reply := await Backend.request("design.edit", {"design_id": id, "edit": edit, "keep_chainage": true})
-	assert_str(reply.type).is_equal("res")
-	var span: Dictionary = reply.result["span"]
-	var low := float(span["after_start"])
-	var changed := DesignPatch.changes_length(float(span["delta"]))
-	var high := INF if changed else float(span["after_end"])
-	var fresh := await _range(id, low, high)
-	var patched := DesignPatch.splice(before_table, fresh, low, float(span["before_end"]), not changed)
-	var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
+		var started := Time.get_ticks_usec()
+		var reply := await Backend.request("design.edit", {"design_id": id, "edit": edit, "keep_chainage": true})
+		assert_str(reply.type).is_equal("res")
+		var span: Dictionary = reply.result["span"]
+		var low := float(span["after_start"])
+		var changed := DesignPatch.changes_length(float(span["delta"]))
+		var high := INF if changed else float(span["after_end"])
+		var fresh := await _range(id, low, high)
+		var patched := DesignPatch.splice(table, fresh, low, float(span["before_end"]), not changed)
+		commits.append(float(Time.get_ticks_usec() - started) / 1000.0)
 
-	var full := await _full(id)
-	assert_str(_difference(patched, full)).append_failure_message("the patched table differs from a full refetch").is_empty()
-	var span_m := float(span["after_end"]) - low
-	print("T-174 live: move_pi on %.0f m of span, commit path %.1f ms" % [span_m, elapsed_ms])
-	assert_float(elapsed_ms).append_failure_message("the commit path took %.1f ms" % elapsed_ms).is_less_equal(TimingBudget.scaled(self, _COMMIT_LIMIT_MS))
+		var full := await _full(id)
+		assert_str(_difference(patched, full)).append_failure_message("the patched table differs from a full refetch").is_empty()
+		span_m = float(span["after_end"]) - low
+		table = patched
+	print("T-174 live: move_pi on %.0f m of span, commit paths %s ms" % [span_m, str(commits)])
+	TimingBudget.assert_within_budget(self, commits, _COMMIT_LIMIT_MS, "the commit path of a moved PI")
 
 
 func test_changing_a_radius_changes_the_length_and_the_patched_table_still_matches_a_full_refetch() -> void:
