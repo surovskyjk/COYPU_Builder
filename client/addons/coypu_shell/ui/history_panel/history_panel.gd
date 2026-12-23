@@ -199,6 +199,10 @@ static func refusal_text(error: Dictionary) -> String:
 	return Messages.of_error(error)
 
 
+static func earlier_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s earlier change is not listed yet.", "%s earlier changes are not listed yet.", count) % Fmt.count(count)
+
+
 ## The name the Origin column gives `origin`: empty for the app, which is not shown.
 static func origin_text(origin: String) -> String:
 	match origin:
@@ -237,7 +241,7 @@ func _draw_rows() -> void:
 	_add_entry_row(root, {"role": ROLE_START, "seq": START_SEQ}, tr("Start of the history"), "", "", false, false)
 	if not _entries.is_empty() and int(_entries[0].get("seq", 1)) > 1:
 		var more := _add_entry_row(root, {"role": ROLE_EARLIER, "seq": -1}, tr("Show earlier changes…"), "", "", false, false)
-		more.set_tooltip_text(COLUMN_CHANGE, tr("%s earlier changes are not listed yet.") % Fmt.count(int(_entries[0].get("seq", 1)) - 1))
+		more.set_tooltip_text(COLUMN_CHANGE, earlier_text(int(_entries[0].get("seq", 1)) - 1))
 	for entry: Dictionary in _entries:
 		var seq := int(entry.get("seq", 0))
 		var tracked := bool(entry.get("tracked", true))

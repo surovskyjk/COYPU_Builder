@@ -238,6 +238,10 @@ func _show_error(text: String) -> void:
 	_error.visible = not text.is_empty()
 
 
+static func tracks_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s track", "%s tracks", count) % Fmt.count(count)
+
+
 func _update_template_note() -> void:
 	var index := _templates.selected
 	var text := ""
@@ -249,7 +253,7 @@ func _update_template_note() -> void:
 		if crs != null:
 			parts.append(tr("CRS %s") % String(crs))
 		if tracks != null:
-			parts.append(tr("%s tracks") % Fmt.count(int(tracks)) if int(tracks) != 1 else tr("1 track"))
+			parts.append(tracks_text(int(tracks)))
 		var description := String(entry.get("description", ""))
 		if not description.is_empty():
 			parts.append(description)

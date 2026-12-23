@@ -271,7 +271,7 @@ func compute() -> IpcEnvelope:
 	if envelope == null:
 		return null
 	if envelope.type == "res":
-		_message(tr("Quantities computed: %s records") % Fmt.count(int(envelope.result.get("record_count", 0))))
+		_message(tr("Quantities computed: %s") % QuantitiesSession.records_text(int(envelope.result.get("record_count", 0))))
 	elif Backend.is_cancelled(envelope):
 		_message(tr("The computation was cancelled; the previous quantities stay"))
 	else:

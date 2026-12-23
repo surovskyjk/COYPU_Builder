@@ -99,8 +99,11 @@ static func summary_of(method: String, result: Dictionary) -> String:
 	if method == "design.export_csv":
 		return TranslationServer.translate("Exported the design to CSV")
 	if bool(result.get("created", false)):
-		return TranslationServer.translate("Imported a design with %s PIs and %s VPIs") % [
-			Fmt.count(int(result.get("pi_count", 0))), Fmt.count(int(result.get("vpi_count", 0)))]
+		var pis := int(result.get("pi_count", 0))
+		var vpis := int(result.get("vpi_count", 0))
+		return TranslationServer.translate("Imported a design with %s and %s") % [
+			TranslationServer.translate_plural("%s PI", "%s PIs", pis) % Fmt.count(pis),
+			TranslationServer.translate_plural("%s VPI", "%s VPIs", vpis) % Fmt.count(vpis)]
 	return TranslationServer.translate("Replaced the PIs and VPIs from CSV")
 
 

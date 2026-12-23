@@ -184,7 +184,10 @@ func _row(spec: Dictionary) -> Control:
 	row.name = "Param_%s" % key
 	var label := Label.new()
 	label.text = caption(key)
-	label.tooltip_text = key
+	label.tooltip_text = label.text if label.text == key else "\n".join(PackedStringArray([label.text, key]))
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	var choices := spec.get("choices", []) as Array
