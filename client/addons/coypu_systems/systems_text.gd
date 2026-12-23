@@ -160,6 +160,10 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Mast offset")
 		"contact_height":
 			return TranslationServer.translate("Contact wire height")
+		"system_height":
+			return TranslationServer.translate("Messenger wire above the contact wire")
+		"ground_drop":
+			return TranslationServer.translate("Ground below the rail")
 		"width":
 			return TranslationServer.translate("Width")
 		"wire_spacing_m":
@@ -456,6 +460,8 @@ static func slot_title(slot: String) -> String:
 			return TranslationServer.translate("Pole %s") % tail
 		"wire":
 			return TranslationServer.translate("Wire %s") % tail
+		"messenger":
+			return TranslationServer.translate("Messenger wire %s") % tail
 		"platform":
 			return TranslationServer.translate("Platform")
 		"deck":

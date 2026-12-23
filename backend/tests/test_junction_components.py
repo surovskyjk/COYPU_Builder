@@ -21,6 +21,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.arc import CircularArc
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
+from coypu_kernel.lrs import project_xy
 
 THETA = -0.7
 X0, Y0 = 500.0, 800.0
@@ -271,8 +272,9 @@ def check_bearers(solution, zones: list[tuple[float, float]], fam, narrow_gaps: 
         meets = []
         for first, second in zip(here, here[1:], strict=False):
             assert first.y_centre + first.length / 2.0 <= second.y_centre - second.length / 2.0 + 1e-9
-            if abs(first.y_centre + first.length / 2.0 - (second.y_centre - second.length / 2.0)) <= 1e-9:
-                meets.append(first.y_centre + first.length / 2.0)
+            ends = (first.y_centre + first.length / 2.0, second.y_centre - second.length / 2.0)
+            if ends[1] - ends[0] < rule.length_step_m:
+                meets.extend(ends)
         for y in rail_offsets_at(solution, s):
             covered = any(
                 b.y_centre - b.length / 2.0 + reach - 1e-9 <= y <= b.y_centre + b.length / 2.0 - reach + 1e-9
@@ -305,18 +307,96 @@ def two_tracks(spacing: float) -> dict[str, Alignment]:
     return {"main": straight(), "second": straight(X0 + shift[0], Y0 + shift[1])}
 
 
-def test_a_crossover_has_a_bearer_grid_in_each_turnout_zone():
+@pytest.mark.parametrize("spacing", [4.0, 6.5])
+def test_a_crossover_has_one_bearer_grid_over_its_whole_extent(spacing):
     solution = solve(
         family("heavy_rail_crossover_r300_1in9"),
         JunctionPlacement("crossover", "main", STATION, "left", 1, "second"),
-        two_tracks(6.5),
+        two_tracks(spacing),
         turnout_family=family("heavy_rail_turnout_r300_1in9"),
     )
-    (_, lo, _), _ = solution.extent
     t = 300.0 * math.tan(math.atan2(1.0, 9.0) / 2.0)
-    zones = [(STATION, STATION + 2.0 * t), (STATION + 6.5 * 9.0, STATION + 6.5 * 9.0 + 2.0 * t)]
-    assert lo == pytest.approx(STATION, abs=1e-9)
-    check_bearers(solution, zones, family("heavy_rail_turnout_r300_1in9"))
+    zones = [(STATION, STATION + spacing * 9.0 + 2.0 * t)]
+    assert solution.extent[0][1:] == pytest.approx(zones[0], abs=1e-9)
+    check_bearers(solution, zones, family("heavy_rail_turnout_r300_1in9"), narrow_gaps=True)
+
+
+def legs_cross(solution, s: float) -> bool:
+    """True near a scissors' crossing, where no gap between two tracks is left to cut."""
+    return any(abs(s - at[0]) < 20.0 for at in solution.components.crossing_points[4:])
+
+
+@pytest.mark.parametrize("name", ["heavy_rail_crossover_r300_1in9", "heavy_rail_scissors_r300_1in9"])
+def test_a_bearer_ends_between_two_tracks_never_inside_one(name):
+    solution = solve(
+        family(name),
+        JunctionPlacement(family(name).kind, "main", STATION, "left", 1, "second"),
+        two_tracks(4.0),
+        turnout_family=family("heavy_rail_turnout_r300_1in9"),
+    )
+    for b in solution.components.bearers:
+        for centre in (0.0, 4.0):
+            for end in (b.y_centre - b.length / 2.0, b.y_centre + b.length / 2.0):
+                assert abs(end - centre) > G / 2.0 or legs_cross(solution, b.s), b
+
+
+CATALOGUE = sorted(
+    entry.name.removesuffix(".yaml")
+    for entry in (resources.files("coypu_design.junctions") / "catalogue").iterdir()
+    if entry.name.endswith(".yaml")
+)
+
+
+def crossing_tracks(name: str) -> dict[str, Alignment]:
+    """Tracks the family fits: parallel ones for a crossover, one across the main for a crossing."""
+    fam = family(name)
+    if fam.angle is None:
+        return two_tracks(4.0)
+    ratio = {"tram_street_crossing": 0.0, "tram_branch_crossing": 2.0}.get(name, 9.0)
+    heading = THETA + math.atan2(1.0, ratio)
+    point = np.array([X0, Y0]) + (STATION - S0) * unit(THETA) - 150.0 * unit(heading)
+    return {"main": straight(), "second": straight(float(point[0]), float(point[1]), heading)}
+
+
+@pytest.mark.parametrize(("hand", "direction"), [("left", 1), ("right", 1), ("left", -1), ("right", -1)])
+@pytest.mark.parametrize("name", CATALOGUE)
+def test_the_rails_cover_each_track_over_the_whole_extent_once(name, hand, direction):
+    fam = family(name)
+    tracks = crossing_tracks(name)
+    if fam.angle is None:  # the second track lies on the side the leg leaves to
+        tracks = two_tracks(4.0 if (hand == "left") == (direction > 0) else -4.0)
+    solution = solve(
+        fam,
+        JunctionPlacement(
+            fam.kind, "main", STATION, hand, direction, "second" if fam.angle or fam.turnout else None
+        ),
+        tracks,
+        turnout_family=None if fam.turnout is None else family(fam.turnout),
+    )
+    if fam.kind == "symmetrical_turnout":  # both routes are legs: no rail runs along the main track
+        _, lo, hi = solution.extent[0]
+        assert all(len(rail_offsets_at(solution, s)) >= 4 for s in np.linspace(lo + 0.3, hi - 0.3, 50))
+        return
+    for track, lo, hi in solution.extent:
+        for side in (-1.0, 1.0):
+            spans = []
+            for line in solution.components.rails:
+                if line.track != track or line.role in ("wing", "check"):
+                    continue
+                xy = (
+                    np.array([X0, Y0])
+                    + (line.points[:, :1] - S0) * unit(THETA)
+                    + line.points[:, 1:] * normal(THETA)
+                )
+                s, y = project_xy(tracks[track], xy)
+                if np.abs(y - side * fam.gauge_m / 2.0).max() <= 1e-6:
+                    spans.append((float(s.min()), float(s.max())))
+            spans.sort()
+            assert spans, (track, side)
+            assert spans[0][0] == pytest.approx(lo, abs=1e-6)
+            assert spans[-1][1] == pytest.approx(hi, abs=1e-6)
+            for (_, end), (start, _) in zip(spans, spans[1:], strict=False):
+                assert start == pytest.approx(end, abs=1e-6), (track, side)
 
 
 def test_a_wide_scissors_bearers_split_into_two_sleepers_that_cover_their_rails():
@@ -327,7 +407,8 @@ def test_a_wide_scissors_bearers_split_into_two_sleepers_that_cover_their_rails(
         turnout_family=family("heavy_rail_turnout_r300_1in9"),
     )
     (_, lo, hi), _ = solution.extent
-    check_bearers(solution, [(lo, hi)], family("heavy_rail_turnout_r300_1in9"))
+    # a bearer is cut between two tracks (T-300), here in a gap narrower than two overhangs near the crossing
+    check_bearers(solution, [(lo, hi)], family("heavy_rail_turnout_r300_1in9"), narrow_gaps=True)
     stations = [b.s for b in solution.components.bearers]
     assert len(stations) > len(set(stations))
 

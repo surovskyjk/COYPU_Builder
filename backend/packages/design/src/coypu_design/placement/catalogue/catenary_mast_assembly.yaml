@@ -1,18 +1,27 @@
 # A starter assembly of COYPU Builder: original and procedural. Its values are round examples made up for
-# this file, not taken from any standard, catalogue or product.
+# this file, not taken from any standard, catalogue or product. The registration arm ends at the contact wire,
+# contact_height above the rail and wire_offset from the mast; the foundation's top lies ground_drop below the rail.
 schema: coypu/assembly/1
 name: catenary_mast_assembly
-description: A foundation, an H-section mast, a cantilever and two insulators.
+description: A foundation, an H-section mast, a cantilever and two insulators, sized to reach the contact wire.
 parameters:
-  mast_height: 8 m
-  reach: 3 m
+  mast_offset: 3 m
+  wire_offset: mast_offset
+  contact_height: 5.5 m
+  system_height: 1.4 m
+  ground_drop: 0.6 m
+  mast_height: contact_height + system_height + 0.5 m + ground_drop
+  reach: wire_offset - 0.15 m
 parts:
   - name: foundation
     item: foundation_block
+    parameters:
+      top_level: -ground_drop
   - name: mast
     item: catenary_mast_h
     parameters:
       height: mast_height
+      bracket_drop: mast_height - ground_drop - contact_height - system_height
     attach:
       to: foundation.top
       point: base
@@ -20,6 +29,7 @@ parts:
     item: cantilever_simple
     parameters:
       reach: reach
+      system_height: system_height
     attach:
       to: mast.bracket
       point: root

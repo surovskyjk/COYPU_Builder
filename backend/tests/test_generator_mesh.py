@@ -69,7 +69,7 @@ async def test_the_swept_edge_equals_the_platform_edge_at_50_stations(tmp_path, 
         alignment, anchor, length, _profile(session), (0.0, 0.0), stations
     )
     edge = platform.edge(alignment, anchor, length, stations)
-    k = len(_profile(session))
+    k = 2 * len(_profile(session))  # every corner is sharp, so it stands twice in a ring
     rings = vertices[: STATIONS * k].reshape(STATIONS, k, 3)
     nearest = np.min(np.linalg.norm(rings - edge[:, None, :], axis=2), axis=1)
     assert np.max(nearest) <= 1e-9
@@ -112,6 +112,21 @@ async def test_the_mesh_reply_is_tile_local_and_wound_clockwise_from_outside(tmp
     facing = -np.cross(b - a, c - a)  # clockwise as seen from outside: the right-hand normal points in
     mean = normals[indices].sum(axis=1)
     assert np.all(np.einsum("ij,ij->i", facing, mean) > 0.0)
+
+
+async def test_a_platforms_faces_are_flat(tmp_path):
+    """T-300: every vertex normal of the drawn platform is the normal of each triangle it belongs to, so the
+    top meets the wall in a sharp edge, however the track turns and rolls under it."""
+    session, _design_id, generator_id, _section = await _platform(tmp_path, 1)
+    _reply, blobs = await call(session, "generator.mesh", {"id": generator_id})
+    vertices = np.asarray(blobs["vertices_0"], dtype=np.float64).reshape(-1, 3)
+    normals = np.asarray(blobs["normals_0"], dtype=np.float64).reshape(-1, 3)
+    indices = np.asarray(blobs["indices_0"]).reshape(-1, 3)
+    a, b, c = vertices[indices[:, 0]], vertices[indices[:, 1]], vertices[indices[:, 2]]
+    facing = -np.cross(b - a, c - a)
+    facing /= np.linalg.norm(facing, axis=1, keepdims=True)
+    cosine = np.einsum("ijk,ik->ij", normals[indices], facing)
+    assert cosine.min() > 0.999
 
 
 async def test_another_generator_has_no_swept_mesh():

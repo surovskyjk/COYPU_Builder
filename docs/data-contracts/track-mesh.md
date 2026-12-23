@@ -108,6 +108,11 @@ true swept-surface normal picks up a small tangential term from curvature/torsio
 the station spacing this baker uses (`bake_stations`' chord-error refinement, ≤2 mm by default) the faces are
 already near-planar, so the omitted term is negligible for shading and not worth the extra derivative math.
 
+**Sharp corners (T-300).** A profile is `round` or not. The track's rails and ballast are `round`: one normal
+per profile point, as above. In any other profile, such as a platform's section, a corner that turns by more
+than `CREASE_DEG` (30°) stands twice in the ring, once with the normal of each edge, so its faces are flat.
+`ring_of(profile)` gives that ring, and `profile_indices` its triangles.
+
 **UVs**: `u` (`uvs[:, 0]`) is accumulated perimeter distance around the profile starting at point 0 —
 monotone by construction, independent of `frames` entirely. `v` (`uvs[:, 1]`) is the row's **absolute
 station** in metres — the same quantity for every profile point in a ring, and (because chunk boundaries

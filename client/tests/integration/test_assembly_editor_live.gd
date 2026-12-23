@@ -21,6 +21,7 @@ const _DROP_LIMIT_MS := 100.0
 const _DROP_SAMPLES := 10
 const _FRAME_LIMIT_MS := 16.7
 const _MISS_M := 0.3
+const _CLOSE_MISS_M := 0.15  # for the cantilever's upper insulator, about 0.5 m from its root in the view
 
 var _design_id := ""
 var _stations := PackedFloat32Array()
@@ -107,9 +108,9 @@ func _wait(seconds: float = 0.25) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
-## Drops the entry `entry_name` at the preview's pixel over `point` (`<part>.<point>`), moved 0.3 m to the side across the view: the
+## Drops the entry `entry_name` at the preview's pixel over `point` (`<part>.<point>`), moved `miss` metres to the side across the view: the
 ## pointer a hand leaves beside a point. The first part is dropped at the view's centre. Records the drop's time.
-func _drop(editor: AssemblyEditor, entry_name: String, point: String = "") -> bool:
+func _drop(editor: AssemblyEditor, entry_name: String, point: String = "", miss: float = _MISS_M) -> bool:
 	var camera := editor.preview_camera()
 	var at := Vector2(editor.preview_viewport().size) * 0.5
 	if not point.is_empty():
@@ -117,7 +118,7 @@ func _drop(editor: AssemblyEditor, entry_name: String, point: String = "") -> bo
 		assert_object(target).append_failure_message("no attach point %s" % point).is_not_null()
 		if target == null:
 			return false
-		at = camera.unproject_position((target as Vector3) + camera.global_basis.x * _MISS_M)
+		at = camera.unproject_position((target as Vector3) + camera.global_basis.x * miss)
 		var hover := editor.hover_at(_sha(entry_name), at)
 		assert_str(String(hover.get("name", ""))).append_failure_message("the drag over %s highlights %s" % [point, str(hover)]).is_equal(point)
 	var taken := await editor.drop_at(_sha(entry_name), at)
@@ -131,7 +132,7 @@ func _drop_the_starter(editor: AssemblyEditor) -> void:
 	await _drop(editor, "foundation_block")
 	await _drop(editor, "catenary_mast_h", "foundation_block.top")
 	await _drop(editor, "cantilever_simple", "catenary_mast_h.bracket")
-	await _drop(editor, "insulator_simple", "cantilever_simple.a")
+	await _drop(editor, "insulator_simple", "cantilever_simple.a", _CLOSE_MISS_M)
 	await _drop(editor, "insulator_simple", "cantilever_simple.b")
 
 
@@ -176,18 +177,28 @@ func test_the_starter_built_in_the_editor_saves_to_the_starter_byte_for_byte() -
 		assert_str(editor.selected()).is_equal(String(pair[1]))
 	# The assembly's parameters, typed in its grid, and passed down: the mast's linked from the menu, the cantilever's typed.
 	editor.select_part("")
-	(editor.grid().find_child("NewParameterName", true, false) as LineEdit).text = "mast_height"
-	(editor.grid().find_child("NewParameterValue", true, false) as LineEdit).text = "8 m"
-	await _press(editor, "AddParameter")
-	(editor.grid().find_child("NewParameterName", true, false) as LineEdit).text = "reach"
-	(editor.grid().find_child("NewParameterValue", true, false) as LineEdit).text = "3 m"
-	await _press(editor, "AddParameter")
+	for pair: Array in [
+			["mast_offset", "3 m"],
+			["wire_offset", "mast_offset"],
+			["contact_height", "5.5 m"],
+			["system_height", "1.4 m"],
+			["ground_drop", "0.6 m"],
+			["mast_height", "contact_height + system_height + 0.5 m + ground_drop"],
+			["reach", "wire_offset - 0.15 m"],
+	]:
+		(editor.grid().find_child("NewParameterName", true, false) as LineEdit).text = String(pair[0])
+		(editor.grid().find_child("NewParameterValue", true, false) as LineEdit).text = String(pair[1])
+		await _press(editor, "AddParameter")
+	editor.select_part("foundation")
+	await _type(editor, "Pass_top_level", "-ground_drop")
 	editor.select_part("mast")
 	var link := editor.grid().find_child("Link_height", true, false) as MenuButton
-	link.get_popup().index_pressed.emit(0)
+	link.get_popup().index_pressed.emit(5)
 	await _settle(editor)
+	await _type(editor, "Pass_bracket_drop", "mast_height - ground_drop - contact_height - system_height")
 	editor.select_part("cantilever")
 	await _type(editor, "Pass_reach", "reach")
+	await _type(editor, "Pass_system_height", "system_height")
 	# A turn and back, with the turn buttons: 15° about the bracket's z, then none (the key leaves the text).
 	await _press(editor, "TurnLeft")
 	assert_float(float(editor.part("cantilever")["rotation_deg"])).is_equal(15.0)

@@ -23,9 +23,10 @@ A slip route's two rails are `closure` lines.
 **Bearers** are perpendicular to the main track (`angle_rad` 0), every `spacing_m` from the start of each
 switch-and-crossing zone, at the zone start plus (k + 1/2)·spacing. Each covers every rail of its zone at its
 station plus a head width and the overhang on each side, its length rounded up to `length_step_m`. A bearer
-longer than `max_length_m` is split at the widest gap between its rails, again until every piece fits, into
+longer than `max_length_m` is split at the widest gap between two tracks, again until every piece fits, into
 ordinary sleepers, each covering its own rails the same way and rounded up away from its neighbours, so they
-never overlap (across a gap narrower than two overhangs, neighbours meet at its middle).
+never overlap (across a gap narrower than two overhangs, neighbours meet at its middle). A gap between the
+two rails of one track, or one too narrow for two sleeper ends, is cut only where no other gap is left.
 
 **Crossing points** are the theoretical crossing points, where two gauge faces meet, solved to 1e-9 m. A
 **nose** starts `nose_offset_m` past its crossing point along the bisector of the V.
@@ -232,10 +233,32 @@ def merge_zones(zones: Sequence[Zone]) -> list[Zone]:
     return out
 
 
+_INSIDE_PENALTY_M: Final = 1.0e3
+"""Taken off a gap inside a track's own gauge, so that every gap between two tracks is cut before it."""
+_LEAST_END_M: Final = 0.1
+"""The least a sleeper passes a rail head where a bearer is cut: a narrower gap is cut last."""
+
+
+def _between(table: np.ndarray, ordered: np.ndarray, tracks: Sequence[str], least: float) -> np.ndarray:
+    """Each gap between neighbouring rails of `ordered` (rails by stations), less `_INSIDE_PENALTY_M` where
+    the gap is under `least` or lies between the outer rails of one track; -inf where a rail is missing."""
+    gaps = np.diff(ordered, axis=0)
+    gaps = np.where(gaps < least, gaps - _INSIDE_PENALTY_M, gaps)
+    middles = 0.5 * (ordered[:-1] + ordered[1:])
+    for track in dict.fromkeys(tracks):
+        rows = np.sort(table[[i for i, name in enumerate(tracks) if name == track]], axis=0)
+        last = np.maximum(np.isfinite(rows).sum(axis=0) - 1, 0)
+        outer = rows[last, np.arange(rows.shape[1])]
+        gaps = np.where(
+            (middles > rows[0]) & (middles < outer) & (gaps >= 0.0), gaps - _INSIDE_PENALTY_M, gaps
+        )
+    return np.where(np.isfinite(gaps), gaps, -np.inf)
+
+
 def bearers(
     zones: Sequence[Zone], rails: Sequence[RailLine], rule: BearerRule, rail: RailSpec
 ) -> list[Bearer]:
-    """The bearers of each zone on its spacing grid, split into two sleepers past `max_length_m`."""
+    """The bearers of each zone on its spacing grid, split into sleepers past `max_length_m`."""
     out: list[Bearer] = []
     for zone in merge_zones(zones):
         count = math.floor((zone.hi - zone.lo) / rule.spacing_m + 1e-9)
@@ -246,6 +269,7 @@ def bearers(
         finite = np.isfinite(table)
         present = finite.any(axis=0).tolist()
         reach = rail.head_width_m + rule.overhang_m
+        least = 2.0 * (rail.head_width_m + _LEAST_END_M)
         ordered = np.sort(table, axis=0)  # NaN sorts last
         counts = finite.sum(axis=0)
         rows = np.arange(table.shape[1])
@@ -254,8 +278,7 @@ def bearers(
         step = rule.length_step_m
         lengths = _rounded(high - low, step)
         # the common split, two sleepers at the widest gap, for all stations at once; `_sleepers` the rest
-        gaps = np.diff(ordered, axis=0)
-        gaps = np.where(np.isfinite(gaps), gaps, -np.inf)
+        gaps = _between(table, ordered, [rails[i].track for i in zone.rails], least)
         cut = np.argmax(gaps, axis=0) if gaps.size else np.zeros(len(rows), dtype=int)
         middle = 0.5 * (ordered[cut, rows] + ordered[np.minimum(cut + 1, len(ordered) - 1), rows])
         high_1 = np.minimum(ordered[cut, rows] + reach, middle)
@@ -276,8 +299,9 @@ def bearers(
                 out.append(Bearer(s, centre_1[k], length_1[k], rule.width_m))
                 out.append(Bearer(s, centre_2[k], length_2[k], rule.width_m))
             else:
-                for centre, length in _sleepers(ordered[: counts[k], k].tolist(), rule, reach):
-                    out.append(Bearer(s, centre, length, rule.width_m))
+                n = counts[k]
+                pieces = _sleepers(ordered[:n, k].tolist(), gaps[: n - 1, k].tolist(), rule, reach)
+                out.extend(Bearer(s, y, size, rule.width_m) for y, size in pieces)
     return out
 
 
@@ -285,11 +309,15 @@ def _rounded(length, step: float):
     return np.ceil(np.asarray(length) / step - 1e-9) * step
 
 
-def _sleepers(ys: list[float], rule: BearerRule, reach: float) -> list[tuple[float, float]]:
+def _sleepers(
+    ys: list[float], gaps: list[float], rule: BearerRule, reach: float
+) -> list[tuple[float, float]]:
     """(centre, length) of the sleepers that replace one bearer over the sorted rail offsets `ys`: the group
-    of rails is cut at its widest gap until each piece fits `max_length_m`; neighbours meet at the middle of a
-    gap narrower than two reaches, and each piece is rounded up away from its neighbours."""
+    of rails is cut at the largest of its `gaps` (`_between`) until each piece fits `max_length_m`; neighbours
+    meet at the middle of a gap narrower than two reaches, and each piece is rounded up away from its
+    neighbours, or down where it has one close on both sides."""
     groups = [ys]
+    group_gaps = [gaps]
     while True:
         spans = [_rounded(g[-1] - g[0] + 2.0 * reach, rule.length_step_m) for g in groups]
         long = [
@@ -301,8 +329,10 @@ def _sleepers(ys: list[float], rule: BearerRule, reach: float) -> list[tuple[flo
             break
         i = long[0]
         g = groups[i]
-        cut = max(range(len(g) - 1), key=lambda j: g[j + 1] - g[j]) + 1
+        inner = group_gaps[i]
+        cut = max(range(len(g) - 1), key=lambda j: inner[j]) + 1
         groups[i : i + 1] = [g[:cut], g[cut:]]
+        group_gaps[i : i + 1] = [inner[: cut - 1], inner[cut:]]
     middles = [0.5 * (a[-1] + b[0]) for a, b in zip(groups, groups[1:], strict=False)]
     out = []
     for i, g in enumerate(groups):
@@ -317,7 +347,10 @@ def _sleepers(ys: list[float], rule: BearerRule, reach: float) -> list[tuple[flo
             high += extra
         else:
             up = min(extra, upper - high)
-            high += up
-            low -= extra - up
+            if extra - up > low - lower:  # no room to round up between two neighbours: rounded down instead
+                length -= rule.length_step_m
+            else:
+                high += up
+                low -= extra - up
         out.append((0.5 * (low + high), length))
     return out

@@ -156,7 +156,8 @@ static func field_of(key: String, args: Dictionary, road: String = "") -> String
 	return FIELD_GENERAL
 
 
-## The rules of `kind` among `rules` (`rule.list` entries) that serve `mode`; all of the kind when none does, or when `mode` is "".
+## The rules of `kind` among `rules` (`rule.list` entries) that serve `mode`; all of the kind when `mode` is "". None is offered for a mode
+## it does not serve: the backend would refuse it (T-300).
 static func rules_for(rules: Array, kind: String, mode: String) -> Array[Dictionary]:
 	var of_kind: Array[Dictionary] = []
 	for rule: Dictionary in rules:
@@ -164,8 +165,7 @@ static func rules_for(rules: Array, kind: String, mode: String) -> Array[Diction
 			of_kind.append(rule)
 	if mode.is_empty():
 		return of_kind
-	var serving: Array[Dictionary] = of_kind.filter(func(rule: Dictionary) -> bool: return String(rule.get("mode", "")) == mode)
-	return serving if not serving.is_empty() else of_kind
+	return of_kind.filter(func(rule: Dictionary) -> bool: return String(rule.get("mode", "")) == mode)
 
 
 ## The `generator.create` params of a rule generator. `extra` holds the inputs a kind adds (T-264): `roles`, `places`, `offsets`, `avoid`
@@ -219,6 +219,8 @@ func open_for(kind: String, rules: Array, designs: Array, selected: String = "")
 	for design: Dictionary in _designs:
 		if String(design.get("alignment_id", "")) == selected:
 			_mode = String(design.get("mode", ""))
+	if kind == SystemsText.CROSSING and SystemsText.ROAD_MODES.has(_mode):
+		_mode = ""  # a crossing's rule serves its track's mode, not the road's
 	_rules = rules_for(rules, kind, _mode)
 	_tracks.clear()
 	title = tr("%s by rule") % SystemsText.kind_title(kind)
@@ -355,8 +357,13 @@ func tracks() -> Array[Dictionary]:
 	return _tracks
 
 
-## Adds a picked range on `design`, from the lower to the higher station.
+## Adds a picked range on `design`, from the lower to the higher station. With no rule for the selected design's mode, the rules of the
+## picked design's mode are offered.
 func add_range(design: String, s_a: float, s_b: float) -> void:
+	if _rules.is_empty():
+		for known: Dictionary in _designs:
+			if String(known.get("alignment_id", "")) == design:
+				_offer_mode(String(known.get("mode", "")))
 	_tracks.append({"design": design, "s_from": minf(s_a, s_b), "s_to": maxf(s_a, s_b)})
 	_fill_tracks()
 	_changed()
@@ -485,11 +492,7 @@ func choose_place(index: int) -> void:
 func _on_candidate(candidate: Dictionary) -> void:
 	var mode := String(candidate.get("mode", ""))
 	if _generator_id.is_empty() and rule_mode() != mode:
-		var serving := rules_for(_all_rules, _kind, mode)
-		if not serving.is_empty() and String(serving[0].get("mode", "")) == mode:
-			_rules = serving
-			_fill_rules()
-			_select_rule(default_rule(_rules))
+		_offer_mode(mode)
 	_tracks.clear()
 	for track: Dictionary in candidate.get("tracks", []):
 		_tracks.append({"design": String(track.get("design_id", "")), "s_from": float(track.get("s_from", 0.0)), "s_to": float(track.get("s_to", 0.0))})
@@ -662,7 +665,7 @@ func submit() -> bool:
 		sent = {"id": _generator_id, "spec": sent["spec"], "parameters": sent["parameters"]}
 	var envelope: IpcEnvelope = await requester.call(method, sent)
 	_busy = false
-	get_ok_button().disabled = false
+	get_ok_button().disabled = rule().is_empty()
 	if envelope == null:
 		return false
 	if envelope.type != "res":
@@ -1115,6 +1118,17 @@ func _fill_roads() -> void:
 	_road.select(0)
 
 
+## Offers the rules that serve `mode` in place of the ones offered so far, when there is one.
+func _offer_mode(mode: String) -> void:
+	var serving := rules_for(_all_rules, _kind, mode)
+	if serving.is_empty() or mode.is_empty():
+		return
+	_mode = mode
+	_rules = serving
+	_fill_rules()
+	_select_rule(default_rule(_rules))
+
+
 func _select_rule(index: int) -> void:
 	if index >= 0 and index < _rules.size():
 		_rule_pick.select(index)
@@ -1126,9 +1140,11 @@ func _select_rule(index: int) -> void:
 		if not String(chosen.get("description", "")).is_empty():
 			lines.append(String(chosen.get("description", "")))
 	else:
-		lines.append(tr("No rule of this kind serves this mode."))
+		lines.append(tr("No rule of this kind serves %s, so nothing can be placed. Import a rule for it, or select a design of another mode.")
+			% SystemsText.mode_title(_mode))
 	_rule_info.text = "\n".join(lines)
 	_rule_pick.disabled = _rules.is_empty() or not _generator_id.is_empty()
+	get_ok_button().disabled = chosen.is_empty() or _busy
 	_fill_parameters()
 	_fill_limits()
 	_fill_items()
@@ -1274,7 +1290,9 @@ func _fill_limits() -> void:
 	_drop_children(_limit_rows)
 	_drop_children(_example_box)
 	var mode := rule_mode()
-	if _active_pack.is_empty():
+	if rule().is_empty():
+		_pack_label.text = ""
+	elif _active_pack.is_empty():
 		_pack_label.text = tr("No rule pack is active for %s: the rule has no limits to read, and nothing is placed. The packs below are examples with made-up values; the project's own rule pack governs.") % SystemsText.mode_title(mode)
 		for pack: Dictionary in _examples:
 			var button := Button.new()

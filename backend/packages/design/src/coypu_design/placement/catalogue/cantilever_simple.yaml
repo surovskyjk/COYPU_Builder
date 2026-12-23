@@ -2,13 +2,18 @@
 # file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: cantilever_simple
-description: A straight tube reaching out from a mast along its local x axis, with two hanging points.
+description: >-
+  A cantilever reaching out from a mast along its local x axis: a stay to the messenger wire, a diagonal, a
+  tube over the contact wire and the registration arm that holds it, system_height below the root.
 kind: equipment
-modes: [heavy_rail]
+modes: [heavy_rail, light_rail_tram]
 parameters:
   reach: 3 m
   radius: 0.03 m
   spacing: 1 m
+  system_height: 1.4 m
+  arm: min(spacing, reach / 2)
+  lift: min(0.3 m, system_height / 3)
 geometry:
   - cylinder:
       radius: radius
@@ -16,15 +21,53 @@ geometry:
       segments: 12
     rotation: [0, 90, 0]
     material: steel
+  - cylinder:
+      radius: radius
+      height: reach
+      segments: 12
+    translation: [0, 0, "lift - system_height"]
+    rotation: [0, 90, 0]
+    material: steel
+  - sweep:
+      profile:
+        - [radius, 0]
+        - ["0.7 * radius", "0.7 * radius"]
+        - [0, radius]
+        - ["-0.7 * radius", "0.7 * radius"]
+        - ["-radius", 0]
+        - ["-0.7 * radius", "-0.7 * radius"]
+        - [0, "-radius"]
+        - ["0.7 * radius", "-0.7 * radius"]
+      path:
+        - ["0.4 * reach", 0, "lift - system_height"]
+        - [reach, 0, 0]
+    material: steel
+  - cylinder:
+      radius: radius / 2
+      height: lift
+      segments: 8
+    translation: ["reach - arm", 0, "-system_height"]
+    material: steel
+  - cylinder:
+      radius: radius / 2
+      height: arm
+      segments: 8
+    translation: ["reach - arm", 0, "-system_height"]
+    rotation: [0, 90, 0]
+    material: steel
 attach_points:
   root:
     translation: [0, 0, 0]
   a:
-    translation: ["reach - spacing", 0, 0]
-    rotation: [180, 0, 0]
+    translation: ["reach / 4", 0, 0]
+    rotation: [0, 90, 0]
   b:
+    translation: ["reach / 4", 0, "lift - system_height"]
+    rotation: [0, 90, 0]
+  messenger:
     translation: [reach, 0, 0]
-    rotation: [180, 0, 0]
+  contact:
+    translation: [reach, 0, "-system_height"]
 anchoring: lrs
 height_ref: top_of_rail
 follows: level

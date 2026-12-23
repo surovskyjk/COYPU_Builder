@@ -231,10 +231,24 @@ async def test_set_rotation_parameter_and_rename_change_only_their_lines():
 
 # --- criterion 1: the starter built by edits ----------------------------------------------------------------
 
-HEADER = (
-    "# A starter assembly of COYPU Builder: original and procedural. Its values are round examples made up"
-    " for\n# this file, not taken from any standard, catalogue or product.\n"
-)
+HEADER = STARTER[: STARTER.index("schema:")]
+
+
+STARTER_PARAMETERS = [
+    ("", "mast_offset", "3 m"),
+    ("", "wire_offset", "mast_offset"),
+    ("", "contact_height", "5.5 m"),
+    ("", "system_height", "1.4 m"),
+    ("", "ground_drop", "0.6 m"),
+    ("", "mast_height", "contact_height + system_height + 0.5 m + ground_drop"),
+    ("", "reach", "wire_offset - 0.15 m"),
+    ("foundation", "top_level", "-ground_drop"),
+    ("mast", "height", "mast_height"),
+    ("mast", "bracket_drop", "mast_height - ground_drop - contact_height - system_height"),
+    ("cantilever", "reach", "reach"),
+    ("cantilever", "system_height", "system_height"),
+]
+"""The starter's own parameters (part ""), then what its parts take: (part, parameter, text)."""
 
 
 async def build_the_starter(session: Session) -> str:
@@ -267,16 +281,15 @@ async def build_the_starter(session: Session) -> str:
     ]
     for old, new in names:
         text = await _edit(session, text, kind="rename", name=old, to=new)
-    text = await _edit(session, text, kind="set_parameter", name="", key="mast_height", value="8 m")
-    text = await _edit(session, text, kind="set_parameter", name="", key="reach", value="3 m")
-    text = await _edit(session, text, kind="set_parameter", name="mast", key="height", value="mast_height")
-    text = await _edit(session, text, kind="set_parameter", name="cantilever", key="reach", value="reach")
+    for name, key, value in STARTER_PARAMETERS:
+        text = await _edit(session, text, kind="set_parameter", name=name, key=key, value=value)
     text = await _edit(session, text, kind="set_rotation", name="cantilever", about_deg=15.0)
     text = await _edit(session, text, kind="set_rotation", name="cantilever", about_deg=0.0)
     text = HEADER + text.replace(
         "name: new_assembly\n",
         "name: catenary_mast_assembly\n"
-        "description: A foundation, an H-section mast, a cantilever and two insulators.\n",
+        "description: A foundation, an H-section mast, a cantilever and two insulators, "
+        "sized to reach the contact wire.\n",
     ).replace("attribution: the author\n", "attribution: COYPU Builder project\n")
     return text
 
@@ -311,7 +324,7 @@ async def test_a_cantilever_added_at_the_bracket_sits_at_t_parent_p_own_inverse(
     resolve = _resolver()
     _sha, mast_item = resolve("item", "catenary_mast_h")
     _sha, cantilever_item = resolve("item", "cantilever_simple")
-    bracket = as_matrix(mast_item.resolve({"height": 8.0}).attach_points["bracket"])
+    bracket = as_matrix(mast_item.resolve({"height": 8.0, "bracket_drop": 0.5}).attach_points["bracket"])
     root = as_matrix(cantilever_item.resolve({"reach": 3.0}).attach_points["root"])
     expected = as_matrix(mast.local_transform) @ bracket @ np.linalg.inv(root)
     assert np.max(np.abs(as_matrix(cantilever.local_transform) - expected)) <= 1e-12
@@ -338,7 +351,7 @@ async def test_set_rotation_turns_the_part_about_the_z_axis_of_its_attach_frame(
     tip_plain = as_matrix(plain.attach_points["cantilever.b"])[:3, 3]
     tip = as_matrix(flat.attach_points["cantilever.b"])[:3, 3]
     assert np.linalg.norm(tip - tip_plain) == pytest.approx(
-        2.0 * 3.0 * math.sin(math.radians(7.5)), abs=1e-12
+        2.0 * 2.85 / 4.0 * math.sin(math.radians(7.5)), abs=1e-12
     )
 
 
@@ -377,7 +390,10 @@ async def test_a_cycle_an_unknown_point_a_bad_expression_and_a_part_over_the_cap
     key, args = await _refusal(
         session, starter, kind="set_parameter", name="mast", key="height", value="mast_height +"
     )
-    assert key == errors.EXPRESSION and args["line"] == 15
+    assert (
+        key == errors.EXPRESSION
+        and args["line"] == STARTER[: STARTER.index("height: mast_height\n")].count("\n") + 1
+    )
     key, _args = await _refusal(
         session, starter, kind="set_parameter", name="mast", key="height", value="nope"
     )
@@ -443,10 +459,12 @@ async def test_the_preview_draws_the_flattened_instances_and_attach_frames_in_go
     ]
     mast = reply["parts"][1]
     assert mast["parent"] == "foundation" and mast["parent_point"] == "top" and mast["own_point"] == "base"
-    assert list(mast["parameters"]) == [{"name": "height", "text": "mast_height"}] and mast["line"] == 12
+    assert list(mast["parameters"]) == [
+        {"name": key, "text": text} for part, key, text in STARTER_PARAMETERS if part == "mast"
+    ]
+    assert mast["line"] == STARTER[: STARTER.index("- name: mast\n")].count("\n") + 1
     assert list(reply["parameters"]) == [
-        {"name": "mast_height", "text": "8 m"},
-        {"name": "reach", "text": "3 m"},
+        {"name": key, "text": text} for part, key, text in STARTER_PARAMETERS if part == ""
     ]
     flat = flatten_full(assembly_text.parse(STARTER).assembly, None, _resolver())
     rows = np.asarray(blobs["transforms"], dtype=np.float64).reshape(-1, 3, 4)
@@ -474,9 +492,10 @@ async def test_the_preview_of_a_new_assembly_and_of_a_refused_text():
     broken = STARTER.replace("      point: root\n", "      point: rooot\n")
     reply, blobs = await call(session, "assembly.preview", {"text": broken, "seq": 3})
     assert reply["refusal"]["key"] == errors.UNKNOWN_POINT
-    assert reply["refusal"]["line"] == 25 and len(reply["instances"]) == 0 and len(blobs["points"]) == 0
+    assert reply["refusal"]["line"] == broken[: broken.index("rooot")].count("\n") + 1
+    assert len(reply["instances"]) == 0 and len(blobs["points"]) == 0
     assert [part["name"] for part in reply["parts"]][-1] == "insulator_b"
-    bad_yaml = STARTER.replace("  reach: 3 m\n", "  reach: [3 m\n")
+    bad_yaml = STARTER.replace("  mast_offset: 3 m\n", "  mast_offset: [3 m\n")
     reply, _blobs = await call(session, "assembly.preview", {"text": bad_yaml, "seq": 4})
     assert reply["refusal"]["key"] == errors.DEFINITION and reply["refusal"]["line"] > 0
     selfish = STARTER.replace(
@@ -485,7 +504,10 @@ async def test_the_preview_of_a_new_assembly_and_of_a_refused_text():
         "      point: foundation.bottom\n" + "licence: CC0-1.0\n",
     )
     reply, _blobs = await call(session, "assembly.preview", {"text": selfish, "seq": 5})
-    assert reply["refusal"]["key"] == errors.CYCLE and reply["refusal"]["line"] == 37
+    assert (
+        reply["refusal"]["key"] == errors.CYCLE
+        and reply["refusal"]["line"] == selfish[: selfish.index("- name: again")].count("\n") + 2
+    )
 
 
 async def test_an_older_preview_is_answered_superseded():

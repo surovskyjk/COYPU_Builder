@@ -237,7 +237,7 @@ def test_the_starter_mast_assembly_stands_on_its_foundation():
     for own, parent in pairs:
         gap = as_matrix(flat.attach_points[own]) - as_matrix(flat.attach_points[parent])
         assert np.max(np.abs(gap)) <= 1e-12, (own, parent)
-    assert as_matrix(flat.attach_points["mast.top"])[2, 3] == pytest.approx(8.0, abs=1e-12)
+    assert as_matrix(flat.attach_points["mast.top"])[2, 3] == pytest.approx(7.4, abs=1e-12)  # 8 m from -0.6 m
     assert [instance.part for instance in flat.instances] == [
         "foundation",
         "mast",
@@ -343,6 +343,8 @@ STARTER = {
     "signal_post",
     "platform_edge_block",
     "catenary_mast_assembly",
+    "catenary_messenger_wire",
+    "tram_pole_assembly",
     "fence_panel",
     "bollard",
     "bench",

@@ -19,7 +19,7 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 
 | Button | Places |
 |---|---|
-| **Catenary** | Masts and a contact wire per span along a track range, spaced by the pack's span limits |
+| **Catenary** | Masts, a contact wire and a messenger wire with droppers per span along a track range, spaced by the pack's span limits |
 | **Platform** | A platform along a track range, its edge at the pack's offset and height in the canted track plane |
 | **Platform furniture** | Shelters, lights, clocks, displays, benches and bins along a platform that a rule placed |
 | **Trolleybus** | Poles and a pair of trolleybus wires along a road range |
@@ -48,6 +48,8 @@ the reason. The examples hold no posts rule, so **Posts** stays grey until a pac
    pick.
 4. Choose the **Side**, left or right of the track in its direction of increasing station.
    **Whole design** adds the whole length of the selected design as one range.
+   When no rule serves the design's mode, the dialog says so as it opens, and **Place** is disabled. The built-in
+   rules place platforms and overhead lines for heavy rail and for trams.
 5. For a **Level crossing**, choose the **Road**: a design in the service road, tram or trolleybus mode
    that crosses the track within the range. Draw the road first (see
    [Starting a design](13-starting-a-design.md)); without one the list says so.
@@ -156,6 +158,11 @@ The **Catenary** dialog has two more parts below the side:
 
 **No rule pack.** When no rule pack is active for the design's mode, the dialog says so and offers
 **Use the example pack "…"** for each example pack of that mode; a click makes it active.
+
+**Heights and reach.** The arm of each mast ends at the contact wire, whatever the **Mast offset** and the
+**Contact wire height**. The foundation's top lies **Ground below the rail** under the rail, 0.6 m at first
+(0.2 m for a tram). The rule does not read the terrain: where the masts stand at the foot of a bank, enter the
+bank's height, and the masts grow by it.
 
 ## How it is drawn
 
