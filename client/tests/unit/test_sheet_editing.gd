@@ -126,7 +126,7 @@ func test_the_toolbar_offers_sheet_properties_viewport_options_and_new_viewport_
 	assert_str(menu.get_item_text(3)).is_equal("New viewport")
 	assert_object(menu.get_item_submenu_node(3)).is_same(page.new_viewport_menu())
 	var popup := page.new_viewport_menu()
-	assert_int(popup.item_count).is_equal(8)
+	assert_int(popup.item_count).is_equal(9)
 	assert_str(popup.get_item_text(5)).is_equal("Notes")
 	# Choosing Sheet properties… in the menu opens the dialog for the shown sheet.
 	menu.id_pressed.emit(menu.get_item_id(0))

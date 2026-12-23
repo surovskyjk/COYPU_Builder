@@ -1,0 +1,15 @@
+# A built-in cable route type of COYPU Builder: synthetic, with round values made up for this file. It is not
+# taken from any standard or rule book. Give your project its own types before you rely on a check.
+schema: coypu/cable_route/1
+name: duct_three_pipes
+description: Three pipes side by side under a road on a sand bed in a trench.
+form: duct
+parameters:
+  width_m: 0.6
+  depth_m: 1.3
+  bed_m: 0.1
+  sand_cover_m: 0.1
+  tape_depth_m: 0.4
+  pipes: 3
+  pipe_diameter_m: 0.11
+  spacing_m: 0.15

@@ -40,6 +40,7 @@ same project and the same design give the same GlobalIds on every export.
 | a part of a bridge | `part/bridge/<structure id>/<deck\|pier\|abutment\|foundation>` |
 | an element of a bridge part | `bridge/<structure id>/<part>/<index>` |
 | a tunnel's part, a culvert, a retaining wall | `global_id(structure id)` |
+| a cable, a cable route | `global_id(row id)` |
 | a piece of a tunnel's lining | `tunnel/<structure id>/lining/<index>` |
 | the parts an assembly aggregates | `rel/aggregates/<assembly GlobalId>/parts` |
 | a quantity set of a product | `qto/<product GlobalId>/<set name>` |
@@ -98,6 +99,14 @@ entities that later tasks export. `MAPPING` in `mapping.py` is the table the val
 | lineside | lineside | IfcRailwayPart | LINESIDE | railway |
 | lineside | roadside | IfcRoadPart | ROADSIDE | road |
 | platform | platform | IfcRailwayPart | USERDEFINED (`PLATFORM`) | railway |
+| cable | cable | IfcCableSegment | CABLESEGMENT | site |
+| cable_route | trough | IfcCableCarrierSegment | CABLETRUNKINGSEGMENT | site |
+| cable_route | pipe | IfcCableCarrierSegment | CONDUITSEGMENT | site |
+| cable_route | route | IfcCableCarrierSegment | USERDEFINED (`CABLEROUTE`) | site |
+
+A cable route (T-282) is one carrier of its troughs, pipes and poles, `CABLEROUTE` when it has more than one of them;
+a route in open trenches only has no carrier and is counted as deferred. A cable is swept along its line at the 3D
+view's radius.
 
 Two rows differ from ADR 0024 §3, as the 4.3 schema requires. `IfcBuiltElement` has no PredefinedType, so the tunnel
 lining names none and its object type carries the text. A contact wire is `CONTACTWIRESEGMENT`, the schema's name,

@@ -105,6 +105,12 @@ LIMITS: Final[Mapping[str, tuple[Dimension, str]]] = {
     "crossing.road_gradient.max": (DIMENSIONLESS, "‰"),
     "crossing.road_gradient.reach_m": (LENGTH, "m"),
     "crossing.equipment_distance.min": (LENGTH, "m"),
+    # the cable checks (T-282)
+    "cables.cover.min": (LENGTH, "m"),
+    "cables.under_track_cover.min": (LENGTH, "m"),
+    "cables.separation.min": (LENGTH, "m"),
+    "cables.track_distance.min": (LENGTH, "m"),
+    "cables.foundation_distance.min": (LENGTH, "m"),
 }
 """Every limit name ADR 0021 lists that holds one value, its dimension and the unit `RulePack.limit` returns
 it in. A cant ramp's gradient in mm/m is a per-mil value. ADR 0021's `gauge.<name>` outlines are not

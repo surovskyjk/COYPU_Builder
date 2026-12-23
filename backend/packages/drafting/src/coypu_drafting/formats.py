@@ -36,7 +36,29 @@ _SYMBOLS: Final = (
     "schematic.turnout",
     "schematic.crossing",
     "schematic.buffer_stop",
+    # the wiring scheme (T-282)
+    "wiring.signal",
+    "wiring.lamp",
+    "wiring.mast",
+    "wiring.lubricator",
+    "wiring.heating",
+    "wiring.chamber",
+    "wiring.object",
+    "wiring.open",
 )
+CABLE_SYSTEMS: Final[Mapping[str, str]] = {
+    "power_mv": "Medium-voltage power",
+    "power_lv": "Low-voltage power",
+    "traction_feeder": "Traction feeder",
+    "return": "Return current",
+    "lighting": "Lighting",
+    "heating": "Switch heating",
+    "earthing": "Earthing",
+    "signalling": "Signalling",
+    "telecom": "Telecommunication",
+}
+"""The cable systems (T-282, `coypu_design.cables.cable.SYSTEMS`) and their English names, which a style gives
+under `cable.system.<system>`."""
 KEY_POINT_KINDS: Final = ("ts", "sc", "cs", "st", "tc", "ct", "cc", "ss", "tt")
 """The kinds of an element boundary (T-216 B): t a straight, s a transition (spiral), c a curve. `ts` is a
 straight into a transition, `sc` a transition into an arc, and so on; `tt` is two straights meeting."""
@@ -222,6 +244,12 @@ LABEL_FIELDS: Final[Mapping[str, Mapping[str, str]]] = {
     "label.callout_sheet": {"label": "text", "sheet": "text"},
     "label.schematic_junction": {"name": "text", "station": "chainage"},
     "label.schematic_platform": {"name": "text", "from": "chainage", "to": "chainage"},
+    # the cables in plan and the wiring scheme (T-282)
+    "label.cable_route": {"name": "text", "system": "text", "count": "integer"},
+    "label.cable_route_empty": {"name": "text"},
+    "label.wiring_feed": {"cable": "text", "cores": "integer", "length": "length"},
+    "label.wiring_node": {"name": "text", "station": "chainage"},
+    **{f"cable.system.{system}": {} for system in CABLE_SYSTEMS},
     # T-217: the profile view and its bands.
     **PROFILE_LABEL_FIELDS,
     # T-284: the tables, the sheet list's heading and the marks.
@@ -258,6 +286,12 @@ DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "label.callout_sheet": "{label}, sheet {sheet}",
     "label.schematic_junction": "{name}  {station}",
     "label.schematic_platform": "{name}  {from} – {to}",
+    # the cables in plan and the wiring scheme (T-282)
+    "label.cable_route": "{name}: {system}, {count}×",
+    "label.cable_route_empty": "{name}",
+    "label.wiring_feed": "{cable}, {cores}×, {length} m",
+    "label.wiring_node": "{name}  {station}",
+    **{f"cable.system.{system}": name for system, name in CABLE_SYSTEMS.items()},
     **PROFILE_DEFAULT_LABELS,
     **TABLE_DEFAULT_LABELS,
     **MARK_DEFAULT_LABELS,

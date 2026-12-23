@@ -1,0 +1,12 @@
+# A built-in cable route type of COYPU Builder: synthetic, with round values made up for this file. It is not
+# taken from any standard or rule book. Give your project its own types before you rely on a check.
+schema: coypu/cable_route/1
+name: crossing_pipes
+description: Two protective pipes under a track.
+form: under_track
+parameters:
+  sleeper_depth_m: 0.4
+  depth_m: 1.1
+  pipes: 2
+  pipe_diameter_m: 0.11
+  spacing_m: 0.2

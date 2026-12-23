@@ -31,6 +31,18 @@ pens:
   cadastre: {width_mm: 0.13, colour: "#404040"}
   # T-258: the sheet's furniture (ISO 5457)
   furniture: {width_mm: 0.35, colour: "#000000"}
+  # T-282: the cables, a colour and a line type for each system
+  cable_power_lv: {width_mm: 0.35, colour: "#d00000"}
+  cable_power_mv: {width_mm: 0.35, colour: "#d00000", linetype: dash_dot}
+  cable_traction_feeder: {width_mm: 0.35, colour: "#900000"}
+  cable_return: {width_mm: 0.35, colour: "#000090", linetype: dashed}
+  cable_signalling: {width_mm: 0.35, colour: "#0050d0"}
+  cable_telecom: {width_mm: 0.35, colour: "#f07800"}
+  cable_lighting: {width_mm: 0.35, colour: "#d00000", linetype: dashed}
+  cable_heating: {width_mm: 0.35, colour: "#b000a0", linetype: dashed}
+  cable_earthing: {width_mm: 0.35, colour: "#008040", linetype: dash_dot}
+  cable_route: {width_mm: 0.18, colour: "#000000"}
+  cable_tape: {width_mm: 0.35, colour: "#d00000"}
 linetypes:
   # T-258: multiples of the line width (ISO 128-20): a dash of 12 d, a gap of 3 d, a dot of 0.5 d, a long
   # dash of 24 d
@@ -112,6 +124,20 @@ layers:
   - {name: schematic.track, pen: schematic_track, protect: false, plot: true}
   - {name: schematic.platform, pen: normal, protect: false, plot: true}
   - {name: schematic.symbol, pen: normal, protect: false, plot: true}
+  # T-282: the cable routes, the cables by system and the wiring scheme
+  - {name: cable.route, pen: cable_route, protect: false, plot: true}
+  - {name: cable.tape, pen: cable_tape, protect: false, plot: true}
+  - {name: cable.power_lv, pen: cable_power_lv, protect: false, plot: true}
+  - {name: cable.power_mv, pen: cable_power_mv, protect: false, plot: true}
+  - {name: cable.traction_feeder, pen: cable_traction_feeder, protect: false, plot: true}
+  - {name: cable.return, pen: cable_return, protect: false, plot: true}
+  - {name: cable.signalling, pen: cable_signalling, protect: false, plot: true}
+  - {name: cable.telecom, pen: cable_telecom, protect: false, plot: true}
+  - {name: cable.lighting, pen: cable_lighting, protect: false, plot: true}
+  - {name: cable.heating, pen: cable_heating, protect: false, plot: true}
+  - {name: cable.earthing, pen: cable_earthing, protect: false, plot: true}
+  - {name: wiring.box, pen: thick, protect: false, plot: true, legend: false}
+  - {name: wiring.symbol, pen: normal, protect: false, plot: true, legend: false}
   # T-258: the notes and the sheet's furniture
   - {name: notes, pen: text, protect: false, plot: true, legend: false}
   - {name: sheet.furniture, pen: furniture, protect: false, plot: true, legend: false}
@@ -230,6 +256,40 @@ symbols:
   schematic.buffer_stop:
     paths:
       - {points: [[1.0, -1.5], [0, -1.5], [0, 1.5], [1.0, 1.5]], closed: false}
+  # T-282: the wiring scheme's consumers
+  wiring.signal:
+    circles:
+      - {centre: [0, 0], radius: 1.4}
+    paths:
+      - {points: [[-1.4, 0], [1.4, 0]], closed: false}
+  wiring.lamp:
+    circles:
+      - {centre: [0, 0], radius: 1.4}
+    paths:
+      - {points: [[-0.99, -0.99], [0.99, 0.99]], closed: false}
+      - {points: [[-0.99, 0.99], [0.99, -0.99]], closed: false}
+  wiring.mast:
+    paths:
+      - {points: [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]], closed: true}
+      - {points: [[-1.2, -1.2], [1.2, 1.2]], closed: false}
+  wiring.lubricator:
+    paths:
+      - {points: [[0, 1.6], [-1.3, -0.9], [1.3, -0.9]], closed: true}
+  wiring.heating:
+    paths:
+      - {points: [[-1.8, -1.0], [1.8, -1.0], [1.8, 1.0], [-1.8, 1.0]], closed: true}
+      - {points: [[-1.4, 0], [-0.7, 0.6], [0, -0.6], [0.7, 0.6], [1.4, 0]], closed: false}
+  wiring.chamber:
+    paths:
+      - {points: [[-1.4, -1.4], [1.4, -1.4], [1.4, 1.4], [-1.4, 1.4]], closed: true}
+      - {points: [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]], closed: true}
+  wiring.object:
+    paths: []
+    circles:
+      - {centre: [0, 0], radius: 1.2}
+  wiring.open:
+    paths:
+      - {points: [[0, -1.2], [0, 1.2]], closed: false}
 plan:
   corridor_codes: [top, formation, ballast_toe, ballast_shoulder]
   chainage: {major_m: 100, minor_m: 20, major_tick_mm: 4.0, minor_tick_mm: 2.0, key_point_tick_mm: 3.0}
@@ -328,6 +388,41 @@ labels:
   band.curve: "R = {radius}"
   structure.bridge: "Bridge"
   structure.tunnel: "Tunnel"
+  # T-282: the cables in plan and the wiring scheme
+  label.cable_route: "{name}: {system}, {count}×"
+  label.cable_route_empty: "{name}"
+  label.wiring_feed: "{cable}, {cores} cores, {length} m"
+  label.wiring_node: "{name}  {station}"
+  cable.system.power_lv: "Low-voltage power"
+  cable.system.power_mv: "Medium-voltage power"
+  cable.system.traction_feeder: "Traction feeder"
+  cable.system.return: "Return current"
+  cable.system.signalling: "Signalling"
+  cable.system.telecom: "Telecommunication"
+  cable.system.lighting: "Lighting"
+  cable.system.heating: "Switch heating"
+  cable.system.earthing: "Earthing"
+  legend.layer.cable.route: "Cable route"
+  legend.layer.cable.tape: "Warning tape"
+  legend.layer.cable.power_lv: "Cables: low-voltage power"
+  legend.layer.cable.power_mv: "Cables: medium-voltage power"
+  legend.layer.cable.traction_feeder: "Cables: traction feeder"
+  legend.layer.cable.return: "Cables: return current"
+  legend.layer.cable.signalling: "Cables: signalling"
+  legend.layer.cable.telecom: "Cables: telecommunication"
+  legend.layer.cable.lighting: "Cables: lighting"
+  legend.layer.cable.heating: "Cables: switch heating"
+  legend.layer.cable.earthing: "Cables: earthing"
+  legend.layer.wiring.box: "Cabinet"
+  legend.layer.wiring.symbol: "Wiring scheme"
+  legend.symbol.wiring.signal: "Signal"
+  legend.symbol.wiring.lamp: "Lamp"
+  legend.symbol.wiring.mast: "Overhead line mast"
+  legend.symbol.wiring.lubricator: "Lubricator"
+  legend.symbol.wiring.heating: "Switch heating"
+  legend.symbol.wiring.chamber: "Cable chamber"
+  legend.symbol.wiring.object: "Consumer"
+  legend.symbol.wiring.open: "Open cable end"
   # T-258: the legend's rows, its heading and the title block's captions
   legend.title: "Legend"
   legend.layer.frame: "Frame"

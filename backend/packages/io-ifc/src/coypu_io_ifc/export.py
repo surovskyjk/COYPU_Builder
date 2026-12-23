@@ -63,6 +63,7 @@ JUNCTION_KIND: Final = "junction"
 OBJECT_KIND: Final = "object"
 GENERATOR_KIND: Final = "generator"
 STRUCTURE_KIND: Final = "structure"
+BODY_KINDS: Final = frozenset({STRUCTURE_KIND, *elements_structures.CABLE_KINDS})
 DRAWING_KINDS: Final = frozenset({"sheet", "sheet_set"})
 """The drawing entities: no IFC class, left out with a note (T-265)."""
 
@@ -250,7 +251,7 @@ def export(
                     skeleton, entity, entity.junction_part(), resolved[0], written, base, writer
                 )
             products[str(uuid.UUID(entity.id))] = file.by_guid(global_id(entity.id))
-        elif entity.kind == STRUCTURE_KIND and entity.structure_bodies is not None:
+        elif entity.kind in BODY_KINDS and entity.structure_bodies is not None:
             with clock.stage(stages.STRUCTURES):
                 bodies = entity.structure_bodies()
                 product = structures.write(entity, bodies, (resolved[0], resolved[1]))

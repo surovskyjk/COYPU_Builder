@@ -57,3 +57,4 @@ with a material fixed to the ground keeps its first colour there.
 ---
 
 Previous: [The Czech heavy-rail pack and where its values come from](35-czech-pack.md) · [Contents](index.md)
+· Next: [Cables and their wiring](37-cables.md)

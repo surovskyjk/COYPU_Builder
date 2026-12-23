@@ -2,7 +2,7 @@
   "source_note": "A synthetic plan sheet as drawing.compose sends it (T-221 A, criterion 1): `composition` is the answer, `points` the float32 blob as rows, `images` the PNG blobs in base64, and `svg` the SVG writer's text positions and image matrices on the paper flipped to y down.",
   "composition": {
     "sheet_id": "sheet-golden",
-    "digest": "05fa42ccb7c48084d0332723be8171754be4e2c5c95ec8f413af65bc09b4dd3b",
+    "digest": "1d8172fa80ac61aad47327101a42c39e3c88d28463307ae8be9435aba100f676",
     "content_key": "content-golden",
     "cached": false,
     "paper": [
@@ -494,6 +494,97 @@
         "max_n": null
       },
       {
+        "name": "cable.route",
+        "pen": "cable_route",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.tape",
+        "pen": "cable_tape",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.power_lv",
+        "pen": "cable_power_lv",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.power_mv",
+        "pen": "cable_power_mv",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.traction_feeder",
+        "pen": "cable_traction_feeder",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.return",
+        "pen": "cable_return",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.signalling",
+        "pen": "cable_signalling",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.telecom",
+        "pen": "cable_telecom",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.lighting",
+        "pen": "cable_lighting",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.heating",
+        "pen": "cable_heating",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "cable.earthing",
+        "pen": "cable_earthing",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "wiring.box",
+        "pen": "thick",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
+        "name": "wiring.symbol",
+        "pen": "normal",
+        "protect": false,
+        "plot": true,
+        "max_n": null
+      },
+      {
         "name": "notes",
         "pen": "text",
         "protect": false,
@@ -513,6 +604,94 @@
         "name": "bearer",
         "width_mm": 0.25,
         "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_earthing",
+        "width_mm": 0.35,
+        "colour": "#008040",
+        "linetype": "dash_dot-035",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_heating",
+        "width_mm": 0.35,
+        "colour": "#b000a0",
+        "linetype": "dashed-035",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_lighting",
+        "width_mm": 0.35,
+        "colour": "#d00000",
+        "linetype": "dashed-035",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_power_lv",
+        "width_mm": 0.35,
+        "colour": "#d00000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_power_mv",
+        "width_mm": 0.35,
+        "colour": "#d00000",
+        "linetype": "dash_dot-035",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_return",
+        "width_mm": 0.35,
+        "colour": "#000090",
+        "linetype": "dashed-035",
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_route",
+        "width_mm": 0.18,
+        "colour": "#000000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_signalling",
+        "width_mm": 0.35,
+        "colour": "#0050d0",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_tape",
+        "width_mm": 0.35,
+        "colour": "#d00000",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_telecom",
+        "width_mm": 0.35,
+        "colour": "#f07800",
+        "linetype": null,
+        "cap": "butt",
+        "join": "miter"
+      },
+      {
+        "name": "cable_traction_feeder",
+        "width_mm": 0.35,
+        "colour": "#900000",
         "linetype": null,
         "cap": "butt",
         "join": "miter"

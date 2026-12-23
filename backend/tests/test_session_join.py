@@ -585,6 +585,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "structure.get",
         "structure.preview",
         "structure.mesh",
+        "cable.list",  # T-282: the cable reads
+        "cable.scene",
         "rules.list",
         "checks.run",
         "checks.issues",

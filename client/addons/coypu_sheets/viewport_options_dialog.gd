@@ -41,7 +41,7 @@ const UNLEGENDED_KINDS: Array[String] = ["legend", "notes", "table", "key_plan"]
 const MODEL_LESS_KINDS: Array[String] = ["legend", "notes"]
 const TARGETED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "table"]
 const ORIENTED_KINDS: Array[String] = ["plan", "detail"]
-const FILTERED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "schematic"]
+const FILTERED_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "schematic", "wiring_scheme"]
 const SCALE_PRESETS: Array[int] = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
 const VERTICAL_PRESETS: Array[int] = [50, 100, 200, 500]
 const STATUSES: Array[String] = ["existing", "new", "modified", "to_be_removed"]
@@ -163,6 +163,8 @@ static func kind_name(kind: String) -> String:
 			return TranslationServer.translate("Detail")
 		"schematic":
 			return TranslationServer.translate("Schematic")
+		"wiring_scheme":
+			return TranslationServer.translate("Wiring scheme")
 		"legend":
 			return TranslationServer.translate("Legend")
 		"notes":

@@ -429,6 +429,13 @@ def store_entry(
     return _store(project, replace(entry.row, data=data, status=status), stored)
 
 
+def _cable_commands() -> Any:
+    """The cable commands (T-282), imported when first used, as `junction_follow` is."""
+    from coypu_server import cable_commands as module
+
+    return module
+
+
 def junction_follow() -> Any:
     """The junction follow (T-187), imported when first used: it builds on this module."""
     from coypu_server import junction_follow as module
@@ -686,11 +693,12 @@ def follow_solved(
     """What follows the spans `changes` once the junctions on them are solved again, for the design commands
     (`follow_changes`) and the junction commands alike: the placed objects and the generators follow every
     span, the signals generators of `modes` (those of the junctions solved again) run on the new network, and
-    then the structures follow. Returns the row groups it touched and the ranges whose corridor sections the
-    structures changed."""
+    then the cable routes and the structures follow. Returns the row groups it touched and the ranges whose
+    corridor sections the structures changed."""
     keys = placement_commands.follow_spans(project, changes)
     rules = placement_commands.rule_generators()
     keys |= rules.rerun_signals(project, modes, ran=(change.alignment_id for change in changes))
+    keys |= _cable_commands().follow_spans(project, changes)  # T-282: the cable routes
     moved, corridor = structure_commands.follow_spans(project, changes)
     return keys | moved, corridor
 

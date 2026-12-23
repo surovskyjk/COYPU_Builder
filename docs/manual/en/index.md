@@ -108,6 +108,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     building rules they check
 36. [Materials and textures](36-materials-and-textures.md) — importing an image, its size and mapping, using it
     for a surface or an object, the example materials
+37. [Cables and their wiring](37-cables.md) — a route in a trench, a trough, ducts or on poles, cabinets and
+    chambers, connecting objects to a cabinet, the table and the checks, the wiring scheme on a sheet
 
 ---
 

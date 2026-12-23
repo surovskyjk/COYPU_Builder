@@ -103,6 +103,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     kontrolují
 36. [Materiály a textury](36-materials-and-textures.md) — import obrázku, jeho velikost a mapování, použití pro
     povrch nebo objekt, ukázkové materiály
+37. [Kabely a jejich zapojení](37-cables.md) — trasa ve výkopu, ve žlabu, v chráničkách nebo na sloupech,
+    rozvaděče a šachty, připojení objektů k rozvaděči, tabulka a kontroly, schéma zapojení na listu
 
 ---
 

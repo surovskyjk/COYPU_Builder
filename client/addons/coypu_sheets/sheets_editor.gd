@@ -143,6 +143,12 @@ func on_command(id: StringName) -> void:
 			_model_dxf.open(Session.alignments())
 
 
+## Coroutine (T-282). Shows the wiring scheme's sheet: the first sheet with such a viewport, or a new one that holds nothing else, in the
+## current set, or in a set of its own when the project has none.
+func open_wiring_scheme() -> void:
+	await WiringSheet.new(_session, _page.sheet_list().current_set()).open(show_sheet)
+
+
 ## Opens the Generate set dialog to generate the set `set_id` again in place (T-268), its name, codes and title block kept.
 func open_regenerate(set_id: String) -> void:
 	var listed := _session.sheet_set(set_id)

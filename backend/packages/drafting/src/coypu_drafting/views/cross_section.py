@@ -34,7 +34,7 @@ height), `xsec.point` (a tick at each coded point), the title `label.xsec_title`
 `label.xsec_structure` with no earthworks, for a section with no ground `label.xsec_no_ground`. Everything is
 clipped to the window `side_m`, so no cell draws into its neighbour. A structure's outline (T-257: a noise
 wall, a cut-and-cover box, a portal's headwall, an underpass) is drawn in `structure.<plan kind>`, fallback
-`structure`.
+`structure`. The trenches, troughs, pipes and cables the section cuts (T-282) are drawn on `cable.*`.
 
 **Point table and areas** (contract A5; T-253 contract 1). Two rows under the section, `band.offset.title` and
 `band.height.title`, hold vertical texts at the x of each point the style's `cross_section.table_codes` names
@@ -109,6 +109,7 @@ from coypu_drafting.view import (
     register_frame,
     register_view,
 )
+from coypu_drafting.views.cables import section_part
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.lrs import frames
 from coypu_kernel.messages import MessageError
@@ -997,6 +998,7 @@ class _Cell:
                 layer, LINK, cell.model(seg[:, 0], seg[:, 1]), f"{k}:{section.link_key[k]}", design=True
             )
         self.structures(lo, hi)
+        self.cables(lo, hi)
         tick = TICK_MM * self.metres_per_mm / 2.0
         for index, _code, y, h in _coded(section, self.layout.side_m):
             point = cell.model(np.array([y, y]), np.array([h, h]))
@@ -1042,6 +1044,17 @@ class _Cell:
                         closed=True,
                         design=True,
                     )
+
+    def cables(self, lo: float, hi: float) -> None:
+        """The trenches, troughs, pipes and cables the section cuts (T-282), clipped to the cell's window."""
+        cell = self.cell
+        parts = () if self.track.cables is None else self.track.cables(cell.station)
+        for k, (part, system, ring) in enumerate(parts):
+            ring = clip_polygon(ring, lo, hi)
+            if len(ring) >= 3:
+                layer, fill = section_part(part, system, self.style)
+                points = cell.model(ring[:, 0], ring[:, 1])
+                self.path(layer, STRUCTURE, points, f"cable.{k}", closed=True, fill=fill)
 
     def earthworks(self, lo: float, hi: float) -> None:
         cut, fill = earthwork_lobes(self.cell.section)

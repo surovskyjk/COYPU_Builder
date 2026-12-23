@@ -328,6 +328,47 @@ def structure_fields(project: ProjectState, row: Any, heights: Any) -> dict[str,
     return entry
 
 
+# --- cables -----------------------------------------------------------------------------------------------
+
+CARRIERS: Final = ("trough", "pipe", "pole")
+"""The solids of a cable route that an export writes; an open trench is not an element (T-282)."""
+
+
+def cable_body(meshes: tuple[Any, ...]) -> StructureBodies:
+    from coypu_design.cables.mesh import join
+
+    joined = join(list(meshes))
+    triangles = np.asarray(joined.indices, dtype=np.int32).reshape(-1, 3)
+    return StructureBodies(body=WorldMesh(np.asarray(joined.vertices, dtype=np.float64), triangles))
+
+
+def cable_fields(project: ProjectState, variant: str, heights: Any) -> dict[str, dict[str, Any]]:
+    """The `EntityInfo` members of each cable route and cable of `variant`, by its row (T-282 contract 7)."""
+    from coypu_design.cables.mesh import cable_line, cable_tube, route_meshes
+    from coypu_server.cable_scene import network_of
+
+    network = network_of(project, heights, variant)
+    found: dict[str, dict[str, Any]] = {}
+    for row, record in network.rows:
+        kinds = route_meshes(network.paths[row.id])
+        carriers = [kind for kind in CARRIERS if kind in kinds]
+        role = carriers[0] if len(carriers) == 1 and carriers[0] != "pole" else "route"
+        found[row.id] = {"name": record.name, "role": role}
+        if carriers:
+            found[row.id]["structure_bodies"] = partial(cable_body, tuple(kinds[kind] for kind in carriers))
+    for row, record in network.cable_rows:
+        found[row.id] = {"name": record.cable.name, "role": "cable"}
+    facts = network.facts()
+    ends = {item.id: np.array(item.position) for item in network.objects.values()}
+    for fact in facts:
+        path = network.paths[fact.cable.route_id]
+        own = [other for other in facts if other.cable.route_id == fact.cable.route_id]
+        tube = cable_tube(cable_line(path, fact, own, ends))
+        if len(tube.vertices):
+            found[fact.id]["structure_bodies"] = partial(cable_body, (tube,))
+    return found
+
+
 # --- quantities -------------------------------------------------------------------------------------------
 
 

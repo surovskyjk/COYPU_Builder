@@ -36,7 +36,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "labels"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "labels", "cables"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -55,6 +55,10 @@ const CORRIDOR_CODE_PREFIX := "corridor."
 ## under it.
 const LABELS_GROUP := "labels"
 const LABEL_CATEGORY_PREFIX := "labels."
+
+
+## The cables in the ground (T-282): the Cables addon defines the layer while the project has a cable route.
+const CABLES_GROUP := "cables"
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 static func context_titles() -> Dictionary:
 	return {
@@ -72,6 +76,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Track")
 		ROAD_GROUP:
 			return TranslationServer.translate("Road")
+		CABLES_GROUP:
+			return TranslationServer.translate("Cables")
 		"terrain":
 			return TranslationServer.translate("Terrain")
 		"imagery":

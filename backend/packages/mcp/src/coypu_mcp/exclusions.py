@@ -60,6 +60,7 @@ EXCLUDED: Final[Mapping[str, str]] = {
     "object.mesh": BINARY_DISPLAY,
     "object.instances": BINARY_DISPLAY,
     "structure.mesh": BINARY_DISPLAY,
+    "cable.scene": BINARY_DISPLAY,
     "junction.mesh": BINARY_DISPLAY,
     "generator.mesh": BINARY_DISPLAY,
     "drawing.compose": BINARY_DISPLAY,

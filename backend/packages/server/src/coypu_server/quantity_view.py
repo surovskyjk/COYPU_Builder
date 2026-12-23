@@ -19,11 +19,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from coypu_design.cables.measures import Measure, measures_of
+from coypu_design.cables.path import ALONG
 from coypu_design.junctions import JunctionInfeasible
 from coypu_design.placement import errors as placement_errors
 from coypu_design.placement.assembly import Assembly, is_sha256, load_any
 from coypu_design.placement.item import Item
 from coypu_design.quantities.view import (
+    CableFact,
     CorridorFact,
     EntityFact,
     JunctionFact,
@@ -38,6 +41,7 @@ from coypu_document.placement_rows import OBJECT_KIND
 from coypu_model.anchor import LrsAnchor
 from coypu_server import junction_core, structure_views, wbs_views
 from coypu_server import sections as corridor_sections
+from coypu_server.cable_scene import network_of
 from coypu_server.design_commands import active_entry
 from coypu_server.placement_catalogue import builtin, builtin_by_name
 from coypu_server.session import ProjectState
@@ -188,6 +192,41 @@ def structure_facts(project: ProjectState, heights: Heights | None) -> tuple[Str
     return tuple(sorted(found, key=lambda fact: fact.entity_id))
 
 
+def cable_facts(project: ProjectState, heights: Heights | None) -> tuple[CableFact, ...]:
+    """The pieces of the variant's cable routes and its cables, laid out and measured (T-282)."""
+    network = network_of(project, heights)
+    if not network.rows:
+        return ()
+    found: list[CableFact] = []
+    for route_id, path in network.paths.items():
+        for stretch in path.stretches:
+            piece = stretch.piece
+            along = bool(piece.alignment_id)
+            ends = sorted((piece.s_from, piece.s_to if piece.kind == ALONG else piece.s_from))
+            found.append(
+                CableFact(
+                    entity_id=route_id,
+                    source=stretch.type.name,
+                    measures=measures_of(stretch),
+                    attributes={"form": stretch.form, "route_type": stretch.type.name},
+                    track_id=piece.alignment_id if along else None,
+                    s_from=float(ends[0]) if along else None,
+                    s_to=float(ends[1]) if along else None,
+                )
+            )
+    for fact in network.facts():
+        cable = fact.cable
+        found.append(
+            CableFact(
+                entity_id=fact.id,
+                source=cable.system,
+                measures=(Measure(f"laid.{cable.system}.length", "length", fact.run.length_m),),
+                attributes={"system": cable.system, "cable_type": cable.type, "cores": cable.cores},
+            )
+        )
+    return tuple(found)
+
+
 def definitions_of(project: ProjectState) -> tuple[dict[str, Item | Assembly], dict[tuple[str, str], str]]:
     """The project's own items and assemblies parsed, by SHA-256, and the SHA-256 of each by its kind and name
     (the first, by SHA-256, when two share one)."""
@@ -214,6 +253,7 @@ class DocumentView:
     object_list: tuple[ObjectFact, ...]
     junction_list: tuple[JunctionFact, ...]
     structure_list: tuple[StructureFact, ...]
+    cable_list: tuple[CableFact, ...] = ()
     parsed: Mapping[str, Item | Assembly] = field(default_factory=dict)
     names: Mapping[tuple[str, str], str] = field(default_factory=dict)
 
@@ -246,6 +286,9 @@ class DocumentView:
 
     def structures(self) -> Sequence[StructureFact]:
         return self.structure_list
+
+    def cables(self) -> Sequence[CableFact]:
+        return self.cable_list
 
     def definition(self, sha256: str) -> Item | Assembly:
         if sha256 in self.parsed:
@@ -282,6 +325,7 @@ def snapshot(project: ProjectState, heights: Heights | None = None) -> DocumentV
         object_list=object_facts(project),
         junction_list=junction_facts(project),
         structure_list=structure_facts(project, heights),
+        cable_list=cable_facts(project, heights),
         parsed=parsed,
         names=names,
     )

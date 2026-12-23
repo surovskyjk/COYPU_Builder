@@ -22,6 +22,10 @@ T-257 adds:
   floor (`IfcSlab`, `BASESLAB`).
 - **Noise wall.** An `IfcWall`, `USERDEFINED` with the object type `NOISEBARRIER`, in its track's part.
 
+T-282 adds a cable (`IfcCableSegment`) and a cable route's trough, pipes and poles (`IfcCableCarrierSegment`),
+each one element of the site with its row's GlobalId. A route in open trenches only has no carrier and is
+counted as deferred.
+
 Each element's local placement is at the mean of its body's vertices, and its body is tessellated relative to
 it, in float64 (ADR 0024 §6). A structure that was not laid out writes nothing, and the export counts it as
 deferred.
@@ -56,6 +60,8 @@ CULVERT: Final = "culvert"
 WALL: Final = "wall"
 NOISE_WALL: Final = "noise_wall"
 UNDERPASS: Final = "underpass"
+CABLE_KINDS: Final = ("cable", "cable_route")
+"""The entities written as one element of the site, as a wall is of its track (T-282)."""
 BRIDGE_PARTS: Final = ("deck", "pier", "abutment", "foundation")
 """A bridge's parts, in the order they are written."""
 PART_USAGE: Final = {
@@ -184,7 +190,7 @@ class StructureWriter:
             return self._underpass(entity, bodies)
         if entity.role == TUNNEL:
             return self._tunnel(entity, bodies)
-        if entity.role in (CULVERT, WALL, NOISE_WALL):
+        if entity.kind in CABLE_KINDS or entity.role in (CULVERT, WALL, NOISE_WALL):
             return self._element_on_track(entity, bodies, resolved)
         return None
 
@@ -318,7 +324,7 @@ class StructureWriter:
         if bodies.body is None or not len(bodies.body.triangles):
             return None
         ifc_class, predefined = resolved
-        written = mapping.element_type("structure", entity.role or "", ifc_class, predefined)
+        written = mapping.element_type(entity.kind, entity.role or "", ifc_class, predefined)
         element = _element(
             self.skeleton, ifc_class, global_id(entity.id), entity.name, bodies.body, self.base, written
         )

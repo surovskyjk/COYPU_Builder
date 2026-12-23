@@ -359,6 +359,86 @@ items:
     unit: pcs
     unit_price: "1800.00"
     match: {quantity: item.trolleybus_pole.count}
+  - code: IT-CABLE-CHAMBER
+    name: Cable chamber
+    unit: pcs
+    unit_price: "600.00"
+    match: {quantity: item.cable_chamber.count}
+  - code: IT-CABLE-MARKER
+    name: Cable marker post
+    unit: pcs
+    unit_price: "50.00"
+    match: {quantity: item.cable_marker_post.count}
+  - code: IT-FEED-CABINET
+    name: Feeding cabinet
+    unit: pcs
+    unit_price: "5000.00"
+    match: {quantity: item.feeding_cabinet.count}
+  - code: IT-SIGNAL-CABINET
+    name: Signalling cabinet
+    unit: pcs
+    unit_price: "4000.00"
+    match: {quantity: item.signalling_cabinet.count}
+  - code: IT-LAMP
+    name: Street lamp
+    unit: pcs
+    unit_price: "1500.00"
+    match: {quantity: item.street_lamp.count}
+  - code: IT-HEAT-CABINET
+    name: Switch heating cabinet
+    unit: pcs
+    unit_price: "6000.00"
+    match: {quantity: item.switch_heating_cabinet.count}
+  - code: IT-LUBRICATOR
+    name: Track lubricator
+    unit: pcs
+    unit_price: "10000.00"
+    match: {quantity: item.track_lubricator.count}
+  - code: CB-EXCAVATION
+    name: Cable trench excavation
+    unit: m3
+    unit_price: "30.00"
+    match: {quantity: cable.trench.excavation}
+  - code: CB-SAND
+    name: Sand bed of cables
+    unit: m3
+    unit_price: "50.00"
+    match: {quantity: cable.trench.sand}
+  - code: CB-TILES
+    name: Cable cover tiles
+    unit: m
+    unit_price: "5.00"
+    match: {quantity: cable.trench.tiles}
+  - code: CB-TAPE
+    name: Cable warning tape
+    unit: m
+    unit_price: "1.00"
+    match: {quantity: cable.trench.tape}
+  - code: CB-PIPE
+    name: Cable pipe
+    unit: m
+    unit_price: "10.00"
+    match: {quantity: cable.pipe}
+  - code: CB-TROUGH
+    name: Cable trough
+    unit: m
+    unit_price: "50.00"
+    match: {quantity: cable.trough}
+  - code: CB-TROUGH-EXCAVATION
+    name: Cable trough excavation
+    unit: m3
+    unit_price: "30.00"
+    match: {quantity: cable.trough.excavation}
+  - code: CB-POLE
+    name: Cable pole
+    unit: pcs
+    unit_price: "500.00"
+    match: {quantity: cable.pole}
+  - code: CB-LAID
+    name: Cable laid
+    unit: m
+    unit_price: "20.00"
+    match: {quantity: "cable.laid.*"}
 adjustments:
   - {code: ADJ-SITE, name: Site setup, percent: 10, applies_to: subtotal}
   - {code: ADJ-CONTINGENCY, name: Contingency, percent: 15, applies_to: running}

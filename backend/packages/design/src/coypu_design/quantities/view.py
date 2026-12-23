@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Protocol
 
+from coypu_design.cables.measures import Measure
 from coypu_design.junctions.components import JunctionComponents
 from coypu_design.placement.assembly import Assembly
 from coypu_design.placement.item import Item
@@ -30,6 +31,8 @@ KIND_GENERATOR: Final = "generator"
 """The entity kind of a generator: it declares no measure of its own, its objects do."""
 KIND_JUNCTION: Final = "junction"
 """The entity kind of a junction (T-211 B): its measures are its solve's, at its station on the main track."""
+KIND_CABLES: Final = frozenset({"cable_route", "cable"})
+"""The entity kinds of a cable route and a cable (T-282)."""
 KIND_STRUCTURE: Final = "structure"
 """The entity kind of a structure (T-195): its measures are its layout's, along or at its range."""
 
@@ -111,6 +114,21 @@ class ObjectFact:
     station: float | None
 
 
+@dataclass(frozen=True)
+class CableFact:
+    """A piece of a cable route, or a cable (T-282), already measured: `measures` are its `cables.measures`,
+    `source` the route type's name or the cable's system, and `attributes` what a price or a WBS rule may ask
+    of it. `track_id` and the range are None for a cable and for a piece on open ground."""
+
+    entity_id: str
+    source: str
+    measures: tuple[Measure, ...]
+    attributes: Mapping[str, object]
+    track_id: str | None = None
+    s_from: float | None = None
+    s_to: float | None = None
+
+
 class QuantityView(Protocol):
     """The facts of one variant the engine needs. `history_position` is the one a computed run keys its
     result by (ADR 0013 §5). `wbs_nodes` maps each node's id to its code, and `wbs_template` is the
@@ -137,6 +155,8 @@ class QuantityView(Protocol):
     def junctions(self) -> Sequence[JunctionFact]: ...
 
     def structures(self) -> Sequence[StructureFact]: ...
+
+    def cables(self) -> Sequence[CableFact]: ...
 
     def definition(self, sha256: str) -> Item | Assembly: ...
 

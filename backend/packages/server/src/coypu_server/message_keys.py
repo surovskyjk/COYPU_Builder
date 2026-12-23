@@ -247,6 +247,27 @@ MESSAGES: Final[dict[str, str]] = {
     # T-246: a dense models tile is answered in parts
     "context.mesh_part": "{name} is answered in {parts} part(s), so it has no part {part}",
     # T-235 B: the camera paths (ADR 0025 §4); the spec's own refusals are the design package's
+    # T-282: the cables
+    "cable.unknown": "the active variant has no cable route or cable with the id {id}",
+    "cable.unknown_type": "there is no cable route type '{ref}'",
+    "cable.unknown_end": "the active variant has no placed object with the id {id}",
+    "cable.no_track": "the active variant has no design with the id {id}",
+    "cable.station_outside": "station {station:.3f} m lies outside the design ({start:.3f} m to {end:.3f} m)",
+    "cable.bad_piece": "'{kind}' is not a kind of route piece: along, cross or points",
+    "cable.bad_level": "'{level}' is not a level of a route piece: track or ground",
+    "cable.bad_number": "the cable's '{name}' is out of range",
+    "cable.bad_name": "a name has at most {limit} characters and no control character",
+    "cable.bad_system": "'{system}' is not a cable system",
+    "cable.bad_cores": "a cable has 1 to {limit} cores",
+    "cable.bad_role": "'{role}' is not a role of a placed object",
+    "cable.bad_mode": "'{mode}' is not a way to connect objects: each or loop",
+    "cable.same_ends": "a cable cannot start and end at the same object",
+    "cable.too_short": "a piece of a cable route has no length",
+    "cable.too_many_points": "a piece of a cable route has at most {limit} points",
+    "cable.piece_count": "a cable route has 1 to {limit} pieces",
+    "cable.no_path": "the cable route has no piece on a design or on the ground",
+    "cable.nothing_to_connect": "there is no object to connect: choose some, or a wider range",
+    "cable.nothing_to_delete": "choose a cable route or a cable to delete",
     "camera_path.unknown": "no camera path has the id {id}",
     "camera_path.unknown_alignment": (
         "the camera path names the alignment {id}, which the variant does not hold"

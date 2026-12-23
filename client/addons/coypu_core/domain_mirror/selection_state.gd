@@ -23,6 +23,10 @@ const KIND_STRUCTURE := &"structure"
 ## A place label (T-275): its id is the label's entity id; the Labels addon's Inspector section shows it.
 const KIND_LABEL := &"label"
 
+
+## A cable route or a cable (T-282), chosen in the table of the cables: `id` is its entity.
+const KIND_CABLE := &"cable"
+
 var _kind: StringName = KIND_NONE
 var _id := ""
 var _detail: Dictionary = {}

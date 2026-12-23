@@ -797,6 +797,22 @@ static func code_title(code: String) -> String:
 			return TranslationServer.translate("Tunnel portals")
 		"structure.wall.face_area":
 			return TranslationServer.translate("Wall face area")
+		"cable.trench.excavation":
+			return TranslationServer.translate("Cable trenches, excavation")
+		"cable.trench.sand":
+			return TranslationServer.translate("Cable trenches, sand")
+		"cable.trench.tiles":
+			return TranslationServer.translate("Cable trenches, cover tiles")
+		"cable.trench.tape":
+			return TranslationServer.translate("Cable trenches, warning tape")
+		"cable.pipe":
+			return TranslationServer.translate("Cable pipes")
+		"cable.trough":
+			return TranslationServer.translate("Cable troughs")
+		"cable.trough.excavation":
+			return TranslationServer.translate("Cable troughs, excavation")
+		"cable.pole":
+			return TranslationServer.translate("Cable poles")
 	var parts := code.split(".")
 	if parts.size() >= 3:
 		var middle := ".".join(parts.slice(1, parts.size() - 1))
@@ -814,6 +830,9 @@ static func code_title(code: String) -> String:
 			"structure":
 				if parts.size() == 3 and last == "length":
 					return TranslationServer.translate("%s, length") % structure_title(parts[1])
+			"cable":
+				if parts.size() == 4 and parts[1] == "laid" and last == "length":
+					return TranslationServer.translate("Cables laid: %s") % CableText.system_name(parts[2])
 			"item":
 				if last == "count":
 					return TranslationServer.translate("%s, count") % middle

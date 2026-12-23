@@ -22,6 +22,11 @@ common:
   clearance.min: 0.2 m
   gauge.default: example_envelope
   clash.tolerance: 0.01 m
+  # the cable checks (T-282): round example values
+  cables.cover.min: 0.4 m
+  cables.under_track_cover.min: 1 m
+  cables.separation.min: 0.1 m
+  cables.foundation_distance.min: 0.5 m
   # the earthworks, drainage and junction checks (T-203 Part B): round example values, the slopes as
   # rise per run (1:1.25 is steeper than 1:1.5)
   cut_slope.max: 1:1.5

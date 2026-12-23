@@ -30,7 +30,7 @@ steps:
   # the example heavy-rail rule pack (block 9's), active from here: the rules of blocks 5 and 6 read its limits
   - rules.set_active:
       mode: heavy_rail
-      hash: 4a844968eda0334409a2347222167d9560e74969b2612abe0f9c6326b94982f5
+      hash: fa49dfb7f4881297b85da5828646cced2c185ffb6f7df13d45e027b999d59e05
   # block 2: the existing line
   - design.derive:
       alignment_id: $coypu

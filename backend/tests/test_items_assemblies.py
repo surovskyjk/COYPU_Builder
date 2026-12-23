@@ -352,6 +352,13 @@ STARTER = {
     "barrier_arm",
     # T-281: the generic signs and light signals (test_sign_items.py)
     *GENERIC,
+    "cable_chamber",
+    "cable_marker_post",
+    "feeding_cabinet",
+    "signalling_cabinet",
+    "street_lamp",
+    "switch_heating_cabinet",
+    "track_lubricator",
 }
 
 

@@ -52,6 +52,7 @@ from coypu_drafting.view import (
     NetworkLink,
     NetworkNode,
     NetworkTrack,
+    PlanCable,
     PlanCorridor,
     PlanImagery,
     PlanJunction,
@@ -71,6 +72,7 @@ from coypu_drafting.view import (
 )
 from coypu_drafting.views.detail import detail_info, detail_options
 from coypu_drafting.views.plan_layers import convex_hull
+from coypu_drafting.wiring_layout import WiringNetwork
 from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
 from coypu_io_gis.imagery.basemap import basemap_png
 from coypu_io_gis.imagery.mesh_tiles import ImageryTile
@@ -80,7 +82,8 @@ from coypu_model.sources import SourceKind
 from coypu_params.errors import DefinitionError
 from coypu_params.loader import load
 from coypu_protocol.spec import ErrorCode
-from coypu_server import plan_sources
+from coypu_server import cable_drawings, plan_sources
+from coypu_server.cable_scene import CableNetwork, network_of, routes_of
 from coypu_server.context import ContextIndex
 from coypu_server.design_cache import evaluation_of
 from coypu_server.drawing_tables import (
@@ -624,6 +627,7 @@ class SnapshotView:
         stage_names: Mapping[str, str] | None = None,
         drawn_sources: plan_sources.PlanSources | None = None,
         tables: TableRows | None = None,
+        cables: CableNetwork | None = None,
     ) -> None:
         self._project_name = project_name
         self._variant_name = variant_name
@@ -646,6 +650,7 @@ class SnapshotView:
         self._stage_names = dict(stage_names or {})
         self._drawn_sources = drawn_sources or plan_sources.PlanSources({}, {})
         self._tables = dict(tables or {})
+        self._cables = cables  # T-282
         self._by_id = {track.id: track for track in tracks}
         self._crs_bounds: tuple[float, float, float, float] | None = None
 
@@ -681,6 +686,12 @@ class SnapshotView:
 
     def plan_terrain(self) -> PlanTerrain | None:
         return self._terrain
+
+    def plan_cables(self) -> tuple[PlanCable, ...]:
+        return () if self._cables is None else cable_drawings.plan_cables(self._cables)
+
+    def wiring(self) -> WiringNetwork | None:
+        return None if self._cables is None else cable_drawings.wiring_of(self._cables)
 
     def plan_context(self, kinds: tuple[str, ...], box: tuple[float, float, float, float]) -> tuple:
         return context_rings(self._context, kinds, box)
@@ -1177,6 +1188,14 @@ def _section_structures(
     return tuple(out)
 
 
+def _section_cables(project: ProjectState, design_id: str, variant_id: str, heights: Any | None):
+    """What a section of the design draws of the cables (T-282); None when no route is on it or near it."""
+    if not routes_of(project, variant_id):
+        return None
+    network = network_of(project, heights, variant_id, also=(design_id,))
+    return cable_drawings.section_of(network, design_id)
+
+
 def _deck_top(project: ProjectState, record: Any, family: Any, params: dict[str, float]):
     """A bridge's deck top by station, where it removes the earthworks (T-269, `deck_top_at`); None for
     another structure."""
@@ -1253,6 +1272,7 @@ def section_track_of(
         stage=entry.row.stage_id,
         design=design,
         structures=_section_structures(project, design_id, variant_id, heights),
+        cables=_section_cables(project, design_id, variant_id, heights),
         cached=() if build is None else tuple(build.corridor.sections),
     )
 
@@ -1403,6 +1423,8 @@ def prepare(
     named = sheet_rows.alignment_ids(record)
     if lists_document(record):  # a table of the variant's objects shows the stations of every track
         named = named | frozenset(track.id for track in tracks)
+    cables = network_of(project, ground, row.variant_id) if routes_of(project, row.variant_id) else None
+    named = sheet_rows.alignment_ids(record) | (frozenset() if cables is None else cables.named_tracks())
     view = SnapshotView(
         project.name,
         _variant_name(project, row.variant_id),
@@ -1429,6 +1451,7 @@ def prepare(
             *plan_sources.held_sources(project, [viewport.options for viewport in record.viewports])
         ),
         tables=table_records(project, row.variant_id, record),
+        cables=cables,
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

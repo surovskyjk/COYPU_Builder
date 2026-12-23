@@ -4119,6 +4119,8 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
 
 async def handle_corridor_section(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """One cross-section, evaluated now on the current design and terrain (contract 5). Read-only."""
+    from coypu_server import cable_views  # T-282: it builds on this module
+
     project = _require_project(session)
     req = _convert(params, CorridorSectionParams)
     entry = design_commands.entry_of(project, req.design_id)
@@ -4135,6 +4137,7 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
         structure_views.placed_on(project, req.design_id, bare), req.station
     )
     others = structure_views.placed_beside(project, req.design_id)  # T-269: a neighbouring track's
+    cables = cable_views.crossing(project, req.design_id, bare)  # T-282
 
     def work() -> HandlerResult:
         try:
@@ -4151,6 +4154,9 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
         if structures or near:
             parts = structure_views.section_structures(structures, req.station, section, bare, near)
             reply = msgspec.structs.replace(reply, structures=parts)
+        if cables is not None:
+            laid = cable_views.section_cables(cables, req.design_id, req.station)
+            reply = msgspec.structs.replace(reply, cables=laid)
         if view is not None:
             found = gauge_section(Context(view, packs, None), req.design_id, req.station)
             cuts = tuple(

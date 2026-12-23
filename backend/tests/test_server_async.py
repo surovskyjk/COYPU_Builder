@@ -430,6 +430,12 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "structure.place",  # T-195: the structure commands
         "structure.set",
         "structure.delete",
+        "cable.add_route",  # T-282: the cable commands
+        "cable.set_route",
+        "cable.add",
+        "cable.set",
+        "cable.connect",
+        "cable.delete",
         "generator.create",
         "generator.set",
         "generator.delete",

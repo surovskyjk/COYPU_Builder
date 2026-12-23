@@ -84,6 +84,12 @@ class StubView:
     def plan_tracks(self) -> tuple:
         return ()
 
+    def plan_cables(self) -> tuple:
+        return ()
+
+    def wiring(self) -> None:
+        return None
+
 
 def revisions(count: int) -> tuple[RevisionRow, ...]:
     return tuple(

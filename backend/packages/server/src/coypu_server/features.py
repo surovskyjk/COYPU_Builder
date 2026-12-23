@@ -187,6 +187,15 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "object.set_material": FeatureHandler(
         "coypu_server.material_commands", "handle_object_set_material", command=True
     ),
+    # T-282: the cables, six commands and two reads (ADR 0031)
+    "cable.add_route": FeatureHandler("coypu_server.cable_commands", "handle_cable_add_route", command=True),
+    "cable.set_route": FeatureHandler("coypu_server.cable_commands", "handle_cable_set_route", command=True),
+    "cable.add": FeatureHandler("coypu_server.cable_commands", "handle_cable_add", command=True),
+    "cable.set": FeatureHandler("coypu_server.cable_commands", "handle_cable_set", command=True),
+    "cable.connect": FeatureHandler("coypu_server.cable_commands", "handle_cable_connect", command=True),
+    "cable.delete": FeatureHandler("coypu_server.cable_commands", "handle_cable_delete", command=True),
+    "cable.list": FeatureHandler("coypu_server.cable_views", "handle_cable_list"),
+    "cable.scene": FeatureHandler("coypu_server.cable_views", "handle_cable_scene"),
 }
 
 

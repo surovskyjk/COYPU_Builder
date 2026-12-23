@@ -28,8 +28,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from coypu_document import cache as provider_cache
 from coypu_document import (
+    cable_rows,
     coypub,
     design_tables,
     history,
@@ -39,6 +39,7 @@ from coypu_document import (
     recorder,
     structure_rows,
 )
+from coypu_document import cache as provider_cache
 from coypu_document import engine_sources as kept_sources
 from coypu_document.coypub import (
     StageRecord,
@@ -310,10 +311,11 @@ def _check_design(row: DesignRow) -> None:
         except structure_rows.StructureRowError as exc:
             raise ProtocolError(ErrorCode.INTERNAL, f"{row.kind} '{row.id}' does not decode: {exc}") from exc
         return
-    if row.kind in placement_rows.PLACEMENT_KINDS:
+    if row.kind in cable_rows.CABLE_KINDS or row.kind in placement_rows.PLACEMENT_KINDS:
+        rows = cable_rows if row.kind in cable_rows.CABLE_KINDS else placement_rows  # T-282
         try:
-            placement_rows.record_of(row)
-        except placement_rows.PlacementRowError as exc:
+            rows.record_of(row)
+        except ValueError as exc:
             raise ProtocolError(ErrorCode.INTERNAL, f"{row.kind} '{row.id}' does not decode: {exc}") from exc
         return
     if row.kind != migrations.ALIGNMENT_DESIGN_KIND:

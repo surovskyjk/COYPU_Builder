@@ -12,12 +12,14 @@ from typing import Final
 
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context
+from coypu_design.quantities.measures_cables import cable_records
 from coypu_design.quantities.measures_items import item_records
 from coypu_design.quantities.measures_junctions import junction_records
 from coypu_design.quantities.measures_structures import structure_records, unmeasured_piers
 from coypu_design.quantities.measures_track import corridor_records, track_records
 from coypu_design.quantities.records import REASON_NO_MEASURE, NotMeasured, Quantity, QuantityResult
 from coypu_design.quantities.view import (
+    KIND_CABLES,
     KIND_DESIGN,
     KIND_GENERATOR,
     KIND_JUNCTION,
@@ -32,11 +34,12 @@ CORRIDOR: Final = "corridor"
 ITEMS: Final = "items"
 JUNCTIONS: Final = "junctions"
 STRUCTURES: Final = "structures"
-ALL_MEASURES: Final = frozenset({TRACK, CORRIDOR, ITEMS, JUNCTIONS, STRUCTURES})
-FAMILIES: Final = (TRACK, CORRIDOR, ITEMS, JUNCTIONS, STRUCTURES)
+CABLES: Final = "cables"
+ALL_MEASURES: Final = frozenset({TRACK, CORRIDOR, ITEMS, JUNCTIONS, STRUCTURES, CABLES})
+FAMILIES: Final = (TRACK, CORRIDOR, ITEMS, JUNCTIONS, STRUCTURES, CABLES)
 """The families in the order a run computes them."""
 """The measure families: Part A's tracks, corridors and items, and Part B's junctions and structures (ADR 0027
-§2)."""
+§2), and the cables' (T-282)."""
 
 
 def _check(measures: Iterable[str]) -> frozenset[str]:
@@ -64,7 +67,7 @@ def _sort_key(record: Quantity) -> tuple:
 def _not_measured(view: QuantityView) -> tuple[NotMeasured, ...]:
     found: list[NotMeasured] = []
     for entity in view.entities():
-        if entity.kind in (KIND_OBJECT, KIND_GENERATOR, KIND_JUNCTION, KIND_STRUCTURE):
+        if entity.kind in (KIND_OBJECT, KIND_GENERATOR, KIND_JUNCTION, KIND_STRUCTURE, *KIND_CABLES):
             continue
         if entity.kind == KIND_DESIGN and not entity.generated:
             continue
@@ -121,6 +124,8 @@ def compute(
             records.extend(item_records(ctx, view.objects()))
         elif family == JUNCTIONS:
             records.extend(junction_records(ctx, view.junctions()))
+        elif family == CABLES:
+            records.extend(cable_records(ctx, view.cables()))
         else:
             records.extend(structure_records(ctx, view.structures()))
         step(family, done + 1)

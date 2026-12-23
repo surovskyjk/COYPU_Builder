@@ -1,0 +1,164 @@
+class_name CableMeshes
+extends Node3D
+## The cable routes and the cables in the 3D view (T-282, contract 4), from one `cable.scene`: the backend's triangles, float32 in Godot
+## axes relative to each group's origin, each group placed through [Origin]. Nothing is computed here.
+##
+## Troughs and poles are above the ground and always shown. The trenches, the pipes and the cables lie in it: they are drawn over the
+## terrain, without a depth test, while the Cables layer is on or the view is in X-ray ([method underground_shown]). The trenches are a
+## translucent band, and a cable has its system's colour, with a one-pixel line through its middle that stays visible from far away.
+##
+## Every group of one kind and system shares a material, and a group fades out past [constant FAR_M] (the lines past [constant LINE_FAR_M]).
+
+const LAYER_ID := "cables"
+const ABOVE: Array[String] = ["trough", "pole"]
+const CONCRETE := Color(0.66, 0.65, 0.62)
+const TIMBER := Color(0.42, 0.33, 0.25)
+const TRENCH := Color(0.86, 0.68, 0.38, 0.32)
+const PIPE := Color(0.45, 0.47, 0.5, 0.6)
+const FAR_M := 1500.0
+const LINE_FAR_M := 6000.0
+const FADE_M := 100.0
+
+var _request := Callable()
+var _above := Node3D.new()
+var _below := Node3D.new()
+var _materials := {}
+var _generation := 0
+var _in_flight := 0
+var _groups: Array = []
+var _triangles := {}
+
+
+func _init() -> void:
+	name = "CableMeshes"
+	_above.name = "Above"
+	_below.name = "Underground"
+	add_child(_above)
+	add_child(_below)
+	_below.visible = false
+
+
+## `request` is `(method, params) -> IpcEnvelope`.
+func set_request(request: Callable) -> void:
+	_request = request
+
+
+## Coroutine. Reads `cable.scene` and draws it in place of the scene before.
+func refresh() -> void:
+	if not _request.is_valid():
+		return
+	_generation += 1
+	var generation := _generation
+	_in_flight += 1
+	var envelope: IpcEnvelope = await _request.call("cable.scene", {})
+	_in_flight -= 1
+	if not is_instance_valid(self) or generation != _generation or envelope == null or envelope.type != "res":
+		return
+	show_scene(envelope.result.get("groups", []) as Array, envelope.blobs)
+
+
+## Draws the groups of a `cable.scene` reply with its blobs.
+func show_scene(groups: Array, blobs: Dictionary) -> void:
+	clear()
+	_groups = groups
+	for index in groups.size():
+		var group: Dictionary = groups[index]
+		var mesh := mesh_of(group, blobs, index)
+		if mesh == null:
+			continue
+		var kind := String(group.get("kind", ""))
+		var instance := MeshInstance3D.new()
+		instance.name = "%s_%d" % [kind, index]
+		instance.mesh = mesh
+		instance.material_override = material_of(kind, String(group.get("system", "")))
+		instance.visibility_range_end = LINE_FAR_M if kind == "cable_lines" else FAR_M
+		instance.visibility_range_end_margin = FADE_M
+		var above := ABOVE.has(kind)
+		if not above:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(_above if above else _below).add_child(instance)
+		Origin.place(instance, Origin.anchor_of(group.get("origin", [0.0, 0.0, 0.0])))
+		@warning_ignore("integer_division")
+		_triangles[kind] = int(_triangles.get(kind, 0)) + int(group.get("index_count", 0)) / 3
+
+
+## The mesh of group `index`, or null when it has none.
+static func mesh_of(group: Dictionary, blobs: Dictionary, index: int) -> ArrayMesh:
+	var vertices: PackedVector3Array = blobs.get("vertices_%d" % index, PackedVector3Array())
+	if vertices.is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	if String(group.get("kind", "")) == "cable_lines":
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+		return mesh
+	var normals: PackedVector3Array = blobs.get("normals_%d" % index, PackedVector3Array())
+	var indices: PackedInt32Array = blobs.get("indices_%d" % index, PackedInt32Array())
+	if indices.is_empty() or normals.size() != vertices.size():
+		return null
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The shared material of a kind; a cable's is its system's.
+func material_of(kind: String, system: String) -> StandardMaterial3D:
+	var key := "%s/%s" % [kind, system]
+	if _materials.has(key):
+		return _materials[key]
+	var material := StandardMaterial3D.new()
+	match kind:
+		"trough":
+			material.albedo_color = CONCRETE
+			material.roughness = 0.9
+		"pole":
+			material.albedo_color = TIMBER
+			material.roughness = 0.9
+		_:
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.no_depth_test = true
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.albedo_color = {"trench": TRENCH, "pipe": PIPE}.get(kind, CableText.colour(system))
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.render_priority = {"trench": 1, "pipe": 2}.get(kind, 3)
+	_materials[key] = material
+	return material
+
+
+## Shows or hides what lies in the ground.
+func set_underground(shown: bool) -> void:
+	_below.visible = shown
+
+
+func underground_shown() -> bool:
+	return _below.visible
+
+
+func groups() -> Array:
+	return _groups
+
+
+## The triangles drawn, by kind.
+func triangles() -> Dictionary:
+	return _triangles
+
+
+func clear() -> void:
+	for parent: Node3D in [_above, _below]:
+		for child in parent.get_children():
+			parent.remove_child(child)
+			child.free()
+	_groups = []
+	_triangles.clear()
+
+
+## True when no `cable.scene` is in flight ([ViewSettle]).
+func settled() -> bool:
+	return _in_flight == 0
+
+
+func settle_name() -> String:
+	return "cables"

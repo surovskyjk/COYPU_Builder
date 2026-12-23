@@ -49,8 +49,10 @@ const MIN_SIZE_MM := 10.0
 const PICK_TOLERANCE_PX := 5.0
 const HANDLES: Array[StringName] = [&"bl", &"b", &"br", &"r", &"tr", &"t", &"tl", &"l"]
 const MOVE := &"move"
-const ADD_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "legend", "notes", "table", "key_plan"]
-const DEFAULT_SCALES := {"plan": 1000, "profile": 1000, "cross_section": 100, "detail": 50, "legend": 1, "notes": 1, "table": 1, "key_plan": 1}
+const ADD_KINDS: Array[String] = ["plan", "profile", "cross_section", "detail", "legend", "notes", "table", "key_plan", "wiring_scheme"]
+const DEFAULT_SCALES := {
+	"plan": 1000, "profile": 1000, "cross_section": 100, "detail": 50, "legend": 1, "notes": 1, "table": 1, "key_plan": 1, "wiring_scheme": 1,
+}
 const PROFILE_VERTICAL_N := 100
 const SNAP_LAYERS: Array[String] = ["frame", "title_block"]
 const ACCENT := Color(0.12, 0.42, 0.92)

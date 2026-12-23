@@ -296,6 +296,9 @@ class ServerView:
     def structures(self) -> list[StructureFact]:
         return list(quantity_view.structure_facts(self._project, self._heights))
 
+    def cables(self) -> list:
+        return list(quantity_view.cable_facts(self._project, self._heights))
+
     def objects(self) -> list[ObjectFact]:
         found: list[ObjectFact] = []
         for row in self._rows:
@@ -437,6 +440,9 @@ class SyntheticView:
 
     def structures(self) -> list[StructureFact]:
         return list(self.structure_facts)
+
+    def cables(self) -> list:
+        return []
 
     def definition(self, sha256: str) -> Item | Assembly:
         if sha256 not in self.items:

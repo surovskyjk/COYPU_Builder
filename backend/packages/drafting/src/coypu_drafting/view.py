@@ -40,6 +40,7 @@ from coypu_drafting.model import (
     WorldBox,
 )
 from coypu_drafting.transform import ViewTransform
+from coypu_drafting.wiring_layout import WiringNetwork
 from coypu_kernel.cancel import CancelToken
 
 if TYPE_CHECKING:
@@ -217,6 +218,22 @@ class PlanStructure:
 
 
 @dataclass(frozen=True, eq=False)
+class PlanCable:
+    """The cables of one system in a route (T-282), or the route itself when it holds none (`system` empty):
+    its line in plan (n, 2) with the chainage of each point, and how many cables run there at most."""
+
+    route_id: str
+    lineage: str
+    name: str
+    status: str
+    stage: str | None
+    system: str
+    line: np.ndarray
+    chainage: np.ndarray
+    count: int = 0
+
+
+@dataclass(frozen=True, eq=False)
 class PlanTerrain:
     """The terrain of the project: its heights (E, N) -> H and the cell size of its finest source, in
     metres."""
@@ -296,6 +313,9 @@ class SectionTrack:
     design: CorridorDesign
     structures: tuple[SectionStructure, ...] = ()
     cached: tuple[CrossSection, ...] = ()
+    cables: Callable[[float], tuple[tuple[str, str, np.ndarray], ...]] | None = None
+    """T-282: what a section at a station cuts of the cables: the part, a cable's system and the closed
+    (offset, height) ring of each (`coypu_design.cables.section`); None when no route comes near."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -409,6 +429,13 @@ class DrawingView(Protocol):
     def plan_structures(self) -> tuple[PlanStructure, ...]: ...
 
     def plan_terrain(self) -> PlanTerrain | None: ...
+
+    # T-282: the cable members (a section's cables are its track's, `SectionTrack.cables`).
+    def plan_cables(self) -> tuple[PlanCable, ...]: ...
+
+    def wiring(self) -> WiringNetwork | None:
+        """The cabinets, consumers and cables of the sheet's variant; None without a cable."""
+        ...
 
     def plan_context(self, kinds: tuple[str, ...], box: Box) -> tuple[tuple[str, np.ndarray], ...]: ...
 
