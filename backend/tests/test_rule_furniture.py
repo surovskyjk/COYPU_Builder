@@ -20,11 +20,12 @@ from coypu_design.placement.item import load_item
 from coypu_design.placement.pose import lrs_pose
 from coypu_design.placement.primitives import item_mesh
 from coypu_design.systems import RuleInputs, RuleSpec, TrackRange, layout, load_layout, run_rule
-from coypu_design.systems.engine import PlatformRange, RoleShape
+from coypu_design.systems.engine import Obstacle, PlatformRange, RoleShape
 from coypu_design.systems.layout import RuleError
 from coypu_kernel.lrs import frames
 from coypu_model.anchor import LrsAnchor
 from coypu_server import placement_scene
+from coypu_server.platform_obstacles import merged
 from fixtures.synthetic.placement import bend_design, bend_session, kralupy, ok, refused, saved
 from fixtures.synthetic.systems import activate, by_role, objects, rule_params
 
@@ -66,6 +67,7 @@ def _run(
     parameters=None,
     platform: tuple[float, float] = (100.0, 200.0),
     tracks=((100.0, 200.0),),
+    standing=(),
 ):
     alignment = bend_design()[1].alignment
     spec = RuleSpec("r", tuple(TrackRange("d", a, b) for a, b in tracks), side)
@@ -80,6 +82,7 @@ def _run(
             parameters or {},
             platforms=(stands,),
             shapes=SMALL if shapes is None else shapes,
+            standing=standing,
         ),
     )
 
@@ -160,6 +163,57 @@ def test_a_short_platform_gets_one_of_each_and_says_what_has_no_place():
     for item in run.slots.values():
         assert 100.0 + MARGIN <= item.placement.s - 0.2 + 1e-9
         assert item.placement.s + 0.2 <= 110.0 - MARGIN + 1e-9
+
+
+def _beside(s_from: float, s_to: float, near: float = 0.0, far: float = WIDTH, side: int = 1) -> Obstacle:
+    """What stands on the platform from `near` to `far` off its edge."""
+    return Obstacle("d", s_from, s_to, side * (EDGE + near), side * (EDGE + far))
+
+
+@pytest.mark.parametrize("side", [1, -1])
+@pytest.mark.parametrize(
+    ("low", "high", "want"),
+    [
+        (112.4, 112.5, 113.0),
+        (112.4, 114.0, 111.9),
+        (108.0, 117.0, 117.5),
+        (108.0, 117.2, 107.5),
+        (106.0, 118.0, 118.5),
+    ],
+)
+def test_an_item_moves_along_past_what_stands_in_its_place(side, low, high, want):
+    """A bench's first place is 112.5 m, 25 m apart from the next: it goes to the nearer free place, 0.3 m
+    clear of the obstacle and half its own 0.4 m."""
+    run = _run(rule=_only("bench"), side=side, standing=(_beside(low, high, side=side),))[1]
+    assert not run.not_placed
+    assert run.slots["bench@d:0"].placement.s == pytest.approx(want, abs=1e-9)
+    assert run.slots["bench@d:1"].placement.s == pytest.approx(137.5, abs=1e-9)
+
+
+def test_an_item_with_no_free_place_within_half_its_spacing_is_left_out_with_the_reason():
+    """Mutant: without the limit the first bench goes to 126.5 m."""
+    run = _run(rule=_only("bench"), standing=(_beside(100.0, 126.0),))[1]
+    (missed,) = run.not_placed
+    assert (missed.slot, missed.key) == ("bench@d:0", layout.FURNITURE_BLOCKED)
+    assert missed.args == {"within": pytest.approx(12.5), "station": pytest.approx(112.5)}
+    assert len(run.slots) == 3
+
+
+def test_what_stands_clear_across_or_on_another_design_moves_nothing():
+    clear = (_beside(100.0, 200.0, 0.0, 2.0), _beside(100.0, 200.0, 3.2, 4.0), _beside(100.0, 200.0, side=-1))
+    other = (replace(_beside(100.0, 200.0), design="e"),)
+    for standing in (clear, other):
+        run = _run(rule=_only("bench"), standing=standing)[1]
+        assert [item.placement.s for item in run.slots.values()] == pytest.approx(
+            [112.5, 137.5, 162.5, 187.5]
+        )
+
+
+def test_the_parts_of_a_railing_are_one_obstacle_and_two_posts_of_a_canopy_are_two():
+    bars = [(0.1 * k, 0.1 * k + 0.02, 1.0, 1.05) for k in range(20)]
+    assert merged(bars) == [(0.0, pytest.approx(1.92), 1.0, 1.05)]
+    posts = [(0.0, 0.2, 1.0, 1.2), (8.0, 8.2, 1.0, 1.2)]
+    assert merged(posts[::-1]) == posts
 
 
 @pytest.mark.parametrize(
@@ -322,6 +376,47 @@ async def test_a_dragged_bench_stays_on_its_track_and_a_dragged_platform_takes_i
         pytest.approx(185.0),
     ]
     assert by_role(found, "bench")[0]["placement"]["s"] == dragged["placement"]["s"]
+
+
+@pytest.mark.parametrize("side", [1, -1])
+async def test_furniture_keeps_clear_of_what_stands_on_the_platform_already(side):
+    """A mast, a railing, a sign and a chamber's cover on the platform before its furniture: none clashes with
+    it, a tactile strip moves nothing, and a rerun changes nothing."""
+    session, design_id = await bend_session()
+    await activate(session, "heavy_rail")
+    params = rule_params("example_platform", [(design_id, 100.0, 200.0)], side=side)
+    await ok(session, "generator.create", params)
+    furniture = rule_params(NAME, [(design_id, 100.0, 200.0)], side=side)
+    free = await ok(session, "generator.create", furniture)
+    before = objects(session, free["generator_id"])
+    await ok(session, "generator.delete", {"id": free["generator_id"]})
+    turn = 0.0 if side == 1 else math.pi
+
+    async def stand(ref, s, across, up=0.0):
+        at = {"kind": "lrs", "alignment_id": design_id, "s": s, "y": side * (EDGE + across), "z": HEIGHT + up}
+        reply = await ok(session, "object.place", {"ref": ref, "placement": {**at, "heading_offset": turn}})
+        return reply["object_id"]
+
+    await stand("tactile_strip", 150.0, 1.5, -HEIGHT)
+    same = await ok(session, "generator.create", furniture)
+    kept = objects(session, same["generator_id"])
+    assert {k: v["placement"] for k, v in kept.items()} == {k: v["placement"] for k, v in before.items()}
+    await ok(session, "generator.delete", {"id": same["generator_id"]})
+
+    bench = before[f"bench@{design_id}:1"]["placement"]["s"]
+    stood = {await stand("catenary_mast_h", 112.5, 2.6), await stand("railing", bench, 2.6)}
+    stood |= {await stand("cable_chamber", 187.5, 2.6)}
+    made = await ok(session, "generator.create", furniture)
+    found = objects(session, made["generator_id"])
+    moved = {key for key in found if found[key]["placement"]["s"] != before[key]["placement"]["s"]}
+    assert {f"bench@{design_id}:0", f"bench@{design_id}:1", f"bench@{design_id}:3"} <= moved
+    assert {item["key"] for item in made["not_placed"]} <= {layout.FURNITURE_BLOCKED}
+    own = {item["id"] for item in found.values()}
+    issues = made["checks"]["issues_in_span"]
+    clashes = [set(issue["objects"]) for issue in issues if issue["check"] == CLASH.id]
+    assert not [pair for pair in clashes if pair & own and pair & stood]
+    again = await ok(session, "generator.set", {"id": made["generator_id"], "parameters": {}})
+    assert (again["updated"], again["created"], again["deleted"]) == (0, 0, 0)
 
 
 async def test_furniture_without_a_platform_is_refused_and_changes_nothing():

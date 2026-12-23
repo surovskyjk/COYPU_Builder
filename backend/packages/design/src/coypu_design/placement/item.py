@@ -318,6 +318,7 @@ ITEM_SCHEMA_1: Final[Mapping[str, Any]] = {
         "anchoring": {"enum": list(ANCHORINGS)},
         "height_ref": {"enum": list(HEIGHT_REFS)},
         "follows": {"enum": list(FOLLOWS)},
+        "on_track": {"type": "boolean"},
         "licence": {"type": "string", "minLength": 1, "maxLength": 80},
         "attribution": {"type": "string", "minLength": 1, "maxLength": 400},
         "ifc": {
@@ -1196,6 +1197,9 @@ class Item:
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/height`)."""
     aspects: Aspects | None = None
+    on_track: bool = False
+    """Whether it is meant to stand on the track, such as a buffer stop (T-292): the checks do not hold it
+    against the track it stands on."""
     keywords: tuple[str, ...] = ()
     """Words the library finds the item by beside its name and description, such as its name in Czech."""
     library: LibraryMember = NO_LIBRARY
@@ -1303,6 +1307,7 @@ def item_of(definition: Definition, text: str) -> Item:
         anchoring=data["anchoring"],
         height_ref=data["height_ref"],
         follows=data["follows"],
+        on_track=data.get("on_track", False),
         licence=data["licence"],
         attribution=data["attribution"],
         sha256=text_hash(text),

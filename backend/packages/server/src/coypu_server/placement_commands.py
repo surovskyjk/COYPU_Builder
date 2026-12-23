@@ -783,9 +783,9 @@ def _generator_delete(
     keys = _drop(project, row.id)
     for output, _rec in outputs:
         keys |= _drop(project, output.id)
-    keys |= rule_generators().follow_platforms(project, platforms)
     if isinstance(record.spec, RuleSpec):  # T-287: the name boards of a platform go with it
         keys |= rule_generators().rerun_signs_of(project, record)
+    keys |= rule_generators().follow_platforms(project, platforms)
     reply = wire.GeneratorDeleteResult(generator_id=row.id, revision=project.revision, deleted=len(outputs))
     return msgspec.to_builtins(reply), frozenset(keys)
 

@@ -8,8 +8,9 @@ measured in the track's own plane, through the two rail heads, so cant changes n
 
 - **Depth.** Under each rail, from the sleeper's underside to the formation, square to the track plane; the
   value is the lesser of the two rails'. The limit is `ballast.concrete.min_depth` where the section's
-  `sleeper_mass` is at least `CONCRETE_KG`, else `ballast.timber.min_depth`: a section that does not name its
-  sleeper's mass is held to the milder of the two.
+  `sleeper_type` is one of `CONCRETE_TYPES`, else `ballast.timber.min_depth`. Without a type the sleeper is
+  concrete when its `sleeper_mass` is at least `CONCRETE_KG`: a section that names neither is held to the
+  milder of the two limits.
 - **Crown.** The width between the two shoulders. A section with a shoulder on one side only (a double track,
   a track beside a platform) is measured from the axis to that shoulder, twice over.
 
@@ -31,6 +32,7 @@ from coypu_design.checks.platforms import runs
 from coypu_design.checks.registry import Check, Context, register
 from coypu_design.earthworks import FLAG_STRUCTURE
 from coypu_design.sections.evaluate import CrossSection
+from coypu_design.track.types import NONE, SLEEPER_TYPE, type_name
 
 DEPTH_CHECK: Final = "ballast.depth"
 CROWN_CHECK: Final = "ballast.crown"
@@ -39,6 +41,7 @@ TIMBER_LIMIT: Final = "ballast.timber.min_depth"
 CROWN_LIMIT: Final = "ballast.min_crown"
 SLEEPER_MASS: Final = "sleeper_mass"
 CONCRETE_KG: Final = 200.0
+CONCRETE_TYPES: Final = frozenset({"concrete_mono", "concrete_twin", "slab_block"})
 TOLERANCE_M: Final = 5e-4
 TRACKS: Final = ("", "_2")
 RAIL: Final = "rail_head"
@@ -119,7 +122,11 @@ def _measured(section: CrossSection, measure: Callable[[_Bed], float]) -> float:
 
 
 def _depth_limit(section: CrossSection) -> str:
-    concrete = float(section.parameters.get(SLEEPER_MASS, 0.0)) >= CONCRETE_KG
+    named = type_name(SLEEPER_TYPE, section.parameters.get(SLEEPER_TYPE, 0.0))
+    if named is None or named == NONE:
+        concrete = float(section.parameters.get(SLEEPER_MASS, 0.0)) >= CONCRETE_KG
+    else:
+        concrete = named in CONCRETE_TYPES
     return CONCRETE_LIMIT if concrete else TIMBER_LIMIT
 
 

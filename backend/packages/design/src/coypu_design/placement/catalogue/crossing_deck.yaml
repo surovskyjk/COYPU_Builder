@@ -17,6 +17,7 @@ geometry:
 anchoring: lrs
 height_ref: top_of_rail
 follows: level
+on_track: true
 licence: CC0-1.0
 attribution: COYPU Builder project
 ifc:

@@ -289,6 +289,7 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
             "warning_drop": SPEED,
             "shortest_section": LENGTH,
             "name_inset": LENGTH,
+            "gradient_from": DIMENSIONLESS,
         },
     ),
 }

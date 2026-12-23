@@ -5,7 +5,8 @@ builds it from the document, and this package never reads a mesh or a blob. Its 
 
 - `boxes`: oriented boxes in project coordinates (E, N, H), float64: a centre, three orthonormal axes and
   three half extents. An object has one box per primitive of each item its assembly flattens to, so a
-  cantilever over the track is not the box of the whole mast;
+  cantilever over the track is not the box of the whole mast. A box holds the convex outline of its primitive
+  (`solids.Hull`, T-292), which the gauge check cuts; the box is its first test, and the clash check's solid;
 - `profile`: a closed polygon `(y, z)` in a design's track frame, swept between two stations of that design. A
   platform and a structure are profiles, so they follow the track's curve and cant.
 
@@ -35,6 +36,7 @@ from typing import Final, Protocol
 
 import numpy as np
 
+from coypu_design.checks.solids import ON_PLANE_M, Hull, cut_corners, hull_in, primitive_corners
 from coypu_design.placement.glyphs import text_faces
 from coypu_design.placement.item import Primitive, ResolvedItem
 from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple
@@ -58,8 +60,6 @@ CELL_M: Final = 25.0
 """The plan grid the samples of an axis are hashed in: a point's nearest sample is in its cell or one beside
 it when the point is within `CELL_M` of the axis."""
 CURVED_EPS: Final = 1e-12
-ON_PLANE_M: Final = 1e-9
-"""A box corner this close to a cutting plane lies in it."""
 EDGE_SAMPLES: Final = 8
 """Points along each polygon edge whose depth inside the other polygon is measured, besides its corners."""
 PARALLEL_EPS: Final = 1e-9
@@ -85,11 +85,12 @@ is set. `_EDGES` joins the corners that differ in one bit."""
 @dataclass(frozen=True)
 class Box:
     """An oriented box in project coordinates: its centre, three orthonormal axes and the half extent along
-    each, in metres."""
+    each, in metres. `hull` is the convex outline of what fills it (T-292), None when that is the box."""
 
     centre: Vec3
     axes: tuple[Vec3, Vec3, Vec3]
     half: Vec3
+    hull: Hull | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -105,11 +106,12 @@ class SweptProfile:
 @dataclass(frozen=True)
 class LocalBox:
     """The bounds of one primitive in its item's frame: the box `[lo, hi]` in the frame `transform` places in
-    the item's frame."""
+    the item's frame, and the primitive's convex `hull` in it, None when that is the box."""
 
     transform: Transform
     lo: Vec3
     hi: Vec3
+    hull: Hull | None = None
 
 
 @dataclass(frozen=True, eq=False)
@@ -120,7 +122,9 @@ class CheckObject:
     structure's family kind); `group` the assembly instance or generator it belongs to, or None; `contacts`
     the ids it is meant to touch. Its geometry is its `boxes` or its `profile`. `stations` maps each design it
     comes within `NEAR_M` of to the `(s_from, s_to)` it occupies there. `role` is what a layout rule placed
-    it as."""
+    it as. `on_track` is the design it is meant to stand on (a buffer stop, a crossing's deck), or None: the
+    gauge check does not hold it against that track, nor the clash check against the bridge that carries
+    it."""
 
     id: str
     guid: str
@@ -132,6 +136,7 @@ class CheckObject:
     profile: SweptProfile | None = None
     stations: Mapping[str, tuple[float, float]] = field(default_factory=dict)
     role: str = ""
+    on_track: str | None = None
 
     @cached_property
     def arrays(self) -> BoxArrays:
@@ -150,17 +155,30 @@ class CheckObject:
 @dataclass(frozen=True, eq=False)
 class BoxArrays:
     """Boxes as arrays: centres (n, 3), axes (n, 3, 3) with `axes[i, k]` the k-th axis of box i, half extents
-    (n, 3)."""
+    (n, 3), and each box's hull (n objects, None for a box that is its own), None when no box has one."""
 
     centres: np.ndarray
     axes: np.ndarray
     half: np.ndarray
+    hulls: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.centres)
 
     def take(self, index: np.ndarray) -> BoxArrays:
-        return BoxArrays(self.centres[index], self.axes[index], self.half[index])
+        hulls = None if self.hulls is None else self.hulls[index]
+        return BoxArrays(self.centres[index], self.axes[index], self.half[index], hulls)
+
+    def solid(self, index: int) -> np.ndarray:
+        """The corners (m, 3) in project coordinates of the convex solid in box `index`: its hull's, else the
+        box's own."""
+        hull = None if self.hulls is None else self.hulls[index]
+        points = _SIGNS * self.half[index] if hull is None else hull.points
+        return self.centres[index] + points @ self.axes[index]
+
+    def solids(self) -> np.ndarray:
+        """The corners (m, 3) of every solid."""
+        return np.concatenate([self.solid(i) for i in range(len(self))]) if len(self) else np.zeros((0, 3))
 
     def corners(self) -> np.ndarray:
         """The 8 corners (n, 8, 3) of each box."""
@@ -186,8 +204,14 @@ def boxed(arrays: BoxArrays, **fields: object) -> CheckObject:
     """An object of the boxes `arrays` holds, built from them (so it need not work them out again)."""
     axes = arrays.axes.tolist()
     boxes = tuple(
-        Box(tuple(centre), (tuple(axis[0]), tuple(axis[1]), tuple(axis[2])), tuple(half))  # type: ignore[arg-type]
-        for centre, axis, half in zip(arrays.centres.tolist(), axes, arrays.half.tolist(), strict=True)
+        Box(tuple(centre), (tuple(axis[0]), tuple(axis[1]), tuple(axis[2])), tuple(half), hull)  # type: ignore[arg-type]
+        for centre, axis, half, hull in zip(
+            arrays.centres.tolist(),
+            axes,
+            arrays.half.tolist(),
+            [None] * len(arrays) if arrays.hulls is None else arrays.hulls,
+            strict=True,
+        )
     )
     obj = CheckObject(boxes=boxes, **fields)  # type: ignore[arg-type]
     obj.__dict__["arrays"] = arrays
@@ -201,7 +225,17 @@ def box_arrays(boxes: Sequence[Box]) -> BoxArrays:
         np.array([box.centre for box in boxes], dtype=np.float64),
         np.array([box.axes for box in boxes], dtype=np.float64),
         np.array([box.half for box in boxes], dtype=np.float64),
+        hulls_of([box.hull for box in boxes]),
     )
+
+
+def hulls_of(hulls: Sequence[Hull | None]) -> np.ndarray | None:
+    """`BoxArrays.hulls` of the boxes' hulls in order."""
+    if all(hull is None for hull in hulls):
+        return None
+    out = np.empty(len(hulls), dtype=object)
+    out[:] = hulls
+    return out
 
 
 def concat(parts: Sequence[BoxArrays]) -> BoxArrays:
@@ -211,6 +245,11 @@ def concat(parts: Sequence[BoxArrays]) -> BoxArrays:
         np.concatenate([part.centres for part in parts]),
         np.concatenate([part.axes for part in parts]),
         np.concatenate([part.half for part in parts]),
+        None
+        if all(part.hulls is None for part in parts)
+        else np.concatenate(
+            [np.full(len(part), None, dtype=object) if part.hulls is None else part.hulls for part in parts]
+        ),
     )
 
 
@@ -222,11 +261,25 @@ def _vec(values: np.ndarray) -> Vec3:
 
 
 def primitive_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
+    """A procedural primitive's bounds in its item's frame (`_extents`), each with the primitive's convex
+    outline in it (T-292, `solids.primitive_corners`)."""
+    if primitive.kind == "sweep":
+        return _sweep_bounds(primitive)
+    boxes = _extents(primitive)
+    pieces = primitive_corners(primitive)
+    if not pieces:
+        return boxes
+    return tuple(
+        replace(box, hull=hull_in(points, np.asarray(box.lo), np.asarray(box.hi)))
+        for box, points in zip(boxes, pieces, strict=True)
+    )
+
+
+def _extents(primitive: Primitive) -> tuple[LocalBox, ...]:
     """A procedural primitive's bounds in its item's frame, from its parameters: a box is itself, a cylinder
-    its square prism, an extrusion its profile's bounds along its length, and a sweep one box along each
-    segment of its path (a wire that climbs between two masts is a thin sloping box, not the box of its whole
-    rise). The round solids and the plate of T-273 have the box of their extents, and a text the box of its
-    letters. None for an imported model, whose bounds come from its stored mesh (`points_bounds`)."""
+    its square prism, and an extrusion its profile's bounds along its length. The round solids and the plate
+    of T-273 have the box of their extents, and a text the box of its letters. None for an imported model,
+    whose bounds come from its stored mesh (`points_bounds`)."""
     if primitive.kind == "box":
         sx, sy, sz = primitive.size
         return (LocalBox(primitive.transform, (-sx / 2, -sy / 2, 0.0), (sx / 2, sy / 2, sz)),)
@@ -237,8 +290,6 @@ def primitive_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
         u = [point[0] for point in primitive.profile]
         v = [point[1] for point in primitive.profile]
         return (LocalBox(primitive.transform, (0.0, min(u), min(v)), (primitive.length, max(u), max(v))),)
-    if primitive.kind == "sweep":
-        return _sweep_bounds(primitive)
     if primitive.kind in ("frustum", "tube"):
         r = max(primitive.radius, primitive.radius_top)
         return (LocalBox(primitive.transform, (-r, -r, 0.0), (r, r, primitive.height)),)
@@ -266,14 +317,15 @@ def primitive_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
 
 
 def _sweep_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
-    """One box per segment of a sweep's path: along the segment, as wide each way as the profile reaches from
-    the path (so any turn of the profile about the path is inside), and that reach longer at each end (a
-    mitred joint is inside)."""
+    """One box per segment of a sweep's path (a wire that climbs between two masts is a thin sloping box, not
+    the box of its whole rise): along the segment, as wide each way as the profile reaches from the path (so
+    any turn of the profile about the path is inside), and that reach longer at each end, or as long as the
+    mitre of a sharp corner reaches. Its hull is the segment between its two mitred ends."""
     reach = max((math.hypot(u, v) for u, v in primitive.profile), default=0.0)
     nodes = np.asarray(primitive.path, dtype=np.float64)
     outer = as_matrix(primitive.transform)
     out: list[LocalBox] = []
-    for a, b in zip(nodes[:-1], nodes[1:], strict=True):
+    for a, b, corners in zip(nodes[:-1], nodes[1:], primitive_corners(primitive), strict=True):
         step = b - a
         length = float(np.linalg.norm(step))
         if length <= 0.0:
@@ -285,9 +337,10 @@ def _sweep_bounds(primitive: Primitive) -> tuple[LocalBox, ...]:
         v = np.cross(d, u)
         frame = np.eye(4)
         frame[:3, 0], frame[:3, 1], frame[:3, 2], frame[:3, 3] = d, u, v, a
-        out.append(
-            LocalBox(as_tuple(outer @ frame), (-reach, -reach, -reach), (length + reach, reach, reach))
-        )
+        own = (corners - a) @ frame[:3, :3]
+        lo = np.minimum([-reach, -reach, -reach], own.min(axis=0))
+        hi = np.maximum([length + reach, reach, reach], own.max(axis=0))
+        out.append(LocalBox(as_tuple(outer @ frame), _vec(lo), _vec(hi), hull_in(own, lo, hi)))
     return tuple(out)
 
 
@@ -315,7 +368,7 @@ def world_boxes(pose: np.ndarray, bounds: Sequence[LocalBox]) -> tuple[Box, ...]
         centre = matrix[:3, :3] @ ((lo + hi) / 2.0) + matrix[:3, 3]
         rotation = matrix[:3, :3]
         axes = tuple(_vec(rotation[:, k]) for k in range(3))
-        out.append(Box(_vec(centre), axes, _vec((hi - lo) / 2.0)))  # type: ignore[arg-type]
+        out.append(Box(_vec(centre), axes, _vec((hi - lo) / 2.0), local.hull))  # type: ignore[arg-type]
     return tuple(out)
 
 
@@ -835,6 +888,14 @@ def cut_box(corners: np.ndarray, planes: Planes, plane: int) -> np.ndarray | Non
     return convex_order(planes.to_track(found, plane))
 
 
+def cut_solid(solid: np.ndarray, planes: Planes, plane: int) -> np.ndarray | None:
+    """The section of the convex solid of the corners `solid` (`BoxArrays.solid`) by plane `plane`, as
+    `cut_box` gives a box's."""
+    return cut_corners(
+        solid, planes.origin[plane], planes.normal[plane], planes.left[plane], planes.up[plane]
+    )
+
+
 def convex_order(points: np.ndarray) -> np.ndarray:
     """Points of a convex polygon in counter-clockwise order about their centroid (a duplicate stays; a point
     or a segment stays as it is)."""
@@ -864,7 +925,7 @@ def profile_in(
 
 
 def _segments(polygon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    return polygon, np.roll(polygon, -1, axis=0)
+    return polygon, np.concatenate([polygon[1:], polygon[:1]])
 
 
 def contains(polygon: np.ndarray, points: np.ndarray) -> np.ndarray:

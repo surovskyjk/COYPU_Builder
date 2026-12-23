@@ -190,9 +190,11 @@ def _transport(u: np.ndarray, d0: np.ndarray, d1: np.ndarray) -> np.ndarray:
     return u * cos + np.cross(k, u) * sin + k * float(np.dot(k, u)) * (1.0 - cos)
 
 
-def _sweep(
-    builder: _Builder, profile: Sequence[tuple[float, float]], path: Sequence[tuple[float, float, float]]
-) -> None:
+def sweep_rings(
+    profile: Sequence[tuple[float, float]], path: Sequence[tuple[float, float, float]]
+) -> tuple[list[np.ndarray], list[tuple[float, float]]]:
+    """A sweep's profile at each node of its path, mitred at the corners, and the profile itself, both
+    counter-clockwise."""
     points = _ccw(profile)
     uv = np.asarray(points)
     nodes = np.asarray(path, dtype=np.float64)
@@ -220,7 +222,7 @@ def _sweep(
             lam = -(offsets @ normal) / float(np.dot(prev, normal))
             offsets = offsets + lam[:, None] * prev
         rings.append(node + offsets)
-    _rings_mesh(builder, rings, points)
+    return rings, points
 
 
 def _band(
@@ -355,7 +357,7 @@ def primitive_mesh(primitive: Primitive) -> tuple[np.ndarray, np.ndarray, np.nda
     elif primitive.kind == "extrusion":
         _extrusion(builder, primitive.profile, primitive.length)
     elif primitive.kind == "sweep":
-        _sweep(builder, primitive.profile, primitive.path)
+        _rings_mesh(builder, *sweep_rings(primitive.profile, primitive.path))
     elif primitive.kind == "frustum":
         _frustum(builder, primitive.radius, primitive.radius_top, primitive.height, primitive.segments)
     elif primitive.kind == "sphere":

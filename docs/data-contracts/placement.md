@@ -27,6 +27,7 @@ without any catalogue.
 | `anchoring` | `lrs` (on a track, follows it) or `world` (east, north, height, yaw; never follows) |
 | `height_ref` | `top_of_rail`, `formation`, `ground` or `absolute`: the default height reference when snapping |
 | `follows` | `track_plane` (the item rolls with the cant) or `level` (only the heading) |
+| `on_track` | optional, `true` for an item meant to stand on the track, such as a buffer stop or a crossing's deck: the checks do not hold it against the track it stands on (T-292) |
 | `licence`, `attribution` | required |
 | `aspects` | optional: the materials a text parameter switches ([aspects](#aspects-t-281)) |
 | `keywords` | optional: at most 24 other names of up to 60 characters, in any language, which the library's search finds |

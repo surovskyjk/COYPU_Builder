@@ -53,7 +53,7 @@ attribution: COYPU Builder project
 | `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
 | `signals` | rail | `signal` | `offset` | `signals.approach_distance_m`, or its type's (below) |
 | `crossing` | rail | `deck`, `barrier`; with `protection`, the roles below | `road_width`, `barrier_offset`; with `protection`, the lengths and times below | `crossing.barrier_distance_m` |
-| `signs` (T-287) | rail | optional `speed`, `warning`, `gradient`, `station_name` | `offset`, `warning_distance`; optional `speed_step`, `warning_drop` (speeds), `shortest_section`, `name_inset` | `cant_deficiency.max` |
+| `signs` (T-287) | rail | optional `speed`, `warning`, `gradient`, `station_name` | `offset`, `warning_distance`; optional `speed_step`, `warning_drop` (speeds), `shortest_section`, `name_inset`, `gradient_from` (a plain number) | `cant_deficiency.max` |
 | `posts` (T-261) | all | `kilometre`; optional `hectometre` | `offset`; optional `kilometre_every`, `hectometre_every` | none |
 
 | `platform_furniture` (T-286) | rail | optional `shelter`, `light`, `clock`, `display`, `bench`, `bin` (one at least) | `edge_clearance`, `end_margin`; optional `<role>_every`, `<role>_offset` | none |
@@ -174,13 +174,16 @@ A range picks the platform on its design and side that covers most of it, and th
 whole of that platform, from `a` to `b`, `L` long:
 
 - **Along.** A role gets `n = max(1, round(L / every))` places at `s_k = a + (k + 0.5) · L / n`. An item keeps
-  `end_margin` from both ends and 0.3 m from an item already placed. When its place is taken it goes to the
-  nearest free one, the later of two as near. The roles are placed in the order shelter, light, clock, display,
+  `end_margin` from both ends and 0.3 m from an item already placed and from what else stands on the platform
+  (T-292: masts, stairs, railings, signs, other furniture; not what is lower than 5 cm or higher than 2.6 m).
+  When its place is taken it goes to the nearest free one within half a space, the later of two as near. The
+  roles are placed in the order shelter, light, clock, display,
   bench, bin.
 - **Across.** The item's nearest face lies `<role>_offset` from the edge in plan, never nearer than
   `edge_clearance`. Its nearest face is that of everything it has, such as a lamp's arm; on a curve the bow of
   its straight length is added. An item that reaches past the platform's back is `not_placed` with
-  `rule.platform_too_narrow {width, needed}`, and one with no free place with `rule.furniture_blocked`.
+  `rule.platform_too_narrow {width, needed}`, and one with no free place there with
+  `rule.furniture_blocked {within, station}`.
 - **Up.** The origin lies on the platform's surface, which rolls with the cant; a `level` item stands plumb
   on it. Its front (−y) faces the track, so on the right it is turned by π.
 
@@ -296,7 +299,7 @@ narrow them.
   `warning_distance` before it, against the travel, along the track.
 - **Gradient boards** stand at each vertex of the profile where the gradient changes, for each direction, with
   the gradient beyond in per mille (positive when it climbs along the travel) and the length to the next
-  change in whole metres.
+  change in whole metres. With `gradient_from`, a gradient less than that, up or down, gets no board (T-292).
 - **Station name boards** stand at both ends of each platform a platform rule placed on the range,
   `name_inset` (0.5 m unless set) in from its back. The board stands across the platform, so a rule for a
   board 2.4 m wide sets more than 1.2 m. The name is the spec's `station_name`, else the name someone gave

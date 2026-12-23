@@ -50,7 +50,8 @@ a předvěstníky, kilometrovníky a hektometrovníky, sklonovníky, vzdálenost
 číslem koleje, sektorem a východem. Návěstidla jsou vjezdové, odjezdové, oddílové, předvěst a opakovací
 předvěst, dvě seřaďovací a přejezdník. Každé ukazuje návěsti, které jeho světla dovolují (viz [Návěsti
 a návěstidla](18-library-and-placement.md#návěsti-a-návěstidla)); přerušované světlo se kreslí jako stálé.
-Pravidlo pro hlavní návěstidla rozmisťuje vjezdové návěstidlo.
+Pravidlo pro hlavní návěstidla rozmisťuje vjezdové návěstidlo. Pravidlo pro návěsti podél trati staví sklonovník
+tam, kde začíná sklon větší než 5 ‰.
 
 Každý jednokolejný řez má v přímé hrany pláně 3,0 m a 3,2 m od osy (celkem 6,20 m) a každý dvoukolejný vnější
 hrany 3,2 m od vnějších os. Násyp vyšší než 6 m se láme do mírnějšího sklonu. U jednokolejné trati se příčný
@@ -153,7 +154,7 @@ dni, se řídí nastavením projektu `rules.date`; když není nastaveno, říd�
 | Osová vzdálenost kolejí | 4 m na trati, 4,75 m ve stanici | § 11 odst. 2 | chyba |
 | Výška hrany nástupiště | nejméně 0,55 m nad kolejnicí | § 16 odst. 4 | chyba |
 | Vzdálenost hrany nástupiště | 1,67 m od osy, v oblouku 1,68 m | ČSN 73 4959, z druhotných zdrojů | varování |
-| Štěrk pod pražcem | betonový 0,35 m, dřevěný 0,30 m; na vlečce 0,25 m a 0,20 m | § 18 odst. 5 | chyba |
+| Štěrk pod pražcem | betonový 0,35 m, dřevěný 0,30 m; na vlečce 0,25 m a 0,20 m; rozhoduje typ pražce v řezu | § 18 odst. 5 | chyba |
 | Šířka koruny kolejového lože | 3,4 m | § 18 odst. 7 | chyba |
 | Volný prostor vedle koleje | 2,5 m od osy, ve stanici 3 m, do výšky 3,05 m | § 11 odst. 6 a 7, dřívější znění | varování |
 | Zarážedlo na konci koleje | do 5 m od volného konce kusé koleje | typická hodnota | varování |

@@ -117,13 +117,14 @@ def _run(
     text=RULE, *, spec=None, speeds=THREE_SPEEDS, heights=(), platforms=(), roles=("speed", "warning"), **kw
 ):
     rule = load_layout(text, source="test_signs")
+    parameters = kw.pop("parameters", {})
     alignment = _alignment(*heights)
     inputs = RuleInputs(
         spec or RuleSpec("r", (TrackRange("d", 0.0, 1000.0),), kw.pop("side", -1), roles=roles, **kw),
         {"d": alignment},
         {"d": TRAM},
         {layout.CANT_DEFICIENCY: 100.0},
-        {},
+        parameters,
         role_parameters=ROLE_PARAMETERS,
         role_texts=ROLE_TEXTS,
         speeds={"d": speeds},
@@ -245,6 +246,23 @@ def test_a_gradient_board_shows_the_gradient_ahead_and_the_length_to_the_next_ch
         "gradient@d:up:1": (600.0, *up, {"grade": "0", "reach": "400"}),
         "gradient@d:down:1": (600.0, *down, {"grade": "+25", "reach": "200"}),
     }
+
+
+def test_a_gradient_below_the_rules_least_gets_no_board():
+    """5.1 per mille is signed and 5 is not, up and down; the length still runs to the next change, signed or
+    not. Mutant: the gradient before the vertex in place of the one beyond it."""
+    heights = ((0.0, 0.0), (200.0, 1.0), (400.0, 2.02), (600.0, 1.0), (800.0, 0.0), (1000.0, -5.0))
+    run = _run(heights=heights, roles=("gradient",), parameters={"gradient_from": 0.0051})
+    shown = {key: dict(spec.parameters) for key, spec in run.slots.items()}
+    assert shown == {
+        "gradient@d:up:0": {"grade": "+5.1", "reach": "200"},
+        "gradient@d:up:1": {"grade": "-5.1", "reach": "200"},
+        "gradient@d:down:1": {"grade": "-5.1", "reach": "200"},
+        "gradient@d:down:2": {"grade": "+5.1", "reach": "200"},
+        "gradient@d:up:3": {"grade": "-25", "reach": "200"},
+    }
+    every = _run(heights=heights, roles=("gradient",))
+    assert set(shown) < set(every.slots) and len(every.slots) == 8
 
 
 def test_the_texts_of_numbers_and_gradients():
@@ -481,7 +499,8 @@ async def test_the_czech_rule_signs_a_line_with_a_curve_and_a_platform():
     session = await new_project()
     files = ["rules/cz_heavy_rail", "layouts/cz_line_signs", "layouts/cz_platform"]
     files += [
-        f"items/{name}" for name in ("cz_speed_board", "cz_speed_warning_board", "cz_station_name_board")
+        f"items/{name}"
+        for name in ("cz_speed_board", "cz_speed_warning_board", "cz_station_name_board", "cz_gradient_board")
     ]
     files += ["items/cz_platform_slab"]
     for name in files:

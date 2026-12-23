@@ -110,7 +110,8 @@ Place the platform first. Then choose **Platform furniture** in the menu **Platf
 **Side**, and press **Place**. The furniture spreads over the whole platform:
 
 - **Shelter every**, **Bench every** and the like set the spacing. Each kind is spread evenly, with half a space
-  at both ends, and there is one at least. An item whose place is taken stands beside it instead.
+  at both ends, and there is one at least. An item whose place is taken by another item, a mast, stairs, a
+  railing or a sign moves along the platform, by half a space at most.
 - **Shelter from the edge** and the like set the distance of the item's nearest part from the platform's edge.
   **Clear of the edge** is the least distance for all of them.
 - **Clear of the ends** keeps both ends of the platform free.
@@ -119,7 +120,7 @@ The furniture belongs to its platform. When you make the platform longer, move i
 track, the furniture is placed again in the same step. An item you moved by hand stays where you put it. When you
 delete the platform, the furniture stays, and the Inspector says that its platform is missing.
 
-An item that does not fit the platform's width is left out, and the Inspector lists it under the places not filled.
+An item that does not fit the platform's width, or finds no free place, is left out, and the Inspector lists it under the places not filled.
 
 ### Signs
 
@@ -129,7 +130,8 @@ The **Signs** dialog places the boards a driver reads, for both directions, by a
 
 - **Boards** ticks what to place, of the kinds the rule has an item for. **Speed boards** stand at every change
   of the speed. **Speed warning boards** stand the warning distance before a lower speed. **Gradient boards**
-  stand at every change of the gradient. **Station name boards** stand at both ends of each platform.
+  stand at every change of the gradient; a rule may leave out gradients below a least one (**Least gradient
+  signed**, as rise over run: 0.005 is 5 ‰). **Station name boards** stand at both ends of each platform.
 - **Station name** is the text of the name boards. Leave it empty to use the name of each platform's generator.
 - **Side** is the side of the track as each direction's driver sees it. It starts at **Right**.
 - **Warning distance**, **Speed step** and the other parameters are the rule's own; a speed is in km/h.

@@ -261,12 +261,13 @@ def _bed(edits: dict[str, str], name: str = "cz_hr_single_60e2_b91s1"):
     return view_of(ev, corridors={"d": corridor})
 
 
+CONCRETE = "sleeper_type: concrete_mono"
 BEDS = [
     ("ballast.depth", {}, {"ballast_min_depth: 350 mm": "ballast_min_depth: 349 mm"}, 0.349),
     (
         "ballast.depth",
-        {"ballast_min_depth: 350 mm": "ballast_min_depth: 300 mm", "310 kg": "90 kg"},
-        {"ballast_min_depth: 350 mm": "ballast_min_depth: 299 mm", "310 kg": "90 kg"},
+        {"ballast_min_depth: 350 mm": "ballast_min_depth: 300 mm", CONCRETE: "sleeper_type: timber"},
+        {"ballast_min_depth: 350 mm": "ballast_min_depth: 299 mm", CONCRETE: "sleeper_type: timber"},
         0.299,
     ),
     ("ballast.crown", {}, {"ballast_crown: 1.7 m": "ballast_crown: 1.6995 m"}, 3.399),
@@ -279,6 +280,25 @@ def test_the_ballast_under_a_sleeper_and_the_crown(check, at, beyond, value):
     issue = one(_bed(beyond), check, "error")
     assert issue.value == pytest.approx(value, abs=1e-9) and issue.unit == "m"
     assert (issue.s_from, issue.s_to) == pytest.approx((100.0, 300.0))
+
+
+@pytest.mark.parametrize(
+    ("sleeper", "kg", "limit"),
+    [
+        ("concrete_mono", 90, 0.35),
+        ("concrete_twin", 90, 0.35),
+        ("slab_block", 90, 0.35),
+        ("timber", 310, 0.3),
+        ("steel_trough", 310, 0.3),
+        ("steel_y", 310, 0.3),
+        ("none", 310, 0.35),
+        ("none", 90, 0.3),
+    ],
+)
+def test_the_sleepers_type_chooses_the_ballasts_limit_and_its_mass_only_without_one(sleeper, kg, limit):
+    depth = {"ballast_min_depth: 350 mm": "ballast_min_depth: 200 mm"}
+    edits = {**depth, CONCRETE: f"sleeper_type: {sleeper}", "310 kg": f"{kg} kg"}
+    assert one(_bed(edits), "ballast.depth", "error").limit == limit
 
 
 def test_the_ballast_under_the_sleepers_of_a_siding():

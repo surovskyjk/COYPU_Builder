@@ -258,7 +258,7 @@ def _equipment(ctx: Context, design_id: str) -> Iterator[Issue]:
         item = None if obj.group is None else records.get(obj.group)
         if item is None or not obj.boxes or (obj.role and not obj.role.startswith(EQUIPMENT_ROLES)):
             continue
-        _s, y, _along, _heading, _kappa = axis.project(obj.arrays.corners().reshape(-1, 3))
+        _s, y, _along, _heading, _kappa = axis.project(obj.arrays.solids())
         if y.min() < 0.0 < y.max():
             continue  # it lies across the track: the crossing's deck
         distance = float(np.abs(y).min())
