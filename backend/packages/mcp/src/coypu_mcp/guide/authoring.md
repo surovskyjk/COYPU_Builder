@@ -195,7 +195,7 @@ Reads, checks, quantities, corridors and exports change no document: they make n
 
 - **Files.** `project_save`, `ifc_export`, `gltf_export`, `report_export`, `drawing_export`,
   `design_export_landxml`, `design_export_csv`, `review_export_bcf`, `history_export_recipe`,
-  `alignment_envelope`, `render_offline` and `render_encode`. Each takes an absolute path.
+  `export_model_dxf`, `checks_export_report`, `alignment_envelope`, `render_offline` and `render_encode`. Each takes an absolute path.
 - **Programs.** `render_status`, `render_offline` and `render_encode` run the renderer and the encoder the
   user has installed.
 - **The network.** `import_run` with a `provider`, and `import_inspect` with one, fetch from an online

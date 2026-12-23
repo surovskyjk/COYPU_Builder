@@ -59,9 +59,8 @@ must exist (`recipe.file_missing`).
 (`session.hello`, `session.ping`), the job control (`job.cancel`), the project's own file commands
 (`project.new`, `project.open`, `project.save`), every method that writes a file (`alignment.envelope`,
 `design.export_landxml`, `design.export_csv`, `ifc.export`, `gltf.export`, `review.export_bcf`, `report.export`,
-`history.export_recipe`; exports go under `exports`, and a test checks that every method marked `file_write` is
-here), the history's movement
-(`history.goto`, `history.undo`, `history.redo`), the view's capture, and the binary reads the client uses.
+`export.model_dxf`, `checks.export_report`, `history.export_recipe`; exports go under `exports`, and a test checks
+that every method marked `file_write` is here), the history's movement (`history.goto`, `history.undo`, `history.redo`), the view's capture, and the binary reads the client uses.
 A refused method is `recipe.method_excluded` with its reason. An unknown method is `recipe.unknown_method`.
 
 ## Ids
