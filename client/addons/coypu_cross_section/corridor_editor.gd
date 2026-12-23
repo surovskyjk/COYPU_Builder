@@ -349,8 +349,14 @@ func _read_volumes_once(design: String) -> void:
 	var stale := bool(_volumes.get("stale", false)) and design == _surfaces.design_id()
 	_set_stale(stale)
 	volumes_read.emit(design, stale)
-	if stale and auto_rebuild() and not is_building():
+	if stale and stale_reason().is_empty() and auto_rebuild() and not is_building():
 		build(design)
+
+
+## Why the corridor has no volumes and a new build does not help: a terrain of the project is not available (T-302). Empty otherwise.
+func stale_reason() -> String:
+	var reason: Variant = _volumes.get("stale_reason")
+	return Messages.ref_text(reason as Dictionary) if reason is Dictionary else ""
 
 
 func auto_rebuild() -> bool:
@@ -364,8 +370,12 @@ func _set_stale(on: bool) -> void:
 	_surfaces.set_stale(on)
 	_band.set_stale(on)
 	if _shell != null:
-		_shell.layers_panel().set_corridor_stale(
-			tr("The corridor is stale: the design, its sections or the ground changed since it was built. Build it again.") if on else "")
+		var badge := ""
+		if on:
+			badge = tr("The corridor is stale: the design, its sections or the ground changed since it was built. Build it again.")
+			if not stale_reason().is_empty():
+				badge = tr("The corridor has no volumes: %s") % stale_reason()
+		_shell.layers_panel().set_corridor_stale(badge)
 
 
 func _send(method: String, params: Dictionary, timeout_sec: float = Backend.REQUEST_TIMEOUT_SEC) -> IpcEnvelope:
@@ -473,7 +483,7 @@ func _on_auto_toggled(on: bool) -> void:
 		return
 	_shell.settings().set_corridor_auto_rebuild(on)
 	_shell.settings().save()
-	if on and _stale and not is_building():
+	if on and _stale and stale_reason().is_empty() and not is_building():
 		await build(_surfaces.design_id())
 
 

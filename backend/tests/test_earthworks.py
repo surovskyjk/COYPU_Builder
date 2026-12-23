@@ -439,8 +439,8 @@ def _use_stack(monkeypatch, stack: TerrainStack, source_ids=("level",), sources=
 
     async def ensure(session, project):
         for source_id, name, attribution in sources:
-            dataset = SimpleNamespace(name=name, attribution=attribution)
-            project.sources[source_id] = SimpleNamespace(dataset=dataset)
+            dataset = SimpleNamespace(name=name, attribution=attribution, kind=SourceKind.TERRAIN)
+            project.sources[source_id] = SimpleNamespace(dataset=dataset, available=True, shown=True)
         return cache
 
     monkeypatch.setattr(handlers, "_ensure_terrain", ensure)

@@ -704,7 +704,7 @@ async def test_a_terrain_source_that_reads_differently_on_open_warns_and_keeps_n
         _reads_one_more_object(monkeypatch, "run_import", 1, SourceKind.TERRAIN)
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert any(
-            "the reader now reads 1 objects differently than when it was imported" in text
+            "this version of the program reads 1 of its objects differently" in text
             for text in opened["warnings"]
         ), opened["warnings"]
         assert not any("was read differently by this version" in text for text in opened["warnings"])
@@ -726,7 +726,7 @@ async def test_a_provider_source_that_reads_differently_on_open_warns_and_keeps_
         _reads_one_more_object(monkeypatch, "run_provider_import", 2, SourceKind.TERRAIN)
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert any(
-            "the reader now reads 1 objects differently than when it was imported" in text
+            "this version of the program reads 1 of its objects differently" in text
             for text in opened["warnings"]
         ), opened["warnings"]
         assert opened["dirty"] is False
@@ -762,7 +762,7 @@ async def test_a_buildings_provider_source_that_reads_differently_on_open_keeps_
         _reads_one_more_object(monkeypatch, "run_snapshot_import", 2, SourceKind.BUILDINGS)
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert any(
-            "the reader now reads 1 objects differently than when it was imported" in text
+            "this version of the program reads 1 of its objects differently" in text
             for text in opened["warnings"]
         ), opened["warnings"]
         assert opened["dirty"] is False

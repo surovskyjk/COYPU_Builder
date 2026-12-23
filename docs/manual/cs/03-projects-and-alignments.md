@@ -177,9 +177,15 @@ Co obsahuje soubor `.coypub`:
 - trasy, jízdy a vlaky;
 - u každého zdroje importovaného **ze souborů** kopii těchto souborů, takže projekt lze otevřít i na jiném
   počítači;
-- u každého **online zdroje** pouze jeho nastavení. Při otevření projektu se data načtou znovu (z místní
-  mezipaměti, pokud tam ještě jsou). Bez připojení k síti se takový zdroj otevře jako nedostupný a vrátí
-  se při příštím otevření projektu, kdy bude služba dosažitelná.
+- u každého **online zdroje** pouze jeho nastavení. Při otevření projektu se z místní mezipaměti vezmou přesně
+  ty soubory, které přečetl import. Pokud tam už nejsou, data se stáhnou znovu. Bez připojení k síti se pak
+  takový zdroj otevře jako nedostupný a vrátí se při příštím otevření projektu, kdy bude služba dosažitelná.
+
+Pokud služba mezitím zveřejnila jiné výšky, otevře se online terén, který se musí stáhnout znovu, také jako
+nedostupný: vaše kubatury nebyly spočítány na nových výškách. Důvod je v okně **Data sources**. Chcete-li nové
+výšky použít, importujte terén znovu a pak znovu sestavte koridory
+([Terén, který není dostupný](22-sections-and-earthworks.md#teren-ktery-neni-dostupny)). Chcete-li projekt
+s online terénem přenést na jiný počítač bez tohoto rizika, stáhněte listy a importujte je ze souborů.
 
 Pokud otevření projektu vyvolalo varování, stavový řádek uvede *Opened with N warnings — see Data sources*
 (otevřeno s N varováními — viz Data sources); jejich seznam je v okně **Data sources** (zdroje dat,

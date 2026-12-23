@@ -989,7 +989,7 @@ async def test_an_open_that_reads_a_context_file_differently_raises_no_reread_wa
         opened, _ = await _call(ws, "o", "project.open", {"path": str(target)})
         assert opened.type == "res", opened.error
         assert any("was read differently by this version" in text for text in opened.result["warnings"])
-        assert not any("the reader now reads" in text for text in opened.result["warnings"])
+        assert not any("this version of the program reads" in text for text in opened.result["warnings"])
 
 
 @pytest.mark.parametrize(
