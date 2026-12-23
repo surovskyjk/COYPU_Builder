@@ -6528,6 +6528,8 @@ def handle_design_get(session: Session, params: dict[str, Any] | None) -> Handle
         if entry.continues is None
         else ContinuesDTO(leg=entry.continues.leg, end=entry.continues.end, flag=entry.continues.flag),
         line_speed_kmh=entry.line_speed_kmh,
+        category=entry.category,
+        station_ranges=entry.station_ranges,
         section_regions=tuple(corridor_sections.region_dto(r) for r in entry.section_regions),
     )
     return msgspec.to_builtins(reply), {"pi_position": positions}

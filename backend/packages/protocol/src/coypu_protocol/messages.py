@@ -1787,6 +1787,8 @@ class DesignGetResult(msgspec.Struct, frozen=True):
     generated: GeneratedDTO | None = None  # set for a junction's generated leg (T-187)
     continues: ContinuesDTO | None = None  # set for a design that continues from a leg (T-187)
     line_speed_kmh: float | None = None  # the design's line speed (T-190); null when it has none
+    category: str | None = None  # the track category the checks read (T-285); null when it has none
+    station_ranges: tuple[tuple[float, float], ...] = ()  # the ranges in a station, [from, to] in m (T-285)
     section_regions: tuple[SectionRegionDTO, ...] = ()  # the regions `section.assign` set (T-180)
 
 
@@ -1917,6 +1919,20 @@ class DesignSetLineSpeedResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
     line_speed_kmh: float | None
+    checks: ChecksDTO | None = None  # the live checks on the whole design (T-189)
+
+
+class DesignSetTrackUseParams(msgspec.Struct, frozen=True):
+    design_id: str
+    category: str | None = None  # "main", "regional", "siding" or "tram"; null: the design has none
+    station_ranges: tuple[tuple[float, float], ...] = ()  # the ranges in a station, [from, to] in m
+
+
+class DesignSetTrackUseResult(msgspec.Struct, frozen=True):
+    design_id: str
+    revision: int
+    category: str | None
+    station_ranges: tuple[tuple[float, float], ...] = ()  # in station order, those that meet joined
     checks: ChecksDTO | None = None  # the live checks on the whole design (T-189)
 
 
@@ -3172,7 +3188,9 @@ class RulePackDTO(msgspec.Struct, frozen=True):
     name: str  # the pack's own name; the file's stem when a built-in file does not load
     modes: tuple[str, ...]
     hash: str  # the SHA-256 of the pack's text, the key it is stored under
-    source: str  # "builtin" (shipped as an example) or "project" (imported into this project)
+    # "builtin" (shipped as an example), "bundled" (a catalogue pack's, shipped with its sources, T-285) or
+    # "project" (imported into this project)
+    source: str
     description: str = ""
     active_for: tuple[str, ...] = ()  # the modes it is the active pack of
     error: str | None = None  # "file:line:column: message" when a built-in file does not load
@@ -6335,6 +6353,28 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         mutates=True,
         params=DesignSetLineSpeedParams,
         result=DesignSetLineSpeedResult,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+            ErrorCode.INTERNAL,
+        ),
+    ),
+    MethodSpec(
+        name="design.set_track_use",
+        summary=(
+            "Set a design's track category and its station ranges, both at once, as one undoable command "
+            "(T-285). The checks then take the rule pack's limits for that category, and its station limits "
+            "within the ranges. Without them the general limits apply. An unknown category is refused with "
+            "the key `design.category_unknown`, a range that does not run upwards within the design with "
+            "`design.station_range`. The reply carries the live checks of the whole design."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=DesignSetTrackUseParams,
+        result=DesignSetTrackUseResult,
         errors=(
             ErrorCode.BAD_PARAMS,
             ErrorCode.NO_SESSION,

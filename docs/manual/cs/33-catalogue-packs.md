@@ -11,8 +11,8 @@ a dvoukolejný řez, který sleduje skutečnou druhou kolej.
 Příklady používají syntetický balíček z repozitáře, `backend/tests/fixtures/synthetic/packs/basic`. Jeho hodnoty
 jsou zaokrouhlená čísla vymyšlená pro testy, nepocházejí z žádné normy ani katalogu.
 
-K aplikaci je přiložen i balíček se skutečnými hodnotami, balíček české železnice: viz
-[Balíček české železnice a odkud pocházejí jeho hodnoty](35-czech-pack.md).
+K aplikaci jsou přiloženy i balíčky se skutečnými hodnotami, české balíčky: viz
+[České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md).
 
 ## Co balíček obsahuje
 

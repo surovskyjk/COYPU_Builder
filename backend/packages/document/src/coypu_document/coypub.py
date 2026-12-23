@@ -238,6 +238,9 @@ class StoredDesign:
     generated: design_codec.Generated | None = None
     continues: design_codec.Continues | None = None
     line_speed_kmh: float | None = None
+    # A track category and the ranges that lie in a station (T-285)
+    category: str | None = None
+    station_ranges: tuple[tuple[float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -917,6 +920,8 @@ def alignment_design_row(design_id: str, stored: StoredDesign) -> DesignRow:
             generated=stored.generated,
             continues=stored.continues,
             line_speed_kmh=stored.line_speed_kmh,
+            category=stored.category,
+            station_ranges=stored.station_ranges,
         ),
         variant_id=stored.variant_id,
         lineage=stored.lineage,
@@ -945,6 +950,8 @@ def stored_design(row: DesignRow) -> StoredDesign:
         generated=design_codec.generated_from_text(row.data),
         continues=design_codec.continues_from_text(row.data),
         line_speed_kmh=design_codec.line_speed_from_text(row.data),
+        category=design_codec.category_from_text(row.data),
+        station_ranges=design_codec.station_ranges_from_text(row.data),
     )
 
 

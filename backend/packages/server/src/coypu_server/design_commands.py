@@ -291,6 +291,20 @@ def follow_regions(
     return tuple(kept)
 
 
+def follow_ranges(
+    ranges: tuple[tuple[float, float], ...], change: SpanChange, start: float, end: float
+) -> tuple[tuple[float, float], ...]:
+    """A design's station ranges after an edit (T-285), moved as `follow_regions` moves the regions."""
+    s1, delta = change.before[1], change.delta
+
+    def moved(station: float) -> float:
+        shifted = station + delta if station >= s1 - REGION_TOL_M else station
+        return min(max(shifted, start), end)
+
+    found = ((moved(a), moved(b)) for a, b in ranges)
+    return tuple((a, b) for a, b in found if b - a > REGION_TOL_M)
+
+
 def regions_after(entry: DesignEntry, result: EditResult, evaluation: Evaluation) -> tuple[RegionRecord, ...]:
     alignment = evaluation.alignment
     change = span_change(entry.row.id, result)
@@ -354,6 +368,8 @@ def _store(project: ProjectState, row: DesignRow, stored: StoredDesign) -> str:
         generated=stored.generated,
         continues=stored.continues,
         line_speed_kmh=stored.line_speed_kmh,
+        category=stored.category,
+        station_ranges=stored.station_ranges,
     )
     project.decoded_designs[row.id] = entry
     return entry.key
@@ -372,14 +388,18 @@ def store_entry(
     continues: Any = _KEEP,
     regions: Any = _KEEP,
     line_speed_kmh: Any = _KEEP,
+    category: Any = _KEEP,
+    station_ranges: Any = _KEEP,
 ) -> str:
     """Store a new design for an existing design row, keeping its derivation, its lineage and its records (a
-    derived track's, a generated leg's and a continuation's, T-187, its section regions, T-179, and its line
-    speed, T-190) unless given. Returns its content key."""
+    derived track's, a generated leg's and a continuation's, T-187, its section regions, T-179, its line
+    speed, T-190, and its track category and station ranges, T-285) unless given. Returns its content key."""
     derived = entry.derived if derived is _KEEP else derived
     continues = entry.continues if continues is _KEEP else continues
     regions = entry.section_regions if regions is _KEEP else regions
     speed = entry.line_speed_kmh if line_speed_kmh is _KEEP else line_speed_kmh
+    category = entry.category if category is _KEEP else category
+    stations = entry.station_ranges if station_ranges is _KEEP else station_ranges
     stored = StoredDesign(
         design,
         entry.source_alignment_id,
@@ -392,6 +412,8 @@ def store_entry(
         entry.generated,
         continues,
         speed,
+        category,
+        stations,
     )
     data = design_codec.data_text(
         design,
@@ -401,6 +423,8 @@ def store_entry(
         generated=entry.generated,
         continues=continues,
         line_speed_kmh=speed,
+        category=category,
+        station_ranges=stations,
     )
     return _store(project, replace(entry.row, data=data, status=status), stored)
 
@@ -623,7 +647,12 @@ def store_and_follow(
         if span is None
         else follow_regions(entry.section_regions, span, alignment.station_start, alignment.station_end)
     )
-    key = store_entry(project, entry, design, status, regions=regions)
+    stations = (
+        entry.station_ranges
+        if span is None
+        else follow_ranges(entry.station_ranges, span, alignment.station_start, alignment.station_end)
+    )
+    key = store_entry(project, entry, design, status, regions=regions, station_ranges=stations)
     project.evaluations.put(entry.row.id, key, evaluation)
     keys: set[RowKey] = {(ENTITY, entry.row.id), *store_updates(project, followers)}
     own = () if span is None else (span,)
@@ -842,8 +871,11 @@ def _store_derived(
     status: str,
     evaluation: Evaluation | None = None,
     regions: Any = _KEEP,
+    station_ranges: Any = _KEEP,
 ) -> None:
-    key = store_entry(project, entry, design, status, derived=derived, regions=regions)
+    key = store_entry(
+        project, entry, design, status, derived=derived, regions=regions, station_ranges=station_ranges
+    )
     if evaluation is not None:
         project.evaluations.put(entry.row.id, key, replace(evaluation, design=design))
 
@@ -853,8 +885,19 @@ def store_updates(project: ProjectState, updates: list[DerivedUpdate]) -> set[tu
     for update in updates:
         result = update.result
         regions = regions_after(update.entry, result, result.evaluation)
+        alignment = result.evaluation.alignment
+        change = span_change(update.entry.row.id, result)
         _store_derived(
-            project, update.entry, result.design, update.derived, update.status, result.evaluation, regions
+            project,
+            update.entry,
+            result.design,
+            update.derived,
+            update.status,
+            result.evaluation,
+            regions,
+            follow_ranges(
+                update.entry.station_ranges, change, alignment.station_start, alignment.station_end
+            ),
         )
     return {(ENTITY, update.entry.row.id) for update in updates}
 

@@ -285,7 +285,9 @@ static func row_line(item: Dictionary, names: Dictionary) -> String:
 	var stations := ChecksSession.range_text(item)
 	if not stations.is_empty():
 		parts.append(stations)
-	parts.append(ChecksSession.value_text(item))
+	var value := ChecksSession.value_text(item)
+	if not value.is_empty():
+		parts.append(value)
 	var line := "%s\n%s" % [ChecksSession.sentence(item), " · ".join(parts)]
 	var source := source_line(item)
 	if not source.is_empty():

@@ -6,8 +6,9 @@ Its `data` is `{"derivation": <report or null>, "design": <design>}`, plus `"der
 "rule"}` for a derived parallel track (T-178), plus `"section_regions": [...]` when sections are assigned
 to it (T-179, `docs/data-contracts/sections.md`), `"generated": {"junction", "role"}` for a junction's
 generated leg and `"continues": {"leg", "end"}` for a design that continues from a leg's end (T-187, ADR 0020
-§3), and `"line_speed_kmh": <number>` for a design with a line speed (T-190; none is written when it has
-none), and its `provenance` names the imported alignment it was derived from, as
+§3), `"line_speed_kmh": <number>` for a design with a line speed (T-190; none is written when it has none),
+and `"category": <text>` and `"station_ranges": [[from, to], ...]` for a design with a track category or
+station ranges (T-285), and its `provenance` names the imported alignment it was derived from, as
 `{"derived_from": "<alignment id>"}`, or is null for a design made in the app.
 
 The text is canonical: keys are sorted, lock names are sorted, and every float is written with `repr`, the
@@ -47,6 +48,7 @@ from coypu_design.alignment.parallel import (
     SpacingRule,
     WideningRow,
 )
+from coypu_document.message_keys import MESSAGES
 from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.modes import Mode
 
@@ -446,12 +448,15 @@ def data_text(
     generated: Generated | None = None,
     continues: Continues | None = None,
     line_speed_kmh: float | None = None,
+    category: str | None = None,
+    station_ranges: Sequence[tuple[float, float]] = (),
 ) -> str:
     """The `data` of an alignment design's row: the design and its derivation report, canonical. A derived
     track (T-178) also holds its `derived` record, and a design with sections its `section_regions` (T-179);
     a design without either holds no such member, so its row is the row it was before T-179. A junction's
     generated leg holds `generated`, a design that continues from a leg holds `continues` (T-187), and a
-    design with a line speed holds its `line_speed_kmh` (T-190)."""
+    design with a line speed holds its `line_speed_kmh` (T-190). A track category and station ranges are
+    held the same way (T-285)."""
     report = None if derivation is None else dict(derivation)
     value: dict[str, Any] = {"derivation": report, "design": design_to_builtin(design)}
     if derived is not None:
@@ -467,11 +472,28 @@ def data_text(
         value["continues"] = held
     if line_speed_kmh is not None:
         value["line_speed_kmh"] = _number(line_speed_kmh, "the line speed")
+    if category is not None:
+        value["category"] = category
+    if station_ranges:
+        value["station_ranges"] = [
+            [_number(a, "a station range's start"), _number(b, "a station range's end")]
+            for a, b in station_ranges
+        ]
     return _canonical(value)
 
 
 REQUIRED_MEMBERS = frozenset({"derivation", "design"})
-OPTIONAL_MEMBERS = frozenset({"derived", "section_regions", "generated", "continues", "line_speed_kmh"})
+OPTIONAL_MEMBERS = frozenset(
+    {
+        "derived",
+        "section_regions",
+        "generated",
+        "continues",
+        "line_speed_kmh",
+        "category",
+        "station_ranges",
+    }
+)
 
 
 def _row_value(text: str) -> dict[str, Any]:
@@ -483,7 +505,7 @@ def _row_value(text: str) -> dict[str, Any]:
     if not REQUIRED_MEMBERS <= set(item) <= REQUIRED_MEMBERS | OPTIONAL_MEMBERS:
         raise DesignCodecError(
             "the design row must hold exactly 'design' and 'derivation', and may hold 'derived', "
-            "'section_regions', 'generated', 'continues' and 'line_speed_kmh'"
+            "'section_regions', 'generated', 'continues', 'line_speed_kmh', 'category' and 'station_ranges'"
         )
     if "section_regions" in item and not _list(item["section_regions"], "the section regions"):
         raise DesignCodecError("the design row holds 'section_regions' only when it has a region")
@@ -574,6 +596,28 @@ def line_speed_from_text(text: str) -> float | None:
     if "line_speed_kmh" not in item:
         return None
     return _number(item["line_speed_kmh"], "the line speed")
+
+
+def category_from_text(text: str) -> str | None:
+    """The track category of a row's `data`, or None for a design without one (T-285)."""
+    value = _row_value(text).get("category")
+    if value is not None and not (isinstance(value, str) and value):
+        raise DesignCodecError(MESSAGES["design.category_shape"])
+    return value
+
+
+def station_ranges_from_text(text: str) -> tuple[tuple[float, float], ...]:
+    """The station ranges of a row's `data`, in station order; none for a design without any (T-285)."""
+    found: list[tuple[float, float]] = []
+    for value in _list(_row_value(text).get("station_ranges", []), "the station ranges"):
+        pair = _list(value, "a station range")
+        if len(pair) != 2:
+            raise DesignCodecError(MESSAGES["design.station_range_shape"])
+        a, b = (_number(item, "a station range's end") for item in pair)
+        if a >= b or (found and a < found[-1][1]):
+            raise DesignCodecError(MESSAGES["design.station_ranges_order"])
+        found.append((a, b))
+    return tuple(found)
 
 
 def provenance_text(source_alignment_id: str | None) -> str | None:

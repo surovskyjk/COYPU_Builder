@@ -27,7 +27,8 @@
   afterwards; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/history_variants.coypub also gets that project
   (tools/write_history_sample.py) in the same folder; a scenario whose project is ${COYPU_CAPTURE_SAMPLES}/exit_*.coypub
   gets the two exit tour projects (tools/write_exit_tour_samples.py) in the same folder; a scenario whose project is
-  ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there.
+  ${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub gets scenario 1's built project (tools/write_scenario_1_sample.py) there, and one
+  whose project is ${COYPU_CAPTURE_SAMPLES}/building_rules.coypub gets that of tools/write_building_rules_sample.py.
   COYPU_CAPTURE_SCREEN, when set to a screen index (Godot numbers the screens from 0), opens the capture's window on
   that screen, so a capture can run on another monitor than the one in use.
 .PARAMETER Scenario
@@ -246,6 +247,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
         if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scenario_1_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_scenario_1_sample.py failed (exit $LASTEXITCODE)" }
+        }
+        # T-285: the project of the building rules' checks, through the backend.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/building_rules.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_building_rules_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_building_rules_sample.py failed (exit $LASTEXITCODE)" }
         }
         # T-242: scenario 2, built by the CLI against the synthetic sheet service, which the script leaves running for the app's
         # backend until the samples folder is removed. The app reads it through the test-only hook COYPU_TEST_SHEET_FEEDS. The

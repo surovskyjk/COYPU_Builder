@@ -7,6 +7,8 @@
   (T-203) are built by `check_objects` on the event loop; a full run takes them detached when the view is
   made. It holds the project's imported alignments too, with the kink threshold of the project's settings,
   for the check of heading kinks (T-256).
+- The rule packs bundled in `coypu_design/packs/` are read here too (T-285), and an active pack is read as it
+  stands on the project's date (`rules.date`).
 - `live` runs the span-local checks after a design command's commit, on the command's spans, and gives the
   reply's `checks`. After a placement, generator or structure command (T-203) the span is also each touched
   object's station ranges, before and after the command, on every design it comes near.
@@ -16,6 +18,7 @@ This module imports nothing of `commands`, so `commands.run` can call it.
 
 from __future__ import annotations
 
+import datetime
 import logging
 import math
 import threading
@@ -23,6 +26,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
+from importlib.resources.abc import Traversable
 from typing import Any, Final
 
 import msgspec
@@ -30,7 +34,7 @@ import msgspec
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation, Infeasible
 from coypu_design.checks import CheckObject, CheckResult, Issue, JunctionExtent
 from coypu_design.checks import run as run_checks
-from coypu_design.checks.objects import prefetch
+from coypu_design.checks.objects import CrossingRecord, WidthSpan, prefetch
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
 from coypu_design.sections.sweep import Corridor
 from coypu_document import coypub, definitions, migrations
@@ -39,7 +43,7 @@ from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
-from coypu_server import check_objects, junction_core
+from coypu_server import check_objects, crossing_records, junction_core
 from coypu_server.design_cache import evaluation_of
 from coypu_server.session import DesignEntry, ProjectState
 
@@ -49,7 +53,11 @@ DEFINITION_KIND: Final = "rules"
 DEFINITION_VERSION: Final = "1"
 SUFFIXES: Final = (".yaml", ".yml")
 BUILTIN: Final = "builtin"
+BUNDLED: Final = "bundled"
 PROJECT: Final = "project"
+BUNDLED_PACKAGE: Final = "coypu_design"
+BUNDLED_FOLDER: Final = "packs"
+RULES_FOLDER: Final = "rules"
 
 _PACKS: dict[str, RulePack] = {}
 _PACKS_LOCK = threading.Lock()
@@ -60,7 +68,7 @@ _PACKS_LOCK = threading.Lock()
 
 @dataclass(frozen=True)
 class CataloguePack:
-    """One built-in pack file: its text and hash, and the loaded pack or the error."""
+    """One pack file shipped with the application: its text and hash, and the loaded pack or the error."""
 
     file: str
     text: str
@@ -72,7 +80,21 @@ class CataloguePack:
 @lru_cache(maxsize=1)
 def builtin_packs() -> tuple[CataloguePack, ...]:
     """The example packs shipped in `coypu_design.rules/catalogue`, by file name."""
-    folder = resources.files(RULES_PACKAGE) / CATALOGUE
+    return _pack_files(resources.files(RULES_PACKAGE) / CATALOGUE)
+
+
+@lru_cache(maxsize=1)
+def bundled_packs() -> tuple[CataloguePack, ...]:
+    """The rule packs of the catalogue packs bundled in `coypu_design/packs/` (T-285), by folder name."""
+    root = resources.files(BUNDLED_PACKAGE) / BUNDLED_FOLDER
+    if not root.is_dir():
+        return ()
+    folders = sorted((entry for entry in root.iterdir() if entry.is_dir()), key=lambda entry: entry.name)
+    rules = [folder / RULES_FOLDER for folder in folders]
+    return tuple(pack for folder in rules if folder.is_dir() for pack in _pack_files(folder))
+
+
+def _pack_files(folder: Traversable) -> tuple[CataloguePack, ...]:
     found: list[CataloguePack] = []
     for item in sorted(folder.iterdir(), key=lambda entry: entry.name):
         if not item.name.endswith(SUFFIXES):
@@ -97,6 +119,12 @@ def builtin_by_hash(digest: str) -> CataloguePack | None:
     return next((item for item in builtin_packs() if item.hash == digest and item.pack is not None), None)
 
 
+def shipped_by_hash(digest: str) -> CataloguePack | None:
+    """The built-in or bundled pack with this hash, or None."""
+    shipped = (*builtin_packs(), *bundled_packs())
+    return next((item for item in shipped if item.hash == digest and item.pack is not None), None)
+
+
 def definition_record(pack: RulePack, text: str) -> definitions.DefinitionRecord:
     return definitions.record_of(DEFINITION_KIND, pack.name, DEFINITION_VERSION, text)
 
@@ -110,14 +138,15 @@ def store_pack(project: ProjectState, pack: RulePack, text: str) -> None:
 
 
 def pack_by_hash(project: ProjectState, digest: str) -> RulePack | None:
-    """The pack with this hash: the one loaded already, a built-in one, or the project's stored text."""
+    """The pack with this hash: the one loaded already, a built-in or bundled one, or the project's stored
+    text."""
     with _PACKS_LOCK:
         found = _PACKS.get(digest)
     if found is not None:
         return found
-    builtin = builtin_by_hash(digest)
-    if builtin is not None:
-        return builtin.pack
+    shipped = shipped_by_hash(digest)
+    if shipped is not None:
+        return shipped.pack
     if project.working is None:
         return None
     for record in definitions.read_definitions(project.working.open(), DEFINITION_KIND):
@@ -133,12 +162,13 @@ def pack_by_hash(project: ProjectState, digest: str) -> RulePack | None:
 
 
 def active_packs(project: ProjectState) -> dict[str, RulePack]:
-    """The active pack of each mode that has one."""
+    """The active pack of each mode that has one, as it stands on the project's date (T-285)."""
+    day = project_settings.rules_date(project.settings, datetime.date.today())
     found: dict[str, RulePack] = {}
     for mode, digest in project.rules.active:
         pack = pack_by_hash(project, digest)
         if pack is not None and mode in pack.modes:
-            found[mode] = pack
+            found[mode] = pack.at(day)
     return found
 
 
@@ -170,6 +200,8 @@ class SessionView:
     junction_extents: tuple[JunctionExtent, ...] = ()
     imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments, by id (T-256)
     kink_deg: float | None = None  # the project's kink threshold; None for the default (T-256)
+    crossing_records: tuple[CrossingRecord, ...] = ()  # the level crossings placed by rule (T-285)
+    widths: Mapping[str, tuple[WidthSpan, ...]] = field(default_factory=dict)  # the roads' widths (T-285)
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -201,6 +233,24 @@ class SessionView:
         """The design's own line speed (T-190), or None: the speed the pack permits then applies."""
         entry = self.entries.get(design_id)
         return None if entry is None else entry.line_speed_kmh
+
+    def category(self, design_id: str) -> str:
+        """The design's track category (T-285), or empty."""
+        entry = self.entries.get(design_id)
+        return "" if entry is None or entry.category is None else entry.category
+
+    def station_ranges(self, design_id: str) -> Sequence[tuple[float, float]]:
+        """The design's station ranges (T-285), in order."""
+        entry = self.entries.get(design_id)
+        return () if entry is None else entry.station_ranges
+
+    def crossings(self) -> Sequence[CrossingRecord]:
+        """The level crossings placed by rule, taken with the view (T-285)."""
+        return self.crossing_records
+
+    def road_widths(self, design_id: str) -> Sequence[WidthSpan]:
+        """The carriageway widths of a road with sections, taken with the view (T-285)."""
+        return self.widths.get(design_id, ())
 
     def objects(self) -> Sequence[CheckObject]:
         """The objects the gauge and clash checks read (T-203): the detached ones taken with the view, else
@@ -303,9 +353,11 @@ def session_view(project: ProjectState, *, detached: bool = False) -> SessionVie
         junction_extents=junction_extents(project),
         imports={alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()},
         kink_deg=project_settings.kink_deg(project.settings),
+        crossing_records=crossing_records.crossing_records(project),
     )
     if detached:
         view.snapshot = check_objects.detached(check_objects.objects(project, view), view)
+        view.widths = crossing_records.road_widths(project, tuple(entries))
         view.corridor_snapshot = {design_id: current_corridor(project, design_id) for design_id in entries}
     return view
 
@@ -375,6 +427,54 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "alignment.heading_kink": (
         "the heading jumps by {value:.3f}° at {at:.3f} m between two imported elements, above the kink "
         "threshold of {limit:g}°"
+    ),
+    "track_spacing.station_min": (
+        "the spacing to '{other}' in the station falls to {value:.3f} m, below the limit of {limit:g} m"
+    ),
+    "radius.station.min": "the radius in the station is {value:.1f} m, below the limit of {limit:g} m",
+    "radius.at_platform.min": "the radius along a platform is {value:.1f} m, below the limit of {limit:g} m",
+    "gradient.station.max": "the grade in the station is {value:.2f} ‰, above the limit of {limit:g} ‰",
+    "gradient.at_platform.max": "the grade along a platform is {value:.2f} ‰, above the limit of {limit:g} ‰",
+    "platform.edge_height": (
+        "the platform edge at {at:.1f} m is {value:.3f} m above the top of rail, outside the limit of "
+        "{limit:g} m"
+    ),
+    "platform.edge_offset": (
+        "the platform edge at {at:.1f} m is {value:.3f} m from the track axis, below the limit of {limit:g} m"
+    ),
+    "ballast.depth": (
+        "the ballast under the sleeper at {at:.1f} m is {value:.3f} m thick, below the limit of {limit:g} m"
+    ),
+    "ballast.crown": (
+        "the ballast crown at {at:.1f} m is {value:.3f} m wide, below the limit of {limit:g} m"
+    ),
+    "free_space.obstacle": (
+        "an object at {at:.1f} m stands {value:.3f} m from the track axis, inside the free space of "
+        "{limit:g} m"
+    ),
+    "track_end.buffer_stop": "the track ends at {at:.1f} m without a buffer stop",
+    "crossing.speed": (
+        "the road '{road}' crosses the rail at {at:.1f} m at grade, where the line speed of {value:g} km/h "
+        "is above the limit of {limit:g} km/h for a level crossing"
+    ),
+    "crossing.protection": (
+        "the crossing with '{road}' at {at:.1f} m has neither lights nor barriers, and the line speed of "
+        "{value:g} km/h is above the limit of {limit:g} km/h for that"
+    ),
+    "crossing.angle": (
+        "the road '{road}' crosses the rail at {at:.1f} m under {value:.2f}°, below the limit of {limit:g}°"
+    ),
+    "crossing.road_width": (
+        "the road '{road}' is {value:.2f} m wide on the crossing at {at:.1f} m, narrower than the limit of "
+        "{limit:g} m"
+    ),
+    "crossing.road_gradient": (
+        "the road '{road}' has a grade of {value:.2f} ‰ within {reach:g} m of the crossing at {at:.1f} m, "
+        "above the limit of {limit:g} ‰"
+    ),
+    "crossing.equipment_distance": (
+        "an object of the crossing with '{road}' at {at:.1f} m stands {value:.3f} m from the track axis, "
+        "below the limit of {limit:g} m"
     ),
 }
 UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not widened on curves"

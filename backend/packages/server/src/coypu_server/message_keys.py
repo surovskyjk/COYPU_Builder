@@ -22,6 +22,13 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "section.no_surface_data": "no data in {surface}: the daylight finds no ground there",
     "section.targets_unknown_design": "no design '{design}' in the active variant",
+    # a design's track category and station ranges (T-285)
+    "design.category_unknown": "'{category}' is not a track category: one of {categories}, or none",
+    "design.station_range": (
+        "a station range runs upwards within the design, from {start:.3f} m to {end:.3f} m; got "
+        "{station_from:g} m to {station_to:g} m"
+    ),
+    "design.station_ranges_max": "a design has at most {limit} station ranges, got {count}",
     # a street's carriageway (T-265)
     "alignment.paved_widths_unknown": "no alignment '{alignment}' in the active variant",
     "section.target_missing": (

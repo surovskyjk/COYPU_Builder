@@ -1,18 +1,20 @@
-# 35. The Czech heavy-rail pack and where its values come from
+# 35. The Czech packs and where their values come from
 
 [Contents](index.md) · [Česky](../cs/35-czech-pack.md)
 
-The app comes with one catalogue pack of real values: `cz_rail`, Czech heavy-rail sections, items, assemblies,
-layout rules and a rule pack. Every value in it names its source, a Czech rule book or standard by its edition
-and article, or says that no cited source gives it. This chapter imports the pack and shows where the app shows
-those sources: beside a section's parameter, under a check issue and in **Pack details…**.
+The app comes with three catalogue packs of real values: `cz_rail`, Czech heavy-rail sections, items,
+assemblies, layout rules and a rule pack, and `cz_tram` and `cz_trolleybus`, a rule pack each. Every value in
+them names its source, a Czech rule book or standard by its edition and article, or says that no cited source
+gives it. This chapter imports the first pack and shows where the app shows those sources: beside a section's
+parameter, under a check issue and in **Pack details…**. It then lists the [building
+rules](#the-building-rules) the packs check, with their values.
 
 The cited documents are not part of the app. The values were read from the editions the pack names. Check each
 value against the edition in force before you rely on it.
 
 ## Importing the bundled pack
 
-![The Import pack dialog with its Bundled menu open beside Choose…, listing CZ heavy rail (cz_rail)](../img/35-bundled-menu.png)
+![The Import pack dialog with its Bundled menu open beside Choose…, listing CZ heavy rail (cz_rail), CZ tram (cz_tram) and CZ trolleybus (cz_trolleybus)](../img/35-bundled-menu.png)
 
 1. Press **Import pack…** (see [Catalogue packs and layout rules](33-catalogue-packs.md#importing-a-pack)).
 2. Press **Bundled ▾** beside **Choose…**. It lists the packs that come with the app, by title; hold the pointer
@@ -100,6 +102,76 @@ GIC3, and EP 3,0), read off the dimensioned drawings of its annexes. A recording
 obstacles are recorded, wider than a structure gauge. A platform edge or a dwarf signal stands inside it, so the
 gauge check reports them as issues to assess, not as errors to remove. The structure gauge itself is not in the
 pack; the README lists it among the open points.
+
+## The building rules
+
+![The Issues panel with the Czech heavy-rail pack active: issues of the platform edge, the station gradient and a level crossing, each with its rule and source](../img/35-building-checks.png)
+
+The rule packs of the three modes are offered without an import: in the Checks group's rule-pack menu, under
+**Bundled packs (values with sources)**, for a design of their mode. Pick one to make it active; the project then
+keeps its own copy.
+
+These checks run where the active pack gives their limit and stay silent where it does not. An issue against a
+value of the decree is an **error**. An issue against a **typical value**, one read from a secondary source or
+from an older wording, is a **warning**: check the value before you act on it.
+
+### What to tell the checks
+
+Select a rail design. The Inspector has two entries the checks read, both optional:
+
+- **Track category**: main line, regional line, siding or tram track. The heavy-rail pack has its own limits for a
+  siding. Without a category the general limits apply.
+- **In a station (from–to in m)**: the ranges of the design that lie in a station, such as `1200-1850; 2400-2600`.
+  The station limits hold only there.
+
+The two speed limits of a level crossing need the design's **Line speed**. The limits that change on a date
+follow the project setting `rules.date`; when it is not set, they follow the current date.
+
+### Heavy rail
+
+| Check | Limit | Source | An issue is |
+|---|---|---|---|
+| Minimum radius | 190 m up to 50 km/h, 300 m above; 190 m on a siding | Vyhl. 177/1995 Sb. § 13(2), (4), (5) | an error |
+| Radius in a station | 600 m | § 13(2), (4) | an error |
+| Radius along a platform | 600 m; 300 m along one of up to 100 m | § 13(2) to (4) | an error |
+| Grade in a station | 1 ‰ | § 13(8) | an error |
+| Track spacing | 4 m on the line, 4.75 m in a station | § 11(2) | an error |
+| Platform edge height | at least 0.55 m above the rail | § 16(4) | an error |
+| Platform edge distance | 1.67 m from the axis, 1.68 m in a curve | ČSN 73 4959, from secondary sources | a warning |
+| Ballast under the sleeper | concrete 0.35 m, timber 0.30 m; siding 0.25 m and 0.20 m | § 18(5) | an error |
+| Ballast crown width | 3.4 m | § 18(7) | an error |
+| Free space beside the track | 2.5 m from the axis, 3 m in a station, up to 3.05 m high | § 11(6), (7), former wording | a warning |
+| Buffer stop at a track's end | within 5 m of a siding's free end | typical | a warning |
+| Line speed at a level crossing | at most 160 km/h | § 17(5) | an error |
+| Protection of a level crossing | warning crosses alone up to 60 km/h | § 4(1), (2) | an error |
+| Angle of a level crossing | at least 75° | ČSN 73 6380, from a secondary source | a warning |
+| Road width on a level crossing | at least 5 m | ČSN 73 6380, from a secondary source | a warning |
+| Road grade at a level crossing | at most 3 % within 4 m of the axis | ČSN 73 6380, from a secondary source | a warning |
+| Crossing equipment beside the track | at least 4 m from the axis | ČSN 73 6380 and ČSN 34 2650, from a secondary source | a warning |
+
+A paragraph without a title is one of Vyhl. 177/1995 Sb.
+
+### Trams and trolleybuses
+
+| Mode | Check | Limit | Source | An issue is |
+|---|---|---|---|---|
+| Tram | Maximum grade | 80 ‰ until 31 December 2026, 90 ‰ from 1 January 2027 | § 54(2) and its change by Vyhl. 237/2026 Sb. | an error |
+| Tram | Minimum track spacing | 3 m | § 53(2) | an error |
+| Tram | Minimum radius | 25 m | ČSN 73 6412, from a secondary source | a warning |
+| Tram | Maximum cant | 150 mm | typical | a warning |
+| Tram | Platform edge distance | 1.35 m from the axis | ČSN 73 6425 and ČSN 28 0318, from a secondary source | a warning |
+| Tram | Platform edge height | 0.16 m to 0.24 m | ČSN 73 6425, from a secondary source | a warning |
+| Trolleybus | Maximum grade of the road | 12 % | § 66(3) | an error |
+
+### What they do not check
+
+- A crossing with warning crosses alone also needs a low traffic moment, which the model does not hold.
+- Two axes that cross at grade count as a crossing without protection until **Systems** places one there. The
+  protection is read from what the crossing's rule places: a barrier, a light, else warning crosses.
+- The wider spacing of tram tracks in a sharp curve and the spacing of railway tracks in a sharp one are not in
+  the packs, nor are the sight triangles at a crossing.
+- The limits do not tell a new line from a rebuilt one: the pack holds the milder value, and its note names the
+  other.
 
 ---
 

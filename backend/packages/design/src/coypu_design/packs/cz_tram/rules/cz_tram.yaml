@@ -1,0 +1,85 @@
+# COYPU Builder rule pack (coypu/rules/1), Czech trams: the limits of Vyhl. 177/1995 Sb. and the values its
+# layout rules need. A limit the pack leaves out (the cant ramps, the vertical curves, the gauge) is reported as
+# not checked. An issue against a typical value is a warning, any other an error.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives, or one read from a secondary source: check it before relying on it.
+schema: coypu/rules/1
+name: CZ tram
+description: >-
+  Czech tram limits: the track spacing and the gradient of Vyhl. 177/1995 Sb., with the gradient that applies
+  from 1 January 2027; the radius, the cant, the platform and the overhead line are typical values. Each
+  value's source is in the pack's sources.
+modes:
+  - light_rail_tram
+common:
+  radius.min: 25 m
+  cant.max: 150 mm
+  gradient.max: 80 ‰
+  track_spacing.min: 3 m
+  track_spacing.max_search_m: 8 m
+  clash.tolerance: 0.01 m
+  # stops
+  platform.edge_offset_m: 1.35 m
+  platform.height_above_rail_m: 0.2 m
+  platform.edge_offset.min: 1.35 m
+  platform.edge_height.min: 0.16 m
+  platform.edge_height.max: 0.24 m
+  # the overhead line's span rule
+  catenary.stagger_m: 0.2 m
+  catenary.max_offset_m: 0.4 m
+  catenary.max_span_m: 40 m
+  catenary.min_span_m: 10 m
+dated:
+  - valid_from: "2027-01-01"
+    limits:
+      gradient.max: 90 ‰
+sources:
+  radius.min:
+    ref: "ČSN 73 6412, from a secondary source"
+    typical: true
+    note: "an existing line or a loop; a new passenger line needs 50 m, a special case 20 m"
+  cant.max:
+    typical: true
+    note: "secondary sources give 100 mm and 150 mm: the milder one; use the operator's own value"
+  gradient.max:
+    ref: "Vyhl. 177/1995 Sb. § 54(2)"
+    note: "until 31 December 2026"
+  dated.2027-01-01.gradient.max:
+    ref: "Vyhl. 177/1995 Sb. § 54(2) as changed by Vyhl. 237/2026 Sb."
+    note: "from 1 January 2027"
+  track_spacing.min:
+    ref: "Vyhl. 177/1995 Sb. § 53(2)"
+    note: "straight track and R >= 1 000 m; wider in a sharper curve and with a pole between the tracks"
+  track_spacing.max_search_m:
+    typical: true
+    note: "the spacing check's search radius, an app setting, not a rule value"
+  clash.tolerance:
+    typical: true
+    note: "the clash check's overlap tolerance, an app setting, not a rule value"
+  platform.edge_offset_m:
+    ref: "ČSN 73 6425 and ČSN 28 0318, from a secondary source"
+    typical: true
+    note: "1 300 mm in an older edition; wider in a curve"
+  platform.height_above_rail_m:
+    ref: "ČSN 73 6425, from a secondary source"
+    typical: true
+  platform.edge_offset.min:
+    ref: "ČSN 73 6425 and ČSN 28 0318, from a secondary source"
+    typical: true
+    note: "1 300 mm in an older edition; wider in a curve"
+  platform.edge_height.min:
+    ref: "ČSN 73 6425, from a secondary source"
+    typical: true
+    note: "where space is short; 200 mm as a rule"
+  platform.edge_height.max:
+    ref: "ČSN 73 6425, from a secondary source"
+    typical: true
+    note: "on a track of its own"
+  catenary.stagger_m:
+    typical: true
+  catenary.max_offset_m:
+    typical: true
+  catenary.max_span_m:
+    typical: true
+  catenary.min_span_m:
+    typical: true

@@ -114,6 +114,17 @@ func test_the_overlay_draws_exactly_the_result_s_stations_and_severities() -> vo
 	assert_object(_by_id(items, "warn")["colour"]).is_equal(TrackDiagnostics.AMBER_COLOUR)
 
 
+## T-285: an issue at one station, as a level crossing's, is a marker at that station and not a band without length.
+func test_an_issue_at_one_station_is_a_marker_there() -> void:
+	var parts := _scene([ChecksFakes.issue("point", DESIGN, 150.0, 150.0, "error")])
+	var item := _by_id(await _drawn(parts[0]), "point")
+	assert_str(String(item["kind"])).is_equal("marker")
+	var camera: Camera3D = parts[1]
+	var table: AlignmentTable = parts[2]
+	assert_vector((item["points"] as PackedVector2Array)[0]).is_equal_approx(
+		camera.unproject_position(table.position_at(150.0)), Vector2.ONE * 0.01)
+
+
 ## In the Checks view mode the scene is dimmed and every issue is a marker at the middle of its range.
 func test_the_checks_view_mode_draws_only_markers_over_a_dimmed_scene() -> void:
 	var parts := _scene([ChecksFakes.issue("err", DESIGN, 100.0, 200.0), ChecksFakes.issue("warn", DESIGN, 400.0, 450.0, "warning")])

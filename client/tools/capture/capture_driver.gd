@@ -473,6 +473,8 @@ func _capture_shot(shot: Dictionary) -> void:
 	await _start_compute_for_shot(shot, String(shot["name"]))
 	if shot.has("panel"):
 		await _show_panel_for_shot(String(shot["panel"]), String(shot["name"]))
+	if shot.has("panel_issue"):
+		await _select_issue_for_shot(String(shot["panel_issue"]), String(shot["name"]))
 	if shot.has("sheet_structures"):
 		await _place_structures_for_shot(shot["sheet_structures"], String(shot["name"]))
 	if shot.has("sheet"):
@@ -6137,6 +6139,19 @@ func _focus_design_for_shot(block: Dictionary, shot_name: String) -> void:
 	rig.set_view(float(block["yaw"]), float(block["pitch"]), float(block["distance_m"]))
 	if not await _await_still_camera(camera_manager.active_camera()):
 		_errors.append("shot '%s': the camera did not come to rest over '%s'" % [shot_name, String(block["name"])])
+
+
+## T-285: a shot's `panel_issue`: the issue list's first issue of that check, selected as a press on its row selects it.
+func _select_issue_for_shot(check: String, shot_name: String) -> void:
+	var list := _shell.issue_list()
+	var shown := list.shown()
+	for index in shown.size():
+		if String(shown[index].get("check", "")) == check:
+			list.select_row(index)
+			await _frames(20)
+			_record_check("panel_issue", shot_name, not list.selected_issue().is_empty(), {"check": check, "issues": shown.size()})
+			return
+	_errors.append("shot '%s': the checks found no issue of %s" % [shot_name, check])
 
 
 ## T-263: a sheet shot's `sheet_structures`, each placed on its design (by name) through `structure.place`, so the sheet shown next

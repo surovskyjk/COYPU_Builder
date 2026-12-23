@@ -495,7 +495,7 @@ class _Pair:
             self.search,
             self.line_speed,
             self.ev.design.base_mm,
-            None if pack is None else pack.hash,
+            None if pack is None else (pack.hash, tuple(sorted(pack.replaced.items()))),
         )
         self._seeds = None
         # where a reuse seeds the projection of its new samples

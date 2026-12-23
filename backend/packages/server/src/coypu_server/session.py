@@ -87,7 +87,8 @@ class DesignEntry:
     (`design_cache`), and a run attached to the design records it. `derived` is the record of a derived
     parallel track (T-178): its reference's lineage, its side and its spacing rule. `section_regions` are
     the sections assigned to it (T-179), each naming its section by the SHA-256 of a `definition` row.
-    `line_speed_kmh` is the design's line speed (T-190), or None."""
+    `line_speed_kmh` is the design's line speed (T-190), or None. `category` is its track category, or None,
+    and `station_ranges` its ranges that lie in a station (T-285)."""
 
     row: DesignRow
     design: AlignmentDesign
@@ -101,6 +102,8 @@ class DesignEntry:
     generated: Generated | None = None
     continues: Continues | None = None
     line_speed_kmh: float | None = None
+    category: str | None = None
+    station_ranges: tuple[tuple[float, float], ...] = ()
 
     @property
     def variant_id(self) -> str:
@@ -655,6 +658,8 @@ class ProjectState:
                 generated=stored.generated,
                 continues=stored.continues,
                 line_speed_kmh=stored.line_speed_kmh,
+                category=stored.category,
+                station_ranges=stored.station_ranges,
             )
         self.decoded_designs[design_id] = entry
         return entry

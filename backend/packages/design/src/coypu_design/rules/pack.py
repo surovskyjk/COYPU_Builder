@@ -12,6 +12,13 @@ structure gauge outline the gauge check uses; `gauge.widening` is an expression 
 gives the outline's widening on that curve in metres. Each is checked when the pack loads: the name must be
 one of the pack's outlines, and the expression must give a length for a radius.
 
+A limit may change on a day (T-285): an entry of `dated` holds the limits that replace the common ones of the
+same name from its `valid_from` on, and `RulePack.at(day)` gives the pack as it stands on a day. `load_pack`
+gives the pack before any of them. A band's own value wins over a dated one, as it does over a common one.
+
+A limit may depend on a track's category (T-285): `RulePack.in_category` gives the pack as a design of that
+category reads it, where the category's limits replace every other one of the same name.
+
 The loader is the definition language's (`coypu_params.load`), so its caps hold: 1 MiB, 25 000 lines, 25 000
 nodes, no anchor, alias, tag or merge key. Every refusal is a `DefinitionError`,
 `source:line:column: message`.
@@ -21,6 +28,7 @@ The pack's hash is the SHA-256 of its text, the key the project stores it under 
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import hashlib
 import math
 import re
@@ -39,6 +47,7 @@ from coypu_design.rules.schema import (
     MAJOR,
     RADIUS_NAME,
     RATIO,
+    VELOCITY,
     registry,
 )
 from coypu_design.sources import (
@@ -53,17 +62,18 @@ from coypu_params.errors import DefinitionError, ExpressionError, UnitError
 from coypu_params.expr import Expr, Lookup, Number, Unary, compile_expr
 from coypu_params.loader import Definition, load, locate
 from coypu_params.schema import LazySchema
-from coypu_params.units import LENGTH, TIME, Dimension, Quantity, quantity, to_unit
+from coypu_params.units import LENGTH, Dimension, Quantity, quantity, to_unit
 
 LIMITS_TABLE: Final = "limits"
 SPEED_NAME: Final = "V"
-VELOCITY: Final = LENGTH.over(TIME)
 _REGISTRY: Final = LazySchema(registry)
-_DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed"}
+_DESCRIBED: Final[Mapping[Dimension, str]] = {LENGTH: "a length", VELOCITY: "a speed, such as km/h"}
 _GAUGE_NAME: Final = re.compile(GAUGE_NAME_PATTERN)
 _PROBE_RADIUS_M: Final = 1000.0
 BANDS_PREFIX: Final = "bands."
 GAUGES_PREFIX: Final = "gauges."
+DATED_PREFIX: Final = "dated."
+CATEGORIES_PREFIX: Final = "categories."
 
 
 def pack_hash(text: str) -> str:
@@ -103,6 +113,24 @@ class Band:
 
 
 @dataclass(frozen=True)
+class Dated:
+    """Limits that replace the common ones of the same name from `valid_from` on (T-285)."""
+
+    valid_from: datetime.date
+    limits: Mapping[str, float] = field(default_factory=dict)
+    extensions: Mapping[str, Quantity] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Category:
+    """The limits of one track category (T-285)."""
+
+    name: str
+    limits: Mapping[str, float] = field(default_factory=dict)
+    extensions: Mapping[str, Quantity] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class RulePack:
     """A loaded and checked `coypu/rules/1`."""
 
@@ -119,7 +147,52 @@ class RulePack:
     widening: Widening | None = None
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030): `<limit>` for a common limit, `bands.<v_max_kmh>.<limit>`
-    for a band's and `gauges.<name>` for an outline."""
+    for a band's, `gauges.<name>` for an outline, `dated.<valid_from>.<limit>` for a dated one and
+    `categories.<category>.<limit>` for a category's."""
+    dated: tuple[Dated, ...] = ()
+    categories: tuple[Category, ...] = ()
+    replaced: Mapping[str, str] = field(default_factory=dict)
+    """The limits a dated entry (`at`) or a category (`in_category`) replaces in this pack, by name: the
+    `sources` key of the entry in force."""
+
+    def in_category(self, name: str) -> RulePack:
+        """The pack as a design of the category `name` reads it: that category's limits in place of the common
+        and the bands' ones of the same name; the pack itself when it has none for the category."""
+        found = next((item for item in self.categories if item.name == name), None)
+        if found is None:
+            return self
+        own = {*found.limits, *found.extensions}
+        bands = tuple(
+            dataclasses.replace(
+                band,
+                limits={key: value for key, value in band.limits.items() if key not in own},
+                extensions={key: value for key, value in band.extensions.items() if key not in own},
+            )
+            for band in self.bands
+        )
+        return dataclasses.replace(
+            self,
+            common={**self.common, **found.limits},
+            common_extensions={**self.common_extensions, **found.extensions},
+            bands=bands,
+            replaced={**self.replaced, **{key: category_key(name, key) for key in own}},
+        )
+
+    def at(self, day: datetime.date) -> RulePack:
+        """The pack as it stands on `day`: its common limits, with those of every dated entry in force by
+        then in their place. The hash stays the text's."""
+        common, extensions = dict(self.common), dict(self.common_extensions)
+        replaced: dict[str, str] = {}
+        for entry in self.dated:
+            if entry.valid_from > day:
+                break
+            common.update(entry.limits)
+            extensions.update(entry.extensions)
+            for name in (*entry.limits, *entry.extensions):
+                replaced[name] = dated_key(entry.valid_from, name)
+        if not replaced:
+            return self
+        return dataclasses.replace(self, common=common, common_extensions=extensions, replaced=replaced)
 
     def band_for(self, speed_kmh: float | None) -> Band | None:
         """The band a speed falls in: the first whose `v_max_kmh` is at or above it. None for an unknown speed
@@ -177,13 +250,14 @@ class RulePack:
 
     def limit_key(self, name: str, mode: str, speed_kmh: float | None) -> str:
         """The key of the entry `limit` reads for `name` (T-266): `bands.<v_max_kmh>.<name>` when the band's
-        own value applies, else `name`; empty when the pack does not cover the mode."""
+        own value applies, the dated or the category's entry when one of them does, else `name`; empty when
+        the pack does not cover the mode."""
         if mode not in self.modes:
             return ""
         band = self.band_for(speed_kmh)
         if band is not None and name in band.limits:
             return band_key(band.v_max_kmh, name)
-        return name
+        return self.replaced.get(name, name)
 
     def source_of(self, key: str) -> Source | None:
         """The source of the entry `key` (as `limit_key` gives it, or `gauges.<name>`); None without one."""
@@ -365,11 +439,26 @@ def band_key(v_max_kmh: float, name: str) -> str:
     return f"{BANDS_PREFIX}{v_max_kmh:g}.{name}"
 
 
+def dated_key(valid_from: datetime.date, name: str) -> str:
+    """A dated limit as a `sources` key: `dated.<valid_from>.<name>`, the day as the file writes it."""
+    return f"{DATED_PREFIX}{valid_from.isoformat()}.{name}"
+
+
+def category_key(category: str, name: str) -> str:
+    """A category's limit as a `sources` key: `categories.<category>.<name>`."""
+    return f"{CATEGORIES_PREFIX}{category}.{name}"
+
+
 def _source_keys(data: Mapping[str, Any]) -> set[str]:
-    """Every key a pack's `sources` may name: each common entry, each band's entry and each outline."""
+    """Every key a pack's `sources` may name: each common entry, each band's, each dated and each
+    category's entry, and each outline."""
     keys = set((data.get("common") or {}).keys())
     for raw in data.get("bands", []):
         keys.update(band_key(float(raw["v_max_kmh"]), name) for name in raw["limits"])
+    for raw in data.get("dated", []):
+        keys.update(f"{DATED_PREFIX}{raw['valid_from']}.{name}" for name in raw["limits"])
+    for category, limits in data.get("categories", {}).items():
+        keys.update(category_key(category, name) for name in limits)
     keys.update(f"{GAUGES_PREFIX}{name}" for name in data.get("gauges", {}))
     return keys
 
@@ -382,6 +471,40 @@ def _sources(definition: Definition, data: Mapping[str, Any]) -> dict[str, Sourc
         line, column = key_position(definition.document, name)
         raise KeyedDefinitionError(definition.source, line, column, unknown_message(name))
     return read_sources(raw)
+
+
+def _dated(reader: _Reader, data: Mapping[str, Any], known: Mapping[str, Quantity]) -> tuple[Dated, ...]:
+    """The `dated` entries, each day a calendar date after the one before it. An entry's expressions read the
+    common limits as they are without it."""
+    found: list[Dated] = []
+    for index, raw in enumerate(data.get("dated", [])):
+        path = ("dated", index, "valid_from")
+        try:
+            day = datetime.date.fromisoformat(raw["valid_from"])
+        except ValueError as error:
+            raise reader.error(path, f"valid_from: '{raw['valid_from']}' is not a calendar date") from error
+        if found and day <= found[-1].valid_from:
+            raise reader.error(
+                path,
+                f"dated/{index}/valid_from must be after the entry before it ({found[-1].valid_from}): list "
+                "the entries from the earliest",
+            )
+        limits, extensions, _values = reader.table(
+            _entries(raw["limits"], ("dated", index, "limits")), known, None
+        )
+        found.append(Dated(day, limits, extensions))
+    return tuple(found)
+
+
+def _categories(
+    reader: _Reader, data: Mapping[str, Any], known: Mapping[str, Quantity]
+) -> tuple[Category, ...]:
+    """The `categories` tables; their expressions read the common limits."""
+    found: list[Category] = []
+    for name, raw in data.get("categories", {}).items():
+        limits, extensions, _values = reader.table(_entries(raw, ("categories", name)), known, None)
+        found.append(Category(name, limits, extensions))
+    return tuple(found)
 
 
 def pack_of(definition: Definition, text: str) -> RulePack:
@@ -432,6 +555,8 @@ def pack_of(definition: Definition, text: str) -> RulePack:
         gauge_default=common_default,
         widening=common_widening,
         sources=sources,
+        dated=_dated(reader, data, common_values),
+        categories=_categories(reader, data, common_values),
     )
 
 

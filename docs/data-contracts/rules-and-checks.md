@@ -33,6 +33,13 @@ bands:                       # ascending; a speed belongs to the first band whos
     limits:
       radius.min: 1000 m
       element_length.min_curve: max(20 m, 1 s * V)   # V is the band's v_max
+categories:                  # optional (T-285): the limits of a design's track category
+  siding:
+    radius.min: 150 m
+dated:                       # optional (T-285), ascending: they replace the common limits from a date on
+  - valid_from: "2030-01-01"
+    limits:
+      cant.max: 140 mm
 gauges:                      # named (y, z) outlines in the track frame [m], for the gauge check (T-203)
   my_outline: [[-1.5, 0.0], [1.5, 0.0], [1.5, 3.5], [-1.5, 3.5]]
 ```
@@ -56,19 +63,25 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
   element-length checks report a junction's generated legs, whose geometry is the junction family's, with the
   reason `junction_geometry` and the legs as the objects (T-252). One entry stands for each check, limit and
   reason, with the objects of every report of it.
+- **Categories** (T-285). `categories.<name>` holds limits for the designs of one track category (`main`,
+  `regional`, `siding` or `tram`). For such a design they win over the band's and the common limit of that name.
+- **Dated limits** (T-285). `dated` is a list of at most 16 entries, ascending by `valid_from` (a quoted
+  `YYYY-MM-DD`), each with `limits` that replace the common limits of those names from that day on. The project
+  setting `rules.date` names the day the packs are read at; unset, it is the current date. A band's or a
+  category's limit still wins over a dated one.
 - **The hash** of a pack is the SHA-256 of its UTF-8 text. The document stores the text of every pack it uses
   (definition kind `rules`), and the active pack per mode (the `rules_setting` row) by hash.
 - **Sources** (T-266, ADR 0030). An optional top-level `sources:` map says where each value comes from. Its keys
   are a common limit (`cant.max`, `gauge.default`, an `x_` extension), a band's limit as
-  `bands.<v_max_kmh>.<limit>` (`bands.160.radius.min`, the band's speed as the file writes it) and a gauge as
-  `gauges.<name>`. An entry is the reference as a string, or `{ref, typical, note}`; `typical: true` marks a value
+  `bands.<v_max_kmh>.<limit>` (`bands.160.radius.min`, the band's speed as the file writes it), a category's as
+  `categories.<name>.<limit>`, a dated one as `dated.<YYYY-MM-DD>.<limit>` and a gauge as `gauges.<name>`. An entry is the reference as a string, or `{ref, typical, note}`; `typical: true` marks a value
   no cited source gives. `ref` is at most 200 characters, `note` 500, and a file holds at most 1024 entries. A key
   that names no value of the file is refused at its line with `sources.unknown_key`. A pack without `sources`
   hashes as before. `RulePack.limit_key(name, mode, speed)` gives the key a check compares against (the band's
   when the band defines the limit, else the common one) and `RulePack.source_of(key)` its entry.
 - **`rules.details {hash}`** (T-266) gives a pack's name, description, modes, origin, its limits (`key`, `name`,
   `text` as written, `value` in SI or null for a value that is not a number, `unit`, `v_max_kmh` for a band,
-  `source`) and its gauges (`name`, `points`, `default`, `source`). Read-only; an unknown hash is `E_NOT_FOUND`.
+  `source`, and `category` or `valid_from` for a category's or a dated one) and its gauges (`name`, `points`, `default`, `source`). Read-only; an unknown hash is `E_NOT_FOUND`.
 
 | Limit | Unit | Read by |
 |---|---|---|
@@ -92,6 +105,19 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
 | `junction_spacing.min` | m | `junction.spacing` (T-203 Part B) |
 | `catenary.stagger_m`, `catenary.max_offset_m`, `catenary.max_span_m`, `catenary.min_span_m` | m | the catenary and trolleybus layout rules (T-197, `systems.md`) |
 | `platform.edge_offset_m`, `platform.height_above_rail_m` | m | the platform layout rule (T-197), when the rule's own `edge_offset` or `height_above_rail` has no value (T-261) |
+| `track_spacing.station_min`, `radius.station.min`, `gradient.station.max` | m, m, ‰ | the checks of those names (T-285), within a design's station ranges |
+| `radius.at_platform.min`, `radius.at_short_platform.min`, `platform.short_length.max` | m | `radius.at_platform.min` (T-285): the short platform's radius applies up to the length |
+| `gradient.at_platform.max` | ‰ | `gradient.at_platform.max` (T-285) |
+| `platform.edge_height.min`, `platform.edge_height.max` | m | `platform.edge_height` (T-285), above the top of rail |
+| `platform.edge_offset.min`, `platform.edge_offset.min_curve` | m | `platform.edge_offset` (T-285), from the track's axis; the second one in a curve |
+| `ballast.concrete.min_depth`, `ballast.timber.min_depth` | m | `ballast.depth` (T-285): a sleeper of 200 kg or more is concrete |
+| `ballast.min_crown` | m | `ballast.crown` (T-285) |
+| `free_space.half_width`, `free_space.station_half_width`, `free_space.height`, `free_space.low_height` | m | `free_space.obstacle` (T-285): from the axis, up to the height; an object that stays below the low height is left out |
+| `track_end.buffer_stop_reach` | m | `track_end.buffer_stop` (T-285) |
+| `crossing.max_speed`, `crossing.cross_only.max_speed` | km/h | `crossing.speed`, `crossing.protection` (T-285) |
+| `crossing.angle.min` | degree | `crossing.angle` (T-285) |
+| `crossing.road_width.min`, `crossing.equipment_distance.min` | m | `crossing.road_width`, `crossing.equipment_distance` (T-285) |
+| `crossing.road_gradient.max`, `crossing.road_gradient.reach_m` | ‰, m | `crossing.road_gradient` (T-285) |
 | `crossing.barrier_distance_m` | m | the level-crossing layout rule (T-197) |
 | `signals.approach_distance_m` | m | the signal layout rule (T-197 Part B) |
 | `signals.main.approach_distance_m`, `signals.shunting.approach_distance_m` | m | a signals rule that names its `signal_type` (T-261) |
@@ -103,6 +129,12 @@ and service road. Their values are round and plausible. Each file opens with a c
 example, not taken from any standard, and that the user's own pack governs. A project has **no active pack**
 until the user picks one (`rules.set_active`) or imports their own (`rules.import`): with none, every check is
 `not_checked`.
+
+### The bundled packs (T-285)
+
+`rules.list` also gives the rule packs of the catalogue packs bundled in `coypu_design/packs/`, with the source
+`bundled`: their values name their sources. A bundled pack is stored in the project as it becomes active, as an
+example pack is, and is listed once.
 
 ## Speed
 
@@ -150,6 +182,47 @@ the range lies on one arc, and the straight speed otherwise.
 | `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track, street crossings left out (T-270) | a gap below `junction_spacing.min` |
 | `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
 | `junction.street_crossing_overlap` (T-270) | alignment | the overlap of a street crossing's extent on a rail track with another junction's there | any overlap over 1 mm (limit 0) |
+
+**The building rules (T-285).** Each of these checks is **optional**: it runs where the active pack gives its
+limit, and is silent, with no `not_checked`, where it does not. They run in the full run; those marked live also
+run on a command's span.
+
+| Check | Family | Measures | Station range |
+|---|---|---|---|
+| `track_spacing.station_min` | clearance | the distance to the partner track within a station range of either | a run below the limit |
+| `radius.station.min` (live) | alignment | the radius within a station range | where it is below the limit |
+| `gradient.station.max` (live) | alignment | the grade within a station range | where it is above the limit |
+| `radius.at_platform.min` | alignment | the radius along a platform | where it is below the limit |
+| `gradient.at_platform.max` | alignment | the grade along a platform | where it is above the limit |
+| `platform.edge_height` | clearance | a platform edge's height above the top of rail | a run outside the limits |
+| `platform.edge_offset` | clearance | a platform edge's distance from the axis, in the track plane | a run closer than the limit |
+| `ballast.depth` | earthworks | the section's ballast under the sleeper | a run of sections thinner than the limit |
+| `ballast.crown` | earthworks | the width of the section's ballast crown | a run of sections narrower than the limit |
+| `free_space.obstacle` | clearance | an object's least distance from the axis, below the height | the object's cuts inside the space |
+| `track_end.buffer_stop` | clearance | a siding's free end with no object across the axis within the reach | the end |
+| `crossing.speed` | alignment | the rail's line speed where a road crosses at grade | the crossing |
+| `crossing.protection` | alignment | the line speed of a crossing with neither lights nor barriers | the crossing |
+| `crossing.angle` | alignment | the angle of the two axes | the crossing |
+| `crossing.road_width` | alignment | the clear width of the road | the crossing |
+| `crossing.road_gradient` | alignment | the road's steepest grade within the reach of the axis | the crossing |
+| `crossing.equipment_distance` | clearance | the distance of a crossing's object from the axis | the crossing |
+
+- **Tolerance.** A length is an issue 0.5 mm or more beyond its limit; a grade, an angle and a speed 1e-6.
+- **Platforms** are those a platform rule placed and those a section draws (its `platform_edge` point).
+- **A free end** is an end no junction joins of a design that is a siding by its category or that continues from
+  a junction's leg. The end of any other design is where the model stops, not the track.
+- **Level crossings.** A road design whose axis crosses a rail design's with less than 1 m between the two
+  heights is a level crossing. A crossing placed by rule gives its protection (from the roles it places: a
+  barrier, a light, else warning crosses) and its road width; one drawn as two axes counts as unprotected, and its
+  road has the width of its own section there, or none.
+- **The line speed.** The two speed checks need the design's own line speed; a design without one is not held to
+  them.
+
+**The track use (T-285).** `design.set_track_use {design_id, category, station_ranges}` sets a design's track
+category and its station ranges together, as one undoable command. They are kept in the design's row beside the
+design (the `category` and `station_ranges` members of the row's `data`, written only when there are some), so
+the geometry and the content key do not change; `design.get` returns them. A range runs upwards within the
+design, ranges that meet are joined, and they move with an edit as section regions do.
 
 **Track spacing.** Two designs of one mode are a pair when one is derived from the other, or when their
 boxes lie within `track_spacing.max_search_m`. The lower id of an underived pair, or the derived design, is
@@ -237,7 +310,9 @@ nothing (`DocumentView.bound_by`).
 The id stays the same while the issue stays in its 10 m bucket: an edit elsewhere, or a shift of less than the
 bucket, keeps it, and with it the issue's note. When two issues of one check and objects start in one bucket,
 the later ones in station order hash their bucket as `<bucket>#1`, `<bucket>#2`, so every id is unique. Every
-issue is an `error`, except an existing condition (ADR 0021 §2, T-252): an issue of a check that reads only
+issue is an `error`, except one against a `typical` limit, which is a `warning` (T-285; the tolerances
+`clearance.min` and `clash.tolerance` are settings, not rule values, and make no warning), and an existing
+condition (ADR 0021 §2, T-252): an issue of a check that reads only
 alignment designs, all of whose objects are `existing` designs, is a `warning` with `existing: true` in its
 `args`, and the same id, key, value and limit.
 

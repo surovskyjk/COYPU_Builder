@@ -37,10 +37,11 @@ def _refused(code: ErrorCode, key: str, **args: Any) -> ProtocolError:
 
 
 def pack_text(project: ProjectState, digest: str) -> tuple[str, bool] | None:
-    """The text of the pack with this hash and whether it is a built-in one; None when no pack has it."""
-    builtin = check_view.builtin_by_hash(digest)
-    if builtin is not None:
-        return builtin.text, True
+    """The text of the pack with this hash and whether the application ships it (a built-in or a bundled
+    one); None when no pack has it."""
+    shipped = check_view.shipped_by_hash(digest)
+    if shipped is not None:
+        return shipped.text, True
     if project.working is None or digest not in project.rules.packs:
         return None
     for record in definitions.read_definitions(project.working.open(), check_view.DEFINITION_KIND):

@@ -1,9 +1,9 @@
 class_name ChecksGroup
 extends BoxContainer
 ## The Checks group of the ribbon's Review tab (T-190; integration 7 moved it from Construct): the active pack of the selected mode (a
-## dropdown that also lists the example packs, "Import rule pack…" and, with a pack active, "Import gauge…" (T-264) and "Pack details…"
-## (T-266)), "Run checks" (Cancel while a run goes, with its progress), and
-## the open issues by severity as one compact button that opens the issue list. In the docked ribbon the dropdown sits above the two buttons; in the compact one all three
+## dropdown that also lists the packs shipped with the app, those with their sources (T-285) before the examples, "Import rule pack…"
+## and, with a pack active, "Import gauge…" (T-264) and "Pack details…" (T-266)), "Run checks" (Cancel while a run goes, with its
+## progress), and the open issues by severity as one compact button that opens the issue list. In the docked ribbon the dropdown sits above the two buttons; in the compact one all three
 ## sit in one row. None of its controls takes the keyboard focus, as the ribbon's buttons do not (T-162).
 
 ## The count button was pressed: the shell shows the issue list.
@@ -130,18 +130,26 @@ func refresh() -> void:
 	_pack.add_item(tr("No rule pack"), NONE_ID)
 	var selected := 0
 	var own: Array[Dictionary] = []
+	var bundled: Array[Dictionary] = []
 	var examples: Array[Dictionary] = []
 	for pack: Dictionary in _checks.packs_for(mode):
-		if String(pack.get("source", "")) == ChecksSession.BUILTIN:
-			examples.append(pack)
-		else:
-			own.append(pack)
+		match String(pack.get("source", "")):
+			ChecksSession.BUILTIN:
+				examples.append(pack)
+			ChecksSession.BUNDLED:
+				bundled.append(pack)
+			_:
+				own.append(pack)
 	var next_id := FIRST_PACK_ID
-	for list: Array[Dictionary] in [own, examples]:
-		if list.is_empty():
+	for group: Array in [
+		[tr("The project's packs"), own],
+		[tr("Bundled packs (values with sources)"), bundled],
+		[tr("Example packs (made-up values)"), examples],
+	]:
+		if (group[1] as Array).is_empty():
 			continue
-		_pack.add_separator(tr("Example packs (made-up values)") if list == examples else tr("The project's packs"))
-		for pack: Dictionary in list:
+		_pack.add_separator(group[0])
+		for pack: Dictionary in group[1]:
 			_pack.add_item(String(pack.get("name", "")), next_id)
 			_pack_ids[next_id] = String(pack.get("hash", ""))
 			if String(pack.get("hash", "")) == active:

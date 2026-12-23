@@ -103,8 +103,9 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 34. [Section targets and picking the corridor](34-targets-and-picking.md) — points that follow a line, the
     surface a region's slopes run to, a click on the corridor or the cross-section, its driving parameters in
     the Inspector, picking a structure
-35. [The Czech heavy-rail pack and where its values come from](35-czech-pack.md) — the pack bundled with the app,
-    the sources of its values beside a section's parameter, under an issue and in Pack details…, its gauges
+35. [The Czech packs and where their values come from](35-czech-pack.md) — the packs bundled with the app, the
+    sources of their values beside a section's parameter, under an issue and in Pack details…, the gauges, and the
+    building rules they check
 
 ---
 
