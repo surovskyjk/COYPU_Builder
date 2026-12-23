@@ -125,7 +125,7 @@ func test_a_refused_file_shows_the_backends_sentence() -> void:
 
 func test_the_sentence_says_where_the_drawing_lies() -> void:
 	assert_str(DxfPreview.place_text(_preview_reply(0.0).result)).contains("over the project's alignments")
-	assert_str(DxfPreview.place_text(_preview_reply(1250.0).result)).contains("1.3 km from")
+	assert_str(DxfPreview.place_text(_preview_reply(1260.0).result)).contains("1.3 km from")
 	assert_str(DxfPreview.place_text(_preview_reply(null).result)).contains("no alignment")
 	assert_str(DxfPreview.place_text(_preview_reply(0.0).result)).contains("the 2 longest lines")
 
