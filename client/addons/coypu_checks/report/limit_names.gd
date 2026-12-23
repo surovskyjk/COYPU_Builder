@@ -36,6 +36,8 @@ static func title(limit: String) -> String:
 			return TranslationServer.translate("Minimum platform edge distance")
 		"platform.edge_offset.min_curve":
 			return TranslationServer.translate("Minimum platform edge distance on a curve")
+		"platform.safe_strip.min":
+			return TranslationServer.translate("Minimum safe strip along a platform's edge")
 		"ballast.concrete.min_depth":
 			return TranslationServer.translate("Minimum ballast under a concrete sleeper")
 		"ballast.timber.min_depth":
