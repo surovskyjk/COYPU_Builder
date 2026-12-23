@@ -1,0 +1,210 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    }
+  ],
+  "shots": [
+    {
+      "name": "vehicles_1280_emu",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "emu_generic",
+        "side_deg": 40,
+        "distance_m": 7.5,
+        "height_m": 2.7,
+        "aim_back_m": 4.5,
+        "aim_up_m": 2.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_loco_coaches",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "side_deg": 42,
+        "distance_m": 7.5,
+        "height_m": 2.7,
+        "aim_back_m": 4.5,
+        "aim_up_m": 2.1
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_tram_classic",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_classic_generic",
+        "side_deg": 44,
+        "distance_m": 6.6,
+        "height_m": 2.3,
+        "aim_back_m": 3.5,
+        "aim_up_m": 2.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_tram_lowfloor",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_lowfloor_generic",
+        "side_deg": 42,
+        "distance_m": 6.8,
+        "height_m": 2.4,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_trolleybus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "trolleybus_generic",
+        "side_deg": 44,
+        "distance_m": 6.6,
+        "height_m": 2.3,
+        "aim_back_m": 3.5,
+        "aim_up_m": 2.2
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_freight",
+      "camera": "orbit",
+      "time_s": 991.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 1,
+        "side_deg": 62,
+        "distance_m": 11,
+        "height_m": 4.2,
+        "aim_back_m": 10,
+        "aim_up_m": 1.7
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_wagons",
+      "camera": "orbit",
+      "time_s": 992.6,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 3,
+        "side_deg": 62,
+        "distance_m": 11,
+        "height_m": 4.2,
+        "aim_back_m": 8,
+        "aim_up_m": 1.7
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_railcar",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "dmu_br650_cd840",
+        "side_deg": 42,
+        "distance_m": 7.5,
+        "height_m": 2.6,
+        "aim_back_m": 4.5,
+        "aim_up_m": 2.0
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_bus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "bus_generic",
+        "side_deg": 44,
+        "distance_m": 6.4,
+        "height_m": 2.2,
+        "aim_back_m": 3.5,
+        "aim_up_m": 1.7
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "vehicles_1280_service_car",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 60,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "service_car_generic",
+        "side_deg": 44,
+        "distance_m": 3.8,
+        "height_m": 1.6,
+        "aim_back_m": 1.8,
+        "aim_up_m": 0.8
+      },
+      "wait_settled": true
+    }
+  ]
+}

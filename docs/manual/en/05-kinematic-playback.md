@@ -18,10 +18,23 @@ alignment. The other runs are kept in the project and saved with it.
 
 Every vehicle of the COYPU project becomes a train of the project, named as COYPU named it, whether COYPU
 saved a run for it or not. The train is drawn from Builder's built-in vehicle catalogue when the name matches
-one of its vehicles: *DMU BR 650 (CD 840)*, *Generic BEMU* and *Generic low-floor tram*. Any other vehicle is
-drawn as a generic consist of its length. Vehicles are drawn as simple bodies from their dimensions, not as
-detailed models. The engines always run a vehicle with the driving data COYPU stored for it, so the drawing
-does not change its runs (see also [Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
+one of its vehicles: *DMU BR 650 (CD 840)*, *Generic BEMU*, *Generic low-floor tram* and other generic sets
+(an electric unit, a locomotive with coaches, a freight train, trams, a trolleybus, a bus and a service car).
+Any other vehicle is drawn as a generic consist of its length. The engines always run a vehicle with the driving
+data COYPU stored for it, so the drawing does not change its runs (see also
+[Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
+
+### How the vehicles look
+
+Each vehicle is a model that Builder makes from its dimensions and its colour: a shaped body with windows, doors
+and a cab, bogies, wheels that turn with the distance run, couplers or gangways and, on an electric vehicle, a
+pantograph raised to just under the usual height of the contact wire (5.5 m). The white lamps at the front of the
+train and the red ones at its back show which way it goes. The models are generic kinds of vehicles, not copies of
+real ones, and the length, width and height come from the catalogue, so a body never takes more room than the
+catalogue gives it. Farther than about 80 m from the camera a train is drawn with less detail, and the VR look uses
+that simpler model from the start.
+
+![A low-floor tram, seen from the front at an angle: a yellow body in three sections with dark windows, light doors, white head lamps and a raised pantograph](../img/05-vehicles.png)
 
 A COYPU project saved without its runs opens too: its alignment, its stops, its settings and its vehicles
 come in, and the status bar says *the archive saved no run for …, so they come without runs; compute them

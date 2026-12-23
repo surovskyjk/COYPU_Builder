@@ -228,7 +228,7 @@ def generic_spec(name: str, length_m: float | None) -> VehicleSpec:
         name=name,
         length_m=car_m,
         width_m=2.9,
-        height_m=4.0,
+        height_m=3.1,  # the body's own height above `floor_height_m`: the roof stands 4.2 m over the rails
         floor_height_m=1.1,
         bogie_pivot_distance_m=0.7 * car_m,
         bogie_wheelbase_m=2.5,

@@ -1899,3 +1899,24 @@ func test_a_sheet_shots_structures_are_read_and_checked() -> void:
 		for placement: Dictionary in shot.get("sheet_structures", []):
 			placed.append(placement["family"])
 	assert_array(placed).contains_exactly(["bridge_beam_spans_max30", "tunnel_single_track", "noise_wall_3m"])
+
+
+## T-276: a shot's vehicle block names a set and fills in where the camera stands; what is wrong in it is stated, and the scenario of the
+## vehicle pictures is valid and names sets the catalogue holds.
+func test_the_vehicle_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "vehicle": {"set": "x", "side_deg": 50}}]}')
+	assert_array(valid.errors()).is_empty()
+	var block: Dictionary = valid.shots[0]["vehicle"]
+	assert_str(String(block["set"])).is_equal("x")
+	assert_float(float(block["side_deg"])).is_equal(50.0)
+	assert_float(float(block["distance_m"])).is_equal(14.0)
+	var bad := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit", "vehicle": {"set": "x", "car": "two", "far": 1}}, {"name": "b", "camera": "orbit", "vehicle": {}}]}')
+	var text := "\n".join(bad.errors())
+	assert_str(text).contains("car must be a number")
+	assert_str(text).contains("unknown key 'far'")
+	assert_str(text).contains("names a set")
+	var pictures := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/vehicles_1280.json"))
+	assert_array(pictures.errors()).is_empty()
+	for shot in pictures.shots:
+		var file := ProjectSettings.globalize_path("res://").path_join("../shared/catalogue/vehicles/%s.json" % shot["vehicle"]["set"])
+		assert_bool(FileAccess.file_exists(file)).append_failure_message(file).is_true()

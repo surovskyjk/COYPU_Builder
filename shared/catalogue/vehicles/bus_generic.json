@@ -1,0 +1,26 @@
+{
+  "schema": "coypu-builder.vehicle-spec/1",
+  "name": "Generic city bus",
+  "aliases": [
+    "bus_generic"
+  ],
+  "mode": "road_service",
+  "gauge_mm": 2100,
+  "cars": [
+    {
+      "name": "City bus",
+      "length_m": 12.0,
+      "width_m": 2.55,
+      "height_m": 2.7,
+      "floor_height_m": 0.35,
+      "bogie_pivot_distance_m": 5.9,
+      "bogie_wheelbase_m": 0.5,
+      "wheel_diameter_m": 0.96,
+      "mesh": null,
+      "color": "#3b6ea8",
+      "look": "bus"
+    }
+  ],
+  "coupling_gap_m": 0.0,
+  "provenance": "Round values for a generic vehicle of its kind, made up for the procedural models -- no real vehicle, drawing or fleet was measured, and none is named or implied. Verify against real data before use in clearance analysis."
+}

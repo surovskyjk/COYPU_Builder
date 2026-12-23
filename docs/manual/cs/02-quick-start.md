@@ -29,8 +29,8 @@ Než začnete, dokončete nastavení podle [kapitoly 1](01-installation.md) a vy
 
 ![Okno COYPU Builder s otevřenou ukázkovou jízdou: pás karet, panel Layers, 3D pohled s vlakem na koleji, panel Inspector, časová osa a stavový řádek](../img/02-main-window.png)
 
-*Okno po otevření ukázkové jízdy. Vlak je vykreslen jako jednoduchá červená skříň: vozidla se generují
-z jejich rozměrů, ne z podrobného modelu.*
+*Okno po otevření ukázkové jízdy. Vlak je obecný model vytvořený z rozměrů a barvy vozidla (viz
+[kapitola 5](05-kinematic-playback.md#jak-vozidla-vypadají)).*
 
 Zkontrolujte, co okno ukazuje:
 

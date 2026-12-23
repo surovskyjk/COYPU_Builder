@@ -77,6 +77,15 @@ def _require_number(value: object, path: Path, field: str, *, allow_zero: bool =
     return number
 
 
+def _word(value: object) -> str:
+    """An optional word about a car's look (T-276): it only shapes the drawing, so a bad one is ignored."""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _count(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
 def _parse_car(raw: object, index: int, path: Path) -> CarSpec:
     _require(isinstance(raw, dict), path, f"cars[{index}] must be an object")
     assert isinstance(raw, dict)
@@ -115,6 +124,9 @@ def _parse_car(raw: object, index: int, path: Path) -> CarSpec:
         wheel_diameter_m=dims["wheel_diameter_m"],
         mesh=mesh,
         color=color,
+        look=_word(raw.get("look")),
+        cab_ends=_word(raw.get("cab_ends")),
+        pantographs=_count(raw.get("pantographs")),
     )
 
 

@@ -25,7 +25,12 @@ class CarSpec:
     bogie_wheelbase_m: float
     wheel_diameter_m: float
     mesh: str | None = None  # catalogue-relative path to a glTF, Phase 2; None = procedural
-    color: str = "#808080"  # hex, used by the Phase 1 procedural mesh
+    color: str = "#808080"  # hex, the main colour of the procedural mesh
+    # T-276: which procedural model the client draws, all optional. "" or None = the client works it out from
+    # the mode, the dimensions, the place in the set and the name; a word it does not know counts as unstated.
+    look: str = ""
+    cab_ends: str = ""  # "front", "rear", "both" or "none"
+    pantographs: int | None = None  # or pairs of trolley poles
 
 
 @dataclass(frozen=True, slots=True)

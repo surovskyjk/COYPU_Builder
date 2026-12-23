@@ -20,11 +20,22 @@ projektu, a to na první trase. Ostatní jízdy zůstávají v projektu a uklád
 
 Každé vozidlo projektu COYPU se stane vlakem projektu, pojmenovaným tak, jak ho pojmenoval COYPU, ať pro
 něj COYPU jízdu uložil, nebo ne. Vlak se vykreslí podle vestavěného katalogu vozidel aplikace Builder, shoduje-li
-se název s některým jeho vozidlem: *DMU BR 650 (CD 840)*, *Generic BEMU* a *Generic low-floor tram*. Jiné
-vozidlo se vykreslí jako obecná souprava jeho délky. Vozidla se vykreslují jako jednoduché skříně podle svých
-rozměrů, ne jako podrobné modely. Výpočetní jádra počítají vozidlo vždy s jízdními daty, která pro ně COYPU
-uložil, takže vykreslení jeho jízdy nemění (viz také
+se název s některým jeho vozidlem: *DMU BR 650 (CD 840)*, *Generic BEMU*, *Generic low-floor tram* a další
+obecné soupravy (elektrická jednotka, lokomotiva s vozy, nákladní vlak, tramvaje, trolejbus, autobus a služební
+automobil). Jiné vozidlo se vykreslí jako obecná souprava jeho délky. Výpočetní jádra počítají vozidlo vždy
+s jízdními daty, která pro ně COYPU uložil, takže vykreslení jeho jízdy nemění (viz také
 [Řešení problémů](10-troubleshooting.md#po-open-run-zůstane-časová-osa-prázdná)).
+
+### Jak vozidla vypadají
+
+Každé vozidlo je model, který Builder vytvoří z jeho rozměrů a barvy: tvarovaná skříň s okny, dveřmi
+a stanovištěm řidiče, podvozky, kola, která se otáčejí podle ujeté dráhy, spřáhla nebo přechodové měchy
+a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového drátu (5,5 m). Bílá světla vpředu
+a červená vzadu ukazují, kterým směrem vlak jede. Modely představují obecné druhy vozidel, ne kopie skutečných.
+Délka, šířka a výška pocházejí z katalogu, takže skříň nikdy nezabere více místa, než jí katalog dává. Dále než
+asi 80 m od kamery se vlak kreslí méně podrobně a vzhled pro VR používá tento jednodušší model od začátku.
+
+![Nízkopodlažní tramvaj, pohled šikmo zepředu: žlutá tříčlánková skříň s tmavými okny, světlými dveřmi, bílými světly a zvednutým sběračem](../img/05-vehicles.png)
 
 Otevře se i projekt COYPU uložený bez jízd: přijde jeho trasa, zastavení, nastavení i vozidla a stavový
 řádek uvede *the archive saved no run for …, so they come without runs; compute them with Compute runs*

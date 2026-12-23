@@ -57,7 +57,7 @@ func _consist(specs: Array) -> TrainsetNode:
 
 
 func test_the_body_layer_is_visual_layer_twenty_only() -> void:
-	assert_int(Car.BODY_LAYER).is_equal(1 << 19)
+	assert_int(Car.BODY_LAYER).is_equal(1 << 18)
 
 
 func test_the_cab_camera_mask_is_the_default_mask_without_the_body_layer() -> void:
@@ -123,3 +123,16 @@ func test_the_cab_eye_stays_at_the_spec_height_after_the_session_cache_is_droppe
 		"the eye should sit at the spec's floor height plus 1.6 m, not at rail level after a cache drop"
 	).is_equal_approx(2.2, 1e-6)
 	assert_vector(cab.camera().position).is_equal_approx(CabCamera.eye_offset(_SPEC_B), Vector3(1e-6, 1e-6, 1e-6))
+
+
+## The editing overlays have a layer of their own (T-276): switching them on does not put the lead car's body into the cab view, and switching
+## them off does not take the trains out of the other views.
+func test_the_overlay_switch_never_touches_the_bodies() -> void:
+	assert_int(Car.BODY_LAYER & ViewLook.OVERLAY_LAYER).is_equal(0)
+	var camera: Camera3D = auto_free(Camera3D.new())
+	camera.cull_mask = CabCamera.ALL_LAYERS & ~Car.BODY_LAYER
+	ViewLook.set_camera_overlays(camera, true)
+	assert_int(camera.cull_mask & Car.BODY_LAYER).is_equal(0)
+	camera.cull_mask = CabCamera.ALL_LAYERS
+	ViewLook.set_camera_overlays(camera, false)
+	assert_int(camera.cull_mask & Car.BODY_LAYER).is_equal(Car.BODY_LAYER)

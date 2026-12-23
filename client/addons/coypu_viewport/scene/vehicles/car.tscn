@@ -8,10 +8,20 @@ script = ExtResource("1_car")
 
 [node name="CarBody" type="MeshInstance3D" parent="."]
 
+[node name="CarDetail" type="MeshInstance3D" parent="."]
+
+[node name="CarBodyMid" type="MeshInstance3D" parent="."]
+
+[node name="CarBodyFar" type="MeshInstance3D" parent="."]
+
 [node name="BogieFront" type="Node3D" parent="."]
 script = ExtResource("2_bogie")
 
 [node name="BogieFrame" type="MeshInstance3D" parent="BogieFront"]
+
+[node name="BogieGear" type="MeshInstance3D" parent="BogieFront"]
+
+[node name="PlainWheels" type="MeshInstance3D" parent="BogieFront"]
 
 [node name="Wheelset0" type="MeshInstance3D" parent="BogieFront"]
 
@@ -21,6 +31,10 @@ script = ExtResource("2_bogie")
 script = ExtResource("2_bogie")
 
 [node name="BogieFrame" type="MeshInstance3D" parent="BogieRear"]
+
+[node name="BogieGear" type="MeshInstance3D" parent="BogieRear"]
+
+[node name="PlainWheels" type="MeshInstance3D" parent="BogieRear"]
 
 [node name="Wheelset0" type="MeshInstance3D" parent="BogieRear"]
 

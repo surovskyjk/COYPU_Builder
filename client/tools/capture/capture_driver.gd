@@ -408,6 +408,10 @@ func _wait_for_scene() -> bool:
 func _capture_shot(shot: Dictionary) -> void:
 	if shot.has("compute_dialog"):
 		await _pose_compute_dialog(shot)  # T-255: first, since it may reopen the project
+	if shot.has("vehicle"):
+		var problem := await VehicleShowcase.put_on(_main, String(shot["vehicle"]["set"]))  # T-276
+		if not problem.is_empty():
+			_errors.append("shot '%s': %s" % [shot["name"], problem])
 	var timeline: TimelineState = _main.timeline()
 	var playback: PlaybackController = _main.playback()
 	var camera_manager: CameraManager = _main.camera_manager()
@@ -438,6 +442,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		var view: Dictionary = shot["orbit_view"]
 		var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
 		rig.set_view(float(view["yaw"]), float(view["pitch"]), float(view["distance_m"]))
+	if shot.has("vehicle"):
+		VehicleShowcase.aim(_main, shot["vehicle"], camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera)
 	if shot.has("orbit_zoom_notches") or shot.has("orbit_drag_px"):
 		await _drive_orbit(shot.get("orbit_zoom_notches", 0), shot.get("orbit_drag_px", Vector2.ZERO))
 	if shot.has("focus_design"):

@@ -188,13 +188,31 @@ async def test_import_kinematics_unknown_alignment_id_returns_not_found(server_u
         assert res.error.code == "E_NOT_FOUND"
 
 
-async def test_catalogue_vehicles_lists_all_three_entries_without_a_project(server_url):
+async def test_catalogue_vehicles_lists_every_entry_without_a_project(server_url):
     async with connect(server_url) as ws:
         await _call(ws, "1", "session.hello", {"client": "pytest", "client_version": "0"})
         res, _ = await _call(ws, "2", "catalogue.vehicles")
         assert res.type == "res", res.error
         keys = {v["key"] for v in res.result["vehicles"]}
-        assert keys == {"dmu_br650_cd840", "generic_bemu", "tram_generic"}
+        assert keys == {
+            "bus_generic",
+            "dmu_br650_cd840",
+            "emu_generic",
+            "freight_generic",
+            "generic_bemu",
+            "loco_coaches_generic",
+            "service_car_generic",
+            "tram_classic_generic",
+            "tram_generic",
+            "tram_lowfloor_generic",
+            "trolleybus_generic",
+        }
+        tram = next(v for v in res.result["vehicles"] if v["key"] == "tram_generic")
+        assert [(c["look"], c["cab_ends"], c["pantographs"]) for c in tram["cars"]] == [
+            ("tram_lowfloor_end", "front", None),
+            ("tram_lowfloor_mid", "none", 1),
+            ("tram_lowfloor_end", "rear", None),
+        ]
 
 
 async def test_trainset_create_with_units_then_get_returns_doubled_consist(server_url):

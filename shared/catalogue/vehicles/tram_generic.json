@@ -15,7 +15,9 @@
       "bogie_wheelbase_m": 1.8,
       "wheel_diameter_m": 0.6,
       "mesh": null,
-      "color": "#a0a0a0"
+      "color": "#a0a0a0",
+      "look": "tram_lowfloor_end",
+      "cab_ends": "front"
     },
     {
       "name": "Tram module B",
@@ -27,7 +29,10 @@
       "bogie_wheelbase_m": 1.8,
       "wheel_diameter_m": 0.6,
       "mesh": null,
-      "color": "#a0a0a0"
+      "color": "#a0a0a0",
+      "look": "tram_lowfloor_mid",
+      "cab_ends": "none",
+      "pantographs": 1
     },
     {
       "name": "Tram module C",
@@ -39,7 +44,9 @@
       "bogie_wheelbase_m": 1.8,
       "wheel_diameter_m": 0.6,
       "mesh": null,
-      "color": "#a0a0a0"
+      "color": "#a0a0a0",
+      "look": "tram_lowfloor_end",
+      "cab_ends": "rear"
     }
   ],
   "coupling_gap_m": 0.3,

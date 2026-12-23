@@ -23,9 +23,16 @@ static func build(trainset: Dictionary) -> TrainsetNode:
 
 	var gauge_mm: float = float(trainset.get("gauge_mm", CarMeshBuilder.DEFAULT_GAUGE_MM))
 	var car_specs: Array = trainset.get("cars", [])
+	var gap := float(trainset.get("coupling_gap_m", 0.0))
 	for i in car_specs.size():
 		var car_spec: Dictionary = (car_specs[i] as Dictionary).duplicate()
 		car_spec["gauge_mm"] = gauge_mm
+		# What a car's look is judged by besides its own fields (T-276, see [VehicleLook]).
+		car_spec["mode"] = str(trainset.get("mode", "heavy_rail"))
+		car_spec["set_name"] = str(trainset.get("name", ""))
+		car_spec["set_index"] = i
+		car_spec["set_count"] = car_specs.size()
+		car_spec["gap_m"] = gap
 		var car := Car.from_spec(car_spec, i)
 		node.add_child(car)
 		node._cars.append(car)
