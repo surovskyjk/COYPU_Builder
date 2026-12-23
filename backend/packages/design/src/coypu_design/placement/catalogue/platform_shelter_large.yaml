@@ -1,0 +1,195 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: platform_shelter_large
+description: A long glazed waiting shelter for a busy platform, open towards the right of its x axis.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 8 m
+  depth: 2 m
+  height: 2.6 m
+limits:
+  length: [6 m, 14 m]
+  depth: [1.4 m, 2.8 m]
+  height: [2.3 m, 3.2 m]
+geometry:
+  # the posts: a row at the back and two at the front corners
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["-length / 2 + 0.06 m", "depth / 2 - 0.06 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["-0.25 * length", "depth / 2 - 0.06 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["0.0 * length", "depth / 2 - 0.06 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["0.25 * length", "depth / 2 - 0.06 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["length / 2 - 0.06 m", "depth / 2 - 0.06 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["-length / 2 + 0.06 m", "-depth / 2 + 0.3 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.08, "height - 0.12 m"]}
+    translation: ["length / 2 - 0.06 m", "-depth / 2 + 0.3 m", 0]
+    material: paint_dark_grey
+  # the glazed back and sides, with a rail above and below
+  - box: {size: ["length - 0.12 m", 0.05, 0.05]}
+    translation: [0, "depth / 2 - 0.06 m", 0.12 m]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.36 m", 0.05]}
+    translation: ["-length / 2 + 0.06 m", 0.12, 0.12 m]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.36 m", 0.05]}
+    translation: ["length / 2 - 0.06 m", 0.12, 0.12 m]
+    material: paint_dark_grey
+  - box: {size: ["length - 0.12 m", 0.05, 0.05]}
+    translation: [0, "depth / 2 - 0.06 m", "height - 0.42 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.36 m", 0.05]}
+    translation: ["-length / 2 + 0.06 m", 0.12, "height - 0.42 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.36 m", 0.05]}
+    translation: ["length / 2 - 0.06 m", 0.12, "height - 0.42 m"]
+    material: paint_dark_grey
+  - box: {size: ["length / 4 - 0.1 m", 0.012, "height - 0.59 m"]}
+    translation: ["-0.375 * length", "depth / 2 - 0.06 m", 0.17]
+    material: glass
+  - box: {size: ["length / 4 - 0.1 m", 0.012, "height - 0.59 m"]}
+    translation: ["-0.125 * length", "depth / 2 - 0.06 m", 0.17]
+    material: glass
+  - box: {size: ["length / 4 - 0.1 m", 0.012, "height - 0.59 m"]}
+    translation: ["0.125 * length", "depth / 2 - 0.06 m", 0.17]
+    material: glass
+  - box: {size: ["length / 4 - 0.1 m", 0.012, "height - 0.59 m"]}
+    translation: ["0.375 * length", "depth / 2 - 0.06 m", 0.17]
+    material: glass
+  - box: {size: [0.012, "depth - 0.44 m", "height - 0.59 m"]}
+    translation: ["-length / 2 + 0.06 m", 0.12, 0.17]
+    material: glass
+  - box: {size: [0.012, "depth - 0.44 m", "height - 0.59 m"]}
+    translation: ["length / 2 - 0.06 m", 0.12, 0.17]
+    material: glass
+  # white marks on the glass, so that people see it
+  - box: {size: ["length / 4 - 0.3 m", 0.016, 0.05]}
+    translation: ["-0.375 * length", "depth / 2 - 0.06 m", 1.45]
+    material: paint_white
+  - box: {size: ["length / 4 - 0.3 m", 0.016, 0.05]}
+    translation: ["-0.125 * length", "depth / 2 - 0.06 m", 1.45]
+    material: paint_white
+  - box: {size: ["length / 4 - 0.3 m", 0.016, 0.05]}
+    translation: ["0.125 * length", "depth / 2 - 0.06 m", 1.45]
+    material: paint_white
+  - box: {size: ["length / 4 - 0.3 m", 0.016, 0.05]}
+    translation: ["0.375 * length", "depth / 2 - 0.06 m", 1.45]
+    material: paint_white
+  # the roof, its fascia and the light under it
+  - extrusion:
+      profile:
+        - ["-depth / 2 - 0.1 m", 0]
+        - ["depth / 2 + 0.05 m", -0.06]
+        - ["depth / 2 + 0.05 m", -0.01]
+        - ["-depth / 2 - 0.1 m", 0.06]
+      length: "length + 0.2 m"
+    translation: ["-length / 2 - 0.1 m", 0, "height - 0.06 m"]
+    material: paint_dark_grey
+  - box: {size: ["length + 0.24 m", 0.03, 0.16]}
+    translation: [0, "-depth / 2 - 0.11 m", "height - 0.16 m"]
+    material: paint_blue
+  - box: {size: ["length * 0.6", 0.1, 0.04]}
+    translation: [0, 0.05, "height - 0.16 m"]
+    material: lamp_white
+  - box: {size: [0.05, "depth - 0.3 m", 0.06]}
+    translation: ["-length / 2 + 0.06 m", 0.05, "height - 0.17 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.3 m", 0.06]}
+    translation: ["-0.25 * length", 0.05, "height - 0.17 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.3 m", 0.06]}
+    translation: ["0.0 * length", 0.05, "height - 0.17 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.3 m", 0.06]}
+    translation: ["0.25 * length", 0.05, "height - 0.17 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, "depth - 0.3 m", 0.06]}
+    translation: ["length / 2 - 0.06 m", 0.05, "height - 0.17 m"]
+    material: paint_dark_grey
+  # the bench along the back
+  - box: {size: ["length * 0.55", 0.085, 0.035]}
+    translation: ["-length * 0.12", "depth / 2 - 0.2 m", 0.45]
+    material: wood
+  - box: {size: ["length * 0.55", 0.085, 0.035]}
+    translation: ["-length * 0.12", "depth / 2 - 0.305 m", 0.45]
+    material: wood
+  - box: {size: ["length * 0.55", 0.085, 0.035]}
+    translation: ["-length * 0.12", "depth / 2 - 0.41 m", 0.45]
+    material: wood
+  - box: {size: ["length * 0.55", 0.085, 0.035]}
+    translation: ["-length * 0.12", "depth / 2 - 0.515 m", 0.45]
+    material: wood
+  - box: {size: [0.05, 0.42, 0.06]}
+    translation: ["-length * 0.36", "depth / 2 - 0.34 m", 0.39]
+    material: paint_dark_grey
+  - box: {size: [0.05, 0.42, 0.06]}
+    translation: ["-length * 0.12", "depth / 2 - 0.34 m", 0.39]
+    material: paint_dark_grey
+  - box: {size: [0.05, 0.42, 0.06]}
+    translation: ["length * 0.12", "depth / 2 - 0.34 m", 0.39]
+    material: paint_dark_grey
+  - box: {size: [0.05, 0.05, 0.4]}
+    translation: ["-length * 0.36", "depth / 2 - 0.36 m", 0]
+    material: paint_dark_grey
+  - box: {size: [0.05, 0.05, 0.4]}
+    translation: ["length * 0.12", "depth / 2 - 0.36 m", 0]
+    material: paint_dark_grey
+  # the timetable on the back wall
+  - box: {size: [0.7, 0.05, 1]}
+    translation: ["length * 0.34", "depth / 2 - 0.1 m", 0.85]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 0.6, height: 0.9}}, thickness: 0.004}
+    translation: ["length * 0.34", "depth / 2 - 0.129 m", 1.35]
+    rotation: [0, 0, 90]
+    material: paint_white
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.09]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.18]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.27]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.36]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.02]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.45]
+    material: paint_dark_grey
+  - box: {size: [0.5, 0.003, 0.12]}
+    translation: ["length * 0.34", "depth / 2 - 0.1305 m", 1.6]
+    material: paint_blue
+attach_points:
+  left:
+    translation: ["-length / 2 - 0.5 m", 0, 0]
+  right:
+    translation: ["length / 2 + 0.5 m", 0, 0]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcElementAssembly
+  predefined_type: SHELTER
+quantities:
+  covered_area: length * depth
+keywords: [shelter, waiting, platform, stop, přístřešek, čekárna, zastávka, nástupiště]
+library:
+  group: platform
+  view: [300, 14]

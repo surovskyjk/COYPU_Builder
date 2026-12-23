@@ -1,0 +1,79 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: the furniture of a platform that a platform rule
+# placed. Nothing stands on the safety strip or on the guiding line beside it.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/layout/1
+name: cz_platform_furniture
+description: >-
+  Shelters, lights, a clock, displays, benches and bins along a platform, clear of its safety strip and guiding
+  line (Vyhl. 177/1995 Sb. § 16(1)).
+kind: platform_furniture
+mode: heavy_rail
+parameters:
+  edge_clearance: 1.2 m
+  end_margin: 5 m
+  shelter_every: 60 m
+  shelter_offset: 1.2 m
+  light_every: 25 m
+  light_offset: 1.5 m
+  clock_every: 120 m
+  clock_offset: 1.6 m
+  display_every: 60 m
+  display_offset: 1.2 m
+  bench_every: 25 m
+  bench_offset: 1.8 m
+  bin_every: 25 m
+  bin_offset: 1.8 m
+places:
+  shelter: cz_platform_shelter
+  light: platform_lamp
+  clock: station_clock
+  display: information_display
+  bench: bench_with_back
+  bin: litter_bin
+limits: []
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. (see sources)
+sources:
+  parameters/edge_clearance:
+    typical: true
+    note: "the safety strip up to 160 km/h, 0.8 m, and the guiding line, 0.4 m; use 1.7 m above 160 km/h"
+  parameters/end_margin:
+    typical: true
+    note: "no source read gives it"
+  parameters/shelter_every:
+    typical: true
+    note: "Vyhl. 177/1995 Sb. § 21 asks for a shelter or a waiting area and gives no number"
+  parameters/shelter_offset:
+    typical: true
+    note: "the same distance as edge_clearance"
+  parameters/light_every:
+    typical: true
+    note: "set it from the lighting calculation"
+  parameters/light_offset:
+    typical: true
+    note: "beyond edge_clearance; no source read gives it"
+  parameters/bench_every:
+    typical: true
+    note: "no source read gives it"
+  parameters/bench_offset:
+    typical: true
+    note: "beyond edge_clearance; no source read gives it"
+  parameters/bin_every:
+    typical: true
+    note: "no source read gives it"
+  parameters/bin_offset:
+    typical: true
+    note: "beyond edge_clearance; no source read gives it"
+  parameters/clock_every:
+    typical: true
+    note: "no source read gives it"
+  parameters/clock_offset:
+    typical: true
+    note: "beyond edge_clearance; no source read gives it"
+  parameters/display_every:
+    typical: true
+    note: "no source read gives it"
+  parameters/display_offset:
+    typical: true
+    note: "the same distance as edge_clearance; no source read gives it"

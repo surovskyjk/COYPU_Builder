@@ -1,0 +1,19 @@
+# A built-in assembly of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: stop_shelter_set
+description: A small shelter with a timetable case on one side and a litter bin on the other.
+parameters:
+  length: 4 m
+parts:
+  - name: shelter
+    item: platform_shelter
+    parameters: {length: length}
+  - name: bin
+    item: litter_bin
+    attach: {to: shelter.left, point: base}
+  - name: timetable
+    item: timetable_case
+    attach: {to: shelter.right, point: base}
+licence: CC0-1.0
+attribution: COYPU Builder project

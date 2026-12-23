@@ -1,0 +1,59 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: fouling_point_marker
+description: >-
+  A beam between two converging tracks at the last place where a vehicle on one clears the other.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 1 m
+  width: 0.2 m
+  height: 0.15 m
+limits:
+  length: [0.5 m, 2 m]
+  width: [0.1 m, 0.4 m]
+  height: [0.08 m, 0.3 m]
+geometry:
+  # the beam lies across the gap: black ends, a white middle
+  - extrusion:
+      profile:
+        - ["-0.5 * length", 0]
+        - ["-0.35 * length", 0]
+        - ["-0.35 * length", height]
+        - ["-0.5 * length + 0.4 * height", height]
+        - ["-0.5 * length", "0.6 * height"]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_black
+  - extrusion:
+      profile:
+        - ["-0.35 * length", 0]
+        - ["0.35 * length", 0]
+        - ["0.35 * length", height]
+        - ["-0.35 * length", height]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_white
+  - extrusion:
+      profile:
+        - ["0.35 * length", 0]
+        - ["0.5 * length", 0]
+        - ["0.5 * length", "0.6 * height"]
+        - ["0.5 * length - 0.4 * height", height]
+        - ["0.35 * length", height]
+      length: width
+    translation: ["-width / 2", 0, -0.2]
+    material: paint_black
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: MARKER
+keywords: [fouling point, clearance marker, turnout, námezník, výhybka]
+library:
+  group: track
+  view: [215, 35]

@@ -1,0 +1,89 @@
+# COYPU Builder item (coypu/item/1), Czech stations and streets: a lighting column.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_lighting_column
+description: >-
+  A steel lighting column (stožár VO) of three stages, 159, 114 and 89 mm, with one arm towards the right
+  of its x axis.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 8 m
+  arm: 1.5 m
+limits:
+  height: [5 m, 14 m]
+  arm: [1 m, 3 m]
+geometry:
+  # the column of three stages and its door
+  - cylinder: {radius: 0.0795, height: "height * 0.45", segments: 16}
+    material: galvanised
+  - frustum: {radius_bottom: 0.0795, radius_top: 0.057, height: 0.08, segments: 16}
+    translation: [0, 0, "height * 0.45"]
+    material: galvanised
+  - cylinder: {radius: 0.057, height: "height * 0.27", segments: 16}
+    translation: [0, 0, "height * 0.45 + 0.08 m"]
+    material: galvanised
+  - frustum: {radius_bottom: 0.057, radius_top: 0.0445, height: 0.06, segments: 16}
+    translation: [0, 0, "height * 0.72 + 0.08 m"]
+    material: galvanised
+  - cylinder: {radius: 0.0445, height: "height * 0.28 - 0.6 m", segments: 12}
+    translation: [0, 0, "height * 0.72 + 0.1 m"]
+    material: galvanised
+  - box: {size: [0.085, 0.012, 0.4]}
+    translation: [0, 0.078, 0.6]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.22, height: 0.05, segments: 16}
+    material: concrete
+  # the arm and its lamp
+  - sweep:
+      profile:
+        - [0.02772, 0.01148]
+        - [0.01148, 0.02772]
+        - [-0.01148, 0.02772]
+        - [-0.02772, 0.01148]
+        - [-0.02772, -0.01148]
+        - [-0.01148, -0.02772]
+        - [0.01148, -0.02772]
+        - [0.02772, -0.01148]
+      path:
+        - [0, 0, "height - 0.6 m"]
+        - [0, "-0.12 * arm", "height - 0.32 m"]
+        - [0, "-0.4 * arm", "height - 0.12 m"]
+        - [0, "-0.75 * arm", "height - 0.03 m"]
+        - [0, "-arm", height]
+    material: galvanised
+  - extrusion:
+      profile:
+        - [-0.12, 0]
+        - [0.12, 0]
+        - [0.14, 0.03]
+        - [0.05, 0.09]
+        - [-0.05, 0.09]
+        - [-0.14, 0.03]
+      length: 0.72
+    translation: [0, "-arm - 0.55 m", "height - 0.05 m"]
+    rotation: [0, 0, 90]
+    material: paint_dark_grey
+  - box: {size: [0.18, 0.46, 0.02]}
+    translation: [0, "-arm - 0.25 m", "height - 0.062 m"]
+    material: lamp_white
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 177/1995 Sb. and the notes in the sources map
+ifc:
+  class: IfcLightFixture
+  predefined_type: POINTSOURCE
+keywords: [light, lamp post, lighting, veřejné osvětlení, osvětlovací stožár, svítidlo, stožár]
+library:
+  group: street
+  view: [330, 6]
+sources:
+  parameters/height:
+    typical: true
+    note: "one of the usual heights above ground, 5 to 14 m; the stages and the door, 85 × 400 mm from 600 mm up, from makers' catalogues seen in excerpts"
+  parameters/arm:
+    typical: true
+    note: "usual reaches are 1.5 to 3 m"

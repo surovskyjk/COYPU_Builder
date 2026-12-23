@@ -52,10 +52,11 @@ ROLE_OF_CLASS: Final[Mapping[str, str]] = {
     "IfcDistributionChamberElement": "chamber",
     "IfcSignal": "signal",
     "IfcLightFixture": "lamp",
-    "IfcUnitaryEquipment": "lubricator",
+    "IfcDiscreteAccessory.RAIL_LUBRICATION": "lubricator",
     "IfcColumn": "mast",
 }
-"""The role a cable's end has, by the IFC class of its item, in the order an assembly's parts are read."""
+"""The role a cable's end has, by the IFC class of its item, alone or with its predefined type, in the order
+an assembly's parts are read."""
 ROLES: Final = (*dict.fromkeys(ROLE_OF_CLASS.values()), "object")
 FOUNDATION_CLASSES: Final = frozenset({"IfcColumn", "IfcFooting", "IfcSignal", "IfcLightFixture"})
 BURIED_STRUCTURES: Final = ("bridge", "tunnel")
@@ -167,7 +168,7 @@ def _classes(library: Library, flat: Any) -> frozenset[str]:
         record = library.record(sha)
         item = None if record is None else library.parsed(record)
         if isinstance(item, Item) and item.ifc_class is not None:
-            found.add(item.ifc_class)
+            found |= {item.ifc_class, f"{item.ifc_class}.{item.ifc_predefined_type}"}
     return frozenset(found)
 
 

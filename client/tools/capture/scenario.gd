@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -178,6 +178,10 @@ var cables: Dictionary = {}
 
 ## T-280: the level crossing pictures (see [method _read_level_crossing]); empty when the file has none.
 var level_crossing: Dictionary = {}
+
+
+## T-286: scenes furnished with library equipment (see [method _read_equipment]); empty when the scenario has none.
+var equipment: Dictionary = {}
 ## T-188: the junction pictures (see [method _read_junction_place]); empty when the file has none.
 var junction_place: Dictionary = {}
 ## T-180: the double-track corridor pictures (see [method _read_double_track_section]); empty when the file has none.
@@ -386,6 +390,10 @@ func has_signs_signals() -> bool:
 
 func has_czech_pack() -> bool:
 	return not czech_pack.is_empty()
+
+
+func has_equipment() -> bool:
+	return not equipment.is_empty()
 
 
 func has_assembly_editor() -> bool:
@@ -650,6 +658,12 @@ func _read(root: Dictionary) -> void:
 			_read_signs_signals(root["signs_signals"] as Dictionary)
 		else:
 			_errors.append("signs_signals must be an object")
+
+	if root.has("equipment"):
+		if root["equipment"] is Dictionary:
+			_read_equipment(root["equipment"] as Dictionary)
+		else:
+			_errors.append("equipment must be an object")
 
 	if root.has("assembly_editor"):
 		if root["assembly_editor"] is Dictionary:
@@ -1654,6 +1668,29 @@ func _read_czech_pack(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = int(value) if key == "cant_pi" else value
 	czech_pack = block
+
+
+## T-286: `{scenes, library_shot, library_group}`. A scene is `{name, at, platform, items, eye, look}`: `at` is `straight` (the middle of
+## the design's longest straight, moved by `along`) or `end` (its last station); `platform` is `{from, to, width, height, furniture}` along
+## the track from there; an item is `[ref, along, left, up, turn in degrees, parameters]`; `eye` and `look` are `[along, left, up]`, metres.
+## `library_shot` names the picture of the Library panel with `library_group` chosen.
+func _read_equipment(raw: Dictionary) -> void:
+	_reject_unknown_keys("equipment", raw, ["scenes", "library_shot", "library_group"])
+	var block := {"scenes": [], "library_shot": String(raw.get("library_shot", "")), "library_group": String(raw.get("library_group", ""))}
+	for scene: Variant in raw.get("scenes", []):
+		if not (scene is Dictionary):
+			_errors.append("equipment: a scene must be an object")
+			continue
+		_reject_unknown_keys("equipment scene", scene, ["name", "at", "along", "platform", "items", "eye", "look"])
+		if String(scene.get("name", "")).is_empty() or not ["straight", "end"].has(String(scene.get("at", ""))):
+			_errors.append("equipment: a scene needs a name, and an 'at' that is straight or end")
+		for key: String in ["eye", "look"]:
+			if not (scene.get(key) is Array) or (scene[key] as Array).size() != 3:
+				_errors.append("equipment: %s must be [along, left, up]" % key)
+		(block["scenes"] as Array).append(scene)
+	if (block["scenes"] as Array).is_empty():
+		_errors.append("equipment: scenes must not be empty")
+	equipment = block
 
 
 ## T-198: `{presets, catenary_half_length_m, platform_half_length_m, cant_mm}`. A catenary picked with two clicks either side of the

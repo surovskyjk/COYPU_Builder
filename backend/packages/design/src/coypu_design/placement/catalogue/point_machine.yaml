@@ -1,0 +1,117 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: point_machine
+description: >-
+  An electric point machine on two long sleepers, with its drive rod and detection rods to the blades.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  offset: 2.1 m
+limits:
+  offset: [1.4 m, 2.6 m]
+geometry:
+  # the two long sleepers
+  - box: {size: [0.24, "offset + 1.7 m", 0.16]}
+    translation: [-0.3, "offset / 2 - 0.4 m", -0.33]
+    material: wood
+  - box: {size: [0.24, "offset + 1.7 m", 0.16]}
+    translation: [0.3, "offset / 2 - 0.4 m", -0.33]
+    material: wood
+  # the casing, its bevelled lid and its fixings
+  - box: {size: [0.86, 0.5, 0.03]}
+    translation: [0, offset, -0.17]
+    material: galvanised
+  - box: {size: [0.72, 0.42, 0.2]}
+    translation: [0, offset, -0.14]
+    material: paint_grey
+  - extrusion:
+      profile:
+        - [-0.225, 0]
+        - [0.225, 0]
+        - [0.225, 0.04]
+        - [0.15, 0.1]
+        - [-0.15, 0.1]
+        - [-0.225, 0.04]
+      length: 0.76
+    translation: [-0.38, offset, 0.06]
+    material: paint_grey
+  - box: {size: [0.05, 0.03, 0.07]}
+    translation: [-0.22, "offset + 0.235 m", 0.03]
+    material: galvanised
+  - box: {size: [0.05, 0.03, 0.07]}
+    translation: [0.22, "offset + 0.235 m", 0.03]
+    material: galvanised
+  - cylinder: {radius: 0.045, height: 0.03, segments: 12}
+    translation: [0.38, offset, -0.02]
+    rotation: [0, 90, 0]
+    material: paint_yellow
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [-0.4, "offset - 0.2 m", -0.14]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [-0.4, "offset + 0.2 m", -0.14]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [0.4, "offset - 0.2 m", -0.14]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [0.4, "offset + 0.2 m", -0.14]
+    material: galvanised
+  # the drive rod and the two detection rods to the blades
+  - cylinder: {radius: 0.03, height: "offset + 0.45 m", segments: 10}
+    translation: [0, "offset - 0.2 m", -0.07]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: "offset - 0.86 m", segments: 8}
+    translation: [-0.14, "offset - 0.2 m", -0.05]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - cylinder: {radius: 0.016, height: "offset + 0.45 m", segments: 8}
+    translation: [0.14, "offset - 0.2 m", -0.05]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.12, 0.09, 0.09]}
+    translation: [0, 0.62, -0.115]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.09, 0.09]}
+    translation: [0, -0.62, -0.115]
+    material: paint_dark_grey
+  - box: {size: [0.07, 0.07, 0.07]}
+    translation: [-0.14, 0.65, -0.085]
+    material: paint_dark_grey
+  - box: {size: [0.07, 0.07, 0.07]}
+    translation: [0.14, -0.65, -0.085]
+    material: paint_dark_grey
+  # the cable
+  - sweep:
+      profile:
+        - [0.0231, 0.00957]
+        - [0.00957, 0.0231]
+        - [-0.00957, 0.0231]
+        - [-0.0231, 0.00957]
+        - [-0.0231, -0.00957]
+        - [-0.00957, -0.0231]
+        - [0.00957, -0.0231]
+        - [0.0231, -0.00957]
+      path:
+        - [-0.36, offset, -0.05]
+        - [-0.52, offset, -0.05]
+        - [-0.62, "offset + 0.05 m", -0.12]
+        - [-0.66, "offset + 0.1 m", -0.3]
+    material: rubber
+attach_points:
+  cable:
+    translation: ["-0.66 m", "offset + 0.1 m", -0.3]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcActuator
+  predefined_type: ELECTRICACTUATOR
+keywords: [point machine, switch motor, turnout, přestavník, výhybka, přestavné zařízení]
+library:
+  group: track
+  view: [120, 32]

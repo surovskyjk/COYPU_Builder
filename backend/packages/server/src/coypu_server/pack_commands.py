@@ -309,6 +309,7 @@ def _rerun_replaced(work: _Import) -> None:
             continue
         if record.ref in new or any(sha in new for _name, sha in record.refs):
             work.keys |= rule_generators.rerun(work.project, row, record)
+    work.keys |= rule_generators.rerun_furniture(work.project)  # T-286: on the platforms as they are now
 
 
 def import_pack(project: ProjectState, req: wire.CatalogueImportPackParams) -> CommandOutcome:

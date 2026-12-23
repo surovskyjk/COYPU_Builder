@@ -1,0 +1,107 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: noise_barrier_panel
+description: >-
+  One bay of a noise barrier: absorbing panels on a concrete base between two steel posts, ribbed towards
+  the right.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 4 m
+  height: 3 m
+limits:
+  length: [2 m, 6 m]
+  height: [1 m, 6 m]
+geometry:
+  # the steel posts
+  - box: {size: [0.16, 0.02, height]}
+    translation: [0, -0.09, 0]
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [0, 0.09, 0]
+    material: galvanised
+  - box: {size: [0.012, 0.16, height]}
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [length, -0.09, 0]
+    material: galvanised
+  - box: {size: [0.16, 0.02, height]}
+    translation: [length, 0.09, 0]
+    material: galvanised
+  - box: {size: [0.012, 0.16, height]}
+    translation: [length, 0, 0]
+    material: galvanised
+  # the concrete base panel
+  - box: {size: ["length - 0.02 m", 0.12, 0.5]}
+    translation: ["length / 2", 0, 0]
+    material: concrete
+  # the absorbing panels, ribbed on the side of the track
+  - box: {size: ["length - 0.02 m", 0.1, "height - 0.56 m"]}
+    translation: ["length / 2", 0, 0.5]
+    material: aluminium
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.0"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.0714"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.1429"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.2143"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.2857"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.3571"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.4286"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.5"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.5714"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.6429"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.7143"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.7857"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.8571"]
+    material: paint_green
+  - box: {size: ["length - 0.18 m", 0.02, "(height - 0.62 m) * 0.0529"]}
+    translation: ["length / 2", -0.055, "0.53 m + (height - 0.62 m) * 0.9286"]
+    material: paint_green
+  # the coping
+  - box: {size: [length, 0.2, 0.05]}
+    translation: ["length / 2", 0, "height - 0.06 m"]
+    material: galvanised
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcWall
+  predefined_type: ELEMENTEDWALL
+quantities:
+  face_area: length * height
+keywords: [noise wall, sound barrier, acoustic, protihluková stěna, protihluková zeď, hluk]
+library:
+  group: street
+  view: [295, 14]

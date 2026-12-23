@@ -76,8 +76,8 @@ func _entries() -> Array:
 func test_the_signs_and_the_signals_are_groups_of_the_library() -> void:
 	var catalogue := LibraryCatalogue.new(UserSettings.new())
 	catalogue.set_entries(_entries())
-	assert_array(catalogue.kinds()).contains_exactly(["furniture", "signals", "signs"])
-	catalogue.set_kind("signs")
+	assert_array(Array(catalogue.groups())).is_equal(["signals", "signs"])
+	catalogue.set_group("signs")
 	assert_array(catalogue.filtered().map(func(entry: Dictionary) -> String: return entry["name"])).contains_exactly(["board"])
 
 

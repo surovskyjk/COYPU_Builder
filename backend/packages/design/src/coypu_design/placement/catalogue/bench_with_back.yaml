@@ -1,0 +1,198 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: bench_with_back
+description: A wooden bench with a back and armrests, its front towards the right of its x axis.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 1.8 m
+  seat: 0.45 m
+limits:
+  length: [0.9 m, 4 m]
+  seat: [0.35 m, 0.6 m]
+geometry:
+  # the seat: five slats
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, -0.166, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, -0.083, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0.083, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0.166, "seat + 0.01 m"]
+    material: wood
+  # the frames under it
+  - box: {size: [0.05, 0.42, 0.04]}
+    translation: ["-length / 2 + 0.1 m", 0, "seat - 0.03 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["-length / 2 + 0.1 m", -0.21, 0.04]
+        - ["-length / 2 + 0.1 m", -0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["-length / 2 + 0.1 m", 0.21, 0.04]
+        - ["-length / 2 + 0.1 m", 0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["-length / 2 + 0.1 m", -0.21, 0]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["-length / 2 + 0.1 m", 0.21, 0]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["-length / 2 + 0.1 m", 0.17, seat]
+        - ["-length / 2 + 0.1 m", 0.3, "seat + 0.48 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.015]
+        - [0.025, -0.015]
+        - [0.025, 0.015]
+        - [-0.025, 0.015]
+      path:
+        - ["-length / 2 + 0.1 m", 0.25, "seat + 0.24 m"]
+        - ["-length / 2 + 0.1 m", -0.16, "seat + 0.22 m"]
+        - ["-length / 2 + 0.1 m", -0.18, "seat + 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.05, 0.42, 0.04]}
+    translation: ["length / 2 - 0.1 m", 0, "seat - 0.03 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["length / 2 - 0.1 m", -0.21, 0.04]
+        - ["length / 2 - 0.1 m", -0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["length / 2 - 0.1 m", 0.21, 0.04]
+        - ["length / 2 - 0.1 m", 0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["length / 2 - 0.1 m", -0.21, 0]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["length / 2 - 0.1 m", 0.21, 0]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["length / 2 - 0.1 m", 0.17, seat]
+        - ["length / 2 - 0.1 m", 0.3, "seat + 0.48 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.015]
+        - [0.025, -0.015]
+        - [0.025, 0.015]
+        - [-0.025, 0.015]
+      path:
+        - ["length / 2 - 0.1 m", 0.25, "seat + 0.24 m"]
+        - ["length / 2 - 0.1 m", -0.16, "seat + 0.22 m"]
+        - ["length / 2 - 0.1 m", -0.18, "seat + 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.05, 0.42, 0.04]}
+    translation: [0, 0, "seat - 0.03 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - [0, -0.21, 0.04]
+        - [0, -0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - [0, 0.21, 0.04]
+        - [0, 0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: [0, -0.21, 0]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: [0, 0.21, 0]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - [0, 0.17, seat]
+        - [0, 0.3, "seat + 0.48 m"]
+    material: cast_iron
+  # the back: four slats
+  - box: {size: [length, 0.028, 0.075]}
+    translation: [0, 0.1675, "seat + 0.12 m"]
+    rotation: [-15, 0, 0]
+    material: wood
+  - box: {size: [length, 0.028, 0.075]}
+    translation: [0, 0.1946, "seat + 0.22 m"]
+    rotation: [-15, 0, 0]
+    material: wood
+  - box: {size: [length, 0.028, 0.075]}
+    translation: [0, 0.2217, "seat + 0.32 m"]
+    rotation: [-15, 0, 0]
+    material: wood
+  - box: {size: [length, 0.028, 0.075]}
+    translation: [0, 0.2488, "seat + 0.42 m"]
+    rotation: [-15, 0, 0]
+    material: wood
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcFurniture
+keywords: [seat, platform, stop, park, lavička, lavice, opěradlo, sezení]
+library:
+  group: platform
+  view: [300, 24]

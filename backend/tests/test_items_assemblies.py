@@ -17,6 +17,7 @@ from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item, load_item
 from coypu_design.placement.pose import as_matrix, rotation
 from coypu_design.placement.primitives import item_mesh, volume
+from test_equipment_catalogue import EQUIPMENT
 from test_sign_items import GENERIC
 
 HEADER = "licence: CC0-1.0\nattribution: COYPU Builder project\n"
@@ -352,13 +353,9 @@ STARTER = {
     "barrier_arm",
     # T-281: the generic signs and light signals (test_sign_items.py)
     *GENERIC,
-    "cable_chamber",
+    "cable_chamber",  # T-282: what cables start and end at
     "cable_marker_post",
     "feeding_cabinet",
-    "signalling_cabinet",
-    "street_lamp",
-    "switch_heating_cabinet",
-    "track_lubricator",
     "crossing_deck_rubber",  # T-280: the whole level crossing's
     "crossing_deck_concrete",
     "crossing_deck_timber",
@@ -380,6 +377,8 @@ STARTER = {
     "crossing_centre_line",
     "crossing_cabinet",
     "crossing_whistle_board",
+    "stop_shelter_set",  # T-286, with the equipment `test_equipment_catalogue` names
+    *EQUIPMENT,
 }
 
 

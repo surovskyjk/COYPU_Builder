@@ -1,0 +1,178 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: platform_ramp
+description: >-
+  A ramp up to a platform along the x axis, with a landing, kerbs and handrails at two heights.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  length: 8 m
+  width: 1.6 m
+  height: 0.55 m
+limits:
+  length: [2 m, 20 m]
+  width: [1.2 m, 4 m]
+  height: [0.1 m, 1.2 m]
+geometry:
+  # the ramp, a landing of 1.5 m at its top, and its kerbs
+  - extrusion:
+      profile:
+        - [0, -0.2]
+        - [0, 0]
+        - [length, height]
+        - ["length + 1.5 m", height]
+        - ["length + 1.5 m", -0.2]
+      length: width
+    translation: [0, "width / 2", 0]
+    rotation: [0, 0, -90]
+    material: concrete
+  - extrusion:
+      profile:
+        - [0, 0]
+        - [0, 0.1]
+        - [length, "height + 0.1 m"]
+        - ["length + 1.5 m", "height + 0.1 m"]
+        - ["length + 1.5 m", height]
+        - [length, height]
+      length: 0.1
+    translation: [0, "-width / 2 + 0.1 m", 0]
+    rotation: [0, 0, -90]
+    material: concrete
+  - extrusion:
+      profile:
+        - [0, 0]
+        - [0, 0.1]
+        - [length, "height + 0.1 m"]
+        - ["length + 1.5 m", "height + 0.1 m"]
+        - ["length + 1.5 m", height]
+        - [length, height]
+      length: 0.1
+    translation: [0, "width / 2", 0]
+    rotation: [0, 0, -90]
+    material: concrete
+  # a handrail at two heights on each side
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.3 m", "-width / 2 + 0.05 m", 0.9]
+        - [0, "-width / 2 + 0.05 m", 0.9]
+        - [length, "-width / 2 + 0.05 m", "height + 0.9 m"]
+        - ["length + 1.5 m", "-width / 2 + 0.05 m", "height + 0.9 m"]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.3 m", "-width / 2 + 0.05 m", 0.7]
+        - [0, "-width / 2 + 0.05 m", 0.7]
+        - [length, "-width / 2 + 0.05 m", "height + 0.7 m"]
+        - ["length + 1.5 m", "-width / 2 + 0.05 m", "height + 0.7 m"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.02 * length", "-width / 2 + 0.05 m", "0.02 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.25 * length", "-width / 2 + 0.05 m", "0.25 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.5 * length", "-width / 2 + 0.05 m", "0.5 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.75 * length", "-width / 2 + 0.05 m", "0.75 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: [length, "-width / 2 + 0.05 m", height]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["length + 1.45 m", "-width / 2 + 0.05 m", height]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.3 m", "width / 2 - 0.05 m", 0.9]
+        - [0, "width / 2 - 0.05 m", 0.9]
+        - [length, "width / 2 - 0.05 m", "height + 0.9 m"]
+        - ["length + 1.5 m", "width / 2 - 0.05 m", "height + 0.9 m"]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.3 m", "width / 2 - 0.05 m", 0.7]
+        - [0, "width / 2 - 0.05 m", 0.7]
+        - [length, "width / 2 - 0.05 m", "height + 0.7 m"]
+        - ["length + 1.5 m", "width / 2 - 0.05 m", "height + 0.7 m"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.02 * length", "width / 2 - 0.05 m", "0.02 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.25 * length", "width / 2 - 0.05 m", "0.25 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.5 * length", "width / 2 - 0.05 m", "0.5 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["0.75 * length", "width / 2 - 0.05 m", "0.75 * height"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: [length, "width / 2 - 0.05 m", height]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.9, segments: 8}
+    translation: ["length + 1.45 m", "width / 2 - 0.05 m", height]
+    material: galvanised
+  # a marked line at the foot and at the top
+  - box: {size: [0.1, "width - 0.2 m", 0.004]}
+    translation: [0.06, 0, "0.06 m * height / length"]
+    material: retro_yellow
+  - box: {size: [0.1, "width - 0.2 m", 0.004]}
+    translation: ["length + 0.06 m", 0, height]
+    material: retro_yellow
+attach_points:
+  foot:
+    translation: [0, 0, 0]
+  top:
+    translation: ["length + 1.5 m", 0, height]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRamp
+  predefined_type: STRAIGHT_RUN_RAMP
+keywords: [ramp, wheelchair, step-free, access, rampa, bezbariérový, přístup, šikmá]
+library:
+  group: platform
+  view: [215, 24]

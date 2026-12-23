@@ -1,0 +1,109 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: litter_bin
+description: A round litter bin with a hood, and a green tag on the side it is used from.
+kind: furniture
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 1 m
+  radius: 0.22 m
+limits:
+  height: [0.7 m, 1.3 m]
+  radius: [0.15 m, 0.35 m]
+geometry:
+  # the foot, the body and its rim
+  - cylinder: {radius: "radius * 0.7", height: 0.04 m, segments: 16}
+    material: cast_iron
+  - cylinder: {radius: 0.03, height: 0.12, segments: 10}
+    translation: [0, 0, 0.03]
+    material: cast_iron
+  - cylinder: {radius: "radius * 0.94", height: "height - 0.34 m", segments: 20}
+    translation: [0, 0, 0.12]
+    material: plastic_black
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.965", "radius * 0.0", 0.15]
+    rotation: [0, 0, 0]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.8357", "radius * 0.4825", 0.15]
+    rotation: [0, 0, 30]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.4825", "radius * 0.8357", 0.15]
+    rotation: [0, 0, 60]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.0", "radius * 0.965", 0.15]
+    rotation: [0, 0, 90]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.4825", "radius * 0.8357", 0.15]
+    rotation: [0, 0, 120]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.8357", "radius * 0.4825", 0.15]
+    rotation: [0, 0, 150]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.965", "radius * 0.0", 0.15]
+    rotation: [0, 0, 180]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.8357", "radius * -0.4825", 0.15]
+    rotation: [0, 0, 210]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.4825", "radius * -0.8357", 0.15]
+    rotation: [0, 0, 240]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * -0.0", "radius * -0.965", 0.15]
+    rotation: [0, 0, 270]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.4825", "radius * -0.8357", 0.15]
+    rotation: [0, 0, 300]
+    material: galvanised
+  - box: {size: [0.012, "radius * 0.22", "height - 0.4 m"]}
+    translation: ["radius * 0.8357", "radius * -0.4825", 0.15]
+    rotation: [0, 0, 330]
+    material: galvanised
+  - tube: {radius: "radius * 1.02", inner_radius: "radius * 0.8", height: 0.04, segments: 20}
+    translation: [0, 0, "height - 0.24 m"]
+    material: galvanised
+  - tube: {radius: "radius * 1.02", inner_radius: "radius * 0.8", height: 0.04, segments: 20}
+    translation: [0, 0, 0.12]
+    material: galvanised
+  # the hood on its three posts
+  - cylinder: {radius: 0.012, height: "0.2 m - radius * 0.4", segments: 8}
+    translation: ["radius * 0.0", "radius * 0.88", "height - 0.21 m"]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: "0.2 m - radius * 0.4", segments: 8}
+    translation: ["radius * -0.7621", "radius * -0.44", "height - 0.21 m"]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: "0.2 m - radius * 0.4", segments: 8}
+    translation: ["radius * 0.7621", "radius * -0.44", "height - 0.21 m"]
+    material: galvanised
+  - sphere: {radius: "radius * 1.45", segments: 20, rings: 3, from: 0, to: 46}
+    translation: [0, 0, "height - radius * 1.45"]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.12, height: 0.12}}, thickness: 0.004, corner: 0.02}
+    translation: [0, "-radius * 1.0 - 0.006 m", "height * 0.45"]
+    rotation: [0, 0, 90]
+    material: paint_green
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcFurniture
+  predefined_type: USERDEFINED
+keywords: [bin, waste, trash, rubbish, odpadkový koš, koš, odpadky]
+library:
+  group: platform
+  view: [300, 20]

@@ -1,0 +1,122 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: point_heating_cabinet
+description: >-
+  The cabinet of an electric point heater, on a plinth, its two doors towards the right of its x axis.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+geometry:
+  # the cabinet
+  - box: {size: [0.74, 0.26, 0.4]}
+    translation: [0, 0, -0.1]
+    material: concrete
+  - box: {size: [0.8, 0.32, 1.2]}
+    translation: [0, 0, 0.3]
+    material: paint_grey
+  - box: {size: [0.86, 0.4, 0.04]}
+    translation: [0, 0, 1.5]
+    material: paint_grey
+  - box: {size: [0.7, 0.22, 0.03]}
+    translation: [0, 0, 1.54]
+    material: paint_grey
+  - box: {size: [0.345, 0.015, 1.1]}
+    translation: [-0.18, -0.1675, 0.35]
+    material: paint_grey
+  - box: {size: [0.03, 0.03, 0.14]}
+    translation: [-0.07, -0.19, 0.9]
+    material: plastic_black
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [-0.18, -0.178, 1.37]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [-0.18, -0.178, 1.335]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [-0.18, -0.178, 1.3]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [-0.18, -0.178, 1.265]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [-0.355, -0.178, 0.45]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [-0.355, -0.178, 1.22]
+    material: galvanised
+  - box: {size: [0.345, 0.015, 1.1]}
+    translation: [0.18, -0.1675, 0.35]
+    material: paint_grey
+  - box: {size: [0.03, 0.03, 0.14]}
+    translation: [0.07, -0.19, 0.9]
+    material: plastic_black
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [0.18, -0.178, 1.37]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [0.18, -0.178, 1.335]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [0.18, -0.178, 1.3]
+    material: paint_dark_grey
+  - box: {size: [0.216, 0.008, 0.012]}
+    translation: [0.18, -0.178, 1.265]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [0.355, -0.178, 0.45]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: 0.1, segments: 8}
+    translation: [0.355, -0.178, 1.22]
+    material: galvanised
+  - plate: {outline: {triangle: {width: 0.22, height: 0.1936}}, thickness: 0.003, corner: 0.0132}
+    translation: [-0.18, -0.176, 1.12]
+    rotation: [0, 0, 90]
+    material: paint_black
+  - plate: {outline: {triangle: {width: 0.1848, height: 0.1628}}, thickness: 0.002, corner: 0.0088}
+    translation: [-0.18, -0.178, 1.1167]
+    rotation: [0, 0, 90]
+    material: retro_yellow
+  - plate:
+      outline:
+        polygon:
+          - [-0.01012, 0.0506]
+          - [0.01619, -0.00202]
+          - [-0.00202, -0.00202]
+          - [0.0081, -0.0506]
+          - [-0.01822, 0.01012]
+          - [0, 0.01012]
+          - [-0.02226, 0.0506]
+      thickness: 0.002
+    translation: [-0.18, -0.18, 1.098]
+    rotation: [0, 0, 90]
+    material: paint_black
+  # the heating symbol
+  - plate: {outline: {rectangle: {width: 0.22, height: 0.22}}, thickness: 0.003, corner: 0.02}
+    translation: [0.18, -0.178, 1.12]
+    rotation: [0, 0, 90]
+    material: paint_white
+  - box: {size: [0.02, 0.003, 0.12]}
+    translation: [0.12, -0.18, 1.06]
+    material: paint_red
+  - box: {size: [0.02, 0.003, 0.12]}
+    translation: [0.18, -0.18, 1.06]
+    material: paint_red
+  - box: {size: [0.02, 0.003, 0.12]}
+    translation: [0.24, -0.18, 1.06]
+    material: paint_red
+  # the cable pipe
+  - cylinder: {radius: 0.045, height: 0.35, segments: 10}
+    translation: [0.3, 0.2, -0.05]
+    material: rubber
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcElectricDistributionBoard
+  predefined_type: DISTRIBUTIONBOARD
+keywords: [point heating, switch heater, cabinet, ohřev výhybek, elektrický ohřev, rozvaděč, skříň]
+library:
+  group: track
+  view: [300, 18]

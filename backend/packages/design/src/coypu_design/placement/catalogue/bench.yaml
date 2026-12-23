@@ -1,26 +1,95 @@
-# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
 # file, not taken from any standard, catalogue or product.
 schema: coypu/item/1
 name: bench
-description: A plain bench along its local x axis.
+description: A wooden bench without a back along its local x axis, on two cast frames.
 kind: furniture
 modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
 parameters:
   length: 1.5 m
   seat: 0.5 m
+limits:
+  length: [0.9 m, 4 m]
+  seat: [0.35 m, 0.6 m]
 geometry:
-  - box:
-      size: [length, 0.4 m, 0.05 m]
-    translation: [0, 0, seat]
+  # the seat: five slats
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, -0.166, "seat + 0.01 m"]
     material: wood
-  - box:
-      size: [0.05 m, 0.4 m, seat]
-    translation: ["-length / 2 + 0.1 m", 0, 0]
-    material: steel
-  - box:
-      size: [0.05 m, 0.4 m, seat]
-    translation: ["length / 2 - 0.1 m", 0, 0]
-    material: steel
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, -0.083, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0.083, "seat + 0.01 m"]
+    material: wood
+  - box: {size: [length, 0.068, 0.04]}
+    translation: [0, 0.166, "seat + 0.01 m"]
+    material: wood
+  # the frames under it
+  - box: {size: [0.05, 0.42, 0.04]}
+    translation: ["-length / 2 + 0.1 m", 0, "seat - 0.03 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["-length / 2 + 0.1 m", -0.21, 0.04]
+        - ["-length / 2 + 0.1 m", -0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["-length / 2 + 0.1 m", 0.21, 0.04]
+        - ["-length / 2 + 0.1 m", 0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["-length / 2 + 0.1 m", -0.21, 0]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["-length / 2 + 0.1 m", 0.21, 0]
+    material: cast_iron
+  - box: {size: [0.05, 0.42, 0.04]}
+    translation: ["length / 2 - 0.1 m", 0, "seat - 0.03 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["length / 2 - 0.1 m", -0.21, 0.04]
+        - ["length / 2 - 0.1 m", -0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - sweep:
+      profile:
+        - [-0.025, -0.0225]
+        - [0.025, -0.0225]
+        - [0.025, 0.0225]
+        - [-0.025, 0.0225]
+      path:
+        - ["length / 2 - 0.1 m", 0.21, 0.04]
+        - ["length / 2 - 0.1 m", 0.15, "seat - 0.02 m"]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["length / 2 - 0.1 m", -0.21, 0]
+    material: cast_iron
+  - box: {size: [0.08, 0.12, 0.04]}
+    translation: ["length / 2 - 0.1 m", 0.21, 0]
+    material: cast_iron
+  - box: {size: ["length - 0.2 m", 0.03, 0.03]}
+    translation: [0, 0, "seat - 0.06 m"]
+    material: cast_iron
 anchoring: world
 height_ref: ground
 follows: level
@@ -28,3 +97,7 @@ licence: CC0-1.0
 attribution: COYPU Builder project
 ifc:
   class: IfcFurniture
+keywords: [seat, platform, stop, park, lavička, lavice, sezení]
+library:
+  group: platform
+  view: [300, 24]

@@ -67,7 +67,7 @@ func _panel(settings: UserSettings, thumbnails: LibraryThumbnails = null) -> Lib
 func test_every_row_shows_its_name_and_licence() -> void:
 	var panel := _panel(UserSettings.new())
 	assert_array(panel.rows()).contains_exactly([BENCH, MAST, TREE])
-	assert_str(panel.row(MAST).get_text(0)).is_equal("catenary_mast_assembly")
+	assert_str(panel.row(MAST).get_text(0)).is_equal("catenary_mast_assembly\nCC0-1.0")
 	assert_str(panel.licence_text(MAST)).is_equal("CC0-1.0")
 	assert_str(panel.licence_text(TREE)).is_equal("CC-BY-4.0")
 	assert_str(panel.row(TREE).get_tooltip_text(0)).contains("The tree's author")
@@ -105,6 +105,40 @@ func test_the_kind_and_mode_filters_keep_their_entries() -> void:
 
 
 ## Mutant "favourites not persisted": without the save in LibraryCatalogue.set_favourite, the reloaded settings hold none.
+## T-286: the group filter lists the groups the entries name, in the library's order, and keeps their entries; the search finds an entry
+## by its Czech and English words, with or without their diacritics.
+func test_the_group_filter_and_the_search_words_find_an_item() -> void:
+	var panel := _panel(UserSettings.new())
+	assert_int(panel.group_option().item_count).is_equal(1)
+	var entries := _entries()
+	entries[1].merge({"group": "vegetation", "keywords": ["tree", "strom"]})
+	entries[2].merge({"group": "platform", "keywords": ["seat", "lavička", "nástupiště"]})
+	panel.catalogue().set_entries(entries)
+	var option := panel.group_option()
+	assert_int(option.item_count).is_equal(3)
+	assert_str(option.get_item_text(1)).is_equal("Platform")
+	option.select(1)
+	option.item_selected.emit(1)
+	assert_array(panel.rows()).contains_exactly([BENCH])
+	option.select(0)
+	option.item_selected.emit(0)
+	assert_int(panel.rows().size()).is_equal(3)
+	for words: String in ["lavička", "LAVICKA", "nastup seat", "platform"]:
+		panel.catalogue().set_search(words)
+		assert_array(panel.rows()).append_failure_message(words).contains_exactly([BENCH])
+	panel.catalogue().set_search("strom")
+	assert_array(panel.rows()).contains_exactly([TREE])
+
+
+## T-286: a thumbnail is seen from the entry's `view`, azimuth from the item's x axis (Godot x) towards its y axis (Godot −z).
+func test_a_thumbnail_looks_from_the_side_its_item_names() -> void:
+	assert_vector(LibraryThumbnails.eye_direction({"view": [0.0, 0.0]})).is_equal_approx(Vector3.RIGHT, Vector3.ONE * 1e-5)
+	assert_vector(LibraryThumbnails.eye_direction({"view": [90.0, 0.0]})).is_equal_approx(Vector3.FORWARD, Vector3.ONE * 1e-5)
+	assert_vector(LibraryThumbnails.eye_direction({"view": [10.0, 90.0]})).is_equal_approx(Vector3.UP, Vector3.ONE * 1e-5)
+	var usual := Vector3(1.0, 0.75, 1.2).normalized()
+	assert_float(LibraryThumbnails.eye_direction({}).angle_to(usual)).is_less(deg_to_rad(2.0))
+
+
 func test_a_favourite_comes_first_and_persists_across_a_restart() -> void:
 	var path := _settings_path()
 	var panel := _panel(UserSettings.new(path))
@@ -206,7 +240,7 @@ func test_the_licence_column_reads_at_4_5_to_1_or_better_on_the_light_surface() 
 	panel.bind(catalogue, null)
 	var tree := panel.find_child("Entries", true, false) as Tree
 	assert_object(tree).is_not_null()
-	var colour := panel.row(MAST).get_custom_color(1)
+	var colour := panel.row(MAST).get_custom_color(0)
 	var surfaces := {
 		"plain": (theme.get_stylebox(&"panel", &"DockPanel") as StyleBoxFlat).bg_color,
 		"hovered": (tree.get_theme_stylebox(&"hovered", &"Tree") as StyleBoxFlat).bg_color,

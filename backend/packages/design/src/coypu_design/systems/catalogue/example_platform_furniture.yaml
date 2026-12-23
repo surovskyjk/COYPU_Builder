@@ -1,0 +1,33 @@
+# An example layout rule shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule furnishes a platform that a platform rule
+# placed, so place the platform first.
+schema: coypu/layout/1
+name: example_platform_furniture
+description: Shelters, lights, a clock, displays, benches and bins along a platform. An example, not a standard.
+kind: platform_furniture
+mode: heavy_rail
+parameters:
+  edge_clearance: 1 m
+  end_margin: 3 m
+  shelter_every: 50 m
+  shelter_offset: 2 m
+  light_every: 25 m
+  light_offset: 2 m
+  clock_every: 100 m
+  clock_offset: 2.4 m
+  display_every: 50 m
+  display_offset: 2 m
+  bench_every: 25 m
+  bench_offset: 2.4 m
+  bin_every: 25 m
+  bin_offset: 2.4 m
+places:
+  shelter: platform_shelter
+  light: platform_lamp
+  clock: station_clock
+  display: information_display
+  bench: bench_with_back
+  bin: litter_bin
+limits: []
+licence: CC0-1.0
+attribution: COYPU Builder project

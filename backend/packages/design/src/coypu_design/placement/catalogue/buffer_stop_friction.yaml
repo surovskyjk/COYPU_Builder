@@ -1,0 +1,312 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: buffer_stop_friction
+description: >-
+  A sliding buffer stop: its frame brakes on the rails and pushes the waiting shoes over the slide length.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  beam_height: 1.05 m
+  buffer_spacing: 1.75 m
+  slide: 6 m
+limits:
+  beam_height: [0.7 m, 1.3 m]
+  buffer_spacing: [1.2 m, 2 m]
+  slide: [1.5 m, 30 m]
+geometry:
+  # the two sliding side frames
+  - extrusion:
+      profile:
+        - [0, 0.02]
+        - [2.3, 0.02]
+        - [2.3, 0.14]
+        - [0.75, 0.36]
+        - [0.26, "beam_height + 0.16 m"]
+        - [0, "beam_height + 0.16 m"]
+      length: 0.05
+    translation: [0, -0.7285, 0]
+    rotation: [0, 0, -90]
+    material: paint_yellow
+  - box: {size: [2.3, 0.16, 0.02]}
+    translation: [1.15, -0.7535, 0]
+    material: paint_yellow
+  - sweep:
+      profile:
+        - [-0.05, -0.03]
+        - [0.05, -0.03]
+        - [0.05, 0.03]
+        - [-0.05, 0.03]
+      path:
+        - [2.2, -0.7535, 0.14]
+        - [0.2, -0.7535, "beam_height + 0.1 m"]
+    material: paint_yellow
+  # the brake shoes on the rail, and those that wait behind
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [0.3, -0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [0.3, -0.6535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [0.95, -0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [0.95, -0.6535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [1.6, -0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [1.6, -0.6535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [2.15, -0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [2.15, -0.6535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 0.333 * slide", -0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 0.333 * slide", -0.6535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 0.667 * slide", -0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 0.667 * slide", -0.6535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 1.0 * slide", -0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 1.0 * slide", -0.6535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - extrusion:
+      profile:
+        - [0, 0.02]
+        - [2.3, 0.02]
+        - [2.3, 0.14]
+        - [0.75, 0.36]
+        - [0.26, "beam_height + 0.16 m"]
+        - [0, "beam_height + 0.16 m"]
+      length: 0.05
+    translation: [0, 0.7785, 0]
+    rotation: [0, 0, -90]
+    material: paint_yellow
+  - box: {size: [2.3, 0.16, 0.02]}
+    translation: [1.15, 0.7535, 0]
+    material: paint_yellow
+  - sweep:
+      profile:
+        - [-0.05, -0.03]
+        - [0.05, -0.03]
+        - [0.05, 0.03]
+        - [-0.05, 0.03]
+      path:
+        - [2.2, 0.7535, 0.14]
+        - [0.2, 0.7535, "beam_height + 0.1 m"]
+    material: paint_yellow
+  # the brake shoes on the rail, and those that wait behind
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [0.3, 0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [0.3, 0.8535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [0.95, 0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [0.95, 0.8535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [1.6, 0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [1.6, 0.8535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.07]}
+    translation: [2.15, 0.7535, -0.05]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: [2.15, 0.8535, -0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 0.333 * slide", 0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 0.333 * slide", 0.8535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 0.667 * slide", 0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 0.667 * slide", 0.8535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.3, 0.18, 0.11]}
+    translation: ["2.3 m + 1.0 * slide", 0.7535, -0.05]
+    material: paint_red
+  - cylinder: {radius: 0.02, height: 0.2, segments: 6}
+    translation: ["2.3 m + 1.0 * slide", 0.8535, 0.02]
+    rotation: [90, 0, 0]
+    material: galvanised
+  # the cross beam with its stripes, and the ties
+  - box: {size: [0.2, 2.2, 0.34]}
+    translation: [-0.1, 0, "beam_height - 0.17 m"]
+    material: paint_yellow
+  - plate:
+      outline:
+        polygon:
+          - [-1.1, -0.17]
+          - [-0.85556, -0.17]
+          - [-0.69556, 0.17]
+          - [-0.94, 0.17]
+      thickness: 0.004
+    translation: [-0.204, 0, beam_height]
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - [-0.61111, -0.17]
+          - [-0.36667, -0.17]
+          - [-0.20667, 0.17]
+          - [-0.45111, 0.17]
+      thickness: 0.004
+    translation: [-0.204, 0, beam_height]
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - [-0.12222, -0.17]
+          - [0.12222, -0.17]
+          - [0.28222, 0.17]
+          - [0.03778, 0.17]
+      thickness: 0.004
+    translation: [-0.204, 0, beam_height]
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - [0.36667, -0.17]
+          - [0.61111, -0.17]
+          - [0.77111, 0.17]
+          - [0.52667, 0.17]
+      thickness: 0.004
+    translation: [-0.204, 0, beam_height]
+    material: paint_black
+  - plate:
+      outline:
+        polygon:
+          - [0.85556, -0.17]
+          - [1.1, -0.17]
+          - [1.1, 0.17]
+          - [1.01556, 0.17]
+      thickness: 0.004
+    translation: [-0.204, 0, beam_height]
+    material: paint_black
+  - box: {size: [0.12, 1.45, 0.14]}
+    translation: [0.9, 0, 0.1]
+    material: paint_yellow
+  - box: {size: [0.12, 1.45, 0.14]}
+    translation: [2.1, 0, 0.04]
+    material: paint_yellow
+  - sweep:
+      profile:
+        - [-0.04, -0.03]
+        - [0.04, -0.03]
+        - [0.04, 0.03]
+        - [-0.04, 0.03]
+      path:
+        - [0.95, -0.7535, 0.17]
+        - [2.05, 0.7535, 0.11]
+    material: paint_yellow
+  - sweep:
+      profile:
+        - [-0.04, -0.03]
+        - [0.04, -0.03]
+        - [0.04, 0.03]
+        - [-0.04, 0.03]
+      path:
+        - [0.95, 0.7535, 0.17]
+        - [2.05, -0.7535, 0.11]
+    material: paint_yellow
+  # the buffers and the lamp
+  - tube: {radius: 0.13, inner_radius: 0.07, height: 0.28, segments: 16}
+    translation: [-0.2, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.085, height: 0.5, segments: 12}
+    translation: [-0.18, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.22, height: 0.035, segments: 20}
+    translation: [-0.68, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.2156, radius_top: 0.132, height: 0.02, segments: 20}
+    translation: [-0.715, "buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - tube: {radius: 0.13, inner_radius: 0.07, height: 0.28, segments: 16}
+    translation: [-0.2, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.085, height: 0.5, segments: 12}
+    translation: [-0.18, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: galvanised
+  - cylinder: {radius: 0.22, height: 0.035, segments: 20}
+    translation: [-0.68, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.2156, radius_top: 0.132, height: 0.02, segments: 20}
+    translation: [-0.715, "-buffer_spacing / 2", beam_height]
+    rotation: [0, -90, 0]
+    material: paint_dark_grey
+  - box: {size: [0.12, 0.18, 0.2]}
+    translation: [0, 0, "beam_height + 0.35 m"]
+    material: plastic_black
+  - cylinder: {radius: 0.02, height: 0.16, segments: 8}
+    translation: [0, 0, "beam_height + 0.2 m"]
+    material: galvanised
+  - tube: {radius: 0.075, inner_radius: 0.062, height: 0.07, segments: 16}
+    translation: [-0.06, 0, "beam_height + 0.45 m"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.06, segments: 12, rings: 3, from: 0, to: 90}
+    translation: [-0.06, 0, "beam_height + 0.45 m"]
+    rotation: [0, -90, 0]
+    material: lamp_red
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcTrackElement
+  predefined_type: VEHICLESTOP
+quantities:
+  slide_length: slide
+keywords: [buffer stop, friction, sliding, track end, zarážedlo, brzdné, třecí, konec koleje]
+library:
+  group: track
+  view: [212, 20]

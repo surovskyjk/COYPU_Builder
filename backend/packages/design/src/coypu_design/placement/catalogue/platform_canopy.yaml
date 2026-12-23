@@ -1,0 +1,200 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: platform_canopy
+description: >-
+  A platform canopy: a butterfly roof on one row of columns, from the origin along x and away from the
+  edge.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 20 m
+  width: 4 m
+  clear_height: 3 m
+limits:
+  length: [6 m, 60 m]
+  width: [2 m, 8 m]
+  clear_height: [2.5 m, 4.5 m]
+geometry:
+  # four columns on their bases
+  - cylinder: {radius: 0.14, height: clear_height, segments: 16}
+    translation: ["0.05 * length", "width / 2", 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.24, height: 0.06, segments: 16}
+    translation: ["0.05 * length", "width / 2", 0]
+    material: galvanised
+  - cylinder: {radius: 0.2, height: 0.1, segments: 16}
+    translation: ["0.05 * length", "width / 2", "clear_height - 0.05 m"]
+    material: paint_dark_grey
+  # the two arms
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.05 * length", "width / 2", clear_height]
+        - ["0.05 * length", 0.15, "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.05 * length", "width / 2", clear_height]
+        - ["0.05 * length", "width - 0.15 m", "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.14, height: clear_height, segments: 16}
+    translation: ["0.35 * length", "width / 2", 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.24, height: 0.06, segments: 16}
+    translation: ["0.35 * length", "width / 2", 0]
+    material: galvanised
+  - cylinder: {radius: 0.2, height: 0.1, segments: 16}
+    translation: ["0.35 * length", "width / 2", "clear_height - 0.05 m"]
+    material: paint_dark_grey
+  # the two arms
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.35 * length", "width / 2", clear_height]
+        - ["0.35 * length", 0.15, "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.35 * length", "width / 2", clear_height]
+        - ["0.35 * length", "width - 0.15 m", "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.14, height: clear_height, segments: 16}
+    translation: ["0.65 * length", "width / 2", 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.24, height: 0.06, segments: 16}
+    translation: ["0.65 * length", "width / 2", 0]
+    material: galvanised
+  - cylinder: {radius: 0.2, height: 0.1, segments: 16}
+    translation: ["0.65 * length", "width / 2", "clear_height - 0.05 m"]
+    material: paint_dark_grey
+  # the two arms
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.65 * length", "width / 2", clear_height]
+        - ["0.65 * length", 0.15, "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.65 * length", "width / 2", clear_height]
+        - ["0.65 * length", "width - 0.15 m", "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.14, height: clear_height, segments: 16}
+    translation: ["0.95 * length", "width / 2", 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.24, height: 0.06, segments: 16}
+    translation: ["0.95 * length", "width / 2", 0]
+    material: galvanised
+  - cylinder: {radius: 0.2, height: 0.1, segments: 16}
+    translation: ["0.95 * length", "width / 2", "clear_height - 0.05 m"]
+    material: paint_dark_grey
+  # the two arms
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.95 * length", "width / 2", clear_height]
+        - ["0.95 * length", 0.15, "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  - sweep:
+      profile:
+        - [-0.06, -0.1]
+        - [0.06, -0.1]
+        - [0.06, 0.1]
+        - [-0.06, 0.1]
+      path:
+        - ["0.95 * length", "width / 2", clear_height]
+        - ["0.95 * length", "width - 0.15 m", "clear_height + 0.3 m"]
+    material: paint_dark_grey
+  # the roof falls to a gutter over the columns
+  - extrusion:
+      profile:
+        - [0, 0.42]
+        - ["width / 2", 0.12]
+        - [width, 0.42]
+        - [width, 0.5]
+        - ["width / 2", 0.2]
+        - [0, 0.5]
+      length: length
+    translation: [0, 0, clear_height]
+    material: aluminium
+  - box: {size: [length, 0.04, 0.2]}
+    translation: ["length / 2", "-0.02 m", "clear_height + 0.36 m"]
+    material: paint_blue
+  - box: {size: [length, 0.04, 0.2]}
+    translation: ["length / 2", "width + 0.02 m", "clear_height + 0.36 m"]
+    material: paint_blue
+  - box: {size: [length, 0.07, 0.08]}
+    translation: ["length / 2", "0.1 * width", "clear_height + 0.28 m"]
+    material: galvanised
+  - box: {size: [length, 0.07, 0.08]}
+    translation: ["length / 2", "0.3 * width", "clear_height + 0.16 m"]
+    material: galvanised
+  - box: {size: [length, 0.07, 0.08]}
+    translation: ["length / 2", "0.7 * width", "clear_height + 0.16 m"]
+    material: galvanised
+  - box: {size: [length, 0.07, 0.08]}
+    translation: ["length / 2", "0.9 * width", "clear_height + 0.28 m"]
+    material: galvanised
+  # the light lines and the down pipes
+  - box: {size: ["length * 0.92", 0.12, 0.05]}
+    translation: ["length / 2", "0.2 * width", "clear_height + 0.15 m"]
+    material: lamp_white
+  - box: {size: ["length * 0.92", 0.12, 0.05]}
+    translation: ["length / 2", "0.8 * width", "clear_height + 0.15 m"]
+    material: lamp_white
+  - cylinder: {radius: 0.045, height: "clear_height + 0.1 m", segments: 10}
+    translation: ["0.05 * length", "width / 2 + 0.19 m", 0.05]
+    material: galvanised
+  - cylinder: {radius: 0.045, height: "clear_height + 0.1 m", segments: 10}
+    translation: ["0.95 * length", "width / 2 + 0.19 m", 0.05]
+    material: galvanised
+attach_points:
+  start:
+    translation: [0, 0, 0]
+  end:
+    translation: [length, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcRoof
+quantities:
+  roof_area: length * width
+keywords: [canopy, roof, platform, zastřešení, střecha, nástupiště]
+library:
+  group: platform
+  view: [300, 8]

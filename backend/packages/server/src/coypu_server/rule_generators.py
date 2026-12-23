@@ -13,6 +13,7 @@ A rule generator runs again in the same command when its inputs change:
 - a design edit of a design it names: its ranges on that design are remapped through the span (ADR 0015 §6);
 - a change of the active pack of its rule's mode (`rules.set_active`);
 - a change of its parameters or inputs (`generator.set`);
+- for the furniture of a platform (T-286): its platform made, set, moved or deleted (`follow_platforms`);
 - for a signals rule, which reads the derived network of its mode (T-187): a junction of that mode placed, set
   or deleted, solved again inside a design edit, or flagged by a deleted track (`rerun_signals`).
 
@@ -37,15 +38,19 @@ import numpy as np
 
 from coypu_design.placement import errors, follow
 from coypu_design.placement.assembly import is_sha256
-from coypu_design.placement.item import LRS
+from coypu_design.placement.item import LRS, Item
 from coypu_design.structures.schema import WALL
 from coypu_design.systems import CATALOGUE, layout
 from coypu_design.systems import platform as platforms
 from coypu_design.systems.engine import (
+    LEFT,
+    RIGHT,
     NotPlaced,
     ObjectSpec,
     Obstacle,
     OffsetRange,
+    PlatformRange,
+    RoleShape,
     RuleInputs,
     RuleRun,
     RuleSpec,
@@ -70,7 +75,7 @@ from coypu_kernel.ids import new_id
 from coypu_model.anchor import LrsAnchor
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import check_view, junction_network
+from coypu_server import check_view, junction_network, model_import
 from coypu_server import placement_commands as placement
 from coypu_server.commands import CommandOutcome, SpanChange
 from coypu_server.errors import ProtocolError
@@ -100,6 +105,9 @@ LAYOUT_SCHEMA: Final = re.compile(r"^schema:\s*coypu/layout/", re.MULTILINE)
 PEEK_CHARS: Final = 4096
 STRUCTURE_BAND_M: Final = 1.0e6
 """How far across the track a structure keeps a support off (T-264): the whole width, as a finite number."""
+STANDING_M: Final = 2.6
+"""The part of an item, from its foot up, that two items beside each other must not share (T-286): a lamp's
+arm may reach over a bench."""
 
 _PARSED: dict[str, Layout] = {}
 _PARSED_LOCK = threading.Lock()
@@ -334,7 +342,7 @@ class Prepared:
 
 def prepare(project: ProjectState, entry: RuleEntry, refs: Mapping[str, str] | None) -> Prepared:
     """Resolve what each role places: by the hash `refs` recorded, else by its name now. Each must be placed
-    on a track."""
+    on a track, except the furniture of a platform (T-286), which the rule stands on it."""
     library = Library(project)
     roles: dict[str, Placeable] = {}
     used: dict[str, str] = {}
@@ -342,7 +350,7 @@ def prepare(project: ProjectState, entry: RuleEntry, refs: Mapping[str, str] | N
         target = ref if is_sha256(ref) or refs is None or ref not in refs else refs[ref]
         placeable = library.placeable(target, refs)
         assert placeable.root is not None
-        if placeable.root.anchoring != LRS:
+        if placeable.root.anchoring != LRS and entry.layout.kind != layout.PLATFORM_FURNITURE:
             raise refused(
                 ErrorCode.BAD_PARAMS,
                 errors.ANCHORING,
@@ -389,6 +397,73 @@ def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacl
         back = anchor.y + sign * float(values.get("width", 0.0))
         found.append(Obstacle(anchor.alignment_id, s_from, s_to, anchor.y, back, record.name))
     return (*found, *structure_obstacles(project, wanted))
+
+
+def platforms_of(project: ProjectState, generator_id: str) -> dict[str, PlatformRange]:
+    """The platforms a generator placed (T-286), by design: empty when it is gone or places none."""
+    if _generator_kind(project, generator_id) != layout.PLATFORM:
+        return {}
+    found: dict[str, PlatformRange] = {}
+    for _row, record in placement.outputs_of(project, generator_id):
+        anchor = record.placement
+        if not isinstance(anchor, LrsAnchor):
+            continue
+        values = record.parameter_map()
+        s_from, s_to = platforms.extent(anchor, float(values.get("length", 0.0)))
+        side = LEFT if math.cos(anchor.heading_offset) >= 0.0 else RIGHT
+        width = float(values.get("width", 0.0))
+        found[anchor.alignment_id] = PlatformRange(
+            anchor.alignment_id, side, s_from, s_to, side * anchor.y, anchor.z, width
+        )
+    return found
+
+
+def platforms_under(project: ProjectState, records: Iterable[ObjectRecord]) -> dict[str, dict]:
+    """The platforms of each generator that made one of `records`, for `follow_platforms` (T-286). Only a
+    platform's own slot is looked at, so a move of anything else costs nothing."""
+    held = {
+        record.generator
+        for record in records
+        if record.generator is not None and (record.slot or "").startswith("platform@")
+    }
+    return {generator_id: platforms_of(project, generator_id) for generator_id in sorted(held)}
+
+
+def _platforms_on(project: ProjectState, designs: Iterable[str]) -> tuple[PlatformRange, ...]:
+    wanted = set(designs)
+    found: list[PlatformRange] = []
+    for row_id, row in sorted(project.design.items()):
+        if row.kind == GENERATOR_KIND:
+            placed = platforms_of(project, row_id)
+            found.extend(item for design, item in sorted(placed.items()) if design in wanted)
+    return tuple(found)
+
+
+def shapes_of(project: ProjectState, roles: Mapping[str, Placeable]) -> dict[str, RoleShape]:
+    """The shape of what each role places, with its own default parameters (T-286), from its meshes."""
+    library = Library(project)
+    found: dict[str, RoleShape] = {}
+    for role, placeable in roles.items():
+        flat = library.flattened(placeable.sha256, placeable.refs, {})
+        parts = []
+        for instance, key in zip(flat.instances, mesh_keys(project, flat), strict=True):
+            record = library.record(instance.item_hash)
+            assert record is not None
+            item = library.parsed(record)
+            assert isinstance(item, Item)
+            mesh = project.placement.mesh(key, item, instance.parameters, model_import.loader(project))
+            at = np.asarray(instance.local_transform, dtype=np.float64).reshape(4, 4)
+            parts.append(mesh.positions.astype(np.float64) @ at[:3, :3].T + at[:3, 3])
+        points = np.concatenate(parts)
+        low, high = points.min(axis=0), points.max(axis=0)
+        standing = points[points[:, 2] <= low[2] + STANDING_M]
+        first, last = standing.min(axis=0), standing.max(axis=0)
+        found[role] = RoleShape(
+            flat.root.follows,
+            *(float(value) for value in (low[0], high[0], low[1], high[1])),
+            (float(first[0]), float(last[0]), float(first[1]), float(last[1])),
+        )
+    return found
 
 
 def structure_obstacles(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
@@ -472,8 +547,18 @@ def inputs_of(
     }
     network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
     obstacles = obstacles_of(project, spec.designs()) if spec.avoid else ()
+    furniture = rule.kind == layout.PLATFORM_FURNITURE
     return RuleInputs(
-        spec, alignments, modes, limits, dict(parameters), network, role_parameters(roles), obstacles
+        spec,
+        alignments,
+        modes,
+        limits,
+        dict(parameters),
+        network,
+        role_parameters(roles),
+        obstacles,
+        _platforms_on(project, spec.designs()) if furniture else (),
+        shapes_of(project, roles) if furniture and roles else {},
     )
 
 
@@ -728,6 +813,7 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
         project, GENERATOR_KIND, placement_rows.generator_text(record), project.active_variant_id(), None
     )
     run_keys, counts = regenerate(project, row, record, run, prepared.roles, edited_generator=False)
+    run_keys |= follow_platforms(project, {row.id: {}})
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys | {(ENTITY, row.id)})
 
 
@@ -756,7 +842,9 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
         refs=prepared.refs,
         flags=flags,
     )
+    before = {row.id: platforms_of(project, row.id)}
     run_keys, counts = regenerate(project, row, updated, run, prepared.roles)
+    run_keys |= follow_platforms(project, before)
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys)
 
 
@@ -764,6 +852,7 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
 
 
 def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRecord]]:
+    """The rule generators by id, the furniture of platforms last (T-286): it reads what the others placed."""
     found = []
     for _id, row in sorted(project.design.items()):
         if row.kind != GENERATOR_KIND:
@@ -771,7 +860,63 @@ def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRe
         record = placement_rows.generator_of(row.data)
         if isinstance(record.spec, RuleSpec):
             found.append((row, record))
-    return found
+    return sorted(found, key=lambda pair: _is_furniture(project, pair[1]))
+
+
+def _is_furniture(project: ProjectState, record: GeneratorRecord) -> bool:
+    definition = project.definitions.get(record.ref)
+    return definition is not None and parsed(definition).kind == layout.PLATFORM_FURNITURE
+
+
+def follow_platforms(project: ProjectState, before: Mapping[str, Mapping[str, PlatformRange]]) -> set[RowKey]:
+    """The furniture of every platform of the generators in `before`, run again in the same command (T-286).
+    `before` holds each generator's platforms as they were (`platforms_of`); the furniture whose range lay on
+    one that moved away or changed its side goes with it. The furniture of a platform that is gone is kept and
+    flagged, as every refused rerun is."""
+    keys: set[RowKey] = set()
+    for generator_id, held in before.items():
+        now = platforms_of(project, generator_id)
+        for row, record in _rule_generators(project):
+            spec = record.spec
+            assert isinstance(spec, RuleSpec)
+            if not _is_furniture(project, record):
+                continue
+            moved = _with_platforms(spec, held, now)
+            if moved is not None:
+                keys |= rerun(project, row, replace(record, spec=moved))
+    return keys
+
+
+def _with_platforms(
+    spec: RuleSpec, before: Mapping[str, PlatformRange], now: Mapping[str, PlatformRange]
+) -> RuleSpec | None:
+    """The furniture's spec after its platforms changed, or None when it stands on none of them."""
+
+    def under(track: TrackRange, item: PlatformRange | None) -> bool:
+        return item is not None and item.s_from < track.s_to and track.s_from < item.s_to
+
+    touched = False
+    side = spec.side
+    tracks = []
+    for track in spec.tracks:
+        old, new = before.get(track.design), now.get(track.design)
+        was = under(track, old) and old is not None and old.side == spec.side
+        if was and new is not None:
+            side = new.side
+            if not under(track, new):
+                track = replace(track, s_from=new.s_from, s_to=new.s_to)
+        touched = touched or was or (under(track, new) and new is not None and new.side == spec.side)
+        tracks.append(track)
+    return replace(spec, side=side, tracks=tuple(tracks)) if touched else None
+
+
+def rerun_furniture(project: ProjectState) -> set[RowKey]:
+    """Every furniture generator, run again (T-286)."""
+    found = [pair for pair in _rule_generators(project) if _is_furniture(project, pair[1])]
+    keys: set[RowKey] = set()
+    for row, record in found:
+        keys |= rerun(project, row, record)
+    return keys
 
 
 def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set[RowKey]:

@@ -1,0 +1,80 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tree_spruce
+description: >-
+  A spruce: a straight trunk and seven rows of branches that narrow to the top.
+kind: vegetation
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 14 m
+  crown: 2.8 m
+limits:
+  height: [4 m, 35 m]
+  crown: [0.8 m, 6 m]
+geometry:
+  # the trunk
+  - frustum:
+      radius_bottom: "0.05 m + height * 0.014"
+      radius_top: 0.02
+      height: "height * 0.95"
+      segments: 8
+    material: bark
+  # seven rows of branches, each a cone over the next
+  - frustum:
+      radius_bottom: "crown * 1.0"
+      radius_top: "crown * 0.36"
+      height: "height * 0.21"
+      segments: 13
+    translation: [0, 0, "height * 0.1"]
+    material: foliage
+  - frustum:
+      radius_bottom: "crown * 0.877"
+      radius_top: "crown * 0.316"
+      height: "height * 0.198"
+      segments: 12
+    translation: [0, 0, "height * 0.218"]
+    material: foliage
+  - frustum:
+      radius_bottom: "crown * 0.751"
+      radius_top: "crown * 0.27"
+      height: "height * 0.186"
+      segments: 13
+    translation: [0, 0, "height * 0.336"]
+    material: foliage
+  - frustum:
+      radius_bottom: "crown * 0.621"
+      radius_top: "crown * 0.224"
+      height: "height * 0.174"
+      segments: 12
+    translation: [0, 0, "height * 0.454"]
+    material: foliage
+  - frustum:
+      radius_bottom: "crown * 0.487"
+      radius_top: "crown * 0.175"
+      height: "height * 0.162"
+      segments: 13
+    translation: [0, 0, "height * 0.572"]
+    material: foliage
+  - frustum:
+      radius_bottom: "crown * 0.345"
+      radius_top: "crown * 0.124"
+      height: "height * 0.15"
+      segments: 12
+    translation: [0, 0, "height * 0.69"]
+    material: foliage
+  - frustum: {radius_bottom: "crown * 0.191", radius_top: 0, height: "height * 0.17", segments: 13}
+    translation: [0, 0, "height * 0.808"]
+    material: foliage
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcGeographicElement
+  predefined_type: VEGETATION
+keywords: [tree, conifer, spruce, strom, smrk, jehličnan]
+library:
+  group: vegetation
+  view: [300, 8]

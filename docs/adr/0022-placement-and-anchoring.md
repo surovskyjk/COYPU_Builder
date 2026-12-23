@@ -108,7 +108,16 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
    aspects, each the materials of those parts, chosen by one of its text parameters. No code knows a signal, a lamp
    or an order of colours: the server resolves an aspect to materials, and an aspect has its own mesh key. The client
    shows signals behind and ahead of a playing train as `stop` and `clear` by those keys alone, as a view that never
-   writes to the project. The library's groups of signs and signals follow the item's IFC class, not a new field.
+   writes to the project. The library's groups of signs and signals follow the item's IFC class.
+12. **Equipment, its limits, and rules that read objects (amended 2026-12-23, T-286).**
+   - `coypu/item/1` gains two optional members: `limits`, the least and greatest value of a parameter, which
+     refuse a value outside them, and `library`, the group and the thumbnail view of an item. An item that names
+     no group keeps the one its IFC class gives it.
+   - A layout rule may read the objects another rule placed: `platform_furniture` stands its objects on a
+     platform section, so it runs after the platforms, and in the same command as each change of its platform.
+     A chain is one step deep; no rule reads what the furniture placed.
+   - That rule alone may place a `world` definition on a track: an object keeps the anchor its rule gave it,
+     and a move along the track is accepted for it.
 
 ## Alternatives considered
 

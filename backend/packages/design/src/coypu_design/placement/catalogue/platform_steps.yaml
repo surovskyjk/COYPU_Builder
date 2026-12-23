@@ -1,0 +1,137 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: platform_steps
+description: >-
+  Four steps up to a platform along the x axis, with marked nosings and a handrail on each side.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  width: 1.6 m
+  height: 0.6 m
+limits:
+  width: [0.9 m, 6 m]
+  height: [0.4 m, 0.72 m]
+geometry:
+  # four steps, their nosings marked
+  - extrusion:
+      profile:
+        - [0, -0.2]
+        - [0, 0]
+        - [0, "0.25 * height"]
+        - [0.32, "0.25 * height"]
+        - [0.32, "0.5 * height"]
+        - [0.64, "0.5 * height"]
+        - [0.64, "0.75 * height"]
+        - [0.96, "0.75 * height"]
+        - [0.96, height]
+        - [1.6 m, height]
+        - [1.6 m, -0.2]
+      length: width
+    translation: [0, "width / 2", 0]
+    rotation: [0, 0, -90]
+    material: concrete
+  - box: {size: [0.05, width, 0.004]}
+    translation: [0.03, 0, "0.25 * height"]
+    material: retro_yellow
+  - box: {size: [0.05, width, 0.004]}
+    translation: [0.35, 0, "0.5 * height"]
+    material: retro_yellow
+  - box: {size: [0.05, width, 0.004]}
+    translation: [0.67, 0, "0.75 * height"]
+    material: retro_yellow
+  - box: {size: [0.05, width, 0.004]}
+    translation: [0.99, 0, height]
+    material: retro_yellow
+  # a handrail on each side
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.25 m", "-width / 2 + 0.05 m", 0.95]
+        - [0.0 m, "-width / 2 + 0.05 m", 0.95]
+        - [1.28 m, "-width / 2 + 0.05 m", "height + 0.95 m"]
+        - ["1.28 m + 0.25 m", "-width / 2 + 0.05 m", "height + 0.95 m"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: "0.95 m - height / 4", segments: 8}
+    translation: [0.04, "-width / 2 + 0.05 m", "height / 4"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.95, segments: 8}
+    translation: [1.34, "-width / 2 + 0.05 m", height]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.01293, 0.00536]
+        - [0.00536, 0.01293]
+        - [-0.00536, 0.01293]
+        - [-0.01293, 0.00536]
+        - [-0.01293, -0.00536]
+        - [-0.00536, -0.01293]
+        - [0.00536, -0.01293]
+        - [0.01293, -0.00536]
+      path:
+        - [0.04, "-width / 2 + 0.05 m", "height / 4 + 0.42 m"]
+        - [1.34, "-width / 2 + 0.05 m", "height + 0.5 m"]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.02033, 0.00842]
+        - [0.00842, 0.02033]
+        - [-0.00842, 0.02033]
+        - [-0.02033, 0.00842]
+        - [-0.02033, -0.00842]
+        - [-0.00842, -0.02033]
+        - [0.00842, -0.02033]
+        - [0.02033, -0.00842]
+      path:
+        - ["-0.25 m", "width / 2 - 0.05 m", 0.95]
+        - [0.0 m, "width / 2 - 0.05 m", 0.95]
+        - [1.28 m, "width / 2 - 0.05 m", "height + 0.95 m"]
+        - ["1.28 m + 0.25 m", "width / 2 - 0.05 m", "height + 0.95 m"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: "0.95 m - height / 4", segments: 8}
+    translation: [0.04, "width / 2 - 0.05 m", "height / 4"]
+    material: galvanised
+  - cylinder: {radius: 0.02, height: 0.95, segments: 8}
+    translation: [1.34, "width / 2 - 0.05 m", height]
+    material: galvanised
+  - sweep:
+      profile:
+        - [0.01293, 0.00536]
+        - [0.00536, 0.01293]
+        - [-0.00536, 0.01293]
+        - [-0.01293, 0.00536]
+        - [-0.01293, -0.00536]
+        - [-0.00536, -0.01293]
+        - [0.00536, -0.01293]
+        - [0.01293, -0.00536]
+      path:
+        - [0.04, "width / 2 - 0.05 m", "height / 4 + 0.42 m"]
+        - [1.34, "width / 2 - 0.05 m", "height + 0.5 m"]
+    material: galvanised
+attach_points:
+  foot:
+    translation: [0, 0, 0]
+  top:
+    translation: [1.6 m, 0, height]
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcStair
+  predefined_type: STRAIGHT_RUN_STAIR
+quantities:
+  steps: "4"
+keywords: [steps, stairs, platform, schody, schodiště, přístup]
+library:
+  group: platform
+  view: [205, 24]

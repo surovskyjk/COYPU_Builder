@@ -1978,3 +1978,18 @@ func test_the_vehicle_block_reads_its_fields_and_defaults_and_states_its_errors(
 	for shot in pictures.shots:
 		var file := ProjectSettings.globalize_path("res://").path_join("../shared/catalogue/vehicles/%s.json" % shot["vehicle"]["set"])
 		assert_bool(FileAccess.file_exists(file)).append_failure_message(file).is_true()
+
+
+## T-286: the equipment scenario is valid, and a scene without a place, without a point to look at, or with an unknown key is refused.
+func test_the_equipment_scenario_is_valid_and_its_scenes_are_checked() -> void:
+	var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/equipment_1280.json"))
+	assert_array(scenario.errors()).is_empty()
+	assert_bool(scenario.has_equipment()).is_true()
+	assert_int((scenario.equipment["scenes"] as Array).size()).is_equal(3)
+	assert_str(scenario.equipment["library_group"]).is_equal("platform")
+	var one := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "equipment": {"scenes": [%s]}}'
+	assert_array(Scenario.parse(one % '{"name": "s", "at": "end", "eye": [0, 1, 2], "look": [1, 2, 3]}').errors()).is_empty()
+	_assert_error_mentions(Scenario.parse(one % '{"name": "s", "at": "middle", "eye": [0, 1, 2], "look": [1, 2, 3]}'), "straight or end")
+	_assert_error_mentions(Scenario.parse(one % '{"name": "s", "at": "end", "eye": [0, 1], "look": [1, 2, 3]}'), "eye must be")
+	_assert_error_mentions(Scenario.parse(one % '{"name": "s", "at": "end", "eye": [0, 1, 2], "look": [1, 2, 3], "zoom": 1}'), "zoom")
+	_assert_error_mentions(Scenario.parse(one % ""), "scenes must not be empty")

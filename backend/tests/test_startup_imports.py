@@ -128,11 +128,12 @@ def test_pings_during_the_warm_up_are_answered_quickly(runtime_root):
 def test_the_warm_up_imports_what_the_frame_paths_reach_first_and_the_catalogue_last(monkeypatch):
     loaded: list[str] = []
     monkeypatch.setattr(warm_up, "importlib", SimpleNamespace(import_module=loaded.append))
+    monkeypatch.setattr(warm_up.placement_catalogue, "builtin", lambda: loaded.append("items"))
     monkeypatch.setattr(warm_up.crs_search, "catalogue", lambda: loaded.append("catalogue"))
     warm_up.load()
     assert loaded[:5] == ["scipy.special", "pyproj.database", "pyproj.enums", "ruamel.yaml", "jsonschema"]
     assert loaded[-1] == "catalogue"
-    assert loaded[:-1] == list(warm_up.MODULES)
+    assert loaded[:-1] == [*warm_up.MODULES, "items"]
 
 
 def test_the_warm_up_starts_one_thread_only(monkeypatch):

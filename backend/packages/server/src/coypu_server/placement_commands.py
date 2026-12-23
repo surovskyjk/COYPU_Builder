@@ -445,7 +445,10 @@ def _object_move(session: Session, project: ProjectState, req: wire.ObjectMovePa
             if not all(math.isfinite(value) for value in values):
                 raise refused(ErrorCode.BAD_PARAMS, errors.MOVE, "every delta value must be a finite number")
         placeable = library.placeable(record.ref, dict(record.refs))
-        _check_anchoring(placeable, placement)
+        if not isinstance(
+            placement, type(record.placement)
+        ):  # T-286: a rule may stand a world item on a track
+            _check_anchoring(placeable, placement)
         placement = _on_track(project, placement)
         overrides = record.overrides
         if record.generator is not None:
@@ -454,8 +457,10 @@ def _object_move(session: Session, project: ProjectState, req: wire.ObjectMovePa
         flags = _flags(flags, errors.ALIGNMENT_MISSING, False)
         planned.append((row, replace(record, placement=placement, overrides=overrides, flags=flags)))
     keys: set[RowKey] = set()
+    platforms = rule_generators().platforms_under(project, (record for _row, record in planned))
     for row, record in planned:
         keys |= _put(project, row, placement_rows.object_text(record))
+    keys |= rule_generators().follow_platforms(project, platforms)
     reply = wire.ObjectMoveResult(ids=tuple(row.id for row, _ in planned), revision=project.revision)
     return msgspec.to_builtins(reply), frozenset(keys)
 
@@ -468,9 +473,11 @@ def _object_set(session: Session, project: ProjectState, req: wire.ObjectSetPara
     overrides = record.overrides
     if record.generator is not None:
         overrides = tuple(sorted({*overrides, OVERRIDE_PARAMETERS}))
+    platforms = rule_generators().platforms_under(project, (record,))
     keys = _put(
         project, row, placement_rows.object_text(replace(record, parameters=parameters, overrides=overrides))
     )
+    keys |= rule_generators().follow_platforms(project, platforms)
     reply = wire.ObjectSetResult(
         id=row.id, revision=project.revision, mesh_keys=tuple(mesh_keys(project, flat))
     )
@@ -486,6 +493,7 @@ def _object_delete(session: Session, project: ProjectState, req: wire.ObjectDele
     keys: set[RowKey] = set()
     suppressed: list[str] = []
     by_generator: dict[str, set[str]] = {}
+    platforms = rule_generators().platforms_under(project, (record for _row, record in found))
     for row, record in found:
         if record.generator is not None and record.slot is not None:
             by_generator.setdefault(record.generator, set()).add(record.slot)
@@ -498,6 +506,7 @@ def _object_delete(session: Session, project: ProjectState, req: wire.ObjectDele
         updated = replace(held, suppressed=tuple(sorted({*held.suppressed, *slots})))
         keys |= _put(project, generator, placement_rows.generator_text(updated))
         suppressed.extend(f"{generator_id}:{slot}" for slot in sorted(slots))
+    keys |= rule_generators().follow_platforms(project, platforms)
     reply = wire.ObjectDeleteResult(
         ids=tuple(row.id for row, _ in found), revision=project.revision, suppressed=tuple(suppressed)
     )
@@ -769,9 +778,11 @@ def _generator_delete(
 ) -> CommandOutcome:
     row, _record = generator_row(project, req.id)
     outputs = outputs_of(project, row.id)
+    platforms = {row.id: rule_generators().platforms_of(project, row.id)}
     keys = _drop(project, row.id)
     for output, _rec in outputs:
         keys |= _drop(project, output.id)
+    keys |= rule_generators().follow_platforms(project, platforms)
     reply = wire.GeneratorDeleteResult(generator_id=row.id, revision=project.revision, deleted=len(outputs))
     return msgspec.to_builtins(reply), frozenset(keys)
 

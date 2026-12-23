@@ -32,6 +32,7 @@ func _rules() -> Array:
 		_rule("signals", SHA_SIGNALS, _signals_available),
 		_rule("crossing", SHA_CATENARY.replace("c", "f"), true),
 		_rule("posts", SHA_CATENARY.replace("c", "a"), true),
+		_rule("platform_furniture", SHA_CATENARY.replace("c", "9"), true),
 	]
 
 
@@ -63,9 +64,10 @@ func test_each_kind_has_a_button_and_a_kind_without_an_available_rule_is_disable
 	group.set_rules(_rules())
 	for kind in SystemsText.KINDS:
 		assert_object(group.button(kind)).is_not_null()
-		assert_str(group.button(kind).text).is_equal(SystemsText.button_title(kind))
-		assert_str(group.button(kind).tooltip_text).starts_with(SystemsText.kind_title(kind))
-	for kind in ["catenary", "platform", "trolleybus", "crossing"]:
+		assert_str(group.button(kind).tooltip_text).contains(SystemsText.kind_title(kind)).contains(SystemsText.kind_tip(kind))
+		if kind not in ["platform", "platform_furniture"]:
+			assert_str(group.button(kind).text).is_equal(SystemsText.button_title(kind))
+	for kind in ["catenary", "platform", "trolleybus", "crossing", "platform_furniture"]:
 		assert_bool(group.button(kind).disabled).append_failure_message(kind).is_false()
 		assert_str(group.reason(kind)).is_empty()
 	assert_bool(group.button("signals").disabled).is_true()
@@ -130,6 +132,47 @@ func test_posts_have_a_button_disabled_until_a_posts_rule_is_in_the_project() ->
 	var popup := group.menu_button().get_popup()
 	assert_str(popup.get_item_text(group.menu_index(SystemsText.POSTS))).is_equal("Posts")
 	assert_bool(popup.is_item_disabled(group.menu_index(SystemsText.POSTS))).is_false()
+
+
+## T-286: Platform ▾ is a menu of the platform and its furniture, one button for both, and it is enabled while one of them is.
+func test_the_platforms_button_is_a_menu_of_the_platform_and_its_furniture() -> void:
+	var group := _group()
+	group.set_rules(_rules())
+	var button := group.button(SystemsText.PLATFORM) as MenuButton
+	assert_object(button).is_not_null()
+	assert_object(group.button(SystemsText.PLATFORM_FURNITURE)).is_same(button)
+	assert_str(button.text).is_equal("Platform" + SystemsGroup.MENU_MARK)
+	var popup := button.get_popup()
+	assert_int(popup.item_count).is_equal(2)
+	var chosen: Array = []
+	group.kind_chosen.connect(func(kind: String) -> void: chosen.append(kind))
+	for index in popup.item_count:
+		popup.id_pressed.emit(popup.get_item_id(index))
+	assert_array(chosen).is_equal(["platform", "platform_furniture"])
+	group.set_rules([_rule("platform", SHA_CATENARY, true)])
+	assert_bool(button.disabled).is_false()
+	assert_bool(popup.is_item_disabled(0)).is_false()
+	assert_bool(popup.is_item_disabled(1)).is_true()
+	assert_str(popup.get_item_tooltip(1)).contains(group.reason(SystemsText.PLATFORM_FURNITURE))
+	group.set_rules([])
+	assert_bool(button.disabled).is_true()
+
+
+## T-286: every parameter, slot and refusal of the furniture kind has its own words, and none shows a raw name.
+func test_the_furniture_kind_has_words_for_its_parameters_slots_and_refusals() -> void:
+	assert_str(SystemsText.kind_title(SystemsText.PLATFORM_FURNITURE)).is_equal("Platform furniture")
+	assert_str(SystemsText.kind_tip(SystemsText.PLATFORM_FURNITURE)).is_not_empty()
+	var names := ["edge_clearance", "end_margin"]
+	for role: String in ["shelter", "light", "clock", "display", "bench", "bin"]:
+		names.append_array([role + "_every", role + "_offset"])
+		assert_str(SystemsText.slot_title(role + "@d:2")).contains("2").not_contains("@")
+	for parameter: String in names:
+		assert_str(SystemsText.parameter_title(parameter)).append_failure_message(parameter).is_not_equal(parameter.capitalize())
+	var narrow := SystemsText.sentence("rule.platform_too_narrow", {"width": 3.0, "needed": 3.6})
+	assert_str(narrow).contains(Fmt.length_m(3.0)).contains(Fmt.length_m(3.6))
+	var designs := [{"alignment_id": "d1", "name": "Track 1"}]
+	assert_str(SystemsText.sentence("rule.platform_missing", {"design": "d1"}, "", designs)).contains("Track 1")
+	assert_str(RuleDialog.field_of("rule.platform_missing", {"design": "d1"})).is_equal(RuleDialog.FIELD_TRACKS)
 
 
 ## Criterion 5: while `rule.list` says signals are not available the editor opens no dialog; a faked `rule.list` that marks them

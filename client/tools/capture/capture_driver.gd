@@ -255,6 +255,8 @@ func _capture_all() -> void:
 		await _capture_materials()
 	if _scenario.has_signs_signals():
 		await _capture_signs_signals()
+	if _scenario.has_equipment():
+		await _capture_equipment()
 	if _scenario.has_assembly_editor():
 		await _capture_assembly_editor()
 	if _scenario.has_junction_place():
@@ -3007,14 +3009,14 @@ func _capture_signs_signals() -> void:
 	if card != null:
 		(card as DockPanel).anchor_top = 0.0
 	for shot: Array in block["library"]:
-		library.catalogue().set_kind(String(shot[1]))
+		library.catalogue().set_group(String(shot[1]))
 		library.catalogue().set_search(String(shot[2]))
 		await _wait_until(func() -> bool: return library.catalogue().filtered().all(func(entry: Dictionary) -> bool:
 			return library.thumbnails().cached(entry) != null), 60.0)
 		await _frames(20)
 		await _shot_png(String(shot[0]), "signs_signals")
 		_record_check("signs_signals_library", String(shot[0]), not library.catalogue().filtered().is_empty(), {"entries": library.catalogue().filtered().size()})
-	library.catalogue().set_kind("")
+	library.catalogue().set_group("")
 	library.catalogue().set_search("")
 	library.show_panel(false)
 	var playback: PlaybackController = _main.playback()
@@ -3138,6 +3140,118 @@ func _look_on_track(stations: PackedFloat32Array, positions: PackedVector3Array,
 	await _wait_until(func() -> bool: return _main.library_editor().layer().settled(), 60.0)
 	await _frames(30)
 	return true
+
+
+## T-286: scenes furnished with library equipment (see [method CaptureScenario._read_equipment]), on a design derived from the first import:
+## a platform and its furniture by rule, the scene's items, then the picture without the panels; last the Library panel on one group.
+func _capture_equipment() -> void:
+	var library: LibraryEditor = _main.library_editor()
+	var checks := _shell.checks()
+	var design_id := await _open_first_design(_main.alignment_editor(), "equipment")
+	if design_id.is_empty():
+		return
+	await checks.refresh_packs()
+	for pack: Dictionary in checks.example_packs():
+		if (pack.get("modes", []) as Array).has("heavy_rail"):
+			await checks.set_active_pack("heavy_rail", String(pack.get("hash", "")))
+	var table := await Backend.request("alignment.frame_table", {"alignment_id": design_id, "spacing_m": 1.0})
+	var stations: PackedFloat32Array = table.blobs.get("station", PackedFloat32Array())
+	var positions: PackedVector3Array = table.blobs.get("position", PackedVector3Array())
+	var curvature: PackedFloat32Array = table.blobs.get("curvature", PackedFloat32Array())
+	if positions.size() < 3:
+		_errors.append("equipment: the design has no frame table")
+		return
+	var camera_manager: CameraManager = _main.camera_manager()
+	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	_main.issue_overlay().visible = false  # the pictures show the items; the issues they raise are in the checks' details
+	for scene: Dictionary in _scenario.equipment["scenes"]:
+		var label := String(scene["name"])
+		var s0 := float(stations[stations.size() - 1]) if scene["at"] == "end" else _longest_straight(stations, curvature)
+		s0 += float(scene.get("along", 0.0))
+		var requests := _equipment_requests(scene, design_id, s0, stations, positions)
+		var placed := 0
+		for request: Array in requests:
+			var reply := await Backend.request(String(request[0]), request[1])
+			if reply != null and reply.type == "res":
+				placed += 1
+				for missed: Dictionary in reply.result.get("not_placed", []):
+					_errors.append("equipment: %s in %s: %s" % [missed.get("slot"), label, missed.get("message")])
+			else:
+				_errors.append("equipment: %s in %s: %s" % [str(request[1]).left(120), label, str(reply.error) if reply != null else "no reply"])
+		var points: Array[Vector3] = []
+		for key: String in ["eye", "look"]:
+			var at: Array = scene[key]
+			var row := _row_near(stations, s0 + float(at[0]))
+			var tangent := (positions[mini(row + 1, positions.size() - 1)] - positions[maxi(row - 1, 0)]).normalized()
+			var past := s0 + float(at[0]) - float(stations[row])  # an eye beyond the end of the track
+			points.append(_beside(positions, row, float(at[1])) + tangent * past + Vector3.UP * float(at[2]))
+		Session.selection().clear()
+		_main.alignment_editor().handles().visible = false
+		_shell.set_chrome_visible(false)
+		var forward := points[1] - points[0]
+		camera_manager.fly_to(_f64(points[1]))
+		rig.set_view(0.0, 0.1, forward.length())
+		rig.look_from(_f64(points[0]), forward.normalized())
+		if not await _await_still_camera(camera_manager.active_camera()):
+			_errors.append("equipment: the camera did not come to rest")
+			return
+		await _wait_s(3.0)  # the meshes of what was placed
+		await _shot_png(label, "equipment")
+		var issues := {}
+		for issue: Dictionary in checks.issues():
+			if String(issue.get("severity", "")) == "error":
+				issues[String(issue.get("message", issue.get("key", "")))] = int(issues.get(String(issue.get("message", issue.get("key", ""))), 0)) + 1
+		_record_check("equipment_placed", label, placed == requests.size(),
+			{"placed": placed, "objects": library.layer().object_ids().size(), "issues": issues})
+	_shell.set_chrome_visible(true)
+	if String(_scenario.equipment["library_shot"]).is_empty():
+		return
+	_shell.apply_preset(&"engineering")
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
+	await library.refresh()
+	library.show_panel(true)
+	library.catalogue().set_group(String(_scenario.equipment["library_group"]))
+	library.choose(_entry_sha(library, "platform_shelter"))
+	await _wait_s(8.0)  # the thumbnails render one after another
+	await _shot_png(String(_scenario.equipment["library_shot"]), "equipment")
+
+
+## The station in the middle of the longest run of rows with no curvature.
+static func _longest_straight(stations: PackedFloat32Array, curvature: PackedFloat32Array) -> float:
+	var best := [0.0, 0.0]
+	var first := 0
+	for row in curvature.size():
+		if absf(curvature[row]) > 1e-7:
+			first = row + 1
+		elif stations[row] - stations[first] > float(best[1]) - float(best[0]):
+			best = [stations[first], stations[row]]
+	return 0.5 * (float(best[0]) + float(best[1]))
+
+
+## The commands of a scene, `[method, params]`: its platform and furniture by rule, then its items, each on the track or in the world as
+## its definition stands, at `s0` plus its `along`.
+func _equipment_requests(scene: Dictionary, design_id: String, s0: float, stations: PackedFloat32Array, positions: PackedVector3Array) -> Array:
+	var requests := []
+	var platform: Dictionary = scene.get("platform", {})
+	if not platform.is_empty():
+		var tracks := [{"design": design_id, "s_from": s0 + float(platform["from"]), "s_to": s0 + float(platform["to"])}]
+		var rules := [["example_platform", {"width": float(platform["width"]), "height_above_rail": float(platform["height"])}]]
+		if bool(platform.get("furniture", false)):
+			rules.append(["example_platform_furniture", {}])
+		for rule: Array in rules:
+			requests.append(["generator.create", {"kind": "rule", "ref": "", "parameters": rule[1],
+				"spec": {"kind": "rule", "rule": rule[0], "inputs": {"tracks": tracks, "side": 1}}}])
+	for item: Array in scene.get("items", []):
+		var turn := deg_to_rad(float(item[4]))
+		var placement := {"kind": "lrs", "alignment_id": design_id, "s": s0 + float(item[1]), "y": float(item[2]), "z": float(item[3]), "heading_offset": turn}
+		if String(_main.library_editor().catalogue().entry_named(String(item[0])).get("anchoring", "")) == "world":
+			var row := clampi(_row_near(stations, float(placement["s"])), 1, positions.size() - 2)
+			var tangent := (positions[row + 1] - positions[row - 1]).normalized()
+			var at := _beside(positions, row, float(item[2])) + tangent * (float(placement["s"]) - float(stations[row]))
+			var plan := Origin.plan_of(at.x, at.z)
+			placement = {"kind": "world", "e": plan[0], "n": plan[1], "h": Origin.base_point().z + at.y + float(item[3]), "yaw": atan2(-tangent.z, tangent.x) + turn}
+		requests.append(["object.place", {"ref": String(item[0]), "placement": placement, "parameters": item[5] if item.size() > 5 else {}}])
+	return requests
 
 
 ## T-266: the bundled Czech pack's pictures (see [method CaptureScenario._read_czech_pack]). Import pack… is opened from the Model tab's

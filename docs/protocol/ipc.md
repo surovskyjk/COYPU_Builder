@@ -5635,7 +5635,7 @@ The items and assemblies that can be placed (T-191): the project's own definitio
 |---|---|---|
 | `entries` | `tuple[CatalogueEntryDTO, ...]` | `()` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
 
 ### `catalogue.import`
 

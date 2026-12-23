@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import Final
 
 from coypu_io_gis import crs_search
+from coypu_server import placement_catalogue
 
 log = logging.getLogger("coypu_builder.warm_up")
 
@@ -39,9 +40,11 @@ _started = False
 
 
 def load() -> None:
-    """Import every deferred module, then read the EPSG catalogue (the last step: it is the largest)."""
+    """Import every deferred module, parse the built-in items (seconds of YAML since T-286), and read the EPSG
+    catalogue last."""
     for name in MODULES:
         importlib.import_module(name)
+    placement_catalogue.builtin()
     crs_search.catalogue()
 
 

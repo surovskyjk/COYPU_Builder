@@ -1,0 +1,112 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: wheel_stop
+description: >-
+  A pair of wheel stops clamped to the rails of a siding, for vehicles running to rising stations.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+geometry:
+  # a chock on each rail, hollowed to the wheel
+  - extrusion:
+      profile:
+        - [0.0481, 0.0045]
+        - [0.1573, 0.0297]
+        - [0.2572, 0.0806]
+        - [0.3418, 0.1542]
+        - [0.4062, 0.246]
+        - [0.4422, 0.3352]
+        - [0.62, 0.34]
+        - [0.74, 0]
+      length: 0.09
+    translation: [0, -0.7085, 0]
+    rotation: [0, 0, -90]
+    material: paint_yellow
+  - box: {size: [0.62, 0.16, 0.03]}
+    translation: [0.42, -0.7535, -0.03]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.22, -0.8285, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.22, -0.6785, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.6, -0.8285, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.6, -0.6785, -0.14]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.018, height: 0.24, segments: 6}
+    translation: [0.22, -0.6335, -0.1]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.24, segments: 6}
+    translation: [0.6, -0.6335, -0.1]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - extrusion: {profile: [[0.5, 0.17], [0.56, 0.17], [0.6, 0.3], [0.54, 0.3]], length: 0.094}
+    translation: [0, -0.7065, 0]
+    rotation: [0, 0, -90]
+    material: paint_black
+  - extrusion:
+      profile:
+        - [0.0481, 0.0045]
+        - [0.1573, 0.0297]
+        - [0.2572, 0.0806]
+        - [0.3418, 0.1542]
+        - [0.4062, 0.246]
+        - [0.4422, 0.3352]
+        - [0.62, 0.34]
+        - [0.74, 0]
+      length: 0.09
+    translation: [0, 0.7985, 0]
+    rotation: [0, 0, -90]
+    material: paint_yellow
+  - box: {size: [0.62, 0.16, 0.03]}
+    translation: [0.42, 0.7535, -0.03]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.22, 0.6785, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.22, 0.8285, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.6, 0.6785, -0.14]
+    material: paint_dark_grey
+  - box: {size: [0.09, 0.03, 0.17]}
+    translation: [0.6, 0.8285, -0.14]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.018, height: 0.24, segments: 6}
+    translation: [0.22, 0.8735, -0.1]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.24, segments: 6}
+    translation: [0.6, 0.8735, -0.1]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - extrusion: {profile: [[0.5, 0.17], [0.56, 0.17], [0.6, 0.3], [0.54, 0.3]], length: 0.094}
+    translation: [0, 0.8005, 0]
+    rotation: [0, 0, -90]
+    material: paint_black
+  # the tie between them
+  - cylinder: {radius: 0.03, height: 1.507 m, segments: 10}
+    translation: [0.6, 0.7535, -0.06]
+    rotation: [90, 0, 0]
+    material: paint_yellow
+attach_points:
+  base:
+    translation: [0, 0, 0]
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcTrackElement
+  predefined_type: VEHICLESTOP
+keywords: [wheel stop, chock, scotch, track end, zarážka kol, kolová zarážka, klín]
+library:
+  group: track
+  view: [215, 30]

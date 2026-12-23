@@ -92,7 +92,7 @@ limits: []
 ```
 
 Pravidlo `pack_platform_low` z balíčku je stejné s výškou 0,55 m, odsunem hrany 1,65 m a samotnou deskou.
-Každé umístěte tlačítkem **Platform** ve skupině **Systems** (viz [Systémy podle pravidla](20-systems.md)):
+Každé umístěte nabídkou **Platform ▾**, položkou **Platform**, ve skupině **Systems** (viz [Systémy podle pravidla](20-systems.md)):
 dialog nabídne pravidla z balíčku vedle vestavěného. Role `section` může umístit sestavu. Ta dostane `length`
 a `width` a také výšku a odsun hrany, pokud je deklaruje.
 

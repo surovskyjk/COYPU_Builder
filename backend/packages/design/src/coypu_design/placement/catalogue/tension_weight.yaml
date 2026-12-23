@@ -1,0 +1,150 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tension_weight
+description: >-
+  A tensioning device: a stack of weights on a mast keeps the wires tight over a pair of wheels.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus]
+parameters:
+  mast_height: 7.5 m
+limits:
+  mast_height: [5 m, 12 m]
+geometry:
+  # the mast: two flanges and a web on a block
+  - box: {size: [0.9, 0.9, 0.5]}
+    translation: [0, 0, -0.35]
+    material: concrete
+  - box: {size: [0.42, 0.42, 0.03]}
+    translation: [0, 0, 0.15]
+    material: galvanised
+  - box: {size: [0.02, 0.24, mast_height]}
+    translation: [-0.12, 0, 0.15]
+    material: galvanised
+  - box: {size: [0.02, 0.24, mast_height]}
+    translation: [0.12, 0, 0.15]
+    material: galvanised
+  - box: {size: [0.24, 0.012, mast_height]}
+    translation: [0, 0, 0.15]
+    material: galvanised
+  # the guide rods and the stack of weights
+  - cylinder: {radius: 0.012, height: "mast_height - 2 m", segments: 8}
+    translation: [0.42, -0.25, 0.6]
+    material: galvanised
+  - cylinder: {radius: 0.012, height: "mast_height - 2 m", segments: 8}
+    translation: [0.42, 0.25, 0.6]
+    material: galvanised
+  - box: {size: [0.34, 0.56, 0.03]}
+    translation: [0.27, 0, 0.57]
+    material: galvanised
+  - box: {size: [0.34, 0.56, 0.03]}
+    translation: [0.27, 0, "mast_height - 1.4 m"]
+    material: galvanised
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 1.5]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 1.6]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 1.7]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 1.8]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 1.9]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 2]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 2.1]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 2.2]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 2.3]
+    material: concrete
+  - cylinder: {radius: 0.2, height: 0.09, segments: 20}
+    translation: [0.42, 0, 2.4]
+    material: concrete
+  - cylinder: {radius: 0.02, height: 1.25, segments: 8}
+    translation: [0.42, 0, 1.42]
+    material: galvanised
+  - box: {size: [0.12, 0.58, 0.03]}
+    translation: [0.42, 0, 1.45]
+    material: galvanised
+  - box: {size: [0.12, 0.58, 0.03]}
+    translation: [0.42, 0, 2.52]
+    material: galvanised
+  # the ropes and the wheels
+  - cylinder: {radius: 0.008, height: "mast_height - 3.4 m", segments: 6}
+    translation: [0.42, 0, 2.6]
+    material: galvanised
+  - tube: {radius: 0.3, inner_radius: 0.24, height: 0.06, segments: 24}
+    translation: [0.12, 0.03, "mast_height - 0.8 m"]
+    rotation: [90, 0, 0]
+    material: paint_dark_grey
+  - cylinder: {radius: 0.05, height: 0.12, segments: 12}
+    translation: [0.12, 0.06, "mast_height - 0.8 m"]
+    rotation: [90, 0, 0]
+    material: galvanised
+  - box: {size: [0.52, 0.03, 0.03]}
+    translation: [0.12, 0, "mast_height - 0.815 m"]
+    material: paint_dark_grey
+  - box: {size: [0.03, 0.03, 0.52]}
+    translation: [0.12, 0, "mast_height - 1.06 m"]
+    material: paint_dark_grey
+  - box: {size: [0.05, 0.2, 0.12]}
+    translation: [0.12, 0.1, "mast_height - 0.86 m"]
+    material: galvanised
+  - cylinder: {radius: 0.008, height: 1.6, segments: 6}
+    translation: [0.12, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: galvanised
+  # the insulator in the tensioned wire
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.5, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.56, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.62, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.68, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.74, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.06, height: 0.035, segments: 12}
+    translation: [-1.8, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: porcelain
+  - cylinder: {radius: 0.02, height: 0.42, segments: 8}
+    translation: [-1.45, 0, "mast_height - 0.5 m"]
+    rotation: [0, -90, 0]
+    material: galvanised
+attach_points:
+  wire:
+    translation: [-1.9, 0, "mast_height - 0.5 m"]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcDiscreteAccessory
+  predefined_type: TENSIONINGEQUIPMENT
+keywords: [tensioning, balance weight, catenary, mast, napínací zařízení, závaží, kotvení, stožár]
+library:
+  group: track
+  view: [300, 8]

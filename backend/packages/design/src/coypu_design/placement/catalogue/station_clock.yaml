@@ -1,0 +1,169 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: station_clock
+description: A lit station clock with a dial on both sides, on a post, read along the platform.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 2.8 m
+  radius: 0.35 m
+limits:
+  height: [2.2 m, 5 m]
+  radius: [0.2 m, 0.6 m]
+geometry:
+  # the post and its bracket
+  - cylinder: {radius: 0.05, height: height, segments: 16}
+    material: paint_dark_grey
+  - box: {size: [0.24, 0.24, 0.02]}
+    material: galvanised
+  - sphere: {radius: 0.05, segments: 12, rings: 3, from: 0, to: 90}
+    translation: [0, 0, height]
+    material: paint_dark_grey
+  # the case
+  - cylinder: {radius: radius, height: 0.14, segments: 32}
+    translation: [-0.07, 0, "height + radius - 0.02 m"]
+    rotation: [0, 90, 0]
+    material: paint_dark_grey
+  # the dial, its marks and its hands, read towards rising stations
+  - plate: {outline: {circle: {radius: "radius * 0.9", segments: 32}}, thickness: 0.003}
+    translation: [-0.072, 0, "height + radius - 0.02 m"]
+    rotation: [0, 0, 0]
+    material: lamp_white
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [-0.0735, "radius * 0.0", "height + radius * 1.64 - 0.02 m"]
+    rotation: [0, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * 0.36", "height + radius * 1.6235 - 0.02 m"]
+    rotation: [-30, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * 0.6235", "height + radius * 1.36 - 0.02 m"]
+    rotation: [-60, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [-0.0735, "radius * 0.64", "height + radius * 1.0 - 0.02 m"]
+    rotation: [-90, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * 0.6235", "height + radius * 0.64 - 0.02 m"]
+    rotation: [-120, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * 0.36", "height + radius * 0.3765 - 0.02 m"]
+    rotation: [-150, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [-0.0735, "radius * 0.0", "height + radius * 0.36 - 0.02 m"]
+    rotation: [-180, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * -0.36", "height + radius * 0.3765 - 0.02 m"]
+    rotation: [150, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * -0.6235", "height + radius * 0.64 - 0.02 m"]
+    rotation: [120, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [-0.0735, "radius * -0.64", "height + radius * 1.0 - 0.02 m"]
+    rotation: [90, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * -0.6235", "height + radius * 1.36 - 0.02 m"]
+    rotation: [60, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [-0.0735, "radius * -0.36", "height + radius * 1.6235 - 0.02 m"]
+    rotation: [30, 0, 0]
+    material: paint_black
+  - box: {size: [0.003, "radius * 0.07", "radius * 0.5"]}
+    translation: [-0.0765, 0, "height + radius - 0.02 m"]
+    rotation: [-55, 0, 0]
+    material: paint_black
+  - box: {size: [0.003, "radius * 0.05", "radius * 0.75"]}
+    translation: [-0.0775, 0, "height + radius - 0.02 m"]
+    rotation: [60, 0, 0]
+    material: paint_black
+  - cylinder: {radius: "radius * 0.06", height: 0.004, segments: 12}
+    translation: [-0.078, 0, "height + radius - 0.02 m"]
+    rotation: [0, -90, 0]
+    material: paint_red
+  # the dial, its marks and its hands, read the other way
+  - plate: {outline: {circle: {radius: "radius * 0.9", segments: 32}}, thickness: 0.003}
+    translation: [0.072, 0, "height + radius - 0.02 m"]
+    rotation: [0, 0, 180]
+    material: lamp_white
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [0.0735, "radius * 0.0", "height + radius * 1.64 - 0.02 m"]
+    rotation: [0, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * 0.36", "height + radius * 1.6235 - 0.02 m"]
+    rotation: [-30, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * 0.6235", "height + radius * 1.36 - 0.02 m"]
+    rotation: [-60, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [0.0735, "radius * 0.64", "height + radius * 1.0 - 0.02 m"]
+    rotation: [-90, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * 0.6235", "height + radius * 0.64 - 0.02 m"]
+    rotation: [-120, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * 0.36", "height + radius * 0.3765 - 0.02 m"]
+    rotation: [-150, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [0.0735, "radius * 0.0", "height + radius * 0.36 - 0.02 m"]
+    rotation: [-180, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * -0.36", "height + radius * 0.3765 - 0.02 m"]
+    rotation: [150, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * -0.6235", "height + radius * 0.64 - 0.02 m"]
+    rotation: [120, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.05", "radius * 0.2"]}
+    translation: [0.0735, "radius * -0.64", "height + radius * 1.0 - 0.02 m"]
+    rotation: [90, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * -0.6235", "height + radius * 1.36 - 0.02 m"]
+    rotation: [60, 0, 0]
+    material: paint_black
+  - box: {size: [0.004, "radius * 0.03", "radius * 0.12"]}
+    translation: [0.0735, "radius * -0.36", "height + radius * 1.6235 - 0.02 m"]
+    rotation: [30, 0, 0]
+    material: paint_black
+  - box: {size: [0.003, "radius * 0.07", "radius * 0.5"]}
+    translation: [0.0765, 0, "height + radius - 0.02 m"]
+    rotation: [55, 0, 0]
+    material: paint_black
+  - box: {size: [0.003, "radius * 0.05", "radius * 0.75"]}
+    translation: [0.0775, 0, "height + radius - 0.02 m"]
+    rotation: [-60, 0, 0]
+    material: paint_black
+  - cylinder: {radius: "radius * 0.06", height: 0.004, segments: 12}
+    translation: [0.078, 0, "height + radius - 0.02 m"]
+    rotation: [0, 90, 0]
+    material: paint_red
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcFlowInstrument
+  predefined_type: USERDEFINED
+keywords: [clock, time, platform, hodiny, čas, nástupiště]
+library:
+  group: platform
+  view: [205, 8]

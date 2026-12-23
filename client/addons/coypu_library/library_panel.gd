@@ -1,7 +1,7 @@
 class_name LibraryPanel
 extends VBoxContainer
-## The library browser (T-193, contract: the library panel): a search field, the kind and mode filters, Favourites only, and the
-## entries as rows. A row shows the entry's thumbnail and name, its licence, and a star that marks it as a favourite; favourites
+## The library browser (T-193, contract: the library panel): a search field, the kind, mode and group filters, Favourites only, and the
+## entries as rows. A row shows the entry's thumbnail and name, its licence under the name (T-286), and a star that marks it as a favourite; favourites
 ## come first. Choosing a row picks the item the placement tools place; a double click starts the Place tool with it. The panel is
 ## the body of a dock panel in the Engineering preset and of a pop-over in the Sandbox one; [LibraryEditor] moves it.
 ##
@@ -28,6 +28,7 @@ var _thumbnails: LibraryThumbnails
 var _search := LineEdit.new()
 var _kind := OptionButton.new()
 var _mode := OptionButton.new()
+var _group := OptionButton.new()
 var _favourites := CheckBox.new()
 var _tree := Tree.new()
 var _empty := Label.new()
@@ -65,10 +66,21 @@ func _init() -> void:
 	filters.add_child(_kind)
 	filters.add_child(_mode)
 	add_child(filters)
+	var groups := HBoxContainer.new()
+	groups.name = "Groups"
+	_group.name = "Group"
+	_group.tooltip_text = tr("Show one group of items: track, platform, signals, signs, street or vegetation")
+	_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_group.fit_to_longest_item = false
+	_group.clip_text = true
+	_group.item_selected.connect(func(index: int) -> void: _catalogue.set_group(String(_group.get_item_metadata(index))))
+	groups.add_child(_group)
 	_favourites.name = "FavouritesOnly"
-	_favourites.text = tr("Favourites only")
+	_favourites.text = tr("Favourites")
+	_favourites.tooltip_text = tr("Show only the favourites")
 	_favourites.toggled.connect(_on_favourites_toggled)
-	add_child(_favourites)
+	groups.add_child(_favourites)
+	add_child(groups)
 	_tree.name = "Entries"
 	_tree.columns = 2
 	_tree.hide_root = true
@@ -77,7 +89,7 @@ func _init() -> void:
 	_tree.custom_minimum_size = Vector2(0.0, 160.0)
 	_tree.set_column_expand(0, true)
 	_tree.set_column_expand(1, false)
-	_tree.set_column_custom_minimum_width(1, 96)
+	_tree.set_column_custom_minimum_width(1, 32)
 	_tree.item_selected.connect(_on_item_selected)
 	_tree.item_activated.connect(_on_item_activated)
 	_tree.button_clicked.connect(_on_button_clicked)
@@ -143,6 +155,10 @@ func kind_option() -> OptionButton:
 
 func mode_option() -> OptionButton:
 	return _mode
+
+
+func group_option() -> OptionButton:
+	return _group
 
 
 func favourites_check() -> CheckBox:
@@ -219,6 +235,7 @@ func rebuild() -> void:
 		return
 	_fill_option(_kind, tr("All kinds"), _catalogue.kinds(), _catalogue.kind(), Callable(self, "_kind_title"))
 	_fill_option(_mode, tr("All modes"), _catalogue.modes(), _catalogue.mode(), Callable(self, "_mode_title"))
+	_fill_option(_group, tr("All groups"), _catalogue.groups(), _catalogue.group(), Callable(self, "_group_title"))
 	_favourites.set_pressed_no_signal(_catalogue.favourites_only())
 	if _search.text != _catalogue.search():
 		_search.text = _catalogue.search()
@@ -229,10 +246,10 @@ func rebuild() -> void:
 		var sha := String(entry.get("sha256", ""))
 		var item := _tree.create_item(root)
 		item.set_metadata(0, sha)
-		item.set_text(0, String(entry.get("name", "")))
-		item.set_text(1, String(entry.get("licence", "")))
-		# The theme's text colour: the placeholder grey was too faint on the light surface (T-199 item 4, at least 4.5 to 1).
-		item.set_custom_color(1, get_theme_color(&"font_color", &"Tree"))
+		# T-286: the licence stands under the name, so names that start alike still differ in the narrow dock. Both are in the theme's text
+		# colour: the placeholder grey was too faint on the light surface (T-199 item 4, at least 4.5 to 1).
+		item.set_text(0, String(entry.get("name", "")) + "\n" + String(entry.get("licence", "")))
+		item.set_custom_color(0, get_theme_color(&"font_color", &"Tree"))
 		item.set_tooltip_text(0, _tooltip(entry))
 		item.set_tooltip_text(1, _tooltip(entry))
 		var favourite := _catalogue.is_favourite(sha)
@@ -270,7 +287,7 @@ static func _luminance(colour: Color) -> float:
 ## The licence text a row shows for `sha256`.
 func licence_text(sha256: String) -> String:
 	var item := row(sha256)
-	return item.get_text(1) if item != null else ""
+	return item.get_text(0).get_slice("\n", 1) if item != null else ""
 
 
 func is_star_on(sha256: String) -> bool:
@@ -282,7 +299,9 @@ func _tooltip(entry: Dictionary) -> String:
 	var lines := PackedStringArray([String(entry.get("name", ""))])
 	if not String(entry.get("description", "")).is_empty():
 		lines.append(String(entry.get("description", "")))
-	lines.append(tr("Kind: %s") % _kind_title(LibraryCatalogue.shelf_of(entry)))
+	lines.append(tr("Kind: %s") % _kind_title(String(entry.get("kind", ""))))
+	if not String(entry.get("group", "")).is_empty():
+		lines.append(tr("Group: %s") % _group_title(String(entry.get("group", ""))))
 	lines.append(tr("Licence: %s") % String(entry.get("licence", "")))
 	if not String(entry.get("attribution", "")).is_empty():
 		lines.append(tr("Attribution: %s") % String(entry.get("attribution", "")))
@@ -337,13 +356,25 @@ func _fill_option(option: OptionButton, all_text: String, values: PackedStringAr
 
 
 func _kind_title(kind: String) -> String:
-	match kind:  # the library's own groups (T-281)
-		"signs":
-			return tr("Signs")
-		"signals":
-			return tr("Signals")
 	var titles := LayersPanel.object_kind_titles()
 	return String(titles.get(kind, kind.capitalize()))
+
+
+func _group_title(group: String) -> String:
+	match group:
+		"track":
+			return tr("Track")
+		"platform":
+			return tr("Platform")
+		"signals":
+			return tr("Signals")
+		"signs":
+			return tr("Signs")
+		"street":
+			return tr("Street")
+		"vegetation":
+			return tr("Vegetation")
+	return group.capitalize()
 
 
 func _mode_title(mode: String) -> String:

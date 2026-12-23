@@ -1,0 +1,127 @@
+# A built-in item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: platform_lamp_double
+description: A light mast with two arms, for the middle of a wide platform.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 5 m
+  arm: 0.8 m
+limits:
+  height: [3 m, 8 m]
+  arm: [0.5 m, 1.5 m]
+geometry:
+  # the column: a foot, a door and two stages
+  - box: {size: [0.32, 0.32, 0.03]}
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [-0.12, -0.12, 0.02]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [-0.12, 0.12, 0.02]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [0.12, -0.12, 0.02]
+    material: galvanised
+  - cylinder: {radius: 0.018, height: 0.05, segments: 6}
+    translation: [0.12, 0.12, 0.02]
+    material: galvanised
+  - cylinder: {radius: 0.07, height: 1.5, segments: 16}
+    translation: [0, 0, 0.02]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.07, radius_top: 0.045, height: 0.06, segments: 16}
+    translation: [0, 0, 1.52]
+    material: paint_dark_grey
+  - frustum: {radius_bottom: 0.045, radius_top: 0.038, height: "height - 1.6 m", segments: 16}
+    translation: [0, 0, 1.55]
+    material: paint_dark_grey
+  - box: {size: [0.08, 0.02, 0.36]}
+    translation: [0, 0.066, 0.55]
+    material: galvanised
+  # an arm and its lamp
+  - sweep:
+      profile:
+        - [0.02587, 0.01072]
+        - [0.01072, 0.02587]
+        - [-0.01072, 0.02587]
+        - [-0.02587, 0.01072]
+        - [-0.02587, -0.01072]
+        - [-0.01072, -0.02587]
+        - [0.01072, -0.02587]
+        - [0.02587, -0.01072]
+      path:
+        - [0, 0, "height - 0.35 m"]
+        - [0, "-0.12 m", "height - 0.12 m"]
+        - [0, "-0.35 m", "height - 0.03 m"]
+        - [0, "-arm + 0.1 m", height]
+    material: paint_dark_grey
+  - box: {size: [0.26, 0.56, 0.07]}
+    translation: [0, "-arm - 0.1 m", "height - 0.03 m"]
+    material: paint_dark_grey
+  - box: {size: [0.18, 0.42, 0.02]}
+    translation: [0, "-arm - 0.1 m", "height - 0.045 m"]
+    material: lamp_white
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "-arm + 0.02 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "-arm - 0.06 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "-arm - 0.14 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "-arm - 0.22 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  # an arm and its lamp
+  - sweep:
+      profile:
+        - [0.02587, 0.01072]
+        - [0.01072, 0.02587]
+        - [-0.01072, 0.02587]
+        - [-0.02587, 0.01072]
+        - [-0.02587, -0.01072]
+        - [-0.01072, -0.02587]
+        - [0.01072, -0.02587]
+        - [0.02587, -0.01072]
+      path:
+        - [0, 0, "height - 0.35 m"]
+        - [0, 0.12 m, "height - 0.12 m"]
+        - [0, 0.35 m, "height - 0.03 m"]
+        - [0, "arm - 0.1 m", height]
+    material: paint_dark_grey
+  - box: {size: [0.26, 0.56, 0.07]}
+    translation: [0, "arm + 0.1 m", "height - 0.03 m"]
+    material: paint_dark_grey
+  - box: {size: [0.18, 0.42, 0.02]}
+    translation: [0, "arm + 0.1 m", "height - 0.045 m"]
+    material: lamp_white
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "arm - 0.02 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "arm + 0.06 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "arm + 0.14 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - box: {size: [0.2, 0.02, 0.03]}
+    translation: [0, "arm + 0.22 m", "height + 0.035 m"]
+    material: paint_dark_grey
+  - sphere: {radius: 0.04, segments: 12, rings: 3, from: 0, to: 90}
+    translation: [0, 0, "height - 0.06 m"]
+    material: paint_dark_grey
+anchoring: world
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcLightFixture
+  predefined_type: POINTSOURCE
+keywords:
+  [light, lamp post, lighting, island platform, osvětlení, svítidlo, lampa, stožár, ostrovní nástupiště]
+library:
+  group: platform
+  view: [330, 8]

@@ -11,12 +11,14 @@ const TROLLEYBUS := "trolleybus"
 const SIGNALS := "signals"
 const CROSSING := "crossing"
 const POSTS := "posts"
-## The rule kinds, in the order the Systems group shows them (T-264: the kilometre and hectometre posts last).
-const KINDS: Array[String] = [CATENARY, PLATFORM, TROLLEYBUS, SIGNALS, CROSSING, POSTS]
+const PLATFORM_FURNITURE := "platform_furniture"
+## The rule kinds, in the order the Systems group shows them (T-264: the kilometre and hectometre posts; T-286: the furniture
+## beside the platform it stands on).
+const KINDS: Array[String] = [CATENARY, PLATFORM, PLATFORM_FURNITURE, TROLLEYBUS, SIGNALS, CROSSING, POSTS]
 const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
 const ROAD_MODES: Array[String] = ["trolleybus", "road_service"]
 ## The arguments that are lengths in metres.
-const LENGTH_ARGS: Array[String] = ["length", "limit", "span"]
+const LENGTH_ARGS: Array[String] = ["length", "limit", "span", "width", "needed"]
 ## The arguments that are stations, shown in km as the Inspector shows a station.
 const STATION_ARGS: Array[String] = ["station", "start", "end"]
 
@@ -35,10 +37,12 @@ static func kind_title(kind: String) -> String:
 			return TranslationServer.translate("Level crossing")
 		POSTS:
 			return TranslationServer.translate("Posts")
+		PLATFORM_FURNITURE:
+			return TranslationServer.translate("Platform furniture")
 	return kind.capitalize()
 
 
-## A kind's label on its ribbon button (T-264): the title, shortened where the Model tab has no room for it at 1280 px with six kinds.
+## A kind's label on its ribbon button (T-264): the title, shortened where the Model tab has no room for it at 1280 px.
 ## The tooltip and the menu keep the whole title.
 static func button_title(kind: String) -> String:
 	match kind:
@@ -64,6 +68,8 @@ static func kind_tip(kind: String) -> String:
 			return TranslationServer.translate("A level crossing where a road crosses one track or more: the deck, crosses, lights, barriers, signs and road markings.")
 		POSTS:
 			return TranslationServer.translate("Kilometre and hectometre posts along a track range, each board showing its station.")
+		PLATFORM_FURNITURE:
+			return TranslationServer.translate("Shelters, lights, clocks, displays, benches and bins along a platform that a rule placed. They follow the platform when it changes.")
 	return ""
 
 
@@ -188,6 +194,34 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Arms closed (0 to 1)")
 		"clearance":
 			return TranslationServer.translate("Clearance")
+		"edge_clearance":
+			return TranslationServer.translate("Clear of the edge")
+		"end_margin":
+			return TranslationServer.translate("Clear of the ends")
+		"shelter_every":
+			return TranslationServer.translate("Shelter every")
+		"shelter_offset":
+			return TranslationServer.translate("Shelter from the edge")
+		"light_every":
+			return TranslationServer.translate("Light every")
+		"light_offset":
+			return TranslationServer.translate("Light from the edge")
+		"clock_every":
+			return TranslationServer.translate("Clock every")
+		"clock_offset":
+			return TranslationServer.translate("Clock from the edge")
+		"display_every":
+			return TranslationServer.translate("Display every")
+		"display_offset":
+			return TranslationServer.translate("Display from the edge")
+		"bench_every":
+			return TranslationServer.translate("Bench every")
+		"bench_offset":
+			return TranslationServer.translate("Bench from the edge")
+		"bin_every":
+			return TranslationServer.translate("Bin every")
+		"bin_offset":
+			return TranslationServer.translate("Bin from the edge")
 	return name.capitalize()
 
 
@@ -224,6 +258,12 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("The rule places no {role}: choose the posts it places.")
 		"rule.signal_before_start":
 			return TranslationServer.translate("Signal not placed: it would stand at {station}, before the start of {design} ({start}–{end}).")
+		"rule.platform_missing":
+			return TranslationServer.translate("No platform placed by rule lies on this side of {design} within the range. Place the platform first.")
+		"rule.platform_too_narrow":
+			return TranslationServer.translate("The platform is {width} wide, and the item needs {needed} from its edge.")
+		"rule.furniture_blocked":
+			return TranslationServer.translate("The platform has no free place left for it.")
 		"placement.alignment_missing":
 			return TranslationServer.translate("A design the rule reads was deleted: its objects are kept and not drawn.")
 	return ""
@@ -353,7 +393,8 @@ static func slot_title(slot: String) -> String:
 				return TranslationServer.translate("%s before the crossing") % part
 			"after":
 				return TranslationServer.translate("%s after the crossing") % part
-		return part
+		if not tail.is_valid_int():  # a platform's light has a number and the crossing's the side it stands on
+			return part
 	match role:
 		"mast":
 			return TranslationServer.translate("Mast %s") % tail
@@ -373,6 +414,18 @@ static func slot_title(slot: String) -> String:
 			return TranslationServer.translate("Kilometre post")
 		"hectometre":
 			return TranslationServer.translate("Hectometre post")
+		"shelter":
+			return TranslationServer.translate("Shelter %s") % tail
+		"light":
+			return TranslationServer.translate("Light %s") % tail
+		"clock":
+			return TranslationServer.translate("Clock %s") % tail
+		"display":
+			return TranslationServer.translate("Display %s") % tail
+		"bench":
+			return TranslationServer.translate("Bench %s") % tail
+		"bin":
+			return TranslationServer.translate("Bin %s") % tail
 	return slot
 
 
