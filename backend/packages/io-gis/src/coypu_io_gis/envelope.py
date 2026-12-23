@@ -51,6 +51,12 @@ class GisExtraMissing(RuntimeError):
         self.message_args = {} if args is None else dict(args)
 
 
+def gis_extra_missing(module: str) -> GisExtraMissing:
+    """The error of a GIS package that is not installed, with its key and the one install command."""
+    args = {"module": module}
+    return GisExtraMissing(render(MESSAGES, "gis.extra_missing", args), key="gis.extra_missing", args=args)
+
+
 class OverwriteRefused(FileExistsError):
     """An existing output file that `overwrite` does not allow replacing; `names` lists the files."""
 
@@ -63,10 +69,7 @@ def require(module: str) -> Any:
     try:
         return import_module(module)
     except ImportError as exc:
-        args = {"module": module}
-        raise GisExtraMissing(
-            render(MESSAGES, "gis.extra_missing", args), key="gis.extra_missing", args=args
-        ) from exc
+        raise gis_extra_missing(module) from exc
 
 
 def validate_output_crs(epsg: int) -> ProjectCRS:

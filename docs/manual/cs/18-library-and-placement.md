@@ -81,6 +81,7 @@ vybavíte najednou podle části [Vybavení nástupiště](20-systems.md#vybaven
 
 **Import…** přenese do knihovny vlastní 3D model jako novou položku: soubor glTF (`.gltf` nebo
 `.glb`), soubor OBJ s barvami ze souboru MTL nebo prvky souboru IFC.
+Model má barvy svého souboru.
 
 1. Klikněte na **Import…** a tlačítkem **Choose…** vyberte soubor, nebo zadejte jeho úplnou cestu.
 2. **Up axis** a **Unit** určují, jak se soubor vykreslí. Ponechte volbu *The format's own*, pokud model

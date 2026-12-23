@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
 from coypu_io_gis.sources.warned import reported, warned
@@ -80,10 +80,7 @@ def _defused() -> Any:
     try:
         import_module("defusedxml")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'defusedxml' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("defusedxml") from exc
     from defusedxml import ElementTree as safe_et
 
     return safe_et

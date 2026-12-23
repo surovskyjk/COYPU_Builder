@@ -14,7 +14,7 @@ const FIELD_W := 96.0
 
 var _session: QuantitiesSession
 var _track := OptionButton.new()
-var _field := NumberField.new()
+var _field := StationField.new()
 var _add := Button.new()
 var _at_cursor := Button.new()
 var _chips := HFlowContainer.new()
@@ -218,11 +218,10 @@ func _build() -> void:
 	entry.add_theme_constant_override(&"separation", 2)
 	add_child(entry)
 	_field.name = "Station"
-	_field.display_decimals = 3
 	_field.custom_minimum_size.x = FIELD_W
 	_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_field.placeholder_text = tr("Station [m]")
-	_field.tooltip_text = tr("A station on the track, in metres, where a new range starts")
+	_field.placeholder_text = tr("Station")
+	_field.tooltip_text = tr("A station on the track, where a new range starts")
 	_field.text_submitted.connect(func(_text: String) -> void: add_typed())
 	entry.add_child(_field)
 	_add.name = "Add"

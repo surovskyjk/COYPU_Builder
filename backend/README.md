@@ -9,7 +9,7 @@ uv sync                                   # create .venv with Python 3.13 and al
 uv run pytest                             # golden + unit tests (fixtures in tests/fixtures)
 uv run ruff check .                       # lint
 uv run coypu-builder-backend inspect tests\fixtures\kralupy\kralupy_neratovice_092.xml
-uv sync --extra gis --extra ifc           # optional: rasterio/OWSLib and IfcOpenShell
+uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx   # optional: the GIS, MCP, IFC, PDF and XLSX packages
 ```
 
 On a slow or low-clock machine, `COYPU_TIMING_SCALE` (a float, default 1.0) multiplies every timing budget the

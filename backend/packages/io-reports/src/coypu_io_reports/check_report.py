@@ -16,7 +16,7 @@ from typing import Final
 
 from coypu_design.checks.outcomes import ISSUE, NOT_CHECKED, PASSED, RuleOutcome
 from coypu_design.rules.pack import GAUGES_PREFIX
-from coypu_io_reports.check_labels import label, name_of
+from coypu_io_reports.check_labels import label, limit_name, name_of
 from coypu_io_reports.labels import CZECH
 
 SLOPES: Final = frozenset({"cut_slope.max", "fill_slope.max"})
@@ -148,7 +148,7 @@ def _remark(row: RuleOutcome, names: Mapping[str, str], language: str) -> str:
 
 def _line(row: RuleOutcome, info: CheckReportInfo, packs: Mapping[str, str], language: str) -> CheckLine:
     design = info.names.get(row.design, row.design)
-    parameter = row.rule if row.rule.startswith(GAUGES_PREFIX) else row.name or row.rule
+    parameter = row.rule if row.rule.startswith(GAUGES_PREFIX) else limit_name(language, row.name) or row.rule
     return CheckLine(
         row=row,
         result=label(language, f"result.{row.result}"),

@@ -226,7 +226,7 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 		elif key.begins_with("track."):
 			var index := key.get_slice(".", 1).to_int()
 			var end := "s_from" if key.get_slice(".", 2) == "from" else "s_to"
-			(inputs["tracks"] as Array)[index][end] = float(value) * 1000.0
+			(inputs["tracks"] as Array)[index][end] = float(value)
 		else:
 			return null
 		params["spec"] = spec
@@ -298,8 +298,8 @@ func _build() -> void:
 	for index in tracks.size():
 		var track: Dictionary = tracks[index]
 		var design_name := _design_name(String(track.get("design", "")))
-		_number(tr("%s from [km]") % design_name, "track.%d.from" % index, float(track.get("s_from", 0.0)) / 1000.0, 6)
-		_number(tr("%s to [km]") % design_name, "track.%d.to" % index, float(track.get("s_to", 0.0)) / 1000.0, 6)
+		_station(tr("%s from") % design_name, "track.%d.from" % index, float(track.get("s_from", 0.0)))
+		_station(tr("%s to") % design_name, "track.%d.to" % index, float(track.get("s_to", 0.0)))
 	var side := OptionButton.new()
 	side.add_item(tr("Left"))
 	side.add_item(tr("Right"))
@@ -456,6 +456,15 @@ func _caption_in(parent: Node, text: String) -> void:
 func _number(caption: String, key: String, value: float, decimals := -1, dimension := "") -> void:
 	var number := NumberField.new()
 	number.display_decimals = decimals
+	_number_row(caption, key, value, number, dimension)
+
+
+## The row of a range's station: metres, shown and typed as a chainage.
+func _station(caption: String, key: String, value: float) -> void:
+	_number_row(caption, key, value, StationField.new())
+
+
+func _number_row(caption: String, key: String, value: float, number: NumberField, dimension := "") -> void:
 	number.set_value(value)
 	number.set_meta(&"shown", value)
 	if key.begins_with(PARAMETER_PREFIX):

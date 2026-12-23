@@ -119,8 +119,8 @@ func test_untouched_station_range_defaults_export_successfully() -> void:
 	var out := _temp_dir.path_join("ranged.geojson")
 	dialog.path_field().text = out
 	dialog.station_check().button_pressed = true
-	assert_float(dialog.station_from_field().value).is_equal(float(_alignments[0]["station_start"]))
-	assert_float(dialog.station_to_field().value).is_equal(float(_alignments[0]["station_end"]))
+	assert_float(dialog.station_from_field().value()).is_equal(float(_alignments[0]["station_start"]))
+	assert_float(dialog.station_to_field().value()).is_equal(float(_alignments[0]["station_end"]))
 
 	var outcome: Dictionary = await dialog.run_export()
 

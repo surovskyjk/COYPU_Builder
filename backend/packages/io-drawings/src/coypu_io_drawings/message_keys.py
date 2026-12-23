@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from typing import Final
 
+from coypu_kernel.extras import SYNC_COMMAND
+
 MESSAGES: Final[dict[str, str]] = {
     "drawing.pdf_unavailable": (
-        "PDF output needs the optional reportlab, which is not installed: run uv sync --extra pdf"
+        f"PDF output needs the optional reportlab, which is not installed: run {SYNC_COMMAND}"
     ),
     "drawing.cannot_write": "cannot write {path}: {reason}",
     "drawing.region_missing": "the viewport {viewport_id} has model items but no model region",

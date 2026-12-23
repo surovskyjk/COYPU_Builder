@@ -141,7 +141,7 @@ MESSAGES: Final[dict[str, str]] = {
     "quantities.compare_missing": (
         "no quantities are held for the variant '{variant}'; compute its quantities before comparing it"
     ),
-    "track.spacing_not_positive": "spacing_m must be above 0, got {spacing_m}",
+    "track.spacing_not_positive": "the track spacing must be above 0 m, got {spacing_m}",
     "track.section_point_missing": "the section holds {held} points of code '{code}'",
     # T-235 B: the camera paths' spec and their bake (ADR 0025 §4)
     "camera_path.not_number": "the camera path's '{name}' is not a finite number within 1e8",
@@ -151,7 +151,9 @@ MESSAGES: Final[dict[str, str]] = {
     "camera_path.not_list": "the camera path's '{name}' is not a list",
     "camera_path.not_flag": "the camera path's '{name}' is not true or false",
     "camera_path.bad_name": "a camera path's name is 1 to {limit} characters with no control character",
-    "camera_path.bad_kind": "'{kind}' is not a camera path kind: keyframes, along_track or follow_run",
+    "camera_path.bad_kind": (
+        "'{kind}' is not a kind of camera path: a path has key frames, goes along a track or follows a run"
+    ),
     "camera_path.bad_view": "'{view}' is not a follow-run view: cab or chase",
     "camera_path.fov_range": "the camera path's '{name}' is not a field of view from {low:g}° to {high:g}°",
     "camera_path.keyframe_count": "a camera path holds {low} to {high} keyframes, not {count}",

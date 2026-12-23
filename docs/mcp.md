@@ -567,8 +567,8 @@ Put the entry in `~/.gemini/config/mcp_config.json`, or in a workspace file `.ag
 ## Status and limits
 
 - The tool descriptions name each method as experimental. Nothing here promotes a method to `stable`.
-- The `mcp` extra is needed: `uv sync --extra gis --extra mcp` in the backend folder installs it. The server
-  is not in the default install. Without the extra, `coypu-builder-mcp` prints one line and exits.
+- The `mcp` extra is needed: `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` in the
+  backend folder installs it and keeps the other extras. The server is not in the default install. Without the extra, `coypu-builder-mcp` prints one line and exits.
 - With the app running, the server shares the project open in the app (the joined session above);
   without it, each session works on its own private project.
 - The authoring guide is the resource `coypu://guide/authoring`; its examples are run by

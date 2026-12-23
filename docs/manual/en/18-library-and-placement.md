@@ -79,6 +79,7 @@ platform at once, use [Furniture of a platform](20-systems.md#furniture-of-a-pla
 
 **Import…** brings a 3D model of your own into the library as a new item: a glTF file (`.gltf` or
 `.glb`), an OBJ file with the colours of its MTL file, or the elements of an IFC file.
+A model shows the colours of its file.
 
 1. Click **Import…**, then **Choose…** the file, or type its full path.
 2. **Up axis** and **Unit** say how the file is drawn. Leave them on *The format's own* unless the model

@@ -5,7 +5,7 @@ extends ConfirmationDialog
 ## - **The rule.** The picker lists the kind's rules of `rule.list` that serve the selected design's mode (all of the kind when none
 ##   does), each with its source (built-in or the project's), its licence and its description.
 ## - **The inputs.** The track ranges are picked by clicking a start and an end on a track in 3D or in plan ([signal pick_requested]: the
-##   editor hides the dialog for the two clicks); each range's snapped stations are shown, and are editable, in km. Then the side, and for
+##   editor hides the dialog for the two clicks); each range's snapped stations are shown, and are editable. Then the side, and for
 ##   a level crossing the road.
 ## - **The parameters**, typed by their dimension (a length, in metres), start at the rule's defaults. A parameter whose default the rule's
 ##   `sources:` names (`ParameterDTO.source`, T-268) has its source in its caption's tooltip ([SourceText]), a small **typical** tag for
@@ -866,9 +866,9 @@ func _item_caption(role: String) -> String:
 func _offset_caption(end: String) -> String:
 	match end:
 		"from":
-			return tr("from km")
+			return tr("from", "station range")
 		"to":
-			return tr("to km")
+			return tr("to", "station range")
 	return tr("offset m")
 
 
@@ -1036,14 +1036,13 @@ func _fill_offsets() -> void:
 			var caption := Label.new()
 			caption.text = _offset_caption(end)
 			row.add_child(caption)
-			var number := NumberField.new()
+			var number := NumberField.new() if end == "offset" else StationField.new()
 			number.name = "Offset_%d_%s" % [index, end]
 			if end == "offset":
 				number.set_value(float(offset["offset"]))
 				number.tooltip_text = tr("The masts' offset from the track centre over the range, in metres.")
 			else:
-				number.set_value(float(offset["s_from" if end == "from" else "s_to"]) / 1000.0)
-				number.tooltip_text = tr("The station in km.")
+				number.set_value(float(offset["s_from" if end == "from" else "s_to"]))
 			number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			number.value_edited.connect(_on_offset_edited.bind(index, end))
 			row.add_child(number)
@@ -1062,7 +1061,7 @@ func _on_offset_edited(value: float, index: int, end: String) -> void:
 	if end == "offset":
 		_offsets[index]["offset"] = value
 	else:
-		_offsets[index]["s_from" if end == "from" else "s_to"] = value * 1000.0
+		_offsets[index]["s_from" if end == "from" else "s_to"] = value
 	_changed()
 
 
@@ -1252,15 +1251,15 @@ func _fill_tracks() -> void:
 		row.add_child(label)
 		for end: String in ["from", "to"]:
 			var caption := Label.new()
-			caption.text = tr("to km")
+			caption.text = tr("to", "station range")
 			if end == "from":
-				caption.text = tr("from km")
+				caption.text = tr("from", "station range")
 			row.add_child(caption)
-			var number := NumberField.new()
+			var number := StationField.new()
 			number.name = "Track_%d_%s" % [index, end]
-			number.set_value(float(track["s_from" if end == "from" else "s_to"]) / 1000.0)
+			number.set_value(float(track["s_from" if end == "from" else "s_to"]))
 			number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			number.tooltip_text = tr("The station in km, as snapped to the track; type another to move the end.")
+			number.tooltip_text = tr("The station, as snapped to the track; type another to move the end.")
 			number.value_edited.connect(_on_station_edited.bind(index, end))
 			row.add_child(number)
 			_fields["track.%d.%s" % [index, end]] = number
@@ -1282,7 +1281,7 @@ func _design_name(design_id: String) -> String:
 func _on_station_edited(value: float, index: int, end: String) -> void:
 	if index >= _tracks.size():
 		return
-	_tracks[index]["s_from" if end == "from" else "s_to"] = value * 1000.0
+	_tracks[index]["s_from" if end == "from" else "s_to"] = value
 	_changed()
 
 

@@ -44,7 +44,7 @@ from xml.etree.ElementTree import ParseError
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, parsed_once
 from coypu_io_gis.sources.runner import import_kind, note
 from coypu_io_gis.sources.warned import reported, warned
@@ -160,10 +160,7 @@ def _xml() -> tuple[ModuleType, ModuleType]:
     try:
         return import_module("defusedxml.ElementTree"), import_module("defusedxml.common")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'defusedxml' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("defusedxml") from exc
 
 
 def _identity(attrib: Mapping[str, str]) -> int | None:

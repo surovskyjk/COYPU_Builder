@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ import pytest
 import pdf_probe
 from coypu_cli.__main__ import main
 from coypu_design.checks.outcomes import RuleOutcome
+from coypu_design.rules.schema import LIMITS
 from coypu_drafting.text import FaceMetrics
 from coypu_io_drawings import table_pdf
 from coypu_io_drawings.fonts import load_font_metrics
@@ -197,9 +199,14 @@ async def test_the_pdf_has_the_rows_the_title_data_and_its_page_numbers(
     assert "A. Tester" in first and "report_line" in first
     report = await ok(session, "checks.report")
     every = "".join("".join(texts) for texts in pages)
+    readable = re.sub(r"[^ -~]|\?", "", every)
     for row in report["rows"]:
-        name = row["rule"] if row["rule"].startswith("gauges.") else row["limit_name"]
-        assert name in every
+        name = row["rule"]
+        if row["limit_name"] and not name.startswith("gauges."):
+            name = check_labels.limit_name(language, row["limit_name"])
+            assert name != row["limit_name"], "an entry of the pack is named in words (T-305)"
+        words = [re.sub(r"[^ -~]", "", word) for word in name.split()]  # the probe reads no Czech letter
+        assert all(word in readable for word in words), name  # a long name wraps in its column
     worst = {"en": "0.3 m", "cs": "0,3 m"}[language]  # the platform's height, in the language's number form
     assert any(worst in texts for texts in pages)
 
@@ -320,6 +327,18 @@ def test_both_languages_have_the_same_labels_and_every_check_has_one():
     kinds = [f"check.{check.id}" for check in checks()] + [f"family.{check.family}" for check in checks()]
     kinds += [f"reason.{item}" for item in REASONS] + [f"result.{item}" for item in RESULTS]
     assert set(kinds) <= set(check_labels.EN)
+
+
+def test_every_pack_entry_a_check_reads_has_a_name_in_both_languages():
+    """T-305: an outcome names an entry of the pack; the entries only a layout rule reads have no name."""
+    layout_only = ("catenary.", "signals.", "platform.edge_offset_m", "platform.height_", "crossing.barrier_")
+    names = [name for name in LIMITS if not name.startswith(layout_only)]
+    assert len(names) > 40
+    for language in ("en", "cs"):
+        assert [name for name in names if check_labels.limit_name(language, name) == name] == []
+    assert check_labels.limit_name("en", "radius.at_platform.min") == "Radius along a platform"
+    assert check_labels.limit_name("cs", "cables.cover.min") == "Nejmenší krytí kabelu"
+    assert check_labels.limit_name("en", "") == ""
 
 
 def test_a_sheets_name_is_one_a_workbook_takes():

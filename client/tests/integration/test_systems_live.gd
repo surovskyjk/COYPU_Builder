@@ -597,8 +597,7 @@ func test_the_inspector_sets_refuses_flags_and_goes_to_what_was_not_placed() -> 
 	section = _editor.section()
 	var to_field := section.field("track.0.to")
 	var shown := to_field.value()
-	var short_km := (s_from + 5.0) / 1000.0
-	to_field.text = NumberField.exact_text(short_km)
+	to_field.text = NumberField.exact_text(s_from + 5.0) + " m"
 	to_field.text_changed.emit(to_field.text)
 	to_field.text_submitted.emit(to_field.text)
 	await _settle()

@@ -5704,7 +5704,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "return its metadata. `path` must be absolute and outside the repository, `buffer_m` at most "
             "5000 m, `epsg` a projected or geographic 2D CRS, and an existing file is only replaced when "
             "`overwrite` is true. A station range needs exactly one alignment. Requires the backend's "
-            "`gis` extra; without it the call fails with an error that names `uv sync --extra gis`."
+            "`gis` extra; without it the call fails with an error that names the install command."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=False,

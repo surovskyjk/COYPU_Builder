@@ -5727,7 +5727,7 @@ func _capture_sheets() -> void:
 	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
 	_record_check("sheets", "sheets_generate_dialog", dialog.visible and window.encloses(rect) and dialog.set_choice().selected >= 0 \
 		and dialog.alignment_choice().item_count > 0, {"dialog": [rect.position, rect.size], "set": dialog.set_choice().text,
-		"from": dialog.from_station_text(), "to": dialog.to_station_text()})
+		"from": dialog.from_field().text, "to": dialog.to_field().text})
 	await _shot_png("sheets_generate_dialog", "sheets")
 	var started := Time.get_ticks_msec()
 	var outcome: Dictionary = await dialog.run()

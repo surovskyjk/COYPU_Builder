@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Final
 
+from coypu_kernel.extras import SYNC_COMMAND
+
 MESSAGES: Final[dict[str, str]] = {
     "ifc.unavailable": (
-        "IFC import and export need the optional ifcopenshell, which is not installed: "
-        "run uv sync --extra ifc"
+        f"IFC import and export need the optional ifcopenshell, which is not installed: run {SYNC_COMMAND}"
     ),
     "ifc.no_crs": (
         "the project has no coordinate reference system; an IFC file needs one for its georeferencing"
@@ -21,8 +22,8 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.unknown_entity": "no entity has the id {id}",
     "ifc.unknown_variant": "no variant has the id {id}",
     "ifc.bad_id": "'{id}' is not an entity id",
-    "ifc.unmapped": "{count} {kind} entities have no IFC mapping and are not exported",
-    "ifc.deferred": "{count} {kind} entities are not written by this export",
+    "ifc.unmapped": "no IFC mapping, so not exported: {kind} ({count})",
+    "ifc.deferred": "not written by this export: {kind} ({count})",
     "ifc.drawings_skipped": (
         "{count} sheets and sheet sets are not written: drawings are exported as PDF and DXF"
     ),
@@ -40,7 +41,7 @@ MESSAGES: Final[dict[str, str]] = {
     "ifc.table_schema": "the product table is for {found}, not {expected}",
     "ifc.bad_global_id_length": "a GlobalId has 22 characters, got {count}",
     "ifc.bad_global_id": "'{text}' is not a GlobalId",
-    "ifc.type_without_class": "a predefined type needs a class: give ifc_class with predefined_type",
+    "ifc.type_without_class": "a predefined type needs an IFC class: give both",
     "ifc.schema": "{message}",
     "ifc.not_contained": "{name} is neither contained in nor aggregated by the spatial structure",
     "ifc.contained_twice": "{name} is contained or aggregated {count} times, not once",

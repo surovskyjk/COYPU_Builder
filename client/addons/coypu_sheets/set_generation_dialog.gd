@@ -33,8 +33,6 @@ var _builtin_sets := PackedStringArray()
 var _alignment_choice: OptionButton
 var _from: NumberField
 var _to: NumberField
-var _from_station: Label
-var _to_station: Label
 var _name: LineEdit
 var _error: Label
 var _progress: Label
@@ -157,14 +155,6 @@ func to_field() -> NumberField:
 	return _to
 
 
-func from_station_text() -> String:
-	return _from_station.text
-
-
-func to_station_text() -> String:
-	return _to_station.text
-
-
 func name_field() -> LineEdit:
 	return _name
 
@@ -262,7 +252,6 @@ func update_alignments(alignments: Array[Dictionary]) -> void:
 			chosen = _alignment_choice.item_count - 1
 	if chosen >= 0:
 		_alignment_choice.select(chosen)
-		_update_stations()
 		return
 	if _alignment_choice.item_count > 0:
 		_alignment_choice.select(0)
@@ -344,12 +333,6 @@ func _on_alignment_chosen(index: int) -> void:
 		var whole := range_of(design)
 		_from.set_value(whole[0])
 		_to.set_value(whole[1])
-	_update_stations()
-
-
-func _update_stations() -> void:
-	_from_station.text = Fmt.station(_from.value(), STATION_DECIMALS) if _from.is_valid() else ""
-	_to_station.text = Fmt.station(_to.value(), STATION_DECIMALS) if _to.is_valid() else ""
 
 
 func _set_busy(busy: bool) -> void:
@@ -411,15 +394,11 @@ func _build() -> void:
 	_alignment_choice.item_selected.connect(_on_alignment_chosen)
 	grid.add_child(_alignment_choice)
 	_add_label(grid, tr("From station"))
-	var from_row := _station_row()
-	_from = from_row[0]
-	_from_station = from_row[1]
-	grid.add_child(from_row[2])
+	_from = _station_field()
+	grid.add_child(_from)
 	_add_label(grid, tr("To station"))
-	var to_row := _station_row()
-	_to = to_row[0]
-	_to_station = to_row[1]
-	grid.add_child(to_row[2])
+	_to = _station_field()
+	grid.add_child(_to)
 	_name_label = _add_label(grid, tr("Name"))
 	_name = LineEdit.new()
 	_name.name = "SetName"
@@ -458,26 +437,11 @@ func _build() -> void:
 	column.add_child(_issues)
 
 
-## A station field (metres, as the alignment inspector enters them) with its `Fmt.station` text beside it: [field, label, row].
-func _station_row() -> Array:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 8)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var field := NumberField.new()
-	field.display_decimals = STATION_DECIMALS
-	field.custom_minimum_size = Vector2(140, 0)
-	field.tooltip_text = tr("An absolute station in metres, as the alignment inspector shows it.")
-	row.add_child(field)
-	var unit := Label.new()
-	unit.text = tr("m")
-	row.add_child(unit)
-	var station := Label.new()
-	station.theme_type_variation = &"HintLabel"
-	station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(station)
-	field.value_edited.connect(func(_value: float) -> void: _update_stations())
-	field.text_changed.connect(func(_text: String) -> void: _update_stations())
-	return [field, station, row]
+func _station_field() -> StationField:
+	var field := StationField.new()
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.tooltip_text = tr("A station of the alignment, as the alignment inspector shows it.")
+	return field
 
 
 func _add_label(grid: GridContainer, text: String) -> Label:

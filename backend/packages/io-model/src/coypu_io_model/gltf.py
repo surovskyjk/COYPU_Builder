@@ -8,7 +8,8 @@ It reads:
 - the node hierarchy of the default scene, each node's transform its `matrix` or `T · R · S`, a node's world
   transform its parent's times its own;
 - triangles, triangle strips and triangle fans (points and lines carry no triangles and are left out);
-- each material's name and `baseColorFactor`, and the texture its base colour names, which is not decoded.
+- each material's name and `baseColorFactor` (linear in the file, sRGB in the mesh, T-305), and the texture
+  its base colour names, which is not decoded.
 
 The result is in glTF's own axes (y up, metres): `axes.to_project` maps it. Triangles are counter-clockwise
 from outside; a node whose world transform mirrors (a negative determinant) has its triangles turned, as the
@@ -438,12 +439,13 @@ class _Reader:
             or not all(math.isfinite(v) for v in factor)
         ):
             raise _malformed(f"material {index}'s baseColorFactor is not four numbers")
-        rgba = tuple(min(max(float(v), 0.0), 1.0) for v in factor)
+        red, green, blue, alpha = (min(max(float(v), 0.0), 1.0) for v in factor)
+        rgba = (srgb(red), srgb(green), srgb(blue), alpha)
         texture = ""
         base = pbr.get("baseColorTexture")
         if isinstance(base, dict):
             texture = self._texture_name(base.get("index"))
-        return Material(name, rgba, texture)  # type: ignore[arg-type]
+        return Material(name, rgba, texture)
 
     def _texture_name(self, index: Any) -> str:
         textures = _list(self.document, "textures")
@@ -460,6 +462,11 @@ class _Reader:
                     if isinstance(value, str) and not value.startswith("data:"):
                         return value[:200]
         return f"texture_{index}"
+
+
+def srgb(linear: float) -> float:
+    """A linear colour component of a glTF file as the sRGB one a mesh holds, as an OBJ's and an IFC's are."""
+    return linear * 12.92 if linear <= 0.0031308 else 1.055 * linear ** (1.0 / 2.4) - 0.055
 
 
 def triangles_of(mode: int, indices: np.ndarray) -> np.ndarray:

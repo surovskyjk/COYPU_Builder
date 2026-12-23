@@ -65,8 +65,7 @@ left out until you zoom in; the files always hold every line and every text.
   cross-sections or platforms, is left out. Imported definitions are marked **imported**.
 - **Alignment**: a design of the active variant. An imported alignment has no design until you start one (see
   [Starting a design](13-starting-a-design.md)).
-- **From** and **To**: the range in absolute stations, in metres. The station in the project's own format is
-  shown beside each field. The range starts as the whole design and must lie within it.
+- **From** and **To**: the range in stations, such as `13.306` or `13306 m` (chapter 3). The range starts as the whole design and must lie within it.
 - **Name**: the set's name; empty uses the name the definition gives.
 - **Add an index sheet**: puts a sheet after the cover with the list of the set's sheets, the project data and a
   key plan, on which each plan sheet's frame carries that sheet's number. The index follows the set by itself when
@@ -138,8 +137,7 @@ alike. The attribution of every source drawn is printed along the viewport's low
   mode). The left column holds the view:
   - the **Kind** of a legend or a notes viewport, which may become the other (a viewport with model content
     keeps its kind: delete it and add another);
-  - the **Alignment** it draws and its range, **From station** and **To station** in metres, each shown as a
-    chainage beside it, or the **Station** of a single section. **Fit range** appears while the sheet's issues
+  - the **Alignment** it draws and its range, **From station** and **To station**, or the **Station** of a single section. **Fit range** appears while the sheet's issues
     say the content overflows the frame, and ends the range where the composer says it still fits;
   - the **Orientation** of a plan or a detail: along the alignment, north up, or at an angle in degrees;
   - the **Scale** 1:N with its presets (1:50 to 1:5000, or any other), with a warning when 1:N is not one of
@@ -220,6 +218,8 @@ Choose it in **Mark ▸**:
   deleted the callout shows a question mark and the sheet's issues say so.
 - **Note with a leader**: press at the point the note is about, drag to where its text stands, and write it.
 
+The text of a note or a callout that would cross a line of another mark is drawn beside its place, up to 23 mm away,
+with its leader. A chainage label with no room beside its tick stands farther out with a leader to it.
 The labels of the sheet keep clear of its marks. A label with no other free place stays where it was, and the
 sheet's issues say which label crosses a mark.
 

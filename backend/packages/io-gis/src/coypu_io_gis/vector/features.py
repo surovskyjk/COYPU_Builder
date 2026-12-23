@@ -30,15 +30,12 @@ MIN_POLYGON_AREA_M2 = 1e-6  # a square millimetre: a polygon of less is flat onc
 
 
 def shapely() -> Any:
-    from coypu_io_gis.envelope import GisExtraMissing
+    from coypu_io_gis.envelope import gis_extra_missing
 
     try:
         return import_module("shapely")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'shapely' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("shapely") from exc
 
 
 @dataclass

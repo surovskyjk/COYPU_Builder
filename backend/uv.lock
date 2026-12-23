@@ -611,6 +611,7 @@ version = "0.1.0"
 source = { editable = "packages/io-reports" }
 dependencies = [
     { name = "coypu-design" },
+    { name = "coypu-kernel" },
 ]
 
 [package.optional-dependencies]
@@ -621,6 +622,7 @@ xlsx = [
 [package.metadata]
 requires-dist = [
     { name = "coypu-design", editable = "packages/design" },
+    { name = "coypu-kernel", editable = "packages/kernel" },
     { name = "openpyxl", marker = "extra == 'xlsx'", specifier = ">=3.1" },
 ]
 provides-extras = ["xlsx"]

@@ -8,7 +8,8 @@ the design's chainage breaks.
   length in paper millimetres.
 - A label (`label.chainage`, `{station}` the displayed chainage) reads along the tick, beyond its end: on the
   left of increasing station first, then on the right (priority 10). Beyond the end means past the tick and
-  past the running rails, whichever reaches farther.
+  past the running rails, whichever reaches farther. Where neither side is free, the label stands `FAR_MM`
+  beyond that end, left then right, with a leader from it (T-305).
 - At a chainage break the tick carries `label.chainage_break` (`{back} = {ahead}`).
 
 A tick whose ends do not both lie in the frame is not drawn, since paper items are not clipped. The ticks
@@ -25,7 +26,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.alignment.chainage import displayed_station
 from coypu_design.sections.sweep import MIN_SPACING_M, displayed_grid
-from coypu_drafting.annotate.candidates import across_candidates
+from coypu_drafting.annotate.candidates import across_candidates, far_candidates
 from coypu_drafting.annotate.common import (
     ANNOTATION,
     LABEL_GAP_MM,
@@ -44,6 +45,8 @@ from coypu_drafting.transform import ViewTransform
 from coypu_kernel.geometry.alignment import Alignment
 
 PRIORITY: Final = 10
+FAR_MM: Final = 8.0
+"""How far beyond the tick a label with a leader starts, on paper."""
 MULTIPLE_TOL_M: Final = 1e-6
 """A displayed chainage within this of a multiple of the spacing is that multiple."""
 
@@ -137,7 +140,10 @@ def chainage_annotation(
                 role=LABEL_ROLE,
                 face=face,
                 anchor=(float(anchor[0]), float(anchor[1])),
-                candidates=across_candidates(normal, reach, LABEL_GAP_MM),
+                candidates=(
+                    *across_candidates(normal, reach, LABEL_GAP_MM),
+                    *far_candidates(normal, reach, FAR_MM),
+                ),
                 priority=PRIORITY,
             )
         )

@@ -36,7 +36,7 @@ from typing import Any, BinaryIO
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.sources.registry import (
     CrsTransform,
     ImportedObject,
@@ -133,10 +133,7 @@ def _pyshp() -> ModuleType:
     try:
         return import_module("shapefile")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'pyshp' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("pyshp") from exc
 
 
 def _sibling(shp: Path, suffix: str) -> Path | None:

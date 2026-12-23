@@ -137,8 +137,8 @@ Vyberte kolejový návrh. Inspektor má dva údaje, které kontroly čtou, oba n
 
 - **Track category** (kategorie koleje): hlavní trať, regionální trať, vlečka nebo tramvajová kolej. Balíček pro
   železnici má pro vlečku vlastní meze. Bez kategorie platí obecné meze.
-- **In a station (from–to in m)** (ve stanici, od–do v m): úseky návrhu, které leží ve stanici, například
-  `1200-1850; 2400-2600`. Staniční meze platí jen v nich.
+- **In a station (from–to in km)** (ve stanici, od–do v km): úseky návrhu, které leží ve stanici, například
+  `1.200-1.850; 2.400-2.600`. Staniční meze platí jen v nich.
 
 Dvě rychlostní meze přejezdu potřebují traťovou rychlost návrhu (**Line speed**). Meze, které se mění k určitému
 dni, se řídí polem **Date for rules** v okně **Settings…** (nastavení projektu `rules.date`); když je prázdné,

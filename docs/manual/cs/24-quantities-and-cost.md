@@ -72,7 +72,7 @@ některá strana zastaralá, říká to řádek nad tabulkou; spočítejte tu va
 Je-li **Station range** mezi klíči, lze výměry rozdělit ve staničeních jedné koleje:
 
 - **Ranges on** (úseky na) vybere kolej.
-- Napište staničení v metrech a stiskněte **Add** (přidat), nebo stiskněte **At cursor** (u kurzoru) a přidá se
+- Napište staničení a stiskněte **Add** (přidat), nebo stiskněte **At cursor** (u kurzoru) a přidá se
   staničení, na které kurzor naposledy ukázal na té koleji v profilu nebo v pohledu.
 - Každý zlomový bod je štítek se staničením v km; jeho stisk bod odebere.
 

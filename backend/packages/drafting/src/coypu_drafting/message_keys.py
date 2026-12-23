@@ -22,7 +22,9 @@ MESSAGES: Final[dict[str, str]] = {
     "drafting.pen_width": "pen {name!r} has width {width} mm, outside (0, 10]",
     "drafting.pen_colour": "pen {name!r} colour {colour!r} is not #rrggbb",
     "drafting.layer_name": "layer name {name!r} must match [a-z0-9_.-]{{1,64}}",
-    "drafting.text_role_height": "text role {name!r} needs 0 < min_height_mm <= height_mm",
+    "drafting.text_role_height": (
+        "the text role {name!r} needs a least height above 0 mm and not above its own height"
+    ),
     "drafting.text_role_face": "text role {name!r} has face {face!r}",
     "drafting.hatch_spacing": "hatch {name!r} needs a positive spacing",
     "drafting.fill_pattern_missing": "a hatch fill needs its pattern",
@@ -43,7 +45,7 @@ MESSAGES: Final[dict[str, str]] = {
         "the date format may not use the directive {directive}: only %Y, %y, %m, %d and %% are allowed"
     ),
     "drawing_style.status_missing": "the status {status} has no entry in statuses",
-    "drawing_style.role_unknown": "the text role {role} is not declared in text_roles",
+    "drawing_style.role_unknown": "the text role {role} is not declared in the drawing style",
     "drawing_style.layer_unknown": "the layer {layer} that the drawing needs is not declared in layers",
     "drawing.text_cut": "the text of {field} is cut to fit",
     "drawing.glyph_missing": "the character with code point {codepoint} is not in the font",
@@ -99,7 +101,7 @@ MESSAGES: Final[dict[str, str]] = {
         "a {base} detail needs a world box (plan) or one station (cross-section); its target does not fit"
     ),
     "drawing.detail_base_unknown": (
-        "the detail base {base} is not plan or cross_section; it is drawn as a plan"
+        "the detail base {base} is not a plan or a cross-section; it is drawn as a plan"
     ),
     "drawing.callout_unavailable": (
         "detail {label} cannot be called out on a {kind} viewport; only a plan's frame takes callouts"
@@ -158,9 +160,9 @@ MESSAGES: Final[dict[str, str]] = {
     "drawing_style.pen_width_snapped": (
         "the pen {pen} is {width:g} mm wide, off the standard series of widths; it is drawn {used:g} mm wide"
     ),
-    "drawing_style.hatch_unknown": "hatch_by names the hatch {hatch}, which hatches do not declare",
+    "drawing_style.hatch_unknown": "the drawing style names the hatch {hatch}, which it does not declare",
     "drawing.notes_overflow": "{lines} lines of the notes do not fit their viewport and are not shown",
-    "drawing.notes_no_slot": "the template {template} has no slots.notes, so its sheets have no notes",
+    "drawing.notes_no_slot": "the template {template} has no place for notes, so its sheets have no notes",
     "drawing.notes_too_long": "the notes hold {chars} characters, more than {limit}; the rest is not shown",
     "drawing.titleblock_missing": (
         "the title block's field {label} ({field}) has no value on this sheet ({set})"

@@ -13,7 +13,6 @@ signal committed(method: String, envelope: IpcEnvelope)
 
 const CAPTION_WIDTH_PX := 110.0
 ## Metres to the millimetre in the station field; the chainage in km to the metre's thousandth, which is the millimetre (T-199 item 12).
-const STATION_METRE_DECIMALS := 3
 const CHAINAGE_KM_DECIMALS := 6
 
 var _send := Callable()
@@ -169,15 +168,14 @@ func _build() -> void:
 		_status.theme_type_variation = &"WarningLabel"
 	else:
 		_status.theme_type_variation = &""
-	_station = NumberField.new()
+	_station = StationField.new()
 	_station.name = "Station"
-	_station.display_decimals = STATION_METRE_DECIMALS
 	_station.set_value(float(placement.get("station", 0.0)))
-	_station.tooltip_text = tr("The station of the junction on its main track, in metres. Enter moves it.")
+	_station.tooltip_text = tr("The station of the junction on its main track. Enter moves it.")
 	_station.text_submitted.connect(func(_text: String) -> void:
 		if _station.is_valid():
 			set_station(_station.value()))
-	_row(tr("Station [m]"), _station)
+	_row(tr("Station"), _station)
 	var station_label := Label.new()
 	station_label.name = "StationKm"
 	station_label.text = Fmt.station(float(placement.get("station", 0.0)), CHAINAGE_KM_DECIMALS)

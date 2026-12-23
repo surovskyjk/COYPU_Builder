@@ -70,7 +70,12 @@ func is_valid() -> bool:
 
 ## Whether the text is a number at all, inside the bounds or not. The owner words its reason from it.
 func is_number() -> bool:
-	return _plain(text).is_valid_float()
+	return _plain_of(text).is_valid_float()
+
+
+## The number `typed` names, in the form Godot parses; a field whose text is not a plain number reads it here ([StationField]).
+func _plain_of(typed: String) -> String:
+	return _plain(typed)
 
 
 ## The text with its decimal comma read as a point, the form Godot parses.
@@ -208,7 +213,7 @@ func _in_bounds(v: float) -> bool:
 
 
 func _on_text_typed(typed: String) -> void:
-	var trimmed := _plain(typed)
+	var trimmed := _plain_of(typed)
 	_valid = false
 	if not trimmed.is_valid_float():
 		return
@@ -268,8 +273,8 @@ func _on_gui_input(event: InputEvent) -> void:
 	var base := _value
 	var shown := shown_text(_value)
 	if is_number():
-		base = _plain(text).to_float()
-		shown = _plain(text)
+		shown = _plain_of(text)
+		base = shown.to_float()
 	var decimals := maxi(decimal_places(shown), decimal_places(exact_text(arrow_step)))
 	text = shown_text(_rounded(base + direction * arrow_step, decimals))
 	text_changed.emit(text)

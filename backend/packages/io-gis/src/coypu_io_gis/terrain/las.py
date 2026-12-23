@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import note, sha256_file
 from coypu_io_gis.sources.warned import reported, warned
@@ -45,10 +45,7 @@ def _laspy() -> Any:
     try:
         return import_module("laspy")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'laspy' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("laspy") from exc
 
 
 def _crs_string(crs: CRS) -> str:

@@ -124,6 +124,42 @@ EN: Final[Mapping[str, str]] = {
     "check.gradient.at_platform.max": "Grade along a platform",
     "check.ballast.depth": "Ballast under the sleeper",
     "check.ballast.crown": "Ballast crown width",
+    # the pack's entries that no check is named after (T-305)
+    "limit.track_spacing.max_search_m": "Search distance for a neighbouring track",
+    "limit.cut_slope.max": "Maximum cut slope",
+    "limit.fill_slope.max": "Maximum fill slope",
+    "limit.formation.min_width": "Minimum formation width",
+    "limit.drainage_gradient.min": "Minimum drainage gradient",
+    "limit.drainage.flat_length.max": "Greatest length without a drainage fall",
+    "limit.junction_spacing.min": "Minimum junction spacing",
+    "limit.clearance.min": "Minimum clearance",
+    "limit.clash.tolerance": "Clash tolerance",
+    "limit.radius.at_short_platform.min": "Minimum radius along a short platform",
+    "limit.platform.short_length.max": "Greatest length of a short platform",
+    "limit.platform.edge_height.min": "Minimum platform edge height",
+    "limit.platform.edge_height.max": "Maximum platform edge height",
+    "limit.platform.edge_offset.min": "Minimum platform edge distance",
+    "limit.platform.edge_offset.min_curve": "Minimum platform edge distance on a curve",
+    "limit.ballast.concrete.min_depth": "Minimum ballast under a concrete sleeper",
+    "limit.ballast.timber.min_depth": "Minimum ballast under a timber sleeper",
+    "limit.ballast.min_crown": "Minimum ballast crown width",
+    "limit.free_space.half_width": "Half width of the free space",
+    "limit.free_space.station_half_width": "Half width of the free space in a station",
+    "limit.free_space.height": "Height of the free space",
+    "limit.free_space.low_height": "Height of the low free space",
+    "limit.track_end.buffer_stop_reach": "Search distance for a buffer stop",
+    "limit.crossing.max_speed": "Maximum line speed at a level crossing",
+    "limit.crossing.cross_only.max_speed": "Maximum line speed at a crossing with a warning cross only",
+    "limit.crossing.angle.min": "Minimum angle of a level crossing",
+    "limit.crossing.road_width.min": "Minimum road width on a level crossing",
+    "limit.crossing.road_gradient.max": "Maximum road grade at a level crossing",
+    "limit.crossing.road_gradient.reach_m": "Length of road whose grade is checked",
+    "limit.crossing.equipment_distance.min": "Minimum distance of the crossing equipment",
+    "limit.cables.cover.min": "Minimum cable cover",
+    "limit.cables.under_track_cover.min": "Minimum cable cover under a track",
+    "limit.cables.separation.min": "Minimum cable separation",
+    "limit.cables.track_distance.min": "Minimum distance of a cable from a track",
+    "limit.cables.foundation_distance.min": "Minimum distance of a cable from a foundation",
 }
 
 CS: Final[Mapping[str, str]] = {
@@ -233,6 +269,42 @@ CS: Final[Mapping[str, str]] = {
     "check.gradient.at_platform.max": "Sklon podél nástupiště",
     "check.ballast.depth": "Kolejové lože pod pražcem",
     "check.ballast.crown": "Šířka koruny kolejového lože",
+    # the pack's entries that no check is named after (T-305)
+    "limit.track_spacing.max_search_m": "Vzdálenost hledání sousední koleje",
+    "limit.cut_slope.max": "Největší sklon svahu zářezu",
+    "limit.fill_slope.max": "Největší sklon svahu násypu",
+    "limit.formation.min_width": "Nejmenší šířka pláně",
+    "limit.drainage_gradient.min": "Nejmenší sklon odvodnění",
+    "limit.drainage.flat_length.max": "Největší délka bez spádu odvodnění",
+    "limit.junction_spacing.min": "Nejmenší vzdálenost výhybek",
+    "limit.clearance.min": "Nejmenší volná vzdálenost",
+    "limit.clash.tolerance": "Tolerance kolize",
+    "limit.radius.at_short_platform.min": "Nejmenší poloměr podél krátkého nástupiště",
+    "limit.platform.short_length.max": "Největší délka krátkého nástupiště",
+    "limit.platform.edge_height.min": "Nejmenší výška nástupištní hrany",
+    "limit.platform.edge_height.max": "Největší výška nástupištní hrany",
+    "limit.platform.edge_offset.min": "Nejmenší vzdálenost nástupištní hrany",
+    "limit.platform.edge_offset.min_curve": "Nejmenší vzdálenost nástupištní hrany v oblouku",
+    "limit.ballast.concrete.min_depth": "Nejmenší tloušťka lože pod betonovým pražcem",
+    "limit.ballast.timber.min_depth": "Nejmenší tloušťka lože pod dřevěným pražcem",
+    "limit.ballast.min_crown": "Nejmenší šířka koruny lože",
+    "limit.free_space.half_width": "Poloviční šířka volného prostoru",
+    "limit.free_space.station_half_width": "Poloviční šířka volného prostoru ve stanici",
+    "limit.free_space.height": "Výška volného prostoru",
+    "limit.free_space.low_height": "Výška nízkého volného prostoru",
+    "limit.track_end.buffer_stop_reach": "Vzdálenost hledání zarážedla",
+    "limit.crossing.max_speed": "Největší traťová rychlost na přejezdu",
+    "limit.crossing.cross_only.max_speed": "Největší traťová rychlost na přejezdu jen s výstražným křížem",
+    "limit.crossing.angle.min": "Nejmenší úhel přejezdu",
+    "limit.crossing.road_width.min": "Nejmenší šířka komunikace na přejezdu",
+    "limit.crossing.road_gradient.max": "Největší sklon komunikace u přejezdu",
+    "limit.crossing.road_gradient.reach_m": "Délka komunikace s kontrolou sklonu",
+    "limit.crossing.equipment_distance.min": "Nejmenší vzdálenost zařízení přejezdu",
+    "limit.cables.cover.min": "Nejmenší krytí kabelu",
+    "limit.cables.under_track_cover.min": "Nejmenší krytí kabelu pod kolejí",
+    "limit.cables.separation.min": "Nejmenší vzdálenost mezi kabely",
+    "limit.cables.track_distance.min": "Nejmenší vzdálenost kabelu od koleje",
+    "limit.cables.foundation_distance.min": "Nejmenší vzdálenost kabelu od základu",
 }
 
 TABLES: Final[Mapping[str, Mapping[str, str]]] = {ENGLISH: EN, CZECH: CS}
@@ -246,3 +318,9 @@ def label(language: str, key: str, **fields: object) -> str:
 def name_of(language: str, kind: str, item: str) -> str:
     """The label of an id of `kind` ("check", "family", "mode", …), or the id itself without one."""
     return TABLES[language].get(f"{kind}.{item}", item)
+
+
+def limit_name(language: str, name: str) -> str:
+    """The name of a rule pack's entry: its own label, or that of the check of the same name (T-305)."""
+    table = TABLES[language]
+    return table.get(f"limit.{name}") or table.get(f"check.{name}") or name

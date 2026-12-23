@@ -69,11 +69,8 @@ var _alignment_choice: OptionButton
 var _range_rows: Control
 var _from: NumberField
 var _to: NumberField
-var _from_station: Label
-var _to_station: Label
 var _station_row: Control
 var _station: NumberField
-var _station_text: Label
 var _stations_label: Label
 var _fit: Button
 var _fit_note: Label
@@ -575,7 +572,6 @@ func fit_range() -> void:
 		return
 	_to.set_value(value)
 	_target_touched = true
-	_update_stations()
 	_fit_note.text = tr("The range now ends at %s, where the content fits the frame. Apply sends it.") % Fmt.station(value, STATION_DECIMALS)
 	_fit_note.visible = true
 
@@ -766,7 +762,6 @@ func _show_target(viewport: Dictionary) -> void:
 		_stations_label.text = tr("Stations: %s") % ", ".join(texts)
 	elif target_kind == "world_box":
 		_stations_label.text = tr("A box of the world, drawn by its corners; it is not edited here.")
-	_update_stations()
 	_fit.visible = target_kind == "alignment_range" and not is_nan(fits_to(_issues(), String(viewport.get("id", ""))))
 
 
@@ -864,12 +859,6 @@ func _update_notes_count() -> void:
 	_notes_count.text = tr("%d of %d characters") % [_notes.text.length(), MAX_NOTE_CHARS]
 
 
-func _update_stations() -> void:
-	_from_station.text = Fmt.station(_from.value(), STATION_DECIMALS) if _from.is_valid() else ""
-	_to_station.text = Fmt.station(_to.value(), STATION_DECIMALS) if _to.is_valid() else ""
-	_station_text.text = Fmt.station(_station.value(), STATION_DECIMALS) if _station.is_valid() else ""
-
-
 func _build() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override(&"separation", 8)
@@ -932,16 +921,13 @@ func _build_view(column: VBoxContainer) -> void:
 	_target_box.add_child(range_rows)
 	var from_row := _station_row_of(tr("From station"))
 	_from = from_row[0]
-	_from_station = from_row[1]
-	range_rows.add_child(from_row[2])
+	range_rows.add_child(from_row[1])
 	var to_row := _station_row_of(tr("To station"))
 	_to = to_row[0]
-	_to_station = to_row[1]
-	range_rows.add_child(to_row[2])
+	range_rows.add_child(to_row[1])
 	var station_row := _station_row_of(tr("Station"))
 	_station = station_row[0]
-	_station_text = station_row[1]
-	_station_row = station_row[2]
+	_station_row = station_row[1]
 	_target_box.add_child(_station_row)
 	_stations_label = Label.new()
 	_stations_label.name = "Stations"
@@ -1143,30 +1129,19 @@ func _build_content(column: VBoxContainer) -> void:
 	hidden_scroll.add_child(_hidden_list)
 
 
-## A station field (metres, as Generate set enters them) with its `Fmt.station` text beside it: [field, label, row].
+## A station field under its caption: [field, row].
 func _station_row_of(caption: String) -> Array:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 8)
 	var label := _caption(caption)
 	label.custom_minimum_size = Vector2(90, 0)
 	row.add_child(label)
-	var field := NumberField.new()
-	field.display_decimals = STATION_DECIMALS
-	field.custom_minimum_size = Vector2(120, 0)
-	field.tooltip_text = tr("An absolute station in metres, as the alignment inspector shows it.")
+	var field := StationField.new()
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.tooltip_text = tr("A station of the alignment, as the alignment inspector shows it.")
 	row.add_child(field)
-	var unit := Label.new()
-	unit.text = tr("m")
-	row.add_child(unit)
-	var station := Label.new()
-	station.theme_type_variation = &"HintLabel"
-	station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(station)
-	field.value_edited.connect(func(_value: float) -> void:
-		_target_touched = true
-		_update_stations())
-	field.text_changed.connect(func(_text: String) -> void: _update_stations())
-	return [field, station, row]
+	field.value_edited.connect(func(_value: float) -> void: _target_touched = true)
+	return [field, row]
 
 
 func _caption(text: String) -> Label:

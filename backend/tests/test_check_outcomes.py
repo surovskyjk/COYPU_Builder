@@ -207,3 +207,33 @@ def test_a_check_compares_against_limits_the_schema_knows():
 def test_an_empty_view_has_only_the_imports_row():
     result = run(StaticView({}), packs())
     assert [(item.check, item.reason) for item in result.rules] == [("alignment.heading_kink", NOTHING)]
+
+
+def test_issues_with_one_start_station_keep_one_order_however_they_are_found():
+    """T-305: two issues of one check, object and start share an id until the list makes it unique, so
+    their own values order them, and each keeps its id."""
+    import itertools
+
+    from coypu_design.checks.issues import Issue
+    from coypu_design.checks.registry import _order, _unique
+
+    def issue(value: float | None, end: float, **args) -> Issue:
+        return Issue.make(
+            check="clearance.gauge",
+            family="clearance",
+            objects=("a", "b"),
+            s_from=100.0,
+            s_to=end,
+            value=value,
+            limit=0.0,
+            unit="m",
+            args={"design": "a", **args},
+        )
+
+    found = [issue(-0.2, 110.0), issue(-0.1, 110.0), issue(None, 110.0), issue(-0.2, 110.0, side="left")]
+    orders = {
+        tuple((item.id, item.value, str(item.args)) for item in _unique(sorted(items, key=_order)))
+        for items in itertools.permutations(found)
+    }
+    assert len(orders) == 1
+    assert len({item[0] for item in next(iter(orders))}) == len(found)

@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from typing import Final
 
+from coypu_kernel.extras import SYNC_COMMAND
+
 MESSAGES: Final[dict[str, str]] = {
     "report.xlsx_unavailable": (
-        "XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra xlsx"
+        f"XLSX output needs the optional openpyxl, which is not installed: run {SYNC_COMMAND}"
     ),
     "report.cannot_write": "cannot write {path}: {reason}",
     "report.bad_format": "the report format must be csv or xlsx, got '{format}'",
@@ -22,9 +24,9 @@ MESSAGES: Final[dict[str, str]] = {
     "report.overwrite_refused": "{path} exists; set overwrite to replace it",
     "report.no_folder": "the folder of {path} does not exist or is not a folder",
     "report.no_quantities": (
-        "the variant {variant} holds no computed quantities; run quantities.compute first"
+        "the variant {variant} holds no computed quantities; compute the quantities first"
     ),
-    "report.compare_needs_variant": "the compare section needs compare_with, the variant to compare with",
+    "report.compare_needs_variant": "the comparison section needs a second variant to compare with",
     "report.stale": (
         "the quantities are of history position {position}, not of the current one {current}; the report's "
         "summary says so"

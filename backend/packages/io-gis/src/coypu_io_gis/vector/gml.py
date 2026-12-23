@@ -28,15 +28,12 @@ def id_over_limit(identifier: str) -> bool:
 
 
 def xml_modules() -> tuple[ModuleType, ModuleType]:
-    from coypu_io_gis.envelope import GisExtraMissing
+    from coypu_io_gis.envelope import gis_extra_missing
 
     try:
         return import_module("defusedxml.ElementTree"), import_module("defusedxml.common")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'defusedxml' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("defusedxml") from exc
 
 
 def local_name(tag: Any) -> str:
