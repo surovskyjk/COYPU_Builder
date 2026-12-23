@@ -26,7 +26,11 @@ from typing import Any, Final
 import ezdxf
 from ezdxf.document import CREATED_BY_EZDXF, Drawing
 from ezdxf.enums import TextEntityAlignment
-from ezdxf.lldxf.const import INVALID_LAYER_NAME_CHARACTERS, VALID_DXF_LINEWEIGHTS
+from ezdxf.lldxf.const import (
+    BOUNDARY_PATH_OUTERMOST,
+    INVALID_LAYER_NAME_CHARACTERS,
+    VALID_DXF_LINEWEIGHTS,
+)
 from ezdxf.tools.codepage import tocodepage
 from ezdxf.tools.juliandate import juliandate
 
@@ -143,9 +147,9 @@ class _Writer:
                 if ("path", offset, item.key) in self.written:
                     return
                 self.written.add(("path", offset, item.key))
-            points = _shifted(item.points, offset)
+            rings = [_shifted(ring, offset) for ring in item.rings]
             scale = frame.scale_n / 1000.0
-            self._path(self.doc.modelspace(), item, points, scale, math.degrees(frame.rotation_rad))
+            self._path(self.doc.modelspace(), item, rings, scale, math.degrees(frame.rotation_rad))
             return
         identity = ("image", offset, item.frame, item.png)
         if identity in self.written:
@@ -155,7 +159,7 @@ class _Writer:
 
     def _paper_item(self, layout: Any, item: model.Path | model.Text | model.Symbol | model.Image) -> None:
         if isinstance(item, model.Path):
-            self._path(layout, item, _shifted(item.points, (0.0, 0.0)), 1.0, 0.0)
+            self._path(layout, item, [_shifted(ring, (0.0, 0.0)) for ring in item.rings], 1.0, 0.0)
         elif isinstance(item, model.Text):
             self.layer(item.layer)
             entity = layout.add_text(
@@ -190,33 +194,37 @@ class _Writer:
         self,
         entities: Any,
         item: model.Path,
-        points: Sequence[tuple[float, float]],
+        rings: Sequence[Sequence[tuple[float, float]]],
         scale: float,
         turn_deg: float,
     ) -> None:
+        points = rings[0]
         if not points:
             return
         layer = self.layer(item.layer)
         if item.fill is not None and len(points) >= 3:
-            self._hatch(entities, points, item.fill, _dxf_layer(layer.name), scale, turn_deg)
-        entities.add_lwpolyline(
-            points,
-            close=item.closed,
-            dxfattribs=_entity_attribs(layer, item.pen),
-        )
-        self.tick()
+            self._hatch(entities, rings, item.fill, _dxf_layer(layer.name), scale, turn_deg)
+        for ring in rings:
+            entities.add_lwpolyline(
+                ring,
+                close=item.closed,
+                dxfattribs=_entity_attribs(layer, item.pen),
+            )
+            self.tick()
 
     def _hatch(
         self,
         entities: Any,
-        points: Sequence[tuple[float, float]],
+        rings: Sequence[Sequence[tuple[float, float]]],
         fill: model.Fill,
         layer: str,
         scale: float,
         turn_deg: float,
     ) -> None:
         hatch = entities.add_hatch(color=7, dxfattribs={"layer": layer})
-        hatch.paths.add_polyline_path(list(points), is_closed=True)
+        hatch.paths.add_polyline_path(list(rings[0]), is_closed=True)
+        for hole in rings[1:]:
+            hatch.paths.add_polyline_path(list(hole), is_closed=True, flags=BOUNDARY_PATH_OUTERMOST)
         if fill.kind == "solid":
             hatch.set_solid_fill(color=7)
             hatch.rgb = _rgb(fill.colour)

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 
@@ -27,11 +27,11 @@ from coypu_drafting.model import HatchFamily, HatchPattern
 QUARTER_TURNS: Final = {0.0: (1.0, 0.0), 90.0: (0.0, 1.0), 180.0: (-1.0, 0.0), 270.0: (0.0, -1.0)}
 
 
-def _rings(polygon: object) -> list[np.ndarray]:
-    array = np.asarray(polygon, dtype=np.float64)
-    if array.ndim == 2:
-        return [array]
-    return [np.asarray(ring, dtype=np.float64) for ring in polygon]  # type: ignore[attr-defined]
+def _rings(polygon: Any) -> list[np.ndarray]:
+    """The rings of a polygon given as its points or as a list of rings, of any lengths."""
+    if len(polygon) and np.ndim(polygon[0]) == 1:
+        return [np.asarray(polygon, dtype=np.float64)]
+    return [np.asarray(ring, dtype=np.float64) for ring in polygon]
 
 
 def _direction(angle_deg: float) -> np.ndarray:
@@ -100,7 +100,7 @@ def _family(rings: Sequence[np.ndarray], family: HatchFamily, scale: float) -> l
     return segments
 
 
-def hatch_lines(polygon: object, hatch: HatchPattern, scale: float = 1.0) -> np.ndarray:
+def hatch_lines(polygon: Any, hatch: HatchPattern, scale: float = 1.0) -> np.ndarray:
     """The hatch segments inside `polygon`, as an array of shape (m, 2, 2): each family of the pattern in
     turn (T-258), its spacing, offset, shift and dashes times `scale`."""
     rings = [ring for ring in _rings(polygon) if ring.size]

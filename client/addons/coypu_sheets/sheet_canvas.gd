@@ -306,12 +306,26 @@ func fit_area() -> Rect2:
 
 ## Frames the whole paper in [method fit_area], centred, with a margin.
 func fit() -> void:
+	var view := _fitted_view()
+	if view.x > 0.0:
+		set_view(view.x, Vector2(view.y, view.z))
+
+
+## Whether the view is the one [method fit] gives now: the user has neither zoomed nor panned since.
+func is_fitted() -> bool:
+	var view := _fitted_view()
+	return view.x > 0.0 and is_equal_approx(view.x, _zoom) and Vector2(view.y, view.z).distance_to(_pan) < 0.5
+
+
+## The zoom and the pan of [method fit], as (zoom, x, y); a zoom of 0 without a paper or an area.
+func _fitted_view() -> Vector3:
 	var paper := paper_size()
 	var area := fit_area().grow(-FIT_MARGIN_PX)
 	if paper.x <= 0.0 or paper.y <= 0.0 or area.size.x <= 0.0 or area.size.y <= 0.0:
-		return
+		return Vector3.ZERO
 	var zoom_to := clampf(minf(area.size.x / paper.x, area.size.y / paper.y), MIN_ZOOM, MAX_ZOOM)
-	set_view(zoom_to, area.position + (area.size - paper * zoom_to) * 0.5)
+	var at := area.position + (area.size - paper * zoom_to) * 0.5
+	return Vector3(zoom_to, at.x, at.y)
 
 
 ## One paper millimetre is one millimetre of the screen, about the centre of the fit area.

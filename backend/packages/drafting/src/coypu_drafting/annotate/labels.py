@@ -17,6 +17,11 @@ protected path and no box: a path that passes through the anchor itself, and an 
 A request with no free position is reported as unplaced; a hidden request is counted as hidden and never
 placed.
 
+The lines of the sheet's marks (T-294: a cloud, a callout's shape, the leaders of callouts and notes) are
+avoided too, by the box and by the leader. A request that is free nowhere clear of them takes the position it
+would have without them, and the placement reports `drawing.label_crosses_mark` for it: a mark is set over a
+drawing that is finished, so it never takes a label off the sheet.
+
 A label override (T-221 B) wins. Its `offset_mm` runs from the anchor to the text's baseline start (justified
 `bl`, the point a composed `Text` gives as its origin), whatever the request's own candidates justify. The
 overridden requests are placed first, each exactly where its override puts it, and the other labels avoid
@@ -70,7 +75,7 @@ class LabelRequest:
     face: str
     anchor: tuple[float, float]
     candidates: tuple[Candidate, ...]
-    priority: int = 0
+    priority: float = 0
     leader: bool = False
     hidden: bool = False
     overridden: bool = False
@@ -79,7 +84,7 @@ class LabelRequest:
 @dataclass(frozen=True)
 class Placement:
     """The placed texts, the leaders as (anchor, box corner, key), the unplaced labels, the hidden keys and
-    the issues (an overridden label that overlaps)."""
+    the issues (an overridden label that overlaps, a label that crosses a mark)."""
 
     texts: tuple[Text, ...]
     leaders: tuple[tuple[tuple[float, float], tuple[float, float], str], ...]
@@ -92,7 +97,8 @@ def apply_overrides(
     requests: Sequence[LabelRequest], overrides: Mapping[str, LabelOverride]
 ) -> tuple[LabelRequest, ...]:
     """The requests with their viewport's label overrides: a hidden one is hidden, and an offset one is placed
-    with its baseline start at the anchor plus the offset, in the override's rotation (0 when it has none)."""
+    with its baseline start at the anchor plus the offset, in the override's rotation; an override without one
+    keeps the rotation of the label's first own position (F393)."""
     adjusted: list[LabelRequest] = []
     for request in requests:
         override = overrides.get(request.key)
@@ -101,7 +107,9 @@ def apply_overrides(
         elif override.hidden:
             adjusted.append(replace(request, hidden=True))
         elif override.offset_mm is not None:
-            rotation = override.rotation_rad if override.rotation_rad is not None else 0.0
+            rotation = override.rotation_rad
+            if rotation is None:
+                rotation = request.candidates[0].rotation_rad if request.candidates else 0.0
             candidate = Candidate(offset_mm=override.offset_mm, rotation_rad=rotation, justify="bl")
             adjusted.append(replace(request, candidates=(candidate,), overridden=True))
         else:
@@ -311,14 +319,16 @@ def _nearest_corner(points: tuple[Point, ...], anchor: Point) -> Point:
 
 
 class _Scene:
-    """What labels avoid: the placed boxes, the sheet's obstacles, each viewport's protected segments and
-    each viewport's blocked areas (the other frames)."""
+    """What labels avoid: the placed boxes, the sheet's obstacles, each viewport's protected segments, each
+    viewport's blocked areas (the other frames), and the segments of the sheet's marks, which only a test with
+    `marks` sees."""
 
     def __init__(
         self,
         obstacles: Sequence[np.ndarray],
         protected: Mapping[str, Sequence[np.ndarray]],
         blocked: Mapping[str, Sequence[np.ndarray]],
+        marks: Sequence[np.ndarray] = (),
     ) -> None:
         self.placed = Grid()
         self.leaders = Grid()
@@ -338,8 +348,14 @@ class _Scene:
             viewport_id: [Shape(np.asarray(polygon, dtype=np.float64)) for polygon in blocked[viewport_id]]
             for viewport_id in sorted(blocked)
         }
+        self.marks = Grid()
+        for line in marks:
+            for segment in segments_of(line):
+                self.marks.add(segment)
 
-    def box_free(self, box: Shape, viewport_id: str) -> bool:
+    def box_free(self, box: Shape, viewport_id: str, marks: bool = True) -> bool:
+        if marks and self.marks.hits(box):
+            return False
         if self.placed.hits(box) or self.leaders.hits(box) or self.obstacles.hits(box):
             return False
         grid = self.protected.get(viewport_id)
@@ -347,13 +363,17 @@ class _Scene:
             return False
         return not any(shapes_overlap(box, area) for area in self.blocked.get(viewport_id, ()))
 
-    def leader_free(self, anchor: Point, corner: Point, own: Shape, viewport_id: str) -> bool:
+    def leader_free(
+        self, anchor: Point, corner: Point, own: Shape, viewport_id: str, marks: bool = True
+    ) -> bool:
         length = math.hypot(corner[0] - anchor[0], corner[1] - anchor[1])
         if length <= LEADER_START_MM:
             return True
         t = LEADER_START_MM / length
         start = (anchor[0] + t * (corner[0] - anchor[0]), anchor[1] + t * (corner[1] - anchor[1]))
         leader = Shape((start, corner))
+        if marks and self.marks.hits(leader):
+            return False
         for grid in (self.placed, self.obstacles):
             for other in grid.near(leader.bbox):
                 if other is own or _contains(other, anchor):
@@ -371,22 +391,23 @@ def _try(
     rect: tuple[float, float, float, float],
     scene: _Scene,
     anchor_inside: bool,
+    marks: bool,
 ) -> tuple[Shape, Point | None] | None:
     """The box of a candidate and its leader's corner (None: no leader); None as a whole when the candidate
-    is not free."""
+    is not free. `marks` says whether the sheet's marks are avoided."""
     anchor = (request.anchor[0] + candidate.offset_mm[0], request.anchor[1] + candidate.offset_mm[1])
     points = _box_points(measure, anchor, candidate.rotation_rad, candidate.justify)
     if not _inside_points(points, rect):
         return None
     box = Shape(points)
-    if not scene.box_free(box, request.viewport_id):
+    if not scene.box_free(box, request.viewport_id, marks):
         return None
     corner: Point | None = None
     if request.leader:
         start = _leader_start(request, candidate)
         nearest = _nearest_corner(points, start)
         if math.hypot(nearest[0] - start[0], nearest[1] - start[1]) > LEADER_MIN_MM:
-            if not anchor_inside or not scene.leader_free(start, nearest, box, request.viewport_id):
+            if not anchor_inside or not scene.leader_free(start, nearest, box, request.viewport_id, marks):
                 return None
             corner = nearest
     return box, corner
@@ -408,13 +429,15 @@ def place_labels(
     *,
     protected: Mapping[str, Sequence[np.ndarray]] | None = None,
     blocked: Mapping[str, Sequence[np.ndarray]] | None = None,
+    marks: Sequence[np.ndarray] = (),
 ) -> Placement:
     """Place the labels of a sheet (contracts A11 and B8). `obstacles` are convex polygons or segments every
     label avoids; `protected` gives each viewport's protected polylines and `blocked` the areas its labels
-    avoid (the other viewports' frames), both in paper millimetres. `style` gives each role's cap height."""
+    avoid (the other viewports' frames), both in paper millimetres. `marks` are the polylines of the sheet's
+    marks, avoided where there is room (T-294). `style` gives each role's cap height."""
     keys = [request.key for request in requests]
     assert len(set(keys)) == len(keys), "label keys are unique on a sheet"
-    scene = _Scene(obstacles, protected or {}, blocked or {})
+    scene = _Scene(obstacles, protected or {}, blocked or {}, marks)
     texts: list[Text] = []
     leaders: list[tuple[tuple[float, float], tuple[float, float], str]] = []
     unplaced: list[UnplacedLabel] = []
@@ -436,16 +459,27 @@ def place_labels(
                 candidate for distance in LEADER_DISTANCES_MM for candidate in leader_candidates(distance)
             ]
         chosen: tuple[Candidate, Shape, Point | None] | None = None
-        for candidate in tried:
-            found = _try(request, candidate, measure, rect, scene, anchor_inside)
-            if found is not None:
-                chosen = (candidate, *found)
+        for avoid_marks in (True, False) if scene.marks.shapes else (True,):
+            for candidate in tried:
+                found = _try(request, candidate, measure, rect, scene, anchor_inside, avoid_marks)
+                if found is not None:
+                    chosen = (candidate, *found)
+                    break
+            if chosen is not None:
                 break
         if chosen is None:
             unplaced.append(
                 UnplacedLabel(key=request.key, viewport_id=request.viewport_id, text=request.text)
             )
             continue
+        if not avoid_marks:
+            issues.append(
+                DrawingIssue(
+                    "drawing.label_crosses_mark",
+                    {"text": request.text, "viewport": request.viewport_id},
+                    request.viewport_id,
+                )
+            )
         candidate, box, corner = chosen
         scene.placed.add(box)
         texts.append(_text(request, candidate, measure.height))

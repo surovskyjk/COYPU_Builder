@@ -17,9 +17,10 @@ extends VBoxContainer
 ##
 ## At a station inside a structure the reply carries the structure's parts cut by the section (T-262, contract 3): each a closed
 ## polygon with its structure, part and material. They are drawn under the links, filled with their material's tint (concrete hatched
-## too), and a legend in the canvas's lower left lists each structure's materials. A part that holds a rail head encloses the track, as
-## a bored tunnel's lining (the family's face) does: it is drawn as a thick outline, unfilled, so the track inside shows, and only a
-## click near that outline names it. A click on a part, away from every link, names its structure ([signal structure_clicked]), and the
+## too), and a legend in the canvas's lower left lists each structure's materials. A part may have holes, as a tunnel's lining with a
+## thickness has its inside (T-294): they are not filled, and a click in one does not name the part. A part that holds a rail head
+## outside its holes encloses the track, as a lining without a thickness (the family's face) does: it is drawn as a thick outline,
+## unfilled, so the track inside shows, and only a click near that outline names it. A click on a part, away from every link, names its structure ([signal structure_clicked]), and the
 ## controller selects it as a click in the 3D view does.
 ##
 ## Fetching is coalesced: one request is in flight at a time, and when it answers the newest station asked for is fetched next, so the
@@ -105,7 +106,7 @@ var _drawn_dimensions: Array[Dictionary] = []
 var _drawn_gauge := PackedVector2Array()
 var _drawn_cuts: Array[Dictionary] = []
 var _drawn_cables: Array[Dictionary] = []  # T-282: `{id, part, points}` per part of a cable route drawn
-var _drawn_structures: Array[Dictionary] = []  # T-262: `{id, part, material, points, encloses}` per part drawn
+var _drawn_structures: Array[Dictionary] = []  # T-262: `{id, part, material, points, holes, encloses}` per part drawn
 var _legend: Array[Dictionary] = []  # T-262: `{text, material}` per row of the legend drawn
 var _selection: Dictionary = {}  # the corridor selection (T-260): `{design_id, station, link_code, side, offset}`
 
@@ -511,31 +512,69 @@ func _draw_gauge() -> void:
 		_drawn_cuts.append({"id": String(cut.get("id", "")), "infringes": infringes, "points": points})
 
 
-## The parts of the structures the section cuts (T-262): each filled with its material's tint, a concrete one hatched, and outlined;
-## one that encloses the track only outlined, thick, in its tint's colour.
+## The parts of the structures the section cuts (T-262): each filled with its material's tint, a concrete one hatched, its holes left
+## out, and outlined; one that encloses the track only outlined, thick, in its tint's colour.
 func _draw_structures() -> void:
 	var heads := _rail_heads()
 	for part: Dictionary in _section.get("structures", []):
-		var points := PackedVector2Array()
-		for pair in part.get("polygon", []):
-			points.append(to_canvas(float(pair[0]), float(pair[1])))
+		var points := _canvas_ring(part.get("polygon", []))
 		if points.size() < 3:
 			continue
+		var holes: Array[PackedVector2Array] = []
+		for given: Array in part.get("holes", []):
+			var hole := _canvas_ring(given)
+			if hole.size() >= 3:
+				holes.append(hole)
 		var code := String(part.get("material", ""))
 		var tint: Color = MATERIAL_TINTS.get(code, MATERIAL_TINTS["other"])
 		var ring := points + PackedVector2Array([points[0]])
-		var encloses := heads.any(func(head: Vector2) -> bool: return Geometry2D.is_point_in_polygon(head, points))
+		var encloses := heads.any(func(head: Vector2) -> bool: return _in_part(head, points, holes))
 		if encloses:
 			_canvas.draw_polyline(ring, Color(tint, 1.0), ENCLOSING_PX + 2.0, true)
 			_canvas.draw_polyline(ring, COLOURS["structure"], 1.0, true)
 		else:
-			if not Geometry2D.triangulate_polygon(points).is_empty():
-				_canvas.draw_colored_polygon(points, tint)
+			var fill := keyhole(points, holes)
+			if not Geometry2D.triangulate_polygon(fill).is_empty():
+				_canvas.draw_colored_polygon(fill, tint)
 			if code == "concrete":
-				_draw_hatch(points)
-			_canvas.draw_polyline(ring, COLOURS["structure"], 1.5, true)
+				_draw_hatch(points, holes)
+			for edge: PackedVector2Array in [points] + holes:
+				_canvas.draw_polyline(edge + PackedVector2Array([edge[0]]), COLOURS["structure"], 1.5, true)
 		_drawn_structures.append({"id": String(part.get("id", "")), "part": String(part.get("part", "")), "material": code,
-			"points": points, "encloses": encloses})
+			"points": points, "holes": holes, "encloses": encloses})
+
+
+func _canvas_ring(pairs: Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for pair in pairs:
+		points.append(to_canvas(float(pair[0]), float(pair[1])))
+	return points
+
+
+static func _in_part(at: Vector2, points: PackedVector2Array, holes: Array[PackedVector2Array]) -> bool:
+	if not Geometry2D.is_point_in_polygon(at, points):
+		return false
+	return not holes.any(func(hole: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, hole))
+
+
+## `points` with each hole joined to it by a bridge of no width at their nearest corners, the hole run the other way round: the one ring
+## that `draw_colored_polygon`, which knows no holes, fills as the ring between them.
+static func keyhole(points: PackedVector2Array, holes: Array[PackedVector2Array]) -> PackedVector2Array:
+	var ring := points
+	for hole in holes:
+		var inner := hole.duplicate()
+		if Geometry2D.is_polygon_clockwise(inner) == Geometry2D.is_polygon_clockwise(ring):
+			inner.reverse()
+		var from := 0
+		var to := 0
+		for i in ring.size():
+			for j in inner.size():
+				if ring[i].distance_squared_to(inner[j]) < ring[from].distance_squared_to(inner[to]):
+					from = i
+					to = j
+		var round_hole := inner.slice(to) + inner.slice(0, to + 1)
+		ring = ring.slice(0, from + 1) + round_hole + ring.slice(from)
+	return ring
 
 
 ## The section's rail heads in canvas pixels.
@@ -550,8 +589,8 @@ func _rail_heads() -> Array[Vector2]:
 	return heads
 
 
-## Lines at 45° every [constant HATCH_PX] across the polygon `points`, clipped to it.
-func _draw_hatch(points: PackedVector2Array) -> void:
+## Lines at 45° every [constant HATCH_PX] across the polygon `points`, clipped to it and out of its holes.
+func _draw_hatch(points: PackedVector2Array, holes: Array[PackedVector2Array]) -> void:
 	var box := Rect2(points[0], Vector2.ZERO)
 	for p in points:
 		box = box.expand(p)
@@ -560,7 +599,13 @@ func _draw_hatch(points: PackedVector2Array) -> void:
 	while k <= reach:
 		var a := Vector2(box.position.x + k, box.position.y)
 		var b := a + Vector2(-reach, reach)
-		for piece: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), points):
+		var pieces := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), points)
+		for hole in holes:
+			var outside: Array[PackedVector2Array] = []
+			for piece in pieces:
+				outside.append_array(Geometry2D.clip_polyline_with_polygon(piece, hole))
+			pieces = outside
+		for piece: PackedVector2Array in pieces:
 			if piece.size() >= 2:
 				_canvas.draw_line(piece[0], piece[piece.size() - 1], COLOURS["structure"], 1.0, true)
 		k += HATCH_PX
@@ -638,7 +683,7 @@ static func material_name(code: String) -> String:
 	return code
 
 
-## The structure parts drawn (T-262): `{id, part, material, points, encloses}`, the points in canvas pixels, `encloses` true for a part
+## The structure parts drawn (T-262): `{id, part, material, points, holes, encloses}`, the points in canvas pixels, `encloses` true for a part
 ## drawn as an outline because it holds a rail head.
 func drawn_structures() -> Array[Dictionary]:
 	return _drawn_structures
@@ -660,7 +705,7 @@ func structure_at(at: Vector2) -> String:
 				var near := Geometry2D.get_closest_point_to_segment(at, points[k], points[(k + 1) % points.size()])
 				if near.distance_to(at) <= HOVER_PX:
 					return String(part["id"])
-		elif Geometry2D.is_point_in_polygon(at, points):
+		elif _in_part(at, points, part["holes"]):
 			return String(part["id"])
 	return ""
 

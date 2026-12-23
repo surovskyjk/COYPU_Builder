@@ -18,9 +18,12 @@ elements between them: the key points' texts and the elements' texts in station 
 `GROUP_SEPARATOR`. Its anchor is beyond the rails at the run's middle station, where its leader starts; it
 reads along the axis there, one corner of its box at the perpendicular foot, in rows `GROUP_ROW_MM` apart,
 outward first, then on the other side with its leader from beyond the rails there (priority `GROUP_PRIORITY`).
-Each key point keeps its tick. The threshold comes from the label's height: a key-point label reads across the
-axis, so along it it takes its box's thickness (the cap height, the placement allowance and the face's
-descender) and the gap to its neighbour (`label_room_mm`), and a run starts below `GROUP_ROOMS` such rooms.
+A run of more than `GROUP_MAX_VALUES` texts is cut into labels of about equal length, none of more than that
+many, each anchored at the middle of its own part of the run (T-294): one line of thirteen is wider than the
+sheet has room for. The last part is placed first. Each key point keeps its tick. The threshold comes from
+the label's height: a key-point label reads across the axis, so along it it takes its box's thickness (the
+cap height, the placement allowance and the face's descender) and the gap to its neighbour
+(`label_room_mm`), and a run starts below `GROUP_ROOMS` such rooms.
 """
 
 from __future__ import annotations
@@ -80,6 +83,8 @@ GROUP_ROW_MM: Final = 4.0
 """The distance between the rows a run's label tries, outward from the rails."""
 GROUP_ROWS: Final = 12
 GROUP_SEPARATOR: Final = "; "
+GROUP_MAX_VALUES: Final = 6
+"""The most texts one group label holds."""
 
 
 @dataclass(frozen=True)
@@ -291,7 +296,7 @@ def group_candidates(tangent: np.ndarray, outward: np.ndarray, reach: float) -> 
     return tuple(out)
 
 
-def _group_request(
+def _group_requests(
     run: Sequence[KeyPoint],
     rows: Sequence[HorizontalRow],
     alignment: Alignment,
@@ -300,31 +305,68 @@ def _group_request(
     style: DrawingStyle,
     viewport_id: str,
     reach: float,
-) -> LabelRequest:
-    """One label for a run (contract 2): its key points' and its elements' texts in station order, anchored
-    at the run's middle station `reach` outward from the axis, beyond the rails, as a key point's label is."""
+) -> list[LabelRequest]:
+    """The labels of a run (contract 2): its key points' and its elements' texts in station order, in one
+    label or, over `GROUP_MAX_VALUES` texts, in several. The last part is placed first: a label's first
+    position reads on from its foot, so an earlier part placed before it would lie across its leader."""
     first, last = run[0].station, run[-1].station
-    parts: list[tuple[float, int, str]] = [(p.station, 0, _key_point_text(p, breaks, style)) for p in run]
+    parts = [(p.station, 0, p.station, _key_point_text(p, breaks, style)) for p in run]
     for row in rows:
         if first <= row.s0 and row.s1 <= last:
             text = element_text(row, style)
             if text is not None:
-                parts.append((row.s0, 1, text))
+                parts.append((row.s0, 1, row.s1, text))
+    parts.sort(key=lambda part: part[:2])
+    count = math.ceil(len(parts) / GROUP_MAX_VALUES)
+    cuts = [round(index * len(parts) / count) for index in range(count + 1)]
+    turning = next((p for p in run if p.turns != "straight"), run[0])
+    return [
+        _group_request(
+            [text for _station, _order, _end, text in parts[low:high]],
+            parts[low][0],
+            parts[high - 1][2],
+            turning,
+            alignment,
+            transform,
+            style,
+            viewport_id,
+            reach,
+            GROUP_PRIORITY + (len(parts) - high) / len(parts),
+        )
+        for low, high in zip(cuts[:-1], cuts[1:], strict=True)
+    ]
+
+
+def _group_request(
+    texts: Sequence[str],
+    first: float,
+    last: float,
+    turning: KeyPoint,
+    alignment: Alignment,
+    transform: ViewTransform,
+    style: DrawingStyle,
+    viewport_id: str,
+    reach: float,
+    priority: float,
+) -> LabelRequest:
+    """One label of `texts` for the stations `first` to `last` of a run, anchored at their middle, `reach`
+    outward from the axis, beyond the rails, as a key point's label is. `turning` says which side is
+    outward."""
     middle = (first + last) / 2.0
     model_point, left = track_point(alignment, middle)
     normal = paper_vector(transform, left)
-    outward = _outward(next((p for p in run if p.turns != "straight"), run[0]), normal)
+    outward = _outward(turning, normal)
     anchor = transform.to_paper(model_point) + reach * outward
     tangent = np.array([normal[1], -normal[0]])
     return LabelRequest(
         key=f"key_point_group:{viewport_id}:{round(first * 1000.0)}",
         viewport_id=viewport_id,
-        text=GROUP_SEPARATOR.join(text for _station, _order, text in sorted(parts)),
+        text=GROUP_SEPARATOR.join(texts),
         role=LABEL_ROLE,
         face=style.text_roles[LABEL_ROLE].face,
         anchor=(float(anchor[0]), float(anchor[1])),
         candidates=group_candidates(tangent, outward, reach),
-        priority=GROUP_PRIORITY,
+        priority=priority,
         leader=True,
     )
 
@@ -380,8 +422,8 @@ def curve_annotation(
             requests.append(request)
     for run in found:
         if len(run) > 1:
-            requests.append(
-                _group_request(run, rows, alignment, breaks, transform, style, viewport_id, reach)
+            requests.extend(
+                _group_requests(run, rows, alignment, breaks, transform, style, viewport_id, reach)
             )
             continue
         (point,) = run

@@ -3,6 +3,8 @@ overrides and determinism over seeded requests."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from coypu_drafting.annotate.labels import (
@@ -278,6 +280,18 @@ def test_an_override_offset_runs_to_the_baseline_start_whatever_the_candidate_ju
     assert placement.issues == ()
 
 
+def test_an_override_without_a_rotation_keeps_the_labels_own_rotation() -> None:
+    """F393: a label moved by hand reads along its track as before; an override's own rotation wins."""
+    request = _request("label.radius", (100.0, 100.0), [Candidate((0.0, 2.0), 0.4, "bc")], text="R = 300")
+    for override, rotation in (
+        (LabelOverride(offset_mm=(3.0, 4.0)), 0.4),
+        (LabelOverride(offset_mm=(3.0, 4.0), rotation_rad=0.0), 0.0),
+    ):
+        moved = apply_overrides([request], {"label.radius": override})
+        (text,) = place_labels(moved, [], {"v1": _frame()}, metrics(), _style()).texts
+        assert text.rotation_rad == rotation
+
+
 def test_an_overridden_label_stays_at_its_override_over_an_obstacle_and_the_sheet_lists_it() -> None:
     dropped = _request("label.radius", (100.0, 100.0), [Candidate((0.0, 0.0), 0.0, "tl")], text="R = 300")
     other = _request(
@@ -316,3 +330,56 @@ def test_an_overridden_label_placed_free_lists_no_issue() -> None:
     placement = place_labels(moved, [_box(90.0, 90.0, 20.0, 5.0)], {"v1": _frame()}, metrics(), _style())
     assert len(placement.texts) == 1
     assert placement.issues == ()
+
+
+# --- the marks of the sheet (T-294, F424)
+# ---------------------------------------------------------------------
+
+
+def _segment_hits(placement, line: np.ndarray) -> bool:
+    """Whether a placed text or a leader crosses `line`."""
+    segments = [np.array(pair) for pair in zip(line[:-1], line[1:], strict=True)]
+    shapes = [np.array(text_box(text, metrics())) for text in placement.texts]
+    shapes += [np.array([start, end]) for start, end, _key in placement.leaders]
+    return any(overlaps(shape, segment) for shape in shapes for segment in segments)
+
+
+def test_a_label_moves_off_a_line_of_a_mark_to_its_next_candidate() -> None:
+    request = _request(
+        "label.a", (100.0, 100.0), [Candidate((1.0, 1.0), 0.0, "bl"), Candidate((1.0, -1.0), 0.0, "tl")]
+    )
+    line = np.array([(95.0, 102.0), (130.0, 102.0)])
+    free = place_labels([request], [], {"v1": _frame()}, metrics(), _style())
+    assert free.texts[0].justify == "bl" and _segment_hits(free, line)
+    moved = place_labels([request], [], {"v1": _frame()}, metrics(), _style(), marks=[line])
+    assert moved.texts[0].justify == "tl" and not _segment_hits(moved, line)
+    assert moved.issues == ()
+
+
+def test_a_labels_leader_does_not_cross_a_line_of_a_mark() -> None:
+    request = replace(_request("label.a", (100.0, 100.0), [Candidate((0.0, 9.0), 0.0, "bc")]), leader=True)
+    line = np.array([(80.0, 104.0), (120.0, 104.0)])
+    free = place_labels([request], [], {"v1": _frame()}, metrics(), _style())
+    assert len(free.leaders) == 1 and _segment_hits(free, line)
+    moved = place_labels([request], [], {"v1": _frame()}, metrics(), _style(), marks=[line])
+    assert len(moved.texts) == 1 and not _segment_hits(moved, line)
+
+
+def test_a_label_with_no_place_clear_of_the_marks_keeps_its_old_one_and_the_sheet_lists_it() -> None:
+    candidates = [Candidate((1.0, 1.0), 0.0, "bl"), Candidate((1.0, -1.0), 0.0, "tl")]
+    blocker = _request("label.0", (100.0, 100.0), [Candidate((1.0, 1.0), 0.0, "bl")], priority=-1)
+    request = _request("label.a", (100.0, 100.0), candidates, text="R = 300")
+    lines = [np.array([(95.0, 98.0), (130.0, 98.0)])]
+    old = place_labels([blocker, request], [], {"v1": _frame()}, metrics(), _style())
+    kept = place_labels([request, blocker], [], {"v1": _frame()}, metrics(), _style(), marks=lines)
+    assert kept.texts == old.texts and kept.unplaced == ()
+    assert [(issue.key, dict(issue.args), issue.viewport_id) for issue in kept.issues] == [
+        ("drawing.label_crosses_mark", {"text": "R = 300", "viewport": "v1"}, "v1")
+    ]
+
+
+def test_a_label_may_lie_inside_a_cloud() -> None:
+    request = _request("label.a", (100.0, 100.0), [Candidate((1.0, 1.0), 0.0, "bl")])
+    cloud = np.array([(80.0, 80.0), (140.0, 80.0), (140.0, 130.0), (80.0, 130.0), (80.0, 80.0)])
+    placement = place_labels([request], [], {"v1": _frame()}, metrics(), _style(), marks=[cloud])
+    assert placement.texts[0].anchor == (101.0, 101.0) and placement.issues == ()

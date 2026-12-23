@@ -365,6 +365,9 @@ def _parts_dto(
                 part=part.part,
                 material=part.material,
                 polygon=tuple((float(shift + sense * y), float(h)) for y, h in part.ring),
+                holes=tuple(
+                    tuple((float(shift + sense * y), float(h)) for y, h in hole) for hole in part.holes
+                ),
             )
         )
     return out

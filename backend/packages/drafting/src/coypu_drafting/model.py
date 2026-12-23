@@ -202,7 +202,8 @@ def _points(points: Any) -> np.ndarray:
 @dataclass(frozen=True, eq=False)
 class Path:
     """A polyline or a closed polygon. `pen` None means the layer's pen. `status` and `stage` are the entity's
-    (D51, D52); an entity with no stage passes `up_to` filters and fails `only` ones (contract A5)."""
+    (D51, D52); an entity with no stage passes `up_to` filters and fails `only` ones (contract A5). `holes`
+    are the rings a closed polygon's fill leaves out, each drawn in the path's pen (T-294)."""
 
     points: np.ndarray
     closed: bool
@@ -212,9 +213,17 @@ class Path:
     status: str | None = None
     key: str | None = None
     stage: str | None = None
+    holes: tuple[np.ndarray, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "points", _points(self.points))
+        if self.holes:
+            object.__setattr__(self, "holes", tuple(_points(hole) for hole in self.holes))
+
+    @property
+    def rings(self) -> tuple[np.ndarray, ...]:
+        """The path's points, then each of its holes."""
+        return (self.points, *self.holes)
 
 
 @dataclass(frozen=True)

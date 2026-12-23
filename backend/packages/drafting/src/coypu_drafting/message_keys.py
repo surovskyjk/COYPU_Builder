@@ -78,6 +78,10 @@ MESSAGES: Final[dict[str, str]] = {
         "the label '{text}' placed by hand in viewport '{viewport}' overlaps another label or an item of the"
         " sheet; it is drawn where it was placed"
     ),
+    "drawing.label_crosses_mark": (
+        "the label '{text}' in viewport '{viewport}' crosses a cloud, a callout or a note of the sheet: there"
+        " is no free place for it"
+    ),
     "drawing.dimension_anchor_lost": (
         "dimension {dimension} names a track that is gone or a station outside it; it is not drawn"
     ),

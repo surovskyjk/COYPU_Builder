@@ -80,9 +80,9 @@ cut-and-cover tunnels and underpasses, and each must reach the quantities, the d
    a portal's `headwall` within its thickness, its outline with the opening (the inside's bounding box, as the
    mesh leaves it open) a notch from its foot; a `wing.L` or `wing.R` where the section's line crosses a wing
    wall's footprint, from one side of the crossing to the other; a culvert's `barrel`, cut along its centre
-   line as an underpass's slabs are (a pipe at its chord). A lining with a thickness is a ring, sent as two
-   `lining` parts, its halves either side of the face's middle, each a simple polygon the client fills as any
-   other part, so the track inside shows through the ring's hole. On a bridge's deck, where the bridge removes
+   line as an underpass's slabs are (a pipe at its chord). A lining with a thickness is a ring, one `lining`
+   part whose polygon has the face as its hole (`holes`, T-294; until then two halves), so the track inside
+   shows through it. On a bridge's deck, where the bridge removes
    the earthworks, `corridor.section` draws only the section's track bed (its points on the `track` plane and
    their links: the rails, the sleepers and the ballast) with the ballast's toes moved down their slopes to the
    deck's top (the rail less `formation_depth_m`), so no formation, sub-ballast or earthworks layer shows over

@@ -937,6 +937,7 @@ class _Cell:
         closed: bool = False,
         design: bool = False,
         fill: Fill | None = None,
+        holes: tuple[np.ndarray, ...] = (),
     ) -> None:
         name = _layer(self.style, layer, fallback, self.missing)
         if name is None or len(points) < 2:
@@ -950,6 +951,7 @@ class _Cell:
                 status=self.track.status if design else None,
                 stage=self.track.stage if design else None,
                 key=self.key(name if name == layer else layer, suffix),
+                holes=holes,
             )
         )
 
@@ -1032,10 +1034,11 @@ class _Cell:
         for structure in self.track.structures:
             if structure.outline is None:
                 continue
-            for k, (kind, ring) in enumerate(structure.outline(cell.station, cell.section)):
+            for k, (kind, ring, holes) in enumerate(structure.outline(cell.station, cell.section)):
                 ring = clip_polygon(np.asarray(ring, dtype=np.float64), lo, hi)
                 if len(ring) >= 3:
                     points = cell.model(ring[:, 0], ring[:, 1])
+                    cut = [clip_polygon(np.asarray(hole, dtype=np.float64), lo, hi) for hole in holes]
                     self.path(
                         f"structure.{kind}",
                         STRUCTURE,
@@ -1043,6 +1046,7 @@ class _Cell:
                         f"{structure.id}.{k}",
                         closed=True,
                         design=True,
+                        holes=tuple(cell.model(h[:, 0], h[:, 1]) for h in cut if len(h) >= 3),
                     )
 
     def cables(self, lo: float, hi: float) -> None:

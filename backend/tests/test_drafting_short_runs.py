@@ -20,6 +20,7 @@ from annotation_support import (
     plan_vp,
 )
 from coypu_design.alignment.bands import compute_bands
+from coypu_drafting.annotate import curves
 from coypu_drafting.annotate.common import LABEL_GAP_MM, LABEL_ROLE, paper_vector, track_point
 from coypu_drafting.annotate.curves import (
     GROUP_SEPARATOR,
@@ -94,7 +95,7 @@ def test_the_short_runs_elements_are_three_of_3_5_m_between_two_long_straights(s
     assert rows[0].s1 - rows[0].s0 > 200.0 and rows[-1].s1 - rows[-1].s0 > 200.0
 
 
-def test_one_group_label_holds_every_station_and_value_of_the_run_and_each_key_point_keeps_its_tick(
+def test_the_group_labels_hold_every_station_and_value_of_the_run_and_each_key_point_keeps_its_tick(
     short_run,
 ):
     _design, evaluation = short_run
@@ -103,10 +104,11 @@ def test_one_group_label_holds_every_station_and_value_of_the_run_and_each_key_p
     expected = _own_texts_in_station_order(today)
     assert len(expected) == 7  # four key points and three elements; a straight has no label
     groups = [request for request in grouped.label_requests if request.key.startswith(GROUP)]
-    assert len(groups) == 1
-    (group,) = groups
-    assert group.text.split(GROUP_SEPARATOR) == expected
-    assert group.leader
+    parts = [group.text.split(GROUP_SEPARATOR) for group in groups]  # over six values: two labels (T-294)
+    assert [len(part) for part in parts] == [4, 3]
+    assert [text for part in parts for text in part] == expected
+    assert len({group.key for group in groups}) == 2
+    assert all(group.leader for group in groups)
     assert not [request for request in grouped.label_requests if request.key.startswith(OWN)]
     ticks = [item.key for item in grouped.paper_items]
     assert ticks == [item.key for item in today.paper_items]
@@ -114,19 +116,50 @@ def test_one_group_label_holds_every_station_and_value_of_the_run_and_each_key_p
     assert len(grouped.protected) == len(today.protected) == 4
 
 
-def test_the_group_labels_leader_starts_beyond_the_rails_at_the_runs_middle(short_run):
+def test_a_run_of_six_values_keeps_one_label(short_run, monkeypatch):
+    """The limit is the last count with one label: seven values under a limit of seven are not cut."""
+    _design, evaluation = short_run
+    assert curves.GROUP_MAX_VALUES == 6
+    monkeypatch.setattr(curves, "GROUP_MAX_VALUES", 7)
+    _transform, grouped = _annotation(evaluation, grouped=True)
+    (group,) = [request for request in grouped.label_requests if request.key.startswith(GROUP)]
+    assert len(group.text.split(GROUP_SEPARATOR)) == 7
+
+
+@pytest.mark.parametrize(("values", "sizes"), [(6, [6]), (7, [4, 3]), (12, [6, 6]), (13, [4, 5, 4])])
+def test_the_values_are_shared_about_equally(short_run, values, sizes):
+    """Runs of key points alone, a metre apart: each point gives one value."""
+    _design, evaluation = short_run
+    points = [KeyPoint(400.0 + 1.0 * k, "ts", "left") for k in range(values)]
+    view = AnnotationView([plan_track(evaluation)])
+    frame, _issues = plan_frame(view, plan_vp(s_from=S_FROM, s_to=S_TO, scale_n=1000))
+    transform = ViewTransform(frame, frame.scale_n, frame.rotation_rad, frame.model_origin)
+    requests = curves._group_requests(
+        points, (), evaluation.alignment, (), transform, neutral_style(), "v1", 3.0
+    )
+    texts = [request.text.split(GROUP_SEPARATOR) for request in requests]
+    assert [len(part) for part in texts] == sizes
+    assert len({text for part in texts for text in part}) == values
+    order = [request.priority for request in requests]  # the last part first, all before the key points
+    assert order == sorted(order, reverse=True) and len(set(order)) == len(sizes)
+    assert order[-1] == curves.GROUP_PRIORITY and order[0] < curves.GROUP_PRIORITY + 1
+
+
+def test_a_group_labels_leader_starts_beyond_the_rails_at_the_middle_of_its_part(short_run):
     _design, evaluation = short_run
     alignment = evaluation.alignment
     transform, today = _annotation(evaluation, grouped=False)
     _transform, grouped = _annotation(evaluation, grouped=True)
-    (group,) = [request for request in grouped.label_requests if request.key.startswith(GROUP)]
+    groups = [request for request in grouped.label_requests if request.key.startswith(GROUP)]
     boundaries = [float(s) for s in alignment.horizontal.stations[1:-1]]
-    middle = (boundaries[0] + boundaries[-1]) / 2.0
-    model_point, left = track_point(alignment, middle)
-    centre = transform.to_paper(model_point)
-    along = paper_vector(transform, np.array([-left[1], left[0]]))
-    offset = np.asarray(group.anchor) - centre
-    assert abs(float(offset @ along)) <= EXACT  # its foot is the middle station
+    # Four values: two key points and the two elements they start, so the first label ends at the third point.
+    for group, first, last in zip(groups, (0, 2), (2, 3), strict=True):
+        middle = (boundaries[first] + boundaries[last]) / 2.0
+        model_point, left = track_point(alignment, middle)
+        centre = transform.to_paper(model_point)
+        along = paper_vector(transform, np.array([-left[1], left[0]]))
+        offset = np.asarray(group.anchor) - centre
+        assert abs(float(offset @ along)) <= EXACT  # its foot is the middle station
     own = next(request for request in today.label_requests if request.key.startswith("key_point:"))
     tick = next(item for item in today.paper_items if item.key == own.key)
     reach = float(np.hypot(*(np.asarray(own.anchor) - tick.points.mean(axis=0))))

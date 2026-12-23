@@ -91,7 +91,8 @@ DXF names each layout by its sheet's code.
   set of the selected sheet.
 - **Formats**: PDF (one page per sheet), DXF (a drawing at true scale with one layout per sheet), SVG and PNG
   (one file per sheet). Each format you tick is one export, in turn. A PNG is a picture at 150, 300 or 600 dots
-  per inch, chosen beside it; 300 suits a report, 600 a print.
+  per inch, chosen beside it; 300 suits a report, 600 a print. The pictures of a set are drawn several at a time,
+  and the progress counts them.
 - **Save to**: the full path of the file. Each format takes its own extension. Several SVG or PNG sheets are written
   beside the path as `plan-1.svg`, `plan-2.svg` and so on.
 - **Replace existing files**: without it, an export that would replace a file is refused and names the file.
@@ -168,7 +169,8 @@ alike. The attribution of every source drawn is printed along the viewport's low
 ### Arranging viewports and labels
 
 Arrange mode edits the sheet on the paper. It is off until you turn it on, and it ends when the Sheets page
-hides. While it is on, a hint along the bottom of the sheet says what a click does. Panning and zooming work as
+hides. While it is on, a hint under the sheet says what a click does; a sheet that fills the page makes room
+for it. Panning and zooming work as
 before: the wheel, the middle button, and the left button with Space held.
 
 ![Arrange mode on a plan sheet: the plan viewport selected, its outline and its eight handles in blue, and the hint along the bottom](../img/25-arrange.png)
@@ -217,6 +219,9 @@ Choose it in **Mark ▸**:
   the viewport there. The callout reads, for example, `1 / 12`: the detail 1 on the sheet 12. When that sheet is
   deleted the callout shows a question mark and the sheet's issues say so.
 - **Note with a leader**: press at the point the note is about, drag to where its text stands, and write it.
+
+The labels of the sheet keep clear of its marks. A label with no other free place stays where it was, and the
+sheet's issues say which label crosses a mark.
 
 A click selects a mark. Drag its outline to move all of it, or its text to move the text alone; the leader follows.
 A double click, or **Edit mark…** in its right-click menu, opens what it says, and **Delete** removes it.

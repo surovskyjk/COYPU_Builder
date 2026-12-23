@@ -48,6 +48,8 @@ PT_PER_MM: Final = 72.0 / 25.4
 FONT_NAMES: Final = {"regular": "COYPU-NotoSans-Regular", "bold": "COYPU-NotoSans-Bold"}
 CAP_STYLES: Final = {"butt": 0, "round": 1, "square": 2}
 JOIN_STYLES: Final = {"miter": 0, "round": 1, "bevel": 2}
+EVEN_ODD: Final = 0
+"""reportlab's `FILL_EVEN_ODD`: a ring inside another is a hole."""
 CREATOR: Final = "COYPU Builder"
 WRITE_LOCK: Final = threading.Lock()
 
@@ -320,17 +322,18 @@ class _Writer:
         canvas = self.canvas
         if len(op.points) == 0:
             return
+        rings = (op.points, *op.holes)
         if op.solid is not None and len(op.points) >= 3:
             canvas.setFillColorRGB(*_rgb(op.solid))
-            canvas.drawPath(self.polygon(op.points, closed=True), stroke=0, fill=1)
+            canvas.drawPath(self.polygon(rings, closed=True), stroke=0, fill=1, fillMode=EVEN_ODD)
         if op.hatch is not None:
-            self.hatch(op.hatch, op.points)
-        self.stroke(self.polygon(op.points, closed=op.closed), op.pen)
+            self.hatch(op.hatch, rings)
+        self.stroke(self.polygon(rings, closed=op.closed), op.pen)
 
-    def hatch(self, hatch: HatchOp, points: Any) -> None:
+    def hatch(self, hatch: HatchOp, rings: Sequence[Sequence[tuple[float, float]]]) -> None:
         canvas = self.canvas
         canvas.saveState()
-        canvas.clipPath(self.polygon(points, closed=True), stroke=0, fill=0)
+        canvas.clipPath(self.polygon(rings, closed=True), stroke=0, fill=0, fillMode=EVEN_ODD)
         lines = canvas.beginPath()
         for (start_x, start_y), (end_x, end_y) in hatch.segments:
             lines.moveTo(start_x, start_y)
@@ -364,14 +367,16 @@ class _Writer:
         canvas.drawImage(ImageReader(io.BytesIO(op.png)), 0, 0, width=1, height=1, mask=mask)
         canvas.restoreState()
 
-    def polygon(self, points: Sequence[tuple[float, float]], *, closed: bool) -> Any:
+    def polygon(self, rings: Sequence[Sequence[tuple[float, float]]], *, closed: bool) -> Any:
+        """The rings of a path as one path object: its outline, then its holes."""
         path = self.canvas.beginPath()
-        first_x, first_y = points[0]
-        path.moveTo(first_x, first_y)
-        for x, y in points[1:]:
-            path.lineTo(x, y)
-        if closed:
-            path.close()
+        for points in rings:
+            first_x, first_y = points[0]
+            path.moveTo(first_x, first_y)
+            for x, y in points[1:]:
+                path.lineTo(x, y)
+            if closed:
+                path.close()
         return path
 
     def stroke(self, path: Any, pen: model.Pen) -> None:

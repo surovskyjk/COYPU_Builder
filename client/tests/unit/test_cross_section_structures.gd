@@ -120,15 +120,7 @@ func test_a_lining_around_the_track_is_drawn_as_its_outline_and_named_only_near_
 	reply["links"] = [[0, 2], [2, 4]]
 	reply["structures"] = [{"id": "tunnel-1", "name": "Tunnel", "kind": "tunnel", "family": "tunnel_single_track", "part": "lining",
 		"material": "concrete", "polygon": lining}]
-	var view := CrossSectionView.new()
-	view.size = Vector2(310.0, 360.0)
-	add_child(view)
-	auto_free(view)
-	view.set_request(func(_method: String, _params: Dictionary) -> IpcEnvelope: return ChecksFakes.envelope("res", reply))
-	view.show_design(DESIGN, true, 1.0)
-	await view.request_station(STATION)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var view := await _view_of(reply)
 	var drawn := view.drawn_structures()
 	assert_int(drawn.size()).is_equal(1)
 	assert_bool(bool(drawn[0]["encloses"])).is_true()
@@ -138,6 +130,64 @@ func test_a_lining_around_the_track_is_drawn_as_its_outline_and_named_only_near_
 	# the deck of the bridge holds no rail head: filled, and named anywhere inside
 	var bridge := await _view()
 	assert_bool(bridge.drawn_structures().all(func(part: Dictionary) -> bool: return not bool(part["encloses"]))).is_true()
+
+
+func _view_of(reply: Dictionary) -> CrossSectionView:
+	var view := CrossSectionView.new()
+	view.size = Vector2(310.0, 360.0)
+	add_child(view)
+	auto_free(view)
+	view.set_request(func(_method: String, _params: Dictionary) -> IpcEnvelope: return ChecksFakes.envelope("res", reply))
+	view.show_design(DESIGN, true, 1.0)
+	await view.request_station(STATION)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return view
+
+
+## A lining with a thickness is one part with a hole (T-294, F397): the ring is filled and named anywhere in the wall, and the track in
+## its hole keeps its clicks.
+func test_a_lining_with_a_hole_is_filled_as_a_ring_and_named_in_its_wall_only() -> void:
+	var reply := _reply()
+	reply["offset"] = [-3.0, -0.75, 0.0, 0.75, 3.0]
+	reply["height"] = [199.2, 200.0, 199.8, 200.0, 199.2]
+	reply["code"] = ["edge", "rail_head", "axis", "rail_head", "edge"]
+	reply["key"] = ["formation.R.1", "track.R.0", "formation.L.0", "track.L.0", "formation.L.1"]
+	reply["plane"] = ["level", "track", "level", "track", "level"]
+	reply["links"] = [[0, 2], [2, 4]]
+	reply["structures"] = [{"id": "tunnel-1", "name": "Tunnel", "kind": "tunnel", "family": "tunnel_single_track", "part": "lining",
+		"material": "concrete", "polygon": [[-5.0, 198.0], [5.0, 198.0], [5.0, 208.0], [-5.0, 208.0]],
+		"holes": [[[-4.0, 199.0], [4.0, 199.0], [4.0, 207.0], [-4.0, 207.0]]]}]
+	var view := await _view_of(reply)
+	var drawn := view.drawn_structures()
+	assert_int(drawn.size()).is_equal(1)
+	assert_bool(bool(drawn[0]["encloses"])).is_false()
+	assert_int((drawn[0]["holes"] as Array).size()).is_equal(1)
+	assert_str(view.structure_at(view.to_canvas(0.0, 203.0))).is_equal("")
+	assert_str(view.structure_at(view.to_canvas(4.5, 203.0))).is_equal("tunnel-1")
+	assert_str(view.structure_at(view.to_canvas(0.0, 207.5))).is_equal("tunnel-1")
+	assert_str(view.structure_at(view.to_canvas(5.6, 203.0))).is_equal("")
+
+
+func test_the_keyhole_ring_is_triangulated_to_the_area_less_the_hole() -> void:
+	var outer := PackedVector2Array([Vector2(0, 0), Vector2(100, 0), Vector2(100, 80), Vector2(0, 80)])
+	var hole := PackedVector2Array()
+	for k in 40:
+		hole.append(Vector2(50.0, 40.0) + Vector2.from_angle(TAU * k / 40.0) * 30.0)
+	var hole_area := 0.5 * 40.0 * 30.0 * 30.0 * sin(TAU / 40.0)
+	for turned: bool in [false, true]:
+		var given := hole.duplicate()
+		if turned:
+			given.reverse()
+		var holes: Array[PackedVector2Array] = [given]
+		var ring := CrossSectionView.keyhole(outer, holes)
+		var triangles := Geometry2D.triangulate_polygon(ring)
+		assert_int(triangles.size()).is_equal((ring.size() - 2) * 3)
+		var area := 0.0
+		for k in range(0, triangles.size(), 3):
+			var a := ring[triangles[k]]
+			area += 0.5 * absf((ring[triangles[k + 1]] - a).cross(ring[triangles[k + 2]] - a))
+		assert_float(area).is_equal_approx(8000.0 - hole_area, 0.5)
 
 
 func test_a_section_without_structures_draws_none_and_has_no_legend() -> void:

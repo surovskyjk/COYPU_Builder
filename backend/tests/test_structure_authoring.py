@@ -293,7 +293,7 @@ async def test_the_new_structures_reach_the_plan_and_the_section_sheets(monkeypa
         outline = by_id[ids[family]].outline
         assert outline is not None
         drawn = outline(station, section_at(track.design, station))
-        assert {kind for kind, _ring in drawn} == expected, family
+        assert {kind for kind, _ring, _holes in drawn} == expected, family
     gotten = await wire.ok("structure.get", {"id": ids["cut_and_cover_box"]})
     assert gotten["layout"]["backfill_m3"] > 0.0
     assert gotten["layout"]["headwalls"] == [1210.0, 1390.0]

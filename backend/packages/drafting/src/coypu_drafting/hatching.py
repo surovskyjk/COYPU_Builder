@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from typing import Final
 
@@ -59,13 +59,17 @@ def hatch_of(item: Path, style: DrawingStyle) -> HatchPattern | None:
     return None
 
 
-def thickness_m(points: np.ndarray) -> float:
+def thickness_m(points: np.ndarray, holes: Sequence[np.ndarray] = ()) -> float:
     """The thickness of a closed path in its own units: the narrower side of the rectangle that has its area
-    and its perimeter, or a quarter of the perimeter where no rectangle has both (a round shape)."""
-    ring = np.asarray(points, dtype=np.float64)
-    following = np.roll(ring, -1, axis=0)
-    area = 0.5 * abs(float(np.sum(ring[:, 0] * following[:, 1] - following[:, 0] * ring[:, 1])))
-    perimeter = float(np.sum(np.hypot(*(following - ring).T)))
+    and its perimeter, or a quarter of the perimeter where no rectangle has both (a round shape). `holes`
+    are taken from the area and added to the perimeter: a ring's thickness is its wall's."""
+    area = perimeter = 0.0
+    for index, points_of in enumerate((points, *holes)):
+        ring = np.asarray(points_of, dtype=np.float64)
+        following = np.roll(ring, -1, axis=0)
+        inside = 0.5 * abs(float(np.sum(ring[:, 0] * following[:, 1] - following[:, 0] * ring[:, 1])))
+        area += inside if index == 0 else -inside
+        perimeter += float(np.sum(np.hypot(*(following - ring).T)))
     half = 0.5 * perimeter
     return 0.5 * (half - math.sqrt(max(half * half - 4.0 * area, 0.0)))
 
@@ -98,7 +102,9 @@ def hatched(
         pattern = hatch_of(item, style) if isinstance(item, Path) else None
         if pattern is None:
             out.append(item)
-        elif limit_m > 0.0 and thickness_m(item.points) < limit_m and not _keeps_hatch(item, style):
+        elif (
+            limit_m > 0.0 and thickness_m(item.points, item.holes) < limit_m and not _keeps_hatch(item, style)
+        ):
             out.append(replace(item, fill=solid_of(item, pattern, style)))
         else:
             out.append(replace(item, fill=Fill("hatch", pattern.pen.colour, pattern)))

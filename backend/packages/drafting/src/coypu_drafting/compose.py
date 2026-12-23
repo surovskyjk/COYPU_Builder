@@ -19,7 +19,8 @@ obstacle for the labels; their items are drawn after the labels (T-216 B). The l
   viewport's dimensions (its `obstacles`);
 - each viewport's protected paths: its model paths on `protect` layers mapped to paper, and its own
   `protected` segments;
-- the frames of the other viewports.
+- the frames of the other viewports;
+- the lines of the sheet's marks, where there is room (T-294).
 A placed label's leader is drawn on `annotation`, keyed `<label key>:leader`.
 """
 
@@ -37,7 +38,7 @@ import numpy as np
 from coypu_drafting import legend as _legend  # noqa: F401  (registers the legend view)
 from coypu_drafting import notes as _notes  # noqa: F401  (registers the notes view, T-258)
 from coypu_drafting import views as _views  # noqa: F401  (registers the plan view and its frame)
-from coypu_drafting.annotate import marks as _marks  # noqa: F401  (registers the clouds, callouts, notes)
+from coypu_drafting.annotate import marks as _marks
 from coypu_drafting.annotate import sheet_furniture as _furniture  # noqa: F401  (registers it, T-258)
 from coypu_drafting.annotate.common import outline_of_symbol
 from coypu_drafting.annotate.labels import LABEL_LAYER, LabelRequest, apply_overrides, place_labels
@@ -318,6 +319,8 @@ def _encode(value: object, out: list[bytes]) -> None:
     elif dataclasses.is_dataclass(value) and not isinstance(value, type):
         out.append(f"D{type(value).__name__}(".encode())
         for item in dataclasses.fields(value):
+            if item.name == "holes" and not value.holes:  # a path without holes keeps the digest it had
+                continue
             out.append(f"{item.name}=".encode())
             _encode(getattr(value, item.name), out)
         out.append(b")")
@@ -403,10 +406,11 @@ def _protected_paths(content: ViewContent, frame: ViewportFrame, style: DrawingS
     lines: list[np.ndarray] = []
     for item in content.model_items:
         if isinstance(item, Path) and style.layer(item.layer).protect:
-            points = transform.to_paper(item.points)
-            if item.closed and len(points) > 2:
-                points = np.vstack([points, points[:1]])
-            lines.append(points)
+            for ring in item.rings:
+                points = transform.to_paper(ring)
+                if item.closed and len(points) > 2:
+                    points = np.vstack([points, points[:1]])
+                lines.append(points)
     lines.extend(np.asarray(segment, dtype=np.float64) for segment in content.protected)
     return lines
 
@@ -576,7 +580,14 @@ def compose_sheet(
     }
     frame_map = {viewport_id: frames[viewport_id] for viewport_id in frames}
     placement = place_labels(
-        requests, obstacles, frame_map, metrics, style, protected=protected, blocked=blocked
+        requests,
+        obstacles,
+        frame_map,
+        metrics,
+        style,
+        protected=protected,
+        blocked=blocked,
+        marks=_marks.mark_lines(annotator_items),
     )
     issues.extend(placement.issues)
     label_items: list[Path | Text | Symbol | Image] = [*placement.texts, *_leaders(placement.leaders)]

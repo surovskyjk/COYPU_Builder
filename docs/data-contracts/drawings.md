@@ -25,7 +25,7 @@ the PDF writer in "PDF output" and the SVG writer in "SVG output", all below.
 | `Pen` | name, width_mm, colour `#rrggbb`, linetype, cap, join | a width of zero is refused |
 | `Linetype` | name, dashes | a dash of zero is refused; a gap is negative |
 | `Layer` | name, pen, protect, plot, max_n | the name is a lower-case identifier; `max_n` caps the model items drawn |
-| `Path` | points (n × 2), closed, layer, pen, fill, status, key | points are read-only float64 |
+| `Path` | points (n × 2), closed, layer, pen, fill, status, key, holes | points are read-only float64; `holes` are the rings the fill leaves out (T-294) |
 | `Text` | text, anchor, height_mm, rotation_rad, justify, role, face, layer, key, label_anchor | justify is one of nine (`bl` … `tr`) |
 | `Symbol` | name, at, scale, rotation_rad, layer, key | a symbol is a named shape of the style |
 | `Image` | png, frame, layer | the bytes are a PNG; compared by identity |
@@ -220,11 +220,16 @@ source and the line and column.
   test on the rotated boxes, served by a grid of 10 mm cells. A label that fits nowhere is reported as unplaced. A
   leader is drawn only when the request asks for one. Requests are placed in priority order, then by key, so the
   result is deterministic; keys are unique on a sheet.
+- **Labels and marks** (T-294): a label also avoids the lines of the sheet's clouds, callouts and leaders. Their
+  texts are obstacles, as every text on the sheet is. A label with no candidate clear of the lines takes the place
+  it has on the sheet without them, and the sheet lists `drawing.label_crosses_mark` with the label's `text` and its
+  `viewport`: a mark never leaves a label unplaced.
 - **Label overrides** (`apply_overrides`, T-221 B): a viewport's `label_overrides` map a label's key to an offset, a
   rotation or `hidden`.
   - A hidden label is neither placed nor counted as unplaced.
   - An offset runs from the label's anchor to the text's baseline start, the point the composed `Text` gives as
-    its origin, whatever the label's own candidates justify. The rotation is the override's, or 0.
+    its origin, whatever the label's own candidates justify. The rotation is the override's; an
+    override without one keeps the rotation of the label's first own candidate.
   - An override wins: the overridden labels are placed first, each exactly where its override puts it, and the
     other labels avoid them.
   - One that overlaps what a label avoids (another overridden label, an obstacle, a protected path, another
@@ -239,9 +244,14 @@ source and the line and column.
 - **Thin parts filled solid** (`hatching.py`, T-269): a closed path the style's `hatch_by` hatches whose thickness
   on paper is under the style's `solid_fill_below_mm` (0 to 20; 1.0 in both neutral styles; 0, no solid fill, where
   a style leaves it out) is filled solid in its pen's colour (its own pen, else its layer's) instead. Its thickness
-  is the narrower side of the rectangle with its area and perimeter (a band's width, a square's side), in model
-  metres times 1000 over the viewport's scale. The legend lists each such layer as a solid (`LegendEntries.solids`):
+  is the narrower side of the rectangle with its area and perimeter (a band's width, a square's side, a ring's
+  wall), in model metres times 1000 over the viewport's scale. The legend lists each such layer as a solid (`LegendEntries.solids`):
   a swatch filled in the layer pen's colour, labelled with the layer's name.
+- **Holes** (T-294): a cut-and-cover box, a headwall with its opening and the lining of a bored tunnel are each one
+  `Path` with a hole, not two paths over each other. The composed sheet and the preview get the hatch lines of the
+  ring; a solid fill goes to the preview as one ring whose hole is joined to its outline by a bridge of no width
+  (`rings.keyhole`), and the PNG fills the same ring. The SVG and the PDF fill and clip by the even-odd rule, and
+  the DXF hatch has the hole as a further boundary path. Every renderer strokes the outline and each hole.
 - **Model regions** (`regions.py`, contract A13): a plan viewport is a `crs` region at offset zero. Every other
   viewport with model items is a `local` region, placed in one row 1 000 m east of the CRS bounds, 100 m apart, with
   its south edge level with the CRS south edge.
@@ -352,12 +362,18 @@ name replaced by `_`.
 
 ## PNG output (`coypu_io_drawings.png`, T-284)
 
-`write_png(composed_sheets, path, *, metrics, dpi, cancel=None)` writes one picture per sheet, named as the SVG names
+`write_png(composed_sheets, path, *, metrics, dpi, cancel=None, progress=None, workers=None)` writes one picture per sheet, named as the SVG names
 its files, and returns a `WriteReport`. It draws the same paper scene as the PDF and the SVG. `dpi` is 150, 300 or
 600; any other value is refused as `drawing.png_dpi`. A picture has the paper's size rounded to whole pixels, and its
 resolution in its `pHYs` chunk, so a program that reads it places the sheet at its true size. Lines are smoothed by
 drawing finer and averaging, band by band, so an A0 sheet at 600 dpi takes about 100 MB of memory. Pillow draws; it is
 part of the `pdf` extra.
+
+From three sheets on, the pictures are drawn in worker processes (`png_pool.py`, T-294): at most four, and at most the
+machine's cores less two. The bytes and the order are the calling thread's. `progress` is told the number of sheets
+done, which `drawing.export` reports as the steps of its `writing` phase. A cancel, a failure and the end each stop
+every worker before the call returns, and a worker whose backend has died ends by itself. A sheet that no worker drew
+is drawn by the calling thread.
 
 ## Sheet sets and sheets (T-215 B, ADR 0023 §1 to §3)
 
@@ -492,7 +508,9 @@ every label of the sheet. Every geometry is the kernel's or the bands' (T-175), 
   form a run. A run gets one label, `key_point_group:<viewport>:<mm of its first key point>` (priority 25, after the
   element labels beside it), instead of the labels of its key points and of the elements between them: their texts
   in station order, each key point's then its element's, joined by `; `. No value is lost. Each key point keeps its
-  tick. The label reads along the axis; its leader starts beyond the rails at the run's middle station, outside the
+  tick. A run of more than six texts gets as many labels as six texts each need, of about equal length, each for its
+  own part of the run and with the key of that part's first station, the last part placed first (T-294).
+  The label reads along the axis; its leader starts beyond the rails at the middle station of its part, outside the
   curve, and the label tries rows 4 mm apart there, then the same rows on the other side, where its leader starts
   beyond the other rail (a candidate's `leader_from`). The threshold comes from the label's height: across the
   axis a key-point label takes its cap height, the 0.5 mm placement allowance and the face's descender at that

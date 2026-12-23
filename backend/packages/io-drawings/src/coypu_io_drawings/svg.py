@@ -92,6 +92,10 @@ def _path_data(points: Sequence[Point], closed: bool) -> str:
     return " ".join(parts) + (" Z" if closed else "")
 
 
+def _rings_data(rings: Sequence[Sequence[Point]], closed: bool) -> str:
+    return " ".join(_path_data(ring, closed) for ring in rings)
+
+
 def _stroke(pen: model.Pen) -> str:
     attributes = (
         f' stroke="{pen.colour}" stroke-width="{_number(pen.width_mm)}"'
@@ -181,19 +185,23 @@ class _Document:
         return self.image(op)
 
     def path(self, op: PathOp) -> str:
-        outline = self.flip(op.points)
+        rings = [self.flip(ring) for ring in (op.points, *op.holes)]
         if op.hatch is not None:
-            return self.hatch(op.hatch, outline) + self.outline(outline, op.closed, op.pen, "none")
-        fill = op.solid if op.solid is not None and op.closed and len(outline) >= 3 else None
-        return self.outline(outline, op.closed, op.pen, fill or "none")
+            return self.hatch(op.hatch, rings) + self.outline(rings, op.closed, op.pen, "none")
+        fill = op.solid if op.solid is not None and op.closed and len(op.points) >= 3 else None
+        return self.outline(rings, op.closed, op.pen, fill or "none")
 
-    def outline(self, points: Sequence[Point], closed: bool, pen: model.Pen, fill: str) -> str:
-        return f'<path d="{_path_data(points, closed)}" fill="{fill}"{_stroke(pen)}/>'
+    def outline(self, rings: Sequence[Sequence[Point]], closed: bool, pen: model.Pen, fill: str) -> str:
+        rule = ' fill-rule="evenodd"' if len(rings) > 1 else ""
+        return f'<path d="{_rings_data(rings, closed)}" fill="{fill}"{rule}{_stroke(pen)}/>'
 
-    def hatch(self, hatch: HatchOp, polygon: Sequence[Point]) -> str:
+    def hatch(self, hatch: HatchOp, rings: Sequence[Sequence[Point]]) -> str:
         self.hatches += 1
         identifier = f"hatch-{self.hatches}"
-        self.defs.append(f'<clipPath id="{identifier}"><path d="{_path_data(polygon, True)}"/></clipPath>')
+        rule = ' clip-rule="evenodd"' if len(rings) > 1 else ""
+        self.defs.append(
+            f'<clipPath id="{identifier}"><path d="{_rings_data(rings, True)}"{rule}/></clipPath>'
+        )
         lines: list[str] = []
         for segment in hatch.segments:
             self.tick()

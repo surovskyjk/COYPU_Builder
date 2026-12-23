@@ -580,7 +580,7 @@ func hint() -> String:
 		if picked == 0:
 			return tr("%s: click the first point on a plan viewport; it snaps to key points and lines (Alt: no snap). Esc cancels.") % name_of
 		return tr("%s: click point %s of %s. Esc cancels.") % [name_of, Fmt.count(picked + 1), Fmt.count(DimensionTool.points_needed(_dimension.current_kind()))]
-	return tr("Arrange: click to select, drag to move, drag a handle to resize. Snaps to 5 mm and to edges (Shift: 1 mm, Alt: none). Delete removes; Esc cancels.")
+	return tr("Arrange: drag to move, drag a handle to resize. Shift: 1 mm steps, Alt: no snap. Esc cancels.")
 
 
 # --- input ------------------------------------------------------------------------------------------------------------

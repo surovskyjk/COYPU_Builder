@@ -2219,7 +2219,8 @@ class SectionStructureDTO(msgspec.Struct, frozen=True):
     """A part of a structure the section cuts (T-262): the structure's id, name, kind and family name, the
     part's name (`deck`, `pier`, `abutment`, `lining`, `roof`, `floor`, `wall.L`, `wall.R`, `wall`, `panel`,
     `backfill`), its material code (`concrete`, `backfill`) and its closed polygon as `(offset, height)`
-    points, left positive, the first point not repeated."""
+    points, left positive, the first point not repeated. `holes` are the polygons left out of it, given the
+    same way: the inside of a tunnel's lining (T-294)."""
 
     id: str
     name: str
@@ -2228,6 +2229,7 @@ class SectionStructureDTO(msgspec.Struct, frozen=True):
     part: str
     material: str
     polygon: tuple[tuple[float, float], ...]
+    holes: tuple[tuple[tuple[float, float], ...], ...] = ()
 
 
 class SectionCableDTO(msgspec.Struct, frozen=True):

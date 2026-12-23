@@ -14,6 +14,9 @@ by a sheet annotator over the viewports, in paper millimetres.
 
 The items of mark `m` are keyed `mark:<m>:<part>`, by which the client selects and moves it. The marks lie on
 the paper and not in a viewport, so a viewport that is moved or rescaled leaves them where they are.
+
+The labels avoid the marks (T-294): their texts and their filled or closed shapes as the sheet's other
+obstacles, and their lines (`mark_lines`) where there is room. A label may lie inside a cloud, not across it.
 """
 
 from __future__ import annotations
@@ -47,6 +50,7 @@ ARROW_HALF_MM: Final = 0.5
 LANDING_GAP_MM: Final = 1.0
 LINE_FACTOR: Final = 1.6
 UNKNOWN: Final = "?"
+KEY_PREFIX: Final = "mark:"
 
 
 def _arc(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -254,6 +258,16 @@ def mark_annotation(ctx: SheetContext) -> tuple[list[PaperItem], list[DrawingIss
     for mark in ctx.sheet.marks:
         drawers[mark.kind](mark)
     return drawer.items, drawer.issues
+
+
+def mark_lines(items: Iterable[PaperItem]) -> list[np.ndarray]:
+    """The lines among `items` that belong to the sheet's marks: the clouds, the callouts' shapes and the
+    leaders. A closed path of a mark, a triangle or an arrow head, is an obstacle already."""
+    return [
+        item.points
+        for item in items
+        if isinstance(item, Path) and not item.closed and (item.key or "").startswith(KEY_PREFIX)
+    ]
 
 
 register_sheet_annotator(mark_annotation)
