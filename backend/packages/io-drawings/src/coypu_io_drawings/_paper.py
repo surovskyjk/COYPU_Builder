@@ -40,7 +40,8 @@ class HatchOp:
 @dataclass(frozen=True, eq=False)
 class PathOp:
     """A polyline or a closed polygon in paper millimetres. `solid` is a solid fill colour; `hatch` the hatch
-    lines of a hatched polygon. `clip` names the viewport whose frame clips it, or None on paper."""
+    lines of a hatched polygon. `clip` names the viewport whose frame clips it, or None on paper. `holes` are
+    the rings the fill leaves out, each stroked in the pen (T-294)."""
 
     layer: str
     points: tuple[Point, ...]
@@ -49,6 +50,7 @@ class PathOp:
     solid: str | None
     hatch: HatchOp | None
     clip: str | None
+    holes: tuple[tuple[Point, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -147,8 +149,8 @@ def build_scene(
         for item in composed.model_items:
             builder.tick()
             if isinstance(item, model.Path):
-                points = _pairs(transform.to_paper(item.points))
-                builder.add(_path_op(item, points, layers, frame.viewport_id))
+                rings = [_pairs(transform.to_paper(ring)) for ring in item.rings]
+                builder.add(_path_op(item, rings, layers, frame.viewport_id))
             else:
                 left, bottom, right, top = _normal_box(item.frame)
                 corners = transform.to_paper([(left, bottom), (right, bottom), (left, top)])
@@ -156,7 +158,7 @@ def build_scene(
     for item in sheet.paper_items:
         builder.tick()
         if isinstance(item, model.Path):
-            builder.add(_path_op(item, _pairs(item.points), layers, None))
+            builder.add(_path_op(item, [_pairs(ring) for ring in item.rings], layers, None))
         elif isinstance(item, model.Text):
             builder.add(builder.text(item))
         elif isinstance(item, model.Symbol):
@@ -258,8 +260,9 @@ def _points3(points: Any) -> tuple[Point, Point, Point]:
 
 
 def _path_op(
-    item: model.Path, points: tuple[Point, ...], layers: Mapping[str, model.Layer], clip: str | None
+    item: model.Path, rings: Sequence[tuple[Point, ...]], layers: Mapping[str, model.Layer], clip: str | None
 ) -> PathOp:
+    points, *holes = rings
     layer = _layer(layers, item.layer)
     pen = item.pen if item.pen is not None else layer.pen
     solid: str | None = None
@@ -270,9 +273,9 @@ def _path_op(
         else:
             pattern = item.fill.hatch
             assert pattern is not None, "a hatch fill always carries its pattern (model.Fill)"
-            segments = tuple(_pairs(segment) for segment in hatch_lines(points, pattern, 1.0).tolist())
+            segments = tuple(_pairs(segment) for segment in hatch_lines(rings, pattern, 1.0).tolist())
             hatch = HatchOp(pattern.pen, segments)
-    return PathOp(item.layer, points, item.closed, pen, solid, hatch, clip)
+    return PathOp(item.layer, points, item.closed, pen, solid, hatch, clip, tuple(holes))
 
 
 def _image_op(

@@ -139,15 +139,49 @@ func test_edit_sheet_holds_the_arrange_mode_the_dimension_kinds_and_the_new_view
 	assert_bool(menu.is_item_checked(arrange)).is_true()
 	assert_bool(page.arrange_hint().is_visible_in_tree()).is_true()
 	assert_str(page.arrange_hint().text).contains("Arrange")
-	# The hint lies in the fit area, over the paper, not on the toolbar.
-	var fit := page.canvas_fit_area()
-	var hint := Rect2(page.arrange_hint().get_parent_control().position, page.arrange_hint().get_parent_control().size)
-	assert_bool(fit.encloses(hint)).append_failure_message("the hint %s in the fit area %s" % [hint, fit]).is_true()
+	# The hint lies above the strip and under the fit area, neither on the paper nor on the toolbar (F426).
+	var above := page.above_strip_area()
+	var hint := _hint_rect(page)
+	assert_bool(above.encloses(hint)).append_failure_message("the hint %s above the strip %s" % [hint, above]).is_true()
+	assert_bool(page.canvas_fit_area().intersects(hint)).is_false()
 	for window: Window in [page.context_menu(), page.viewport_confirm_dialog(), page.dimension_prompt(), page.dimension_menu()]:
 		assert_bool(page.windows().has(window)).is_true()
 	menu.id_pressed.emit(SheetsPage.EDIT_ARRANGE)
 	assert_bool(page.is_arranging()).is_false()
 	assert_bool(page.arrange_hint().is_visible_in_tree()).is_false()
+
+
+func _hint_rect(page: SheetsPage) -> Rect2:
+	var card := page.arrange_hint().get_parent_control()
+	return Rect2(card.position, card.size)
+
+
+func _paper_rect(page: SheetsPage) -> Rect2:
+	return Rect2(page.canvas().pan(), page.canvas().paper_size() * page.canvas().zoom())
+
+
+func test_the_hint_does_not_cover_a_fitted_sheet_at_1280_px_and_a_zoomed_view_stays() -> void:
+	var page := await _fixture.page(self)
+	page.set_free_area(func() -> Rect2: return Rect2(0.0, 0.0, 1200.0, 700.0))
+	page.size = Vector2(1200.0, 700.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	page.canvas().fit()
+	var whole := _paper_rect(page)
+	page.set_arranging(true)
+	var paper := _paper_rect(page)
+	assert_bool(paper.intersects(_hint_rect(page))).append_failure_message("the paper %s, the hint %s" % [paper, _hint_rect(page)]).is_false()
+	assert_bool(page.canvas_fit_area().encloses(paper)).is_true()
+	# Another step's hint, of one line, leaves the paper where it is.
+	page.start_dimension("aligned")
+	assert_that(_paper_rect(page)).is_equal(paper)
+	page.set_arranging(false)
+	assert_vector(_paper_rect(page).position).is_equal_approx(whole.position, Vector2(0.01, 0.01))
+	assert_vector(_paper_rect(page).size).is_equal_approx(whole.size, Vector2(0.01, 0.01))
+	page.canvas().zoom_in()
+	var zoomed := _paper_rect(page)
+	page.set_arranging(true)
+	assert_that(_paper_rect(page)).is_equal(zoomed)
 
 
 func test_the_mode_is_off_by_default_and_ends_when_the_page_hides() -> void:

@@ -1,13 +1,17 @@
 """What a cross-section sheet draws of a structure (T-257): its outline in the section plane at a station.
 
-`section_outline` gives `(kind, ring)` pairs, each ring a closed `(offset, height)` polygon (offset left
-positive, heights absolute), and `kind` the plan kind it is drawn as, so its layer is `structure.<kind>`:
+`section_outline` gives `(kind, ring, holes)` for each part, the ring and its holes closed `(offset, height)`
+polygons (offset left positive, heights absolute), and `kind` the plan kind it is drawn as, so its layer is
+`structure.<kind>`:
 
 - **Noise wall** (`noise_wall`): its panel, from its foot on the section's earthworks datum (the formation or
   the slope beyond its crest) to `height_m` above, `thickness_m` thick behind its face at `offset_m`.
-- **Cut-and-cover** (`box`): inside its cleared range, the box's outer and inner rectangles about the rail.
-- **Tunnel portal** (`portal`): in a portal's approach, the headwall seen beyond the section, its outline and
-  its opening (the tunnel's inside).
+- **Cut-and-cover** (`box`): inside its cleared range, the box's outer rectangle about the rail, its inner
+  one the hole.
+- **Bored tunnel** (`tunnel`, T-294): inside its lining's range, with a `lining_thickness_m`, its lining's
+  outer face, the inner one the hole. Without a thickness it has no section and gives nothing.
+- **Tunnel portal** (`portal`): in a portal's approach, the headwall seen beyond the section, the tunnel's
+  opening its hole.
 - **Underpass** (`box`): within half its outer width of its crossing station, its deck slab and its floor
   across the section from end to end, as a cut along its centre line shows them.
 
@@ -21,9 +25,8 @@ polygon per part cut by the section plane, each with its part name and material 
   station, as wide as the pier is long; an `abutment` wall within its thickness of its inner face.
 - **Bored tunnel**: its `lining`, the family's profile at the rail, inside the lining's range (the crown's
   stations). A family that gives no `lining_thickness_m` gives the profile's face only, so the polygon is the
-  lining's face. With it (T-269) the lining is a ring, the face and the face offset outwards by the thickness
-  (`family.lining_rings`), given as two `lining` parts, its halves either side of the face's middle, each a
-  simple polygon the client fills as it fills any other.
+  lining's face. With it (T-269) the lining is a ring, the face offset outwards by the thickness
+  (`family.lining_rings`) with the face as its hole (T-294).
 - **Cut-and-cover**: inside its cleared range, its `roof`, `floor` and two walls (`wall.L`, `wall.R`), and its
   `backfill` from the roof up to the section's ground across the box's width, where the ground is above it.
 - **Tunnel portals** (T-269), of either form: within a headwall's thickness out from its station, its
@@ -52,7 +55,7 @@ bed there.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Final
 
@@ -84,9 +87,10 @@ from coypu_kernel.geometry.alignment import Alignment
 
 NOISE_WALL_KIND = "noise_wall"
 BOX_KIND = "box"
+TUNNEL_KIND = "tunnel"
 PORTAL_KIND = "portal"
 
-Outline = tuple[tuple[str, np.ndarray], ...]
+Outline = tuple[tuple[str, np.ndarray, tuple[np.ndarray, ...]], ...]
 
 
 def _rect(y0: float, y1: float, h0: float, h1: float) -> np.ndarray:
@@ -124,7 +128,7 @@ def _noise_wall(
     if not math.isfinite(foot):
         return ()
     back = face + side * params["thickness_m"]
-    return ((NOISE_WALL_KIND, _rect(face, back, foot, foot + params["height_m"])),)
+    return ((NOISE_WALL_KIND, _rect(face, back, foot, foot + params["height_m"]), ()),)
 
 
 def _box(family: StructureFamily, params: Mapping[str, float], layout: Layout, station: float) -> Outline:
@@ -139,9 +143,21 @@ def _box(family: StructureFamily, params: Mapping[str, float], layout: Layout, s
         (
             BOX_KIND,
             _rect(-outer, outer, floor - params["floor_thickness_m"], roof + params["roof_thickness_m"]),
+            (_rect(-half, half, floor, roof),),
         ),
-        (BOX_KIND, _rect(-half, half, floor, roof)),
     )
+
+
+def _tunnel_ring(
+    family: StructureFamily, params: Mapping[str, float], layout: Layout, station: float
+) -> Outline:
+    """A bored tunnel's lining cut at `station`; nothing for a lining with no thickness."""
+    face, outer = lining_rings(family, params)
+    rail = _rail_at(family, params, layout, station)
+    if outer is None or not math.isfinite(rail):
+        return ()
+    ring, hole = (np.array([(y, rail + z) for y, z in points], dtype=np.float64) for points in (outer, face))
+    return ((TUNNEL_KIND, ring, (hole,)),)
 
 
 def _portal(family: StructureFamily, params: Mapping[str, float], layout: Layout, at: float) -> Outline:
@@ -153,7 +169,7 @@ def _portal(family: StructureFamily, params: Mapping[str, float], layout: Layout
     half = 0.5 * params["headwall_width_m"]
     outline = _rect(-half, half, rail + low, rail + params["headwall_height_m"])
     opening = np.array([(y, rail + z) for y, z in inside], dtype=np.float64)
-    return ((PORTAL_KIND, outline), (PORTAL_KIND, opening))
+    return ((PORTAL_KIND, outline, (opening,)),)
 
 
 def _underpass(params: Mapping[str, float], layout: Layout, station: float) -> Outline:
@@ -170,8 +186,8 @@ def _underpass(params: Mapping[str, float], layout: Layout, station: float) -> O
     deck = soffit + params["deck_thickness_m"]
     bottom = invert - params["floor_thickness_m"]
     return (
-        (BOX_KIND, _rect(right, left, soffit, deck)),
-        (BOX_KIND, _rect(right, left, bottom, invert)),
+        (BOX_KIND, _rect(right, left, soffit, deck), ()),
+        (BOX_KIND, _rect(right, left, bottom, invert), ()),
     )
 
 
@@ -192,6 +208,8 @@ def section_outline(
             lo, hi = layout.cleared
             if lo <= station <= hi:
                 return _box(family, params, layout, station)
+        elif layout.crown and _within(station, layout.crown[0][0], layout.crown[-1][0]):
+            return _tunnel_ring(family, params, layout, station)
         for (outer, inner), (headwall, _outward) in zip(layout.portals, layout.headwalls, strict=False):
             if min(outer, inner) <= station <= max(outer, inner):
                 return _portal(family, params, layout, headwall)
@@ -206,7 +224,8 @@ def draws_in_section(family: StructureFamily, params: Mapping[str, float]) -> bo
     if family.kind == WALL:
         return family.form == NOISE
     if family.kind == TUNNEL:
-        return family.form == CUT_AND_COVER or family.has_headwalls(params)
+        lined = lining_rings(family, params)[1] is not None
+        return family.form == CUT_AND_COVER or lined or family.has_headwalls(params)
     return family.form == UNDERPASS
 
 
@@ -220,11 +239,13 @@ EDGE_TOLERANCE_M: Final = 1e-9
 @dataclass(frozen=True, eq=False)
 class SectionPart:
     """One part of a structure cut by the section plane: its name, its material code and its closed ring of
-    `(offset, height)` points, offset left positive and heights absolute, the first point not repeated."""
+    `(offset, height)` points, offset left positive and heights absolute, the first point not repeated.
+    `holes` are the rings left out of it, a lining's inside (T-294)."""
 
     part: str
     material: str
     ring: np.ndarray
+    holes: tuple[np.ndarray, ...] = ()
 
 
 def _within(station: float, lo: float, hi: float) -> bool:
@@ -257,53 +278,11 @@ def _bridge_parts(
     return parts
 
 
-def _chain(points: Sequence[tuple[float, float]], middle: float, below: bool) -> list[tuple[float, float]]:
-    """The run of a closed polygon on one side of the line `y = middle` (below it when `below`), in the
-    polygon's order, from where it enters that side to where it leaves, both crossings included."""
-    count = len(points)
-    inside = [(y < middle) == below for y, _z in points]
-
-    def crossing(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
-        t = (middle - a[0]) / (b[0] - a[0])
-        return (middle, a[1] + t * (b[1] - a[1]))
-
-    start = next(k for k in range(count) if not inside[k] and inside[(k + 1) % count])
-    out = [crossing(points[start], points[(start + 1) % count])]
-    k = (start + 1) % count
-    while inside[k]:
-        out.append(points[k])
-        k = (k + 1) % count
-    out.append(crossing(points[k - 1], points[k]))
-    return out
-
-
-def _crosses_twice(points: Sequence[tuple[float, float]], middle: float) -> bool:
-    sides = [y < middle for y, _z in points]
-    return sum(a != b for a, b in zip(sides, [*sides[1:], sides[0]], strict=True)) == 2
-
-
 def _distinct(points: list[tuple[float, float]]) -> np.ndarray:
     kept = [p for k, p in enumerate(points) if k == 0 or p != points[k - 1]]
     if len(kept) > 1 and kept[0] == kept[-1]:
         kept.pop()
     return np.array(kept, dtype=np.float64)
-
-
-def ring_halves(
-    face: Sequence[tuple[float, float]], outer: Sequence[tuple[float, float]]
-) -> tuple[np.ndarray, np.ndarray] | None:
-    """The ring between two counter-clockwise polygons, `outer` around `face`, as its two halves either side
-    of the line through the middle of the face's across extent: each the outer polygon's run on that side,
-    then the face's run back. None where either polygon crosses that line other than twice."""
-    across = [y for y, _z in face]
-    middle = 0.5 * (min(across) + max(across))
-    if not (_crosses_twice(face, middle) and _crosses_twice(outer, middle)):
-        return None
-    halves = []
-    for below in (True, False):
-        ring = [*_chain(outer, middle, below), *_chain(face, middle, below)[::-1]]
-        halves.append(_distinct(ring))
-    return halves[0], halves[1]
 
 
 def _lining(
@@ -317,11 +296,11 @@ def _lining(
         return []
     rail = float(alignment.vertical.elevation(np.array([station]))[0])
     face, outer = lining_rings(family, params)
-    halves = None if outer is None else ring_halves(face, outer)
-    if halves is None:
-        ring = np.array([(y, rail + z) for y, z in family.profile], dtype=np.float64)
-        return [SectionPart("lining", CONCRETE, ring)]
-    return [SectionPart("lining", CONCRETE, half + np.array([0.0, rail])) for half in halves]
+    inner = np.array([(y, rail + z) for y, z in face], dtype=np.float64)
+    if outer is None:
+        return [SectionPart("lining", CONCRETE, inner)]
+    ring = np.array([(y, rail + z) for y, z in outer], dtype=np.float64)
+    return [SectionPart("lining", CONCRETE, ring, (inner,))]
 
 
 def _headwalls(
@@ -492,7 +471,7 @@ def section_parts(
                 return ()
             return tuple(
                 SectionPart("panel", CONCRETE, ring)
-                for _kind, ring in _noise_wall(params, layout, station, section)
+                for _kind, ring, _holes in _noise_wall(params, layout, station, section)
             )
         return tuple(_retaining(params, layout, station))
     if family.form == UNDERPASS:

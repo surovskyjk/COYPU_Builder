@@ -92,6 +92,7 @@ listu.
 - **Formats** (formáty): PDF (jedna stránka na list), DXF (výkres ve skutečném měřítku s jedním rozvržením na
   list), SVG a PNG (jeden soubor na list). Každý zaškrtnutý formát je jeden export, jeden po druhém. PNG je
   obrázek v rozlišení 150, 300 nebo 600 bodů na palec, zvoleném vedle; 300 stačí do zprávy, 600 pro tisk.
+  Obrázky sady se kreslí po několika najednou a postup je počítá.
 - **Save to** (uložit do): úplná cesta k souboru. Každý formát dostane svou příponu. Více listů SVG nebo PNG se zapíše
   vedle cesty jako `plan-1.svg`, `plan-2.svg` a tak dále.
 - **Replace existing files** (nahradit existující soubory): bez tohoto zaškrtnutí je export, který by soubor
@@ -170,7 +171,8 @@ nakresleného zdroje se tiskne podél dolního okraje výřezu.
 ### Uspořádání výřezů a popisků
 
 Režim Arrange upravuje list přímo na papíře. Je vypnutý, dokud jej nezapnete, a skončí, když se stránka listů
-skryje. Dokud je zapnutý, nápověda u dolního okraje listu říká, co klik udělá. Posun a zoom fungují jako dřív:
+skryje. Dokud je zapnutý, nápověda pod listem říká, co klik udělá; list, který vyplňuje stránku, jí udělá
+místo. Posun a zoom fungují jako dřív:
 kolečko, prostřední tlačítko a levé tlačítko s podrženou mezerou.
 
 ![Režim Arrange na listu situace: vybraný výřez situace, jeho obrys a osm úchytů modře a nápověda u dolního okraje](../img/25-arrange.png)
@@ -218,6 +220,9 @@ v **Mark ▸**:
   odkaz otazník a uvedou to i zjištění listu.
 - **Note with a leader** (poznámka s odkazovou čarou): stiskněte na bodě, ke kterému poznámka patří, táhněte tam,
   kde má stát její text, a napište jej.
+
+Popisky listu se značkám vyhýbají. Popisek, pro který jiné volné místo není, zůstane tam, kde byl, a list mezi
+svými problémy uvede, který popisek značku kříží.
 
 Klik značku vybere. Tažením za obrys posunete celou značku, tažením za text jen text; odkazová čára jde s ním.
 Dvojklik, nebo **Edit mark…** (upravit značku) v nabídce pravého kliku, otevře, co říká, a **Delete** ji odstraní.

@@ -27,6 +27,7 @@ from coypu_drafting.definitions import BUILTIN_STYLES, BUILTIN_TEMPLATES, Drawin
 from coypu_drafting.hatch import hatch_lines
 from coypu_drafting.legend import merged
 from coypu_drafting.model import ComposedSheet, Image, LegendEntries, Path, Symbol, Text, TrackPoint
+from coypu_drafting.rings import keyhole
 from coypu_drafting.sets import BUILTIN_SETS
 from coypu_drafting.text import FontMetrics, em_mm, text_origin
 from coypu_drafting.transform import ViewTransform
@@ -226,11 +227,11 @@ def _path(
 ) -> None:
     layers = {layer.name: layer for layer in composed.layers}
     layer_pen = layers[path.layer].pen
-    points = path.points if transform is None else transform.to_paper(path.points)
+    points, *holes = path.rings if transform is None else [transform.to_paper(ring) for ring in path.rings]
     fill = path.fill
     if fill is not None and fill.kind == "solid" and path.closed:
         out.path(
-            points,
+            keyhole(points, holes),
             layer=path.layer,
             colour=fill.colour,
             width_mm=0.0,
@@ -240,7 +241,7 @@ def _path(
             key=path.key,
         )
     if fill is not None and fill.kind == "hatch" and path.closed and fill.hatch is not None:
-        segments = hatch_lines(points, fill.hatch, 1.0)
+        segments = hatch_lines([points, *holes], fill.hatch, 1.0)
         for segment in segments:
             out.tick()
             out.path(
@@ -253,7 +254,8 @@ def _path(
                 filled=False,
                 key=path.key,
             )
-    _stroke(out, points, composed=composed, path=path, layer_pen=layer_pen, viewport=viewport)
+    for ring in (points, *holes):
+        _stroke(out, ring, composed=composed, path=path, layer_pen=layer_pen, viewport=viewport)
 
 
 def _symbol(out: _Wire, symbol: Symbol, composed: ComposedSheet, style: DrawingStyle) -> None:

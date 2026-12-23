@@ -10,12 +10,13 @@ current composition is cached is served from the cache, and every other one is p
 `export_sheets` runs on a worker thread under the job's token. It composes the sheets the cache did not hold
 (progress phase `composing`, sheets done of total), checks the DXF's image files, and writes the file (phase
 `writing`): a PDF of one page per sheet, a DXF release 2018 at true scale whose model regions sit at the CRS
-bounds of the project's tracks (`layout_regions`), or one SVG or PNG per sheet (T-284). Every file
-is written beside its target and renamed once all are complete, so a cancel leaves no file. `time` fixes every
-date in the files. Each composition made here is returned with its wire answer
-(`drawing_views.composition_of`), and the handler stores it in the cache on the event loop, so the next
-export, or the app's view of the sheet, is served from it. The export's issues name a title-block field the
-sheets of a set lack once, with the count of those sheets (`titleblock.merged_missing`, T-263).
+bounds of the project's tracks (`layout_regions`), or one SVG or PNG per sheet (T-284), the pictures drawn in
+worker processes and counted as they are done (`png_pool`, T-294). Every file is written beside its target and
+renamed once all are complete, so a cancel leaves no file. `time` fixes every date in the files. Each
+composition made here is returned with its wire answer (`drawing_views.composition_of`), and the handler
+stores it in the cache on the event loop, so the next export, or the app's view of the sheet, is served from
+it. The export's issues name a title-block field the sheets of a set lack once, with the count of those sheets
+(`titleblock.merged_missing`, T-263).
 """
 
 from __future__ import annotations
@@ -287,7 +288,8 @@ def export_sheets(
                 fresh.append((entry.prepared.key, made))
         report(COMPOSING, index, total)
     token.check()
-    report(WRITING, 0, 1)
+    steps = total if export_format == "png" else 1  # a picture takes a second or more (T-294)
+    report(WRITING, 0, steps)
     if export_format == "dxf":
         regions = layout_regions(composed, _crs_bounds(state, composed))
         _check_free(dxf_image_files(target, composed, regions), overwrite)
@@ -296,10 +298,17 @@ def export_sheets(
     elif export_format == "pdf":
         written = write_pdf(composed, target, metrics=metrics, time=time, cancel=token)
     elif export_format == "png":
-        written = write_png(composed, target, metrics=metrics, dpi=dpi, cancel=token)
+        written = write_png(
+            composed,
+            target,
+            metrics=metrics,
+            dpi=dpi,
+            cancel=token,
+            progress=lambda done: report(WRITING, done, total),
+        )
     else:
         written = write_svg(composed, target, metrics=metrics, cancel=token)
-    report(WRITING, 1, 1)
+    report(WRITING, steps, steps)
     return ExportResult(
         files=written.files,
         sheets=len(composed),

@@ -13,13 +13,26 @@ import ezdxf
 import numpy as np
 import pytest
 
-from annotation_support import AnnotationView, compose, one_sheet
+from annotation_support import (
+    AnnotationView,
+    bend_design,
+    check_placement,
+    compose,
+    leaders,
+    neutral_style,
+    one_sheet,
+    placed_labels,
+    plan_track,
+    plan_vp,
+    sat_overlap,
+)
 from coypu_document import sheet_rows
 from coypu_drafting.annotate.marks import cloud_points
 from coypu_drafting.model import Mark, Path, Text
+from coypu_drafting.text import text_box
 from coypu_server.drawing_context import sheet_of_row
 from coypu_server.inproc import InProcessError, InProcessSession
-from drafting_support import revisions, sheet
+from drafting_support import metrics, revisions, sheet
 from test_scenario_1 import _inflated, _page_texts
 
 CLOUD = {"id": "m1", "kind": "cloud", "rect": [100.0, 200.0, 60.0, 30.0], "at": [165.0, 235.0], "text": "A"}
@@ -110,6 +123,64 @@ def test_a_note_has_a_line_for_each_of_its_lines_and_an_arrow_at_its_point():
     assert texts[1].anchor[1] < texts[0].anchor[1]
     arrow = next(path for path in of_mark(composed, "m3", Path) if path.key == "mark:m3:arrow")
     assert arrow.points[0] == pytest.approx((60.0, 180.0))
+
+
+def _crossed(composed) -> set[str]:
+    """The keys of the labels whose text or leader crosses a line of a mark, by the test's own overlap."""
+    lines = [
+        item.points
+        for item in composed.paper_items
+        if isinstance(item, Path) and (item.key or "").startswith("mark:") and not item.closed
+    ]
+    shapes = [(label.key, np.array(text_box(label, metrics()))) for label in placed_labels(composed)]
+    shapes += [
+        (path.key.removesuffix(":leader"), path.points)
+        for path in leaders(composed)
+        if not path.key.startswith("mark:")
+    ]
+    return {
+        key
+        for key, shape in shapes
+        for line in lines
+        for index in range(len(line) - 1)
+        if sat_overlap(shape, line[index : index + 2])
+    }
+
+
+def test_the_labels_of_a_plan_avoid_a_cloud_a_callout_and_a_note():
+    """F424: marks set over the labels of a plan move those labels, and the sheet stays as well placed."""
+    _design, evaluation = bend_design()
+    view = AnnotationView([plan_track(evaluation)])
+    plain = one_sheet((plan_vp(),), revision_rows=revisions(2))
+    before = compose(view, plain)
+    anchors = {
+        label.key: np.array(text_box(label, metrics())).mean(axis=0) for label in placed_labels(before)
+    }
+    first, second, third = [anchors[key] for key in sorted(anchors)[:3]]
+    marks = (
+        Mark("m1", "cloud", (700.0, 520.0), rect=(first[0], first[1] - 15.0, 60.0, 30.0)),
+        Mark("m2", "callout", (650.0, 200.0), rect=(second[0], second[1] - 10.0, 40.0, 20.0), text="1"),
+        Mark("m3", "note", (120.0, 200.0), point=(float(third[0]), float(third[1])), text="Check"),
+    )
+    marked = compose(view, replace(plain, marks=marks))
+    lines_over_before = replace(
+        before,
+        paper_items=(*before.paper_items, *(i for m in marks for i in of_mark(marked, m.id, Path))),
+    )
+    crossed = _crossed(marked)
+    assert len(crossed) < len(_crossed(lines_over_before)), "the marks lie over labels that can move"
+    listed = [issue.args["text"] for issue in marked.issues if issue.key == "drawing.label_crosses_mark"]
+    assert sorted(listed) == sorted(label.text for label in placed_labels(marked) if label.key in crossed)
+    assert len(placed_labels(marked)) == len(placed_labels(before))
+    assert len(marked.unplaced) == len(before.unplaced)
+    unmarked = replace(
+        marked,
+        paper_items=tuple(
+            item for item in marked.paper_items if not (getattr(item, "key", None) or "").startswith("mark:")
+        ),
+    )
+    assert check_placement(unmarked, neutral_style()) == len(placed_labels(before))
+    assert compose(view, replace(plain, marks=marks)).digest == marked.digest
 
 
 def test_a_sheet_without_marks_keeps_the_text_it_had():
