@@ -40,6 +40,7 @@ from coypu_model.review import ReviewTopic
 from coypu_model.sources import ChangeReport, SourceDataset, SourceKind
 from coypu_server.design_cache import EvaluationCache
 from coypu_server.drawing_cache import DrawingCache
+from coypu_server.idle_checkpoint import IdleCheckpoint
 from coypu_server.junction_cache import JunctionCache
 from coypu_server.placement_cache import PlacementCache
 from coypu_server.section_memo import SectionMemo
@@ -983,3 +984,6 @@ class Session:
     pending_quantities: object | None = field(default=None, repr=False)
     # The requests of the session's connections that run under a `job_id` (T-163 Part B).
     jobs: JobRegistry = field(default_factory=JobRegistry, repr=False)
+    # The working copy's checkpoint when the session is idle (T-271): each reply arms it, each request
+    # postpones it.
+    checkpoint: IdleCheckpoint = field(default_factory=IdleCheckpoint, repr=False)

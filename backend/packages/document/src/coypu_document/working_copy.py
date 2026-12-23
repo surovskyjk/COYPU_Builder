@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import struct
+import threading
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from coypu_document import coypub, history, migrations
@@ -42,6 +45,15 @@ _NAMED_TEXTS = (
 )
 """Where the names of the arrays and bodies live: rows, the change sets of the journal (T-166 B2), and the
 definitions, where an imported model names its mesh blob (T-192)."""
+CHECKPOINT_PAGES = 1000
+"""The log's frames not yet copied at which the session's idle checkpoint copies them into the database: the
+mark of SQLite's automatic checkpoint, which the working copy turns off (T-271)."""
+WAL_BOUND_PAGES = 16_000
+"""The log's frames past which the idle checkpoint is a `RESTART`, so that the next commit writes the log
+from its start again: a burst of commands with no idle moment cannot grow it without bound (T-271)."""
+_CHECKPOINTS = {mode: f"PRAGMA wal_checkpoint({mode})" for mode in ("PASSIVE", "RESTART", "TRUNCATE")}
+"""The checkpoint of each mode; an unknown mode is a `KeyError`."""
+_WAL_INDEX_BYTES = 100
 
 
 def _source_uri(path: Path) -> str:
@@ -49,18 +61,64 @@ def _source_uri(path: Path) -> str:
 
 
 def _working_connection(path: Path) -> sqlite3.Connection:
-    """A connection that commits to the working copy, for `WorkingCopy.open` and `WorkingCopy.connect`: the
-    one place that sets `synchronous=NORMAL` (ADR 0014, amended by T-267). In WAL mode a commit is then not
-    flushed to the disk on its own; an app crash keeps every commit, any crash keeps the file consistent, and
+    """A connection that commits to the working copy, for `WorkingCopy.open`, `WorkingCopy.connect` and the
+    checkpoints: the one place that sets `synchronous=NORMAL` (ADR 0014, amended by T-267) and turns SQLite's
+    automatic checkpoint off (`wal_autocheckpoint=0`, T-271). In WAL mode a commit is then not flushed to the
+    disk on its own, and no commit copies the log into the database: the session checkpoints when it is idle
+    (`WorkingCopy.idle_checkpoint`). An app crash keeps every commit, any crash keeps the file consistent, and
     a power loss may lose the last commits. Save, the sweep and every connection to another file keep
-    SQLite's default, `synchronous=FULL`."""
+    SQLite's defaults, `synchronous=FULL` and the automatic checkpoint."""
     conn = sqlite3.connect(path, isolation_level=None)
     try:
         conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA wal_autocheckpoint=0")
     except BaseException:
         conn.close()
         raise
     return conn
+
+
+@dataclass(frozen=True)
+class WalState:
+    """What the working copy's log holds, from its WAL index: the frames of committed pages, and how many of
+    them a checkpoint has copied into the database."""
+
+    frames: int
+    backfilled: int
+
+    @property
+    def pending(self) -> int:
+        """The frames no checkpoint has copied yet."""
+        return max(0, self.frames - self.backfilled)
+
+
+@dataclass(frozen=True)
+class Checkpoint:
+    """One checkpoint's outcome, as `wal_checkpoint` gives it: whether it was kept from finishing (`busy`),
+    the log's frames and the frames copied into the database. `mode` is the checkpoint's mode."""
+
+    mode: str
+    busy: bool
+    frames: int
+    copied: int
+
+
+def _wal_state(path: Path) -> WalState:
+    """The log's state, read from the WAL index header that SQLite keeps in `<file>-shm` (the documented WAL
+    index format: `mxFrame` at byte 16 of the first header copy, `nBackfill` at byte 96, native byte order).
+    No file, or one too short, is an empty log. Reading it takes no lock and changes nothing. The read is
+    unbuffered and stops before byte 120, where Windows holds SQLite's byte-range locks: a buffered read of
+    the whole first block would be refused there."""
+    try:
+        with open(path.with_name(f"{path.name}-shm"), "rb", buffering=0) as shm:
+            header = shm.read(_WAL_INDEX_BYTES)
+    except FileNotFoundError:
+        return WalState(0, 0)
+    if len(header) < _WAL_INDEX_BYTES:
+        return WalState(0, 0)
+    (frames,) = struct.unpack_from("=I", header, 16)
+    (backfilled,) = struct.unpack_from("=I", header, 96)
+    return WalState(frames, backfilled)
 
 
 class WorkingCopy:
@@ -69,6 +127,8 @@ class WorkingCopy:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.conn: sqlite3.Connection | None = None
+        self._checkpoint_lock = threading.Lock()  # one checkpoint at a time, and none past `close`
+        self._closed = False
 
     @classmethod
     def from_file(cls, source: Path, folder: Path) -> WorkingCopy:
@@ -120,17 +180,72 @@ class WorkingCopy:
         return self.conn
 
     def close(self) -> None:
+        """Close and the session's end (T-271): a `TRUNCATE` checkpoint copies the log into the database and
+        empties it, then the session's connection closes. A checkpoint that readers keep from finishing leaves
+        the log as it is, which the next connection reads. The idle checkpoint does nothing after this."""
+        with self._checkpoint_lock:
+            self._closed = True
+            try:
+                if self.path.exists():
+                    self._checkpoint("TRUNCATE")
+            finally:
+                self._close_connection()
+
+    def remove(self) -> None:
+        with self._checkpoint_lock:
+            self._closed = True
+            self._close_connection()
+        _remove_files(self.path)
+
+    def _close_connection(self) -> None:
         if self.conn is not None:
             self.conn.close()
             self.conn = None
 
-    def remove(self) -> None:
-        self.close()
-        _remove_files(self.path)
-
     def connect(self) -> sqlite3.Connection:
         """A connection of its own, for a caller on another thread. The caller closes it."""
         return _working_connection(self.path)
+
+    def wal_state(self) -> WalState:
+        """What the log holds now (`WalState`)."""
+        return _wal_state(self.path)
+
+    def checkpoint(self, mode: str) -> Checkpoint:
+        """Blocking: copy the log into the database with `wal_checkpoint(mode)`, on a connection of its own.
+        `PASSIVE` takes no writer lock, so a command commits beside it; `RESTART` and `TRUNCATE` wait for the
+        writer and the readers, and make the next commit write the log from its start (`TRUNCATE` also
+        empties the file). One checkpoint runs at a time."""
+        with self._checkpoint_lock:
+            return self._checkpoint(mode)
+
+    def idle_checkpoint(self) -> Checkpoint | None:
+        """Blocking, on a worker thread: the checkpoint the session runs when it is idle (T-271). Past
+        `WAL_BOUND_PAGES` frames it is a `RESTART`, after a `PASSIVE` one that copies what it can without the
+        writer lock, so the `RESTART` holds that lock only for the rest. With at least `CHECKPOINT_PAGES`
+        frames not yet copied it is a `PASSIVE` one, and so it is when the log's index cannot be read.
+        Otherwise, and after `close`, nothing runs (None)."""
+        with self._checkpoint_lock:
+            if self._closed:
+                return None
+            try:
+                state = _wal_state(self.path)
+            except OSError:  # an index that cannot be read: copy whatever the log holds
+                return self._checkpoint("PASSIVE")
+            if state.frames >= WAL_BOUND_PAGES:
+                self._checkpoint("PASSIVE")
+                return self._checkpoint("RESTART")
+            if state.pending >= CHECKPOINT_PAGES:
+                return self._checkpoint("PASSIVE")
+            return None
+
+    def _checkpoint(self, mode: str) -> Checkpoint:
+        sql = _CHECKPOINTS[mode]
+        conn = _working_connection(self.path)
+        try:
+            busy, frames, copied = conn.execute(sql).fetchone()
+        finally:
+            conn.close()
+        return Checkpoint(mode, bool(busy), int(frames), int(copied))
 
     def write_all(
         self,
@@ -164,9 +279,12 @@ class WorkingCopy:
     def publish(self, target: Path, name: str, saved_at: str) -> None:
         """Save: copy the working copy to `target` with the backup API, into a temporary file beside it. The
         copy gets the project's name and the save time, is fsynced, and replaces `target` atomically. A
-        failure removes the temporary file and leaves `target` as it was (ADR 0014 §2)."""
+        failure removes the temporary file and leaves `target` as it was (ADR 0014 §2). Before the copy a
+        `TRUNCATE` checkpoint puts every commit into the working copy's database and empties its log
+        (T-271)."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
         self.sweep()
+        self.checkpoint("TRUNCATE")
         try:
             copy_working_to(self.path, temporary)
             _set_journal_mode(

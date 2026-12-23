@@ -552,6 +552,7 @@ async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job:
         _announce_quantities(session, quantities)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
+    session.checkpoint.replied(session)  # the working copy's checkpoint waits for an idle moment (T-271)
 
 
 def _set_done(future: asyncio.Future) -> None:
@@ -767,6 +768,7 @@ def _end_session(session: Session) -> None:
             )
             task.cancel()
     session.ended = True
+    session.checkpoint.stop()
     release_project(session.project)
     session.project = None  # the project's caches go with it; a joined connection can no longer reach them
 
@@ -790,6 +792,7 @@ async def _close(conn: Connection, hub: SessionHub) -> None:
             hub.app = None
             _end_session(session)
         elif not conn.role:
+            session.checkpoint.stop()
             release_project(session.project)
     if tasks:
         await asyncio.wait(tasks)
@@ -856,6 +859,7 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
         while not conn.overflowed:
             await _pause_reads(conn)
             raw = await ws.recv()
+            conn.session.checkpoint.arrived()
             # A burst of frames is read without a suspension, so its events would queue up before any writer
             # ran: this yields, and the writers send what is queued before the next frame is handled.
             await asyncio.sleep(0)
