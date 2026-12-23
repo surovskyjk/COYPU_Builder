@@ -360,6 +360,11 @@ func kind_of(ref: String) -> String:
 	return String(_catalogue.entry(ref).get("kind", ""))
 
 
+## What the interface calls a placed object (T-289): its own name, or its item's title.
+func title_of_object(object: Dictionary) -> String:
+	return ItemTitle.of_object(object, _catalogue.entry(String(object.get("ref", ""))))
+
+
 ## Coroutine. Reads the catalogue again.
 func refresh_catalogue() -> void:
 	var envelope: IpcEnvelope = await _request.call("catalogue.list", {})
@@ -790,15 +795,28 @@ func _on_tool_ended(tool: StringName) -> void:
 		_refresh_ribbon()
 
 
+## The placement card's title: what the tool does with the chosen item, by the item's title (T-289).
+static func card_title(tool_id: StringName, entry: Dictionary) -> String:
+	var title := ItemTitle.of_entry(entry)
+	match tool_id:
+		PLACE:
+			return TranslationServer.translate("Place %s") % title
+		ARRAY:
+			return TranslationServer.translate("Array of %s") % title
+		SCATTER:
+			return TranslationServer.translate("Scatter %s") % title
+	return ""
+
+
 func _update_card() -> void:
-	var entry_name := String(_catalogue.entry(_chosen).get("name", ""))
+	var title := card_title(_tool, _catalogue.entry(_chosen))
 	match _tool:
 		PLACE:
-			_card.show_lines(tr("Place %s") % entry_name, _place.readout())
+			_card.show_lines(title, _place.readout())
 		ARRAY:
-			_card.show_lines(tr("Array of %s") % entry_name, _array.readout())
+			_card.show_lines(title, _array.readout())
 		SCATTER:
-			_card.show_lines(tr("Scatter %s") % entry_name, _scatter.readout())
+			_card.show_lines(title, _scatter.readout())
 		_:
 			_card.hide_card()
 

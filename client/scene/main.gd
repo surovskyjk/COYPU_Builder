@@ -1318,10 +1318,11 @@ func issue_position(issue: Dictionary) -> Variant:
 	return table.position64_at((float(issue["s_from"]) + float(issue["s_to"])) * 0.5)
 
 
-## The name an object check's sentence gives a placed object (T-203): its `object.list` name, "" when the layer does not hold it.
+## What an object check's sentence calls a placed object (T-203): its own name or its item's title (T-289), "" when the layer does not
+## hold it.
 func object_label(object_id: String) -> String:
 	var layer := _library_editor.layer() if _library_editor != null else null
-	return String(layer.object(object_id).get("name", "")) if layer != null else ""
+	return _library_editor.title_of_object(layer.object(object_id)) if layer != null else ""
 
 
 ## Goes to station `s` on the design `object_id` without selecting it (T-198, a place a rule could not fill): the station cursor moves to

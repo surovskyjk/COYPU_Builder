@@ -33,6 +33,7 @@ const PANORAMA_WIDTHS: Array[int] = [4096, 8192]
 const SNAPSHOT_SIZE := Vector2i(1920, 1080)
 const WIDTH_PX := 300.0
 const MARGIN_PX := 12.0
+const LEAST_SCROLL_PX := 120.0
 
 var _settings: UserSettings
 var _queue := OutputQueue.new()
@@ -62,6 +63,10 @@ var _progress_label := Label.new()
 var _cancel := Button.new()
 var _status := Label.new()
 var _tabs := TabBar.new()
+var _scroll := ScrollContainer.new()
+var _scroll_box := MarginContainer.new()
+var _scrolled := VBoxContainer.new()
+var _replace_queued := false
 var _pictures := VBoxContainer.new()
 var _video_box := VBoxContainer.new()
 var _video_size := OptionButton.new()
@@ -197,9 +202,27 @@ func replace() -> void:
 		place_in(get_parent_area_size(), _blocked())
 
 
+## Places the panel again once the frame's changes are in, as its content has another height.
+func _queue_replace() -> void:
+	if _replace_queued or not is_inside_tree():
+		return
+	_replace_queued = true
+	(func() -> void:
+		_replace_queued = false
+		replace()).call_deferred()
+
+
 ## Places the panel in a view `bounds` big, clear of the rectangles in `blocked`: at the top right when that is free, else at the
 ## free corner nearest it ([method free_corner]).
 func place_in(bounds: Vector2, blocked: Array[Rect2] = []) -> void:
+	var wanted := _scrolled.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = wanted
+	_scroll_box.add_theme_constant_override(&"margin_right", 0)
+	var over := get_combined_minimum_size().y - (bounds.y - 2.0 * MARGIN_PX)
+	if over > 0.0:
+		_scroll.custom_minimum_size.y = maxf(minf(wanted, LEAST_SCROLL_PX), wanted - over)
+		# The bar stands in the card's margin: a wider panel does not fit beside the Measure panel at 1280 px.
+		_scroll_box.add_theme_constant_override(&"margin_right", -ceili(_scroll.get_v_scroll_bar().get_combined_minimum_size().x))
 	reset_size()
 	position = free_corner(bounds, get_combined_minimum_size(), blocked)
 
@@ -379,10 +402,19 @@ func _build() -> void:
 	column.add_child(_tabs)
 	_pictures.name = "Pictures"
 	_pictures.add_theme_constant_override(&"separation", 4)
-	column.add_child(_pictures)
+	# The 3D view is about 500 px high at 1280 x 800, lower than a tab's controls: they scroll, and the folder and the progress stay (T-289).
+	_scroll.name = "TabScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll_box)
+	_scroll_box.add_child(_scroll)
+	_scrolled.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scrolled.minimum_size_changed.connect(_queue_replace)
+	_scroll.add_child(_scrolled)
+	_scrolled.add_child(_pictures)
 	_build_video()
-	column.add_child(_video_box)
-	column.add_child(_offline)
+	_scrolled.add_child(_video_box)
+	_scrolled.add_child(_offline)
 	_build_pictures()
 	_build_rest(column)
 
@@ -477,8 +509,8 @@ func _build_rest(column: VBoxContainer) -> void:
 	folder_row.name = "FolderRow"
 	_folder_label.name = "Folder"
 	_folder_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_folder_label.clip_text = true
-	_folder_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_folder_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_folder_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	folder_row.add_child(_folder_label)
 	_folder_button.name = "ChooseFolder"
 	_folder_button.text = tr("Choose…")
@@ -529,7 +561,9 @@ func _fill_looks(button: OptionButton, button_name: String) -> void:
 
 func _refresh_folder() -> void:
 	var folder := _settings.output_folder() if _settings != null else ""
-	_folder_label.text = folder if not folder.is_empty() else tr("Not chosen")
+	# T-289: the folder's own name, its whole path in the tooltip: a path is wider than the panel.
+	var short := folder.get_file()
+	_folder_label.text = tr("Not chosen") if folder.is_empty() else (short if not short.is_empty() else folder)
 	_folder_label.tooltip_text = folder
 
 

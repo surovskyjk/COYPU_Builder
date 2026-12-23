@@ -63,9 +63,9 @@ const STRUCTURES_GROUP := &"structures"
 ## The Sections group (T-180): Build corridor and the cross-section view, on Construct after the Structures group. The Home tab's
 ## Corridor group keeps only Export envelope: the Engineering Home tab has 33 px to spare at 1280 px.
 const SECTIONS_GROUP := &"sections"
-## The Systems group (T-198): a control another addon brings ([method add_group]), on the Model tab after the snap toggles.
+## The Systems group (T-198): a control another addon brings ([method add_group]), on the Equip tab.
 const SYSTEMS_GROUP := &"systems"
-## T-282: the cable routes, the cables and their wiring scheme.
+## T-282: the cable routes, the cables and their wiring scheme, on the Equip tab before the systems.
 const CABLES_GROUP := &"cables"
 ## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
 const JUNCTION_FAMILY_GROUP := &"junction_family"
@@ -73,7 +73,7 @@ const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
 ## The Output group (T-235): the Output mode's entry, on the Animate tab after the Runs group (the Home tab has no room at 1280 px, F187).
 const OUTPUT_GROUP := &"output"
-## The IFC group (T-227): one IFC menu button on the Model tab after the Systems group, whose menu holds Export IFC… and Import IFC
+## The IFC group (T-227): one IFC menu button on the Model tab after the snap toggles, whose menu holds Export IFC… and Import IFC
 ## alignments… (the Home tab has no room at 1280 px, F187, and two labelled buttons took the Model tab past it). [UiShell] owns the
 ## menu, as it owns the Recent menu.
 const IFC_GROUP := &"ifc"
@@ -92,24 +92,26 @@ const FAMILY_SLOT_COMPACT_PX := 150.0
 
 ## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
 ## variant switcher (T-182), Review the checks (T-190, integration 7), Junctions the junction tools (T-188), Model the library and the
-## placement tools (T-193), Animate the runs the shared engines compute (T-170 B2).
+## placement tools (T-193), Equip the cables and the systems (T-289), Animate the runs the shared engines compute (T-170 B2).
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
 const TAB_REVIEW := &"review"
 ## The Model tab (T-193, D14): the library browser, the placement tools and their snap toggles.
 const TAB_MODEL := &"model"
+## The Equip tab (T-289): the cables and the systems by rule, which took the Model tab past 1280 px. It shows once an addon brings a group.
+const TAB_EQUIP := &"equip"
 ## The Junctions tab (T-188, D25): the family picker, the placement tools and the topology check.
 const TAB_JUNCTIONS := &"junctions"
 const TAB_ANIMATE := &"animate"
 ## The Drawings tab (T-221 A): the sheets of the project, last in the ribbon.
 const TAB_DRAWINGS := &"drawings"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_ANIMATE, TAB_DRAWINGS]
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_EQUIP, TAB_ANIMATE, TAB_DRAWINGS]
 ## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
 ## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
 const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
 ## The tabs that hold only control groups, each with the tab whose commands bring it: Review comes with Construct, as the designs it
-## checks do.
-const CONTROL_TABS := {TAB_REVIEW: TAB_CONSTRUCT}
+## checks do, and Equip with Model.
+const CONTROL_TABS := {TAB_REVIEW: TAB_CONSTRUCT, TAB_EQUIP: TAB_MODEL}
 
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
@@ -617,6 +619,7 @@ func build(commands: Array[Dictionary]) -> void:
 func add_group(group: StringName, tab: StringName, control: Control) -> void:
 	_added_groups[group] = {"tab": tab, "control": control}
 	_insert_added(group)
+	_fill_tab_menu()
 	_apply_compact()
 
 
@@ -705,11 +708,11 @@ func active_tab() -> StringName:
 	return _active_tab
 
 
-## The tabs the ribbon holds, in order. A tab with no command is not in it.
+## The tabs the ribbon holds, in order. A tab with no command and no group is not in it.
 func tab_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for tab in TAB_ORDER:
-		if _tab_rows.has(tab):
+		if _tab_rows.has(tab) and (_tab_rows[tab] as Node).get_child_count() > 0:
 			ids.append(tab)
 	return ids
 
@@ -734,6 +737,8 @@ static func tab_title(tab: StringName) -> String:
 			return TranslationServer.translate("Review")
 		TAB_MODEL:
 			return TranslationServer.translate("Model")
+		TAB_EQUIP:
+			return TranslationServer.translate("Equip")
 		TAB_JUNCTIONS:
 			return TranslationServer.translate("Junctions")
 		TAB_ANIMATE:
@@ -1436,10 +1441,12 @@ func _apply_compact() -> void:
 		_layout.vertical = not _compact
 		_layout.add_theme_constant_override(&"separation", 0 if _compact else 2)
 		_tab_bar.add_theme_constant_override(&"separation", 0 if _compact else 4)
-		for header: Button in _tab_buttons.values():
+		var held := tab_ids()
+		for tab: StringName in _tab_buttons:
+			var header: Button = _tab_buttons[tab]
 			header.theme_type_variation = &"RibbonButton" if _compact else &""
 			# The compact ribbon shows its tab headers as one menu (T-188, contract 9); the labelled ribbon keeps its tab strip.
-			header.visible = not _compact
+			header.visible = not _compact and held.has(tab)
 		if _tab_menu != null:
 			_tab_menu.visible = _compact
 			_fit_tab_menu()

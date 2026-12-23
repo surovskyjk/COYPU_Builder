@@ -651,7 +651,7 @@ func _build() -> void:
 	_stale_row.name = "Stale"
 	add_child(_stale_row)
 	_stale.name = "StaleText"
-	_stale.add_theme_color_override(&"font_color", ChecksSession.severity_colour(ChecksSession.WARNING))
+	_stale.theme_type_variation = ThemeText.WARNING
 	_stale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stale.clip_text = true
 	_stale_row.add_child(_stale)

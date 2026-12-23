@@ -31,6 +31,9 @@ spolehnete, naimportujte ho a nastavte jako aktivní.
 - Tlačítko vedle ukazuje otevřené vady podle závažnosti: červené chyby, oranžová varování a modré informace.
   Stiskem otevřete seznam vad.
 - Každá změna projektu sama spustí za okamžik nový běh, je-li aktivní některý balíček.
+- Některé meze balíčku se k určitému dni mění. V okně **Settings…** je pole **Date for rules** (datum pro pravidla):
+  kontroly čtou meze platné k tomuto datu. Napište ho jako `2027-01-01` a stiskněte **Set**, nebo nechte pole
+  prázdné a platí dnešní datum. Datum se ukládá do projektu a **Ctrl+Z** ho vrátí.
 
 ## Průběžné kontroly při úpravách
 
@@ -40,14 +43,17 @@ dokud nedoběhne další běh celého projektu. **Ctrl+Z** vezme průběžné va
 
 ## Seznam vad
 
-Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní polovinu svého sloupce.
+Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní část svého sloupce.
 
 - Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi, a dokud je výsledek starší než
   projekt, také **stale**.
 - Každý řádek ukazuje závažnost, co je špatně (například *The radius at PI 4 is below the minimum*, poloměr u PI 4
-  je pod minimem), návrh, staničení v km a hodnotu proti mezi s jednotkami.
-- Řádky jsou seřazeny podle závažnosti, návrhu a staničení. Rozbalovací seznamy nad řádky ukážou jen jeden režim,
-  jednu skupinu kontrol, jednu závažnost nebo jeden návrh.
+  je pod minimem) a staničení, kde vada začíná.
+- Vyberte řádek a pod řádky si přečtete podrobnosti: návrh nebo objekt, staničení v km, hodnotu proti mezi
+  s jednotkami, pravidlo s jeho zdrojem a svou poznámku. Tažením dělicí čáry dáte podrobnostem víc místa; její
+  poloha se uloží pro příští spuštění. V širokém panelu stojí podrobnosti vedle řádků.
+- Řádky jsou seřazeny podle závažnosti, návrhu a staničení. **Filter** otevře čtyři seznamy, které ukážou jen jeden
+  režim, jednu skupinu kontrol, jednu závažnost nebo jeden návrh. Jeho popisek říká, kolik filtrů je použito.
 - **Go to** (nebo **Enter**) vybere návrh, přesune kurzor staničení na začátek vady a ukáže její staničení:
   3D pohled k nim přeletí, půdorysný pohled je vystředí.
 - **Accept…** (přijmout) požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec

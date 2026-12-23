@@ -1129,14 +1129,15 @@ func _fill_palette() -> void:
 	var words := _search.text.to_lower().split(" ", false)
 	for entry: Dictionary in _catalogue.entries():
 		var entry_name := String(entry.get("name", ""))
+		var searched := LibraryCatalogue.folded(entry_name + " " + ItemTitle.search_words(entry))
 		var matched := true
 		for word in words:
-			if not entry_name.to_lower().contains(word):
+			if not searched.contains(LibraryCatalogue.folded(word)):
 				matched = false
 		if not matched:
 			continue
 		var row := _palette.create_item(root)
-		row.set_text(0, entry_name)
+		row.set_text(0, ItemTitle.of_entry(entry))
 		row.set_metadata(0, String(entry.get("sha256", "")))
 		var points: Array = entry.get("attach_points", [])
 		row.set_tooltip_text(0, tr("Attaches by {own}; points: {points}").format({"own": AttachSnap.own_point(entry), "points": ", ".join(PackedStringArray(points))}) \

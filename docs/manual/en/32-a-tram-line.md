@@ -116,7 +116,7 @@ family's main track must be a tram track, so it refuses a road there with `junct
 
 ## Block 5: the stop
 
-On the **Model** tab, in the **Systems** group, choose **Platform ▾** and **Platform**, and take the rule `tram_platform` (see
+On the **Equip** tab, in the **Systems** group, choose **Platform ▾** and **Platform**, and take the rule `tram_platform` (see
 [Systems](20-systems.md)). Pick the range 760 to 820 m on Track 1, choose the right side, and press **Place**.
 Do the same on Track 2 with the left side. Each platform is 60 m long, on the outer side of its track.
 

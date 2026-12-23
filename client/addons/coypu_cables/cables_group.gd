@@ -1,6 +1,6 @@
 class_name CablesGroup
 extends HBoxContainer
-## The Cables group of the Model tab (T-282): Draw route, Connect…, Scheme and the table of the cables. In the compact (Sandbox) ribbon,
+## The Cables group of the Equip tab (T-282): Draw route, Connect…, Scheme and the table of the cables. In the compact (Sandbox) ribbon,
 ## and where the tab's row does not fit, the group is one "Cables" menu button with the same four, as the Systems group is. The group owns no behaviour: a choice emits
 ## [signal chosen].
 

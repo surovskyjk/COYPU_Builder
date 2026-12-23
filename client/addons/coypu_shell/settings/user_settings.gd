@@ -59,6 +59,8 @@ const JUNCTIONS_SECTION := "junctions"
 const CORRIDOR_SECTION := "corridor"
 const SHEETS_SECTION := "sheets"
 const SHEET_LIST_W_MAX := 2000.0
+const CHECKS_SECTION := "checks"
+const ISSUE_DETAILS_MAX := 2000.0
 const XR_SECTION := "xr"
 const OUTPUT_SECTION := "output"
 ## T-230: the review topics' section; its `author` is the name a topic or a comment carries.
@@ -100,6 +102,7 @@ var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass ser
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
 var _junction_family := ""  # T-188: the junction family chosen last, by SHA-256
 var _sheet_list_width := 0.0  # T-284: the width the sheet list was dragged to, or 0 for the default
+var _issue_details_size := Vector2.ZERO  # T-289: the issue details' width beside the rows and height under them, or 0 for the default
 var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at once
 var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
@@ -470,6 +473,23 @@ func set_sheet_list_width(width: float) -> void:
 	changed.emit()
 
 
+## The size in pixels the issue list's details were dragged to (T-289): the width beside the rows (x) and the height under them (y), 0 for
+## the default.
+func issue_details_size() -> Vector2:
+	return _issue_details_size
+
+
+## Emits [signal changed] only on a real change; a size that is no number or out of 0 to [constant ISSUE_DETAILS_MAX] is ignored. The caller
+## saves.
+func set_issue_details_size(sizes: Vector2) -> void:
+	if not sizes.is_finite() or sizes.x < 0.0 or sizes.y < 0.0 or sizes.x > ISSUE_DETAILS_MAX or sizes.y > ISSUE_DETAILS_MAX:
+		return
+	if sizes.is_equal_approx(_issue_details_size):
+		return
+	_issue_details_size = sizes
+	changed.emit()
+
+
 ## Whether a stale corridor is built again at once (T-180); off by default, so a rebuild is on demand.
 func corridor_auto_rebuild() -> bool:
 	return _corridor_auto_rebuild
@@ -652,6 +672,10 @@ func save() -> bool:
 	config.set_value(CORRIDOR_SECTION, "auto_rebuild", _corridor_auto_rebuild)
 	if _sheet_list_width > 0.0:
 		config.set_value(SHEETS_SECTION, "list_width", _sheet_list_width)
+	if _issue_details_size.x > 0.0:
+		config.set_value(CHECKS_SECTION, "details_width", _issue_details_size.x)
+	if _issue_details_size.y > 0.0:
+		config.set_value(CHECKS_SECTION, "details_height", _issue_details_size.y)
 	config.set_value(XR_SECTION, "snap_deg", _xr_snap_deg)
 	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
@@ -717,6 +741,12 @@ func _load() -> void:
 		if section == SHEETS_SECTION:
 			if key == "list_width" and value.is_valid_float():
 				set_sheet_list_width(value.to_float())
+			continue
+		if section == CHECKS_SECTION:
+			if value.is_valid_float() and key == "details_width":
+				set_issue_details_size(Vector2(value.to_float(), _issue_details_size.y))
+			elif value.is_valid_float() and key == "details_height":
+				set_issue_details_size(Vector2(_issue_details_size.x, value.to_float()))
 			continue
 		if section == JUNCTIONS_SECTION:
 			if key == "family" and is_favourite_key(_unquoted(value)):

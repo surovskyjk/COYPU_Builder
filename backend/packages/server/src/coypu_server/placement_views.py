@@ -30,7 +30,7 @@ from coypu_model.anchor import LrsAnchor, Placement, WorldAnchor
 from coypu_params.units import LENGTH
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import model_import
+from coypu_server import item_titles, model_import
 from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as commands_
 from coypu_server.context import tile_of, tile_origin
@@ -114,6 +114,7 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
     named = definition.attach_points if isinstance(definition, Item) else flat.attach_points
     points = tuple(sorted(named))
     record = library.record(sha)
+    title = item_titles.title_for(definition)
     shown = instance_matrices(flat, np.eye(4))
     rotation = GODOT_AXES @ shown[:, :3, :3]
     translation = shown[:, :3, 3] @ GODOT_AXES.T
@@ -139,6 +140,8 @@ def entry_dto(library: Library, sha: str, definition: Definitions, source: str) 
         group=flat_root.library.group or LIBRARY_GROUPS.get(flat_root.ifc_class or "", ""),
         keywords=flat_root.keywords,
         view=flat_root.library.view,
+        title=None if title is None else wire.TitleDTO(title.en, title.cs),
+        pack=item_titles.pack_of(definition),
     )
 
 

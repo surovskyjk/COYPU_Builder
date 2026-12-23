@@ -202,7 +202,8 @@ func test_a_found_blender_shows_its_version_and_path_and_enables_the_renders() -
 	assert_str(section.blender_text()).is_equal("Looking for Blender…")
 	await section.refresh_status()
 	assert_str(section.blender_text()).is_equal("Blender 5.0.1")
-	assert_str(section.blender_path_text()).is_equal(_BLENDER)
+	assert_str(section.blender_path_text()).is_equal("blender")
+	assert_str(section.blender_path_tooltip()).is_equal(_BLENDER)
 	assert_bool(section.render_button(OfflineSection.KIND_STILL).disabled).is_false()
 	assert_bool(section.render_button(OfflineSection.KIND_PANORAMA).disabled).is_false()
 
@@ -212,7 +213,8 @@ func test_a_blender_too_old_names_its_version_and_disables_the_renders() -> void
 	var section := _section(_camera(Vector3.ZERO))
 	await section.refresh_status()
 	assert_str(section.blender_text()).is_equal("Blender 4.1.1 is too old: offline rendering needs Blender 4.2 or newer.")
-	assert_str(section.blender_path_text()).is_equal(_BLENDER)
+	assert_str(section.blender_path_text()).is_equal("blender")
+	assert_str(section.blender_path_tooltip()).is_equal(_BLENDER)
 	for kind: String in [OfflineSection.KIND_STILL, OfflineSection.KIND_PANORAMA, OfflineSection.KIND_PATH]:
 		assert_bool(section.render_button(kind).disabled).is_true()
 	assert_str(section.render_button(OfflineSection.KIND_STILL).tooltip_text).is_equal(section.blender_text())

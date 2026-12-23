@@ -137,8 +137,8 @@ static func folded(text: String) -> String:
 	return out
 
 
-## The entries the filters keep: favourites first, then by name. Every word of the search must appear in the entry's name, kind,
-## description, licence, group or search words, in any case and with or without its accents.
+## The entries the filters keep: favourites first, then by the title shown. Every word of the search must appear in the entry's name,
+## its titles in both languages, kind, description, licence, group or search words, in any case and with or without its accents.
 func filtered() -> Array[Dictionary]:
 	var words := folded(_search).split(" ", false)
 	var kept: Array[Dictionary] = []
@@ -153,7 +153,7 @@ func filtered() -> Array[Dictionary]:
 		if _favourites_only and not is_favourite(sha):
 			continue
 		var haystack := folded(" ".join([
-			String(found.get("name", "")), String(found.get("kind", "")), String(found.get("description", "")),
+			String(found.get("name", "")), ItemTitle.search_words(found), String(found.get("kind", "")), String(found.get("description", "")),
 			String(found.get("licence", "")), String(found.get("group", "")), " ".join(PackedStringArray(found.get("keywords", []))),
 		]))
 		var matched := true
@@ -168,7 +168,9 @@ func filtered() -> Array[Dictionary]:
 		var fb := is_favourite(String(b.get("sha256", "")))
 		if fa != fb:
 			return fa
-		return String(a.get("name", "")) < String(b.get("name", "")))
+		var title_a := folded(ItemTitle.of_entry(a))
+		var title_b := folded(ItemTitle.of_entry(b))
+		return title_a < title_b if title_a != title_b else String(a.get("name", "")) < String(b.get("name", "")))
 	return kept
 
 

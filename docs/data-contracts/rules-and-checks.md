@@ -69,8 +69,8 @@ once when the pack loads, so a mistake is refused at its line. A band's own entr
   `regional`, `siding` or `tram`). For such a design they win over the band's and the common limit of that name.
 - **Dated limits** (T-285). `dated` is a list of at most 16 entries, ascending by `valid_from` (a quoted
   `YYYY-MM-DD`), each with `limits` that replace the common limits of those names from that day on. The project
-  setting `rules.date` names the day the packs are read at; unset, it is the current date. A band's or a
-  category's limit still wins over a dated one.
+  setting `rules.date` names the day the packs are read at; unset, it is the current date. `rules.list` gives it
+  as `rules_date` (T-289). A band's or a category's limit still wins over a dated one.
 - **The hash** of a pack is the SHA-256 of its UTF-8 text. The document stores the text of every pack it uses
   (definition kind `rules`), and the active pack per mode (the `rules_setting` row) by hash.
 - **Sources** (T-266, ADR 0030). An optional top-level `sources:` map says where each value comes from. Its keys

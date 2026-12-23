@@ -4,7 +4,7 @@
   "ready_timeout_s": 300,
   "imports": [],
   "shots": [
-    {"name": "level_crossing_overview", "camera": "orbit", "settle_frames": 30, "ui": "visible", "preset": "engineering", "ribbon_tab": "model"}
+    {"name": "level_crossing_overview", "camera": "orbit", "settle_frames": 30, "ui": "visible", "preset": "engineering", "ribbon_tab": "equip"}
   ],
   "level_crossing": {"spacing_m": 4.5, "angle_deg": 60.0, "road_half_length_m": 300.0, "line_speed_kmh": 80.0}
 }
