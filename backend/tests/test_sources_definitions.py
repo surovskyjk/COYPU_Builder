@@ -28,10 +28,10 @@ from test_item_drawing_member import HASHES_BEFORE_DRAWING
 from test_sections import load as load_section
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
-BUILT_IN_DIGEST = "4354e2d3634c2b7bc00acf846dc2b8b8e4a5bdb4e396e7fe7037a8d8efcdb330"
+BUILT_IN_DIGEST = "7ab440b535734f4b117742429b4f710b7f3ac15e95abf930fdbbf998d51df035"
 """The SHA-256 over every built-in example section, rule pack, item, assembly and layout rule (name and
 digest per file). They stay
-byte-identical: T-286 last changed it, with the rule of a platform's furniture."""
+byte-identical: T-287 last changed it, with the rule of the signs."""
 
 SECTION = """\
 schema: coypu/section/1

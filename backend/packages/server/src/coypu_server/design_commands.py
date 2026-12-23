@@ -1126,4 +1126,5 @@ def _design_set_line_speed(
     if speed == entry.line_speed_kmh:
         return msgspec.to_builtins(reply), frozenset()
     store_entry(project, entry, entry.design, entry.status, line_speed_kmh=speed)
-    return msgspec.to_builtins(reply), frozenset({(ENTITY, req.design_id)})
+    signs = placement_commands.rule_generators().rerun_signs(project, (req.design_id,))  # T-287
+    return msgspec.to_builtins(reply), frozenset({(ENTITY, req.design_id), *signs})

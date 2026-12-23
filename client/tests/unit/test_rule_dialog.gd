@@ -406,3 +406,89 @@ func test_whole_design_adds_the_selected_designs_whole_range() -> void:
 	assert_array(dialog.tracks()).is_equal([{"design": "rail-1", "s_from": 120.0, "s_to": 2480.0}])
 	dialog.open_for("catenary", _rules(), designs, "")
 	assert_bool(dialog.whole_button().disabled).is_true()
+
+
+# --- T-287: signs --------------------------------------------------------------------------------------------------------
+
+static func _signs(places: Dictionary = {}) -> Dictionary:
+	var all := {"speed": "a_speed", "warning": "a_warning", "gradient": "a_gradient", "station_name": "a_name"}
+	return {"name": "line_signs", "kind": "signs", "mode": "heavy_rail", "sha256": SHA_POSTS, "source": "project", "available": true,
+		"places": places if not places.is_empty() else all, "limits": ["cant_deficiency.max"],
+		"parameters": [{"name": "offset", "default": 2.5, "dimension": "length", "text": "2.5 m"},
+			{"name": "speed_step", "default": 5.0 / 3.6, "dimension": "speed", "text": "5 km/h"}],
+		"licence": "CC0-1.0", "attribution": "", "description": "Boards by rule."}
+
+
+func _signs_dialog(rule: Dictionary) -> RuleDialog:
+	var dialog: RuleDialog = auto_free(RuleDialog.new())
+	add_child(dialog)
+	dialog.requester = Callable(self, "_fake")
+	dialog.open_for("signs", [rule], _designs(), "rail-1")
+	return dialog
+
+
+## Contract 4: the signs open on the right-hand side with every board ticked; the boards ticked and the station name are the inputs, and
+## a speed is typed in km/h and sent in m/s.
+func test_the_signs_dialog_sends_the_boards_the_name_and_a_speed_in_si() -> void:
+	var dialog := _signs_dialog(_signs())
+	assert_bool(dialog.is_signs_shown()).is_true()
+	assert_bool(dialog.is_posts_shown()).is_false()
+	assert_int(dialog.side()).is_equal(RuleDialog.SIDE_RIGHT)
+	dialog.add_range("rail-1", 0.0, 900.0)
+	assert_float(dialog.field("parameter.speed_step").value()).is_equal(5.0)
+	assert_float(float(dialog.params()["parameters"]["speed_step"])).is_equal(5.0 / 3.6)
+	var inputs: Dictionary = dialog.params()["spec"]["inputs"]
+	assert_bool(inputs.has("roles")).is_false()
+	assert_bool(inputs.has("station_name")).is_false()
+	dialog.sign_check("gradient").button_pressed = false
+	dialog.sign_check("warning").button_pressed = false
+	dialog.station_name_edit().text = " Mill Street "
+	_type(dialog.field("parameter.speed_step"), "10")
+	assert_bool(await dialog.submit()).is_true()
+	var sent: Dictionary = _calls[0]["params"]
+	assert_array(sent["spec"]["inputs"]["roles"]).is_equal(["speed", "station_name"])
+	assert_str(String(sent["spec"]["inputs"]["station_name"])).is_equal("Mill Street")
+	assert_float(float(sent["parameters"]["speed_step"])).is_equal_approx(10.0 / 3.6, 1e-12)
+	assert_float(float(sent["parameters"]["offset"])).is_equal(2.5)
+
+
+func test_only_the_boards_the_rule_has_an_item_for_are_offered_and_one_is_needed() -> void:
+	var dialog := _signs_dialog(_signs({"speed": "a_speed", "warning": "a_warning"}))
+	assert_bool(dialog.sign_check("speed").visible).is_true()
+	assert_bool(dialog.sign_check("gradient").visible).is_false()
+	assert_bool(dialog.station_name_edit().get_parent().visible).is_false()
+	dialog.add_range("rail-1", 0.0, 900.0)
+	dialog.sign_check("speed").button_pressed = false
+	dialog.sign_check("warning").button_pressed = false
+	assert_bool(await dialog.submit()).is_false()
+	assert_array(_calls).is_empty()
+	assert_str(dialog.error_text(RuleDialog.FIELD_SIGNS)).is_not_empty()
+
+
+func test_a_signs_generator_round_trips_through_the_dialog() -> void:
+	var generator := {"id": "gen-s", "ref": SHA_POSTS, "parameters": {"offset": 2.0, "speed_step": 10.0 / 3.6}, "spec": {"kind": "rule",
+		"rule": SHA_POSTS, "inputs": {"tracks": [{"design": "rail-1", "s_from": 0.0, "s_to": 900.0}], "side": -1.0,
+			"roles": ["station_name"], "station_name": "Quay"}}}
+	var dialog := _signs_dialog(_signs())
+	dialog.open_for_generator(generator, [_signs()], _designs())
+	assert_float(dialog.field("parameter.speed_step").value()).is_equal(10.0)
+	assert_bool(dialog.sign_check("speed").button_pressed).is_false()
+	assert_str(dialog.station_name()).is_equal("Quay")
+	assert_bool(await dialog.submit()).is_true()
+	var sent: Dictionary = _calls[0]["params"]
+	assert_array(sent["spec"]["inputs"]["roles"]).is_equal(["station_name"])
+	assert_str(String(sent["spec"]["inputs"]["station_name"])).is_equal("Quay")
+	assert_float(float(sent["parameters"]["speed_step"])).is_equal_approx(10.0 / 3.6, 1e-6)
+
+
+## Every reason a sign is not placed, and every refusal of the kind, is a sentence of the client's own with its values.
+func test_the_signs_keys_are_worded_from_their_arguments() -> void:
+	var item := {"slot": "warning@rail-1:up:0", "key": "rule.sign_text", "message": "x", "args": {"text": "2.5", "parameter": "text",
+		"characters": 2}}
+	var sentence := SystemsText.not_placed_sentence(item, _designs())
+	assert_str(sentence).starts_with(SystemsText.slot_title("warning@rail-1:up:0"))
+	assert_str(sentence).contains("“2.5”").contains("2 characters")
+	for key: String in ["rule.sign_outside", "rule.sign_no_name", "rule.sign_no_speed", "rule.sign_parameter"]:
+		assert_str(SystemsText.template_of(key)).append_failure_message(key).is_not_empty()
+	assert_str(RuleDialog.field_of("rule.sign_no_speed", {"design": "rail-1"})).is_equal(RuleDialog.FIELD_SIGNS)
+	assert_str(RuleDialog.field_of("rule.role", {"role": "gradient"})).is_equal(RuleDialog.FIELD_SIGNS)

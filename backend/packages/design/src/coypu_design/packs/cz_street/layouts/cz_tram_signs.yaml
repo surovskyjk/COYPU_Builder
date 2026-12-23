@@ -1,0 +1,51 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech tramways: the speed boards of a tram line at every change
+# of its speed, the warning shields before the larger drops, and a name board at both ends of each stop's
+# platform, for both directions. The speeds follow from the design's curves and cant, the active rule pack's
+# cant_deficiency.max and the design's line speed.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on the boards.
+schema: coypu/layout/1
+name: cz_tram_signs
+description: >-
+  cz_tram_speed at every change of speed, cz_tram_speed_warning before a drop of 30 km/h or more with the
+  speed in tens of km/h, and cz_tram_stop_name_board at both ends of a platform.
+kind: signs
+mode: light_rail_tram
+parameters:
+  offset: 2.2 m
+  warning_distance: 60 m
+  speed_step: 5 km/h
+  warning_drop: 30 km/h
+  shortest_section: 20 m
+  name_inset: 1.3 m
+places:
+  speed: cz_tram_speed
+  warning: cz_tram_speed_warning
+  station_name: cz_tram_stop_name_board
+texts:
+  speed: {parameter: text}
+  warning: {parameter: text, divide: 10}
+  station_name: {parameter: text}
+limits:
+  - cant_deficiency.max
+licence: CC0-1.0
+attribution: COYPU Builder project
+sources:
+  parameters/offset:
+    typical: true
+    note: "clear of a car 2.5 m wide by more than 0.8 m; no cited source gives it"
+  parameters/warning_distance:
+    typical: true
+    note: "the shield stands one braking distance ahead; 60 m stands for about 50 km/h at 1.6 m/s2"
+  parameters/speed_step:
+    typical: true
+    note: "whole steps of 5 km/h"
+  parameters/warning_drop:
+    typical: true
+    note: "described publicly: a shield stands where the speed falls by 30 km/h or more"
+  parameters/shortest_section:
+    typical: true
+    note: "a faster length shorter than this keeps the lower speed; no cited source gives it"
+  parameters/name_inset:
+    typical: true
+    note: "half the 2.4 m board and 0.1 m, so that it stands wholly on the platform"

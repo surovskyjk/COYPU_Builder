@@ -1,0 +1,58 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: Zóna. Drawn anew from the described
+# geometry. Its face looks towards the traffic that runs with the stations; place it turned by 180 degrees
+# for the other direction. Each value's source is in the sources map at the end of the file; a typical value
+# is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tram_zone
+description: >-
+  The tram sign Zone: ZÓNA over the speed in km/h as its text, white with a yellow lower field, at least 500
+  x 300 mm.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  width: 0.3 m
+  post_radius: 0.03 m
+  text: {text: "20", max_length: 3}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 1.5 * width, segments: 12}
+    material: galvanised
+  - plate: {outline: {rectangle: {width: width, height: 1.6667 * width}}, thickness: 2 mm, corner: 0.04 * width}
+    translation: [-post_radius, 0, "board_bottom + 0.8334 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 1.6667 * width}}, thickness: 2 mm, corner: 0.04 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.8334 * width"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.94 * width, height: 1.6067 * width}}, thickness: 2 mm, corner: 0.02 * width}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.8334 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.94 * width, height: width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.53 * width"]
+    material: retro_yellow
+  - text: {value: "ZÓNA", height: 0.24 * width, depth: 2 mm, max_width: 0.84 * width}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 1.18 * width"]
+    material: paint_black
+  - text: {value: text, height: 0.52 * width, depth: 2 mm, max_width: 0.8 * width}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.27 * width"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "no cited source gives the height"
+  parameters/width:
+    typical: true
+    note: "described publicly as at least 500 x 300 mm"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

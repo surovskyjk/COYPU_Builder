@@ -1,0 +1,48 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: P 4, Dej přednost v jízdě. Drawn anew from
+# the described geometry. Its face looks towards the traffic that runs with the stations; place it turned by
+# 180 degrees for the other direction. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_p4_give_way
+description: >-
+  P 4 Give way: a white triangle on its point with a red border.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.9 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.7794 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.5 * size, 0.866 * size], [-0.5 * size, 0.866 * size], [0, 0]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.5 * size, 0.866 * size], [-0.5 * size, 0.866 * size], [0, 0]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.3076 * size, 0.7549 * size], [-0.3076 * size, 0.7549 * size], [0, 0.2222 * size]]}, thickness: 2 mm, corner: 0.02 * size}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/size:
+    ref: "Vyhl. 294/2015 Sb. (P 4)"
+    typical: true
+    note: "the decree gives the sign's look and meaning; the size is the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

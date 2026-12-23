@@ -1,0 +1,39 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: speed_limit_sign
+description: >-
+  A speed limit sign: a red ring with the speed in km/h as its text.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.6 m
+  post_radius: 0.03 m
+  text: {text: "50", max_length: 3}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.9 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {circle: {radius: 0.5 * size, segments: 32}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.5 * size"]
+    material: aluminium
+  - plate: {outline: {circle: {radius: 0.5 * size, segments: 32}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.5 * size"]
+    material: retro_red
+  - plate: {outline: {circle: {radius: 0.4 * size, segments: 32}}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.5 * size"]
+    material: retro_white
+  - text: {value: text, height: 0.4 * size, depth: 2 mm, max_width: 0.66 * size}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.3 * size"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

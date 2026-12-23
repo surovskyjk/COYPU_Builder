@@ -21,6 +21,9 @@ extends ConfirmationDialog
 ## catenary takes its mast offsets per station range (`offsets`) and keeps its masts off platforms and structures by a clearance
 ## (`avoid`, `clearance`). "Whole design" adds the selected design's whole range. [method open_for_generator] opens the dialog on a
 ## generator the dialog made, and OK then sends one `generator.set` of its spec and parameters: one undo step either way.
+##
+## T-287: the signs kind ticks the boards it places (`roles`, of those the rule has an item for) and may name the station
+## (`station_name`); a speed parameter is shown in km/h. It opens on the right-hand side.
 
 ## `generator.create` made the generator `generator_id`.
 signal created(generator_id: String, envelope: IpcEnvelope)
@@ -44,6 +47,7 @@ const FIELD_GENERAL := "general"
 const FIELD_POSTS := "posts"
 const FIELD_OFFSETS := "offsets"
 const FIELD_AVOID := "avoid"
+const FIELD_SIGNS := "signs"
 const PARAMETER_PREFIX := "parameter."
 const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
 const CAPTION_WIDTH_PX := 150.0
@@ -53,6 +57,9 @@ const ROLE_KILOMETRE := "kilometre"
 const ROLE_HECTOMETRE := "hectometre"
 ## The roles of a posts rule the dialog offers an item for, in order.
 const POST_ROLES: Array[String] = [ROLE_KILOMETRE, ROLE_HECTOMETRE]
+## The boards a signs rule may place, in the order the dialog lists them.
+const SIGN_ROLES: Array[String] = ["speed", "warning", "gradient", "station_name"]
+const STATION_NAME_LENGTH := 200
 ## The choices of the posts' kind, in the order the option lists them.
 enum Posts { BOTH, KILOMETRE, HECTOMETRE }
 ## The clearance a catenary keeps from an obstacle when the generator names none (the backend's `AVOID_MARGIN_M`).
@@ -102,6 +109,9 @@ var _add_offset := Button.new()
 var _avoid := CheckBox.new()
 var _clearance := NumberField.new()
 var _crossing := CrossingOptions.new()
+var _signs_box := VBoxContainer.new()
+var _sign_checks := {}  # role -> CheckBox
+var _station_name := LineEdit.new()
 
 
 func _init() -> void:
@@ -137,7 +147,9 @@ static func field_of(key: String, args: Dictionary, road: String = "") -> String
 				return FIELD_AVOID
 			return PARAMETER_PREFIX + String(args.get("parameter", "")) if args.has("parameter") else FIELD_GENERAL
 		"rule.role":
-			return FIELD_POSTS
+			return FIELD_SIGNS if SIGN_ROLES.has(String(args.get("role", ""))) else FIELD_POSTS
+		"rule.sign_parameter", "rule.sign_no_speed":
+			return FIELD_SIGNS
 		"rule.limit_missing", "rule.limits_inconsistent":
 			return FIELD_LIMITS
 		"rule.unknown_rule", "rule.not_available":
@@ -214,7 +226,8 @@ func open_for(kind: String, rules: Array, designs: Array, selected: String = "")
 	_fill_tracks()
 	_fill_rules()
 	_fill_roads()
-	_side.select(0)
+	_side.select(1 if kind == SystemsText.SIGNS else 0)
+	_set_signs([], "")
 	_avoid.set_pressed_no_signal(false)
 	_clearance.set_value(DEFAULT_CLEARANCE_M)
 	_posts_kind.select(Posts.BOTH)
@@ -273,10 +286,11 @@ func open_for_generator(generator: Dictionary, rules: Array, designs: Array) -> 
 	for name_key: String in own:
 		var number: NumberField = _fields.get(PARAMETER_PREFIX + name_key)
 		if number != null:
-			number.set_value(float(own[name_key]))
+			number.set_value(SystemsText.to_shown(_dimension_of(name_key), float(own[name_key])))
 			for parameter: Dictionary in rule().get("parameters", []):
 				if String(parameter.get("name", "")) == name_key and parameter_row(name_key) != null:
-					_mark_source(parameter_row(name_key), parameter, number.value())
+					_mark_source(parameter_row(name_key), parameter, float(own[name_key]))
+	_set_signs(inputs.get("roles", []) as Array, String(inputs.get("station_name", "")))
 	_avoid.set_pressed_no_signal(bool(inputs.get("avoid", false)))
 	var clearance: Variant = inputs.get("clearance")
 	_clearance.set_value(float(clearance) if clearance != null else DEFAULT_CLEARANCE_M)
@@ -386,13 +400,24 @@ func parameters() -> Dictionary:
 	for parameter: Dictionary in rule().get("parameters", []):
 		var name_key := String(parameter.get("name", ""))
 		var field: NumberField = _fields.get(PARAMETER_PREFIX + name_key)
-		out[name_key] = field.value() if field != null else float(parameter.get("default", 0.0))
+		var default := float(parameter.get("default", 0.0))
+		var dimension := String(parameter.get("dimension", ""))
+		out[name_key] = default
+		if field != null and not is_equal_approx(field.value(), SystemsText.to_shown(dimension, default)):
+			out[name_key] = SystemsText.from_shown(dimension, field.value())
 	return out
+
+
+func _dimension_of(name_key: String) -> String:
+	for parameter: Dictionary in rule().get("parameters", []):
+		if String(parameter.get("name", "")) == name_key:
+			return String(parameter.get("dimension", ""))
+	return ""
 
 
 ## `generator.create`'s params, or an empty dictionary while no rule is chosen or no range is picked.
 func params() -> Dictionary:
-	if rule().is_empty() or _tracks.is_empty():
+	if rule().is_empty() or _tracks.is_empty() or (_kind == SystemsText.SIGNS and sign_roles().is_empty()):
 		return {}
 	return create_params(String(rule().get("sha256", "")), _tracks, side(), road(), parameters(), extra_inputs())
 
@@ -420,6 +445,11 @@ func extra_inputs() -> Dictionary:
 			out["clearance"] = _clearance.value()
 	elif _kind == SystemsText.CROSSING:
 		out.merge(_crossing.inputs())
+	elif _kind == SystemsText.SIGNS:
+		if sign_roles() != _offered_signs():
+			out["roles"] = sign_roles()
+		if not station_name().is_empty() and sign_roles().has("station_name"):
+			out["station_name"] = station_name()
 	return out
 
 
@@ -473,6 +503,40 @@ func _on_candidate(candidate: Dictionary) -> void:
 		width.set_value(snappedf(float(candidate["road_width"]), 0.01))
 	_clear_errors()
 	_changed()
+
+
+## The boards the rule has an item for, in order.
+func _offered_signs() -> Array[String]:
+	var places: Dictionary = rule().get("places", {}) if rule().get("places") is Dictionary else {}
+	return SIGN_ROLES.filter(func(role: String) -> bool: return places.has(role))
+
+
+## The boards ticked, of those the rule has an item for.
+func sign_roles() -> Array[String]:
+	return _offered_signs().filter(func(role: String) -> bool: return (_sign_checks[role] as CheckBox).button_pressed)
+
+
+func sign_check(role: String) -> CheckBox:
+	return _sign_checks.get(role)
+
+
+func station_name() -> String:
+	return _station_name.text.strip_edges()
+
+
+func station_name_edit() -> LineEdit:
+	return _station_name
+
+
+func is_signs_shown() -> bool:
+	return _signs_box.visible
+
+
+## Ticks the boards of a generator's `roles` (none named: every one) and shows its station name.
+func _set_signs(roles: Array, station: String) -> void:
+	for role: String in SIGN_ROLES:
+		(_sign_checks[role] as CheckBox).set_pressed_no_signal(roles.is_empty() or roles.has(role))
+	_station_name.text = station
 
 
 ## The item `role` places instead of the rule's own (its SHA-256), or "" for the rule's own.
@@ -585,6 +649,9 @@ func submit() -> bool:
 		return false
 	_clear_errors()
 	var sent := params()
+	if _kind == SystemsText.SIGNS and not rule().is_empty() and sign_roles().is_empty():
+		_show_error(FIELD_SIGNS, tr("Tick at least one kind of board."))
+		return false
 	if sent.is_empty():
 		_show_error(FIELD_TRACKS, tr("Pick a range on a track first."))
 		return false
@@ -728,6 +795,7 @@ func _build() -> void:
 	_error_label(FIELD_ROAD)
 	_build_posts()
 	_build_catenary()
+	_build_signs()
 
 	_caption(tr("Parameters"))
 	_parameter_rows.name = "Parameters"
@@ -836,6 +904,59 @@ func _build_catenary() -> void:
 	_error_label_in(_catenary_box, FIELD_AVOID)
 
 
+## The signs' part (T-287): which boards, and the name the station boards show.
+func _build_signs() -> void:
+	_signs_box.name = "SignsOptions"
+	_body.add_child(_signs_box)
+	var caption := Label.new()
+	caption.text = tr("Boards")
+	caption.theme_type_variation = &"PanelTitle"
+	_signs_box.add_child(caption)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	_signs_box.add_child(grid)
+	for role: String in SIGN_ROLES:
+		var check := CheckBox.new()
+		check.name = "Sign_" + role
+		check.text = _sign_caption(role)
+		check.tooltip_text = _sign_tip(role)
+		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		check.toggled.connect(func(_on: bool) -> void:
+			_apply_kind()
+			_changed())
+		grid.add_child(check)
+		_sign_checks[role] = check
+	_station_name.name = "StationName"
+	_station_name.max_length = STATION_NAME_LENGTH
+	_station_name.placeholder_text = tr("Each platform's own name")
+	_station_name.tooltip_text = tr("The name on the station boards. Empty: the name of the platform's generator.")
+	_station_name.text_changed.connect(func(_text: String) -> void: _changed())
+	_row(tr("Station name"), _station_name, _signs_box)
+	_error_label_in(_signs_box, FIELD_SIGNS)
+
+
+func _sign_caption(role: String) -> String:
+	match role:
+		"speed":
+			return tr("Speed boards")
+		"warning":
+			return tr("Speed warning boards")
+		"gradient":
+			return tr("Gradient boards")
+	return tr("Station name boards")
+
+
+func _sign_tip(role: String) -> String:
+	match role:
+		"speed":
+			return tr("At every change of the speed, for both directions. The speed follows from the curves, the cant, the rule pack and the line speed.")
+		"warning":
+			return tr("The warning distance before every place where the speed falls.")
+		"gradient":
+			return tr("At every change of the gradient, for both directions.")
+	return tr("At both ends of each platform on the range.")
+
+
 func _error_label_in(parent: Node, field_key: String) -> void:
 	var label := Label.new()
 	label.name = "Error_" + field_key.replace(".", "_")
@@ -870,6 +991,10 @@ func _apply_kind() -> void:
 	_posts_box.visible = _kind == SystemsText.POSTS
 	_catenary_box.visible = _kind == SystemsText.CATENARY
 	_crossing.visible = _kind == SystemsText.CROSSING
+	_signs_box.visible = _kind == SystemsText.SIGNS
+	for role: String in SIGN_ROLES:
+		(_sign_checks[role] as CheckBox).visible = _offered_signs().has(role)
+	(_station_name.get_parent() as Control).visible = sign_roles().has("station_name")
 	var roles := posts_roles(_posts_kind.selected)
 	for role: String in POST_ROLES:
 		var pick: OptionButton = _item_picks[role]
@@ -1042,16 +1167,17 @@ func _fill_parameters() -> void:
 		var number := NumberField.new()
 		number.name = "Parameter_" + name_key
 		number.minimum = 0.0
-		number.set_value(float(parameter.get("default", 0.0)))
+		var dimension := String(parameter.get("dimension", ""))
+		number.set_value(SystemsText.to_shown(dimension, float(parameter.get("default", 0.0))))
 		number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		number.tooltip_text = tr("The rule's default is %s.") % String(parameter.get("text", ""))
 		number.value_edited.connect(func(_value: float) -> void:
-			_mark_source(row, parameter, number.value())
+			_mark_source(row, parameter, float(parameters()[name_key]))
 			_changed())
 		row.add_child(number)
-		_mark_source(row, parameter, number.value())
+		_mark_source(row, parameter, float(parameter.get("default", 0.0)))
 		var unit := Label.new()
-		unit.text = _unit_of(String(parameter.get("dimension", "")))
+		unit.text = SystemsText.unit_of(String(parameter.get("dimension", "")))
 		row.add_child(unit)
 		_parameter_rows.add_child(row)
 		_fields[PARAMETER_PREFIX + name_key] = number
@@ -1086,20 +1212,9 @@ func parameter_row(name_key: String) -> HBoxContainer:
 	return _parameter_rows.get_node_or_null("Row_" + name_key) as HBoxContainer
 
 
-static func _unit_of(dimension: String) -> String:
-	match dimension:
-		"length":
-			return "m"
-		"angle":
-			return "°"
-		"time":
-			return "s"
-	return ""
-
-
 ## A parameter's caption with its unit, for a row that has no room for the unit beside the field.
 static func caption_of(name_key: String, dimension: String) -> String:
-	var unit := _unit_of(dimension)
+	var unit := SystemsText.unit_of(dimension)
 	var title_text := SystemsText.parameter_title(name_key)
 	return title_text if unit.is_empty() else "%s [%s]" % [title_text, unit]
 

@@ -1,0 +1,114 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: IJ 4d, Označník tramvajové zastávky. Drawn
+# anew from the described geometry. Its face looks towards the traffic that runs with the stations; place it
+# turned by 180 degrees for the other direction. Each value's source is in the sources map at the end of the
+# file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tram_stop_post
+description: >-
+  A tram stop post: the sign IJ 4d (500 x 700 mm) over the stop's name, the line numbers and a timetable
+  case.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 1.8 m
+  width: 0.5 m
+  post_radius: 0.04 m
+  text: {text: "Náměstí", max_length: 40}
+  lines: {text: "1  7  22", max_length: 24}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 2.844 * width, segments: 12}
+    material: galvanised
+  - plate: {outline: {rectangle: {width: 0.9 * width, height: width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.5 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 0.9 * width, height: width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.5 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 0.78 * width, height: 0.88 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.5 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.62 * width, height: 0.03 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.215 * width"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: 0.62 * width, height: 0.03 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.355 * width"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: 0.62 * width, height: 0.03 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.495 * width"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: 0.62 * width, height: 0.03 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.635 * width"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: 0.62 * width, height: 0.03 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 0.775 * width"]
+    material: paint_grey
+  - plate: {outline: {rectangle: {width: width, height: 0.3 * width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 1.23 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 0.3 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 1.23 * width"]
+    material: retro_white
+  - text: {value: lines, height: 0.16 * width, depth: 2 mm, max_width: 0.9 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 1.15 * width"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 1.4 * width, height: 0.3 * width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 1.57 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 1.4 * width, height: 0.3 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 1.57 * width"]
+    material: retro_blue
+  - text: {value: text, height: 0.15 * width, depth: 2 mm, max_width: 1.3 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 1.5 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: width, height: 1.4 * width}}, thickness: 2 mm, corner: 0.06 * width}
+    translation: [-post_radius, 0, "board_bottom + 2.46 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 1.4 * width}}, thickness: 2 mm, corner: 0.06 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 2.46 * width"]
+    material: retro_blue
+  - plate: {outline: {rectangle: {width: 0.78 * width, height: 0.78 * width}}, thickness: 2 mm, corner: 0.05 * width}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 2.46 * width"]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.1716 * width, 2.1823 * width], [-0.1716 * width, 2.1823 * width], [-0.1716 * width, 2.4912 * width], [-0.1236 * width, 2.5942 * width], [0.1236 * width, 2.5942 * width], [0.1716 * width, 2.4912 * width]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.1373 * width, 2.3608 * width], [-0.1373 * width, 2.3608 * width], [-0.1236 * width, 2.4912 * width], [-0.0961 * width, 2.5324 * width], [0.0961 * width, 2.5324 * width], [0.1236 * width, 2.4912 * width]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.0275 * width, segments: 12}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "0.103 * width", "board_bottom + 2.2784 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.0618 * width, height: 0.0343 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "0.103 * width", "board_bottom + 2.1652 * width"]
+    material: paint_black
+  - plate: {outline: {circle: {radius: 0.0275 * width, segments: 12}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.103 * width", "board_bottom + 2.2784 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.0618 * width, height: 0.0343 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "-0.103 * width", "board_bottom + 2.1652 * width"]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.0172 * width, 2.5942 * width], [-0.0172 * width, 2.5942 * width], [-0.0961 * width, 2.6628 * width], [-0.0172 * width, 2.7383 * width], [-0.1373 * width, 2.7383 * width], [-0.1373 * width, 2.7658 * width], [0.1373 * width, 2.7658 * width], [0.1373 * width, 2.7383 * width], [0.0172 * width, 2.7383 * width], [0.0961 * width, 2.6628 * width]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "the timetable case's lower edge; puts the top edge at 3.4 m, inside the 3.2 to 3.6 m of a published city design manual"
+  parameters/width:
+    ref: "Vyhl. 294/2015 Sb. (IJ 4d)"
+    typical: true
+    note: "the basic size class, 500 x 700 mm"
+  parameters/post_radius:
+    typical: true
+    note: "a tube of 60 to 100 mm"

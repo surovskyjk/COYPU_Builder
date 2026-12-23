@@ -105,6 +105,7 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `layouts/cz_platform_furniture.yaml` | `coypu/layout/1` | Furniture of a platform by rule, clear of the safety strip and the guiding line |
 | `layouts/cz_catenary.yaml` | `coypu/layout/1` | Masts and contact wire by the span rule |
 | `layouts/cz_level_crossing.yaml` | `coypu/layout/1` | A whole level crossing by rule |
+| `layouts/cz_line_signs.yaml` | `coypu/layout/1` | Speed boards, advance speed boards and station names by rule |
 | `layouts/cz_signals_main.yaml` | `coypu/layout/1` | Main signals before facing turnouts |
 | `layouts/cz_signals_shunting.yaml` | `coypu/layout/1` | Dwarf shunting signals before facing turnouts |
 | `rules/cz_heavy_rail.yaml` | `coypu/rules/1` | Rule pack: the limits the sources give, the layout rules' limits and the recording envelopes |
@@ -276,6 +277,7 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Mast offset | 3.6 m | from KTD Ž1 čl. 2.5 with a typical 0.8 m foundation |
 | Catenary stagger, offset, spans | 0.3 m, 0.4 m, 20 to 60 m | not given |
 | Signal before the toe of a facing turnout | 50 m | not given |
+| Advance speed board before its speed board; steps of the speed | 700 m; 10 km/h | not given |
 | Clearance kept from the recording envelope | 0 m | no margin is given beyond the envelope |
 | The spacing check's search radius, the clash tolerance | 10 m, 0.01 m | app settings, not rule values |
 

@@ -1,0 +1,67 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: A 30, Železniční přejezd bez závor. Drawn
+# anew from the described geometry. Its face looks towards the traffic that runs with the stations; place it
+# turned by 180 degrees for the other direction. Each value's source is in the sources map at the end of the
+# file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_a30_crossing_without_barriers
+description: >-
+  A 30 Level crossing without barriers: a red-bordered triangle with a steam engine. Mounted above A 31a,
+  240 m before the crossing.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2.4 m
+  size: 0.9 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.7794 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.5 * size, 0], [-0.5 * size, 0], [0, 0.866 * size]]}, thickness: 2 mm, corner: 0.04 * size}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.3268 * size, 0.1 * size], [-0.3268 * size, 0.1 * size], [0, 0.666 * size]]}, thickness: 2 mm, corner: 0.02 * size}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.152 * size, 0.172 * size], [-0.1596 * size, 0.172 * size], [-0.1596 * size, 0.3544 * size], [-0.1748 * size, 0.3544 * size], [-0.1748 * size, 0.3772 * size], [-0.038 * size, 0.3772 * size], [-0.038 * size, 0.3544 * size], [-0.0608 * size, 0.3544 * size], [-0.0608 * size, 0.286 * size], [0.0152 * size, 0.286 * size], [0.0228 * size, 0.3164 * size], [0.0532 * size, 0.3164 * size], [0.0608 * size, 0.286 * size], [0.0912 * size, 0.286 * size], [0.0836 * size, 0.362 * size], [0.0684 * size, 0.3848 * size], [0.1444 * size, 0.3848 * size], [0.1292 * size, 0.362 * size], [0.1216 * size, 0.286 * size], [0.152 * size, 0.286 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.0532 * size, height: 0.0532 * size}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.1102 * size", "board_bottom + 0.3126 * size"]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.0289 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "0.1102 * size", "board_bottom + 0.1439 * size"]
+    material: paint_black
+  - plate: {outline: {circle: {radius: 0.0289 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "0.038 * size", "board_bottom + 0.1439 * size"]
+    material: paint_black
+  - plate: {outline: {circle: {radius: 0.0289 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "-0.0342 * size", "board_bottom + 0.1439 * size"]
+    material: paint_black
+  - plate: {outline: {circle: {radius: 0.038 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", "-0.114 * size", "board_bottom + 0.153 * size"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/size:
+    ref: "Vyhl. 294/2015 Sb. (A 30)"
+    typical: true
+    note: "the decree gives the sign's look and meaning; the size is the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

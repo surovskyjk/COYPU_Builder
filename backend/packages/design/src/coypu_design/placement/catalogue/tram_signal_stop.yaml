@@ -1,0 +1,61 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tram_signal_stop
+description: >-
+  A light signal for trams with four round lights, three over one: the two outer upper ones lit for stop.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2.4 m
+  width: 0.5 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.72 * width, segments: 12}
+    material: galvanised
+  - box: {size: [0.1 m, width, 0.8 * width]}
+    translation: ["-post_radius - 0.1 m / 2", 0, board_bottom]
+    material: signal_head
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", "0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", "0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_white
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", "-0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", "-0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_white
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.22 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.22 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

@@ -1,0 +1,56 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: pedestrian_crossing_sign
+description: >-
+  A pedestrian crossing sign: a walking figure in a white triangle on blue.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2 m
+  size: 0.6 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.9 * size, segments: 12}
+    material: galvanised
+  - plate: {outline: {rectangle: {width: size, height: size}}, thickness: 2 mm, corner: 0.06 * size}
+    translation: [-post_radius, 0, "board_bottom + 0.5 * size"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: size, height: size}}, thickness: 2 mm, corner: 0.06 * size}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.5 * size"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.95 * size, height: 0.95 * size}}, thickness: 2 mm, corner: 0.045 * size}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.5 * size"]
+    material: retro_blue
+  - plate: {outline: {polygon: [[0.42 * size, 0.1 * size], [-0.42 * size, 0.1 * size], [0, 0.8275 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 6 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {circle: {radius: 0.045 * size, segments: 16}}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", "-0.02 * size", "board_bottom + 0.66 * size"]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.03 * size, 0.4 * size], [-0.05 * size, 0.4 * size], [-0.065 * size, 0.58 * size], [-0.03 * size, 0.605 * size], [0.02 * size, 0.59 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.03 * size, 0.42 * size], [-0.03 * size, 0.42 * size], [0.07 * size, 0.2 * size], [0.13 * size, 0.2 * size], [0.13 * size, 0.225 * size], [0.09 * size, 0.235 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0, 0.42 * size], [-0.05 * size, 0.42 * size], [-0.085 * size, 0.32 * size], [-0.13 * size, 0.2 * size], [-0.075 * size, 0.2 * size], [-0.04 * size, 0.31 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[0.01 * size, 0.58 * size], [0.02 * size, 0.55 * size], [0.075 * size, 0.5 * size], [0.09 * size, 0.42 * size], [0.12 * size, 0.43 * size], [0.105 * size, 0.52 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: paint_black
+  - plate: {outline: {polygon: [[-0.055 * size, 0.58 * size], [-0.115 * size, 0.51 * size], [-0.15 * size, 0.44 * size], [-0.125 * size, 0.425 * size], [-0.085 * size, 0.49 * size], [-0.05 * size, 0.53 * size]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

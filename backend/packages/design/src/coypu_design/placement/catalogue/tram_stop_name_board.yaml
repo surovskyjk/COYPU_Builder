@@ -1,0 +1,40 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: tram_stop_name_board
+description: >-
+  A stop's name on a blue board between two posts, white on blue, with the name as its text.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2.2 m
+  width: 2.4 m
+  post_radius: 0.03 m
+  text: {text: "Mill Street", max_length: 40}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.2083 * width, segments: 12}
+    translation: [0, -0.45 * width, 0]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: board_bottom + 0.2083 * width, segments: 12}
+    translation: [0, 0.45 * width, 0]
+    material: galvanised
+  - plate: {outline: {rectangle: {width: width, height: 0.2083 * width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.1042 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 0.2083 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.1042 * width"]
+    material: retro_blue
+  - text: {value: text, height: 0.11 * width, depth: 2 mm, max_width: 0.9 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.0602 * width"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project

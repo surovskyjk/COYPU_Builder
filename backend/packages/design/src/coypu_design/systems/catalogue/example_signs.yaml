@@ -1,0 +1,31 @@
+# An example layout rule shipped with COYPU Builder. Its values are round, plausible numbers made up for this
+# file: they are not taken from any standard or rule book. The rule pack of your own project governs the limits
+# the rule reads, so import it and make it the active pack before you rely on a layout.
+schema: coypu/layout/1
+name: example_signs
+description: >-
+  Speed boards and their warnings, gradient boards and stop name boards along a tram line, for both
+  directions. An example, not a standard.
+kind: signs
+mode: light_rail_tram
+parameters:
+  offset: 2.5 m
+  warning_distance: 50 m
+  speed_step: 5 km/h
+  shortest_section: 20 m
+  name_inset: 1.3 m
+places:
+  speed: tram_speed_sign
+  warning: tram_speed_warning_sign
+  gradient: tram_gradient_sign
+  station_name: tram_stop_name_board
+texts:
+  speed: {parameter: text}
+  warning: {parameter: text}
+  gradient: {parameter: text, signed: true}
+  gradient_length: {parameter: length_text}
+  station_name: {parameter: text}
+limits:
+  - cant_deficiency.max
+licence: CC0-1.0
+attribution: COYPU Builder project

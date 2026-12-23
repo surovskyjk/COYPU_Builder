@@ -1,0 +1,107 @@
+# COYPU Builder build recipe (coypu/build/1): a tram project that holds this pack's items and its layout rule.
+# Run it from the backend folder, the output outside the checkout: uv run coypu-builder-backend build
+# <pack>/cz_street_library.recipe.yaml -o <folder>/cz_street_library.coypub.
+schema: coypu/build/1
+project:
+  name: CZ street library
+  crs: EPSG:5514
+  base_point: auto
+  template: tram
+steps:
+  # the items first: the layout rule names them
+  - catalogue.import:
+      text:
+        file: items/cz_direction_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a25_tram.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a29_crossing_with_barriers.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a30_crossing_without_barriers.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a31a_distance_240.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a31b_distance_160.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a31c_distance_80.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a32a_warning_cross.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_a32b_warning_cross_tracks.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_b20a_speed_limit.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_b21a_no_overtaking.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_ip11a_parking.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_ip4b_one_way.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_ip6_pedestrian_crossing.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_p2_priority_road.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_p4_give_way.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_sign_p6_stop.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_pantograph_down.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_pantograph_up.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_section_insulator.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_signal_left.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_signal_right.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_signal_stop.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_signal_straight.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_speed.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_speed_end.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_speed_warning.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_stop_name_board.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_stop_post.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_switch_signal.yaml
+  - catalogue.import:
+      text:
+        file: items/cz_tram_zone.yaml
+  - catalogue.import:
+      text:
+        file: layouts/cz_tram_signs.yaml

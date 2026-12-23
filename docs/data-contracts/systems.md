@@ -1,7 +1,7 @@
 # Systems by rule: layout rules and rule generators (T-197, ADR 0022 §5)
 
-A **layout rule** places the objects of a system (catenary, platforms, trolleybus wires, signals and level
-crossings) from a few user inputs, the designs it runs along, and the limits of the active rule pack. It
+A **layout rule** places the objects of a system (catenary, platforms, trolleybus wires, signals, level
+crossings, posts and signs) from a few user inputs, the designs it runs along, and the limits of the active rule pack. It
 is a definition file, schema `coypu/layout/1`. A **rule generator** is a T-191 generator whose spec names a
 rule: it runs the rule, and matches the run's slots to its objects by key, so the objects keep their GUIDs
 and overrides as the inputs change.
@@ -13,7 +13,8 @@ The rule engine is pure domain code in `backend/packages/design/src/coypu_design
 | `layout.py` | `load_layout(text, *, source) -> Layout`, refusing with `RuleError(key, ...)`; the schema and the kinds |
 | `engine.py` | `run_rule(rule, inputs) -> RuleRun`; `RuleSpec`, `TrackRange`, `RuleInputs`, `ObjectSpec`, `NotPlaced` |
 | `wires.py` | the span march, the stagger, the supports and each span's sag-free chord (catenary and trolleybus) |
-| `catenary.py`, `platform.py`, `trolleybus.py`, `crossings.py`, `signals.py` | one module per kind |
+| `catenary.py`, `platform.py`, `trolleybus.py`, `crossings.py`, `signals.py`, `posts.py`, `signs.py` | one module per kind |
+| `speeds.py` | `speed_profile(pack, mode, alignment, line_speed_kmh)`: what a signs rule's speed boards show (T-287) |
 | `catalogue/*.yaml` | one example rule per kind (package data, read with `importlib.resources`) |
 
 `RuleError` carries a stable message key in `.key` and its values in `.args_map`. The server
@@ -28,7 +29,7 @@ lines, 25,000 nodes, depth 32, and no anchors or aliases.
 schema: coypu/layout/1
 name: example_catenary              # 1-80 characters
 description: Masts along a track ...  # optional
-kind: catenary                      # catenary, platform, trolleybus, signals, crossing, posts or platform_furniture
+kind: catenary                      # catenary, platform, trolleybus, signals, crossing, posts, platform_furniture or signs
 mode: heavy_rail                    # the mode whose active pack the rule reads
 parameters:                         # each one the kind declares, a length with its unit
   mast_offset: 3 m
@@ -52,6 +53,7 @@ attribution: COYPU Builder project
 | `trolleybus` | road | `pole`, `wire` | `wire_spacing_m`, `pole_offset`, `contact_height` | the four `catenary.*` |
 | `signals` | rail | `signal` | `offset` | `signals.approach_distance_m`, or its type's (below) |
 | `crossing` | rail | `deck`, `barrier`; with `protection`, the roles below | `road_width`, `barrier_offset`; with `protection`, the lengths and times below | `crossing.barrier_distance_m` |
+| `signs` (T-287) | rail | optional `speed`, `warning`, `gradient`, `station_name` | `offset`, `warning_distance`; optional `speed_step`, `warning_drop` (speeds), `shortest_section`, `name_inset` | `cant_deficiency.max` |
 | `posts` (T-261) | all | `kilometre`; optional `hectometre` | `offset`; optional `kilometre_every`, `hectometre_every` | none |
 
 | `platform_furniture` (T-286) | rail | optional `shelter`, `light`, `clock`, `display`, `bench`, `bin` (one at least) | `edge_clearance`, `end_margin`; optional `<role>_every`, `<role>_offset` | none |
@@ -75,11 +77,12 @@ Refusals, each with its line and column where there is one:
 | `rule.wrong_kind` | the schema line declares another definition kind |
 | `rule.unknown_kind` | `kind` is not one of the kinds above |
 | `rule.mode` | the kind does not serve `mode` |
-| `rule.unit` | a parameter is not a length, or has no unit |
+| `rule.unit` | a parameter is not a length (or, for a signs rule's two speeds, not a speed), or has no unit |
 | `rule.parameter` | a parameter the kind does not declare, one missing, or a negative value |
 | `rule.role` | a role the kind does not place, or one missing |
 | `rule.unknown_limit` | a limit no rule pack holds, or one the kind does not read |
 | `rule.signal_type` | a rule of another kind than `signals` names a `signal_type` (T-261) |
+| `rule.texts` | a rule of another kind than `signs` names its `texts` (T-287) |
 
 ## Runs
 
@@ -116,6 +119,8 @@ each a `NotPlaced` with `rule.mast_moved {design, from, to}`. A run is determini
 | `rule.not_available {kind}` | a kind this build does not run (none now) |
 | `rule.mast_blocked {station}` | `avoid` finds no free place for a support (T-261) |
 | `rule.platform_missing {design}` | no platform by rule lies on the furniture's side within its range (T-286) |
+| `rule.sign_no_speed {design}` | a design has no line speed, and the pack no speed band (T-287) |
+| `rule.sign_parameter {role, parameter}` | the item of a role lacks the text parameter the rule names (T-287) |
 
 Slot keys are semantic, never positional across kinds:
 
@@ -128,6 +133,7 @@ Slot keys are semantic, never positional across kinds:
 | signals | `signal@<node>:<k>` (`k` the route's index in the node's routes) |
 | catenary portal (T-261) | `portal@<first>:<k>`, `wire@<first>:<k>`, `wire@<second>:<k>` |
 | posts (T-261) | `kilometre@<design>:<m>`, `hectometre@<design>:<m>` (`m` the station in whole metres) |
+| signs (T-287) | `speed@<design>:<up\|down>:<k>`, `warning@…:<k>` (of the board it announces), `gradient@…:<k>`, `station_name@<design>:<k>:<start\|end>` |
 
 | platform furniture (T-286) | `<role>@<design>:<k>` (`k` along the platform) |
 
@@ -274,6 +280,61 @@ is refused with `rule.inputs`.
   declares `station` is passed the station in metres. A spacing that is not positive is refused with
   `rule.parameter`.
 
+### Signs (T-287)
+
+A signs rule places boards for each direction of travel `σ`, `up` along rising stations and `down` against
+them: `offset` across on the rule's side as that direction's driver sees it (`y = σ·side·offset`), turned by π
+for `down`, so the face meets the train. A rule places the roles it names an item for; the spec's `roles`
+narrow them.
+
+- **The speed profile.** Each element of the horizontal alignment has one speed: the lowest the active pack's
+  `cant_deficiency.max` allows over its length with the design's cant, capped by the design's line speed and
+  the pack's top band. The rule rounds it down to `speed_step` (5 km/h unless set). A section faster than both
+  its neighbours and shorter than `shortest_section` takes the faster neighbour's speed.
+- **Speed boards** stand where the speed changes, for each direction, and show the speed beyond. Where it
+  falls by at least `warning_drop` (any fall unless set), a **warning board** with the same speed stands
+  `warning_distance` before it, against the travel, along the track.
+- **Gradient boards** stand at each vertex of the profile where the gradient changes, for each direction, with
+  the gradient beyond in per mille (positive when it climbs along the travel) and the length to the next
+  change in whole metres.
+- **Station name boards** stand at both ends of each platform a platform rule placed on the range,
+  `name_inset` (0.5 m unless set) in from its back. The board stands across the platform, so a rule for a
+  board 2.4 m wide sets more than 1.2 m. The name is the spec's `station_name`, else the name someone gave
+  the platform's generator.
+- **Texts.** The rule's `texts` say which text parameter of the item each text goes to, so any set of items
+  fits: `speed`, `warning`, `gradient` and `station_name` go to `text` and `gradient_length` to `length_text`
+  unless the file says otherwise. `divide: 10` writes 80 km/h as `8`, and `signed: false` drops a gradient's
+  sign. An item with a number parameter `speed` (m/s), `gradient` or `length` is passed it too, as is a
+  gradient board's `direction` (1 for a rise, -1 for a fall) and a name board's `floor_level` (0, since the
+  board stands on the platform).
+- **Not placed**, each with its reason: `rule.sign_outside` (off the design), `rule.sign_text` (the text is
+  longer than the parameter takes) and `rule.sign_no_name` (a platform without a name).
+
+A heavy-rail rule differs from `example_signs` in its mode and its items:
+
+```yaml
+schema: coypu/layout/1
+name: my_line_signs
+kind: signs
+mode: heavy_rail
+parameters:
+  offset: 3 m
+  warning_distance: 700 m
+  speed_step: 5 km/h
+places:
+  speed: speed_board
+  warning: speed_warning_board
+  gradient: gradient_board
+  station_name: station_name_board
+texts:
+  warning: {parameter: text, divide: 10}
+  gradient: {parameter: text, signed: false}
+limits:
+  - cant_deficiency.max
+licence: CC0-1.0
+attribution: your name
+```
+
 ## Rule generators
 
 `generator.create {kind: "rule", ref: "", spec: {kind: "rule", rule, inputs: {tracks, side, road}},
@@ -282,7 +343,8 @@ empty or names the same rule. The row is a T-191 generator: `ref` is the rule's 
 `spec` is `{"kind": "rule", "rule": <sha>, "tracks": [[design, s_from, s_to]], "side", "road"}`, and `refs`
 holds every definition the run's objects name. T-261: `inputs` may hold `offsets` (`[{design, s_from, s_to,
 offset}]`) and `avoid`; the row writes them as `"offsets": [[design, s_from, s_to, offset]]` and `"avoid":
-true` only when they are set, so an older row's text is unchanged. The reply's `moved` lists the supports
+true` only when they are set, so an older row's text is unchanged. A signs rule's `station_name` (T-287) is
+written the same way. The reply's `moved` lists the supports
 `avoid` moved. An object row with a text (a post's board) writes `"text"`. A refusal changes nothing.
 
 A rule generator runs again in the same command when an input changes, and its slots are matched by key:
@@ -302,7 +364,10 @@ A rule generator runs again in the same command when an input changes, and its s
   then the signals of the modes whose junction rows changed); and `design.delete` of a track that junctions
   stand on. A signals generator that `follow_spans` already ran in that command, because it reads an edited
   design, is not run twice. A flagged junction is left out of the network, so its signals go; they come back
-  with new GUIDs when the junction solves again (an undo restores the old ones).
+  with new GUIDs when the junction solves again (an undo restores the old ones);
+- a signs rule only (T-287): `design.set_line_speed` of a design it reads, and a platform generator on one of
+  them made, changed or deleted. Within one command the signs generators run after the others, so they read
+  the platforms as the command leaves them.
 
 The derived network is the active variant's, so a signals generator of another variant is never rerun: it
 keeps its objects until its own variant is active and one of its inputs changes.
@@ -338,7 +403,7 @@ project's definitions by its hash, kind `layout`, and listed by `rule.list {mode
 ## Example rules and items
 
 `coypu_design/systems/catalogue/` holds `example_catenary`, `example_platform`, `example_trolleybus`,
-`example_signals` and `example_crossing`. Their values are round, plausible numbers made up for these files;
+`example_signals`, `example_crossing` and `example_signs` (a tram line's boards, T-287). Their values are round, plausible numbers made up for these files;
 each file opens with a comment saying so. They read the limits of the active pack; the four example packs of
 T-189 carry round values for the `catenary`, `platform`, `signals` and `crossing` limits. The starter
 catalogue gained `contact_wire`, `platform_section`, `crossing_deck` and `barrier_arm` (and already held

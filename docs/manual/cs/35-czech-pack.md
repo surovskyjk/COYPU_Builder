@@ -2,19 +2,20 @@
 
 [Obsah](index.md) · [English](../en/35-czech-pack.md)
 
-Aplikace obsahuje tři katalogové balíčky se skutečnými hodnotami: `cz_rail`, příčné řezy, položky, sestavy,
-pravidla rozmístění a balíček pravidel pro českou železnici, a `cz_tram` a `cz_trolleybus`, každý s jedním
-balíčkem pravidel. Každá hodnota v nich uvádí svůj zdroj, český předpis nebo normu s vydáním a článkem, nebo
-říká, že ji žádný citovaný zdroj neuvádí. Tato kapitola první balíček importuje a ukazuje, kde aplikace zdroje
-zobrazuje: u parametru řezu, pod nálezem kontroly a v okně **Pack details…**. Potom uvádí [stavební
-pravidla](#stavební-pravidla), která balíčky kontrolují, s jejich hodnotami.
+Aplikace obsahuje čtyři katalogové balíčky se skutečnými hodnotami: `cz_rail`, příčné řezy, položky, sestavy,
+pravidla rozmístění a balíček pravidel pro českou železnici, `cz_street`, dopravní a tramvajové značky (viz
+[Uliční balíček](#uliční-balíček)), a `cz_tram` a `cz_trolleybus`, každý s jedním balíčkem pravidel. Každá hodnota
+v nich uvádí svůj zdroj, český předpis nebo normu s vydáním a článkem, nebo říká, že ji žádný citovaný zdroj
+neuvádí. Tato kapitola první balíček importuje a ukazuje, kde aplikace zdroje zobrazuje: u parametru řezu, pod
+nálezem kontroly a v okně **Pack details…**. Potom uvádí [stavební pravidla](#stavební-pravidla), která balíčky
+kontrolují, s jejich hodnotami.
 
 Citované dokumenty nejsou součástí aplikace. Hodnoty byly přečteny z vydání, která balíček uvádí. Než se na
 hodnotu spolehnete, ověřte ji podle platného vydání.
 
 ## Import přiloženého balíčku
 
-![Dialog Import pack s otevřenou nabídkou Bundled vedle Choose…, ve které jsou CZ heavy rail (cz_rail), CZ tram (cz_tram) a CZ trolleybus (cz_trolleybus)](../img/35-bundled-menu.png)
+![Dialog Import pack s otevřenou nabídkou Bundled vedle Choose…, ve které jsou CZ heavy rail (cz_rail), Czech street and tram signs (cz_street), CZ tram (cz_tram), CZ trolleybus (cz_trolleybus) a Example materials (example_materials)](../img/35-bundled-menu.png)
 
 Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
 
@@ -25,7 +26,7 @@ Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
 4. Zaškrtněte **Make its rule packs active**, aby se `CZ heavy rail` stal balíčkem pravidel pro železnici
    (heavy rail), a stiskněte **Import**.
 
-![Souhrn přiloženého balíčku: 8 řezů, 11 položek, 2 sestavy, 4 pravidla rozmístění a 1 balíček pravidel pro heavy rail, se zaškrtnutým Make its rule packs active](../img/35-bundled-summary.png)
+![Souhrn přiloženého balíčku: 8 řezů, 74 položek, 2 sestavy, 7 pravidel rozmístění a 1 balíček pravidel pro heavy rail, se zaškrtnutým Make its rule packs active](../img/35-bundled-summary.png)
 
 Import je stejný jako import každého balíčku: jeden příkaz, který vrátí **Undo**, a balíček se zkopíruje do
 projektu. Soubor `README.md` balíčku uvádí jeho soubory, zdroje hodnot, hodnoty ponechané jako typické a otevřené
@@ -38,7 +39,7 @@ body.
 | Příčné řezy | jednokolejná trať na čtyřech typech kolejnic a pražců, dvoukolejná na dvou a staniční koleje s nástupištěm 550 mm a 760 mm |
 | Položky a sestavy | deska, zastřešení, přístřešek, zábradlí a vodicí linie nástupiště, zarážedlo, námezník, osvětlovací stožár, návěsti a návěstidla popsaná níže, základ, stožár, konzola, příčník portálu, věšák a trolejový vodič trakčního vedení |
 | Prvky přejezdu | výstražné kříže pro jednu a pro více kolejí, výstražník, břevno závory, tři návěstní desky a technologický domek |
-| Pravidla rozmístění | nástupiště a jeho vybavení, trakční vedení, hlavní návěstidla, seřaďovací návěstidla a železniční přejezd |
+| Pravidla rozmístění | nástupiště a jeho vybavení, trakční vedení, hlavní návěstidla, seřaďovací návěstidla, rychlostníky a názvy stanic podél trati a železniční přejezd |
 | Balíček pravidel | meze převýšení, nedostatku převýšení, osové vzdálenosti kolejí, sklonů svahů, pláně a odvodnění, meze pravidel rozmístění a pět evidenčních prostorů jako průjezdné obrysy |
 
 ![České rychlostníky, předvěstník, návěsti pro pomalou jízdu, kilometrovník a sklonovník v řadě](../img/35-signs.png)
@@ -185,6 +186,25 @@ Paragraf bez názvu předpisu je z vyhl. 177/1995 Sb.
 - Větší osová vzdálenost tramvajových ani železničních kolejí v ostrém oblouku v balíčcích není, stejně jako
   rozhledové trojúhelníky přejezdu.
 - Meze nerozlišují novou trať od rekonstruované: balíček obsahuje mírnější hodnotu a jeho poznámka uvádí druhou.
+
+## Uliční balíček
+
+Druhý přiložený balíček je **Czech street and tram signs (cz_street)**. Importuje se stejně. Balíček pravidel
+v něm není, proto není co aktivovat: jeho pravidlo rozmístění čte tramvajový balíček pravidel vašeho projektu.
+
+| Druh | Co |
+|---|---|
+| Dopravní značky | P 4, P 6, P 2, B 20a, B 21a, A 25, A 29, A 30, návěstní desky A 31a až A 31c, výstražné kříže A 32a a A 32b, IP 6, IP 4b, IP 11a a směrová tabule |
+| Tramvajové prvky | označník se značkou IJ 4d, tabule s názvem zastávky, rychlostníky a předvěstní štít, zóna, světelné signály, návěstidlo výhybky a tři značky trolejového vedení |
+| Pravidlo rozmístění | `cz_tram_signs`: rychlostníky, předvěstní štíty před poklesem o 30 km/h a více a názvy zastávek |
+
+Podoba a význam dopravních značek a tramvajových světelných signálů odpovídají Vyhl. 294/2015 Sb. Rozměry
+jsou typické hodnoty a každý to u sebe uvádí. Obrazce jsou zjednodušené: než značku vytisknete, ověřte ji podle
+vyhlášky. Tramvajové tabule se mezi provozy liší, proto si ověřte předpisy svého dopravce.
+
+![Všech 31 prvků uličního balíčku: ve dvou horních řadách dopravní značky, pod nimi značky trolejového vedení, světelné signály a rychlostníky, dole tabule s názvem zastávky, označník, návěstidlo výhybky a značka zóny](../img/35-street-signs.png)
+
+Líc značky míří proti provozu, který jede po směru staničení. Pro druhý směr ji otočte o 180°.
 
 ---
 

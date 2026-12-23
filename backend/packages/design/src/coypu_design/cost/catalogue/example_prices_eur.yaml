@@ -258,6 +258,106 @@ items:
     unit: pcs
     unit_price: "200.00"
     match: {quantity: item.whistle_board.count}
+  - code: SG-DIRECTION
+    name: Direction board
+    unit: pcs
+    unit_price: "400.00"
+    match: {quantity: item.direction_board.count}
+  - code: SG-GIVE-WAY
+    name: Give way sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.give_way_sign.count}
+  - code: SG-NO-OVERTAKING
+    name: No overtaking sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.no_overtaking_sign.count}
+  - code: SG-ONE-WAY
+    name: One-way sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.one_way_sign.count}
+  - code: SG-PARKING
+    name: Parking sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.parking_sign.count}
+  - code: SG-PEDESTRIANS
+    name: Pedestrian crossing sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.pedestrian_crossing_sign.count}
+  - code: SG-PRIORITY
+    name: Priority road sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.priority_road_sign.count}
+  - code: SG-SPEED-LIMIT
+    name: Speed limit sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.speed_limit_sign.count}
+  - code: SG-STOP
+    name: Stop sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.stop_sign.count}
+  - code: SG-TRAM-GRADIENT
+    name: Tram gradient sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_gradient_sign.count}
+  - code: SG-TRAM-SECTION
+    name: Tram section board
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_section_board.count}
+  - code: SG-TRAM-SIGNAL
+    name: Tram signal
+    unit: pcs
+    unit_price: "3000.00"
+    match: {quantity: item.tram_signal.count}
+  - code: SG-TRAM-SIGNAL-STOP
+    name: Tram signal at a stop
+    unit: pcs
+    unit_price: "3000.00"
+    match: {quantity: item.tram_signal_stop.count}
+  - code: SG-TRAM-SPEED
+    name: Tram speed sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_speed_sign.count}
+  - code: SG-TRAM-SPEED-END
+    name: End of a tram speed limit
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_speed_end_sign.count}
+  - code: SG-TRAM-SPEED-WARNING
+    name: Tram speed warning sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_speed_warning_sign.count}
+  - code: SG-TRAM-STOP-NAME
+    name: Tram stop name board
+    unit: pcs
+    unit_price: "1000.00"
+    match: {quantity: item.tram_stop_name_board.count}
+  - code: SG-TRAM-STOP-POST
+    name: Tram stop post
+    unit: pcs
+    unit_price: "900.00"
+    match: {quantity: item.tram_stop_post.count}
+  - code: SG-TRAM-SWITCH
+    name: Tram switch signal
+    unit: pcs
+    unit_price: "2500.00"
+    match: {quantity: item.tram_switch_signal.count}
+  - code: SG-TRAM-WARNING
+    name: Tram warning sign
+    unit: pcs
+    unit_price: "200.00"
+    match: {quantity: item.tram_warning_sign.count}
   # the starter items: their own quantities, then their counts
   - code: IT-MAST-STEEL
     name: Mast steel

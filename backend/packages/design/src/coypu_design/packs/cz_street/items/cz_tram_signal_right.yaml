@@ -1,0 +1,76 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: S 15d, Světelný signál pro tramvaje: Volno
+# vpravo. Drawn anew from the described geometry. Its face looks towards the traffic that runs with the
+# stations; place it turned by 180 degrees for the other direction. Each value's source is in the sources
+# map at the end of the file; a typical value is one that no cited source gives: check it before relying on
+# it.
+schema: coypu/item/1
+name: cz_tram_signal_right
+description: >-
+  S 15d, the tram light signal with four round lights, three over one, showing the right upper and the lower
+  light for right.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2.5 m
+  width: 0.45 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.72 * width, segments: 12}
+    material: galvanised
+  - box: {size: [0.1 m, width, 0.8 * width]}
+    translation: ["-post_radius - 0.1 m / 2", 0, board_bottom]
+    material: signal_head
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", "0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", "0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_off
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", "-0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", "-0.31 * width", "board_bottom + 0.56 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_white
+  - tube: {radius: 0.138 * width, inner_radius: 0.12 * width, height: 60 mm, segments: 16}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.22 * width"]
+    rotation: [0, -90, 0]
+    material: plastic_black
+  - sphere: {radius: 0.12 * width, segments: 16, rings: 3, from: 0, to: 90}
+    translation: ["-post_radius - 0.1 m", 0, "board_bottom + 0.22 * width"]
+    rotation: [0, -90, 0]
+    material: lamp_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "the head's lower edge"
+  parameters/width:
+    ref: "Vyhl. 294/2015 Sb. (S 15d)"
+    typical: true
+    note: "the decree gives the signal and its meaning; no cited source gives the head's size"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

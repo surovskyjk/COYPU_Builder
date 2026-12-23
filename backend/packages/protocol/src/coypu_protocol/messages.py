@@ -2377,7 +2377,7 @@ PlacementDTO = LrsPlacementDTO | WorldPlacementDTO
 class ParameterDTO(msgspec.Struct, frozen=True):
     name: str
     default: float  # SI; 0 for a text
-    dimension: str  # "length", "angle", "number" or "text" (T-273)
+    dimension: str  # "length", "angle", "number", "text" (T-273), or a layout rule's "speed" (T-287)
     text: str  # as the definition writes it, e.g. "8 m"; a text parameter's text
     source: SourceDTO | None = None  # T-266: its `sources:` entry (`parameters/<name>`), if any
     max_length: int = 0  # T-273: the longest text a text parameter takes
@@ -2712,7 +2712,8 @@ class RuleInputsDTO(msgspec.Struct, frozen=True):
     keeps a support off the structures there, by `clearance` (metres; null: 1 m); `roles` names the roles the
     run places (empty: all), and `places` what a role places instead of the rule's own definition. T-280: a
     level crossing's `protection` ("crosses", "lights", "lights_half_barriers", "lights_full_barriers" or
-    "gates_pedestrian") and `deck_type` ("rubber", "concrete", "timber" or "asphalt"); empty: the rule's."""
+    "gates_pedestrian") and `deck_type` ("rubber", "concrete", "timber" or "asphalt"); empty: the rule's.
+    T-287: `station_name` is the text of a signs rule's station name boards (empty: each platform's own)."""
 
     tracks: tuple[RuleTrackDTO, ...] = ()
     side: int = 1
@@ -2724,6 +2725,7 @@ class RuleInputsDTO(msgspec.Struct, frozen=True):
     clearance: float | None = None
     protection: str = ""
     deck_type: str = ""
+    station_name: str = ""
 
 
 class RuleSpecDTO(msgspec.Struct, frozen=True, tag="rule", tag_field="kind"):
@@ -2939,7 +2941,7 @@ class RuleDTO(msgspec.Struct, frozen=True):
     limits it reads. `available` is false for a kind this build knows but does not run yet (none now)."""
 
     name: str
-    kind: str  # "catenary", "platform", "trolleybus", "signals", "crossing" or "posts"
+    kind: str  # "catenary", "platform", "trolleybus", "signals", "crossing", "posts" or "signs"
     mode: str
     sha256: str
     source: str  # "builtin" or "project"

@@ -1,4 +1,5 @@
-"""T-266 contract 4, criteria 1 and 5: the Czech heavy-rail pack bundled in `coypu_design/packs/cz_rail/`.
+"""T-266 contract 4, criteria 1 and 5: the packs bundled in `coypu_design/packs/`. What holds for any pack is
+proven on every one (T-287 added `cz_street`); the sections and the rule pack are the heavy-rail pack's own.
 
 Every file loads with the app's own pack reader and loaders; the recipe builds a project holding every item,
 assembly and layout rule; each section's formation edges on a straight are the pinned 3.0 m and 3.2 m of a
@@ -24,6 +25,8 @@ import numpy as np
 import pytest
 
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
+from coypu_design.placement.item import load_item
+from coypu_design.placement.primitives import item_mesh, volume
 from coypu_design.rules import load_pack
 from coypu_design.rules.details import entries
 from coypu_design.sections.evaluate import CorridorDesign
@@ -34,14 +37,25 @@ from coypu_server import pack_views
 from coypu_server.inproc import InProcessSession
 from coypu_server.recipes.runner import run_recipe
 from fixtures.synthetic.check_objects import ARC_STATION, curve
+from fixtures.synthetic.closed_mesh import open_edges
 from fixtures.synthetic.placement import ok, refused
 from fixtures.synthetic.systems import new_project
 from test_checks_earthworks import ground
 from test_section_daylight_sides import side_points
 from test_sections import load, whole
 
-ROOT = Path(str(resources.files("coypu_design").joinpath("packs", "cz_rail")))
-BUNDLED = sorted(path for path in ROOT.parent.iterdir() if path.is_dir())
+PACKS = Path(str(resources.files("coypu_design").joinpath("packs")))
+BUNDLED = sorted(folder.name for folder in PACKS.iterdir() if (folder / "README.md").is_file())
+WITH_ITEMS = [name for name in BUNDLED if (PACKS / name / "items").is_dir()]
+WITH_RULES = [name for name in BUNDLED if (PACKS / name / "rules").is_dir()]
+ROOT = PACKS / "cz_rail"
+MAX_ITEM_TRIANGLES = 2500
+# What a layout rule or an assembly fills in, or follows from other values: the item's own value only draws it
+# alone, so it needs no source.
+FILLED_IN = {
+    f"parameters/{name}"
+    for name in ("bracket_drop", "closed", "drop", "length", "mast_offset", "raised", "reach", "rise", "span")
+}
 KINDS = ("sections", "items", "assemblies", "layouts", "rules")
 SINGLE = sorted(p.name for p in (ROOT / "sections").glob("cz_hr_single_*.yaml"))
 DOUBLE = sorted(p.name for p in (ROOT / "sections").glob("cz_hr_double_*.yaml"))
@@ -53,8 +67,8 @@ def _text(path: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
-def _files(kind: str) -> list[Path]:
-    return sorted((ROOT / kind).glob("*.yaml"))
+def _files(kind: str, pack: str = "cz_rail") -> list[Path]:
+    return sorted((PACKS / pack / kind).glob("*.yaml"))
 
 
 def _sources(relative: str) -> dict:
@@ -62,8 +76,8 @@ def _sources(relative: str) -> dict:
     return load_definition(_text(ROOT / relative), source=relative).data["sources"]
 
 
-def _names(kind: str) -> set[str]:
-    return {load_definition(_text(p), source=p.name).data["name"] for p in _files(kind)}
+def _names(kind: str, pack: str) -> set[str]:
+    return {load_definition(_text(p), source=p.name).data["name"] for p in _files(kind, pack)}
 
 
 def _straight_design(design_id: str, north: float) -> AlignmentDesign:
@@ -106,30 +120,61 @@ def _axis(section) -> float:
 
 
 def test_the_pack_holds_every_kind_folder_and_its_recipe_and_readme():
+    assert BUNDLED == ["cz_rail", "cz_street", "cz_tram", "cz_trolleybus", "example_materials"]
+    assert WITH_ITEMS == ["cz_rail", "cz_street"] and WITH_RULES == ["cz_rail", "cz_tram", "cz_trolleybus"]
     for kind in KINDS:
         assert _files(kind), kind
-    assert (ROOT / "cz_rail_library.recipe.yaml").is_file()
-    assert (ROOT / "README.md").is_file()
+    for pack in WITH_ITEMS:
+        assert _files("items", pack) and _files("layouts", pack), pack
+        assert (PACKS / pack / f"{pack}_library.recipe.yaml").is_file()
 
 
-def test_every_file_loads_with_the_apps_pack_reader():
-    raw = pack_views.read_pack(str(ROOT))
+@pytest.mark.parametrize("pack", BUNDLED)
+def test_every_file_loads_with_the_apps_pack_reader(pack):
+    raw = pack_views.read_pack(str(PACKS / pack))
     parsed = pack_views.parse_all(raw.files)
     counts = {kind: sum(1 for item in parsed if item.kind == kind) for kind in pack_views.FOLDERS.values()}
     assert counts == {
-        "section": len(_files("sections")),
-        "item": len(_files("items")),
-        "assembly": len(_files("assemblies")),
-        "layout": len(_files("layouts")),
-        "rules": len(_files("rules")),
-        "material": len(_files("materials")),
+        "section": len(_files("sections", pack)),
+        "item": len(_files("items", pack)),
+        "assembly": len(_files("assemblies", pack)),
+        "layout": len(_files("layouts", pack)),
+        "rules": len(_files("rules", pack)),
+        "material": len(_files("materials", pack)),
     }
     assert raw.ignored == ()
 
 
-def test_the_recipe_builds_a_project_holding_every_item_assembly_and_layout_rule(tmp_path):
-    out = tmp_path / "cz_rail_library.coypub"
-    run_recipe(ROOT / "cz_rail_library.recipe.yaml", out)
+@pytest.mark.parametrize(
+    "path", [p for pack in WITH_ITEMS for p in _files("items", pack)], ids=lambda p: p.stem
+)
+def test_every_item_is_closed_light_and_has_an_ifc_class(path):
+    item = load_item(_text(path), source=path.name)
+    assert item.ifc_class
+    mirrors = any(p.name == "side" and p.default in (1.0, -1.0) for p in item.parameters)
+    for values in ({}, {"side": -1.0}) if mirrors else ({},):
+        mesh = item_mesh(item.resolve(values))
+        assert len(mesh.triangles) < MAX_ITEM_TRIANGLES
+        assert open_edges(mesh) == 0
+        assert volume(mesh.positions, mesh.triangles) > 0.0
+
+
+@pytest.mark.parametrize(
+    "path",
+    [p for pack in WITH_ITEMS for kind in ("items", "layouts") for p in _files(kind, pack)],
+    ids=lambda p: p.stem,
+)
+def test_every_number_of_an_item_or_a_layout_names_its_source(path):
+    """A parameter that holds a text is an example, so it needs none."""
+    data = load_definition(_text(path), source=path.name).data
+    numbers = {f"parameters/{k}" for k, value in data["parameters"].items() if not isinstance(value, dict)}
+    assert numbers - set(data.get("sources") or {}) <= FILLED_IN
+
+
+@pytest.mark.parametrize("pack", WITH_ITEMS)
+def test_the_recipe_builds_a_project_holding_every_item_assembly_and_layout_rule(pack, tmp_path):
+    out = tmp_path / f"{pack}_library.coypub"
+    run_recipe(PACKS / pack / f"{pack}_library.recipe.yaml", out)
     session = InProcessSession()
     try:
         session.open_project(str(out), read_only=True)
@@ -138,8 +183,9 @@ def test_the_recipe_builds_a_project_holding_every_item_assembly_and_layout_rule
     finally:
         session.close()
     for kind, folder in (("item", "items"), ("assembly", "assemblies"), ("layout", "layouts")):
-        assert {(kind, name) for name in _names(folder)} <= held, folder
-    assert any(pack["name"] == "CZ heavy rail" and "heavy_rail" in pack["active_for"] for pack in active)
+        assert {(kind, name) for name in _names(folder, pack)} <= held, folder
+    if _files("rules", pack):
+        assert any(item["name"] == "CZ heavy rail" and "heavy_rail" in item["active_for"] for item in active)
 
 
 # --- criterion 1: the pinned key points ---------------------------------------------------------------
@@ -205,6 +251,10 @@ async def test_the_bundled_packs_are_listed_with_their_title_description_and_fol
     assert pack["title"] == "CZ heavy rail"
     assert pack["description"].startswith("Czech heavy-rail limits")
     assert Path(pack["path"]).is_absolute() and Path(pack["path"]) == ROOT
+    (street,) = [item for item in packs if item["name"] == "cz_street"]  # no rule pack: from its README
+    assert street["title"] == "Czech street and tram signs"
+    assert street["description"].startswith("Czech road signs that go with a tram line")
+    assert Path(street["path"]) == PACKS / "cz_street"
 
 
 async def test_importing_the_bundled_pack_brings_every_definition_with_its_sources():
@@ -281,7 +331,7 @@ def png_chunks(data: bytes) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "path", sorted(p for p in ROOT.parent.rglob("*") if p.is_file()), ids=lambda p: p.name
+    "path", sorted(p for p in PACKS.rglob("*") if p.is_file() and p.suffix != ".pyc"), ids=lambda p: p.name
 )
 def test_no_file_of_the_pack_holds_a_path_an_e_mail_or_who_built_it(path):
     if path.suffix == ".png":  # a picture says something only in its text chunks: it has none
@@ -294,7 +344,7 @@ def test_no_file_of_the_pack_holds_a_path_an_e_mail_or_who_built_it(path):
     assert "\r" not in text
 
 
-@pytest.mark.parametrize("path", sorted(ROOT.parent.rglob("*.yaml")), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(PACKS.rglob("*.yaml")), ids=lambda p: p.name)
 def test_every_sources_entry_has_a_reference_unless_it_is_typical(path):
     data = load_definition(_text(path), source=path.name).data
     for key, entry in (data.get("sources") or {}).items():
@@ -304,11 +354,11 @@ def test_every_sources_entry_has_a_reference_unless_it_is_typical(path):
         assert entry.get("typical") is True or str(entry.get("ref", "")).strip(), (path.name, key)
 
 
-@pytest.mark.parametrize("folder", [p for p in BUNDLED if (p / "rules").is_dir()], ids=lambda p: p.name)
-def test_every_limit_of_a_bundled_rule_pack_names_its_source_or_is_typical(folder):
-    (path,) = (folder / "rules").glob("*.yaml")
+@pytest.mark.parametrize("name", WITH_RULES)
+def test_every_limit_of_a_bundled_rule_pack_names_its_source_or_is_typical(name):
+    (path,) = _files("rules", name)
     pack = load_pack(_text(path), source=path.name)
-    assert pack.name.startswith("CZ ") and (folder / "README.md").is_file()
+    assert pack.name.startswith("CZ ")
     assert not [entry.key for entry in entries(pack, _text(path)) if entry.source is None]
 
 

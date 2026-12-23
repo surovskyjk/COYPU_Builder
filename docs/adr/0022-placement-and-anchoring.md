@@ -118,6 +118,10 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
      A chain is one step deep; no rule reads what the furniture placed.
    - That rule alone may place a `world` definition on a track: an object keeps the anchor its rule gave it,
      and a move along the track is accepted for it.
+13. **Signs by rule (amended 2026-12-23, T-287).** The layout kind `signs` places speed, warning, gradient and
+   station name boards. The rule file names the items and which text parameter takes which text, so any set of
+   boards works with one rule kind. Its speeds follow from the design, the active pack and the design's line
+   speed, not from a computed run, so an edit of any of them runs the rule again in the same command.
 
 ## Alternatives considered
 

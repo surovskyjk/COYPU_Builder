@@ -1,0 +1,62 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: A 31b, Návěstní deska (160 m). Drawn anew
+# from the described geometry. Its face looks towards the traffic that runs with the stations; place it
+# turned by 180 degrees for the other direction. Each value's source is in the sources map at the end of the
+# file; a typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_sign_a31b_distance_160
+description: >-
+  A 31b Distance board 160 m before a level crossing: two red stripes falling towards the middle of the
+  road; side 1 stands on the right of the road and side -1 on the left.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 1.2 m
+  width: 0.4 m
+  post_radius: 0.03 m
+  side: 1
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 2.7 * width, segments: 12}
+    material: galvanised
+  - plate: {outline: {rectangle: {width: width, height: 3 * width}}, thickness: 2 mm, corner: 0.05 * width}
+    translation: [-post_radius, 0, "board_bottom + 1.5 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: width, height: 3 * width}}, thickness: 2 mm, corner: 0.05 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 1.5 * width"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.93 * width, height: 2.93 * width}}, thickness: 2 mm, corner: 0.04 * width}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 1.5 * width"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.835 * width, height: 2.835 * width}}, thickness: 2 mm, corner: 0.03 * width}
+    translation: ["-post_radius - 6 mm", 0, "board_bottom + 1.5 * width"]
+    material: retro_white
+  - plate: {outline: {polygon: [[side * 0.418 * width, 0.3225 * width], [side * -0.418 * width, 0.8094 * width], [side * -0.418 * width, 1.085 * width], [side * 0.418 * width, 0.6125 * width]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[side * 0.418 * width, 0.875 * width], [side * -0.418 * width, 1.3619 * width], [side * -0.418 * width, 1.6375 * width], [side * 0.418 * width, 1.165 * width]]}, thickness: 2 mm}
+    translation: ["-post_radius - 8 mm", 0, board_bottom]
+    material: retro_red
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/width:
+    ref: "Vyhl. 294/2015 Sb. (A 31b)"
+    typical: true
+    note: "the decree gives the number and the fall of the stripes; the board is 400 x 1200 mm in the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"
+  parameters/side:
+    typical: true
+    note: "1 for the right-hand side, -1 for the left"

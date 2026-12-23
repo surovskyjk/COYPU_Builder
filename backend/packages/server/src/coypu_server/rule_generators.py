@@ -15,7 +15,10 @@ A rule generator runs again in the same command when its inputs change:
 - a change of its parameters or inputs (`generator.set`);
 - for the furniture of a platform (T-286): its platform made, set, moved or deleted (`follow_platforms`);
 - for a signals rule, which reads the derived network of its mode (T-187): a junction of that mode placed, set
-  or deleted, solved again inside a design edit, or flagged by a deleted track (`rerun_signals`).
+  or deleted, solved again inside a design edit, or flagged by a deleted track (`rerun_signals`);
+- for a signs rule, which reads its designs' line speeds and the platforms on them (T-287): a line speed set
+  or cleared, and a platform generator made, changed or deleted (`rerun_signs`). The signs generators run
+  after every other one of a command, so they read the platforms as that command leaves them.
 
 A rerun that the rule refuses (a pack that lacks a limit, a range now too short) keeps the objects and flags
 the generator with the refusal's key; the next run that succeeds clears it. Creating or setting a generator
@@ -50,6 +53,7 @@ from coypu_design.systems.engine import (
     Obstacle,
     OffsetRange,
     PlatformRange,
+    PlatformSpan,
     RoleShape,
     RuleInputs,
     RuleRun,
@@ -59,6 +63,7 @@ from coypu_design.systems.engine import (
     with_places,
 )
 from coypu_design.systems.layout import Layout, RuleError, load_layout
+from coypu_design.systems.speeds import SpeedSection, speed_profile
 from coypu_document import definitions, junction_rows, placement_rows
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
@@ -317,6 +322,7 @@ def spec_of(dto: wire.RuleSpecDTO, rule_sha: str) -> RuleSpec:
         None if clearance is None else float(clearance),
         str(dto.inputs.protection),
         str(dto.inputs.deck_type),
+        dto.inputs.station_name.strip(),
     )
 
 
@@ -374,12 +380,23 @@ def role_parameters(roles: Mapping[str, Placeable] | None) -> dict[str, frozense
     }
 
 
-def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
+def role_texts(roles: Mapping[str, Placeable] | None) -> dict[str, dict[str, int]]:
+    """The text parameters each role's definition declares, with their longest length (T-287)."""
+    if roles is None:
+        return {}
+    return {
+        role: {item.name: item.max_length for item in placeable.definition.parameters if item.is_text}
+        for role, placeable in roles.items()
+    }
+
+
+def platform_spans(project: ProjectState, designs: Iterable[str]) -> tuple[PlatformSpan, ...]:
     """The platforms on `designs` (T-261): each object a platform rule placed there, by the station range its
-    section covers and the band across the track from its edge to its back; then its structures (T-264)."""
+    section covers, its edge, its back and its top. Its name is its generator's, unless that is only its
+    rule's own (T-287)."""
     wanted = set(designs)
     kinds: dict[str, str | None] = {}
-    found: list[Obstacle] = []
+    found: list[PlatformSpan] = []
     for _id, row in sorted(project.design.items()):
         if row.kind != OBJECT_KIND:
             continue
@@ -395,7 +412,26 @@ def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacl
         s_from, s_to = platforms.extent(anchor, float(values.get("length", 0.0)))
         sign = 1.0 if math.cos(anchor.heading_offset) >= 0.0 else -1.0
         back = anchor.y + sign * float(values.get("width", 0.0))
-        found.append(Obstacle(anchor.alignment_id, s_from, s_to, anchor.y, back, record.name))
+        name = _given_name(project, record.generator)
+        found.append(PlatformSpan(anchor.alignment_id, s_from, s_to, anchor.y, back, anchor.z, name))
+    return tuple(found)
+
+
+def _given_name(project: ProjectState, generator_id: str) -> str:
+    """The name someone gave a generator, or "" while it carries its rule's."""
+    record = placement_rows.generator_of(project.design[generator_id].data)
+    rule = project.definitions.get(record.ref)
+    return "" if rule is not None and record.name == rule.name else record.name
+
+
+def obstacles_of(project: ProjectState, designs: Iterable[str]) -> tuple[Obstacle, ...]:
+    """What a support on `designs` avoids: the platforms (T-261), each over its station range and the band
+    from its edge to its back, then the structures (T-264)."""
+    wanted = set(designs)
+    found = [
+        Obstacle(item.design, item.s_from, item.s_to, item.y_edge, item.y_back, item.name)
+        for item in platform_spans(project, wanted)
+    ]
     return (*found, *structure_obstacles(project, wanted))
 
 
@@ -517,9 +553,13 @@ def inputs_of(
     the active pack's value of each limit the rule reads, at the pack's top speed band, and for a signals rule
     the derived network of its mode. The network is derived from the rows as they are now, never from the
     cache, which is keyed by the revision and so cannot see what the command has changed so far. T-261: the
-    parameters each role's definition takes, and the platforms a support avoids when the spec asks it to."""
+    parameters each role's definition takes, and the platforms a support avoids when the spec asks it to.
+    T-287: for a signs rule, each design's speed profile and the platforms on them."""
     alignments = {}
     modes = {}
+    speeds: dict[str, tuple[SpeedSection, ...]] = {}
+    signs = rule.kind == layout.SIGNS
+    pack = check_view.active_packs(project).get(rule.mode)
     variant = project.active_variant_id()
     for design in spec.designs():
         entry = project.design_entry(design)
@@ -540,7 +580,8 @@ def inputs_of(
             )
         alignments[design] = alignment
         modes[design] = str(entry.design.mode)
-    pack = check_view.active_packs(project).get(rule.mode)
+        if signs and pack is not None:
+            speeds[design] = speed_profile(pack, rule.mode, alignment, entry.line_speed_kmh)
     names = (*rule.limits, layout.EQUIPMENT_DISTANCE) if rule.kind == layout.CROSSING else rule.limits
     limits = {
         name: None if pack is None else pack.limit(name, rule.mode, pack.top_speed_kmh) for name in names
@@ -559,6 +600,9 @@ def inputs_of(
         obstacles,
         _platforms_on(project, spec.designs()) if furniture else (),
         shapes_of(project, roles) if furniture and roles else {},
+        role_texts(roles),
+        speeds,
+        platform_spans(project, spec.designs()) if signs else (),
     )
 
 
@@ -814,6 +858,7 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
     )
     run_keys, counts = regenerate(project, row, record, run, prepared.roles, edited_generator=False)
     run_keys |= follow_platforms(project, {row.id: {}})
+    keys |= rerun_signs_of(project, record)
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys | {(ENTITY, row.id)})
 
 
@@ -845,6 +890,7 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
     before = {row.id: platforms_of(project, row.id)}
     run_keys, counts = regenerate(project, row, updated, run, prepared.roles)
     run_keys |= follow_platforms(project, before)
+    keys |= rerun_signs_of(project, record, updated)
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys)
 
 
@@ -852,7 +898,8 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
 
 
 def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRecord]]:
-    """The rule generators by id, the furniture of platforms last (T-286): it reads what the others placed."""
+    """The project's rule generators by id, those that read the platforms after the others, because a platform
+    generator of the same command may have moved them: the furniture (T-286), then the signs (T-287)."""
     found = []
     for _id, row in sorted(project.design.items()):
         if row.kind != GENERATOR_KIND:
@@ -860,12 +907,19 @@ def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRe
         record = placement_rows.generator_of(row.data)
         if isinstance(record.spec, RuleSpec):
             found.append((row, record))
-    return sorted(found, key=lambda pair: _is_furniture(project, pair[1]))
+    return sorted(found, key=lambda pair: _RUN_LAST.get(_kind_of(project, pair[1]) or "", 0))
+
+
+_RUN_LAST: Final[Mapping[str, int]] = {layout.PLATFORM_FURNITURE: 1, layout.SIGNS: 2}
+
+
+def _kind_of(project: ProjectState, record: GeneratorRecord) -> str | None:
+    found = project.definitions.get(record.ref)
+    return parsed(found).kind if found is not None and found.kind == DEFINITION_KIND else None
 
 
 def _is_furniture(project: ProjectState, record: GeneratorRecord) -> bool:
-    definition = project.definitions.get(record.ref)
-    return definition is not None and parsed(definition).kind == layout.PLATFORM_FURNITURE
+    return _kind_of(project, record) == layout.PLATFORM_FURNITURE
 
 
 def follow_platforms(project: ProjectState, before: Mapping[str, Mapping[str, PlatformRange]]) -> set[RowKey]:
@@ -1022,6 +1076,29 @@ def rerun_signals(project: ProjectState, modes: Iterable[str], *, ran: Iterable[
             continue
         keys |= rerun(project, row, record)
     return keys
+
+
+def rerun_signs(project: ProjectState, designs: Iterable[str]) -> set[RowKey]:
+    """Every signs generator that reads one of `designs`, run again in the same command (T-287): the design's
+    line speed, or a platform on it, changed."""
+    wanted = set(designs)
+    keys: set[RowKey] = set()
+    for row, record in _rule_generators(project):
+        spec = record.spec
+        assert isinstance(spec, RuleSpec)
+        if wanted.intersection(spec.designs()) and _kind_of(project, record) == layout.SIGNS:
+            keys |= rerun(project, row, record)
+    return keys
+
+
+def rerun_signs_of(project: ProjectState, *records: GeneratorRecord) -> set[RowKey]:
+    """The signs generators on the tracks of a platform generator that was made, changed or deleted (its
+    record before and after); none for a generator of another kind."""
+    designs: set[str] = set()
+    for record in records:
+        if isinstance(record.spec, RuleSpec) and _kind_of(project, record) == layout.PLATFORM:
+            designs.update(record.spec.designs())
+    return rerun_signs(project, designs) if designs else set()
 
 
 def junction_modes(project: ProjectState, junction_ids: Iterable[str]) -> set[str]:

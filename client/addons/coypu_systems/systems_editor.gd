@@ -71,7 +71,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 	_world.add_child(_crossing_playback)
 	_world_input = _WorldInput.new(self)
 	_world.add_child(_world_input)
-	add_child(_dialog)
+	(_shell if _shell != null else self as Node).add_child(_dialog)  # a window takes the app's theme from a Control above it
 	_dialog.visible = false
 	_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params)
 	_dialog.pick_requested.connect(start_pick)

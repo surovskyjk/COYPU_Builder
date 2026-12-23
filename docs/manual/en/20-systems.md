@@ -3,9 +3,9 @@
 [Česky](../cs/20-systems.md) · [Contents](index.md)
 
 A **system** is a set of objects that a **rule** places for you: masts and contact wire along a track, a
-platform along a track and its furniture, poles and wires along a road, a level crossing where a road crosses a track, or
-kilometre and hectometre posts along a track. You
-pick the range and the side, and the rule works out where each object stands from the limits of the active
+platform along a track and its furniture, poles and wires along a road, a level crossing where a road crosses a
+track, or kilometre and hectometre posts or signs along a track. You pick the range and the side, and the rule
+works out where each object stands from the limits of the active
 rule pack (see [Checks](17-checks.md)). The objects follow when you edit the track, and the rule runs again
 when its rule pack changes.
 
@@ -26,6 +26,7 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 | **Signals** | A signal post before each turnout on a track range, the pack's approach distance back from its toe |
 | **Crossing** | A whole level crossing where a road crosses one track or more: the deck, warning crosses, lights, barriers, signs and markings |
 | **Posts** | Kilometre and hectometre posts along a track range, each board showing its station |
+| **Signs** | Speed boards with their warnings, gradient boards and station names along a track range, for both directions |
 
 **Platform ▾** is a menu with two items, **Platform** and **Platform furniture**. The buttons **Trolleybus** and
 **Crossing** have short labels, so that the kinds fit the Model tab at 1280 pixels; their tooltips and the
@@ -119,6 +120,27 @@ track, the furniture is placed again in the same step. An item you moved by hand
 delete the platform, the furniture stays, and the Inspector says that its platform is missing.
 
 An item that does not fit the platform's width is left out, and the Inspector lists it under the places not filled.
+
+### Signs
+
+![The Signs button beside the other systems, and a tram stop with the name board the rule placed](../img/20-street-signs.png)
+
+The **Signs** dialog places the boards a driver reads, for both directions, by a `signs` rule:
+
+- **Boards** ticks what to place, of the kinds the rule has an item for. **Speed boards** stand at every change
+  of the speed. **Speed warning boards** stand the warning distance before a lower speed. **Gradient boards**
+  stand at every change of the gradient. **Station name boards** stand at both ends of each platform.
+- **Station name** is the text of the name boards. Leave it empty to use the name of each platform's generator.
+- **Side** is the side of the track as each direction's driver sees it. It starts at **Right**.
+- **Warning distance**, **Speed step** and the other parameters are the rule's own; a speed is in km/h.
+
+The speeds follow from the design: its curves and cant, the largest cant deficiency of the active rule pack,
+and the design's line speed. Change any of them, or a platform, and the boards follow in the same step. A
+board the rule cannot place, such as a warning before the start of the track, is listed in the Inspector with
+its reason.
+
+The built-in rule `example_signs` suits a tram line. The library also has road signs for a street, a stop and
+a level crossing. Place them by hand, and set a sign's **text** in the Inspector.
 
 ### The catenary's options
 

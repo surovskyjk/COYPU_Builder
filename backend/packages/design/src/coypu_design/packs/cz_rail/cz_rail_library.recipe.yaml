@@ -248,6 +248,9 @@ steps:
         file: layouts/cz_level_crossing.yaml
   - catalogue.import:
       text:
+        file: layouts/cz_line_signs.yaml
+  - catalogue.import:
+      text:
         file: layouts/cz_platform.yaml
   - catalogue.import:
       text:

@@ -1,0 +1,61 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: Návěstidlo výhybky. Drawn anew from the
+# described geometry. Its face looks towards the traffic that runs with the stations; place it turned by 180
+# degrees for the other direction. Each value's source is in the sources map at the end of the file; a
+# typical value is one that no cited source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_tram_switch_signal
+description: >-
+  A switch signal with yellow diode arrows left, straight and right, the middle one lit, over the switch's
+  number in black digits on white.
+kind: equipment
+modes: [light_rail_tram]
+parameters:
+  board_bottom: 2.5 m
+  width: 0.4 m
+  post_radius: 0.03 m
+  text: {text: "12", max_length: 4}
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.945 * width, segments: 12}
+    material: galvanised
+  - box: {size: [0.1 m, width, 0.5 * width]}
+    translation: ["-post_radius - 0.1 m / 2", 0, "board_bottom + 0.55 * width"]
+    material: signal_head
+  - plate: {outline: {polygon: [[0.2458 * width, -0.1096 * width], [0.2104 * width, -0.0742 * width], [0.3235 * width, 0.0389 * width], [0.2846 * width, 0.0778 * width], [0.4119 * width, 0.0919 * width], [0.3978 * width, -0.0354 * width], [0.3589 * width, 0.0035 * width]]}, thickness: 3 mm}
+    translation: ["-post_radius - 0.1 m - 3 mm", 0, "board_bottom + 0.8 * width"]
+    material: paint_dark_grey
+  - plate: {outline: {polygon: [[0.025 * width, -0.13 * width], [-0.025 * width, -0.13 * width], [-0.025 * width, 0.03 * width], [-0.08 * width, 0.03 * width], [0, 0.13 * width], [0.08 * width, 0.03 * width], [0.025 * width, 0.03 * width]]}, thickness: 3 mm}
+    translation: ["-post_radius - 0.1 m - 3 mm", 0, "board_bottom + 0.8 * width"]
+    material: lamp_yellow
+  - plate: {outline: {polygon: [[-0.2104 * width, -0.0742 * width], [-0.2458 * width, -0.1096 * width], [-0.3589 * width, 0.0035 * width], [-0.3978 * width, -0.0354 * width], [-0.4119 * width, 0.0919 * width], [-0.2846 * width, 0.0778 * width], [-0.3235 * width, 0.0389 * width]]}, thickness: 3 mm}
+    translation: ["-post_radius - 0.1 m - 3 mm", 0, "board_bottom + 0.8 * width"]
+    material: paint_dark_grey
+  - plate: {outline: {rectangle: {width: 0.6 * width, height: 0.45 * width}}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.225 * width"]
+    material: aluminium
+  - plate: {outline: {rectangle: {width: 0.6 * width, height: 0.45 * width}}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.225 * width"]
+    material: retro_white
+  - text: {value: text, height: 0.32 * width, depth: 2 mm, max_width: 0.5 * width}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.065 * width"]
+    material: paint_black
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSignal
+  predefined_type: VISUAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "the number plate's lower edge"
+  parameters/width:
+    typical: true
+    note: "a housing at most 200 mm high is described publicly"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"

@@ -284,3 +284,22 @@ func test_edit_opens_the_generators_dialog_on_its_inputs() -> void:
 	assert_float(dialog.field("parameter.mast_offset").value()).is_equal(3.25)
 	assert_str(dialog.ok_button_text).is_equal("Apply")
 	dialog.hide()
+
+
+## T-287: a speed parameter is shown and typed in km/h and sent in m/s, and the station name of a signs rule is an input.
+func test_a_signs_generator_edits_a_speed_in_km_h_and_its_station_name() -> void:
+	var rule := _rule()
+	rule["kind"] = "signs"
+	rule["parameters"] = [{"name": "warning_drop", "default": 20.0 / 3.6, "dimension": "speed", "text": "20 km/h"}]
+	var generator := _generator()
+	generator["parameters"] = {}
+	(generator["spec"]["inputs"] as Dictionary)["station_name"] = "Quay"
+	var section := _section(generator, rule)
+	assert_float(section.field("parameter.warning_drop").value()).is_equal(20.0)
+	_enter(section.field("parameter.warning_drop"), "30")
+	await _settle()
+	assert_float(float(_sets()[0]["params"]["parameters"]["warning_drop"])).is_equal_approx(30.0 / 3.6, 1e-12)
+	assert_str(section.station_name_edit().text).is_equal("Quay")
+	section.station_name_edit().text_submitted.emit("Mill Street ")
+	await _settle()
+	assert_str(String(_sets()[1]["params"]["spec"]["inputs"]["station_name"])).is_equal("Mill Street")

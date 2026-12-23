@@ -1,0 +1,77 @@
+# COYPU Builder item (coypu/item/1), Czech streets and tramways: A 32b, Výstražný kříž pro železniční
+# přejezd vícekolejný. Drawn anew from the described geometry. Its face looks towards the traffic that runs
+# with the stations; place it turned by 180 degrees for the other direction. Each value's source is in the
+# sources map at the end of the file; a typical value is one that no cited source gives: check it before
+# relying on it.
+schema: coypu/item/1
+name: cz_sign_a32b_warning_cross_tracks
+description: >-
+  A 32b Warning cross at a level crossing with more than one track: the cross over a half cross: white arms
+  with a red border, no part nearer than 4 m to the nearest track's axis.
+kind: equipment
+modes: [road_service, trolleybus, light_rail_tram]
+parameters:
+  board_bottom: 2.2 m
+  arm_length: 1.2 m
+  post_radius: 0.03 m
+geometry:
+  - cylinder: {radius: post_radius, height: board_bottom + 0.525 * arm_length, segments: 12}
+    material: galvanised
+  - plate: {outline: {polygon: [[0, 0.1985 * arm_length], [-0.3864 * arm_length, 0.0183 * arm_length], [-0.4532 * arm_length, 0.0589 * arm_length], [-0.4414 * arm_length, 0.1361 * arm_length], [0, 0.3419 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0, 0.3419 * arm_length], [0.4414 * arm_length, 0.1361 * arm_length], [0.4532 * arm_length, 0.0589 * arm_length], [0.3864 * arm_length, 0.0183 * arm_length], [0, 0.1985 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, board_bottom]
+    material: aluminium
+  - plate: {outline: {polygon: [[0, 0.1985 * arm_length], [-0.3864 * arm_length, 0.0183 * arm_length], [-0.4532 * arm_length, 0.0589 * arm_length], [-0.4414 * arm_length, 0.1361 * arm_length], [0, 0.3419 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0, 0.3419 * arm_length], [0.4414 * arm_length, 0.1361 * arm_length], [0.4532 * arm_length, 0.0589 * arm_length], [0.3864 * arm_length, 0.0183 * arm_length], [0, 0.1985 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, board_bottom]
+    material: retro_red
+  - plate: {outline: {polygon: [[0, 0.2449 * arm_length], [-0.3915 * arm_length, 0.0623 * arm_length], [-0.4151 * arm_length, 0.0767 * arm_length], [-0.4109 * arm_length, 0.104 * arm_length], [0, 0.2956 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0, 0.2956 * arm_length], [0.4109 * arm_length, 0.104 * arm_length], [0.4151 * arm_length, 0.0767 * arm_length], [0.3915 * arm_length, 0.0623 * arm_length], [0, 0.2449 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, board_bottom]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.4532 * arm_length, 0.0589 * arm_length], [0.3864 * arm_length, 0.0183 * arm_length], [-0.4414 * arm_length, 0.4043 * arm_length], [-0.4532 * arm_length, 0.4815 * arm_length], [-0.3864 * arm_length, 0.5221 * arm_length], [0.4414 * arm_length, 0.1361 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.2 * arm_length"]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.4532 * arm_length, 0.4815 * arm_length], [0.4414 * arm_length, 0.4043 * arm_length], [-0.3864 * arm_length, 0.0183 * arm_length], [-0.4532 * arm_length, 0.0589 * arm_length], [-0.4414 * arm_length, 0.1361 * arm_length], [0.3864 * arm_length, 0.5221 * arm_length]]}, thickness: 2 mm}
+    translation: [-post_radius, 0, "board_bottom + 0.2 * arm_length"]
+    material: aluminium
+  - plate: {outline: {polygon: [[0.4532 * arm_length, 0.0589 * arm_length], [0.3864 * arm_length, 0.0183 * arm_length], [-0.4414 * arm_length, 0.4043 * arm_length], [-0.4532 * arm_length, 0.4815 * arm_length], [-0.3864 * arm_length, 0.5221 * arm_length], [0.4414 * arm_length, 0.1361 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.2 * arm_length"]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.4532 * arm_length, 0.4815 * arm_length], [0.4414 * arm_length, 0.4043 * arm_length], [-0.3864 * arm_length, 0.0183 * arm_length], [-0.4532 * arm_length, 0.0589 * arm_length], [-0.4414 * arm_length, 0.1361 * arm_length], [0.3864 * arm_length, 0.5221 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 2 mm", 0, "board_bottom + 0.2 * arm_length"]
+    material: retro_red
+  - plate: {outline: {polygon: [[0.4151 * arm_length, 0.0767 * arm_length], [0.3915 * arm_length, 0.0623 * arm_length], [-0.4109 * arm_length, 0.4365 * arm_length], [-0.4151 * arm_length, 0.4638 * arm_length], [-0.3915 * arm_length, 0.4781 * arm_length], [0.4109 * arm_length, 0.104 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.2 * arm_length"]
+    material: retro_white
+  - plate: {outline: {polygon: [[0.4151 * arm_length, 0.4638 * arm_length], [0.4109 * arm_length, 0.4365 * arm_length], [-0.3915 * arm_length, 0.0623 * arm_length], [-0.4151 * arm_length, 0.0767 * arm_length], [-0.4109 * arm_length, 0.104 * arm_length], [0.3915 * arm_length, 0.4781 * arm_length]]}, thickness: 2 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + 0.2 * arm_length"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, 0]
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the signs' looks follow Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/board_bottom:
+    typical: true
+    note: "lower edge above the ground; TP 65 has 1.20 to 2.50 m beside a road and 2.20 m over a footpath: check the edition in force"
+  parameters/arm_length:
+    ref: "Vyhl. 294/2015 Sb. (A 32b)"
+    typical: true
+    note: "the decree gives the look; an arm 1.2 m long at 25 degrees gives the overall 1100 mm of the basic size class"
+  parameters/post_radius:
+    typical: true
+    note: "a galvanised tube of 60 mm"
