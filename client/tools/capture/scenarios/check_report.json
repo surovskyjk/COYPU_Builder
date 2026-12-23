@@ -1,0 +1,30 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/building_rules.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "check_report",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "wait_settled": true,
+      "ribbon_tab": "review",
+      "select_alignment": "Station track",
+      "panel": "checks",
+      "focus_design": {
+        "name": "Station track",
+        "station_m": 250.0,
+        "yaw": -0.4,
+        "pitch": 0.6,
+        "distance_m": 90.0
+      },
+      "panel_report": "gradient.station.max"
+    }
+  ]
+}

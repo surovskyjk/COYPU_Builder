@@ -419,6 +419,8 @@ def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
     outline = _Outline(np.asarray(points, dtype=np.float64), widening, _widenings(ctx, widening))
     near = near_objects(ctx, design_id, ctx.intervals(design_id))
     near = [obj for obj in near if obj.on_track != design_id]
+    if near:
+        ctx.applied(CHECK, rule)
     boxed = [obj for obj in near if obj.boxes]
     measured: list[tuple[CheckObject, np.ndarray, np.ndarray, int, int]] = []
     if boxed:

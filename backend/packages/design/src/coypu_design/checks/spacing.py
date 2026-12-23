@@ -775,6 +775,8 @@ class _Pair:
         with np.errstate(invalid="ignore"):
             below = counted & ~np.isnan(limit) & (samples.spacing[lo:hi] < limit - TOLERANCE_M)
         below &= self.compared()[lo:hi]
+        if self.ctx.record is not None:
+            self._say(lo, hi)
         edges = np.diff(np.concatenate([[0], below.astype(np.int8), [0]]))
         for first, after in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True):
             i, j = lo + int(first), lo + int(after) - 1
@@ -791,6 +793,17 @@ class _Pair:
                 args={"design": self.id, "other": self.other, "at": float(samples.stations[worst])},
                 rule=self._rule_at(float(samples.stations[worst])),
             )
+
+    def _say(self, lo: int, hi: int) -> None:
+        """Say the least spacing compared against each limit in [lo, hi) (T-293)."""
+        samples = self.samples
+        held = samples.counted[lo:hi] & ~np.isnan(samples.limit[lo:hi]) & self.compared()[lo:hi]
+        for limit in np.unique(samples.limit[lo:hi][held]):
+            own = lo + np.flatnonzero(held & (samples.limit[lo:hi] == limit))
+            i = own[int(np.argmin(samples.spacing[own]))]
+            place = {"design": self.id, "s_from": samples.stations[i]}
+            rule = self._rule_at(float(samples.stations[i]))
+            self.ctx.measured(CHECK, rule, samples.spacing[i], limit, least=True, unit="m", **place)
 
 
 def _compared_from(samples: _Samples, order: np.ndarray) -> int:

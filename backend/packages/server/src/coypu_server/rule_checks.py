@@ -48,15 +48,17 @@ HandlerResult = tuple[dict[str, Any], dict[str, Any]]
 class CachedRun:
     """A full run with what its filters read: the mode of each design it checked, and each mode's pack.
     `corridors` is each design's corridor build when the run was made (`check_view.corridor_signature`): the
-    earthworks checks read them, and a run is kept only while they are the same builds."""
+    earthworks checks read them, and a run is kept only while they are the same builds. `rules_date` is the
+    ISO date the packs were read at (T-293)."""
 
     result: CheckResult
     modes: dict[str, str]
     packs: tuple[wire.ActivePackDTO, ...]
     corridors: tuple[tuple[str, object], ...] = ()
+    rules_date: str = ""
 
 
-def _same_builds(held: tuple[tuple[str, object], ...], now: tuple[tuple[str, object], ...]) -> bool:
+def same_builds(held: tuple[tuple[str, object], ...], now: tuple[tuple[str, object], ...]) -> bool:
     return len(held) == len(now) and all(
         a[0] == b[0] and a[1] is b[1] for a, b in zip(held, now, strict=True)
     )
@@ -269,12 +271,13 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
     if (
         isinstance(cached, CachedRun)
         and cached.result.revision == project.revision
-        and _same_builds(cached.corridors, builds)
+        and same_builds(cached.corridors, builds)
     ):
         return _run_reply(cached, from_cache=True), {}
     view = check_view.session_view(project, detached=True)
     packs = check_view.active_packs(project)
     active = _active_dtos(project)
+    rules_date = check_view.rules_day(project).isoformat()
     modes = {design_id: view.mode(design_id) for design_id in view.design_ids()}
     report_progress(PROGRESS_PHASE, 0, len(modes))
     # the imported alignments' modes, so a filter by mode keeps their heading kinks (T-256)
@@ -288,7 +291,7 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
             run_checks, view, packs, None, progress=progress, checkpoint=check_job, memo=project.check_memo
         )
     check_job()
-    fresh = CachedRun(result, modes, active, builds)
+    fresh = CachedRun(result, modes, active, builds, rules_date)
     newest = project.check_result
     if session.project is project and (
         not isinstance(newest, CachedRun) or (newest.result.revision or 0) <= (result.revision or 0)
@@ -324,7 +327,7 @@ def handle_checks_issues(session: Session, params: dict[str, Any] | None) -> Han
         not_checked=check_view.not_checked_dtos(result),
         revision=result.revision,
         stale=result.revision != project.revision
-        or not _same_builds(cached.corridors, check_view.corridor_signature(project)),
+        or not same_builds(cached.corridors, check_view.corridor_signature(project)),
         packs=cached.packs,
         parcels=parcels,
     )

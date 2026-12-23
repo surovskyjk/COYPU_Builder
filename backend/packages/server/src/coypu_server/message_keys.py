@@ -15,6 +15,12 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 
 MESSAGES: Final[dict[str, str]] = {
+    # the check report's file (T-293)
+    "check_report.bad_format": "the check report is written as xlsx or pdf, got '{format}'",
+    "check_report.no_run": "the checks were not run yet; run checks.run first",
+    "check_report.stale": (
+        "the project was changed after these checks ran; the report says so on its first page"
+    ),
     # a section region's targets and daylight surface (T-260)
     "section.daylight_surface": (
         "'{surface}' is not a surface a region can daylight to: name 'stack', a terrain source or another "

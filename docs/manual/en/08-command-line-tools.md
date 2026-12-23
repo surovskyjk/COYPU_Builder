@@ -194,6 +194,25 @@ uv run coypu-builder-backend ifc validate $env:COYPU_DATA\smoke.ifc
 It prints one line per finding, or the number of findings, 0 for a valid file. `--json` prints the result as JSON. What
 it checks is described in [chapter 26](26-ifc.md#validation).
 
+## check — check a project against its rule packs
+
+`check` runs the [checks](17-checks.md) of a project and prints one line for each rule: passed, with issues, or
+not checked and why, with its limit, the worst value and the source.
+
+```powershell
+uv run coypu-builder-backend check line.coypub --report $env:COYPU_DATA\checks.pdf
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `path` | The project file (`.coypub`). It is opened read-only. | — |
+| `--report <file>` | Also write the report: a `.xlsx` or a `.pdf` file. | no file |
+| `--language <en, cs>` | The language of the file. | en |
+| `--force` | Replace a report file that exists. | off |
+| `--no-corridors` | Do not build the corridors first. The earthworks rules are then not checked. | off |
+| `--fail-on-issues` | End with exit code 3 when a rule has an issue of severity error. | off |
+| `--json` | Print the rows as JSON. | off |
+
 ## serve — the backend service
 
 `serve` runs the service that the window talks to. The start script and the window start it for you

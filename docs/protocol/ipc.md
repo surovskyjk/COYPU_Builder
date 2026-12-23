@@ -4524,6 +4524,65 @@ One part of an image's bytes, as they were imported (T-278): a PNG or a JPEG, fo
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
+### `checks.report`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The check report of the newest full run (`checks.run`): one row for each rule of the active packs, with its limit, its source and whether that is a typical value, the worst value measured and where, the number of issues, and the result: `issue`, `passed`, or `not_checked` with the reason. The rows' issues sum to those of `checks.issues`. Without a run the rows are empty and `revision` is null; `stale` is true when the project is newer than the run. Read-only.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `rows` | `tuple[CheckReportRowDTO, ...]` | `()` |
+| `passed` | `int` | `0` |
+| `with_issues` | `int` | `0` |
+| `not_checked` | `int` | `0` |
+| `issue_count` | `int` | `0` |
+| `revision` | `int | None` | `None` |
+| `stale` | `bool` | `True` |
+| `rules_date` | `str` | `''` |
+| `packs` | `tuple[CheckReportPackDTO, ...]` | `()` |
+| `modes_without_pack` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`
+
+### `checks.export_report`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the check report of the newest full run as an XLSX workbook (a summary, then a sheet for each discipline) or as a PDF (A4 landscape), with labels in `language`, English or Czech. `path` is absolute and outside the repository; an existing file is replaced only with `overwrite`. The file is written beside its target and renamed on success. Without a run it is refused with `check_report.no_run`; a run older than the project is written with a line saying so and the warning `check_report.stale`. It changes nothing in the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `format` | `str | None` | `None` |
+| `language` | `str` | `'en'` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `format` | `str` | required |
+| `language` | `str` | required |
+| `rows` | `int` | required |
+| `stale` | `bool` | required |
+| `pages` | `int | None` | `None` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

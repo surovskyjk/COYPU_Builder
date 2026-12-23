@@ -199,6 +199,9 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "cable.delete": FeatureHandler("coypu_server.cable_commands", "handle_cable_delete", command=True),
     "cable.list": FeatureHandler("coypu_server.cable_views", "handle_cable_list"),
     "cable.scene": FeatureHandler("coypu_server.cable_views", "handle_cable_scene"),
+    # T-293: the check report, a read and a job
+    "checks.report": FeatureHandler("coypu_server.check_report", "handle_checks_report"),
+    "checks.export_report": FeatureHandler("coypu_server.check_report", "handle_checks_export_report"),
 }
 
 

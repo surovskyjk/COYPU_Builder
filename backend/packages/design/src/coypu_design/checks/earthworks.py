@@ -132,6 +132,28 @@ def _runs(mask: np.ndarray) -> Iterator[tuple[int, int]]:
         yield int(first), int(after) - 1
 
 
+def _say(
+    ctx: Context,
+    check: str,
+    limit_name: str,
+    speed: float | None,
+    stations: np.ndarray,
+    values: np.ndarray,
+    limit: float,
+    design_id: str,
+    *,
+    unit: str,
+    least: bool,
+) -> None:
+    """Say the worst of a check's values along a corridor (T-293); nothing where every one is NaN."""
+    if ctx.record is None or not np.isfinite(values).any():
+        return
+    at = int(np.nanargmin(values) if least else np.nanargmax(values))
+    rule = ctx.rule(limit_name, ctx.view.mode(design_id), speed)
+    place = {"design": design_id, "s_from": stations[at]}
+    ctx.measured(check, rule, values[at], limit, least=least, unit=unit, **place)
+
+
 def _slope(ctx: Context, design_id: str, check: str, kind: str, limit_name: str) -> Iterator[Issue]:
     mode = ctx.view.mode(design_id)
     speed = band_speed(ctx, design_id)
@@ -143,6 +165,7 @@ def _slope(ctx: Context, design_id: str, check: str, kind: str, limit_name: str)
         return
     stations = corridor.stations
     steepest = np.array([_steepest(section, kind) for section in corridor.sections], dtype=np.float64)
+    _say(ctx, check, limit_name, speed, stations, steepest, limit, design_id, unit="", least=False)
     steep = np.nan_to_num(steepest, nan=-math.inf) > limit + SLOPE_TOLERANCE
     for first, last in _runs(steep):
         window = steepest[first : last + 1]
@@ -186,6 +209,9 @@ def _formation(ctx: Context, design_id: str) -> Iterator[Issue]:
             continue
         offsets = section.offset[ends]
         width[i] = float(offsets.max() - offsets.min())
+    _say(
+        ctx, FORMATION_CHECK, FORMATION_LIMIT, speed, stations, width, limit, design_id, unit="m", least=True
+    )
     narrow = np.nan_to_num(width, nan=math.inf) < limit - WIDTH_TOLERANCE_M
     for first, last in _runs(narrow):
         window = width[first : last + 1]
@@ -257,10 +283,16 @@ def _drainage(ctx: Context, design_id: str) -> Iterator[Issue]:
         levels = np.array([_level(section, side) for section in corridor.sections], dtype=np.float64)
         with np.errstate(divide="ignore", invalid="ignore"):
             per_mille = np.abs(np.diff(levels)) / gaps * PER_MILLE
-        flat = (np.isfinite(per_mille) & (gaps > 0.0)) & (per_mille < gradient_min)
+        drained = np.isfinite(per_mille) & (gaps > 0.0)
+        if drained.any():
+            ctx.applied(DRAINAGE_CHECK, ctx.rule(FLAT_LIMIT, mode, speed))
+        flat = drained & (per_mille < gradient_min)
         for first, last in _runs(flat):
             s_from, s_to = float(stations[first]), float(stations[last + 1])
             length = s_to - s_from
+            place = {"design": design_id, "s_from": s_from, "s_to": s_to}
+            rule = ctx.rule(FLAT_LIMIT, mode, speed)
+            ctx.measured(DRAINAGE_CHECK, rule, length, flat_max, least=False, unit="m", **place)
             if length <= flat_max:
                 continue
             yield Issue.make(
@@ -273,7 +305,7 @@ def _drainage(ctx: Context, design_id: str) -> Iterator[Issue]:
                 limit=flat_max,
                 unit="m",
                 args={"design": design_id, "gradient_min": gradient_min, "side": side},
-                rule=ctx.rule(FLAT_LIMIT, mode, speed),
+                rule=rule,
             )
 
 
@@ -293,6 +325,10 @@ def _double_track(ctx: Context, design_id: str) -> Iterator[Issue]:
         diff[i] = abs(real - sign * spacing)
         declared[i] = spacing
         roles[i] = role
+    if np.isfinite(diff).any():
+        place = {"design": design_id, "s_from": stations[int(np.nanargmax(diff))]}
+        worst, limit = float(np.nanmax(diff)), SPACING_TOLERANCE_M
+        ctx.measured(DOUBLE_TRACK_CHECK, "", worst, limit, least=False, unit="m", **place)
     wrong = np.nan_to_num(diff, nan=-math.inf) > SPACING_TOLERANCE_M + 1e-9
     for first, last in _runs(wrong):
         window = diff[first : last + 1]
@@ -322,6 +358,7 @@ def _target_missing(ctx: Context, design_id: str) -> Iterator[Issue]:
         return
     stations = corridor.stations
     sections = corridor.sections
+    ctx.applied(TARGET_MISSING_CHECK)
     names = sorted({name for section in sections for name in section.missing_targets})
     for name in names:
         missing = np.array([name in section.missing_targets for section in sections], dtype=bool)

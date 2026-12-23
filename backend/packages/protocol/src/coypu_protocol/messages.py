@@ -16,6 +16,7 @@ from coypu_model.context_models import MAX_DRAWN_TRIANGLES  # T-246: a product t
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
 from coypu_protocol.messages_cable import CABLE_METHODS  # T-282: the cable routes and the cables
 from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: the camera paths
+from coypu_protocol.messages_check_report import CHECK_REPORT_METHODS  # T-293: the check report
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
 from coypu_protocol.messages_crossings import CROSSING_METHODS  # T-280: the level crossings' reads
@@ -4541,6 +4542,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     DXF_METHODS,
     # T-278: materials with textures
     MATERIAL_METHODS,
+    # T-293: the check report, a read and the job that writes it
+    CHECK_REPORT_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

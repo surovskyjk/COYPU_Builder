@@ -161,9 +161,14 @@ def pack_by_hash(project: ProjectState, digest: str) -> RulePack | None:
     return None
 
 
+def rules_day(project: ProjectState) -> datetime.date:
+    """The date the project's packs are read at: its own, else today."""
+    return project_settings.rules_date(project.settings, datetime.date.today())
+
+
 def active_packs(project: ProjectState) -> dict[str, RulePack]:
     """The active pack of each mode that has one, as it stands on the project's date (T-285)."""
-    day = project_settings.rules_date(project.settings, datetime.date.today())
+    day = rules_day(project)
     found: dict[str, RulePack] = {}
     for mode, digest in project.rules.active:
         pack = pack_by_hash(project, digest)

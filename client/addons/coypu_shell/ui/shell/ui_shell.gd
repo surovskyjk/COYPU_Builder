@@ -119,6 +119,8 @@ const WORLD_PAGE := &"world"
 const PANEL_ISSUES := &"issues"
 ## The issue list's share of the right column when docked, and its card's width and greatest height when floating (T-190).
 const ISSUES_DOCK_SHARE := 0.5
+## The same share while the panel shows the check report (T-293): a table needs more rows than half the column gives it.
+const REPORT_DOCK_SHARE := 0.76
 ## Set on a control whose mouse click must not move the focus off the view (T-162): the transport buttons and the scrub. A click on one
 ## while the view has the focus leaves the view focused, so the arrow keys still step the run.
 const KEEPS_VIEW_FOCUS_META := &"keeps_view_focus"
@@ -248,6 +250,7 @@ var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
 var _checks: ChecksSession  # the checks' results, packs and run (T-190)
 var _issues_panel: DockPanel  # the issue list's panel: docked under the Inspector, or a floating card (T-190)
 var _issue_list: IssueList
+var _check_report: CheckReportView  # the check report beside the issue list (T-293)
 var _remove_dialog: RemoveSourceDialog
 ## The re-import's change report, the hidden objects and the height override (T-156 B1), and the context field a fly-to selects through.
 var _change_report: ChangeReportDialog
@@ -1988,7 +1991,7 @@ func _relayout() -> void:
 		var bottom_h := minf(_bottom_height(false), maxf(middle_h - VIEW_MIN_H, PROFILE_MIN_H))
 		_set_rect(_ribbon_slot, Rect2(0.0, 0.0, width, ribbon_h))
 		_set_rect(_left_slot, Rect2(0.0, ribbon_h, left_w, middle_h))
-		var issues_h := floorf(middle_h * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0
+		var issues_h := floorf(middle_h * _issues_share()) if _issues_panel.visible else 0.0
 		_set_rect(_right_slot, Rect2(width - right_w, ribbon_h, right_w, middle_h - issues_h))
 		if _issues_panel.visible:
 			_set_rect(_issues_panel, Rect2(width - right_w, ribbon_h + middle_h - issues_h, right_w, issues_h))
@@ -2006,7 +2009,7 @@ func _relayout() -> void:
 		var bottom := height - status_h - FLOAT_MARGIN
 		var card_w := floating_card_width(width)
 		_set_rect(_panels[PANEL_LAYERS], Rect2(FLOAT_MARGIN, top, card_w, bottom - top))
-		var issues_card_h := floorf((bottom - top - FLOAT_MARGIN) * ISSUES_DOCK_SHARE) if _issues_panel.visible else 0.0
+		var issues_card_h := floorf((bottom - top - FLOAT_MARGIN) * _issues_share()) if _issues_panel.visible else 0.0
 		var inspector_h := bottom - top - (issues_card_h + FLOAT_MARGIN if _issues_panel.visible else 0.0)
 		_set_rect(_panels[PANEL_INSPECTOR], Rect2(width - FLOAT_MARGIN - card_w, top, card_w, inspector_h))
 		var pill_x := FLOAT_MARGIN * 2.0 + card_w
@@ -2049,8 +2052,14 @@ func _build_issue_list() -> void:
 	_issues_panel.body().add_child(_issue_list)
 	_issue_list.setup(_checks)
 	_issue_list.close_requested.connect(show_issue_list.bind(false))
+	_check_report = CheckReportView.beside(_issue_list, _checks)
+	_check_report.shown_changed.connect(_relayout)
 	_issues_panel.visible = false
 	_chrome.add_child(_issues_panel)
+
+
+func _issues_share() -> float:
+	return REPORT_DOCK_SHARE if _check_report.visible else ISSUES_DOCK_SHARE
 
 
 func _place_issue_list(floating: bool) -> void:
@@ -2064,6 +2073,7 @@ func _checks_windows() -> Array[Window]:
 	var windows: Array[Window] = []
 	if _issue_list != null:
 		windows.append_array(_issue_list.windows())
+		windows.append_array(_check_report.windows())
 	if _ribbon != null and _ribbon.checks_group() != null:
 		windows.append_array(_ribbon.checks_group().windows())
 	return windows
@@ -2075,6 +2085,10 @@ func checks() -> ChecksSession:
 
 func issue_list() -> IssueList:
 	return _issue_list
+
+
+func check_report() -> CheckReportView:
+	return _check_report
 
 
 func issues_panel() -> DockPanel:
@@ -2089,6 +2103,8 @@ func show_issue_list(on: bool) -> void:
 	_relayout()
 	if on:
 		_issue_list.refresh()
+		if _check_report.visible:
+			_check_report.fetch()
 		_focus.focus(REGION_ISSUES)
 	elif _focus.current() == REGION_ISSUES or _focus.current().is_empty():
 		_focus.focus(REGION_VIEW)
