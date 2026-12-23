@@ -92,6 +92,7 @@ var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
 var _view_look: StringName = ViewState.ENGINEERING  # T-234: the 3D view's look
 var _show_overlays := false  # T-234: "Show editing overlays", for the presentation look
+var _ground_grid := true  # T-306: "Show ground grid"
 var _terrain_opacity := 1.0  # T-144 B: the Layers slider, 0 to 1
 var _msaa := MSAA_DEFAULT
 var _taa := false
@@ -206,6 +207,18 @@ func set_view_look(look: StringName) -> void:
 	if not ViewState.LOOKS.has(look) or look == _view_look:
 		return
 	_view_look = look
+	changed.emit()
+
+
+## "Show ground grid" (T-306): on until the user clears it.
+func ground_grid() -> bool:
+	return _ground_grid
+
+
+func set_ground_grid(on: bool) -> void:
+	if on == _ground_grid:
+		return
+	_ground_grid = on
 	changed.emit()
 
 
@@ -656,6 +669,7 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
 	config.set_value(VIEW_SECTION, "look", String(_view_look))
 	config.set_value(VIEW_SECTION, "show_overlays", _show_overlays)
+	config.set_value(VIEW_SECTION, "ground_grid", _ground_grid)
 	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
@@ -804,6 +818,8 @@ func _load_view(key: String, value: String) -> void:
 		_view_look = StringName(text)
 	elif key == "show_overlays" and (value == "true" or value == "false"):
 		_show_overlays = value == "true"
+	elif key == "ground_grid" and (value == "true" or value == "false"):
+		_ground_grid = value == "true"
 
 
 ## One line of the `[xr]` section (T-237): a snap angle from [constant XR_SNAP_CHOICES], or `true` or `false` for the two switches.

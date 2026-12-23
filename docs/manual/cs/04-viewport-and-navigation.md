@@ -197,6 +197,22 @@ cant.* (tato trať nemá převýšení). Hodnoty pocházejí z dat trasy; klient
 
 Režim, veličina i způsob obarvení se pamatují pro příští spuštění.
 
+## Rastr země a pozadí
+
+Kde pod místem, na které se díváte, neleží terén, kreslí technický vzhled vodorovný rastr: čáru každých 10 m
+a výraznější každých 100 m, v celých hodnotách mapových souřadnic projektu. Se vzdáleností slábne a čáry, které
+by splynuly, vynechá.
+
+![Kolej bez terénu na rastru země s kilometrickými popisky nad ní](../img/04-ground-grid.png)
+
+- Rastr leží ve výšce projektu, nebo o násobek 5 m nad ní či pod ní, těsně pod tím, na co kamera míří. Je to
+  pomůcka pro oko, ne plocha: vše ostatní se kreslí před ním a nic se na něm nedá měřit.
+- **Show ground grid** (zobrazit rastr země), poslední položka nabídky režimů pohledu, ho vypíná a zapíná. Volba
+  se pamatuje.
+- Snímek nebo video rastr obsahuje, jen když je zapnutý. Prezentační vzhled, VR ani exporty ho neobsahují nikdy.
+
+Pozadí je klidný barevný přechod, ve stylu rozhraní **Engineering** světlejší než ve stylu **Sandbox**.
+
 ## Jména ve 3D pohledu
 
 3D pohled pojmenovává to, co je kolem vás, na malých štítcích, které stojí na svých místech: koleje s kilometráží,

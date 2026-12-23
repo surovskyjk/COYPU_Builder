@@ -240,7 +240,7 @@ func test_wireframe_generation_is_switched_on_as_the_scene_enters_the_tree() -> 
 func test_the_mode_menu_lists_the_four_modes_then_the_diagnostics_groups() -> void:
 	var shell := await _make_shell()
 	var popup := _menu().get_popup()
-	assert_int(popup.item_count).is_equal(17)
+	assert_int(popup.item_count).is_equal(18)
 	assert_str(popup.get_item_text(0)).is_equal("Realistic")
 	assert_str(popup.get_item_text(1)).is_equal("Wireframe")
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")

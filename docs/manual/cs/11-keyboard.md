@@ -2,7 +2,7 @@
 
 [Obsah](index.md) · [English](../en/11-keyboard.md)
 
-Celé okno lze ovládat z klávesnice. Okno má čtyři **oblasti zaostření** a v daném okamžiku přijímá klávesy
+Celé okno lze ovládat z klávesnice. Okno má tyto **oblasti zaostření** a v daném okamžiku přijímá klávesy
 jedna z nich. Výchozí je pohled.
 
 | Oblast | Jak se do ní dostanete | Co obsahuje |
@@ -11,6 +11,7 @@ jedna z nich. Výchozí je pohled.
 | **Vrstvy** | F6 | Strom vrstev a posuvník průhlednosti |
 | **Inspektor** | F6 | Pole a tlačítka vybraného objektu |
 | **Časová osa** | F6 | Pruh časové osy: tlačítka přehrávání, řádek posuvníku, rychlost a výběr běhu |
+| **Start** | F6 | Tlačítka [úvodní karty](02-quick-start.md#úvodní-karta), dokud není otevřen projekt |
 
 F6 přesune zaostření na další oblast a Shift+F6 na předchozí; pořadí se na obou koncích obtéká. Zaostřená
 oblast má tenký obrys a stavový řádek ukazuje **View**, když mají klávesy pohledy.
@@ -68,6 +69,7 @@ Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole 
 
 | Klávesa | Co dělá |
 |---|---|
+| F1 | [Příručka](02-quick-start.md#úvodní-karta), z kteréhokoli okna |
 | Ctrl+N | Nový projekt |
 | Ctrl+O | Otevřít projekt |
 | Ctrl+S | Uložit projekt |

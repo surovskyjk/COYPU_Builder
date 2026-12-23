@@ -2,7 +2,7 @@
 
 [Česky](../cs/11-keyboard.md) · [Contents](index.md)
 
-Every part of the window can be reached from the keyboard. The window has four **focus regions**, and at any
+Every part of the window can be reached from the keyboard. The window has these **focus regions**, and at any
 moment one of them holds the keys. The view is the default.
 
 | Region | How to reach it | What it holds |
@@ -11,6 +11,7 @@ moment one of them holds the keys. The view is the default.
 | **Layers** | F6 | The layer tree and the opacity slider |
 | **Inspector** | F6 | The fields and buttons of the selected object |
 | **Timeline** | F6 | The timeline bar: the transport buttons, the scrub row, the rate and the run picker |
+| **Start** | F6 | The buttons of [the start card](02-quick-start.md#the-start-card), while no project is open |
 
 F6 moves the focus to the next region and Shift+F6 to the previous one; the order wraps at both ends. The
 focused region has a thin outline, and the status bar shows **View** while the view has the keys.
@@ -69,6 +70,7 @@ These work in any region, except while a text field has the focus or a dialog or
 
 | Key | Does |
 |---|---|
+| F1 | The [manual](02-quick-start.md#the-start-card), from any window |
 | Ctrl+N | New project |
 | Ctrl+O | Open a project |
 | Ctrl+S | Save the project |

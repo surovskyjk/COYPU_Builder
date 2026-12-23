@@ -78,7 +78,7 @@ func test_engineering_writes_todays_values() -> void:
 	var parts := _scene()
 	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
 	var env: Environment = parts[0].environment
-	assert_that(env.background_mode).is_equal(Environment.BG_COLOR)
+	assert_that(env.background_mode).is_equal(Environment.BG_SKY)  # T-306: the gradient, over the colour captures measure against
 	assert_that(env.background_color).is_equal(Color(0.09, 0.1, 0.12, 1))
 	assert_that(env.ambient_light_source).is_equal(Environment.AMBIENT_SOURCE_COLOR)
 	assert_float(env.ambient_light_energy).is_equal_approx(0.6, 0.0001)
@@ -116,17 +116,21 @@ func test_presentation_shadows_reach_600_metres_and_engineering_keeps_100() -> v
 
 
 ## The presentation sky's lower hemisphere is a muted earth-green near the grass family's mean (T-234, round 5). Engineering draws no sky.
-func test_presentation_sky_lower_hemisphere_is_muted_earth_green_and_engineering_has_no_sky() -> void:
+func test_presentation_sky_lower_hemisphere_is_muted_earth_green_and_engineering_has_its_own() -> void:
 	var parts := _scene()
 	ViewLook.apply(ViewState.PRESENTATION, parts[0], parts[1], parts[2])
 	var material := (parts[0].environment.sky as Sky).sky_material as PhysicalSkyMaterial
 	assert_object(material).is_not_null()
 	var ground: Color = material.ground_color
-	assert_that(ground).is_equal(ViewLook.PRESENTATION_GROUND_COLOUR)
+	# T-306: a sky drawn brighter darkens it by as much, so the ground shows in the colour chosen for it.
+	var shown := ViewLook.ground_colour(1.0)
+	assert_bool(shown.is_equal_approx(ViewLook.PRESENTATION_GROUND_COLOUR)).append_failure_message(str(shown)).is_true()
+	shown = Color(ground.srgb_to_linear() * material.energy_multiplier, 1.0).linear_to_srgb()
+	assert_bool(shown.is_equal_approx(ViewLook.PRESENTATION_GROUND_COLOUR)).append_failure_message(str(shown)).is_true()
 	assert_bool(ground.g > ground.r and ground.g > ground.b).is_true()
 	assert_float(ground.get_luminance()).is_between(0.05, 0.7)
 	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
-	assert_object(parts[0].environment.sky).is_null()
+	assert_object(parts[0].environment.sky).is_same(BackgroundGradient.sky())  # T-306
 
 
 func test_switching_engineering_presentation_engineering_restores_every_owned_property() -> void:

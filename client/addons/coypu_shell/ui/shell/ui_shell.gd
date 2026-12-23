@@ -114,6 +114,7 @@ const REGION_INSPECTOR := &"inspector"
 const REGION_BOTTOM := &"bottom"
 ## The issue list (T-190): a region of its own while it is shown, after the bottom dock.
 const REGION_ISSUES := &"issues"
+const REGION_START := &"start"  # the start card (T-306): no control to focus, so no stop of F6, while it is hidden
 ## The 3D view as a page of [method show_view_page] (T-221 A).
 const WORLD_PAGE := &"world"
 const PANEL_ISSUES := &"issues"
@@ -233,6 +234,7 @@ var _ifc_import: IfcAlignmentImport
 var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
+var _start_page: StartPage  # the card shown while no project is open (T-306)
 var _legend_on := false  # whether the Diagnostics state wants the legend; a page in the view's place hides it (T-221 A)
 var _view_pages := {}  # page id -> Control: the pages that take the 3D view's place (T-221 A)
 var _shown_page: StringName = WORLD_PAGE
@@ -298,6 +300,7 @@ func _ready() -> void:
 	_ribbon.view_scale_chosen.connect(_on_view_scale_chosen)
 	_ribbon.look_chosen.connect(set_look)
 	_ribbon.overlays_chosen.connect(set_show_overlays)
+	_ribbon.ground_grid_chosen.connect(set_ground_grid)
 	_ribbon.variants_requested.connect(open_variants)
 	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
@@ -397,6 +400,7 @@ func _ready() -> void:
 
 	_project_files = ProjectFiles.new()
 	_project_files.setup(self)
+	_build_start_page()
 	_project_files.settings = _settings
 	_project_files.busy_changed.connect(_on_file_busy_changed)
 	_run_compute = RunCompute.new()
@@ -438,6 +442,8 @@ func _build_focus_model() -> void:
 	_focus.register(REGION_INSPECTOR, _panels[PANEL_INSPECTOR], 2)
 	_focus.register(REGION_BOTTOM, _bottom_tabs, 3)
 	_focus.register(REGION_ISSUES, _issues_panel, 4)
+	_focus.register(REGION_START, _start_page, 5)
+	_start_page.visibility_changed.connect(_on_start_page_shown)
 	_focus.region_changed.connect(_on_region_changed)
 
 	_focus_outline = Control.new()
@@ -838,6 +844,27 @@ func project_files() -> ProjectFiles:
 	return _project_files
 
 
+## The card in the 3D view while no project is open, and F1's manual (T-306).
+func _build_start_page() -> void:
+	var help := ManualHelp.new()
+	help.name = "ManualHelp"
+	add_child(help)
+	_start_page = StartPage.new()
+	add_child(_start_page)
+	_start_page.setup(_project_files, _settings, help, func() -> Rect2:
+		return Rect2(view_rect().position + free_view_rect().position, free_view_rect().size) if _world_shown() else Rect2())
+
+
+## The card takes the keys from the view as it appears, so Enter starts a new project, and leaves them where the user has put them.
+func _on_start_page_shown() -> void:
+	if _start_page.visible and (_focus.current() == REGION_VIEW or _focus.current().is_empty()):
+		_focus.focus(REGION_START)
+
+
+func start_page() -> StartPage:
+	return _start_page
+
+
 ## The Animate tab's Compute runs (T-170 B2).
 func run_compute() -> RunCompute:
 	return _run_compute
@@ -914,6 +941,8 @@ func use_settings(settings: UserSettings) -> void:
 	apply_view_settings()
 	if _issue_list != null:
 		_issue_list.set_details_size(_settings.issue_details_size())
+	if _start_page != null:
+		_start_page.use_settings(_settings)
 
 
 ## Restores the view's mode, quantity and scale from the user's settings into [Session.view] (T-144 A). Writes nothing.
@@ -926,6 +955,7 @@ func apply_view_settings() -> void:
 	view.set_scale(_settings.view_scale())
 	view.set_look(_settings.view_look())
 	view.set_show_overlays(_settings.show_overlays())
+	view.set_ground_grid(_settings.ground_grid())
 
 
 ## The Layers slider moved to `percent` (T-144 B): the value is kept for the next start. The file is written 0.5 s after the last change
@@ -962,6 +992,13 @@ func set_look(look: StringName) -> void:
 func set_show_overlays(on: bool) -> void:
 	Session.view().set_show_overlays(on)
 	_settings.set_show_overlays(on)
+	_settings.save()
+
+
+## "Show ground grid" (T-306) was ticked or cleared: the view changes, and the choice is kept for the next start.
+func set_ground_grid(on: bool) -> void:
+	Session.view().set_ground_grid(on)
+	_settings.set_ground_grid(on)
 	_settings.save()
 
 
@@ -1979,6 +2016,8 @@ func _relayout() -> void:
 	_relayout_queued = false
 	if not is_node_ready() or _preset == null:
 		return
+	if _start_page != null:
+		_start_page.place.call_deferred()
 	var width := size.x
 	var height := size.y
 	if not _chrome_visible:

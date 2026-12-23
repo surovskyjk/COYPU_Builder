@@ -1,0 +1,120 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "first_look": true,
+  "imports": [],
+  "shots": [
+    {
+      "name": "before_above_engineering",
+      "settle_frames": 300,
+      "camera": "orbit",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "engineering",
+      "orbit_view": {
+        "yaw": 0.6,
+        "pitch": 0.6,
+        "distance_m": 260.0
+      },
+      "first_look": false
+    },
+    {
+      "name": "before_above_sandbox",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "sandbox",
+      "orbit_view": {
+        "yaw": 0.6,
+        "pitch": 0.6,
+        "distance_m": 260.0
+      },
+      "first_look": false
+    },
+    {
+      "name": "before_cab",
+      "settle_frames": 40,
+      "camera": "cab",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "engineering",
+      "first_look": false,
+      "frame_s": 6.0
+    },
+    {
+      "name": "after_above_engineering",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "engineering",
+      "orbit_view": {
+        "yaw": 0.6,
+        "pitch": 0.6,
+        "distance_m": 260.0
+      },
+      "first_look": true
+    },
+    {
+      "name": "after_above_sandbox",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "sandbox",
+      "orbit_view": {
+        "yaw": 0.6,
+        "pitch": 0.6,
+        "distance_m": 260.0
+      },
+      "first_look": true
+    },
+    {
+      "name": "after_cab",
+      "settle_frames": 40,
+      "camera": "cab",
+      "time_s": 900.0,
+      "ui": "visible",
+      "preset": "engineering",
+      "first_look": true,
+      "frame_s": 6.0
+    },
+    {
+      "name": "noon",
+      "settle_frames": 40,
+      "camera": "cab",
+      "time_s": 900.0,
+      "ui": "hidden",
+      "look": "presentation",
+      "sun_utc": "2026-06-21T10:00:00Z"
+    },
+    {
+      "name": "noon_orbit",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "time_s": 900.0,
+      "ui": "hidden",
+      "look": "presentation",
+      "orbit_view": {
+        "yaw": 0.6,
+        "pitch": 0.08,
+        "distance_m": 90.0
+      },
+      "sun_utc": "2026-06-21T10:00:00Z"
+    },
+    {
+      "name": "evening",
+      "settle_frames": 40,
+      "camera": "cab",
+      "time_s": 900.0,
+      "ui": "hidden",
+      "look": "presentation",
+      "sun_utc": "2026-06-21T18:00:00Z"
+    }
+  ]
+}

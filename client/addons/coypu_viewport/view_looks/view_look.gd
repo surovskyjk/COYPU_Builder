@@ -18,6 +18,10 @@ extends RefCounted
 ## the x-ray fade is off, so they cast shadows (F175), and draws the woodlands' extra tree set; engineering and VR draw today's
 ## materials and today's trees ([method apply_context]). The background colour is owned by every look (F188): presentation writes its
 ## own, so it gives the same frame from whichever look it is entered, and the look it leaves to writes its own back.
+##
+## The engineering look draws [BackgroundGradient] behind the scene (T-306). VR keeps the plain colour, and so does a run for captures
+## unless its scenario asks for the first look ([method set_plain_background]). The environment's `background_color` stays the plain colour
+## in every case: the capture measures a scene against it.
 
 ## The layer the editing overlays draw on: the ghosts, handles and gizmos already set their `layers` to it (see GhostLine.RENDER_LAYER).
 ## A camera without this bit draws none of them. The overlays' own `visible` is never written (T-234).
@@ -56,6 +60,12 @@ const SUN_FULL_ENERGY_DEG := 25.0
 ## The tone-mapping exposure by sun elevation (a fixed table, ADR 0025 §3): (elevation below, exposure). Tuned on the Kralupy
 ## captures (T-234); the noon row is the cab frame's and must not move without a capture.
 const EXPOSURE_TABLE: Array[Vector2] = [Vector2(0.0, 3.8), Vector2(10.0, 3.2), Vector2(30.0, 2.6), Vector2(90.0, 2.1)]
+## The presentation sky's air by the sun's height (T-306): the sun low, as the engine's own values give it, and the sun high, with less
+## haze and more scattered blue, since the tone mapping greys the engine's midday sky. Between the two elevations it changes smoothly.
+const SKY_LOW_SUN_DEG := 10.0
+const SKY_HIGH_SUN_DEG := 30.0
+const SKY_LOW_SUN := {"turbidity": 10.0, "mie": 0.005, "rayleigh": 2.0, "energy": 1.0, "blue": Color(0.3, 0.405, 0.6)}
+const SKY_HIGH_SUN := {"turbidity": 2.0, "mie": 0.003, "rayleigh": 2.5, "energy": 1.6, "blue": Color(0.17, 0.38, 0.85)}
 ## The meta key the sun light keeps its elevation under (set by SunLight, read here for the exposure).
 const ELEVATION_META := &"elevation_deg"
 ## The far LOD distances' scale per look (T-234, contract 4): the track's sleeper and chunk distances and the context range double.
@@ -86,6 +96,7 @@ static var _vegetation_far_m := 0.0
 static var _applied: StringName = &""
 static var _vr_table := {}
 static var _still := false
+static var _plain_background: Variant = null
 ## The values the VR look replaced, read as it was entered and written back as it is left (T-237).
 static var _before_vr := {}
 static var _shadow_size := -1
@@ -210,10 +221,23 @@ static func _set_ground(value: float) -> void:
 		RenderingServer.global_shader_parameter_set(GROUND_PARAM, value)
 
 
+## Draws the engineering look on its plain colour while `on` (T-306); the next [method apply] follows it.
+static func set_plain_background(on: bool) -> void:
+	_plain_background = on
+
+
+## Whether the engineering look draws its plain colour in place of the gradient: in a run for captures, until its scenario says otherwise.
+static func plain_background() -> bool:
+	if _plain_background == null:
+		_plain_background = CliArgs.from_cmdline().has("capture")
+	return bool(_plain_background)
+
+
 static func _apply_engineering(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
-	environment.background_mode = Environment.BG_COLOR
+	environment.background_mode = Environment.BG_COLOR if plain_background() else Environment.BG_SKY
 	environment.background_color = ENGINEERING_BACKGROUND
-	environment.sky = null
+	environment.sky = null if plain_background() else BackgroundGradient.sky()
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED  # the gradient is a backdrop: it lights no surface
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(1, 1, 1, 1)
 	environment.ambient_light_energy = 0.6
@@ -234,6 +258,8 @@ static func _apply_engineering(environment: Environment, sun: DirectionalLight3D
 ## The VR look (T-237): engineering's environment and light, then the switches of `vr_look.json`.
 static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
 	_apply_engineering(environment, sun, viewport)
+	environment.background_mode = Environment.BG_COLOR
+	environment.sky = null
 	var table := vr_switches()
 	environment.ssao_enabled = bool(table["ssao"])
 	environment.ssil_enabled = bool(table["ssil"])
@@ -337,6 +363,8 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 	environment.background_mode = Environment.BG_SKY
 	environment.background_color = PRESENTATION_BACKGROUND
 	environment.sky = _sky()
+	_set_air(environment.sky.sky_material as PhysicalSkyMaterial, _elevation_of(sun))
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = PRESENTATION_AMBIENT_COLOUR
 	environment.ambient_light_energy = PRESENTATION_AMBIENT_ENERGY
@@ -403,6 +431,23 @@ static func _sky() -> Sky:
 		_physical_sky = Sky.new()
 		_physical_sky.sky_material = material
 	return _physical_sky
+
+
+## Gives the sky the air of a sun at `elevation_deg` (T-306).
+static func _set_air(material: PhysicalSkyMaterial, elevation_deg: float) -> void:
+	var high := smoothstep(SKY_LOW_SUN_DEG, SKY_HIGH_SUN_DEG, elevation_deg)
+	material.turbidity = lerpf(SKY_LOW_SUN["turbidity"], SKY_HIGH_SUN["turbidity"], high)
+	material.mie_coefficient = lerpf(SKY_LOW_SUN["mie"], SKY_HIGH_SUN["mie"], high)
+	material.rayleigh_coefficient = lerpf(SKY_LOW_SUN["rayleigh"], SKY_HIGH_SUN["rayleigh"], high)
+	material.energy_multiplier = lerpf(SKY_LOW_SUN["energy"], SKY_HIGH_SUN["energy"], high)
+	material.ground_color = ground_colour(material.energy_multiplier)
+	material.rayleigh_color = (SKY_LOW_SUN["blue"] as Color).lerp(SKY_HIGH_SUN["blue"], high)
+
+
+## The lower hemisphere's colour that still shows as [constant PRESENTATION_GROUND_COLOUR] when the sky is drawn `energy` times as bright.
+static func ground_colour(energy: float) -> Color:
+	var linear := PRESENTATION_GROUND_COLOUR.srgb_to_linear()
+	return Color(linear.r / energy, linear.g / energy, linear.b / energy, 1.0).linear_to_srgb()
 
 
 ## The tone-mapping exposure for a sun at `elevation_deg` (T-234): a fixed table, so the same sun gives the same picture.
@@ -500,6 +545,7 @@ static func snapshot(env: WorldEnvironment, sun: DirectionalLight3D, viewport: S
 		"background_mode": e.background_mode,
 		"background_color": e.background_color,
 		"sky": e.sky,
+		"reflected_light_source": e.reflected_light_source,
 		"ambient_light_source": e.ambient_light_source,
 		"ambient_light_color": e.ambient_light_color,
 		"ambient_light_energy": e.ambient_light_energy,
@@ -545,7 +591,7 @@ static func _sky_ground_of(environment: Environment) -> Variant:
 ## The keys `apply` sets, in one list: a switch test checks that both looks write the same set.
 static func owned_keys() -> PackedStringArray:
 	return PackedStringArray([
-		"background_mode", "background_color", "sky", "ambient_light_source", "ambient_light_color",
+		"background_mode", "background_color", "sky", "reflected_light_source", "ambient_light_source", "ambient_light_color",
 		"ambient_light_energy", "tonemap_mode", "tonemap_exposure", "ssao_enabled", "ssil_enabled", "ssr_enabled",
 		"ssr_max_steps", "sun_shadow_enabled", "sun_shadow_mode", "sun_blend_splits", "sun_angular_distance",
 		"atlas_size", "ground", "lod_scale", "shadow_max_distance", "shadow_split_1", "shadow_split_2", "shadow_split_3",

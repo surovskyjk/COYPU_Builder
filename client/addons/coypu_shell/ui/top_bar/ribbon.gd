@@ -33,6 +33,8 @@ signal view_scale_chosen(scale: StringName)
 signal look_chosen(look: StringName)
 ## The Look menu's "Show editing overlays" was ticked or cleared (T-234).
 signal overlays_chosen(on: bool)
+## The Look menu's "Show ground grid" was ticked or cleared (T-306).
+signal ground_grid_chosen(on: bool)
 ## The variant switcher's "Variants…" was pressed (T-182): the shell opens the Variants dialog.
 signal variants_requested()
 
@@ -169,6 +171,7 @@ const CMD_VIEW_MODE := &"view.mode"
 ## The Look section of the Mode menu (T-234): its two radio items, and the editing-overlays check item after them.
 const LOOK_ITEMS: Array[StringName] = [ViewState.ENGINEERING, ViewState.PRESENTATION]
 const OVERLAYS_ITEM := &"overlays"
+const GROUND_GRID_ITEM := &"ground_grid"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
 const CMD_SETTINGS := &"app.settings"
 
@@ -1351,6 +1354,8 @@ func _check_view_items(popup: PopupMenu) -> void:
 			continue
 		if value == OVERLAYS_ITEM:
 			popup.set_item_checked(index, _show_overlays)
+		elif value == GROUND_GRID_ITEM:
+			popup.set_item_checked(index, Session.view().ground_grid())
 		else:
 			popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale or value == _look)
 
@@ -1410,6 +1415,8 @@ func _fill_view_mode_menu(menu: MenuButton) -> void:
 	var index := popup.item_count
 	popup.add_check_item(TranslationServer.translate("Show editing overlays"), index)
 	popup.set_item_metadata(index, OVERLAYS_ITEM)
+	popup.add_check_item(TranslationServer.translate("Show ground grid"), index + 1)
+	popup.set_item_metadata(index + 1, GROUND_GRID_ITEM)
 	popup.id_pressed.connect(_on_view_menu_pressed)
 	_check_view_items(popup)
 
@@ -1447,6 +1454,8 @@ func _on_view_menu_pressed(id: int) -> void:
 	var value: Variant = view_mode_popup().get_item_metadata(view_mode_popup().get_item_index(id))
 	if value == OVERLAYS_ITEM:
 		overlays_chosen.emit(not _show_overlays)
+	elif value == GROUND_GRID_ITEM:
+		ground_grid_chosen.emit(not Session.view().ground_grid())
 	elif LOOK_ITEMS.has(value):
 		look_chosen.emit(value)
 	elif QUANTITY_ITEMS.has(value):

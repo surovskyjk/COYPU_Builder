@@ -63,16 +63,18 @@ const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
 const LOCALES: Array[String] = ["pseudo"]
+## The `project` of a scenario that starts the application with none open (T-306); `tools/capture.ps1` then passes no project.
+const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "first_hour"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "first_hour", "first_look"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
-	"name", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
+	"name", "first_look", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
@@ -125,6 +127,9 @@ var imports: Array[Dictionary] = []
 ## T-137 B: the project's vertical profile is idealised (`--profile-idealised`), which `capture.ps1` passes for a scenario that
 ## sets it. Read by the capture only; the Profile tab shows the note it marks.
 var profile_idealised := false
+## T-306: the shots draw the engineering look as a user sees it, with its gradient and its ground grid; without it, or where a shot's own
+## `first_look` says otherwise, on the plain background the measures and the picture comparisons are made against.
+var first_look := false
 ## T-184 B: the `locale` key (`"pseudo"`) takes the capture with pseudolocalisation on: the translation catalogue of
 ## `CaptureLocale` is installed and the locale set before the scene is built, so the keyed backend sentences show through
 ## their keys. Empty for the default English.
@@ -552,6 +557,12 @@ func _read(root: Dictionary) -> void:
 			mast = root["mast"]
 		else:
 			_errors.append("mast must be true or false, got %s" % JSON.stringify(root["mast"]))
+	if root.has("first_look"):
+		if root["first_look"] is bool:
+			first_look = root["first_look"]
+		else:
+			_errors.append("first_look must be true or false, got %s" % JSON.stringify(root["first_look"]))
+
 	if root.has("profile_idealised"):
 		if root["profile_idealised"] is bool:
 			profile_idealised = root["profile_idealised"]
@@ -968,6 +979,12 @@ func _read_shots(raw_shots: Array) -> void:
 				shot["context_checks"] = raw["context_checks"]
 			else:
 				_errors.append("%s: context_checks must be true or false, got %s" % [label, JSON.stringify(raw["context_checks"])])
+		shot["first_look"] = first_look
+		if raw.has("first_look"):
+			if raw["first_look"] is bool:
+				shot["first_look"] = raw["first_look"]
+			else:
+				_errors.append("%s: first_look must be true or false, got %s" % [label, JSON.stringify(raw["first_look"])])
 		if raw.has("frame_s"):
 			var frame_s: Variant = _non_negative(label + ": frame_s", raw["frame_s"])
 			if frame_s != null:

@@ -187,7 +187,8 @@ func _capture_all() -> void:
 	if not await _wait_for_scene():
 		return
 	# The Layers panel and the shot-level source keys read the project's sources, so they are listed once before the shots (T-142).
-	await Session.fetch_sources()
+	if _scenario.project != Scenario.NO_PROJECT:
+		await Session.fetch_sources()
 
 	var timeline: TimelineState = _main.timeline()
 	if timeline == null and not Session.runs().is_empty():
@@ -418,7 +419,7 @@ func _resolve_path(path: String) -> String:
 ## True once `scene_ready` has fired; records why not otherwise (timeout, or the backend gave up).
 func _wait_for_scene() -> bool:
 	var deadline_msec := Time.get_ticks_msec() + int(_scenario.ready_timeout_s * 1000.0)
-	while not _scene_is_ready:
+	while not (_scene_is_ready or (_scenario.project == Scenario.NO_PROJECT and _main.shell().start_page().visible)):
 		if Backend.state() == Backend.State.FAILED:
 			_errors.append("the backend failed to start, so the scene never became ready")
 			return false
@@ -430,6 +431,7 @@ func _wait_for_scene() -> bool:
 
 
 func _capture_shot(shot: Dictionary) -> void:
+	_main.set_first_look(shot["first_look"])
 	if shot.has("compute_dialog"):
 		await _pose_compute_dialog(shot)  # T-255: first, since it may reopen the project
 	if shot.has("vehicle"):
