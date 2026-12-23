@@ -36,10 +36,10 @@ SPACING_M = 4.0
 GROUND_M = 202.0
 """A level ground 2 m above the rails: both sides are in cut, so each has a ditch."""
 BUILTIN_SHA256 = {
-    "neutral": "716f948e98bc3abc1ecbfbc61f2a6d4cec67226a9cf8aececd4be9c04bce7f5e",
-    "neutral_cs": "c06adb7601bdc48c650e227b80dab8756d91ff532cb70a56de5b98d13e078c5e",
+    "neutral": "260e08cb99943bd475b0ea7741fc4d38683d5e4e5f4810cd4c46da32c87814cb",
+    "neutral_cs": "e90976e501fbd0bd3627b389012b05b7ab63645297b683b4f78cc401655f9ef2",
 }
-"""The built-in style files' SHA-256 since T-269 (thin hatched parts filled solid below
+"""The built-in style files' SHA-256 since T-282 (the cables; since T-269 thin hatched parts are solid below
 `solid_fill_below_mm`): the key's default lives in the reader."""
 SIDE_M = (14.0, 14.0)
 

@@ -88,6 +88,11 @@ MAPPING: Final[tuple[MapRow, ...]] = (
     MapRow("underpass_element", "wall", "IfcWall", "SOLIDWALL", "bridge"),
     MapRow("underpass_element", "wing", "IfcWall", USERDEFINED, "bridge"),
     MapRow("underpass_element", "floor", "IfcSlab", "BASESLAB", "bridge"),
+    # T-282: a cable, and its route's trough, pipes and poles as one carrier
+    MapRow("cable", "cable", "IfcCableSegment", "CABLESEGMENT", "site"),
+    MapRow("cable_route", "trough", "IfcCableCarrierSegment", "CABLETRUNKINGSEGMENT", "site"),
+    MapRow("cable_route", "pipe", "IfcCableCarrierSegment", "CONDUITSEGMENT", "site"),
+    MapRow("cable_route", "route", "IfcCableCarrierSegment", USERDEFINED, "site"),
 )
 """The first cut of ADR 0024 §3.
 
@@ -102,7 +107,9 @@ roadside part for a road design.
 T-257's rows: IFC 4.3's `IfcWallTypeEnum` has no noise barrier, headwall or wing wall, so those rows are
 `USERDEFINED` with the object types of `ELEMENT_OBJECT_TYPES`. A cut-and-cover box's roof and floor are the
 `ROOF` and `BASESLAB` slabs and its walls `SOLIDWALL`; IFC 4.3 has no tunnel class, so its elements go in the
-tunnel's facility part as a bored tunnel's lining does. An underpass is a bridge."""
+tunnel's facility part as a bored tunnel's lining does. An underpass is a bridge.
+
+T-282's rows: a cable route is one carrier of the type its pieces share, `CABLEROUTE` when they differ."""
 
 _BY_KEY: Final[Mapping[tuple[str, str], MapRow]] = {(row.kind, row.role): row for row in MAPPING}
 
@@ -198,6 +205,7 @@ ELEMENT_OBJECT_TYPES: Final[Mapping[tuple[str, str], str]] = {
     ("tunnel_element", "headwall"): "HEADWALL",
     ("tunnel_element", "wing"): "WINGWALL",
     ("underpass_element", "wing"): "WINGWALL",
+    ("cable_route", "route"): "CABLEROUTE",
 }
 """The object type of an element whose row is `USERDEFINED` (T-257)."""
 

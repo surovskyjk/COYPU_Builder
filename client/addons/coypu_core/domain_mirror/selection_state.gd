@@ -20,6 +20,8 @@ const KIND_JUNCTION := &"junction"
 const KIND_CORRIDOR := &"corridor"
 ## A placed structure (T-260): its id is the structure's entity id; the Structures addon's Inspector section shows it.
 const KIND_STRUCTURE := &"structure"
+## A cable route or a cable (T-282), chosen in the table of the cables: `id` is its entity.
+const KIND_CABLE := &"cable"
 
 var _kind: StringName = KIND_NONE
 var _id := ""

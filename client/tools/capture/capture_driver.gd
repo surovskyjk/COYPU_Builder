@@ -243,6 +243,8 @@ func _capture_all() -> void:
 		await _capture_systems()
 	if _scenario.has_packs():
 		await _capture_packs()
+	if not _scenario.cables.is_empty():  # T-282
+		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
 	if _scenario.has_czech_pack():
 		await _capture_czech_pack()
 	if _scenario.has_assembly_editor():

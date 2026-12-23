@@ -106,4 +106,5 @@ není; README ho uvádí mezi otevřenými body.
 
 ---
 
-Předchozí: [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) · [Obsah](index.md)
+Předchozí: [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) · [Obsah](index.md) · Další: [Kabely a jejich
+zapojení](36-cables.md)

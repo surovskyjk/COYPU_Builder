@@ -349,6 +349,13 @@ STARTER = {
     "platform_section",
     "crossing_deck",
     "barrier_arm",
+    "cable_chamber",
+    "cable_marker_post",
+    "feeding_cabinet",
+    "signalling_cabinet",
+    "street_lamp",
+    "switch_heating_cabinet",
+    "track_lubricator",
 }
 
 

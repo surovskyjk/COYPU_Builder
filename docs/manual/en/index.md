@@ -105,6 +105,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     the Inspector, picking a structure
 35. [The Czech heavy-rail pack and where its values come from](35-czech-pack.md) — the pack bundled with the app,
     the sources of its values beside a section's parameter, under an issue and in Pack details…, its gauges
+36. [Cables and their wiring](36-cables.md) — a route in a trench, a trough, ducts or on poles, cabinets and
+    chambers, connecting objects to a cabinet, the table and the checks, the wiring scheme on a sheet
 
 ---
 

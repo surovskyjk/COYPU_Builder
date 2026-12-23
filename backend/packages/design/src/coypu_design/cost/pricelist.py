@@ -121,6 +121,15 @@ FAMILIES: Final[tuple[_Family, ...]] = (
     _exact("structure.tunnel.backfill", "volume"),
     _exact("structure.tunnel.lining", "volume"),  # T-269
     _exact("structure.wall.face_area", "area"),
+    _exact("cable.trench.excavation", "volume"),  # T-282
+    _exact("cable.trench.sand", "volume"),
+    _exact("cable.trench.tiles", "length"),
+    _exact("cable.trench.tape", "length"),
+    _exact("cable.pipe", "length"),
+    _exact("cable.trough", "length"),
+    _exact("cable.trough.excavation", "volume"),
+    _exact("cable.pole", "count"),
+    _Family("cable.laid.", ".length", "length"),
     _Family("item.", ".count", "count"),
     _Family("item.", "", None),
 )

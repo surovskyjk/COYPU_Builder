@@ -180,4 +180,21 @@ MESSAGES: Final[dict[str, str]] = {
     "gauge.pack_edit": "the rule pack cannot take the gauge: {reason}",
     # T-266: a value's source (`sources.py`, ADR 0030)
     "sources.unknown_key": "the sources entry '{name}' names no value this file defines",
+    # T-282: cable routes and cables
+    "cable.definition": "{source}:{line}:{column}: {detail}",
+    "cable.parameter": "'{name}' cannot be {value} for a {form}",
+    "cable.parameter_missing": "a {form} needs the parameter '{name}'",
+    "cable.parameter_unknown": "a {form} has no parameter '{name}'",
+    "cable.parts_too_large": "the parts of the {form} do not fit in it: make it wider or deeper",
+    "cable.missing_end": "the cable '{cable}' has no {end} end: connect it to a cabinet or an object",
+    "cable.shallow": "the cover of the {form} is {value:.2f} m, below the limit of {limit:.2f} m",
+    "cable.too_close": (
+        "the cables '{cable}' and '{other}' run {value:.2f} m apart, below the limit of {limit:.2f} m"
+    ),
+    "cable.near_track": "the {form} runs {value:.2f} m from a track's axis, below the limit of {limit:.2f} m",
+    "cable.near_foundation": (
+        "the {form} passes {value:.2f} m from the foundation of '{object}', below the limit of {limit:.2f} m"
+    ),
+    "cable.across_structure": "the {form} runs through the {kind} '{structure}'",
+    "cable.missing_track": "piece {piece} of the route has lost its track or its stations",
 }

@@ -100,6 +100,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     svahy úseku, klepnutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
 35. [Balíček české železnice a odkud pocházejí jeho hodnoty](35-czech-pack.md) — balíček přiložený k aplikaci,
     zdroje jeho hodnot u parametru řezu, pod nálezem a v Pack details…, jeho průjezdné obrysy
+36. [Kabely a jejich zapojení](36-cables.md) — trasa ve výkopu, ve žlabu, v chráničkách nebo na sloupech,
+    rozvaděče a šachty, připojení objektů k rozvaděči, tabulka a kontroly, schéma zapojení na listu
 
 ---
 

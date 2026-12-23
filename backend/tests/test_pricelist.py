@@ -282,6 +282,15 @@ def _builtin_codes() -> dict[str, str]:
         "structure.bridge.pier.height": "length",
         "structure.tunnel.portal.count": "count",
         "structure.wall.face_area": "area",
+        "cable.trench.excavation": "volume",
+        "cable.trench.sand": "volume",
+        "cable.trench.tiles": "length",
+        "cable.trench.tape": "length",
+        "cable.pipe": "length",
+        "cable.trough": "length",
+        "cable.trough.excavation": "volume",
+        "cable.pole": "count",
+        "cable.laid.signalling.length": "length",
     }
     codes.update({f"junction.rail.{role}.length": "length" for role in RAIL_ROLES})
     codes.update({f"structure.{kind}.length": "length" for kind in STRUCTURE_KINDS})

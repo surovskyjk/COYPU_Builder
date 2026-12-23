@@ -25,5 +25,6 @@ MESSAGES: Final[dict[str, str]] = {
     "review.camera_kind": "'{kind}' is not a camera kind",
     "review.bad_sha": "a snapshot is not a SHA-256",
     # T-235 B: the camera path rows
+    "cable.row_shape": "a cable row's '{name}' is not what it must hold",
     "camera_path.row_shape": "a camera path row holds no camera path record",
 }

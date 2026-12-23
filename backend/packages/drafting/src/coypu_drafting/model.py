@@ -22,7 +22,16 @@ LAYER_NAME: Final = re.compile(r"[a-z0-9_.-]{1,64}")
 COLOUR: Final = re.compile(r"#[0-9a-fA-F]{6}")
 JUSTIFY: Final = ("bl", "bc", "br", "ml", "mc", "mr", "tl", "tc", "tr")
 FACES: Final = ("regular", "bold")
-VIEW_KINDS: Final = ("plan", "profile", "cross_section", "detail", "schematic", "legend", "notes")
+VIEW_KINDS: Final = (
+    "plan",
+    "profile",
+    "cross_section",
+    "detail",
+    "schematic",
+    "wiring_scheme",
+    "legend",
+    "notes",
+)
 TEXT_HEIGHTS_MM: Final = (1.8, 2.5, 3.5, 5.0, 7.0, 10.0, 14.0, 20.0)
 """The lettering heights of EN ISO 3098, smallest first (T-258): every composed text height is one of them."""
 PEN_WIDTHS_MM: Final = (0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0)

@@ -155,6 +155,15 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
     "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
+    # T-282: the cables, six commands and two reads (ADR 0031)
+    "cable.add_route": FeatureHandler("coypu_server.cable_commands", "handle_cable_add_route", command=True),
+    "cable.set_route": FeatureHandler("coypu_server.cable_commands", "handle_cable_set_route", command=True),
+    "cable.add": FeatureHandler("coypu_server.cable_commands", "handle_cable_add", command=True),
+    "cable.set": FeatureHandler("coypu_server.cable_commands", "handle_cable_set", command=True),
+    "cable.connect": FeatureHandler("coypu_server.cable_commands", "handle_cable_connect", command=True),
+    "cable.delete": FeatureHandler("coypu_server.cable_commands", "handle_cable_delete", command=True),
+    "cable.list": FeatureHandler("coypu_server.cable_views", "handle_cable_list"),
+    "cable.scene": FeatureHandler("coypu_server.cable_views", "handle_cable_scene"),
 }
 
 

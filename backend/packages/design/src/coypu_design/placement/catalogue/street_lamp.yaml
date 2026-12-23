@@ -1,0 +1,62 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: street_lamp
+description: A street lamp, a tapered post in three parts with an arm and a flat lantern.
+kind: equipment
+modes: [heavy_rail, light_rail_tram, trolleybus, road_service]
+parameters:
+  height: 8 m
+  reach: 1.5 m
+geometry:
+  - cylinder:
+      radius: 0.2 m
+      height: 0.05 m
+      segments: 12
+    material: steel
+  - cylinder:
+      radius: 0.09 m
+      height: 1.2 m
+      segments: 12
+    material: steel
+  - cylinder:
+      radius: 0.07 m
+      height: height / 2 - 1.2 m
+      segments: 12
+    translation: [0, 0, 1.2 m]
+    material: steel
+  - cylinder:
+      radius: 0.05 m
+      height: height / 2
+      segments: 12
+    translation: [0, 0, "height / 2"]
+    material: steel
+  - box:
+      size: [0.06 m, reach, 0.06 m]
+    translation: [0, "-reach / 2", "height - 0.1 m"]
+    material: steel
+  - box:
+      size: [0.28 m, 0.7 m, 0.1 m]
+    translation: [0, "-reach - 0.25 m", "height - 0.12 m"]
+    material: signal_head
+  - box:
+      size: [0.2 m, 0.5 m, 0.02 m]
+    translation: [0, "-reach - 0.25 m", "height - 0.14 m"]
+    material: insulator
+  - box:
+      size: [0.03 m, 0.1 m, 0.35 m]
+    translation: ["-0.09 m", 0, 0.6 m]
+    material: signal_head
+attach_points:
+  base:
+    translation: [0, 0, 0]
+  lantern:
+    translation: [0, "-reach - 0.25 m", "height - 0.12 m"]
+anchoring: lrs
+height_ref: ground
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcLightFixture
+  predefined_type: POINTSOURCE

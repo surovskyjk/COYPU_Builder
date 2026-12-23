@@ -35,6 +35,16 @@ HASHES_BEFORE_DRAWING = {
     "trolleybus_pole.yaml": "b11b79d3406f8882ba29a3f1670e4d38a15e8a6d160a0a49333ca36a02d61700",
 }
 
+ITEMS_SINCE = {
+    "cable_chamber.yaml",  # T-282
+    "cable_marker_post.yaml",
+    "feeding_cabinet.yaml",
+    "signalling_cabinet.yaml",
+    "street_lamp.yaml",
+    "switch_heating_cabinet.yaml",
+    "track_lubricator.yaml",
+}
+
 MEMBER = 'drawing:\n  plan_symbol: tick\n  layer: object\n  label: "Signal {name}"\n'
 
 
@@ -46,8 +56,8 @@ def _bollard_with(member: str) -> str:
 
 def test_every_catalogue_item_file_keeps_its_hash():
     names = sorted(path.name for path in CATALOGUE.iterdir() if path.name.endswith(".yaml"))
-    assert set(names) == set(HASHES_BEFORE_DRAWING)
-    for name in names:
+    assert set(names) == set(HASHES_BEFORE_DRAWING) | ITEMS_SINCE
+    for name in HASHES_BEFORE_DRAWING:
         data = (CATALOGUE / name).read_bytes()
         assert b"\r" not in data, name
         assert text_hash(data.decode("utf-8")) == HASHES_BEFORE_DRAWING[name], name
