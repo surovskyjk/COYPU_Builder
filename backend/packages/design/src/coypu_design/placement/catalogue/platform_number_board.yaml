@@ -1,0 +1,51 @@
+# A built-in sign of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product. The board hangs over the platform on two arms of
+# its post.
+schema: coypu/item/1
+name: platform_number_board
+description: >-
+  A platform or track number on a blue square, on both faces, on its own post.
+kind: equipment
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  floor_level: 0.55 m
+  post_radius: 40 mm
+  board_bottom: floor_level + 2.4 m
+  board_size: 0.5 m
+  text: {text: "1", max_length: 3}
+geometry:
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, 0, floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_size - floor_level", segments: 12}
+    translation: [0, 0, floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_bottom + board_size"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: board_size, height: board_size}}, thickness: 4 mm, corner: 30 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + board_size / 2"]
+    material: retro_blue
+  - text: {value: text, height: "0.6 * board_size", depth: 2 mm, max_width: "0.8 * board_size"}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + board_size / 2 - 0.6 * board_size / 2"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: board_size, height: board_size}}, thickness: 4 mm, corner: 30 mm}
+    translation: ["post_radius + 4 mm", 0, "board_bottom + board_size / 2"]
+    rotation: [0, 0, 180]
+    material: retro_blue
+  - text: {value: text, height: "0.6 * board_size", depth: 2 mm, max_width: "0.8 * board_size"}
+    translation: ["post_radius + 4 mm", 0, "board_bottom + board_size / 2 - 0.6 * board_size / 2"]
+    rotation: [0, 0, 180]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, floor_level]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [platform number, track number, číslo koleje, nástupiště]

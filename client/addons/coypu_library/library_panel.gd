@@ -282,7 +282,7 @@ func _tooltip(entry: Dictionary) -> String:
 	var lines := PackedStringArray([String(entry.get("name", ""))])
 	if not String(entry.get("description", "")).is_empty():
 		lines.append(String(entry.get("description", "")))
-	lines.append(tr("Kind: %s") % _kind_title(String(entry.get("kind", ""))))
+	lines.append(tr("Kind: %s") % _kind_title(LibraryCatalogue.shelf_of(entry)))
 	lines.append(tr("Licence: %s") % String(entry.get("licence", "")))
 	if not String(entry.get("attribution", "")).is_empty():
 		lines.append(tr("Attribution: %s") % String(entry.get("attribution", "")))
@@ -337,6 +337,11 @@ func _fill_option(option: OptionButton, all_text: String, values: PackedStringAr
 
 
 func _kind_title(kind: String) -> String:
+	match kind:  # the library's own groups (T-281)
+		"signs":
+			return tr("Signs")
+		"signals":
+			return tr("Signals")
 	var titles := LayersPanel.object_kind_titles()
 	return String(titles.get(kind, kind.capitalize()))
 

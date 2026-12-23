@@ -1,0 +1,92 @@
+# COYPU Builder item (coypu/item/1), Czech heavy rail: an exit sign (východ) with an arrow. The parameter
+# direction is 1 for an arrow to the left and -1 for one to the right. Each value's source is in the sources
+# map at the end of the file; a typical value is one that no cited source gives: check it before relying on
+# it.
+schema: coypu/item/1
+name: cz_exit_sign
+description: >-
+  Exit sign (východ): white on blue with an arrow, to the left with direction 1 and to the right with -1,
+  between two posts on a platform.
+kind: equipment
+modes: [heavy_rail]
+parameters:
+  floor_level: 0.55 m
+  post_radius: 35 mm
+  board_bottom: floor_level + 2.5 m
+  board_width: 1.4 m
+  board_height: 0.24 m
+  direction: 1
+  text: {text: "Východ", max_length: 20}
+geometry:
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "board_width / 2 - 0.1 m", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - floor_level", segments: 12}
+    translation: [0, "board_width / 2 - 0.1 m", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "board_width / 2 - 0.1 m", "board_bottom + board_height"]
+    material: plastic_black
+  - cylinder: {radius: "2.2 * post_radius", height: 15 mm, segments: 12}
+    translation: [0, "0.1 m - board_width / 2", floor_level]
+    material: galvanised
+  - cylinder: {radius: post_radius, height: "board_bottom + board_height - floor_level", segments: 12}
+    translation: [0, "0.1 m - board_width / 2", floor_level]
+    material: galvanised
+  - sphere: {radius: post_radius, segments: 10, rings: 2, from: 0, to: 90}
+    translation: [0, "0.1 m - board_width / 2", "board_bottom + board_height"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: board_width, height: board_height}}, thickness: 4 mm, corner: 15 mm}
+    translation: ["-post_radius - 4 mm", 0, "board_bottom + board_height / 2"]
+    material: retro_blue
+  - text: {value: text, height: "0.5 * board_height", depth: 2 mm, max_width: "0.66 * board_width"}
+    translation: ["-post_radius - 4 mm", "-0.1 * direction * board_width", "board_bottom + board_height / 2 - 0.5 * board_height / 2"]
+    material: retro_white
+  - plate:
+      outline:
+        polygon:
+          - ["0.09 m * direction", 0]
+          - [0, 0.09 m]
+          - [0, 0.035 m]
+          - ["-0.09 m * direction", 0.035 m]
+          - ["-0.09 m * direction", -0.035 m]
+          - [0, -0.035 m]
+          - [0, -0.09 m]
+      thickness: 2 mm
+    translation: ["-post_radius - 6 mm", "0.4 * direction * board_width", "board_bottom + board_height / 2"]
+    material: retro_white
+attach_points:
+  base:
+    translation: [0, 0, floor_level]
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite the documents its sources name
+ifc:
+  class: IfcSign
+  predefined_type: PICTORAL
+keywords: [exit, way out, východ, orientační systém]
+sources:
+  parameters/floor_level:
+    ref: "Vyhl. 177/1995 Sb., § 16(4)"
+    note: "the platform above the rail top"
+  parameters/post_radius:
+    typical: true
+  parameters/board_bottom:
+    typical: true
+    note: "the clear height under a board over a walkway"
+  parameters/board_width:
+    typical: true
+  parameters/board_height:
+    typical: true
+    note: "one line of 240 mm, for reading from up to 16 m"
+  parameters/direction:
+    typical: true
+    note: "1 for an arrow to the left, -1 to the right"
+  parameters/text:
+    typical: true
+    note: "an example"
+  geometry:
+    typical: true
+    note: "white on blue with an arrow, as public descriptions of station signs give it"
