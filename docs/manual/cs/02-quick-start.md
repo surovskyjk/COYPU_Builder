@@ -19,7 +19,8 @@ Než začnete, dokončete nastavení podle [kapitoly 1](01-installation.md) a vy
 ## Otevření ukázkové jízdy
 
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.
-2. Počkejte, až bude ve stavovém řádku **Backend: ready** (backend: připraven).
+2. Počkejte, až bude ve stavovém řádku **Backend: ready** (backend: připraven). Není-li otevřen žádný projekt,
+   jsou příkazy, které ho potřebují, zašedlé a řekne to i jejich nápověda.
 3. Klikněte na **Open run…** (otevřít jízdu) ve skupině **File** (soubor) na pásu karet.
 4. V souborovém dialogu **Open a COYPU run** (otevřít jízdu COYPU) přejděte do složky
    `<checkout>\backend\tests\fixtures\kralupy`.

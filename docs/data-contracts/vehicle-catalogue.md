@@ -64,7 +64,20 @@ simulated with (mass, resistance, tractive effort) — imported separately from 
 | `cars[].cab_ends` | — | no, default `""` | `front`, `rear`, `both` or `none`: the ends with a driver's cab |
 | `cars[].pantographs` | — | no, default `null` | how many pantographs stand on the roof (or pairs of poles on a trolleybus); the client draws at most two |
 | `coupling_gap_m` | m | no, default `0.0` | must be `>= 0`; gap between consecutive cars, reused between repeated units by `Trainset.from_spec` |
+| `dynamics` | — | no, default `null` | what the engines need to run the vehicle (T-299), below; without it the vehicle can stand on a track but makes no run |
 | `provenance` | — | no, default `""` | free text; must say plainly where the numbers came from, and if a dimension is a placeholder, say so. Never names a vendor, operator or infrastructure manager (privacy invariant, `CLAUDE.md`) |
+
+### What a vehicle runs with (T-299)
+
+`dynamics` holds `mass_t`, `rotating_mass_factor`,
+`max_speed_kmh`, `brake_decel_ms2`, `davis` and `traction`. All are required when `dynamics` is there.
+
+- `davis` is `[A, B, C]`: the resistance in N per kN of weight is `A + B·v + C·v²`, with `v` in km/h.
+- `traction` is a list of bands `[from, to, force at from, force at to]`, in km/h and kN, linear in the speed. The
+  first starts at 0 and each starts where the one before ends.
+
+Six generic vehicles have it: two trams, the trolleybus, the electric unit, the locomotive with coaches and the
+freight train. Their values are round and made up, as their dimensions are.
 
 ### How a car looks (T-276)
 

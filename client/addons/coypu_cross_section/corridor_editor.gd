@@ -38,6 +38,7 @@ const BUILD_TIMEOUT_SEC := 900.0
 const SPACING_M := 1.0
 const BIN_M := 100.0
 const NOT_FOUND := "E_NOT_FOUND"
+const KEY_NO_SECTIONS := "corridor.no_sections"
 
 ## Test seam: a Callable `() -> bool` that stands for the "Auto rebuild" setting. Nothing in the application sets it.
 var auto_rebuild_override := Callable()
@@ -57,6 +58,8 @@ var _user_fold := -1
 var _job := ""
 var _building := ""
 var _stopping := false
+var _region_offer := AddRegionOffer.new()
+var _refusal := ""  # the last refused build's sentence, taken off the status bar once the document changes
 var _builds: Dictionary = {}  # design id -> the last `corridor.build` result shown
 var _volumes: Dictionary = {}
 var _stale := false
@@ -98,6 +101,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	add_child(_band)
 	_dialog.saved.connect(func(_old: String, _new: String) -> void: _reload_inspector())
 	(_shell as Node if _shell != null else self as Node).add_child(_dialog)
+	(_shell as Node if _shell != null else self as Node).add_child(_region_offer)
+	_region_offer.setup(Callable(self, "_send"))
+	_region_offer.added.connect(func(id: String) -> void: await build(id))
 	_view.build_requested.connect(func() -> void: build(_view.design_id()))
 	_view.station_stepped.connect(_on_station_stepped)
 	_view.link_clicked.connect(_on_link_clicked)
@@ -147,6 +153,11 @@ func dock() -> DockPanel:
 
 func band() -> VolumesBand:
 	return _band
+
+
+## The question a build without a section asks (T-299).
+func region_offer() -> AddRegionOffer:
+	return _region_offer
 
 
 func text_dialog() -> SectionTextDialog:
@@ -266,7 +277,13 @@ func build(design_id: String = "") -> IpcEnvelope:
 		return envelope
 	if envelope == null or envelope.type != "res":
 		var message := Messages.of_error(envelope.error) if envelope != null else ""
-		EventBus.status_message.emit(tr("Build corridor failed: %s") % message)
+		if envelope != null and String(envelope.error.get("key", "")) == KEY_NO_SECTIONS:
+			_refusal = message
+			EventBus.status_message.emit(message)
+			_region_offer.offer(design, message)
+			return envelope
+		_refusal = tr("Build corridor failed: %s") % message
+		EventBus.status_message.emit(_refusal)
 		return envelope
 	var result: Dictionary = envelope.result
 	if not await _surfaces.show_build(design, result):
@@ -384,6 +401,10 @@ static func progress_text(progress: Dictionary) -> String:
 
 
 func _on_document_changed(_change: Dictionary) -> void:
+	# T-299: a refusal does not outlive the edit that may have removed its cause.
+	if not _refusal.is_empty() and _shell != null and _shell.status_message_text() == _refusal:
+		EventBus.status_message.emit("")
+	_refusal = ""
 	if not _surfaces.design_id().is_empty():
 		await read_volumes(_surfaces.design_id())
 	if _panel_shown and _view.is_built():

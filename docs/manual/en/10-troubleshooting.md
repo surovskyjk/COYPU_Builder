@@ -50,9 +50,9 @@ message *not a COYPU project file* means that the file is not a `.coypu` project
 
 ### The timeline stays empty after Open run…
 
-The **Timeline** tab still says *Open a COYPU run to play it here* although the file opened and the track is drawn: the
-COYPU project was saved without its runs, and the status bar said so when it opened. Compute them in Builder: select
-the alignment and click **Compute runs** on the **Animate** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
+The **Timeline** tab still says *Compute runs on the Animate tab, or open a COYPU run, to play a train here* although
+the file opened and the track is drawn: the COYPU project was saved without its runs, and the status bar said so when
+it opened. Compute them in Builder: select the alignment and click **Compute runs** on the **Animate** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
 
 The runs you compute in Builder are not saved in the project file. After you open the project again, compute them
 again.

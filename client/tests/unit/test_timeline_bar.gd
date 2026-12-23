@@ -13,7 +13,7 @@ const _RUN_ID := "timeline_bar_test_run"
 const _RUN_NAME := "Test run for the bar"
 const _OTHER_RUN_ID := "timeline_bar_test_run_b"
 const _ALIGNMENT_ID := "bar_test_line"
-const _HINT := "Open a COYPU run to play it here"
+const _HINT := "Compute runs on the Animate tab, or open a COYPU run, to play a train here"
 const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
 const _PICKER_COLOURS: Array[StringName] = [
 	&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color",

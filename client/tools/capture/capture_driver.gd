@@ -223,6 +223,8 @@ func _capture_all() -> void:
 		await _capture_alignment_drag()
 	if _scenario.has_design_start():
 		await _capture_design_start()
+	if _scenario.has_first_hour():
+		await _capture_first_hour()
 	if _scenario.has_profile_vpi_drag():
 		await _capture_profile_vpi_drag()
 	if _scenario.has_plan_view():
@@ -4042,6 +4044,73 @@ func _frame_stats_for(count: int) -> Dictionary:
 	await _frames(count)
 	_recording_frames = false
 	return frame_stats(_frame_ms)
+
+
+## T-299: the first hour. The sample as it opens, the window with nothing open, a tram line half drawn with the pointer's read-out (one PI
+## has no room for its radius), and the Compute runs dialog of that line with the catalogue's vehicles.
+func _capture_first_hour() -> void:
+	var block: Dictionary = _scenario.first_hour
+	_shell.apply_preset(&"engineering")
+	_shell.set_chrome_visible(true)
+	await _frames(60)
+	await _shot_png("first_hour_sample", "first_hour")
+	var old := _main
+	# a backend that has just started has no project, as when the application starts
+	Backend.shutdown()
+	Session._drop_project_caches()
+	Session.set_project_info({"project_id": "", "alignments": []})
+	Backend.start()
+	await _until(func() -> bool: return Backend.state() == Backend.State.READY, "first_hour: the backend did not start again")
+	var old_id := old.get_instance_id()  # a lambda must not hold the scene, which is freed meanwhile
+	get_tree().reload_current_scene()
+	# with no project nothing is built, so the scene never says that it is ready
+	await _until(func() -> bool: return get_tree().current_scene != null and get_tree().current_scene.get_instance_id() != old_id,
+		"first_hour: no empty window")
+	_main = get_tree().current_scene
+	await _frames(10)
+	_shell = _main.shell()
+	_shell.apply_preset(&"engineering")
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	await _frames(60)
+	await _shot_png("first_hour_empty", "first_hour")
+	old = _main
+	await _shell.project_files().start_project(
+		{"start": NewProjectDialog.START_TEMPLATE, "template": "tram", "crs": "EPSG:5514", "place": block["place"]})
+	if not await _await_reloaded_main(old):
+		return
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	var editor: AlignmentEditor = _main.alignment_editor()
+	var tool := editor.draw_tool()
+	await _until(func() -> bool: return tool.is_active(), "first_hour: the drawing did not start")
+	await _frames(30)
+	if not await _await_still_camera((_main.camera_manager() as CameraManager).active_camera()):
+		_errors.append("first_hour: the camera did not come to rest")
+		return
+	var world_size := Vector2(_main.world_viewport().size)
+	var points: Array = block["draw_points"]
+	for index in points.size():
+		var at := Vector2(float(points[index][0]) * world_size.x, float(points[index][1]) * world_size.y)
+		if index < points.size() - 1:
+			tool.place_at(at)
+		else:
+			tool.pointer_moved.emit(at)
+	var card := editor.draw_readout().card()
+	await _until(func() -> bool: return card.visible and card.readout_text().contains("PI "), "first_hour: no read-out came")
+	await _frames(20)
+	await _shot_png("first_hour_drawing", "first_hour")
+	tool.remove_last()
+	await tool.finish()
+	await _until(func() -> bool: return editor.is_active(), "first_hour: the design was not made")
+	var dialog := _shell.run_compute().dialog()
+	_shell.ribbon().set_active_tab(Ribbon.TAB_ANIMATE)
+	_shell.ribbon().button(Ribbon.CMD_RUNS_COMPUTE).pressed.emit()
+	await _until(func() -> bool: return dialog.visible and not dialog.add_vehicle_button().disabled, "first_hour: no vehicle is offered")
+	await _frames(10)
+	dialog.add_vehicle_button().show_popup()
+	await _frames(10)
+	await _shot_png("first_hour_compute", "first_hour")
+	dialog.add_vehicle_button().get_popup().hide()
+	dialog.hide()
 
 
 ## T-176: the design starts in each preset: the New project dialog with the templates `template.list` gives and the template start

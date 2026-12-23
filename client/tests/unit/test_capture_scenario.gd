@@ -1313,6 +1313,14 @@ func test_the_alignment_drag_block_reads_its_path_and_defaults_and_states_its_er
 
 
 ## T-176: the design-start block reads its presets and drawing points with defaults, and states its errors.
+func test_the_first_hour_block_needs_a_place_and_three_points_and_no_shots() -> void:
+	var valid := Scenario.parse('{"project": "p.coypu", "shots": [], "first_hour": {"place": [1.0, 2.0], "draw_points": [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]}}')
+	assert_array(valid.errors()).is_empty()
+	assert_bool(valid.has_first_hour()).is_true()
+	assert_array(Scenario.parse('{"project": "p.coypu", "shots": [], "first_hour": {"place": [1.0]}}').errors()).has_size(2)
+	assert_array(Scenario.parse('{"project": "p.coypu", "shots": []}').errors()).has_size(1)
+
+
 func test_the_design_start_block_reads_its_points_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "design_start": {}}')
 	assert_bool(valid.has_design_start()).is_true()

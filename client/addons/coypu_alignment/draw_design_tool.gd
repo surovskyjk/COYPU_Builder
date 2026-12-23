@@ -20,6 +20,8 @@ signal refused(sentence: String)
 signal cancelled
 ## The points changed: one was placed or removed.
 signal points_changed(count: int)
+## The pointer moved to `screen` while the tool draws (T-299: the read-out follows it).
+signal pointer_moved(screen: Vector2)
 
 const MIN_POINTS := 2
 const POINT_PX := 8.0
@@ -27,6 +29,9 @@ const RENDER_LAYER := PiHandles.RENDER_LAYER
 const RENDER_PRIORITY := PiHandles.RENDER_PRIORITY
 const LINE_COLOUR := Color(0.45, 0.95, 0.55)
 const POINT_COLOUR := Color(1.0, 0.84, 0.2)
+## A PI whose curve does not fit (T-299): larger too, so that it does not depend on the colour alone.
+const BAD_COLOUR := Color(1.0, 0.35, 0.3)
+const BAD_SCALE := 1.8
 
 ## The height of the drawing plane in Godot Y (relative to the base point's height).
 var drawing_height := 0.0  # the drawing plane's height, base-relative (0 is the base point's height); the hit is taken in render space
@@ -46,6 +51,7 @@ var _line_material := StandardMaterial3D.new()
 var _point_mesh := SphereMesh.new()
 var _markers: Array[MeshInstance3D] = []
 var _last_sentence := ""
+var _bad: Array[int] = []
 
 
 func _init() -> void:
@@ -113,6 +119,43 @@ func points() -> Array[PackedFloat64Array]:
 ## The Godot positions the polygon is drawn through.
 func local_points() -> PackedVector3Array:
 	return _local.duplicate()
+
+
+## Marks the points `indices` as PIs whose curve does not fit, and no others.
+func set_bad(indices: Array[int]) -> void:
+	_bad = indices.duplicate()
+	for index in _markers.size():
+		(_markers[index].material_override as StandardMaterial3D).albedo_color = BAD_COLOUR if _bad.has(index) else POINT_COLOUR
+
+
+func bad() -> Array[int]:
+	return _bad
+
+
+func design_name() -> String:
+	return _name
+
+
+func template() -> String:
+	return _template
+
+
+## The plan position (E, N) under `screen` on the drawing plane, or null: what a click there would place.
+func plan_at(screen: Vector2) -> Variant:
+	if not _active or _handles == null:
+		return null
+	var hit: Variant = _handles.plane_point_64(screen, Origin.local_y(drawing_height))
+	return null if hit == null else Origin.from_render64(hit as PackedFloat64Array)
+
+
+## The PIs a refusal names: the `pi` of its arguments, or of each of its references.
+static func refused_pis(error: Dictionary) -> Array[int]:
+	var found: Array[int] = []
+	for source: Variant in [error] + (error.get("refs", []) as Array):
+		var args: Variant = (source as Dictionary).get("args", {}) if source is Dictionary else null
+		if args is Dictionary and (args as Dictionary).has("pi"):
+			found.append(int(args["pi"]))
+	return found
 
 
 func last_sentence() -> String:
@@ -188,6 +231,7 @@ func finish() -> IpcEnvelope:
 		var message := tr("The design could not be made.")
 		if envelope != null and not Messages.of_error(envelope.error).is_empty():
 			message = Messages.of_error(envelope.error)
+			set_bad(refused_pis(envelope.error))
 		_refuse(message)
 		return envelope
 	_active = false
@@ -215,6 +259,8 @@ func handle_key(key: InputEventKey) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if _active and event is InputEventMouseMotion:
+		pointer_moved.emit((event as InputEventMouseMotion).position)
 	if not _active or not (event is InputEventMouseButton):
 		return
 	var button := event as InputEventMouseButton
@@ -233,8 +279,9 @@ func _process(_delta: float) -> void:
 	var cam := _handles.camera()
 	if cam == null:
 		return
-	for marker in _markers:
-		marker.scale = Vector3.ONE * POINT_PX * _handles.metres_per_pixel(cam, marker.global_position)
+	for index in _markers.size():
+		var marker := _markers[index]
+		marker.scale = Vector3.ONE * (BAD_SCALE if _bad.has(index) else 1.0) * POINT_PX * _handles.metres_per_pixel(cam, marker.global_position)
 
 
 func _refuse(sentence: String) -> void:
@@ -250,6 +297,7 @@ func _clear_points() -> void:
 
 
 func _rebuild() -> void:
+	_bad.clear()
 	for marker in _markers:
 		remove_child(marker)
 		marker.free()

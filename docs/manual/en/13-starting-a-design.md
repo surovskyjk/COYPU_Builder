@@ -20,6 +20,11 @@ how to start:
 | **From LandXML** | a LandXML file, and a CRS for a file that names none | the file is imported; when it holds several alignments you pick one; a design is derived from it and opens in edit mode |
 | **From IFC 4.3 alignments** | an IFC file and its CRS | the same, from the alignments of the IFC file ([chapter 26](26-ifc.md#importing-alignments)) |
 
+A blank project and one from a template also take a **Place**: E and N in metres in the project's CRS, or **From
+a file…**, which takes the middle of a terrain, imagery or drawing file. The model is drawn around this point,
+so terrain imported later lies under the design. In EPSG:5514 you may type the positive Y and X. Without a
+place the design lies at E 0, N 0, and the first drawing says so.
+
 If the alignment cannot be written as a design, the project opens with the import, and a message lists the
 reasons, one sentence each. The imported alignment is kept and can be used as before.
 
@@ -45,7 +50,9 @@ affected. The project keeps a copy of its template, so a later change to the fil
 
 ## Drawing a design
 
-On the **Construct** tab, in the Alignment group, press **Draw design**. Then, in the 3D view:
+On the **Construct** tab, in the Alignment group, press **Draw design**. With no project open it opens the New
+project dialog first. An empty project is shown from above, wide enough for a curve of the template's radius.
+Then, in the 3D view:
 
 | Action | Effect |
 |---|---|
@@ -54,11 +61,14 @@ On the **Construct** tab, in the Alignment group, press **Draw design**. Then, i
 | Double-click or Enter | finishes: the first and last points are the ends, the others the PIs |
 | Esc | cancels; nothing is made |
 
-The view shows only the points you clicked and the lines between them. When you finish, the backend makes
+The view shows only the points you clicked and the lines between them. Beside the pointer stand the length up
+to it, the template's radius at the last PI and the largest radius that fits there. A PI whose radius does not
+fit is drawn larger and in red. When you finish, the backend makes
 the design: each PI gets the radius and the transitions of the project's template (or none, without a
 template), and the profile is flat between the ends, at the ground height under each end, or at 0 where no
-terrain covers it. If the design is not possible, for example a turn too sharp for the radius, the status
-bar says why and names the PI, and your points stay so you can remove or move on from them.
+terrain covers it. The status bar then gives the design's name and length. If the design is not possible, the
+status bar has one short sentence for each PI that does not fit, for example *PI 1: a radius of 1000 m does not
+fit; 640 m does*, and your points stay: remove the last ones with Backspace and place them farther apart.
 
 ## Importing and exporting CSV
 

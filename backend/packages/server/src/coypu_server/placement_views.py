@@ -35,6 +35,7 @@ from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as commands_
 from coypu_server.context import tile_of, tile_origin
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import no_project
 from coypu_server.placement_scene import (
     GODOT_AXES,
     Library,
@@ -60,7 +61,7 @@ def require_project(session: Session) -> ProjectState:
     if not session.hello_received:
         raise ProtocolError(ErrorCode.NO_SESSION, "session.hello must be sent first")
     if session.project is None:
-        raise ProtocolError(ErrorCode.NO_PROJECT, "no project open; call project.new first")
+        raise no_project()
     return session.project
 
 

@@ -3902,6 +3902,30 @@ The sight triangles of a level crossing's generator: from the road user's eye on
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
 
+### `design.fit_points`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+What `design.create_from_points` would make of the points, without making it: the length, and at each PI the template's radius and the largest radius that fits there with the template's transitions. With no points it gives the template's radius alone. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `points` | `tuple[tuple[float, float], ...]` | `()` |
+| `template` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `radius_m` | `float | None` | required |
+| `length_m` | `float` | required |
+| `feasible` | `bool` | required |
+| `pis` | `tuple[PiFitDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`
+
 ### `rules.import_gauge`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

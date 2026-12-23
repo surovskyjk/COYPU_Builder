@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "first_hour"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -144,6 +144,8 @@ var checks: Dictionary = {}
 ## T-203 Part B: the `cross_section_gauge` block (see [method _read_cross_section_gauge]); empty when the file has none.
 var cross_section_gauge: Dictionary = {}
 
+## T-299: the first hour (see [method _read_first_hour]); empty when the file has none.
+var first_hour: Dictionary = {}
 ## T-176: the design starts (see [method _read_design_start]); empty when the file has none.
 var design_start: Dictionary = {}
 
@@ -342,6 +344,11 @@ func has_perf() -> bool:
 
 func has_alignment_drag() -> bool:
 	return not alignment_drag.is_empty()
+
+
+## T-299: whether the run walks the first hour after its shots.
+func has_first_hour() -> bool:
+	return not first_hour.is_empty()
 
 
 func has_design_start() -> bool:
@@ -563,7 +570,7 @@ func _read(root: Dictionary) -> void:
 		_errors.append("shots is required")
 	elif not (root["shots"] is Array):
 		_errors.append("shots must be an array")
-	elif (root["shots"] as Array).is_empty():
+	elif (root["shots"] as Array).is_empty() and not root.has("first_hour"):
 		_errors.append("shots must list at least one shot")
 	else:
 		_read_shots(root["shots"] as Array)
@@ -583,6 +590,11 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("alignment_drag must be an object")
 
+	if root.has("first_hour"):
+		if root["first_hour"] is Dictionary:
+			_read_first_hour(root["first_hour"] as Dictionary)
+		else:
+			_errors.append("first_hour must be an object")
 	if root.has("design_start"):
 		if root["design_start"] is Dictionary:
 			_read_design_start(root["design_start"] as Dictionary)
@@ -2321,6 +2333,19 @@ func _read_structure_section_shots(raw: Variant) -> Array:
 		elif station != null:
 			shots.append({"station": station, "shot": entry["shot"]})
 	return shots
+
+
+## T-299: `place`, the E and N of the new project's base point, and `draw_points`, at least three fractions of the view: the last one is
+## where the pointer stands.
+func _read_first_hour(raw: Dictionary) -> void:
+	_reject_unknown_keys("first_hour", raw, ["place", "draw_points"])
+	var place: Variant = raw.get("place")
+	var points: Variant = raw.get("draw_points")
+	if not (place is Array) or (place as Array).size() != 2:
+		_errors.append("first_hour: place must be [E, N]")
+	if not (points is Array) or (points as Array).size() < 3:
+		_errors.append("first_hour: draw_points must be a list of at least three [x, y] fractions")
+	first_hour = raw.duplicate(true)
 
 
 ## T-176: the design starts of the capture, in each preset: the New project dialog with the template start chosen, the Draw design

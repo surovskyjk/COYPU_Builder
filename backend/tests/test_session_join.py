@@ -564,6 +564,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "crossing.candidates",  # T-280: where the roads cross the tracks, read only
         "crossing.sight",  # T-280: a level crossing's sight triangles, read only
         "checks.report",  # T-293: the rows of the newest check run, read only
+        "design.fit_points",  # T-299: what a drawing makes before it is a design, read only
         "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only
         "catalogue.bundled_packs",  # T-266: the catalogue packs shipped with the application, read only
         "material.list",  # T-278: the materials, their images, and the files a new one would take

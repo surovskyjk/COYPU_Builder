@@ -17,6 +17,8 @@ MESSAGES: Final[dict[str, str]] = {
     "design.vpi_outside": "VPI {index} at station {station:.3f} m lies outside the alignment",
     "design.curve_ends_fixed": "the first and last VPI cannot carry a curve",
     "design.vpi_radius_not_positive": "VPI {index} has radius {radius:g} m, which is not a positive radius",
+    "design.draw_radius": "PI {pi}: a radius of {radius:.0f} m does not fit; {fits:.0f} m does",
+    "design.draw_no_radius": "PI {pi}: no curve fits here, so move the point",
     "contours.step_not_positive": (
         "the contour interval {interval:g} m and the grid step {step:g} m must both be positive"
     ),

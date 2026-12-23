@@ -309,8 +309,8 @@ async def test_a_builder_catalogue_vehicle_computes_and_its_runs_are_not_coypu_c
     tmp_path, monkeypatch
 ):
     """Contract 3 and 5: a trainset with no COYPU rows runs on its catalogue vehicle through `rows_from_spec`,
-    and each of its runs carries the warning with its key. The shipped catalogue has no dynamics, so the test
-    gives its vehicle some."""
+    and each of its runs carries the warning with its key. This catalogue vehicle has no dynamics, so the test
+    gives it some."""
     wire, alignment_id, _ids = await _synthetic_wire(tmp_path, vehicles=())
     catalogue = Catalogue()
     spec = computed_runs._catalogue()["generic_bemu"]
@@ -336,7 +336,7 @@ async def test_a_builder_catalogue_vehicle_computes_and_its_runs_are_not_coypu_c
 
 async def test_a_vehicle_that_cannot_run_is_left_out_with_a_keyed_warning_and_none_is_e_empty(tmp_path):
     wire, alignment_id, ids = await _synthetic_wire(tmp_path, vehicles=(VEHICLE_A,))
-    await wire.ok("trainset.create", {"spec_key": "tram_generic"})  # the shipped catalogue has no dynamics
+    await wire.ok("trainset.create", {"spec_key": "tram_generic"})  # this one has no dynamics
     reply = await wire.ok("kinematics.compute", {"alignment_id": alignment_id, "tiers": ["I150"]})
     assert [ref["key"] for ref in reply["warning_refs"]] == ["kinematics.vehicle_unusable"]
     assert {run["trainset_id"] for run in reply["runs"]} == set(ids)

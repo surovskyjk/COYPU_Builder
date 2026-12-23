@@ -573,7 +573,7 @@ async def test_an_unknown_alignment_has_no_scenarios_and_a_catalogue_trainset_is
     assert listed["cells"] == []
     catalogue = next(v for v in listed["vehicles"] if v["trainset_id"] == created["trainset_id"])
     assert (catalogue["source"], catalogue["vehicle_index"]) == ("catalogue", None)
-    assert catalogue["permitted_tiers"] == []  # the shipped catalogue has no dynamics, so it cannot run
+    assert catalogue["permitted_tiers"] == []  # this vehicle has no dynamics, so it cannot run
     got, _blobs, _events = await wire.call("coypu.scenarios", {"alignment_id": "nope"})
     assert (got.error.code, got.error.key) == (ErrorCode.NOT_FOUND, "coypu.scenarios.unknown_alignment")
 

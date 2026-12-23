@@ -202,6 +202,18 @@ func seek(t: float) -> void:
 		_timeline.seek(t)
 
 
+## Seeks to the first moment the whole train stands on the track (T-299): a run starts with the train's front at its first stop, which is
+## often the track's end, so the rest of the train would hang in the air behind it. A run that starts well inside the track stays at 0.
+func show_whole_train() -> void:
+	if not _bound:
+		return
+	var length := _trainset_node.total_length()
+	var whole := _table.station_start() + length if _run.direction() >= 0 else _table.station_end() - length
+	var t := _run.time_at_station(whole)
+	if not is_nan(t):
+		_timeline.seek(t)
+
+
 ## Seeks to the first time the lead reaches `s`. A station outside the run goes to the nearer end of the run.
 func seek_station(s: float) -> void:
 	if not _bound:

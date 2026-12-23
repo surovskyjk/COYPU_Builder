@@ -1730,6 +1730,8 @@ func _on_runs_changed() -> void:
 			_refused_key = key if not reason.is_empty() else ""
 			if not reason.is_empty():
 				_refuse_run(reason)
+			elif not _scene_ready_emitted and _run_choice.is_empty() and _bound_run_is(run_id):
+				_playback.show_whole_train()
 			_playback_settled = true
 			_check_scene_ready()
 	await _name_trainsets()

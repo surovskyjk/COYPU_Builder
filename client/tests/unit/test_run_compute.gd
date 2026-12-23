@@ -220,7 +220,7 @@ func test_the_outcome_reads_the_warning_keys_not_their_sentences() -> void:
 
 func test_a_refusal_is_read_by_its_code_and_key() -> void:
 	assert_str(RunCompute.outcome_text(_error("E_EMPTY", "kinematics.no_vehicles", "anything"))).is_equal(
-		"No vehicle of the project can be run by the engines. Open a COYPU run to bring its vehicles.")
+		"No vehicle of the project can be run by the engines. Add one with Add vehicle…, or open a COYPU run to bring its vehicles.")
 	assert_str(RunCompute.outcome_text(_error("E_EMPTY", "other.key", "the backend's sentence"))).is_equal(
 		"Compute runs failed: the backend's sentence")
 	assert_str(RunCompute.outcome_text(_error("E_CANCELLED", "", "no key at all"))).is_equal(

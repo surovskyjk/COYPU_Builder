@@ -12,8 +12,8 @@ Jízdy pocházejí ze dvou míst:
   (otevřít jízdu; [kapitola 3](03-projects-and-alignments.md#otevření-jízdy-z-programu-coypu-coypu));
 - **Compute runs** (vypočítat jízdy) je vypočte přímo v Builderu stejnými výpočetními jádry ([níže](#výpočet-jízd)).
 
-Dokud projekt žádnou jízdu nemá, karta **Timeline** (časová osa) uvádí *Open a COYPU run to play it here* (otevřete
-jízdu COYPU a přehrajte ji zde).
+Dokud projekt žádnou jízdu nemá, karta **Timeline** (časová osa) uvádí *Compute runs on the
+Animate tab, or open a COYPU run, to play a train here* (vypočtěte jízdy na kartě Animate, nebo otevřete jízdu COYPU).
 
 ## Která jízda se přehrává
 
@@ -55,7 +55,9 @@ Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry
 2. Klikněte na **Compute runs**. Otevře se dialog **Compute runs** s názvem trasy a s tím, co se má počítat:
    - **Vehicles** (vozidla): všechny vlaky projektu, u každého odkud pocházejí jeho jízdní data (*from the
      archive*, z archivu, nebo *Builder catalogue*, katalog aplikace Builder). **All** (vše) a **None** (nic)
-     vyberou všechny vlaky nebo žádný. Popisek vlaku jmenuje stupně, na kterých smí jet;
+     vyberou všechny vlaky nebo žádný. Popisek vlaku jmenuje stupně, na kterých smí jet. **Add vehicle…** (přidat
+     vozidlo) vloží do projektu vozidlo vestavěného katalogu, nejprve ta pro druh dopravy trasy, takže lze projet
+     i trať, kterou jste nakreslili. Hodnoty katalogu jsou zaokrouhlené a vymyšlené;
    - **Tiers** (stupně): stupně návrhu převýšení **I100**, **I130**, **I150** a **K**, vybraný je návrhový
      stupeň podle nastavení projektu COYPU (bez nastavení I150). **TTP**, zveřejněná traťová rychlost, se
      nabízí, nese-li ji projekt COYPU; na TTP výpočetní jádra nenavrhují převýšení a smí na něm jet každé

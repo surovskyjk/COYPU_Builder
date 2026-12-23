@@ -23,5 +23,13 @@
     }
   ],
   "coupling_gap_m": 0.0,
+  "dynamics": {
+    "mass_t": 20,
+    "rotating_mass_factor": 1.1,
+    "max_speed_kmh": 60,
+    "brake_decel_ms2": 1.0,
+    "davis": [6.0, 0.03, 0.001],
+    "traction": [[0, 25, 28, 28], [25, 60, 28, 10]]
+  },
   "provenance": "Round values for a generic vehicle of its kind, made up for the procedural models -- no real vehicle, drawing or fleet was measured, and none is named or implied. Verify against real data before use in clearance analysis."
 }
