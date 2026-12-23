@@ -60,6 +60,8 @@ const CONTEXT_DELETE_DIMENSION := 121
 const CONTEXT_EDIT_MARK := 130
 const CONTEXT_DELETE_MARK := 131
 const HINT_MARGIN_PX := 8.0
+## The lines the hint has room for whatever it says, so the paper does not jump from one step of a tool to the next.
+const HINT_LINES := 2
 ## A new notes viewport's place on the paper, from its bottom-left corner, in millimetres; its size is at most the paper's fraction.
 const NOTES_ORIGIN_MM := Vector2(25.0, 15.0)
 const NOTES_SIZE_MM := Vector2(170.0, 60.0)
@@ -296,8 +298,16 @@ func free_area() -> Rect2:
 	return whole
 
 
-## The part of the canvas that Fit frames the paper in: the free area right of the list and above the strip, under the toolbar.
+## The part of the canvas that Fit frames the paper in: the free area right of the list, under the toolbar, and above the strip and
+## Arrange's hint (F426).
 func canvas_fit_area() -> Rect2:
+	var above := above_strip_area()
+	var taken := minf(_hint_room(above.size.x), above.size.y)
+	return Rect2(above.position, Vector2(above.size.x, above.size.y - taken))
+
+
+## The free area right of the list, under the toolbar and above the strip: the paper's, and Arrange's hint along its bottom.
+func above_strip_area() -> Rect2:
 	var free := free_area()
 	var list_w := _list_width(free)
 	var left := free.position.x + list_w + GAP_PX
@@ -489,7 +499,7 @@ func _layout() -> void:
 	_side.size = Vector2(list_w, free.size.y)
 	_side_edge.position = Vector2(free.position.x + list_w, free.position.y)
 	_side_edge.size = Vector2(LIST_EDGE_W_PX, free.size.y)
-	var fit := canvas_fit_area()
+	var fit := above_strip_area()
 	_strip.position = Vector2(fit.position.x, free.end.y - IssuesStrip.HEIGHT_PX)
 	_strip.size = Vector2(fit.size.x, IssuesStrip.HEIGHT_PX)
 	_toolbar.position = Vector2(fit.position.x, free.position.y)
@@ -847,27 +857,52 @@ func _build_hint() -> void:
 	_hint.add_child(_hint_label)
 
 
+## The hint's text and its place. A paper that was fitted is fitted again when the hint takes or gives back its room; one the user has
+## zoomed or panned stays where it is.
 func _update_hint() -> void:
+	var before := canvas_fit_area()
+	var fitted := _canvas.has_sheet() and _canvas.is_fitted()
 	_hint_label.text = _tool.hint()
 	_hint.visible = _tool.is_active()
 	_layout_hint()
+	if fitted and canvas_fit_area() != before:
+		_canvas.fit()
 
 
-## The hint sits along the bottom of the fit area, over the paper and above the strip.
+## The hint sits along the bottom of the area above the strip, under the fitted paper.
 func _layout_hint() -> void:
 	if _hint == null or not _hint.visible:
 		return
-	var fit := canvas_fit_area()
-	var width := maxf(fit.size.x - 2.0 * HINT_MARGIN_PX, 0.0)
-	var panel := _hint.get_theme_stylebox(&"panel")
-	var margins := panel.get_minimum_size() if panel != null else Vector2.ZERO
-	# A wrapping label's least height follows its width, so the label is given its width before it is measured.
-	var inner := maxf(width - margins.x, 0.0)
-	_hint_label.custom_minimum_size = Vector2(inner, 0.0)
-	_hint_label.size = Vector2(inner, _hint_label.size.y)
-	var shown := Vector2(width, _hint_label.get_minimum_size().y + margins.y)
+	var above := above_strip_area()
+	var shown := _hint_size(above.size.x)
 	_hint.size = shown
-	_hint.position = Vector2(fit.position.x + HINT_MARGIN_PX, fit.end.y - shown.y - HINT_MARGIN_PX)
+	_hint.position = Vector2(above.position.x + HINT_MARGIN_PX, above.end.y - shown.y - HINT_MARGIN_PX)
+
+
+## The height the hint takes from the paper in an area `width` wide, its margins included: that of [constant HINT_LINES] lines, or of
+## the text when it is longer. 0 while it is hidden.
+func _hint_room(width: float) -> float:
+	if _hint == null or not _hint.visible:
+		return 0.0
+	var lines := HINT_LINES * _hint_label.get_line_height() + (HINT_LINES - 1) * _hint_label.get_theme_constant(&"line_spacing")
+	return maxf(_hint_size(width).y, lines + _hint_margins().y) + 2.0 * HINT_MARGIN_PX
+
+
+## The hint's size in an area `width` wide. A wrapping label's least height follows its width, so the label is given its width before
+## it is measured.
+func _hint_size(width: float) -> Vector2:
+	var outer := maxf(width - 2.0 * HINT_MARGIN_PX, 0.0)
+	var margins := _hint_margins()
+	var inner := maxf(outer - margins.x, 0.0)
+	if not is_equal_approx(_hint_label.custom_minimum_size.x, inner):
+		_hint_label.custom_minimum_size = Vector2(inner, 0.0)
+		_hint_label.size = Vector2(inner, _hint_label.size.y)
+	return Vector2(outer, _hint_label.get_minimum_size().y + margins.y)
+
+
+func _hint_margins() -> Vector2:
+	var panel := _hint.get_theme_stylebox(&"panel")
+	return panel.get_minimum_size() if panel != null else Vector2.ZERO
 
 
 func _build_dialogs() -> void:
