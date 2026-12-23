@@ -222,8 +222,7 @@ The recipe's exports, and where the app has them:
   tab (see [IFC](26-ifc.md)). Its validation passes.
 - The quantities as CSV and as XLSX: **Export report…** in the Quantities group's **▾** menu.
 - The sheets as PDF and as DXF: **Export…** on the **Drawings** tab.
-- A glTF model of the area, for viewing elsewhere. **No tool:** the app has no glTF export; the recipe's
-  `exports` list has a `gltf` entry with the area's box.
+- A glTF model of the area, for viewing elsewhere: **Export glTF…** in the **IFC** menu on the **Model** tab.
 
 ## Steps without a tool
 
