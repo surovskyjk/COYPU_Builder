@@ -2748,6 +2748,7 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             insertion_point=None if dto.insertion_point is None else tuple(dto.insertion_point),
             insertion_rotation_deg=dto.insertion_rotation_deg,
             opacity=opacity,
+            placement=dto.placement,
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
@@ -2778,6 +2779,7 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         insertion_point=settings.insertion_point,
         insertion_rotation_deg=settings.insertion_rotation_deg,
         opacity=settings.opacity,
+        placement=settings.placement,
     )
 
 

@@ -3860,6 +3860,217 @@ None.
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
 
+### `export.model_dxf_layers`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The layers a model DXF can hold (`export.model_dxf`), each with its key, its default name in `language` and its colour; `on` is false for the ground, which is written only when asked.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `language` | `str` | `'en'` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `layers` | `tuple[ModelDxfLayerDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_BAD_PARAMS`
+
+### `export.model_dxf`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the model as one DXF release 2018 in true coordinates, with no sheet: the alignments as lines, arcs and transitions in chords within `tolerance_m`, their station texts, rails and track centre lines, corridor break lines and earthwork toes, structure outlines, junctions, the objects as blocks with attributes (NAME, TYPE, STATION, TRACK, ID), names, and the ground's contours or triangles where their layers are on. `layers` names, colours and switches the layers. The reply counts what was written by layer and names what was left out. A job; a cancel leaves no file. It changes nothing in the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `dimension` | `str` | `'2d'` |
+| `variant` | `str | None` | `None` |
+| `alignment_id` | `str | None` | `None` |
+| `station_from` | `float | None` | `None` |
+| `station_to` | `float | None` | `None` |
+| `layers` | `tuple[ModelDxfLayerDTO, ...] | None` | `None` |
+| `tolerance_m` | `float` | `0.002` |
+| `stationing_m` | `float` | `100.0` |
+| `contour_interval_m` | `float` | `1.0` |
+| `margin_m` | `float` | `50.0` |
+| `language` | `str` | `'en'` |
+| `overwrite` | `bool` | `False` |
+| `time` | `str | None` | `None` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `entities` | `int` | required |
+| `written` | `tuple[ModelDxfWrittenDTO, ...]` | required |
+| `left_out` | `tuple[ModelDxfLeftOutDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `dxf.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Read a DXF drawing as a base-map import would place it, without importing it: its layers with their entity counts and colours, its unit, its extent in the project CRS, and thinned lines for a small plan picture, with the axes of the active variant's designs.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `horizontal_crs` | `str | None` | `None` |
+| `coordinate_order` | `str` | `'auto'` |
+| `drawing_unit_m` | `float | None` | `None` |
+| `placement` | `tuple[float, float, float, float] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `unit` | `str` | required |
+| `layers` | `tuple[DxfPreviewLayerDTO, ...]` | required |
+| `extent` | `tuple[float, float, float, float]` | required |
+| `origin` | `tuple[float, float]` | required |
+| `lines` | `int` | required |
+| `lines_drawn` | `int` | required |
+| `distance_m` | `float | None` | `None` |
+| `height_from_file` | `bool` | `False` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `xy` | `<f4` | `(n, 2)` | The drawing's thinned lines, E and N relative to `origin`. |
+| `counts` | `<i4` | `(lines_drawn,)` | The vertices of each line. |
+| `layer` | `<i4` | `(lines_drawn,)` | The index in `layers` of each line. |
+| `design_xy` | `<f4` | `(m, 2)` | The designs' axes, E and N relative to `origin`. |
+| `design_counts` | `<i4` | `(designs,)` | The vertices of each design's axis. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_CRS_REQUIRED`, `E_BUSY`
+
+### `dxf.files`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The files of the project's DXF sources and whether each is as it was imported: `same`, `changed` (its content differs) or `missing`.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `files` | `tuple[DxfFileDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
+### `dxf.placement`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The move of an attached drawing by one or two picked point pairs: a shift, or a shift, a turn and a scale. The reply's `placement` goes into the settings of an `import.run` with `reimport_of`, which moves the drawing. It changes nothing.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `pairs` | `tuple[tuple[float, float, float, float], ...]` | required |
+| `keep_size` | `bool` | `False` |
+| `snap_m` | `float` | `0.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `placement` | `tuple[float, float, float, float]` | required |
+| `shift_m` | `float` | required |
+| `turn_deg` | `float` | required |
+| `scale` | `float` | required |
+| `snapped` | `tuple[tuple[float, float], ...]` | required |
+| `error_m` | `float` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `dxf.line_at`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The drawn line nearest a point (within `radius_m`), or the line `key` of `source_id`, read as straights and arcs within `tolerance_m`: its elements, its number of PIs, the largest deviation of the design from the line, and the axis for a ghost. Changes nothing.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `e` | `float | None` | `None` |
+| `n` | `float | None` | `None` |
+| `radius_m` | `float` | `5.0` |
+| `source_id` | `str | None` | `None` |
+| `key` | `str | None` | `None` |
+| `tolerance_m` | `float` | `0.02` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `found` | `bool` | required |
+| `source_id` | `str` | `''` |
+| `key` | `str` | `''` |
+| `layer` | `str` | `''` |
+| `length_m` | `float` | `0.0` |
+| `elements` | `tuple[DxfLineElementDTO, ...]` | `()` |
+| `pis` | `int` | `0` |
+| `deviation_m` | `float` | `0.0` |
+| `points` | `tuple[tuple[float, float, float], ...]` | `()` |
+| `problem` | `str` | `''` |
+| `problem_text` | `str` | `''` |
+| `problem_args` | `dict[str, str | int | float]` | `{}` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `design.from_line`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a design from a drawn line of a base map: its straights and arcs become PIs and radii within `tolerance_m`. The profile runs level or along the ground between its ends, as a design drawn through points gets it. One history entry; undoable.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `key` | `str` | required |
+| `name` | `str` | `''` |
+| `tolerance_m` | `float` | `0.02` |
+| `reverse` | `bool` | `False` |
+| `station_start` | `float` | `0.0` |
+| `template` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `revision` | `int` | required |
+| `elements` | `tuple[DxfLineElementDTO, ...]` | required |
+| `pis` | `int` | required |
+| `deviation_m` | `float` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_READ_ONLY`, `E_BUSY`, `E_READ_ONLY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

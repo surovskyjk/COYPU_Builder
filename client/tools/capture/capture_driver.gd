@@ -265,6 +265,9 @@ func _capture_all() -> void:
 	# T-227
 	if _scenario.has_ifc_export():
 		await _capture_ifc_export()
+	# T-283
+	if _scenario.has_dxf_attach():
+		await _capture_dxf_attach()
 	# T-221 A
 	if _scenario.has_sheets():
 		await _capture_sheets()
@@ -5135,6 +5138,123 @@ func _sheet_shot(editor: SheetsEditor, preset: String, kind: String, sheet_id: S
 	await _shot_png("sheets_%s_%s" % [preset, kind], "sheets")
 
 # --- end T-221 A ---
+
+
+## T-283: an attached drawing (scenario `dxf_attach`, see [method Scenario._read_dxf_attach]): the preview after a drop, the base map in
+## the view with a drawn line read as a design, a plan sheet over the drawing, and the Model as DXF dialog.
+func _capture_dxf_attach() -> void:
+	const CHECK := "dxf_attach"
+	var block: Dictionary = _scenario.dxf_attach
+	var wait_s := float(block["wait_s"])
+	var window := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+	var file: String = Scenario.expand_variables(String(block["file"]), {"COYPU_CAPTURE_SAMPLES": OS.get_environment("COYPU_CAPTURE_SAMPLES").replace("\\", "/")})
+	_shell.apply_preset(&"engineering")
+	_shell.set_chrome_visible(true)
+	var dialog := _shell.import_dialog()
+	var preview := dialog.dxf_preview()
+	_shell.open_dropped_files(PackedStringArray([file]))
+	var previewed := await _wait_until(func() -> bool: return dialog.step() == ImportDialog.STEP_SETTINGS and not preview.picture().lines.is_empty(), wait_s)
+	await _frames(10)
+	var rect := Rect2(Vector2(dialog.position), Vector2(dialog.size))
+	_record_check(CHECK, "dxf_attach_preview", previewed and window.encloses(rect) and preview.error_text().is_empty(),
+		{"dialog": [rect.position, rect.size], "place": preview.place_label().text, "layers": preview.layer_checks().size()})
+	await _shot_png("dxf_attach_preview", CHECK)
+	await dialog.go_next()
+	var imported := await _wait_until(func() -> bool: return dialog.step() == ImportDialog.STEP_RESULT, wait_s)
+	var drawings := func() -> Array: return Session.sources().filter(func(entry: Dictionary) -> bool: return String(entry.get("format_id", "")) == "dxf")
+	await _wait_until(func() -> bool: return not (drawings.call() as Array).is_empty(), wait_s)
+	var source := "" if (drawings.call() as Array).is_empty() else String(((drawings.call() as Array)[0] as Dictionary)["id"])
+	dialog.hide()
+	_record_check(CHECK, "dxf_attach_imported", imported and not source.is_empty(), {"source": source})
+
+	var at: Array = block["line_at"]
+	var camera_manager: CameraManager = _main.camera_manager()
+	camera_manager.fly_to(Origin.to_base64(float(at[0]), float(at[1]), Origin.base_point().z))
+	(camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera).set_view(0.0, 0.9, 260.0)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
+	await get_tree().create_timer(3.0).timeout
+	await _wait_until(func() -> bool: return camera_manager.mode() == CameraManager.Mode.ORBIT, wait_s)
+	await _shot_png("dxf_attach_view", CHECK)
+	var editor: AlignmentEditor = _main.alignment_editor()
+	editor.start_line_design(source)
+	var found := await editor.line_design_tool().pick_plan(float(at[0]), float(at[1]), 5.0)
+	await _frames(10)
+	var report := editor.line_design_tool().dialog()
+	_record_check(CHECK, "dxf_attach_line", found and report.visible and report.error_text().is_empty() and editor.line_design_tool().ghost().vertex_count() > 2,
+		{"ghost": editor.line_design_tool().ghost().vertex_count()})
+	await _shot_png("dxf_attach_line", CHECK)
+	editor.line_design_tool().cancel()
+
+	var design := await _derive_first_import(editor)
+	Session.selection().clear()
+	var sheets: SheetsEditor = _main.sheets_editor()
+	_shell.ribbon().set_active_tab(Ribbon.TAB_DRAWINGS)
+	var generation := sheets.generation_dialog()
+	sheets.on_command(Ribbon.CMD_SHEETS_GENERATE)
+	await _wait_until(func() -> bool: return SetGenerationDialog.designs_of(Session.alignments()).any(
+		func(entry: Dictionary) -> bool: return String(entry.get("alignment_id", "")) == design), wait_s)
+	generation.prepare(Session.alignments(), design)
+	await _wait_until(func() -> bool: return generation.set_choice().item_count > 0, wait_s)
+	if generation.builtin_set_index() >= 0:
+		generation.set_choice().select(generation.builtin_set_index())
+	generation.from_field().set_value(float(block["range"][0]))
+	generation.to_field().set_value(float(block["range"][1]))
+	var outcome: Dictionary = await generation.run()
+	generation.hide()
+	var plan := ""
+	for sheet_id: Variant in (outcome.get("result", {}) as Dictionary).get("sheet_ids", []):
+		if plan.is_empty() and String(sheets.session().sheet(String(sheet_id)).get("title", "")).begins_with("Plan "):
+			plan = String(sheet_id)
+	if plan.is_empty():
+		_errors.append("dxf_attach: no plan sheet was generated: %s" % String(outcome.get("message", "")))
+		return
+	sheets.show_sheet(plan)
+	var session := sheets.session()
+	var canvas := sheets.page().canvas()
+	await _wait_until(func() -> bool: return session.fonts_loaded() and canvas.composition() == session.composition(plan) and canvas.has_sheet(), wait_s)
+	var options := sheets.page().options_dialog()
+	var viewport_id := ""
+	for frame: Dictionary in ViewportTool.frames_of(canvas.composition()):
+		if String(frame["kind"]) == "plan" and viewport_id.is_empty():
+			viewport_id = String(frame["id"])
+	await options.open(plan, viewport_id)
+	var underlay := options.underlay_block()
+	if underlay.source_check(source) != null:
+		underlay.source_check(source).button_pressed = true
+		underlay.colours_choice().select(1)
+		underlay.layer_check(source, "FENCE").button_pressed = false
+	await _frames(6)
+	rect = Rect2(Vector2(options.position), Vector2(options.size))
+	_record_check(CHECK, "dxf_attach_options", options.visible and window.encloses(rect) and underlay.source_check(source) != null and underlay.source_check(source).button_pressed, {"dialog": [rect.position, rect.size]})
+	await _shot_png("dxf_attach_options", CHECK)
+	var applied := await options.apply()
+	options.hide()
+	await _wait_until(func() -> bool: return not session.is_composing() and canvas.composition() == session.composition(plan), wait_s)
+	canvas.fit()
+	# The middle of the plan, close up, where the drawing lies under the design.
+	var close := canvas.zoom() * 3.0
+	canvas.set_view(close, canvas.fit_area().get_center() - Vector2(canvas.paper_size().x * 0.5, canvas.paper_size().y * 0.38) * close)
+	await _frames(6)
+	var layers := {}
+	for path: Dictionary in (canvas.composition().get("result", {}) as Dictionary).get("paths", []):
+		if String(path.get("layer", "")).begins_with("basemap.dxf."):
+			layers[String(path["layer"])] = true
+	_record_check(CHECK, "dxf_attach_sheet", applied != null and applied.type == "res" and layers.has("basemap.dxf.kerb") and not layers.has("basemap.dxf.fence"),
+		{"layers": layers.keys()})
+	await _shot_png("dxf_attach_sheet", CHECK)
+
+	var export := sheets.model_dxf_dialog()
+	await sheets.on_command(Ribbon.CMD_MODEL_DXF)
+	await _wait_until(func() -> bool: return not export.layer_keys().is_empty(), wait_s)
+	# A fictional folder: the dialog is only shown, and the picture names no folder of this machine.
+	export.path_field().text = "/projects/drawings/kralupy.dxf"
+	await _frames(6)
+	rect = Rect2(Vector2(export.position), Vector2(export.size))
+	_record_check(CHECK, "dxf_attach_export", export.visible and window.encloses(rect) and export.error_text().is_empty(), {"dialog": [rect.position, rect.size]})
+	await _shot_png("dxf_attach_export", CHECK)
+	export.hide()
+	sheets.show_page(false)
+	await _frames(4)
 
 
 ## T-258: the plan sheet's notes and legend close up, its Sheet properties dialog, then New viewport → Notes with its options.

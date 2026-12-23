@@ -3034,3 +3034,29 @@ func test_the_cadastral_map_offers_its_named_layers_with_the_suggested_ones_tick
 	await dialog.go_next()
 	var run: Dictionary = backend.params_of("import.run")[0]
 	assert_array(Array(run["settings"]["layers"])).contains_exactly(["parcel_boundaries", "buildings"])
+
+
+## T-283: a drawing declares no coordinate system, so the form takes the project's; its preview's ticks are the layers the import reads.
+func test_a_drawing_takes_the_projects_crs_and_its_previews_layers() -> void:
+	var backend := _backend()
+	var report: Dictionary = _las_report(null).result.duplicate(true)
+	report["format_id"] = "dxf"
+	report["kind"] = "basemap"
+	backend.reply("import.inspect", [_res(report)])
+	backend.reply("source.list", [_res({"sources": []})])
+	backend.reply("dxf.preview", [_res({
+		"extent": [0.0, 0.0, 10.0, 10.0], "origin": [5.0, 5.0], "lines": 0, "lines_drawn": 0, "distance_m": null,
+		"layers": [{"name": "PLAN", "colour": [255, 0, 0], "entities": 2}, {"name": "NOTES", "colour": [0, 0, 255], "entities": 1}],
+	})])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray(["/data/site.dxf"]))
+	await _frames(4)
+	assert_str(String((backend.params_of("dxf.preview")[0] as Dictionary)["horizontal_crs"])).is_equal("EPSG:5514")
+	dialog.dxf_preview().tick_all(false)
+	assert_str(dialog.reason_for_step(ImportDialog.STEP_SETTINGS)).is_equal("Keep at least one layer")
+	dialog.dxf_preview().layer_checks()[0].button_pressed = true
+	await dialog.go_next()
+	var settings: Dictionary = (backend.params_of("import.run")[0] as Dictionary)["settings"]
+	assert_str(String(settings["horizontal_crs"])).is_equal("EPSG:5514")
+	assert_array(settings["layers"]).is_equal(["PLAN"])

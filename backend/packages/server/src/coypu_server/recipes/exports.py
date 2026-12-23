@@ -201,6 +201,22 @@ class ExportSpec:
     run: Callable[[Any, Any], dict[str, Any]]
 
 
+class ModelDxfOptions(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """`model_dxf`: the active variant as one DXF in true coordinates (`export.model_dxf`, T-283). `time`
+    fixes the file's dates."""
+
+    path: str
+    dimension: str = "2d"
+    alignment_id: str | None = None
+    language: str = "en"
+    time: str | None = None
+
+
+def _model_dxf(session: Any, options: ModelDxfOptions) -> dict[str, Any]:
+    params = {name: getattr(options, name) for name in options.__struct_fields__}
+    return session.call("export.model_dxf", {**params, "overwrite": True})
+
+
 EXPORTS: Final[dict[str, ExportSpec]] = {
     "landxml": ExportSpec("landxml", LandxmlOptions, _landxml),
     "report": ExportSpec("report", ReportOptions, _report),  # T-213
@@ -209,6 +225,7 @@ EXPORTS: Final[dict[str, ExportSpec]] = {
     "ifc": ExportSpec("ifc", IfcOptions, _ifc),
     "gltf": ExportSpec("gltf", GltfOptions, _gltf),
     "bcf": ExportSpec("bcf", BcfOptions, _bcf),
+    "model_dxf": ExportSpec("model_dxf", ModelDxfOptions, _model_dxf),  # T-283
 }
 """The export kinds a recipe may name and the CLI's `export` may run. A row per export task (T-231 A)."""
 

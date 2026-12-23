@@ -65,7 +65,7 @@ const LUMA_MEAN_MAX := 0.95
 const LOCALES: Array[String] = ["pseudo"]
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -182,6 +182,8 @@ var quantities: Dictionary = {}
 var ifc_export: Dictionary = {}
 ## T-221 A: the Sheets page's pictures (see [method _read_sheets]); empty when the file has none.
 var sheets: Dictionary = {}
+## T-283: the pictures of an attached drawing (see [method _read_dxf_attach]); empty when the file has none.
+var dxf_attach: Dictionary = {}
 ## T-257: structures placed with their parameters on a built project (see [method _read_structures_authoring]); empty when none.
 var structures_authoring: Dictionary = {}
 
@@ -392,6 +394,10 @@ func has_quantities() -> bool:
 
 func has_ifc_export() -> bool:
 	return not ifc_export.is_empty()
+
+
+func has_dxf_attach() -> bool:
+	return not dxf_attach.is_empty()
 
 
 func has_sheets() -> bool:
@@ -663,6 +669,8 @@ func _read(root: Dictionary) -> void:
 			_read_sheets(root["sheets"] as Dictionary)
 		else:
 			_errors.append("sheets must be an object")
+	if root.has("dxf_attach"):
+		_read_dxf_attach(root["dxf_attach"])
 
 	if root.has("round_trip"):
 		_read_round_trip(root["round_trip"])
@@ -1310,6 +1318,8 @@ const _STRUCTURE_PLACEMENT_KEYS: Array[String] = ["family", "s_from", "s_to", "c
 	"view_side", "pitch", "distance_m", "shot"]
 ## The keys of a `sheets` block (T-221 A).
 const _SHEETS_KEYS: Array[String] = ["presets", "wait_s"]
+## The keys of a `dxf_attach` block (T-283).
+const _DXF_ATTACH_KEYS: Array[String] = ["file", "line_at", "range", "wait_s"]
 const _JUNCTION_PLACE_KEYS: Array[String] = ["presets", "station_m", "spacing_m", "flag_station_m", "flag_pi", "flag_transition_m"]
 ## The keys of a `double_track_section` block (T-180).
 const _DOUBLE_TRACK_SECTION_KEYS: Array[String] = ["presets", "section", "spacing_m", "cant_pi", "cant_mm", "formation_half_width",
@@ -1889,6 +1899,25 @@ func _read_ifc_export(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	ifc_export = block
+
+
+## T-283: `dxf_attach` drops the drawing `file` on the window, pictures its preview, imports it, reads the line nearest the plan point
+## `line_at` ([E, N]) as a design, puts the drawing under the plan sheet of the stations `range` ([from, to]), and shows the Model as DXF
+## dialog. Every wait ends after `wait_s` seconds. No file is written.
+func _read_dxf_attach(raw: Variant) -> void:
+	if not raw is Dictionary:
+		_errors.append("dxf_attach must be an object")
+		return
+	_reject_unknown_keys("dxf_attach", raw, _DXF_ATTACH_KEYS)
+	for key: String in ["line_at", "range"]:
+		var pair: Variant = (raw as Dictionary).get(key)
+		if not (pair is Array and (pair as Array).size() == 2):
+			_errors.append("dxf_attach: %s must be two numbers" % key)
+			return
+	if not (raw as Dictionary).get("file") is String:
+		_errors.append("dxf_attach: file must be a path")
+		return
+	dxf_attach = {"file": raw["file"], "line_at": raw["line_at"], "range": raw["range"], "wait_s": float((raw as Dictionary).get("wait_s", 60.0))}
 
 
 ## T-221 A: `sheets` derives a design from the first import and generates the built-in example drawing set over it through the

@@ -191,6 +191,11 @@ MESSAGES: Final[dict[str, str]] = {
     "gauge.name_taken": "the rule pack '{pack}' holds a gauge named '{name}' already: choose another name",
     "gauge.pack_full": "the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold",
     "gauge.pack_edit": "the rule pack cannot take the gauge: {reason}",
+    # T-283: a drawn line read as a design (`alignment/from_line.py`)
+    "from_line.too_short": "the line has fewer than two different points, so it cannot be a design",
+    "from_line.too_many_vertices": (
+        "the line has {count} vertices, more than the limit of {limit}: simplify it in the drawing"
+    ),
     # T-266: a value's source (`sources.py`, ADR 0030)
     "sources.unknown_key": "the sources entry '{name}' names no value this file defines",
 }

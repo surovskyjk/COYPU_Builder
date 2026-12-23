@@ -26,7 +26,7 @@ const COLUMN_W_PX := 400.0
 const MAX_NOTE_CHARS := 4000
 const MAX_SCALE := 1000000
 const NOTES_HEIGHT_PX := 220.0
-const LAYERS_HEIGHT_PX := 150.0
+const LAYERS_HEIGHT_PX := 120.0
 const HIDDEN_HEIGHT_PX := 80.0
 const CHOICE_W_PX := 220.0
 const STATION_DECIMALS := 3
@@ -85,6 +85,7 @@ var _scale_warning: Label
 var _vertical_row: HBoxContainer
 var _vertical_choice: OptionButton
 var _base_map: CheckBox
+var _underlay: UnderlayOptions
 var _context_row: HBoxContainer
 var _context := {}  # kind -> CheckBox
 var _legend: CheckBox
@@ -270,6 +271,8 @@ static func build_params(sheet_id: String, viewport: Dictionary, form: Dictionar
 				options.erase("context")
 			else:
 				options["context"] = ",".join(kinds)
+	if kind == "plan" and form.has("underlay"):
+		options = UnderlayOptions.merged(options, form["underlay"])
 	if kind not in UNLEGENDED_KINDS and form.has("legend"):
 		if bool(form["legend"]):
 			options.erase("legend")
@@ -425,6 +428,10 @@ func base_map_box() -> CheckBox:
 	return _base_map
 
 
+func underlay_block() -> UnderlayOptions:
+	return _underlay
+
+
 func context_box(kind: String) -> CheckBox:
 	return _context.get(kind) as CheckBox
 
@@ -512,6 +519,8 @@ func form() -> Dictionary:
 			if (_context[wanted] as CheckBox).button_pressed:
 				kinds.append(wanted)
 		found["context"] = kinds
+	if kind == "plan":
+		found["underlay"] = _underlay.form()
 	if kind not in UNLEGENDED_KINDS:
 		found["legend"] = _legend.button_pressed
 	if kind == "notes":
@@ -661,6 +670,8 @@ func _show_viewport() -> void:
 	_fill_vertical(viewport.get("vertical_n"))
 	_base_map.visible = kind in MAP_KINDS
 	_context_row.visible = kind in MAP_KINDS
+	_underlay.visible = kind == "plan"
+	_underlay.show_options(options, Session.sources())
 	_base_map.button_pressed = bool(options.get("base_map", false))
 	var kinds := context_kinds(options.get("context", ""))
 	for wanted: String in CONTEXT_KINDS:
@@ -1001,6 +1012,8 @@ func _build_content(column: VBoxContainer) -> void:
 	_base_map.text = tr("Base map under the design")
 	_base_map.tooltip_text = tr("Draw the imagery the project holds under the plan; areas without imagery stay empty.")
 	column.add_child(_base_map)
+	_underlay = UnderlayOptions.new()
+	column.add_child(_underlay)
 	_context_row = HBoxContainer.new()
 	column.add_child(_context_row)
 	var context_caption := Label.new()

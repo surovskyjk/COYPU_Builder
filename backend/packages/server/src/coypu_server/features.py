@@ -164,6 +164,14 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "label.names": FeatureHandler("coypu_server.label_views", "handle_label_names"),
     # T-285: a design's track category and station ranges, a command
     "design.set_track_use": FeatureHandler("coypu_server.track_use", "handle_set_track_use", command=True),
+    # T-283: DXF both ways
+    "export.model_dxf_layers": FeatureHandler("coypu_server.dxf_model", "handle_model_dxf_layers"),
+    "export.model_dxf": FeatureHandler("coypu_server.dxf_model", "handle_export_model_dxf"),
+    "dxf.preview": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_preview"),
+    "dxf.files": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_files"),
+    "dxf.placement": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_placement"),
+    "dxf.line_at": FeatureHandler("coypu_server.dxf_lines", "handle_dxf_line_at"),
+    "design.from_line": FeatureHandler("coypu_server.dxf_lines", "handle_design_from_line", command=True),
 }
 
 

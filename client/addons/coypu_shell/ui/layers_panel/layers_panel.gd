@@ -14,6 +14,10 @@ extends VBoxContainer
 signal remove_requested(source_id: String)
 ## Emitted when the context menu's "Re-import…" is chosen for a file source (T-156 B1). The shell opens the import dialog in re-import mode.
 signal reimport_requested(source_id: String)
+## "Move by points…" of a DXF base map (T-283).
+signal move_drawing_requested(source_id: String)
+## "Make a design from a line…" of a DXF base map (T-283).
+signal line_design_requested(source_id: String)
 ## Emitted when "Changes…" is chosen: the shell shows the source's last change report.
 signal changes_requested(source_id: String)
 ## Emitted when "Hidden objects…" is chosen for a context source: the shell lists the objects the user hid in it.
@@ -146,6 +150,9 @@ const REMOVE_ID := 0
 const REIMPORT_ID := 1
 const CHANGES_ID := 2
 const HIDDEN_ID := 3
+const REFRESH_ID := 4
+const MOVE_ID := 5
+const LINE_DESIGN_ID := 6
 static func updating_text() -> Dictionary:
 	return {
 		"terrain": TranslationServer.translate("Updating terrain…"),
@@ -228,6 +235,9 @@ var _junction_rows: Array[Dictionary] = []
 ## T-264: the name a junction leg's design is listed by ("Turnout 1 · diverging"), by its design id.
 var _leg_names := {}
 var _corridor_stale := ""
+var _dxf_files := DxfFiles.new()
+## The width column 1 has now: the widest word a row of this rebuild shows there.
+var _word_px := 0
 ## Test seam: how long a shown change may wait for its listing, in seconds.
 var pending_timeout_s := PENDING_TIMEOUT_S
 
@@ -288,8 +298,15 @@ func _ready() -> void:
 	EventBus.terrain_listed.connect(_on_terrain_listed)
 	EventBus.backend_error.connect(_on_backend_error)
 	EventBus.status_message.connect(_on_status_message)
+	_dxf_files.changed.connect(_queue_rebuild)
+	add_child(_dxf_files)
 	set_process(false)
 	_rebuild()
+
+
+## The states of the DXF sources' files (T-283).
+func dxf_files() -> DxfFiles:
+	return _dxf_files
 
 
 ## The theme's colours and fonts are read at a rebuild, so a theme change (a preset switch) draws the tree again (T-142).
@@ -570,6 +587,15 @@ func _fill_menu(source: Dictionary, detail: Dictionary, changes: Dictionary) -> 
 	_menu.add_item(tr("Remove from project…"), REMOVE_ID)
 	if kind != "imagery" and not detail.is_empty():
 		_menu.add_item(tr("Re-import…"), REIMPORT_ID)
+	if String(source.get("format_id", "")) == DxfFiles.FORMAT_ID and not detail.is_empty():
+		_menu.add_item(tr("Refresh from the file"), REFRESH_ID)
+		_menu.set_item_disabled(_menu.get_item_index(REFRESH_ID), not _dxf_files.can_refresh(source_id))
+		if _dxf_files.state(source_id) == DxfFiles.UNKNOWN:
+			_menu.set_item_tooltip(_menu.get_item_index(REFRESH_ID), tr("The project file keeps the name of the drawing, not its folder. Use Re-import… and choose the file."))
+		if String(source.get("kind", "")) == "basemap":
+			_menu.add_item(tr("Make a design from a line…"), LINE_DESIGN_ID)
+			_menu.add_item(tr("Move by points…"), MOVE_ID)
+			_menu.set_item_disabled(_menu.get_item_index(MOVE_ID), not _dxf_files.can_refresh(source_id))
 	_menu.add_item(tr("Changes…"), CHANGES_ID)
 	_menu.set_item_disabled(_menu.get_item_index(CHANGES_ID), changes.is_empty())
 	if CONTEXT_KINDS.has(kind):
@@ -848,6 +874,12 @@ func _on_menu_id_pressed(id: int) -> void:
 			changes_requested.emit(_menu_source_id)
 		HIDDEN_ID:
 			hidden_objects_requested.emit(_menu_source_id)
+		LINE_DESIGN_ID:
+			line_design_requested.emit(_menu_source_id)
+		MOVE_ID:
+			move_drawing_requested.emit(_menu_source_id)
+		REFRESH_ID:
+			_dxf_files.refresh(_menu_source_id)
 
 
 ## Draws the tree again from the layers, the alignments, the sources, the selection and the pending changes. The scroll
@@ -861,7 +893,8 @@ func _rebuild() -> void:
 	# The word column takes its width only while an unavailable row is drawn (T-156 B2, fix round 2, S1): a rebuild gives the columns back, so
 	# after the last unavailable source is repaired the rows look as they did before any source was unavailable.
 	_tree.set_column_expand(0, true)
-	_tree.set_column_custom_minimum_width(1, 0)
+	_word_px = 0
+	_tree.set_column_custom_minimum_width(1, _word_px)
 	var root := _tree.create_item()
 	var alignments := Session.alignments()
 	var sources := Session.sources()
@@ -1039,7 +1072,13 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 	if not available:
 		item.set_text(1, tr("unavailable"))
 		item.set_custom_color(1, _colour(&"dimmed"))
-		_tree.set_column_custom_minimum_width(1, _unavailable_word_width())
+		_widen_word_column(_unavailable_word_width())
+	elif not DxfFiles.word(_dxf_files.state(source_id)).is_empty():
+		var word := DxfFiles.word(_dxf_files.state(source_id))
+		item.set_text(1, word)
+		item.set_custom_color(1, _colour(&"warning"))
+		item.set_tooltip_text(1, DxfFiles.tooltip(_dxf_files.state(source_id)))
+		_widen_word_column(_word_width(word))
 	if context and available:
 		text = tr("%s · %s") % [text, _feature_count_text(int(source.get("object_count", 0)))]
 	elif bool(source.get("surface_model", false)):
@@ -1142,6 +1181,8 @@ func _source_tooltip(source: Dictionary) -> String:
 	if not bool(source.get("available", true)):
 		var reason: Variant = source.get("unavailable_reason")
 		lines.append(String(reason) if reason is String and not String(reason).is_empty() else tr("Its files are not in this project file. Import it again to use it."))
+	elif not DxfFiles.tooltip(_dxf_files.state(String(source.get("id", "")))).is_empty():
+		lines.append(DxfFiles.tooltip(_dxf_files.state(String(source.get("id", "")))))
 	return "\n".join(lines)
 
 
@@ -1225,9 +1266,18 @@ func _sync_selection_highlight() -> void:
 ## The width column 1 needs for the word "unavailable" in the tree's font, with the row's padding (fix round 1, item 8). A column that does not
 ## expand keeps at least this width, so the word is never cut short and the name in column 0 takes the truncation.
 func _unavailable_word_width() -> int:
+	return _word_width(tr("unavailable"))
+
+
+func _widen_word_column(width: int) -> void:
+	_word_px = maxi(_word_px, width)
+	_tree.set_column_custom_minimum_width(1, _word_px)
+
+
+func _word_width(word: String) -> int:
 	var font := _tree.get_theme_font(&"font")
 	var font_size := _tree.get_theme_font_size(&"font_size")
-	return ceili(font.get_string_size(tr("unavailable"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x) + UNAVAILABLE_WORD_PAD_PX
+	return ceili(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x) + UNAVAILABLE_WORD_PAD_PX
 
 
 func _colour(token: StringName) -> Color:

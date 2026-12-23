@@ -414,8 +414,11 @@ the request in flight. `sheet_set.list` marks a sheet `stale` when no compositio
   larger than 10^6 nodes is coarsened by doubling its step and gives `drawing.contours_coarsened`.
 - **Sources beneath the design** (T-259): `base_map_sources` names imagery sources drawn as one image each at print
   resolution, in `basemap.cadastre` for an overlay and `basemap` otherwise. `basemap_records` names base-map sources
-  whose records are drawn in `basemap.parcels`, `basemap.parcel_numbers` (paper texts in the `label` role) or
-  `basemap`. Both take comma-separated ids. A missing image gives `drawing.basemap_unavailable`, as a missing held
+  whose records are drawn in `basemap.parcels`, `basemap.parcel_numbers` (paper texts in the `label` role) or, for an
+  attached drawing (T-283), `basemap.dxf.<layer>`, a sheet layer for each of its layers with the pen of `basemap`.
+  `basemap_layers` chooses the layers of each source (JSON text, `{"<source id>": ["<layer>"]}`; a source it does not
+  name shows them all), `basemap_colours` is `grey` (the default) or `own`, and `basemap_weight` is a factor on the
+  line width, 0.25 to 8. Both take comma-separated ids. A missing image gives `drawing.basemap_unavailable`, as a missing held
   base map does, and the attributions of the sources drawn are one paper text in the `attribution` role at the viewport's lower
   right corner.
 - **Status conventions** (`status.py`, contract A6, applied to every view's model items): each status has a colour,
