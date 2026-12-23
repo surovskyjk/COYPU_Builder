@@ -89,7 +89,7 @@ static func derived_rows(sheet: Dictionary, set_name: String) -> Array:
 		[TranslationServer.translate("Number"), str(int(sheet.get("number", 0)))],
 		[TranslationServer.translate("Revision"), String(latest.get("rev", ""))],
 		[TranslationServer.translate("Date of issue"), String(latest.get("date", ""))],
-		[TranslationServer.translate("Set"), set_name],
+		[TranslationServer.translate("Set", "sheet set"), set_name],
 	]
 
 

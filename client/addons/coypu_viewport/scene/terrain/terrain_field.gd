@@ -991,11 +991,12 @@ static func _refusal_message(kind: String, levels: Array) -> String:
 	for level: Variant in levels:
 		names.append(str(level))
 	var imagery := kind == "imagery"
-	var label := TranslationServer.translate("Imagery") if imagery else TranslationServer.translate("Terrain")
-	var noun := TranslationServer.translate("level") if levels.size() == 1 else TranslationServer.translate("levels")
-	var verb := TranslationServer.translate("has") if levels.size() == 1 else TranslationServer.translate("have")
-	var fallback := TranslationServer.translate("those tiles show without imagery.") if imagery else TranslationServer.translate("showing coarser levels.")
-	return TranslationServer.translate("%s %s %s %s too many tiles to list; %s") % [label, noun, ", ".join(names), verb, fallback]
+	var sentence := (
+		TranslationServer.translate_plural("Imagery level %s has too many tiles to list; those tiles show without imagery.",
+			"Imagery levels %s have too many tiles to list; those tiles show without imagery.", levels.size()) if imagery
+		else TranslationServer.translate_plural("Terrain level %s has too many tiles to list; showing coarser levels.",
+			"Terrain levels %s have too many tiles to list; showing coarser levels.", levels.size()))
+	return sentence % ", ".join(names)
 
 
 static func _is_empty(lists: Dictionary) -> bool:

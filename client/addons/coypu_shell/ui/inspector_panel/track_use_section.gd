@@ -34,7 +34,7 @@ func _init() -> void:
 	_category.fit_to_longest_item = false
 	_category.clip_text = true
 	_category.tooltip_text = tr("The checks take the rule pack's limits for this category. None: the general limits.")
-	_category.add_item(tr("None"))
+	_category.add_item(tr("None", "track category"))
 	for category: String in CATEGORIES:
 		_category.add_item(category_title(category))
 	_category.item_selected.connect(_on_category_selected)

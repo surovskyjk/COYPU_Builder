@@ -13,6 +13,8 @@ user's folders:
 - the backend's port wait is 60 s (`COYPU_BUILDER_PORT_WAIT_SEC`);
 - the proxy variables point at a closed loopback port, loopback excepted (`BLOCKED_PROXY`), so a backend
   the client starts reaches no host but loopback (T-242);
+- the interface is English whatever the machine's language (`--language en`), since the suites compare
+  English texts; a test of another language sets the locale itself and restores it (T-307);
 - gdUnit4's reports go to `reports` under the root (`-rd`), so runs do not share `client/reports`.
 
 Options: `--root DIR` creates the run root inside DIR (default: the system temp folder); `--keep` keeps
@@ -62,6 +64,7 @@ BUNDLED_GODOT = REPO_ROOT / "tools" / "godot" / "Godot_v4.7.2-stable_win64_conso
 GDUNIT_TOOL = "addons/gdUnit4/bin/GdUnitCmdTool.gd"
 HEADLESS_FLAG = "--ignoreHeadlessMode"
 CONTINUE_FLAG = "-c"
+LANGUAGE = "en"
 ADD_FLAGS = ("-a", "--add")
 SUITE_PATTERN = "test_*.gd"
 ORDERS = ("default", "reverse", "shuffle")
@@ -171,7 +174,7 @@ def gdunit_command(godot: str, gdunit_args: Sequence[str], report_dir: Path | No
         args += ["-rd", str(report_dir)]
     if HEADLESS_FLAG not in args:
         args.append(HEADLESS_FLAG)
-    return [godot, "--headless", "--path", str(CLIENT), "-s", GDUNIT_TOOL, *args]
+    return [godot, "--headless", "--language", LANGUAGE, "--path", str(CLIENT), "-s", GDUNIT_TOOL, *args]
 
 
 def selects_suite(gdunit_args: Sequence[str], suite_path: str, client: Path | None = None) -> bool:

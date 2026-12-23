@@ -9,6 +9,8 @@ extends AcceptDialog
 
 signal preset_selected(id: StringName)
 signal opacity_changed(value: float)
+## The user chose the interface's language (T-307), one of [constant UserSettings.LANGUAGES]; it shows from the next start.
+signal language_selected(code: String)
 ## The user chose an anti-aliasing count (0, 2, 4 or 8), or switched temporal anti-aliasing on or off (T-144 A).
 signal msaa_selected(samples: int)
 ## The Sun row's time was chosen (T-234): an ISO 8601 UTC time, which the shell sends to the project's sun.utc setting.
@@ -31,6 +33,8 @@ const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_pe
 const SETTINGS_BODY_SIZE := Vector2(760, 520)
 
 var _style: OptionButton
+var _language: OptionButton  # T-307
+var _language_note: Label
 var _style_note: Label
 var _opacity: HSlider
 var _opacity_value: Label
@@ -68,6 +72,64 @@ func show_values(preset_id: StringName, opacity: float) -> void:
 			_style.select(index)
 	_opacity.set_value_no_signal(UiPreset.clamp_opacity(opacity))
 	_refresh_labels()
+
+
+## Shows the kept language without emitting anything (T-307).
+func show_language(code: String) -> void:
+	_language.select(maxi(UserSettings.LANGUAGES.find(code), 0))
+	_refresh_language_note()
+
+
+func language_choice() -> OptionButton:
+	return _language
+
+
+func language_note() -> Label:
+	return _language_note
+
+
+## The languages by code, each under its own name, so that a user who cannot read the present one finds theirs.
+static func language_names() -> Dictionary:
+	return {
+		UserSettings.LANGUAGE_SYSTEM: TranslationServer.translate("As the system"),
+		"en": "English",
+		"cs": "Čeština",
+	}
+
+
+func _build_language(grid: GridContainer) -> void:
+	var label := Label.new()
+	label.text = tr("Language")
+	grid.add_child(label)
+	_language = OptionButton.new()
+	_language.name = "LanguageChoice"
+	_language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var names := language_names()
+	for code in UserSettings.LANGUAGES:
+		_language.add_item(names[code])
+		_language.set_item_metadata(_language.item_count - 1, code)
+	_language.item_selected.connect(_on_language_selected)
+	grid.add_child(_language)
+	grid.add_child(Control.new())
+	_language_note = Label.new()
+	_language_note.theme_type_variation = &"HintLabel"
+	_language_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_language_note.custom_minimum_size = Vector2(520, 0)
+	grid.add_child(_language_note)
+	_refresh_language_note()
+
+
+func _on_language_selected(index: int) -> void:
+	_refresh_language_note()
+	language_selected.emit(String(_language.get_item_metadata(index)))
+
+
+func _refresh_language_note() -> void:
+	var chosen := String(_language.get_item_metadata(maxi(_language.selected, 0)))
+	if chosen != UserSettings.started_language():
+		_language_note.text = tr("Close COYPU Builder and start it again to change the language.")
+	else:
+		_language_note.text = tr("A change of the language shows after the next start.")
 
 
 ## The Sun block (T-234): a heading, the sun time in UTC with its Set button, and the sun's answer. The time is saved through the
@@ -264,6 +326,7 @@ func _build() -> void:
 	grid.add_theme_constant_override(&"v_separation", 8)
 	column.add_child(grid)
 
+	_build_language(grid)
 	var style_label := Label.new()
 	style_label.text = tr("Interface style")
 	grid.add_child(style_label)

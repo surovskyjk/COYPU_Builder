@@ -151,7 +151,7 @@ static func context_kinds(value: Variant) -> PackedStringArray:
 static func kind_name(kind: String) -> String:
 	match kind:
 		"plan":
-			return TranslationServer.translate("Plan")
+			return TranslationServer.translate("Plan", "viewport kind")
 		"profile":
 			return TranslationServer.translate("Profile")
 		"cross_section":
@@ -1067,7 +1067,7 @@ func _build_content(column: VBoxContainer) -> void:
 	var layers_caption := _caption(tr("Layers"))
 	layers_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layers_head.add_child(layers_caption)
-	for spec: Array in [["AllLayers", tr("All"), true], ["NoLayers", tr("None"), false]]:
+	for spec: Array in [["AllLayers", tr("All"), true], ["NoLayers", tr("None", "none of the list"), false]]:
 		var button := Button.new()
 		button.name = String(spec[0])
 		button.text = String(spec[1])

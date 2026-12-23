@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-23" name="report_1" tests="49" failures="0" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_language" package="tests/unit" timestamp="2026-12-23T11:36:19" hostname="localhost" tests="8" failures="0" errors="0" skipped="0" flaky="0" time="0.197">
+		<testcase name="test_the_language_is_the_systems_until_chosen_and_survives_a_reload" classname="test_language" time="0.015">
+		</testcase>
+		<testcase name="test_an_unknown_language_in_the_file_is_ignored" classname="test_language" time="0.012">
+		</testcase>
+		<testcase name="test_the_start_takes_the_kept_language_once" classname="test_language" time="0.011">
+		</testcase>
+		<testcase name="test_the_systems_language_leaves_the_engines_choice" classname="test_language" time="0.012">
+		</testcase>
+		<testcase name="test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart" classname="test_language" time="0.067">
+		</testcase>
+		<testcase name="test_the_catalogue_gives_czech_texts_contexts_and_three_plural_forms" classname="test_language" time="0.011">
+		</testcase>
+		<testcase name="test_the_engines_own_controls_are_czech" classname="test_language" time="0.008">
+		</testcase>
+		<testcase name="test_a_decimal_comma_is_read_where_a_number_is_typed" classname="test_language" time="0.009">
+		</testcase>
+	</testsuite>
+	<testsuite id="1" name="test_count_plurals" package="tests/unit" timestamp="2026-12-23T11:36:20" hostname="localhost" tests="10" failures="0" errors="0" skipped="0" flaky="0" time="0.142">
+		<testcase name="test_the_checks_counts_and_the_pack_details" classname="test_count_plurals" time="0.011">
+		</testcase>
+		<testcase name="test_the_corridors_build" classname="test_count_plurals" time="0.010">
+		</testcase>
+		<testcase name="test_a_design_from_csv" classname="test_count_plurals" time="0.009">
+		</testcase>
+		<testcase name="test_the_quantities_and_the_reports_files" classname="test_count_plurals" time="0.009">
+		</testcase>
+		<testcase name="test_the_work_breakdown_editor" classname="test_count_plurals" time="0.008">
+		</testcase>
+		<testcase name="test_the_review_topics" classname="test_count_plurals" time="0.008">
+		</testcase>
+		<testcase name="test_the_export_dialogs" classname="test_count_plurals" time="0.009">
+		</testcase>
+		<testcase name="test_the_import_dialogs_and_the_change_report" classname="test_count_plurals" time="0.008">
+		</testcase>
+		<testcase name="test_the_shells_own_lines" classname="test_count_plurals" time="0.008">
+		</testcase>
+		<testcase name="test_a_catalogue_with_three_forms_gives_each_count_its_own" classname="test_count_plurals" time="0.009">
+		</testcase>
+	</testsuite>
+	<testsuite id="2" name="test_user_settings" package="tests/unit" timestamp="2026-12-23T11:36:20" hostname="localhost" tests="31" failures="0" errors="0" skipped="0" flaky="0" time="0.422">
+		<testcase name="test_defaults" classname="test_user_settings" time="0.023">
+		</testcase>
+		<testcase name="test_default_opacity_comes_from_the_current_preset" classname="test_user_settings" time="0.022">
+		</testcase>
+		<testcase name="test_opacity_is_clamped_to_the_allowed_range" classname="test_user_settings" time="0.011">
+		</testcase>
+		<testcase name="test_unknown_preset_id_is_ignored" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_choices_survive_a_save_and_reload" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_memory_only_settings_write_nothing" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_missing_file_gives_the_defaults" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_corrupt_file_gives_the_defaults" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_wrong_value_types_are_ignored" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_stored_out_of_range_opacity_is_clamped_on_load" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_file_with_lf_line_endings_loads" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_file_with_crlf_line_endings_loads" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_source_boundary_toggle_persists" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_a_damaged_boundary_value_falls_back_to_off" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_view_and_render_defaults" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_view_and_render_choices_round_trip" classname="test_user_settings" time="0.011">
+		</testcase>
+		<testcase name="test_each_render_value_round_trips_through_the_file" classname="test_user_settings" time="0.012">
+		</testcase>
+		<testcase name="test_unknown_view_and_render_values_are_ignored" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_a_damaged_view_or_render_line_falls_back_to_its_default" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_a_view_or_render_change_emits_once" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_msaa_samples_map_to_the_engine_modes" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_diagnostics_limits_start_at_the_users_defaults" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_a_saved_diagnostics_limit_wins_over_the_default" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_a_file_holding_the_old_defaults_keeps_them_as_the_users_values" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_diagnostics_limits_round_trip_per_mode_and_keep_the_other_modes" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_diagnostics_limits_refuse_unknown_keys_negative_and_non_finite_values" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_a_damaged_diagnostics_line_is_skipped_and_zero_means_no_limit" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_the_diagnostics_changed_signal_fires_once_per_real_change" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_the_xr_comfort_settings_default_and_round_trip" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_a_snap_angle_outside_the_choices_or_a_damaged_xr_line_is_ignored" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_the_review_author_is_one_line_and_round_trips" classname="test_user_settings" time="0.008">
+		</testcase>
+	</testsuite>
+</testsuites>

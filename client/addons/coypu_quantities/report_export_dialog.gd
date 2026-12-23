@@ -302,7 +302,7 @@ func _build() -> void:
 	_format.tooltip_text = tr("CSV writes one file with every section; XLSX one workbook with a sheet per section")
 	_format.item_selected.connect(_on_format_selected)
 	grid.add_child(_format)
-	_caption(grid, tr("Sections"))
+	_caption(grid, tr("Sections", "report"))
 	var sections := GridContainer.new()
 	sections.name = "Sections"
 	sections.columns = 2

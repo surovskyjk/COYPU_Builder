@@ -507,7 +507,7 @@ static func default_commands() -> Array[Dictionary]:
 			# The compact (Sandbox) ribbon shows the gear alone: its one row holds the tab headers (T-170 B2, T-193, integration 7) and must
 			# fit 1280 px.
 			"action": "shell_open_settings", "icon_only": true,
-			"tip": TranslationServer.translate("Interface style and panel translucency."),
+			"tip": TranslationServer.translate("Language, interface style, panel translucency and other settings."),
 		},
 	]
 
