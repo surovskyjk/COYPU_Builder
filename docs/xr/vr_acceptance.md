@@ -101,6 +101,24 @@ asked for 18 picks a frame.
 (2×: 770 MiB); every gate figure was met. The GPU time barely moved, so the headset's own GPU time should be compared
 with the proxy's in session 1 before 4× is considered.
 
+**A check run after T-268** (one run of the whole route on 2026-12-22, not a gate run): GPU p99 4.72 ms, render thread 1.13 ms,
+main thread 5.32 ms (table-top 5.96 ms), longest frame 11.72 ms, 699 draw calls, 763 MiB of video memory, streaming
+1.65 ms, and teleports that land within 0.0 mm. Every gate figure was met.
+
+**Check runs after T-287** (three runs of the whole route on 2026-12-23, not gate runs). The PC was short of memory: 11 to 414 MB
+were free, and it read about 10,000 pages a second back from the disk. The third run is the code of T-271, before the features of
+that night, as a control.
+
+| Run | GPU p99 | Render p99 | Main p99 | Longest frame | Frames over 22.2 ms | Draw calls | Triangles | Video memory | Streaming p99 |
+|---|---|---|---|---|---|---|---|---|---|
+| T-287, first | 4.65 ms | 1.02 ms | 5.34 ms | **113.64 ms** | 4 | 699 | 2.98 M | 806 MiB | 1.75 ms |
+| T-287, second | 4.64 ms | 0.99 ms | 5.23 ms | **87.91 ms** | 6 | 699 | 2.98 M | 801 MiB | 1.71 ms |
+| T-271, control | 4.69 ms | 0.97 ms | 4.91 ms | **61.76 ms** | 3 | 697 | 2.32 M | 771 MiB | 1.70 ms |
+
+The longest frame misses its gate of 22.2 ms in all three; every other figure is met. The control misses it too, so most of it comes
+from the PC's state and not from the features. Three runs are too few to say that the features add nothing: repeat the check after
+the PC is restarted, before the headset session.
+
 ## Session 1, the setup
 
 To be filled in during the session.
