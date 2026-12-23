@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import random
+import statistics
 import struct
 import time
 import uuid
@@ -454,10 +455,19 @@ def _big_archive() -> BcfArchive:
     return BcfArchive(topics=tuple(topics))
 
 
+DISK_FACTOR = 1.5
+"""A write may take this many times a plain write of the same bytes, where the disk alone fills the budget."""
+
+
 def test_two_hundred_topics_with_a_mebibyte_snapshot_each_write_and_read_within_five_seconds(tmp_path):
+    """The write is 200 MiB of stored snapshots, so on a slow disk it is the disk's time: a plain write of the
+    same bytes is measured beside each sample, and the budget is never under 1.5 times its median."""
     archive = _big_archive()
+    data = to_bytes(archive)
     path = tmp_path / "big.bcf"
+    plain = tmp_path / "plain.bin"
     writes: list[float] = []
+    plains: list[float] = []
     reads: list[float] = []
     with measuring():
         for _ in range(min(3, LONG_REPEATS)):
@@ -465,12 +475,39 @@ def test_two_hundred_topics_with_a_mebibyte_snapshot_each_write_and_read_within_
             write_bcf(archive, path)
             writes.append((time.perf_counter() - started) * 1000.0)
             started = time.perf_counter()
+            plain.write_bytes(data)
+            plains.append((time.perf_counter() - started) * 1000.0)
+            started = time.perf_counter()
             read = read_bcf(path)
             reads.append((time.perf_counter() - started) * 1000.0)
     assert len(read.topics) == TOPICS_BUDGET
     assert path.stat().st_size >= TOPICS_BUDGET * SNAPSHOT_BYTES
-    assert_median_within_budget(writes, BUDGET_S * 1000.0, "write of 200 topics with 1 MiB snapshots")
+    print(f"200 topics with 1 MiB snapshots: writes {writes} ms, plain writes {plains} ms, reads {reads} ms")
+    assert path.read_bytes() == data
+    budget_ms = max(BUDGET_S * 1000.0, DISK_FACTOR * statistics.median(plains))
+    assert_median_within_budget(writes, budget_ms, "write of 200 topics with 1 MiB snapshots")
     assert_median_within_budget(reads, BUDGET_S * 1000.0, "read of 200 topics with 1 MiB snapshots")
+
+
+def test_a_disk_error_in_the_middle_of_a_write_keeps_the_file_that_was_there(tmp_path, monkeypatch):
+    path = tmp_path / "kept.bcf"
+    path.write_bytes(b"the old file")
+    written = zipfile.ZipFile.writestr
+    calls: list[str] = []
+
+    def full(self: zipfile.ZipFile, info: zipfile.ZipInfo, data: bytes) -> None:
+        calls.append(info.filename)
+        if len(calls) == 5:
+            raise OSError(28, "No space left on device")
+        written(self, info, data)
+
+    monkeypatch.setattr(zipfile.ZipFile, "writestr", full)
+    with pytest.raises(MessageError) as refused:
+        write_bcf(_big_archive(), path)
+    assert refused.value.key == "bcf.cannot_write"
+    assert len(calls) == 5
+    assert path.read_bytes() == b"the old file"
+    assert [item.name for item in tmp_path.iterdir()] == ["kept.bcf"]
 
 
 # --- T-224 B, contract 8: every element of the IFC export resolves on import --------------------------------

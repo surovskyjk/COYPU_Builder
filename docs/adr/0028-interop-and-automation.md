@@ -164,7 +164,8 @@ What exists:
 - Building scenario 1 from its recipe headless: at most 5 minutes on the laptop, exports included; scenario 2:
   at most 3 minutes.
 - A recipe exported from a history of 500 entries: at most 5 s.
-- A BCF archive of 200 topics with snapshots: written or read in at most 5 s.
+- A BCF archive of 200 topics with snapshots: written or read in at most 5 s. The snapshots are stored, so a
+  write is mostly the disk's time: where a plain write of the same bytes is slow, 1.5 times that is allowed.
 - A glTF export of scenario 1: at most 60 s and 1 GB.
 
 ## Alternatives rejected

@@ -12,6 +12,7 @@ import os
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+from typing import IO
 
 from coypu_io_bcf.model import (
     BCF_VERSION,
@@ -217,26 +218,31 @@ def _members(archive: BcfArchive) -> dict[str, bytes]:
     return members
 
 
-def to_bytes(archive: BcfArchive) -> bytes:
-    """The archive's zip bytes: the same for the same archive, on every platform."""
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
-        for name, data in sorted(_members(archive).items()):
+def _zip_into(members: dict[str, bytes], target: Path | IO[bytes]) -> None:
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+        for name, data in sorted(members.items()):
             info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
             info.compress_type = zipfile.ZIP_STORED if name.endswith(STORED_SUFFIX) else zipfile.ZIP_DEFLATED
             info.create_system = _CREATE_SYSTEM
             info.external_attr = _FILE_MODE << 16
             zipped.writestr(info, data)
+
+
+def to_bytes(archive: BcfArchive) -> bytes:
+    """The archive's zip bytes: the same for the same archive, on every platform."""
+    buffer = io.BytesIO()
+    _zip_into(_members(archive), buffer)
     return buffer.getvalue()
 
 
 def write_bcf(archive: BcfArchive, path: Path | str) -> None:
-    """Writes the archive to `path` through a temporary file beside it, which then replaces `path`."""
+    """Writes the archive to `path` through a temporary file beside it, which then replaces `path`. The bytes
+    are those of `to_bytes`, written as they are made: 200 snapshots are not held a second time."""
     target = Path(path)
-    data = to_bytes(archive)
+    members = _members(archive)
     temporary = target.with_name(target.name + ".part")
     try:
-        temporary.write_bytes(data)
+        _zip_into(members, temporary)
         os.replace(temporary, target)
     except OSError as exc:
         temporary.unlink(missing_ok=True)
