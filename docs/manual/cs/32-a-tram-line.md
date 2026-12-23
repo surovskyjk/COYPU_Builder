@@ -88,13 +88,13 @@ Tam, kde každá kolej kříží ulici, umístěte křížení s ulicí: na kart
 klepněte na **Diamond** a umístěte ho na kolej Track 1 v 347 m s příčnou ulicí jako druhou kolejí, potom na kolej
 Track 2 v 347 m (viz [Výhybky a křížení](21-junctions.md)). Každé vede kolejnice své koleje přes 7,0 m širokou
 vozovku ulice, 3,535 m na každou stranu od křížení pod úhlem 81,9°. Pás ulice je ve 3D pohledu přerušen tam, kde
-leží kolejnice, podél ulice 1,269 m na každou stranu od každého křížení, a každé přerušení je vykresleno jako
-zpevněný panel ve výšce hlavy kolejnice, takže kolejnice jsou vidět přes celou ulici. Křížení s ulicí nemá výhybku
-ani srdcovku, a kontrola vzdálenosti spojení ho proto vynechává; chybou je, jen kde se na své koleji překrývá s
-jiným spojením. Dvě ulice, které se kříží navzájem, spojení nedostanou: hlavní kolej rodiny musí být tramvajová,
-takže silnici tam odmítne s `junction.mode_mismatch`.
+leží kolejnice, podél ulice 1,269 m na každou stranu od každého křížení. Přerušení bližší než 1 m se spojí, takže
+zde mají obě koleje jedno společné. Je vykresleno jako zpevněný panel ve výšce hlavy kolejnice, takže kolejnice
+jsou vidět přes celou ulici. Křížení s ulicí nemá výhybku ani srdcovku, a kontrola vzdálenosti spojení ho proto
+vynechává; chybou je, jen kde se na své koleji překrývá s jiným spojením. Dvě ulice, které se kříží navzájem,
+spojení nedostanou: hlavní kolej rodiny musí být tramvajová, takže silnici tam odmítne s `junction.mode_mismatch`.
 
-![Křížení s ulicí zblízka: koleje Track 1 a Track 2 křížící příčnou ulici, jejich kolejnice nad zpevněnými panely v místech, kde je pás ulice přerušen](../img/32-crossing.png)
+![Křížení s ulicí zblízka: koleje Track 1 a Track 2 křížící příčnou ulici, jejich kolejnice nad zpevněným panelem v místě, kde je pás ulice přerušen](../img/32-crossing.png)
 
 ## Blok 4: odbočení do ulice
 

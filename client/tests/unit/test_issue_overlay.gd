@@ -17,6 +17,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
 	Session.view().set_mode(_saved_mode)
 	Session.view().set_look(ViewState.ENGINEERING)
 	Session.view().set_show_overlays(false)
@@ -204,3 +205,56 @@ func test_a_band_s_stations_keep_both_ends_and_stay_bounded() -> void:
 	var long := IssueOverlay.band_stations(0.0, 50000.0)
 	assert_int(long.size()).is_equal(IssueOverlay.MAX_BAND_POINTS)
 	assert_float(long[-1]).is_equal(50000.0)
+
+
+## F433: a band's width on the screen is the full one up to 150 m from the camera, then in proportion to 1 / distance, never under the
+## least one.
+func test_a_band_s_width_falls_with_the_distance_beyond_150_m() -> void:
+	assert_float(IssueOverlay.band_width_px(0.0)).is_equal(7.0)
+	assert_float(IssueOverlay.band_width_px(20.0)).is_equal(7.0)
+	assert_float(IssueOverlay.band_width_px(150.0)).is_equal(7.0)
+	assert_float(IssueOverlay.band_width_px(300.0)).is_equal_approx(3.5, 1e-6)
+	assert_float(IssueOverlay.band_width_px(600.0)).is_equal_approx(1.75, 1e-6)
+	assert_float(IssueOverlay.band_width_px(5000.0)).is_equal(1.5)
+
+
+## F433: a band drawn along the track, seen from over its start, is full at its near end and thin at its far end; the plan's parallel
+## camera keeps the full width all along. The same holds with the render origin a few kilometres away.
+func test_a_band_is_wide_near_the_camera_and_thin_far_from_it() -> void:
+	for shift: float in [0.0, 5000.0]:
+		Origin.shift_to(shift, 0.0, 0.0)
+		var parts := _scene([ChecksFakes.issue("long", DESIGN, 50.0, 900.0, "warning")])
+		var camera: Camera3D = parts[1]
+		camera.position = Origin.local_of(PackedFloat64Array([0.0, 5.0, 0.0]))
+		camera.rotation = Vector3.ZERO
+		var item := _by_id(await _drawn(parts[0]), "long")
+		var widths: PackedFloat32Array = item["widths"]
+		assert_int(widths.size()).is_equal((item["points"] as PackedVector2Array).size())
+		assert_float(widths[0]).is_equal(IssueOverlay.BAND_WIDTH_PX)
+		assert_float(widths[-1]).is_equal(IssueOverlay.BAND_MIN_WIDTH_PX)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.size = 1200.0
+		camera.position = Origin.local_of(PackedFloat64Array([0.0, 900.0, -500.0]))
+		camera.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+		widths = _by_id(await _drawn(parts[0]), "long")["widths"]
+		assert_int(widths.count(IssueOverlay.BAND_WIDTH_PX)).is_equal(widths.size())
+
+
+## F433: no stretch is drawn wider than it is long on the screen, down to the least width.
+func test_a_band_is_never_wider_than_it_is_long() -> void:
+	var full := PackedFloat32Array([7.0, 7.0])
+	assert_array(IssueOverlay.capped_widths(PackedVector2Array([Vector2.ZERO, Vector2(0.0, 40.0)]), full)).is_equal(full)
+	assert_array(IssueOverlay.capped_widths(PackedVector2Array([Vector2.ZERO, Vector2(0.0, 4.0)]), full)).is_equal(PackedFloat32Array([4.0, 4.0]))
+	assert_array(IssueOverlay.capped_widths(PackedVector2Array([Vector2.ZERO, Vector2(0.0, 0.2)]), full)).is_equal(PackedFloat32Array([1.5, 1.5]))
+
+
+## F433: the ribbon's vertices lie half the point's width either side of the line, and points that fall together on the screen are one.
+func test_the_ribbon_has_each_point_s_width_and_skips_points_that_fall_together() -> void:
+	var points := PackedVector2Array([Vector2(0.0, 100.0), Vector2(0.0, 50.0), Vector2(0.3, 49.9), Vector2(0.0, 0.0)])
+	var ribbon := IssueOverlay.ribbon_of(points, PackedFloat32Array([7.0, 4.0, 4.0, 1.5]))
+	var vertices: PackedVector2Array = ribbon["vertices"]
+	assert_int(vertices.size()).is_equal(3 * 4)
+	for k in 3:
+		assert_float(vertices[4 * k + 1].distance_to(vertices[4 * k + 2])).is_equal_approx([7.0, 4.0, 1.5][k], 1e-4)
+	assert_int((ribbon["indices"] as PackedInt32Array).size()).is_equal(2 * 3 * 6)
+	assert_array(IssueOverlay.ribbon_of(PackedVector2Array([Vector2.ONE, Vector2.ONE]), PackedFloat32Array([1.5, 1.5]))["vertices"]).is_empty()

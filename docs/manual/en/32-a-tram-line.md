@@ -87,13 +87,13 @@ Where each track crosses the street, place a street crossing: on the **Junctions
 `tram_street_crossing`, click **Diamond**, and place it on Track 1 at 347 m with the cross street as its second
 track, then on Track 2 at 347 m (see [Junctions](21-junctions.md)). Each lays its track's rails over the street's
 7.0 m carriageway, 3.535 m either side of the crossing at 81.9°. The street's strip in the 3D view is cut where
-the rails lie, 1.269 m either side of each crossing along the street, and each cut is drawn as a paved panel at
-the rails' head, so the rails show across the whole street. A street crossing has no switch and no frog, so the
-junction spacing check leaves it out; it is an error only where it overlaps another junction on its track. Two
-streets crossing each other get no junction: the family's main track must be a tram track, so it refuses a road
-there with `junction.mode_mismatch`.
+the rails lie, 1.269 m either side of each crossing along the street. Cuts closer than 1 m are one, so the two
+tracks share one cut here. It is drawn as a paved panel at the rails' head, so the rails show across the whole
+street. A street crossing has no switch and no frog, so the junction spacing check leaves it out; it is an error
+only where it overlaps another junction on its track. Two streets crossing each other get no junction: the
+family's main track must be a tram track, so it refuses a road there with `junction.mode_mismatch`.
 
-![The street crossings up close: Track 1 and Track 2 crossing the cross street, their rails over the paved panels where the street's strip is cut](../img/32-crossing.png)
+![The street crossings up close: Track 1 and Track 2 crossing the cross street, their rails over the paved panel where the street's strip is cut](../img/32-crossing.png)
 
 ## Block 4: the street junction
 
