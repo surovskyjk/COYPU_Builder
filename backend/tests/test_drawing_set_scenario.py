@@ -401,7 +401,7 @@ def test_the_bridge_and_the_sections_are_hatched_by_their_content(exported: Expo
             for item in viewport.model_items:
                 if isinstance(item, Path_) and item.fill is not None and item.fill.hatch is not None:
                     section_hatches.add(item.fill.hatch.name)
-    assert {"ballast", "gravel"} <= section_hatches
+    assert "ballast" in section_hatches  # it lies on the formation, with no layer between (T-303)
     assert section_hatches & {"cut", "fill"}
 
 

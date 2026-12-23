@@ -97,6 +97,10 @@ func _type(field: LineEdit, text: String) -> void:
 	field.text_changed.emit(text)
 
 
+func _same_colour(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.005 and absf(a.g - b.g) < 0.005 and absf(a.b - b.b) < 0.005 and absf(a.a - b.a) < 0.005
+
+
 func _catalogue_size() -> int:
 	var listed := await Backend.request("catalogue.list", {})
 	return (listed.result.get("entries", []) as Array).size()
@@ -170,10 +174,11 @@ func test_an_imported_model_appears_in_the_library_and_places() -> void:
 	for key: Variant in entry.get("mesh_keys", []):
 		var mesh := await _editor.meshes().mesh(String(key))
 		assert_object(mesh).append_failure_message(String(key)).is_not_null()
-		# The cube's one material, `paint`, is drawn in the base colour its file gives (`make_model_fixtures.py`: BOX_RGBA).
+		# The cube's one material, `paint`, is drawn in the base colour its file gives (`make_model_fixtures.py`: BOX_RGBA),
+		# which a glTF file holds as linear values and a material as sRGB (T-305).
 		for surface in (mesh.get_surface_count() if mesh != null else 0):
 			var material := mesh.surface_get_material(surface) as StandardMaterial3D
-			painted = painted or (material != null and material.albedo_color.is_equal_approx(_BOX_RGBA))
+			painted = painted or (material != null and _same_colour(material.albedo_color, _BOX_RGBA.linear_to_srgb()))
 	assert_bool(painted).is_true()
 	# It places: a click of the Place tool, away from tracks, at the pointer's height.
 	_editor.set_snap_track(false)

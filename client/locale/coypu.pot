@@ -5320,11 +5320,11 @@ msgstr ""
 msgid "H [m]"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:46
+#: client/addons/coypu_checks/report/limit_names.gd:48
 msgid "Half width of the free space"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:48
+#: client/addons/coypu_checks/report/limit_names.gd:50
 msgid "Half width of the free space in a station"
 msgstr ""
 
@@ -5392,11 +5392,11 @@ msgstr ""
 msgid "Height attribute"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:50
+#: client/addons/coypu_checks/report/limit_names.gd:52
 msgid "Height of the free space"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:52
+#: client/addons/coypu_checks/report/limit_names.gd:54
 msgid "Height of the low free space"
 msgstr ""
 
@@ -6234,7 +6234,7 @@ msgstr ""
 msgid "Length [m]"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:66
+#: client/addons/coypu_checks/report/limit_names.gd:68
 msgid "Length of road whose grade is checked"
 msgstr ""
 
@@ -6630,11 +6630,11 @@ msgstr ""
 msgid "Maximum grade"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:58
+#: client/addons/coypu_checks/report/limit_names.gd:60
 msgid "Maximum line speed at a crossing with a warning cross only"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:56
+#: client/addons/coypu_checks/report/limit_names.gd:58
 msgid "Maximum line speed at a level crossing"
 msgstr ""
 
@@ -6642,7 +6642,7 @@ msgstr ""
 msgid "Maximum platform edge height"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:64
+#: client/addons/coypu_checks/report/limit_names.gd:66
 msgid "Maximum road grade at a level crossing"
 msgstr ""
 
@@ -6718,7 +6718,7 @@ msgstr ""
 msgid "Min radius (m)"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:60
+#: client/addons/coypu_checks/report/limit_names.gd:62
 msgid "Minimum angle of a level crossing"
 msgstr ""
 
@@ -6726,27 +6726,27 @@ msgstr ""
 msgid "Minimum arc length"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:44
+#: client/addons/coypu_checks/report/limit_names.gd:46
 msgid "Minimum ballast crown width"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:40
+#: client/addons/coypu_checks/report/limit_names.gd:42
 msgid "Minimum ballast under a concrete sleeper"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:42
+#: client/addons/coypu_checks/report/limit_names.gd:44
 msgid "Minimum ballast under a timber sleeper"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:70
+#: client/addons/coypu_checks/report/limit_names.gd:72
 msgid "Minimum cable cover"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:72
+#: client/addons/coypu_checks/report/limit_names.gd:74
 msgid "Minimum cable cover under a track"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:74
+#: client/addons/coypu_checks/report/limit_names.gd:76
 msgid "Minimum cable separation"
 msgstr ""
 
@@ -6758,15 +6758,15 @@ msgstr ""
 msgid "Minimum distance [m]"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:78
+#: client/addons/coypu_checks/report/limit_names.gd:80
 msgid "Minimum distance of a cable from a foundation"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:76
+#: client/addons/coypu_checks/report/limit_names.gd:78
 msgid "Minimum distance of a cable from a track"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:68
+#: client/addons/coypu_checks/report/limit_names.gd:70
 msgid "Minimum distance of the crossing equipment"
 msgstr ""
 
@@ -6802,8 +6802,12 @@ msgstr ""
 msgid "Minimum radius along a short platform"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:62
+#: client/addons/coypu_checks/report/limit_names.gd:64
 msgid "Minimum road width on a level crossing"
+msgstr ""
+
+#: client/addons/coypu_checks/report/limit_names.gd:40
+msgid "Minimum safe strip along a platform's edge"
 msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:760
@@ -9368,7 +9372,7 @@ msgstr ""
 msgid "Scissors crossover"
 msgstr ""
 
-#: client/addons/coypu_checks/report/limit_names.gd:54
+#: client/addons/coypu_checks/report/limit_names.gd:56
 msgid "Search distance for a buffer stop"
 msgstr ""
 
@@ -11364,7 +11368,7 @@ msgstr ""
 msgid "The model holds a value that is not a number."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:329 client/tests/integration/test_model_import_live.gd:230 client/tests/unit/test_model_import_dialog.gd:272
+#: client/addons/coypu_library/model_import_dialog.gd:329 client/tests/integration/test_model_import_live.gd:235 client/tests/unit/test_model_import_dialog.gd:272
 msgid "The model import was stopped. Nothing was stored."
 msgstr ""
 
