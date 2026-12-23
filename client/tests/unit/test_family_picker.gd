@@ -177,6 +177,7 @@ func _make_shell() -> UiShell:
 	shell.use_settings(UserSettings.new())
 	await get_tree().process_frame
 	await get_tree().process_frame
+	shell.ribbon().set_project_open(true)  # the tools need a project (T-299), whatever an earlier file left in the session
 	return shell
 
 
