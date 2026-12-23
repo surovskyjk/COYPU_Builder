@@ -871,6 +871,14 @@ def pair_spans(
     return meets, centre, np.stack([reach(left), reach(up)], axis=-1)
 
 
+def pairs_near(arrays: BoxArrays, planes: Planes, box: np.ndarray, plane: np.ndarray) -> np.ndarray:
+    """The pairs `(box[i], plane[i])`, by index, whose plane comes as near the box's centre as its farthest
+    corner: no other plane meets its box. It costs a fraction of `pair_spans`, which a long wire of many boxes
+    asks for at every station along it."""
+    along = ((arrays.centres[box] - planes.origin[plane]) * planes.normal[plane]).sum(axis=-1)
+    return np.flatnonzero(np.abs(along) <= np.linalg.norm(arrays.half, axis=1)[box] + ON_PLANE_M)
+
+
 def cut_box(corners: np.ndarray, planes: Planes, plane: int) -> np.ndarray | None:
     """The section of one box (its 8 corners) by plane `plane`, as a convex polygon `(y, z)` in that plane's
     frame, counter-clockwise; None when the plane misses the box. A face in the plane is its section."""

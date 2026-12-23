@@ -50,6 +50,7 @@ from coypu_design.checks.objects import (
     concat,
     cut_stations,
     pair_spans,
+    pairs_near,
     prefetch,
     rect_gap,
     signed_distance,
@@ -317,6 +318,16 @@ def _box_distances(
     per = station_counts[pair_owner]
     boxes = box_starts[pair_owner] + q // per
     stations = cuts.starts[pair_owner] + q % per
+    # A wire over the track is long and has many boxes, none near the outline: a point beside the outline or
+    # over it within the clearance is no higher than `top`, by the rail, and what the cant and the grade tilt.
+    half_width = float(np.abs([outline.lo[0], outline.hi[0]]).max())
+    side = half_width + float(widths.max(initial=0.0)) + clearance
+    top = planes.origin[:, 2] + side * np.abs(planes.left[:, 2]) + outline.hi[1] + clearance
+    foot = arrays.centres[:, 2] - np.abs(arrays.axes[:, :, 2] * arrays.half).sum(axis=1)
+    low = np.flatnonzero(foot[boxes] <= top[stations])
+    pair_owner, boxes, stations = pair_owner[low], boxes[low], stations[low]
+    close = pairs_near(arrays, planes, boxes, stations)
+    pair_owner, boxes, stations = pair_owner[close], boxes[close], stations[close]
     hit, centre, reach = pair_spans(arrays, planes, boxes, stations)
     grow = np.stack([widths[stations], np.zeros(len(stations))], axis=1)
     gap = rect_gap(centre, reach, outline.lo[None, :] - grow, outline.hi[None, :] + grow)
