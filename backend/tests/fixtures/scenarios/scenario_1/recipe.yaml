@@ -218,220 +218,220 @@ steps:
       regions:
         - station_from: 13000.0
           station_to: 13200.0
-          section_ref: 2cb8a5f898642fb129acabdd7f6a15ff286e5510d7bb56e22e9808cf45c6b4e2
+          section_ref: 664b9b755632d88bd8194d35804c995a4a1dc56d63a289004ec8c1dea1a9edbc
           bindings: {}
           parameter_overrides: {}
         # the double track, its ditch deepened in a sawtooth where its formation is flat in cut: from 0.5 m at
         # each high point to its depth at each low point, so the ditch falls at least 2.6 per mille (T-252)
         - station_from: 13200.0
           station_to: 13201.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {}
         - station_from: 13201.0
           station_to: 13292.25
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.911 m}
           transition_m: 91.25
         - station_from: 13292.25
           station_to: 13383.5
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.25
         - station_from: 13383.5
           station_to: 13474.75
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.911 m}
           transition_m: 91.25
         - station_from: 13474.75
           station_to: 13566.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.25
         - station_from: 13566.0
           station_to: 13657.25
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.911 m}
           transition_m: 91.25
         - station_from: 13657.25
           station_to: 13748.5
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.25
         - station_from: 13748.5
           station_to: 13839.75
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.911 m}
           transition_m: 91.25
         - station_from: 13839.75
           station_to: 13931.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.25
         - station_from: 13931.0
           station_to: 14388.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {}
         - station_from: 14388.0
           station_to: 14457.167
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.811 m}
           transition_m: 69.167
         - station_from: 14457.167
           station_to: 14526.333
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 69.166
         - station_from: 14526.333
           station_to: 14595.5
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.811 m}
           transition_m: 69.167
         - station_from: 14595.5
           station_to: 14664.667
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 69.167
         - station_from: 14664.667
           station_to: 14733.833
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.811 m}
           transition_m: 69.166
         - station_from: 14733.833
           station_to: 14803.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 69.167
         - station_from: 14803.0
           station_to: 15824.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {}
         - station_from: 15824.0
           station_to: 15898.833
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.837 m}
           transition_m: 74.833
         - station_from: 15898.833
           station_to: 15973.667
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 74.834
         - station_from: 15973.667
           station_to: 16048.5
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.837 m}
           transition_m: 74.833
         - station_from: 16048.5
           station_to: 16123.333
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 74.833
         - station_from: 16123.333
           station_to: 16198.167
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.837 m}
           transition_m: 74.834
         - station_from: 16198.167
           station_to: 16273.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 74.833
         - station_from: 16273.0
           station_to: 16850.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {}
         - station_from: 16850.0
           station_to: 16941.667
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.912 m}
           transition_m: 91.667
         - station_from: 16941.667
           station_to: 17033.333
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.666
         - station_from: 17033.333
           station_to: 17125.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.912 m}
           transition_m: 91.667
         - station_from: 17125.0
           station_to: 17216.667
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.667
         - station_from: 17216.667
           station_to: 17308.333
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.912 m}
           transition_m: 91.666
         - station_from: 17308.333
           station_to: 17400.0
-          section_ref: db2a13ed0bd04aebfec0de189a30742ce69144a93ab8e85d4d34fcb4f1496b9c
+          section_ref: feccc66a8ac4c017023ef82aa89e4e6be8c4d0b18d0ba814595b7b6d6f9e8b36
           bindings:
             other_track: $second.design_id
           parameter_overrides: {ditch_depth: 0.500 m}
           transition_m: 91.667
         - station_from: 17400.0
           station_to: 17600.0
-          section_ref: 2cb8a5f898642fb129acabdd7f6a15ff286e5510d7bb56e22e9808cf45c6b4e2
+          section_ref: 664b9b755632d88bd8194d35804c995a4a1dc56d63a289004ec8c1dea1a9edbc
           bindings: {}
           parameter_overrides: {}
   - design.set_line_speed:
@@ -485,7 +485,7 @@ steps:
       regions:
         - station_from: 0.0
           station_to: 250.0
-          section_ref: 2cb8a5f898642fb129acabdd7f6a15ff286e5510d7bb56e22e9808cf45c6b4e2
+          section_ref: 664b9b755632d88bd8194d35804c995a4a1dc56d63a289004ec8c1dea1a9edbc
           bindings: {}
           parameter_overrides: {}
   - object.place:

@@ -81,7 +81,8 @@ Zadejte název v parametrech nebo jako vlastní hodnotu úseku, například `tim
 `rail_foot_width`. Neznámý název Builder odmítne a vypíše ty, které přijímá.
 
 Štěrkové lože je tak široké, jak říká řez: o `ballast_shoulder` za konce pražců, nebo `ballast_crown` od osy koleje.
-Kolej v ulici se žlábkovými kolejnicemi a bez pražců lože nemá. Druhá kolej dvoukolejného řezu přebírá jeho pražce,
+V oblouku s převýšením se lože naklání s kolejí a jeho svahy sahají až na pláň, která se nenaklání: vnější svah
+je delší než vnitřní. Kolej v ulici se žlábkovými kolejnicemi a bez pražců lože nemá. Druhá kolej dvoukolejného řezu přebírá jeho pražce,
 upevnění a kolejnice, pokud tam nemá vlastní řez.
 
 Upevnění je vidět asi do 60 m od kamery. Temeno kolejnice zůstává v úrovni koleje a rozchod se nemění, ať zvolíte

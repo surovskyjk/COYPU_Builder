@@ -11,7 +11,7 @@ lies in.
   to its volume.
 - A per-length quantity (a record over a range that is not a volume: `track.length`, `section.*`, `surface.*`,
   a structure's length or area) is split in proportion to the length of each range, less the junctions'
-  ranges the record is measured without (T-297).
+  ranges the record is measured without (T-297). A whole count is split into whole counts (T-303).
 - A point quantity (an object, a junction, a pier, a portal) goes to the range that holds its station, a
   station on a breakpoint to the range that starts there.
 - A record on another track, or with no station, is kept whole with no range: it falls into the `no station`
@@ -23,13 +23,14 @@ A part of a volume is a record without `pairs`: a split is applied once to a set
 from __future__ import annotations
 
 import bisect
+import itertools
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.junction_ranges import measured_length
-from coypu_design.quantities.records import Pairs, Quantity
+from coypu_design.quantities.records import COUNT, Pairs, Quantity
 from coypu_kernel.messages import keyed
 
 
@@ -89,7 +90,17 @@ def _length_parts(record: Quantity, ranges: Sequence[tuple[float, float]]) -> li
         if p1 > p0:
             share = measured_length(p0, p1, record.without) / length if length > 0.0 else 0.0
             parts.append(_part(record, (p0, p1), record.value * share))
-    return parts
+    return _whole_parts(record, parts) if record.dimension == COUNT else parts
+
+
+def _whole_parts(record: Quantity, parts: Sequence[Quantity]) -> list[Quantity]:
+    """The parts of a whole count as whole counts: each range holds the things up to its end, less those up
+    to its start, so the parts sum to the record's value."""
+    if not record.value.is_integer():
+        return list(parts)
+    ends = [math.floor(total + 0.5) for total in itertools.accumulate(part.value for part in parts)]
+    starts = [0, *ends[:-1]]
+    return [replace(part, value=float(hi - lo)) for part, lo, hi in zip(parts, starts, ends, strict=True)]
 
 
 def _split_one(

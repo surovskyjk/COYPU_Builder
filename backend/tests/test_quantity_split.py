@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from coypu_design.quantities.engine import compute
-from coypu_design.quantities.records import Pairs, Quantity
+from coypu_design.quantities.records import Pairs, Quantity, whole_count
 from coypu_design.quantities.split import split
 from quantity_support import Model, build_kralupy
 
@@ -142,3 +142,23 @@ def test_a_breakpoint_that_is_not_finite_is_refused_with_its_key():
     with pytest.raises(MessageError) as caught:
         split((quantity("track.length", 1.0, 0.0, 1.0),), TRACK, [float("nan")])
     assert caught.value.key == "quantities.breakpoint"
+
+
+@pytest.mark.parametrize(
+    ("value", "whole"), [(666.6667, 667.0), (148.7776, 149.0), (46.00004, 46.0), (46.01, 47.0)]
+)
+def test_a_count_a_length_gives_is_rounded_up_to_whole_things(value, whole):
+    assert whole_count(value) == whole
+
+
+def test_a_whole_count_is_split_into_whole_counts_that_sum_to_it():
+    """667 sleepers over 400 m with a junction's 100 to 133.23 m left out of them."""
+    record = Quantity(
+        "t", "base", "section.sleepers", "count", 667.0, "t", 0.0, 400.0, without=((100.0, 133.23, 1.0),)
+    )
+    parts = split([record], "t", [100.0, 133.23, 210.0, 211.0])
+    assert [part.value for part in parts] == [182.0, 0.0, 139.0, 2.0, 344.0]
+    assert sum(part.value for part in parts) == 667.0
+    exact = 667.0 / 366.77
+    ends = np.cumsum([part.value for part in parts])
+    assert ends == pytest.approx([exact * 100, exact * 100, exact * 176.77, exact * 177.77, 667.0], abs=0.5)

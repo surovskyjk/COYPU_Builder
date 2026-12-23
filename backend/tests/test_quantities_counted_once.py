@@ -152,7 +152,7 @@ def test_the_drawn_and_exported_lobes_have_the_areas_of_the_section(ground):
 
 
 def test_a_junctions_range_is_left_out_of_the_plain_track_and_of_nothing_else():
-    """400 m with a turnout over 33.23 m of it: 800 m of rail, 666.667 sleepers and 1 018.664 m³ of ballast
+    """400 m with a turnout over 33.23 m of it: 800 m of rail, 667 sleepers and 1 018.664 m³ of ballast
     without it."""
     alignment = straight(400.0, 201.0)
     design = CorridorDesign(alignment, (whole(alignment, pack_section(SINGLE)),), heights=flat(200.0))
@@ -162,7 +162,8 @@ def test_a_junctions_range_is_left_out_of_the_plain_track_and_of_nothing_else():
     assert plain["layer.ballast.volume"] == pytest.approx(1_018.664, abs=1e-3)
     left = 400.0 - JUNCTION_M
     assert held["section.rail_length"] == pytest.approx(2.0 * left, abs=1e-9)
-    assert held["section.sleepers"] == pytest.approx(left / 0.6, abs=1e-9)
+    assert plain["section.sleepers"] == 667.0
+    assert held["section.sleepers"] == np.ceil(left / 0.6) == 612.0
     changed = {code for code, value in plain.items() if held[code] != pytest.approx(value, rel=1e-12)}
     assert changed == {
         "section.rail_length",
@@ -172,7 +173,8 @@ def test_a_junctions_range_is_left_out_of_the_plain_track_and_of_nothing_else():
         "layer.ballast.volume",
     }
     for code in changed:
-        assert held[code] == pytest.approx(plain[code] * left / 400.0, rel=1e-9), code
+        if code != "section.sleepers":
+            assert held[code] == pytest.approx(plain[code] * left / 400.0, rel=1e-9), code
 
 
 def test_a_split_gives_the_junctions_range_none_of_the_plain_track():

@@ -82,6 +82,29 @@ components:
       - code: sleeper_bottom
         dx: sleeper_length / 2
         dy: -sleeper_bottom_depth
+  - id: formation_in
+    side: left
+    plane: level
+    points:
+      - code: formation_axis
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_ridge
+        dx: mid
+        dy: crossfall * mid - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: formation_out
+    side: right
+    plane: level
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: edge_out
+        dy: -crossfall * edge_out - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
   - id: ballast_in
     side: left
     plane: track
@@ -106,42 +129,23 @@ components:
       - code: ballast_toe
         dx: toe_out
         dy: -crossfall * toe_out - formation_depth
+        extend_to: {component: formation_out, link: 0}
     links:
       - {from: 0, to: 1, code: top}
       - {from: 1, to: 2, code: top}
-  - id: formation_in
-    side: left
-    plane: level
-    points:
-      - code: formation_axis
-        dx: 0 m
-        dy: -formation_depth
-      - code: formation_ridge
-        dx: mid
-        dy: crossfall * mid - formation_depth
-    links:
-      - {from: 0, to: 1, code: formation}
-  - id: formation_out
-    side: right
-    plane: level
-    points:
-      - dx: 0 m
-        dy: -formation_depth
-      - code: formation_edge
-        dx: edge_out
-        dy: -crossfall * edge_out - formation_depth
-    links:
-      - {from: 0, to: 1, code: formation}
   - id: cess_out
     side: right
-    attach: ballast_toe
+    attach: formation_edge
     plane: level
     points:
       - code: cess_edge
-        dx: edge_out - toe_out
-        dy: -crossfall * (edge_out - toe_out)
+        dx: 0 m
+        dy: 0 m
+      - dx: toe_out - edge_out
+        dy: -crossfall * (toe_out - edge_out)
+        extend_to: {component: ballast_out, link: 1}
     links:
-      - {from: attach, to: 0, code: top}
+      - {from: 1, to: 0, code: top}
   - id: subgrade_in
     side: left
     plane: level
@@ -205,6 +209,31 @@ components:
       - code: sleeper_bottom_2
         dx: sleeper_length / 2
         dy: -sleeper_bottom_depth
+  - id: formation_in_2
+    side: right
+    plane: level
+    target: other_track
+    points:
+      - code: formation_axis_2
+        dx: 0 m
+        dy: -formation_depth
+      - code: formation_ridge_2
+        dx: mid
+        dy: crossfall * mid - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
+  - id: formation_out_2
+    side: left
+    plane: level
+    target: other_track
+    points:
+      - dx: 0 m
+        dy: -formation_depth
+      - code: formation_edge
+        dx: edge_out_2
+        dy: -crossfall * edge_out_2 - formation_depth
+    links:
+      - {from: 0, to: 1, code: formation}
   - id: ballast_in_2
     side: right
     plane: track
@@ -231,44 +260,23 @@ components:
       - code: ballast_toe_2
         dx: toe_out
         dy: -crossfall * toe_out - formation_depth
+        extend_to: {component: formation_out_2, link: 0}
     links:
       - {from: 0, to: 1, code: top}
       - {from: 1, to: 2, code: top}
-  - id: formation_in_2
-    side: right
-    plane: level
-    target: other_track
-    points:
-      - code: formation_axis_2
-        dx: 0 m
-        dy: -formation_depth
-      - code: formation_ridge_2
-        dx: mid
-        dy: crossfall * mid - formation_depth
-    links:
-      - {from: 0, to: 1, code: formation}
-  - id: formation_out_2
-    side: left
-    plane: level
-    target: other_track
-    points:
-      - dx: 0 m
-        dy: -formation_depth
-      - code: formation_edge
-        dx: edge_out_2
-        dy: -crossfall * edge_out_2 - formation_depth
-    links:
-      - {from: 0, to: 1, code: formation}
   - id: cess_out_2
     side: left
-    attach: ballast_toe_2
+    attach: formation_edge
     plane: level
     points:
       - code: cess_edge_2
-        dx: edge_out_2 - toe_out
-        dy: -crossfall * (edge_out_2 - toe_out)
+        dx: 0 m
+        dy: 0 m
+      - dx: toe_out - edge_out_2
+        dy: -crossfall * (toe_out - edge_out_2)
+        extend_to: {component: ballast_out_2, link: 1}
     links:
-      - {from: attach, to: 0, code: top}
+      - {from: 1, to: 0, code: top}
   - id: subgrade_in_2
     side: right
     plane: level

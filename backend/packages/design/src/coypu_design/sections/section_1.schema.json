@@ -129,6 +129,15 @@
                 "required": ["to"],
                 "additionalProperties": false,
                 "properties": { "to": { "$ref": "#/$defs/target" } }
+              },
+              "extend_to": {
+                "type": "object",
+                "required": ["component", "link"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": { "$ref": "#/$defs/identifier" },
+                  "link": { "type": "integer", "minimum": 0, "maximum": 99 }
+                }
               }
             }
           }

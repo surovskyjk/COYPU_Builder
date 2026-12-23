@@ -8,14 +8,23 @@ matches without a second lookup.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
 import numpy as np
 
-DIMENSIONS: Final = ("length", "area", "volume", "mass", "count")
+COUNT: Final = "count"
+DIMENSIONS: Final = ("length", "area", "volume", "mass", COUNT)
 """The dimensions a record may have (ADR 0027 §1): a count is dimensionless."""
+_COUNT_TOL: Final = 1e-3
+
+
+def whole_count(value: float) -> float:
+    """A number of things that a length gives, as whole things: a part of one is one more (T-303). A length a
+    hair past a whole number of them needs no other one: up to a thousandth of a thing is not counted."""
+    return float(math.ceil(value - _COUNT_TOL)) if math.isfinite(value) else value
 
 
 @dataclass(frozen=True, eq=False)

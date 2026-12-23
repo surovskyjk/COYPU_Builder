@@ -9,8 +9,15 @@ it also prices them into an estimate. The client only shows the backend's number
 quantity or an amount itself.
 
 No material is counted twice: the cut and the fill end at the bottom of the sub-ballast, the topsoil and each
-layer of the track bed have their own codes, and where a turnout lies its own rails and sleepers are counted
-instead of the track's.
+layer of the track bed have their own codes, and where a turnout lies its own rails, sleepers and ballast are
+counted instead of the track's.
+
+- **Ballast** is the volume of the bed's outline in the section, so it includes the space the sleepers take. If
+  your price list measures ballast without the sleepers, take their volume off. Under a turnout or a crossing the
+  bed is as wide as its bearers and the section's shoulder at both ends; a neighbouring track's bed is not
+  counted again. It has the code `layer.ballast.volume`, like the track's, and belongs to the junction.
+- **Sleepers, kerbs and other pieces** that a section counts by its length are rounded up to whole pieces for each
+  section region, and the estimate prices the whole pieces.
 
 ## The Quantities group
 

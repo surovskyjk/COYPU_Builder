@@ -128,8 +128,9 @@ drawing.
 - **Single track** (`fall: 1` falls to the right, `-1` to the left; in a curve and its transition `fall_here`
   turns the fall inward). The formation edges start from 3.0 m on the high side and 3.2 m on the low side and
   are widened in steps of 0.05 m until the cess between the ballast toe and the edge is at least 0.55 m and the
-  cable trough fits. On a straight both stay at 3.0 m and 3.2 m (6.20 m in all): the low-side toe lies 2.62 m
-  from the axis.
+  cable trough fits, both for a track with no cant. The cant tilts the bed and not the formation, so the outer toe
+  moves out along the formation: the cess is 0.37 m at 100 mm and 0.19 m at 150 mm of cant.
+  On a straight both stay at 3.0 m and 3.2 m (6.20 m in all): the low-side toe lies 2.62 m from the axis.
 - **Double track.** Assign it to the right-hand track and bind `other_track` to the left-hand one (a parallel
   track `track_spacing` = 4.0 m to the left). Each track's formation falls outward from the ridge midway
   between them; the outer edges are 3.2 m from the outer axes, widened as above if needed.

@@ -77,7 +77,8 @@ class CorridorFact:
 class JunctionFact:
     """A junction of the variant, solved (T-211 B): its family's name, kind and mode, the main track it sits
     on and its station there, the main track's alignment as solved (`main`, the basis of the components' (s,
-    y) points), and the components. A junction the solver refuses is not a fact."""
+    y) points), and the components. `extent` holds the station range it covers of each of its tracks. A
+    junction the solver refuses is not a fact."""
 
     entity_id: str
     family_name: str
@@ -87,6 +88,7 @@ class JunctionFact:
     station: float
     main: Alignment
     components: JunctionComponents
+    extent: tuple[tuple[str, float, float], ...] = ()
 
 
 @dataclass(frozen=True)

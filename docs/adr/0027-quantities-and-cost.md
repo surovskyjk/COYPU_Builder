@@ -67,12 +67,13 @@ each computed its own, they would disagree.
 |---|---|---|
 | `track.length` | length | each track design over its stations |
 | `earthworks.cut`, `earthworks.fill`, `earthworks.topsoil` | volume | the corridor volumes per region (T-179), structure spans excluded |
-| `layer.<code>.volume` | volume | a section area by code (§3), by average end area |
+| `layer.<code>.volume` | volume | a section area by code (§3), by average end area; the outline's volume, the sleepers in the ballast included |
 | `surface.<code>.area` | area | the corridor surface triangles of a link code |
-| `section.<name>` | as declared | a section's own per-length quantities (§3) |
+| `section.<name>` | as declared | a section's own per-length quantities (§3); a count is rounded up to a whole number per region (T-303) |
 | `junction.count` | count | one per junction, by family name |
 | `junction.rail.<role>.length` | length | the junction's rails by role |
 | `junction.bearer.count`, `junction.bearer.length` | count, length | the junction's bearers |
+| `layer.ballast.volume` of a junction | volume | the plain beds its range takes from its tracks, and the bed under its bearers beyond them (T-303) |
 | `structure.<kind>.length` | length | a bridge, tunnel, culvert or wall |
 | `structure.bridge.deck_area`, `structure.bridge.pier.count`, `structure.bridge.pier.height` | area, count, length | the bridge's layout |
 | `structure.tunnel.portal.count` | count | the tunnel's layout |
@@ -101,7 +102,7 @@ The built-in sections gain both, with round example values.
   breakpoints:
   - by average end area, with the area at a breakpoint interpolated linearly between the two sections around
     it. This split is exact: the two parts of a pair sum to the pair's volume;
-  - a per-length quantity in proportion to length;
+  - a per-length quantity in proportion to length, a whole count into whole counts that sum to it;
   - a point quantity (an object, a junction) by its station;
   - a record with no station, or on another track, falls into a "no station" row.
 - Every grouping is a partition of the same records. Sums use `math.fsum`. A total is computed from the records,

@@ -244,7 +244,7 @@ func test_the_form_and_the_text_edit_one_file_and_each_undo_restores_it() -> voi
 	form.set_dialog(dialog)
 	form.open_text()
 	assert_str(dialog.editor().text).is_equal(after_form)
-	dialog.editor().text = after_form.replace("  ballast_depth: 0.65 m", "  ballast_depth: 0.7 m")
+	dialog.editor().text = after_form.replace("  ballast_depth: 0.8 m", "  ballast_depth: 0.7 m")
 	var saved := await dialog.save()
 	assert_str(saved.type).append_failure_message(str(saved.error)).is_equal("res")
 	assert_bool(await _until(func() -> bool: return form.field("ballast_depth") != null and form.field("ballast_depth").text == "0.7 m")) \
@@ -277,7 +277,7 @@ func test_a_unit_error_a_syntax_error_and_a_cycle_change_nothing() -> void:
 	await form.commit("formation_depth", "0.8 kg")
 	assert_str(form.error_of("formation_depth")).contains("dimensions")
 	assert_bool(form.error_of("formation_depth").get_slice(":", 0).is_valid_int()).is_true()
-	assert_str(form.field("formation_depth").text).is_equal("0.8 m")
+	assert_str(form.field("formation_depth").text).is_equal("ballast_depth")
 	await form.show_section(ref, _design)
 	await form.commit("ballast_depth", "ballast_toe + 0.1 m")
 	assert_str(form.error_of("ballast_depth")).contains("cycle")
