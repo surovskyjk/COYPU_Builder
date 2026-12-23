@@ -33,6 +33,8 @@ edit the roadmap, do not edit other task files, and do not invent scope.
    file, make the minimal edit and list it in the Report back.
 3. **Golden files are regenerated, never hand-edited.** Use `uv run python ../tools/make_golden.py` from
    `backend/`. A golden value that changes unexpectedly is a finding to report, not a file to overwrite.
+   The same holds for the shipped items' prepared values: after a change to an item or an assembly in
+   `placement/catalogue` or a bundled pack, run `../tools/gen_prepared_items.py`.
 4. **Privacy guard is absolute.** No vendor, infrastructure-manager or otherwise proprietary data, filename
    or reference may enter the repository — see the rules in `.gitignore` and `CLAUDE.md`. Fixtures must be
    synthetic or open-licensed (OSM/ODbL, ČÚZK). Run `git check-ignore -v <path>` before staging anything new

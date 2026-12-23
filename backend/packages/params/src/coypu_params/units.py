@@ -145,6 +145,8 @@ def unit(symbol: str) -> Unit:
 
 
 def _check_exponents(dimension: Dimension) -> Dimension:
+    if dimension is LENGTH or dimension is DIMENSIONLESS:  # nearly every value of an item, and in bounds
+        return dimension
     if not dimension.within_bounds():
         raise UnitError(f"a dimension exponent beyond {MAX_EXPONENT} is not supported")
     return dimension

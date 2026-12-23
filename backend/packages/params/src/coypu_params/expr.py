@@ -28,6 +28,7 @@ operand of `and` or `or` when the left one decides the result, are not evaluated
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from collections.abc import Iterator, Mapping
@@ -904,6 +905,12 @@ def compile_expr(text: str) -> Expr:
     """Parse and check an expression. Raises `ExpressionSyntaxError` with the offset of the problem."""
     if not isinstance(text, str):
         raise TypeError("an expression is a string")
+    return _compiled(text)
+
+
+@functools.lru_cache(maxsize=4096)
+def _compiled(text: str) -> Expr:
+    """An expression never changes, and a catalogue repeats the same few thousand texts."""
     try:
         root = _Parser(text).parse()
     except RecursionError:

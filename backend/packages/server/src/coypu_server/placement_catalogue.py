@@ -8,9 +8,12 @@ table, so the file reopens with no catalogue installed.
 from __future__ import annotations
 
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib import resources
 
+from coypu_design.placement import prepared
 from coypu_design.placement.assembly import Definitions, load_any
 from coypu_design.placement.item import Item
 from coypu_document.definitions import DefinitionRecord, record_of
@@ -26,10 +29,21 @@ class Entry:
     definition: Definitions
 
 
+@lru_cache(maxsize=1)
+def shipped() -> Mapping[str, str]:
+    """The prepared values of every item and assembly this release ships, by the hash of its text (T-288)."""
+    root = resources.files("coypu_design")
+    return {
+        sha: line
+        for name in prepared.FILES
+        for sha, line in prepared.lines_of((root / name).read_text("utf-8"))
+    }
+
+
 def entry_of(text: str, source: str) -> Entry:
     """A definition from its text: parsed and checked (`PlacementError` with its key otherwise), and its
     record keyed by the SHA-256 of its UTF-8 bytes."""
-    definition = load_any(text, source=source)
+    definition = load_any(text, source=source, shipped=shipped())
     kind = "item" if isinstance(definition, Item) else "assembly"
     return Entry(record_of(kind, definition.name, SCHEMA_VERSION, text), definition)
 

@@ -48,7 +48,7 @@ from typing import Any, Final
 
 import numpy as np
 
-from coypu_design.placement import errors
+from coypu_design.placement import errors, prepared
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.glyphs import ALIGNS, missing
 from coypu_design.placement.item_library import (
@@ -1251,15 +1251,22 @@ def _resolve_key(
     return sha256, tuple(sorted(values))
 
 
+def checked_data(definition: Definition) -> dict[str, Any]:
+    """A definition's values, checked against `coypu/item/1`; a prepared one was checked beforehand."""
+    if isinstance(definition, prepared.Prepared):
+        return definition.data
+    try:
+        return _REGISTRY.validate(definition)
+    except DefinitionError as error:
+        raise definition_error(error) from None
+
+
 def item_of(definition: Definition, text: str) -> Item:
     """Check a loaded definition against `coypu/item/1`, its expressions against their dimensions, and its
     primitives with the default parameters."""
     if definition.schema.kind != KIND:
         raise at(definition, ("schema",), errors.WRONG_KIND, f"an item declares coypu/{KIND}/{MAJOR}")
-    try:
-        data = _REGISTRY.validate(definition)
-    except DefinitionError as error:
-        raise definition_error(error) from None
+    data = checked_data(definition)
     sources = sources_of(definition, data)
     parameters = compile_parameters(definition, data.get("parameters", {}))
     parameters = limited(definition, parameters, data.get("limits", {}))
