@@ -10,6 +10,9 @@ MESSAGES: Final[dict[str, str]] = {
     "import.insertion_point": (
         "the insertion point must be three finite numbers, east, north and height, each within {limit} m"
     ),
+    "import.placement": (
+        "the drawing's move must be four finite numbers with a scale from 1/{limit:g} to {limit:g}"
+    ),
     "import.insertion_rotation": "the insertion rotation must be a finite angle from -360 to 360 degrees",
     "context.product_key": "a context product's key must be a GlobalId of 1 to {limit} characters",
     "context.product_text": "a context product's {field} must be text of at most {limit} characters",

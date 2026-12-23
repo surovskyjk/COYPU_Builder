@@ -34,6 +34,7 @@ from coypu_io_gis.vector.dxf import (
     inside_mask,
     load_drawing,
 )
+from coypu_io_gis.vector.placement import placed
 from coypu_kernel.terrain import TerrainPoints
 from coypu_model.sources import ImportSettings
 from coypu_protocol.messages import MessageRef
@@ -178,7 +179,13 @@ def read_survey(
     drawing = load_drawing(path, messages, token)
     scale = drawing_scale(drawing, settings.drawing_unit_m, messages, name)
     collector = SurveyCollector(clip_polygon)
-    survey = _Survey(drawing, settings, Batch(transform, collector.emit, token), token, messages)
+    survey = _Survey(
+        drawing,
+        settings,
+        Batch(placed(transform, settings.placement), collector.emit, token),
+        token,
+        messages,
+    )
     survey.run(scale)
     survey.batch.flush()
     if collector.count < MIN_POINTS:

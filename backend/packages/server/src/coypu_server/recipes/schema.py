@@ -68,6 +68,7 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "drawing.export": "a file write: an export, named under `exports`",  # T-220
     "ifc.export": "a file write: an export, named under `exports`",
     "gltf.export": "a file write: an export, named under `exports`",
+    "export.model_dxf": "a file write: an export, named under `exports`",  # T-283
     "review.export_bcf": "a file write: an export, named under `exports`",
     "report.export": "a file write: an export, named under `exports`",
     "history.export_recipe": "a file write: the history written as a recipe, which a recipe does not repeat",
@@ -83,6 +84,7 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "context.tile": "a binary display read: a context tile for the client",
     "context.mesh": "a binary display read: a context mesh for the client",
     "basemap.get": "a binary display read: a basemap image for the client",
+    "dxf.preview": "a binary display read: a drawing's picture for the client, before its import",
     "imagery.tile": "a binary display read: an imagery tile for the client",
     "speeds.get": "a binary display read: the speed tables for the client",
     "run.get": "a binary display read: a computed run for the client",

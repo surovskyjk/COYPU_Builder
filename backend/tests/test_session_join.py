@@ -549,6 +549,11 @@ READ_SCOPE_ALLOWED = frozenset(
         "camera_path.list",  # T-235 B: the camera paths are read, never changed
         "camera_path.bake",  # T-235 B: a path's pose table, read only
         "coypu.scenarios",  # T-255: the archive's scenario matrix beside the computed runs, read only
+        "export.model_dxf_layers",  # T-283: the layers a model DXF can hold, a fixed table
+        "dxf.preview",  # T-283: a drawing read as `import.inspect` reads it, changing nothing
+        "dxf.placement",  # T-283: the move of a drawing by picked points, computed and not applied
+        "dxf.files",  # T-283: whether the files of the DXF sources changed on disk, read only
+        "dxf.line_at",  # T-283: how a drawn line reads as a design, read only
         "section.targets",  # T-260: what a section region can aim at, read only
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
         "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only

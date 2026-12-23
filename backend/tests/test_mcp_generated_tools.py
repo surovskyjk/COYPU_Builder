@@ -121,6 +121,7 @@ FILE_WRITING = {
     "gltf.export",
     "report.export",
     "drawing.export",
+    "export.model_dxf",
     "design.export_landxml",
     "design.export_csv",
     "review.export_bcf",

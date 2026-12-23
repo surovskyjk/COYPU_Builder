@@ -103,8 +103,11 @@ separated by commas:
   waits at most 60 s for them. When the service does not answer, the sheet is drawn without the map, and its
   issues strip says `drawing.basemap_unavailable`.
 - **`basemap_records`**: base-map sources, such as the ČÚZK parcels or a DXF survey map, drawn in the style's
-  layers: `basemap.parcels` for the boundaries, `basemap.parcel_numbers` for the numbers and `basemap` for any
-  other record.
+  layers: `basemap.parcels` for the boundaries and `basemap.parcel_numbers` for the numbers. An attached drawing
+  is drawn on layers of its own, `basemap.dxf.` and the name of its layer.
+
+The viewport's options dialog lists the project's drawings under **Drawings under the design**: tick a drawing,
+then the layers to show, one grey or the drawing's own colours, and a factor on the width of its lines.
 
 The map and the records are drawn first, so the tracks and the corridor lie over them, in PDF, DXF and SVG
 alike. The attribution of every source drawn is printed along the viewport's lower edge.

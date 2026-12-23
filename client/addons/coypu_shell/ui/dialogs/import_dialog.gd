@@ -274,6 +274,7 @@ var _order: OptionButton
 var _order_note: Label
 var _linear_row: Control
 var _dxf_box: VBoxContainer
+var _dxf_preview: DxfPreview
 var _drawing_unit: NumberField
 var _height_mode: OptionButton
 var _flat_row: Control
@@ -455,6 +456,16 @@ static func normalised_settings(raw: Dictionary) -> Dictionary:
 		"near_band_m": float(raw.get("near_band_m", NEAR_BAND_DEFAULT_M)),
 		"tree_spacing_m": float(raw.get("tree_spacing_m", TREE_SPACING_DEFAULT_M)),
 	}.merged(_insertion_settings(raw))
+
+
+## The settings only a drawing has (T-283), those `raw` holds: a re-import keeps its unit, its heights, its layers and the move made by
+## picked points.
+static func drawing_settings(raw: Dictionary) -> Dictionary:
+	var kept := {}
+	for key: String in ["drawing_unit_m", "height_mode", "flat_height_m", "label_attribute", "height_attribute", "layers", "hidden_layers", "placement"]:
+		if raw.get(key) != null:
+			kept[key] = raw[key]
+	return kept
 
 
 ## The insertion of an IFC model (T-246), kept only when `raw` holds it: a re-import sends back the point and the turn its source
@@ -947,7 +958,7 @@ func reason_for_step(step_number: int) -> String:
 				return tr("Choose a coordinate system for this data")
 			if not _class_checks.is_empty() and _checked_classes().is_empty():
 				return tr("Keep at least one point class")
-			if not _layer_checks.is_empty() and _checked_layer_names().is_empty():
+			if (not _layer_checks.is_empty() and _checked_layer_names().is_empty()) or _no_dxf_layer():
 				return tr("Keep at least one layer")
 			if _needs_insertion() and not _insertion_given():
 				return tr("Enter the insertion point: the file has no map conversion, so the model is placed there")
@@ -1326,6 +1337,11 @@ func _inspect() -> void:
 	# A re-import keeps the settings its source was imported with (T-156 B1): `source.get` gives them, not the suggestion.
 	if _reimport_locked and not _reimport_settings.is_empty():
 		_settings = normalised_settings(_reimport_settings)
+		if _format_id == DxfFiles.FORMAT_ID:
+			_settings.merge(drawing_settings(_reimport_settings))
+	# A drawing declares no coordinate system: it is taken to be in the project's (T-183), and the preview shows whether that is right (T-283).
+	if _format_id == DxfFiles.FORMAT_ID and _settings["horizontal_crs"] == null:
+		_settings["horizontal_crs"] = _text_or_null(Session.crs())
 	if chosen_clip is Dictionary:
 		_settings["clip"] = (chosen_clip as Dictionary).duplicate(true)
 	_suggested_classes = _settings["point_classes"]
@@ -1994,6 +2010,7 @@ func _on_horizontal_changed(code: String) -> void:
 	if _populating:
 		return
 	_settings["horizontal_crs"] = _text_or_null(code)
+	_dxf_preview.follow(_settings)
 	_refresh_bbox_prefill()
 	if _model_box.visible:
 		_refresh_insertion_note()
@@ -2010,6 +2027,7 @@ func _on_order_selected(index: int) -> void:
 	if _populating:
 		return
 	_settings["coordinate_order"] = ORDER_CHOICES[index]
+	_dxf_preview.follow(_settings)
 
 
 func _on_unit_changed(value: float) -> void:
@@ -2024,6 +2042,11 @@ func _build_dxf_rows() -> Control:
 	_dxf_box = VBoxContainer.new()
 	_dxf_box.name = "DxfOptions"
 	_dxf_box.add_theme_constant_override(&"separation", 8)
+	_dxf_preview = DxfPreview.new()
+	_dxf_preview.requester = func(method: String, params: Dictionary) -> IpcEnvelope: return await requester.call(method, params)
+	_dxf_preview.layers_changed.connect(_on_dxf_layers_changed)
+	_dxf_preview.shown.connect(_on_dxf_shown)
+	_dxf_box.add_child(_dxf_preview)
 	_drawing_unit = _number_field("DrawingUnit", 0.0, true, 0.01)
 	_drawing_unit.value_edited.connect(_on_drawing_unit_changed)
 	_dxf_box.add_child(_row(tr("Drawing unit"), _with_unit(_drawing_unit, UNIT_SUFFIX),
@@ -2054,10 +2077,31 @@ func _build_dxf_rows() -> Control:
 	return _dxf_box
 
 
+func dxf_preview() -> DxfPreview:
+	return _dxf_preview
+
+
+## The layers ticked in the drawing's preview (T-283): null while every one is ticked.
+func _on_dxf_layers_changed(names: Variant) -> void:
+	_settings["layers"] = names
+	_refresh_buttons()
+
+
+func _on_dxf_shown() -> void:
+	_refresh_buttons()
+	_fit_later()
+
+
+## Whether the drawing's preview is shown and every one of its layers is unticked.
+func _no_dxf_layer() -> bool:
+	return _format_id == "dxf" and not _dxf_preview.layer_checks().is_empty() and _dxf_preview.ticked() == []
+
+
 func _on_drawing_unit_changed(value: float) -> void:
 	if _populating:
 		return
 	_settings["drawing_unit_m"] = value if value > 0.0 else null
+	_dxf_preview.follow(_settings)
 
 
 func _on_height_mode_selected(index: int) -> void:
@@ -2095,6 +2139,10 @@ func _populate_dxf() -> void:
 	var dxf := _format_id == "dxf"
 	_linear_row.visible = not dxf
 	_dxf_box.visible = dxf
+	if dxf and not _files.is_empty():
+		_dxf_preview.show_file(_files[0], _settings)
+	else:
+		_dxf_preview.clear()
 	var unit: Variant = _settings.get("drawing_unit_m")
 	_drawing_unit.set_value(0.0 if unit == null else float(unit))
 	var mode: Variant = _settings.get("height_mode")

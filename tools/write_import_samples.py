@@ -23,7 +23,9 @@ every object stands on the ground, and they are synthetic:
 - context_tree_rows.osm: 6 rows of trees (`natural=tree_row` lines) beside the track, as OpenStreetMap XML,
   for the selection check.
 - context_base_map.dxf: a grid of ROADS lines with a NAMES label in each cell (T-183), as DXF in the
-  project CRS, for the base-map capture.
+  project CRS, for the base-map capture;
+- attached_drawing.dxf: a site plan beside the track on the cutting (T-283): kerbs, a fence, plots, houses
+  with their numbers, and a siding drawn as line, arc and line, for the capture of an attached drawing.
 
 The counts of the last run are 3 000 buildings, 20 woods (49 % of the corridor, 18 of them reaching the 150 m
 band), 40 water items (25 lakes) and 6 tree rows. Seed 155.
@@ -157,8 +159,10 @@ CONTEXT_WOODS_NAME = "context_woods.geojson"
 CONTEXT_WATER_NAME = "context_water.osm"
 CONTEXT_TREE_ROWS_NAME = "context_tree_rows.osm"
 CONTEXT_BASE_MAP_NAME = "context_base_map.dxf"
+ATTACHED_DRAWING_NAME = "attached_drawing.dxf"
 BASE_MAP_MARGIN_M = 250.0
 BASE_MAP_CELL_M = 80.0
+DRAWING_LENGTH_M = 600.0
 EPSG_WGS84 = 4326
 
 
@@ -586,6 +590,14 @@ def write_base_map(path: Path) -> int:
                     "insert": (float(xs[i]) + 8.0, float(ys[j]) + 8.0),
                 },
             )
+    _save_dxf(doc, path)
+    return len(xs) + len(ys)
+
+
+def _save_dxf(doc: Any, path: Path) -> None:
+    """Saves with fixed header metadata and LF endings."""
+    import ezdxf
+
     previous = ezdxf.options.write_fixed_meta_data_for_testing
     ezdxf.options.write_fixed_meta_data_for_testing = True
     try:
@@ -593,7 +605,59 @@ def write_base_map(path: Path) -> int:
     finally:
         ezdxf.options.write_fixed_meta_data_for_testing = previous
     path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
-    return len(xs) + len(ys)
+
+
+def write_attached_drawing(path: Path) -> int:
+    """A synthetic site plan over `DRAWING_LENGTH_M` of the track where the cutting covers it (T-283 capture).
+    Returns the number of entities written."""
+    import ezdxf
+    import shapely
+
+    centre, _corridor, _ground = context_geometry()
+    axis = shapely.LineString(centre)
+    begin = max(0.0, 0.5 * (axis.length - DRAWING_LENGTH_M))
+    stations = np.arange(begin, min(axis.length, begin + DRAWING_LENGTH_M), 10.0)
+    points = shapely.get_coordinates(shapely.line_interpolate_point(axis, stations))
+    along = np.gradient(points, axis=0)
+    along /= np.hypot(along[:, 0], along[:, 1])[:, None]
+    left = np.column_stack([-along[:, 1], along[:, 0]])
+
+    doc = ezdxf.new("R2013")
+    doc.header["$INSUNITS"] = 6
+    for name, colour in (("KERB", 1), ("FENCE", 3), ("PLOT", 8), ("HOUSE", 30), ("NUMBER", 5), ("SIDING", 6)):
+        doc.layers.add(name, color=colour)
+    msp = doc.modelspace()
+
+    def outline(layer: str, vertices: np.ndarray, close: bool = False) -> None:
+        msp.add_lwpolyline([tuple(p) for p in vertices.tolist()], close=close, dxfattribs={"layer": layer})
+
+    for offset in (24.0, 31.0):
+        outline("KERB", points + offset * left)
+    outline("FENCE", points - 16.0 * left)
+    for index in range(0, len(points) - 3, 3):
+        at, t, n = points[index], along[index], left[index]
+        outline("PLOT", np.array([at + 34.0 * n, at + 74.0 * n]))
+        corner = at + 8.0 * t + 42.0 * n
+        outline(
+            "HOUSE",
+            np.array([corner, corner + 12.0 * t, corner + 12.0 * t + 9.0 * n, corner + 9.0 * n]),
+            True,
+        )
+        insert = tuple((corner + 2.0 * t + 12.0 * n).tolist())
+        msp.add_text(str(index // 3 + 1), dxfattribs={"layer": "NUMBER", "height": 3.0, "insert": insert})
+    # The siding leaves beside the middle of the track: 60 m straight, an arc of 300 m radius, 80 m straight.
+    middle = len(points) // 2
+    start, t, n = points[middle] - 24.0 * left[middle], along[middle], left[middle]
+    turn = math.radians(20.0)
+    chord = 2.0 * 300.0 * math.sin(turn / 2.0)
+    arc = start + 60.0 * t
+    after = arc + chord * (math.cos(turn / 2.0) * t - math.sin(turn / 2.0) * n)
+    last = after + 80.0 * (math.cos(turn) * t - math.sin(turn) * n)
+    bulge = -math.tan(turn / 4.0)
+    vertices = [(*start, 0.0), (*arc, bulge), (*after, 0.0), (*last, 0.0)]
+    msp.add_lwpolyline(vertices, format="xyb", dxfattribs={"layer": "SIDING"})
+    _save_dxf(doc, path)
+    return len(msp)
 
 
 def _write_osm(path: Path, items: list[dict[str, Any]]) -> None:
@@ -638,6 +702,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {name}")
     lines = write_base_map(out_dir / CONTEXT_BASE_MAP_NAME)
     print(f"wrote {CONTEXT_BASE_MAP_NAME} ({lines} grid lines)")
+    entities = write_attached_drawing(out_dir / ATTACHED_DRAWING_NAME)
+    print(f"wrote {ATTACHED_DRAWING_NAME} ({entities} entities)")
     print("context counts: " + ", ".join(f"{kind} {count}" for kind, count in counts.items()))
     return 0
 

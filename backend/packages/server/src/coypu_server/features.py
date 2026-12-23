@@ -155,6 +155,14 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads
     "rules.details": FeatureHandler("coypu_server.source_views", "handle_rules_details"),
     "catalogue.bundled_packs": FeatureHandler("coypu_server.source_views", "handle_catalogue_bundled_packs"),
+    # T-283: DXF both ways
+    "export.model_dxf_layers": FeatureHandler("coypu_server.dxf_model", "handle_model_dxf_layers"),
+    "export.model_dxf": FeatureHandler("coypu_server.dxf_model", "handle_export_model_dxf"),
+    "dxf.preview": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_preview"),
+    "dxf.files": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_files"),
+    "dxf.placement": FeatureHandler("coypu_server.dxf_attach", "handle_dxf_placement"),
+    "dxf.line_at": FeatureHandler("coypu_server.dxf_lines", "handle_dxf_line_at"),
+    "design.from_line": FeatureHandler("coypu_server.dxf_lines", "handle_design_from_line", command=True),
 }
 
 

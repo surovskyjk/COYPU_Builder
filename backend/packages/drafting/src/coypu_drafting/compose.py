@@ -28,7 +28,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Final
 
@@ -52,6 +52,7 @@ from coypu_drafting.model import (
     ComposedViewport,
     DrawingIssue,
     Image,
+    Layer,
     LegendEntries,
     Linetype,
     Path,
@@ -69,6 +70,7 @@ from coypu_drafting.status import apply_status
 from coypu_drafting.text import FontMetrics, missing_codepoints, text_box
 from coypu_drafting.titleblock import FRAME_LAYER, rectangle, title_block_items
 from coypu_drafting.transform import ViewTransform
+from coypu_drafting.underlay import DRAWING_LAYER_PREFIX
 from coypu_drafting.view import (
     ComposeContext,
     DrawingView,
@@ -203,6 +205,30 @@ def _frame_of(
     return resolver(view, viewport)
 
 
+def with_drawing_layers(style: DrawingStyle, view: DrawingView) -> DrawingStyle:
+    """The style with the layers of the view's attached drawings (T-283), drawn with the pen of `basemap` and
+    just after it, so beneath the model; the style as it is without them."""
+    names = getattr(view, "drawing_layers", tuple)()
+    if not names or not style.has_layer("basemap"):
+        return style
+    base = style.layer("basemap")
+    added = tuple(replace(base, name=name, label=label) for name, label in names if not style.has_layer(name))
+    at = style.layers.index(base) + 1
+    return replace(style, layers=(*style.layers[:at], *added, *style.layers[at:]))
+
+
+def used_layers(
+    style: DrawingStyle, viewports: Sequence[ComposedViewport], paper: Sequence[Path | Text | Symbol | Image]
+) -> tuple[Layer, ...]:
+    """The style's layers, with those of the attached drawings that the sheet draws on."""
+    drawn = {item.layer for item in paper} | {item.layer for shown in viewports for item in shown.model_items}
+    return tuple(
+        layer
+        for layer in style.layers
+        if not layer.name.startswith(DRAWING_LAYER_PREFIX) or layer.name in drawn
+    )
+
+
 def _visible_model(
     content: ViewContent,
     viewport: Viewport,
@@ -221,7 +247,8 @@ def _visible_model(
         layer = style.layer(item.layer)
         if layer.max_n is not None and frame.scale_n > layer.max_n:
             continue
-        if not layer_selected(item.layer, viewport.layers):
+        chosen_as = "basemap" if item.layer.startswith(DRAWING_LAYER_PREFIX) else item.layer
+        if not (layer_selected(item.layer, viewport.layers) or layer_selected(chosen_as, viewport.layers)):
             continue
         if isinstance(item, Path):
             if not status_selected(item.status, viewport.statuses):
@@ -444,7 +471,7 @@ def compose_sheet(
     `set_legend` holds the legend entries of the set's other sheets, which a set-scoped legend lists (T-258);
     None lists the sheet's own."""
     template = definitions.template(sheet.template)
-    style = definitions.style(sheet.style)
+    style = with_drawing_layers(definitions.style(sheet.style), view)
     layout = view.set_layout(sheet.sheet_set_id)
     values = field_values(view, sheet, layout, template, style)
     issues: list[DrawingIssue] = list(style.warnings)
@@ -575,7 +602,7 @@ def compose_sheet(
     unsigned = ComposedSheet(
         sheet_id=sheet.id,
         paper=(template.paper.width_mm, template.paper.height_mm),
-        layers=style.layers,
+        layers=used_layers(style, composed_viewports, paper_items),
         pens=tuple(style.pens[name] for name in sorted(style.pens)),
         linetypes=used_linetypes(style, paper_items, *(shown.model_items for shown in composed_viewports)),
         paper_items=tuple(paper_items),
