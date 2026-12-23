@@ -34,6 +34,7 @@ nikdy neopustí. Escape vrátí zaostření do pohledu z kterékoli oblasti, ste
 | F | Kamera sleduje vlak |
 | V | Přepíná režim zobrazení (Realistic, Wireframe, X-ray, Diagnostics) |
 | B | Zobrazí nebo skryje hranice zdrojů |
+| Klávesa Nabídka, Shift+F10 | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |
 
 Delete a Ctrl+Shift+D fungují i z oblasti Vrstvy (viz níže). Šipky posouvají běh jen v pohledu. Ve vrstvách a v inspektoru posouvají výběr nebo zaostření uvnitř oblasti.
 
@@ -82,6 +83,20 @@ ukazatele a prostřední tlačítko, nebo mezerník s levým tlačítkem, list p
 
 Dokud je otevřený dialog nebo nabídka, F6 zaostření nepřesune a klávesy pohledu nedělají nic. Nejdřív
 dialog nebo nabídku zavřete.
+
+## Kruhová nabídka
+
+Otevřete ji pravým tlačítkem ve 3D pohledu, klávesou **Nabídka** nebo **Shift+F10**
+([kapitola 4](04-viewport-and-navigation.md#kruhová-nabídka-pravého-tlačítka)). Dokud je otevřená, patří jí všechny klávesy.
+
+| Klávesa | Co dělá |
+|---|---|
+| Vpravo, Dolů | Další ikona po směru hodinových ručiček |
+| Vlevo, Nahoru | Předchozí ikona |
+| Enter, Mezerník | Zvolí ikonu, nebo otevře její vlastní kruh |
+| 1 až 8 | Zvolí první až osmou ikonu, po směru hodinových ručiček od horní |
+| Backspace | Vrátí se z druhého kruhu |
+| Escape | Kruh zavře |
 
 ## Dobré vědět
 

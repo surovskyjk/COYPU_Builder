@@ -112,6 +112,39 @@ naklání spolu s vozidlem, takže v obloucích vidíte převýšení.
 
 ![Kamera Cab: kolej před vlakem viděná z čelního vozidla](../img/04-cab.png)
 
+## Kruhová nabídka pravého tlačítka
+
+Klikněte **pravým** tlačítkem kamkoli do 3D pohledu nebo do půdorysu. Kolem ukazatele se otevře kruh ikon s tím,
+co lze v daném místě udělat. Střed kruhu říká, na co jste klikli, například *Track 1, km 12.345*, a daný prvek se
+vybere. Název ikony se ukáže, když na ni najedete.
+
+![Kruhová nabídka na koleji: uprostřed název koleje a staničení, kolem osm kulatých tlačítek a u tlačítka pod ukazatelem název Cross-section here](../img/04-radial-menu.png)
+
+| Klikli jste na | Kruh nabízí |
+|---|---|
+| kolej nebo její koridor | **Edit alignment** (upravit trasu), u importované koleje **Make an editable design…** (vytvořit upravitelný návrh), **Add ▸** (přidat), **Cross-section here** (příčný řez zde), **Profile here** (podélný profil zde), **Line speed…** (traťová rychlost) |
+| umístěný objekt | **Edit its values** (upravit hodnoty), **Move** (přesunout), **Duplicate** (zdvojit), **Array…** (řada), **Delete** (smazat) |
+| stavbu nebo výhybku | **Edit**, **Delete**, **Cross-section here**, **Profile here** |
+| budovu, strom nebo vodu ze zdroje | **Hide this object** (skrýt objekt), **Override height…** (změnit výšku) |
+| terén | **Add ▸**, **Measure from here** (měřit odsud), **View from here** (pohled odsud) |
+| cokoli | **View ▸** (zobrazení), **New review topic here…** (nové téma kontroly), **Snapshot** (snímek) |
+
+- **Add ▸** otevře druhý kruh: návěstidlo, stožár, tabuli, nástupiště nebo stavbu ve staničení, na které jste
+  klikli, nebo strom na terénu. **From the library…** nabídne vše ostatní. Objekt se přidá jedním kliknutím a
+  **Ctrl+Z** ho zase odebere. Návěstidlo, stožár i tabule stojí vpravo od koleje; kliknutím dál než 2 m od osy
+  zvolíte místo sami.
+- **Move** objekt zvedne: sleduje ukazatel, dokud nekliknete. **Esc** ho nechá na původním místě.
+- **View ▸** přiblíží dané místo, ukáže jeho vlastnosti, zkopíruje jeho souřadnice, skryje jeho vrstvu nebo ukáže
+  jen tuto vrstvu. Potom je na stejném místě **Show the other layers again** (znovu ukázat ostatní vrstvy).
+- **Snapshot** hned zapíše obrázek pohledu, žádné okno se nevyplňuje. Uloží se do složky výsledků panelu
+  **Output**, nebo do vašich obrázků, dokud žádnou složku nezvolíte. Stavový řádek ukáže jeho cestu.
+- Ztlumenou ikonu v daném místě použít nelze. Její název říká proč.
+
+Kliknutí na střed vás vrátí z druhého kruhu. Kruh zavře kliknutí mimo něj, druhé kliknutí pravým tlačítkem nebo
+**Esc**. Pravé tlačítko můžete také podržet, táhnout směrem k ikoně a pustit. **Tažení** pravým tlačítkem nic
+neotevře, a když kreslíte, umisťujete nebo měříte, patří pravé tlačítko danému nástroji. Klávesy jsou
+v [kapitole 11](11-keyboard.md#kruhová-nabídka).
+
 ## Režimy zobrazení
 
 Tlačítko režimu ve skupině **View** ukazuje aktuální režim (**Realistic ▾**). Kliknutím na něj otevřete

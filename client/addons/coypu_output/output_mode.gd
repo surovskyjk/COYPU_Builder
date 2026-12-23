@@ -29,6 +29,7 @@ const TAB_OFFLINE := 2
 const OFFLINE_PENDING := "offline:"
 const STILL_SIZES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(3840, 2160), Vector2i(7680, 4320)]
 const PANORAMA_WIDTHS: Array[int] = [4096, 8192]
+const SNAPSHOT_SIZE := Vector2i(1920, 1080)
 const WIDTH_PX := 300.0
 const MARGIN_PX := 12.0
 const CARD_COLOUR := Color(0.08, 0.09, 0.11, 0.92)
@@ -282,6 +283,34 @@ func render(kind: String, spec: Dictionary = {}) -> String:
 	full["path"] = OutputQueue.free_path(folder, project, Session.active_variant_name(), kind, time)
 	_queue.add(kind, full, _kind_title(kind))
 	return String(full["path"])
+
+
+## Writes a still of the view as it is now, in its own look and shape, with no dialog (T-274, the radial menu's Snapshot): in the results
+## folder, or in the user's pictures while none is chosen. The status bar names the file with its folder. Returns the path it will write.
+func snapshot() -> String:
+	var folder := _settings.output_folder() if _settings != null else ""
+	if folder.is_empty():
+		folder = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	var project := String(Session.project_state().get("name", "")) if Session.project_state().get("name") is String else ""
+	var time: Dictionary = _clock.call() if _clock.is_valid() else Time.get_datetime_dict_from_system()
+	var view := (get_viewport() as SubViewport).size if get_viewport() is SubViewport else SNAPSHOT_SIZE
+	var size := snapshot_size(view)
+	var look := String(Session.view().look())
+	var path := OutputQueue.free_path(folder, project, Session.active_variant_name(), KIND_STILL, time)
+	_queue.add(KIND_STILL, {
+		"width": size.x, "height": size.y, "supersample": 1, "look": look, "path": path, "say_folder": true,
+	}, tr("Snapshot"))
+	return path
+
+
+## The size of a snapshot of a view of `view` pixels: the view's own shape, at least as wide as [constant SNAPSHOT_SIZE].
+static func snapshot_size(view: Vector2i) -> Vector2i:
+	if view.x < 1 or view.y < 1:
+		return SNAPSHOT_SIZE
+	var scale := maxf(1.0, float(SNAPSHOT_SIZE.x) / float(view.x))
+	var size := Vector2(view) * scale
+	size *= minf(1.0, minf(RealtimeStill.MAX_WIDTH / size.x, RealtimeStill.MAX_HEIGHT / size.y))
+	return Vector2i(size.round())
 
 
 ## The folder of a camera path's video in the results folder: `<project>_<variant>_video_<path>`, the same for each render of the path, so
@@ -545,7 +574,9 @@ func _on_item_started(_index: int, item: Dictionary) -> void:
 
 func _on_item_finished(_index: int, item: Dictionary, result: Dictionary) -> void:
 	if bool(result.get("ok", false)):
-		_status.text = Messages.fill(tr("Written: {file}"), {"file": String(result.get("path", "")).get_file()})
+		var written := String(result.get("path", ""))
+		var in_full := bool((item.get("spec", {}) as Dictionary).get("say_folder", false))
+		_status.text = Messages.fill(tr("Written: {file}"), {"file": written if in_full else written.get_file()})
 	else:
 		var args: Dictionary = result.get("args", {})
 		_status.text = Messages.text(String(result.get("key", "")), args, String(result.get("message", "")))

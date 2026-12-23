@@ -236,6 +236,14 @@ func on_command(id: StringName) -> void:
 			await validate_topology()
 
 
+## Coroutine. Deletes the junction `id` and its legs: one `junction.delete`, one history entry (T-274: the radial menu's Delete).
+func delete_junction(id: String) -> void:
+	var envelope: IpcEnvelope = await _request.call("junction.delete", {"id": id})
+	if envelope == null or envelope.type != "res":
+		var message := Messages.of_error(envelope.error) if envelope != null else ""
+		EventBus.status_message.emit(message if not message.is_empty() else tr("The junction could not be deleted."))
+
+
 ## Coroutine. Reads the families of every mode and lists those of the selected track's mode, or all of them when no track is selected;
 ## the family kept in the user settings is chosen again.
 func refresh_families() -> void:

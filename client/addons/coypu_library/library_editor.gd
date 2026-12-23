@@ -427,6 +427,21 @@ func start_tool(tool: StringName) -> bool:
 	return true
 
 
+## Coroutine. Sends one request as the editor's own, through the test seam: the radial menu's commands (T-274).
+func send(method: String, params: Dictionary) -> IpcEnvelope:
+	return await _request.call(method, params)
+
+
+## Picks the selected object up (T-274): it follows the pointer, from where the pointer is now, until a click puts it down or Esc leaves
+## it. False when no object is bound or the pointer misses the plane it moves on.
+func start_move() -> bool:
+	end_tool()
+	_sync_selection()
+	EventBus.tool_started.emit(self)
+	var from := _world.get_mouse_position() if _world != null else _pointer
+	return _gizmo.begin_drag(ObjectGizmo.MOVE if _gizmo.is_lrs() else ObjectGizmo.PLANE, from)
+
+
 func end_tool() -> void:
 	var was := _tool
 	_tool = &""
@@ -561,6 +576,8 @@ func _on_motion(screen: Vector2) -> bool:
 
 func _on_press(screen: Vector2, ctrl: bool) -> bool:
 	_pointer = screen
+	if _gizmo.is_dragging():
+		return true  # an object picked up by start_move: this click's release puts it down
 	match _tool:
 		PLACE:
 			_commit_place(ctrl)

@@ -34,6 +34,7 @@ region. Escape returns the focus to the view from any region, and a click on the
 | F | Follows the train with the camera |
 | V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics) |
 | B | Shows or hides the source boundaries |
+| Menu key, Shift+F10 | Opens [the right-click ring](#the-right-click-ring) for the selection |
 
 Delete and Ctrl+Shift+D also work from the Layers region (see below). The arrow keys step the run only in the
 view. In Layers and Inspector they move the selection or the focus inside the region.
@@ -83,6 +84,20 @@ about the pointer, and the middle button, or Space with the left button, pans th
 
 While a dialog or a menu is open, F6 does not move the focus, and the view keys do nothing. Close the dialog
 or menu first.
+
+## The right-click ring
+
+Right-click in the 3D view, or press the **Menu** key or **Shift+F10**, to open it
+([chapter 4](04-viewport-and-navigation.md#the-right-click-ring)). While it is open it takes every key.
+
+| Key | Does |
+|---|---|
+| Right, Down | The next icon, clockwise |
+| Left, Up | The previous icon |
+| Enter, Space | Chooses the icon, or opens its own ring |
+| 1 to 8 | Chooses the first to the eighth icon, clockwise from the top |
+| Backspace | Goes back from a second ring |
+| Escape | Closes the ring |
 
 ## Good to know
 
