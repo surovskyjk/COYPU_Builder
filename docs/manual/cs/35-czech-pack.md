@@ -35,7 +35,8 @@ body.
 |---|---|
 | Příčné řezy | jednokolejná trať na čtyřech typech kolejnic a pražců, dvoukolejná na dvou a staniční koleje s nástupištěm 550 mm a 760 mm |
 | Položky a sestavy | deska a přístřešek nástupiště, hlavní a trpasličí návěstidlo, kilometrovník, základ, stožár, konzola, příčník portálu, věšák a trolejový vodič trakčního vedení |
-| Pravidla rozmístění | nástupiště, trakční vedení, hlavní návěstidla a seřaďovací návěstidla |
+| Prvky přejezdu | výstražné kříže pro jednu a pro více kolejí, výstražník, břevno závory, tři návěstní desky a technologický domek |
+| Pravidla rozmístění | nástupiště, trakční vedení, hlavní návěstidla, seřaďovací návěstidla a železniční přejezd |
 | Balíček pravidel | meze převýšení, nedostatku převýšení, osové vzdálenosti kolejí, sklonů svahů, pláně a odvodnění, meze pravidel rozmístění a pět evidenčních prostorů jako průjezdné obrysy |
 
 Každý jednokolejný řez má v přímé hrany pláně 3,0 m a 3,2 m od osy (celkem 6,20 m) a každý dvoukolejný vnější

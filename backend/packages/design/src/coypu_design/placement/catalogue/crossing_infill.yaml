@@ -1,0 +1,34 @@
+# A starter item of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/item/1
+name: crossing_infill
+description: >-
+  The paving between two tracks of a level crossing, from one deck's edge beam to the next one's.
+kind: structure_part
+modes: [heavy_rail, light_rail_tram]
+parameters:
+  length: 7 m
+  skew: 0
+  taper: 0
+  y_from: 1.8 m
+  y_to: 2.2 m
+  thickness: 0.16 m
+geometry:
+  - plate:
+      outline:
+        polygon: [
+            ["y_from", "skew * (y_from) + -0.5 * (length + taper * (y_from))"],
+            ["y_to", "skew * (y_to) + -0.5 * (length + taper * (y_to))"],
+            ["y_to", "skew * (y_to) + 0.5 * (length + taper * (y_to))"],
+            ["y_from", "skew * (y_from) + 0.5 * (length + taper * (y_from))"]]
+      thickness: "thickness"
+    rotation: [0, 90, 0]
+    material: paint_dark_grey
+anchoring: lrs
+height_ref: top_of_rail
+follows: track_plane
+licence: CC0-1.0
+attribution: COYPU Builder project
+ifc: {class: IfcSlab, predefined_type: PAVING}
+quantities:
+  paved_area: (y_to - y_from) * length

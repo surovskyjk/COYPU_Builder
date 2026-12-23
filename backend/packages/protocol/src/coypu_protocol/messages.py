@@ -17,6 +17,7 @@ from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING
 from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: the camera paths
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
+from coypu_protocol.messages_crossings import CROSSING_METHODS  # T-280: the level crossings' reads
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_gauges import GAUGE_METHODS  # T-264: a gauge outline imported into a rule pack
 from coypu_protocol.messages_ifc import IFC_METHODS  # T-222: the IFC feature's method tuple
@@ -2657,7 +2658,9 @@ class RuleInputsDTO(msgspec.Struct, frozen=True):
     for a platform the side its edge lies on), and for a crossing the road design. T-261: the support offsets
     per station range, and `avoid`, which moves a support off the platforms on its track. T-264: `avoid` also
     keeps a support off the structures there, by `clearance` (metres; null: 1 m); `roles` names the roles the
-    run places (empty: all), and `places` what a role places instead of the rule's own definition."""
+    run places (empty: all), and `places` what a role places instead of the rule's own definition. T-280: a
+    level crossing's `protection` ("crosses", "lights", "lights_half_barriers", "lights_full_barriers" or
+    "gates_pedestrian") and `deck_type` ("rubber", "concrete", "timber" or "asphalt"); empty: the rule's."""
 
     tracks: tuple[RuleTrackDTO, ...] = ()
     side: int = 1
@@ -2667,6 +2670,8 @@ class RuleInputsDTO(msgspec.Struct, frozen=True):
     roles: tuple[str, ...] = ()
     places: dict[str, str] = {}
     clearance: float | None = None
+    protection: str = ""
+    deck_type: str = ""
 
 
 class RuleSpecDTO(msgspec.Struct, frozen=True, tag="rule", tag_field="kind"):
@@ -2891,6 +2896,8 @@ class RuleDTO(msgspec.Struct, frozen=True):
     description: str = ""
     signal_type: str = ""  # a signals rule's type, "main" or "shunting" (T-261): it reads that approach limit
     optional: tuple[str, ...] = ()  # optional parameters a generator may set, the file not declaring them
+    protection: str = ""  # a whole level crossing's protection and deck type (T-280), empty for other rules
+    deck_type: str = ""
 
 
 class RuleListParams(msgspec.Struct, frozen=True):
@@ -4459,6 +4466,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     SECTION_TARGET_METHODS,
     # T-265: a street's carriageway, a read
     ROAD_METHODS,
+    # T-280: where the roads cross the tracks, and a level crossing's sight triangles, two reads
+    CROSSING_METHODS,
     # T-264: a gauge outline imported into a rule pack, a command
     GAUGE_METHODS,
     # T-266: a rule pack's details with its sources, and the bundled catalogue packs, two reads

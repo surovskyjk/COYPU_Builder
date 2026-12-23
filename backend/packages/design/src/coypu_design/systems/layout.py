@@ -25,7 +25,7 @@ from coypu_design.sources import SOURCES_SCHEMA, Source
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr, load
 from coypu_params.loader import MAX_BYTES, Definition, locate
 from coypu_params.schema import LazySchema, Schema
-from coypu_params.units import LENGTH, Dimension
+from coypu_params.units import DIMENSIONLESS, LENGTH, TIME, Dimension
 
 SCHEMA_KIND: Final = "layout"
 MAJOR: Final = 1
@@ -58,7 +58,29 @@ SIGNAL_TYPES: Final = ("main", "shunting")
 """The signal types a signals rule may name (T-261): each reads its own approach limit, `TYPED_APPROACH`."""
 TYPED_APPROACH: Final = "signals.{type}.approach_distance_m"
 BARRIER_DISTANCE: Final = "crossing.barrier_distance_m"
+EQUIPMENT_DISTANCE: Final = "crossing.equipment_distance.min"
+DEFAULT_BARRIER_DISTANCE_M: Final = 4.0
+"""What a whole level crossing stands clear by when the active pack does not define `BARRIER_DISTANCE`."""
 SPAN_LIMITS: Final = (STAGGER, MAX_OFFSET, MAX_SPAN, MIN_SPAN)
+
+# T-280: the protections and the deck types of a whole level crossing, and what each places. A crossing rule
+# without a `protection` is T-197's: a deck and two bare arms.
+CROSSES: Final = "crosses"
+LIGHTS: Final = "lights"
+LIGHTS_HALF_BARRIERS: Final = "lights_half_barriers"
+LIGHTS_FULL_BARRIERS: Final = "lights_full_barriers"
+GATES_PEDESTRIAN: Final = "gates_pedestrian"
+PROTECTION_ROLES: Final[Mapping[str, tuple[str, ...]]] = {
+    CROSSES: ("cross",),
+    LIGHTS: ("cross", "light"),
+    LIGHTS_HALF_BARRIERS: ("cross", "light", "barrier_machine", "barrier_arm"),
+    LIGHTS_FULL_BARRIERS: ("cross", "light", "barrier_machine", "barrier_arm"),
+    GATES_PEDESTRIAN: ("gate",),
+}
+"""The roles each protection must name in `places`."""
+PROTECTIONS: Final = tuple(PROTECTION_ROLES)
+DECK_TYPES: Final = ("rubber", "concrete", "timber", "asphalt")
+"""The deck types: type `t` places the role `deck_t`."""
 
 # --- the keys of every refusal (ADR 0019) -------------------------------------------------------------------
 
@@ -113,6 +135,31 @@ class KindSpec:
         return {**self.parameters, **self.optional_parameters}
 
 
+CROSSING_LENGTHS: Final = (
+    "road_width_after",
+    "post_clearance",
+    "mirror_over",
+    "light_setback",
+    "arm_height",
+    "stop_line_gap",
+    "ramp_length",
+    "sign_clearance",
+    "warning_distance",
+    "board_far_distance",
+    "board_middle_distance",
+    "board_near_distance",
+    "no_overtaking_length",
+    "cabinet_offset",
+    "cabinet_along",
+    "whistle_distance",
+    "whistle_offset",
+    "eye_distance",
+    "eye_height",
+    "target_height",
+)
+CROSSING_TIMES: Final = ("warning_time", "arm_delay", "arm_time", "open_delay", "clear_time")
+"""The optional parameters of a whole level crossing (T-280), `level_crossing.DEFAULTS`' names."""
+
 KIND_SPECS: Final[Mapping[str, KindSpec]] = {
     CATENARY: KindSpec(
         roles=("mast", "wire"),
@@ -147,6 +194,31 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         parameters={"road_width": LENGTH, "barrier_offset": LENGTH},
         limits=(BARRIER_DISTANCE,),
         modes=RAIL_MODES,
+        optional_roles=(
+            *(f"deck_{deck_type}" for deck_type in DECK_TYPES),
+            "infill",
+            "ramp",
+            "cross",
+            "cross_multi",
+            "light",
+            "barrier_machine",
+            "barrier_arm",
+            "gate",
+            "warning_sign",
+            "warning_sign_gated",
+            "board_far",
+            "board_middle",
+            "board_near",
+            "stop_line",
+            "no_overtaking",
+            "cabinet",
+            "whistle",
+        ),
+        optional_parameters={
+            **{name: LENGTH for name in CROSSING_LENGTHS},
+            **{name: TIME for name in CROSSING_TIMES},
+            "closed": DIMENSIONLESS,
+        },
     ),
     POSTS: KindSpec(
         roles=("kilometre",),
@@ -157,6 +229,18 @@ KIND_SPECS: Final[Mapping[str, KindSpec]] = {
         optional_parameters={"kilometre_every": LENGTH, "hectometre_every": LENGTH},
     ),
 }
+
+_WANTED: Final[Mapping[Dimension, str]] = {
+    LENGTH: "a length",
+    TIME: "a time",
+    DIMENSIONLESS: "a plain number",
+}
+DIMENSION_NAMES: Final[Mapping[Dimension, str]] = {
+    LENGTH: "length",
+    TIME: "time",
+    DIMENSIONLESS: "number",
+}
+"""A rule parameter's dimension as `rule.list` names it."""
 
 _REF: Final = {
     "type": "string",
@@ -186,6 +270,8 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         "kind": {"type": "string", "minLength": 1, "maxLength": 64},
         "mode": {"enum": list(MODES)},
         "signal_type": {"enum": list(SIGNAL_TYPES)},
+        "protection": {"enum": list(PROTECTIONS)},
+        "deck_type": {"enum": list(DECK_TYPES)},
         "parameters": {
             "type": "object",
             "maxProperties": MAX_PARAMETERS,
@@ -195,7 +281,7 @@ LAYOUT_SCHEMA_1: Final[Mapping[str, Any]] = {
         "places": {
             "type": "object",
             "minProperties": 1,
-            "maxProperties": 16,
+            "maxProperties": 32,
             "propertyNames": {"pattern": NAME_PATTERN},
             "additionalProperties": _REF,
         },
@@ -251,6 +337,9 @@ class Layout:
     signal_type: str = ""
     optional: tuple[str, ...] = ()
     """The optional parameters of its kind that the file does not declare: a generator may still set them."""
+    protection: str = ""
+    deck_type: str = ""
+    """A crossing rule's protection and deck type (T-280), both empty in a rule of T-197's form."""
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_offset`)."""
 
@@ -344,6 +433,20 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
             f"only a signals rule names a signal type, not a {kind} rule",
             at_key=True,
         )
+    protection, deck_type = str(data.get("protection", "")), str(data.get("deck_type", ""))
+    for name, given in (("protection", protection), ("deck_type", deck_type)):
+        if given and (kind != CROSSING or not protection):
+            raise _at(
+                definition,
+                (name,),
+                PARAMETER,
+                f"only a crossing rule with a protection names a {name.replace('_', ' ')}",
+                parameter=name,
+                at_key=True,
+            )
+    if protection:
+        deck_type = deck_type or DECK_TYPES[0]
+    needed_roles, needed_parameters = needs(kind, protection, deck_type)
     allowed = spec.all_parameters
     parameters: list[RuleParameter] = []
     raw = data["parameters"]
@@ -368,13 +471,13 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
                 definition,
                 path,
                 UNIT,
-                f"{name} must be a length, but '{value}' has the dimension {quantity.dimension}",
+                f"{name} must be {_WANTED[wanted]}, but '{value}' has the dimension {quantity.dimension}",
                 parameter=name,
             )
         if quantity.value < 0.0:
             raise _at(definition, path, PARAMETER, f"{name} must not be negative", parameter=name)
         parameters.append(RuleParameter(name, str(value), float(quantity.value), quantity.dimension))
-    missing = sorted(set(spec.parameters) - set(raw))
+    missing = sorted(set(needed_parameters) - set(raw))
     if missing:
         raise _at(
             definition,
@@ -394,7 +497,7 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
                 role=role,
                 at_key=True,
             )
-    absent = [role for role in spec.roles if role not in places]
+    absent = [role for role in needed_roles if role not in places]
     if absent:
         raise _at(
             definition,
@@ -435,9 +538,19 @@ def layout_of(definition: Definition, text: str, known_limits: frozenset[str]) -
         description=data.get("description", ""),
         source=definition.source,
         signal_type=signal_type,
-        optional=tuple(sorted(set(spec.optional_parameters) - set(raw))),
+        optional=tuple(sorted(set(spec.all_parameters) - set(raw))),
+        protection=protection,
+        deck_type=deck_type,
         sources=sources,
     )
+
+
+def needs(kind: str, protection: str = "", deck_type: str = "") -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The roles and the parameters a rule of `kind` must name: its kind's, and for a crossing rule with a
+    protection (T-280) that protection's, its deck type's and the road's width."""
+    if kind == CROSSING and protection:
+        return (f"deck_{deck_type}", *PROTECTION_ROLES[protection]), ("road_width",)
+    return KIND_SPECS[kind].roles, tuple(KIND_SPECS[kind].parameters)
 
 
 def reads(kind: str, signal_type: str = "") -> tuple[str, ...]:

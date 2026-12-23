@@ -244,6 +244,22 @@ func test_the_rate_menu_follows_the_controller() -> void:
 	assert_bool(bar.loop_button().button_pressed).is_true()
 
 
+## T-280: the level crossings close for the train unless the switch is off, and the bar says so once per press.
+func test_the_level_crossing_switch_shows_with_a_crossing_and_tells_each_press() -> void:
+	var bar := _make_bar(_bound_controller())
+	var told: Array[bool] = []
+	bar.crossings_toggled.connect(func(on: bool) -> void: told.append(on))
+	await _settle()
+	assert_bool(bar.crossings_button().visible).is_false()
+	bar.set_crossings_shown(true)
+	assert_bool(bar.crossings_button().visible).is_true()
+	assert_bool(bar.crossings_button().button_pressed).is_true()
+	assert_bool(bar.crossings_button().disabled).is_false()
+	bar.crossings_button().button_pressed = false
+	bar.crossings_button().button_pressed = true
+	assert_array(told).is_equal([false, true])
+
+
 # --- the markers and their tooltips ---------------------------------------------------------------------------------------
 
 func test_markers_sit_at_the_arrivals_and_an_unreached_stop_has_none() -> void:

@@ -27,6 +27,7 @@ from fixtures.synthetic.systems import (
 BUILTIN = (
     "example_catenary",
     "example_crossing",
+    "example_level_crossing",
     "example_platform",
     "example_signals",
     "example_trolleybus",
@@ -70,6 +71,7 @@ async def test_rule_list_names_the_built_in_rules_and_every_one_is_available():
     assert [item["name"] for item in rail] == [
         "example_catenary",
         "example_crossing",
+        "example_level_crossing",
         "example_platform",
         "example_signals",
     ]

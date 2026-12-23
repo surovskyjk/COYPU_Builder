@@ -68,6 +68,48 @@ rules:
     wbs: "7"
   - match: {item: crossing_deck}
     wbs: "8"
+  - match: {item: crossing_barrier_arm}
+    wbs: "6"
+  - match: {item: crossing_barrier_machine}
+    wbs: "6"
+  - match: {item: crossing_board_far}
+    wbs: "8"
+  - match: {item: crossing_board_middle}
+    wbs: "8"
+  - match: {item: crossing_board_near}
+    wbs: "8"
+  - match: {item: crossing_cabinet}
+    wbs: "6"
+  - match: {item: crossing_centre_line}
+    wbs: "8"
+  - match: {item: crossing_deck_asphalt}
+    wbs: "8"
+  - match: {item: crossing_deck_concrete}
+    wbs: "8"
+  - match: {item: crossing_deck_rubber}
+    wbs: "8"
+  - match: {item: crossing_deck_timber}
+    wbs: "8"
+  - match: {item: crossing_gate}
+    wbs: "6"
+  - match: {item: crossing_infill}
+    wbs: "8"
+  - match: {item: crossing_light}
+    wbs: "6"
+  - match: {item: crossing_ramp}
+    wbs: "8"
+  - match: {item: crossing_stop_line}
+    wbs: "8"
+  - match: {item: crossing_warning_cross}
+    wbs: "6"
+  - match: {item: crossing_warning_cross_multi}
+    wbs: "6"
+  - match: {item: crossing_warning_sign}
+    wbs: "8"
+  - match: {item: crossing_warning_sign_barriers}
+    wbs: "8"
+  - match: {item: crossing_whistle_board}
+    wbs: "6"
   - match: {item: bench}
     wbs: "9"
   - match: {item: bollard}

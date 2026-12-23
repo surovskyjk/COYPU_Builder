@@ -1,0 +1,49 @@
+# COYPU Builder item (coypu/item/1), Czech roads: the distance board 160 m before a level crossing (návěstní
+# deska A 31b), for the right side of the road. Placed by the layout rule cz_level_crossing.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_crossing_board_160
+description: >-
+  The distance board A 31b, 160 m before a level crossing: 2 red stripes falling towards the road.
+kind: equipment
+modes: [heavy_rail, trolleybus, road_service]
+parameters:
+  board_height: 0.8 m
+geometry:
+  - box: {size: [0.5, 0.5, 0.6]}
+    translation: [0, 0, -0.55]
+    material: concrete
+  - tube: {radius: 0.045, inner_radius: 0.039, height: "board_height + 1.25 m", segments: 12}
+    material: galvanised
+  - sphere: {radius: 0.045, segments: 12, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "board_height + 1.25 m"]
+    material: plastic_black
+  - plate: {outline: {rectangle: {width: 0.4, height: 1.2}}, thickness: 0.002, corner: 0.03}
+    translation: [-0.05, 0, "board_height + 0.6 m"]
+    material: retro_white
+  - plate: {outline: {rectangle: {width: 0.372, height: 1.172}}, thickness: 0.001, corner: 0.025}
+    translation: [-0.0521, 0, "board_height + 0.6 m"]
+    material: paint_black
+  - plate: {outline: {rectangle: {width: 0.334, height: 1.134}}, thickness: 0.001, corner: 0.015}
+    translation: [-0.0532, 0, "board_height + 0.6 m"]
+    material: retro_white
+  - plate: {outline: {polygon: [[-0.167, 1.066], [0.167, 0.871], [0.167, 0.755], [-0.167, 0.95]]}, thickness: 0.001}
+    translation: [-0.0543, 0, "board_height"]
+    material: retro_red
+  - plate: {outline: {polygon: [[-0.167, 0.845], [0.167, 0.65], [0.167, 0.534], [-0.167, 0.729]]}, thickness: 0.001}
+    translation: [-0.0543, 0, "board_height"]
+    material: retro_red
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the shape cites Vyhl. 294/2015 Sb. (see sources)
+ifc: {class: IfcSign, predefined_type: PICTORAL}
+sources:
+  geometry/6:
+    ref: "A 31b in Vyhl. 294/2015 Sb."
+    note: "2 on a white board, falling towards the middle of the road; 0.4 x 1.2 m as sold"
+  parameters/board_height:
+    typical: true
+    note: "no source read gives it"

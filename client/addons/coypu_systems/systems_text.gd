@@ -61,7 +61,7 @@ static func kind_tip(kind: String) -> String:
 		SIGNALS:
 			return TranslationServer.translate("Signals at the approach distances of the rule pack.")
 		CROSSING:
-			return TranslationServer.translate("A level crossing where a road crosses a track: the deck and a barrier on each side.")
+			return TranslationServer.translate("A level crossing where a road crosses one track or more: the deck, crosses, lights, barriers, signs and road markings.")
 		POSTS:
 			return TranslationServer.translate("Kilometre and hectometre posts along a track range, each board showing its station.")
 	return ""
@@ -134,6 +134,58 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Road width")
 		"barrier_offset":
 			return TranslationServer.translate("Barrier offset")
+		"road_width_after":
+			return TranslationServer.translate("Road width beyond")
+		"post_clearance":
+			return TranslationServer.translate("Posts from the road's edge")
+		"mirror_over":
+			return TranslationServer.translate("Second set over a width of")
+		"light_setback":
+			return TranslationServer.translate("Lights before the arm")
+		"arm_height":
+			return TranslationServer.translate("Arm height")
+		"stop_line_gap":
+			return TranslationServer.translate("Stop line before the lights")
+		"ramp_length":
+			return TranslationServer.translate("Ramp length")
+		"sign_clearance":
+			return TranslationServer.translate("Signs from the road's edge")
+		"warning_distance":
+			return TranslationServer.translate("Warning sign distance")
+		"board_far_distance":
+			return TranslationServer.translate("Three-stripe board distance")
+		"board_middle_distance":
+			return TranslationServer.translate("Two-stripe board distance")
+		"board_near_distance":
+			return TranslationServer.translate("One-stripe board distance")
+		"no_overtaking_length":
+			return TranslationServer.translate("No-overtaking line")
+		"cabinet_offset":
+			return TranslationServer.translate("Cabinet from the track")
+		"cabinet_along":
+			return TranslationServer.translate("Cabinet from the road")
+		"whistle_distance":
+			return TranslationServer.translate("Whistle board distance")
+		"whistle_offset":
+			return TranslationServer.translate("Whistle board offset")
+		"warning_time":
+			return TranslationServer.translate("Warning before the train")
+		"arm_delay":
+			return TranslationServer.translate("Lights before the arms")
+		"arm_time":
+			return TranslationServer.translate("Arms' movement")
+		"open_delay":
+			return TranslationServer.translate("Opening after the train")
+		"clear_time":
+			return TranslationServer.translate("Road vehicle's clearing time")
+		"eye_distance":
+			return TranslationServer.translate("Eye from the track")
+		"eye_height":
+			return TranslationServer.translate("Eye height")
+		"target_height":
+			return TranslationServer.translate("Height seen on the train")
+		"closed":
+			return TranslationServer.translate("Arms closed (0 to 1)")
 		"clearance":
 			return TranslationServer.translate("Clearance")
 	return name.capitalize()
@@ -235,11 +287,73 @@ static func not_placed_sentence(item: Dictionary, designs: Array = []) -> String
 	return TranslationServer.translate("%s: %s") % [what, sentence(key, args, Messages.of_error(item), designs)]
 
 
+## The name of a whole level crossing's part (T-280) by its role, or "" for another role.
+static func crossing_part(role: String) -> String:
+	match role:
+		"deck_rubber", "deck_concrete", "deck_timber", "deck_asphalt":
+			return TranslationServer.translate("Crossing deck")
+		"infill":
+			return TranslationServer.translate("Paving between the tracks")
+		"ramp":
+			return TranslationServer.translate("Ramp")
+		"cross", "cross_multi":
+			return TranslationServer.translate("Warning cross")
+		"light":
+			return TranslationServer.translate("Light")
+		"barrier_machine":
+			return TranslationServer.translate("Barrier machine")
+		"barrier_arm":
+			return TranslationServer.translate("Barrier arm")
+		"gate":
+			return TranslationServer.translate("Gate")
+		"warning_sign", "warning_sign_gated":
+			return TranslationServer.translate("Warning sign")
+		"board_far":
+			return TranslationServer.translate("Three-stripe board")
+		"board_middle":
+			return TranslationServer.translate("Two-stripe board")
+		"board_near":
+			return TranslationServer.translate("One-stripe board")
+		"stop_line":
+			return TranslationServer.translate("Stop line")
+		"no_overtaking":
+			return TranslationServer.translate("No-overtaking line")
+		"cabinet":
+			return TranslationServer.translate("Technology cabinet")
+		"whistle":
+			return TranslationServer.translate("Whistle board")
+	return ""
+
+
+## The layer a level crossing's parts share in the Layers panel, under the objects.
+const CROSSING_LAYER_KIND := "level_crossings"
+
+
+## The layer kind of an `object.list` entry: [constant CROSSING_LAYER_KIND] for a whole level crossing's part, "" for any other object.
+static func layer_kind(object: Dictionary) -> String:
+	if object.get("generator") == null or not String(object.get("slot", "") if object.get("slot") != null else "").contains("+"):
+		return ""
+	return CROSSING_LAYER_KIND if not crossing_part(String(object["slot"]).get_slice("@", 0)).is_empty() else ""
+
+
+## The parts of a level crossing that stand on the road's design: every other part stands on a track.
+const ON_ROAD: Array[String] = ["barrier", "ramp", "cross", "cross_multi", "light", "barrier_machine", "barrier_arm", "gate", "warning_sign",
+	"warning_sign_gated", "board_far", "board_middle", "board_near", "stop_line", "no_overtaking"]
+
+
 ## The name of a slot key's role, as the user reads it: "barrier before the crossing", "mast 4", ….
 static func slot_title(slot: String) -> String:
 	var role := slot.get_slice("@", 0)
 	var rest := slot.get_slice("@", 1)
 	var tail := rest.get_slice(":", 1) if rest.contains(":") else ""
+	var part := crossing_part(role)
+	if not part.is_empty():
+		match tail:
+			"before":
+				return TranslationServer.translate("%s before the crossing") % part
+			"after":
+				return TranslationServer.translate("%s after the crossing") % part
+		return part
 	match role:
 		"mast":
 			return TranslationServer.translate("Mast %s") % tail
@@ -274,10 +388,10 @@ static func is_rule_generator(generator: Dictionary) -> bool:
 	return String(spec.get("kind", "")) == "rule"
 
 
-## The design a slot stands on: a barrier on its crossing's road, any other slot on the design its key names.
+## The design a slot stands on: a level crossing's part on its road or its first track, any other slot on the design its key names.
 static func slot_design(slot: String) -> String:
 	var role := slot.get_slice("@", 0)
 	var rest := slot.get_slice("@", 1).get_slice(":", 0)
 	if rest.contains("+"):
-		return rest.get_slice("+", 1) if role == "barrier" else rest.get_slice("+", 0)
+		return rest.get_slice("+", 1) if ON_ROAD.has(role) else rest.get_slice("+", 0)
 	return rest

@@ -351,7 +351,8 @@ geometry appends the model's mesh blob, and `colors` gives the RGBA of its mater
 `coypu_design/placement/catalogue/*.yaml`: catenary_mast_h, foundation_block, cantilever_simple,
 insulator_simple, catenary_mast_assembly, signal_post, platform_edge_block, fence_panel, bollard, bench,
 tree_simple, trolleybus_pole and tram_pole_bracket, and, for the example layout rules (T-197, `systems.md`),
-contact_wire, platform_section, crossing_deck and barrier_arm. Each is original and procedural with round
+contact_wire, platform_section, crossing_deck, barrier_arm and the `crossing_*` parts of a whole level crossing
+(T-280). Each is original and procedural with round
 example values, `CC0-1.0`, attribution "COYPU Builder project".
 
 ## The drawing member (T-216 A, contract A7)

@@ -1,0 +1,132 @@
+# COYPU Builder item (coypu/item/1), Czech roads: the warning cross of a level crossing over two tracks or
+# more (výstražný kříž A 32b) on its post. Placed by the layout rule cz_level_crossing; -x faces the road user.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/item/1
+name: cz_crossing_cross_multi
+description: >-
+  The warning cross A 32b on its post: the cross and a second lower half, for a crossing of two tracks or
+  more.
+kind: equipment
+modes: [heavy_rail, trolleybus, road_service]
+parameters:
+  cross_height: 3.3 m
+geometry:
+  - box: {size: [0.5, 0.5, 0.6]}
+    translation: [0, 0, -0.55]
+    material: concrete
+  - tube: {radius: 0.045, inner_radius: 0.039, height: "cross_height + 0.3 m", segments: 12}
+    material: galvanised
+  - sphere: {radius: 0.045, segments: 12, rings: 2, from: 0, to: 90}
+    translation: [0, 0, "cross_height + 0.3 m"]
+    material: plastic_black
+  - plate:
+      outline:
+        polygon: [
+            [-0.502, 0.148],
+            [0.436, -0.289],
+            [0.544, -0.254],
+            [0.502, -0.148],
+            [-0.436, 0.289],
+            [-0.544, 0.254]]
+      thickness: 0.002
+    translation: [-0.055, 0, "cross_height"]
+    material: retro_red
+  - plate:
+      outline:
+        polygon: [
+            [0.502, 0.148],
+            [-0.436, -0.289],
+            [-0.544, -0.254],
+            [-0.502, -0.148],
+            [0.436, 0.289],
+            [0.544, 0.254]]
+      thickness: 0.002
+    translation: [-0.0572, 0, "cross_height"]
+    material: retro_red
+  - plate:
+      outline:
+        polygon: [
+            [-0.46, 0.186],
+            [0.438, -0.233],
+            [0.473, -0.221],
+            [0.46, -0.186],
+            [-0.438, 0.233],
+            [-0.473, 0.221]]
+      thickness: 0.0015
+    translation: [-0.0596, 0, "cross_height"]
+    material: retro_white
+  - plate:
+      outline:
+        polygon: [
+            [0.46, 0.186],
+            [-0.438, -0.233],
+            [-0.473, -0.221],
+            [-0.46, -0.186],
+            [0.438, 0.233],
+            [0.473, 0.221]]
+      thickness: 0.0015
+    translation: [-0.0612, 0, "cross_height"]
+    material: retro_white
+  - plate:
+      outline:
+        polygon: [
+            [0, -0.09],
+            [0.436, -0.289],
+            [0.544, -0.254],
+            [0.502, -0.148],
+            [0.166, 0.005],
+            [0, 0.078]]
+      thickness: 0.002
+    translation: [-0.055, 0, "cross_height - 0.29 m"]
+    material: retro_red
+  - plate:
+      outline:
+        polygon: [
+            [0, -0.09],
+            [-0.436, -0.289],
+            [-0.544, -0.254],
+            [-0.502, -0.148],
+            [-0.166, 0.005],
+            [0, 0.078]]
+      thickness: 0.002
+    translation: [-0.0572, 0, "cross_height - 0.29 m"]
+    material: retro_red
+  - plate:
+      outline:
+        polygon: [
+            [0, -0.03],
+            [0.438, -0.233],
+            [0.473, -0.221],
+            [0.46, -0.186],
+            [0, 0.027]]
+      thickness: 0.0015
+    translation: [-0.0596, 0, "cross_height - 0.29 m"]
+    material: retro_white
+  - plate:
+      outline:
+        polygon: [
+            [0, -0.03],
+            [-0.438, -0.233],
+            [-0.473, -0.221],
+            [-0.46, -0.186],
+            [0, 0.027]]
+      thickness: 0.0015
+    translation: [-0.0612, 0, "cross_height - 0.29 m"]
+    material: retro_white
+anchoring: lrs
+height_ref: top_of_rail
+follows: level
+licence: CC0-1.0
+attribution: COYPU Builder project; the shape cites Vyhl. 294/2015 Sb. (see sources)
+ifc: {class: IfcSign, predefined_type: PICTORAL}
+sources:
+  parameters/cross_height:
+    typical: true
+    note: "the cross's middle over the road, clear above the light box on the same post"
+  geometry/3:
+    ref: "A 32a in Vyhl. 294/2015 Sb.; size as sold, 1100 x 580 mm"
+    note: "arms 1.2 m long at 25 degrees, three equal bands red, white and red; the polygons are derived from the size"
+  geometry/7:
+    typical: true
+    note: "the second half stands 0.29 m below the first, from the size as sold, 1100 x 870 mm (A 32b)"

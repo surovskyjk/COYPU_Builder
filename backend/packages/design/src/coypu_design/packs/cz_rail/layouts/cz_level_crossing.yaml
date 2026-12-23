@@ -1,0 +1,104 @@
+# COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: a whole level crossing, its deck, warning
+# crosses, light boxes, barriers, distance boards, stop lines and technology house. The clear distance from the
+# track is the active rule pack's crossing.barrier_distance_m (rules/cz_heavy_rail.yaml).
+# The deck, the ramps, the barrier's machine, the warning signs, the road markings and the whistle boards are the
+# built-in generic items: choose others under places when the project has them. The protection a crossing needs
+# is the designer's to decide.
+# Each value's source is in the sources map at the end of the file; a typical value is one that no cited
+# source gives: check it before relying on it.
+schema: coypu/layout/1
+name: cz_level_crossing
+description: >-
+  A Czech level crossing: cz_crossing_* items on the road's approaches, the distance boards 240, 160 and 80 m
+  before it, a deck over every track and a technology house.
+kind: crossing
+mode: heavy_rail
+protection: lights_half_barriers
+deck_type: rubber
+parameters:
+  road_width: 6 m
+  post_clearance: 1 m
+  arm_height: 1 m
+  stop_line_gap: 2 m
+  warning_distance: 240 m
+  board_far_distance: 240 m
+  board_middle_distance: 160 m
+  board_near_distance: 80 m
+  no_overtaking_length: 40 m
+  cabinet_offset: 7 m
+  whistle_distance: 300 m
+  warning_time: 30 s
+  arm_delay: 8 s
+  arm_time: 10 s
+  clear_time: 15 s
+  eye_distance: 5 m
+  eye_height: 1 m
+places:
+  deck_rubber: crossing_deck_rubber
+  deck_concrete: crossing_deck_concrete
+  deck_timber: crossing_deck_timber
+  deck_asphalt: crossing_deck_asphalt
+  infill: crossing_infill
+  ramp: crossing_ramp
+  cross: cz_crossing_cross
+  cross_multi: cz_crossing_cross_multi
+  light: cz_crossing_light
+  barrier_machine: crossing_barrier_machine
+  barrier_arm: cz_crossing_barrier_arm
+  gate: crossing_gate
+  warning_sign: crossing_warning_sign
+  warning_sign_gated: crossing_warning_sign_barriers
+  board_far: cz_crossing_board_240
+  board_middle: cz_crossing_board_160
+  board_near: cz_crossing_board_80
+  stop_line: crossing_stop_line
+  no_overtaking: crossing_centre_line
+  cabinet: cz_crossing_cabinet
+  whistle: crossing_whistle_board
+limits:
+  - crossing.barrier_distance_m
+licence: CC0-1.0
+attribution: COYPU Builder project; the values cite Vyhl. 294/2015 Sb. (see sources)
+sources:
+  parameters/road_width:
+    typical: true
+    note: "a road of two lanes; at least 5 m clear on a crossing is in use"
+  parameters/post_clearance:
+    typical: true
+  parameters/arm_height:
+    typical: true
+    note: "a closed arm lies about 1 m over the road"
+  parameters/stop_line_gap:
+    typical: true
+    note: "2 to 4 m before the light box"
+  parameters/warning_distance:
+    ref: "Vyhl. 294/2015 Sb."
+    note: "the warning sign stands above the board of 240 m"
+  parameters/board_far_distance:
+    ref: "A 31a in Vyhl. 294/2015 Sb."
+  parameters/board_middle_distance:
+    ref: "A 31b in Vyhl. 294/2015 Sb."
+  parameters/board_near_distance:
+    ref: "A 31c in Vyhl. 294/2015 Sb."
+  parameters/no_overtaking_length:
+    typical: true
+  parameters/cabinet_offset:
+    typical: true
+  parameters/whistle_distance:
+    typical: true
+    note: "in ČSN 73 6380, not among the sources"
+  parameters/warning_time:
+    typical: true
+    note: "the shortest warning follows from the clearing time and the crossing's equipment"
+  parameters/arm_delay:
+    typical: true
+  parameters/arm_time:
+    typical: true
+    note: "an arm comes down in at most about 10 s"
+  parameters/clear_time:
+    typical: true
+    note: "a reaction of 3.5 s and a slow vehicle's crossing; the full formula is in ČSN 73 6380, not among the sources"
+  parameters/eye_distance:
+    typical: true
+  parameters/eye_height:
+    typical: true

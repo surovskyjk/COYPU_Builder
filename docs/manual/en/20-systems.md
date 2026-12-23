@@ -23,7 +23,7 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 | **Platform** | A platform along a track range, its edge at the pack's offset and height in the canted track plane |
 | **Trolleybus** | Poles and a pair of trolleybus wires along a road range |
 | **Signals** | A signal post before each turnout on a track range, the pack's approach distance back from its toe |
-| **Crossing** | The deck where a road crosses a track, and a barrier on each side: a level crossing |
+| **Crossing** | A whole level crossing where a road crosses one track or more: the deck, warning crosses, lights, barriers, signs and markings |
 | **Posts** | Kilometre and hectometre posts along a track range, each board showing its station |
 
 The buttons **Trolleybus** and **Crossing** have short labels, so the six kinds fit the Model tab at 1280
@@ -57,6 +57,36 @@ the reason. The examples hold no posts rule, so **Posts** stays grey until a pac
 When the rule refuses its inputs, the dialog stays open and its sentence stands beside the field it is
 about: a range shorter than the shortest span beside the range, a road that does not cross the track beside
 the road, a value below zero beside that parameter.
+
+### A level crossing
+
+![The Level crossing dialog beside a marked crossing of a road and two tracks, with the ghost of its deck, lights and barriers](../img/20-level-crossing.png)
+
+1. Click **Crossing** on the Model tab. The places where a road of the project crosses a track are marked with rings in
+   the view.
+2. Choose the place in the **Crossing** list, or click **Pick in the view** and then a ring, in 3D or in plan. The tracks,
+   the road and the road's width are filled in. Tracks close together are one crossing.
+3. **Protection** is **Warning crosses only**, **Lights**, **Lights and half barriers**, **Lights and full barriers** or
+   **Gates of a footpath**. **Deck** is **Rubber panels**, **Concrete panels**, **Timber** or **Asphalt with flange
+   grooves**.
+4. Check the ghost and click **Place**.
+
+The rule places a deck over every track, the paving between the tracks, a ramp on each side, and on each approach the
+cross, light, barrier, stop line, no-overtaking line, warning sign and three distance boards, then a cabinet beside the
+track. A road too short for a sign gets none, and the Inspector lists it among the places not filled. No post or barrier
+stands nearer to the outer track than the rule pack's limit.
+
+Click any part: the Inspector shows the whole crossing. A change to **Protection** or **Deck** there runs the rule again as
+one step. In the Layers panel all parts are under **Level crossings**.
+
+**Sight triangle.** While a crossing is selected, the view and the plan show from where a road user must see the train: from
+the eye beside the track along the track for the distance a train runs, at the design's line speed, in the rule's **Road
+vehicle's clearing time**. The part hidden by the terrain is red. Buildings, trees and structures are not looked at. A track
+without a line speed has no triangle.
+
+**In playback** the crossing closes before the train and opens after it: the lights flash in turn, then the arms come down.
+The times are parameters of the rule. The button with the barrier on the playback bar, **Level crossings close for the train**,
+turns this off; it is there while the run meets a crossing. The project itself does not change.
 
 ### Posts
 

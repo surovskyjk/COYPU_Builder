@@ -23,7 +23,7 @@ to jedna nabídka **Systems ▾**.
 | **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
 | **Trolleybus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
 | **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
-| **Crossing** | Vozovku přejezdu v místě, kde silnice kříží kolej, a závoru na každé straně: železniční přejezd |
+| **Crossing** | Celý železniční přejezd v místě, kde silnice kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
 | **Posts** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se staničením na své desce |
 
 Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se šest druhů vešlo na kartu Model při šířce
@@ -54,6 +54,36 @@ ho má (viz [Balíčky katalogu a pravidla rozmístění](33-catalogue-packs.md)
 
 Když pravidlo zadání odmítne, dialog zůstane otevřený a jeho věta stojí u pole, kterého se týká: úsek kratší
 než nejkratší pole u úseku, silnice, která kolej nekříží, u silnice, záporná hodnota u daného parametru.
+
+### Železniční přejezd
+
+![Dialog Level crossing vedle označeného křížení silnice se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
+
+1. Na kartě Model klepněte na **Crossing**. Místa, kde silnice projektu kříží kolej, označí ve 3D pohledu kroužky.
+2. Vyberte místo v seznamu **Crossing**, nebo klepněte na **Pick in the view** a pak na kroužek, ve 3D pohledu nebo v
+   půdorysu. Koleje, silnice a šířka silnice se vyplní. Koleje blízko sebe tvoří jeden přejezd.
+3. **Protection** (zabezpečení) je **Warning crosses only** (jen výstražné kříže), **Lights** (světla), **Lights and half
+   barriers** (světla a poloviční závory), **Lights and full barriers** (světla a celé závory) nebo **Gates of a footpath**
+   (branky pro pěší). **Deck** (vozovka) je **Rubber panels** (pryžové panely), **Concrete panels** (betonové panely),
+   **Timber** (dřevo) nebo **Asphalt with flange grooves** (asfalt se žlábky).
+4. Zkontrolujte náhled a klepněte na **Place**.
+
+Pravidlo umístí vozovku přes každou kolej, zpevnění mezi kolejemi, nájezd na každé straně a na každém příjezdu kříž, světlo,
+závoru, příčnou čáru, čáru zákazu předjíždění, výstražnou značku a tři návěstní desky, dále technologický domek vedle koleje.
+Značka, na kterou je silnice krátká, se neumístí a Inspektor ji uvede mezi neobsazenými místy. Žádný sloupek ani závora
+nestojí blíž krajní koleji, než dovoluje balíček pravidel.
+
+Klepněte na kteroukoli část: Inspektor ukáže celý přejezd. Změna **Protection** nebo **Deck** v něm spustí pravidlo znovu
+jedním krokem. V panelu Layers jsou všechny části pod položkou **Level crossings**.
+
+**Rozhledový trojúhelník.** Dokud je přejezd vybraný, ukazuje pohled i půdorys, odkud musí uživatel silnice vidět vlak: od
+oka vedle koleje podél koleje na vzdálenost, kterou vlak ujede traťovou rychlostí návrhu za dobu **Road vehicle's
+clearing time** z pravidla. Část zakrytá terénem je červená. Budovy, stromy a objekty se neposuzují. Kolej bez traťové rychlosti
+trojúhelník nemá.
+
+**Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory. Časy jsou
+parametry pravidla. Tlačítko se závorou na liště přehrávání (je tam, když jízda přejezd potká), **Level crossings close for the train**, to vypne. Projekt se
+nemění.
 
 ### Sloupky
 
