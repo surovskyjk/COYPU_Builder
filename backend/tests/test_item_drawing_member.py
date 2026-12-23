@@ -25,7 +25,7 @@ HASHES_BEFORE_DRAWING = {
     "catenary_mast_assembly.yaml": "126235c9244b880074d0783e1b28b461b4ca399cb7cc91dcf0ff64ecc7c57762",
     "catenary_mast_h.yaml": "7915383bd91f2cf426f5ba13ab873e77a3191a29f97e31eb430ef86dbf5ad5aa",
     "contact_wire.yaml": "7035ace62d862ef3895601b27ee49de25f2d3828dfb76dc5cb7355a15b10d861",
-    "crossing_deck.yaml": "cfdbbf797bdeb537ca66388329e326d9f47e62b8f61a0f546ee8249b1b3a367f",
+    "crossing_deck.yaml": "a874568271398919c73e67687b9f70ac7d5ed8b726049140b7ef75bf7be579e1",
     "fence_panel.yaml": "21fc0425225086c158bf3141f0907432787d07c9c552b734257bb47a55f5af12",  # T-286
     "foundation_block.yaml": "3c283e191f54e3617e0800cd26606055a29af06cd3c5c92366b97f3740feb167",  # T-300
     "insulator_simple.yaml": "d1a587f0ab75cb86f49bcff80e50ea15ffe7b2bb3cca22e319dda459d7a38ecf",
