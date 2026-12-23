@@ -15,7 +15,9 @@ chunk no range touches is swept exactly as without them.
 
 `ranges` (the track's types along it, T-279) give each stretch its rail profile and its ballast's height. The
 ends of a stretch with another rail become sample stations, and a chunk that holds one is swept as one tube
-per stretch. Without ranges every rail is the plain silhouette of `profiles.rail_profile`.
+per stretch. Without ranges every rail is the plain silhouette of `profiles.rail_profile`. The ballast takes
+its width and its sides from the range too, and a range with no bed (a street track, T-290) leaves the surface
+empty there.
 """
 
 from __future__ import annotations
@@ -76,7 +78,7 @@ class ProfileSpan:
 
     station_from: float
     station_to: float
-    surfaces: tuple[tuple[str, Profile], ...]
+    surfaces: tuple[tuple[str, Profile | None], ...]  # None: nothing is drawn of that surface here
     key: tuple[object, ...] = ()  # what the profiles were made from, for a chunk's cache key
 
 
@@ -166,16 +168,21 @@ class TrackMeshLayout:
             runs = ((0, self.ring_count(chunk_index)),)
         if len(spans) == 1:
             profile = dict(spans[0].surfaces)[surface]
+            if profile is None:
+                return ()
             return tuple((start, stop, profile) for start, stop in runs)
         stations = self.chunk_stations(chunk_index)
         eps = _DUPLICATE_STATION_EPS_M
         found = []
         for start, stop in runs:
             for span in spans:
+                profile = dict(span.surfaces)[surface]
+                if profile is None:
+                    continue
                 a = max(start, int(np.searchsorted(stations, span.station_from - eps, side="left")))
                 b = min(stop, int(np.searchsorted(stations, span.station_to + eps, side="right")))
                 if b - a >= 2:
-                    found.append((a, b, dict(span.surfaces)[surface]))
+                    found.append((a, b, profile))
         return tuple(found)
 
     def rail_runs(self, chunk_index: int) -> tuple[tuple[int, int], ...] | None:
@@ -261,6 +268,19 @@ def range_rails(gauge_mm: float, item: TrackRange) -> tuple[Profile, Profile]:
     )
 
 
+def range_ballast(gauge_mm: float, item: TrackRange) -> Profile | None:
+    """The ballast bed of a range (T-290): as wide as its section says and never narrower than its sleepers,
+    its top below their rail seats; None for a street track, which has none."""
+    if not item.has_ballast:
+        return None
+    return ballast_profile(
+        gauge_mm,
+        shoulder_m=item.ballast_half_width_m - gauge_mm / 2000.0,
+        side_slope=item.ballast_run,
+        top_depth_m=item.seat_depth_m + BALLAST_BELOW_SEAT_M,
+    )
+
+
 def profile_spans(
     alignment: Alignment, gauge_mm: float, ranges: Sequence[TrackRange] = ()
 ) -> tuple[ProfileSpan, ...]:
@@ -281,8 +301,11 @@ def profile_spans(
     spans = []
     for lo, hi, item in grouped:
         left, right = range_rails(gauge_mm, item)
-        ballast = ballast_profile(gauge_mm, top_depth_m=item.seat_depth_m + BALLAST_BELOW_SEAT_M)
-        surfaces = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
+        surfaces = (
+            ("rail_left", left),
+            ("rail_right", right),
+            ("ballast", range_ballast(gauge_mm, item)),
+        )
         spans.append(ProfileSpan(lo, hi, surfaces, item.rail_key))
     return tuple(spans)
 

@@ -3603,6 +3603,10 @@ class JunctionMeshResult(msgspec.Struct, frozen=True):
     materials: tuple[str, ...] = ()  # a triangle's `material_<i>` value indexes this: rail roles, "bearer"
     chunks: tuple[JunctionMeshChunkDTO, ...] = ()
     sleeper_type: str = "timber"  # the main track's at the junction, which the bearers' look follows (T-279)
+    # The main track's types there (T-290), its rail foot the junction's own rails'. `seats_<i>` holds one row
+    # of 10 float32 for each fastening: the seat, tile-local; the unit direction across the rail; the up
+    # direction; and 1 for a fastening on both sides of the rail, 0 for one on the side `across` points to.
+    track: TrackRangeDTO | None = None
 
 
 # --- model.* (T-192) ----------------------------------------------------------------------------------------

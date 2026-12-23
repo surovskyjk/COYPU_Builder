@@ -11,6 +11,9 @@ plain track:
 - **Bearers.** Each bearer is a box `width` along the main track and `length` across it (turned by its
   `angle_rad`), `BEARER_DEPTH_M` deep, its top at the rail base, built in the frame at its centre station.
 
+- **Fastenings.** `fastening_seats` gives where each bearer holds a rail (T-290): the client draws the
+  section's fastening there, on both sides of the rail or on the one side that has room.
+
 Every triangle carries a material index into `MATERIALS`: the rail roles, then `bearer`. Triangles are wound
 clockwise as seen from outside, Godot's front face, as the track mesh's are. The arrays are float64 project
 coordinates (E, N, H); the server makes them tile-local float32 in Godot axes.
@@ -35,6 +38,14 @@ BEARER: Final = "bearer"
 MATERIALS: Final = (*RAIL_ROLES, BEARER)
 BEARER_DEPTH_M: Final = 0.16
 _HEAD_DEPTH_M: Final = 0.035
+FASTENING_REACH_M: Final = 0.11
+"""How far a fastening reaches past the rail foot's edge, on each side."""
+MAX_LEAN: Final = 1.0
+"""A rail that crosses its bearer at less than 45 degrees has no fastening of the section's type."""
+MIN_ALONG_M: Final = 1e-3
+"""A rail line shorter than this along the main track lies along the bearers, which do not hold it."""
+_NOT_FASTENED: Final = frozenset({"check"})
+"""A check rail stands in its own chairs beside the running rail."""
 
 
 @dataclass(frozen=True)
@@ -50,7 +61,7 @@ def rail_head_profile(head_width_m: float, rail_height_m: float = DEFAULT_RAIL_H
     """A rail silhouette centred on its head, the head `head_width_m` wide; counter-clockwise in (y, z)."""
     half = head_width_m / 2.0
     web = max(half * 0.22, 0.005)
-    foot = max(half * 2.1, half + 0.01)
+    foot = rail_foot_width_m(head_width_m) / 2.0
     z_web = -(_HEAD_DEPTH_M + max(rail_height_m - _HEAD_DEPTH_M - 0.02, 0.01))
     z_base = -rail_height_m
     points = np.array(
@@ -69,6 +80,12 @@ def rail_head_profile(head_width_m: float, rail_height_m: float = DEFAULT_RAIL_H
         dtype=np.float64,
     )
     return Profile("junction_rail", points, True)
+
+
+def rail_foot_width_m(head_width_m: float) -> float:
+    """The foot's width of a junction's rail, `rail_head_profile`'s."""
+    half = head_width_m / 2.0
+    return 2.0 * max(half * 2.1, half + 0.01)
 
 
 def _profile_normals(points: np.ndarray) -> np.ndarray:
@@ -141,7 +158,7 @@ _FACES = (
 
 
 def _bearers(
-    alignment: Alignment, pivot: RotationPivot, bearers, rail_height_m: float
+    alignment: Alignment, pivot: RotationPivot, bearers, top_depth_m: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     count = len(bearers)
     if count == 0:
@@ -160,7 +177,7 @@ def _bearers(
     centre = (
         fr.origin
         + np.array([b.y_centre for b in bearers])[:, None] * fr.left
-        - (rail_height_m + BEARER_DEPTH_M / 2.0) * fr.up
+        - (top_depth_m + BEARER_DEPTH_M / 2.0) * fr.up
     )
     vertices, normals, uvs = [], [], []
     for (axis, sign), p_axis, q_axis in _FACES:
@@ -191,9 +208,11 @@ def junction_mesh(
     head_width_m: float,
     pivot: RotationPivot | None = None,
     rail_height_m: float = DEFAULT_RAIL_HEIGHT_M,
+    fastening_height_m: float = 0.0,
 ) -> JunctionMesh:
     """The rails and bearers of `components` on `alignment` (the main track), one mesh. `sides` gives each
-    rail line's head side (+1 towards the main track's left, -1 towards its right)."""
+    rail line's head side (+1 towards the main track's left, -1 towards its right). The bearers' top lies
+    `fastening_height_m` under the rails' foot."""
     pivot = pivot or alignment.cant.pivot
     _check_sides(sides, components)
     profile = rail_head_profile(head_width_m, rail_height_m)
@@ -202,7 +221,8 @@ def junction_mesh(
         if len(rail.points) < 2:
             continue
         parts.append((*_rail(alignment, pivot, rail.points, int(side), profile), MATERIALS.index(rail.role)))
-    parts.append((*_bearers(alignment, pivot, components.bearers, rail_height_m), MATERIALS.index(BEARER)))
+    top = rail_height_m + fastening_height_m
+    parts.append((*_bearers(alignment, pivot, components.bearers, top), MATERIALS.index(BEARER)))
     vertices, normals, uvs, indices, material = [], [], [], [], []
     offset = 0
     for v, n, uv, tri, mat in parts:
@@ -218,6 +238,75 @@ def junction_mesh(
         uvs=np.concatenate(uvs),
         indices=_clockwise(np.concatenate(indices).astype(np.int32)),
         material=np.concatenate(material),
+    )
+
+
+@dataclass(frozen=True, eq=False)
+class FasteningSeats:
+    """Where the bearers hold the rails (T-290): the point of each rail's axis on the bearer's top, the unit
+    direction across the rail, and the frame's up. `both` says that the fastening has room on both sides;
+    where it is false, only the side `across` points to has it."""
+
+    origin: np.ndarray  # (n, 3) float64, (E, N, H)
+    across: np.ndarray  # (n, 3) float64, unit
+    up: np.ndarray  # (n, 3) float64, unit
+    both: np.ndarray  # (n,) bool
+
+
+def fastening_seats(
+    alignment: Alignment,
+    components: JunctionComponents,
+    sides: Sequence[int],
+    *,
+    head_width_m: float,
+    pivot: RotationPivot | None = None,
+    seat_depth_m: float = DEFAULT_RAIL_HEIGHT_M,
+) -> FasteningSeats:
+    """One seat for each running rail on each bearer that carries it, in the order of the bearers and across
+    each. A side of a rail with another rail nearer than two fastenings need has none, and a rail with no free
+    side has no seat: the rails share a plate there. A check rail has no seat of its own."""
+    pivot = pivot or alignment.cant.pivot
+    _check_sides(sides, components)
+    foot = rail_foot_width_m(head_width_m)
+    room = foot + 2.0 * FASTENING_REACH_M
+    lines = []
+    for rail, side in zip(components.rails, sides, strict=True):
+        if len(rail.points) < 2:
+            continue
+        line = np.asarray(rail.points, dtype=np.float64)
+        line = line[np.unique(line[:, 0], return_index=True)[1]]
+        if line[-1, 0] - line[0, 0] < MIN_ALONG_M:
+            continue
+        centre = line[:, 1] + int(side) * head_width_m / 2.0
+        lines.append((line[:, 0], centre, np.gradient(centre, line[:, 0]), rail.role not in _NOT_FASTENED))
+    rows: list[tuple[float, float, float, float, bool]] = []  # station, offset, lean, free side, both free
+    seen: set[tuple[float, int]] = set()
+    for bearer in components.bearers:
+        found = []
+        for index, (stations, centres, leans, held) in enumerate(lines):
+            if stations[0] - 1e-9 <= bearer.s <= stations[-1] + 1e-9:
+                y = float(np.interp(bearer.s, stations, centres))
+                found.append((y, float(np.interp(bearer.s, stations, leans)), held, index))
+        found.sort()
+        for k, (y, lean, held, index) in enumerate(found):
+            off_bearer = abs(y - bearer.y_centre) > bearer.length / 2.0
+            if not held or off_bearer or abs(lean) > MAX_LEAN or (bearer.s, index) in seen:
+                continue
+            free_right = k == 0 or y - found[k - 1][0] >= room
+            free_left = k == len(found) - 1 or found[k + 1][0] - y >= room
+            if free_left or free_right:
+                seen.add((bearer.s, index))
+                rows.append((bearer.s, y, lean, 1.0 if free_left else -1.0, free_left and free_right))
+    if not rows:
+        return FasteningSeats(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0, dtype=bool))
+    table = np.array([row[:4] for row in rows], dtype=np.float64)
+    fr = frames(alignment, table[:, 0], pivot)
+    across = table[:, 3:4] * (fr.left - table[:, 2:3] * fr.tangent)
+    return FasteningSeats(
+        origin=fr.origin + table[:, 1:2] * fr.left - seat_depth_m * fr.up,
+        across=across / np.linalg.norm(across, axis=1, keepdims=True),
+        up=fr.up.copy(),
+        both=np.array([row[4] for row in rows], dtype=bool),
     )
 
 
