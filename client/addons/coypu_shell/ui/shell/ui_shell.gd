@@ -937,6 +937,8 @@ func use_settings(settings: UserSettings) -> void:
 	_settings = settings
 	if _project_files != null:
 		_project_files.settings = settings
+	if _layers_panel != null:
+		_layers_panel.dxf_files().use_settings(settings)
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	apply_view_settings()

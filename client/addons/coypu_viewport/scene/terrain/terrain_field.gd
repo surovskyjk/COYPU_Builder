@@ -318,6 +318,7 @@ func _on_layers_changed() -> void:
 	var imagery_on := _imagery_visible()
 	for key: Vector3i in _tiles.keys():
 		(_tiles[key] as TerrainTile).show_imagery(imagery_on)
+	_visibility_dirty = true
 	_sources_dirty = true
 	_publish_imagery_warnings(false)
 
@@ -541,6 +542,7 @@ func _list_imagery() -> void:
 	if revision == -1:
 		return
 	_imagery_lists = lists
+	_visibility_dirty = true
 	if revision != _imagery_revision:
 		_incomplete.clear()
 	_imagery_revision = revision
@@ -604,6 +606,7 @@ func _fetch(key: Vector3i) -> void:
 		_relist_wanted = true
 	else:
 		_failed[key] = true
+		_visibility_dirty = true
 
 
 ## One imagery request (the imagery lane). `retry` asks again for a tile that is already draped with the current
@@ -637,6 +640,7 @@ func _fetch_imagery(key: Vector3i, retry := false) -> void:
 		_imagery_relist_wanted = true
 	else:
 		_imagery_failed[key] = true
+		_visibility_dirty = true
 		_incomplete.erase(key)
 
 
@@ -728,6 +732,7 @@ func _attach_ready() -> void:
 			continue
 		if (job["arrays"] as Dictionary).is_empty():
 			_failed[key] = true
+			_visibility_dirty = true
 			continue
 		_install(job)
 		attached += 1
@@ -768,6 +773,7 @@ func _attach_imagery(job: Dictionary) -> void:
 		return
 	if String(job["decode_error"]) != "":
 		_imagery_failed[key] = true
+		_visibility_dirty = true
 		# Once per imagery revision, in the log and on the status bar alike, not once per tile.
 		if _decode_reported_revision != _imagery_revision:
 			_decode_reported_revision = _imagery_revision
@@ -782,6 +788,7 @@ func _attach_imagery(job: Dictionary) -> void:
 	material.set_boundaries(_boundaries)
 	tile.set_imagery(material, _imagery_revision, PackedStringArray(job["source_ids"]), _imagery_visible())
 	_drapes_total += 1
+	_visibility_dirty = true
 	StreamingClock.count(&"imagery_tile")
 	_sources_dirty = true
 
@@ -829,44 +836,27 @@ func _free_all_tiles() -> void:
 	_visibility_dirty = true
 
 
-## Shows the selected tiles, and hides every other cached tile once the selected tiles over its area (its
-## quadtree ancestor, or its descendants) are all attached. Until then it stays visible, so refining or
-## coarsening never leaves a hole, and a finished refinement never leaves the coarse tile drawn over its children.
+## Shows the tiles [method TerrainLod.shown_tiles] gives: the selected ones, and one tile over or below for what is still on its way, never
+## two levels in one place (F444).
 func _apply_visibility() -> void:
 	_visibility_dirty = false
 	_sources_dirty = true
-	var wanted := {}
-	var below := {}  # tile key -> [selected descendants, of which not attached yet]
-	for key in _selected:
-		wanted[key] = true
-		var missing := 0 if _tiles.has(key) else 1
-		var ix := key.y
-		var iy := key.z
-		for level in range(key.x + 1, TerrainLod.MAX_LEVEL + 1):
-			ix >>= 1
-			iy >>= 1
-			var ancestor := Vector3i(level, ix, iy)
-			var counts: Array = below.get(ancestor, [0, 0])
-			counts[0] += 1
-			counts[1] += missing
-			below[ancestor] = counts
-	for key: Vector3i in _tiles.keys():
-		(_tiles[key] as TerrainTile).visible = wanted.has(key) or not _covered(key, wanted, below)
+	var attached := {}
+	for key: Vector3i in _tiles:
+		attached[key] = _draped(key)
+	var undraped := {}
+	if _imagery_visible():
+		for key in _selected:
+			if _tiles.has(key) and not _draped(key) and _imagery_listed(key) and not _imagery_failed.has(key):
+				undraped[key] = true
+	var shown := TerrainLod.shown_tiles(_selected, attached, _failed, undraped, _lists)
+	for key: Vector3i in _tiles:
+		(_tiles[key] as TerrainTile).visible = shown.has(key)
 
 
-func _covered(key: Vector3i, wanted: Dictionary, below: Dictionary) -> bool:
-	var counts: Array = below.get(key, [0, 0])
-	if counts[0] > 0:
-		return counts[1] == 0
-	var ix := key.y
-	var iy := key.z
-	for level in range(key.x + 1, TerrainLod.MAX_LEVEL + 1):
-		ix >>= 1
-		iy >>= 1
-		var ancestor := Vector3i(level, ix, iy)
-		if wanted.has(ancestor):
-			return _tiles.has(ancestor)
-	return false
+func _draped(key: Vector3i) -> bool:
+	var tile: TerrainTile = _tiles[key]
+	return tile.has_imagery() and tile.imagery_revision == _imagery_revision
 
 
 ## The data sources of the tiles in view: each shown tile's terrain sources, and with the Imagery layer on, its

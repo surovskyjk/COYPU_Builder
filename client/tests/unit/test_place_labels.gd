@@ -508,6 +508,33 @@ func test_the_inspectors_edit_sends_the_whole_label_with_the_one_value_changed()
 	await get_tree().process_frame
 
 
+## F407: the view cannot show a label whose design was deleted, so the Layers panel lists it; a click selects it, for its Delete button.
+func test_a_label_without_its_design_is_listed_in_the_layers_panel() -> void:
+	var store := LabelStore.new()
+	var placed := {"id": "l1", "label": {"text": "Weir"}, "position": [0.0, 0.0, 0.0], "flags": []}
+	var lost := {"id": "l2", "label": {"text": "Old halt"}, "position": null, "flags": ["placement.alignment_missing"]}
+	store.set_labels([placed, lost])
+	assert_int(store.stored_items().size()).is_equal(1)
+	_editor()
+	var panel: LayersPanel = auto_free(LayersPanel.new())
+	add_child(panel)
+	panel.set_label_rows(store.unplaced_rows())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_object(panel.row(LayersPanel.ROW_LABEL, "l1")).is_null()
+	var item := panel.row(LayersPanel.ROW_LABEL, "l2")
+	assert_str(item.get_text(0)).is_equal("Old halt")
+	assert_str(item.get_tooltip_text(0)).is_equal("Its design was deleted, so the view does not show it.")
+	item.select(0)
+	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_LABEL))
+	assert_str(Session.selection().id()).is_equal("l2")
+	store.set_labels([placed])
+	panel.set_label_rows(store.unplaced_rows())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_object(panel.row(LayersPanel.ROW_LABEL, "l2")).is_null()
+
+
 func test_the_layers_panel_has_a_labels_group_with_a_row_for_every_category() -> void:
 	var editor := _editor()
 	var panel: LayersPanel = auto_free(LayersPanel.new())
