@@ -221,6 +221,25 @@ a current one before a stale one, else none. A plan is no input of the engines, 
 current. A new variant copies its plans onto its own designs, and `variant.compare` leaves them out. `run_plan.tracks`
 gives the stations of the derived parallel tracks on their reference, for the time-distance diagram.
 
+## Timetables: `timetable` (T-311)
+
+A design-table kind stored as a service plan is: one design row of a variant with the status `new`, whose `data` is the
+whole timetable. `coypu_design.timetable.model` holds and checks it, `coypu_document.timetable_rows` stores it:
+
+| Field | Meaning |
+|---|---|
+| `name` | one line of at most 80 characters |
+| `day_types` | 1 to 20, each a code of 1 to 8 characters and a name |
+| `lines` | at most 40: a number, a name, a mode, a colour and one or two directions. A direction has 2 to 200 stops, each with its station, planned running time and dwell, and may name the run that plays it |
+| `trips` | at most 5 000: the line, the direction, a number, the day types, the departure, and `times` where they are not the planned ones: a pair of arrival and departure for each stop, null for a stop passed by |
+| `blocks` | at most 1 000 vehicle duties: a number, a day type, the depot times and the trips |
+
+Times are whole seconds from midnight of the service day, up to 30 hours. The stored form is one of a kind, so equal
+timetables have equal rows: trips in the order of line, direction, departure and number, duties by day type and number,
+and `times` null where they equal the planned ones. A direction keeps its run as a service of a plan does, and a new
+variant moves it onto its own designs. A timetable is no input of the engines, and `variant.compare` leaves it out.
+`timetable.to_plan` makes a service plan of the trips of a window, which is what plays.
+
 ## Defined elsewhere
 
 Two ADR 0006 entities live outside this module so that T-110, T-111 and T-113 could proceed in parallel:

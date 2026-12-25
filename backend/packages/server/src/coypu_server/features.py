@@ -167,6 +167,29 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     ),
     "run_plan.list": FeatureHandler("coypu_server.run_plan_views", "handle_run_plan_list"),
     "run_plan.tracks": FeatureHandler("coypu_server.run_plan_views", "handle_run_plan_tracks"),
+    # T-311: the timetables, five commands and seven reads
+    "timetable.set": FeatureHandler("coypu_server.timetable_commands", "handle_timetable_set", command=True),
+    "timetable.edit": FeatureHandler(
+        "coypu_server.timetable_commands", "handle_timetable_edit", command=True
+    ),
+    "timetable.delete": FeatureHandler(
+        "coypu_server.timetable_commands", "handle_timetable_delete", command=True
+    ),
+    "timetable.to_plan": FeatureHandler(
+        "coypu_server.timetable_commands", "handle_timetable_to_plan", command=True
+    ),
+    "timetable.import": FeatureHandler(
+        "coypu_server.timetable_files", "handle_timetable_import", command=True
+    ),
+    "timetable.export": FeatureHandler("coypu_server.timetable_files", "handle_timetable_export"),
+    "timetable.list": FeatureHandler("coypu_server.timetable_views", "handle_timetable_list"),
+    "timetable.get": FeatureHandler("coypu_server.timetable_views", "handle_timetable_get"),
+    "timetable.running_times": FeatureHandler(
+        "coypu_server.timetable_views", "handle_timetable_running_times"
+    ),
+    "timetable.generate": FeatureHandler("coypu_server.timetable_views", "handle_timetable_generate"),
+    "timetable.make_blocks": FeatureHandler("coypu_server.timetable_views", "handle_timetable_make_blocks"),
+    "timetable.check": FeatureHandler("coypu_server.timetable_views", "handle_timetable_check"),
     # T-275: the place labels, three commands and three reads
     "label.add": FeatureHandler("coypu_server.label_commands", "handle_label_add", command=True),
     "label.set": FeatureHandler("coypu_server.label_commands", "handle_label_set", command=True),

@@ -37,6 +37,7 @@ from coypu_protocol.messages_run_plan import RUN_PLAN_METHODS  # T-295: several 
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
 from coypu_protocol.messages_sources import SOURCE_METHODS, SourceDTO  # T-266: values and their sources
+from coypu_protocol.messages_timetable import TIMETABLE_METHODS  # T-311: lines' trips and vehicle duties
 from coypu_protocol.messages_track import TrackRangeDTO  # T-279: the sleepers and rails along a track
 from coypu_protocol.messages_variants import (  # noqa: F401 (the variant wire names, re-exported)
     VARIANT_METHODS,
@@ -4565,6 +4566,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     LABEL_METHODS,
     # T-295: the service plans, two commands and two reads
     RUN_PLAN_METHODS,
+    # T-311: the timetables, five commands and seven reads
+    TIMETABLE_METHODS,
     # T-283: a DXF's preview and file states, the model as one DXF, and a drawn line as a design
     DXF_METHODS,
     # T-278: materials with textures
