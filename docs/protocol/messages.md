@@ -485,6 +485,21 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `parcels.too_many_vertices` | `limit` | `the parcels have more than {limit} vertices; import a narrower clip` |
 | `parcels.too_many_windows` | `windows`, `edge`, `limit` | `the clip needs {windows} windows of {edge:g} m, more than the limit of {limit} requests a fetch; use a smaller clip` |
 | `parcels.windows` | `windows`, `edge`, `limit` | `the clip is asked in {windows} windows of at most {edge:g} m a side; at most {limit} parcels are kept` |
+| `pointcloud.bad_line` | `name`, `line`, `text` | `'{name}', line {line}: not a point like the lines before it: {text}` |
+| `pointcloud.bad_numbers` | `name` | `'{name}' holds a coordinate that is not a number` |
+| `pointcloud.bad_offset` | `name`, `offset`, `size` | `'{name}' says its points start at byte {offset}, but it has only {size} bytes; it may be cut short` |
+| `pointcloud.bad_scale` | `name`, `scale` | `'{name}' scales its coordinates by {scale}, which must be above 0` |
+| `pointcloud.child_reply` | `name` | `'{name}' could not be read: the reading process gave no usable answer` |
+| `pointcloud.cut` | `name` | `'{name}' ends before its points do; it is cut short` |
+| `pointcloud.damaged` | `name`, `detail` | `'{name}' is damaged and cannot be read: {detail}` |
+| `pointcloud.false_count` | `name`, `count`, `there` | `'{name}' says it holds {count} points, but there are {there}; it may be cut short` |
+| `pointcloud.no_space` | `name`, `needed`, `free` | `'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB` |
+| `pointcloud.not_finite` | `name`, `line` | `'{name}', line {line}: a coordinate is not a number` |
+| `pointcloud.not_in_crs` | `name` | `'{name}' has points that cannot be placed in the project's coordinate system` |
+| `pointcloud.not_las` | `name` | `'{name}' is not a LAS or LAZ file` |
+| `pointcloud.not_text` | `name` | `'{name}' does not hold points as text: a line needs x y z, then an intensity, or red green blue, or both` |
+| `pointcloud.too_many` | `name`, `count`, `limit` | `'{name}' holds {count} points, more than the limit of {limit}` |
+| `pointcloud.too_wide` | `name`, `limit` | `'{name}' reaches more than {limit:g} km from its first point; import it with a clip, or check its coordinate system` |
 | `provider.no_sheet` | — | `no sheet overlaps the clip region` |
 | `provider.over_max_total` | `mb`, `limit` | `the selection is {mb:.1f} MB, over the limit of {limit:g} MB: the import will be refused unless the limit is raised` |
 | `provider.sheets_to_download` | `sheets`, `mb` | `{sheets} sheet(s), {mb:.1f} MB to download` |
@@ -953,6 +968,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `place_label.station_outside` | `station`, `start`, `end` | `the station {station:.3f} m is outside the design, which runs from {start:.3f} m to {end:.3f} m` |
 | `place_label.unknown` | `id` | `no place label has the id {id}` |
 | `place_label.unknown_design` | `id` | `the label names the design {id}, which the variant does not hold` |
+| `pointcloud.bad_value` | `name`, `limit` | `{name} must be above 0 and at most {limit:g}` |
+| `pointcloud.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its file cannot be read ({reason})` |
+| `pointcloud.no_file` | `name` | `'{name}' cannot be shown on this computer: its file is not here, or it is not the file that was imported` |
+| `pointcloud.no_tile` | `tile`, `tiles` | `there is no display tile {tile}; the cloud has {tiles}` |
+| `pointcloud.not_finite_value` | `name` | `{name} must be made of finite numbers, not all of them 0` |
+| `pointcloud.other_tiles` | — | `the point cloud's display tiles have changed; list them again` |
+| `pointcloud.unknown` | `cloud` | `the project has no point cloud '{cloud}'` |
 | `pricelist.cannot_read` | `name`, `reason` | `cannot read the price list '{name}': {reason}` |
 | `pricelist.definition` | `line`, `column`, `message` | `the price list does not load (line {line}, column {column}): {message}` |
 | `pricelist.import_one_of` | — | `give the price list's path or its text, not both and not neither` |

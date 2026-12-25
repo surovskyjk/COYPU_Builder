@@ -1,6 +1,7 @@
 # Import framework
 
-How every context source (terrain, imagery, buildings, vegetation, water and IFC models) enters a project. The
+How every context source (terrain, imagery, buildings, vegetation, water, IFC models and
+[point clouds](point-clouds.md)) enters a project. The
 decisions are in ADR 0009 (explicit settings, identity, provenance) and ADR 0010 decision 4 (plugins). The code
 is `coypu_model/sources.py` (settings and records, pure), `coypu_io_gis/sources/registry.py` (readers, providers, plugins),
 `coypu_io_gis/sources/runner.py` (CRS resolution, clipping, the import itself) and `config.py` (per-user configuration).

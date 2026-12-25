@@ -991,6 +991,37 @@ func test_real_clicks_on_the_eyes_flip_a_group_and_start_a_source_change() -> vo
 	assert_bool(panel.is_pending("i-ortho")).is_true()
 
 
+## T-314: the scans' group holds the scan and a row for each class; the scan's eye changes the source, a class's eye its layer.
+func test_a_scan_and_its_classes_are_rows_with_their_eyes() -> void:
+	var scan := _source("p-scan", "pointcloud", "Platform")
+	_replies["source.list"] = _res({"sources": [scan]})
+	_replies["source.update"] = func(params: Dictionary) -> IpcEnvelope: return _res(scan.merged({"shown": params["shown"]}, true))
+	Session.fetch_sources()
+	Session.layers().define("pointcloud", "Point clouds")
+	Session.layers().define("pointcloud.10", "10 Rail")
+	var panel := await _make_panel()
+	var group := panel.row(LayersPanel.ROW_LAYER, "pointcloud")
+	assert_object(group).is_not_null()
+	assert_object(panel.row(LayersPanel.ROW_SOURCE, "p-scan").get_parent()).is_equal(group)
+	var rail := panel.row(LayersPanel.ROW_LAYER, "pointcloud.10")
+	assert_object(rail).is_not_null()
+	assert_object(rail.get_parent()).is_equal(panel.row(LayersPanel.ROW_SOURCE, "p-scan"))
+	assert_str(rail.get_tooltip_text(0)).is_equal("10 Rail")
+	await _click_eye(panel, rail)
+	assert_bool(Session.layers().is_visible("pointcloud.10")).is_false()
+	assert_bool(Session.layers().is_visible("pointcloud")).is_true()
+	await _click_eye(panel, panel.row(LayersPanel.ROW_SOURCE, "p-scan"))
+	assert_bool(bool(_params["source.update"]["shown"])).is_false()
+	# with a second scan the class belongs to both, so it stands beside them
+	_replies["source.list"] = _res({"sources": [scan, _source("p-other", "pointcloud", "Tunnel")]})
+	await Session.fetch_sources()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_object(panel.row(LayersPanel.ROW_LAYER, "pointcloud.10").get_parent()).is_equal(panel.row(LayersPanel.ROW_LAYER, "pointcloud"))
+	Session.layers().undefine("pointcloud.10")
+	Session.layers().undefine("pointcloud")
+
+
 func test_a_real_right_click_selects_the_row_and_a_source_opens_the_menu() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()

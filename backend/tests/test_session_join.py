@@ -599,6 +599,11 @@ READ_SCOPE_ALLOWED = frozenset(
         "structure.mesh",
         "cable.list",  # T-282: the cable reads
         "cable.scene",
+        "pointcloud.list",  # T-314: the point cloud reads; the display tiles are this computer's cache
+        "pointcloud.tiles",
+        "pointcloud.tile",
+        "pointcloud.section",
+        "pointcloud.pick",
         "rules.list",
         "checks.run",
         "checks.issues",

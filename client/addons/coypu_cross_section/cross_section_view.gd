@@ -45,6 +45,9 @@ const STEP_SHIFT_M := 100.0
 const FIT_MARGIN := 0.12
 const MIN_SCALE := 0.5
 const MAX_SCALE := 400.0
+## T-314: how far Ctrl+wheel zooms in, so that a scan's rail and the design's are told apart to the millimetre, and the factor of a step.
+const ZOOM_MAX_SCALE := 8000.0
+const ZOOM_STEP := 1.25
 const HOVER_PX := 10.0
 const POINT_PX := 2.5
 const DAYLIGHT_PX := 5.0
@@ -141,7 +144,7 @@ func _init() -> void:
 	_fit = Button.new()
 	_fit.name = "Fit"
 	_fit.text = tr("Fit")
-	_fit.tooltip_text = tr("Fit the cross-section into the view. The scale then stays as it is from one station to the next.")
+	_fit.tooltip_text = tr("Fit the cross-section into the view. The scale then stays as it is from one station to the next. Ctrl+wheel zooms, the middle mouse button moves the picture.")
 	_fit.pressed.connect(fit)
 	_header.add_child(_fit)
 	_canvas = Control.new()
@@ -198,6 +201,11 @@ func canvas() -> Control:
 
 func footer() -> Label:
 	return _footer
+
+
+## The row above the canvas, under which an addon puts the controls of what it draws over the section (T-314: a scan).
+func header() -> HBoxContainer:
+	return _header
 
 
 func message() -> String:
@@ -806,6 +814,10 @@ func _draw_dimensions(font: Font, font_size: int) -> void:
 
 func _on_canvas_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_MIDDLE and _scale > 0.0:
+			_centre += (event as InputEventMouseMotion).relative / _scale
+			_canvas.queue_redraw()
+			return
 		_set_hover(_nearest((event as InputEventMouseMotion).position))
 		return
 	var button := event as InputEventMouseButton
@@ -825,7 +837,21 @@ func _on_canvas_input(event: InputEvent) -> void:
 	if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 		return
 	_canvas.accept_event()
+	if button.ctrl_pressed:
+		zoom_at(button.position, ZOOM_STEP if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP)
+		return
 	step(1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else -1, button.shift_pressed)
+
+
+## Scales the section by `factor` about the canvas point `at`, which stays where it is (T-314). Fit fits the whole section again.
+func zoom_at(at: Vector2, factor: float) -> void:
+	if _scale <= 0.0:
+		return
+	var from := _canvas.size * 0.5 - at
+	var next := clampf(_scale * factor, MIN_SCALE, ZOOM_MAX_SCALE)
+	_centre += from / _scale - from / next
+	_scale = next
+	_canvas.queue_redraw()
 
 
 ## Steps the station by the spacing (`shift`: by 100 m) `direction` times, from the station asked for last.

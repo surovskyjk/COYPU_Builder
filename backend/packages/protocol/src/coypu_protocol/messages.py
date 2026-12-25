@@ -29,6 +29,7 @@ from coypu_protocol.messages_interop import INTEROP_METHODS  # T-228: the glTF s
 from coypu_protocol.messages_labels import LABEL_METHODS  # T-275: the place labels
 from coypu_protocol.messages_materials import MATERIAL_METHODS  # T-278: materials with textures
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
+from coypu_protocol.messages_pointcloud import POINTCLOUD_METHODS  # T-314: the point clouds
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
@@ -551,7 +552,8 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     paths: tuple[str, ...] | None = None  # absolute; several files of one format are one source
     provider: str | None = None  # an online provider id; its files are fetched into the provider cache
     query: dict[str, Any] | None = None  # the provider's request: `clip`, limits
-    kind: str  # "terrain" | "imagery" | "buildings" | "vegetation" | "water" | "basemap" | "models"
+    # "terrain" | "imagery" | "buildings" | "vegetation" | "water" | "basemap" | "models" | "pointcloud"
+    kind: str
     settings: ImportSettingsDTO
     name: str | None = None
     format_id: str | None = None
@@ -4574,6 +4576,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     MATERIAL_METHODS,
     # T-293: the check report, a read and the job that writes it
     CHECK_REPORT_METHODS,
+    # T-314: the point clouds, five reads
+    POINTCLOUD_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

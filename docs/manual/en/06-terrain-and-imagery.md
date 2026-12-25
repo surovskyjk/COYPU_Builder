@@ -55,7 +55,8 @@ You can close the window while the import runs. The import goes on, and its resu
 | Format (as the dialog names it) | Kind | File extensions |
 |---|---|---|
 | **GeoTIFF raster** | terrain | `.tif`, `.tiff` |
-| **LAS point cloud** | terrain | `.las`, `.laz` |
+| **LAS point cloud** | terrain, or a point cloud | `.las`, `.laz` |
+| **Text file of points** | point cloud | `.xyz`, `.txt`, `.pts`, `.asc`, `.csv` |
 | **LandXML surface** (a triangulated surface, TIN) | terrain | `.xml`, `.landxml` |
 | **Georeferenced image** | imagery | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, with a world file beside it where the image has no position of its own (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **ČÚZK orthophoto sheet** | imagery | `.zip` as downloaded from ČÚZK |
@@ -162,6 +163,36 @@ The **Layers** panel lists the sources of each group in this order.
   data leaves the project; to get it back, import it again, or reopen the project file without saving.
 
 ![The confirmation window Remove source: Remove "Synthetic orthophoto" from the project? with the buttons Cancel and Remove. The source is a synthetic test image.](../img/06-remove-source.png)
+
+## Laser scans and other point clouds
+
+A scan of a station, a track or a tunnel can lie in the project beside the design, so that the two can be compared.
+
+1. Click **Import…** and choose the file: LAS, LAZ, or a text file with a point on each line (`x y z`, then an intensity,
+   or red green blue, or both).
+2. Under **Import as**, choose **Point cloud (scan)**. Without it, a LAS file becomes terrain.
+3. Continue as with every source: check the coordinate system, choose the clip and the classes, and import.
+
+Every point within the clip is kept. The first import of a large scan takes a while, because the program prepares it for
+display: about a minute for 20 million points. This is kept on your computer, not in the project. A colleague's computer
+prepares the scan again when it first opens the project, and the status bar shows how far it is.
+
+**In the 3D view** the points near you are drawn densely and those far away thinly. Under the tree of the **Layers** panel:
+
+- **Points' colour** shows the points' own colour, their height, their intensity or their class;
+- **Points' size** makes the points larger or smaller;
+- **Points drawn** is the most points drawn at once. Lower it when the view is slow.
+
+The group **Point clouds** in the tree has an eye for each scan and for each class, for example the ground, the rails or the
+vegetation.
+
+**Compare the scan with the design.** Open the cross-section of a track ([chapter 22](22-sections-and-earthworks.md)). The
+points up to 0.25 m before and behind the section are drawn over it. Next to **Scan**, which switches them off, choose
+another distance. A rail head of the scan beside the design's rail head shows at once how far the track has moved.
+
+**Measure on the scan.** In the measure tool ([chapter 23](23-measure.md)), tick **Points of the scan**. A click then
+takes the scan's point under the pointer with its own coordinates and height. Where the scan has no point, the click
+works as usual.
 
 ## The cadastral map and the parcels
 

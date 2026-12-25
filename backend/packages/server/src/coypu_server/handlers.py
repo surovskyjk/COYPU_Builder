@@ -107,6 +107,7 @@ from coypu_io_gis.message_keys import MESSAGES as GIS_MESSAGES
 from coypu_io_gis.models import register_model_readers
 from coypu_io_gis.models.ifc_reader import ALIGNMENTS_COUNT as IFC_ALIGNMENTS_COUNT
 from coypu_io_gis.models.ifc_reader import FORMAT_ID as IFC_FORMAT_ID
+from coypu_io_gis.pointcloud import register_pointcloud_readers
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
 from coypu_io_gis.providers.fetch import HttpError
 from coypu_io_gis.sources.hints import ProductHints, product_hints
@@ -479,6 +480,7 @@ register_builtin_readers()
 register_vector_readers()
 register_imagery_readers()
 register_model_readers()
+register_pointcloud_readers(report_progress)
 register_builtin_providers()
 
 log = logging.getLogger(__name__)

@@ -445,6 +445,17 @@ MESSAGES: Final[dict[str, str]] = {
     "project.none_open": "No project is open. Make a new project or open one first.",
     "design.draw_points": "a drawing takes at most {limit} points, each with finite coordinates",
     "corridor.no_sections": "{name} has no section yet. Add a section region to it, then build the corridor.",
+    # T-314: the point clouds
+    "pointcloud.unknown": "the project has no point cloud '{cloud}'",
+    "pointcloud.no_file": (
+        "'{name}' cannot be shown on this computer: its file is not here, or it is not the file that was "
+        "imported"
+    ),
+    "pointcloud.file_unread": "'{name}' cannot be shown on this computer: its file cannot be read ({reason})",
+    "pointcloud.other_tiles": "the point cloud's display tiles have changed; list them again",
+    "pointcloud.no_tile": "there is no display tile {tile}; the cloud has {tiles}",
+    "pointcloud.bad_value": "{name} must be above 0 and at most {limit:g}",
+    "pointcloud.not_finite_value": "{name} must be made of finite numbers, not all of them 0",
 }
 
 

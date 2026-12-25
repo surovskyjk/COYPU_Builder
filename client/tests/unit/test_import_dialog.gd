@@ -1997,18 +1997,19 @@ func _vector_backend(report: IpcEnvelope) -> FakeBackend:
 
 
 func test_the_context_kinds_and_models_are_offered_as_kinds_and_as_import_choices() -> void:
-	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water", "models"])
-	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water", "Models"])
-	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water", "models"])
+	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"])
+	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water", "Models", "Point cloud"])
+	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"])
 	var backend := _backend()
 	var dialog := _dialog(backend)
 	dialog.prepare([])
 	var choice := dialog.import_as_choice()
-	assert_int(choice.item_count).is_equal(7)
+	assert_int(choice.item_count).is_equal(8)
 	assert_str(choice.get_item_text(3)).is_equal("Buildings")
 	assert_str(choice.get_item_text(4)).is_equal("Vegetation")
 	assert_str(choice.get_item_text(5)).is_equal("Water")
 	assert_str(choice.get_item_text(6)).is_equal("Models")
+	assert_str(choice.get_item_text(7)).is_equal("Point cloud (scan)")
 
 
 func test_a_geopackage_with_two_tables_shows_a_layer_checklist_with_every_layer_ticked() -> void:
