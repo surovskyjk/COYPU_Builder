@@ -187,7 +187,7 @@ static func band_caption(key: StringName) -> String:
 		&"stations":
 			return TranslationServer.translate("km")
 		&"horizontal":
-			return TranslationServer.translate("Plan")
+			return TranslationServer.translate("Plan", "bands caption")
 		&"gradients":
 			return TranslationServer.translate("‰")
 		&"cant":

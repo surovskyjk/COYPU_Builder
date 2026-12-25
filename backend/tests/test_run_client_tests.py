@@ -116,8 +116,17 @@ def test_the_godot_process_reaches_no_host_but_loopback(tmp_path):
 
 def test_the_gdunit_command_adds_the_headless_flag_once(tmp_path):
     command = runner.gdunit_command("godot", ["-a", "tests/unit"])
-    assert command[:6] == ["godot", "--headless", "--path", str(runner.CLIENT), "-s", runner.GDUNIT_TOOL]
-    assert command[6:] == ["-a", "tests/unit", "--ignoreHeadlessMode"]
+    assert command[:8] == [
+        "godot",
+        "--headless",
+        "--language",
+        "en",
+        "--path",
+        str(runner.CLIENT),
+        "-s",
+        runner.GDUNIT_TOOL,
+    ]
+    assert command[8:] == ["-a", "tests/unit", "--ignoreHeadlessMode"]
     again = runner.gdunit_command("godot", ["-a", "tests", "--ignoreHeadlessMode"])
     assert again.count("--ignoreHeadlessMode") == 1
 
@@ -264,7 +273,7 @@ def test_a_leading_double_dash_is_dropped_before_gdunit(monkeypatch, tmp_path):
     runner.main(["--root", str(tmp_path), "--", "-a", "tests/unit"])
     command = calls[0][0]
     assert "--" not in command
-    assert command[6:8] == ["-a", "tests/unit"]
+    assert command[8:10] == ["-a", "tests/unit"]
 
 
 def test_a_gdunit_failure_with_cases_passes_its_exit_code_through(monkeypatch, tmp_path):

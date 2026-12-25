@@ -14,7 +14,7 @@ Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravid
 
 ## Skupina Systems
 
-Skupina **Systems** (Systémy) je na kartě pásu karet **Equip** (aplikace je zatím jen anglicky, proto
+Skupina **Systems** (Systémy) je na kartě pásu karet **Equip** (příručka zatím popisuje anglické rozhraní, proto
 uvádíme anglické popisky). V rozvržení Engineering má pro každý druh jedno tlačítko, v rozvržení Sandbox je
 to jedna nabídka **Systems ▾**.
 

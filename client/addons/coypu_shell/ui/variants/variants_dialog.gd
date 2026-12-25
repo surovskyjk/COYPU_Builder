@@ -78,7 +78,7 @@ func _ready() -> void:
 	row.add_theme_constant_override(&"separation", 6)
 	column.add_child(row)
 	for spec: Array in [
-		[&"new", tr("New"), tr("A copy of the selected variant, with its design objects.")],
+		[&"new", tr("New", "variant"), tr("A copy of the selected variant, with its design objects.")],
 		[&"rename", tr("Rename…"), tr("Give the selected variant another name.")],
 		[&"note", tr("Note…"), tr("Write a note on the selected variant.")],
 		[&"prefer", tr("Make preferred"), tr("The project opens on the preferred variant.")],

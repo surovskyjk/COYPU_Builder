@@ -226,6 +226,7 @@ sheets_zoom_out={
 [internationalization]
 
 locale/fallback="en"
+locale/translations=PackedStringArray("res://locale/cs.po", "res://locale/cs_engine.po")
 locale/translations_pot_files=PackedStringArray("res://locale/coypu.pot")
 
 [rendering]

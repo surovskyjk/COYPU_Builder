@@ -395,7 +395,7 @@ static func crossing_part(role: String) -> String:
 		"infill":
 			return TranslationServer.translate("Paving between the tracks")
 		"ramp":
-			return TranslationServer.translate("Ramp")
+			return TranslationServer.translate("Ramp", "level crossing")
 		"cross", "cross_multi":
 			return TranslationServer.translate("Warning cross")
 		"light":

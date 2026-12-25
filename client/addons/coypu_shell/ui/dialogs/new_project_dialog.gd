@@ -399,7 +399,7 @@ func _build() -> void:
 
 	var place_row := HBoxContainer.new()
 	place_row.name = "PlaceRow"
-	place_row.add_child(_row_label(tr("Place")))
+	place_row.add_child(_row_label(tr("Place", "project")))
 	_place_e = _place_field(place_row, tr("E"), "PlaceE")
 	_place_n = _place_field(place_row, tr("N"), "PlaceN")
 	var from_file := Button.new()

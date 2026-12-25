@@ -1,0 +1,155 @@
+# Czech texts of the engine's own controls, which the app shows: the file dialog, the text fields' menu and the colour
+# picker. They are not in coypu.pot, since no script of the client holds them. A text that coypu.pot holds too is in
+# cs.po alone.
+msgid ""
+msgstr ""
+"Project-Id-Version: COYPU Builder\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+msgid "Alert!"
+msgstr "Upozornění"
+
+msgid "All Files (*.*)"
+msgstr "Všechny soubory (*.*)"
+
+msgid "All Files"
+msgstr "Všechny soubory"
+
+msgid "All Recognized"
+msgstr "Všechny rozpoznané"
+
+msgid "Auto-Detect Direction"
+msgstr "Směr podle textu"
+
+msgid "Colorized Sliders"
+msgstr "Barevné posuvníky"
+
+msgid "Could not create folder."
+msgstr "Složku se nepodařilo vytvořit."
+
+msgid "Create Folder"
+msgstr "Vytvořit složku"
+
+msgid "Cut"
+msgstr "Vyjmout"
+
+msgid "Delete the selected file?\nDepending on your filesystem configuration, the files will either be moved to the system trash or deleted permanently."
+msgstr "Smazat vybraný soubor?\nPodle nastavení systému se soubory přesunou do koše, nebo se smažou natrvalo."
+
+msgid "Directories & Files:"
+msgstr "Složky a soubory:"
+
+msgid "Display Control Characters"
+msgstr "Zobrazit řídicí znaky"
+
+msgid "Favorites:"
+msgstr "Oblíbené:"
+
+msgid "File:"
+msgstr "Soubor:"
+
+msgid "File exists, overwrite?"
+msgstr "Soubor existuje. Přepsat ho?"
+
+msgid "Filter:"
+msgstr "Filtr:"
+
+msgid "HSV Rectangle"
+msgstr "Obdélník HSV"
+
+msgid "HSV Wheel"
+msgstr "Kruh HSV"
+
+msgid "Hex code or named color"
+msgstr "Kód barvy nebo její název"
+
+msgid "Insert Control Character"
+msgstr "Vložit řídicí znak"
+
+msgid "Invalid extension, or empty filename."
+msgstr "Neplatná přípona nebo prázdný název souboru."
+
+msgid "Left-to-Right"
+msgstr "Zleva doprava"
+
+msgid "Name:"
+msgstr "Název:"
+
+msgid "Open File(s)"
+msgstr "Otevřít soubory"
+
+msgid "Open a Directory"
+msgstr "Otevřít složku"
+
+msgid "Open a File or Directory"
+msgstr "Otevřít soubor nebo složku"
+
+msgid "Open a File"
+msgstr "Otevřít soubor"
+
+msgid "Paste"
+msgstr "Vložit"
+
+msgid "Path:"
+msgstr "Cesta:"
+
+msgid "Please Confirm..."
+msgstr "Potvrďte"
+
+msgid "Recent Colors"
+msgstr "Poslední barvy"
+
+msgid "Recent:"
+msgstr "Nedávné:"
+
+msgid "Right-to-Left"
+msgstr "Zprava doleva"
+
+msgid "Same as Layout Direction"
+msgstr "Podle rozvržení"
+
+msgid "Save a File"
+msgstr "Uložit soubor"
+
+msgid "Screen Recording permission missing!"
+msgstr "Chybí oprávnění k záznamu obrazovky!"
+
+msgid "Search"
+msgstr "Hledat"
+
+msgid "Select All"
+msgstr "Vybrat vše"
+
+msgid "Select Current Folder"
+msgstr "Vybrat tuto složku"
+
+msgid "Select This Folder"
+msgstr "Vybrat tuto složku"
+
+msgid "Sort by Modified Time (Newest First)"
+msgstr "Řadit podle času změny (nejnovější první)"
+
+msgid "Sort by Modified Time (Oldest First)"
+msgstr "Řadit podle času změny (nejstarší první)"
+
+msgid "Sort by Name (Ascending)"
+msgstr "Řadit podle názvu (vzestupně)"
+
+msgid "Sort by Name (Descending)"
+msgstr "Řadit podle názvu (sestupně)"
+
+msgid "Sort by Type (Ascending)"
+msgstr "Řadit podle typu (vzestupně)"
+
+msgid "Sort by Type (Descending)"
+msgstr "Řadit podle typu (sestupně)"
+
+msgid "Swatches"
+msgstr "Vzorník"
+
+msgid "Text Writing Direction"
+msgstr "Směr psaní textu"

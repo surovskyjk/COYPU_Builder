@@ -93,7 +93,7 @@ func _init() -> void:
 	caption.text = tr("Layers to load")
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list_head.add_child(caption)
-	for spec: Array in [["AllLayers", tr("All"), true], ["NoLayers", tr("None"), false]]:
+	for spec: Array in [["AllLayers", tr("All"), true], ["NoLayers", tr("None", "none of the list"), false]]:
 		var button := Button.new()
 		button.name = String(spec[0])
 		button.text = String(spec[1])

@@ -29,7 +29,7 @@ var _picking := false
 static func kind_label(kind: String) -> String:
 	match kind:
 		"linear_horizontal":
-			return TranslationServer.translate("Horizontal")
+			return TranslationServer.translate("Horizontal", "dimension")
 		"linear_vertical":
 			return TranslationServer.translate("Vertical")
 		"linear_aligned":

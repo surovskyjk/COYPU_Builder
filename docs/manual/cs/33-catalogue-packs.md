@@ -36,7 +36,7 @@ Vlastní soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`
 
 ![Dialog Import pack nad kartou Model: název složky balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), režim balíčku pravidel, žádné konflikty a zaškrtnuté Make its rule packs active](../img/33-pack-summary.png)
 
-Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
+Příručka zatím popisuje anglické rozhraní, proto uvádíme anglické popisky.
 
 1. Stiskněte **Import pack…** ve skupině **File** karty **Home** (při šířce 1280 pixelů je v nabídce **More ▾**
    té skupiny), ve skupině **Library** karty **Model**, nebo dole v panelu knihovny.

@@ -992,30 +992,30 @@ func reason_for_step(step_number: int) -> String:
 ## the fields in use are checked: the buffer under a corridor, the station range when it is on, the box under a box, the
 ## resolution when it is set, and the no-data value when it is ticked.
 func _number_reason() -> String:
-	var reason := number_reason(_unit, "the linear unit", tr("The linear unit must be above 0"))
+	var reason := number_reason(_unit, tr("the linear unit"), tr("The linear unit must be above 0"))
 	if reason.is_empty() and _clip.selected == CLIP_CORRIDOR:
 		reason = _buffer_reason()
 	if reason.is_empty() and _station_range_active():
-		reason = number_reason(_station_from, "the station From", "")
+		reason = number_reason(_station_from, tr("the station From"), "")
 	if reason.is_empty() and _station_range_active():
-		reason = number_reason(_station_to, "the station To", "")
+		reason = number_reason(_station_to, tr("the station To"), "")
 	if reason.is_empty() and _clip.selected == CLIP_BBOX:
 		for index in 4:
 			reason = number_reason(_bbox[index], box_captions()[index], "")
 			if not reason.is_empty():
 				break
 	if reason.is_empty() and _row_resolution.visible and _resolution_check.button_pressed:
-		reason = number_reason(_resolution, "the display resolution", tr("The display resolution must be above 0"))
+		reason = number_reason(_resolution, tr("the display resolution"), tr("The display resolution must be above 0"))
 	if reason.is_empty() and _nodata_check.button_pressed:
-		reason = number_reason(_nodata, "no data", tr("Enter a number for no data"))
+		reason = number_reason(_nodata, tr("no data"), tr("Enter a number for no data"))
 	if reason.is_empty() and _row_max_total.visible:
-		reason = number_reason(_max_total, "the download limit", tr("The download limit must be above 0 MB"))
+		reason = number_reason(_max_total, tr("the download limit"), tr("The download limit must be above 0 MB"))
 	if reason.is_empty() and _row_near_band.visible:
-		reason = number_reason(_near_band, "the near band", tr("The near band must be from 0 to 1000 m"))
+		reason = number_reason(_near_band, tr("the near band"), tr("The near band must be from 0 to 1000 m"))
 	if reason.is_empty() and _row_tree_spacing.visible:
-		reason = number_reason(_tree_spacing, "the tree spacing", tr("The tree spacing must be from 3 to 30 m"))
+		reason = number_reason(_tree_spacing, tr("the tree spacing"), tr("The tree spacing must be from 3 to 30 m"))
 	if reason.is_empty() and _needs_insertion():
-		reason = number_reason(_rotation, "the rotation", tr("The rotation must be from -360 to 360°"))
+		reason = number_reason(_rotation, tr("the rotation"), tr("The rotation must be from -360 to 360°"))
 	return reason
 
 
@@ -1023,9 +1023,9 @@ func _number_reason() -> String:
 func _buffer_reason() -> String:
 	if _buffer.is_valid():
 		return ""
-	if _buffer.is_number() and _buffer.text.strip_edges().to_float() > BUFFER_MAX_M:
+	if _buffer.is_number() and NumberField.plain(_buffer.text).to_float() > BUFFER_MAX_M:
 		return tr("The buffer must be at most 5000 m")
-	return number_reason(_buffer, "the buffer", tr("The buffer must be above 0"))
+	return number_reason(_buffer, tr("the buffer"), tr("The buffer must be above 0"))
 
 
 ## The reason one numeric field blocks Import: `bound_text` when the text is a number outside its bounds, otherwise

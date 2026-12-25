@@ -75,11 +75,11 @@ func is_number() -> bool:
 
 ## The number `typed` names, in the form Godot parses; a field whose text is not a plain number reads it here ([StationField]).
 func _plain_of(typed: String) -> String:
-	return _plain(typed)
+	return plain(typed)
 
 
 ## The text with its decimal comma read as a point, the form Godot parses.
-static func _plain(typed: String) -> String:
+static func plain(typed: String) -> String:
 	return typed.strip_edges().replace(",", ".")
 
 

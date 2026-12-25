@@ -169,7 +169,7 @@ a `tool` ([kapitola 7](07-corridor-envelope.md#co-soubor-obsahuje)).
 ## `settings.cfg` — nastavení klienta
 
 Malý textový soubor v konfiguračním formátu Godotu ve složce
-`%APPDATA%\Godot\app_userdata\COYPU Builder\`. Uchovává styl rozhraní, průsvitnost panelů, režim zobrazení,
+`%APPDATA%\Godot\app_userdata\COYPU Builder\`. Uchovává jazyk, styl rozhraní, průsvitnost panelů, režim zobrazení,
 neprůhlednost terénu, volby vyhlazování hran, přepínač **Source boundaries** (hranice zdrojů), meze
 diagnostiky a seznam naposledy otevřených projektových souborů (nejvýše osm). Nikdy není součástí projektu.
 Jeho smazáním obnovíte výchozí nastavení.

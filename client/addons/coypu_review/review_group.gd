@@ -83,15 +83,15 @@ func set_export_state(exporting: bool, progress: Vector2i) -> void:
 
 
 func _refresh() -> void:
-	_add.text = tr("Add topic")
+	_add.text = tr("Add topic", "compact ribbon") if _compact else tr("Add topic")
 	_add.tooltip_text = tr("Add topic\nA review topic of the current view: its camera, its picture and the selection.")
 	_topics.text = tr("Topics %s") % Fmt.count(_open)
 	_topics.tooltip_text = tr("Topics\nShow the review topics: %s open.") % Fmt.count(_open)
-	_import.text = tr("Import") if _compact else tr("Import BCF…")
+	_import.text = tr("Import", "compact ribbon") if _compact else tr("Import BCF…")
 	_import.tooltip_text = tr("Import BCF…\nMerge the topics, comments and viewpoints of a BCF 3.0 file. One undo removes the import.")
 	if _exporting:
 		_export.text = tr("Cancel %s/%s") % [Fmt.count(_progress.x), Fmt.count(_progress.y)] if _progress.y >= 0 else tr("Cancel")
 		_export.tooltip_text = tr("The BCF export is running; cancel leaves no file")
 	else:
-		_export.text = tr("Export") if _compact else tr("Export BCF…")
+		_export.text = tr("Export", "compact ribbon") if _compact else tr("Export BCF…")
 		_export.tooltip_text = tr("Export BCF…\nWrite the topics, and the open check issues if you choose, to a BCF 3.0 file.")

@@ -96,7 +96,7 @@ func _ready() -> void:
 	add_child(heading)
 	_class_value = _value_row(&"class", tr("Class"))
 	_type_value = _value_row(&"type", tr("Predefined type"))
-	_source_value = _value_row(&"source", tr("From"))
+	_source_value = _value_row(&"source", tr("From", "class source"))
 	var gid_row := HBoxContainer.new()
 	gid_row.name = "GlobalIdRow"
 	_gid_value = Label.new()

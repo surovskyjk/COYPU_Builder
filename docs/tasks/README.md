@@ -57,7 +57,8 @@ edit the roadmap, do not edit other task files, and do not invent scope.
    is a defect, and so is a `%.Nf` or `%d` format in a dialog. Give a backend message a stable `key` beside its English
    `message`, and never match English text in the client. `tools/check_strings.py` and
    `tools/extract_strings.py --check` must pass; run `tools/extract_strings.py` to refresh
-   `client/locale/coypu.pot` after changing a string. In a `static func`, which has no instance, `tr()` does not
+   `client/locale/coypu.pot` after changing a string, then `tools/check_catalogue.py --update`, and write the Czech of each new
+   entry in `client/locale/cs.po` (T-307). In a `static func`, which has no instance, `tr()` does not
    parse: write `TranslationServer.translate("...")` (or `TranslationServer.translate_plural(...)` for a count), the call
    `tr()` wraps. The two tools read both forms.
 

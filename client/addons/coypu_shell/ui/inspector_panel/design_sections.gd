@@ -525,7 +525,7 @@ func _typed(path: String) -> Array:
 				return [true, null]
 			if not number.is_number():
 				return [false, tr("Type a number.")]
-			return [true, number.text.strip_edges().to_float()]
+			return [true, NumberField.plain(number.text).to_float()]
 	var text := (control as LineEdit).text
 	return [true, null if text.strip_edges().is_empty() else text]
 

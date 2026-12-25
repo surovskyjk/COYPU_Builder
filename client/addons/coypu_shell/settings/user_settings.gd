@@ -11,6 +11,9 @@ extends RefCounted
 ## Opacity is clamped to [constant UiPreset.OPACITY_MIN] .. [constant UiPreset.OPACITY_MAX]. Until the user
 ## picks one, [method panel_opacity] answers with the current preset's own default.
 ##
+## The interface's language (T-307) is `language` in `[interface]`: one of [constant LANGUAGES]. It is taken once, as the process starts
+## ([method apply_language]), so a change waits for the next start.
+##
 ## The recent project files (T-145 B) are in their own `[recent]` section: absolute paths, most recent first, at most
 ## [constant RECENT_MAX], no duplicates. They are the user's own paths and never part of a project.
 ##
@@ -36,6 +39,9 @@ extends RefCounted
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
+## The languages the Settings offer (T-307): the system's own, or one of the interface's.
+const LANGUAGE_SYSTEM := "system"
+const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs"]
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"
@@ -84,9 +90,14 @@ signal changed()
 ## The one memory-only instance of a process, kept across scene reloads (see [method shared_memory]).
 static var _shared_memory: UserSettings
 
+## The language is taken once in a process: a project switch reloads the scene, and half of the texts must not change with it.
+static var _language_applied := false
+static var _started_language := LANGUAGE_SYSTEM
+
 var _path := ""
 var _preset_id: StringName = UiPreset.DEFAULT_ID
 var _opacity := -1.0  # < 0: not chosen
+var _language := LANGUAGE_SYSTEM  # T-307: the interface's language
 var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
@@ -159,6 +170,35 @@ func set_preset_id(id: StringName) -> void:
 		return
 	_preset_id = id
 	changed.emit()
+
+
+## The interface's language (T-307), one of [constant LANGUAGES]; the system's own until chosen.
+func language() -> String:
+	return _language
+
+
+## An unknown language is ignored. Emits [signal changed] only on a real change. The caller saves.
+func set_language(code: String) -> void:
+	if not LANGUAGES.has(code) or code == _language:
+		return
+	_language = code
+	changed.emit()
+
+
+## The choice this process started with (T-307): another one waits for a restart.
+static func started_language() -> String:
+	return _started_language
+
+
+## Gives the interface the kept language, once in a process and before any text is built. The system's own language is what the engine
+## started with, so nothing is set for it: a start with `--language` keeps that one.
+func apply_language() -> void:
+	if _language_applied:
+		return
+	_language_applied = true
+	_started_language = _language
+	if _language != LANGUAGE_SYSTEM:
+		TranslationServer.set_locale(_language)
 
 
 ## The chosen opacity, or the current preset's default when none was chosen.
@@ -664,6 +704,7 @@ func save() -> bool:
 	if _opacity >= 0.0:
 		config.set_value(SECTION, "panel_opacity", _opacity)
 	config.set_value(SECTION, "terrain_source_boundaries", _source_boundaries)
+	config.set_value(SECTION, "language", _language)
 	config.set_value(VIEW_SECTION, "mode", String(_view_mode))
 	config.set_value(VIEW_SECTION, "quantity", String(_view_quantity))
 	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
@@ -799,6 +840,8 @@ func _load() -> void:
 			var number := value.to_float()
 			if is_finite(number):
 				_opacity = UiPreset.clamp_opacity(number)
+		elif key == "language" and LANGUAGES.has(_unquoted(value)):
+			_language = _unquoted(value)
 		elif key == "terrain_source_boundaries" and (value == "true" or value == "false"):
 			_source_boundaries = value == "true"
 

@@ -233,13 +233,14 @@ it still shows), its height above the place and its colour. **Delete label** rem
 
 ## Settings
 
-Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once; **Close**
-closes the window.
+Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once, the language
+excepted; **Close** closes the window.
 
 ![The Settings window: interface style, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
 
 | Setting | Choices | Default |
 |---|---|---|
+| **Language** | **As the system**, **English**, **Čeština**. A change shows after you close COYPU Builder and start it again; the window says so. The texts the backend sends, such as error messages and the names of steps in **History**, stay English. | **As the system** |
 | **Interface style** | **Engineering**: a light theme with a ribbon and docked panels around the 3D view. **Sandbox**: the 3D view fills the window and the panels float over it as translucent cards. | **Engineering** |
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |

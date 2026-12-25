@@ -118,7 +118,7 @@ func show_error(message: String) -> void:
 
 ## The first problem with a height typed in metres, or "" when it is a number in the backend's range.
 static func height_error(text: String) -> String:
-	var trimmed := text.strip_edges()
+	var trimmed := NumberField.plain(text)
 	if not trimmed.is_valid_float() or _exponent_beyond_double(trimmed):
 		return TranslationServer.translate("Enter the height in metres, as a number.")
 	var value := trimmed.to_float()
@@ -168,4 +168,4 @@ func _on_confirmed() -> void:
 		show_error(note_problem)
 		return
 	show_error("")
-	height_confirmed.emit(_object_id, _height.text.strip_edges().to_float(), _note.text)
+	height_confirmed.emit(_object_id, NumberField.plain(_height.text).to_float(), _note.text)
