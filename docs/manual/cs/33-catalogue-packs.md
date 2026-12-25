@@ -2,17 +2,17 @@
 
 [Obsah](index.md) · [English](../en/33-catalogue-packs.md)
 
-Katalogový balíček přinese do projektu najednou celou sadu definic: příčné řezy, položky, sestavy, pravidla
-rozmístění a balíčky pravidel. Tato kapitola jeden balíček importuje a pak ukazuje, co balíčky umožňují:
-nástupiště různých výšek v jednom projektu, portál nad dvěma kolejemi, stožáry trakčního vedení mimo
-nástupiště, hlavní a seřaďovací návěstidla s vlastní vzdáleností před výhybkou, kilometrovníky a hektometrovníky
-a dvoukolejný řez, který sleduje skutečnou druhou kolej.
+Katalogovým balíčkem přidáte do projektu najednou celou sadu definic: příčné řezy, položky, sestavy, pravidla
+rozmístění a balíčky pravidel. V této kapitole jeden balíček importujete a pak uvidíte, co balíčky umožňují:
+nástupiště různých výšek v jednom projektu, bránu trakčního vedení nad dvěma kolejemi, stožáry trakčního vedení
+mimo nástupiště, hlavní a seřaďovací návěstidla s vlastní vzdáleností před výhybkou, kilometrovníky a
+hektometrovníky a dvoukolejný řez, který se řídí skutečnou druhou kolejí.
 
-Příklady používají syntetický balíček z repozitáře, `backend/tests/fixtures/synthetic/packs/basic`. Jeho hodnoty
+Příklady používají zkušební balíček z repozitáře, `backend/tests/fixtures/synthetic/packs/basic`. Jeho hodnoty
 jsou zaokrouhlená čísla vymyšlená pro testy, nepocházejí z žádné normy ani katalogu.
 
-K aplikaci jsou přiloženy i balíčky se skutečnými hodnotami, české balíčky: viz
-[České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md).
+S aplikací se dodávají i české balíčky se skutečnými hodnotami: viz [České balíčky a odkud pocházejí jejich
+hodnoty](35-czech-pack.md).
 
 ## Co balíček obsahuje
 
@@ -28,54 +28,51 @@ jednoho druhu:
 | `rules/` | balíčky pravidel (viz [Kontroly](17-checks.md)) | `coypu/rules/1` |
 | `materials/` | materiály a jejich obrázky (viz [Materiály a textury](36-materials-and-textures.md)) | `coypu/material/1` |
 
-Soubory mají příponu `.yaml` nebo `.yml`. Archiv ZIP může mít složky v kořeni nebo pod jednou horní
-složkou. Soubory mimo těchto šest složek, například `README.txt`, jsou uvedeny jako vynechané a nečtou se.
-Vlastní soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`, se nečtou a neuvádějí.
+Soubory mají příponu `.yaml` nebo `.yml`. Složky v archivu ZIP mohou být v kořeni nebo v jedné nadřazené složce.
+Soubory mimo těchto šest složek, například `README.txt`, jsou uvedeny jako vynechané a nečtou se. Vlastní
+soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`, se nečtou a neuvádějí.
 
 ## Import balíčku
 
-![Dialog Import pack nad kartou Model: název složky balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), režim balíčku pravidel, žádné konflikty a zaškrtnuté Make its rule packs active](../img/33-pack-summary.png)
+![Dialog Importovat balíček nad kartou Model: název složky balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), druh dopravy balíčku pravidel, žádné konflikty a zaškrtnuté Nastavit jeho balíčky pravidel jako aktivní](../img/33-pack-summary.png)
 
-Příručka zatím popisuje anglické rozhraní, proto uvádíme anglické popisky.
-
-1. Stiskněte **Import pack…** ve skupině **File** karty **Home** (při šířce 1280 pixelů je v nabídce **More ▾**
-   té skupiny), ve skupině **Library** karty **Model**, nebo dole v panelu knihovny.
-2. Stiskněte **Choose…** a vyberte složku balíčku nebo jeho ZIP. Pole **Pack** ukáže název složky; celou cestu
-   uvidíte, když nad pole najedete ukazatelem. Klepnutím do pole uvidíte nebo napíšete celou cestu a stisknete
-   Enter.
+1. Stiskněte **Importovat balíček…** ve skupině **Soubor** karty **Domů** (při šířce okna 1280 pixelů je
+   v nabídce **Další ▾** té skupiny), ve skupině **Knihovna** karty **Model**, nebo dole v panelu knihovny.
+2. Stiskněte **Zvolit…** a vyberte složku balíčku nebo jeho ZIP. Pole **Balíček** ukáže název složky; celou
+   cestu ukáže jeho nápověda. Můžete také kliknout do pole, napsat celou cestu a stisknout `Enter`.
 3. Dialog balíček přečte a ukáže jeho souhrn:
    - kolik definic každého druhu obsahuje;
-   - režimy, kterým slouží jeho balíčky pravidel;
+   - druhy dopravy, pro které jsou jeho balíčky pravidel;
    - kolik definic projekt už má beze změny;
    - vynechané soubory;
    - konflikty.
-4. **Konflikt** je definice stejného druhu a jména jako definice v projektu, ale s jiným textem. Každý konflikt
-   má vlastní řádek s druhem a jménem a tři volby:
-   - **Keep the project's** (ponechat projektovou): definice z balíčku se vynechá.
-   - **Replace with the pack's** (nahradit definicí z balíčku): objekty a generátory projektu, které používaly
-     starou definici, použijí novou a ponechají si své GUID.
-   - **Rename the pack's** (přejmenovat definici z balíčku): definice z balíčku přijde pod volným jménem,
-     například `pack_km_post_2`, a sestavy a pravidla balíčku, které ji používají, převezmou nové jméno.
-5. Zaškrtněte **Make its rule packs active**, aby se každý balíček pravidel z balíčku stal aktivním pro svůj
-   režim. Pravidla rozmístění těchto režimů se spustí znovu.
-6. Stiskněte **Import**.
+4. **Konflikt** je definice stejného druhu a názvu jako definice v projektu, ale s jiným textem. Každý konflikt
+   má vlastní řádek s druhem a názvem a tři volby:
+   - **Ponechat projektovou**: definice z balíčku se vynechá.
+   - **Nahradit definicí z balíčku**: objekty a systémy projektu, které používaly starou definici, použijí novou
+     a jejich GUID se nezmění.
+   - **Přejmenovat definici z balíčku**: definice z balíčku se uloží pod volným názvem, například
+     `pack_km_post_2`, a sestavy a pravidla balíčku, které ji používají, převezmou nový název.
+5. Zaškrtněte **Nastavit jeho balíčky pravidel jako aktivní**, aby se každý balíček pravidel v něm stal aktivním
+   pro svůj druh dopravy. Pravidla rozmístění pro tyto druhy dopravy pak znovu rozmístí své objekty.
+6. Stiskněte **Importovat**.
 
-Celý import je jeden příkaz: **Undo** (Ctrl+Z) ho vrátí celý. Balíček se do projektu zkopíruje, takže projekt
+Celý import je jeden krok: **Zpět** ho vrátí celý. Balíček se do projektu zkopíruje, takže projekt
 se otevře i na jiném počítači bez balíčku.
 
-Než se cokoli změní, zkontroluje se každý soubor. Když se jeden soubor nenačte, neimportuje se nic a dialog
-uvede ten soubor a důvod, například:
+Než se cokoli změní, zkontroluje se každý soubor. Když některý nejde načíst, neimportuje se nic a dialog uvede
+soubor a důvod, například:
 
-> The pack's file layouts/pack_posts.yaml does not load, so nothing was imported: offset: …
+> Soubor balíčku layouts/pack_posts.yaml nelze načíst, proto se nic neimportovalo: offset: …
 
-Stejně se odmítne balíček se dvěma různými definicemi jednoho jména nebo se dvěma balíčky pravidel pro jeden
-režim, když je zaškrtnuto **Make its rule packs active**.
+Odmítne se i balíček se dvěma různými definicemi téhož názvu nebo se dvěma balíčky pravidel pro jeden druh
+dopravy, když je zaškrtnuto **Nastavit jeho balíčky pravidel jako aktivní**.
 
 ## Nástupiště různých výšek
 
-Pravidlo nástupiště může nést vlastní výšku a odsun hrany. Bez nich čte z aktivního balíčku pravidel
-`platform.height_above_rail_m` a `platform.edge_offset_m`, takže dříve měla všechna nástupiště jednoho režimu
-stejnou výšku. S nimi stojí nízké a vysoké nástupiště v jednom projektu:
+Pravidlo nástupiště může mít vlastní výšku a odsazení hrany. Bez nich použije `platform.height_above_rail_m` a
+`platform.edge_offset_m` z aktivního balíčku pravidel, takže všechna nástupiště pro jeden druh dopravy mají
+stejnou výšku. S nimi může být v jednom projektu nízké i vysoké nástupiště:
 
 ```yaml
 schema: coypu/layout/1
@@ -91,79 +88,79 @@ places:
 limits: []
 ```
 
-Pravidlo `pack_platform_low` z balíčku je stejné s výškou 0,55 m, odsunem hrany 1,65 m a samotnou deskou.
-Každé umístěte nabídkou **Platform ▾**, položkou **Platform**, ve skupině **Systems** (viz [Systémy podle pravidla](20-systems.md)):
-dialog nabídne pravidla z balíčku vedle vestavěného. Role `section` může umístit sestavu. Ta dostane `length`
-a `width` a také výšku a odsun hrany, pokud je deklaruje.
+Pravidlo `pack_platform_low` z balíčku je stejné s výškou 0,55 m, odsazením hrany 1,65 m a jen s deskou. Každé
+umístěte nabídkou **Nástupiště ▾**, položkou **Nástupiště**, ve skupině **Systémy** (viz [Systémy
+podle pravidla](20-systems.md)): dialog nabídne pravidla z balíčku vedle vestavěného. V roli `section` může být
+i sestava. Dostane parametry `length` a `width` a také výšku a odsazení hrany, pokud je má definované.
 
-## Portál nad dvěma kolejemi
+## Brána trakčního vedení nad dvěma kolejemi
 
-Pravidlo trakčního vedení, které umísťuje i `portal` a běží na dvou úsecích kolejí, postaví u každé podpěry
-portál: dva stožáry a příčník s věšáky ke každé koleji. V dialogu **Catenary** vyberte jeden úsek na každé
-koleji. Podpěry postupují po první koleji podle pravidla rozpětí. Každý portál dostane:
+Pravidlo trakčního vedení, které umísťuje i `portal` a má zadané dva úseky kolejí, postaví v místě každé podpěry
+bránu: dva stožáry a břevno se závěsy pro každou kolej. V dialogu **Trakční vedení** vyberte jeden úsek na každé
+koleji. Podpěry se rozmístí podél první koleje podle pravidla rozpětí. Každá brána dostane:
 
-- `track_offset`, odsun druhé koleje od první;
-- `left_y` a `right_y`, kde stojí jeho stožáry, `mast_offset` za krajní kolejí na každé straně;
-- `contact_height` a `system_height` z pravidla a cik-cak každé koleje.
+- `track_offset`, odsazení druhé koleje od první;
+- `left_y` a `right_y`, polohu svých stožárů: `mast_offset` za krajní kolejí na každé straně;
+- `contact_height` a `system_height` z pravidla a klikatost každé koleje.
 
-Definice portálu převezme jen parametry, které deklaruje. Každá kolej dostane vlastní trolejový vodič.
+Definice brány převezme jen parametry, které má definované. Každá kolej dostane vlastní trolejový vodič.
 
-Pro trakční vedení a portály platí ještě dva vstupy. Dialog **Catenary** je nastaví v částech **Mast offsets by
-station range** a **Keep masts off platforms and structures** (viz [Systémy podle pravidla](20-systems.md)),
-a příkazy `generator.create` a `generator.set` je berou jako vstupy (viz
-[Nástroje příkazové řádky](08-command-line-tools.md) a nástroje MCP):
+Trakční vedení, i s branami, má ještě dva vstupy. V dialogu **Trakční vedení** je nastavíte v částech **Odsazení
+stožárů podle úseků** a **Nestavět stožáry na nástupiště a stavební objekty** (viz [Systémy podle
+pravidla](20-systems.md)), a příkazy `generator.create` a `generator.set` je přebírají jako vstupy (viz
+[Nástroje backendu pro příkazový řádek](08-command-line-tools.md) a nástroje MCP):
 
-- `offsets`: odsun stožárů pro úsek staničení, `{design, s_from, s_to, offset}`. Stožáry mimo všechny úseky
-  ponechají `mast_offset` z pravidla.
-- `avoid: true`: stožár, který by stál blíže než `clearance` (1 m, není-li nastaveno) od nástupiště nebo objektu
-  na své koleji, se posune zpět těsně před ně, když to rozpětí dovolí, jinak dopředu za ně. Odpověď uvede každý
-  posun, odkud a kam.
+- `offsets`: odsazení stožárů pro úsek staničení, `{design, s_from, s_to, offset}`. Pro stožáry mimo všechny
+  úseky platí `mast_offset` z pravidla.
+- `avoid: true`: stožár, který by stál blíže než `clearance` (1 m, není-li nastaveno) od nástupiště nebo
+  stavebního objektu na své koleji, se posune zpět těsně před ně, když to rozpětí dovolí, jinak dopředu za ně.
+  Odpověď uvede každý posun, odkud a kam.
 
 ## Hlavní a seřaďovací návěstidla
 
-Pravidlo návěstidel může uvést svůj druh, `signal_type: main` nebo `signal_type: shunting`. Pak místo
-`signals.approach_distance_m` čte z aktivního balíčku mez svého druhu, `signals.main.approach_distance_m` nebo
-`signals.shunting.approach_distance_m`. Balíček pravidel ze syntetického balíčku má 200 m pro hlavní
-a 50 m pro seřaďovací návěstidla, takže obě pravidla postaví návěstidla před stejnou výhybkou v různých
-vzdálenostech.
+V pravidle návěstidel lze uvést jejich druh, `signal_type: main` (hlavní) nebo `signal_type: shunting`
+(seřaďovací). Pak místo `signals.approach_distance_m` použije z aktivního balíčku mez pro tento druh,
+`signals.main.approach_distance_m` nebo `signals.shunting.approach_distance_m`. Balíček pravidel ve zkušebním
+balíčku má 200 m pro hlavní a 50 m pro seřaďovací návěstidla, takže obě pravidla umístí návěstidla před stejnou
+výhybku v různých vzdálenostech.
 
 ## Kilometrovníky a hektometrovníky
 
 ![Kilometrovník u koleje: bílá tabule s černým horním okrajem na šedém sloupku a na tabuli staničení 1](../img/33-post-kilometre.png)
 
-Pravidlo `posts` umístí kilometrovník každých 1000 m a hektometrovník na každých dalších 100 m úseku koleje,
-v odsunu `offset` od koleje na straně pravidla. Parametry `kilometre_every` a `hectometre_every` mění rozestup
-a pravidlo bez role `hectometre` umístí jen kilometrovníky. Tabule každého sloupku ukazuje na obou stranách
-jeho staničení v kilometrech: `1` na 1000 m, `1.1` na 1100 m. Položka, která deklaruje `station`, dostane
-staničení v metrech. Staničení jde se sloupkem i do exportů: export IFC ho zapíše jako vlastnost sloupku
-`COYPU_Design.Text`, export glTF jako `text` v extras uzlu sloupku.
+Pravidlo `posts` umístí kilometrovník každých 1000 m a hektometrovník na každých dalších 100 m úseku koleje, v
+odsazení `offset` od koleje na straně pravidla. Parametry `kilometre_every` a `hectometre_every` mění rozestup a
+pravidlo bez role `hectometre` umístí jen kilometrovníky. Tabule každého sloupku ukazuje na obou stranách jeho
+staničení v kilometrech: `1` na 1000 m, `1.1` na 1100 m. Položka, která má parametr `station`, dostane staničení
+v metrech. Staničení se přenáší i do exportů: export IFC ho zapíše jako vlastnost sloupku `COYPU_Design.Text`,
+export glTF jako `text` v extras uzlu sloupku.
 
 ![Hektometrovník: žlutá tabule s červeným horním okrajem a na ní staničení 1.1](../img/33-post-hectometre.png)
 
-Jakmile je v projektu balíček s pravidlem pro sloupky, umístěte je tlačítkem **Posts** ve skupině **Systems**
-(viz [Systémy podle pravidla](20-systems.md#sloupky)). Dialog vytvoří stejný generátor jako příkaz
-`generator.create` se jménem pravidla:
+Jakmile je v projektu balíček s pravidlem pro sloupky, umístěte je tlačítkem **Sloupky** ve skupině **Systémy**
+(viz [Systémy podle pravidla](20-systems.md#sloupky)). Dialog vytvoří stejný systém jako příkaz
+`generator.create` s názvem pravidla:
 
 ```json
 {"kind": "rule", "ref": "", "spec": {"kind": "rule", "rule": "pack_posts",
  "inputs": {"tracks": [{"design": "<id návrhu>", "s_from": 0, "s_to": 1200}], "side": 1}}}
 ```
 
-Jen kilometrovníky přidají do vstupů `"roles": ["kilometre"]`, jiná položka pro roli
-`"places": {"kilometre": "<položka>"}`.
+Chcete-li jen kilometrovníky, přidejte do vstupů `"roles": ["kilometre"]`; jinou položku pro danou roli určíte
+zápisem `"places": {"kilometre": "<položka>"}`.
 
 ## Průjezdný průřez z výkresu
 
 Průjezdné průřezy (`gauges`) balíčku pravidel jsou seznamy bodů, průřez ale často existuje jen jako výkres.
-**Import gauge…** převede nakreslený obrys na pojmenovaný průřez balíčku pravidel, který projekt drží (viz
+**Importovat průřez…** převede nakreslený obrys na pojmenovaný průřez balíčku pravidel uloženého v projektu (viz
 [Příčné řezy a zemní práce](22-sections-and-earthworks.md#průjezdný-průřez-z-výkresu)).
 
 ## Barvy značek
 
-Položky mohou použít čtyři materiály značek: `sign_white`, `sign_yellow`, `sign_red` a `sign_black`. Sloupky
-z balíčku je používají: tabule kilometrovníku je bílá s černým okrajem, tabule hektometrovníku žlutá
-s červeným. Prezentační vzhled (viz [Prezentace a výstupy](28-presentation-and-output.md)) jejich barvy
-zachová, jako u každého materiálu, pro který nemá rodinu.
+Položky mohou používat čtyři materiály značek: `sign_white`, `sign_yellow`, `sign_red` a `sign_black`. Sloupky z
+balíčku je používají: tabule kilometrovníku je bílá s černým okrajem, tabule hektometrovníku žlutá s červeným. V
+prezentačním vzhledu (viz [Prezentace a výstupy](28-presentation-and-output.md)) jejich barvy zůstanou, jako u
+každého materiálu, který v něm nemá vlastní podobu.
 
 ## Dvoukolejný řez
 
@@ -176,18 +173,18 @@ other_track:
   spacing: track_spacing # délkový parametr, který je osovou vzdáleností
 ```
 
-- **Strana.** Vpravo se řez zrcadlí: levá a pravá strana každé součásti se prohodí. Jeden soubor slouží pro obě
-  strany.
-- **Osová vzdálenost.** V každém staničení vezme řez `track_spacing` ze skutečného odsunu vázané koleje. Každý
-  parametr, který na ní závisí, například lože mezi kolejemi, sleduje skutečnou kolej.
-- **Kontrola.** Deklarovaná osová vzdálenost, hodnota parametru nebo přepsání v úseku, se stane kontrolou: kde
-  se skutečný odsun liší o více než 5 mm, dá kontrola **Double-track spacing** (`earthworks.double_track`)
-  varování s úsekem staničení.
+- **Strana.** Je-li druhá kolej na opačné straně, řez se zrcadlí: levá a pravá strana každé součásti se prohodí.
+  Jeden soubor tak slouží pro obě strany.
+- **Osová vzdálenost.** V každém staničení se do `track_spacing` dosadí skutečné odsazení přiřazené koleje.
+  Každý parametr, který na ní závisí, například kolejové lože mezi kolejemi, se řídí skutečnou kolejí.
+- **Kontrola.** Osová vzdálenost uvedená v řezu, tedy hodnota parametru nebo přepsaná hodnota úseku, slouží ke
+  kontrole: kde se skutečné odsazení liší o více než 5 mm, dá kontrola **Osová vzdálenost dvojkolejné trati**
+  (`earthworks.double_track`) varování s úsekem staničení.
 
-Návrh, který je jen vázán jako druhá kolej jiného návrhu, nemá vlastní úseky řezů. Kontroly zemních prací
-a odvodnění ho neuvádějí zvlášť: jeho zemní práce vytáhne návrh, který úseky vlastní. Pokud ten návrh nemá
-sestavený koridor, kontroly ho uvedou jako nezkontrolovaný, jeho jménem, například "Maximum cut slope: no
-corridor of Track 1 is built yet".
+Návrh, který je jen přiřazen jako druhá kolej jiného návrhu, nemá vlastní úseky řezů. Kontroly zemních prací a
+odvodnění ho neuvádějí zvlášť: jeho zemní práce patří k návrhu, který úseky má. Pokud koridor toho návrhu není
+sestaven, kontroly návrh uvedou názvem jako nezkontrolovaný, například *Největší sklon svahu zářezu: koridor
+návrhu Track 1 ještě není sestaven*.
 
 ---
 

@@ -2,145 +2,149 @@
 
 [Obsah](index.md) · [English](../en/17-checks.md)
 
-Builder kontroluje každý návrh podle **balíčku pravidel** (rule pack): souboru mezních hodnot, jako je nejmenší
-poloměr, největší převýšení nebo nejmenší vzdálenost os dvou kolejí. Kontroly vypíšou každé místo, kde návrh mez
-překračuje, vyznačí ho ve 3D pohledu, v půdorysném pohledu i v pásech pod profilem a sledují vaše úpravy, jak je
-děláte. Každou vadu počítá backend; okno je jen zobrazuje.
+Builder kontroluje každý návrh podle **balíčku pravidel**: souboru mezních hodnot, jako je nejmenší poloměr,
+největší převýšení nebo nejmenší osová vzdálenost dvou kolejí. Kontroly vypíšou každé místo, kde návrh mez
+nesplňuje, vyznačí ho ve 3D pohledu, v půdorysu i v pásech pod profilem a přepočítávají se průběžně při
+úpravách. Vady hledá backend; okno je jen zobrazuje.
 
 ## Balíčky pravidel
 
-Dokud pro režim návrhu (heavy rail, tramvaj, trolejbus nebo účelová komunikace) není aktivní žádný balíček,
-nekontroluje se nic. Skupina **Checks** (Kontroly) na kartě **Review** pásu karet ukazuje aktivní balíček
-režimu vybraného návrhu:
+Dokud pro druh dopravy návrhu (železnice, tramvaj, trolejbus nebo obslužná komunikace) není aktivní žádný
+balíček, nekontroluje se nic. Skupina **Kontroly** na kartě **Kontrola** (Review) pásu karet ukazuje
+aktivní balíček pro druh dopravy vybraného návrhu:
 
-- rozbalovací seznam jmenuje aktivní balíček, nebo **No rule pack** (žádný balíček). Nabízí balíčky projektu,
-  přiložené balíčky se zdroji ([kapitola 35](35-czech-pack.md#stavební-pravidla)) a ukázkové balíčky a končí
-  položkou **Import rule pack…** (import balíčku);
-- **Import rule pack…** načte soubor balíčku (`.yaml`) do projektu. Pokrývá-li balíček režim, stane se jeho
-  aktivním balíčkem. Balíček s chybou se odmítne a stavový řádek uvede řádek a sloupec;
-- výběr jiného balíčku nebo **No rule pack** je jedna změna: **Ctrl+Z** ji vrátí.
+- rozbalovací seznam jmenuje aktivní balíček, nebo **Žádný balíček pravidel**. Nabízí balíčky projektu,
+  dodané balíčky se zdroji ([kapitola 35](35-czech-pack.md#stavební-pravidla)) a ukázkové balíčky a končí
+  položkou **Importovat balíček pravidel…**;
+- **Importovat balíček pravidel…** načte soubor balíčku (`.yaml`) do projektu. Platí-li balíček pro některý druh
+  dopravy, stane se pro něj aktivním. Balíček s chybou aplikace odmítne a stavový řádek uvede řádek a sloupec
+  chyby;
+- volba jiného balíčku nebo **Žádný balíček pravidel** je jedna změna: `Ctrl+Z` ji vrátí.
 
-Builder obsahuje čtyři **ukázkové balíčky**, jeden pro každý režim. Jejich hodnoty jsou kulatá čísla vymyšlená
-pro vyzkoušení kontrol: nepocházejí z žádné normy. Rozhoduje balíček pravidel vašeho projektu. Než se na kontrolu
-spolehnete, naimportujte ho a nastavte jako aktivní.
+Builder obsahuje čtyři **ukázkové balíčky**, jeden pro každý druh dopravy. Jejich hodnoty jsou kulatá čísla
+vymyšlená pro vyzkoušení kontrol: nepocházejí z žádné normy. Rozhodující je balíček pravidel vašeho projektu.
+Než se na kontrolu spolehnete, naimportujte ho a nastavte jako aktivní.
 
 ## Spuštění kontrol
 
-- **Run checks** (spustit kontroly) zkontroluje všechny návrhy podle aktivních balíčků. Během běhu tlačítko
-  ukazuje postup a nese popisek **Cancel**; zrušený běh ponechá předchozí výsledek.
+- **Spustit kontroly** zkontroluje všechny návrhy podle aktivních balíčků. Dokud kontroly běží, ukazuje tlačítko
+  jejich postup a slouží ke zrušení (**Zrušit**); po zrušení zůstane předchozí výsledek.
 - Tlačítko vedle ukazuje otevřené vady podle závažnosti: červené chyby, oranžová varování a modré informace.
-  Stiskem otevřete seznam vad.
-- Každá změna projektu sama spustí za okamžik nový běh, je-li aktivní některý balíček.
-- Některé meze balíčku se k určitému dni mění. V okně **Settings…** je pole **Date for rules** (datum pro pravidla):
-  kontroly čtou meze platné k tomuto datu. Napište ho jako `2027-01-01` a stiskněte **Set**, nebo nechte pole
-  prázdné a platí dnešní datum. Datum se ukládá do projektu a **Ctrl+Z** ho vrátí.
+  Stisknutím otevřete seznam vad.
+- Je-li aktivní některý balíček, spustí se kontroly chvíli po každé změně projektu samy.
+- Některé meze balíčku se od určitého dne mění. V okně **Nastavení…** je pole **Datum pro pravidla**: kontroly
+  použijí meze platné k tomuto datu. Napište ho jako `2027-01-01` a stiskněte **Nastavit**. Je-li pole prázdné,
+  platí dnešní datum. Datum se ukládá do projektu a `Ctrl+Z` ho vrátí.
 
 ## Průběžné kontroly při úpravách
 
-Každá úprava návrhu, například tažení PI, poloměr, převýšení nebo traťová rychlost, se vrací s kontrolami
-staničení, která změnila. Seznam, pohled i pásy je ukážou hned. Zbytek výsledku je označen **stale** (zastaralý),
-dokud nedoběhne další běh celého projektu. **Ctrl+Z** vezme průběžné vady vracené úpravy zpět s ní.
+Každá úprava návrhu, například tažení PI, poloměr, převýšení nebo traťová rychlost, hned zkontroluje úsek,
+kterého se dotkla. Výsledek je ihned vidět v seznamu, v pohledu i v pásech. Zbytek výsledku je označen
+**zastaralé**, dokud nedoběhne další běh celého projektu. `Ctrl+Z` vrátí s úpravou i vady, které vznikly její
+průběžnou kontrolou.
 
 ## Seznam vad
 
-Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní část svého sloupce.
+Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téhož sloupce.
 
 - Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi, a dokud je výsledek starší než
-  projekt, také **stale**.
-- Každý řádek ukazuje závažnost, co je špatně (například *The radius at PI 4 is below the minimum*, poloměr u PI 4
-  je pod minimem) a staničení, kde vada začíná.
-- Vyberte řádek a pod řádky si přečtete podrobnosti: návrh nebo objekt, staničení v km, hodnotu proti mezi
-  s jednotkami, pravidlo s jeho zdrojem a svou poznámku. Tažením dělicí čáry dáte podrobnostem víc místa; její
+  projekt, také **zastaralé**.
+- Každý řádek ukazuje závažnost, co je špatně (například *Poloměr u PI 4 je pod minimem*) a staničení, kde vada
+  začíná.
+- Vyberte řádek a pod řádky si přečtete podrobnosti: návrh nebo objekt, staničení v km, hodnotu a mez s
+  jednotkami, pravidlo s jeho zdrojem a svou poznámku. Tažením dělicí čáry dáte podrobnostem víc místa; její
   poloha se uloží pro příští spuštění. V širokém panelu stojí podrobnosti vedle řádků.
-- Řádky jsou seřazeny podle závažnosti, návrhu a staničení. **Filter** otevře čtyři seznamy, které ukážou jen jeden
-  režim, jednu skupinu kontrol, jednu závažnost nebo jeden návrh. Jeho popisek říká, kolik filtrů je použito.
-- **Go to** (nebo **Enter**) vybere návrh, přesune kurzor staničení na začátek vady a ukáže její staničení:
-  3D pohled k nim přeletí, půdorysný pohled je vystředí.
-- **Accept…** (přijmout) požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
-  a nepočítá se mezi otevřené. **Reopen…** přijetí zruší. Obojí lze vrátit.
-- **Not checked** (nezkontrolováno) dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
-  Taková kontrola neprošla: neprovedla se.
+- Řádky jsou seřazeny podle závažnosti, návrhu a staničení. **Filtr** otevře čtyři seznamy, kterými omezíte
+  seznam na jeden druh dopravy, jednu skupinu kontrol, jednu závažnost nebo jeden návrh. Popisek tlačítka uvádí,
+  kolik filtrů je použito.
+- **Přejít** (nebo `Enter`) vybere návrh, přesune kurzor staničení na začátek vady a ukáže její úsek: 3D pohled
+  k němu přeletí, půdorys ho vystředí.
+- **Přijmout…** požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
+  a nepočítá se mezi otevřené. **Znovu otevřít…** přijetí zruší. Obojí lze vrátit.
+- **Nezkontrolováno** dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
+  Taková kontrola neznamená, že návrh vyhověl: neprovedla se.
 
-Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Režim, který vaše návrhy
-používají a žádný aktivní balíček nepokrývá, je uveden nahoře v seznamu, například **Not checked: no active rule
-pack for Tram** (nezkontrolováno: pro tramvaj není aktivní balíček), s tlačítkem pro každý přiložený balíček,
-který jej pokrývá. Hlášení **The checks found nothing** se týká jen ostatních režimů.
+Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Druh dopravy, který vaše návrhy
+používají a pro který není aktivní žádný balíček, je uveden nahoře v seznamu, například **Bez balíčku pravidel:
+Tramvaj**, s tlačítkem pro každý dodaný balíček, který pro něj platí. Hlášení **Kontroly nic nenašly.** se pak
+týká jen ostatních druhů dopravy.
 
 ## Protokol o kontrolách
 
-Seznam ukazuje, co je špatně. Karta **Report** (protokol) nad ním ukazuje každé pravidlo aktivních balíčků, takže
+Seznam ukazuje, co je špatně. Karta **Protokol** nad ním ukazuje každé pravidlo aktivních balíčků, takže
 vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
 
-![Protokol o kontrolách pod Inspectorem s vybraným pravidlem](../img/17-check-report.png)
+![Protokol o kontrolách pod Inspektorem s vybraným pravidlem](../img/17-check-report.png)
 
-- Souhrn nahoře počítá pravidla, která vyhověla (**Passed**), pravidla s vadami (**With issues**) a pravidla
-  nezkontrolovaná (**Not checked**).
-- Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet vad. Kontrola s více pravidly,
-  například po rychlostech, je nadpisem nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh vadu
-  a pomlčka nezkontrolované pravidlo.
+- Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovělo**), pravidla s vadami (**S vadami**) a pravidla
+  nezkontrolovaná (**Nezkontrolováno**).
+- Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet vad. Má-li kontrola více pravidel,
+  například podle rychlosti, je uvedena jako nadpis nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh
+  vadu a pomlčka nezkontrolované pravidlo.
 - Dva rozbalovací seznamy ukážou jen jeden výsledek nebo jeden balíček pravidel. Kliknutí na záhlaví sloupce podle
   něj seřadí, druhé kliknutí pořadí obrátí a třetí vrátí původní.
-- Kliknutí na pravidlo (nebo **Enter**) přejde na místo jeho nejhorší hodnoty. Text dole uvádí výsledek, místo,
-  parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typical value** (typická hodnota).
-  U nezkontrolovaného pravidla říká proč: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
+- Kliknutí na pravidlo (nebo `Enter`) přejde na místo jeho nejhorší hodnoty. Text dole uvádí výsledek, místo,
+  parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typická hodnota**.
+  U nezkontrolovaného pravidla uvádí důvod: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
   rychlost ani kategorii, nebo v projektu není co kontrolovat.
-- **Older than the design** (starší než návrh) znamená, že se návrh po kontrolách změnil. Tlačítko **Run checks**
-  vedle je spustí.
-- **Export report…** (export protokolu) zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
+- **Starší než návrh** znamená, že se návrh po kontrolách změnil. Tlačítko **Spustit kontroly** vedle nich
+  kontroly zopakuje.
+- **Exportovat protokol…** zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
   každou skupinu kontrol, nebo PDF na stránkách A4. Oba uvádějí projekt, balíčky s jejich otisky a datum,
-  ke kterému pravidla platí, a vlastníka a jména osob berou z popisového pole první sady výkresů.
-  **Cancel export** zápis zastaví a žádný soubor nezůstane.
+  ke kterému pravidla platí, a vlastníka a jména osob přebírají z popisového pole první sady výkresů.
+  **Zrušit export** zápis zastaví a žádný soubor nezůstane.
 
 Stejný protokol dá i [příkazový řádek](08-command-line-tools.md#check--kontrola-projektu-podle-balíčků-pravidel).
 
 ## Kontroly v pohledu a v pásech
 
-- Ve 3D pohledu i v půdorysném pohledu je vada se staničením barevný pás podél návrhu přes tato staničení,
-  v barvě své závažnosti. Vada bez staničení je kulatá značka. Ukažte na ni a přečtete si, co je špatně.
-- **Checks** v nabídce režimů zobrazení (klávesa **V** na něj také přejde) ztlumí scénu a ukáže jen značku u každé
+- Ve 3D pohledu i v půdorysném pohledu je vada se staničením vyznačena pásem podél příslušného úseku návrhu, v
+  barvě své závažnosti. Vada bez staničení je kulatá značka. Když na vadu ukážete, přečtete si, co je špatně.
+- **Kontroly** v nabídce režimů zobrazení (přejdete na ně i klávesou `V`) ztlumí scénu a ukáže jen značku u každé
   vady.
-- V režimu úprav končí pásy pod profilem řádkem **Checks**: jeden barevný úsek pro každou vadu přes její staničení.
-  Skryjete ho v nabídce **Bands** jako kterýkoli jiný pás.
+- V režimu úprav končí pásy pod profilem řádkem **Kontroly**: každá vada je barevný úsek ve svém staničení.
+  Skryjete ho v nabídce **Pásy** jako kterýkoli jiný pás.
 
 ## Objekty: průjezdný průřez a kolize
 
-Některé kontroly čtou objekty projektu: objekty, které umístíte, objekty, které vytvoří pravidlo (stožáry trolejového
-vedení, návěstidla, nástupiště), a mosty a tunely. Tyto dvě jsou hlavní; další kontrolují nástupiště, přejezdy a volný
+Některé kontroly se týkají objektů projektu: těch, které umístíte, těch, které vytvoří pravidlo (stožáry trolejového
+vedení, návěstidla, nástupiště), a mosty a tunely. Hlavní jsou tyto dvě; další kontrolují nástupiště, přejezdy a volný
 prostor vedle koleje, pokud pro ně balíček stanoví meze.
 
-- **Gauge clearance** (volnost průjezdného průřezu) protne každý objekt u návrhu napříč kolejí na jeho koncích
-  a nejméně po metru, s převýšením koleje, a řez porovná s obrysem průjezdného průřezu, který jmenuje balíček.
-  Objekt, který se k obrysu přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je vadou přes
-  staničení, kde se to děje. Její hodnota je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Dává-li
-  balíček rozšíření v obloucích, obrys se o ně rozšíří; nedává-li žádné, použije se obrys tak, jak je, a vada to
-  řekne. Každá část objektu se měří vlastním tvarem, takže nájezd u šikmého přejezdu se nehlásí kvůli prázdným
-  rohům kvádru kolem něj. Zarážedla, zarážky a přejezdová konstrukce mají na koleji stát: kontrolují se jen
-  proti sousedním kolejím.
-- **Object clashes** (kolize objektů) najde dva objekty, které se překrývají víc, než dovoluje tolerance kolizí
-  z balíčku. Objekty jednoho generátoru spolu nikdy nekolidují, a stejně tak dva objekty připojené k sobě
-  (stožár a jeho základ) ani dvě pole zábradlí se společným sloupkem. Nástupiště, mostovka a ostění tunelu se počítají jako svůj tvar tažený podél koleje.
+- **Volnost průjezdného průřezu** vede každým objektem u návrhu řezy kolmé ke koleji, na jeho koncích a nejméně
+  po metru, s převýšením koleje, a porovná je s obrysem průjezdného průřezu z balíčku. Objekt, který se k obrysu
+  přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je vadou v příslušném úseku staničení.
+  Hodnotou vady je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Obsahuje-li balíček rozšíření v
+  obloucích, obrys se o ně rozšíří; jinak se použije obrys tak, jak je, a vada to uvádí. Každá část objektu se
+  měří vlastním tvarem, takže se například nájezd šikmého přejezdu nehlásí jen kvůli prázdným rohům kvádru,
+  který by ho opsal. Zarážedla, zarážky a přejezdová konstrukce mají na koleji stát: kontrolují se jen vůči
+  sousedním kolejím.
+- **Kolize objektů** najde dva objekty, které se překrývají víc, než dovoluje tolerance kolizí z balíčku.
+  Objekty jednoho systému se mezi sebou nekontrolují, stejně jako dva objekty připojené k sobě (stožár a jeho
+  základ) ani dvě pole zábradlí se společným sloupkem. Nástupiště, mostovka a ostění tunelu se počítají jako
+  těleso vzniklé tažením jejich tvaru podél koleje.
 
-Umístění, posunutí, změna nebo smazání objektu, běh generátoru a umístění nebo změna stavby se každé vracejí
-s průběžnými kontrolami staničení, na kterých objekty stojí, před změnou i po ní.
+Po umístění, posunutí, změně nebo smazání objektu, po použití systému podle pravidla i po umístění nebo změně
+stavebního objektu se průběžně zkontroluje úsek, na kterém objekty stály před změnou i po ní.
 
-V seznamu vad **Go to** (nebo **Enter**) u vady objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
+V seznamu vad **Přejít** (nebo `Enter`) u vady objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
 první ze svých dvou objektů. V pohledu je taková vada kulatá značka u objektu.
 
 ## Traťová rychlost návrhu
 
-Inspector návrhu trasy má pole **Line speed** (traťová rychlost) v km/h. Prázdné znamená žádnou: každý oblouk pak
-bere rychlost z balíčku pravidel. Traťová rychlost je rychlost, se kterou počítá každá kontrola návrhu, například
-nedostatek převýšení každého oblouku. Musí být větší než 0 a nejvýše 400 km/h. Její nastavení je jedna změna
-a odpověď přináší průběžné kontroly návrhu.
+Inspektor návrhu trasy má pole **Traťová rychlost** v km/h. Je-li prázdné, použije se pro každý oblouk rychlost
+z balíčku pravidel. Traťová rychlost je rychlost, se kterou počítá každá kontrola návrhu, například nedostatek
+převýšení každého oblouku. Musí být větší než 0 a nejvýše 400 km/h. Její nastavení je jedna změna a hned po ní
+se návrh průběžně zkontroluje.
 
 ## Klávesy
 
 | Klávesa | V seznamu vad |
 |---|---|
-| **F6** | Přesouvá klávesy mezi oblastmi; otevřený seznam vad je jednou z nich |
-| **Šipka nahoru**, **Šipka dolů** | Pohyb mezi řádky |
-| **Enter** | Přejde na vadu řádku |
-| **Esc** | Vrátí klávesy pohledu |
+| `F6` | Přesouvá klávesnici mezi oblastmi okna; otevřený seznam vad je jednou z nich |
+| šipka nahoru, šipka dolů | Pohyb mezi řádky |
+| `Enter` | Přejde na vadu řádku |
+| `Esc` | Vrátí klávesnici pohledu |
 
 ---
 
