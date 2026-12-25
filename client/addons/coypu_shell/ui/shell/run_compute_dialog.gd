@@ -555,7 +555,7 @@ func _build() -> void:
 	choose_row.add_child(_all)
 	_none = Button.new()
 	_none.name = "NoVehicles"
-	_none.text = tr("None")
+	_none.text = tr("None", "none of the list")
 	_none.tooltip_text = tr("Choose no vehicle")
 	_none.pressed.connect(choose_all_vehicles.bind(false))
 	choose_row.add_child(_none)

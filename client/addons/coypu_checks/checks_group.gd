@@ -55,6 +55,7 @@ func setup(checks: ChecksSession) -> void:
 func set_compact(compact: bool) -> void:
 	_compact = compact
 	vertical = not compact
+	_refresh_run()
 
 
 func pack_choice() -> OptionButton:
@@ -180,7 +181,7 @@ func _refresh_run() -> void:
 		_run.text = tr("Cancel %s/%s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Cancel")
 		_run.tooltip_text = tr("The checks are running; cancel keeps the previous result")
 	else:
-		_run.text = tr("Run checks")
+		_run.text = tr("Run checks", "compact ribbon") if _compact else tr("Run checks")
 		_run.tooltip_text = tr("Check every design against the active rule packs")
 	_run.disabled = not _checks.has_active_pack() and not _checks.is_running()
 

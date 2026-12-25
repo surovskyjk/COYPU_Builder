@@ -35,8 +35,9 @@ Aplikace má dvě části, které se spouštějí společně:
 
 > **Vývojové sestavení.** COYPU Builder je v rané fázi vývoje. Nemá instalátor ani zveřejněné vydání:
 > spouští se ze zdrojového kódu, jak popisuje kapitola 1. Příručka popisuje jen to, co v kódu dnes funguje.
-> Uživatelské rozhraní je pouze anglické, proto i snímky obrazovky ukazují anglické popisky. V textu jsou
-> popisky uvedeny tučně v původním znění, při prvním výskytu s českým překladem v závorce.
+> Uživatelské rozhraní je české nebo anglické ([Nastavení](04-viewport-and-navigation.md#nastavení)). Příručka a
+> snímky obrazovky zatím ukazují anglické popisky: v textu jsou tučně v původním znění, při prvním výskytu
+> s českým překladem v závorce. České rozhraní může příkaz pojmenovat trochu jinak než tento překlad.
 
 ## Místo v rodině COYPU
 

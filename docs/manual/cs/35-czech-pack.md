@@ -17,7 +17,7 @@ hodnotu spolehnete, ověřte ji podle platného vydání.
 
 ![Dialog Import pack s otevřenou nabídkou Bundled vedle Choose…, ve které jsou CZ heavy rail (cz_rail), Czech street and tram signs (cz_street), CZ tram (cz_tram), CZ trolleybus (cz_trolleybus) a Example materials (example_materials)](../img/35-bundled-menu.png)
 
-Aplikace je zatím jen anglicky, proto uvádíme anglické popisky.
+Příručka zatím popisuje anglické rozhraní, proto uvádíme anglické popisky.
 
 1. Stiskněte **Import pack…** (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md#import-balíčku)).
 2. Stiskněte **Bundled ▾** vedle **Choose…**. Nabídka uvádí balíčky přiložené k aplikaci podle názvu; když nad

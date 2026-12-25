@@ -1,37 +1,20 @@
 extends GdUnitTestSuite
 ## The Model tab split by task (T-289, F443): the library, the snapping and IFC stay on Model, the cables and the systems are on Equip. In
-## the labelled ribbon at 1280 px no group of either folds into a menu, in English and in Czech. The client ships no Czech catalogue yet,
-## so the test brings the Czech labels of these groups itself.
+## the labelled ribbon at 1280 px no group of either folds into a menu, in English and in Czech.
 
 const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
-const CZECH := {
-	"Home": "Domů", "Construct": "Konstrukce", "Review": "Kontrola", "Junctions": "Kolejová rozvětvení", "Model": "Model", "Equip": "Vybavení",
-	"Animate": "Animace", "Drawings": "Výkresy", "Library": "Knihovna", "Place": "Umístit", "Array": "Řada", "Scatter": "Rozptýlit",
-	"Import…": "Importovat…", "Import pack…": "Importovat balíček…", "Label": "Štítek", "Track": "Kolej", "Height": "Výška",
-	"Attach": "Připojit", "Snap": "Přichycení", "Draw route": "Nakreslit trasu", "Connect…": "Propojit…", "Scheme": "Schéma",
-	"Cable table": "Tabulka kabelů", "Cables": "Kabely", "Systems": "Systémy", "Catenary": "Trakční vedení", "Platform": "Nástupiště",
-	"Trolleybus": "Trolejbus", "Signals": "Návěstidla", "Crossing": "Přejezd", "Posts": "Staničníky", "Signs": "Návěsti",
-	"Platform furniture": "Vybavení nástupiště",
-}
 
 var _locale := ""
-var _czech: Translation
 var _window := Vector2i.ZERO
 
 
 func before_test() -> void:
 	_locale = TranslationServer.get_locale()
 	_window = get_window().size
-	_czech = Translation.new()
-	_czech.locale = "cs"
-	for text: String in CZECH:
-		_czech.add_message(text, CZECH[text])
-	TranslationServer.add_translation(_czech)
 
 
 func after_test() -> void:
 	TranslationServer.set_locale(_locale)
-	TranslationServer.remove_translation(_czech)
 	get_window().size = _window
 
 

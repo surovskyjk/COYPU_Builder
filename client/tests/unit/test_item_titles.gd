@@ -61,9 +61,9 @@ func test_the_tooltip_holds_the_full_title_the_name_and_the_pack() -> void:
 	TranslationServer.set_locale("cs")
 	await get_tree().process_frame
 	var tip := panel.row(LAMP).get_tooltip_text(0)
-	assert_str(tip).contains("Osvětlovací stožár nástupiště, dvě ramena").contains("platform_lamp_double").contains("built-in catalogue")
-	assert_str(panel.row(PACKED).get_tooltip_text(0)).contains("Pack: cz_rail").contains("cz_whistle_post")
-	assert_str(panel.row(OWN).get_tooltip_text(0)).contains("the project's own")
+	assert_str(tip).contains("Osvětlovací stožár nástupiště, dvě ramena").contains("platform_lamp_double").contains("vestavěný katalog")
+	assert_str(panel.row(PACKED).get_tooltip_text(0)).contains("Balíček: cz_rail").contains("cz_whistle_post")
+	assert_str(panel.row(OWN).get_tooltip_text(0)).contains("vlastní položka projektu")
 
 
 func test_the_search_finds_both_titles_and_the_name() -> void:
@@ -109,6 +109,6 @@ func test_an_object_is_called_by_its_own_name_or_its_item_s_title() -> void:
 func test_the_placement_card_names_the_item_by_its_title() -> void:
 	TranslationServer.set_locale("cs")
 	var entry: Dictionary = _entries()[2]
-	assert_str(LibraryEditor.card_title(LibraryEditor.PLACE, entry)).is_equal("Place Výstražný kolík")
-	assert_str(LibraryEditor.card_title(LibraryEditor.ARRAY, entry)).is_equal("Array of Výstražný kolík")
-	assert_str(LibraryEditor.card_title(LibraryEditor.SCATTER, entry)).is_equal("Scatter Výstražný kolík")
+	assert_str(LibraryEditor.card_title(LibraryEditor.PLACE, entry)).is_equal("Umístit: Výstražný kolík")
+	assert_str(LibraryEditor.card_title(LibraryEditor.ARRAY, entry)).is_equal("Řada: Výstražný kolík")
+	assert_str(LibraryEditor.card_title(LibraryEditor.SCATTER, entry)).is_equal("Rozptýlit: Výstražný kolík")

@@ -110,15 +110,10 @@ func test_the_shells_own_lines() -> void:
 	assert_str(InspectorPanel.height_text(info)).ends_with("measured from the surface model (1 of 2 samples)")
 
 
-## A catalogue's own plural forms are used, so the sentences do reach `translate_plural`: Czech has three.
+## The Czech catalogue's own plural forms are used, so the sentences do reach `translate_plural`: Czech has three.
 func test_a_catalogue_with_three_forms_gives_each_count_its_own() -> void:
 	var before := TranslationServer.get_locale()
-	var catalogue := Translation.new()
-	catalogue.locale = "cs"
-	catalogue.add_plural_message("%s record", PackedStringArray(["%s záznam", "%s záznamy", "%s záznamů"]))
-	TranslationServer.add_translation(catalogue)
 	TranslationServer.set_locale("cs")
 	var texts := [QuantitiesSession.records_text(1), QuantitiesSession.records_text(2), QuantitiesSession.records_text(5)]
 	TranslationServer.set_locale(before)
-	TranslationServer.remove_translation(catalogue)
-	assert_array(texts).is_equal(["1 záznam", "2 záznamy", "5 záznamů"])
+	assert_array(texts).is_equal(["1 výměra", "2 výměry", "5 výměr"])

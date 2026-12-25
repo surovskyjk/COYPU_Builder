@@ -628,7 +628,7 @@ func _build() -> void:
 	_tree.custom_minimum_size.y = LIST_MIN_H
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.size_flags_stretch_ratio = 0.45
-	var titles := [tr("Title"), "", tr("Type"), tr("Priority"), tr("Modified")]
+	var titles := [tr("Title"), "", tr("Type"), tr("Priority"), tr("Modified", "review topic")]
 	for column: int in 5:
 		_tree.set_column_title(column, titles[column])
 		_tree.set_column_expand(column, column == COL_TITLE)

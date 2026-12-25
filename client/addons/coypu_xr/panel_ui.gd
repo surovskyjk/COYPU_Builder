@@ -112,7 +112,7 @@ func _init() -> void:
 	var views := _strip(rows, "Viewpoints")
 	_button(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
 	_button(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
-	_button(views, "Table", tr("Table"), viewpoint_pressed.emit.bind(TABLE))
+	_button(views, "Table", tr("Table", "table-top"), viewpoint_pressed.emit.bind(TABLE))
 	_button(views, "Measure", tr("Measure"), measure_pressed.emit)
 	_button(views, "Markup", tr("Markup"), markup_pressed.emit)
 

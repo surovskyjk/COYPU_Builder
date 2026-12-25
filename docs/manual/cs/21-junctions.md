@@ -11,7 +11,7 @@ Každé spojení patří do **rodiny** (*family*): typu spojení s poloměrem, �
 obsahuje smyšlené rodiny pro železnici a tramvaj s okrouhlými učebnicovými hodnotami. Jsou to příklady,
 nejsou převzaté z žádné normy ani předpisu; vlastní typy spojení pocházejí z vašich vlastních souborů rodin.
 
-Vše najdete na kartě pásu karet **Junctions** (aplikace je zatím jen anglicky, proto uvádíme anglické
+Vše najdete na kartě pásu karet **Junctions** (příručka zatím popisuje anglické rozhraní, proto uvádíme anglické
 popisky):
 
 | Skupina | Ovládací prvek | Co dělá |

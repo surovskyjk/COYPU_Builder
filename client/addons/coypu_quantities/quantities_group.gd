@@ -187,7 +187,7 @@ func _build() -> void:
 	_menu.focus_mode = Control.FOCUS_NONE
 	_menu.tooltip_text = tr("More\nThe work breakdown structure and the report export.")
 	_menu.get_popup().add_item(tr("Work breakdown…"), MENU_WBS)
-	_menu.get_popup().add_item(tr("Export report…"), MENU_EXPORT)
+	_menu.get_popup().add_item(tr("Export report…", "quantities"), MENU_EXPORT)
 	_menu.get_popup().id_pressed.connect(func(id: int) -> void:
 		if id == MENU_WBS:
 			wbs_requested.emit()

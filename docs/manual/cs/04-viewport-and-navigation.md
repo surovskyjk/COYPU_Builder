@@ -236,12 +236,13 @@ výšku nad místem a barvu. **Delete label** (smazat štítek) ho odstraní. Ka
 ## Nastavení
 
 Klikněte na **Settings…** ve skupině **Application** (nebo stiskněte **Ctrl+,**). Změny se uplatní
-okamžitě; tlačítko **Close** (zavřít) okno zavře.
+okamžitě, kromě jazyka; tlačítko **Close** (zavřít) okno zavře.
 
 ![Okno Settings: styl rozhraní, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze pro Diagnostics](../img/04-settings.png)
 
 | Nastavení | Možnosti | Výchozí hodnota |
 |---|---|---|
+| **Language** (jazyk) | **As the system** (podle systému), **English**, **Čeština**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte; okno to připomene. Texty, které posílá backend, například chybová hlášení a názvy kroků v historii, zůstávají anglické. | **As the system** |
 | **Interface style** (styl rozhraní) | **Engineering**: světlý motiv s pásem karet a ukotvenými panely kolem 3D pohledu. **Sandbox**: 3D pohled vyplní celé okno a panely se nad ním vznášejí jako průsvitné karty. | **Engineering** |
 | **Panel translucency** (průsvitnost panelů) | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
 | **Anti-aliasing** (vyhlazování hran) | **Off** (vypnuto), **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |

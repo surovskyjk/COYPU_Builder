@@ -35,7 +35,8 @@ The application has two parts that start together:
 
 > **Development build.** COYPU Builder is in early development. There is no installer and no published
 > release: you run it from its source code, as chapter 1 describes. This manual describes only what works
-> in the code today. The user interface is in English only, so the screenshots show English labels.
+> in the code today. The user interface is in English
+> or Czech ([Settings](04-viewport-and-navigation.md#settings)); the screenshots show English labels.
 
 ## Where it sits in the COYPU family
 

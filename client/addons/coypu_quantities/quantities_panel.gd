@@ -854,7 +854,7 @@ func _build() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	quantities.add_child(actions)
 	_export.name = "ExportReport"
-	_export.text = tr("Export report…")
+	_export.text = tr("Export report…", "quantities")
 	_export.tooltip_text = tr("Export report…\nWrite the quantities and the estimate to a CSV file or an Excel workbook.")
 	_export.pressed.connect(export_requested.emit)
 	actions.add_child(_export)

@@ -334,7 +334,7 @@ func _choice_index(current: Variant, options: Array[String], field_name: String)
 static func _choice_text(option: String) -> String:
 	match option:
 		"none":
-			return TranslationServer.translate("None")
+			return TranslationServer.translate("None", "transition")
 		"clothoid":
 			return TranslationServer.translate("Clothoid")
 		"cubic_parabola":

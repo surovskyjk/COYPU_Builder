@@ -385,6 +385,7 @@ func _ready() -> void:
 	_settings_dialog.bind_rules_date(_checks)
 	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
 	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
+	_settings_dialog.language_selected.connect(_on_settings_language_selected)
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
 	_settings_dialog.sun_time_chosen.connect(func(utc: String) -> void: sun_time_chosen.emit(utc))
@@ -1255,6 +1256,7 @@ func open_settings() -> void:
 	elif _settings.has_panel_opacity():
 		shown_opacity = _settings.panel_opacity()
 	_settings_dialog.show_values(_preset.id, shown_opacity)
+	_settings_dialog.show_language(_settings.language())
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.show_overpass(_settings.overpass_endpoint())
@@ -2856,6 +2858,12 @@ func _on_settings_preset_selected(id: StringName) -> void:
 func _on_settings_opacity_changed(value: float) -> void:
 	_settings.set_panel_opacity(value)
 	set_panel_opacity(value)
+
+
+## The interface's language (T-307): stored at once, and taken at the next start.
+func _on_settings_language_selected(code: String) -> void:
+	_settings.set_language(code)
+	_settings.save()
 
 
 ## Anti-aliasing (T-144 A): stored at once, and the scene applies it at once.

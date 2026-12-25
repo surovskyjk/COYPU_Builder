@@ -966,7 +966,7 @@ func _build() -> void:
 	_controls.minimum_size_changed.connect(_on_controls_minimum_changed)
 
 	_legend_items.clear()
-	_add_legend_item("cut", tr("Cut"), "")
+	_add_legend_item("cut", tr("Cut", "earthworks"), "")
 	_add_legend_item("fill", tr("Fill"), "")
 	_add_legend_item("no_ground", tr("No ground data"), tr("No ground data, e.g. water under a bridge"))
 

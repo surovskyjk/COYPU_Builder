@@ -164,6 +164,8 @@ var _quit_seam := Callable()
 ## after the call, and the scene builds its meshes from `_ready` on. The call does nothing under Forward+ and costs nothing there; it is
 ## insurance for a Compatibility build, the only renderer it affects.
 func _enter_tree() -> void:
+	if String(CliArgs.from_cmdline().get("capture", "")).is_empty():
+		UserSettings.for_user().apply_language()
 	register_view_globals()
 	if _wireframe_seam.is_valid():
 		_wireframe_seam.call(true)

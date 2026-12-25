@@ -445,7 +445,7 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.name = "PathRow"
 	_new_menu.name = "NewPath"
-	_new_menu.text = tr("New")
+	_new_menu.text = tr("New", "camera path")
 	_new_menu.flat = false
 	_new_menu.tooltip_text = tr("Make a camera path.")
 	var popup := _new_menu.get_popup()

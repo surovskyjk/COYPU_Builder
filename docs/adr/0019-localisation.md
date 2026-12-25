@@ -81,6 +81,17 @@ additive on the wire.
 The keys are `section.target_missing` and `section.no_surface_data`. A client shows them through
 `Messages.ref_text`, like a refusal's refs.
 
+**Amended 2026-12-23 (T-307).** The client ships a Czech catalogue, `client/locale/cs.po`.
+- **The choice.** Settings offers the system's language, English and Czech. It is a user setting, taken once as the app
+  starts, since the interface is built in code: a change waits for the next start.
+- **Complete or red.** `tools/check_catalogue.py` compares the catalogue with the template, and a test runs it. After a
+  change of a string, `--update` adds the new entries empty, and they are translated in the same change.
+- **Contexts.** Where one English text needs two Czech ones, by gender or by meaning, the call has a context. A short
+  label of the ribbon has the context `compact ribbon` or `ribbon tab`, so that its translation can be shorter.
+- **The engine's controls.** `cs_engine.po` holds the texts of the file dialog, the text menu and the colour picker, which
+  no script holds. A text of theirs that means something else in the client ("Cut") needs a context in the client.
+- **Not translated.** The backend's keyed messages have no Czech templates yet: the client shows their English.
+
 ## Consequences
 
 - English output is unchanged.
