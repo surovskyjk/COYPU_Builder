@@ -62,7 +62,7 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const LOCALES: Array[String] = ["pseudo"]
+const LOCALES: Array[String] = ["pseudo", "cs"]
 ## The `project` of a scenario that starts the application with none open (T-306); `tools/capture.ps1` then passes no project.
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
