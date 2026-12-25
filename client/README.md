@@ -658,7 +658,7 @@ A direct gdUnit4 call (below) does not do any of this: its `user://` is the real
 `COYPU_BUILDER_HOME` is set in the shell, the backend's folders are the real ones. Use the runner when runs
 overlap or when a run must not touch your folders.
 
-Startup waits: the integration suites wait for the backend up to the port wait plus 5 s, so 15 s by default and
+Startup waits: the integration suites wait for the backend up to the port wait plus 5 s, so 50 s by default and
 65 s under the runner (`COYPU_BUILDER_PORT_WAIT_SEC` sets the port wait, 1 to 3600 s). A start slower than that
 fails with the supervisor's own message, which names the wait.
 
