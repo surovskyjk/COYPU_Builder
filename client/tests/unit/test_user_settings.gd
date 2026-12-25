@@ -60,6 +60,23 @@ func test_choices_survive_a_save_and_reload() -> void:
 	assert_bool(reloaded.has_panel_opacity()).is_true()
 
 
+## F416: where a project's drawings were, per project and source.
+func test_the_paths_of_drawings_survive_a_save_and_the_oldest_goes_first() -> void:
+	var path := _temp_path()
+	var settings := UserSettings.new(path)
+	settings.set_drawing_paths("p-1", "s-1", ["/plans/a \"b\".dxf", "/plans/č.dxf"])
+	settings.set_drawing_paths("p-1", "s-2", ["relative.dxf"])
+	settings.set_drawing_paths("not/an id", "s-2", ["/plans/a.dxf"])
+	assert_bool(settings.save()).is_true()
+	var reloaded := UserSettings.new(path)
+	assert_array(Array(reloaded.drawing_paths("p-1", "s-1"))).is_equal(["/plans/a \"b\".dxf", "/plans/č.dxf"])
+	assert_array(Array(reloaded.drawing_paths("p-1", "s-2"))).is_empty()
+	for index in UserSettings.DRAWINGS_MAX:
+		reloaded.set_drawing_paths("p-2", "s-%d" % index, ["/plans/%d.dxf" % index])
+	assert_array(Array(reloaded.drawing_paths("p-1", "s-1"))).is_empty()
+	assert_array(Array(reloaded.drawing_paths("p-2", "s-0"))).is_equal(["/plans/0.dxf"])
+
+
 func test_memory_only_settings_write_nothing() -> void:
 	var settings := UserSettings.new()
 	settings.set_preset_id(&"sandbox")

@@ -30,6 +30,7 @@ výkop dál od ní. **Apply** trasu změní v jednom kroku.
 
 Výkop leží v zemi. Vidíte ho i s chráničkami a kabely, jen když je v panelu Layers zapnutá vrstva **Cables**,
 nebo v zobrazení **X-ray**. Kreslení trasy vrstvu zapne. Žlaby a sloupy jsou vidět vždy.
+Kliknutím na trasu ve 3D pohledu ji vyberete: ukáže ji Inspektor a tabulka vyznačí její řádek.
 
 ## Rozvaděče, šachty a co napájejí
 

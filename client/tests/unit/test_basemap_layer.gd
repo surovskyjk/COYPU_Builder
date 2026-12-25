@@ -243,6 +243,8 @@ func test_a_label_outline_keeps_a_fixed_halo_width_on_the_screen_at_any_distance
 				BaseMapLayer.LABEL_HALO_PX - label.pixel_size * pixels_per_metre_at.call(distance) * 0.5,
 				BaseMapLayer.LABEL_HALO_PX + label.pixel_size * pixels_per_metre_at.call(distance) * 0.5)
 	# Far away the halo grows in font pixels and stays a readable ring; near, it never drops below the fixed minimum.
+	# The text is one that stays small there even at its largest (F417): a larger one needs no wider outline.
+	layer._labels[0]["height_m"] = 0.5
 	camera.global_position = anchor + Vector3(0.0, 0.0, 250.0)
 	camera.look_at(anchor, Vector3.UP)
 	layer.update_labels(camera.global_position, camera)
@@ -252,6 +254,36 @@ func test_a_label_outline_keeps_a_fixed_halo_width_on_the_screen_at_any_distance
 	layer.update_labels(camera.global_position, camera)
 	assert_int(label.outline_size).is_equal(BaseMapLayer.LABEL_OUTLINE_SIZE)
 	layer.free()
+
+
+## F417: a small text of a drawing is drawn readable from afar, no more than a few times its own height, and at its own height from near.
+func test_a_far_text_is_drawn_larger_within_a_limit() -> void:
+	assert_float(BaseMapLayer.drawn_height(2.5, 100.0)).is_equal(2.5)
+	assert_float(BaseMapLayer.drawn_height(2.5, 2.0)).is_equal_approx(5.5, 1e-6)
+	assert_float(BaseMapLayer.drawn_height(0.5, 2.0)).is_equal(0.5 * BaseMapLayer.LABEL_MAX_GROWTH)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	add_child(viewport)
+	auto_free(viewport)
+	var layer := BaseMapLayer.new()
+	viewport.add_child(layer)
+	var pair := _page(null)
+	layer.set_page(pair[0], pair[1])
+	var label := layer._labels[0]["label"] as Label3D
+	var anchor := layer.to_global(layer.label_anchor(0))
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	for case: Array in [[250.0, true], [10.0, false]]:
+		var distance: float = case[0]
+		camera.global_position = anchor + Vector3(0.0, 0.0, distance)
+		camera.look_at(anchor, Vector3.UP)
+		layer.update_labels(camera.global_position, camera)
+		var height := label.pixel_size * BaseMapLayer.LABEL_FONT_SIZE
+		var on_screen := height * 360.0 / (2.0 * distance * tan(deg_to_rad(camera.fov) * 0.5))
+		assert_bool(height > 2.5 + 1e-4).append_failure_message("%.2f m at %.0f m" % [height, distance]).is_equal(case[1])
+		assert_float(on_screen).is_greater_equal(minf(BaseMapLayer.LABEL_LEAST_PX, 2.5 * 4.0 * on_screen / height) - 1e-3)
+		# The text still stands above its place, not in the ground.
+		assert_float((label.global_position - anchor).length()).is_equal_approx(BaseMapLayer.LABEL_LIFT_FRACTION * height, 1e-3)
 
 
 ## T-183 round 3: a label whose anchor projects inside a panel's rectangle is hidden, and the others stay shown.

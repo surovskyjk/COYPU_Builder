@@ -30,6 +30,10 @@ const LABEL_FONT_SIZE := 32
 const LABEL_OUTLINE_SIZE := 8
 const LABEL_OUTLINE_MAX := 32
 const LABEL_HALO_PX := 2.0
+## A drawing's text has the height it has on the drawing, so a small one is a speck in the 3D view (F417). Each refresh it is drawn at least
+## LABEL_LEAST_PX high on the screen, but never more than LABEL_MAX_GROWTH times its own height, so that a dense drawing stays apart.
+const LABEL_LEAST_PX := 11.0
+const LABEL_MAX_GROWTH := 4.0
 ## Under MSAA the terrain is a transparent surface drawn in the order of its render priority (0), then its distance, so the base map
 ## takes priority 1 to be drawn after it. The depth test stays on, so a line or label behind a hill is still hidden.
 const BASEMAP_RENDER_PRIORITY := 1
@@ -283,6 +287,7 @@ func update_labels(camera: Vector3, projector: Camera3D = null) -> int:
 		var label := entry["label"] as Label3D
 		label.visible = true
 		if projector != null:
+			_size_text(entry, projector, to_global(anchors[chosen]))
 			_size_outline(label, projector, to_global(anchors[chosen]))
 		shown += 1
 	return shown
@@ -298,13 +303,38 @@ func _label_anchor(entry: Dictionary) -> Vector3:
 	return (entry["node"] as Node3D).position + (entry["local"] as Vector3)
 
 
+static func _pixels_per_metre(projector: Camera3D, distance: float) -> float:
+	var view_height := projector.get_viewport().get_visible_rect().size.y
+	if projector.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		return view_height / projector.size
+	return view_height / (2.0 * distance * tan(deg_to_rad(projector.fov) * 0.5)) if distance > 0.0 else 0.0
+
+
+## The height a text of `height_m` is drawn with where one metre is `pixels_per_metre` on the screen (F417).
+static func drawn_height(height_m: float, pixels_per_metre: float) -> float:
+	if pixels_per_metre <= 0.0:
+		return height_m
+	return clampf(LABEL_LEAST_PX / pixels_per_metre, height_m, height_m * LABEL_MAX_GROWTH)
+
+
+## Draws a text at its readable height, its bottom edge as far above the ground as before.
+func _size_text(entry: Dictionary, projector: Camera3D, anchor: Vector3) -> void:
+	var label := entry["label"] as Label3D
+	var height_m := drawn_height(float(entry["height_m"]), _pixels_per_metre(projector, projector.global_position.distance_to(anchor)))
+	label.pixel_size = height_m / float(LABEL_FONT_SIZE)
+	label.position = (entry["local"] as Vector3) + _lift(height_m, label.rotation.z)
+
+
+static func _lift(height_m: float, angle: float) -> Vector3:
+	return Vector3(0.0, LABEL_LIFT_FRACTION * height_m, 0.0).rotated(Vector3.BACK, angle)
+
+
 ## Sizes a label's outline so that its halo is [constant LABEL_HALO_PX] wide on the screen at the label's distance.
 func _size_outline(label: Label3D, projector: Camera3D, anchor: Vector3) -> void:
 	var distance := projector.global_position.distance_to(anchor)
-	var view_height := projector.get_viewport().get_visible_rect().size.y
-	if distance <= 0.0 or view_height <= 0.0:
+	var pixels_per_metre := _pixels_per_metre(projector, distance)
+	if pixels_per_metre <= 0.0:
 		return
-	var pixels_per_metre := view_height / (2.0 * distance * tan(deg_to_rad(projector.fov) * 0.5))
 	var wanted := roundi(LABEL_HALO_PX / (label.pixel_size * pixels_per_metre))
 	var size := clampi(wanted, LABEL_OUTLINE_SIZE, LABEL_OUTLINE_MAX)
 	if label.outline_size != size:
@@ -351,7 +381,7 @@ func _make_tile(tile: Dictionary) -> Dictionary:
 		var anchor: Vector3 = tile["text_xyz"][index]
 		var height_m := float(tile["text_height"][index])
 		var angle := deg_to_rad(float(tile["text_rotation"][index]))
-		label.position = anchor + Vector3(0.0, LABEL_LIFT_FRACTION * height_m, 0.0).rotated(Vector3.BACK, angle)
+		label.position = anchor + _lift(height_m, angle)
 		label.pixel_size = height_m / float(LABEL_FONT_SIZE)
 		label.font_size = LABEL_FONT_SIZE
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -364,7 +394,7 @@ func _make_tile(tile: Dictionary) -> Dictionary:
 		label.visible = false
 		node.add_child(label)
 		labels.append(label)
-		_labels.append({"label": label, "node": node, "local": anchor, "layer": int(tile["text_layer"][index])})
+		_labels.append({"label": label, "node": node, "local": anchor, "height_m": height_m, "layer": int(tile["text_layer"][index])})
 	return {"node": node, "tile": tile, "lines": lines, "points": points, "labels": labels}
 
 

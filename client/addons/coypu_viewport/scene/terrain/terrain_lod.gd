@@ -40,6 +40,79 @@ static func distance_to_tile(camera: Vector3, edge_m: float, tile_origin: Vector
 	return sqrt(dx * dx + dz * dz)
 
 
+## The attached tiles to show for `selected`, so that one place never shows two levels at once (F444). A selected tile that is attached
+## shows. One still on its way is stood in for: by the tiles below it when they fill its area, else by its nearest attached ancestor, else
+## by what is attached below it. What stands in hides everything below it, so finer tiles appear together, once all of them are there.
+##
+## `attached` holds the attached tiles as keys, each with whether it has its present drape. `gaps` holds the selected tiles that nothing
+## will come for. `undraped` holds the attached ones whose drape is on its way: a draped ancestor keeps their place until it is there, so
+## the ground does not change its colour twice. A tile over an area the selection does not have stays.
+static func shown_tiles(selected: Array[Vector3i], attached: Dictionary, gaps: Dictionary, undraped: Dictionary, lists: Dictionary) -> Dictionary:
+	var below := {}  # ancestor -> the attached tiles under it
+	for key: Vector3i in attached:
+		for ancestor in ancestors(key):
+			if not below.has(ancestor):
+				below[ancestor] = []
+			below[ancestor].append(key)
+	var shown := {}
+	var wanted := {}
+	var over := {}  # the ancestors of the selected tiles
+	for key in selected:
+		wanted[key] = true
+		for ancestor in ancestors(key):
+			over[ancestor] = true
+		if attached.has(key) and not undraped.has(key):
+			shown[key] = true
+			continue
+		if not attached.has(key) and (gaps.has(key) or _filled(key, attached, lists)):
+			for under: Vector3i in below.get(key, []):
+				if not gaps.has(key):
+					shown[under] = true
+			continue
+		var stand_in := Vector3i(-1, 0, 0)
+		for ancestor in ancestors(key):
+			if attached.has(ancestor) and (bool(attached[ancestor]) or not attached.has(key)):
+				stand_in = ancestor
+				break
+		if stand_in.x >= 0:
+			shown[stand_in] = true
+		elif attached.has(key):
+			shown[key] = true
+		else:
+			for under: Vector3i in below.get(key, []):
+				shown[under] = true
+	for key: Vector3i in attached:
+		if not wanted.has(key) and not over.has(key) and not ancestors(key).any(func(ancestor: Vector3i) -> bool: return wanted.has(ancestor)):
+			shown[key] = true
+	for key: Vector3i in shown.keys():
+		if ancestors(key).any(func(ancestor: Vector3i) -> bool: return shown.has(ancestor)):
+			shown.erase(key)
+	return shown
+
+
+## The tiles over `key`, the nearest first.
+static func ancestors(key: Vector3i) -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for step in range(1, MAX_LEVEL - key.x + 1):
+		out.append(Vector3i(key.x + step, key.y >> step, key.z >> step))
+	return out
+
+
+## Whether attached tiles fill the listed area of `key`.
+static func _filled(key: Vector3i, attached: Dictionary, lists: Dictionary) -> bool:
+	if attached.has(key):
+		return true
+	var children := 0
+	for dy in 2:
+		for dx in 2:
+			var child := Vector2i(2 * key.y + dx, 2 * key.z + dy)
+			if (lists.get(key.x - 1, {}) as Dictionary).has(child):
+				children += 1
+				if not _filled(Vector3i(key.x - 1, child.x, child.y), attached, lists):
+					return false
+	return children > 0
+
+
 static func _visit(
 	camera: Vector3, lists: Dictionary, split_factor: float, level: int, key: Vector2i, out: Array
 ) -> void:

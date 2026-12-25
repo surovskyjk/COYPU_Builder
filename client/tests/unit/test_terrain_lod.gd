@@ -148,3 +148,79 @@ static func _key_less(a: Vector3i, b: Vector3i) -> bool:
 	if a.y != b.y:
 		return a.y < b.y
 	return a.z < b.z
+
+
+# --- one level in one place (F444) ------------------------------------------------------------------------------
+
+const _PARENT := Vector3i(1, 0, 0)
+const _CHILDREN: Array[Vector3i] = [Vector3i(0, 0, 0), Vector3i(0, 1, 0), Vector3i(0, 0, 1), Vector3i(0, 1, 1)]
+
+
+## The tiles shown, as sorted keys. `draped` are the attached tiles with their drape, `plain` those without.
+static func _shown(selected: Array[Vector3i], draped: Array, plain: Array = [], gaps: Array = [], waiting: Array = []) -> Array:
+	var attached := {}
+	for key: Vector3i in plain:
+		attached[key] = false
+	for key: Vector3i in draped:
+		attached[key] = true
+	var as_set := func(keys: Array) -> Dictionary:
+		var out := {}
+		for key: Vector3i in keys:
+			out[key] = true
+		return out
+	var keys := TerrainLod.shown_tiles(selected, attached, as_set.call(gaps), as_set.call(waiting), _square_lists(16)).keys()
+	keys.sort()
+	return keys
+
+
+static func _sorted(keys: Array) -> Array:
+	var out := keys.duplicate()
+	out.sort()
+	return out
+
+
+func test_the_coarse_tile_keeps_its_place_until_every_finer_one_is_there() -> void:
+	assert_array(_shown(_CHILDREN, [_PARENT])).is_equal([_PARENT])
+	assert_array(_shown(_CHILDREN, [_PARENT] + _CHILDREN.slice(0, 3))).is_equal([_PARENT])
+	assert_array(_shown(_CHILDREN, [_PARENT] + _CHILDREN)).is_equal(_sorted(_CHILDREN))
+
+
+func test_the_finer_tiles_keep_their_place_until_the_coarse_one_is_there() -> void:
+	var selected: Array[Vector3i] = [_PARENT]
+	assert_array(_shown(selected, _CHILDREN)).is_equal(_sorted(_CHILDREN))
+	# An older, coarser tile in the cache does not come back in between, nor on top of a few that remain.
+	assert_array(_shown(selected, _CHILDREN + [Vector3i(3, 0, 0)])).is_equal(_sorted(_CHILDREN))
+	assert_array(_shown(selected, _CHILDREN.slice(0, 2) + [Vector3i(3, 0, 0)])).is_equal([Vector3i(3, 0, 0)])
+	assert_array(_shown(selected, _CHILDREN + [_PARENT])).is_equal([_PARENT])
+
+
+func test_a_tile_that_never_comes_does_not_keep_the_coarse_one() -> void:
+	assert_array(_shown(_CHILDREN, [_PARENT] + _CHILDREN.slice(0, 3), [], [_CHILDREN[3]])).is_equal(_sorted(_CHILDREN.slice(0, 3)))
+
+
+func test_a_draped_tile_keeps_its_place_until_the_finer_ones_are_draped() -> void:
+	assert_array(_shown(_CHILDREN, [_PARENT] + _CHILDREN.slice(0, 3), [_CHILDREN[3]], [], [_CHILDREN[3]])).is_equal([_PARENT])
+	# Without a draped tile over it, a tile shows plain while its drape is on the way.
+	assert_array(_shown(_CHILDREN, _CHILDREN.slice(0, 3), [_PARENT, _CHILDREN[3]], [], [_CHILDREN[3]])).is_equal(_sorted(_CHILDREN))
+
+
+func test_no_two_levels_ever_share_a_place_while_tiles_arrive() -> void:
+	var lists := _square_lists(16)
+	var selected := TerrainLod.select_tiles(Vector3(900.0, 0.0, -900.0), lists)
+	var random := RandomNumberGenerator.new()
+	random.seed = 444
+	for round in 200:
+		var attached := {}
+		for level: int in lists:
+			for key: Vector2i in lists[level]:
+				if random.randf() < 0.6:
+					attached[Vector3i(level, key.x, key.y)] = random.randf() < 0.5
+		var shown := TerrainLod.shown_tiles(selected, attached, {}, {}, lists)
+		for key: Vector3i in shown:
+			assert_bool(attached.has(key)).is_true()
+			for ancestor in TerrainLod.ancestors(key):
+				assert_bool(shown.has(ancestor)).append_failure_message("%s under %s" % [key, ancestor]).is_false()
+
+
+func test_a_tile_over_ground_the_selection_does_not_have_stays() -> void:
+	assert_array(_shown([_PARENT] as Array[Vector3i], [_PARENT, Vector3i(1, 5, 5)])).is_equal(_sorted([_PARENT, Vector3i(1, 5, 5)]))

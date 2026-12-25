@@ -232,6 +232,7 @@ a sleduje jeho úpravy. Se stisknutou klávesou **Alt** zůstane na terénu.
 
 Vybraný štítek změníte v panelu **Inspector**: text a druhý řádek, kategorii, **Seen from** (z jaké dálky je vidět),
 výšku nad místem a barvu. **Delete label** (smazat štítek) ho odstraní. Každou změnu lze vrátit zpět.
+Štítek, jehož návrh byl smazán, v pohledu není: panel Layers ho uvádí pod **Labels** (štítky) s výstražnou značkou.
 
 ## Nastavení
 

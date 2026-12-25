@@ -36,6 +36,9 @@ extends RefCounted
 ##
 ## The quantities' station-range breakpoints (T-214 B) are in `[quantities]`, per project: one track and its stations, at most
 ## [constant BREAKPOINT_PROJECTS_MAX] projects. They are the user's view of the quantities, never part of a project.
+##
+## Where the files of a project's drawings were (F416) is in `[drawings]`: per project and source, their absolute paths, at most
+## [constant DRAWINGS_MAX] sources. A project file keeps a drawing's name only, so a folder of this computer never goes with a project.
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
@@ -73,6 +76,8 @@ const OUTPUT_SECTION := "output"
 const REVIEW_SECTION := "review"
 const REVIEW_AUTHOR_MAX := 200
 const QUANTITIES_SECTION := "quantities"
+const DRAWINGS_SECTION := "drawings"
+const DRAWINGS_MAX := 256
 const BREAKPOINT_PROJECTS_MAX := 64
 const BREAKPOINTS_MAX := 64
 const _BREAKPOINTS_KEY_PREFIX := "breakpoints_"
@@ -123,6 +128,7 @@ var _output_folder := ""  # T-235: the folder the Output mode writes its results
 var _blender_path := ""  # T-236 B: Blender's program file, or "" to let the backend look for it
 var _ffmpeg_path := ""  # T-236 B: FFmpeg's program file, or "" to let the backend look for it
 var _review_author := ""  # T-230: `review.author`, the name a review topic or comment carries
+var _drawings := {}  # F416: "<project id>_<source id>" -> the absolute paths, the oldest entry first
 var _breakpoints := {}  # T-214 B: project id -> {"track": String, "stations": PackedFloat64Array}
 
 
@@ -684,6 +690,29 @@ func set_quantity_breakpoints(project_id: String, track: String, stations: Packe
 	changed.emit()
 
 
+## Where the files of the drawing `source_id` of `project_id` were last (F416), or an empty array.
+func drawing_paths(project_id: String, source_id: String) -> PackedStringArray:
+	return PackedStringArray(_drawings.get("%s_%s" % [project_id, source_id], PackedStringArray()))
+
+
+## Keeps where a drawing's files are (F416). Ids that are none and paths that are not absolute are ignored; the oldest entry goes when
+## there are too many. Emits [signal changed] only on a real change. The caller saves.
+func set_drawing_paths(project_id: String, source_id: String, paths: PackedStringArray) -> void:
+	if not is_project_key(project_id) or not is_project_key(source_id) or paths.is_empty():
+		return
+	for path in paths:
+		if not path.is_absolute_path():
+			return
+	var key := "%s_%s" % [project_id, source_id]
+	if _drawings.get(key) == paths:
+		return
+	_drawings.erase(key)
+	_drawings[key] = paths
+	while _drawings.size() > DRAWINGS_MAX:
+		_drawings.erase(_drawings.keys()[0])
+	changed.emit()
+
+
 ## Whether `key` may name a project in the file: letters, digits and dashes, as a project's id is.
 static func is_project_key(key: String) -> bool:
 	if key.is_empty() or key.length() > 64:
@@ -742,6 +771,8 @@ func save() -> bool:
 		config.set_value(OUTPUT_SECTION, "ffmpeg", _ffmpeg_path)
 	if not _review_author.is_empty():
 		config.set_value(REVIEW_SECTION, "author", _review_author)
+	for key: String in _drawings:
+		config.set_value(DRAWINGS_SECTION, key, JSON.stringify(Array(_drawings[key])))
 	for project_id: String in _breakpoints:
 		var kept: Dictionary = _breakpoints[project_id]
 		config.set_value(QUANTITIES_SECTION, _BREAKPOINTS_KEY_PREFIX + project_id,
@@ -823,6 +854,9 @@ func _load() -> void:
 			continue
 		if section == QUANTITIES_SECTION:
 			_load_breakpoints(key, value)
+			continue
+		if section == DRAWINGS_SECTION:
+			_load_drawing(key, value)
 			continue
 		if section == REVIEW_SECTION:
 			if key == "author":
@@ -918,6 +952,19 @@ func _load_recent(key: String, value: String) -> void:
 	if not (path is String) or not (path as String).is_absolute_path() or _recent.has(path) or _recent.size() >= RECENT_MAX:
 		return
 	_recent.append(path)
+
+
+## One `<project id>_<source id>` line of the `[drawings]` section (F416): a quoted JSON array of absolute paths.
+func _load_drawing(key: String, value: String) -> void:
+	var ids := key.split("_")
+	var text: Variant = str_to_var(value) if value.begins_with("\"") else null
+	var parsed: Variant = JSON.parse_string(text) if text is String else null
+	if ids.size() != 2 or not parsed is Array:
+		return
+	var paths := PackedStringArray()
+	for path: Variant in parsed:
+		paths.append(str(path))
+	set_drawing_paths(ids[0], ids[1], paths)
 
 
 ## One `breakpoints_<project id>` line of the `[quantities]` section (T-214 B): a quoted JSON object with a track and its stations.

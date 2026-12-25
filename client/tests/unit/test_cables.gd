@@ -211,6 +211,49 @@ func test_the_scene_is_placed_and_what_lies_in_the_ground_shows_with_its_layer_o
 	assert_bool(Session.layers().layers().any(func(layer: Dictionary) -> bool: return layer["layer_id"] == CableMeshes.LAYER_ID)).is_false()
 
 
+## F435: a click in the 3D view selects the route it meets, one in the ground only while it is shown, and then over what is above it.
+func test_a_click_on_a_route_in_the_view_selects_it() -> void:
+	Session.selection().clear()
+	var editor := _editor()
+	var view := editor.meshes().get_viewport() as SubViewport
+	view.size = Vector2i(800, 600)
+	var camera := Camera3D.new()
+	view.add_child(camera)
+	camera.current = true
+	await editor.refresh()
+	var trough := editor.meshes().get_node("Above").get_child(0) as Node3D
+	var trench := editor.meshes().get_node("Underground").get_child(0) as Node3D
+	var down := func(at: Vector3) -> Dictionary: return editor.pick(at + Vector3(0.0, 20.0, 0.0), Vector3.DOWN)
+	camera.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	editor.meshes().set_underground(false)
+	var hit: Dictionary = down.call(trough.global_position + Vector3(0.2, 0.0, 0.2))
+	assert_float(float(hit["t"])).is_equal_approx(20.0, 1e-3)
+	assert_bool(bool(hit["on_top"])).is_false()
+	assert_dict(down.call(trench.global_position + Vector3(0.2, 0.0, 0.2))).is_empty()
+	editor.meshes().set_underground(true)
+	hit = down.call(trench.global_position + Vector3(0.2, 0.0, 0.2))
+	assert_bool(bool(hit["on_top"])).is_true()
+	# Beside it by less than six pixels, and by more.
+	var pixel := 2.0 * 20.0 * tan(deg_to_rad(camera.fov) * 0.5) / 600.0
+	assert_dict(down.call(trench.global_position + Vector3(-4.0 * pixel, 0.0, 0.3))).is_not_empty()
+	assert_dict(down.call(trench.global_position + Vector3(-20.0 * pixel, 0.0, 0.3))).is_empty()
+	# Nearer things, and the terrain over the trench, do not take the click.
+	var field: ContextField = auto_free(ContextField.new())
+	view.add_child(field)
+	editor.meshes().set_underground(true)  # the field's new layers let the editor read the Cables layer again
+	var picker: ContextPicker = auto_free(ContextPicker.new())
+	picker.setup(field)
+	var other := [0]
+	picker.add_source(func(_from: Vector3, _direction: Vector3) -> Dictionary: return {"t": 5.0, "select": func() -> void: other[0] += 1})
+	picker.add_source(editor.pick)
+	picker.set_occluder(func(_from: Vector3, _direction: Vector3, _max_t: float) -> float: return 1.0)
+	picker.click_ray(trench.global_position + Vector3(0.2, 20.0, 0.2), Vector3.DOWN)
+	assert_int(other[0]).is_equal(0)
+	assert_str(String(Session.selection().kind())).is_equal(String(SelectionState.KIND_CABLE))
+	assert_str(Session.selection().id()).is_equal("route-1")
+	Session.selection().clear()
+
+
 func test_connect_counts_the_objects_on_the_range_and_sends_one_command() -> void:
 	var editor := _editor()
 	await editor.refresh()

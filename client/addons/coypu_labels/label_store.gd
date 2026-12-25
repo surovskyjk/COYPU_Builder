@@ -122,6 +122,18 @@ func entry(id: String) -> Dictionary:
 	return {}
 
 
+## The stored labels that have no place, since their design was deleted (F407): `{id, text, tooltip}` each, for the Layers panel.
+func unplaced_rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for found in _entries:
+		if found.get("position") == null:
+			var sentences := PackedStringArray()
+			for flag: Variant in found.get("flags", []):
+				sentences.append(LabelInspectorSection.flag_sentence(String(flag)))
+			out.append({"id": String(found["id"]), "text": String((found["label"] as Dictionary).get("text", "")), "tooltip": "\n".join(sentences)})
+	return out
+
+
 func set_model(result: Dictionary, stations: PackedFloat64Array, points: PackedFloat64Array) -> void:
 	_tracks.assign(result.get("tracks", []))
 	_stations = stations

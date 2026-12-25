@@ -366,6 +366,7 @@ func _ready() -> void:
 	_cable_editor = CableEditor.new()  # T-282
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)
+	_context.add_pick_source(_cable_editor.pick)
 	_systems_editor.set_playback(func() -> PlaybackController: return _playback)
 	_shell.timeline_bar().crossings_toggled.connect(_systems_editor.crossing_playback().set_enabled)
 	_systems_editor.crossing_playback().crossings_found.connect(_shell.timeline_bar().set_crossings_shown)

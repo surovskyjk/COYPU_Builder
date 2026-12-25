@@ -178,3 +178,45 @@ func test_four_clicks_move_a_drawing_and_enter_after_two_shifts_it_only() -> voi
 	assert_bool(tool.handle_key(enter)).is_true()
 	assert_int(((_sent[-1]["params"] as Dictionary)["pairs"] as Array).size()).is_equal(1)
 	assert_bool(dialog.keep_size_check().visible).is_false()
+
+
+## F417: the clicks reach the tool as pointer events; Backspace takes the last one back, one point alone opens nothing, and Esc ends it.
+func test_the_picks_of_a_move_come_from_the_pointer_and_can_be_taken_back() -> void:
+	var handles := _handles(Vector3.ZERO)
+	var dialog := DrawingMoveDialog.new()
+	dialog.requester = _stub
+	add_child(dialog)
+	auto_free(dialog)
+	var tool := DrawingMoveTool.new()
+	handles.get_parent().add_child(tool)
+	tool.setup(handles, dialog)
+	var ended := [0]
+	tool.ended.connect(func() -> void: ended[0] += 1)
+	var said: Array[String] = []
+	var listen := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(listen)
+	tool.begin("s-1")
+	for button: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_LEFT]:
+		var click := InputEventMouseButton.new()
+		click.button_index = button
+		click.pressed = true
+		click.position = _CENTRE + Vector2(10.0 * tool.pick_count(), 0.0)
+		(handles.get_parent() as SubViewport).push_input(click, true)
+	assert_int(tool.pick_count()).is_equal(2)
+	assert_int(tool.ghosts()[0].vertex_count()).is_equal(2)
+	var press := func(code: Key) -> void:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = true
+		assert_bool(tool.handle_key(key)).is_true()
+	press.call(KEY_BACKSPACE)
+	assert_int(tool.pick_count()).is_equal(1)
+	assert_int(tool.ghosts()[0].vertex_count()).is_equal(0)
+	press.call(KEY_ENTER)
+	assert_bool(dialog.visible).is_false()
+	press.call(KEY_ESCAPE)
+	EventBus.status_message.disconnect(listen)
+	assert_array(said).is_equal([DrawingMoveTool.prompt(0), DrawingMoveTool.prompt(1), DrawingMoveTool.prompt(2), DrawingMoveTool.prompt(1), ""])
+	assert_bool(tool.is_active()).is_false()
+	assert_int(ended[0]).is_equal(1)
+	assert_int(_sent.size()).is_equal(0)

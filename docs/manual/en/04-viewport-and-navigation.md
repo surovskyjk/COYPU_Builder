@@ -230,6 +230,7 @@ click to keep it on the ground instead.
 
 Select a label to change it in the **Inspector**: its text and second line, its category, **Seen from** (how far away
 it still shows), its height above the place and its colour. **Delete label** removes it. Every change can be undone.
+A label whose design was deleted is not in the view: the Layers panel lists it under **Labels**, with a warning mark.
 
 ## Settings
 

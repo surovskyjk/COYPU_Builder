@@ -13,6 +13,9 @@ extends Node
 ## id: a second fetch of the same id with the same parameters returns the cached table without a round
 ## trip to the backend.
 
+## A frame table's request has its answer (F404).
+signal _table_request_done()
+
 ## The longest a `kinematics.compute` is waited for (T-170 B2): the backend's own deadline is 600 s, and the request may queue behind
 ## an import first.
 const COMPUTE_TIMEOUT_SEC := 900.0
@@ -33,6 +36,10 @@ var _catalogue: Array[Dictionary] = []
 
 ## alignment_id -> {"spacing_m": float, "table": AlignmentTable}
 var _alignment_tables: Dictionary = {}
+var _table_changes := {}  # F404: alignment id -> how often its table was dropped
+var _table_epoch := 0  # F404: how often every table was dropped
+var _table_requests := {}  # F404: the tables on their way, by id, spacing and change: {} until the answer's "table" is in
+var _table_request_override := Callable()
 ## run_id -> {"dt": float, "table": RunTable}
 var _run_tables: Dictionary = {}
 
@@ -382,17 +389,57 @@ func fetch_alignment_table(alignment_id: String, spacing_m: float = 1.0) -> Alig
 		if cached["spacing_m"] == spacing_m:
 			return cached["table"]
 
-	var envelope := await Backend.request(
-		"alignment.frame_table", {"alignment_id": alignment_id, "spacing_m": spacing_m}
-	)
-	if envelope.type != "res":
-		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
-		return null
+	return await _request_alignment_table(alignment_id, spacing_m, false)
 
-	var table := AlignmentTable.from_envelope(envelope)
-	_alignment_tables[alignment_id] = {"spacing_m": spacing_m, "table": table}
-	EventBus.alignment_table_ready.emit(alignment_id)
+
+## Coroutine. One request at a time for a table: a second caller waits for the first one's answer (F404). An answer that comes after the
+## alignment changed again is returned, but not kept. `quiet` reports no failure: nobody asked for that table.
+func _request_alignment_table(alignment_id: String, spacing_m: float, quiet: bool) -> AlignmentTable:
+	var change := _table_change_of(alignment_id)
+	var key := "%s|%s|%s" % [alignment_id, str(spacing_m), change]
+	if _table_requests.has(key):
+		var answer: Dictionary = _table_requests[key]
+		while not answer.has("table"):
+			await _table_request_done
+		if answer["table"] != null or quiet:
+			return answer["table"]
+		return await _request_alignment_table(alignment_id, spacing_m, false)
+	var own := {}
+	_table_requests[key] = own
+	var params := {"alignment_id": alignment_id, "spacing_m": spacing_m}
+	var envelope: IpcEnvelope
+	if _table_request_override.is_valid():
+		envelope = await _table_request_override.call(params)
+	else:
+		envelope = await Backend.request("alignment.frame_table", params)
+	var table: AlignmentTable = null
+	if envelope.type == "res":
+		table = AlignmentTable.from_envelope(envelope)
+		if _table_change_of(alignment_id) == change:
+			_alignment_tables[alignment_id] = {"spacing_m": spacing_m, "table": table}
+	elif not quiet:
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
+	own["table"] = table
+	_table_requests.erase(key)
+	_table_request_done.emit()
+	if table != null:
+		EventBus.alignment_table_ready.emit(alignment_id)
 	return table
+
+
+## What a table on its way belongs to: another value once the alignment changed or every table was dropped.
+func _table_change_of(alignment_id: String) -> String:
+	return "%d.%d" % [_table_epoch, int(_table_changes.get(alignment_id, 0))]
+
+
+func _drop_alignment_tables() -> void:
+	_alignment_tables.clear()
+	_table_epoch += 1
+
+
+## Test seam: `func(params: Dictionary) -> IpcEnvelope` answers `alignment.frame_table`; an invalid callable restores the backend.
+func set_table_request_override(override: Callable) -> void:
+	_table_request_override = override
 
 
 ## Cached table for `run_id`, or `null` when it has never been fetched. Use [method fetch_run_table] to
@@ -988,9 +1035,16 @@ func _on_backend_event(envelope: IpcEnvelope) -> void:
 ## made by this connection's own command arrives here too, so its panes follow it.
 func _on_document_changed(change: Dictionary) -> void:
 	_document_revision = int(change.get("revision", _document_revision))
+	# A command such as section.assign changes a design and not its summary, so no reader asks for the dropped table (F404).
+	var again := {}
 	for key in ["added", "changed", "removed"]:
 		for entity_id: Variant in change.get(key, []):
-			_drop_entity_caches(String(entity_id))
+			var id := String(entity_id)
+			if key == "changed" and _alignment_tables.has(id):
+				again[id] = float(_alignment_tables[id]["spacing_m"])
+			_drop_entity_caches(id)
+	for id: String in again:
+		_request_alignment_table(id, again[id], true)
 	if not (change.get("sources", []) as Array).is_empty() or bool(change.get("full", false)):
 		_clear_source_details()
 	if bool(change.get("full", false)):
@@ -1005,7 +1059,7 @@ func _on_document_changed(change: Dictionary) -> void:
 ## holds positions relative to the old base point, so the alignment, run and track-mesh tables go and are fetched again by the
 ## scene, which listens to the same signal. Connected before any scene node, so the caches are gone when the scene refetches.
 func _on_base_point_changed(_easting: float, _northing: float, _height: float) -> void:
-	_alignment_tables.clear()
+	_drop_alignment_tables()
 	_run_tables.clear()
 	_track_mesh_pages.clear()
 	_track_mesh_chunk_lists.clear()
@@ -1014,7 +1068,8 @@ func _on_base_point_changed(_easting: float, _northing: float, _height: float) -
 ## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), and its ground
 ## profiles (T-175: a VPI edit changes a design's rail heights without changing its summary, so nothing else would drop them).
 func _drop_entity_caches(entity_id: String) -> void:
-	_alignment_tables.erase(entity_id)
+	if _alignment_tables.erase(entity_id) or not _table_requests.is_empty():
+		_table_changes[entity_id] = int(_table_changes.get(entity_id, 0)) + 1
 	_run_tables.erase(entity_id)
 	_trainsets.erase(entity_id)
 	_track_mesh_pages.erase(entity_id)
@@ -1314,7 +1369,7 @@ func _clear_project_caches() -> void:
 
 ## The clearing of [method _clear_project_caches] without its signal (see [method stage_project_switch]).
 func _drop_project_caches() -> void:
-	_alignment_tables.clear()
+	_drop_alignment_tables()
 	_run_tables.clear()
 	_trainsets.clear()
 	_scenarios.clear()

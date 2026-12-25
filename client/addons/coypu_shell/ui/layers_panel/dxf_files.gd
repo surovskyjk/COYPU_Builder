@@ -5,6 +5,9 @@ extends Node
 ##
 ## The state is asked for when the source list changes and when the application's window takes the focus again, which is when a drawing
 ## has been saved in another program. A project without a DXF source asks nothing.
+##
+## A project file keeps a drawing's name and not its folder. Where the files were is therefore kept in the user's own settings (F416): a
+## project opened again finds them there, and the state is told here, by the SHA-256 the import recorded.
 
 ## The state of a file is new.
 signal changed
@@ -13,14 +16,17 @@ const FORMAT_ID := "dxf"
 const SAME := "same"
 const CHANGED := "changed"
 const MISSING := "missing"
-const UNKNOWN := "unknown"  # a project opened from its file knows the drawing's name only
+const UNKNOWN := "unknown"  # a project opened from its file, and no path of the drawing is kept on this computer
 const IMPORT_TIMEOUT_SEC := 1800.0
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it with a stub.
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope:
 	return await Backend.request(method, params, IMPORT_TIMEOUT_SEC)
 
+var _settings := UserSettings.new()
 var _states := {}  # source id -> state
+var _found_at := {}  # source id -> the paths the settings gave for a drawing whose project knows its name only
+var _digests := {}  # path -> [its time, its size, its SHA-256]
 var _asked := 0
 var _refreshing := {}  # source id -> true
 
@@ -37,6 +43,11 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_inside_tree():
 		check()
+
+
+## The settings that keep where the drawings are.
+func use_settings(settings: UserSettings) -> void:
+	_settings = settings
 
 
 ## "same", "changed", "missing" or "unknown"; "same" while it is not known.
@@ -88,13 +99,78 @@ func check() -> void:
 	if asked != _asked or reply == null or reply.type != "res":
 		return
 	var found := {}
+	var paths := {}  # source id -> its files, in order
 	for file: Dictionary in reply.result.get("files", []):
 		var source_id := String(file.get("source_id", ""))
 		# A source of several files is as bad as the worst of them.
 		var next := String(file.get("state", SAME))
 		if next in [MISSING, UNKNOWN] or not found.has(source_id) or (next == CHANGED and found[source_id] == SAME):
 			found[source_id] = next
+		if not paths.has(source_id):
+			paths[source_id] = PackedStringArray()
+		paths[source_id].append(String(file.get("path", "")))
+	_keep(found, paths)
+	var located := {}
+	for source_id: String in found:
+		if found[source_id] == UNKNOWN:
+			var kept := kept_paths(paths[source_id], _settings.drawing_paths(Session.project_id(), source_id))
+			if not kept.is_empty():
+				located[source_id] = kept
+	for source_id: String in located:
+		var detail: Dictionary = await Session.fetch_source_detail(source_id)
+		var origin: Variant = detail.get("origin")
+		var imported: Array = (origin as Dictionary).get("sha256", []) if origin is Dictionary else []
+		var told := await _state_of(located[source_id], imported)
+		if asked != _asked:
+			return
+		found[source_id] = told
+	_found_at = located
 	_take(found)
+
+
+## Keeps the paths of the drawings that are where the project says, for the next time the project is opened.
+func _keep(found: Dictionary, paths: Dictionary) -> void:
+	var news := [false]
+	var on_change := func() -> void: news[0] = true
+	_settings.changed.connect(on_change)
+	for source_id: String in found:
+		if found[source_id] in [SAME, CHANGED]:
+			_settings.set_drawing_paths(Session.project_id(), source_id, paths[source_id])
+	_settings.changed.disconnect(on_change)
+	if news[0]:
+		_settings.save()
+
+
+## The kept paths of a drawing whose project knows the `names` of its files; empty when they are of other files.
+static func kept_paths(names: PackedStringArray, kept: PackedStringArray) -> PackedStringArray:
+	if names.size() != kept.size():
+		return PackedStringArray()
+	for index in names.size():
+		if names[index].get_file() != kept[index].get_file():
+			return PackedStringArray()
+	return kept
+
+
+## Coroutine: the state of files against the SHA-256 their import recorded, read off the main thread: a drawing may be large.
+func _state_of(paths: PackedStringArray, imported: Array) -> String:
+	var state_now := SAME
+	for index in paths.size():
+		var path := paths[index]
+		if not FileAccess.file_exists(path):
+			return MISSING
+		var stamp := [FileAccess.get_modified_time(path), FileAccess.get_size(path)]
+		var held: Array = _digests.get(path, [])
+		if held.slice(0, 2) != stamp:
+			var out := [""]
+			var task := WorkerThreadPool.add_task(func() -> void: out[0] = FileAccess.get_sha256(path))
+			while not WorkerThreadPool.is_task_completed(task):
+				await get_tree().process_frame
+			WorkerThreadPool.wait_for_task_completion(task)
+			held = stamp + out
+			_digests[path] = held
+		if index >= imported.size() or held[2] != String(imported[index]):
+			state_now = CHANGED
+	return state_now
 
 
 ## Coroutine: imports the source's files again with its own settings, keeping its name, its layers and its place. `changed_settings`
@@ -113,6 +189,8 @@ func refresh(source_id: String, changed_settings: Dictionary = {}) -> bool:
 func _refresh(source_id: String, changed_settings: Dictionary) -> bool:
 	var detail: Dictionary = await Session.fetch_source_detail(source_id)
 	var params := refresh_params(source_id, detail)
+	if not params.is_empty() and _found_at.has(source_id):
+		params["paths"] = Array(_found_at[source_id])
 	if params.is_empty():
 		return false
 	(params["settings"] as Dictionary).merge(changed_settings, true)
@@ -123,6 +201,7 @@ func _refresh(source_id: String, changed_settings: Dictionary) -> bool:
 		EventBus.status_message.emit(tr("“%s” was not refreshed: %s") % [String(detail.get("name", "")), sentence])
 		return false
 	_states[source_id] = SAME
+	_found_at.erase(source_id)
 	EventBus.sources_changed.emit(String(detail.get("kind", "")))
 	EventBus.status_message.emit(ImportDialog.summary_of(reply.result, String(detail.get("kind", ""))))
 	return true
