@@ -431,3 +431,12 @@ def test_the_example_images_are_what_their_tool_makes():
     folder = source_views.packs_root() / "example_materials" / "materials" / "images"
     for name in ("concrete", "bricks"):
         assert (folder / f"{name}_color.png").read_bytes() == tool.build(name), name
+
+
+async def test_a_history_with_an_imported_material_is_no_recipe(tmp_path):
+    """The project keeps the images and not the file they came from, so the step could not run again."""
+    session = await new_project()
+    await imported(session, write(tmp_path, "wall.png", png()))
+    error = await refused(session, "history.export_recipe", {"path": str(tmp_path / "out" / "r.yaml")})
+    assert error.key == "recipe.file_unavailable"
+    assert error.message_args["method"] == "material.import"

@@ -63,7 +63,7 @@ _REFERENCEABLE: Final = frozenset(
 _DEFINITION_TEXT: Final = re.compile(r"^schema:[ \t]*coypu/", re.MULTILINE)
 _FILE_IMPORTS: Final = frozenset(commands.RECORDED_METHODS - {"source.remove"})
 _LANDXML_IMPORT: Final = "import.landxml"
-_TIMETABLE_IMPORT: Final = "timetable.import"
+_FILE_NOT_KEPT: Final = frozenset({"material.import", "timetable.import"})  # the project keeps what they read
 _VARIANT_CREATE: Final = "variant.create"
 
 
@@ -248,7 +248,7 @@ def _with_files(
         result["path"] = {"file": _landxml_file(entry, changes, reader, files)}
     elif method in _FILE_IMPORTS:
         result["path"] = {"file": _source_file(entry, method, changes, reader, files)}
-    elif method == _TIMETABLE_IMPORT:  # T-311: the project keeps the timetable and not its file
+    elif method in _FILE_NOT_KEPT:
         raise keyed(MESSAGES, "recipe.file_unavailable", seq=entry.seq, method=method)
     for name, value in params.items():
         if TEXT_PARAMETER.search(name) and isinstance(value, str) and _DEFINITION_TEXT.search(value):
