@@ -89,8 +89,7 @@ kartě **Vlaky**. Zobrazit lze jen směr, který má jízdu. Vynechané spoje vy
 
 **Vady** otevřou seznam vedle tabulky; kliknutím přejdete na buňku, která má v rohu malou značku. Kontrola najde časy,
 které jdou zpět, spoj rychlejší než jeho jízda, dva spoje se stejným číslem, spoj bez výkonu a ve výkonu spoje, které
-se překrývají, spoj, který začíná jinde, než předchozí skončil, a obrat kratší než nejkratší povolený. Dvě vozidla na
-jedné konečné v rozmezí minuty jsou jen upozornění, ne chyba.
+se překrývají, spoj, který začíná jinde, než předchozí skončil, a obrat kratší než nejkratší povolený.
 
 ## Soubory
 

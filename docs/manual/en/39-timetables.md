@@ -88,7 +88,7 @@ opens it in the **Trains** tab. Only a direction with a run can be shown. The st
 **Issues** opens the list beside the table; a click goes to the cell, which has a small mark in its corner. The
 check finds times that go back, a trip faster than its run, two trips with one number, a trip without a duty, and
 in a duty trips that overlap, a trip that starts elsewhere than the last one ended, and a layover under the least
-one. Two vehicles at one end stop within a minute are a note, not an error.
+one.
 
 ## Files
 
