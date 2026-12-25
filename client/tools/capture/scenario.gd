@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "first_hour", "first_look"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -209,6 +209,8 @@ var place_labels: Dictionary = {}
 var library_docks: Dictionary = {}
 ## T-295: the pictures of several trains at once (see [RunPlansCapture]); empty when the file has none.
 var run_plans: Dictionary = {}
+## T-311: the pictures of the timetables as tables (see [TimetableCapture]); empty when the file has none.
+var timetable: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -751,6 +753,12 @@ func _read(root: Dictionary) -> void:
 			_read_run_plans(root["run_plans"] as Dictionary)
 		else:
 			_errors.append("run_plans must be an object")
+
+	if root.has("timetable"):
+		if root["timetable"] is Dictionary:
+			_read_timetable(root["timetable"] as Dictionary)
+		else:
+			_errors.append("timetable must be an object")
 
 	if root.has("output"):
 		if root["output"] is Dictionary:
@@ -2013,6 +2021,18 @@ func _read_run_plans(raw: Dictionary) -> void:
 	else:
 		_errors.append("run_plans: tracks must name two designs")
 	run_plans = block
+
+
+## T-311: `timetable` names a made-up timetable, its line, the note of one trip and the line's stops.
+func _read_timetable(raw: Dictionary) -> void:
+	var keys: Array[String] = ["name", "line", "note", "stops"]
+	_reject_unknown_keys("timetable", raw, keys)
+	for key: String in ["name", "line", "note"]:
+		if not raw.get(key) is String:
+			_errors.append("timetable: %s must be a text" % key)
+	if not raw.get("stops") is Array or (raw["stops"] as Array).size() < 2:
+		_errors.append("timetable: stops must name two stops or more")
+	timetable = raw
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.

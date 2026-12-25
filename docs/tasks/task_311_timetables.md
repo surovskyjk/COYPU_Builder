@@ -70,7 +70,7 @@ vehicle duty), written by the standard library's `zipfile` and `csv`, read with 
 - **`make_blocks`** joins a trip to the vehicle that has stood longest at its first stop. Vehicles of another mode or trainset are never joined.
   First in, first out gives the fewest vehicles, as every vehicle at a stop can take any later trip from it.
 - **Extras of the contract**, all optional: `edit` answers the ids it gave (`trip_ids`, `block_ids`); `check` takes `min_layover_s` (180) and
-  `min_gap_s` (60); an issue has its English `message` and `day_type`; `export` takes `language` and `overwrite` and answers `pages` and `warnings`;
+  `min_gap_s` (0, which leaves the note out); an issue has its English `message` and `day_type`; `export` takes `language` and `overwrite` and answers `pages` and `warnings`;
   `import` answers `skipped_count` beside the first 500 `skipped`; `to_plan` answers `start_s`, the time of day at the plan's zero.
 - **CSV and XLSX** (`coypu_io_reports/timetable_grid`, `timetable_files`): the rows of the printed forms, with the station, the planned run and dwell and the
   timing point between a stop's name and its first trip. A stop has two rows where a trip's dwell differs from the planned one. Only the
@@ -89,3 +89,15 @@ vehicle duty), written by the standard library's `zipfile` and `csv`, read with 
   become one repeated service, the longest groups first.
 - **Recipes**: a history with timetables is written as a recipe and builds the same project. An import refuses that by key, as the project keeps the
   timetable and not its file. `timetable.export` is no recipe step.
+
+### B, the client
+
+- `client/addons/coypu_trains/sheet/`: `SheetGrid`, a table widget that knows nothing of timetables, on a `SheetModel`; `SheetPane` draws its cells on tiles of 8 x 16 cells that move with the scrolling, so a frame draws only what comes into sight; `SheetText` reads and writes the clipboard's tab-separated text with quoted cells.
+- `client/addons/coypu_trains/timetable/`: `LineSheet` and `VehicleSheet` are the two models; `TimetableData` is the client's copy, `TimetableStore` changes it at once and sends the edits one after the other, each one `timetable.edit` and so one step of undo. A refused edit is told and the timetable is read again. The panel, its window and nine dialogs are beside them.
+- The dock's tab is **Timetable**, 400 px high and at most half the window: `UiShell.add_bottom_tab` takes a height and a share. The panel is one node that moves into the window (**View > Own window**) and back.
+- A trip on planned times has `times` null and stays so when its first stop's time, a shift or a drag moves it whole. Any other typed time gives it times of its own, which become null again when they equal the plan.
+- A range of cells takes `+5` and Ctrl+Enter; Ctrl+D fills down, or right when the range is one row. A wrong value stays in its cell, red, until it is changed or another table is shown; the good cells of the same paste are stored.
+- **Show as trains...** replaces the plan it made before from the same timetable while the app runs.
+- Measured in the window at 1280 x 800, 80 stops by 300 trips, without waiting for the display: a frame takes 8.5 ms while it scrolls 60 px a frame (95 % within 17.5 ms) and 5.5 ms when it stands, on a PC busy with other runs. A paste of 200 x 24 cells is one command.
+- Captures `timetable_1280` and `timetable_cs_1280`; the project is `run_plans.coypub`, the line is made up in the scenario. Manual: chapter 39.
+- Not built: a trip's stop is not dragged with the mouse, columns keep their width, and a duty's trips are told by the texts in the table, not drawn as a bar.

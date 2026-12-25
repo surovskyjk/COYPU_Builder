@@ -4414,7 +4414,7 @@ Check a timetable: trips faster than their run, times that go back, numbers used
 |---|---|---|
 | `id` | `str` | required |
 | `min_layover_s` | `float` | `180.0` |
-| `min_gap_s` | `float` | `60.0` |
+| `min_gap_s` | `float` | `0.0` |
 
 **Result**
 

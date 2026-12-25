@@ -34,9 +34,6 @@ msgstr "Složku se nepodařilo vytvořit."
 msgid "Create Folder"
 msgstr "Vytvořit složku"
 
-msgid "Cut"
-msgstr "Vyjmout"
-
 msgid "Delete the selected file?\nDepending on your filesystem configuration, the files will either be moved to the system trash or deleted permanently."
 msgstr "Smazat vybraný soubor?\nPodle nastavení systému se soubory přesunou do koše, nebo se smažou natrvalo."
 
@@ -90,9 +87,6 @@ msgstr "Otevřít soubor nebo složku"
 
 msgid "Open a File"
 msgstr "Otevřít soubor"
-
-msgid "Paste"
-msgstr "Vložit"
 
 msgid "Path:"
 msgstr "Cesta:"

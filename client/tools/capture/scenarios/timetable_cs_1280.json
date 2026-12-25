@@ -1,0 +1,41 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/run_plans.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "locale": "cs",
+  "imports": [],
+  "shots": [
+    {
+      "name": "timetable_before",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "wait_settled": true,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "animate"
+    }
+  ],
+  "timetable": {
+    "name": "Letní jízdní řád",
+    "line": "Mlýn – Pod Lesem",
+    "note": "nízkopodlažní",
+    "stops": [
+      "Mlýn",
+      "Cihelna",
+      "Tržiště",
+      "Radnice",
+      "Divadlo",
+      "Nádraží",
+      "Zahradnictví",
+      "U Rybníka",
+      "Sídliště Jih",
+      "Škola",
+      "Hřiště",
+      "Vodárna",
+      "Pod Lesem"
+    ]
+  }
+}

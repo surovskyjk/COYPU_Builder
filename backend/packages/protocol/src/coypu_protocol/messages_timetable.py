@@ -217,7 +217,9 @@ class MakeBlocksResult(msgspec.Struct, frozen=True, kw_only=True):
 class TimetableCheckParams(msgspec.Struct, frozen=True, kw_only=True):
     id: str
     min_layover_s: float = 180.0  # a shorter stand between two trips of a duty is an issue, 0 to 7200
-    min_gap_s: float = 60.0  # two vehicles closer than this at an end stop are a note, 0 to 3600
+    # two vehicles closer than this at an end stop are a note, 0 to 3600; 0 leaves the note out, as an end
+    # stop with two tracks holds the vehicle that comes and the one that leaves
+    min_gap_s: float = 0.0
 
 
 class TimetableIssueDTO(msgspec.Struct, frozen=True, kw_only=True):

@@ -63,7 +63,8 @@ zachovat, stiskněte nejdřív `Enter`.
 **Časová osa.** `Tab` přechází mezi tlačítky přehrávání, lištou jízdy, ovládáním rychlosti a výběrem jízdy. Na
 liště jízdy posunete šipkou vlevo a vpravo jízdu o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve
 výběru jízdy otevřete klávesou `Enter` seznam, šipkami nahoru a dolů zvolíte jízdu a klávesou `Enter` volbu
-potvrdíte.
+potvrdíte. Tabulky na kartě **Jízdní řád** mají
+[vlastní klávesy](39-timetables.md#zápis-do-tabulky) jako tabulkový procesor.
 
 ## Zkratky pro soubory, vrácení změn a nastavení
 
