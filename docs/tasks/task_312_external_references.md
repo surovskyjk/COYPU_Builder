@@ -1,0 +1,59 @@
+# T-312: External references: a small project file, linked data, and a pack to send
+
+**Milestone:** Phase 4, interoperability. **Depends on:** T-145, T-156, T-181, T-302. **ADR:** 0032 (read it first; it decides what this file does not).
+Two workers: **A** the document, the server and the command line; **B** the client and the manual. The wire contract below is binding for both.
+
+## Wire contract (`messages_references.py`)
+
+    ReferenceFileDTO   name, size, sha256, root: str, path: str, state: str, reason_key: str|None
+                       # root: "project" | a root's name | "" (only this computer knows the place); path: relative, "/" between parts; "" when root is ""
+                       # state: "embedded" | "ok" | "changed" | "missing" | "root_unmapped" | "unchecked"
+    ReferenceInfoDTO   code, revision, status, suitability, discipline, author, note   # all str, "" by default; status: ""|"wip"|"shared"|"published"|"archived"
+    ReferenceDTO       source_id, name, kind, format_id, storage: "embedded"|"linked"|"online", state (the worst of its files), files, info, bytes, stored_bytes
+    ReferenceListResult revision, references, project_bytes, embedded_bytes, roots: tuple[ReferenceRootDTO{name, mapped}]
+
+| Method | Params | Effect |
+|---|---|---|
+| `reference.list` | - | the list, no disk access beyond what the last check found |
+| `reference.check` | `source_ids?`, `job_id?` | looks at the files (a job); answers as `reference.list` and emits the event `reference.changed {source_ids}` when a state changed |
+| `reference.set_storage` | `source_id, storage, folder?` | embeds a linked source, or writes an embedded one's files out and links them. `folder` null is `<project stem>_files` beside the project. One command |
+| `reference.locate` | `source_id, folder` or `files: {name: path}` | finds the files by content. Other content is refused with `reference.other_content`, naming the file |
+| `reference.reload` | `source_id, job_id?` | takes the changed files: a re-import with the recorded settings, with its change report. One command |
+| `reference.set_info` | `source_id, info` | one command |
+| `reference.roots` / `reference.set_root` | - / `name, folder: str\|None` | this computer's folders for the named roots; answers the roots with their folders (never stored in a project) |
+| `project.pack` | `path, form: "folder"\|"zip"\|"single", job_id?` | ADR 0032 point 7; answers the files written and those left out, with reasons |
+
+`import.run` takes `storage: "auto"|"embedded"|"linked"` (default `auto`, 10 MB) and `place: "beside"|"in_place"` (default `in_place`), and `import.inspect` answers `bytes` and
+the storage `auto` would choose. Every refusal is keyed (`reference.*`).
+
+## A: document and server
+
+1. Schema 3 and its migration step, codec, change sets, the sweep, open and save, for sources of every kind that has files.
+2. Reading in place, the reading cache per computer (its size bounded, the oldest out first), the states of point 5, and what happens on open when a file is changed, missing or its root is unknown. An open never waits for a slow drive: the check
+   runs after the open answers, with a time limit per file.
+3. The methods above, `project.pack` and `references.json` (schema in `docs/data-contracts/references.md`), and the command line `coypu-builder-backend references list|check|pack <project>`.
+4. **Point 8, a project as a reference**, if time is left: source kind `project`, its designs' centre lines and corridor surfaces as context. Cut first.
+
+## B: client
+
+1. **References panel** (Data sources is its present neighbour: extend it or replace it, one place for all sources): name, kind, storage, size, state with a word and a colour, revision and status. Actions: Embed, Link…, Reload, Locate…, Show in folder,
+   Details (the fields of point 6). A line on top: size of the project and how much of it is embedded.
+2. Import dialog: Embed or Link with the size and the default marked; for a link, where the file lies seen from the project, and the offer to copy it beside the project when it lies elsewhere. The project must be saved for a relative link: say so and offer Save.
+3. A quiet notice in the status bar when a reference changed or is missing, with one click to the panel. No dialog on open.
+4. Settings: the named roots and their folders. File menu: *Pack project…*.
+5. Manual: chapter 3 or 9 and a new short chapter "Working in a team" (en and cs): dividing by discipline, one editor per file, roots, packing, and what the state words mean.
+
+## Invariants
+
+No absolute path, user name or host name in a project file, a pack, a log line that a report quotes, or a wire answer other than `reference.roots`, `reference.locate` and the pack's own target. A name read from a project becomes a path only after the checks of `store.py`, and a relative path that
+leaves the project's folder by `..` is allowed only when the user made the link so, never through a symbolic link or a device name; test it with a hostile project file. A schema 2 file opens and saves as schema 3 with nothing lost.
+
+## Acceptance criteria
+
+1. A synthetic LAS file of at least 60 MB (made by the test, slow mark allowed) linked: the saved project is under 1 MB plus its object rows, opens in under 2 s with a warm cache, and gives the same terrain and volumes as when embedded, bit for bit.
+2. Embed → link → embed gives the same bytes and the same records. Undo and redo of each command, also after save and reopen.
+3. A changed file: the old ground stays, state `changed`; Reload reports the change; undo restores. A missing file with and without cache; a root mapped to another folder; a project moved together with its files.
+4. A pack opens on a "computer" with an empty cache and no roots, all states `ok`. `references.json` validates against its documented schema.
+5. B: unit tests with a fake backend for each state; one live test import → link → change → reload; a capture of the panel at 1280 × 800 in both languages.
+
+## As built
