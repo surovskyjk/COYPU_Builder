@@ -3,90 +3,89 @@
 [Obsah](index.md) · [English](../en/26-ifc.md)
 
 COYPU Builder zapíše návrh jako soubor IFC 4.3, který čtou jiné programy BIM: jeho georeferenci, prostorovou
-strukturu, osy, kolej s jejími vrstvami, zemní práce, objekty, výhybky a umístěné prvky s jejich etapami a
-vlastnostmi. Soubor zkontroluje bez připojení k síti, takže víte, že je platný, dřív než ho odešlete. Osy ze
-souboru IFC 4.3 umí načíst zpět jako osy, ze kterých lze navrhovat, a model IFC jiné strany ukáže v pohledu jako
-kontext.
+strukturu, trasy, kolej s jejími vrstvami, zemní práce, stavební objekty, výhybky a umístěné prvky s jejich
+etapami a vlastnostmi. Soubor zkontroluje bez připojení k síti, takže víte, že je platný, dřív než ho odešlete.
+Trasy ze souboru IFC 4.3 umí také načíst jako trasy, ze kterých lze navrhovat, a cizí model IFC ukáže v pohledu
+jako okolí.
 
 ## Skupina IFC
 
-Karta pásu karet **Model** má za skupinou **Snap** (přichycení) skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se třemi příkazy (příručka zatím popisuje anglické rozhraní, proto jsou popisky anglické):
+Karta pásu karet **Model** má za skupinou **Přichycení** skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
+otevře nabídku se třemi příkazy:
 
-- **Export IFC…** (exportovat IFC) otevře dialog exportu.
-- **Export glTF…** (exportovat glTF) zapíše 3D model pro prohlížeč nebo jiný 3D program (viz
-  [Export glTF](#export-gltf)).
-- **Import IFC alignments…** (importovat osy IFC) načte do projektu osy ze souboru IFC 4.3.
+- **Exportovat IFC…** otevře dialog exportu.
+- **Exportovat glTF…** zapíše 3D model pro prohlížeč nebo jiný 3D program (viz [Export glTF](#export-gltf)).
+- **Importovat trasy IFC…** načte do projektu trasy ze souboru IFC 4.3.
 
 ## Export
 
-**Export IFC…** otevře dialog s těmito poli:
+**Exportovat IFC…** otevře dialog s těmito poli:
 
-- **Save to** (uložit do): úplná cesta k souboru `.ifc`, s tlačítkem **Browse…** (procházet) pro výběr. Cesta
-  bez složky nebo název, který nekončí na `.ifc`, je odmítnut dřív, než se cokoli zapíše. Soubor musí ležet mimo
-  složku se zdrojovým kódem COYPU Builderu.
-- **Variant** (varianta): jedna varianta na soubor. Vybrána je preferovaná varianta; chcete-li exportovat jinou,
+- **Uložit do**: úplná cesta k souboru `.ifc`, s tlačítkem **Procházet…** pro výběr. Cestu bez složky nebo
+  název, který nekončí na `.ifc`, dialog odmítne dřív, než se cokoli zapíše. Soubor musí ležet mimo složku se
+  zdrojovým kódem COYPU Builderu.
+- **Varianta**: jedna varianta na soubor. Vybrána je preferovaná varianta; chcete-li exportovat jinou,
   vyberte ji.
-- **Terrain** (terén): ve výchozím stavu vypnuto. Je-li zapnuto, zapíše se i terén uvnitř koridoru kolejí,
-  rozšířeného o pás vedle pole (1 až 5 000 m, výchozí 50 m), rozdělený na dlaždice.
-- **Sleepers** (pražce): ve výchozím stavu **None** (žádné). **Each sleeper as an element** (každý pražec jako
-  prvek) zapíše každý pražec jako samostatný prvek, což soubor značně zvětší.
-- **Validate after export** (ověřit po exportu): ve výchozím stavu zapnuto; soubor se zkontroluje hned po
-  zapsání.
+- **Terén**: ve výchozím stavu vypnuto. Je-li zapnuto, zapíše se i terén v koridoru kolejí, rozšířeném na každou
+  stranu o šířku z vedlejšího pole (1 až 5 000 m, výchozí 50 m), rozdělený na dlaždice.
+- **Pražce**: ve výchozím stavu **Žádné**. **Každý pražec jako prvek** zapíše každý pražec jako samostatný
+  prvek, což soubor značně zvětší.
+- **Ověřit po exportu**: ve výchozím stavu zapnuto; soubor se zkontroluje hned po zapsání.
 
-Stiskněte **Export**. Pokud soubor už existuje, druhá otázka se zeptá, zda ho nahradit; **Keep the existing file**
-(ponechat stávající soubor) skončí, aniž by se cokoli zapsalo. Během exportu a ověření ukazuje řádek pod poli
-jejich postup a **Cancel** (zrušit) je zastaví: zrušený export nezapíše nic, zrušené ověření nechá soubor zapsaný,
-ale nezkontrolovaný.
+Stiskněte **Exportovat**. Pokud soubor už existuje, dialog se zeptá, zda ho nahradit; po volbě **Ponechat
+stávající soubor** se nic nezapíše. Během exportu a ověření ukazuje řádek pod poli jejich postup a tlačítkem
+**Zrušit** je zastavíte: zrušený export nezapíše nic, zrušené ověření nechá soubor zapsaný, ale nezkontrolovaný.
 
-Když je export odmítnut, například proto, že projekt nemá souřadnicový referenční systém, dialog řekne proč jednou
-větou a zůstane otevřený, takže můžete pole změnit a zkusit to znovu.
+Když export není možný, například proto, že projekt nemá souřadnicový systém, dialog uvede důvod jednou větou a
+zůstane otevřený, takže můžete pole změnit a zkusit to znovu.
 
 ### Výsledek
 
 Dialog zůstane otevřený s výsledkem:
 
-- počet zapsaných produktů a cesta k souboru;
+- počet zapsaných prvků a cesta k souboru;
 - seznam toho, co bylo vynecháno nebo změněno, pokud něco takového je: každý řádek má důvod, počet a objekt.
-  Kliknutím objekt vyberete; po zavření dialogu ho uvidíte v pohledu a v Inspectoru. V seznamu jsou i druhy objektů
-  bez třídy IFC; když žádné nejsou, dialog řekne **Every kind is mapped.** (každý druh je přiřazen). Listy a sady listů nemají třídu IFC, takže je export vynechá a řekne to jednou:
-  výkresy se exportují do PDF a DXF (viz [Výkresy](25-drawings.md)). Úsek osy kratší než 1 mm, například sklon,
-  který zbude, když poslední VPI návrhu stojí mikrometr před jeho koncem, se sloučí s úsekem před ním, aby
-  se osa přečetla zpět, a řádek uvede počet sloučených úseků;
+  Kliknutím objekt vyberete; po zavření dialogu ho uvidíte v pohledu a v Inspektoru. V seznamu jsou i druhy
+  objektů bez třídy IFC; když žádné nejsou, dialog uvede **Každý druh je přiřazen.** Listy a sady listů nemají
+  třídu IFC, takže je export vynechá a jednou to uvede: výkresy se exportují do PDF a DXF (viz
+  [Výkresy](25-drawings.md)). Úsek trasy kratší než 1 mm, například sklon, který zbude, když poslední VPI návrhu
+  leží mikrometr před jeho koncem, se sloučí s úsekem před ním, aby šlo trasu přečíst zpět, a řádek uvede počet
+  sloučených úseků;
 - nálezy ověření seskupené podle vrstvy. Každý nález je jedna věta s GlobalId prvku, kterého se týká. Tlačítkem
-  kopírování vedle GlobalId ho zkopírujete a prvek pak najdete v jiném programu. **No findings: the file is
-  valid.** (žádné nálezy: soubor je platný) říká, že soubor prošel všemi kontrolami.
+  kopírování vedle GlobalId ho zkopírujete a prvek pak najdete v jiném programu. Hlášení **Žádné nálezy: soubor
+  je platný.** znamená, že soubor prošel všemi kontrolami.
 
-Stavový řádek zopakuje počet produktů a to, zda je soubor platný.
+Stavový řádek zopakuje počet prvků a údaj, zda je soubor platný.
 
 ## Export glTF
 
-**Export glTF…** zapíše jeden soubor `.glb` s barvami, které ukazuje aplikace. Pole dialogu:
+**Exportovat glTF…** zapíše jeden soubor `.glb` se stejnými barvami jako v aplikaci. Pole dialogu:
 
-- **Save to** (uložit do) a **Existing file** (stávající soubor): úplná cesta; stávající soubor se nahradí, jen když
+- **Uložit do** a **Stávající soubor**: úplná cesta; stávající soubor se nahradí, jen když
   zaškrtnete políčko.
-- **Variant** (varianta): vybrána je varianta, ve které pracujete.
-- **Range** (rozsah): **The whole variant** (celá varianta), nebo **Along** (podél) jedné osy mezi dvěma staničeními,
-  s okrajem na všechny strany (výchozí 200 m). Osy se nabízejí pro variantu, ve které pracujete.
-- **Content** (obsah): zapisované vrstvy. **Terrain** (terén) je ve výchozím stavu vypnutý, protože soubor značně
+- **Varianta**: vybrána je varianta, ve které pracujete.
+- **Úsek**: **Celá varianta**, nebo *Podél trasy …* mezi dvěma staničeními, s okrajem na každou stranu (výchozí
+  200 m). Nabízejí se trasy varianty, ve které pracujete.
+- **Obsah**: zapisované vrstvy. **Terén** je ve výchozím stavu vypnutý, protože soubor značně
   zvětší.
 
-**Cancel** (zrušit) vedle řádku s postupem export zastaví a žádný soubor se nezapíše. Výsledek vypíše, co soubor
-vynechává, stejně jako export IFC. Soubor glTF nikdy neobsahuje kabely, popisky míst, stromy a keře ani snímky na terénu.
+**Zrušit** vedle řádku s postupem export zastaví a žádný soubor se nezapíše. Výsledek vypíše, co soubor
+vynechává, stejně jako export IFC. Soubor glTF nikdy neobsahuje kabely, popisky míst, stromy a keře ani snímky
+na terénu.
 
-Exporty na kartě **Drawings** (výkresy) vypisují své nedostatky stejně: **Export…** po listech a **Model as DXF…**
-(model jako DXF) po objektech.
+Exporty na kartě **Výkresy** (Drawings) vypisují, co vynechaly, stejně: **Exportovat…** po listech a **Model
+jako DXF…** po objektech.
 
 ## Ověření
 
 Ověření soubor přečte zpět a zkontroluje ve třech vrstvách:
 
 1. **Pravidla schématu**: každá entita, atribut a pravidlo schématu IFC 4.3.
-2. **Strukturní pravidla**: každé GlobalId je jedinečné, každý prvek je v prostorové struktuře obsažen právě
+2. **Pravidla struktury**: každé GlobalId je jedinečné, každý prvek je v prostorové struktuře obsažen právě
    jednou, každá vlastnost má typ, který její sada očekává, a žádná vlastní sada vlastností nepoužívá předponu,
    kterou si vyhrazuje norma.
-3. **Osy přečtené zpět**: každou osu souboru přečte stejný čtenář jako **Import IFC alignments…**. Po exportu se
-   osy přečtené zpět musí shodovat se zapsanými do 1e-9 m.
+3. **Zpětné přečtení tras**: každá trasa souboru se přečte stejně jako při příkazu **Importovat trasy IFC…**. Po
+   exportu se přečtené trasy musí shodovat se zapsanými do 1e-9 m.
 
 Stejná kontrola běží i bez aplikace, na libovolném souboru IFC:
 
@@ -96,51 +95,49 @@ coypu-builder-backend ifc validate <soubor> [--json]
 
 Vypíše jeden řádek na nález (jeho vrstvu, klíč, GlobalId a větu) a počet každého klíče, nebo s `--json` jeden
 objekt JSON. Návratový kód je 0 pro platný soubor, 3 pro soubor s nálezy a 2, když soubor chybí nebo ho nelze
-přečíst. Soubor kontrolovaný z příkazové řádky nemá vedle sebe projekt, takže jeho třetí vrstva hlásí jen osy,
-které čtenář odmítne.
+přečíst. Při kontrole z příkazového řádku není s čím trasy porovnat, takže třetí vrstva hlásí jen trasy, které
+nelze přečíst.
 
 ## Třída IFC objektu
 
-Každý objekt, který export zapíše, dostane třídu IFC a, má-li ji třída, předdefinovaný typ. Pocházejí z jednoho
-ze tří míst, v tomto pořadí:
+Každý objekt, který export zapíše, dostane třídu IFC a, má-li ji třída, předdefinovaný typ. Bere je z jednoho ze
+tří míst, v tomto pořadí:
 
-1. **Vaše přepsání** nastavené v Inspektoru.
-2. **Vlastní třída položky**, kterou položka knihovny deklaruje.
-3. **Tabulka přiřazení**, třída, kterou export dává každému druhu objektu.
+1. **Vaše přepsání**, nastavené v **Inspektoru** (Inspector).
+2. **Vlastní třída položky**, uvedená v definici položky knihovny.
+3. **Převodní tabulka**: třída, kterou export dává každému druhu objektu.
 
-Vyberte umístěný prvek, výhybku nebo návrh: Inspektor ukáže oddíl **IFC** se třídou, předdefinovaným typem, tím,
-odkud pocházejí, a GlobalId, které pro objekt zapíše export, s tlačítkem **Copy** (kopírovat).
+Vyberte umístěný prvek, výhybku nebo návrh: Inspektor ukáže oddíl **IFC** se třídou, předdefinovaným typem,
+jejich původem a s GlobalId, které export pro objekt zapíše, s tlačítkem **Kopírovat**.
 
-Chcete-li třídu změnit, vyhledejte v seznamu tříd IFC 4.3 pod **Override the class** (přepsat třídu) jednu,
-vyberte ji a pak vyberte předdefinovaný typ ze seznamu třídy, který končí položkou **USERDEFINED**. **Apply**
-(použít) nastaví třídu a typ vybraným objektům jedním krokem, který lze vrátit. **Reset** (obnovit) vaše přepsání
-zruší, takže opět platí třída položky nebo tabulka přiřazení. Třída nebo typ, které schéma nepovoluje, jsou
-odmítnuty větou, která je jmenuje, a nic se nezmění.
+Chcete-li třídu změnit, vyhledejte ji v seznamu tříd IFC 4.3 pod **Přepsat třídu**, vyberte ji a pak zvolte
+předdefinovaný typ ze seznamu, který končí položkou `USERDEFINED`. **Použít** nastaví třídu a typ vybraným
+objektům jedním krokem, který lze vrátit. **Obnovit** vaše přepsání zruší, takže opět platí třída položky nebo
+převodní tabulka. Třídu nebo typ, které schéma nepovoluje, dialog odmítne, uvede je v hlášení a nic se nezmění.
 
 GlobalId objektu se nezmění, když ho posunete, změníte jeho parametry, zařadíte ho do etapy nebo změníte jeho
 třídu, takže ho jiný program může sledovat od jednoho exportu k dalšímu.
 
-## Import os
+## Import tras
 
-**Import IFC alignments…** se zeptá na soubor IFC 4.3 a načte jeho osy do projektu, každou s jejím směrovým a
-výškovým řešením, převýšením a skoky staničení jejích stanic. Importovaná osa je jako osa importovaná z LandXML:
+**Importovat trasy IFC…** se zeptá na soubor IFC 4.3 a načte jeho trasy do projektu, každou s jejím směrovým a
+výškovým řešením, převýšením a skoky ve staničení. Importovaná trasa je stejná jako trasa importovaná z LandXML:
 chcete-li ji upravovat, odvoďte z ní návrh.
 
-Nový import téhož souboru se zeptá, zda nahradit osy, které z něj byly importovány dříve. **Replace and show the
-changes** (nahradit a ukázat změny) je nahradí a otevře zprávu o změnách: jednu položku na každý úsek, který
-přibyl, změnil se nebo zmizel, pojmenovanou podle řešení a čísla úseku, s jeho typem před a po v popisku. Návrhy
-odvozené z nahrazených os zůstanou, jak jsou.
+Když importujete týž soubor znovu, aplikace se zeptá, zda nahradit trasy, které z něj byly importovány dříve.
+**Nahradit a ukázat změny** je nahradí a otevře přehled změn: jednu položku na každý úsek, který přibyl, změnil
+se nebo zmizel, pojmenovanou podle druhu řešení (směrově, výškově, převýšení) a čísla úseku, s původním a novým
+typem v nápovědě. Návrhy odvozené z nahrazených tras zůstanou beze změny.
 
-Nový projekt může začít také ze souboru IFC: v **New project…** (nový projekt) zvolte **From IFC 4.3 alignments**
-(z os IFC 4.3), vyberte soubor a souřadnicový referenční systém a projekt začne s návrhem odvozeným z osy, kterou
-vyberete.
+Nový projekt může začít také ze souboru IFC: v **Nový projekt…** zvolte **Z tras IFC 4.3**, vyberte soubor a
+souřadnicový systém a projekt začne s návrhem odvozeným z trasy, kterou vyberete.
 
-## Modely IFC jako kontext
+## Modely IFC jako okolí
 
-Model IFC jiné strany, například budovu stanice nebo most, lze ukázat v pohledu jako kontext. V **Import…** zvolte
-**Models** (modely) a soubor IFC. Každý prvek modelu se stane jedním objektem kontextu s klíčem podle svého
-GlobalId, umístěným podle převodu na mapu, který model obsahuje, nebo, když ho nemá, podle bodu vložení, který
-zadáte. Objekty kontextu se v pohledu zobrazují, ale nikdy se neexportují.
+Cizí model IFC, například staniční budovu nebo most, lze ukázat v pohledu jako okolí. V dialogu **Importovat…**
+zvolte **Modely** a soubor IFC. Každý prvek modelu se stane jedním objektem okolí, označeným svým GlobalId.
+Umístí se podle převodu do souřadnicového systému (IfcMapConversion), který model obsahuje, nebo, když ho nemá,
+podle bodu vložení, který zadáte. Objekty okolí se v pohledu zobrazují, ale nikdy se neexportují.
 
 ---
 

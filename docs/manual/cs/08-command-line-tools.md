@@ -3,11 +3,11 @@
 [Obsah](index.md) · [English](../en/08-command-line-tools.md)
 
 Backend aplikace COYPU Builder je zároveň program pro příkazový řádek, `coypu-builder-backend`. Bez otevírání
-okna aplikace kontroluje a zapisuje soubory LandXML, sestaví projekt podle předpisu, zapisuje exporty a sestavy
-projektu, kontroluje soubory IFC, zapisuje obálky koridoru a vyhledává mapové listy ČÚZK. Jeho hlášení a výstupy
-jsou v angličtině.
+okna aplikace kontroluje a zapisuje soubory LandXML, sestavuje projekty podle předpisu, zapisuje exporty a
+sestavy projektu, kontroluje soubory IFC, zapisuje obálky koridoru a vyhledává mapové listy ČÚZK. Jeho hlášení a
+výstupy jsou v angličtině.
 
-## Jak jej spustit
+## Jak ho spustit
 
 1. Otevřete PowerShell.
 2. Přejděte do složky backendu:
@@ -76,9 +76,9 @@ alignment 'Track 1': 65 elements, station 0.000 → 18184.972 m (length 18184.97
 | `application` | Program, který soubor zapsal, a dialekt, který Builder rozpoznal ([kapitola 3](03-projects-and-alignments.md#co-builder-z-landxml-čte)). |
 | `crs` | Použitý souřadnicový systém. |
 | `alignment …` | Název, počet prvků geometrie, počáteční a koncové staničení a délka. |
-| `profile PVIs`, `cant stations`, `pivot` | Počet lomových bodů nivelety, počet bodů převýšení a kolejnice, kolem které se kolej kvůli převýšení natáčí. |
-| `end-point closure max` | Největší rozdíl mezi koncem prvku, jak jej vypočte Builder, a koncovým bodem zapsaným v souboru. |
-| `max heading jump` | Největší změna směru mezi dvěma sousedními prvky. |
+| `profile PVIs`, `cant stations`, `pivot` | Počet lomů nivelety, počet bodů převýšení a kolejnice, kolem které se kolej při převýšení naklápí. |
+| `end-point closure max` | Největší rozdíl mezi koncem prvku, jak ho vypočte Builder, a koncovým bodem zapsaným v souboru. |
+| `max heading jump` | Největší směrový lom mezi dvěma sousedními prvky. |
 | `frame table …` | Navzorkovaná trasa: počet řádků, rozsah výšek a největší křivost. |
 | `warning: …` | Cokoli, co import zaznamenal, každé na jednom řádku. |
 
@@ -192,7 +192,7 @@ sestava obsahuje výměry a rozpočet a rozpočet potřebuje v projektu aktivní
 uv run coypu-builder-backend ifc validate $env:COYPU_DATA\smoke.ifc
 ```
 
-Vypíše jeden řádek na každé zjištění a jejich počet, u platného souboru 0. `--json` vypíše výsledek jako JSON. Co se
+Vypíše jeden řádek na každý nález a jejich počet, u platného souboru 0. `--json` vypíše výsledek jako JSON. Co se
 kontroluje, popisuje [kapitola 26](26-ifc.md#ověření).
 
 ## check — kontrola projektu podle balíčků pravidel
@@ -223,11 +223,11 @@ který už běží (`tools\run_dev.ps1 -NoBackend` nebo volba klienta `--attach`
 | Volba | Význam | Výchozí hodnota |
 |---|---|---|
 | `--port <n>` | Místní port. 0 zvolí volný port. | 0 |
-| `--exit-with-parent <PID>` | Ukončit se samočinně, jakmile skončí proces s tímto číslem. | — |
+| `--exit-with-parent <PID>` | Službu ukončí sama, jakmile skončí proces s tímto číslem. | — |
 
 Služba naslouchá pouze na adrese `127.0.0.1`. Při spuštění vypíše jeden řádek se svým portem a číslem procesu
 a zapíše záznam s portem a tokenem relace do souboru, který může číst jen váš uživatelský účet
-([kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)). Zastavíte ji klávesami **Ctrl+C**.
+([kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)). Zastavíte ji klávesami `Ctrl+C`.
 
 ## Server MCP pro asistenty s umělou inteligencí (experimentální)
 
@@ -241,11 +241,11 @@ Co smí asistent dělat, záleží na tom, jak byl server spuštěn:
 
 | Spuštěn | Když COYPU Builder běží | Když neběží |
 |---|---|---|
-| bez `--allow-writes` (výchozí) | Čte otevřený projekt. Nemůže jej změnit ani místo něj otevřít jiný. | Otevírá uložené projekty a čte je. Nezapíše žádný soubor. |
+| bez `--allow-writes` (výchozí) | Čte otevřený projekt. Nemůže ho změnit ani místo něj otevřít jiný. | Otevírá uložené projekty a čte je. Nezapíše žádný soubor. |
 | s `--allow-writes` | **Může otevřený projekt měnit**, uložit jej, zapisovat soubory a otevřít nebo založit v okně jiný projekt. | Může měnit projekty, které otevře nebo založí, ukládat je a zapisovat soubory. |
 
-- Každá změna, kterou asistent provede, je jeden záznam na kartě **History** (historie) s označením **Assistant**
-  a **Ctrl+Z** ji vrátí. Uložený nebo zapsaný soubor příkaz zpět nevrátí.
+- Každá změna, kterou asistent provede, je jeden záznam na kartě **Historie** (History) s označením **Asistent**
+  a `Ctrl+Z` ji vrátí. Uložení ani zápis souboru takto vrátit nelze.
 - Dokud má otevřený projekt neuložené změny, nemůže jej asistent nahradit jiným.
 - Server spouštějte s `--allow-writes`, jen když chcete, aby asistent něco měnil, a projekt předtím uložte.
 - Co asistent přečte, odchází do služby umělé inteligence, ke které jste jej připojili.

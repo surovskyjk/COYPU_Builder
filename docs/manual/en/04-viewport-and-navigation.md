@@ -30,7 +30,8 @@ Click a tab to see its commands. In the Sandbox style the tabs are one menu butt
 | **Construct** | Designs, variants, structures, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
 | **Review** | Checks, review topics, quantities and measuring | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
 | **Junctions** | Placing turnouts and other junctions, and checking the network | [21](21-junctions.md) |
-| **Model** | The library, placing objects, labels, cables, systems by rule and IFC | [18](18-library-and-placement.md), [37](37-cables.md), [20](20-systems.md), [26](26-ifc.md) |
+| **Model** | The library, placing objects, labels and IFC | [18](18-library-and-placement.md), [26](26-ifc.md) |
+| **Equip** | Systems by rule (platforms, masts, signals, signs and more) and cables | [20](20-systems.md), [37](37-cables.md) |
 | **Animate** | Computing runs, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Drawings** | Sheets, and the model as a DXF | [25](25-drawings.md), [9](09-file-formats.md#the-model-as-a-dxf) |
 

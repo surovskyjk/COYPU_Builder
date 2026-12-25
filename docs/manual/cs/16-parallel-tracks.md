@@ -2,72 +2,71 @@
 
 [Obsah](index.md) · [English](../en/16-parallel-tracks.md)
 
-Druhá kolej se odvozuje od návrhu, své referenční koleje. Odvozená kolej má pravidlo osové vzdálenosti a
-sleduje každou změnu referenční koleje: když táhnete PI referenční koleje, odvozená kolej se posune s ní ve
-stejné změně, kterou jedno Ctrl+Z vrátí. Odvozená kolej je samostatný návrh s vlastním staničením a lze ji
-exportovat jako každý jiný návrh.
+Druhá kolej se odvozuje od návrhu, který je její výchozí kolejí. Odvozená kolej má pravidlo osové vzdálenosti a
+sleduje každou změnu výchozí koleje: když táhnete PI výchozí koleje, odvozená kolej se posune s ní v téže změně,
+takže obojí vrátí jedno `Ctrl+Z`. Odvozená kolej je samostatný návrh s vlastním staničením a lze ji exportovat
+jako každý jiný návrh.
 
 ## Přidání souběžné koleje
 
 Vyberte návrh nebo jej otevřete v režimu úprav (viz [Úprava trasy](12-editing-an-alignment.md)). Na kartě
-**Construct** ve skupině Alignment stiskněte **Parallel track…** (souběžná kolej). Dialog se ptá na:
+**Návrh** (Construct) ve skupině **Trasa** stiskněte **Souběžná kolej…**. Dialog se ptá na:
 
 | Pole | Význam |
 |---|---|
-| **Side** (strana) | vlevo nebo vpravo ve směru staničení referenční koleje |
-| **Spacing (m)** (osová vzdálenost) | vzdálenost os obou kolejí v přímé |
+| **Strana** | vlevo nebo vpravo ve směru staničení výchozí koleje |
+| **Osová vzdálenost (m)** | vzdálenost os obou kolejí v přímé |
 
-Osová vzdálenost začíná na hodnotě `track_spacing_m` ze šablony projektu a řádek pod polem šablonu jmenuje.
-Když hodnotu ponecháte, kolej převezme i tabulku rozšíření ze šablony. Když ji změníte, řádky rozšíření ze
-šablony zůstanou s vaší vzdáleností. Projekt bez šablony, nebo se šablonou bez osové vzdálenosti, začíná s
-prázdným polem: vzdálenost zadejte.
+V poli je nejprve hodnota `track_spacing_m` ze šablony projektu a řádek pod ním šablonu jmenuje. Když hodnotu
+ponecháte, kolej převezme i tabulku rozšíření ze šablony. Když ji změníte, řádky rozšíření ze šablony zůstanou s
+vaší vzdáleností. V projektu bez šablony, nebo se šablonou bez osové vzdálenosti, je pole prázdné: vzdálenost
+zadejte.
 
-Stiskněte **Add** (přidat). Nová kolej dostane jméno podle referenční koleje, například `Main line (left)`, a tak
-ji uvidíte v panelu Vrstvy. Otevře se v režimu úprav a vedle ní je vykreslena referenční kolej. Když kolej
-nelze sestavit, dialog řekne proč a jmenuje PI, například když je vzdálenost větší než poloměr oblouku nebo
-když rozšíření potřebuje delší přechodnici, než dovolí přímá.
+Stiskněte **Přidat**. Nová kolej dostane jméno podle výchozí koleje, například `Main line (left)`, a pod ním ji
+najdete v panelu **Vrstvy** (Layers). Otevře se v režimu úprav a vedle ní je vykreslena výchozí kolej. Když
+kolej nelze sestavit, dialog uvede důvod a příslušný PI, například když je vzdálenost větší než poloměr oblouku
+nebo když rozšíření potřebuje delší přechodnici, než dovolí přímá.
 
 ## Jak se odvozená kolej sestaví
 
-- Její přímé jsou přímé referenční koleje posunuté stranou o osovou vzdálenost.
-- Její oblouky mají stejné středy jako oblouky referenční koleje. V oblouku, jehož poloměr nepřesahuje
+- Její přímé jsou přímé výchozí koleje posunuté stranou o osovou vzdálenost.
+- Její oblouky mají stejné středy jako oblouky výchozí koleje. V oblouku, jehož poloměr nepřesahuje
   poloměr některého řádku rozšíření, se vzdálenost zvětší o rozšíření toho řádku (platí řádek s nejmenším
   poloměrem, který oblouk ještě pokrývá).
-- Její přechodnice jsou stejných druhů jako u referenční koleje, s délkami dopočtenými tak, aby oblouky
+- Její přechodnice jsou stejného druhu jako u výchozí koleje, s délkami dopočtenými tak, aby oblouky
   zůstaly soustředné.
-- Její výškové řešení má lomy sklonu, výšky a poloměry zakružovacích oblouků referenční koleje, umístěné v
-  bodech proti nim.
-- Její převýšení je převýšení referenční koleje, oblouk po oblouku, pokud oblouku nezadáte vlastní.
+- Její výškové řešení má lomy sklonu, výšky a poloměry výškových oblouků výchozí koleje, umístěné v bodech
+  ležících proti nim.
+- Její převýšení je v každém oblouku stejné jako u výchozí koleje, pokud oblouku nezadáte vlastní.
 
 ## Úprava osové vzdálenosti
 
-Otevřete odvozenou kolej v režimu úprav. Inspector ukáže oddíl **Parallel track** (souběžná kolej): návrh, od kterého je odvozena,
+Otevřete odvozenou kolej v režimu úprav. Inspektor ukáže oddíl **Souběžná kolej**: návrh, od kterého je odvozena,
 stranu a pravidlo osové vzdálenosti:
 
-- **Spacing** (osová vzdálenost): vzdálenost v přímé.
-- **Widening in curves** (rozšíření v obloucích): jeden řádek na poloměr, **R ≤** a rozšíření **e**, v metrech. **Add widening
-  row** řádek přidá, **×** jej odebere.
-- **Cant per curve** (převýšení po obloucích): jedno pole na oblouk. Prázdné pole znamená převýšení referenční koleje, které
-  je v poli šedě; hodnota je vlastní převýšení této koleje.
+- **Osová vzdálenost**: vzdálenost v přímé.
+- **Rozšíření v obloucích**: jeden řádek na poloměr, **R ≤** a rozšíření **e**, v metrech. **Přidat řádek
+  rozšíření** řádek přidá, **×** jej odebere.
+- **Převýšení po obloucích**: jedno pole na oblouk. Prázdné pole znamená převýšení výchozí koleje, které je v
+  poli šedě; vyplněná hodnota je vlastní převýšení této koleje.
 
-Každá změna kolej hned znovu sestaví, jako jednu změnu, kterou Ctrl+Z vrátí. Pravidlo, se kterým kolej
+Po každé změně se kolej hned znovu sestaví, jako jediná změna, kterou `Ctrl+Z` vrátí. Pravidlo, se kterým kolej
 sestavit nelze, je odmítnuto s důvodem pod poli a staré hodnoty se vrátí.
 
 ## Odvozená kolej ve 3D pohledu
 
-Body PI odvozené koleje jsou modrošedé a nelze je táhnout. Když na jeden ukážete, uvidíte důvod, *Derived
-from "Main line"; detach it to edit.*, se staničením PI a staničením referenční koleje proti němu. Stisk na
-něj tažení nezačne.
+Body PI odvozené koleje jsou modrošedé a nelze je táhnout. Když na některý ukážete, uvidíte důvod, *Odvozeno z
+„Main line“; odpojte ji, abyste ji mohli upravovat.*, se staničením PI a staničením výchozí koleje proti němu.
 
-Když je v režimu úprav referenční kolej, jsou vedle ní vykresleny její odvozené koleje a každé tažení PI
-referenční koleje je po uvolnění tlačítka posune.
+Když je v režimu úprav výchozí kolej, jsou vedle ní vykresleny její odvozené koleje a po každém tažení PI
+výchozí koleje se při uvolnění tlačítka posunou.
 
 ## Odpojení
 
-**Detach** (odpojit) v Inspectoru udělá z odvozené koleje samostatný návrh. Geometrii si ponechá přesně, její PI lze
-táhnout a referenční kolej už nesleduje. Ctrl+Z ji znovu připojí.
+**Odpojit** v Inspektoru udělá z odvozené koleje samostatný návrh. Geometrie zůstane přesně stejná, PI lze
+táhnout a kolej už výchozí kolej nesleduje. `Ctrl+Z` ji znovu připojí.
 
-Smazání referenční koleje odpojí její odvozené koleje ve stejné změně.
+Smazáním výchozí koleje se její odvozené koleje v téže změně odpojí.
 
 ---
 

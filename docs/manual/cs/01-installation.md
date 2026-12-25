@@ -83,13 +83,12 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
    ..\tools\run_dev.ps1
    ```
 
-2. Počkejte na okno. Skript nejprve spustí backend bez okna (vypíše
+2. Počkejte na okno. Skript nejprve spustí backend, který nemá vlastní okno (vypíše
    `Starting backend on ws://127.0.0.1:8765, without a window` a cestu k souboru protokolu backendu), počká,
    až bude backend připraven (nejvýše 60 sekund), a pak otevře okno COYPU Builder.
-3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: ready**
-   (backend: připraven), je aplikace připravena k použití. Panel **Layers** (vrstvy) zobrazuje nápovědu
-   *Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.* (Zatím není
-   co zobrazit. Otevřete jízdu z programu COYPU nebo importujte terén a snímky ze skupiny Import.)
+3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: ready**, je
+   aplikace připravena k použití. Panel **Vrstvy** (Layers) zobrazuje nápovědu *Zatím není co ukázat. Otevřete
+   jízdu COYPU, nebo importujte terén a snímky ze skupiny Import.*
 4. Pokračujte [Rychlým startem](02-quick-start.md).
 
 Když zavřete okno COYPU Builder, skript zastaví backend, který spustil, a znovu vypíše cestu k jeho
@@ -149,7 +148,7 @@ Do složky `<checkout>` se nic nezapisuje kromě dvou složek, které vytvoří 
 | Mezipaměť stažených online dat, jedna složka na zdroj | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |
 | Mezipaměť seznamů mapových listů ČÚZK pro nástroje příkazové řádky | `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\` | `~/.cache/coypu-builder/cuzk-atom/` |
 | Pracovní kopie souborů importovaných do otevřeného projektu | `%LOCALAPPDATA%\COYPU Builder\cache\projects\` | `~/.cache/coypu-builder/projects/` |
-| Pracovní složky offline renderů, jedna na běh, po chybě ponechaná kvůli logu | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
+| Pracovní složky vykreslování v Blenderu, jedna na běh, po chybě ponechaná kvůli protokolu | `%LOCALAPPDATA%\COYPU Builder\cache\render-jobs\` | `~/.cache/coypu-builder/render-jobs/` |
 | Protokoly: protokoly chyb backendu a protokol backendu, který spouští `tools\run_dev.ps1` | `%LOCALAPPDATA%\COYPU Builder\logs\` | `$XDG_STATE_HOME/coypu-builder/logs/`, výchozí `~/.local/state/coypu-builder/logs/` |
 
 Vaše vlastní projekty (`.coypub`) jsou běžné soubory, které uložíte, kam chcete. Platí jediné pravidlo:
@@ -171,7 +170,7 @@ stáhnou znovu.
    git pull
    ```
 
-3. Aktualizujte prostředí backendu stejným příkazem jako při nastavení:
+3. Aktualizujte prostředí backendu stejným příkazem jako při prvním nastavení:
 
    ```powershell
    cd backend

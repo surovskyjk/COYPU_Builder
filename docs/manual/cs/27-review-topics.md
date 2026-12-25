@@ -2,110 +2,111 @@
 
 [Obsah](index.md) · [English](../en/27-review-topics.md)
 
-Připomínka k revizi (review topic) je poznámka k návrhu uložená v projektu: název, stav, kdo se na ni má podívat,
-objekty, kterých se týká, pohled, ve kterém vznikla, s obrázkem tohoto pohledu, a vlákno komentářů. S jinými
+Připomínka k revizi je poznámka k návrhu uložená v projektu: název, stav, kdo se na ni má podívat,
+objekty, kterých se týká, pohled, ve kterém vznikla, i s jeho obrázkem, a komentáře. S jinými
 nástroji BIM se připomínky vyměňují jako soubory BCF, takže posuzovatel, který pracuje v jiném programu, je může
 přečíst, odpovědět na ně a poslat je zpět. Připomínky nepatří k variantě: všechny varianty ukazují tytéž
 připomínky.
 
-## Skupina Topics
+## Skupina Připomínky
 
-Karta **Review** má za skupinou **Checks** (kontroly) skupinu **Topics** (připomínky):
+Karta **Kontrola** (Review) má za skupinou **Kontroly** skupinu **Připomínky**:
 
 | Tlačítko | Co dělá |
 |---|---|
-| **Add topic** (přidat připomínku) | Zachytí současný pohled a otevře malý dialog pro novou připomínku. |
-| **Topics** (připomínky) | Otevře nebo zavře panel připomínek. Číslo na tlačítku je počet otevřených připomínek. |
-| **Import BCF…** | Načte soubor BCF do projektu. |
-| **Export BCF…** | Zapíše připomínky, případně i otevřená zjištění kontrol, do souboru BCF. Během exportu tlačítko ukazuje jeho postup a stisk jej zruší. |
+| **Přidat připomínku** | Uloží současný pohled a otevře malý dialog pro novou připomínku. |
+| **Připomínky** | Otevře nebo zavře panel připomínek. Číslo na tlačítku je počet otevřených připomínek. |
+| **Importovat BCF…** | Načte soubor BCF do projektu. |
+| **Exportovat BCF…** | Zapíše připomínky, případně i otevřené vady z kontrol, do souboru BCF. Během exportu tlačítko ukazuje jeho postup; dalším stisknutím export zrušíte. |
 
 ## Přidání připomínky
 
 Vyberte objekt, kterého se připomínka týká, nastavte pohled tak, aby ukazoval, co máte na mysli, a stiskněte
-**Add topic**. Pohled se zachytí v tu chvíli: kamera 3D pohledu, nebo půdorysu, je-li zobrazen půdorys
-(ortogonální kamera), a obrázek pohledu široký nejvýše 1920 pixelů. Dialog obrázek ukáže a zeptá se na:
+**Přidat připomínku**. Uloží se pohled v tu chvíli: kamera 3D pohledu, nebo půdorysu, je-li zobrazen (pravoúhlá
+kamera), a obrázek pohledu široký nejvýše 1920 pixelů. Dialog obrázek ukáže a zeptá se na:
 
 - **název** (povinný);
-- **typ** (Issue – problém, Request – požadavek, Comment – komentář, Clash – kolize, Remark – poznámka) a
-  **prioritu** (Low – nízká, Normal – běžná, High – vysoká, Critical – kritická);
+- **typ** (*Problém*, *Požadavek*, *Komentář*, *Kolize*, *Poznámka*) a **prioritu** (*Nízká*, *Běžná*, *Vysoká*,
+  *Kritická*);
 - **štítky** oddělené čárkami;
 - **popis**, **řešitele** a **termín**, zapsaný jako rok-měsíc-den, například 2027-03-31;
-- **vaše jméno**, které ponese každá připomínka a každý komentář, které napíšete. Pamatuje se pro příště. Bez
-  jména nesou vaše připomínky „unknown“.
+- **vaše jméno**, které bude u každé připomínky a každého komentáře, které napíšete. Uloží se pro příště. Bez
+  jména je u vašich připomínek „unknown“.
 
-**Attach the selection** (připojit výběr) přidá vybraný objekt do připomínky jako její komponentu; když volbu
-zrušíte, nepřidá se žádný. **Add topic** připomínku odešle i s obrázkem. Jedno **Ctrl+Z** ji opět odstraní.
+Volba *Připojit výběr (… objektů)* přidá vybrané objekty do připomínky jako její prvky; když ji zrušíte, nepřidá
+se žádný. **Přidat připomínku** připomínku uloží i s obrázkem. Jedno `Ctrl+Z` ji zase odebere.
 
 ## Panel připomínek
 
-**Topics** otevře panel pod **Inspectorem**; ve stylu Sandbox plave vlevo od Inspectoru. Horní část vypisuje
-připomínky od nejnovější. Každý řádek má tečku v barvě stavu, název, počet komentářů, typ, prioritu a datum
-poslední změny. Seznamy nad ním omezí výpis na jeden stav nebo jeden štítek a pole vedle nich najde část názvu.
-Připomínky smažete tak, že vyberete řádky a stisknete **Delete**; jedno Ctrl+Z je vrátí.
+**Připomínky** otevře panel pod **Inspektorem** (Inspector); ve stylu **Sandbox** plave vlevo od Inspektoru.
+Horní část vypisuje připomínky od nejnovější. Každý řádek má tečku v barvě stavu, název, počet komentářů, typ,
+prioritu a datum poslední změny. Seznamy nad ním omezí výpis na jeden stav nebo jeden štítek a pole vedle nich
+najde část názvu. Připomínky smažete tak, že vyberete řádky a stisknete **Smazat** (`Delete`); jedno `Ctrl+Z` je
+vrátí.
 
-Klepnutím na řádek nebo klávesou **Enter** na něm se připomínka otevře pod seznamem:
+Kliknutím na řádek nebo klávesou `Enter` na něm připomínku otevřete pod seznamem:
 
-- **Pole.** Název, typ, stav, prioritu, štítky, řešitele, termín a popis upravíte přímo na místě. Úprava se
-  uloží, když stisknete Enter nebo pole opustíte, a každá uložená úprava je jeden krok historie, takže ji Ctrl+Z
-  vrátí. Vymazáním řešitele nebo termínu je odstraníte.
-- **Komponenty.** Objekty, kterých se připomínka týká. Klepnutím objekt vyberete a pohled k němu přeletí.
-  Komponenta, kterou jmenoval soubor BCF, ale projekt ji nemá, je šedá a ukazuje svůj IFC GlobalId; její popisek
-  říká, že žádný objekt projektu tento identifikátor nemá.
-- **Show issue** (ukázat zjištění). Připomínka vzniklá ze zjištění kontrol má toto tlačítko: otevře seznam
-  zjištění na tomto zjištění.
-- **Pohledy.** Obrázek každého pohledu, který připomínka uchovává. Klepnutím na něj přejdete do tohoto pohledu
-  (viz níže).
+- **Údaje.** Název, typ, stav, prioritu, štítky, řešitele, termín a popis upravíte přímo na místě. Úprava se
+  uloží, když stisknete `Enter` nebo pole opustíte, a každá uložená úprava je jeden krok historie, takže ji `Ctrl+Z`
+  vrátí. Řešitele nebo termín odstraníte vymazáním pole.
+- **Prvky.** Objekty, kterých se připomínka týká. Kliknutím objekt vyberete a pohled k němu přeletí. Prvek,
+  který je v souboru BCF, ale v projektu není, je šedý a ukazuje své IFC GlobalId; jeho nápověda uvádí, že v
+  projektu nebyl nalezen.
+- **Ukázat vadu**. Toto tlačítko má připomínka, která vznikla z vady nalezené kontrolami: otevře seznam vad a
+  danou vadu v něm vybere.
+- **Uložené pohledy.** Obrázek každého pohledu uloženého v připomínce. Kliknutím na něj do pohledu přejdete (viz
+  níže).
 - **Komentáře.** Komentáře v pořadí, v jakém vznikly, každý s autorem a časem. Komentář napsaný i s pohledem má
-  tlačítko **Its view** (jeho pohled), které do pohledu přejde.
-- **Add comment** (přidat komentář). Napište text do pole a stiskněte **Add comment** nebo **Ctrl+Enter**. Je-li
-  zaškrtnuto **With the current view** (se současným pohledem), přidá se ke komentáři současná kamera a její
+  tlačítko **Jeho pohled**, které do pohledu přejde.
+- **Přidat komentář**. Napište text do pole a stiskněte **Přidat komentář** nebo `Ctrl+Enter`. Je-li
+  zaškrtnuto **Se současným pohledem**, přidá se ke komentáři současná kamera a její
   obrázek jako pohled.
 
 ## Přechod do pohledu
 
-Klepnutí na pohled ukáže jeho kameru: perspektivní kameru ve 3D pohledu, která se postaví tam, kde kamera stála,
-a dívá se stejným směrem, ortogonální v půdorysu, se středem pod ní a v jejím měřítku. První objekt pohledu se
-vybere a v rohu pohledu se zobrazí obrázek připomínky, abyste jej mohli porovnat s tím, co projekt ukazuje nyní.
-Klávesou **Esc** se vrátíte k předchozímu pohledu a obrázek se zavře.
+Po kliknutí na uložený pohled se nastaví jeho kamera: perspektivní ve 3D pohledu, na původním místě a ve stejném
+směru, pravoúhlá v půdorysu, se stejným středem a měřítkem. První objekt pohledu se vybere a v rohu se zobrazí
+obrázek připomínky, abyste ho mohli porovnat se současným stavem projektu. Klávesou `Esc` se vrátíte k
+předchozímu pohledu a obrázek se zavře.
 
-Orbitální kamera 3D pohledu se nenaklání do strany a nedívá se zdola nad horizont ani přímo dolů, takže kamera
-z jiného programu, která to dělá, se ukáže tak blízko, jak to orbitální kamera dovolí.
+Kamera **Orbit** ve 3D pohledu se nenaklání do strany a nedívá se zdola nad horizont ani přímo dolů, takže se
+takový pohled z jiného programu ukáže jen přibližně.
 
 ## Klávesnice
 
-Panel je oblast zaměření (viz [Klávesnice](11-keyboard.md)): **Tab** a **Shift+Tab** přecházejí mezi seznamem,
-poli a polem komentáře. **Enter** na řádku jej otevře, **Ctrl+Enter** v poli komentáře komentář odešle a **Esc**
-vrátí klávesy tam, kde byly, než je panel převzal.
+Panel je oblast fokusu (viz [Klávesnice](11-keyboard.md)): `Tab` a `Shift+Tab` přecházejí mezi seznamem, poli a
+polem komentáře. `Enter` na řádku připomínku otevře, `Ctrl+Enter` v poli komentáře komentář odešle a `Esc` vrátí
+fokus tam, kde byl před vstupem do panelu.
 
 ## Import souboru BCF
 
-**Import BCF…** načte soubor `.bcf` nebo `.bcfzip` ve verzi BCF 3.0. Import je jeden krok historie: jedno Ctrl+Z
-vrátí celý. Stavový řádek pak řekne, kolik připomínek přibylo, kolik se aktualizovalo a kolik zůstalo beze změny
-a kolik komentářů a pohledů přibylo. Připomínka, kterou projekt už má, se aktualizuje, je-li kopie v souboru
-novější, a komentáře a pohledy se přidávají, nikdy neodebírají. Komponenty se k objektům projektu přiřazují podle
-IFC GlobalId, toho, který zapisuje export IFC; počet těch, které nejmenují žádný objekt projektu, se také ohlásí.
-Obrázek, který není souborem PNG o velikosti nejvýše 15 MiB, se vynechá a započítá.
+**Importovat BCF…** načte soubor `.bcf` nebo `.bcfzip` ve verzi BCF 3.0. Import je jeden krok historie: jedno
+`Ctrl+Z` ho vrátí celý. Stavový řádek pak uvede, kolik připomínek přibylo, kolik se aktualizovalo a kolik
+zůstalo beze změny a kolik komentářů a pohledů přibylo. Připomínka, kterou projekt už má, se aktualizuje, je-li
+kopie v souboru novější, a komentáře a pohledy se přidávají, nikdy neodebírají. Prvky se k objektům projektu
+přiřazují podle IFC GlobalId, stejného, jaké zapisuje export IFC; stavový řádek uvede i počet těch, které
+žádnému objektu neodpovídají. Obrázek, který není souborem PNG do 15 MiB, se vynechá a stavový řádek uvede,
+kolik jich bylo.
 
 ## Export souboru BCF
 
-**Export BCF…** otevře dialog:
+**Exportovat BCF…** otevře dialog:
 
-- **All topics** (všechny připomínky) nebo **The selected topics** (vybrané připomínky, tedy řádky vybrané v
-  panelu);
-- **Include open check issues** (včetně otevřených zjištění kontrol): každé zjištění posledního běhu kontrol,
-  které není přijaté, se zapíše jako samostatná připomínka s pohledem na jeho staničení. Totéž zjištění dostane
-  vždy tutéž připomínku, takže se k ní odpověď posuzovatele vrátí;
-- soubor, napsaný nebo vybraný tlačítkem **Browse…** (procházet). Existující soubor se nahradí, jen když to
+- *Všechny připomínky*, nebo *Vybrané připomínky*, tedy řádky vybrané v panelu;
+- **Včetně otevřených vad z kontrol**: každá vada z posledního běhu kontrol, která není přijatá, se zapíše jako
+  samostatná připomínka s pohledem na její staničení. Táž vada dostane vždy tutéž připomínku, takže se k ní
+  odpověď posuzovatele přiřadí;
+- soubor, napsaný nebo vybraný tlačítkem **Procházet…**. Existující soubor se nahradí, jen když to
   potvrdíte.
 
-Export běží na pozadí; tlačítko **Export BCF…** ukazuje jeho postup a stiskem jej zrušíte. Zrušený export
+Export běží na pozadí; tlačítko **Exportovat BCF…** ukazuje jeho postup a stisknutím ho zrušíte. Zrušený export
 nezanechá žádný soubor. Soubor je ve verzi BCF 3.0. Polohy se zapisují v souřadnicovém systému projektu, takže
-kamery padnou na správné místo v každém programu, který čte export IFC téhož projektu.
+kamery budou na správném místě v každém programu, který načte export IFC téhož projektu.
 
 ## Obrázky
 
 Obrázek připomínky je soubor PNG s pohledem, široký nejvýše 1920 pixelů. Obrázek větší než 15 MiB se neodešle a
-stavový řádek to oznámí. Obrázky se v projektu ukládají jednou, ať je ukazuje kolik připomínek chce.
+stavový řádek to oznámí. Každý obrázek se v projektu ukládá jen jednou, i když ho ukazuje několik připomínek.
 
 ---
 

@@ -5,192 +5,193 @@
 **Systém** je sada objektů, které za vás rozmístí **pravidlo**: stožáry a trolejový vodič podél koleje,
 nástupiště podél koleje a jeho vybavení, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice
 kříží kolej, kilometrovníky a hektometrovníky, nebo značky a tabule podél koleje. Vy zvolíte úsek a stranu,
-pravidlo určí polohu každého objektu z mezních hodnot aktivního balíčku pravidel (viz
-[Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku pravidel se pravidlo
-spustí znovu.
+pravidlo určí polohu každého objektu podle mezních hodnot aktivního balíčku pravidel (viz
+[Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku pravidel se rozmístí
+znovu.
 
-Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravidlo čte balíček pravidel, a jejich
-čísla nepocházejí z předpisů žádné železnice.
+Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravidlo pracuje s balíčkem pravidel, a
+jejich čísla nepocházejí z předpisů žádné železnice.
 
-## Skupina Systems
+## Skupina Systémy
 
-Skupina **Systems** (Systémy) je na kartě pásu karet **Equip** (příručka zatím popisuje anglické rozhraní, proto
-uvádíme anglické popisky). V rozvržení Engineering má pro každý druh jedno tlačítko, v rozvržení Sandbox je
-to jedna nabídka **Systems ▾**.
+Skupina **Systémy** je na kartě pásu karet **Vybavení** (Equip). Ve stylu rozhraní **Technický** má
+pro každý druh jedno tlačítko, ve stylu **Sandbox** je to jedna nabídka **Systémy ▾**.
 
 | Tlačítko | Umístí |
 |---|---|
-| **Catenary** | Stožáry a v každém poli trolejový vodič a nosné lano s věšáky podél úseku koleje, v roztečích podle mezí balíčku |
-| **Platform** | Nástupiště podél úseku koleje, jeho hranu v odsunu a výšce podle balíčku v rovině převýšené koleje |
-| **Platform furniture** | Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem |
-| **Trolleybus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
-| **Signals** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
-| **Crossing** | Celý železniční přejezd v místě, kde silnice kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
-| **Posts** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se staničením na své desce |
-| **Signs** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
+| **Trakční vedení** | Stožáry a v každém poli trolejový vodič a nosné lano s věšáky podél úseku koleje, s rozpětím podle mezí balíčku |
+| **Nástupiště** | Nástupiště podél úseku koleje, s hranou v odsazení a výšce podle balíčku v rovině převýšené koleje |
+| **Vybavení nástupiště** | Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem |
+| **Trolejbus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
+| **Návěstidla** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
+| **Přejezd** | Celý železniční přejezd v místě, kde silnice kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
+| **Sloupky** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se svým staničením na desce |
+| **Návěsti** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
 
-**Platform ▾** je nabídka se dvěma položkami, **Platform** (nástupiště) a **Platform furniture** (vybavení).
-Tlačítka **Trolleybus** a **Crossing** mají krátké popisky, aby se druhy vešly na kartu Equip při šířce 1280
-pixelů; jejich bublinové popisky a titulky dialogů uvádějí celé názvy, **Trolleybus wires** a **Level crossing**.
+**Nástupiště ▾** je nabídka se dvěma položkami, **Nástupiště** a **Vybavení nástupiště**. Tlačítka **Trolejbus**
+a **Přejezd** mají krátké popisky, aby se na kartu **Vybavení** při šířce 1280 pixelů vešly všechny druhy;
+jejich nápovědy a titulky dialogů uvádějí celé názvy, **Trolejbusové vedení** a **Železniční přejezd**.
 
-Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho popisek.
-Ukázky žádné pravidlo pro sloupky nemají, proto **Posts** zůstává šedé, dokud nenaimportujete balíček, který
-ho má (viz [Balíčky katalogu a pravidla rozmístění](33-catalogue-packs.md)).
+Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho nápověda.
+Ukázky žádné pravidlo pro sloupky nemají, proto **Sloupky** zůstává šedé, dokud nenaimportujete balíček, který
+ho má (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)).
 
 ## Umístění systému
 
-1. Klepněte na tlačítko druhu. Otevře se dialog **„<druh> by rule“**.
-2. **Rule** nabízí pravidla toho druhu s jejich původem (vestavěná ukázka, nebo vlastní pravidlo projektu),
-   režimy a licencí.
-3. Klepněte na **Pick a range on a track**. Dialog ustoupí a stavový řádek požádá o začátek. Klepněte na
-   začátek na koleji a veďte ukazatel podél ní: průhledný **náhled** (ghost) všech objektů, které by pravidlo
-   umístilo, ukazatel sleduje. Klepněte na konec na téže koleji. Dialog se vrátí s úsekem pod **Track
-   ranges** v km; staničení můžete přepsat nebo úsek odebrat tlačítkem **Remove**. **Esc** výběr zruší.
-4. Zvolte stranu **Side**, vlevo nebo vpravo od koleje ve směru rostoucího staničení.
-   **Whole design** přidá celou délku vybraného návrhu jako jeden úsek.
-   Když režimu návrhu žádné pravidlo neslouží, dialog to oznámí hned při otevření a **Place** nejde použít.
-   Vestavěná pravidla umístí nástupiště a trolejové vedení na železnici i na tramvajové trati.
-5. U přejezdu (**Level crossing**) zvolte silnici **Road**: návrh v režimu účelové komunikace, tramvaje nebo
-   trolejbusu, který kříží kolej v rámci úseku. Silnici nejprve nakreslete (viz
-   [Začátek návrhu](13-starting-a-design.md)); bez ní to seznam oznámí.
-6. **Parameters** jsou vlastní čísla pravidla, například odsun stožáru nebo šířka nástupiště.
-7. **Limits from the rule pack** jmenuje meze, které pravidlo čte, a balíček, ze kterého je čte: aktivní
-   balíček režimu návrhu.
-8. Klepněte na **Place**. Všechny objekty se umístí jako jeden krok, který **Undo** zase odebere.
+1. Klikněte na tlačítko druhu. Otevře se dialog **<druh> podle pravidla**.
+2. **Pravidlo** nabízí pravidla toho druhu s jejich původem (vestavěná ukázka, nebo vlastní pravidlo projektu),
+   druhy dopravy a licencí.
+3. Klikněte na **Vybrat úsek na koleji**. Dialog se skryje a stavový řádek vás vyzve k volbě začátku. Klikněte
+   na začátek na koleji a veďte ukazatel podél ní: ukazatel sleduje průhledný **náhled** všech objektů, které
+   pravidlo umístí. Klikněte na konec na téže koleji. Dialog se vrátí s úsekem v km pod nadpisem **Úseky
+   kolejí**; staničení můžete přepsat nebo úsek odebrat tlačítkem **Odebrat**. `Esc` výběr zruší.
+4. V poli **Strana** zvolte stranu, vlevo nebo vpravo od koleje ve směru rostoucího staničení. **Celý návrh**
+   přidá celou délku vybraného návrhu jako jeden úsek. Není-li pro druh dopravy návrhu žádné pravidlo, dialog to
+   oznámí hned při otevření a tlačítko **Umístit** je zašedlé. Vestavěná pravidla umístí nástupiště a trolejové
+   vedení na železnici i na tramvajové trati.
+5. U přejezdu (**Železniční přejezd**) zvolte v poli **Silnice** návrh obslužné komunikace, tramvaje nebo
+   trolejbusu, který v daném úseku kříží kolej. Silnici nejprve nakreslete (viz [Začátek
+   návrhu](13-starting-a-design.md)); chybí-li, seznam to uvede.
+6. **Parametry** jsou vlastní čísla pravidla, například odsazení stožáru nebo šířka nástupiště.
+7. **Meze z balíčku pravidel** uvádí meze, které pravidlo používá, a balíček, ze kterého je čte: aktivní balíček
+   pro druh dopravy návrhu.
+8. Klikněte na **Umístit**. Všechny objekty se umístí jako jeden krok, který **Zpět** zase odebere.
 
-Když pravidlo zadání odmítne, dialog zůstane otevřený a jeho věta stojí u pole, kterého se týká: úsek kratší
-než nejkratší pole u úseku, silnice, která kolej nekříží, u silnice, záporná hodnota u daného parametru.
+Když pravidlo zadání odmítne, dialog zůstane otevřený a důvod se objeví u pole, kterého se týká: například u
+úseku, je-li kratší než nejmenší rozpětí, u silnice, která kolej nekříží, nebo u parametru se zápornou hodnotou.
 
 ### Železniční přejezd
 
-![Dialog Level crossing vedle označeného křížení silnice se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
+![Dialog Železniční přejezd vedle označeného křížení silnice se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
 
-1. Na kartě Equip klepněte na **Crossing**. Místa, kde silnice projektu kříží kolej, označí ve 3D pohledu kroužky.
-2. Vyberte místo v seznamu **Crossing**, nebo klepněte na **Pick in the view** a pak na kroužek, ve 3D pohledu nebo v
+1. Na kartě **Vybavení** klikněte na **Přejezd**. Místa, kde silnice projektu kříží kolej, jsou ve 3D pohledu
+   označena kroužky.
+2. Vyberte místo v seznamu **Přejezd**, nebo klikněte na **Vybrat v pohledu** a pak na kroužek, ve 3D pohledu nebo v
    půdorysu. Koleje, silnice a šířka silnice se vyplní. Koleje blízko sebe tvoří jeden přejezd.
-3. **Protection** (zabezpečení) je **Warning crosses only** (jen výstražné kříže), **Lights** (světla), **Lights and half
-   barriers** (světla a poloviční závory), **Lights and full barriers** (světla a celé závory) nebo **Gates of a footpath**
-   (branky pro pěší). **Deck** (vozovka) je **Rubber panels** (pryžové panely), **Concrete panels** (betonové panely),
-   **Timber** (dřevo) nebo **Asphalt with flange grooves** (asfalt se žlábky).
-4. Zkontrolujte náhled a klepněte na **Place**.
+3. **Zabezpečení** je **Jen výstražné kříže**, **Světla**, **Světla a poloviční závory**, **Světla a celé
+   závory** nebo **Branky pro pěší**. **Vozovka** je **Pryžové panely**, **Betonové panely**, **Dřevo** nebo
+   **Asfalt se žlábky**.
+4. Zkontrolujte náhled a klikněte na **Umístit**.
 
-Pravidlo umístí vozovku přes každou kolej, zpevnění mezi kolejemi, nájezd na každé straně a na každém příjezdu kříž, světlo,
-závoru, příčnou čáru, čáru zákazu předjíždění, výstražnou značku a tři návěstní desky, dále technologický domek vedle koleje.
-Značka, na kterou je silnice krátká, se neumístí a Inspektor ji uvede mezi neobsazenými místy. Žádný sloupek ani závora
-nestojí blíž krajní koleji, než dovoluje balíček pravidel.
+Pravidlo umístí vozovku přes každou kolej, zpevnění mezi kolejemi, nájezd na každé straně a na každém příjezdu
+výstražný kříž, světlo, závoru, příčnou čáru, čáru zákazu předjíždění, výstražnou značku a tři návěstní desky,
+dále technologický domek vedle koleje. Značka, pro kterou je silnice příliš krátká, se neumístí a Inspektor ji
+uvede mezi neobsazenými místy. Žádný sloupek ani závora nestojí blíž krajní koleji, než dovoluje balíček
+pravidel.
 
-Klepněte na kteroukoli část: Inspektor ukáže celý přejezd. Změna **Protection** nebo **Deck** v něm spustí pravidlo znovu
-jedním krokem. V panelu Layers jsou všechny části pod položkou **Level crossings**.
+Klikněte na kteroukoli část: Inspektor ukáže celý přejezd. Po změně polí **Zabezpečení** nebo **Vozovka** se
+přejezd rozmístí znovu, jako jeden krok. V panelu **Vrstvy** (Layers) jsou všechny části pod položkou
+**Přejezdy**.
 
-**Rozhledový trojúhelník.** Dokud je přejezd vybraný, ukazuje pohled i půdorys, odkud musí uživatel silnice vidět vlak: od
-oka vedle koleje podél koleje na vzdálenost, kterou vlak ujede traťovou rychlostí návrhu za dobu **Road vehicle's
-clearing time** z pravidla. Část zakrytá terénem je červená. Budovy, stromy a objekty se neposuzují. Kolej bez traťové rychlosti
-trojúhelník nemá.
+**Rozhledový trojúhelník.** Dokud je přejezd vybraný, ukazuje pohled i půdorys, kam až musí uživatel silnice
+vidět vlak: od oka vedle koleje podél koleje do vzdálenosti, kterou vlak ujede traťovou rychlostí návrhu za
+**dobu vyklizení vozidlem** z pravidla. Část zakrytá terénem je červená. Budovy, stromy a objekty se neposuzují.
+U koleje bez traťové rychlosti se trojúhelník neukáže.
 
-**Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory. Časy jsou
-parametry pravidla. Tlačítko se závorou na liště přehrávání (je tam, když jízda přejezd potká), **Level crossings close for the train**, to vypne. Projekt se
-nemění.
+**Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory.
+Časy jsou parametry pravidla. Vypnete to tlačítkem se závorou na kartě **Časová osa** (Timeline), **Přejezdy se
+před vlakem zavírají**; je tam, když jízda vede přes přejezd. Projekt se tím nemění.
 
 ### Sloupky
 
-Dialog **Posts** rozmístí kilometrovníky a hektometrovníky podle pravidla druhu `posts`:
+Dialog **Sloupky** rozmístí kilometrovníky a hektometrovníky podle pravidla druhu `posts`:
 
-- **Posts** volí které: **Kilometre and hectometre posts** (oba druhy), **Kilometre posts** nebo
-  **Hectometre posts**.
-- **Kilometre post item** a **Hectometre post item** volí, čím každý sloupek je: vlastním prvkem pravidla
-  (**The rule's own**), nebo jiným prvkem knihovny stojícím u koleje, například vyšším sloupkem z balíčku.
-- **Side** a parametr pravidla **offset** určují, kde sloupky stojí vedle koleje.
+- **Sloupky** určuje, které se umístí: **Kilometrovníky a hektometrovníky**, **Kilometrovníky** nebo
+  **Hektometrovníky**.
+- **Položka kilometrovníku** a **Položka hektometrovníku** určují, jaká položka se použije: **Vlastní položka
+  pravidla**, nebo jiná položka knihovny určená k umístění podél koleje, například vyšší sloupek z balíčku.
+- **Strana** a parametr pravidla **Odsazení** určují, kde sloupky stojí vedle koleje.
 
-Pravidlo postaví sloupek v každém kulatém staničení úseku: kilometrovník každých 1000 m, hektometrovník v
-každém dalším stu metrů. Deska každého sloupku ukazuje jeho staničení v kilometrech, `1.2` v 1200 m.
+Pravidlo umístí sloupek v každém kulatém staničení úseku: kilometrovník každých 1000 m, hektometrovník v každém
+dalším násobku 100 m. Deska sloupku ukazuje jeho staničení v kilometrech, `1.2` v 1200 m.
 
 ### Vybavení nástupiště
 
 ![Nástupiště s přístřešky, lavičkami, koši, svítidly, hodinami a informačními tabulemi umístěnými pravidlem](../img/20-platform-furniture.png)
 
-Nejprve umístěte nástupiště. Potom v nabídce **Platform ▾** zvolte **Platform furniture**, vyberte úsek kdekoli na tomto nástupišti, zvolte
-stejnou stranu (**Side**) a stiskněte **Place**. Vybavení se rozloží po celém nástupišti:
+Nejprve umístěte nástupiště. Potom v nabídce **Nástupiště ▾** zvolte **Vybavení nástupiště**, vyberte úsek
+kdekoli na tomto nástupišti, zvolte stejnou stranu (**Strana**) a stiskněte **Umístit**. Vybavení se rozloží po
+celém nástupišti:
 
-- **Shelter every**, **Bench every** a podobná pole určují rozteč. Každý druh se rozloží rovnoměrně, s polovinou
-  rozteče na obou koncích, a vždy se umístí aspoň jeden kus. Prvek, jehož místo zabírá jiný prvek, stožár, schody,
-  zábradlí nebo návěst, se posune podél nástupiště, nejvýš o polovinu rozteče.
-- **Shelter from the edge** a podobná pole určují vzdálenost nejbližší části prvku od hrany nástupiště.
-  **Clear of the edge** je nejmenší vzdálenost pro všechny.
-- **Clear of the ends** nechává volné oba konce nástupiště.
+- **Přístřešek po**, **Lavička po** a podobná pole určují rozteč. Každý druh se rozloží rovnoměrně, s polovinou
+  rozteče na obou koncích, a vždy se umístí aspoň jeden kus. Prvek, na jehož místě už stojí jiný prvek, stožár,
+  schody, zábradlí nebo návěst, se posune podél nástupiště, nejvýš o polovinu rozteče.
+- **Přístřešek od hrany** a podobná pole určují vzdálenost nejbližší části prvku od hrany nástupiště.
+  **Odstup od hrany** je nejmenší vzdálenost pro všechny.
+- **Odstup od konců** nechává volné oba konce nástupiště.
 
 Vybavení patří ke svému nástupišti. Když nástupiště prodloužíte, posunete, změníte jeho výšku nebo upravíte kolej,
 vybavení se v tomtéž kroku rozmístí znovu. Prvek, který jste posunuli ručně, zůstane, kde je. Když nástupiště
 smažete, vybavení zůstane a Inspektor uvede, že jeho nástupiště chybí.
 
-Prvek, který se nevejde na šířku nástupiště nebo nenajde volné místo, se neumístí a Inspektor ho uvede mezi nevyplněnými místy.
+Prvek, který se nevejde na šířku nástupiště nebo nenajde volné místo, se neumístí a Inspektor ho uvede mezi
+neobsazenými místy.
 
 ### Značky a tabule
 
-![Tlačítko Signs vedle ostatních systémů a tramvajová zastávka s názvem, který umístilo pravidlo](../img/20-street-signs.png)
+![Tlačítko Návěsti vedle ostatních systémů a tramvajová zastávka s názvem, který umístilo pravidlo](../img/20-street-signs.png)
 
-Dialog **Signs** rozmístí tabule, které čte řidič, pro oba směry podle pravidla druhu `signs`:
+Dialog **Návěsti** rozmístí návěstní tabule pro strojvedoucího nebo řidiče, pro oba směry, podle pravidla druhu
+`signs`:
 
-- **Boards** určuje, co se umístí, z druhů, pro které má pravidlo prvek. **Speed boards** (rychlostníky) stojí
-  při každé změně rychlosti. **Speed warning boards** (předvěstní štíty) stojí v předvěstní vzdálenosti před
-  nižší rychlostí. **Gradient boards** (sklonovníky) stojí při každé změně sklonu; pravidlo může
-  vynechat sklony menší než nejmenší označovaný (**Least gradient signed**, výška ku délce: 0,005 je 5 ‰).
-  **Station name boards** (názvy stanic) stojí na obou koncích každého nástupiště.
-- **Station name** je text tabulí s názvem. Prázdné pole použije název generátoru každého nástupiště.
-- **Side** je strana koleje, jak ji vidí řidič v každém směru. Na začátku je zvoleno **Right** (vpravo).
-- **Warning distance** (předvěstní vzdálenost), **Speed step** (krok rychlosti) a další parametry patří
-  pravidlu; rychlost je v km/h.
+- **Tabule** určuje, které druhy se umístí; na výběr jsou ty, pro které má pravidlo položku. **Rychlostníky**
+  stojí při každé změně rychlosti. **Předvěstníky** stojí v předvěstní vzdálenosti před nižší rychlostí.
+  **Sklonovníky** stojí při každé změně sklonu; menší sklony lze vynechat parametrem **Nejmenší označený sklon
+  (výška/délka)**: 0,005 je 5 ‰. **Tabule s názvem stanice** stojí na obou koncích každého nástupiště.
+- **Název stanice** je text tabulí s názvem. Je-li pole prázdné, použije se vlastní název každého nástupiště.
+- **Strana** je strana koleje ve směru jízdy, v každém směru zvlášť. Výchozí volba je **Vpravo**.
+- **Předvěstní vzdálenost**, **Krok rychlosti** a další parametry patří pravidlu; rychlost je v km/h.
 
 Rychlosti vyplývají z návrhu: z oblouků a převýšení, z největšího nedostatku převýšení v aktivním balíčku
 pravidel a z traťové rychlosti návrhu. Když některou z těchto hodnot nebo nástupiště změníte, tabule se
-přizpůsobí ve stejném kroku. Tabuli, kterou pravidlo umístit nemůže, například předvěst před začátkem koleje,
+přizpůsobí ve stejném kroku. Tabuli, kterou pravidlo umístit nemůže, například předvěstník před začátkem koleje,
 uvádí Inspektor i s důvodem.
 
 Vestavěné pravidlo `example_signs` se hodí pro tramvajovou trať. Knihovna má také dopravní značky pro ulici,
-zastávku a přejezd. Umístěte je ručně a jejich **text** nastavte v Inspektoru.
+zastávku a přejezd. Umístěte je ručně a jejich text nastavte v Inspektoru.
 
 ### Volby trolejového vedení
 
-Dialog **Catenary** má pod stranou dvě další části:
+Dialog **Trakční vedení** má pod stranou dvě další části:
 
-- **Mast offsets by station range**: **Add an offset range** přidá řádek s návrhem, **from**, **to** a
-  **offset m**. Mezi těmi staničeními stojí stožáry v tomto odsunu od osy koleje místo **mast offset**
-  pravidla. **Remove** řádek odebere.
-- **Keep masts off platforms and structures**: stožár, který by stál na nástupišti nebo objektu u své koleje,
-  například na protihlukové stěně nebo mostě, nebo blíž k nim než **Clearance [m]**, se posune podél koleje.
+- **Odsazení stožárů podle úseků**: **Přidat úsek odsazení** přidá řádek s návrhem, **od**, **do** a **odsazení
+  m**. Mezi těmito staničeními stojí stožáry v tomto odsazení od osy koleje místo hodnoty **Odsazení stožáru** z
+  pravidla. **Odebrat** řádek odebere.
+- **Nestavět stožáry na nástupiště a stavební objekty**: stožár, který by stál na nástupišti nebo stavebním
+  objektu u své koleje, například na protihlukové stěně nebo mostě, nebo blíž k nim než **Odstup [m]**, se
+  posune podél koleje.
 
-**Žádný balíček pravidel.** Když pro režim návrhu není aktivní žádný balíček, dialog to oznámí a pro každý
-ukázkový balíček toho režimu nabídne **Use the example pack „…“**; klepnutím jej aktivujete.
+**Žádný balíček pravidel.** Když pro druh dopravy návrhu není aktivní žádný balíček, dialog to oznámí a pro
+každý vhodný ukázkový balíček nabídne **Použít ukázkový balíček „…“**; kliknutím ho aktivujete.
 
-**Výšky a vyložení.** Výložník každého stožáru končí u trolejového vodiče při každém odsunu **Mast offset** a každé
-výšce **Contact wire height**. Horní plocha základu leží o **Ground below the rail** pod temenem kolejnice,
-zpočátku 0,6 m (u tramvaje 0,2 m). Pravidlo terén nečte: stojí-li stožáry u paty náspu, zadejte jeho výšku a
-stožáry se o ni prodlouží.
+**Výšky a vyložení.** Výložník každého stožáru sahá až k trolejovému vodiči, ať je **Odsazení stožáru** a
+**Výška trolejového vodiče** jakákoli. Horní plocha základu leží pod temenem kolejnice o hodnotu **Terén pod
+kolejnicí**, na začátku 0,6 m (u tramvaje 0,2 m). Pravidlo skutečný terén nezjišťuje: stojí-li stožáry u paty
+násypu, zadejte jeho výšku a stožáry se o ni prodlouží.
 
 ## Jak se kreslí
 
-Stožáry, sloupy, závory a vozovky přejezdů se kreslí jako objekty knihovny (viz
-[Knihovna a umísťování objektů](18-library-and-placement.md)). **Nástupiště** sleduje oblouk a převýšení
-koleje, proto se kreslí jako jeden tažený tvar, který backend vytvoří podél hrany nástupiště, a ne jako řada
-rovných dílů.
+Stožáry, sloupy, závory a vozovky přejezdů se kreslí jako objekty knihovny (viz [Knihovna a umísťování
+objektů](18-library-and-placement.md)). **Nástupiště** sleduje oblouk a převýšení koleje, proto se kreslí jako
+jedno těleso, které backend vytvoří tažením podél hrany nástupiště, a ne jako řada rovných dílů.
 
 ## Systém v Inspektoru
 
-Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objektu ukáže Inspektor oddíl
-**Systems** pro jeho pravidlo:
+Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objektu ukáže Inspektor oddíl **Systémy**
+s jeho pravidlem:
 
-- pravidlo, jeho druh a režim;
-- **příznak**, když pravidlo nemůže proběhnout tak, jak je, slovy: například balíček pravidel bez meze, kterou
-  pravidlo čte („The active rule pack of Heavy rail lacks the limit “Stagger” …“). Příznak zmizí, jakmile
-  pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
-- **vstupy** (úseky, strana a u přejezdu silnice) a **parametry** pravidla. Změňte hodnotu a stiskněte Enter:
-  pravidlo proběhne znovu a jeho objekty se posunou jedním krokem. Hodnota, kterou pravidlo odmítne, se
-  vrátí a důvod stojí u pole;
-- **Edit…** otevře dialog pravidla na generátoru, s jeho úseky, stranou, parametry a volbami popsanými výše.
-  **Apply** je změní jedním krokem, který **Undo** vrátí;
-- kolik objektů pravidlo umístilo a **neobsazená místa**: každé místo, které pravidlo nemohlo obsadit,
-  například závora, která by stála mimo konec silnice, s důvodem a tlačítkem **Go to**. **Go to** přesune
-  kurzor na to místo a zobrazí je ve 3D pohledu i v půdorysu.
+- pravidlo, jeho druh a druh dopravy;
+- **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou
+  pravidlo potřebuje (*Aktivnímu balíčku pravidel (Železnice) chybí mez „Klikatost“, kterou pravidlo čte. …*).
+  Upozornění zmizí, jakmile pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
+- **vstupy** (úseky, strana a u přejezdu silnice) a **parametry** pravidla. Změňte hodnotu a stiskněte `Enter`:
+  objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a vedle ní důvod;
+- **Upravit…** otevře dialog pravidla pro tento systém, s jeho úseky, stranou, parametry a volbami popsanými výše.
+  **Použít** je změní jedním krokem, který **Zpět** vrátí;
+- kolik objektů pravidlo umístilo a **neobsazená místa**: každé místo, které pravidlo nemohlo obsadit, například
+  závora, která by stála mimo konec silnice, s důvodem a tlačítkem **Přejít**. **Přejít** přesune kurzor na dané
+  místo a ukáže je ve 3D pohledu i v půdorysu.
 
 ---
 
-Předchozí: [Objekty](19-structures.md) · [Obsah](index.md) · Další: [Výhybky a křížení](21-junctions.md)
+Předchozí: [Stavební objekty](19-structures.md) · [Obsah](index.md) · Další: [Výhybky a křížení](21-junctions.md)

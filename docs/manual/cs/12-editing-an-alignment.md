@@ -2,107 +2,107 @@
 
 [Obsah](index.md) · [English](../en/12-editing-an-alignment.md)
 
-Půdorys trasy můžete změnit, aniž byste upravovali její soubor LandXML. Z importované trasy vytvoříte
-**návrh trasy**; návrh obsahuje body vrcholu (PI), poloměry oblouků, přechodnice a převýšení. Import zůstává
-zachován. Každá změna návrhu je jedna úprava, kterou backend před uložením ověří, takže úprava, která by
-trať učinila nemožnou, je odmítnuta a návrh zůstane beze změny.
+Půdorys trasy můžete změnit, aniž byste upravovali její soubor LandXML. Z importované trasy vytvoříte **návrh
+trasy**; ten obsahuje vrcholy tečnového polygonu (PI, průsečíky tečen), poloměry oblouků, přechodnice a
+převýšení. Import zůstává zachován. Každá změna návrhu je jedna úprava, kterou backend před uložením ověří.
+Úpravu, po které by trasu nešlo sestavit, odmítne a návrh zůstane beze změny.
 
-Tato kapitola popisuje úpravu půdorysu (PI a jejich oblouků) a převýšení. Vertikální body vrcholu (VPI)
-lze upravit v Inspectoru a táhnout v profilu; editor profilu a půdorysný pohled popisuje [kapitola
+Tato kapitola popisuje úpravu půdorysu (PI a jejich oblouků) a převýšení. Lomy nivelety (VPI) lze upravit v
+Inspektoru a táhnout v podélném profilu; editor profilu a půdorysný pohled popisuje [kapitola
 15](15-profile-and-plan-view.md).
 
 ## Vytvoření návrhu
 
-1. Vyberte importovanou trasu v panelu Vrstvy nebo ve 3D pohledu.
-2. Na kartě **Trasa** v liště stiskněte **Odvodit návrh…**. Otevře se dialog **Derive design**.
-3. Zvolte **Position tolerance** (polohová tolerance): 1 mm (výchozí), 5, 10 nebo 50 mm, nebo **Other…**
-   (jiná) pro libovolnou hodnotu do 100 mm. Návrh se uloží, jen když se od importu nikde neodchýlí o víc.
-   Tolerance staničení je stejná a tolerance výšky s ní roste.
-4. Stiskněte **Derive** (odvodit). Návrh se objeví jako nová trasa a stane se výběrem.
+1. Vyberte importovanou trasu v panelu **Vrstvy** (Layers) nebo ve 3D pohledu.
+2. Na kartě **Návrh** (Construct) ve skupině **Trasa** stiskněte **Odvodit návrh…**. Otevře se dialog **Odvodit
+   návrh**.
+3. Zvolte **Polohová tolerance**: 1 mm (výchozí), 5, 10 nebo 50 mm, nebo **Jiná…** pro libovolnou hodnotu do 100
+   mm. Návrh se uloží, jen když se od importu nikde neodchýlí o víc. Tolerance staničení je stejná a tolerance
+   výšky s ní roste.
+4. Stiskněte **Odvodit**. Návrh se objeví jako nová trasa a je vybraný.
 5. Nelze-li import v dané toleranci zapsat jako návrh, dialog vypíše důvody, každý jednou větou, a zůstane
-   otevřený. V tom případě se nic neuloží; můžete zkusit větší toleranci.
+   otevřený. Nic se neuloží; můžete zkusit větší toleranci.
 
-Existující návrh se nabízí jako **Upravit návrh**; importovaná trasa, ze které vznikl, zůstává v projektu.
+U existujícího návrhu se místo toho nabízí **Upravit návrh**; importovaná trasa, ze které vznikl, zůstává v projektu.
 
 ### Volba tolerance
 
 Některé soubory nejsou zcela konzistentní: délka prvku a jeho staničení se mohou lišit o milimetr nebo dva.
-Takový soubor je při 1 mm odmítnut a při 5 mm se odvodí. Návrh odvozený s tolerancí nad 1 mm to říká:
-Inspector ukáže řádek **Derived within** (odvozeno v toleranci) s tolerancí a zpráva o odvození nese poznámku,
-která ji uvádí. Volte toleranci tak malou, jak to soubor dovolí.
+Takový soubor je při 1 mm odmítnut a při 5 mm se odvodí. Je-li návrh odvozen s tolerancí nad 1 mm, je to u něj
+uvedeno: Inspektor ukáže řádek **Odvozeno v toleranci** a poznámka je i ve zprávě o odvození. Volte toleranci
+tak malou, jak to soubor dovolí.
 
 ### Zlomy
 
-Zlom je skok směru mezi dvěma po sobě jdoucími prvky o víc než 0,01°, kde by se trať stočila bez oblouku.
+Zlom je náhlá změna směru mezi dvěma po sobě jdoucími prvky o víc než 0,01°, tedy lom osy bez oblouku.
 Návrh z PI a oblouků ho mít nemůže, proto vás na zlomy Builder upozorní při importu souboru i při odvození:
 
-- Import jednou varuje a vypíše staničení a úhel prvních deseti zlomů a počet dalších. Varování je
-  v Inspectoru v řádku **Warnings** (varování) importované trasy.
-- **Run checks** (spustit kontroly) vypíše každý zlom importované trasy jako varování **Heading kinks of an
-  import** (zlomy směru importu) s jeho staničením.
+- Import vydá jedno varování a vypíše v něm staničení a úhel prvních deseti zlomů a počet dalších. Varování je
+  v Inspektoru v řádku **Varování** importované trasy.
+- Příkaz **Spustit kontroly** vypíše každý zlom importované trasy jako varování **Zlomy směru importu** s jeho
+  staničením.
 - **Odvodit návrh…** trasu se zlomem odmítne a uvede první zlom, jeho staničení a úhel, a jejich počet.
   Větší tolerance nepomůže: opravte soubor v místě zlomu a importujte jej znovu.
 
-Práh 0,01° je nastavení projektu `import.kink_deg`. Bere hodnotu nad 0 a nejvýše 10° a platí pro importy,
-kontroly a odvození, které následují.
+Práh 0,01° je nastavení projektu `import.kink_deg`. Může být větší než 0° a nejvýše 10° a platí pro následující
+importy, kontroly a odvození.
 
 ## Vstup do režimu úprav a odchod z něj
 
-Vyberte návrh a na liště stiskněte **Upravit návrh**. Ve 3D pohledu se objeví úchyty PI a Inspector ukáže
+Vyberte návrh a na kartě **Návrh** stiskněte **Upravit návrh**. Ve 3D pohledu se objeví úchyty PI a Inspektor ukáže
 hodnoty vybraného PI.
 
-Stisknutím **Upravit návrh** znovu, nebo klávesou Esc režim opustíte. Taháte-li PI, když stisknete Esc, tažení
-se nejprve zruší a nic se neodešle; druhý Esc režim opustí.
+Režim opustíte dalším stisknutím **Upravit návrh** nebo klávesou `Esc`. Stisknete-li `Esc` během tažení PI,
+zruší se nejprve tažení a nic se neodešle; režim opustíte až druhým stisknutím.
 
 ## Tažení PI
 
-- Každý vnitřní PI má žlutou kouli; dva koncové PI mají zelené krabičky. Tečny mezi PI jsou čárkované a malé
+- Každý vnitřní PI má žlutou kouli; dva koncové PI mají zelené krychle. Tečny mezi PI jsou čárkované a malé
   značky na oblouku ukazují, kde začínají a končí přechodnice a kruhový oblouk.
-- Stiskněte úchyt a pohybujte ukazatelem. PI sleduje ukazatel a **duch čáry** ukazuje trať, kterou by návrh
-  měl. Karta s údaji vedle ukazatele ukáže novou délku, změnu délky, poloměr, parametr klotoidy A
-  a úhel lomu.
-- Podržte **Shift**, aby se PI pohyboval jen po vstupní tečně, nebo **Ctrl**, aby se pohyboval jen po
-  výstupní tečně.
-- Uvolněním tlačítka se úprava odešle. Trať se překreslí, až ji backend uloží.
+- Stiskněte úchyt a pohybujte ukazatelem. PI sleduje ukazatel a **náhledová čára** ukazuje, kudy by trasa po
+  úpravě vedla. Karta s údaji vedle ukazatele ukáže novou délku, změnu délky, poloměr, parametr klotoidy A a
+  úhel lomu tečen.
+- Podržíte-li `Shift`, pohybuje se PI jen po vstupní tečně, s klávesou `Ctrl` jen po výstupní.
+- Uvolněním tlačítka myši úpravu odešlete. Trať se překreslí, až ji backend uloží.
 
-Duch čáry je oranžový, když je úprava odmítnuta. Karta pak uvede důvod jednou větou a návrh se nezmění.
+Není-li úprava možná, je náhledová čára oranžová. Karta pak uvede důvod jednou větou a návrh se nezmění.
 Stejná věta se objeví ve stavovém řádku.
 
 ## Přidání a odebrání PI
 
-- **Ctrl+klik** na čárkovanou tečnu vloží nový PI v tom místě. Jeho poloměr a přechodnice nastavíte
-  v Inspectoru.
-- Vyberte vnitřní PI a stiskněte **Delete**, čímž ho odeberete. Dva koncové PI trasy odebrat nelze; jejich
-  tlačítko Delete je zakázáno a vysvětlí proč.
+- `Ctrl`+klik na čárkovanou tečnu vloží v tom místě nový PI. Jeho poloměr a přechodnice nastavíte
+  v Inspektoru.
+- Vyberte vnitřní PI a stiskněte `Delete` nebo **Smazat PI** v Inspektoru, a tím ho odeberete. Dva koncové PI
+  trasy odebrat nelze; jejich tlačítko **Smazat PI** je zašedlé a důvod uvádí jeho nápověda.
 
-## Hodnoty v Inspectoru
+## Hodnoty v Inspektoru
 
-Je-li vybrán návrh, Inspector ukazuje jeho čísla. Zapište hodnotu a stiskněte Enter, nebo opusťte pole: úprava
-se odešle až tehdy a nezměněná hodnota nic neodešle. Odmítnutá hodnota ukáže důvod pod polem a pole se vrátí
-k hodnotě, kterou má backend.
+Je-li vybrán návrh, Inspektor ukazuje jeho čísla. Zapište hodnotu a stiskněte `Enter`, nebo opusťte pole: teprve
+tehdy se úprava odešle, a jen pokud se hodnota změnila. Je-li hodnota odmítnuta, objeví se pod polem důvod a v
+poli je znovu platná hodnota.
 
 U PI nastavíte:
 
 - **E** a **N**, polohu PI v souřadnicích projektu;
 - **Poloměr**, poloměr kruhového oblouku (prázdné pro přímou);
-- přechodnice **Vstup** a **Výstup**: jejich druh (žádná, klotoida, kubická parabola nebo bloss) a délku;
-- **Převýšení** oblouku v milimetrech, s délkou a tvarem náběhu dovnitř a ven.
+- **Vstupní přechodnice** a **Výstupní přechodnice**: jejich druh (**Žádná**, **Klotoida**, **Kubická parabola**
+  nebo **Blossova**) a délku;
+- **Převýšení** oblouku v milimetrech, s délkou a tvarem vstupní a výstupní vzestupnice.
 
-U VPI nastavíte jeho staničení, výšku a vertikální poloměr.
+U VPI nastavíte jeho staničení, výšku a poloměr výškového oblouku.
 
 ## Zachovat staničení
 
-Volba **Zachovat staničení** určuje, co se stane se staničením za úpravou, která mění délku trati. Je-li
-zapnutá, na konci upraveného úseku se vytvoří zlom staničení, takže staničení za ním si zachují hodnoty, které
-ukazovala před úpravou, a změna délky se projeví právě tímto zlomem. Je-li vypnutá, každé staničení za úpravou
-se posune o změnu délky. Stávající návrh začíná se zapnutou volbou, nový návrh s vypnutou. Přepínač je na
-kartě s údaji i v Inspectoru a oba ukazují totéž nastavení.
+Volba **Zachovat staničení za úpravou** určuje, co se stane se staničením za úpravou, která mění délku trati.
+Je-li zapnutá, na konci upraveného úseku vznikne skok ve staničení (styk staničení): staničení za ním zůstane
+stejné jako před úpravou a změna délky se projeví právě tímto skokem. Je-li vypnutá, každé staničení za úpravou
+se posune o změnu délky. U stávajícího návrhu je volba na začátku zapnutá, u nového vypnutá. Přepínač je na
+kartě s údaji i v Inspektoru a oba ukazují totéž nastavení.
 
 ## Zpět a znovu
 
-Každá úprava je jeden krok v historii projektu. Zpět a znovu vrátí návrh i jeho trať přesně do předchozího
-stavu, takže můžete úpravu zkusit a vrátit se k předchozímu půdorysu. Použijte příkazy zpět a znovu
-aplikace.
+Každá úprava je jeden krok v historii projektu. Zpět (`Ctrl+Z`) a znovu (`Ctrl+Y`) vrátí návrh i jeho trať
+přesně do příslušného stavu, takže můžete úpravu zkusit a vrátit se k předchozímu půdorysu.
 
 ## Omezení tohoto sestavení
 

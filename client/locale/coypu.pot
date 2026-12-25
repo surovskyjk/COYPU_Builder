@@ -1014,7 +1014,7 @@ msgstr ""
 msgid "%s; %s"
 msgstr ""
 
-#: client/addons/coypu_core/ipc/process_supervisor.gd:421
+#: client/addons/coypu_core/ipc/process_supervisor.gd:424
 msgid "%s; the backend's last output:\n%s"
 msgstr ""
 
@@ -14158,7 +14158,7 @@ msgstr ""
 msgid "the tree spacing"
 msgstr ""
 
-#: client/addons/coypu_core/ipc/process_supervisor.gd:403
+#: client/addons/coypu_core/ipc/process_supervisor.gd:406
 msgid "timed out waiting for the backend to report its port (waited %s s)"
 msgstr ""
 
