@@ -33,7 +33,7 @@ from coypu_design.checks.clearance import (
     OVERLAP_EPS_M,
     band_speed,
     centre_stations,
-    near_objects,
+    near_ranges,
     profile_sections,
 )
 from coypu_design.checks.issues import Issue
@@ -63,6 +63,7 @@ TOLERANCE: Final = "clash.tolerance"
 GRID_M: Final = 25.0
 BOUNDS_MARGIN_M: Final = 0.01
 NO_DESIGN: Final = ""
+ANYWHERE: Final = ((-np.inf,) * 3, (np.inf,) * 3)  # the bounds of what has none: they meet all others
 
 
 def excluded(a: CheckObject, b: CheckObject) -> bool:
@@ -306,22 +307,28 @@ def _issue(
 
 
 def _candidates(
-    ctx: Context, design_id: str, intervals: Sequence[tuple[float, float]] | None
+    ctx: Context, design_id: str, intervals: Sequence[tuple[float, float]] | None, tolerance: float
 ) -> list[tuple[CheckObject, CheckObject]]:
-    """The pairs whose station ranges on the design meet (both meeting the span, on a span), checked here."""
-    near = near_objects(ctx, design_id, intervals)
-    near.sort(key=lambda obj: (obj.stations[design_id][0], obj.id))
-    pairs: list[tuple[CheckObject, CheckObject]] = []
-    for i, a in enumerate(near):
-        end = a.stations[design_id][1] + OVERLAP_EPS_M
-        for b in near[i + 1 :]:
-            if b.stations[design_id][0] > end:
-                break
-            if b.stations[design_id][1] < a.stations[design_id][0] - OVERLAP_EPS_M:
-                continue
-            if home(ctx, a, b) == design_id and not excluded(a, b):
-                pairs.append((a, b))
-    return pairs
+    """The pairs checked on the design: their station ranges there meet (both meeting the span, on a span) and
+    so do their bounds (`_aabb_overlap`). The ranges and the bounds are compared in one go, since of the many
+    pairs beside each other along a track few come near."""
+    near, ranges = near_ranges(ctx, design_id, intervals)
+    order = sorted(range(len(near)), key=lambda i: (ranges[i, 0], near[i].id))
+    near, ranges = [near[i] for i in order], ranges[order]
+    last = np.searchsorted(ranges[:, 0], ranges[:, 1] + OVERLAP_EPS_M, side="right")
+    count = np.maximum(last - np.arange(len(near)) - 1, 0)
+    first = np.repeat(np.arange(len(near)), count)
+    second = first + 1 + np.arange(len(first)) - np.repeat(np.cumsum(count) - count, count)
+    bounds = np.empty((len(near), 2, 3))
+    for i, obj in enumerate(near):
+        found = obj.aabb if obj.boxes else profile_bounds(ctx, obj)
+        bounds[i] = ANYWHERE if found is None else found
+    overlap = np.minimum(bounds[first, 1], bounds[second, 1]) - np.maximum(
+        bounds[first, 0], bounds[second, 0]
+    )
+    meet = (overlap > tolerance).all(axis=1) & (ranges[second, 1] >= ranges[first, 0] - OVERLAP_EPS_M)
+    met = [(near[i], near[j]) for i, j in zip(first[meet], second[meet], strict=True)]
+    return [pair for pair in met if home(ctx, *pair) == design_id and not excluded(*pair)]
 
 
 def _grid_pairs(ctx: Context) -> list[tuple[CheckObject, CheckObject]]:
@@ -365,12 +372,12 @@ def _clash(ctx: Context, design_id: str) -> Iterator[Issue]:
         return
     rule = ctx.rule(TOLERANCE, mode, speed)
     ctx.applied(CHECK, rule)
-    pairs = _candidates(ctx, design_id, ctx.intervals(design_id))
-    boxed = [(a, b) for a, b in pairs if a.boxes and b.boxes and _aabb_overlap(a, b, tolerance)]
+    pairs = _candidates(ctx, design_id, ctx.intervals(design_id), tolerance)
+    boxed = [(a, b) for a, b in pairs if a.boxes and b.boxes]
     for (a, b), depth in zip(boxed, _box_pairs(boxed, tolerance), strict=True):
         if depth > tolerance:
             yield _issue(a, b, design_id, float(depth), tolerance, rule)
-    swept = [(a, b) for a, b in pairs if not (a.boxes and b.boxes) and _aabb_overlap(a, b, tolerance, ctx)]
+    swept = [(a, b) for a, b in pairs if not (a.boxes and b.boxes)]
     for (a, b), depth in zip(
         swept, _profile_depths(ctx, [_profile_first(a, b) for a, b in swept], tolerance), strict=True
     ):

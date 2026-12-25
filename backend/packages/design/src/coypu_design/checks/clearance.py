@@ -128,8 +128,15 @@ def near_objects(
     ctx: Context, design_id: str, intervals: Sequence[tuple[float, float]] | None
 ) -> list[CheckObject]:
     """The objects with a station range on a design that meets `intervals` (all of them for a full run), in
-    the view's order. The objects near each design, and their ranges as arrays, are kept in the memo while the
-    view's objects are the same ones."""
+    the view's order."""
+    return near_ranges(ctx, design_id, intervals)[0]
+
+
+def near_ranges(
+    ctx: Context, design_id: str, intervals: Sequence[tuple[float, float]] | None
+) -> tuple[list[CheckObject], np.ndarray]:
+    """`near_objects` with their station ranges on the design (n, 2). The objects near each design, and their
+    ranges as arrays, are kept in the memo while the view's objects are the same ones."""
     items = ctx.objects()
     key = ("near", design_id)
     held = ctx.cache.get(key)
@@ -147,11 +154,11 @@ def near_objects(
     ctx.cache[key] = held
     chosen, ranges = held  # type: ignore[misc]
     if intervals is None:
-        return list(chosen)
+        return list(chosen), ranges
     mask = np.zeros(len(chosen), dtype=bool)
     for lo, hi in intervals:
         mask |= (ranges[:, 0] <= hi + OVERLAP_EPS_M) & (ranges[:, 1] >= lo - OVERLAP_EPS_M)
-    return [chosen[i] for i in np.flatnonzero(mask)]
+    return [chosen[i] for i in np.flatnonzero(mask)], ranges[mask]
 
 
 def centre_stations(ctx: Context, design_id: str, obj: CheckObject) -> np.ndarray:
