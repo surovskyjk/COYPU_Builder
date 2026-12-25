@@ -18,14 +18,17 @@ signal backend_failed(reason: String)
 signal backend_crashed
 
 @export var host: String = "127.0.0.1"
-## The port wait of an instance is 10 s, or the value of `COYPU_BUILDER_PORT_WAIT_SEC` when that holds a number
+## The port wait of an instance is [constant PORT_WAIT_DEFAULT_SEC], or the value of `COYPU_BUILDER_PORT_WAIT_SEC` when that holds a number
 ## from 1 to 3600 when the instance is made (T-160). Assigning this property overrides either.
-@export var port_wait_timeout_sec: float = 10.0
+@export var port_wait_timeout_sec: float = PORT_WAIT_DEFAULT_SEC
 ## The folder failure logs are written to. Empty means [method default_log_dir]; tests point it at `user://`.
 ## Never the runtime folder, which holds the token records.
 var log_dir := ""
 
 const PORT_WAIT_ENV := "COYPU_BUILDER_PORT_WAIT_SEC"
+## Long enough for the first start after the computer's own: the backend reads its libraries from a cold disk, past a virus scanner.
+## A backend that ends early is noticed at once, so a long wait delays no failure but that of a hung one.
+const PORT_WAIT_DEFAULT_SEC := 45.0
 ## The range a port-wait value must lie in; anything outside it, or not a finite number, is ignored (T-160).
 const PORT_WAIT_MIN_SEC := 1.0
 const PORT_WAIT_MAX_SEC := 3600.0
@@ -58,7 +61,7 @@ var _output_token := ""  # the token the output is scrubbed of; kept after stop(
 var _backend_pid: int = -1  # the backend interpreter's own pid from its startup line (not uv's)
 var _startup_pending := PackedByteArray()  # stdout bytes not yet ending in a newline, before the startup line
 var _output := PackedByteArray()  # the ring: the newest OUTPUT_RING_BYTES of what the backend wrote
-var _port_wait_sec := 10.0  # the wait the current start uses, named in its timeout message
+var _port_wait_sec := PORT_WAIT_DEFAULT_SEC  # the wait the current start uses, named in its timeout message
 
 
 func _init() -> void:
@@ -79,9 +82,9 @@ static func port_wait_from_environment(default_sec: float) -> float:
 
 ## How long a test waits for a backend to be ready: the port wait plus [constant STARTUP_MARGIN_SEC], so the
 ## supervisor's own timeout (which names the wait) fires first when a start is too slow (T-160). Its default is
-## 15 s, and 65 s under the runner.
+## 50 s, and 65 s under the runner.
 static func startup_timeout_sec() -> float:
-	return port_wait_from_environment(10.0) + STARTUP_MARGIN_SEC
+	return port_wait_from_environment(PORT_WAIT_DEFAULT_SEC) + STARTUP_MARGIN_SEC
 
 
 ## `executable` + `args` are the process to launch (e.g. `uv`, ["run", "--project", "<backend dir>",

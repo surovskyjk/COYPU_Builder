@@ -123,9 +123,9 @@ func test_the_runtime_folder_is_never_the_log_folder_under_the_home() -> void:
 	assert_str(IpcProcessSupervisor.default_log_dir()).is_not_equal(IpcDiscovery.runtime_dir())
 
 
-func test_the_port_wait_is_ten_seconds_when_the_variable_is_unset() -> void:
+func test_the_port_wait_is_long_enough_for_a_cold_start_when_the_variable_is_unset() -> void:
 	var supervisor := IpcProcessSupervisor.new()
-	assert_float(supervisor.port_wait_timeout_sec).is_equal(10.0)
+	assert_float(supervisor.port_wait_timeout_sec).is_equal(45.0)
 	supervisor.free()
 
 
@@ -171,7 +171,7 @@ func test_a_valid_port_wait_is_read_as_a_number() -> void:
 
 
 func test_the_startup_timeout_is_the_port_wait_plus_a_margin() -> void:
-	assert_float(IpcProcessSupervisor.startup_timeout_sec()).is_equal(15.0)
+	assert_float(IpcProcessSupervisor.startup_timeout_sec()).is_equal(50.0)
 	OS.set_environment(IpcProcessSupervisor.PORT_WAIT_ENV, "60")
 	assert_float(IpcProcessSupervisor.startup_timeout_sec()).is_equal(65.0)
 
