@@ -88,12 +88,14 @@ $resolution = @(1600, 900)
 $project = ""
 # T-137 B: a scenario that marks the project's vertical profile as idealised passes --profile-idealised to the app.
 $profileIdealised = $false
+$captureLocale = ""
 try {
     $parsed = [System.IO.File]::ReadAllText($scenarioPath) | ConvertFrom-Json
     if ($parsed.resolution -and @($parsed.resolution).Count -eq 2) { $resolution = @($parsed.resolution) }
     if ($parsed.project -is [string]) { $project = $parsed.project }
     if ($project -eq "none") { $project = "" }  # T-306: a scenario of the start without a project
     if ($parsed.profile_idealised -eq $true) { $profileIdealised = $true }
+    if ($parsed.locale) { $captureLocale = [string]$parsed.locale }
 } catch {
     Write-Host "note: could not read the scenario here ($($_.Exception.Message)); the app will report it"
 }
@@ -314,6 +316,9 @@ if ($scenarioText.Contains('"cuzk-cadastre-wms"') -or $scenarioText.Contains('"c
 $argList = @("--path", (Quote $client), "--resolution", ("{0}x{1}" -f $resolution[0], $resolution[1]))
 # the window opens on the screen COYPU_CAPTURE_SCREEN names, when it is set (Godot numbers the screens from 0)
 if ($env:COYPU_CAPTURE_SCREEN) { $argList += @("--screen", $env:COYPU_CAPTURE_SCREEN) }
+# T-307: the shell builds its texts before the capture driver runs, so the engine starts in the scenario's language
+$language = if ($captureLocale -eq "cs") { "cs" } else { "en" }
+$argList += @("--language", $language)
 $argList += "--"
 # T-182: a project in the samples folder (`${COYPU_CAPTURE_SAMPLES}/...`) is opened from there.
 if ($project -and $samplesDir) { $project = $project.Replace('${COYPU_CAPTURE_SAMPLES}', $samplesDir) }
