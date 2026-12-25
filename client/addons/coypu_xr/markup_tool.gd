@@ -144,7 +144,7 @@ func update() -> void:
 	var size := _rig.table_mode().denominator() if table else 1.0
 	if _pin.scale.x != size:
 		_pin.scale = Vector3.ONE * size
-	if _state == State.ARMED and not _rig.pointer().on_panel() and _rig.input().just_pressed(XrInput.RIGHT, &"trigger_click"):
+	if _state == State.ARMED and not _rig.pointer().on_panel() and _rig.input().just_pressed(_rig.input().pointing, &"trigger_click"):
 		press(_rig.pointer().hit())
 
 

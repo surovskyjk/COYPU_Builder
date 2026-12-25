@@ -63,8 +63,10 @@ Decision 4 is replaced by §3 here.
 ### 2. Entering VR
 
 - **VR mode is a launch mode.** The app started with Godot's `--xr-mode on` initialises OpenXR at startup, with
-  the startup alert off. A desktop shortcut "VR review" does that. Without it, the "Enter VR" command is disabled,
-  and its tooltip says how to start in VR mode.
+  the startup alert off. A desktop shortcut "VR review" does that. Without it, the "Enter VR" command says that the
+  app must restart for it, asks about unsaved changes, and starts the app again in VR mode with the same project
+  and view; if no runtime or no headset is found, it says which of the two is missing and what to do (T-313). A
+  normal start still initialises no OpenXR.
 - **Enter VR** switches the 3D view's `SubViewport` to the headset (`use_xr`), puts the XR rig in place, and
   switches the view's look to `vr` (§5). The desktop shell keeps running; the 3D view shows the left eye as a
   mirror. **Leave VR** restores the previous rig and look.
@@ -123,7 +125,9 @@ Decision 4 is replaced by §3 here.
 ### 4. Review tools (D16)
 
 - **The wrist panel** (left hand), a `SubViewport` on a quad, pointed at with the right hand's ray: play and
-  pause, speed, a station jump, the viewpoint (cab, walk, table), the tools (measure, markup), and leave VR. It
+  pause, speed, a station jump, the viewpoint (cab, walk, table), the tools (measure, markup), and leave VR. Since
+  T-313 it has pages, a list of the line's places, and can stand in the room; its targets are at least 2.5° wide and
+  its text 1.0° high. For a left-handed user the two hands swap. It
   calls the same APIs the desktop does: `PlaybackController`, the camera rigs, the review commands. Its texts go
   through `tr()` and its numbers through `Fmt` (ADR 0019).
 - **Cab ride**: the XR origin rides the lead car at the cab's eye point. The head moves freely from there.
@@ -139,6 +143,9 @@ Decision 4 is replaced by §3 here.
   comment or question), a short text chosen from a list or added later on the desktop, the left eye's image as
   a snapshot, and the head's pose as the viewpoint. It becomes a review topic through the same command the
   desktop uses (ADR 0028 §5), so it exports to BCF.
+
+- **What the buttons do** is one table, `XrActions` (T-313): the labels beside the controllers, the panel's Help, the
+  manual's table and the tests read it. A new action of a controller is a row there and a binding in the action map.
 
 ### 5. The VR look and the performance budget
 

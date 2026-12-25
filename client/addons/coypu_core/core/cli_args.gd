@@ -18,6 +18,10 @@ extends RefCounted
 ## with its session running, so VR renders without a headset (the GPU proxy of T-240). VR mode itself is Godot's own `--xr-mode on`,
 ## an engine argument before `--`, which this parser never sees.
 ##
+## `--vr` (T-313) is a switch: the app was started for VR. Whoever passes `--xr-mode on` passes it too, since the engine keeps its own
+## argument to itself (`OS.get_cmdline_args()` does not list it), and Enter VR has to know whether VR was asked for. `--vr-resume` says that
+## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready.
+##
 ## `--xr-route <route.json>` (T-240) plays a VR route (`coypu/xr_route/1`) once the project is shown, and under `--xr-mock` quits after
 ## writing its log: the GPU stereo proxy of `tools/run_vr_proxy.ps1`.
 
@@ -25,6 +29,8 @@ const _SWITCHES := {
 	"--attach": "attach",
 	"--profile-idealised": "profile_idealised",
 	"--xr-mock": "xr_mock",
+	"--vr": "vr",
+	"--vr-resume": "vr_resume",
 }
 
 const _FLAGS := {

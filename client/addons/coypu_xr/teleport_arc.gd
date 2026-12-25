@@ -1,11 +1,12 @@
 class_name TeleportArc
 extends Node3D
-## The teleport arc of the walkthrough (T-238, contract 5): a parabola from the right hand's aim pose, thrown at [constant SPEED_M_S] with
+## The teleport arc of the walkthrough (T-238, contract 5): a parabola from the pointing hand's aim pose, thrown at [constant SPEED_M_S] with
 ## gravity [constant GRAVITY_M_S2], sampled every [constant SAMPLE_S] for at most [constant MAX_S]. Each segment between two samples is
 ## cast against the pointing collision, and the arc stops at the first hit.
 ##
 ## A hit is valid ground when its normal is within [constant MAX_SLOPE_DEG] of up and its kind is one of [constant VALID_KINDS]. The
-## node draws the arc to its end and a ring at the target, in the valid colour or in red.
+## node draws the arc to its end as a ribbon, and at the target a disc with an arrow the way the user will face, in the valid colour, or
+## a red ring with the reason beside it (T-313).
 ##
 ## The samples are the throw's offsets from the aim point, computed in 64-bit scalars ([method offsets]); only a sample's sum with the
 ## aim point is narrowed. The node draws in render space relative to the world node, as the pointing collision casts.
@@ -19,12 +20,22 @@ const VALID_KINDS: Array[String] = ["terrain", "corridor", "structure", "platfor
 const VALID_COLOUR := Color(0.25, 0.85, 1.0)
 const INVALID_COLOUR := Color(1.0, 0.2, 0.15)
 const RING_RADIUS_M := 0.3
-const RING_SEGMENTS := 24
+const RING_WIDTH_M := 0.045
+const RING_SEGMENTS := 32
+const RIBBON_M := 0.02
+const ARROW_M := 0.62
+## The reason's text: this high for the eye, in degrees, however far the target is.
+const REASON_DEG := 1.5
+## Why a target is refused ([method reason_of]); [method reason_text] gives its sentence.
+const NOTHING := "xr.arc_nothing"
+const STEEP := "xr.arc_steep"
+const NOT_GROUND := "xr.arc_not_ground"
 
 var _mesh := ImmediateMesh.new()
 var _drawn := MeshInstance3D.new()
 var _material := StandardMaterial3D.new()
 var _result := {}
+var _reason := Label3D.new()
 
 
 func _init() -> void:
@@ -33,12 +44,23 @@ func _init() -> void:
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_material.vertex_color_use_as_albedo = true
 	_material.no_depth_test = true
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_material.render_priority = 8
 	_drawn.name = "Arc"
 	_drawn.mesh = _mesh
 	_drawn.material_override = _material
 	_drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_drawn)
+	_reason.name = "Reason"
+	_reason.no_depth_test = true
+	_reason.render_priority = 10
+	_reason.outline_render_priority = 9
+	_reason.font_size = 48
+	_reason.outline_size = 14
+	_reason.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_reason.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_reason)
 	visible = false
 
 
@@ -98,35 +120,111 @@ static func is_valid(hit: Dictionary) -> bool:
 	return normal.normalized().dot(Vector3.UP) >= cos(deg_to_rad(MAX_SLOPE_DEG)) - 1e-9
 
 
-## Shows `result` (a [method trace] result): the arc, and a ring at its hit, in the valid colour or red.
-func show_result(result: Dictionary) -> void:
+## Why `result` is not a place to stand, as a key, or "" when it is.
+static func reason_of(result: Dictionary) -> String:
+	if bool(result.get("valid", false)):
+		return ""
+	var hit: Dictionary = result.get("hit", {})
+	if hit.is_empty():
+		return NOTHING
+	return STEEP if VALID_KINDS.has(String(hit.get("kind", ""))) else NOT_GROUND
+
+
+static func reason_text(key: String) -> String:
+	match key:
+		NOTHING:
+			return TranslationServer.translate("Too far: aim nearer")
+		STEEP:
+			return TranslationServer.translate("Too steep to stand on")
+		NOT_GROUND:
+			return TranslationServer.translate("Not a place to stand")
+	return ""
+
+
+func shown_reason() -> String:
+	return _reason.text if _reason.visible else ""
+
+
+## Shows `result` (a [method trace] result, with `facing`, the yaw the user will have there): the arc, and at its end the place to stand, or
+## why it is none. `eye` is the head (render space), for the size of the reason's text, times `text_scale`.
+func show_result(result: Dictionary, eye := Vector3.ZERO, text_scale := 1.0) -> void:
 	_result = result
 	var world := Origin.world_node()
 	global_transform = world.global_transform if world != null and world.is_inside_tree() else Transform3D.IDENTITY
-	var colour := VALID_COLOUR if bool(result.get("valid", false)) else INVALID_COLOUR
+	var valid := bool(result.get("valid", false))
+	var colour := VALID_COLOUR if valid else INVALID_COLOUR
 	var points: PackedVector3Array = result.get("points", PackedVector3Array())
+	var hit: Dictionary = result.get("hit", {})
 	_mesh.clear_surfaces()
 	if points.size() >= 2:
-		_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-		for point in points:
-			_mesh.surface_set_color(colour)
-			_mesh.surface_add_vertex(point)
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		_ribbon(points, colour)
+		if not hit.is_empty():
+			_target(hit["position"], (hit.get("normal", Vector3.UP) as Vector3), colour, float(result.get("facing", 0.0)) if valid else NAN)
 		_mesh.surface_end()
-	var hit: Dictionary = result.get("hit", {})
-	if not hit.is_empty():
-		var centre: Vector3 = hit["position"]
-		_mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-		for i in RING_SEGMENTS + 1:
-			var angle := TAU * float(i) / RING_SEGMENTS
-			_mesh.surface_set_color(colour)
-			_mesh.surface_add_vertex(centre + Vector3(cos(angle), 0.02, sin(angle)) * Vector3(RING_RADIUS_M, 1.0, RING_RADIUS_M))
-		_mesh.surface_end()
+	_reason.visible = not valid
+	if not valid and not points.is_empty():
+		_reason.text = reason_text(reason_of(result))
+		_reason.modulate = Color.WHITE
+		var at := points[points.size() - 1]
+		var distance := maxf(at.distance_to(eye), 0.5)
+		_reason.pixel_size = 2.0 * distance * tan(deg_to_rad(REASON_DEG * text_scale * 0.5)) / _reason.font_size
+		_reason.position = at + Vector3.UP * distance * 0.06
 	visible = true
+
+
+## The arc as a level ribbon across its own direction, so it shows from behind and from above.
+func _ribbon(points: PackedVector3Array, colour: Color) -> void:
+	var along := points[points.size() - 1] - points[0]
+	var across := Vector3(-along.z, 0.0, along.x)
+	across = (across.normalized() if across.length_squared() > 1e-8 else Vector3.RIGHT) * RIBBON_M * 0.5
+	for i in range(1, points.size()):
+		_quad(points[i - 1] - across, points[i] - across, points[i] + across, points[i - 1] + across, colour)
+
+
+## The ring at the target, lying on the ground, filled lightly and with an arrow towards `facing` when the user can stand there.
+func _target(at: Vector3, normal: Vector3, colour: Color, facing: float) -> void:
+	var up := normal.normalized() if normal.length_squared() > 1e-8 else Vector3.UP
+	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var other := side.cross(up)
+	var centre := at + up * 0.03
+	var inner := RING_RADIUS_M - RING_WIDTH_M
+	for i in RING_SEGMENTS:
+		var a := TAU * float(i) / RING_SEGMENTS
+		var b := TAU * float(i + 1) / RING_SEGMENTS
+		var from := side * cos(a) + other * sin(a)
+		var to := side * cos(b) + other * sin(b)
+		_quad(centre + from * inner, centre + from * RING_RADIUS_M, centre + to * RING_RADIUS_M, centre + to * inner, colour)
+		if not is_nan(facing):
+			_triangle(centre, centre + from * inner, centre + to * inner, Color(colour, 0.25))
+	if is_nan(facing):
+		return
+	var forward := Basis(Vector3.UP, facing) * Vector3.FORWARD
+	forward = (forward - up * forward.dot(up)).normalized()
+	var right := forward.cross(up)
+	# An arrowhead with a notch, from inside the disc to beyond the ring, so its direction reads from a low view too.
+	var middle := centre + up * 0.01
+	var tip := middle + forward * ARROW_M
+	var notch := middle + forward * 0.12
+	_triangle(notch, middle - forward * 0.08 + right * 0.2, tip, colour)
+	_triangle(notch, tip, middle - forward * 0.08 - right * 0.2, colour)
+
+
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color) -> void:
+	_triangle(a, b, c, colour)
+	_triangle(a, c, d, colour)
+
+
+func _triangle(a: Vector3, b: Vector3, c: Vector3, colour: Color) -> void:
+	for at: Vector3 in [a, b, c]:
+		_mesh.surface_set_color(colour)
+		_mesh.surface_add_vertex(at)
 
 
 func hide_arc() -> void:
 	_result = {}
 	_mesh.clear_surfaces()
+	_reason.visible = false
 	visible = false
 
 

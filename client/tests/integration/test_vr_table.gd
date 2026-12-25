@@ -129,6 +129,8 @@ func _palm() -> void:
 ## Aims the right hand at the panel's control `control_name` and pulls the trigger, a frame each.
 func _press(control_name: String) -> void:
 	var panel := _rig().panel()
+	panel.ui().reveal(control_name)
+	await get_tree().process_frame
 	var normal := panel.transform.basis.z.normalized()
 	var on_panel := panel.point_of(panel.ui().centre_of(control_name))
 	var aim := Transform3D(Basis.looking_at(-normal, Vector3.UP), on_panel + normal * 0.3)
@@ -333,14 +335,14 @@ func test_the_panel_enters_the_table_and_sets_the_scale() -> void:
 	_palm()
 	_rig().advance(_DT)
 	assert_bool(_rig().panel().ui().button("Scale2000").disabled).is_true()
-	_press("Table")
+	await _press("Table")
 	assert_int(_rig().mode).is_equal(XrRig.Mode.TABLE)
 	assert_bool(_rig().panel().ui().button("Table").disabled).is_false()
-	_press("Scale2000")
+	await _press("Scale2000")
 	assert_float(_table().denominator()).is_equal(2000.0)
 	assert_str(_rig().panel().ui().scale_shown()).is_equal(XrPanelUi.scale_text(2000.0))
 	assert_float(_world.transform.basis.get_scale().x).is_equal_approx(1.0 / 2000.0, 1e-9)
-	_press("Walk")
+	await _press("Walk")
 	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
 	assert_bool(_rig().panel().ui().button("Scale2000").disabled).is_true()
 	assert_bool(_world.transform.is_equal_approx(Transform3D.IDENTITY)).is_true()
@@ -352,6 +354,8 @@ func test_every_control_lies_on_the_panel() -> void:
 	var ui := _rig().panel().ui()
 	var bounds := Rect2(Vector2.ZERO, Vector2(XrPanelUi.SIZE_PX))
 	for name: String in ["Play", "Go", "Cab", "Walk", "Table", "Measure", "Markup", "Scale200", "Scale5000", "Clear", "Recentre", "LeaveVr"]:
+		ui.reveal(name)
+		await get_tree().process_frame
 		var rect := ui.button(name).get_global_rect()
 		assert_bool(bounds.encloses(rect)).append_failure_message("%s at %s" % [name, rect]).is_true()
 

@@ -238,4 +238,5 @@ renderer/rendering_method="forward_plus"
 openxr/enabled=false
 openxr/default_action_map="res://addons/coypu_xr/openxr_action_map.tres"
 openxr/startup_alert=false
+openxr/extensions/render_model=true
 shaders/enabled=true

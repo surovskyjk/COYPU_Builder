@@ -84,6 +84,13 @@ const _BREAKPOINTS_KEY_PREFIX := "breakpoints_"
 ## The snap turn's angles in degrees (T-237), and the default.
 const XR_SNAP_CHOICES: Array[int] = [15, 30, 45]
 const XR_SNAP_DEFAULT := 30
+## T-313: the sizes of the text in VR, as factors of the panel's and the labels' normal size.
+const XR_TEXT_SCALES: Array[float] = [1.0, 1.2, 1.4]
+## T-313: the switches of the `[xr]` section that [method xr_flag] reads, each with its value until it is chosen: the hands swapped, a
+## seated user, the button labels always shown, the runtime's own controller models, and whether "Show me how" has been offered.
+const XR_FLAGS := {
+	&"left_handed": false, &"seated": false, &"labels": false, &"runtime_models": true, &"guide_offered": false,
+}
 const FAVOURITES_MAX := 256
 const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
@@ -125,6 +132,8 @@ var _corridor_auto_rebuild := false  # T-180: a stale corridor is built again at
 var _xr_snap_deg := XR_SNAP_DEFAULT  # T-237: the snap turn's angle
 var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
+var _xr_flags := XR_FLAGS.duplicate()  # T-313
+var _xr_text_scale := 1.0  # T-313: one of [constant XR_TEXT_SCALES]
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
 var _blender_path := ""  # T-236 B: Blender's program file, or "" to let the backend look for it
 var _ffmpeg_path := ""  # T-236 B: FFmpeg's program file, or "" to let the backend look for it
@@ -612,6 +621,32 @@ func set_xr_vignette(on: bool) -> void:
 	changed.emit()
 
 
+## A switch of the VR settings (T-313), one of [constant XR_FLAGS].
+func xr_flag(flag: StringName) -> bool:
+	return bool(_xr_flags.get(flag, false))
+
+
+## Emits [signal changed] only on a real change of a known switch. The caller saves.
+func set_xr_flag(flag: StringName, on: bool) -> void:
+	if not XR_FLAGS.has(flag) or on == bool(_xr_flags[flag]):
+		return
+	_xr_flags[flag] = on
+	changed.emit()
+
+
+## How much larger than normal the text in VR is (T-313).
+func xr_text_scale() -> float:
+	return _xr_text_scale
+
+
+## A factor that is not one of [constant XR_TEXT_SCALES] is ignored.
+func set_xr_text_scale(factor: float) -> void:
+	if not XR_TEXT_SCALES.has(factor) or factor == _xr_text_scale:
+		return
+	_xr_text_scale = factor
+	changed.emit()
+
+
 ## The folder the Output mode writes its stills and panoramas to (T-235), an absolute path, or "" until one is chosen.
 func output_folder() -> String:
 	return _output_folder
@@ -777,6 +812,9 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "snap_deg", _xr_snap_deg)
 	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
+	config.set_value(XR_SECTION, "text_scale", _xr_text_scale)
+	for flag: StringName in _xr_flags:
+		config.set_value(XR_SECTION, String(flag), _xr_flags[flag])
 	if not _output_folder.is_empty():
 		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
 	if not _blender_path.is_empty():
@@ -921,6 +959,10 @@ func _load_xr(key: String, value: String) -> void:
 		_xr_smooth_turn = value == "true"
 	elif key == "vignette" and (value == "true" or value == "false"):
 		_xr_vignette = value == "true"
+	elif key == "text_scale" and value.is_valid_float() and XR_TEXT_SCALES.has(value.to_float()):
+		_xr_text_scale = value.to_float()
+	elif XR_FLAGS.has(StringName(key)) and (value == "true" or value == "false"):
+		_xr_flags[StringName(key)] = value == "true"
 
 
 ## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.

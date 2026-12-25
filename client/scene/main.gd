@@ -487,6 +487,40 @@ func wire_xr(mock: bool) -> void:
 	wire_xr_review()
 	wire_xr_table()
 	wire_xr_markup()
+	wire_xr_first_use(group)
+
+
+## VR's first use (T-313): the welcome on entering, the places the panel goes to, the choices in the settings, and Enter VR from a normal
+## start, which starts the app again in VR mode with the project and the view.
+func wire_xr_first_use(group: XrRibbonGroup) -> void:
+	var args := CliArgs.from_cmdline()
+	_xr.welcome_on_enter = not args.has("xr_route")
+	_xr.rig().set_places(func() -> Array[Dictionary]:
+		var line := _xr.rig().table()
+		if line == null or line.row_count() < 2:
+			return [] as Array[Dictionary]
+		var run: RunTable = _playback.run_table() if _playback != null and _playback.is_bound() else null
+		return XrPlaces.gather(line.alignment_id(), line.station_start(), line.station_end(), run.stops() if run != null else [],
+				_structure_editor.meshes().rows(), _junction_editor.layer().junctions()), func() -> AlignmentTable: return _corridor_table)
+	_shell.settings_dialog().bind_vr(_shell.settings())
+	var desktop := XrDesktop.new()
+	add_child(desktop)
+	var project_path := func() -> String:
+		var path: Variant = Session.project_state().get("path")
+		return path if path is String else ""
+	desktop.setup(_xr, _shell.view_container(), {
+		"confirm_close": func() -> bool: return await _shell.project_files().confirm_close(),
+		"project_path": project_path,
+		"view_state": func() -> Dictionary: return XrRestart.view_of(_camera_manager, _playback),
+		"show_view": func(view: Dictionary) -> void: XrRestart.show_view(view, _camera_manager, _playback),
+		"ready": is_scene_ready,
+		"restart": func(restart_args: PackedStringArray) -> void:
+			OS.set_restart_on_exit(true, restart_args)
+			Backend.shutdown()
+			get_tree().quit()})
+	group.set_starter(desktop.request_enter)
+	if args.has("vr_resume"):
+		desktop.resume(XrRestart.take())
 
 
 func xr_session() -> XrSession:
