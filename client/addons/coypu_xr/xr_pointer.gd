@@ -1,15 +1,15 @@
 class_name XrPointer
 extends Node3D
-## The right hand's ray (T-238, contract 2): what it points at, and a thin line drawn to it.
+## The pointing hand's ray (T-238, contract 2): what it points at, a thin beam drawn to it and a dot where it ends (T-313).
 ##
-## Each frame ([method update]) the ray leaves the right hand's `aim` pose along its −Z. The wrist panel comes first: a ray that meets the
+## Each frame ([method update]) the ray leaves the hand's `aim` pose along its −Z. The wrist panel comes first: a ray that meets the
 ## shown panel drives it ([method XrWristPanel.point]) and stops there. Otherwise the scene is asked through the pick dispatcher the scene
 ## injects ([method set_pick_ray], `main.pick_ray`), which casts against the pointing collision for the distance and resolves the entity
 ## the desktop would pick at that point. Without a dispatcher the pointing collision alone answers.
 ##
 ## [method hit] is `{position: PackedFloat64Array, normal: Vector3, entity_id: String, kind: String, distance: float}`, the position
-## base-relative in float64 ([method Origin.render_to_base]), or an empty dictionary. The line is drawn to the hit, or [constant MAX_M]
-## long when nothing is hit.
+## base-relative in float64 ([method Origin.render_to_base]), or an empty dictionary. The beam is drawn to the hit, or [constant FREE_M]
+## long, fading out, when nothing is hit.
 ##
 ## In the table-top (T-238 B) the tracking space maps into the world frame with the model's scale, so the ray is cast in the world
 ## frame and its reach there is given to [method update]. A dispatcher set as taking the reach as a third argument (`main.pick_ray`) is
@@ -19,6 +19,13 @@ extends Node3D
 const MAX_M := 200.0
 const COLOUR := Color(0.9, 0.95, 1.0, 0.85)
 const PANEL_KIND := "panel"
+## The beam drawn when the ray meets nothing.
+const FREE_M := 4.0
+## The beam starts this wide, and stays about this wide for the eye, in radians, farther out; the dot is this large, in radians.
+const BEAM_M := 0.0022
+const BEAM_RAD := 0.0016
+const DOT_RAD := 0.011
+const PRESSED_COLOUR := Color(0.25, 0.85, 1.0, 1.0)
 
 var _pick_ray := Callable()
 var _takes_reach := false
@@ -27,6 +34,8 @@ var _hit := {}
 var _on_panel := false
 var _line := MeshInstance3D.new()
 var _mesh := ImmediateMesh.new()
+var _dot := MeshInstance3D.new()
+var _dot_material := StandardMaterial3D.new()
 
 
 func _init() -> void:
@@ -34,13 +43,28 @@ func _init() -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = COLOUR
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.render_priority = 7
 	_line.name = "Line"
 	_line.mesh = _mesh
 	_line.material_override = material
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_line)
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 16
+	ball.rings = 8
+	_dot_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dot_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_dot_material.no_depth_test = true
+	_dot_material.render_priority = 8
+	_dot.name = "Dot"
+	_dot.mesh = ball
+	_dot.material_override = _dot_material
+	_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_dot)
 
 
 ## The scene's pick dispatcher: `(origin: Vector3, direction: Vector3) -> Dictionary`, render space relative to the world node, answering
@@ -72,11 +96,11 @@ func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigge
 	_on_panel = panel != null and panel.point(aim.origin, direction, trigger)
 	if _on_panel:
 		_hit = {}
-		_draw(panel.hit_distance(aim.origin, direction))
+		_draw(panel.hit_distance(aim.origin, direction), true, trigger)
 		return
 	var world_aim := to_world * aim
 	_hit = cast(world_aim.origin, -world_aim.basis.z.normalized(), reach_m)
-	_draw(float(_hit["distance"]) / to_world.basis.get_scale().x if not _hit.is_empty() else MAX_M)
+	_draw(float(_hit["distance"]) / to_world.basis.get_scale().x if not _hit.is_empty() else FREE_M, not _hit.is_empty(), trigger)
 
 
 ## The scene hit of the ray from `origin` along `direction` (render space, world-node frame), within `reach_m`, with its position
@@ -111,9 +135,26 @@ func _cast_piece(origin: Vector3, direction: Vector3, length_m: float) -> Dictio
 	return found
 
 
-func _draw(length: float) -> void:
+## The beam as two crossed ribbons, so it shows from every side, and the dot at its end when it `meets` something.
+func _draw(length: float, meets: bool, pressed: bool) -> void:
+	var far := minf(length, MAX_M)
+	var colour := PRESSED_COLOUR if pressed else COLOUR
+	var end_colour := colour if meets else Color(colour, 0.0)
+	var near_half := BEAM_M * 0.5
+	var far_half := maxf(near_half, far * BEAM_RAD * 0.5)
 	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	_mesh.surface_add_vertex(Vector3.ZERO)
-	_mesh.surface_add_vertex(Vector3(0.0, 0.0, -minf(length, MAX_M)))
+	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for across: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+		var a := -across * near_half
+		var b := across * near_half
+		var c := across * far_half + Vector3.FORWARD * far
+		var d := -across * far_half + Vector3.FORWARD * far
+		for corner: Array in [[a, colour], [b, colour], [c, end_colour], [a, colour], [c, end_colour], [d, end_colour]]:
+			_mesh.surface_set_color(corner[1])
+			_mesh.surface_add_vertex(corner[0])
 	_mesh.surface_end()
+	_dot.visible = meets
+	if meets:
+		_dot.position = Vector3.FORWARD * far
+		_dot.scale = Vector3.ONE * maxf(far * DOT_RAD, 0.004)
+		_dot_material.albedo_color = colour

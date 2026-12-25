@@ -10,12 +10,12 @@ signal save_pressed()
 ## Cancel was pressed.
 signal cancel_pressed()
 
-const FONT_PX := 30
-const SMALL_FONT_PX := 24
+const FONT_PX := XrPanelStyle.FONT_PX
+const SMALL_FONT_PX := XrPanelStyle.NOTE_PX
 const MARGIN_PX := 18
-const CATEGORY_PX := Vector2(300, 66)
-const TEXT_PX := Vector2(480, 62)
-const ACTION_PX := Vector2(300, 70)
+const CATEGORY_PX := Vector2(300, 76)
+const TEXT_PX := Vector2(480, 76)
+const ACTION_PX := Vector2(300, 76)
 const BACKGROUND := Color(0.08, 0.09, 0.11, 1.0)
 const HIGHLIGHT := Color(0.25, 0.85, 1.0)
 const ERROR_COLOUR := Color(1.0, 0.55, 0.45)
@@ -154,6 +154,10 @@ func choose_text(key: String) -> void:
 ## null.
 func button(button_name: String) -> Button:
 	return _buttons.get(button_name)
+
+
+func buttons() -> Array:
+	return _buttons.values()
 
 
 ## The button of the category or text `value`.

@@ -3,7 +3,7 @@ extends RefCounted
 ## The comfort rules in VR (T-237, contract 6; ADR 0026 §8, ADR 0011 decision 5). The view never rotates without the user's input: the
 ## rig's yaw changes only through the turns here (or the cab's own motion, T-238).
 ##
-## - **Snap turn** (the default): the right thumbstick pushed past 0.7 to a side turns by [member snap_deg] about the head, once; the
+## - **Snap turn** (the default): the thumbstick of the pointing hand pushed past 0.7 to a side turns by [member snap_deg] about the head, once; the
 ##   stick must come back inside 0.3 before it turns again.
 ## - **Smooth turn** (off by default): while the stick is past 0.3, the rig turns at 90°/s about the head.
 ## - **The vignette** narrows the view while the rig accelerates horizontally by more than 0.5 m/s². The acceleration is taken from the
@@ -44,10 +44,13 @@ func apply_settings(settings: UserSettings) -> void:
 	vignette_on = settings.xr_vignette()
 
 
-## One frame: the turn the right thumbstick asks for, then the vignette for the rig's motion. The vignette node is shown only while
-## its strength is above zero.
+## One frame: the turn the pointing hand's thumbstick asks for (none while the walk aims a jump with it, T-313), then the vignette for the
+## rig's motion. The vignette node is shown only while its strength is above zero.
 func update(rig: XrRig, input: XrInput, delta: float) -> void:
-	var angle := turn_for(input.axis(XrInput.RIGHT).x, delta)
+	var aiming := rig.mode == XrRig.Mode.WALK and rig.walk().is_aiming()
+	if aiming:
+		_armed = false
+	var angle := 0.0 if aiming else turn_for(input.axis(input.pointing).x, delta)
 	if angle != 0.0:
 		rig.turn_about_head(angle)
 	var strength := feed_motion(rig.motion_position64(), delta)
@@ -61,8 +64,9 @@ func update(rig: XrRig, input: XrInput, delta: float) -> void:
 func turn_for(x: float, delta: float) -> float:
 	if smooth_turn:
 		if absf(x) <= SNAP_REARM:
+			_armed = true
 			return 0.0
-		return -signf(x) * deg_to_rad(SMOOTH_DEG_PER_S) * delta
+		return -signf(x) * deg_to_rad(SMOOTH_DEG_PER_S) * delta if _armed else 0.0
 	if _armed and absf(x) > SNAP_FIRE:
 		_armed = false
 		return -signf(x) * deg_to_rad(float(snap_deg))
