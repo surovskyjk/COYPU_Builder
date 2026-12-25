@@ -705,7 +705,7 @@ on master since 2026-12-15.
 | T-313 | VR that explains itself (client) — [task_313](docs/tasks/task_313_vr_first_use.md) | `in progress` | T-240, T-296 |
 | T-314 | Point clouds and photogrammetric meshes in the view (backend, client) — [task_314](docs/tasks/task_314_point_clouds.md) | `in progress` | T-131, T-192 |
 | T-315 | Czech to the end: messages, history and names (backend, client) — [task_315](docs/tasks/task_315_czech_to_the_end.md) | `in progress` | T-307 |
-| T-316 | The Czech manual speaks the Czech interface's words (docs) — [task_316](docs/tasks/task_316_czech_manual.md) | `in progress` | T-307 |
+| T-316 | The Czech manual speaks the Czech interface's words (docs) — [task_316](docs/tasks/task_316_czech_manual.md) | `done` (landed 2026-12-25, this landing: all 37 chapters name the commands as the Czech interface does, with a test for it) | T-307 |
 | T-317 | Quantities and placement that tell the truth (backend) — [task_317](docs/tasks/task_317_quantities_and_placement_truth.md) | `in progress` | T-303, T-304 |
 | T-318 | Surroundings one wants to look at (client) — [task_318](docs/tasks/task_318_surroundings.md) | `in progress` | T-245, T-306 |
 
@@ -769,7 +769,7 @@ second track stays live. It amends ADR 0015 §8.
 | F490 | Captures in Czech showed English buttons that the app shows in Czech: the shell built its texts before the capture driver set the locale | Architect, review of T-307, 2026-12-25 | **Closed.** `tools/capture.ps1` starts the engine with the scenario's language |
 | F489 | `run_client_tests.py` leaves gdUnit4's reports in `client/tmp` on Linux: an absolute report path is taken as one inside the project there | Report of T-307, 2026-12-25 | **Open, low.** |
 | F488 | A label that shows a name from the data (an alignment called "Track") may be shown translated, since the engine translates label texts itself | Report of T-307, 2026-12-25 | T-315 |
-| F487 | The Czech manual names the English commands, with a Czech word in brackets | Report of T-307, 2026-12-25 | **Open.** Rewrite chapter by chapter with the interface's words |
+| F487 | The Czech manual names the English commands, with a Czech word in brackets | Report of T-307, 2026-12-25 | **Closed.** T-316 |
 | F486 | In the Czech interface the backend's messages and the step names of History are English | Report of T-307, 2026-12-25 | T-315 |
 | F485 | `test_png_pool` counts the mesh repair's long-lived worker as a drawing child when an earlier test started it | Architect, tests of the merged state, 2026-12-23 | **Closed.** With T-302 to T-306 |
 | F484 | With T-300's messenger wires the live checks of a 2 km span took 45 to 130 ms instead of 12, over their 30 ms: every box of a wire with its droppers was tested against every box of a mast, and against the gauge at every station | Architect, tests of the merged state, 2026-12-23 | **Closed.** With T-302 to T-306: boxes whose bounds do not meet, and boxes above the gauge, are left out first; 16 to 23 ms, the same issues |

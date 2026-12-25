@@ -31,7 +31,8 @@ název aktuální karty.
 | **Návrh** | Návrhy, varianty, mosty a jiné stavební objekty, koridor a příčný řez | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
 | **Kontrola** | Kontroly, připomínky k revizi, výměry a měření | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
 | **Výhybky** | Umístění výhybek a jiných spojení a kontrola sítě | [21](21-junctions.md) |
-| **Model** | Knihovna, umísťování objektů, štítky, kabely, systémy podle pravidla a IFC | [18](18-library-and-placement.md), [37](37-cables.md), [20](20-systems.md), [26](26-ifc.md) |
+| **Model** | Knihovna, umísťování objektů, štítky a IFC | [18](18-library-and-placement.md), [26](26-ifc.md) |
+| **Vybavení** | Systémy podle pravidla (nástupiště, stožáry, návěstidla, návěsti a další) a kabely | [20](20-systems.md), [37](37-cables.md) |
 | **Animace** | Výpočet jízd, obrázky a video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Výkresy** | Listy a model jako DXF | [25](25-drawings.md), [9](09-file-formats.md#model-jako-dxf) |
 
