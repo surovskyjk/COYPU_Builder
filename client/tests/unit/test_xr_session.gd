@@ -186,6 +186,22 @@ func _desktop_state(desktop: Camera3D) -> Dictionary:
 	}
 
 
+## Nothing of the rig is seen on the desktop, before VR and after it. The pointer's dot stood as a white ball at the base point of every
+## project (found in a picture of the trains, 2026-12-26).
+func test_nothing_of_the_rig_is_seen_on_the_desktop() -> void:
+	MockXRInterface.register(true)
+	_pose_desktop()
+	assert_array(_seen_parts()).is_empty()
+	_session.enter()
+	assert_array(_seen_parts()).is_not_empty()
+	_session.leave()
+	assert_array(_seen_parts()).is_empty()
+
+
+func _seen_parts() -> Array:
+	return _session.rig().find_children("*", "VisualInstance3D", true, false).filter(func(node: Node) -> bool: return (node as Node3D).is_visible_in_tree())
+
+
 ## Acceptance 2: the runtime ending its session leaves VR by itself.
 func test_the_session_ending_leaves_vr() -> void:
 	var mock := MockXRInterface.register(true)
