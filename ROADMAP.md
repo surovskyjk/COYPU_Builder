@@ -137,7 +137,7 @@ never run end to end through a live import — see F23.
 | T-129 | Optimised COYPU alignments (F41, the user's decision of 2026-10-25): rebuild the optimised alignment from the archive's per-type element arrays, gated by continuity and by COYPU's dense axis (5 mm); keep the run unmapped; re-station the original profile, cant and stops through the chainage map | `done` (2026-10-25, `b193a7b`, CI green; 25 tests in `test_coypu_optimised.py`, 705 pytest, 254/254 gdUnit4. Kralupy rebuilt from its arrays matches the embedded alignment to 1.2e-10 m, and COYPU's dense axis to 1.84 mm (the gate is 20 mm). COYPU's calculated cant is used, as its simulation does. Every failure in the optimised path falls back to T-128's map-back; non-optimised archives import byte-identical) | T-128 | [task_129](docs/tasks/task_129_coypu_optimised_geometry.md) |
 
 How work runs since 2026-10-06 is described in [`docs/tasks/README.md`](docs/tasks/README.md#how-tasks-run):
-- a fresh `coypu-worker` subagent per task (Haiku, high effort, since 2026-10-17): code and unit tests;
+- a fresh `coypu-worker` subagent per task (Opus, medium effort, the user's choice of 2026-12-26; Haiku from 2026-10-17): code and unit tests;
 - the architect's independent verification (Opus): direction, roadmap, specs and orders;
 - a fresh `coypu-reviewer` subagent (Sonnet, extra-high effort, since 2026-10-17): code and UI/UX review;
 - commits through the user's Commits chat;

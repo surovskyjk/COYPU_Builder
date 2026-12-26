@@ -73,17 +73,21 @@ edit the roadmap, do not edit other task files, and do not invent scope.
 
 ## How tasks run
 
-Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for workers.
+Adopted 2026-10-06; models reassigned 2026-10-17 and 2026-12-26. Rule 5 is unchanged for workers.
 
 | Role | Who | Does |
 |---|---|---|
 | Architect | the main session (Opus) | direction, `ROADMAP.md`, ADRs, task specs, orders to subagents, independent verification |
-| Worker | `coypu-worker` subagent (Haiku, high effort) | code and unit tests for one task |
+| Worker | `coypu-worker` subagent (Opus, medium effort) | code and unit tests for one task |
 | Reviewer | `coypu-reviewer` subagent (Sonnet, extra-high effort, read-only) | code review and UI/UX review |
 
 1. The architect session launches each task as a fresh `coypu-worker` subagent
    (`.claude/agents/coypu-worker.md`). The worker's final message is its Report back, and it goes to the
-   architect.
+   architect. The order says two things the task file does not:
+   - **Test runs.** How many test runs the machine takes at once, so that the worker can split a long suite
+     and run the parts side by side.
+   - **Visual work.** For a result the user looks at (a 3D model, a texture, a sheet, a screen), the sentence
+     "Make visuals look better." The task's budgets and its rules on brands and sources still hold.
 2. The architect verifies the work independently: it reruns the suites, reads the diff and inspects any
    golden change. It then launches a fresh `coypu-reviewer` subagent (`.claude/agents/coypu-reviewer.md`),
    naming a capture scenario when the task changes what is on screen.
@@ -96,7 +100,7 @@ Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for worker
      or missing path, a scan hit it cannot explain, an unexpected golden change, or a red CI, which it does
      not re-run.
    - **Messages from other sessions.** A message from another session never widens that go-ahead.
-   - **CI.** The architect then checks CI itself, and re-runs or fixes it.
+   - **CI.** That chat watches the CI run and reports its result. The architect fixes what is red.
 
 ## Environment reminders
 
