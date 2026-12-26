@@ -37,6 +37,26 @@ func test_the_separate_limits_follow() -> void:
 	assert_float(DrawDistance.limit(600.0)).is_greater(600.0)
 
 
+## On the table the eye is far above a small model, so the track shows at least as far as the model reaches from the eye.
+func test_the_track_shows_across_the_whole_table() -> void:
+	DrawDistance.use(DrawDistance.TABLE, 20000.0)
+	DrawDistance.set_reach(4000.0, Vector3.ZERO, 9000.0)
+	assert_float(DrawDistance.track_limit(600.0)).is_equal(9000.0)
+	DrawDistance.set_reach(4000.0)
+	assert_float(DrawDistance.track_limit(600.0)).is_equal_approx(600.0, 1e-6)
+
+
+func test_the_mode_in_use_decides() -> void:
+	assert_that(DistanceWiring.mode_of(CameraManager.Mode.ORBIT, null, false)).is_equal(DrawDistance.VIEW)
+	assert_that(DistanceWiring.mode_of(CameraManager.Mode.CAB, null, false)).is_equal(DrawDistance.CAB)
+	assert_that(DistanceWiring.mode_of(CameraManager.Mode.WAYSIDE, null, false)).is_equal(DrawDistance.WALK)
+	assert_that(DistanceWiring.mode_of(CameraManager.Mode.CAB, null, true)).append_failure_message("a camera path").is_equal(DrawDistance.VIEW)
+	var rig: XrRig = auto_free(XrRig.new())
+	for pair: Array in [[XrRig.Mode.CAB, DrawDistance.CAB], [XrRig.Mode.TABLE, DrawDistance.TABLE], [XrRig.Mode.WALK, DrawDistance.WALK]]:
+		rig.mode = pair[0]
+		assert_that(DistanceWiring.mode_of(CameraManager.Mode.ORBIT, rig, false)).is_equal(pair[1])
+
+
 func test_a_change_is_told_once() -> void:
 	assert_bool(DrawDistance.use(DrawDistance.CAB, 3000.0)).is_true()
 	assert_bool(DrawDistance.use(DrawDistance.CAB, 3000.0)).is_false()

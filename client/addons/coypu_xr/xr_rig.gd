@@ -171,6 +171,7 @@ func _init() -> void:
 	_stream.top_level = true
 	_stream.current = false
 	add_child(_stream)
+	add_child(_table_mode.sides())
 	_wire_panel()
 
 

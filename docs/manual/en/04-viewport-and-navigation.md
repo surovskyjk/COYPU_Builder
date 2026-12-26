@@ -286,7 +286,8 @@ look at, however far out you zoom; in the cab and in the walk it counts from you
 
 A shorter distance loads less land, needs less memory and draws faster; if the view or the headset stutters, try
 **Medium** or **Near** first. Cables, names, trees and buildings, which end sooner than the land, follow the setting.
-It changes only what you see: measuring, checks and exports always use the whole project.
+It changes only what you see, in pictures and videos too: choose **Far** before you make those. Measuring, checks and
+the exports of data always use the whole project.
 
 ### The Sandbox style
 

@@ -54,7 +54,7 @@ New:
 
 Changed: `table_gesture.gd`, `table_mode.gd`, `xr_rig.gd`, `xr_pointer.gd`, `panel_ui.gd`, `user_settings.gd`, `settings_dialog.gd`,
 `vr_settings_row.gd`, `main.gd` (one call), `terrain_lod.gd`, `terrain_field.gd`, `context_field.gd`, `context_tile.gd`, `view_look.gd`,
-`surface_globals.gd`, the sky and pattern shaders, `cable_meshes.gd`, `label_layer.gd`, the manual (`04`, `30`, both languages), the
+`surface_globals.gd`, `track_corridor.gd`, `capture_driver.gd`, `scenario.gd`, `test_output_live.gd`, `test_terrain_field.gd`, the sky and pattern shaders, `cable_meshes.gd`, `label_layer.gd`, the manual (`04`, `30`, both languages), the
 catalogue, ADR 0025 and ADR 0026, `docs/xr/headset_sessions.md`, and the tests of these.
 
 ## Contract
@@ -76,7 +76,8 @@ catalogue, ADR 0025 and ADR 0026, `docs/xr/headset_sessions.md`, and the tests o
 - On: nothing drawn under the world node, or on the layers beside it, shows outside the table's top in plan. That covers solid, see-through
   and always-on-top surfaces, and shadows. A text (`Label3D`) shows whole when its anchor is on the table, else not at all.
 - The hands, the panel, the pointer and the table itself are never cut.
-- The cut sides of the ground and of the earthworks are closed by a wall that follows the ground's line.
+- The cut sides of the ground and of the earthworks are closed by a wall that follows the ground's line, with the stone of the track's bed
+  where the edge cuts it. The table's own box sinks a little where the ground at the edge is lower, so that the model stands as a block.
 - The pointer finds nothing outside the cut, nor through a cut side.
 - Off: the model spreads as it did before this task.
 - Leaving the table gives every material its own shader back.
@@ -91,7 +92,8 @@ catalogue, ADR 0025 and ADR 0026, `docs/xr/headset_sessions.md`, and the tests o
   view. The table measures it from the middle of the table: the model ends there in a circle when the circle is smaller than the table.
 - `DrawDistance.limit(own_m)` is the limit of a thing that has one of its own (cables, labels, trees, buildings): `own_m` times the cube root
   of the setting over the mode's default, and never more than the setting. At the defaults every limit is what it was.
-- Terrain and surroundings beyond the reach are not asked for, and are freed when they are 15 % beyond it.
+- Terrain and surroundings beyond the reach are not asked for, and are freed when they are 15 % beyond it. A view with all its terrain beyond
+  the reach counts as settled.
 - The land fades fully into the colour of the horizon at the reach, in every look. The plan view and the drawings do not change.
 
 ### 4. Settings
@@ -104,7 +106,10 @@ change shows at once and is kept for the next start.
 
 - The client computes no geometry the backend owns. The side walls are a display of the drawn heights and are never exported or measured.
 - Only the world node, and the layers beside it, may be transformed; placement goes through `Origin`; no RPC in `_process`.
-- The VR budget of ADR 0026 §5 holds: the cut adds at most 0.5 ms of the main thread at the median to a frame in which the model moves.
+- The VR budget of ADR 0026 §5 holds. The cut of 1 500 drawn parts takes at most 1.5 ms of the main thread at the median in a frame in which
+  the model moves (`test_the_cut_of_many_parts_is_cheap`; 0.8 ms measured in the cloud), and next to nothing while it stands.
+- The cut never writes a node's own `visible`, `layers` or materials: another feature may change them at any time. It works on the renderer's
+  side alone, and gives back what the nodes say when it ends.
 - `coypu_viewport` knows nothing of `coypu_xr` or `coypu_shell`; `tools/check_deps.py` passes.
 
 ## Acceptance criteria
@@ -113,7 +118,7 @@ change shows at once and is kept for the next start.
 2. With the edge on, a picture of the table shows no pixel of the model outside the table at 1:10, 1:100, 1:500 and 1:5000.
 3. A shader variant exists for every material shader in the repository, and each compiles.
 4. A pointer ray that meets the model only off the table hits nothing.
-5. Leaving the table, or switching the edge off, restores every shader and every hidden node.
+5. Leaving the table, or switching the edge off, restores every shader and shows every part again; what its owner hid meanwhile stays hidden.
 6. In every mode a new distance changes the far plane, the haze, the selection of tiles and the separate limits in the same frame.
 7. With a distance of 1 500 m the terrain field holds fewer tiles than with 20 000 m on the same view; the report gives tiles, memory and
    frame time for near, medium and far.

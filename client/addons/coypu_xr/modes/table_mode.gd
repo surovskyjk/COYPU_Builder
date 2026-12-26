@@ -152,13 +152,9 @@ func cut() -> XrTableCut:
 	return _cut
 
 
+## The walls of the cut sides; the rig holds the node.
 func sides() -> XrTableSides:
 	return _sides
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(_sides) and _sides.get_parent() == null:
-		_sides.free()
 
 
 ## Takes the user's choices (T-340): the closest scale, 1 : `closest_scale`, and whether the model ends at the edge. The model on the table
@@ -498,8 +494,6 @@ func _place_table(rig: XrRig) -> void:
 		_table_node.material_override = material
 		_table_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.add_child(_table_node)
-		if _sides.get_parent() == null:
-			rig.add_child(_sides)
 	_sunk_m = 0.0
 	_stand_table()
 	_table_node.visible = true

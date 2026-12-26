@@ -2,7 +2,8 @@ class_name XrTableCutShaders
 extends RefCounted
 ## The shader variants that end what they draw at the table's edge (T-340; the comparison of the ways to cut is in its specification).
 ##
-## [method variant_of] gives a spatial shader with one test at the start of its `fragment()`: a pixel whose place in the room lies outside
+## [method variant_of] gives a spatial shader with one test in its `fragment()`, after all it reads from textures (whose detail a pixel dropped
+## before would spoil for its neighbours at the edge): a pixel whose place in the room lies outside
 ## the table's rectangle, or farther from its middle than the drawing distance, is discarded. The test also runs in the shadow pass, so
 ## what is cut casts no shadow. A shader drawn with alpha to coverage gets a soft edge one pixel wide. [method standard] makes the same for
 ## a [BaseMaterial3D], whose own shader the engine does not hand out: a shader of the properties such materials use here, and a material
@@ -31,6 +32,8 @@ float coypu_inside_table(vec3 drawn) {
 const _START := """
 	float coypu_inside = coypu_inside_table((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float coypu_edge = max(fwidth(coypu_inside), 1e-6);
+"""
+const _DISCARD := """
 	if (coypu_inside < %s) {
 		discard;
 	}
@@ -95,13 +98,17 @@ static func with_cut(code: String, folder: String = "") -> String:
 		var beside := RegEx.create_from_string("#include\\s+\"(?!res://)([^\"]+)\"")
 		out = beside.sub(out, "#include \"%s/$1\"" % folder, true)
 	var soft := out.contains("alpha_to_coverage")
-	var start := _START % ("-0.5 * coypu_edge" if soft else "0.0")
+	var discarding := _DISCARD % ("-0.5 * coypu_edge" if soft else "0.0")
 	var found := RegEx.create_from_string("(?m)^void\\s+fragment\\s*\\(\\s*\\)\\s*\\{").search(out)
 	if found == null:
-		return out + "\n" + _TEST + "void fragment() {" + start + "}\n"
+		return out + "\n" + _TEST + "void fragment() {" + _START + discarding + "}\n"
 	var close := _closing(out, found.get_end())
 	var body := out.substr(found.get_end(), close - found.get_end())
-	return out.substr(0, found.get_start()) + _TEST + found.get_string() + start + body + (_SOFT_END if soft else "") + out.substr(close)
+	var leaves := RegEx.create_from_string("\\breturn\\b").search(body) != null
+	if soft:
+		body += _SOFT_END
+	body = discarding + body if leaves else body + discarding
+	return out.substr(0, found.get_start()) + _TEST + found.get_string() + _START + body + out.substr(close)
 
 
 ## Where the brace closes that was opened just before `from`.

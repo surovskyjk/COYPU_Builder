@@ -286,8 +286,8 @@ Půdorys se kreslí vždy celý.
 
 S kratším dohledem se načte méně krajiny, stačí méně paměti a kreslení je rychlejší. Pokud se obraz na ploše nebo v
 brýlích trhá, zkuste nejdřív **Střední** nebo **Blízký**. Kabely, názvy, stromy a budovy, které končí dřív než
-krajina, se nastavení přizpůsobí. Mění se jen to, co vidíte: měření, kontroly a exporty pracují vždy s celým
-projektem.
+krajina, se nastavení přizpůsobí. Mění se jen to, co vidíte, a to i na obrázcích a videích: než je začnete tvořit,
+zvolte **Daleký**. Měření, kontroly a exporty dat pracují vždy s celým projektem.
 
 ### Styl Sandbox
 

@@ -86,7 +86,7 @@ func follow(gesture: TableGesture, table_basis: Basis, half: Vector2, radius_m: 
 	_since_sources += delta
 	if _since_sources >= 0.25:
 		_since_sources = 0.0
-		_read_sources()
+		_read_sources(gesture.focus, minf(half.length(), radius_m) * gesture.denominator)
 	_wanted = {
 		"focus": gesture.focus, "top": gesture.table_top, "yaw": gesture.yaw, "denominator": gesture.denominator, "basis": table_basis,
 		"half": half, "radius": radius_m,
@@ -134,19 +134,22 @@ func hide_sides() -> void:
 	_since_sources = INF
 
 
-func _read_sources() -> void:
+## Notes what lies within `reach_m` of the base-relative `focus` in plan.
+func _read_sources(focus: PackedFloat64Array, reach_m: float) -> void:
 	_tiles = []
 	_meshes = []
 	if _terrain.is_valid():
 		for tile: TerrainTile in _terrain.call():
-			if tile.is_visible_in_tree():
-				_tiles.append([tile.anchor(), tile.edge_m, tile.heights, tile.get_instance_id()])
-	_read_meshes(_earthworks, func(part: Node) -> bool: return part is MeshInstance3D, false)
-	_read_meshes(_track, func(part: Node) -> bool: return part.get_parent() is TrackChunk and (part.get_parent() as TrackChunk).surface() == BED, true)
+			var at := tile.anchor()
+			var across := Vector2(absf(at[0] + tile.edge_m * 0.5 - focus[0]), absf(at[2] - tile.edge_m * 0.5 - focus[2]))
+			if tile.is_visible_in_tree() and maxf(across.x, across.y) <= reach_m + tile.edge_m * 0.5:
+				_tiles.append([at, tile.edge_m, tile.heights, tile.get_instance_id()])
+	_read_meshes(focus, reach_m, _earthworks, func(part: Node) -> bool: return part is MeshInstance3D, false)
+	_read_meshes(focus, reach_m, _track, func(part: Node) -> bool: return part.get_parent() is TrackChunk and (part.get_parent() as TrackChunk).surface() == BED, true)
 
 
 ## Notes the shown meshes of `source` that `wanted` takes.
-func _read_meshes(source: Callable, wanted: Callable, bed: bool) -> void:
+func _read_meshes(focus: PackedFloat64Array, reach_m: float, source: Callable, wanted: Callable, bed: bool) -> void:
 	if not source.is_valid():
 		return
 	for entry: Dictionary in source.call():
@@ -159,6 +162,10 @@ func _read_meshes(source: Callable, wanted: Callable, bed: bool) -> void:
 		for part: MeshInstance3D in parts:
 			if wanted.call(part) and part.is_visible_in_tree() and not MeshFaces.kept(part.mesh).is_empty():
 				var origin := Origin.render_to_base(XrPointingCollision.world_local(part).origin)
+				var box := part.mesh.get_aabb()
+				var across := Vector2(origin[0] + box.get_center().x - focus[0], origin[2] + box.get_center().z - focus[2])
+				if across.length() > reach_m + box.size.length() * 0.5:
+					continue
 				_meshes.append([origin, part.mesh.get_instance_id(), MeshFaces.kept(part.mesh), bed])
 
 

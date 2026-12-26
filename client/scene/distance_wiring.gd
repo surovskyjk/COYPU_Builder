@@ -20,6 +20,10 @@ func setup(main: Node, world: SubViewport, settings: UserSettings, environment: 
 	refresh()
 
 
+func _exit_tree() -> void:
+	DrawDistance.reset()
+
+
 func _process(_delta: float) -> void:
 	refresh()
 

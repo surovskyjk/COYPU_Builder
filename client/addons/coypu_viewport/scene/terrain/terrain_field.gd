@@ -81,6 +81,7 @@ var _incomplete: Dictionary = {}     # Vector3i -> {delay_sec, due_msec}: imager
 var incomplete_retry_start_sec := INCOMPLETE_RETRY_START_SEC
 var incomplete_retry_max_sec := INCOMPLETE_RETRY_MAX_SEC
 var _selected: Array[Vector3i] = []  # the last selection, nearest first
+var _none_in_reach := false  # there is terrain, all of it beyond the drawing distance (T-340)
 var _visibility_dirty := false
 var _sources_dirty := false
 var _boundaries := false
@@ -293,6 +294,7 @@ func _stream() -> void:
 			Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR * ViewLook.terrain_lod_scale(),
 			DrawDistance.reach(), Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position))
 		)
+		_none_in_reach = selected.is_empty() and not (_lists.get(TerrainLod.MAX_LEVEL, {}) as Dictionary).is_empty()
 		if selected != _selected:
 			_selected = selected
 			_visibility_dirty = true
@@ -995,7 +997,7 @@ func _imagery_visible() -> bool:
 
 func _selection_attached(gaps_done: bool = false) -> bool:
 	if _selected.is_empty():
-		return false
+		return gaps_done and _none_in_reach
 	for key in _selected:
 		if not _tiles.has(key) and not (gaps_done and _failed.has(key)):
 			return false

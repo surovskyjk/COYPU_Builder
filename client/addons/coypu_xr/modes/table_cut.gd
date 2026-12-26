@@ -3,17 +3,21 @@ extends RefCounted
 ## Ends the model at the table's edge, or at the circle of the drawing distance (T-340).
 ##
 ## What the world draws is known in parts: each node placed through [Origin] with all it draws, and each drawn node that hangs under none. A
-## part whose bounding circle lies outside the cut is hidden, the others are drawn with the cut in their shaders ([XrTableCutShaders]),
+## part whose bounding circle lies outside the cut is not drawn, the others are drawn with the cut in their shaders ([XrTableCutShaders]),
 ## which costs the same for a part inside as leaving it out would. Parts that come while the table is in use are taken up in the frame they
-## come, before they are drawn, and all are looked over again a slice at a time, for a mesh or a material that was changed.
+## come, before they are drawn. A shown part is watched each frame for another mesh or material, and all are looked over again a few a
+## frame, for what else was changed and for parts that move by themselves.
 ##
 ## A [ShaderMaterial] keeps its values and is only given another shader in the renderer. A [BaseMaterial3D] gets a twin, which the renderer
-## draws in its place on each instance; the nodes' own properties are never written, so [method end] gives back exactly what was there.
-## A text ([Label3D]) cannot be cut: it shows whole while its anchor is on the table.
+## draws in its place on each instance; what is off the table gets an empty layer mask in the renderer, which takes its shadow away too.
+## The nodes' own properties, their visibility among them, are never written: whoever owns them may change them meanwhile, and [method end]
+## gives back exactly what they say. A text ([Label3D]) cannot be cut: it shows whole while its anchor is on the table.
 
-## A slice of the parts looked over again, once in [constant SWEEP_S].
-const SWEEP_PARTS := 8
-const SWEEP_S := 0.25
+## All parts are looked over again about once in this time, and no more than so many in a frame.
+const SWEEP_S := 0.5
+const SWEEP_MOST := 48
+## A part that moved by itself is looked at each frame until it has stood still for this many.
+const STILL_FRAMES := 300
 
 
 ## One part: a placed node, or a drawn one under none.
@@ -23,9 +27,14 @@ class Part:
 	var loose := false  # its bounds are not known to hold: never hidden
 	var drawn: Array[GeometryInstance3D] = []
 	var overrides: Array[Material] = []  # each drawn node's own material as it was last seen
+	var meshes: Array[Mesh] = []  # and its mesh
 	var labels: Array[GeometryInstance3D] = []
 	var centre := Vector3.ZERO  # of the bounding circle, in the node's frame
-	var radius := 0.0
+	var radius := INF  # of the circle in the world's metres; INF while the size is not known
+	var from := Transform3D.IDENTITY  # where the node stood when the circle was last placed
+	var index := 0  # in the order of the parts
+	var hidden := false
+	var still := 0  # frames since it moved by itself
 
 
 var _active := false
@@ -39,13 +48,23 @@ var _middle := Vector3.ZERO
 var _way := Vector2.RIGHT
 var _half := Vector2.ONE
 var _radius := INF
-var _hidden := {}  # instance id -> node this hid
-var _dark := {}  # a label's instance id -> its layers
-var _swapped := {}  # material's instance id -> its WeakRef, whose shader has the cut now
-var _twins := {}  # material's instance id -> [WeakRef, its twin]
+var _hidden := {}  # the index of each part that is not drawn -> it
+var _showing := {}  # and of each other one
+# By the part's index in the order: the circle's middle in plan in the world node's frame, its radius, and 1 for what is off the table.
+var _ats := PackedVector2Array()
+var _reaches := PackedFloat32Array()
+var _offs := PackedByteArray()
+var _movers: Array[Part] = []
+var _dirty := true
+var _last := []
+var _dark := {}  # the instance ids of the texts that are not drawn
+var _given := {}  # a drawn node's instance id -> {surface, or -1 and -2 for the override and the overlay -> what it draws}
+var _origin := PackedFloat64Array()
+var _order: Array = []  # the parts, for the sweep
+var _pass := 0
+var _swapped := {}  # material's instance id -> [its WeakRef, its own shader], which has the cut in the renderer now
+var _twins := {}  # material's instance id -> [WeakRef, its twin, the pass its values were taken in]
 var _meshes := {}  # id -> WeakRef of a multimesh's mesh whose surfaces draw their twins
-var _touched := {}  # the instance ids of the drawn nodes given a twin
-var _since_sweep := 0.0
 var _next_sweep := 0
 
 
@@ -55,6 +74,13 @@ func is_active() -> bool:
 
 func hidden_count() -> int:
 	return _hidden.size()
+
+
+## Whether the drawn node `drawn` is not drawn now, as it lies off the table.
+func is_off(drawn: Node3D) -> bool:
+	if _dark.has(drawn.get_instance_id()):
+		return true
+	return _hidden.values().any(func(part: Part) -> bool: return part.drawn.has(drawn) or part.labels.has(drawn))
 
 
 ## The parts known, and how many of them show.
@@ -90,14 +116,13 @@ func end() -> void:
 	_active = false
 	if _tree != null and _tree.node_added.is_connected(_on_node_added):
 		_tree.node_added.disconnect(_on_node_added)
-	for node: Variant in _hidden.values():
-		if is_instance_valid(node):
-			(node as Node3D).visible = true
+	for part: Part in _hidden.values():
+		_draw(part, true)
 	for id: int in _dark:
 		var label := instance_from_id(id) as GeometryInstance3D
 		if label != null:
-			label.layers = _dark[id]
-	for id: int in _touched:
+			_mask(label, true)
+	for id: int in _given:
 		var drawn := instance_from_id(id) as GeometryInstance3D
 		if drawn != null:
 			_give_back(drawn)
@@ -106,14 +131,23 @@ func end() -> void:
 		if mesh != null:
 			for surface in mesh.get_surface_count():
 				RenderingServer.mesh_surface_set_material(mesh.get_rid(), surface, _rid_of(mesh.surface_get_material(surface)))
-	for held: WeakRef in _swapped.values():
-		var material := held.get_ref() as ShaderMaterial
+	for held: Array in _swapped.values():
+		var material := (held[0] as WeakRef).get_ref() as ShaderMaterial
 		if material != null and material.shader != null:
 			RenderingServer.material_set_shader(material.get_rid(), material.shader.get_rid())
-	for kept: Variant in [_hidden, _dark, _touched, _swapped, _twins, _meshes, _parts, _coming, _roots]:
+	_clear_order()
+	for kept: Variant in [_dark, _given, _swapped, _twins, _meshes, _parts, _coming, _roots, _movers, _last]:
 		kept.clear()
 	_world = null
 	_tree = null
+
+
+func _clear_order() -> void:
+	for kept: Variant in [_order, _hidden, _showing, _ats, _reaches, _offs]:
+		kept.clear()
+	_ats = PackedVector2Array()
+	_reaches = PackedFloat32Array()
+	_offs = PackedByteArray()
 
 
 ## The table's middle in the room, the way of its long side in plan, half its sides ([constant XrTableCutShaders.NO_EDGE_M] for a model
@@ -164,60 +198,109 @@ func span_of(from: Vector3, ray: Vector3) -> Vector2:
 	return span if span.y > span.x else Vector2.ZERO
 
 
-## One frame: what came is taken up, what is off the table is hidden, and what came back shows again.
+## One frame: what came is taken up, what is off the table is not drawn, and what came back is.
 func update(delta: float) -> void:
 	if not _active:
 		return
 	_take_coming()
-	_since_sweep += delta
-	if _since_sweep >= SWEEP_S:
-		_since_sweep = 0.0
-		_sweep()
+	var origin := Origin.render_origin()
+	if origin != _origin:  # every placed node stands anew
+		_origin = origin
+		for part: Part in _parts.values():
+			_locate(part)
+	_sweep(delta)
+	for index in range(_movers.size() - 1, -1, -1):
+		var part := _movers[index]
+		if not is_instance_valid(part.node) or part.still > STILL_FRAMES:
+			_movers.remove_at(index)
+		elif part.node.transform == part.from:
+			part.still += 1
+		else:
+			part.still = 0
+			_locate(part)
 	var to_room := _world.transform
+	var state := [to_room, _middle, _way, _half, _radius]
+	if _dirty or state != _last:
+		_last = state
+		_dirty = false
+		_sort_out(to_room)
+	for part: Part in _showing.values():
+		if is_instance_valid(part.node):
+			_watch(part)
+
+
+## Finds the parts that lie off the table now. It runs over all of them while the model moves, so it reads packed values alone.
+func _sort_out(to_room: Transform3D) -> void:
+	# The middle of a circle along the table's long and short side, in metres of the room; the model only ever turns about the vertical.
+	var across := Vector2(-_way.y, _way.x)
+	var east := Vector2(to_room.basis.x.x, to_room.basis.x.z)
+	var south := Vector2(to_room.basis.z.x, to_room.basis.z.z)
+	var start := Vector2(to_room.origin.x - _middle.x, to_room.origin.z - _middle.z)
+	var along_x := east.dot(_way)
+	var along_z := south.dot(_way)
+	var along_0 := start.dot(_way)
+	var across_x := east.dot(across)
+	var across_z := south.dot(across)
+	var across_0 := start.dot(across)
 	var scale := to_room.basis.x.length()
-	for id: int in _parts.keys():
-		var part: Part = _parts[id]
-		if not is_instance_valid(part.node):
-			_parts.erase(id)
-			_hidden.erase(id)
-			continue
-		if part.loose:
-			_watch(part)
-			continue
-		var margin := inside(to_room * (part.node.transform * part.centre))
-		var reach := part.radius * scale
-		if margin < -reach:
-			if part.node.visible:
-				part.node.visible = false
-				_hidden[id] = part.node
-			continue
-		if _hidden.has(id):
-			_hidden.erase(id)
-			part.node.visible = true
-		if part.node.visible:
-			_watch(part)
+	for index in _ats.size():
+		var at := _ats[index]
+		var reach := _reaches[index] * scale
+		var u := absf(at.x * along_x + at.y * along_z + along_0)
+		var v := absf(at.x * across_x + at.y * across_z + across_0)
+		var off := u > _half.x + reach or v > _half.y + reach or u * u + v * v > (_radius + reach) * (_radius + reach)
+		if off != (_offs[index] == 1):
+			_offs[index] = 1 if off else 0
+			var part: Part = _order[index]
+			_draw(part, not off)
+			if off:
+				_hidden[index] = part
+				_showing.erase(index)
+			else:
+				_hidden.erase(index)
+				_showing[index] = part
 
 
-## What may change from frame to frame on a part that shows: a drawn node's own material, and where a text stands.
+## What may change from frame to frame on a part that shows: a drawn node's own mesh and material, and where a text stands.
 func _watch(part: Part) -> void:
 	for index in part.drawn.size():
 		var drawn := part.drawn[index]
-		if is_instance_valid(drawn) and drawn.material_override != part.overrides[index]:
-			part.overrides[index] = drawn.material_override
-			_cut(drawn)
+		if is_instance_valid(drawn) and (drawn.material_override != part.overrides[index] or mesh_of(drawn) != part.meshes[index]):
+			_look_at(part, index)
 	for label in part.labels:
 		if is_instance_valid(label):
-			_show_label(label, inside(label.global_position) >= 0.0)
+			var shown := inside(label.global_position) >= 0.0
+			var id := label.get_instance_id()
+			if shown == _dark.has(id):
+				_mask(label, shown)
+				if shown:
+					_dark.erase(id)
+				else:
+					_dark[id] = true
 
 
-func _show_label(label: GeometryInstance3D, shown: bool) -> void:
-	var id := label.get_instance_id()
-	if shown and _dark.has(id):
-		label.layers = _dark[id]
-		_dark.erase(id)
-	elif not shown and not _dark.has(id):
-		_dark[id] = label.layers
-		label.layers = 0
+## Takes the drawn node of `part` at `index` as it is now.
+func _look_at(part: Part, index: int) -> void:
+	var drawn := part.drawn[index]
+	var mesh := mesh_of(drawn)
+	part.overrides[index] = drawn.material_override
+	if mesh != part.meshes[index]:
+		part.meshes[index] = mesh
+		_given.erase(drawn.get_instance_id())
+		_measure(part)
+	_cut(drawn)
+
+
+## Draws all of `part`, or none of it.
+static func _draw(part: Part, shown: bool) -> void:
+	part.hidden = not shown
+	for one: Variant in part.drawn + part.labels:
+		if is_instance_valid(one):
+			_mask(one, shown)
+
+
+static func _mask(drawn: GeometryInstance3D, shown: bool) -> void:
+	RenderingServer.instance_set_layer_mask(drawn.get_instance(), drawn.layers if shown else 0)
 
 
 func _on_node_added(node: Node) -> void:
@@ -265,53 +348,116 @@ func _take(drawn: GeometryInstance3D) -> void:
 		made.node = holder
 		made.loose = owner == null
 		_parts[id] = made
+		_enlist(made)
 	var part: Part = _parts[id]
 	if drawn is Label3D or drawn is Sprite3D:
 		if not part.labels.has(drawn):
 			part.labels.append(drawn)
+			_mask(drawn, not part.hidden)
 		return
 	if not part.drawn.has(drawn):
 		part.drawn.append(drawn)
 		part.overrides.append(drawn.material_override)
+		part.meshes.append(mesh_of(drawn))
+	if part.hidden:
+		_mask(drawn, false)
 	_measure(part)
 	_cut(drawn)
 
 
-## The circle, in plan and in the part's own frame, round all it draws.
+## The circle, in plan and in the part's own frame, round all it draws. It has no size while something it draws has no mesh yet.
 func _measure(part: Part) -> void:
 	if part.loose:
 		return
 	var box := AABB()
 	var first := true
+	var known := true
 	var back := part.node.global_transform.affine_inverse()
-	for drawn in part.drawn:
+	for index in part.drawn.size():
+		var drawn := part.drawn[index]
 		if not is_instance_valid(drawn) or not drawn.is_inside_tree():
+			continue
+		if part.meshes[index] == null and (drawn is MeshInstance3D or drawn is MultiMeshInstance3D):
+			known = false
 			continue
 		var own := back * drawn.global_transform * drawn.get_aabb()
 		box = own if first else box.merge(own)
 		first = false
 	part.centre = box.get_center()
-	part.radius = box.size.length() * 0.5
+	var stretch := part.node.transform.basis.get_scale().abs()
+	part.radius = box.size.length() * 0.5 * maxf(stretch.x, maxf(stretch.y, stretch.z)) if known else INF
+	_locate(part)
 
 
-## Looks some of the parts over again.
-func _sweep() -> void:
-	var ids := _parts.keys()
-	if ids.is_empty():
+## Puts the circle where the node stands now.
+func _locate(part: Part) -> void:
+	if not is_instance_valid(part.node):
 		return
-	for step in ceili(ids.size() / float(SWEEP_PARTS)):
-		_next_sweep = (_next_sweep + 1) % ids.size()
-		var part: Part = _parts[ids[_next_sweep]]
+	part.from = part.node.transform
+	var middle := part.from * part.centre
+	var at := Vector2(middle.x, middle.z)
+	if _ats[part.index] != at or _reaches[part.index] != part.radius:
+		_ats[part.index] = at
+		_reaches[part.index] = part.radius
+		_dirty = true
+
+
+## Gives `part` its place in the order.
+func _enlist(part: Part) -> void:
+	part.index = _order.size()
+	_order.append(part)
+	_ats.append(Vector2.ZERO)
+	_reaches.append(part.radius)
+	_offs.append(1 if part.hidden else 0)
+	(_hidden if part.hidden else _showing)[part.index] = part
+	_dirty = true
+
+
+## Looks a few of the parts over again.
+func _sweep(delta: float) -> void:
+	if _order.is_empty():
+		return
+	for step in clampi(ceili(_order.size() * delta / SWEEP_S), 1, SWEEP_MOST):
+		_next_sweep += 1
+		if _next_sweep >= _order.size():
+			_next_sweep = 0
+			_pass += 1
+			_forget()
+			if _order.is_empty():
+				return
+		var part: Part = _order[_next_sweep]
 		if not is_instance_valid(part.node):
 			continue
 		for index in range(part.drawn.size() - 1, -1, -1):
 			if not is_instance_valid(part.drawn[index]):
 				part.drawn.remove_at(index)
 				part.overrides.remove_at(index)
+				part.meshes.remove_at(index)
+			else:
+				_look_at(part, index)
 		part.labels = part.labels.filter(func(label: Variant) -> bool: return is_instance_valid(label))
+		if not part.loose and part.node.transform != part.from and not _movers.has(part):
+			part.still = 0
+			_movers.append(part)
 		_measure(part)
-		for drawn in part.drawn:
-			_cut(drawn)
+
+
+## Lets go of what is there no more.
+func _forget() -> void:
+	for id: int in _parts.keys():
+		if not is_instance_valid((_parts[id] as Part).node):
+			_parts.erase(id)
+	if _parts.size() != _order.size():
+		_clear_order()
+		for part: Part in _parts.values():
+			_enlist(part)
+			_locate(part)
+	for id: int in _given.keys():
+		if not is_instance_id_valid(id):
+			_given.erase(id)
+	for id: int in _dark.keys():
+		if not is_instance_id_valid(id):
+			_dark.erase(id)
 	for kept: Dictionary in [_swapped, _twins, _meshes]:
 		for id: int in kept.keys():
 			var held: WeakRef = kept[id][0] if kept[id] is Array else kept[id]
@@ -319,30 +465,37 @@ func _sweep() -> void:
 				kept.erase(id)
 
 
-## Draws what `drawn` draws with the cut: the renderer's own record of its materials changes, not the node's.
+## Draws what `drawn` draws with the cut: the renderer's own record of its materials changes, not the node's. What it was given before is
+## not given again.
 func _cut(drawn: GeometryInstance3D) -> void:
 	var instance := drawn.get_instance()
-	if drawn.material_overlay != null:
-		var over := _cut_material(drawn.material_overlay)
-		if over != null:
-			RenderingServer.instance_geometry_set_material_overlay(instance, over.get_rid())
-			_touched[drawn.get_instance_id()] = true
+	var id := drawn.get_instance_id()
+	if not _given.has(id):
+		_given[id] = {}
+	var given: Dictionary = _given[id]
+	var over := _cut_material(drawn.material_overlay) if drawn.material_overlay != null else null
+	if given.get(-2) != over:
+		given[-2] = over
+		RenderingServer.instance_geometry_set_material_overlay(instance, _rid_of(over if over != null else drawn.material_overlay))
 	var mesh := mesh_of(drawn)
+	var twin := _cut_material(drawn.material_override) if drawn.material_override != null else null
+	if given.get(-1) != twin:
+		given[-1] = twin
+		RenderingServer.instance_geometry_set_material_override(instance, _rid_of(twin if twin != null else drawn.material_override))
 	if drawn.material_override != null or mesh == null:
-		var twin := _cut_material(drawn.material_override) if drawn.material_override != null else null
-		if twin != null:
-			RenderingServer.instance_geometry_set_material_override(instance, twin.get_rid())
-			_touched[drawn.get_instance_id()] = true
 		return
 	for surface in mesh.get_surface_count():
 		var own := surface_material(drawn, mesh, surface)
-		var twin := _cut_material(own if own != null else _bare())
-		if twin != null and drawn is MultiMeshInstance3D:  # the renderer keeps no surface override for these: the shared mesh takes it
-			RenderingServer.mesh_surface_set_material(mesh.get_rid(), surface, twin.get_rid())
+		twin = _cut_material(own if own != null else _bare())
+		if given.get(surface) == twin:
+			continue
+		given[surface] = twin
+		var drawn_as := _rid_of(twin if twin != null else own)
+		if drawn is MultiMeshInstance3D:  # the renderer keeps no surface override for these: the shared mesh takes it
+			RenderingServer.mesh_surface_set_material(mesh.get_rid(), surface, drawn_as)
 			_meshes[mesh.get_instance_id()] = weakref(mesh)
-		elif twin != null:
-			RenderingServer.instance_set_surface_override_material(instance, surface, twin.get_rid())
-			_touched[drawn.get_instance_id()] = true
+		else:
+			RenderingServer.instance_set_surface_override_material(instance, surface, drawn_as)
 
 
 static var _bare_material: StandardMaterial3D
@@ -376,16 +529,17 @@ func _cut_material(material: Material) -> ShaderMaterial:
 	var id := material.get_instance_id()
 	if material is ShaderMaterial:
 		var own := (material as ShaderMaterial).shader
-		if own != null and own.get_mode() == Shader.MODE_SPATIAL:
+		if own != null and own.get_mode() == Shader.MODE_SPATIAL and (not _swapped.has(id) or _swapped[id][1] != own):
 			RenderingServer.material_set_shader(material.get_rid(), XrTableCutShaders.variant_of(own).get_rid())
-			_swapped[id] = weakref(material)
+			_swapped[id] = [weakref(material), own]
 		return null
 	if not material is BaseMaterial3D:
 		return null
 	if not _twins.has(id):
-		_twins[id] = [weakref(material), XrTableCutShaders.standard(material)]
-		return _twins[id][1]
-	XrTableCutShaders.copy_values(material, _twins[id][1])
+		_twins[id] = [weakref(material), XrTableCutShaders.standard(material), _pass]
+	elif _twins[id][2] != _pass:
+		_twins[id][2] = _pass
+		XrTableCutShaders.copy_values(material, _twins[id][1])
 	return _twins[id][1]
 
 
