@@ -5,6 +5,8 @@ extends RefCounted
 
 const NONE := "–"
 const NODE_KINDS: Array[String] = ["manhole", "inlet", "soakaway", "outfall", "joint"]
+## The built-in part a picker shows first for a form; the others follow by their name.
+const FIRST_PARTS := {"pipe": "pipe_300", "manhole": "manhole_1000", "ditch": "ditch_trapezoid"}
 const DRAWN_KINDS: Array[String] = ["pipe", "drain", "ditch", "channel", "culvert"]
 
 
@@ -177,12 +179,17 @@ static func part_of(parts: Array, sha256: String) -> Dictionary:
 	return {}
 
 
-## The parts of `form` for a picker: `[sha256, title]`.
+## The parts of `form` for a picker: `[sha256, title]`, the usual one first.
 static func part_entries(parts: Array, form: String) -> Array:
 	var entries: Array = []
 	for part: Dictionary in parts:
-		if String(part["form"]) == form:
-			entries.append([String(part["sha256"]), part_name(part)])
+		if String(part["form"]) != form:
+			continue
+		var entry := [String(part["sha256"]), part_name(part)]
+		if String(part["name"]) == String(FIRST_PARTS.get(form, "")):
+			entries.push_front(entry)
+		else:
+			entries.append(entry)
 	return entries
 
 

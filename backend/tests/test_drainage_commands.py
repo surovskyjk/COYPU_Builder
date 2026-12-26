@@ -243,7 +243,7 @@ async def test_the_nodes_follow_a_longer_design_and_a_copy_of_the_variant_is_clo
     assert not [k for k in await keys_of(session) if k == checks.LOST_TRACK]
 
     variant = await ok(session, "variant.create", {"name": "Second"})
-    await ok(session, "variant.activate", {"variant_id": variant["id"]})
+    await ok(session, "variant.activate", {"id": variant["id"]})
     copy = await ok(session, "drainage.list")
     ids = {n["id"] for n in copy["nodes"]}
     assert len(ids) == len(listed["nodes"]) and not ids & set(before)

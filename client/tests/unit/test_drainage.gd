@@ -156,17 +156,17 @@ func _sent(method: String) -> Array:
 	return _calls.filter(func(entry: Dictionary) -> bool: return entry["method"] == method).map(func(entry: Dictionary) -> Dictionary: return entry["params"])
 
 
-func _stop(e: float, n: float, track := "", s := 0.0, y := 0.0, id := "", ditch := false) -> Dictionary:
-	return DrainageDrawTool.stop_at(e, n, 200.0, track, s, y, id, ditch)
+func _stop(e: float, n: float, track := "", s := 0.0, y := 0.0, id := "", ditch := false, depth := 1.5, kind := "manhole") -> Dictionary:
+	return DrainageDrawTool.stop_at(e, n, 200.0, track, s, y, id, ditch).merged({"depth": depth, "node_kind": kind,
+		"node_part": MANHOLE if kind == "manhole" else ""})
 
 
 func test_a_pipe_has_a_manhole_at_each_point_and_an_outfall_at_its_end() -> void:
 	var tool: DrainageDrawTool = auto_free(DrainageDrawTool.new())
 	tool.link_part = PIPE
-	tool.node_part = MANHOLE
 	tool.last_part = HEADWALL
-	tool.depth_m = 1.8
-	var stops: Array[Dictionary] = [_stop(0, 0, "", 0, 0, "n-1"), _stop(50, 0, DESIGN, 50.0, 3.5), _stop(90, 0, DESIGN, 90.0, 5.0, "", true), _stop(120, -40)]
+	var stops: Array[Dictionary] = [_stop(0, 0, "", 0, 0, "n-1"), _stop(50, 0, DESIGN, 50.0, 3.5, "", false, 1.8), _stop(90, 0, DESIGN, 90.0, 5.0, "", true),
+		_stop(120, -40, "", 0, 0, "", false, 2.4)]
 	var made := tool.draft(stops)
 	var nodes: Array = made["nodes"]
 	var links: Array = made["links"]
@@ -175,7 +175,7 @@ func test_a_pipe_has_a_manhole_at_each_point_and_an_outfall_at_its_end() -> void
 		.contains_key_value("invert", {"from": "track", "value": -1.8})
 	assert_dict(nodes[1]).contains_key_value("invert", {"from": "ditch", "value": 0.0})
 	assert_dict(nodes[2]).contains_key_value("kind", "outfall").contains_key_value("part", HEADWALL).contains_key_value("e", 120.0) \
-		.contains_key_value("invert", {"from": "absolute", "value": 198.2})
+		.contains_key_value("invert", {"from": "absolute", "value": 197.6})
 	assert_array(links.map(func(link: Dictionary) -> Array: return [link["from_id"], link["to_id"]])).is_equal(
 		[["n-1", "new-1"], ["new-1", "new-2"], ["new-2", "new-3"]])
 	assert_dict(links[0]).contains_key_value("kind", "pipe").contains_key_value("part", PIPE)
@@ -185,9 +185,10 @@ func test_the_corners_of_a_ditch_over_open_ground_are_points_of_one_link() -> vo
 	var tool: DrainageDrawTool = auto_free(DrainageDrawTool.new())
 	tool.link_kind = "ditch"
 	tool.link_part = DITCH
-	tool.node_kind = "joint"
 	tool.last_kind = DrainageDrawTool.AS_THE_OTHERS
-	var stops: Array[Dictionary] = [_stop(0, 0), _stop(50, 0), _stop(90, 10), _stop(120, -40)]
+	var stops: Array[Dictionary] = []
+	for at: Vector2 in [Vector2(0, 0), Vector2(50, 0), Vector2(90, 10), Vector2(120, -40)]:
+		stops.append(_stop(at.x, at.y, "", 0.0, 0.0, "", false, 0.5, "joint"))
 	var made := tool.draft(stops)
 	assert_int((made["nodes"] as Array).size()).is_equal(2)
 	assert_array(made["nodes"].map(func(node: Dictionary) -> String: return node["kind"])).is_equal(["joint", "joint"])
@@ -202,6 +203,7 @@ func test_the_tool_previews_its_draft_sends_one_path_and_keeps_the_points_when_i
 	assert_str(editor.tool().link_part).is_equal(PIPE)
 	assert_str(editor.tool().node_part).is_equal(MANHOLE)
 	for at: float in [100.0, 150.0]:
+		editor.tool().depth_m = at / 100.0
 		_snap = {"seq": 1, "snap_kind": "track", "track_id": DESIGN, "s": at, "y": 3.5}
 		editor.tool().set_pointer(at, 3.5, 200.0)
 		assert_bool(editor.tool().click()).is_true()
@@ -215,7 +217,10 @@ func test_the_tool_previews_its_draft_sends_one_path_and_keeps_the_points_when_i
 	await editor.finish_path()
 	assert_bool(editor.tool().is_active()).is_false()
 	assert_bool(editor.meshes().ghost_shown()).is_false()
-	assert_int(_sent("drainage.add_path").size()).is_equal(2)
+	var sent: Array = _sent("drainage.add_path")
+	assert_int(sent.size()).is_equal(2)
+	assert_array(sent[1]["nodes"].map(func(node: Dictionary) -> float: return node["invert"]["value"])).override_failure_message(
+		"each point keeps the depth of its click").is_equal([-1.0, -1.5])
 	assert_str(Session.selection().id()).is_equal("k-1")
 
 
@@ -315,12 +320,12 @@ func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copi
 	var table := editor.table()
 	var row := table.item_of("k-1")
 	assert_array([row.get_text(0), row.get_text(1), row.get_text(2), row.get_text(3), row.get_text(4), row.get_text(5), row.get_text(6)]).is_equal(
-		["P1", "Pipe", "198.000", "197.750", "50.0", "5.0", "Pipe 300"])
-	assert_str(table.item_of("k-2").get_text(5)).is_equal(DrainageText.NONE)
+		["P1", "198.000", "197.750", "5.0", "50.0", "Pipe", "Pipe 300"])
+	assert_str(table.item_of("k-2").get_text(3)).is_equal(DrainageText.NONE)
 	var joint := table.item_of("n-3")
-	assert_array([joint.get_text(2), joint.get_text(3), joint.get_text(4), joint.get_text(5)]).is_equal(
+	assert_array([joint.get_text(1), joint.get_text(2), joint.get_text(3), joint.get_text(5)]).is_equal(
 		[DrainageText.NONE, DrainageText.NONE, DrainageText.NONE, DrainageText.NONE])
-	assert_str(joint.get_tooltip_text(2)).contains("corridor")
+	assert_str(joint.get_tooltip_text(1)).contains("corridor")
 	var copied: Array[String] = []
 	table.set_copy_seam(func(text: String) -> void: copied.append(text))
 	table.copy_table()

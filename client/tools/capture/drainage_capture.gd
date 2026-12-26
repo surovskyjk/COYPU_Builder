@@ -4,12 +4,13 @@ extends RefCounted
 ## design with a ditch on both sides is built, its ditches are taken into the drainage, and with the Draw… tool a collector with four
 ## manholes and an outfall is drawn beside the track, an inlet at the ditch's low point is led into it, and a drain is laid between the
 ## tracks. Then the pictures: the drawing with its ghost, the table and the Inspector, the network with its layer off and on, in X-ray, and
-## the cross-section. Every step goes through the app's own editor.
+## the cross-section. The bare ground covers a cut, so it is drawn half clear. Every step goes through the app's own editor.
 
 const CHECK := "drainage"
 const KEYS: Array[String] = ["design", "station", "view_distance_m", "pitch"]
 ## The collector: metres from the station, the offset, and the depth under the track.
 const COLLECTOR := [[8.0, -8.0, 2.4], [48.0, -8.0, 2.8], [88.0, -8.0, 3.2], [128.0, -8.0, 3.6], [150.0, -16.0, 4.0]]
+const GROUND_OPACITY := 0.4
 const DRAIN := [[128.0, 2.1, 1.5], [68.0, 2.1, 1.8], [8.0, 2.1, 2.1]]
 
 var _driver: CaptureDriver
@@ -48,6 +49,7 @@ func run(block: Dictionary) -> void:
 	if _design.is_empty():
 		_driver._errors.append("drainage: no design named '%s'" % block["design"])
 		return
+	_main.issue_overlay().visible = false  # the pictures show the network; what the checks say of it is in the table
 	_table = await Session.fetch_alignment_table(_design, 1.0)
 	_shell.apply_preset(&"engineering")
 	_shell.set_chrome_visible(true)
@@ -64,7 +66,8 @@ func run(block: Dictionary) -> void:
 	_driver._record_check(CHECK, "drainage_from_sections", not (_editor.listed().get("links", []) as Array).is_empty(),
 		{"links": (_editor.listed()["links"] as Array).size()})
 	_editor.show_table(false)
-	await _look(at + 80.0, distance, pitch)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, GROUND_OPACITY)
+	await _look(at + 70.0, distance * 0.75, pitch)
 	await _draw("pipe", COLLECTOR, at, "outfall", true)
 	var manhole := _node_near(at + float(COLLECTOR[0][0]), float(COLLECTOR[0][1]))
 	await _lead_in(at, manhole)
@@ -90,22 +93,24 @@ func run(block: Dictionary) -> void:
 
 
 func _views(at: float, distance: float, pitch: float) -> void:
-	await _look(at + 70.0, distance * 0.7, pitch)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, GROUND_OPACITY)
+	await _look(at + 70.0, distance * 0.6, pitch)
 	await _driver._frames(20)
 	await _driver._shot_png("drainage_layer_on", CHECK)
 	Session.layers().set_visible(DrainageMeshes.LAYER_ID, false)
 	await _driver._frames(20)
 	await _driver._shot_png("drainage_layer_off", CHECK)
-	await _look(at + 2.0, 28.0, 0.55)
+	Session.layers().set_visible(DrainageMeshes.LAYER_ID, true)
+	await _look(at + 14.0, 32.0, 0.55, -4.0)
 	await _driver._shot_png("drainage_ditch_inlet", CHECK)
-	await _look(at + 150.0, 24.0, 0.35, -16.0)
+	await _look(at + 146.0, 26.0, 0.45, -13.0)
 	await _driver._shot_png("drainage_outfall", CHECK)
-	await _look(at + 70.0, distance * 0.7, pitch)
+	Session.layers().set_opacity(TerrainField.LAYER_ID, 1.0)
+	await _look(at + 70.0, distance * 0.6, pitch)
 	Session.view().set_mode(ViewState.XRAY)
 	await _driver._frames(30)
 	await _driver._shot_png("drainage_xray", CHECK)
 	Session.view().set_mode(ViewState.REALISTIC)
-	Session.layers().set_visible(DrainageMeshes.LAYER_ID, true)
 
 
 func _first_pipe() -> String:

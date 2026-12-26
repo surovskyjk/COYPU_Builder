@@ -113,19 +113,6 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 func _build_cards() -> void:
 	var form := VBoxContainer.new()
 	form.add_theme_constant_override(&"separation", 6)
-	for row: Array in [
-		[_kind, tr("Draw"), tr("Click its points in the direction of flow, from the upper end to the lower one.")],
-		[_part, tr("Part"), ""],
-		[_culvert, tr("Culvert"), tr("The culvert that carries the water under the track.")],
-		[_node, tr("Points"), tr("What stands at each point you click.")],
-		[_node_part, tr("Part of the points"), ""],
-		[_last, tr("Last point"), tr("Where the water ends. A point of the drainage that is there already stays as it is.")],
-		[_last_part, tr("Part of the last point"), ""],
-		[_depth, tr("Depth [m]"), tr("The inside bottom below the track's level, or below the ground away from a track. It counts for the points you click next.")],
-	]:
-		var line := CableForm.caption(String(row[1]), row[0] as Control, String(row[2]))
-		_rows[row[0]] = line
-		form.add_child(line)
 	form.add_child(_progress)
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_END
@@ -136,6 +123,19 @@ func _build_cards() -> void:
 	actions.add_child(_back)
 	actions.add_child(_finish)
 	form.add_child(actions)
+	for row: Array in [
+		[_kind, tr("Draw"), tr("Click its points in the direction of flow, from the upper end to the lower one.")],
+		[_part, tr("Part"), ""],
+		[_culvert, tr("Culvert"), tr("The culvert that carries the water under the track.")],
+		[_depth, tr("Depth [m]"), tr("The inside bottom below the track's level, or below the ground away from a track. It counts for the points you click next.")],
+		[_node, tr("Points"), tr("What stands at each point you click.")],
+		[_node_part, tr("Part of the points"), ""],
+		[_last, tr("Last point"), tr("Where the water ends. A point of the drainage that is there already stays as it is.")],
+		[_last_part, tr("Part of the last point"), ""],
+	]:
+		var line := CableForm.caption(String(row[1]), row[0] as Control, String(row[2]))
+		_rows[row[0]] = line
+		form.add_child(line)
 	_draw_dock = DockPanel.create(DRAW_CARD, tr("Draw drainage"), "")
 	_table_dock = DockPanel.create(TABLE_CARD, tr("Drainage"), "")
 	for dock: DockPanel in [_draw_dock, _table_dock]:

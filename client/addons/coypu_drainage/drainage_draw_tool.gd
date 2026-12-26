@@ -37,7 +37,8 @@ var node_part := ""
 ## The kind of the last point when it is new: an outfall, a soakaway, or [constant AS_THE_OTHERS].
 var last_kind := "outfall"
 var last_part := ""
-## How far the invert of a new node lies below the track's level, or below the ground away from a track.
+## How far the invert of the next new node lies below the track's level, or below the ground away from a track. A point keeps the depth
+## and the kind of node that were chosen when it was clicked.
 var depth_m := 1.5
 var structure_id := ""
 
@@ -132,7 +133,7 @@ func _reset() -> void:
 
 
 ## The points placed: `{id, track, s, y, e, n, h, ditch}`; `id` names a node of the network, `track` is "" on open ground, and `ditch`
-## says that the point is a ditch's end, whose level the node takes.
+## says that the point is a ditch's end, whose level the node takes; `depth`, `node_kind` and `node_part` are those of the click.
 func stops() -> Array[Dictionary]:
 	return _stops
 
@@ -194,11 +195,16 @@ func click() -> bool:
 func add_stop(stop: Dictionary) -> bool:
 	if not _active or _sending or (not _stops.is_empty() and _same(_stops[-1], stop)):
 		return false
-	_stops.append(stop.duplicate())
+	_stops.append(_chosen(stop))
 	_rebuild()
 	update_ghost()
 	changed.emit()
 	return true
+
+
+## `stop` with the depth and the node that are chosen now.
+func _chosen(stop: Dictionary) -> Dictionary:
+	return stop.merged({"depth": depth_m, "node_kind": node_kind, "node_part": node_part})
 
 
 static func _same(a: Dictionary, b: Dictionary) -> bool:
@@ -244,15 +250,16 @@ func draft(through: Array[Dictionary]) -> Dictionary:
 
 
 func _node_of(stop: Dictionary, outlet: bool) -> Dictionary:
-	var kind := last_kind if outlet else node_kind
-	var node := {"kind": kind, "part": "" if kind == "joint" else (last_part if outlet else node_part)}
+	var kind := last_kind if outlet else String(stop["node_kind"])
+	var node := {"kind": kind, "part": "" if kind == "joint" else (last_part if outlet else String(stop["node_part"]))}
+	var depth := float(stop["depth"])
 	node.merge(place_of(stop))
 	if bool(stop["ditch"]):
 		node["invert"] = {"from": "ditch", "value": 0.0}
 	elif not String(stop["track"]).is_empty():
-		node["invert"] = {"from": "track", "value": -depth_m}
+		node["invert"] = {"from": "track", "value": -depth}
 	else:
-		node["invert"] = {"from": "absolute", "value": float(_surfaces.get(_key(stop), stop["h"])) - depth_m}
+		node["invert"] = {"from": "absolute", "value": float(_surfaces.get(_key(stop), stop["h"])) - depth}
 	return node
 
 
@@ -268,7 +275,7 @@ func update_ghost() -> void:
 		return
 	var through := _stops.duplicate()
 	if not _pointer.is_empty() and (_stops.is_empty() or not _same(_stops[-1], _pointer)):
-		through.append(_pointer)
+		through.append(_chosen(_pointer))
 	var wanted := draft(through)
 	if (wanted["links"] as Array).is_empty() and (wanted["nodes"] as Array).is_empty():
 		previewed.emit(null)

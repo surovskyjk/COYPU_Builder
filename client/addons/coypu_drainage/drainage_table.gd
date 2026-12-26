@@ -6,8 +6,9 @@ extends VBoxContainer
 
 signal chosen(id: String)
 
-const LINK_W: Array[int] = [62, 92, 78, 78, 72, 62, 110]
-const NODE_W: Array[int] = [62, 92, 78, 78, 72, 172]
+## A narrow dock shows the name, the levels and the fall or the depth whole, and scrolls to the rest.
+const LINK_W: Array[int] = [52, 70, 70, 56, 72, 110, 110]
+const NODE_W: Array[int] = [52, 70, 70, 66, 110, 172]
 const TREE_H := 150.0
 
 var _links := Tree.new()
@@ -30,10 +31,10 @@ func _init() -> void:
 	add_child(_empty)
 	_links_title.text = tr("Pipes, drains and ditches")
 	_nodes_title.text = tr("Manholes and other points")
-	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links"], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes"]]:
+	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links", link_heads()], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes", node_titles()]]:
 		var tree := part[1] as Tree
 		tree.name = part[4]
-		_set_up(tree, part[2], part[3])
+		_set_up(tree, part[5], part[2], part[3])
 		add_child(part[0] as Label)
 		add_child(tree)
 	_copy.text = tr("Copy as a table")
@@ -45,7 +46,8 @@ func _init() -> void:
 	show_list({})
 
 
-func _set_up(tree: Tree, titles: PackedStringArray, widths: Array[int]) -> void:
+## `heads` stand over the columns; `titles` say the same in full in their tooltips and in the copied table.
+func _set_up(tree: Tree, heads: PackedStringArray, titles: PackedStringArray, widths: Array[int]) -> void:
 	tree.columns = titles.size()
 	tree.hide_root = true
 	tree.column_titles_visible = true
@@ -53,7 +55,7 @@ func _set_up(tree: Tree, titles: PackedStringArray, widths: Array[int]) -> void:
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.select_mode = Tree.SELECT_ROW
 	for column in titles.size():
-		tree.set_column_title(column, titles[column])
+		tree.set_column_title(column, heads[column])
 		tree.set_column_title_tooltip_text(column, titles[column])
 		tree.set_column_title_alignment(column, HORIZONTAL_ALIGNMENT_LEFT)
 		tree.set_column_clip_content(column, true)
@@ -63,14 +65,22 @@ func _set_up(tree: Tree, titles: PackedStringArray, widths: Array[int]) -> void:
 
 
 static func link_titles() -> PackedStringArray:
-	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Kind"), TranslationServer.translate("Invert from [m]"),
-		TranslationServer.translate("Invert to [m]"), TranslationServer.translate("Length [m]"), TranslationServer.translate("Fall [‰]"),
-		TranslationServer.translate("Part")])
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Invert from [m]"),
+		TranslationServer.translate("Invert to [m]"), TranslationServer.translate("Fall [‰]"), TranslationServer.translate("Length [m]"),
+		TranslationServer.translate("Kind"), TranslationServer.translate("Part")])
+
+
+## The heads of the links' columns, short enough for a narrow dock.
+static func link_heads() -> PackedStringArray:
+	var heads := link_titles()
+	heads[1] = String(TranslationServer.translate("From [m]", "the level of the upper end"))
+	heads[2] = String(TranslationServer.translate("To [m]", "the level of the lower end"))
+	return heads
 
 
 static func node_titles() -> PackedStringArray:
-	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Kind"), TranslationServer.translate("Top [m]"),
-		TranslationServer.translate("Invert [m]"), TranslationServer.translate("Depth [m]"), TranslationServer.translate("Part")])
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Invert [m]"), TranslationServer.translate("Top [m]"),
+		TranslationServer.translate("Depth [m]"), TranslationServer.translate("Kind"), TranslationServer.translate("Part")])
 
 
 static func _number(value: Variant, decimals: int) -> String:
@@ -79,14 +89,14 @@ static func _number(value: Variant, decimals: int) -> String:
 
 static func link_cells(row: Dictionary, parts: Array) -> PackedStringArray:
 	var link: Dictionary = row["link"]
-	return PackedStringArray([String(link["name"]), DrainageText.kind_name(String(link["kind"])), _number(row.get("invert_from"), 3),
-		_number(row.get("invert_to"), 3), _number(row.get("length_m"), 1), _number(row.get("gradient"), 1), _part(link, parts)])
+	return PackedStringArray([String(link["name"]), _number(row.get("invert_from"), 3), _number(row.get("invert_to"), 3),
+		_number(row.get("gradient"), 1), _number(row.get("length_m"), 1), DrainageText.kind_name(String(link["kind"])), _part(link, parts)])
 
 
 static func node_cells(row: Dictionary, parts: Array) -> PackedStringArray:
 	var node: Dictionary = row["node"]
-	return PackedStringArray([String(node["name"]), DrainageText.kind_name(String(node["kind"])), _number(row.get("top"), 3),
-		_number(row.get("invert"), 3), _number(row.get("depth"), 2), _part(node, parts)])
+	return PackedStringArray([String(node["name"]), _number(row.get("invert"), 3), _number(row.get("top"), 3), _number(row.get("depth"), 2),
+		DrainageText.kind_name(String(node["kind"])), _part(node, parts)])
 
 
 static func _part(spec: Dictionary, parts: Array) -> String:
@@ -100,10 +110,10 @@ func show_list(listed: Dictionary) -> void:
 	_listed = listed
 	_items.clear()
 	var parts: Array = listed.get("parts", [])
-	var links: Array = listed.get("links", [])
-	var nodes: Array = listed.get("nodes", [])
-	_fill(_links, links, func(row: Dictionary) -> PackedStringArray: return link_cells(row, parts), 2, 5)
-	_fill(_nodes, nodes, func(row: Dictionary) -> PackedStringArray: return node_cells(row, parts), 2, 4)
+	var links := by_name(listed.get("links", []), "link")
+	var nodes := by_name(listed.get("nodes", []), "node")
+	_fill(_links, links, func(row: Dictionary) -> PackedStringArray: return link_cells(row, parts), 4)
+	_fill(_nodes, nodes, func(row: Dictionary) -> PackedStringArray: return node_cells(row, parts), 3)
 	var any := not nodes.is_empty()
 	_empty.visible = not any
 	for part: Control in [_links, _links_title, _nodes, _nodes_title, _copy]:
@@ -112,8 +122,16 @@ func show_list(listed: Dictionary) -> void:
 	_selecting = false
 
 
-## The columns from `first` to `last` hold numbers and stand to the right.
-func _fill(tree: Tree, rows: Array, cells_of: Callable, first: int, last: int) -> void:
+## The rows in the order of their names, P2 before P10.
+static func by_name(rows: Array, kind: String) -> Array:
+	var sorted := rows.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return String((a[kind] as Dictionary)["name"]).naturalnocasecmp_to(String((b[kind] as Dictionary)["name"])) < 0)
+	return sorted
+
+
+## The columns after the name, up to `last`, hold numbers and stand to the right.
+func _fill(tree: Tree, rows: Array, cells_of: Callable, last: int) -> void:
 	tree.clear()
 	var root := tree.create_item()
 	for row: Dictionary in rows:
@@ -122,11 +140,11 @@ func _fill(tree: Tree, rows: Array, cells_of: Callable, first: int, last: int) -
 		for column in cells.size():
 			item.set_text(column, cells[column])
 			item.set_tooltip_text(column, cells[column])
-			if column >= first and column <= last:
+			if column >= 1 and column <= last:
 				item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
 		var reason := DrainageText.reason_text(String(row.get("reason", "")))
 		if not reason.is_empty():
-			item.set_tooltip_text(first, reason)
+			item.set_tooltip_text(1, reason)
 		item.set_metadata(0, String(row["id"]))
 		_items[String(row["id"])] = item
 
@@ -159,11 +177,11 @@ func _show_issues(listed: Dictionary) -> void:
 func table_text() -> String:
 	var parts: Array = _listed.get("parts", [])
 	var lines := PackedStringArray(["\t".join(link_titles())])
-	for row: Dictionary in _listed.get("links", []):
+	for row: Dictionary in by_name(_listed.get("links", []), "link"):
 		lines.append("\t".join(link_cells(row, parts)))
 	lines.append("")
 	lines.append("\t".join(node_titles()))
-	for row: Dictionary in _listed.get("nodes", []):
+	for row: Dictionary in by_name(_listed.get("nodes", []), "node"):
 		lines.append("\t".join(node_cells(row, parts)))
 	return "\n".join(lines)
 

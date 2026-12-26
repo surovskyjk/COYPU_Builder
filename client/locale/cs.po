@@ -16306,6 +16306,14 @@ msgctxt "the headset that answered"
 msgid "Headset: %s"
 msgstr "Brýle: %s"
 
+msgctxt "the level of the lower end"
+msgid "To [m]"
+msgstr "Dole [m]"
+
+msgctxt "the level of the upper end"
+msgid "From [m]"
+msgstr "Nahoře [m]"
+
 msgctxt "the panel's page of places"
 msgid "Go"
 msgstr "Místa"
