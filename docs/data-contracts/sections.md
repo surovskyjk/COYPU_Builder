@@ -15,6 +15,7 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   `road_service`), optional `title` and `note`.
 - `parameters`: name to expression, with units (`0.8 m`, `4 %`, `1:1.5`, `formation_depth + 0.2 m`). Up to 200.
   An expression may use the parameters before or after it; a cycle is refused, naming it.
+- `ease` (optional, T-320): parameter name to a length (below, *A step made gradual*).
 - `components`, in order. Each has:
   - `id`;
   - `side`: `left`, `right`, or `both`, mirrored;
@@ -32,9 +33,18 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
       or an earlier component on the same side whose sideways move by the cant this point takes over.
     - `meets: {component, point}` (T-317), and nothing else: the point lies on a point of an earlier component
       that is on one side. The formations of two tracks share their ridge so at any difference of their levels.
+    - `tilt: {rising, falling}` (T-320), on a point of a `track` component: how far, from 0 to 1, the line from the
+      point before it turns with the cant, where the cant lifts that side and where it lowers it. Without it the
+      line turns whole. `falling: "0"` keeps the inner crown level; 0 and 0 keep a slope's angle against the level.
+    - `falls_to: {component, point, back?}` (T-320): the point stands on its own line at the level of the named point of
+      another component, wherever that is, and at the previous point where the named one is not lower. Only a point
+      between two others takes it, in a component attached to an axis. The next point lies level with it, at its own offset
+      or, with `back` from 0 to 1, that share of the way back to where the line starts.
     - `to` is a name (letters, digits, `_`, `.`, `-`; at most 64), bound in the region.
   - `links`: `from` and `to` as `attach` or a point index, each with a `code`, and an optional `when` (T-317), a
     number: where it is 0 the link is not laid.
+  - `ends_at` (T-320): a list of component ids. The component is cut where its line first meets one of theirs, all
+    lines taken as first placed. What lies beyond is closed onto the cut, so no piece shows and every key stays.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
   `sample_spacing_m` (default 0.5), optional `topsoil_depth`, then:
   - `cut`: a `slope`, with an optional `ditch` (`width`, `depth`, `slope_in`, `slope_out`), and optional
@@ -91,20 +101,61 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
     components of a missing track out.
 
 **Station variables (T-262).** Every expression of a section, a parameter's included, and a region's override
-may read three names whose values are the evaluated station's:
+may read four names whose values are the evaluated station's:
 
 - `cant_side`: +1 where the left rail is higher, −1 where the right rail is, 0 with no cant. It is the sign of
   the track plane's roll where the cant is above 0 (`lrs.frames`: a positive roll lifts the left rail).
 - `curve_side`: +1 in a left-hand curve or its transition, −1 in a right-hand one, 0 on a straight: the sign
   of the curvature, 0 where its magnitude is below 1e-12 per metre.
 - `cant_m`: the applied cant in metres, signed as `cant_side` (a length).
+- `curve_radius` (T-320): the local radius in metres, 0 on a straight, by the rule of `curve_side`. In a transition
+  it falls from far above any limit to the arc's.
+- `other_curve_side` and `other_curve_radius` (T-320): the same two of the section's `other_track`, by that track's own
+  axis where the section line meets it, with the side seen along the section's own track. Where there is none, they are
+  the own track's. A double section gives each of its beds its own radius with them.
 
 They are 0 when a section is loaded or resolved without a station (the parameter form's values), so a section
 must also make sense on a straight. A section that reads none of them is evaluated once per region, as before;
-one that reads them is evaluated per distinct set of values (the cant rounded to 1e-6 m), and its frames'
-fingerprint holds them. The sweep's quiet test keeps its stations: the variables change only where the cant or
+one that reads them is evaluated for many stations at once (`rows.py`, T-320: each value is an array with a number
+per station, equal to the bit to that of the station alone), and its frames' fingerprint holds them. The sweep's quiet
+test keeps its stations: the variables change only where the cant or
 the curvature changes, which are kept stations already. A parameter may not take one of the names
-(`section.station_name`). The built-in sections read none of them.
+(`section.station_name`). In a section written for one side and laid on the other (`other_track`), a sign is seen from
+the section: with `side: either`, the sides turn with the mirror.
+
+**A step made gradual (T-320).** `ease: {bed_widening_here: 5 m}` spreads each step of a parameter along the track, one
+that a station variable makes in it. The ramp lies on the side of the step where the value is smaller, so the larger
+value stands wherever the expression asks for it. Overlapping ramps take the larger value. The ramp's ends are key
+stations. A value given by a region, constant or by a table, is not eased; neither is the step between two regions, which
+`transition_m` makes gradual. The length is that of the region at its own station variables 0. Refused, each with its line: a name
+that is no parameter (`section.ease_unknown`), a text parameter or the other track's spacing (`section.ease_stepless`), and a
+length that is none or below 0 (`section.ease_length`).
+
+**The bed of a track in a curve (T-320).** The ballasted sections read these parameters; none is known to the code of
+the evaluator, so a user's section may do it another way. Only the check `track.welded_radius` reads names
+(`rules-and-checks.md`).
+
+| Parameter | Means |
+|---|---|
+| `welded_rail` | 1 for welded rail, 0 for jointed track; the bed changes in a curve only with 1 |
+| `bed_widening`, `bed_heaping` | how much wider the crown is on the outer side, and how much higher at its edge; it rises from the sleeper's end |
+| `radius_basic` | below it the crown is wider |
+| `radius_widened` | below it the crown is raised too |
+| `radius_heaped` | below it sleepers need anchors |
+| `radius_anchor_3`, `radius_anchor_2`, `radius_anchor_1` | the least radius with an anchor on every third, every second and every sleeper |
+| `radius_steel_y` | the least radius on steel Y sleepers, which take no anchors |
+| `bed_run_out` | the length over which the bed goes from one shape to the next |
+| `bed_split` | double track: 0 one bed, 1 two beds, and any value between; one outside 0 to 1 is refused (`section.share_range`) |
+| `common_bed_to` | double track: the spacing beyond which `bed_split` is 1 by default |
+
+- A steel Y sleeper takes neither the wider nor the raised crown.
+- The radii are those of the section's own sleepers, spacing and rail. They do not follow an edited one: the check notes it.
+- The formation's edge and all that hangs from it move out with the toe, so the path keeps its width.
+- In cant the outer crown lies in the track plane and the inner one, beyond the sleeper's end, level. The slopes of
+  the Czech sections keep their angle against the level; those of the examples turn with the track as before.
+- **Between two tracks** each bed's crown ends `bed_split` of the way from the middle to its own edge. The higher bed keeps its own
+  crown and runs down with the ballast slope onto the lower one, whose level is carried on to meet it. Each side's
+  slope runs to the other bed's slope or to the formation, whichever is first.
 
 **The track's types (T-279).** A section chooses its track's look with plain parameters; `coypu_design.track.types`
 holds the names and their default sizes. All are optional.
@@ -121,7 +172,8 @@ holds the names and their default sizes. All are optional.
 
 The ballast drawn under the track follows the section too (T-290): `ballast_shoulder` (from the sleeper's end) or
 `ballast_crown` (the half width from the axis), and `ballast_run` or `ballast_slope` for its sides. `track-mesh.md` gives the
-rule, and says how the second track of a double section takes the section's types.
+rule, and says how the second track of a double section takes the section's types. Where the section has a `ballast` area, the
+drawn bed is that area's outline at each station (T-320), and those sizes stand in only where it has none.
 
 A type name is a constant in every expression of a section, so it is written like any parameter's value
 (`sleeper_type: timber`), a region overrides it like any other, and it may stand in an `if`. A file or an override
@@ -147,7 +199,11 @@ The loader refuses, each with a sentence and a position:
 - a quantity whose dimension is not a length, an area, a volume, a mass or a count (`section.quantity_unit`);
 - a fill rule with only one of `break_height` and `lower_slope` (`section.fill_break_pair`), or with both and
   `berm_every_m` (`section.fill_break_berms`), naming the side (`shared`, `left` or `right`);
-- a parameter named `cant_side`, `curve_side` or `cant_m` (`section.station_name`);
+- a parameter named `cant_side`, `curve_side`, `curve_radius`, `other_curve_side`,
+  `other_curve_radius` or `cant_m` (`section.station_name`);
+- a `tilt` beside a target, `moves_with` or `meets`, or on a component that is not in the track plane
+  (`section.tilt_place`), a `falls_to` beside another placing (`section.falls_to_place`) or to a point no component holds
+  (`section.falls_to_unknown`), and an `ends_at` that names no other component (`section.ends_at_unknown`);
 - a `sleeper_type`, `fastening_type` or `rail_profile` that is not one of its names (`section.track_type`).
 
 A quantity whose value has no number under a region's overrides is refused when the region is evaluated
@@ -161,18 +217,19 @@ its text.
 - `heavy_rail_ballasted_single`;
 - `heavy_rail_ballasted_double`, whose second track follows the role `other_track`, on either side, at the
   declared `track_spacing` of 4 m. Its two formations meet at one shared point halfway between the
-  tracks. So do its two beds up to a spacing of `common_bed_to`; beyond it each bed has its own slope (T-317);
+  tracks. Its two beds are one up to a spacing of `common_bed_to` and two beyond it, or what `bed_split` says (T-320);
 - `tram_embedded`;
 - `tram_grass`;
 - `trolleybus_road`.
 
+The two ballasted examples have `welded_rail` 0, so their beds keep one shape in every curve.
 Each file says it is an example. Its numbers are round values, not taken from any standard. Each has its
 `areas` and `quantities` (T-211), which the quantity engine measures (`quantities.md`).
 
 ## Regions
 
-A design's regions are `(station_from, station_to, section, bindings, parameter_overrides, transition_m)`, in
-station order, not overlapping, and on the alignment.
+A design's regions are `(station_from, station_to, section, bindings, parameter_overrides, parameter_profiles,
+transition_m)`, in station order, not overlapping, and on the alignment.
 
 - **Bindings** map each target role to an alignment id. A derived track (T-178) is an ordinary alignment and is
   bound by its id. An unbound role is refused.
@@ -183,10 +240,21 @@ station order, not overlapping, and on the alignment.
   another design's id, whose built corridor's `top` surface the daylight meets. A design's own id, an unknown
   id and a source that is not terrain are refused with `section.daylight_surface`.
 - **Overrides** replace a parameter's expression. They keep its dimension.
+- **Tables along the track** (T-320). `parameter_profiles` maps a parameter to 1 to 200 points `(station, value)`.
+  - The value is linear between two points and constant before the first and after the last.
+  - Stations rise strictly. They may lie outside the region: a region cut in two keeps its values so.
+  - A value is an expression like an override's, of constants only; it keeps the parameter's dimension.
+  - The other parameters are worked out again at each station from the value there, so all that depends on it follows.
+  - Each point inside the region is a key station, and where a value changes the stations stand as close as in a transition.
+  - **Refused**, each naming the parameter: an unknown one, one of the station's names, one that is overridden as well, one that
+    is a text (a sleeper type), the other track's spacing, a wrong dimension, no point or more than 200, and stations that do
+    not rise (`section.profile_*`).
 - **Transitions.** A region with `transition_m > 0` starts where the region before it ends. Over its first
   `transition_m`, every number of the two sections varies linearly: the parameters, the point offsets, and the
   daylight values. The two sections must hold the same components, built the same way, with the same bindings.
   A component in only one of them is refused, naming it. Insert a region of its own instead (ADR 0018 §5).
+  Each side's numbers are those at the station itself, so a table goes on through a transition (T-320); the region before
+  holds its table's value from its end on.
 
 ## A section at a station (`section_at`)
 
@@ -225,8 +293,12 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   formation's edge slides along the crossfall, and what is attached to it (ditch, trough, daylight) goes with
   it. It only widens: where the cant draws the toe in, the point stays. At a station without cant nothing moves,
   so an uncanted track's sections are bit-identical.
+- **The order of placing** (T-320): the points with their `tilt`, then `extend_to`, `meets` and `moves_with`, then
+  `falls_to`, and last the cuts of `ends_at`. A link that is closed onto one point stays in the section with no length, so
+  surfaces and quantities run through where a notch opens.
 - **No two areas overlap** (T-317): `test_section_overlaps.py` sweeps every section that ships at -150 to 150 mm
-  of cant and allows 1 cm².
+  of cant and allows 1 cm². `test_bed_shapes.py` (T-320) adds the spacing, the split and the radius: no gap, no vertical
+  face in a bed, and no jump of the area.
 - **Keys.** Every point and link carries a key such as `ballast.L.2`, `daylight.R.0`, or
   `axis.alignment.track`, so the sweep can join the same point across sections.
 - **Earthworks** generalise Phase 1.
@@ -272,7 +344,8 @@ agree within 1e-6 relative.
   - the horizontal element boundaries;
   - the vertical key stations;
   - the cant key stations;
-  - the region boundaries and transition ends.
+  - the region boundaries and transition ends;
+  - the points of the tables along the track and the ends of the ramps (T-320).
 
   A round station within 1e-6 m of a key station is that key station. At a boundary between regions, each
   region has its own section.
@@ -280,18 +353,20 @@ agree within 1e-6 relative.
 - **Limits.** At most 200 000 sections; the spacing is at least 0.1 m.
 - **Jobs.** The sweep checks a `CancelToken` before each chunk of 512 sections, and reports `progress(done,
   total)` after each chunk. A cancelled sweep raises `Cancelled` and returns nothing. On Kralupy, the double
-  section at 1 m (18 280 sections) builds in about 7 s, and stops within about 0.2 s of a cancel.
+  section at 1 m (18 280 sections) builds in about 6 s, and stops within 0.1 s of a cancel.
 - **Span rebuilds** (ADR 0013 §7). After an edit with changed span `[s0', s1']` and change in length `Δ`, a
   station outside the span reuses the previous corridor's section from the same station (before the span) or
   from `station − Δ` (after it). The reused section must have the same region content and transition fraction,
   and the same frames (the section line, the alignment's frame, and each target's crossing and frame). A target
   that changed on its own is therefore rebuilt. The result counts the sections it computed. With the downstream
-  km kept (ADR 0015 §6), only the span is rebuilt.
+  km kept (ADR 0015 §6), only the span is rebuilt. An edited table rebuilds the stations whose values changed (T-320), and
+  a section in a transition is reused only where the region before it is unchanged too.
 
 ## Surfaces
 
 Between consecutive sections of one region, each link both hold under the same key becomes a quad of two
-triangles.
+triangles. A link with no length in one of the two gives one triangle there (T-320), so a bed that opens or closes along
+the track is closed at its tip.
 
 - `top` takes the `top` links and every daylight link. Any other code takes its own links.
 - **Chunks** run every 250 m from the first section, and keep their index even when empty. A remainder past
@@ -331,7 +406,8 @@ centroid's path in a curve (T-309, `earthworks.md`), per region and in total.
 ## Storage
 
 - **Regions** live in the design row's `data` (ADR 0014 §5), as `"section_regions"`: a list of
-  `{station_from, station_to, section, bindings, overrides, transition_m}`, in station order. `section` is the
+  `{station_from, station_to, section, bindings, overrides, transition_m}`, in station order, and where the region has
+  tables, `parameter_profiles`: name to a list of `[station, value]` (T-320; a file without tables is byte for byte as before). `section` is the
   SHA-256 of the section file's text, in lower-case hex. A design without sections has no such member, so its
   row is byte for byte the row it was before T-179.
 - **Section texts** live in ADR 0014's `definition` table (schema 2, so no migration): one row per text, keyed
@@ -344,7 +420,8 @@ centroid's path in a curve (T-309, `earthworks.md`), per region and in total.
   region of the project that named the old text names the new one, and the old text leaves the project when
   nothing names it. A design edit moves the region boundaries at or past the old end of its changed span by
   `Δ`, with the ground beyond (ADR 0015 §6), keeps those before or inside it, and keeps every boundary on the
-  alignment; a region left with no length is dropped.
+  alignment; a region left with no length is dropped. The points of a table move with the ground in the same way; those
+  inside a span that got shorter and now lie beyond the points after it are dropped (T-320).
 
 ## On the wire
 
@@ -357,7 +434,8 @@ centroid's path in a curve (T-309, `earthworks.md`), per region and in total.
   `{ref, typical, note}`. The catalogue's items, assemblies and layout rules give each parameter's `source`
   (their `parameters/<name>` entry) the same way.
 - `section.assign {design_id, regions}` replaces a design's regions. Every region is checked as the sweep
-  would check it; a refusal changes nothing.
+  would check it; a refusal changes nothing. A region carries `parameter_profiles`, each point as
+  `{station, value}` (T-320), in and out.
 - `section.get_text {section_ref}` gives a section's text exactly as stored, whether it is read-only (a built-in),
   with its name, title, mode and source, and its parameters: name, expression as typed, value in SI units, and
   unit (T-180). Read-only.

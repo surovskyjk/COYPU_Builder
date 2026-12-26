@@ -2,7 +2,7 @@
 families. `registry.run` runs them; `alignment`, `spacing`, `clearance` (the gauge) and `clash` hold the
 checks this build has, and `objects` the objects the last two read (T-203). `earthworks` (T-203 Part B) reads
 the corridor, `junctions` the junction extents. The building rules (T-285) are in `stations`, `platforms`,
-`trackbed`, `free_space` and `crossings`."""
+`trackbed`, `free_space` and `crossings`; the radius of welded rail (T-320) is in `welded`."""
 
 from coypu_design.checks import alignment, spacing  # isort: skip  (the registration order)
 from coypu_design.checks import clash, clearance, objects

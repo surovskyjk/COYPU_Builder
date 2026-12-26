@@ -15,14 +15,17 @@ The part of it inside the bed is the same share of that volume as of the drawn b
 The shapes are those of the client's `sleeper_meshes.gd`, with no fastening: the steel trough is drawn as its
 outside, and the steel Y as two beams.
 
+Where a sleeper's size, mass or volume, or the spacing, changes along the track (T-320), each section has its
+own (`VaryingSpace`).
+
 A body is cut across the track into slices. In a slice its sides are straight from the foot to the top, so
 the part of it between two heights is known exactly, and the bed's outline gives the heights."""
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Final
 
@@ -31,13 +34,14 @@ import numpy as np
 from coypu_design.quantities.rules import FROM_DRAWN, FROM_MASS, FROM_SECTION
 from coypu_design.sections.evaluate import CorridorDesign, CrossSection, role_targets
 from coypu_design.sections.schema import SLEEPER_VOLUME
-from coypu_design.track.types import TrackRange
+from coypu_design.track.types import SIZE_PARAMETERS, TrackRange
 
 SLEEPER_MASS: Final = "sleeper_mass"
 """A section's mass of one sleeper (kg)."""
 CONCRETE_KG_M3: Final = 2450.0
 """Concrete with its reinforcement."""
 STEEL_KG_M3: Final = 7850.0
+SPACING: Final = "sleeper_spacing"
 DENSITIES: Final[Mapping[str, float]] = {
     "concrete_mono": CONCRETE_KG_M3,
     "concrete_twin": CONCRETE_KG_M3,
@@ -48,6 +52,10 @@ DENSITIES: Final[Mapping[str, float]] = {
 """The density of each sleeper type's material. A timber has none here: it varies with the wood."""
 SLICE_M: Final = 0.02
 """No slice of a body is wider."""
+VARYING: Final = (*SIZE_PARAMETERS, SLEEPER_MASS, SLEEPER_VOLUME)
+"""The numbers a sleeper's space reads that may change along the track. The types may not."""
+SIZE_STEP_M: Final = 1e-4
+"""A size that changes along the track is taken to the nearest step, so a long table needs few bodies."""
 OUTLINE_DECIMALS: Final = 9
 """An outline's corners are taken to so many decimals of a metre."""
 LIFT_M: Final = 0.006
@@ -230,6 +238,27 @@ class SleeperSpace:
         return total
 
 
+@dataclass(frozen=True, eq=False)
+class VaryingSpace:
+    """What the sleepers of one region take where they change along it (T-320): `parts` hold the space of each
+    body with one sleeper to a metre, `part` the one of each section, and `per_metre` what a part counts
+    there: the sleepers to a metre, times the volume of one where that is given."""
+
+    parts: tuple[SleeperSpace, ...]
+    part: np.ndarray  # (n,)
+    per_metre: np.ndarray  # (n,)
+    source: str
+
+    def of_bed(self, x: np.ndarray, y: np.ndarray, rows: np.ndarray) -> np.ndarray:
+        """As `SleeperSpace.of_bed`."""
+        out = np.zeros(len(rows))
+        held = self.part[rows]
+        for index in np.unique(held):
+            at = held == index
+            out[at] = self.parts[index].of_bed(x[at], y[at], rows[at])
+        return out * self.per_metre[rows]
+
+
 def _volume(kind: str, parameters: Mapping[str, float]) -> tuple[float | None, str]:
     """The volume of a section's sleeper (m³) and whose it is; None for the drawn body's."""
     given, mass = parameters.get(SLEEPER_VOLUME), parameters.get(SLEEPER_MASS)
@@ -270,4 +299,52 @@ def sleeper_space(
         source=source,
         seat_depth_m=form.seat_depth_m,
         frames=tuple(frames),
+    )
+
+
+def space_along(
+    space_of: Callable[[Mapping[str, float]], SleeperSpace | None],
+    form_of: Callable[[Mapping[str, float]], TrackRange],
+    members: Sequence[CrossSection],
+    parameters: Mapping[str, float],
+) -> SleeperSpace | VaryingSpace | None:
+    """What the sleepers of a region take, with the values each of its sections `members` has of the numbers
+    that may change along it. `parameters` are the region's own: they give the types, and all the values in a
+    transition from the section before. `space_of` and `form_of` give the space and the form of a set of
+    parameters."""
+    whole = space_of(parameters)
+    names = [name for name in VARYING if name in parameters]
+    if whole is None or not names:
+        return whole
+    plain = [parameters[name] for name in names]
+    held = np.array(
+        [
+            [item.parameters.get(name, own) for name, own in zip(names, plain, strict=True)]
+            if item.transition >= 1.0
+            else plain
+            for item in members
+        ],
+        dtype=np.float64,
+    )
+    if (held == np.array(plain)).all():
+        return whole
+    sizes = [k for k, name in enumerate(names) if name in SIZE_PARAMETERS and name != SPACING]
+    held[:, sizes] = np.round(held[:, sizes] / SIZE_STEP_M) * SIZE_STEP_M
+    rows, row = np.unique(held, axis=0, return_inverse=True)
+    parts: dict[tuple[float, ...], tuple[int, SleeperSpace]] = {}
+    part, per_metre = np.zeros(len(rows), dtype=np.intp), np.zeros(len(rows))
+    for k, values in enumerate(rows.tolist()):
+        given = {**parameters, **dict(zip(names, values, strict=True))}
+        key = tuple(values[j] for j in sizes)
+        if key not in parts:
+            found = space_of(given)
+            assert found is not None  # the types, which say whether there are sleepers, are the region's
+            parts[key] = len(parts), replace(found, spacing_m=1.0, factor=1.0)
+        part[k], one = parts[key]
+        form = form_of(given)
+        volume, _source = _volume(form.sleeper_type, given)
+        per_metre[k] = (1.0 if volume is None else volume / one.slices.volume) / form.spacing_m
+    row = row.reshape(-1)
+    return VaryingSpace(
+        tuple(space for _index, space in parts.values()), part[row], per_metre[row], whole.source
     )

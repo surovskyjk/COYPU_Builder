@@ -18,7 +18,8 @@ only for the entries its pack gives; any other check without its limit has one r
 **The result** is `issue` when the run gave an issue of the entry, `passed` when the check held something
 against it, and else `not_checked` with its reason:
 - `no_limit`: the pack lacks the limit, or the one `missing` names;
-- `corridor_not_built`, `corridor_stale`, `no_terrain`, `junction_geometry`: as in `NotChecked`;
+- `corridor_not_built`, `corridor_stale`, `no_terrain`, `no_parameters`, `junction_geometry`: as in
+  `NotChecked`;
 - `other_speed`: a band's, a category's or a replaced common entry that no design of the mode falls under;
 - `nothing`: the project holds nothing the rule applies to.
 
@@ -38,6 +39,7 @@ from coypu_design.checks.issues import (
     CORRIDOR_STALE,
     JUNCTION_GEOMETRY,
     NO_LIMIT,
+    NO_PARAMETERS,
     NO_TERRAIN,
     SEVERITIES,
     Issue,
@@ -65,6 +67,7 @@ REASONS: Final = (
     CORRIDOR_MISSING,
     CORRIDOR_STALE,
     NO_TERRAIN,
+    NO_PARAMETERS,
     JUNCTION_GEOMETRY,
     OTHER_SPEED,
     NOTHING,

@@ -4110,11 +4110,13 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
         junction_core.excluded_on(project, req.alignment_id), alignment.station_start, alignment.station_end
     )
     ranges = track_detail.ranges_of(project, req.alignment_id, alignment)
+    beds = track_detail.beds_under(project, req.alignment_id, alignment)
 
     def work() -> HandlerResult:
         content = content_key or cache.content_key(alignment)
         origin = (base.easting, base.northing, base.height)
         rails = tuple((item.station_from, item.station_to, item.rail_key) for item in ranges)
+        rails += tuple((span.station_from, span.station_to, span.key) for span in beds)
         key: LayoutKey = layout_key(content, req.chunk_length_m, req.spacing_m, origin, excluded, rails)
 
         def build() -> tuple[TrackMeshLayout, tuple[tuple[TrackMeshChunkInfo, ...], ...]]:
@@ -4124,6 +4126,7 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
                 spacing_m=req.spacing_m,
                 excluded=excluded,
                 ranges=ranges,
+                beds=beds,
             )
             return layout, _track_chunk_infos(layout, base)
 
@@ -4165,7 +4168,10 @@ async def handle_alignment_track_mesh(session: Session, params: dict[str, Any] |
             alignment_id=req.alignment_id,
             chunks=tuple(infos),
             excluded=layout.excluded,
-            ranges=tuple(track_detail.range_dto(item, alignment.cant.gauge_mm) for item in ranges),
+            ranges=tuple(
+                track_detail.range_dto(item, alignment.cant.gauge_mm, track_detail.beds_key(beds))
+                for item in ranges
+            ),
         )
         return msgspec.to_builtins(result), blobs
 

@@ -327,6 +327,31 @@ def test_an_override_of_the_sleeper_volume_to_none_is_refused():
         resolve(held, {"sleeper_volume": "0 m3"})
 
 
+def test_sleepers_that_change_along_the_track_take_their_own_space_at_each_section():
+    """T-320 with T-322: a table of the spacing and one of the volume change the deduction as they change the
+    number of sleepers and the volume of one. The deep timber bed holds the whole sleeper."""
+    line = straight(200.0)
+    section = load(timber(1.7, 0.18, "  sleeper_volume: 0.1 m3\n"))
+
+    def deducted(**tables) -> float:
+        profiles = tuple((name, points) for name, points in tables.items())
+        region = replace(whole(line, section), parameter_profiles=profiles)
+        view = view_of((SLAB_TRACK, CorridorDesign(line, (region,), heights=ground(196.0, 0.0)), ()))
+        bed = record(compute(view, "v"), "layer.ballast.volume")
+        assert bed.sleepers == "section"
+        return bed.value - bed.other[0].value
+
+    plain = deducted()
+    denser = deducted(sleeper_spacing=((0.0, "0.6 m"), (200.0, "0.5 m")))
+    assert denser == pytest.approx(plain * 0.6 * math.log(0.6 / 0.5) / 0.1, rel=1e-4)
+    larger = deducted(sleeper_volume=((0.0, "0.1 m3"), (200.0, "0.12 m3")))
+    assert larger == pytest.approx(plain * 1.1, rel=1e-6)
+    with pytest.raises(SectionError, match="at most 1 m3"):
+        deducted(sleeper_volume=((0.0, "0.1 m3"), (200.0, "30 m3")))
+    steps = deducted(sleeper_length=((0.0, "2.4 m"), (200.0, "2.6 m")))
+    assert steps == pytest.approx(plain, rel=1e-3)  # the volume is given, and the body lies in the bed
+
+
 # --- without ground, and in a structure -------------------------------------------------------------------
 
 

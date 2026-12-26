@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass, replace
 from functools import cache
 
+import numpy as np
 import pytest
 
 from coypu_design.alignment.alignment_design import PI, VPI, AlignmentDesign, evaluate_full
@@ -47,6 +48,7 @@ class Bed:
     strip: float
     common_to: float  # the widest spacing of one common bed
     trough: bool
+    lies_level: bool  # the crown beyond the sleeper's end on a cant's low side, and the bed's slopes (T-320)
 
     @property
     def toe(self) -> float:
@@ -55,13 +57,13 @@ class Bed:
 
 def _built_in() -> Bed:
     apart = 2.0 * (0.6 + 1.7 / 1.5) / (1.0 / 1.5 + 0.04)
-    return Bed(0.2, 0.8, 0.04, 1.7, 1.0 / 1.5, 0.0, 3.5, (0.4, 0.5, 1.0), 0.2, apart, False)
+    return Bed(0.2, 0.8, 0.04, 1.7, 1.0 / 1.5, 0.0, 3.5, (0.4, 0.5, 1.0), 0.2, apart, False, False)
 
 
 def _czech(rail: float, head: float) -> Bed:
     top = rail + 0.007
     axis = top + 0.22 + 0.35 + (1.435 + head) / 2.0 * 0.05
-    return Bed(top, axis, 0.05, 1.7, 0.8, 0.3, 3.2, (0.4, 0.45, 1.0 / 1.5), 0.15, 5.5, True)
+    return Bed(top, axis, 0.05, 1.7, 0.8, 0.3, 3.2, (0.4, 0.45, 1.0 / 1.5), 0.15, 5.5, True, True)
 
 
 BEDS = {
@@ -89,36 +91,60 @@ def _turned(centre: float, roll: float, cant_mm: float, x: float, y: float) -> P
     return centre + x * math.cos(roll) - y * math.sin(roll), height + x * math.sin(roll) + y * math.cos(roll)
 
 
-def _toe(bed: Bed, centre: float, roll: float, cant_mm: float, side: int, fall: float, x0: float) -> Point:
-    """Where the slope from the shoulder at `x0` meets the formation, which falls by `fall` outward."""
-    ax, ay = _turned(centre, roll, cant_mm, side * x0, -bed.top)
-    bx, by = _turned(centre, roll, cant_mm, side * (x0 + 1.0), -bed.top - bed.side)
+def _crown(bed: Bed, centre: float, roll: float, cant_mm: float, side: int) -> tuple[Point, Point]:
+    """The crown's edge at `side`, and one metre further out on the bed's slope. A crown that `lies_level`
+    leaves the track's plane at the sleeper's end where the plane falls outward, and its slope is 1:1.25
+    against the level (T-320)."""
+    edge = _turned(centre, roll, cant_mm, side * bed.crown, -bed.top)
+    if not bed.lies_level:
+        return edge, _turned(centre, roll, cant_mm, side * (bed.crown + 1.0), -bed.top - bed.side)
+    if side * roll < 0.0:
+        end = _turned(centre, roll, cant_mm, side * 1.3, -bed.top)
+        edge = (end[0] + side * (bed.crown - 1.3), end[1])
+    return edge, (edge[0] + side, edge[1] - bed.side)
+
+
+def _toe(bed: Bed, centre: float, roll: float, cant_mm: float, side: int, fall: float) -> Point:
+    """Where the slope from the crown's edge meets the formation, which falls by `fall` outward."""
+    (ax, ay), (bx, by) = _crown(bed, centre, roll, cant_mm, side)
     slope = side * (by - ay) / (bx - ax)  # rise per metre outward
     u0 = side * (ax - centre)
     u = (-bed.axis - ay + slope * u0) / (slope + fall)
     return centre + side * u, -bed.axis - fall * u
 
 
-def _half(bed: Bed, centre: float, roll: float, cant_mm: float, outer: int, mid: float) -> list[Point]:
-    """One bed's outline: out to its toe on the side `outer`, and on the other to the ridge at `mid`, or to
-    its own slope's foot where the beds lie apart."""
-    top = [_turned(centre, roll, cant_mm, 0.0, -bed.top)]
-    ridge = (centre - outer * mid, -bed.axis + bed.fall * mid)
-    if 2.0 * mid > bed.common_to:
-        foot = _toe(bed, centre, roll, cant_mm, -outer, -bed.fall, bed.crown)
-        if abs(foot[0] - centre) > mid:  # the cant carries it past the ridge: it ends there
-            foot = ridge
-        inner = [_turned(centre, roll, cant_mm, -outer * bed.crown, -bed.top), foot]
-    else:
-        inner = [_turned(centre, roll, cant_mm, -outer * mid, -bed.top), ridge]
-    toe = _toe(bed, centre, roll, cant_mm, outer, bed.fall, bed.crown)
-    shoulder = _turned(centre, roll, cant_mm, outer * bed.crown, -bed.top)
-    return [*top, *inner, (centre, -bed.axis), toe, shoulder]
+def _ballast(bed: Bed, centres: dict[int, float], roll: float, cant_mm: float, mid: float) -> float:
+    """The area between the surface of both beds and the formation, on a grid of 0.5 mm (every line is
+    straight, so its error is far below a square centimetre). The surface is the highest of each bed's own
+    line and, up to the common spacing, of the ballast between the two crowns, which fills up to the lower
+    crown's edge."""
+    reach = max(centres.values()) + 5.0
+    x = np.arange(min(centres.values()) - 5.0, reach, 0.0005)
+    middle = sum(centres.values()) / 2.0
+    ground = -bed.axis - bed.fall * (np.abs(x - middle) - mid)  # outside the two axes
+    inside = np.abs(x - middle) <= mid
+    ground = np.where(inside, -bed.axis + bed.fall * (mid - np.abs(x - middle)), ground)
+    surface = np.full(len(x), -np.inf)
+    inner = []
+    for outer, centre in centres.items():
+        end = [_turned(centre, roll, cant_mm, side * 1.3, -bed.top) for side in (-1, 1)]
+        crowns = [_crown(bed, centre, roll, cant_mm, side) for side in (-1, 1)]
+        feet = [
+            (edge[0] + 6.0 * (out[0] - edge[0]), edge[1] + 6.0 * (out[1] - edge[1])) for edge, out in crowns
+        ]
+        line = [feet[0], crowns[0][0], *end, crowns[1][0], feet[1]]
+        surface = np.maximum(surface, np.interp(x, *zip(*line, strict=True), left=-np.inf, right=-np.inf))
+        inner.append(crowns[0 if outer > 0 else 1][0])
+    if mid and 2.0 * mid <= bed.common_to:
+        a, b = sorted(inner)
+        between = (x >= a[0]) & (x <= b[0])
+        surface = np.where(between, np.maximum(surface, min(a[1], b[1])), surface)
+    return float(np.sum(np.maximum(surface - ground, 0.0)) * 0.0005)
 
 
 def _out(bed: Bed, centre: float, roll: float, cant_mm: float, outer: int) -> float:
     """How far the cant moves a toe outward: the formation's edge goes with it, never inward."""
-    toe = _toe(bed, centre, roll, cant_mm, outer, bed.fall, bed.crown)
+    toe = _toe(bed, centre, roll, cant_mm, outer, bed.fall)
     return max(0.0, outer * (toe[0] - centre) - bed.toe) if cant_mm else 0.0
 
 
@@ -170,7 +196,6 @@ def wanted(bed: Bed, side: int, spacing: float, cant_mm: float, hand: int, groun
     roll = -hand * math.asin(cant_mm / 1500.0)
     mid = spacing / 2.0
     centres = {-side: 0.0, side: side * spacing}
-    beds = [_half(bed, centre, roll, cant_mm, outer, mid) for outer, centre in centres.items()]
     edges = {}
     for outer, centre in centres.items():
         reach = bed.edge + _out(bed, centre, roll, cant_mm, outer)
@@ -182,7 +207,8 @@ def wanted(bed: Bed, side: int, spacing: float, cant_mm: float, hand: int, groun
     cut, fill = _earth(bed, line, ground)
     # the trough takes its place in the layer, but for the corner its level top has above the formation
     trough = 0.4 * 0.25 - 0.4 * 0.4 * bed.fall / 2.0 if bed.trough else 0.0
-    return Wanted(sum(area_of(b) for b in beds), area_of(layer) - trough if bed.sub else 0.0, cut, fill)
+    ballast = _ballast(bed, centres, roll, cant_mm, mid)
+    return Wanted(ballast, area_of(layer) - trough if bed.sub else 0.0, cut, fill)
 
 
 # --- every spacing, side, cant and height ------------------------------------------------------------------
@@ -248,10 +274,11 @@ def test_the_cable_trough_lies_away_from_the_other_track(name, side):
 
 @pytest.mark.parametrize("name", BEDS)
 def test_the_beds_touch_up_to_the_common_spacing_and_part_beyond_it(name):
-    """On the ridge the two beds end in one point, or each at its own slope's foot with the path between."""
+    """On the ridge the two beds meet in one line, or each ends at its own slope's foot with the path
+    between."""
     for spacing in (4.0, 4.75, 5.2, 6.0, 10.0):
         section = section_at(laid(name, *tracks(1, spacing, 0.0, 1), -3.0), 800.0)
-        ends = [section.point("ballast_in.L.2"), section.point("ballast_in_2.R.2")]
+        ends = [section.point("ballast_in.L.5"), section.point("ballast_in_2.R.5")]
         gap = ends[1][0] - ends[0][0]
         links = [key for key in section.link_key if key.startswith("path_in")]
         if spacing <= BEDS[name].common_to:

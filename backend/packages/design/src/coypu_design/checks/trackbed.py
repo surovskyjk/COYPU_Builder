@@ -4,7 +4,8 @@ reported as the other corridor checks report it (`earthworks._built`), and only 
 
 A section says where its bed lies by its point codes: `rail_head`, `sleeper_bottom` and `ballast_shoulder`
 (also `..._l` and `..._r`), each with `_2` for a second track, and the links coded `formation`. Everything is
-measured in the track's own plane, through the two rail heads, so cant changes no value.
+measured in the track's own plane, through the two rail heads, and the crown beyond the sleepers along itself
+(T-320), so cant changes no value.
 
 - **Depth.** Under each rail, from the sleeper's underside to the formation, square to the track plane; the
   value is the lesser of the two rails'. The limit is `ballast.concrete.min_depth` where the section's
@@ -96,9 +97,20 @@ class _Bed:
                 found.append(under - max(levels))
         return min(found) if found else np.nan
 
+    def _reach(self, index: int) -> float:
+        """How far out a shoulder lies, signed, along the crown: a crown that lies level beside a canted
+        track, or rises to its edge (T-320), leaves the track's plane at the point before."""
+        own = self.at(np.array([index]))[0]
+        for link in self.section.links:
+            if index in link:
+                other = self.at(np.array([link[0] if link[1] == index else link[1]]))[0]
+                if abs(other[0]) < abs(own[0]):
+                    return float(other[0] + np.sign(own[0]) * np.linalg.norm(own - other))
+        return float(own[0])
+
     def crown(self) -> float:
         """The crown's width; NaN where the section has no shoulder."""
-        shoulders = self.at(self._named(SHOULDER))[:, 0]
+        shoulders = np.array([self._reach(index) for index in self._named(SHOULDER)])
         if len(shoulders) == 0:
             return np.nan
         if shoulders.min() < 0.0 < shoulders.max():

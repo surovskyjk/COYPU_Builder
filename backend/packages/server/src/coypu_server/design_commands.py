@@ -276,7 +276,8 @@ def follow_regions(
 ) -> tuple[RegionRecord, ...]:
     """A design's section regions after an edit (T-179): a boundary at or past the old end of the changed span
     moves with the ground beyond it, by Δ (ADR 0015 §6); one before or inside the span stays. Each boundary is
-    then kept on the alignment `[start, end]`, and a region left with no length is dropped."""
+    then kept on the alignment `[start, end]`, and a region left with no length is dropped. The stations of a
+    parameter's values along the track (T-320) move in the same way, and may lie off the alignment."""
     if not regions:
         return regions
     s1, delta = change.before[1], change.delta
@@ -289,8 +290,21 @@ def follow_regions(
     for region in regions:
         lo, hi = moved(region.station_from), moved(region.station_to)
         if hi - lo > REGION_TOL_M:
-            kept.append(replace(region, station_from=lo, station_to=hi))
+            profiles = tuple((name, _followed(points, change)) for name, points in region.profiles)
+            kept.append(replace(region, station_from=lo, station_to=hi, profiles=profiles))
     return tuple(kept)
+
+
+def _followed(points: tuple[tuple[float, str], ...], change: SpanChange) -> tuple[tuple[float, str], ...]:
+    """The points of one parameter's values along the track after an edit: those from the span's old end on
+    move by Δ. In a span that became shorter they may pass points inside it, which are then dropped: the
+    stations keep rising."""
+    s1, delta = change.before[1], change.delta
+    moved = [(station + delta, value) for station, value in points if station >= s1 - REGION_TOL_M]
+    stays = [(station, value) for station, value in points if station < s1 - REGION_TOL_M]
+    if moved:
+        stays = [point for point in stays if point[0] < moved[0][0]]
+    return (*stays, *moved)
 
 
 def follow_ranges(

@@ -65,6 +65,7 @@ EN: Final[Mapping[str, str]] = {
     "reason.corridor_not_built": "the corridor is not built",
     "reason.corridor_stale": "the corridor is out of date",
     "reason.no_terrain": "a terrain of the project is not available",
+    "reason.no_parameters": "a section has no parameters for this check",
     "reason.junction_geometry": "set by the junction's own geometry",
     "reason.other_speed": "no alignment has this speed or category",
     "reason.nothing": "nothing in the project to check",
@@ -135,6 +136,7 @@ EN: Final[Mapping[str, str]] = {
     "check.gradient.at_platform.max": "Grade along a platform",
     "check.ballast.depth": "Ballast under the sleeper",
     "check.ballast.crown": "Ballast crown width",
+    "check.track.welded_radius": "Radius of welded rail",
     # the pack's entries that no check is named after (T-305)
     "limit.track_spacing.max_search_m": "Search distance for a neighbouring track",
     "limit.cut_slope.max": "Maximum cut slope",
@@ -224,6 +226,7 @@ CS: Final[Mapping[str, str]] = {
     "reason.corridor_not_built": "koridor není sestaven",
     "reason.corridor_stale": "koridor je zastaralý",
     "reason.no_terrain": "některý terén projektu není dostupný",
+    "reason.no_parameters": "řez nemá parametry pro tuto kontrolu",
     "reason.junction_geometry": "určuje to vlastní geometrie spojení",
     "reason.other_speed": "žádná trasa nemá tuto rychlost ani kategorii",
     "reason.nothing": "v projektu není co kontrolovat",
@@ -292,6 +295,7 @@ CS: Final[Mapping[str, str]] = {
     "check.gradient.at_platform.max": "Sklon podél nástupiště",
     "check.ballast.depth": "Kolejové lože pod pražcem",
     "check.ballast.crown": "Šířka koruny kolejového lože",
+    "check.track.welded_radius": "Poloměr bezstykové koleje",
     # the pack's entries that no check is named after (T-305)
     "limit.track_spacing.max_search_m": "Vzdálenost hledání sousední koleje",
     "limit.cut_slope.max": "Největší sklon svahu zářezu",

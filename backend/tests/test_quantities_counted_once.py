@@ -82,13 +82,14 @@ def values_of(view: SyntheticView, track: str) -> dict[str, float]:
 
 
 @pytest.mark.parametrize(
-    ("cant", "fill", "sub_ballast"), [(0.0, 36_538.9, 1_891.7), (100.0, 36_946.7, 1_922.0)]
+    ("cant", "fill", "sub_ballast"), [(0.0, 36_538.9, 1_891.7), (100.0, 36_802.8, 1_911.3)]
 )
 def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone(cant, fill, sub_ballast):
     """1 074.6 m on flat ground, with a curve and a vertical curve: 36 538.9 m³ of fill and 1 891.7 m³ of
     sub-ballast, which the fill held as well before T-303, and the sub-ballast the cable trough's 107 m³
-    before T-317. With 100 mm of cant the formation is wider in the curve (T-317): 408 m³ more of fill,
-    and the fill on the outside of the curve is longer than the axis (T-309)."""
+    before T-317. With 100 mm of cant the formation is wider in the curve (T-317): 264 m³ more of fill,
+    and the fill on the outside of the curve is longer than the axis (T-309). It was 408 m³ while the bed's
+    slope turned with the track; at 1:1.25 against the level its toe lies 0.13 m less far out (T-320)."""
     clothoid = TransitionSpec("clothoid", 100.0)
     alignment = evaluate_full(
         AlignmentDesign(

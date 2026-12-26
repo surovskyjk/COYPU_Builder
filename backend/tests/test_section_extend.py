@@ -99,8 +99,13 @@ def test_both_toes_lie_on_the_formation(name, hand, cant):
     for x, h in toes:
         assert h == pytest.approx(formation_at(section, x), abs=1e-9)
 
-    # the area by formula: the shoulders turned by the cant, and each side's slope run down to the formation
+    # the area by formula: the crown and each side's slope run down to the formation. The example turns whole
+    # with the track. The Czech crown lies level beyond the sleeper on the inner side, its slopes keep their
+    # angle against the level, and the sleepers of one section take a crown 50 mm wider at 500 m (T-320)
     p = section.parameters
+    whole_turns = name.startswith("heavy")
+    sleeper = p["sleeper_half_length"] if whole_turns else p["sleeper_length"] / 2.0
+    wider = 0.05 if name == "cz_hr_single_49e1_b03" else 0.0
     crown = p["ballast_crown"] if "ballast_crown" in p else p["sleeper_half_length"] + p["ballast_shoulder"]
     top = p["sleeper_top_depth"] if "sleeper_top_depth" in p else p["ballast_top_depth"]
     slope = p["ballast_slope"] if "ballast_slope" in p else 1.0 / p["ballast_run"]
@@ -108,18 +113,23 @@ def test_both_toes_lie_on_the_formation(name, hand, cant):
     rail = 200.0 + cant / 2000.0  # the cant lifts the outer rail, and the track's middle by half of it
     expected = []
     for side in (1.0, -1.0):
-        x0 = side * crown * math.cos(roll) + top * math.sin(roll)
-        h0 = rail + side * crown * math.sin(roll) - top * math.cos(roll)
-        fall = math.tan(roll - side * math.atan(slope))  # the side's slope in the section's plane
+        outer = side == -hand
+        xe = side * sleeper * math.cos(roll) + top * math.sin(roll)
+        he = rail + side * sleeper * math.sin(roll) - top * math.cos(roll)
+        tilt = roll if whole_turns or outer else 0.0
+        reach = side * (crown - sleeper + (wider if outer else 0.0))
+        x0, h0 = xe + reach * math.cos(tilt), he + reach * math.sin(tilt)
+        fall = math.tan((roll if whole_turns else 0.0) - side * math.atan(slope))
         ax, ah = coded(section, "formation_axis")[0]
         ex, eh = next(q for q in coded(section, "formation_edge") if q[0] * side > 0.0)
         rise = (eh - ah) / (ex - ax)
         x = (ah - rise * ax - h0 + fall * x0) / (fall - rise)
-        expected.append(((x0, h0), (x, h0 + fall * (x - x0))))
-    (sl, tl), (sr, tr) = expected
-    area = area_of([sl, tl, coded(section, "formation_axis")[0], tr, sr])
-    shoulders = coded(section, "ballast_shoulder")
-    order = [shoulders[0], toes[0], coded(section, "formation_axis")[0], toes[1], shoulders[1]]
+        expected.append(((xe, he), (x0, h0), (x, h0 + fall * (x - x0))))
+    (el, sl, tl), (er, sr, tr) = expected
+    area = area_of([el, sl, tl, coded(section, "formation_axis")[0], tr, sr, er])
+    ends, shoulders = coded(section, "ballast_end"), coded(section, "ballast_shoulder")
+    axis = coded(section, "formation_axis")[0]
+    order = [ends[0], shoulders[0], toes[0], axis, toes[1], shoulders[1], ends[1]]
     assert area_of(order) == pytest.approx(area, abs=2e-3)
     assert toes[0] == pytest.approx(tl, abs=2e-3)
     assert toes[1] == pytest.approx(tr, abs=2e-3)
@@ -222,5 +232,15 @@ def test_a_link_no_point_can_end_on_is_refused(old, new, said):
 
 def test_the_slopes_parameters_include_the_formations():
     section = builtin("heavy_rail_ballasted_single")
-    found = link_parameters(section, "ballast.L.1", "top")
+    found = link_parameters(section, "ballast_l.L.2", "top")
     assert {"ballast_run", "ballast_depth", "formation_crossfall"} <= set(found)
+
+
+def test_the_slope_between_two_beds_names_the_split_the_lower_bed_and_the_run_out():
+    """T-320: the higher bed's slope is driven by the crown it falls to as well, and a crown that changes
+    along the track by the length it changes over."""
+    section = pack_section("cz_hr_double_60e2_b91s1")
+    slope = set(link_parameters(section, "ballast_in.L.2", "top"))
+    assert {"ballast_slope", "bed_widening", "bed_heaping", "bed_run_out", "welded_rail"} <= slope
+    crown = set(link_parameters(section, "ballast_in.L.3", "top"))
+    assert {"bed_split", "common_bed_to", "track_spacing"} <= crown

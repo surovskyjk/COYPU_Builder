@@ -471,7 +471,7 @@ def test_parameters_at_a_station_are_the_regions_resolved_parameters():
     params = parameters_at(design, 100.0)
     assert params["ballast_shoulder"] == 0.5
     x = section_at(design, 100.0)
-    assert abs(x.point("ballast.L.1")[0] - (1.3 + 0.5)) <= EXACT
+    assert abs(x.point("ballast_l.L.2")[0] - (1.3 + 0.5)) <= EXACT
 
 
 # --- over the wire (Part B): section.list and section.assign ------------------------------------------------
@@ -740,6 +740,7 @@ async def test_assigned_sections_survive_a_save_and_an_open_and_stay_listed_when
             "parameter_overrides": dict(r.overrides),
             "transition_m": r.transition_m,
             "daylight_surface": r.daylight_surface,
+            "parameter_profiles": dict(r.profiles),
         }
         for r in entry.section_regions
     ]

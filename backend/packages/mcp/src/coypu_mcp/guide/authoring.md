@@ -123,7 +123,7 @@ double-track section names `other_track`) binds each role to a design in `bindin
 
 ```mcp-example
 section_list {}
-section_assign {"design_id": "$main.design_id", "regions": [{"station_from": 13000.0, "station_to": 14000.0, "section_ref": "20aec7e0f11a5a7530470745f922edbab86f5ed66b144b9afce7b8756aae241c"}]}
+section_assign {"design_id": "$main.design_id", "regions": [{"station_from": 13000.0, "station_to": 14000.0, "section_ref": "eeb894b6238564db36b42fcca7f9ae562b2a0750d80485907889f7755bbc0992"}]}
 ```
 
 ### 5. The rule pack and the systems

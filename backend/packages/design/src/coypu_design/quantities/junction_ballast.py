@@ -33,7 +33,6 @@ from coypu_design.quantities.measures_track import held_slots, layer_pairs, pair
 from coypu_design.quantities.records import Pairs
 from coypu_design.quantities.view import CorridorFact, JunctionFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection, target_crossing
-from coypu_design.sections.schema import resolve
 from coypu_design.track.types import TrackRange, section_range
 from coypu_kernel.geometry.alignment import Alignment
 
@@ -49,7 +48,9 @@ _EMPTY_M: Final = 1e-9
 class Bed:
     """One ballast area of one region of a corridor, along the corridor's track (the host): the track it
     carries, its pairs, and per section the offsets of its crown's ends and its depth on that track's axis,
-    NaN where it has none. `removed` is the volume that a junction's ranges take from it."""
+    NaN where it has none, and the shoulder, the plain bed's half width and the run of its slope that the
+    section's parameters give there (`form`). `removed` is the volume that a junction's ranges take from
+    it."""
 
     host: str
     track: str
@@ -57,7 +58,7 @@ class Bed:
     left: np.ndarray
     right: np.ndarray
     depth: np.ndarray
-    form: TrackRange
+    form: np.ndarray  # (n, 3)
     removed: Callable[[Mapping[str, Ranges]], float]
 
     def at(self, station: float) -> tuple[float, float, float] | None:
@@ -70,6 +71,12 @@ class Bed:
             return None
         found = tuple(float(np.interp(station, s, column)) for column in (self.left, self.right, self.depth))
         return found if all(map(math.isfinite, found)) else None
+
+    def form_at(self, station: float) -> tuple[float, float, float]:
+        """The shoulder, the half width and the run at a station of the host (T-320)."""
+        s = self.pairs.stations
+        shoulder, half, run = (float(np.interp(station, s, column)) for column in self.form.T)
+        return shoulder, half, run
 
 
 def _thickness(x: np.ndarray, y: np.ndarray, at: float) -> float:
@@ -108,6 +115,21 @@ def _axis(section: CrossSection, role: str | None) -> float:
     return found
 
 
+def _forms(members: Sequence[CrossSection], mode: str) -> np.ndarray:
+    """Per section the shoulder, the half width and the run of the plain bed its own parameters give: they may
+    change along the track (T-320). Sections that share their parameters are read once."""
+    read: dict[int, tuple[float, float, float]] = {}
+    for section in members:
+        if id(section.parameters) not in read:
+            form: TrackRange = section_range(section.station, section.station, mode, section.parameters)
+            read[id(section.parameters)] = (
+                form.ballast_shoulder_m,
+                form.ballast_half_width_m,
+                form.ballast_run,
+            )
+    return np.array([read[id(section.parameters)] for section in members])
+
+
 def beds_of(track: TrackFact, fact: CorridorFact) -> list[Bed]:
     """Every ballast area of a track's corridor, per region."""
     found: list[Bed] = []
@@ -116,8 +138,7 @@ def beds_of(track: TrackFact, fact: CorridorFact) -> list[Bed]:
         areas = [area for area in region.section.areas if area.code.split("_", 1)[0] == BALLAST]
         if not members or not areas:
             continue
-        parameters = resolve(region.section, dict(region.parameter_overrides)).parameters
-        form = section_range(region.station_from, region.station_to, track.mode, parameters)
+        form = _forms(members, track.mode)
         bindings = dict(region.bindings)
         for area in areas:
             role = taken_of(region, members, {}).role_of(region.section, area)
@@ -294,15 +315,15 @@ def _added(fact: JunctionFact, beds: Sequence[Bed], hosts: Mapping[str, Alignmen
             if bed.track in own:
                 joint.append(found[0])
             if bed.track == fact.track_id:
-                depth, form = found[1], bed.form
+                at = float(middles[k] if bed.host == fact.track_id else beside[bed.host].station[k])
+                depth, form = found[1], bed.form_at(at)
         if form is None:
             continue
-        shoulder = form.ballast_shoulder_m
+        shoulder, half_width, run = form
         if row is None:
-            legs = _rail_crowns(fact, float(middles[k]), form.ballast_half_width_m)
+            legs = _rail_crowns(fact, float(middles[k]), half_width)
         else:
             legs = [(low - shoulder, high + shoulder) for low, high in rows[row]]
-        run = form.ballast_run
         area = bed_area([*crowns, *legs], depth, run) - bed_area(crowns, depth, run)
         parts.append((area - _shared_area(joint, depth, run)) * (b - a))
     return math.fsum(parts)

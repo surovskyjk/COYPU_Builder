@@ -42,7 +42,7 @@ BIN_M = 100.0
 BIN_TOLERANCE = 0.005  # of the bin, or of the largest bin for a bin that is small (below 1 %)
 SMALL_BIN_SHARE = 0.01
 DAYLIGHT_TOLERANCE_M = 0.05
-EIGHT_SECONDS_MS = 8000.0
+SEVEN_SECONDS_MS = 7000.0  # twice what T-320 asks of the machine it was measured on
 TIMING_REPEATS = 3
 ONE_METRE = 1.0
 
@@ -242,12 +242,12 @@ async def _timed_kralupy_builds(monkeypatch, uniform: bool) -> list[float]:
     return times_ms
 
 
-async def test_the_kralupy_corridor_build_takes_at_most_eight_seconds_median_of_three(monkeypatch):
+async def test_the_kralupy_corridor_build_takes_at_most_seven_seconds_median_of_three(monkeypatch):
     """AC 5, the time: the full `corridor.build` of the Kralupy double track with adaptive spacing takes at
-    most eight seconds, its median of three samples as one series. The series runs under the machine lock."""
+    most seven seconds, its median of three samples as one series. The series runs under the machine lock."""
     times_ms = await _timed_kralupy_builds(monkeypatch, uniform=False)
     print(f"\nadaptive corridor.build samples (ms): {[round(t) for t in times_ms]}")
-    assert_median_within_budget(times_ms, EIGHT_SECONDS_MS, "adaptive Kralupy corridor.build")
+    assert_median_within_budget(times_ms, SEVEN_SECONDS_MS, "adaptive Kralupy corridor.build")
 
 
 async def test_the_kralupy_corridor_build_at_one_metre_is_timed_for_the_comparison(monkeypatch):

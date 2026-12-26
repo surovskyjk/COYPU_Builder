@@ -183,6 +183,7 @@ the range lies on one arc, and the straight speed otherwise.
 | `drainage.gradient` | earthworks | the flat run of the formation or a side drain | a run flatter than `drainage_gradient.min` longer than `drainage.flat_length.max` (full run) |
 | `earthworks.double_track` (T-261) | earthworks | the other track's real offset against the section's spacing | a run of sections more than 5 mm apart, a warning (full run, no pack limit) |
 | `earthworks.target_missing` (T-262) | earthworks | the targets a section's points aim at (T-260) | a run of sections of one region that miss one target, a warning (full run, no pack limit) |
+| `track.welded_radius` (T-320) | earthworks | the radius of a curve in welded rail | a run below one of the section's own radii (full run, no pack limit) |
 | `junction.spacing` | alignment | the gap from the end of one junction to the start of the next on one track, street crossings left out (T-270) | a gap below `junction_spacing.min` |
 | `junction.in_transition` | alignment | the overlap of a junction with a horizontal transition, a cant ramp or a vertical curve | any overlap over 1 mm (limit 0) |
 | `junction.street_crossing_overlap` (T-270) | alignment | the overlap of a street crossing's extent on a rail track with another junction's there | any overlap over 1 mm (limit 0) |
@@ -293,6 +294,20 @@ nothing (`DocumentView.bound_by`).
   section's view and `quantities.get` say the same in `notes` (`section.spacing_differs`,
   `section.spacing_not_followed`, `section.second_track_missing`, `section.second_track_left_out`), from the
   same facts (`coypu_design/sections/second_track.py`).
+- **Welded rail in a curve (T-320).** Where the section's `welded_rail` is 1, `track.welded_radius` holds the alignment's
+  own radius, in a transition too, against the section's parameters (`sections.md`): they depend on the sleeper, the
+  rail and the spacing the section lays, so no pack gives them.
+  - Below `radius_anchor_1`: an error, `check.track.welded_radius`.
+  - Below `radius_anchor_2`, `radius_anchor_3` or `radius_heaped`: a note (`info`) that anchors are needed on every
+    sleeper, every second or every third one, `check.track.welded_radius.anchor_1`, `.anchor_2` or `.anchor_3`.
+  - On steel Y sleepers `radius_steel_y` is the only limit, and no anchors are asked for.
+  - A region whose sleeper type, spacing or rail is not the one its section came with, while all the radii are, gets one note,
+    `check.track.welded_radius.other_sleepers`: it names both, so that the radii are looked up again.
+  - Each stretch is one issue, from where the radius passes the limit to where it leaves it, valued at its least radius.
+  - A section with rails that lacks the parameters is `not_checked` with the reason `no_parameters`. Jointed track has nothing
+    to check.
+  - The second track of a double section is judged by its own radius at its own stations, and the issue names it, where
+    it is a design with no section of its own.
 - **Unmet targets (T-262).** A section whose point aims at a line that the section line does not meet there
   carries flag 64 and the section's names of the targets it missed (`CrossSection.missing_targets`). For each
   target name, `earthworks.target_missing` gives one warning per run of consecutive sections of one region

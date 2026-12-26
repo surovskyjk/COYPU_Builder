@@ -795,7 +795,7 @@ static func check_title(check: String) -> String:
 ## in words.
 static func display_args(item: Dictionary) -> Dictionary:
 	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
-	var shown := {}
+	var shown := BuildingChecks.track_words(args) if args.has("own_sleeper") else {}
 	for name: Variant in args.keys():
 		var value: Variant = args[name]
 		match String(name):

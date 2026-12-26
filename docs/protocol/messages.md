@@ -161,18 +161,36 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `run_plan.not_record` | `name` | `the service plan's '{name}' is missing or is not what it should be` |
 | `run_plan.out_of_range` | `name`, `value`, `low`, `high` | `the service plan's '{name}' is {value:g}, outside {low:g} to {high:g}` |
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
+| `section.ease_length` | `name` | `the length that eases the steps of '{name}' must be a length of at least 0` |
+| `section.ease_stepless` | `name` | `'{name}' takes no easing: it names a type, or it follows the real second track` |
+| `section.ease_unknown` | `name` | `'{name}' is not a parameter, so its steps cannot be eased` |
+| `section.ends_at_unknown` | `component`, `name` | `'{component}' ends at '{name}', which is no other component` |
+| `section.falls_to_place` | `component` | `a point of '{component}' falls to a level: only a point between two others takes that, in a component attached to an axis, and no other rule places it or the next one` |
+| `section.falls_to_unknown` | `component`, `point`, `name` | `a point of '{component}' falls to point {point} of '{name}', which is no point of another component on one side` |
 | `section.fill_break_berms` | `side` | `the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them` |
 | `section.fill_break_pair` | `side` | `the {side} fill rule gives only one of break_height and lower_slope: give both, or neither` |
 | `section.fill_zone_depth` | `code` | `the fill's zone '{code}' is out of place: every zone but the last gives a depth, and the last one gives none` |
 | `section.fill_zone_order` | `code` | `the fill's zone '{code}' is not deeper than the zone above it: each depth counts down from the top of the fill` |
 | `section.fill_zone_twice` | `code` | `the fill has two zones '{code}': give each its own code` |
 | `section.fill_zones_side` | `side` | `the {side} fill rule cannot have zones of its own: give the zones in the fill of both sides` |
+| `section.profile_count` | `region`, `name`, `count`, `limit` | `region {region}: '{name}' has {count} points; a table holds 1 to {limit}` |
+| `section.profile_dimension` | `region`, `name`, `station`, `found`, `wanted` | `region {region}: the value of '{name}' at {station:.3f} m is {found}, but the parameter is {wanted}` |
+| `section.profile_names` | `region`, `name`, `station`, `used` | `region {region}: the value of '{name}' at {station:.3f} m names '{used}'; write a number with its unit` |
+| `section.profile_order` | `region`, `name`, `station` | `region {region}: the stations of '{name}' must rise from point to point; the one at {station:.3f} m does not` |
+| `section.profile_overridden` | `region`, `name` | `region {region}: '{name}' has both one value of its own and values along the track: keep one of them` |
+| `section.profile_refused` | `region`, `name`, `station`, `reason` | `region {region}: the section cannot take the value of '{name}' at {station:.3f} m: {reason}` |
+| `section.profile_spacing` | `region`, `name` | `region {region}: '{name}' is the distance of the two tracks, which follows the real second track: it takes no values along the track` |
+| `section.profile_type` | `region`, `name` | `region {region}: '{name}' names a type, which cannot change gradually: start a new region instead` |
+| `section.profile_unknown` | `region`, `section`, `name` | `region {region}: '{section}' has no parameter '{name}' to give values to` |
+| `section.profile_value` | `region`, `name`, `station`, `reason` | `region {region}: the value of '{name}' at {station:.3f} m: {reason}` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
+| `section.share_range` | `name`, `section`, `value` | `'{name}' of '{section}' is {value:g}; it must lie between 0 and 1` |
 | `section.sleeper_volume` | — | `the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3` |
 | `section.station_name` | `name` | `'{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name` |
 | `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
 | `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |
+| `section.tilt_place` | `component` | `a point of '{component}' has a tilt: only a point of a component on the track plane that no target or other point places takes one` |
 | `section.track_type` | `name`, `options` | `the parameter '{name}' takes one of these names: {options}` |
 | `sources.unknown_key` | `name` | `the sources entry '{name}' names no value this file defines` |
 | `timetable.arrival_after_departure` | `number`, `stop` | `trip {number} departs from {stop} before it arrives there` |

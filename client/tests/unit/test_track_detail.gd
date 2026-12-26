@@ -265,6 +265,20 @@ func test_a_change_of_another_alignment_asks_for_the_ranges_again() -> void:
 	Session._alignments = saved
 
 
+## T-320: a table along the track changes no size of a range, only the text that names what the sections' beds are made from.
+func test_another_bed_of_the_sections_is_another_track() -> void:
+	var bedded := _entry("concrete_mono", "tension_clamp")
+	bedded["beds_key"] = "one"
+	var tabled := bedded.duplicate()
+	tabled["beds_key"] = "two"
+	var one: Array[TrackRange] = [TrackRange.from_wire(bedded)]
+	var same: Array[TrackRange] = [TrackRange.from_wire(bedded)]
+	var other: Array[TrackRange] = [TrackRange.from_wire(tabled)]
+	assert_bool(TrackCorridor.same_track(one, same)).is_true()
+	assert_bool(TrackCorridor.same_track(one, other)).is_false()
+	assert_str(one[0].key()).is_equal(other[0].key())
+
+
 ## T-290: the ballast's width is in the ranges, so a section with another shoulder builds the track again.
 func test_another_ballast_width_is_another_track() -> void:
 	var wide := _entry("concrete_mono", "tension_clamp")

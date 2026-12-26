@@ -2114,6 +2114,11 @@ class SectionListResult(msgspec.Struct, frozen=True):
     sections: tuple[SectionInfo, ...]
 
 
+class ProfilePointDTO(msgspec.Struct, frozen=True):
+    station: float  # absolute metres; a point outside its region counts too
+    value: str  # an expression without names, with its unit, as a section file writes it: "1.7 m", "5 %"
+
+
 class SectionRegionDTO(msgspec.Struct, frozen=True):
     station_from: float  # absolute metres
     station_to: float
@@ -2123,6 +2128,9 @@ class SectionRegionDTO(msgspec.Struct, frozen=True):
     transition_m: float = 0.0  # blends the region before into this one over its first metres
     # T-260: what the daylight runs to: "stack", a terrain source id, or another design's finished surface
     daylight_surface: str = "stack"
+    # T-320: parameter -> its values along the track, linear between the points and constant beyond them;
+    # 1 to 200 points, stations strictly rising. A parameter is here or in `parameter_overrides`, never both
+    parameter_profiles: dict[str, tuple[ProfilePointDTO, ...]] = {}
 
 
 class SectionAssignParams(msgspec.Struct, frozen=True):
@@ -3322,7 +3330,8 @@ class NotCheckedDTO(msgspec.Struct, frozen=True):
     legs, whose element lengths are the family's (T-252): `objects` names those legs, and `corridor_not_built`
     for a check that reads a corridor no design has built yet (T-254): `objects` names the design (T-261), or
     the design that owns the regions of a design bound only as its other track. `corridor_stale` and
-    `no_terrain` (T-317) are the same, for a corridor out of date or a terrain not available. `no_pack` is a
+    `no_terrain` (T-317) are the same, for a corridor out of date or a terrain not available, and
+    `no_parameters` (T-320) for a section without the parameters the check reads. `no_pack` is a
     check on a design whose `mode` has no active pack, while another mode has one (T-297)."""
 
     check: str

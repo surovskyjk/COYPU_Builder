@@ -29,7 +29,7 @@ from coypu_design.sections.evaluate import (
     section_at,
     station_variables,
 )
-from coypu_design.sections.schema import STATION_NAMES, check_transition, resolve
+from coypu_design.sections.schema import OTHER_NAMES, STATION_NAMES, check_transition, resolve
 from coypu_design.sections.sweep import sweep
 from coypu_kernel.modes import Mode
 from coypu_params import DefinitionError
@@ -247,9 +247,15 @@ def test_a_broken_fill_does_not_blend_with_an_unbroken_one_but_blends_with_anoth
 
 
 @pytest.mark.parametrize("name", BUILT_IN)
-def test_the_built_in_sections_read_no_station_variable_and_have_no_break(name):
+def test_the_built_in_sections_read_the_curve_only_for_a_ballast_bed_and_have_no_break(name):
+    """T-320: the bed of welded rail is wider and higher on the outside of a curve, each track's by its own
+    radius."""
     section = builtin(name)
-    assert section.station_names == frozenset()
+    bed = "ballast_run" in dict(section.parameters)
+    names = {"curve_side", "curve_radius"} if bed else set()
+    if bed and section.other_track is not None:
+        names |= set(OTHER_NAMES)
+    assert section.station_names == names
     rule = section.daylight
     for fill in [
         rule.fill,
@@ -263,7 +269,9 @@ def test_a_design_whose_sections_read_no_station_variable_keeps_its_fingerprint_
     plain = CorridorDesign(line, (whole(line, load(ONE_SLOPE)),))
     reading = CorridorDesign(line, (whole(line, load(SIDED_FORMATION)),))
     stations = np.array([50.0, 1000.0])
-    assert frames_at(reading, stations).shape[1] == frames_at(plain, stations).shape[1] + 3
+    assert frames_at(reading, stations).shape[1] == frames_at(plain, stations).shape[1] + (
+        len(STATION_NAMES) - len(OTHER_NAMES)
+    )
 
 
 # --- contract 2, criterion 3: the station variables ---------------------------------------------------------
@@ -333,14 +341,24 @@ def arc_middles(alignment) -> list[float]:
     ]
 
 
+@pytest.mark.parametrize("ahead", [0.001, 1.0])
+def test_the_radius_is_the_local_one_in_a_transition_and_0_on_the_straight_beside_it(ahead):
+    """T-320, contract 3: the same rule as `curve_side`, so the two change together."""
+    line = canted_both()
+    start = float(line.horizontal.stations[1])
+    before, after = station_variables(line, np.array([start - ahead, start + ahead]))
+    assert before[1] == before[3] == 0.0
+    assert after[1] == 1.0 and after[3] == pytest.approx(500.0 * 100.0 / ahead, rel=1e-6)
+
+
 def test_the_station_variables_read_right_in_both_hands_and_on_a_straight():
     line = canted_both()
     left_arc, right_arc = arc_middles(line)
     values = station_variables(line, np.array([50.0, left_arc, right_arc]))
-    assert values[0].tolist() == [0.0, 0.0, 0.0]
+    assert values[0].tolist() == [0.0, 0.0, 0.0, 0.0]
     # a left-hand curve lifts the outer, right rail: cant_side -1; a right-hand one lifts the left rail
-    assert values[1].tolist() == pytest.approx([-1.0, 1.0, -CANT_MM / 1000.0], abs=1e-12)
-    assert values[2].tolist() == pytest.approx([1.0, -1.0, CANT_MM / 1000.0], abs=1e-12)
+    assert values[1].tolist() == pytest.approx([-1.0, 1.0, -CANT_MM / 1000.0, 500.0], abs=1e-12)
+    assert values[2].tolist() == pytest.approx([1.0, -1.0, CANT_MM / 1000.0, 600.0], abs=1e-12)
 
 
 def test_in_a_transition_the_curve_side_is_its_curves_and_the_cant_ramps():
@@ -348,7 +366,8 @@ def test_in_a_transition_the_curve_side_is_its_curves_and_the_cant_ramps():
     h = line.horizontal
     start = float(h.stations[1])  # the first clothoid starts here, at curvature 0
     at = start + 50.0
-    cant_side, curve_side, cant_m = station_variables(line, np.array([at]))[0]
+    cant_side, curve_side, cant_m, curve_radius = station_variables(line, np.array([at]))[0]
+    assert curve_radius == pytest.approx(500.0 * 100.0 / 50.0, rel=1e-9)  # half way along, half the curvature
     assert curve_side == 1.0 and cant_side == -1.0
     assert -CANT_MM / 1000.0 < cant_m < 0.0
     assert cant_m == pytest.approx(-float(line.cant.cant(np.array([at]))[0]) / 1000.0, abs=1e-12)
@@ -384,7 +403,7 @@ def test_a_parameter_that_reads_a_station_variable_is_resolved_at_each_station()
     assert section_at(design, right_arc).parameters["tilt"] == pytest.approx(2 * CANT_MM / 1000.0, abs=1e-12)
     assert section_at(design, 50.0).parameters["tilt"] == 0.0
     assert set(resolve(load(SIDED_FORMATION)).parameters) == {"fall", "depth", "edge", "tilt"}
-    assert load(SIDED_FORMATION).station_names == frozenset(STATION_NAMES)
+    assert load(SIDED_FORMATION).station_names == {"cant_side", "curve_side", "cant_m"}
 
 
 @pytest.mark.parametrize("name", STATION_NAMES)

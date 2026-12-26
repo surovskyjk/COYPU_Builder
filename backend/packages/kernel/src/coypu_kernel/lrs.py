@@ -138,7 +138,9 @@ def project_xy(
     grid = np.arange(h.stations[0], h.stations[-1] + seed_spacing_m, seed_spacing_m)
     grid = np.clip(grid, h.stations[0], h.stations[-1])
     pts = h.point(grid)
-    d2 = ((q[:, None, :] - pts[None, :, :]) ** 2).sum(axis=2)
+    de, dn = q[:, :1] - pts[:, 0], q[:, 1:2] - pts[:, 1]
+    d2 = de * de
+    d2 += dn * dn
     s = grid[np.argmin(d2, axis=1)].astype(np.float64)
     for _ in range(iterations):
         p = h.point(s)

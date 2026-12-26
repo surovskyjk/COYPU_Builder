@@ -11,7 +11,8 @@ lies in.
   to its volume.
 - A per-length quantity (a record over a range that is not a volume: `track.length`, `section.*`, `surface.*`,
   a structure's length or area) is split in proportion to the length of each range, less the junctions'
-  ranges the record is measured without (T-297). A whole count is split into whole counts (T-303).
+  ranges the record is measured without (T-297). One that changes along the track is split by its own course
+  there (T-320). A whole count is split into whole counts (T-303).
 - A point quantity (an object, a junction, a pier, a portal) goes to the range that holds its station, a
   station on a breakpoint to the range that starts there.
 - A record on another track, or with no station, is kept whole with no range: it falls into the `no station`
@@ -27,6 +28,7 @@ import itertools
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
+from functools import partial
 
 from coypu_design.earthworks import pair_ends
 from coypu_design.message_keys import MESSAGES
@@ -94,17 +96,20 @@ def _part(record: Quantity, bounds: tuple[float, float], value: float) -> Quanti
     lo, hi = bounds
     s_from = lo if record.s_from is None else max(lo, record.s_from)
     s_to = hi if record.s_to is None else min(hi, record.s_to)
-    return replace(record, value=value, s_from=s_from, s_to=s_to, pairs=None, without=())
+    return replace(record, value=value, s_from=s_from, s_to=s_to, pairs=None, without=(), course=None)
 
 
 def _length_parts(record: Quantity, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
     assert record.s_from is not None and record.s_to is not None
-    length = measured_length(record.s_from, record.s_to, record.without)
+    measure = partial(measured_length, without=record.without)
+    if record.course is not None and record.course.over(record.s_from, record.s_to, record.without) != 0.0:
+        measure = partial(record.course.over, without=record.without)
+    whole = measure(record.s_from, record.s_to)
     parts = []
     for lo, hi in ranges:
         p0, p1 = max(lo, record.s_from), min(hi, record.s_to)
         if p1 > p0:
-            share = measured_length(p0, p1, record.without) / length if length > 0.0 else 0.0
+            share = measure(p0, p1) / whole if whole != 0.0 else 0.0
             parts.append(_part(record, (p0, p1), record.value * share))
     return _whole_parts(record, parts) if record.dimension == COUNT else parts
 
@@ -147,7 +152,7 @@ def split(
     out: list[Quantity] = []
     for record in records:
         if record.track_id != track_id or record.s_from is None or record.s_to is None:
-            out.append(replace(record, s_from=None, s_to=None, pairs=None))
+            out.append(replace(record, s_from=None, s_to=None, pairs=None, course=None))
         elif not ranges:
             out.append(record)
         else:

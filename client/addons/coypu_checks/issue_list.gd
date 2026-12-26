@@ -584,6 +584,8 @@ func _footer_line(reason: String) -> String:
 			return tr("%s: the corridor is out of date; build it again")
 		"no_terrain":
 			return tr("%s: a terrain of the project is not available; see Data sources")
+		"no_parameters":
+			return tr("%s: a section has no parameters for this check")
 	return tr("%s: the pack sets no limit")
 
 

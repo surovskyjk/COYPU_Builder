@@ -576,6 +576,7 @@ def _load() -> None:
         spacing,
         stations,
         trackbed,
+        welded,
     )
 
 
