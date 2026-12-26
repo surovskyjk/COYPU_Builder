@@ -182,8 +182,67 @@ func _desktop_state(desktop: Camera3D) -> Dictionary:
 	return {
 		"look": Session.view().look(), "use_xr": _viewport.use_xr, "follow": _cameras.follow_enabled, "mode": _cameras.mode(),
 		"current": desktop.current, "camera": _cameras.active_camera(), "transform": desktop.global_transform,
-		"rig_current": _session.rig().current,
+		"rig_current": _session.rig().current, "size": _viewport.size, "views": _viewport.view_count, "canvas": _viewport.canvas_cull_mask,
 	}
+
+
+## The 3D view in its box, as the shell has it. While VR draws, the engine gives it the headset's size; after the user's leave, after the
+## runtime's and after an entry that did not come about it has its box's again, the size the box has by then too, and the middle of the box is
+## the middle of the picture (T-325).
+func test_the_view_has_its_boxs_size_again() -> void:
+	var box: SubViewportContainer = auto_free(SubViewportContainer.new())
+	box.stretch = true
+	box.size = Vector2(680.0, 500.0)
+	add_child(box)
+	_viewport.reparent(box)
+	_pose_desktop()
+	await get_tree().process_frame
+	_check_box(box)
+	assert_bool(_session.enter()).is_false()  # no runtime
+	_check_box(box)
+	var mock := MockXRInterface.register(true)
+	for how in 3:
+		assert_bool(_session.enter()).is_true()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_that(_viewport.size).is_equal(Vector2i(2064, 2208))
+		assert_int(_viewport.view_count).is_equal(2)
+		if how == 0:
+			_session.leave()
+		elif how == 1:
+			mock.end_session()
+			await get_tree().process_frame
+			await get_tree().process_frame
+		else:
+			box.size = Vector2(900.0, 400.0)
+			_session.leave()
+		assert_bool(_session.is_in_vr()).is_false()
+		_check_box(box)
+		await get_tree().process_frame
+		_check_box(box)
+		if how == 1:
+			mock = MockXRInterface.register(true)
+	_viewport.reparent(self)
+
+
+func _check_box(box: SubViewportContainer) -> void:
+	assert_that(_viewport.size).is_equal(Vector2i(box.size))
+	assert_int(_viewport.view_count).is_equal(1)
+	var camera := _cameras.active_camera()
+	assert_float(camera.project_ray_normal(box.size * 0.5).dot(-camera.global_basis.z)).is_equal_approx(1.0, 1e-5)
+
+
+## The names, the readouts and the marks that lie on the desktop's picture are not drawn for the headset, at any entry, and are there again
+## after it (T-325).
+func test_what_lies_on_the_desktops_picture_is_not_in_the_headset() -> void:
+	MockXRInterface.register(true)
+	var before := _viewport.canvas_cull_mask
+	assert_int(before).is_not_equal(0)
+	for entry in 3:
+		assert_bool(_session.enter()).is_true()
+		assert_int(_viewport.canvas_cull_mask).is_equal(0)
+		_session._leave(entry == 1)
+		assert_int(_viewport.canvas_cull_mask).is_equal(before)
 
 
 ## Nothing of the rig is seen on the desktop, before VR and after it. The pointer's dot stood as a white ball at the base point of every

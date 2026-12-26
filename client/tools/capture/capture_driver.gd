@@ -25,6 +25,8 @@ extends Node
 ## area only, so "the scene is not empty" keeps its meaning with panels around it. A `perf` block with
 ## `"baseline": true` is recorded twice in one run, hidden first, and the manifest holds both.
 
+## A picture with a smaller share of pixels that are not black shows nothing (T-325, [method lit_share]).
+const LIT_SHARE := 0.25
 const _OVER_60HZ_MS := 16.7
 const _OVER_30HZ_MS := 33.3
 ## A shot waits this long at most for the context, a source's change or the ground profile (T-135 Part B).
@@ -306,7 +308,9 @@ func _capture_all() -> void:
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
 	if not _scenario.timetable.is_empty():  # T-311
 		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
-	if not _scenario.vr_first_use.is_empty():  # T-313
+	if bool(_scenario.vr_first_use.get("tour", false)):  # T-325
+		await VrTourCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
+	elif not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	if not _scenario.headset_helper.is_empty():  # T-324
 		await HeadsetHelperCapture.new(self, _main, _shell).run(_scenario.headset_helper)
@@ -2406,7 +2410,34 @@ func _shot_png(name: String, check: String = "alignment_drag") -> void:
 	if saved != OK:
 		_errors.append("%s: could not save %s (%s)" % [name, file, error_string(saved)])
 	_manifest_shots.append({"name": name, "file": file, "camera": "wayside", "ui": "visible", "source_boundaries": false, "attribution": ""})
-	_record_check(check, name, saved == OK, {"file": file})
+	var lit := lit_share(_view_of(image))
+	_record_check(check, name, saved == OK and lit >= LIT_SHARE, {"file": file, "lit": snappedf(lit, 0.001)})
+
+
+## The 3D view's part of a picture of the window, or the whole picture while another page is in its place.
+func _view_of(image: Image) -> Image:
+	var container := _main.world_viewport().get_parent() as Control if _main != null else null
+	if image == null or container == null or not container.is_visible_in_tree():
+		return image
+	var view := Rect2i(container.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+	return image.get_region(view) if view.has_area() else image
+
+
+## The share of a picture's pixels that are not black, 0 to 1 (T-325). A picture under [constant LIT_SHARE] shows nothing: it fails.
+static func lit_share(image: Image) -> float:
+	if image == null or image.is_empty():
+		return 0.0
+	var small := image.duplicate() as Image
+	if small.is_compressed():
+		small.decompress()
+	small.convert(Image.FORMAT_RGB8)
+	small.resize(64, 64, Image.INTERPOLATE_NEAREST)
+	var bytes := small.get_data()
+	var lit := 0
+	for at in range(0, bytes.size(), 3):
+		if maxi(bytes[at], maxi(bytes[at + 1], bytes[at + 2])) > 12:
+			lit += 1
+	return lit / (64.0 * 64.0)
 
 
 ## T-274: the right-click ring (see [method CaptureScenario._read_radial_menu]), opened by the pointer through the app's own input: on the

@@ -8,8 +8,8 @@ extends Control
 ## - **Go**: Cab, Walk and Table; the playback; and the places of the line ([XrPlaces]), six at a time. Chainage opens the number pad;
 ## - **Tools**: Measure and its result, Markup (T-239), and the scale of the model on the table;
 ## - **Look**: the comfort and the reading choices ([constant CHOICES]), and the last second's frame times;
-## - **Help**: every button of both controllers in the present mode, from [XrActions], and Show me how.
-## The welcome and the steps of Show me how ([XrGuidePages]) and a markup's page ([XrMarkupPanel]) cover the whole panel.
+## - **Help**: every button of both controllers in the present mode, from [XrActions], Show me how and Take the tour.
+## The welcome, the steps of Show me how and the chapters of the tour ([XrGuidePages]) and a markup's page ([XrMarkupPanel]) cover the whole panel.
 ##
 ## Under every page are Recentre and Leave VR, with a line of status: why a button is disabled while the ray is on it, or what is wrong.
 
@@ -35,6 +35,8 @@ signal choice_pressed(choice: StringName)
 ## The panel is to stand in the room, or to go back to the wrist.
 signal place_pressed()
 signal show_me_pressed()
+## Take the tour was pressed on Help (T-325).
+signal tour_pressed()
 ## The ray came onto a button that can be pressed, and a button was pressed: the hand feels both.
 signal hovered()
 signal pressed_any()
@@ -89,6 +91,7 @@ var _measuring := false
 var _markup := false
 var _markup_page := XrMarkupPanel.new()
 var _guide_pages: XrGuidePages
+var _hint := Panel.new()
 
 
 func _init() -> void:
@@ -115,6 +118,11 @@ func _init() -> void:
 	add_child(_markup_page)
 	for control: Button in _markup_page.buttons():
 		_feel(control)
+	_hint.name = "TourHint"
+	_hint.add_theme_stylebox_override(&"panel", XrPanelStyle.block(Color.TRANSPARENT, XrTourMarks.COLOUR, 7))
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.visible = false
+	add_child(_hint)
 	show_page(GO)
 	set_rate(1.0)
 	set_timing({})
@@ -164,7 +172,37 @@ func reveal(button_name: String) -> void:
 			show_page(key)
 
 
-## The pages of the welcome and of Show me how.
+## Rings the way to the button `button_name` (T-325): the button itself where its page shows, else the tab of its page; "" for none.
+func set_hint(button_name: String) -> void:
+	var target: Button = _buttons.get(button_name)
+	if target != null and not target.is_visible_in_tree():
+		for key: StringName in _pages:
+			if (_pages[key] as Control).is_ancestor_of(target):
+				target = _buttons["Tab" + String(key).capitalize()]
+	_hint.visible = target != null
+	var parent: Control = target if target != null else self
+	if _hint.get_parent() == parent:
+		return
+	_hint.reparent(parent, false)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The button [method set_hint] rings, or "".
+func hinted() -> String:
+	return String(_hint.get_parent().name) if _hint.visible else ""
+
+
+## The button that goes to the place at `station_m`, or the one that turns the list towards it; "" when no place is there.
+func place_button(station_m: float) -> String:
+	for index in _places.size():
+		if absf(float(_places[index]["station_m"]) - station_m) < 0.5:
+			if index < _places_from:
+				return "PlacesBack"
+			return "PlacesNext" if index >= _places_from + PLACES_SHOWN else "Place%d" % (index - _places_from)
+	return ""
+
+
+## The pages of the welcome, of Show me how and of the tour's chapters.
 func guide_pages() -> XrGuidePages:
 	return _guide_pages
 
@@ -562,7 +600,11 @@ func _build_help() -> void:
 	var heading := strip_in(rows, "HelpHeading")
 	_help_title = label_in(heading, "HelpTitle")
 	_help_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help_title.max_lines_visible = 2
+	_help_title.add_theme_constant_override(&"line_spacing", -8)
 	button_in(heading, "ShowMe", tr("Show me how"), show_me_pressed.emit, Vector2(350, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	button_in(heading, "TakeTour", tr("Take the tour"), tour_pressed.emit, Vector2(290, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
 	var columns := strip_in(rows, "Columns")
 	for side in XrInput.SIDES:
 		var column := VBoxContainer.new()

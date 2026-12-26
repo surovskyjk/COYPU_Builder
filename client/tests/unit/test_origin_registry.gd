@@ -152,6 +152,23 @@ func test_the_world_node_itself_may_be_transformed() -> void:
 	assert_bool(Origin.chain_is_identity(node)).is_true()
 
 
+## A layer beside the world node may go along with it, and only with it (T-325): the table-top's layers.
+func test_a_layer_beside_the_world_node_may_carry_only_its_transform() -> void:
+	var view: Node3D = auto_free(Node3D.new())
+	add_child(view)
+	var world := _node_under(view)
+	Origin.bind_world(world)
+	var layer := _node_under(view)
+	var node := _node_under(layer)
+	assert_bool(Origin.chain_is_identity(node)).is_true()
+	world.scale = Vector3.ONE * 0.002
+	assert_bool(Origin.chain_is_identity(node)).is_true()
+	layer.scale = Vector3.ONE * 0.003
+	assert_bool(Origin.chain_is_identity(node)).is_false()
+	layer.scale = world.scale
+	assert_bool(Origin.chain_is_identity(node)).is_true()
+
+
 func test_a_rotated_parent_above_the_world_node_is_not_checked() -> void:
 	var outside: Node3D = auto_free(Node3D.new())
 	outside.rotation = Vector3(0.0, 0.3, 0.0)

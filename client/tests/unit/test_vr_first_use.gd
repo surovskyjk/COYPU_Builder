@@ -581,6 +581,11 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_assert_rows_fit(ui.find_child("Step", true, false), "Step %d" % step)
+	var missing := _rig().tour().missing(_rig(), XrTourChapters.Chapter.REMARK)
+	ui.guide_pages().show_chapters(_chapter_rows(missing), true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_assert_rows_fit(ui.find_child("Chapters", true, false), "Chapters")
 	for button_name: String in ui.button_names():
 		var button := ui.button(button_name)
 		if button.text.is_empty():
@@ -588,6 +593,14 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 		var width := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size(&"font_size")).x
 		assert_float(width).override_failure_message("%s: '%s' needs %.0f px of %.0f" % [button_name, button.text, width, button.size.x - 16.0]) \
 				.is_less_equal(button.size.x - 16.0)
+
+
+func _chapter_rows(missing: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for chapter: XrTourChapters.Chapter in XrTourChapters.STEPS:
+		out.append({"title": XrTourChapters.title_of(chapter), "missing": missing if chapter == XrTourChapters.Chapter.REMARK
+				else XrRig.reason_text(XrRig.CAB_NO_RUN) if chapter == XrTourChapters.Chapter.RIDE else "", "taken": chapter == 0})
+	return out
 
 
 func _assert_rows_fit(page: Node, what: String) -> void:

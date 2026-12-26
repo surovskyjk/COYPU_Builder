@@ -271,6 +271,98 @@ func test_leaving_restores_every_node_and_the_identity_transform() -> void:
 	assert_int(_table().hidden_count()).is_equal(0)
 
 
+## T-325: the layers the editors hang beside the world node (the objects, the structures) stand on the table with the track: they take its
+## transform, a layer that comes later too, their far nodes are hidden, one can be placed in them meanwhile, and leaving restores them.
+func test_the_layers_beside_the_world_stand_on_the_table_too() -> void:
+	var focus := PackedFloat64Array(_FOCUS)
+	var layer: Node3D = Node3D.new()
+	_viewport.add_child(layer)
+	var near := Node3D.new()
+	layer.add_child(near)
+	Origin.place(near, PackedFloat64Array([focus[0] + 100.0, focus[1], focus[2]]))
+	var far := Node3D.new()
+	layer.add_child(far)
+	Origin.place(far, PackedFloat64Array([focus[0] + 5000.0, focus[1], focus[2]]))
+	_rig().set_mode(XrRig.Mode.TABLE)
+	var top := _table().table_top()
+	assert_float(near.global_position.distance_to(top)).is_equal_approx(100.0 / _table().denominator(), _MM)
+	assert_bool(near.visible).is_true()
+	assert_bool(far.visible).is_false()
+	var late := Node3D.new()
+	_viewport.add_child(late)
+	_table().refresh_shown(_rig(), 1.0)
+	var placed := Node3D.new()
+	late.add_child(placed)
+	Origin.place(placed, PackedFloat64Array([focus[0], focus[1], focus[2] + 50.0]))
+	assert_bool(Origin.chain_is_identity(placed)).is_true()
+	assert_float(placed.global_position.distance_to(top)).is_equal_approx(50.0 / _table().denominator(), _MM)
+	_table().set_denominator(_rig(), 2000.0)
+	assert_float(near.global_position.distance_to(top)).is_equal_approx(100.0 / 2000.0, _MM)
+	assert_bool(_sun.basis.get_scale().is_equal_approx(Vector3.ONE)).is_true()
+	for child: Node in _viewport.get_children():
+		if child is XrPointingCollision:
+			assert_bool((child as Node3D).transform == Transform3D.IDENTITY).is_true()
+	_session.leave()
+	assert_bool(layer.transform == Transform3D.IDENTITY).is_true()
+	assert_bool(late.transform == Transform3D.IDENTITY).is_true()
+	assert_bool(far.visible).is_true()
+
+
+## T-325: a structure hangs in a layer beside the world node, and VR's ray meets it on the table where it stands in the scene.
+func test_the_ray_meets_a_structure_on_the_table() -> void:
+	var layer := Node3D.new()
+	_viewport.add_child(layer)
+	var deck := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(10.0, 2.0, 10.0)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+	deck.mesh = mesh
+	layer.add_child(deck)
+	Origin.place(deck, PackedFloat64Array([_FOCUS[0] + 20.0, _FOCUS[1], _FOCUS[2]]))
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_table().refresh_shown(_rig(), 1.0)
+	var collision: XrPointingCollision = auto_free(XrPointingCollision.new())
+	_viewport.add_child(collision)
+	collision.add_source("structure", func() -> Array: return [{"node": deck, "entity_id": "deck-1"}])
+	var at := XrPointingCollision.world_local(deck).origin
+	assert_vector(at).is_equal_approx(Origin.local_of(PackedFloat64Array([_FOCUS[0] + 20.0, _FOCUS[1], _FOCUS[2]])), Vector3.ONE * 0.05)
+	collision.set_process(false)
+	for i in 200:
+		collision.step(at)
+		await get_tree().physics_frame
+		if i > 2 and collision.settled() and collision.body_count() > 0:
+			break
+	await get_tree().physics_frame
+	var hit := collision.body_cast(at + Vector3(1.0, 30.0, 1.0), at + Vector3(1.0, -30.0, 1.0))
+	assert_str(String(hit.get("entity_id", ""))).is_equal("deck-1")
+	assert_float((hit["position"] as Vector3).y - at.y).is_equal_approx(1.0, 0.05)
+
+
+## T-325: a tool's ghost stands beside the world node at full scale, so it is not shown at the table, whenever its tool shows it. And the
+## table is drawn behind all the rest, so ground that lies lower than the focus is not under its top; it throws no shadow at that depth.
+func test_a_tools_ghost_is_not_shown_and_the_table_covers_no_ground() -> void:
+	var ghost := PlacementGhost.new()
+	_viewport.add_child(ghost)
+	ghost.visible = true
+	_table().refresh_shown(_rig(), 1.0)
+	assert_bool(ghost.visible).is_true()
+	_rig().set_mode(XrRig.Mode.TABLE)
+	assert_bool(ghost.visible).is_false()
+	ghost.visible = true
+	_table().refresh_shown(_rig(), _DT)
+	assert_bool(ghost.visible).is_false()
+	var table := _table().table_node()
+	var material := table.material_override as ShaderMaterial
+	assert_str(material.shader.code).contains("DEPTH = 0.0000").contains("ALPHA = 1.0").contains("depth_draw_never")
+	assert_int(material.render_priority).is_equal(Material.RENDER_PRIORITY_MIN)
+	assert_int(table.cast_shadow).is_equal(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_rig().set_mode(XrRig.Mode.WALK)
+	ghost.visible = true
+	_table().refresh_shown(_rig(), 1.0)
+	assert_bool(ghost.visible).is_true()
+
+
 ## Contract 6: two hands turned by 30° turn the model and the sun with it; the shadow reaches the footprint seen from the head.
 func test_the_sun_turns_with_the_model_and_its_shadow_follows_the_footprint() -> void:
 	var sun_before := _sun.basis

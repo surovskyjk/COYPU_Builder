@@ -146,6 +146,17 @@ func test_a_topic_that_is_gone_closes() -> void:
 	assert_bool(session.topic().is_empty()).is_true()
 
 
+## A list that was not read is told apart from one that was, and the one before stays.
+func test_a_refused_read_of_the_list_says_so() -> void:
+	var session := _session()
+	assert_bool(await session.refresh()).is_true()
+	assert_bool(session.is_list_read()).is_true()
+	_replies["review.list"] = ChecksFakes.envelope("err", {}, {"code": "E_INTERNAL"})
+	assert_bool(await session.refresh()).is_false()
+	assert_bool(session.is_list_read()).is_false()
+	assert_int(session.topics().size()).is_equal(2)
+
+
 # --- the commands ---------------------------------------------------------------------------------------------------
 
 func test_create_sends_the_app_origin_and_the_author_and_opens_the_new_topic() -> void:

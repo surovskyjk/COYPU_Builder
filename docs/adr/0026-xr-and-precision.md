@@ -83,7 +83,9 @@ Decision 4 is replaced by §3 here.
   chunk origin, an object group origin, a structure origin. `Origin` keeps a registry of placed nodes. When `O`
   moves, it re-places every registered node from its anchor, in the same frame. The placed nodes sit under one
   world node, `main.world_node()`, a Node3D under the SubViewport. The parent chain up to the world node has an
-  identity transform; only the world node may be transformed (T-238's table-top is the one such case).
+  identity transform; only the world node may be transformed (T-238's table-top is the one such case). The layers the
+  editors hang beside the world node (the objects, the structures, the junctions, the cables) take its transform with it
+  while the table-top is on (T-325), and `Origin`'s check allows a layer there that transform and no other.
 - **Per-frame evaluators** (the trainset, the cameras, handles and gizmos, overlays, the XR rig) read their
   tables as float64 and subtract `O` before they build a `Vector3`. Picking adds `O` back before
   `Origin.from_godot`.
@@ -162,7 +164,8 @@ Decision 4 is replaced by §3 here.
   - Forward+ with multiview stereo in one pass;
   - the runtime's recommended render size at scale 1.0;
   - MSAA 2× (4× if the budget allows), no TAA (ADR 0011);
-  - fixed foveated rendering through variable-rate shading where the GPU supports it;
+  - fixed foveated rendering through variable-rate shading where the GPU supports it, its rates taken anew every frame
+    (T-325: a render target made after the first frame, as at a second entry, has none otherwise and is black);
   - one directional shadow, two cascades, 2 048 px, hard;
   - no screen-space ambient occlusion, indirect light, reflections, volumetric fog or glow;
   - terrain and context LOD distances from a VR table;

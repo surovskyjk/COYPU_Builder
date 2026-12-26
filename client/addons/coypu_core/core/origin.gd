@@ -278,13 +278,15 @@ func is_placed(node: Node3D) -> bool:
 
 
 ## Whether each parent of `node`, up to the bound world node, has an identity transform. The world node itself may be transformed (its
-## table-top is the one case, T-238), and so may `node`: only its parents are checked. Without a bound world node, the walk goes to the root.
+## table-top is the one case, T-238), and so may `node`: only its parents are checked. A layer beside the world node may carry the world
+## node's own transform (the table-top takes it along, T-325). Without a bound world node, the walk goes to the root.
 func chain_is_identity(node: Node3D) -> bool:
 	var world := world_node()
 	var at := node.get_parent()
 	while at != null and at != world:
 		if at is Node3D and not (at as Node3D).transform.is_equal_approx(Transform3D.IDENTITY):
-			return false
+			if world == null or at.get_parent() != world.get_parent() or (at as Node3D).transform != world.transform:
+				return false
 		at = at.get_parent()
 	return true
 

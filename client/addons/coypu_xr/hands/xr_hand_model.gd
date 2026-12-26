@@ -21,13 +21,15 @@ const PLATE_COLOUR := Color(0.03, 0.035, 0.04)
 const BUTTON_COLOUR := Color(0.5, 0.53, 0.56)
 const STICK_TRAVEL_M := 0.005
 ## Where each control is, for the right hand, in the frame of the head, but the grip button in the handle's; the left hand mirrors X.
+## Seen from above, the stick is on the outer side of the head and the two buttons on the inner, the upper one farther out along the thumb;
+## the small button lies before the stick (T-325, after photographs of the controllers of the headset the tests are planned with).
 const PLACES := {
 	XrActions.TRIGGER: Vector3(0.0, -0.014, -0.044),
 	XrActions.GRIP: Vector3(-0.011, -0.014, -0.004),
-	XrActions.STICK: Vector3(-0.010, 0.027, -0.017),
-	XrActions.LOWER: Vector3(0.011, 0.018, -0.006),
-	XrActions.UPPER: Vector3(0.011, 0.018, -0.023),
-	XrActions.MENU: Vector3(-0.010, 0.017, 0.004),
+	XrActions.STICK: Vector3(0.012, 0.027, -0.019),
+	XrActions.LOWER: Vector3(-0.007, 0.018, -0.007),
+	XrActions.UPPER: Vector3(-0.012, 0.018, -0.023),
+	XrActions.MENU: Vector3(0.009, 0.017, 0.003),
 }
 ## How far each control moves when it is pressed fully, in the same frames.
 const TRAVELS := {

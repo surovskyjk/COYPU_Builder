@@ -9,6 +9,7 @@ extends TextureRect
 
 var _view: Control
 var _on := false
+var _caption: Label  # what the user in the headset is doing (T-325)
 
 
 ## Shows `viewport`'s texture over `view` (the 3D view's container). The mirror is the container's next sibling, so it draws above the
@@ -21,10 +22,40 @@ func setup(viewport: SubViewport, view: Control) -> void:
 	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	_caption = Label.new()
+	_caption.name = "Caption"
+	_caption.visible = false
+	_caption.add_theme_font_size_override(&"font_size", 20)
+	_caption.add_theme_color_override(&"font_color", Color.WHITE)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.05, 0.06, 0.08, 0.85)
+	plate.set_corner_radius_all(6)
+	plate.set_content_margin_all(10)
+	_caption.add_theme_stylebox_override(&"normal", plate)
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 16)
+	_caption.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_caption)
 	var parent := view.get_parent()
 	if parent != null:
 		parent.add_child(self)
 		parent.move_child(self, view.get_index() + 1)
+
+
+## One line at the mirror's foot, for someone who watches: the step of the tour. Empty hides it.
+func set_caption(text: String) -> void:
+	if _caption.text != text:
+		_caption.text = text
+	_caption.visible = not text.is_empty()
+
+
+## Whether the mirror takes the pointer in the view's place ([XrTableGuard]): what lies under it hears of no move and no press.
+func set_covering(on: bool) -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+
+
+func caption() -> String:
+	return _caption.text if _caption.visible else ""
 
 
 func show_mirror(on: bool) -> void:

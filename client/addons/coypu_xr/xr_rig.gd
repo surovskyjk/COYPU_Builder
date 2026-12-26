@@ -71,6 +71,11 @@ const BUZZ_HOVER := [0.15, 0.012]
 const BUZZ_PRESS := [0.45, 0.03]
 const BUZZ_DONE := [0.6, 0.12]
 const HAPTIC := "haptic"
+## What the user did, counted for the tour ([method deeds]): what the app did by itself is none of it.
+const RECENTRED := &"recentred"
+const STARTED := &"started"
+const STOPPED := &"stopped"
+const SENT := &"sent"
 
 ## The review mode.
 var mode := Mode.NONE
@@ -112,6 +117,9 @@ var _models := {}  # side -> XrHandModel
 var _runtime_models := XrRuntimeModels.new()
 var _labels := XrButtonLabels.new()
 var _guide := XrGuide.new()
+var _tour := XrTour.new()  # T-325
+var _deeds := {}
+var _sent_to := 0.0
 var _lift := 0.0
 var _turns := 0
 var _held_s := 0.0
@@ -156,6 +164,7 @@ func _init() -> void:
 	add_child(_runtime_models)
 	add_child(_labels)
 	add_child(_panel)
+	add_child(_tour.card())
 	add_child(_pointer)
 	add_child(_arc)
 	_stream.name = "StreamViewpoint"
@@ -434,7 +443,29 @@ func recentre() -> void:
 				_return_to_entry()
 	if _panel.is_placed():
 		_panel.place_in_room(_camera.transform, XrWristPanel.WELCOME_M if _guide.is_open() else XrWristPanel.ROOM_M)
+	_tour.on_recentred(self)
 	buzz(_input.holding, BUZZ_DONE)
+
+
+## The user's own Recentre, by the button held or on the panel.
+func _user_recentres() -> void:
+	_count(RECENTRED)
+	recentre()
+
+
+## Where the user last sent the train from the panel, in metres along the line: a place of the list, or a chainage typed.
+func sent_to() -> float:
+	return _sent_to
+
+
+## How often the user has done `deed`: [constant RECENTRED], [constant STARTED] or [constant STOPPED] the train, or [constant SENT] it
+## somewhere.
+func deeds(deed: StringName) -> int:
+	return int(_deeds.get(deed, 0))
+
+
+func _count(deed: StringName) -> void:
+	_deeds[deed] = deeds(deed) + 1
 
 
 func _recentre_walk() -> void:
@@ -602,11 +633,14 @@ func advance(delta: float) -> void:
 	var reach := _table_mode.pointer_reach(self) if mode == Mode.TABLE else XrPointer.MAX_M
 	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
 	_pointer.visible = XrInput.has_pose(_input.pointing) and not (mode == Mode.WALK and _walk.is_aiming())
-	_pointer.update(_input.pose(_input.pointing, &"aim"), tracking_to_world(), _panel, _input.pressed(_input.pointing, trigger), reach)
-	if _measuring and not _guide.is_open() and not _pointer.on_panel() and _input.just_pressed(_input.pointing, trigger):
+	var aim := _input.pose(_input.pointing, &"aim")
+	var pulled := _input.pressed(_input.pointing, trigger)
+	_pointer.update(aim, tracking_to_world(), _surface_before(aim, pulled), pulled, reach)
+	if _measuring and not _guide.is_open() and not _tour.holds_trigger() and not _pointer.on_panel() and _input.just_pressed(_input.pointing, trigger):
 		measure().press(_pointer.hit())
 		buzz(_input.pointing, BUZZ_PRESS)
 	_guide.update(self, delta)
+	_tour.update(self, delta)
 	_update_hands(delta)
 	_refresh_panel()
 	_since_timing += delta
@@ -619,6 +653,17 @@ func advance(delta: float) -> void:
 		_table_mode.refresh_shown(self, delta)
 
 
+## The panel or the tour's card, whichever the ray from `aim` meets first; the other one learns that the ray is not on it.
+func _surface_before(aim: Transform3D, trigger: bool) -> XrPointedSurface:
+	var card := _tour.card()
+	if not card.visible:
+		return _panel
+	var direction := -aim.basis.z
+	var panel_first := _panel.visible and _panel.hit_distance(aim.origin, direction) < card.hit_distance(aim.origin, direction)
+	(card if panel_first else _panel).miss(trigger)
+	return _panel if panel_first else card
+
+
 ## The buttons that work the same in every mode (T-313): the panel's button pressed shortly opens and closes the panel, held it recentres;
 ## the holding hand's lower button is Help; and in the cab the pointing hand's lower button plays and pauses.
 func _update_buttons(delta: float) -> void:
@@ -627,7 +672,7 @@ func _update_buttons(delta: float) -> void:
 		_held_s += delta
 		if _held_s >= HOLD_S and not _hold_done:
 			_hold_done = true
-			recentre()
+			_user_recentres()
 	elif _held_s > 0.0:
 		if not _hold_done and not _guide.on_menu(self):
 			_panel.toggle()
@@ -650,12 +695,13 @@ func _toggle_labels() -> void:
 
 ## The controllers, their labels, and what the panel says of a controller that is not seen.
 func _update_hands(delta: float) -> void:
-	var wanted := _guide.wanted()
+	var wanted := _guide.wanted() if _guide.is_open() else _tour.wanted()
 	for side: StringName in _models:
 		var model: XrHandModel = _models[side]
 		model.replaced = _runtime_models.draws(side)
 		model.update(_input, delta)
-		var before_panel := _panel.is_behind(_camera.position, _input.pose(side, &"grip").origin)
+		var grip := _input.pose(side, &"grip").origin
+		var before_panel := _panel.is_behind(_camera.position, grip) or _tour.card().is_behind(_camera.position, grip)
 		model.set_before_panel(before_panel)
 		_runtime_models.set_before_panel(side, before_panel)
 		model.set_hint(wanted["control"] if not wanted.is_empty() and XrActions.on_side({"hand": wanted["hand"]}, side, _input.pointing) else &"")
@@ -699,9 +745,13 @@ func _wire_panel() -> void:
 	ui.play_pressed.connect(_transport.bind(&"toggle"))
 	ui.slower_pressed.connect(_transport.bind(&"slower"))
 	ui.faster_pressed.connect(_transport.bind(&"faster"))
-	ui.station_entered.connect(station_jump)
+	ui.station_entered.connect(func(station_m: float) -> void:
+		if mode == Mode.CAB:
+			_sent_to = station_m
+			_count(SENT)
+		station_jump(station_m))
 	ui.viewpoint_pressed.connect(_on_viewpoint)
-	ui.recentre_pressed.connect(recentre)
+	ui.recentre_pressed.connect(_user_recentres)
 	ui.leave_pressed.connect(leave_requested.emit)
 	ui.measure_pressed.connect(func() -> void: set_measuring(not _measuring))
 	ui.clear_pressed.connect(clear_measurement)
@@ -717,12 +767,44 @@ func _wire_panel() -> void:
 	pages.tried.connect(_guide.try_pressed)
 	pages.skip_pressed.connect(func() -> void: _guide.next(self))
 	pages.end_pressed.connect(func() -> void: _guide.close(self))
+	_wire_tour(ui, pages)
+
+
+## The tour (T-325): it is taken from the welcome and from Help, through the list of its chapters, and driven by its card.
+func _wire_tour(ui: XrPanelUi, pages: XrGuidePages) -> void:
+	ui.tour_pressed.connect(func() -> void: _guide.chapters(self))
+	pages.tour_chosen.connect(func() -> void: _guide.chapters(self))
+	pages.chapters_left.connect(func() -> void: _guide.leave_chapters(self))
+	pages.leave_pressed.connect(leave_requested.emit)
+	pages.chapter_chosen.connect(func(chapter: XrTourChapters.Chapter) -> void:
+		_guide.close(self)
+		_tour.start(self, chapter))
+	pages.forget_pressed.connect(func() -> void:
+		var trouble: String = await _tour.steps().delete_remarks()
+		if _guide.state() == XrGuide.State.CHAPTERS:
+			_guide.chapters(self, trouble))
+	var card := _tour.card()
+	card.back_pressed.connect(func() -> void: _tour.back(self))
+	card.skip_pressed.connect(func() -> void: _tour.skip(self))
+	card.end_pressed.connect(func() -> void: _tour.end(self))
+	card.leave_pressed.connect(leave_requested.emit)
+	card.action_pressed.connect(func(id: StringName) -> void: _tour.act(self, id))
+	card.ui().hovered.connect(func() -> void: buzz(_input.pointing, BUZZ_HOVER))
+	card.ui().pressed_any.connect(func() -> void: buzz(_input.pointing, BUZZ_PRESS))
+
+
+func tour() -> XrTour:
+	return _tour
 
 
 ## Calls the transport method `method` of the bound playback, as the desktop's transport does.
 func _transport(method: StringName) -> void:
-	if _playback != null and is_instance_valid(_playback):
-		_playback.call(method)
+	if _playback == null or not is_instance_valid(_playback):
+		return
+	var ran := _playback.is_playing()
+	_playback.call(method)
+	if _playback.is_playing() != ran:
+		_count(STOPPED if ran else STARTED)
 
 
 func _on_viewpoint(viewpoint: StringName) -> void:
@@ -778,6 +860,7 @@ func apply_settings() -> void:
 		_labels.always = _settings.xr_flag(&"labels")
 		_labels.text_scale = _settings.xr_text_scale()
 		_panel.set_text_scale(_settings.xr_text_scale())
+		_tour.card().set_text_scale(_settings.xr_text_scale())
 		if _settings.xr_flag(&"seated") != _seated:
 			_seated = not _seated
 			if active:
@@ -797,6 +880,11 @@ func choice_texts() -> Dictionary:
 		XrPanelUi.TEXT_SIZE: sizes[text_scale()],
 		XrPanelUi.LABELS: tr("Button labels: always") if _labels.always else tr("Button labels: at first"),
 	}
+
+
+## The next value of `choice`, one of [constant XrPanelUi.CHOICES]: what its button does.
+func choose(choice: StringName) -> void:
+	_on_choice(choice)
 
 
 ## A choice's button: the next value of it, kept in the settings. Without settings nothing changes.
@@ -985,7 +1073,7 @@ func keep_place() -> Dictionary:
 	var head := head_position64()
 	var kept := {
 		"epoch": Session.project_epoch(), "mode": mode, "spot": PackedFloat64Array([head[0], _anchor[1] - _lift, head[2]]), "yaw": head_yaw(),
-		"panel": _panel.visible, "guide": _guide.is_open(),
+		"panel": _panel.visible, "guide": _guide.is_open(), "tour": _tour.keep(),
 	}
 	if mode == Mode.TABLE:
 		kept["spot"] = _table_mode.focus()
@@ -1005,11 +1093,13 @@ func _go_on(kept: Dictionary) -> void:
 			_table_mode.set_view(self, float(kept["denominator"]), head_yaw() - float(kept["yaw"]))
 	if bool(kept["panel"]):
 		_panel.to_wrist(true)
+	_tour.resume(self, kept["tour"])
 
 
 ## Forgets what a leave would otherwise keep: the measurement and its tool.
 func drop_place() -> void:
 	_resume = {}
+	_tour.end(self)
 	set_measuring(false)
 	clear_measurement()
 
@@ -1030,6 +1120,7 @@ func end() -> void:
 	_settle = false
 	_runtime_models.stop()
 	_guide.close(self)
+	_tour.hide(self)
 	_panel.to_wrist()
 
 
