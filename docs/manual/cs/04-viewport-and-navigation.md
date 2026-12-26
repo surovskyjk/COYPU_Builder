@@ -45,7 +45,7 @@ Karta **Domů**:
 | **Soubor** | **Zabalit projekt…** | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
 | **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
 | **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
-| **Koridor** | **Exportovat obálku…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
+| **Koridor** | **Export obálky…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
 | **Zobrazení** | **Orbit**, **U trati**, **Kabina**, **Čelo** | `1`, `2`, `3`, `4` | [Čtyři kamery](#čtyři-kamery) |
 | **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
 | **Zobrazení** | **Hranice zdrojů** | `B` | [Kapitola 6](06-terrain-and-imagery.md#hranice-zdrojů) |
