@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from coypu_io_gis import jobs
+from coypu_io_gis import jobs, tile_cache
 from coypu_io_gis.pointcloud import build, octree, query, register_pointcloud_readers, store
 from coypu_io_gis.sources.registry import reader_for
 from coypu_io_gis.sources.runner import run_import
@@ -196,8 +196,8 @@ def test_a_large_file_is_read_in_a_child_and_a_cancel_ends_it(tmp_path, monkeypa
     seen: list[int] = []
     with monkeypatch.context() as patch:
         patch.setattr(build, "write_tiles", lambda *_a: pytest.fail("built in the server's process"))
-        patch.setattr(build, "_progress", lambda phase, done, total: seen.append(done))
-        patch.setattr(build, "_PROGRESS_POLL_S", 0.005)
+        patch.setattr(tile_cache, "_progress", lambda phase, done, total: seen.append(done))
+        patch.setattr(tile_cache, "_PROGRESS_POLL_S", 0.005)
         assert int(imported(path)[1].points) == 60_000
     assert seen and seen == sorted(seen) and seen[-1] <= 100
     token = CancelToken()

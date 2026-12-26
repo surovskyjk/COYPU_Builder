@@ -261,3 +261,10 @@ func test_the_pointer_asks_a_dispatcher_that_takes_the_reach_once() -> void:
 		return {})
 	assert_bool(pointer.cast(Vector3.ZERO, Vector3.FORWARD, 3000.0).is_empty()).is_true()
 	assert_int(pieces.size()).is_equal(int(ceil(3000.0 / XrPointer.MAX_M)))
+
+
+## T-319: the dot is a ball of a metre until it is drawn, and it lies at the render origin, where the desktop camera of a far view stands.
+func test_a_pointer_that_met_nothing_yet_shows_no_dot() -> void:
+	var pointer: XrPointer = auto_free(XrPointer.new())
+	add_child(pointer)
+	assert_bool((pointer.get_node("Dot") as Node3D).is_visible_in_tree()).is_false()

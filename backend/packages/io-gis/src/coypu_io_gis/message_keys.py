@@ -327,6 +327,66 @@ MESSAGES: Final[dict[str, str]] = {
         "{free:.1f} GB"
     ),
     "pointcloud.child_reply": "'{name}' could not be read: the reading process gave no usable answer",
+    # T-319: photogrammetric meshes
+    "realitymesh.not_a_mesh": "'{name}' is not a mesh this program reads",
+    "realitymesh.no_triangles": "'{name}' holds no triangles",
+    "realitymesh.file_too_large": "'{name}' is larger than {limit:g} GB; divide the mesh into several files",
+    "realitymesh.too_many_triangles": (
+        "'{name}' has {count} triangles, more than the {limit} one file may have; divide the mesh into "
+        "several files"
+    ),
+    "realitymesh.too_many_vertices": "'{name}' has {count} vertices, more than the {limit} one file may have",
+    "realitymesh.too_many_materials": "'{name}' has more than {limit} materials",
+    "realitymesh.too_many_pictures": "'{name}' has more than {limit} pictures",
+    "realitymesh.library_too_large": "'{name}' names the materials in '{file}', which is too large",
+    "realitymesh.no_library": "'{name}' names the materials in '{file}', which is not in its folder",
+    "realitymesh.late_library": (
+        "'{name}', line {line}: the file of the materials (mtllib) must be named in the first megabyte"
+    ),
+    "realitymesh.path_outside": (
+        "'{name}' names the file '{path}' outside its own folder; put the materials and the pictures beside "
+        "the mesh and name them without a folder"
+    ),
+    "realitymesh.no_picture": "'{name}' needs '{picture}', which is not in its folder",
+    "realitymesh.bad_picture": "'{name}': the picture '{picture}' is damaged, or it is no JPEG or PNG",
+    "realitymesh.picture_type": "'{name}': the picture '{picture}' is no JPEG or PNG",
+    "realitymesh.picture_too_large": "'{name}': the file of the picture '{picture}' is too large",
+    "realitymesh.picture_pixels": (
+        "'{name}': the picture '{picture}' has {width} × {height} pixels, more than {limit} on a side"
+    ),
+    "realitymesh.bad_numbers": "'{name}', line {line}: a coordinate is missing or is not a number",
+    "realitymesh.bad_face": "'{name}', line {line}: not a face of three or more vertices that exist",
+    "realitymesh.not_finite": "'{name}' holds a coordinate that is not a number",
+    "realitymesh.bad_index": "'{name}' has a triangle with vertex {index}, but there are {there}",
+    "realitymesh.false_count": (
+        "'{name}' says it holds {count} where there are {there}; it may be cut short or damaged"
+    ),
+    "realitymesh.cut": "'{name}' ends before its data does; it is cut short",
+    "realitymesh.damaged": "'{name}' is damaged and cannot be read: {detail}",
+    "realitymesh.extension": (
+        "'{name}' needs the extension {extension}, which this program does not read; export it without "
+        "compression"
+    ),
+    "realitymesh.outside": "'{name}' keeps a part in another file; export it as one file",
+    "realitymesh.bad_offset": "'{name}' does not give the place of the mesh as three numbers",
+    "realitymesh.offset_crs": (
+        "'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; "
+        "remove the file to place the mesh yourself"
+    ),
+    "realitymesh.insertion_required": (
+        "nothing says where '{name}' lies: give an insertion point and a rotation to place it"
+    ),
+    "realitymesh.crs_unnamed": (
+        "the mesh does not name its coordinate system; choose the one its coordinates are in"
+    ),
+    "realitymesh.not_in_crs": "'{name}' cannot be placed in the project's coordinate system",
+    "realitymesh.too_wide": "'{name}' is wider than {limit:g} km; check its unit and its coordinate system",
+    "realitymesh.outside_clip": "{name}: no part of the mesh is inside the clip region",
+    "realitymesh.no_space": (
+        "'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are "
+        "{free:.1f} GB"
+    ),
+    "realitymesh.child_reply": "'{name}' could not be read: the reading process gave no usable answer",
     "landxml.crs_unknown": "the file declares {crs}, which is not a coordinate reference system pyproj knows",
     "landxml.surface_no_faces": "surface '{surface}' has no faces and will be skipped",
     "landxml.unknown_unit": (

@@ -2,7 +2,8 @@
 
 [Obsah](index.md) · [English](../en/38-working-in-a-team.md)
 
-Projekt často stojí na datech, která připravují jiní: na terénu, snímcích, mračnech bodů, výkresech a modelech.
+Projekt často stojí na datech, která připravují jiní: na terénu, snímcích, mračnech bodů, fotogrammetrických
+modelech, výkresech a modelech IFC.
 Takový soubor může ležet mimo projekt a být připojen odkazem, podobně jako externí reference v programu CAD. Tato
 kapitola říká, kde soubory leží, co uvidí ostatní a jak práci sdílet.
 
@@ -18,6 +19,10 @@ kapitola říká, kde soubory leží, co uvidí ostatní a jak práci sdílet.
 Dialog importu navrhne volbu podle velikosti: soubor do 10 MB se vloží, větší se připojí odkazem. Můžete zvolit
 opak, nebo to změnit později. Do připojeného souboru se nikdy nezapisuje a projekt nikdy sám nepřevezme změněný
 soubor.
+
+Fotogrammetrický model má často stovky megabajtů, a proto se většinou připojuje odkazem. Spolu s ním se připojí i jeho
+soubor `.mtl`, obrázky a soubor s posunem: sdílejte celou složku. Změní-li se některý z nich, má model stav **Changed on
+disk**.
 
 ## Okno References
 
