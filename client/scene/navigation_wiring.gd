@@ -10,6 +10,7 @@ var _main: Node
 var _shell: UiShell
 var _navigation := Navigation.new()
 var _card := NavigationCard.new()
+var _tool_works := Callable()
 ## In VR, the user's place there; else null.
 var _view_in_vr := Callable()
 
@@ -36,6 +37,15 @@ func navigation() -> Navigation:
 
 func card() -> NavigationCard:
 	return _card
+
+
+## A tool that takes the pointer in the 3D view has the whole view: the card folds to its button until the tool has ended.
+func _process(_delta: float) -> void:
+	_card.set_aside(_tool_works.is_valid() and _tool_works.call())
+
+
+func set_tool_check(works: Callable) -> void:
+	_tool_works = works
 
 
 func _place() -> NavPlace:
@@ -91,7 +101,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if (region != UiShell.REGION_VIEW and region != UiShell.REGION_CORNER) or not _shell.shortcuts_allowed() \
 			or _shell.shown_view_page() != UiShell.WORLD_PAGE or _navigation.model.tracks.is_empty():
 		return
-	if _card.lacks_room():
+	if _card.is_aside():
+		_card.open()
+	elif _card.lacks_room():
 		_shell.show_message(NavigationCard.no_room_text())
 	else:
 		_navigation.set_shown(not _navigation.is_shown())

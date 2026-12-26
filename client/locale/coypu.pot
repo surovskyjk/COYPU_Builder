@@ -288,7 +288,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:420 client/scene/main.gd:1222
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:420 client/scene/main.gd:1223
 msgid "%s at %s"
 msgstr ""
 
@@ -2750,7 +2750,7 @@ msgstr ""
 msgid "Back to the map"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:156
+#: client/addons/coypu_navigation/navigation_card.gd:172
 msgid "Back to where you are"
 msgstr ""
 
@@ -3936,7 +3936,7 @@ msgstr ""
 msgid "Choose the coordinate reference system of the project."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:170
+#: client/addons/coypu_navigation/navigation_card.gd:186
 msgid "Choose the figures"
 msgstr ""
 
@@ -6334,7 +6334,7 @@ msgstr ""
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:232 client/addons/coypu_xr/map_page.gd:67
+#: client/addons/coypu_navigation/navigation_card.gd:251 client/addons/coypu_xr/map_page.gd:67
 msgid "Figures of"
 msgstr ""
 
@@ -7294,7 +7294,7 @@ msgstr ""
 msgid "Hide the layer “%s”"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:171
+#: client/addons/coypu_navigation/navigation_card.gd:187
 msgid "Hide the map (N)"
 msgstr ""
 
@@ -8850,7 +8850,7 @@ msgstr ""
 msgid "Manufacturer"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:142 client/addons/coypu_xr/panel_ui.gd:482
+#: client/addons/coypu_navigation/navigation_card.gd:158 client/addons/coypu_xr/panel_ui.gd:482
 msgid "Map"
 msgstr ""
 
@@ -9978,7 +9978,7 @@ msgstr ""
 msgid "North"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:212
+#: client/addons/coypu_navigation/navigation_card.gd:228
 msgid "North is up. Press to turn the map with the view."
 msgstr ""
 
@@ -13356,7 +13356,7 @@ msgstr ""
 msgid "Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:109 client/addons/coypu_navigation/navigation_card.gd:182
+#: client/addons/coypu_navigation/navigation_card.gd:125 client/addons/coypu_navigation/navigation_card.gd:198
 msgid "Show the map and the figures (N)"
 msgstr ""
 
@@ -13400,7 +13400,7 @@ msgstr ""
 msgid "Show this region's section in the form below."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:237
+#: client/addons/coypu_navigation/navigation_card.gd:256
 msgid "Shown figures"
 msgstr ""
 
@@ -14400,7 +14400,7 @@ msgstr ""
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:122
+#: client/addons/coypu_navigation/navigation_card.gd:138
 msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
 msgstr ""
 
@@ -15780,7 +15780,7 @@ msgstr ""
 msgid "The manual: %s"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:211
+#: client/addons/coypu_navigation/navigation_card.gd:227
 msgid "The map turns with the view. Press to keep north up."
 msgstr ""
 
@@ -16454,7 +16454,7 @@ msgstr ""
 msgid "The rule's side of {design} lies too close to the next track at {station}: it stands on the other side."
 msgstr ""
 
-#: client/scene/main.gd:2096
+#: client/scene/main.gd:2097
 msgid "The run could not be loaded: %s"
 msgstr ""
 
@@ -16702,7 +16702,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1257
+#: client/scene/main.gd:1258
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -19086,7 +19086,7 @@ msgstr ""
 msgid "Z is up"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:153
+#: client/addons/coypu_navigation/navigation_card.gd:169
 msgid "Zoom in"
 msgstr ""
 
@@ -19094,7 +19094,7 @@ msgstr ""
 msgid "Zoom in (Ctrl+=)."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:154
+#: client/addons/coypu_navigation/navigation_card.gd:170
 msgid "Zoom out"
 msgstr ""
 
@@ -19880,11 +19880,11 @@ msgstr ""
 msgid "the rotation"
 msgstr ""
 
-#: client/scene/main.gd:2084
+#: client/scene/main.gd:2085
 msgid "the run could not be read"
 msgstr ""
 
-#: client/scene/main.gd:2071
+#: client/scene/main.gd:2072
 msgid "the run names no alignment or trainset"
 msgstr ""
 

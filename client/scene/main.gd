@@ -1178,6 +1178,7 @@ func wire_navigation() -> void:
 	_navigation = NavigationWiring.new()
 	add_child(_navigation)
 	_navigation.setup(self, _shell, _terrain, func() -> Array: return _structure_editor.meshes().rows() if _structure_editor.meshes() != null else [])
+	_navigation.set_tool_check(_radial_menu.is_tool_in_progress)
 
 
 func navigation() -> NavigationWiring:

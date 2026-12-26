@@ -59,7 +59,8 @@ all. After this task the user always knows where they are, which way they look a
 - The map stands around the centre of the desktop's view, not around the eye, which can be kilometres away; the eye is drawn where it is, or at the map's edge.
 - Imagery is read from the terrain's own list. When the map would need more than 40 tiles, it shows the lines alone.
 - The desktop's card leaves the framing of a fly-to as it was: `UiShell.free_view_rect()` does not count it, `view_exclusions()` does. Where the view is low, the
-  figures stand beside the map; where there is no room, a button stands in the corner.
+  figures stand beside the map; where there is no room, a button stands in the corner and offers fewer figures.
+- While a tool takes the pointer in the 3D view (the radial menu's guard), the card folds to its button, so that it never lies over what one has to click.
 - **N** is the map's key, and the card is a focus region (F6).
 - In VR a jump to a far place can come before its ground is loaded. The user stands at the height of the nearest track, and steps on the ground when it
   comes, unless they have moved on (`XrMapJump`).

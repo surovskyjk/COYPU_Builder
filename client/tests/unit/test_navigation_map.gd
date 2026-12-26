@@ -260,6 +260,19 @@ func test_a_view_without_room_offers_fewer_figures() -> void:
 	await get_tree().process_frame
 	assert_bool(card.lacks_room()).is_false()
 	assert_bool(card.is_open()).is_true()
+	# While a tool needs the view the card is its button, unless the user opens it; after the tool it is back.
+	card.set_aside(true)
+	assert_bool(card.is_open()).is_false()
+	assert_bool(card.is_aside()).is_true()
+	assert_bool(card.lacks_room()).is_false()
+	open.pressed.emit()
+	assert_bool(card.is_open()).is_true()
+	card.set_aside(false)
+	card.set_aside(true)
+	assert_bool(card.is_open()).is_false()
+	card.set_aside(false)
+	assert_bool(card.is_open()).is_true()
+	assert_bool(navigation.is_shown()).is_true()
 	shell.close_dialogs()
 	shell.queue_free()
 	await get_tree().process_frame

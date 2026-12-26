@@ -41,6 +41,8 @@ var _padding := MarginContainer.new()
 var _above := func() -> float: return 0.0
 var _key := []
 var _fits := true
+var _aside := false
+var _kept := false  # opened again by the user while it was to be aside
 
 
 ## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan.
@@ -84,9 +86,23 @@ func is_open() -> bool:
 	return visible and _whole.visible
 
 
+## Folds the card to its button while a tool needs the view under it, and brings it back after.
+func set_aside(on: bool) -> void:
+	if _aside == on:
+		return
+	_aside = on
+	_kept = false
+	_shell.place_corner_card()
+
+
+## Whether the card is folded for a tool.
+func is_aside() -> bool:
+	return _aside and not _kept and _navigation.is_shown()
+
+
 ## Whether the map is wanted and the view is too small for it.
 func lacks_room() -> bool:
-	return visible and _navigation.is_shown() and not _fits
+	return visible and _navigation.is_shown() and not is_aside() and not _fits
 
 
 ## The card's size for the free rectangle of `room`: the shell puts it into the lower right corner. An empty size hides it: a project without a track
@@ -104,9 +120,9 @@ func fit_in(room: Vector2) -> Vector2:
 		wide = MAP_LOW_PX.x
 		high = MAP_LOW_PX.y
 	_fits = not low or (maxf(high, least.y) + edge.y <= room.y and wide + GAP_PX + FIGURES_LOW_PX + edge.x <= room.x * MOST_SHARE)
-	_whole.visible = _navigation.is_shown() and _fits
+	_whole.visible = _navigation.is_shown() and _fits and not is_aside()
 	_open.visible = not _whole.visible
-	_open.tooltip_text = no_room_text() if _navigation.is_shown() and not _fits else tr("Show the map and the figures (N)")
+	_open.tooltip_text = no_room_text() if _navigation.is_shown() and not _fits and not is_aside() else tr("Show the map and the figures (N)")
 	_open.accessibility_name = _open.tooltip_text
 	_pad(GAP_PX if _whole.visible else 3)
 	if _whole.visible:
@@ -179,7 +195,7 @@ func _build() -> void:
 	_source.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_source.mouse_filter = Control.MOUSE_FILTER_PASS
 	_source.visible = false
-	_open = _button(_padding, "Open", MapButton.MAP, tr("Show the map and the figures (N)"), _on_open)
+	_open = _button(_padding, "Open", MapButton.MAP, tr("Show the map and the figures (N)"), open)
 	_open.custom_minimum_size = Vector2.ONE * 38.0
 	_menu.name = "FiguresMenu"
 	_menu.hide_on_checkable_item_selection = false
@@ -219,8 +235,11 @@ func _on_choices() -> void:
 		_shell.place_corner_card()
 
 
-func _on_open() -> void:
-	if _navigation.is_shown():
+func open() -> void:
+	if is_aside():
+		_kept = true
+		_shell.place_corner_card()
+	elif _navigation.is_shown():
 		_open_menu(_open)
 	else:
 		_navigation.set_shown(true)

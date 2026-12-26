@@ -241,7 +241,8 @@ výšku nad místem a barvu. **Smazat štítek** ho odstraní. Každou změnu lz
 Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní údaje o koleji v místě, kde právě jste.
 Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
 nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
-místa.
+místa. Když v pohledu kreslíte, umisťujete nebo měříte, karta se složí do svého tlačítka a nechá vám celý pohled; vrátí se,
+až nástroj skončí.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 

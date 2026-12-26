@@ -242,7 +242,8 @@ A label whose design was deleted is not in the view: the Layers panel lists it u
 A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
 where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
 view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
-figures, because fewer of them need less room.
+figures, because fewer of them need less room. While you draw, place or measure something in the view, the card folds to its
+button and leaves you the whole view; it comes back when the tool ends.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
