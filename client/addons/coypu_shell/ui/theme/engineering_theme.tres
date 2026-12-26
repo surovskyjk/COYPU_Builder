@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=83 format=3]
+[gd_resource type="Theme" load_steps=85 format=3]
 
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/check_on.svg" id="icon_on"]
 [ext_resource type="Texture2D" path="res://addons/coypu_shell/assets/icons/check_off.svg" id="icon_off"]
@@ -903,6 +903,24 @@ anti_aliasing = true
 
 [sub_resource type="StyleBoxEmpty" id="tree_panel"]
 
+[sub_resource type="StyleBoxFlat" id="tree_title"]
+bg_color = Color(0.9098, 0.9294, 0.9529, 1)
+border_width_bottom = 1
+border_color = Color(0.7255, 0.7647, 0.8118, 1)
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="tree_title_hover"]
+bg_color = Color(0.8706, 0.9098, 0.9804, 1)
+border_width_bottom = 1
+border_color = Color(0.7255, 0.7647, 0.8118, 1)
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
 [sub_resource type="StyleBoxFlat" id="tree_selected"]
 bg_color = Color(0.8706, 0.9098, 0.9804, 1)
 corner_radius_top_left = 4
@@ -1218,7 +1236,20 @@ Tree/styles/hovered = SubResource("tree_hovered")
 Tree/styles/hovered_selected = SubResource("tree_selected")
 Tree/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
 Tree/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
+Tree/styles/title_button_normal = SubResource("tree_title")
+Tree/styles/title_button_hover = SubResource("tree_title_hover")
+Tree/styles/title_button_pressed = SubResource("tree_title_hover")
+Tree/colors/title_button_color = Color(0.1216, 0.1608, 0.2, 1)
 Tree/constants/draw_guides = 0
+TextEdit/styles/normal = SubResource("sb_35")
+TextEdit/styles/focus = SubResource("sb_36")
+TextEdit/styles/read_only = SubResource("sb_37")
+TextEdit/colors/font_color = Color(0.1216, 0.1608, 0.2, 1)
+TextEdit/colors/font_selected_color = Color(1, 1, 1, 1)
+TextEdit/colors/font_readonly_color = Color(0.3569, 0.4039, 0.451, 1)
+TextEdit/colors/font_placeholder_color = Color(0.3569, 0.4039, 0.451, 1)
+TextEdit/colors/caret_color = Color(0.1216, 0.1608, 0.2, 1)
+TextEdit/colors/selection_color = Color(0.1451, 0.3882, 0.9216, 1)
 TabContainer/colors/font_selected_color = Color(0.1216, 0.1608, 0.2, 1)
 TabContainer/colors/font_unselected_color = Color(0.3569, 0.4039, 0.451, 1)
 TabContainer/colors/font_hovered_color = Color(0.1216, 0.1608, 0.2, 1)
