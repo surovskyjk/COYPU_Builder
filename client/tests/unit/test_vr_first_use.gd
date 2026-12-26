@@ -369,6 +369,25 @@ func test_the_labels_show_at_first_then_on_a_look_then_with_help() -> void:
 	assert_bool(labels.is_shown(XrInput.RIGHT)).is_true()
 
 
+## X hides the labels in the first seconds too, also while the user looks at the controller to find X, and a later look brings them back.
+func test_help_hides_the_labels_of_the_first_seconds() -> void:
+	_enter()
+	var labels := _rig().labels()
+	var raised := Transform3D(Basis(), _HEAD + Vector3(0.02, -0.03, -0.4))
+	_mock.set_hand(XrInput.LEFT, raised, raised)
+	_frames(10, 0.1)
+	assert_bool(labels.is_shown(XrInput.LEFT) and labels.is_shown(XrInput.RIGHT)).is_true()
+	_press(XrInput.LEFT, &"ax_button")
+	_frames(20, 0.1)
+	assert_bool(labels.is_shown(XrInput.LEFT) or labels.is_shown(XrInput.RIGHT)).is_false()
+	assert_bool(_settings.xr_flag(&"labels")).is_false()
+	_rest()
+	_frames(2, 0.1)
+	_mock.set_hand(XrInput.LEFT, raised, raised)
+	_frames(7, 0.1)
+	assert_bool(labels.is_shown(XrInput.LEFT)).is_true()
+
+
 ## The labels are the table's rows of the present mode, on both hands, and Help lists the same.
 func test_the_labels_and_help_are_the_tables_rows() -> void:
 	_enter()
@@ -496,10 +515,12 @@ func test_every_action_of_the_table_works(left_handed: bool, test_parameters := 
 					_press(holding, &"by_button", 10, 0.1)
 					assert_float(_rig().panel().transform.origin.z).override_failure_message(note).is_less(_HEAD.z - 0.5)
 				&"help":
-					_press(holding, &"ax_button")
-					assert_bool(_rig().labels().always).override_failure_message(note).is_true()
-					_press(holding, &"ax_button")
-					assert_bool(_rig().labels().always).override_failure_message(note).is_false()
+					# The labels of the mode's first seconds go, then they stay on, then they go again.
+					assert_bool(_rig().labels().is_shown(pointing)).override_failure_message(note).is_true()
+					for shown: bool in [false, true, false]:
+						_press(holding, &"ax_button")
+						assert_bool(_rig().labels().is_shown(pointing)).override_failure_message(note).is_equal(shown)
+						assert_bool(_rig().labels().always).override_failure_message(note).is_equal(shown)
 				_:
 					fail("no check for %s" % row["id"])
 			seen[row["id"]] = true

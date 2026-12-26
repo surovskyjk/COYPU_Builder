@@ -156,6 +156,24 @@ func _accelerate(a: float, seconds: float = 2.0, axis: Vector3 = Vector3.RIGHT) 
 	return _rig.comfort().strength()
 
 
+## The dark edge is centred for each eye (T-313). The shade's quad hangs 0.1 m before the point between the eyes. Straight ahead of an eye,
+## the angle counted from that point is 17.5° off, to opposite sides for the two eyes; counted from the eye, as the shader's VIEW does, it
+## is 0. The mock is one eye wide, so the angles are computed here as the shader has them.
+func test_the_vignettes_angle_is_counted_from_each_eye() -> void:
+	var code := (_rig.vignette().material_override as ShaderMaterial).shader.code
+	assert_str(code).contains("acos(clamp(normalize(VIEW).z, -1.0, 1.0))")
+	for side: float in [-1.0, 1.0]:
+		var eye := Vector3(side * MockXRInterface.DEFAULT_IPD_M * 0.5, 0.0, 0.0)
+		var ahead := eye + Vector3(0.0, 0.0, -XrRig.VIGNETTE_DISTANCE_M)
+		assert_float(rad_to_deg(acos(-ahead.normalized().z))).is_equal_approx(17.5, 0.1)
+		assert_float(rad_to_deg(acos(clampf((eye - ahead).normalized().z, -1.0, 1.0)))).is_equal_approx(0.0, 0.05)
+		# And 60° to either side of it is 60°, so the edge is where the shader's degrees say.
+		for turn: float in [-60.0, 60.0]:
+			var aside := eye + Basis(Vector3.UP, deg_to_rad(turn)) * Vector3(0.0, 0.0, -1.0) * XrRig.VIGNETTE_DISTANCE_M / cos(deg_to_rad(turn))
+			assert_float(aside.z).is_equal_approx(-XrRig.VIGNETTE_DISTANCE_M, 1e-5)
+			assert_float(rad_to_deg(acos((eye - aside).normalized().z))).is_equal_approx(60.0, 0.05)
+
+
 ## Acceptance 4: no vignette at 0.4 m/s², and a vignette above 0.5 m/s² that grows with the acceleration.
 func test_the_vignette_is_zero_at_0_4_and_rises_above_0_5() -> void:
 	assert_float(_accelerate(0.4)).is_equal(0.0)

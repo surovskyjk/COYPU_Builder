@@ -25,6 +25,39 @@ account names, and no screenshot that shows either.
 
 ## Session 1, the setup
 
+### The first ten minutes
+
+In this order, before anything else. After each point stands what a fault would mean.
+
+- [ ] **Do not minimise the app's window**, and leave it on its screen. The headset's view is made to go on without
+      it, but not every graphics driver has been tried. A headset view that freezes when the window goes: the window
+      still holds the frames back.
+- [ ] **The headset is on the head before VR is pressed.** Then once again with the headset on the desk: press VR, put
+      it on, keep still. The welcome stands straight ahead both times. It stands aside or behind: the pose of the
+      desk was taken, so the runtime calls the session focused too early.
+- [ ] **The floor is at the feet.** Hold a controller to the real floor: it touches the ground in the view. The ground
+      too high or too low: the runtime's own floor is set wrongly; set the room up again in the headset. The user
+      hangs in the air although the desktop looked at the ground: the terrain there was not loaded yet.
+- [ ] **The controllers are where the hands are**, turned the same way. Shifted by a few centimetres: the grip pose of
+      the profile differs. None at all: the runtime gives no profile the app knows; note its name from the console.
+- [ ] **Trigger, Y, stick.** The trigger presses *Show me how*, Y closes the panel in view, and the stick turns by 30°.
+      One of them does nothing: its binding is missing for this controller. All do nothing: the session is not
+      focused; close the headset's own menu.
+- [ ] **Walk**: one jump, then look down. The arc comes from the hand; the feet stand on the ground. A red ring
+      everywhere: the pointing collision has no terrain there.
+- [ ] **Table**: grab, turn, scale. The model swims against the hand: the scale of the tracking is wrong.
+- [ ] **Cab, with one eye closed in turn.** Let the train start: the dark edge is centred for each eye. It is off to
+      one side, and to the other side for the other eye: the shade's angle is not counted from the eye.
+- [ ] **Turn the head quickly** left and right in the walk. The world stands still. It judders or doubles: frames come
+      late. Read the panel's *Settings* page: at 90 Hz each figure must stay below 11.1 ms. The figures are good and it
+      judders still: the runtime's rate or the link.
+- [ ] **Headset off for 30 s, then on again**, during a cab ride. The train has stopped, and VR goes on in the cab by
+      itself. The bar on the desktop waits for ever: note whether *Restart in VR mode* is there, and the console.
+- [ ] **The runtime's own recentre** (usually its button, held). The user stands as after *Recentre*, and a panel in
+      the room comes along. The view jumps aside: the runtime moved its space without telling the app.
+- [ ] **Leaving**: *Leave VR* on the panel. The desktop shows its view and its look again, and does not wait for the
+      headset. It waits: the runtime ended the session first.
+
 **Check first** (open questions from the proxy pass):
 - [ ] **The refresh rate over the cable.** On entering VR the console prints the `XrSession: refresh rate` line.
       Note the rates the runtime lists, whether 90 Hz was asked for, and the rate read back. If the runtime lists
@@ -46,14 +79,14 @@ desktop's mirror and writes down every place where the user stops or asks:
       is the headset's own model or the neutral one. A pressed button and the stick move or light up. A controller put
       behind the back fades out, and the panel says so.
 - [ ] **The labels.** They are readable at arm's length, each line ends at the right button, and they go after 20 s.
-      Looking at a raised controller brings them back; X keeps them. Note any that cross or cover each other.
+      Looking at a raised controller brings them back; X hides them, and keeps them when none show. Note any that cross or cover each other.
 - [ ] **The welcome.** The panel stands in front at eye height. The five steps of *Show me how* are done without help;
       note the time and the step that took longest.
 - [ ] **The panel.** Y opens and closes it, and so does the turned palm. Note whether the menu button reaches the app or
       the headset keeps it. *Put it here* and *To the wrist* work. Every button is hit at the first try; the text is
       read without leaning in; the taps on hover and press are felt and are not too strong.
 - [ ] **Moving.** The ring shows where one will stand and the arrow which way one will face. A red ring gives its reason.
-      *Walk* from the cab stands the user beside the train. Holding Y for a second brings the user back from any mode.
+      *Walk* from the cab stands the user beside the train. Holding Y for about a second brings the user back from any mode.
 - [ ] **For everyone.** Seated: the eyes are at a standing person's height after *Recentre*. Left-handed: every button of
       the table works mirrored. The three text sizes, the turning angles, and the darkening of the edges on and off.
 - [ ] **Leaving.** *Leave VR* on the panel and in the bar above the desktop's 3D view; *Recentre* in the bar.

@@ -13,7 +13,9 @@ stay on the desktop.
 2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
    **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
-3. **Put the headset on.** You stand where the desktop camera was, and a panel stands in front of you:
+3. **Put the headset on.** You stand where the desktop camera was. If it was high above the ground, you stand on
+   the ground at the place it looked at. As soon as your head is still for a moment, a panel stands in front of
+   you:
 
    ![The welcome panel in VR: ride in the cab, walk, model on a table, show me how, and the comfort choices](../img/30-vr-welcome.png)
 
@@ -28,17 +30,22 @@ stay on the desktop.
 
 Three things always bring you back:
 
-- **The panel** opens and closes with the upper button of your free hand, **Y** on the left controller.
-- **Lost, too high, too low or facing the wrong way?** Hold that same button for a second, or press **Recentre**
-  on the panel.
-- **Done?** Press **Leave VR** on the panel, or on the desktop. Taking the headset off, or closing its software,
-  leaves VR by itself.
+- **The panel** opens and closes with the upper button of your free hand, **Y** on the left controller. While
+  the welcome or **Show me how** is open, **Y** closes that first.
+- **Lost, too high, too low or facing the wrong way?** Hold that same button for about a second, or press
+  **Recentre** on the panel.
+- **Done?** Press **Leave VR** on the panel, or on the desktop.
+
+You can take the headset off in between. A train that runs then stops, and only you start it again. If the headset
+falls asleep, the desktop shows its own view and waits. Put the headset on again, and VR goes on by itself: in the
+cab, in the walk or at the table, at the place you left, with your measurement still there.
 
 ## What each button does
 
 You see both controllers in your hands. What a button does is written beside it, with a line to the button: for
 the first 20 seconds of each mode, whenever you raise a controller and look at it for half a second, and all the
-time while **Help** is on. A button you press lights up and moves.
+time once you have switched them on with **X**. **X** hides them again, also in the first 20 seconds. A button you
+press lights up and moves.
 
 ![Both controllers in the walk, with a label for each button](../img/30-vr-labels.png)
 
@@ -55,11 +62,12 @@ hands swap, X with A and Y with B; only the menu button stays on the left contro
 | Right controller | A | in the cab | Starts or stops the train. |
 | Both controllers | Grip | at the table | Held, it moves the model. Both together turn and scale it. |
 | Left controller | Y | always | Opens or closes the panel. |
-| Left controller | Y, held | always | Held for a second, it brings you back to a good position. |
+| Left controller | Y, held | always | Held for about a second, it brings you back to a good position. |
 | Left controller | X | always | Shows or hides these labels. |
 | Left controller | Menu button | always | Does the same, unless the headset keeps this button for itself. |
 
-The menu button does the same as **Y**, held or pressed. When the headset does not see a controller, its model
+The menu button does the same as **Y**, held or pressed. While you aim a jump, the stick does not turn you: it
+turns the arrow at the target. When the headset does not see a controller, its model
 fades out and the panel says so.
 
 ## What you need
@@ -81,16 +89,19 @@ what:
 | This computer has no OpenXR runtime | Install the headset's software for the PC and choose it as the OpenXR runtime in its settings. Then press **Enter VR** again. |
 | The headset did not answer when the app started | Connect the headset, start its streaming, put it on, then press **Restart in VR mode**. |
 | Put the headset on. VR begins when it is ready. | Put it on and wake it. VR begins by itself. **Cancel** in the bar above the 3D view stops waiting. |
+| The headset does not answer | The headset's software has closed the connection, for example after the cable came out, or the headset has not come for 30 seconds. Connect it again. If VR does not begin, press **Restart in VR mode** in the same bar. |
 
 A project that has no file yet does not come back after the restart: save it when Builder asks.
 
 You can also start in VR mode at once. From `<checkout>`, run `tools\run_dev.ps1 -VR`. If you start the client
 yourself, put Godot's `--xr-mode on` before the `--` that starts Builder's own arguments, and `--vr` after it.
+Builder then does not have to start again, but VR does not begin by itself: open the project and press **VR**.
 
 ## The panel
 
 The panel sits above the wrist of your free hand. Turn that palm towards your face to see it for a moment, or
-press **Y** to keep it open. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
+press **Y** to open it and keep it open. **Y** closes a panel you see, however you opened it. The panel and the ray
+on it show through walls and hills. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
 are free; **To the wrist** takes it back. It has four pages:
 
 - **Go**: **Cab**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
@@ -210,7 +221,8 @@ them. Builder never turns or moves the view without you: only your head and your
 ## On the desktop
 
 The 3D view on the desktop shows what your left eye sees, so whoever sits at the PC can follow. A bar above it
-has **Recentre** and **Leave VR**: a helper can bring you back or take you out. The look changes to the VR look,
+has **Recentre** and **Leave VR**: a helper can bring you back or take you out. The desktop can show the sheets
+meanwhile; the headset keeps its view. The look changes to the VR look,
 which keeps the lines and edges of the engineering look, draws the land around the line as the
 [presentation look](28-presentation-and-output.md#the-surroundings) does in a lighter form, and holds the headset's
 frame rate. After you leave, the desktop's camera, its view and your look are as they were.

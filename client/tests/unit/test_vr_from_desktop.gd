@@ -185,6 +185,66 @@ func test_after_the_restart_vr_begins_when_the_headset_is_ready() -> void:
 	assert_bool(_desktop.bar().visible).is_false()
 
 
+## The headset taken off and asleep ends VR; the app waits for it, and VR goes on by itself when it comes back. The user's own leave does not
+## wait, and Cancel gives the kept place up.
+func test_vr_comes_back_by_itself_after_the_headset_slept() -> void:
+	var mock := MockXRInterface.register(true)
+	_desktop.request_enter()
+	assert_bool(_session.is_in_vr()).is_true()
+	mock.end_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_session.is_in_vr()).is_false()
+	assert_bool(_desktop.is_waiting()).is_true()
+	assert_str(_desktop.bar_text()).is_equal(tr("Put the headset on. VR begins when it is ready."))
+	mock.start_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_session.is_in_vr()).is_true()
+	assert_bool(_desktop.is_waiting()).is_false()
+	_session.leave()
+	await get_tree().process_frame
+	assert_bool(_desktop.is_waiting()).is_false()
+	assert_bool(_session.is_in_vr()).is_false()
+	_session.enter()
+	mock.end_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_session.is_suspended()).is_true()
+	(_desktop.bar().find_child("Cancel", true, false) as Button).pressed.emit()
+	assert_bool(_session.is_suspended()).is_false()
+	assert_bool(_desktop.is_waiting()).is_false()
+
+
+## Waiting alone does not help when the runtime has given the session up, nor when the headset has not come for long: the bar then offers the
+## restart, through the same dialog as Enter VR.
+func test_a_lost_session_and_a_long_wait_offer_the_restart() -> void:
+	var mock := MockXRInterface.register(false)
+	_desktop.request_enter()
+	var restart := _desktop.bar().find_child("Restart", true, false) as Button
+	assert_bool(restart.visible).is_false()
+	_desktop._process(XrDesktop.OFFER_RESTART_S - 1.0)
+	assert_bool(restart.visible).is_false()
+	_desktop._process(1.5)
+	assert_bool(restart.visible).is_true()
+	mock.start_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_session.is_in_vr()).is_true()
+	assert_bool(restart.visible).is_false()
+	mock.lose_session()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_desktop.is_waiting()).is_true()
+	assert_bool(restart.visible).is_true()
+	assert_str(_desktop.bar_text()).is_not_equal(tr("Put the headset on. VR begins when it is ready."))
+	restart.pressed.emit()
+	assert_bool(_desktop.dialog().visible).is_true()
+	assert_str(_desktop.dialog().dialog_text).is_equal(XrDesktop.restart_text("/projects/Trať 1.coypub"))
+	await _desktop._on_confirmed()
+	assert_str(_calls[1][0]).is_equal("restart")
+
+
 ## The ribbon's Enter VR is always enabled once the app gives it a starter.
 func test_enter_vr_is_always_enabled_with_a_starter() -> void:
 	var group: XrRibbonGroup = auto_free(XrRibbonGroup.new())

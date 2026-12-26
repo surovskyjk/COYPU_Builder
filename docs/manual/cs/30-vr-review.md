@@ -15,7 +15,8 @@ na ploše počítače.
    skupiny **Zobrazení** na kartě **Domů** (Home). Builder oznámí, že se musí znovu spustit v režimu VR, a
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
    projektem a stejným pohledem.
-3. **Nasaďte si brýle.** Stojíte tam, kde byla kamera na ploše počítače, a před sebou máte panel:
+3. **Nasaďte si brýle.** Stojíte tam, kde byla kamera na ploše počítače. Byla-li vysoko nad zemí, stojíte na zemi
+   v místě, na které se dívala. Jakmile hlavu na okamžik zklidníte, objeví se před vámi panel:
 
    ![Uvítací panel ve VR: jízda v kabině, chůze, model na stole, ukázka ovládání a volby pohodlí](../img/30-vr-welcome.png)
 
@@ -29,17 +30,22 @@ na ploše počítače.
 
 Zpátky se vždy dostanete takto:
 
-- **Panel** otevřete a zavřete horním tlačítkem volné ruky, na levém ovladači **Y**.
-- **Ztratili jste se, jste moc vysoko nebo nízko, nebo se díváte jinam?** Podržte totéž tlačítko sekundu, nebo
-  stiskněte na panelu **Vycentrovat**.
-- **Skončili jste?** Stiskněte **Opustit VR** na panelu nebo na ploše počítače. Když si brýle sundáte nebo
-  ukončíte jejich software, Builder VR opustí sám.
+- **Panel** otevřete a zavřete horním tlačítkem volné ruky, na levém ovladači **Y**. Je-li otevřené uvítání nebo
+  **Ukažte mi, jak na to**, zavře **Y** nejdřív je.
+- **Ztratili jste se, jste moc vysoko nebo nízko, nebo se díváte jinam?** Podržte totéž tlačítko asi sekundu,
+  nebo stiskněte na panelu **Vycentrovat**.
+- **Skončili jste?** Stiskněte **Opustit VR** na panelu nebo na ploše počítače.
+
+Brýle si mezitím můžete sundat. Jedoucí vlak se zastaví a znovu ho rozjedete jen vy. Když brýle usnou, ukáže plocha
+počítače svůj vlastní pohled a čeká. Nasaďte si je znovu a prohlídka pokračuje sama: v kabině, při chůzi nebo u
+stolu, na místě, kde jste skončili, i s vaším měřením.
 
 ## Co dělá které tlačítko
 
 V rukou vidíte oba ovladače. Popisek spojený s tlačítkem čárou říká, co tlačítko dělá. Popisky se ukazují
 prvních 20 sekund v každém režimu, potom vždy, když ovladač zvednete a půl sekundy se na něj díváte, a trvale,
-dokud je na panelu otevřená **Nápověda**. Stisknuté tlačítko se rozsvítí a pohne.
+když je zapnete tlačítkem **X**. Dalším stisknutím **X** je skryjete, a to i během prvních 20 sekund. Stisknuté
+tlačítko se rozsvítí a pohne.
 
 ![Oba ovladače při chůzi, u každého tlačítka popisek](../img/30-vr-labels.png)
 
@@ -56,11 +62,12 @@ a místo Y platí B. Jen tlačítko nabídky zůstává na levém ovladači.
 | Pravý ovladač | A | v kabině | Rozjede nebo zastaví vlak. |
 | Oba ovladače | Boční tlačítko | u stolu | Drží a posouvá model. Obě najednou ho otáčejí a mění měřítko. |
 | Levý ovladač | Y | vždy | Otevře nebo zavře panel. |
-| Levý ovladač | Y, podržet | vždy | Po sekundě držení vás vrátí na dobré místo. |
+| Levý ovladač | Y, podržet | vždy | Asi po sekundě držení vás vrátí na dobré místo. |
 | Levý ovladač | X | vždy | Ukáže nebo skryje popisky. |
 | Levý ovladač | Tlačítko nabídky | vždy | Totéž, pokud ho brýle nepoužívají samy. |
 
-Tlačítko nabídky dělá totéž co **Y**, stisknuté i podržené. Když brýle ovladač nevidí, jeho model zmizí a
+Tlačítko nabídky dělá totéž co **Y**, stisknuté i podržené. Dokud míříte na místo přesunu, páčka vás neotáčí:
+otáčí šipkou v cíli. Když brýle ovladač nevidí, jeho model zmizí a
 panel to oznámí.
 
 ## Co potřebujete
@@ -82,17 +89,20 @@ stisknutí tlačítka **VR** spustí znovu. Když něco chybí, hlášení řekn
 | *V tomto počítači není běhové prostředí OpenXR. …* | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu klikněte na **VR**. |
 | *Brýle pro VR se při spuštění aplikace neozvaly. …* | Připojte brýle, u bezdrátových spusťte přenos obrazu, nasaďte si je a klikněte na **Restartovat v režimu VR**. |
 | *Nasaďte si brýle pro VR. Prohlídka začne, jakmile budou připravené.* | Nasaďte si brýle a probuďte je. Prohlídka začne sama. **Zrušit** v liště nad 3D pohledem čekání ukončí. |
+| *Brýle neodpovídají. …* | Software brýlí ukončil spojení, například po vypadnutí kabelu, nebo se brýle neozvaly 30 sekund. Připojte je znovu. Když prohlídka nezačne, klikněte v téže liště na **Restartovat v režimu VR**. |
 
 Projekt, který ještě nemá soubor, se po restartu neotevře: když se Builder zeptá, uložte ho.
 
 V režimu VR můžete začít i rovnou. Ve složce `<checkout>` spusťte `tools\run_dev.ps1 -VR`. Spouštíte-li klienta
 sami, uveďte `--xr-mode on` před oddělovač `--`, za kterým začínají vlastní parametry Builderu, a `--vr` za něj.
+Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete projekt a klikněte na **VR**.
 
 ## Panel
 
 Panel je nad zápěstím volné ruky. Když otočíte její dlaň k obličeji, na chvíli ho uvidíte; stisknutím **Y** ho
-necháte otevřený. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné; **K
-zápěstí** ho vrátí. Má čtyři stránky:
+otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otevřeli jakkoli. Panel i paprsek na něm jsou
+vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
+**K zápěstí** ho vrátí. Má čtyři stránky:
 
 - **Místa**: režimy **Kabina**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
   podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
@@ -212,10 +222,11 @@ pohledem nikdy sám neotáčí: otáčí jím jen vaše hlava a páčka.
 ## Na ploše počítače
 
 3D pohled na ploše počítače ukazuje, co vidí vaše levé oko, takže ten, kdo sedí u počítače, může sledovat
-totéž. V liště nad ním jsou **Vycentrovat** a **Opustit VR**, takže vás pomocník může vrátit na dobré místo
-nebo VR ukončit. Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického vzhledu, krajinu
-kolem trati kreslí jako [prezentační vzhled](28-presentation-and-output.md#okolí-trati), jen úsporněji, a drží
-obnovovací frekvenci brýlí. Po opuštění VR jsou kamera na ploše, její pohled i váš vzhled stejné jako předtím.
+totéž. Na ploše počítače lze mezitím otevřít výkresy, pohled v brýlích běží dál. V liště nad 3D pohledem jsou
+**Vycentrovat** a **Opustit VR**, takže vás pomocník může vrátit na dobré místo nebo VR ukončit. Vzhled se
+přepne na vzhled pro VR, který zachovává čáry a hrany technického vzhledu, krajinu kolem trati kreslí jako
+[prezentační vzhled](28-presentation-and-output.md#okolí-trati), jen úsporněji, a drží obnovovací frekvenci
+brýlí. Po opuštění VR jsou kamera na ploše, její pohled i váš vzhled stejné jako předtím.
 
 ## Obnovovací frekvence
 
