@@ -33,4 +33,10 @@ MESSAGES: Final[dict[str, str]] = {
     "camera_path.row_shape": "a camera path row holds no camera path record",
     # T-275: the place label rows
     "place_label.row_shape": "a place label row holds no place label record",
+    # T-312: a linked file (ADR 0032)
+    "reference.cannot_hold": "'{name}' is a type of file the project cannot hold",
+    "reference.changed_while_read": (
+        "'{name}' changed while it was read, so nothing was taken from it: try again once it is not being "
+        "written"
+    ),
 }

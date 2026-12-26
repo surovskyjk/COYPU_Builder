@@ -146,6 +146,9 @@ def build_parser() -> argparse.ArgumentParser:
     from coypu_cli.report import add_report_parser
 
     add_report_parser(sub)
+    from coypu_cli.references import add_references_parser  # T-312
+
+    add_references_parser(sub)
 
     from coypu_cli.check import add_check_parser
 
@@ -335,6 +338,10 @@ def main(argv: list[str] | None = None) -> int:
         from coypu_cli.report import run_report
 
         return run_report(args)
+    if args.command == "references":
+        from coypu_cli.references import run_references
+
+        return run_references(args)
     if args.command == "check":
         from coypu_cli.check import run_check
 

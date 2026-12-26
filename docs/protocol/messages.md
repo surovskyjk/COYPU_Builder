@@ -189,6 +189,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.station_range_shape` | — | `a station range must hold its start and its end` |
 | `design.station_ranges_order` | — | `the station ranges must run upwards and not overlap` |
 | `place_label.row_shape` | — | `a place label row holds no place label record` |
+| `reference.cannot_hold` | `name` | `'{name}' is a type of file the project cannot hold` |
+| `reference.changed_while_read` | `name` | `'{name}' changed while it was read, so nothing was taken from it: try again once it is not being written` |
 | `review.bad_id` | — | `a review topic's id is not a UUID` |
 | `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
 | `review.bad_sha` | — | `a snapshot is not a SHA-256` |
@@ -1008,6 +1010,52 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
 | `recipe.untracked_entry` | `seq` | `history entry {seq} was not made by a command, so the history cannot be written as a recipe` |
+| `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
+| `reference.being_written` | `name` | `'{name}' is being written; check it again once that is done` |
+| `reference.cannot_reload` | `name`, `reason` | `'{name}' cannot be reloaded: {reason}` |
+| `reference.changed_while_copied` | `name` | `'{name}' changed while it was copied; try again` |
+| `reference.file_beside` | `beside`, `name` | `'{beside}' appeared beside '{name}' and changes how it is read; reload it` |
+| `reference.file_changed` | `name` | `'{name}' has another content than the project recorded; reload it to take the new one` |
+| `reference.file_missing` | `name` | `'{name}' is not where its link says` |
+| `reference.folder_missing` | — | `the folder does not exist, or is not a folder` |
+| `reference.folder_not_absolute` | — | `the folder must be an absolute path` |
+| `reference.folder_too_large` | `limit` | `the folder holds more than {limit} files; name one closer to the files` |
+| `reference.info_field` | `field`, `limit` | `the field '{field}' is not valid: a text of at most {limit} characters` |
+| `reference.info_status` | `status`, `statuses` | `'{status}' is not a status: one of {statuses}, or none` |
+| `reference.io_failed` | `reason` | `the files could not be read or written: {reason}` |
+| `reference.link_outside` | `name` | `the link of '{name}' leaves the project's folder, and nobody confirmed it on this computer; locate it to confirm` |
+| `reference.link_redirected` | `name` | `the link of '{name}' leads through a symbolic link or a junction, which is not followed; locate the file itself` |
+| `reference.link_unusable` | `name` | `the link of '{name}' is not one a file can have` |
+| `reference.locate_one` | — | `give either a folder or the files, not both and not neither` |
+| `reference.locate_unknown_file` | `source`, `name` | `'{source}' has no linked file named '{name}'` |
+| `reference.name_taken` | `name` | `the folder already holds another '{name}'; name another folder` |
+| `reference.no_answer` | `name` | `'{name}' did not answer in time; it is looked at again by the next check` |
+| `reference.no_crs` | — | `project has no CRS; set one first` |
+| `reference.no_files` | `name` | `'{name}' keeps no files, so it has no storage to change` |
+| `reference.no_reading` | `reason` | `this computer keeps no reading of it, and {reason}` |
+| `reference.not_checked` | — | `it was not looked at yet in this session` |
+| `reference.not_found` | `name` | `no file with the content of '{name}' was found there` |
+| `reference.not_linked` | `name` | `'{name}' is embedded in the project, so it has no link` |
+| `reference.not_ok` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
+| `reference.nothing_to_reload` | `name` | `the files of '{name}' are the ones the project recorded` |
+| `reference.other_content` | `name` | `'{name}' has another content than the project recorded` |
+| `reference.pack_folder_used` | — | `the folder of a pack must be new or empty` |
+| `reference.pack_form` | `form` | `'{form}' is not a form of a pack: 'folder', 'zip' or 'single'` |
+| `reference.pack_own_file` | — | `a pack cannot be written over the project itself` |
+| `reference.pack_suffix` | `form`, `suffix` | `a pack of the form '{form}' is written to a file that ends in {suffix}` |
+| `reference.pack_too_large` | `name`, `reason` | `'{name}' is left out: {reason}` |
+| `reference.place_unknown` | `name` | `this computer does not know where '{name}' is; locate it` |
+| `reference.project_not_saved` | — | `save the project first: its linked files are written to a folder beside it` |
+| `reference.read_differently` | — | `this version reads its linked file differently; reload it to take the new reading` |
+| `reference.root_name` | `name` | `'{name}' is not a name for a root: 1 to 40 lower-case letters, digits, '-' and '_', beginning with a letter, and not 'project'` |
+| `reference.root_unmapped` | `name`, `root` | `'{name}' is under the root '{root}', which has no folder on this computer` |
+| `reference.settings_failed` | `reason` | `this computer's settings of the linked files could not be written: {reason}` |
+| `reference.too_large` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
+| `reference.undo_needs_file` | `source`, `reason` | `this step brings back an earlier content of '{source}', which the project no longer holds: {reason}. Nothing was changed` |
+| `reference.unknown_place` | `place` | `'{place}' is not a place for linked files: 'beside' or 'in_place'` |
+| `reference.unknown_source` | `source_id` | `no source has the id '{source_id}'` |
+| `reference.unknown_storage` | `storage`, `storages` | `'{storage}' is not a storage: one of {storages}` |
+| `reference.write_failed` | `name`, `reason` | `'{name}' could not be written: {reason}` |
 | `review.bad_author` | `limit` | `an author is 1 to {limit} characters, with no control character` |
 | `review.bad_description` | `limit` | `a description is at most {limit} characters` |
 | `review.bad_label` | `limit` | `a label is 1 to {limit} characters, with no control character` |

@@ -240,6 +240,24 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "pointcloud.tile": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_tile"),
     "pointcloud.section": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_section"),
     "pointcloud.pick": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_pick"),
+    # T-312: the external references (ADR 0032): the reads, this computer's roots, the pack, the commands
+    "reference.list": FeatureHandler("coypu_server.reference_views", "handle_reference_list"),
+    "reference.check": FeatureHandler("coypu_server.reference_views", "handle_reference_check"),
+    "reference.roots": FeatureHandler("coypu_server.reference_views", "handle_reference_roots"),
+    "reference.set_root": FeatureHandler("coypu_server.reference_views", "handle_reference_set_root"),
+    "project.pack": FeatureHandler("coypu_server.project_pack", "handle_project_pack"),
+    "reference.set_storage": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_set_storage", command=True
+    ),
+    "reference.locate": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_locate", command=True
+    ),
+    "reference.reload": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_reload", command=True
+    ),
+    "reference.set_info": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_set_info", command=True
+    ),
 }
 
 

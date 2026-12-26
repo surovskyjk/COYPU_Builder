@@ -76,6 +76,7 @@ from coypu_model.context import ObjectOverride
 from coypu_model.review import ReviewTopic
 from coypu_model.sources import ProviderOrigin, SourceKind
 from coypu_protocol.messages import ErrorCode
+from coypu_server import reference_steps
 from coypu_server.errors import ProtocolError
 from coypu_server.session import (
     AlignmentEntry,
@@ -112,6 +113,8 @@ class View:
     sources: dict[str, SourceEntry]
     store: ProjectStore | None
     retired: tuple[SourceEntry, ...] = ()
+    project_id: str = ""
+    path: str | None = None  # the project file, whose folder the links start from (T-312)
 
 
 def view_of(project: ProjectState) -> View:
@@ -123,6 +126,8 @@ def view_of(project: ProjectState) -> View:
         sources=dict(project.sources),
         store=project.store,
         retired=tuple(project.retired_sources),
+        project_id=project.project_id,
+        path=project.path,
     )
 
 
@@ -136,7 +141,17 @@ def retire(project: ProjectState, entry: SourceEntry) -> None:
 
 
 def _file_marks(files: Iterable[StoredFile]) -> tuple[tuple[object, ...], ...]:
+    """What the payloads of a source depend on: the content of its files, not where it is kept (T-312)."""
     return tuple((f.name, f.sha256, f.size, f.companion_of, f.body_key) for f in files)
+
+
+def _same_reading(entry: SourceEntry, stored: StoredSource) -> bool:
+    return (
+        entry.available
+        and entry.dataset.id == stored.dataset.id
+        and coypub.names_only(entry.dataset) == stored.dataset
+        and _file_marks(entry.files) == _file_marks(stored.files)
+    )
 
 
 def _put_back(view: View, stored: StoredSource) -> SourceEntry | None:
@@ -144,19 +159,18 @@ def _put_back(view: View, stored: StoredSource) -> SourceEntry | None:
     report, or None. Its files are where they were: the copies the step has just extracted, at the same places
     (a group is named by its content), or a provider's cached bodies that are still there, so its payloads
     read what they read before."""
-    marks = _file_marks(stored.files)
     for entry in reversed(view.retired):
-        if not entry.available or entry.dataset.id != stored.dataset.id:
-            continue
-        if coypub.names_only(entry.dataset) != stored.dataset or _file_marks(entry.files) != marks:
+        if not _same_reading(entry, stored):
             continue
         if not all(
-            old.path == new.path or (old.path is not None and old.path.is_file())
+            old.linked or new.linked or old.path == new.path or (old.path is not None and old.path.is_file())
             for old, new in zip(entry.files, stored.files, strict=True)
         ):
             continue
         return replace(
             entry,
+            files=stored.files if stored.linked or any(f.linked for f in entry.files) else entry.files,
+            info=stored.info,
             shown=stored.shown,
             changes=stored.changes,
             overrides={},
@@ -169,7 +183,9 @@ def _put_back(view: View, stored: StoredSource) -> SourceEntry | None:
 @dataclass(frozen=True)
 class SourceStep:
     """What a step does to one source. `drop`: it is gone. `header`: only its record changed, so memory
-    keeps its objects and files. `entry`: it was rebuilt from its stored record, with its reader's results."""
+    keeps its objects and files. `files`: the storage or the place of its files changed and not their content
+    (T-312), so memory keeps its objects and payloads. `entry`: it was rebuilt from its stored record, with
+    its reader's results."""
 
     kind: str
     stored: StoredSource | None = None
@@ -273,20 +289,35 @@ def read_state(conn: sqlite3.Connection, view: View, keys: Iterable[RowKey]) -> 
         files = coypub.read_file_rows(conn, name, source_id)
         stored = coypub.decode_source(name, source_id, text, objects, files, INSTALLED)
         stored = coypub.with_products(conn, stored)  # a rebuild takes its stored products, as an open does
+        stored = reference_steps.restored(conn, view, stored)  # what a save left to a link (T-312)
+        current = view.sources.get(source_id)
+        if stored.linked:
+            if current is not None and _same_reading(current, stored):
+                install.sources[source_id] = SourceStep("files", stored=stored)
+                continue
+            kept = _put_back(view, stored)
+            if kept is not None:
+                install.sources[source_id] = SourceStep("entry", entry=kept)
+                continue
         installed = INSTALLED.declared(stored.dataset.format_id)
         declared = () if installed is None else installed
         snapshot = isinstance(stored.dataset.origin, ProviderOrigin)
-        extracted, damage = coypub.extract_stored_files(
-            conn, name, source_id, stored.files, view.store, declared, snapshot
-        )
-        stored = replace(stored, files=extracted, damage=damage)
-        kept = _put_back(view, stored) if damage is None else None
+        if not stored.linked:
+            extracted, damage = coypub.extract_stored_files(
+                conn, name, source_id, stored.files, view.store, declared, snapshot
+            )
+            stored = replace(stored, files=extracted, damage=damage)
+        linked_now = current is not None and any(file.linked for file in current.files)
+        if linked_now and stored.damage is None and _same_reading(current, stored):
+            install.sources[source_id] = SourceStep("files", stored=stored)
+            continue
+        kept = _put_back(view, stored) if stored.damage is None and not stored.linked else None
         if kept is not None:
             install.sources[source_id] = SourceStep("entry", entry=kept)
             continue
         if _reopen is None:
             raise ProtocolError(ErrorCode.INTERNAL, "the source reader is not configured")
-        entry, outcome = _reopen(stored, alignments, crs, view.store, memo)
+        entry, outcome = reference_steps.reopened(_reopen, conn, view, stored, alignments, crs, memo)
         entry.changes = stored.changes  # the report the rows hold, as an open keeps it
         if entry.available and _ids(entry.dataset) == _ids(stored.dataset):
             # memory holds what the rows hold, so the next commit diffs nothing
@@ -520,13 +551,18 @@ def _apply_source(project: ProjectState, source_id: str, step: SourceStep) -> No
         del project.sources[source_id]
         retire(project, old)
         _invalidate(project, old.dataset.kind)
-    elif step.kind == "header":
+    elif step.kind in ("header", "files"):
         if old is None or step.stored is None:
             return
         old_dataset, old_shown = old.dataset, old.shown
         old.dataset = replace(step.stored.dataset, origin=old_dataset.origin, objects=old_dataset.objects)
         old.shown = step.stored.shown
-        old.reading = step.stored.reading  # the rows' reading: its products are in the working copy (T-181)
+        # the rows' reading: its products are in the working copy (T-181)
+        old.reading = None if step.stored.reading is None else step.stored.reading.bare()
+        old.info = step.stored.info
+        if step.kind == "files":
+            old.files = step.stored.files
+            old.changes = step.stored.changes
         apply_source_fields(project, source_id, old_dataset, old_shown)
         return
     elif step.kind == "entry" and step.entry is not None:

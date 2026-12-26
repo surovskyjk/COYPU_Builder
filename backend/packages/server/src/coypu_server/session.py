@@ -20,6 +20,7 @@ from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
+from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
@@ -43,6 +44,7 @@ from coypu_server.drawing_cache import DrawingCache
 from coypu_server.idle_checkpoint import IdleCheckpoint
 from coypu_server.junction_cache import JunctionCache
 from coypu_server.placement_cache import PlacementCache
+from coypu_server.reference_files import FileState
 from coypu_server.section_memo import SectionMemo
 from coypu_server.track_mesh_cache import TrackMeshCache
 
@@ -396,6 +398,8 @@ class SourceEntry:
     # True when the open that built this entry took its payloads from the stored products, so its rows are
     # the file's own: that open's reconcile does not compare its object rows (T-181)
     from_products: bool = False
+    # The container fields of the source (T-312, ADR 0032 point 6)
+    info: SourceInfo = SourceInfo()
     # The base map's tiles built by the last basemap.get, with the key they were built for (T-183); a replaced
     # entry has none, so a re-import rebuilds them
     basemap_cache: tuple | None = None
@@ -549,6 +553,8 @@ class ProjectState:
     open_warnings: tuple[str, ...] = ()
     # The working copies of imported files (T-145, A2).
     store: ProjectStore | None = field(default=None, repr=False)
+    # What the last check of each linked file found, by its content and place (T-312): session state only.
+    references: dict[tuple, FileState] = field(default_factory=dict, repr=False)
     # The schema-2 project row and variants, carried through a save (ADR 0014 §4).
     variants: tuple[VariantRecord, ...] = ()
     # The design rows (entity rows with a variant, T-167) and the construction stages, in memory (D52, D53).
@@ -990,6 +996,12 @@ class Session:
     # The quantity run the request being answered finished, if any: `quantities.updated` is sent to every
     # member of the session after the reply (T-211 B). Set and cleared on the event loop.
     pending_quantities: object | None = field(default=None, repr=False)
+    # The linked sources whose state the request being answered found changed: `reference.changed` is sent to
+    # every member of the session after the reply (T-312). Set and cleared on the event loop.
+    pending_references: tuple[str, ...] = field(default=(), repr=False)
+    # An open of a project with links has just been answered: the check of its files starts (T-312).
+    pending_reference_check: bool = field(default=False, repr=False)
+    reference_checks: set = field(default_factory=set, repr=False)  # those checks, while they run
     # The requests of the session's connections that run under a `job_id` (T-163 Part B).
     jobs: JobRegistry = field(default_factory=JobRegistry, repr=False)
     # The working copy's checkpoint when the session is idle (T-271): each reply arms it, each request

@@ -57,3 +57,35 @@ leaves the project's folder by `..` is allowed only when the user made the link 
 5. B: unit tests with a fake backend for each state; one live test import → link → change → reload; a capture of the panel at 1280 × 800 in both languages.
 
 ## As built
+
+Part A (document, server, command line). Point 8 (a project as a reference) is cut: a source kind is part of the file format and needs a
+layer in the client, so it should have a specification of its own.
+
+- **Where it is.** `coypu_document`: `links.py` (the text of a link and its checks), `link_settings.py` (this computer), `readings.py` (the
+  cache), `link_rows.py` (rows and change sets). `coypu_server`: `reference_*.py` and `project_pack.py`. The contract of the link, the
+  states, the pack and `references.json` is `docs/data-contracts/references.md`; the storage knows no source kind.
+- **A linked source keeps its reading record.** The record names the products by content, and only the products are in this computer's cache.
+  So embed, link and embed again give the same rows, and a change of storage touches the file rows alone.
+- **A project becomes small although its history names the bytes.** A save leaves out the bytes that a linked file holds with the recorded
+  content at that moment (each is read whole for this), in the copy that becomes the file; the session's copy follows only when that is in place. A file that is changed,
+  missing or silent gives nothing away. An undo takes the bytes from the link, or is refused and changes nothing.
+- **The save rebuilds the file** (SQLite's `VACUUM`) when at least 1 MiB went to a link, and otherwise when a quarter of it is empty.
+  Before, a removed source left its space in the file until something else used it.
+- **Save As renews the links**, also those the history names.
+- **A link with `..`** works on the computer that made it. On another one it is `root_unmapped` until the user locates the file, so a project from somebody
+  else cannot make the app look outside its folder. A link that would name a user's folder is never written.
+- **The open** looks for files only for a source without a reading here, 2 s in total. Everything else is checked after the reply, 5 s for a
+  folder to answer; a drive that did not answer is not asked again in that turn. An undo that brings back unknown files starts the same check.
+- **`import.run`** with `auto` keeps a re-imported link a link. `reference.reload` is a re-import with the recorded settings, so its undo
+  shows the old ground from the cache; on a computer without that reading it is refused, unless the file has its old content again.
+- **One change to the contract:** `reference.set_info` has no `E_BUSY`, since it writes no file.
+
+Synthetic survey of 63.8 MB (2.1 million points), bytes of the saved project:
+
+| Storage | Project file |
+|---|---|
+| embedded | 100,970,496 |
+| linked at import | 106,496 |
+| embedded, then linked | 122,880 |
+
+The ground and the corridor's volumes are equal bit for bit. With a warm cache the linked project opens in 0.4 s.

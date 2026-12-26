@@ -163,7 +163,7 @@ def test_a_file_with_a_design_is_schema_2_with_no_design_table(tmp_path):
     assert "alignment_design" not in _tables(target)
     conn = sqlite3.connect(f"{target.resolve().as_uri()}?mode=ro", uri=True)
     try:
-        assert conn.execute("SELECT schema_version FROM project").fetchone() == (2,)
+        assert conn.execute("SELECT schema_version FROM project").fetchone() == (3,)
     finally:
         conn.close()
 
