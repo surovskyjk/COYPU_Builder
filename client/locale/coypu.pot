@@ -2334,15 +2334,15 @@ msgstr ""
 msgid "An online source is cut to a corridor around an alignment — import an alignment first"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:150
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:152
 msgid "Anchor every 2nd, from"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:149
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:151
 msgid "Anchor every 3rd, from"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:151
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:153
 msgid "Anchor every one, from"
 msgstr ""
 
@@ -2750,11 +2750,11 @@ msgstr ""
 msgid "Ballast"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:37 client/addons/coypu_cross_section/section_parameter_groups.gd:245 client/addons/coypu_quantities/solids_inspector_section.gd:213
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:39 client/addons/coypu_cross_section/section_parameter_groups.gd:255 client/addons/coypu_quantities/solids_inspector_section.gd:213
 msgid "Ballast bed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:247 client/addons/coypu_quantities/solids_inspector_section.gd:215
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:257 client/addons/coypu_quantities/solids_inspector_section.gd:215
 msgid "Ballast bed, second track"
 msgstr ""
 
@@ -2778,15 +2778,15 @@ msgstr ""
 msgid "Ballast on the way to the %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:138
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:140
 msgid "Ballast slope"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:139
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:141
 msgid "Ballast slope, run per rise"
 msgstr ""
 
-#: client/addons/coypu_checks/building_checks.gd:128 client/addons/coypu_cross_section/section_parameter_groups.gd:140
+#: client/addons/coypu_checks/building_checks.gd:128 client/addons/coypu_cross_section/section_parameter_groups.gd:142
 msgid "Ballast under the sleeper"
 msgstr ""
 
@@ -2854,7 +2854,7 @@ msgstr ""
 msgid "Base point, precise"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:146
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:148
 msgid "Basic bed from radius"
 msgstr ""
 
@@ -2862,31 +2862,31 @@ msgstr ""
 msgid "Bearers {width} m wide overlap at a spacing of {spacing} m."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:141
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:143
 msgid "Bed bottom below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:144
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:146
 msgid "Bed edge raised in curves by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:153
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:156
 msgid "Bed foot below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:152
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:155
 msgid "Bed foot from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:143
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:145
 msgid "Bed wider in curves by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:174
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:180
 msgid "Beds apart (0 or 1)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:171
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:174
 msgid "Beds apart (0 to 1)"
 msgstr ""
 
@@ -2910,11 +2910,11 @@ msgstr ""
 msgid "Bench from the edge"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:207
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:217
 msgid "Berm every"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:208
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:218
 msgid "Berm width"
 msgstr ""
 
@@ -3380,19 +3380,19 @@ msgstr ""
 msgid "Cable trenches, warning tape"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:251
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:261
 msgid "Cable trough"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:218
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:228
 msgid "Cable trough depth"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:216
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:226
 msgid "Cable trough from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:217
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:227
 msgid "Cable trough width"
 msgstr ""
 
@@ -3496,7 +3496,7 @@ msgstr ""
 msgid "Cant per curve"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:253
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:263
 msgid "Carriageway"
 msgstr ""
 
@@ -3552,7 +3552,7 @@ msgstr ""
 msgid "Change it under Review › Quantities › ▾ › Measuring rules…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:145
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:147
 msgid "Change of shape over"
 msgstr ""
 
@@ -3588,7 +3588,7 @@ msgstr ""
 msgid "Changes along the track"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:161
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:164
 msgid "Changes in curves (0 or 1)"
 msgstr ""
 
@@ -4726,7 +4726,7 @@ msgstr ""
 msgid "Cross-sections"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:188
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:198
 msgid "Crossfall"
 msgstr ""
 
@@ -4758,15 +4758,15 @@ msgstr ""
 msgid "Crossover"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:142
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:144
 msgid "Crown below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:137
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:139
 msgid "Crown beyond sleeper"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:136
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:138
 msgid "Crown width from axis"
 msgstr ""
 
@@ -4822,7 +4822,7 @@ msgstr ""
 msgid "Cut %s m² · Fill %s m²"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:203
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:213
 msgid "Cut slope"
 msgstr ""
 
@@ -5314,23 +5314,23 @@ msgstr ""
 msgid "Distance: click the second point, or type a length (Tab: an angle) and press Enter. Esc cancels."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:209
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:219
 msgid "Ditch bottom width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:210
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:220
 msgid "Ditch depth"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:211
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:221
 msgid "Ditch side slope"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:213
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:223
 msgid "Ditch slope, outer side"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:212
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:222
 msgid "Ditch slope, track side"
 msgstr ""
 
@@ -6246,11 +6246,11 @@ msgstr ""
 msgid "Facts:"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:200
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:210
 msgid "Fall at this station"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:189
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:199
 msgid "Falls to (1 right, −1 left)"
 msgstr ""
 
@@ -6266,11 +6266,11 @@ msgstr ""
 msgid "Far away"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:124
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:126
 msgid "Fastening height"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:123
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:125
 msgid "Fastening type"
 msgstr ""
 
@@ -6342,15 +6342,15 @@ msgstr ""
 msgid "Fill right"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:204
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:214
 msgid "Fill slope"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:206
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:216
 msgid "Fill slope below that"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:205
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:215
 msgid "Fill slope changes at height"
 msgstr ""
 
@@ -6510,7 +6510,7 @@ msgstr ""
 msgid "Foot elevation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:158
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:161
 msgid "Foot of the basic bed"
 msgstr ""
 
@@ -6542,19 +6542,19 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:41 client/addons/coypu_library/materials_page.gd:313 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:351 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:144
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:43 client/addons/coypu_library/materials_page.gd:313 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_measure/measure_panel.gd:351 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:144
 msgid "Formation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:191
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:201
 msgid "Formation below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:187
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:197
 msgid "Formation crossfall"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:192
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:202
 msgid "Formation edge below rail"
 msgstr ""
 
@@ -6718,7 +6718,7 @@ msgstr ""
 msgid "Galvanised steel"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:219
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:229
 msgid "Gap from bed to trough"
 msgstr ""
 
@@ -6950,11 +6950,11 @@ msgstr ""
 msgid "Graphics card: %s. Its free memory is not known."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:255 client/addons/coypu_library/materials_page.gd:287
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:265 client/addons/coypu_library/materials_page.gd:287
 msgid "Grass"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:229
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:239
 msgid "Grass depth"
 msgstr ""
 
@@ -7022,19 +7022,19 @@ msgstr ""
 msgid "H [m]"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:182
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:192
 msgid "Half of the formation width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:228
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:238
 msgid "Half of the grass width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:227
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:237
 msgid "Half of the slab width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:127
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:129
 msgid "Half of the sleeper length"
 msgstr ""
 
@@ -7270,7 +7270,7 @@ msgstr ""
 msgid "High Vegetation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:184
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:194
 msgid "Higher edge from axis"
 msgstr ""
 
@@ -7736,27 +7736,35 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:175
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:181
 msgid "Inner crown from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:180
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:185
+msgid "Inner crown wider, second track"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:184
+msgid "Inner crown wider, this track"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:190
 msgid "Inner crowns drawn back"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:179
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:189
 msgid "Inner edge raised, second track"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:178
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:188
 msgid "Inner edge raised, this track"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:177
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:183
 msgid "Inner edge, second track"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:176
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:182
 msgid "Inner edge, this track"
 msgstr ""
 
@@ -7764,7 +7772,7 @@ msgstr ""
 msgid "Inner height"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:181
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:191
 msgid "Inner slopes drawn over"
 msgstr ""
 
@@ -8166,19 +8174,19 @@ msgstr ""
 msgid "LandXML surface"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:232
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:242
 msgid "Lane crossfall"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:233
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:243
 msgid "Lane edge below the slab"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:231
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:241
 msgid "Lane edge from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:230
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:240
 msgid "Lane width"
 msgstr ""
 
@@ -8302,7 +8310,7 @@ msgstr ""
 msgid "Left controller"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:164
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:167
 msgid "Left crown wider by"
 msgstr ""
 
@@ -8310,31 +8318,31 @@ msgstr ""
 msgid "Left curve, R %s m, %s m"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:196
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:206
 msgid "Left edge from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:166
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:169
 msgid "Left edge raised by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:194
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:204
 msgid "Left edge, basic width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:193
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:203
 msgid "Left edge, least width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:155
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:158
 msgid "Left foot from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:168
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:171
 msgid "Left foot further out by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:159
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:162
 msgid "Left foot, basic bed"
 msgstr ""
 
@@ -8658,7 +8666,7 @@ msgstr ""
 msgid "Low-voltage power"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:185
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:195
 msgid "Lower edge from axis"
 msgstr ""
 
@@ -9030,7 +9038,7 @@ msgstr ""
 msgid "Metres per source unit: 1 for metres, 0.3048 for feet."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:173
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:176
 msgid "Middle between the tracks"
 msgstr ""
 
@@ -9494,7 +9502,7 @@ msgstr ""
 msgid "No WBS node holds the object"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:148
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:150
 msgid "No anchors from radius"
 msgstr ""
 
@@ -10274,7 +10282,7 @@ msgstr ""
 msgid "One bed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:172
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:175
 msgid "One bed up to spacing"
 msgstr ""
 
@@ -10680,23 +10688,23 @@ msgstr ""
 msgid "Out of date: %s changed since the rule ran."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:198
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:208
 msgid "Outer edge from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:183
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:193
 msgid "Outer edge, least width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:199
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:209
 msgid "Outer edge, second track"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:154
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:157
 msgid "Outer foot from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:157
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:160
 msgid "Outer foot, second track"
 msgstr ""
 
@@ -10932,7 +10940,7 @@ msgstr ""
 msgid "Path %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:186
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:196
 msgid "Path width, at least"
 msgstr ""
 
@@ -10952,7 +10960,7 @@ msgstr ""
 msgid "Pause (Space)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:237
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:247
 msgid "Pavement depth"
 msgstr ""
 
@@ -11172,11 +11180,11 @@ msgstr ""
 msgid "Planning the set…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:257 client/addons/coypu_library/library_panel.gd:395 client/addons/coypu_systems/systems_text.gd:34 client/addons/coypu_systems/systems_text.gd:501
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:267 client/addons/coypu_library/library_panel.gd:395 client/addons/coypu_systems/systems_text.gd:34 client/addons/coypu_systems/systems_text.gd:501
 msgid "Platform"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:226
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:236
 msgid "Platform back from axis"
 msgstr ""
 
@@ -11184,7 +11192,7 @@ msgstr ""
 msgid "Platform edge distance"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:224
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:234
 msgid "Platform edge from axis"
 msgstr ""
 
@@ -11200,7 +11208,7 @@ msgstr ""
 msgid "Platform furniture"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:223
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:233
 msgid "Platform height"
 msgstr ""
 
@@ -11208,7 +11216,7 @@ msgstr ""
 msgid "Platform height above rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:225
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:235
 msgid "Platform width"
 msgstr ""
 
@@ -11724,15 +11732,15 @@ msgstr ""
 msgid "Rail %s m"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:121
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:123
 msgid "Rail foot width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:120
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:122
 msgid "Rail head width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:119
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:121
 msgid "Rail height"
 msgstr ""
 
@@ -11740,15 +11748,15 @@ msgstr ""
 msgid "Rail lubricators"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:122
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:124
 msgid "Rail mass per metre"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:132
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:134
 msgid "Rail to track axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:118
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:120
 msgid "Rail type"
 msgstr ""
 
@@ -11764,7 +11772,7 @@ msgstr ""
 msgid "Railway"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:163
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:166
 msgid "Raised here by"
 msgstr ""
 
@@ -12404,7 +12412,7 @@ msgstr ""
 msgid "Right controller"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:165
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:168
 msgid "Right crown wider by"
 msgstr ""
 
@@ -12412,27 +12420,27 @@ msgstr ""
 msgid "Right curve, R %s m, %s m"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:197
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:207
 msgid "Right edge from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:167
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:170
 msgid "Right edge raised by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:195
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:205
 msgid "Right edge, basic width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:156
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:159
 msgid "Right foot from axis"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:169
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:172
 msgid "Right foot further out by"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:160
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:163
 msgid "Right foot, basic bed"
 msgstr ""
 
@@ -12444,11 +12452,19 @@ msgstr ""
 msgid "Right rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:201
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:187
+msgid "Rise in the curve, second track"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:186
+msgid "Rise in the curve, this track"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:211
 msgid "Rise to the left"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:202
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:212
 msgid "Rise to the right"
 msgstr ""
 
@@ -12816,6 +12832,18 @@ msgstr ""
 msgid "Second set over a width of"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:177
+msgid "Second track changes (0 or 1)"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:179
+msgid "Second track raised by"
+msgstr ""
+
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:178
+msgid "Second track wider by"
+msgstr ""
+
 #: client/addons/coypu_cross_section/corridor_inspector_section.gd:269 client/addons/coypu_shell/ui/top_bar/ribbon.gd:352
 msgid "Section"
 msgstr ""
@@ -13112,15 +13140,15 @@ msgstr ""
 msgid "Shortest span"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:235
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:245
 msgid "Shoulder crossfall"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:236
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:246
 msgid "Shoulder edge below the road"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:234
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:244
 msgid "Shoulder width"
 msgstr ""
 
@@ -13412,7 +13440,7 @@ msgstr ""
 msgid "Skip this step"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:259
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:269
 msgid "Slab"
 msgstr ""
 
@@ -13420,35 +13448,35 @@ msgstr ""
 msgid "Slack per end [m]"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:134
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:136
 msgid "Sleeper bottom below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:130
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:132
 msgid "Sleeper height"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:126
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:128
 msgid "Sleeper length"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:131
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:133
 msgid "Sleeper mass"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:128
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:130
 msgid "Sleeper spacing"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:133
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:135
 msgid "Sleeper top below rail"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:125
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:127
 msgid "Sleeper type"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:129
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:131
 msgid "Sleeper width"
 msgstr ""
 
@@ -13468,7 +13496,7 @@ msgstr ""
 msgid "Slopes"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:43
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:45
 msgid "Slopes and ditches"
 msgstr ""
 
@@ -13778,6 +13806,10 @@ msgstr ""
 msgid "Steel"
 msgstr ""
 
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:154
+msgid "Steel Y sleepers, from"
+msgstr ""
+
 #: client/addons/coypu_xr/guide/xr_guide_pages.gd:137
 msgid "Step %s of %s"
 msgstr ""
@@ -13966,11 +13998,11 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:249 client/addons/coypu_quantities/solids_inspector_section.gd:217
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:259 client/addons/coypu_quantities/solids_inspector_section.gd:217
 msgid "Sub-ballast"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:190
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:200
 msgid "Sub-ballast thickness"
 msgstr ""
 
@@ -17504,7 +17536,7 @@ msgstr ""
 msgid "Topsoil strip"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:214 client/addons/coypu_cross_section/section_parameter_groups.gd:215
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:224 client/addons/coypu_cross_section/section_parameter_groups.gd:225
 msgid "Topsoil stripped"
 msgstr ""
 
@@ -17532,7 +17564,7 @@ msgstr ""
 msgid "Track centre lines"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:117
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:119
 msgid "Track gauge"
 msgstr ""
 
@@ -17552,7 +17584,7 @@ msgstr ""
 msgid "Track ranges"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:170
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:173
 msgid "Track spacing"
 msgstr ""
 
@@ -17660,15 +17692,15 @@ msgstr ""
 msgid "Trough"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:220
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:230
 msgid "Trough beside the basic bed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:221
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:231
 msgid "Trough, inner side"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:222
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:232
 msgid "Trough, outer side"
 msgstr ""
 
@@ -17780,7 +17812,7 @@ msgstr ""
 msgid "Two junctions on one track are closer than the minimum"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:39
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:41
 msgid "Two tracks"
 msgstr ""
 
@@ -18332,7 +18364,7 @@ msgstr ""
 msgid "Wayside camera: a fixed observer beside the track that watches the train pass."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:135
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:137
 msgid "Welded rail"
 msgstr ""
 
@@ -18558,11 +18590,11 @@ msgstr ""
 msgid "Why you changed it"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:147
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:149
 msgid "Widened bed from radius"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:162
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:165
 msgid "Widened here by"
 msgstr ""
 
@@ -20172,12 +20204,12 @@ msgstr ""
 msgid "▾ Parameters (%s changed)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:44
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:46
 msgctxt "a group of section parameters"
 msgid "Other"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_groups.gd:35
+#: client/addons/coypu_cross_section/section_parameter_groups.gd:37
 msgctxt "a group of section parameters"
 msgid "Track"
 msgstr ""

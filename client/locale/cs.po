@@ -5976,6 +5976,12 @@ msgstr "Informace"
 msgid "Inner crown from axis"
 msgstr "Vnitřní koruna od osy"
 
+msgid "Inner crown wider, second track"
+msgstr "Vnitřní koruna širší, druhá kolej"
+
+msgid "Inner crown wider, this track"
+msgstr "Vnitřní koruna širší, tato kolej"
+
 msgid "Inner crowns drawn back"
 msgstr "Ústup vnitřních korun"
 
@@ -9510,6 +9516,12 @@ msgstr "Vpravo ve směru jízdy"
 msgid "Right rail"
 msgstr "Pravá kolejnice"
 
+msgid "Rise in the curve, second track"
+msgstr "Zvýšení v oblouku, druhá kolej"
+
+msgid "Rise in the curve, this track"
+msgstr "Zvýšení v oblouku, tato kolej"
+
 msgid "Rise to the left"
 msgstr "Stoupání vlevo"
 
@@ -9788,6 +9800,15 @@ msgstr "Druhý řádek"
 
 msgid "Second set over a width of"
 msgstr "Druhá sada od šířky"
+
+msgid "Second track changes (0 or 1)"
+msgstr "Druhá kolej se mění (0/1)"
+
+msgid "Second track raised by"
+msgstr "Druhá kolej výše o"
+
+msgid "Second track wider by"
+msgstr "Druhá kolej širší o"
 
 msgid "Section"
 msgstr "Řez"
@@ -10511,6 +10532,9 @@ msgstr "Zůstat tady a rozhlédnout se"
 
 msgid "Steel"
 msgstr "Ocel"
+
+msgid "Steel Y sleepers, from"
+msgstr "Ocelové pražce Y, od"
 
 msgid "Step %s of %s"
 msgstr "Krok %s z %s"

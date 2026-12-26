@@ -21,8 +21,10 @@ const WELDED_RAIL := "welded_rail"
 const TRACK_SPACING := "track_spacing"
 ## What a section works out from its other parameters: shown under *Computed values* of its group, since a region sets the others.
 const HELPERS: Array[String] = ["rail_head_half", "sleeper_top_depth", "sleeper_bottom_depth", "ballast_toe", "ballast_toe_depth", "toe_out", "toe_out_2",
-	"toe_l", "toe_r", "toe_basic", "toe_basic_l", "toe_basic_r", "toe_more_l", "toe_more_r", "changes", "widened", "raised", "wider_l", "wider_r", "higher_l",
-	"higher_r", "mid", "beds_apart", "crown_in", "edge_in_l", "edge_in_r", "higher_in_l", "higher_in_r", "crown_back", "slope_in",
+	"toe_l", "toe_r", "toe_basic", "toe_basic_l", "toe_basic_r", "toe_more_l", "toe_more_r", "changes", "widened", "raised", "changes_2",
+	"widened_2", "raised_2", "wider_l", "wider_r", "higher_l",
+	"higher_r", "mid", "beds_apart", "crown_in", "edge_in_l", "edge_in_r",
+	"wider_in_l", "wider_in_r", "raised_in_l", "raised_in_r", "higher_in_l", "higher_in_r", "crown_back", "slope_in",
 	"formation_edge_depth", "edge_l", "edge_r", "edge_out", "edge_out_2", "fall_here", "rise_l", "rise_r", "trough_basic", "trough_inner", "trough_outer"]
 
 static var _table := {}  # name -> [group, title, place]
@@ -149,6 +151,7 @@ static func _entries() -> Array:
 		["radius_anchor_3", BALLAST, TranslationServer.translate("Anchor every 3rd, from")],
 		["radius_anchor_2", BALLAST, TranslationServer.translate("Anchor every 2nd, from")],
 		["radius_anchor_1", BALLAST, TranslationServer.translate("Anchor every one, from")],
+		["radius_steel_y", BALLAST, TranslationServer.translate("Steel Y sleepers, from")],
 		["ballast_toe", BALLAST, TranslationServer.translate("Bed foot from axis")],
 		["ballast_toe_depth", BALLAST, TranslationServer.translate("Bed foot below rail")],
 		["toe_out", BALLAST, TranslationServer.translate("Outer foot from axis")],
@@ -171,10 +174,17 @@ static func _entries() -> Array:
 		["bed_split", TWO_TRACKS, TranslationServer.translate("Beds apart (0 to 1)")],
 		["common_bed_to", TWO_TRACKS, TranslationServer.translate("One bed up to spacing")],
 		["mid", TWO_TRACKS, TranslationServer.translate("Middle between the tracks")],
+		["changes_2", TWO_TRACKS, TranslationServer.translate("Second track changes (0 or 1)")],
+		["widened_2", TWO_TRACKS, TranslationServer.translate("Second track wider by")],
+		["raised_2", TWO_TRACKS, TranslationServer.translate("Second track raised by")],
 		["beds_apart", TWO_TRACKS, TranslationServer.translate("Beds apart (0 or 1)")],
 		["crown_in", TWO_TRACKS, TranslationServer.translate("Inner crown from axis")],
 		["edge_in_l", TWO_TRACKS, TranslationServer.translate("Inner edge, this track")],
 		["edge_in_r", TWO_TRACKS, TranslationServer.translate("Inner edge, second track")],
+		["wider_in_l", TWO_TRACKS, TranslationServer.translate("Inner crown wider, this track")],
+		["wider_in_r", TWO_TRACKS, TranslationServer.translate("Inner crown wider, second track")],
+		["raised_in_l", TWO_TRACKS, TranslationServer.translate("Rise in the curve, this track")],
+		["raised_in_r", TWO_TRACKS, TranslationServer.translate("Rise in the curve, second track")],
 		["higher_in_l", TWO_TRACKS, TranslationServer.translate("Inner edge raised, this track")],
 		["higher_in_r", TWO_TRACKS, TranslationServer.translate("Inner edge raised, second track")],
 		["crown_back", TWO_TRACKS, TranslationServer.translate("Inner crowns drawn back")],
