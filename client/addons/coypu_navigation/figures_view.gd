@@ -4,6 +4,8 @@ extends VBoxContainer
 ## caption before the value, for the panel in VR. A figure with a long value has a line of its own.
 
 const TILE_GAP_PX := 10
+## The caption of the cant deficiency is too long for half a line in Czech.
+const WIDE_TILES: Array[StringName] = [FigureText.DEFICIENCY]
 
 var _as_lines := false
 var _caption_px := 12
@@ -43,7 +45,7 @@ func set_ids(ids: Array[StringName]) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.free()
-	var narrow := _ids.filter(func(id: StringName) -> bool: return not FigureText.WIDE.has(id))
+	var narrow := _ids.filter(func(id: StringName) -> bool: return not (FigureText.WIDE.has(id) or not _as_lines and WIDE_TILES.has(id)))
 	if _as_lines:
 		for id in _ids:
 			_cell(self, id, narrow.has(id))

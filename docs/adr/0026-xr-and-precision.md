@@ -129,7 +129,9 @@ Decision 4 is replaced by §3 here.
 - **The wrist panel** (left hand), a `SubViewport` on a quad, pointed at with the right hand's ray: play and
   pause, speed, a station jump, the viewpoint (cab, walk, table), the tools (measure, markup), and leave VR. Since
   T-313 it has pages, a list of the line's places, and can stand in the room; its targets are at least 2.5° wide and
-  its text 1.0° high. For a left-handed user the two hands swap. It
+  its text 1.0° high. For a left-handed user the two hands swap. Since T-328 a page holds the map and the live figures, the
+  same as the desktop's card (`coypu_navigation`): the map is drawn flat, 30 times a second and only while it is seen, and a
+  point on it takes the user there. It
   calls the same APIs the desktop does: `PlaybackController`, the camera rigs, the review commands. Its texts go
   through `tr()` and its numbers through `Fmt` (ADR 0019).
 - **Cab ride**: the XR origin rides the lead car at the cab's eye point. The head moves freely from there.

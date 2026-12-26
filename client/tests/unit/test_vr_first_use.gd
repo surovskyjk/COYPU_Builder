@@ -568,7 +568,8 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_assert_rows_fit(ui.find_child("HelpPage", true, false), "Help %d %s" % [mode, tool])
-	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"]]:
+	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
+			[XrPanelUi.MAP, "MapPage"], [XrPanelUi.FIGURES, "FiguresPage"]]:
 		ui.show_page(page[0])
 		await get_tree().process_frame
 		_assert_rows_fit(ui.find_child(page[1], true, false), page[1])
@@ -589,6 +590,13 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 	for button_name: String in ui.button_names():
 		var button := ui.button(button_name)
 		if button.text.is_empty():
+			continue
+		if button.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			ui.reveal(button_name)
+			await get_tree().process_frame
+			var high := button.get_theme_font(&"font").get_multiline_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, button.size.x - 16.0,
+					button.get_theme_font_size(&"font_size")).y
+			assert_float(high).override_failure_message("%s: '%s' needs %.0f px" % [button_name, button.text, high]).is_less_equal(84.0)
 			continue
 		var width := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size(&"font_size")).x
 		assert_float(width).override_failure_message("%s: '%s' needs %.0f px of %.0f" % [button_name, button.text, width, button.size.x - 16.0]) \

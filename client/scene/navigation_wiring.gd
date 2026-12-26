@@ -25,6 +25,9 @@ func setup(main: Node, shell: UiShell, terrain: TerrainField, structures: Callab
 	main.camera_manager().mode_changed.connect(func(_mode: CameraManager.Mode) -> void: shell.place_corner_card())
 	_card.place_chosen.connect(go_to)
 	shell.set_corner_card(_card)
+	var xr: XrSession = main.xr_session()
+	xr.rig().set_navigation(_navigation)
+	_view_in_vr = func() -> NavPlace: return xr.rig().nav_place() if xr.is_in_vr() else null
 
 
 func navigation() -> Navigation:
@@ -33,11 +36,6 @@ func navigation() -> Navigation:
 
 func card() -> NavigationCard:
 	return _card
-
-
-## `view` gives the user's place in VR, or null outside it.
-func set_vr_view(view: Callable) -> void:
-	_view_in_vr = view
 
 
 func _place() -> NavPlace:
@@ -52,11 +50,15 @@ func _place() -> NavPlace:
 func _lines() -> Array:
 	var out := []
 	var edited: String = _main.annotated_alignment_id()
+	var driven: PlaybackController = _main.playback()
+	var ridden := driven.alignment_id() if driven != null and driven.is_bound() else ""
 	for entry: Dictionary in Session.alignments():
 		var id := String(entry.get("alignment_id", ""))
 		var table: AlignmentTable = _main.annotated_table() if id == edited else null
 		if table == null:
 			table = _main.drawn_table(id)
+		if table == null and id == ridden:
+			table = LiveFigures.bound_table(driven)
 		if table != null and table.row_count() > 1:
 			out.append({"id": id, "name": String(entry.get("name", "")), "road": RoadStrips.is_road_mode(String(entry.get("mode", ""))), "table": table})
 	return out

@@ -21,8 +21,6 @@ const WIDTH_MAX_M := 400000.0
 const WIDTH_DEFAULT_M := 1500.0
 const ZOOM_STEP := 1.5
 const FONT_PX := 12.0
-## A press that moves less than this is a click.
-const DRAG_PX := 6.0
 const REACH_PX := 12.0
 const USER := Color(0.16, 0.47, 0.96)
 const TRAIN := Color(1.0, 0.52, 0.08)
@@ -49,6 +47,10 @@ var dark := false:
 		if dark != value:
 			dark = value
 			_redraw()
+## The buttons that lie on the map, if any, with the map's own top left corner as their parent's: no name is written under them.
+var buttons: Control
+## A press that moves less than this, in pixels, is a click.
+var drag_px := 6.0
 ## Whether a tooltip names what is under the pointer. Off in VR, where a tooltip is a window nobody sees.
 var tips := true
 
@@ -314,6 +316,8 @@ func _draw_marks() -> void:
 	if _model == null:
 		return
 	var taken: Array[Rect2] = [_north_rect(), _bar_rect()]
+	if buttons != null:
+		taken.append(buttons.get_rect())
 	for train in _trains:
 		_draw_train(train)
 	_draw_stops(taken)
@@ -476,7 +480,7 @@ func _gui_input(event: InputEvent) -> void:
 		_on_button(event)
 	elif event is InputEventMouseMotion and _pressed_at != Vector2.INF:
 		var moved: Vector2 = event.position - _pressed_at
-		if not _dragged and moved.length() < DRAG_PX * _k():
+		if not _dragged and moved.length() < drag_px:
 			return
 		if not _dragged:
 			_dragged = true

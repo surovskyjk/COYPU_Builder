@@ -17,7 +17,7 @@ const MAP_H_MIN := 140.0
 const MOST_SHARE := 0.7  # of the free width
 ## The map beside the figures.
 const MAP_LOW_PX := Vector2(200.0, 170.0)
-const FIGURES_LOW_PX := 216.0
+const FIGURES_LOW_PX := 232.0
 const BUTTON_PX := 28.0
 const CAPTION_PX := 12
 const VALUE_PX := 15
@@ -78,7 +78,7 @@ func title_text() -> String:
 
 ## Whether the map and the figures show, not the button alone.
 func is_open() -> bool:
-	return _whole.visible
+	return visible and _whole.visible
 
 
 ## The card's size for the free rectangle of `room`: the shell puts it into the lower right corner. An empty size hides it: a project without a track
@@ -135,6 +135,7 @@ func _build() -> void:
 	tools.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	tools.add_theme_constant_override(&"separation", 4)
 	frame.add_child(tools)
+	_map.buttons = tools
 	_button(tools, "ZoomIn", MapButton.PLUS, tr("Zoom in"), func() -> void: _map.zoom(1.0))
 	_button(tools, "ZoomOut", MapButton.MINUS, tr("Zoom out"), func() -> void: _map.zoom(-1.0))
 	_turn = _button(tools, "Turning", MapButton.NORTH, "", func() -> void: _navigation.set_turning(not _navigation.is_turning()))

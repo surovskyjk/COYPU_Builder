@@ -16,16 +16,16 @@ all. After this task the user always knows where they are, which way they look a
    The desktop's card, the panel in VR and later the cab's display read it; none has numbers of its own. A value that does not exist is NAN
    in the set and a dash on the screen.
 3. **The figures.** Chainage, speed, acceleration, gradient, curve radius with its direction, cant, cant deficiency or excess, permitted speed,
-   next stop with distance and time, height, coordinates. The user chooses which show, separately for nothing: one choice for the desktop and VR. It is kept.
+   next stop with distance and time, height, coordinates. The user chooses which show. The choice is one for the desktop and VR, and it is kept.
 4. **Whose figures.** *Automatic* (the default): the train's while the view rides with it or follows it, else those of the nearest place on the
    track. *The train* and *My place* fix it. In VR, walking and at the table are the nearest place; the cab is the train.
 5. **The map** (`NavMap`, one control for both): the tracks and roads, the stops, the structures, the trains, the user with the direction of view,
    north and a scale bar, over the project's imagery where there is some, with its attribution. It zooms, is dragged, turns with the view or
    stays north up, and is hidden and shown. A click or a point on it moves the view there.
 6. **On the desktop** the map and the figures are one card in the lower right corner of the 3D view; hidden, a small button stands there. **In VR** they are a
-   page of the panel, the first tab, which *Put it here* places in the room with the rest of the panel.
-7. **Where a click goes.** Desktop: the orbit camera holds the place; the plan is moved; in the cab a click on the line sends the train there. VR: walking, the user stands there (beside the
-   track when it is on the line); in the cab the train goes there; at the table the model's middle does. In no mode the walk begins there.
+   page of the panel, *Map*, beside *Go*, which *Put it here* places in the room with the rest of the panel.
+7. **Where a click goes.** Desktop: the orbit camera holds the place; the plan is moved; in the cab a click on the train's track sends the train there, and off it the orbit camera goes. VR: walking, the user stands there (beside the
+   track when it is on the line); in the cab the train goes there, and off its track the user stands there on foot; at the table the model's middle does. In no mode the walk begins there.
 
 ## Limits
 
@@ -46,6 +46,25 @@ all. After this task the user always knows where they are, which way they look a
 5. Live on the Kralupy line: the card follows the run, a click moves the view, and in VR a point on the map moves a walking user, the train and the table.
 6. Pictures of the desktop (both styles, both languages) and of the panel through the mock's eye, looked at. Budgets: the panel's page within ADR 0026.
 7. The manual (chapters 4, 5 and 30, en and cs), the checks for a headset, ADR 0026 and the table of the addons say what is built.
+
+## As built
+
+- The addon is `coypu_navigation`. `Navigation` holds the model of the project (`NavModel`), its imagery (`MapImagery`), the figures (`LiveFigures`) and
+  the user's choices; `NavigationCard` and `coypu_xr`'s `XrMapPage` are two views of it. The composition root joins them (`client/scene/navigation_wiring.gd`).
+- **For the cab's display (T-327):** read `navigation().navigation().figures`: `now()` for what the user chose, `of_train(playback)` for the train whatever the
+  view shows. `FigureText` writes a figure in the user's language.
+- The permitted speed is `speeds.get`'s, for the cant design tier of the bound run and else I100, and never above `design.get`'s line speed. The backend calls
+  computed speeds stale after any change of the document, so the ones read are kept until the track itself changes, and stale ones are not taken.
+- A run's column belongs to the track it was read with. When an edit changes the curvature or the cant, the figure is a dash until the run is bound again.
+- The map stands around the centre of the desktop's view, not around the eye, which can be kilometres away; the eye is drawn where it is, or at the map's edge.
+- Imagery is read from the terrain's own list. When the map would need more than 40 tiles, it shows the lines alone.
+- The desktop's card leaves the framing of a fly-to as it was: `UiShell.free_view_rect()` does not count it, `view_exclusions()` does. Where the view is low, the
+  figures stand beside the map; where there is no room, a button stands in the corner.
+- **N** is the map's key, and the card is a focus region (F6).
+- In VR a jump to a far place can come before its ground is loaded. The user stands at the height of the nearest track, and steps on the ground when it
+  comes, unless they have moved on (`XrMapJump`).
+- The panel's tabs have smaller text (1.0°) and share the row by the length of their captions, to make room for the fifth.
+- Pictures: `client/tools/capture/scenarios/navigation_1280.json` and `navigation_vr_1280.json`, each with a Czech twin.
 
 ## Out of scope
 

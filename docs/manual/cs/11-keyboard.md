@@ -11,6 +11,7 @@ má **fokus**. Výchozí je pohled.
 | **Vrstvy** | `F6` | Strom vrstev a posuvníky neprůhlednosti |
 | **Inspektor** | `F6` | Pole a tlačítka vybraného objektu |
 | **Časová osa** | `F6` | Karta **Časová osa**: tlačítka přehrávání, lišta jízdy, rychlost a výběr jízdy |
+| **Mapa** | `F6` | Tlačítka mapy a údajů, dokud je vidět mapa nebo její tlačítko |
 | **Začátek** | `F6` | Tlačítka [úvodní karty](02-quick-start.md#úvodní-karta), dokud není otevřen projekt |
 
 `F6` přesune fokus do další oblasti a `Shift+F6` do předchozí; za poslední oblastí následuje zase první. Oblast
@@ -35,6 +36,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | `F` | Kamera sleduje vlak |
 | `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
 | `B` | Zobrazí nebo skryje hranice zdrojů |
+| `N` | Zobrazí nebo skryje [mapu a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) |
 | Klávesa Nabídka, `Shift+F10` | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |
 
 `Delete` a `Ctrl+Shift+D` fungují i z oblasti Vrstvy (viz níže). Šipky posouvají jízdu jen v pohledu. V panelech

@@ -1,0 +1,235 @@
+extends GdUnitTestSuite
+## The map on the panel in VR (T-328), through [MockXRInterface]: where a point on it takes the user on foot, in the cab and at the table, the
+## ground that comes later, the figures and the page. The bound track runs north for 2 km, and another one lies 300 m east of it.
+
+const LENGTH_M := 2000.0
+const DT := 1.0 / 90.0
+const HEAD := Vector3(0.0, 1.7, 0.0)
+const NEAR := 0.02
+const CAR := {
+	"name": "Car", "length_m": 20.0, "width_m": 2.9, "height_m": 4.0, "floor_height_m": 1.1, "bogie_pivot_distance_m": 14.0,
+	"bogie_wheelbase_m": 2.5, "wheel_diameter_m": 0.9, "mesh": null, "color": "#a0a0a0",
+}
+
+
+## Ground at one height, or none yet.
+class Ground extends XrPointingCollision:
+	var y := 0.0
+	var there := true
+
+	func cast(from: Vector3, to: Vector3) -> Dictionary:
+		var top := Origin.local(0.0, y, 0.0).y
+		if not there or from.y < top or to.y > top:
+			return {}
+		var at := from.lerp(to, (from.y - top) / (from.y - to.y))
+		return {"position": at, "normal": Vector3.UP, "kind": "terrain", "distance": from.distance_to(at)}
+
+
+class Playback extends PlaybackController:
+	var station := 500.0
+
+	func is_bound() -> bool:
+		return true
+
+	func lead_station() -> float:
+		return station
+
+	func seek_station(s: float) -> void:
+		station = s
+
+
+var _viewport: SubViewport
+var _world: Node3D
+var _session: XrSession
+var _mock: MockXRInterface
+var _ground: Ground
+var _playback: Playback
+var _trainset: TrainsetNode
+var _navigation: Navigation
+
+
+func before_test() -> void:
+	Origin.shift_to(0.0, 0.0, 0.0)
+	_viewport = SubViewport.new()
+	_viewport.size = Vector2i(64, 64)
+	add_child(_viewport)
+	_world = Node3D.new()
+	_viewport.add_child(_world)
+	Origin.bind_world(_world)
+	var cameras := CameraManager.new()
+	_world.add_child(cameras)
+	_session = XrSession.new()
+	add_child(_session)
+	_session.setup(cameras, _viewport, _world, UserSettings.new())
+	_session.set_args_seam(PackedStringArray())
+	_session.set_process(false)
+	_mock = MockXRInterface.register(true)
+	_ground = Ground.new()
+	add_child(_ground)
+	_rig().set_collision(_ground)
+	_trainset = TrainsetNode.build({"trainset_id": "t", "cars": [CAR.duplicate()]})
+	_world.add_child(_trainset)
+	var pose := Transform3D(Basis(), Vector3(0.0, 0.0, -490.0))
+	_trainset.car(0).apply_pose(pose, pose, pose)
+	_playback = Playback.new()
+	add_child(_playback)
+	var line := _north("line", 0.0)
+	var other := _north("other", 300.0)
+	_session.bind_subject(_trainset, _playback, line)
+	_mock.set_head(Transform3D(Basis(), HEAD))
+	_navigation = Navigation.new()
+	add_child(_navigation)
+	_navigation.setup(UserSettings.new(), null, {"lines": func() -> Array: return [
+			{"id": "line", "name": "Line", "road": false, "table": line}, {"id": "other", "name": "Other", "road": false, "table": other}],
+		"structures": func() -> Array: return [], "playback": func() -> PlaybackController: return null, "view": func() -> NavPlace: return _rig().nav_place()})
+	_navigation.model.refresh()
+	_rig().set_navigation(_navigation)
+	_session.welcome_on_enter = false
+	assert_bool(_session.enter()).is_true()
+	_rig().set_process(false)
+	_frames(1)
+
+
+func after_test() -> void:
+	for node: Node in [_navigation, _session, _viewport, _playback, _ground]:
+		if is_instance_valid(node):
+			node.free()
+	MockXRInterface.unregister()
+	Origin.bind_world(null)
+	Origin.auto_shift = false
+	Origin.shift_to(0.0, 0.0, 0.0)
+
+
+func _north(id: String, east: float) -> AlignmentTable:
+	var stations := PackedFloat32Array()
+	var positions := PackedVector3Array()
+	var rotations := PackedFloat32Array()
+	var zeros := PackedFloat32Array()
+	for row in 21:
+		stations.append(100.0 * row)
+		positions.append(Vector3(east, 0.0, -100.0 * row))
+		rotations.append_array([0.0, 0.0, 0.0, 1.0])
+		zeros.append(0.0)
+	var envelope := IpcEnvelope.new()
+	envelope.result = {"alignment_id": id, "row_count": 21, "station_start": 0.0, "station_end": LENGTH_M}
+	envelope.blobs = {"station": stations, "position": positions, "rotation": rotations, "roll": zeros, "pitch": zeros, "cant_mm": zeros,
+		"curvature": zeros, "gradient": zeros, "elevation": zeros, "segment_index": PackedInt32Array()}
+	return AlignmentTable.from_envelope(envelope)
+
+
+func _rig() -> XrRig:
+	return _session.rig()
+
+
+func _page() -> XrMapPage:
+	return _rig().panel().ui().map_page()
+
+
+func _frames(count: int, delta := DT) -> void:
+	for i in count:
+		_rig().advance(delta)
+
+
+func _stands(east: float, up: float, south: float) -> void:
+	var head := _rig().head_position64()
+	assert_float(head[0]).is_equal_approx(east, NEAR)
+	assert_float(head[1]).is_equal_approx(up + HEAD.y, NEAR)
+	assert_float(head[2]).is_equal_approx(south, NEAR)
+
+
+## Before a mode is chosen the walk begins there: beside the bound track, beside another one, and on open ground.
+func test_a_point_on_the_map_takes_the_walker_there() -> void:
+	_page().place_chosen.emit(Vector2(4.0, -700.0), 20.0)
+	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
+	_stands(XrWalkMode.SIDE_M, 0.0, -700.0)
+	_page().place_chosen.emit(Vector2(296.0, -900.0), 20.0)
+	_stands(300.0 + XrWalkMode.SIDE_M, 0.0, -900.0)
+	_ground.y = 12.0
+	_page().place_chosen.emit(Vector2(120.0, -400.0), 20.0)
+	_stands(120.0, 12.0, -400.0)
+	assert_bool(_rig().map_jump().is_waiting()).is_false()
+
+
+## The ground of a far place comes later: the user stands at the track's height until then, and then on it.
+func test_the_ground_that_comes_later_is_stepped_on() -> void:
+	_rig().set_mode(XrRig.Mode.WALK)
+	_ground.there = false
+	_page().place_chosen.emit(Vector2(120.0, -400.0), 20.0)
+	_stands(120.0, 0.0, -400.0)
+	_frames(5, 0.1)
+	assert_bool(_rig().map_jump().is_waiting()).is_true()
+	_ground.y = -7.0
+	_ground.there = true
+	_frames(5, 0.1)
+	_stands(120.0, -7.0, -400.0)
+	assert_bool(_rig().map_jump().is_waiting()).is_false()
+
+
+## A user who has moved on is not taken back.
+func test_a_user_who_moves_on_is_left_alone() -> void:
+	_rig().set_mode(XrRig.Mode.WALK)
+	_ground.there = false
+	_page().place_chosen.emit(Vector2(120.0, -400.0), 20.0)
+	_rig().walk().teleport_to(_rig(), PackedFloat64Array([50.0, 0.0, -100.0]))
+	_ground.y = -7.0
+	_ground.there = true
+	_frames(8, 0.1)
+	_stands(50.0, 0.0, -100.0)
+	assert_bool(_rig().map_jump().is_waiting()).is_false()
+
+
+func test_in_the_cab_the_train_goes_there_and_off_its_track_one_walks() -> void:
+	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
+	assert_bool(_rig().nav_place().rides).is_true()
+	_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
+	assert_int(_rig().mode).is_equal(XrRig.Mode.CAB)
+	assert_float(_playback.station).is_equal_approx(1200.0, NEAR)
+	_page().place_chosen.emit(Vector2(150.0, -1200.0), 20.0)
+	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
+	_stands(150.0, 0.0, -1200.0)
+	assert_bool(_rig().nav_place().rides).is_false()
+
+
+func test_at_the_table_the_model_moves() -> void:
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_page().place_chosen.emit(Vector2(300.0, -1500.0), 20.0)
+	assert_int(_rig().mode).is_equal(XrRig.Mode.TABLE)
+	var about := _rig().nav_place().about
+	assert_vector(Vector2(about[0], about[2])).is_equal_approx(Vector2(300.0, -1500.0), Vector2.ONE * NEAR)
+
+
+## The page follows the head's direction, and does nothing while the panel is not seen.
+func test_the_page_shows_the_place_and_its_figures() -> void:
+	_rig().set_mode(XrRig.Mode.WALK)
+	_page().place_chosen.emit(Vector2(0.0, -700.0), 20.0)
+	_mock.set_head(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), HEAD))
+	_frames(1)
+	var ui := _rig().panel().ui()
+	ui.show_page(XrPanelUi.MAP)
+	_page().refresh()
+	assert_str(_page().title_text()).is_equal("On the track")
+	assert_str(_page().figures_view().value_text(FigureText.CHAINAGE)).is_equal(Fmt.station(700.0))
+	assert_str(_page().figures_view().value_text(FigureText.SPEED)).is_equal(FigureText.DASH)
+	assert_vector(NavPlace.direction_of(_rig().nav_place().yaw)).is_equal_approx(Vector2(-1.0, 0.0), Vector2.ONE * 1e-3)
+	ui.button("MapTurning").pressed.emit()
+	assert_bool(_navigation.is_turning()).is_true()
+	assert_bool(_page().map().turning).is_true()
+
+
+## With every figure chosen the page still ends above the panel's foot, and a choice made here is the desktop's too.
+func test_every_figure_fits_on_the_page() -> void:
+	var ui := _rig().panel().ui()
+	ui.show_page(XrPanelUi.FIGURES)
+	for id in FigureText.ALL:
+		if not _navigation.chosen().has(id):
+			ui.button("Map" + String(id).to_pascal_case()).pressed.emit()
+	assert_array(_navigation.chosen()).is_equal(FigureText.ALL)
+	ui.button("MapWhose%d" % LiveFigures.Whose.PLACE).pressed.emit()
+	assert_int(_navigation.whose()).is_equal(LiveFigures.Whose.PLACE)
+	ui.button("MapDone").pressed.emit()
+	assert_str(String(ui.page())).is_equal(String(XrPanelUi.MAP))
+	_page().refresh()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var foot := ui.button("Recentre").get_global_rect().position.y
+	assert_float(_page().get_global_rect().end.y).is_less_equal(foot)

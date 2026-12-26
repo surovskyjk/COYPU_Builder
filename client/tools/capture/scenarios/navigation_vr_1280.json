@@ -1,0 +1,42 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "imagery",
+      "path": "client/tests/fixtures/terrain/synthetic_ortho.png",
+      "name": "Synthetic orthophoto",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    }
+  ],
+  "shots": [
+    {
+      "name": "navigation_vr_start",
+      "camera": "orbit",
+      "time_s": 873.0,
+      "settle_frames": 30,
+      "ui": "visible",
+      "preset": "engineering"
+    }
+  ],
+  "navigation": {
+    "time_s": 873.0,
+    "station_m": 15300.0,
+    "width_m": 1500.0,
+    "vr": true
+  }
+}
