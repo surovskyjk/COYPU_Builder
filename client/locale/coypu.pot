@@ -8192,7 +8192,7 @@ msgstr ""
 msgid "No WBS node holds the object"
 msgstr ""
 
-#: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:238 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:247 client/addons/coypu_shell/ui/references/reference_store.gd:271
+#: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:238 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:251 client/addons/coypu_shell/ui/references/reference_store.gd:271
 msgid "No answer from the backend."
 msgstr ""
 
@@ -10178,7 +10178,7 @@ msgstr ""
 msgid "Reading the vehicles…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:244
+#: client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:248
 msgid "Reading “%s” again…"
 msgstr ""
 
@@ -17086,7 +17086,7 @@ msgstr ""
 msgid "“%s” was not re-imported"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:226 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:248
+#: client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:230 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:252
 msgid "“%s” was not refreshed: %s"
 msgstr ""
 

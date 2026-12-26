@@ -201,9 +201,13 @@ func _state_of(paths: PackedStringArray, imported: Array) -> String:
 		if held.slice(0, 2) != stamp:
 			var out := [""]
 			var task := WorkerThreadPool.add_task(func() -> void: out[0] = FileAccess.get_sha256(path))
+			var root := get_tree().root
+			var claim := func() -> void: WorkerThreadPool.wait_for_task_completion(task)
+			root.tree_exiting.connect(claim)  # a quit in the meantime must claim the task, or the engine crashes as it frees it
 			while not WorkerThreadPool.is_task_completed(task):
 				await get_tree().process_frame
-			WorkerThreadPool.wait_for_task_completion(task)
+			root.tree_exiting.disconnect(claim)
+			claim.call()
 			held = stamp + out
 			_digests[path] = held
 		if index >= imported.size() or held[2] != String(imported[index]):
