@@ -52,11 +52,11 @@
     "unplaced_labels": 10
   },
   "money": {
-    "estimate": "7439387.09"
+    "estimate": "7439396.77"
   },
   "totals": {
     "cut_m3": 0.0,
-    "fill_m3": 17264.246462009723,
+    "fill_m3": 17264.235899703315,
     "length_m.branch": 296.2207018616306,
     "length_m.cross_street": 460.0003989432777,
     "length_m.service_road": 404.9481175776234,
