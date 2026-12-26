@@ -17,8 +17,9 @@ Review in this order:
    written, and each acceptance criterion is actually tested: open the test and confirm its assertion would
    fail if the behaviour broke. Flag any changed file outside Deliverables that the worker did not declare.
 2. **Invariants.** Check the rules in `CLAUDE.md` and the ADRs the task names, above all: float64 domain and
-   float32 wire, tile-local meshes, no RPC from `_process`, a pure `domain/`, heavy optional dependencies
-   imported lazily inside `io/`, goldens never hand-edited.
+   float32 wire, tile-local meshes, no RPC from `_process`, no I/O and no `protocol` import in the pure
+   packages (`kernel`, `kinematics`, `model`, `design`, `engines`, `params`), heavy optional dependencies
+   imported lazily inside the `io-*` packages, goldens never hand-edited.
 3. **Correctness.** Read the new code for real defects: wrong maths, unit or axis mix-ups (Godot
    `z = −(N − N0)`), off-by-one station ranges, NaN or empty-input paths, leaked processes, sockets or nodes,
    and races in async GDScript.
