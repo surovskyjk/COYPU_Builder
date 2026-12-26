@@ -53,3 +53,18 @@ The sample (`tools/write_mesh_sample.py`, scenario `reality_meshes_1280`, Medium
 | 10 m | 24 | 522 828 | 29 | 669 766 |
 
 Not built: colours of single vertices, glTF in several files, compressed geometry. One picture of 16 384 px a side needs 1.9 GB while it is read.
+
+### Repairs after the review (2026-12-26)
+
+The race of the cache, **Reload** and the cancelled preparing are described in T-314; they hold for a mesh and its companions.
+
+- **The sign rule** applied to the sum of point and vertices turned a mesh by 180° for a positive Křovák point. It now
+  applies to the point alone (`placing._origin`). An offset file's numbers are metres: the unit scales only the mesh.
+- **The dialog's place follows the settings.** `import.inspect` takes `settings` and answers the place they give, so the client
+  computes nothing. The insertion fields appear when a unit makes the coordinates local, and keep what was typed.
+- **Small `.glb` files that repeat themselves** are refused by what they state, before anything is read: 50 000 nodes, 20 000
+  parts, then the triangles and vertices of all uses. The loops look for a cancel.
+- **A picture repeated thousands of times** becomes its mean colour. The refusal had an empty message.
+- **Tabs** part the keywords of `.obj` and `.mtl` files.
+- **`metadata.xml`** in a local system or in longitude and latitude is not used, with a warning; in another map projection
+  than the import's it is refused, and the message names the system to choose.

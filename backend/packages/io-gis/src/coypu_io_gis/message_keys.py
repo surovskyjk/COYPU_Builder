@@ -327,7 +327,14 @@ MESSAGES: Final[dict[str, str]] = {
         "{free:.1f} GB"
     ),
     "pointcloud.child_reply": "'{name}' could not be read: the reading process gave no usable answer",
+    "pointcloud.changed": "'{name}' changed while it was read; import it again",
+    "pointcloud.decimal_comma": (
+        "'{name}', line {line}: a comma beside blanks can be a decimal mark or part two numbers; write the "
+        "decimals with a point, or part the columns with semicolons"
+    ),
     # T-319: photogrammetric meshes
+    "realitymesh.changed": "'{name}' or a file beside it changed while it was read; import it again",
+    "realitymesh.too_many_parts": "'{name}' is made of more than {limit} parts; join them before the export",
     "realitymesh.not_a_mesh": "'{name}' is not a mesh this program reads",
     "realitymesh.no_triangles": "'{name}' holds no triangles",
     "realitymesh.file_too_large": "'{name}' is larger than {limit:g} GB; divide the mesh into several files",
@@ -369,9 +376,12 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "realitymesh.outside": "'{name}' keeps a part in another file; export it as one file",
     "realitymesh.bad_offset": "'{name}' does not give the place of the mesh as three numbers",
-    "realitymesh.offset_crs": (
-        "'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; "
-        "remove the file to place the mesh yourself"
+    "realitymesh.local_system": (
+        "'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows, so "
+        "it is not used"
+    ),
+    "realitymesh.other_crs": (
+        "'{name}' gives the place of the mesh in {crs}, but the import is set to {chosen}; choose {crs}"
     ),
     "realitymesh.insertion_required": (
         "nothing says where '{name}' lies: give an insertion point and a rotation to place it"

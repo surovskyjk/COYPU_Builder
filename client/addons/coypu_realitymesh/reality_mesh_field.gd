@@ -47,7 +47,7 @@ var _since_choice := 0.0
 var _drawn := Vector2i.ZERO           # the tiles and the triangles shown now
 var _relist_wanted := true
 var _listing := false
-var _preparing := {}                  # {id, job, name} while a mesh's tiles are prepared
+var _preparing := {}                  # {id, key, job, project, name, told, cancelled} while a mesh's tree is asked for
 var _fetches := 0
 var _layer_defined := false
 var _generation := 0
@@ -62,19 +62,21 @@ func _init(style: RealityMeshStyle = null) -> void:
 func _ready() -> void:
 	_style.changed.connect(func() -> void: _choose_wanted = true)
 	EventBus.project_changed.connect(_on_project_changed)
-	EventBus.sources_changed.connect(func(_kind: String) -> void: relist())
+	EventBus.sources_changed.connect(_on_sources_changed)
 	EventBus.source_list_changed.connect(relist)
 	EventBus.layers_changed.connect(_on_layers_changed)
 	EventBus.backend_state_changed.connect(func(state: int) -> void: if state == Backend.State.READY: relist())
 	Origin.base_point_changed.connect(_on_base_point_changed)
 	Backend.job_progress.connect(_on_job_progress)
 	_run_listing()
+	_run_preparing()
 	for lane in LANES:
 		_run_lane()
 
 
 func _exit_tree() -> void:
 	_closing = true
+	_cancel_preparing()
 	if not _choice.is_empty():
 		WorkerThreadPool.wait_for_task_completion(_choice["task"])
 		_choice.clear()
@@ -138,7 +140,7 @@ func tile_node(mesh_id: String, index: int) -> MeshInstance3D:
 
 ## True when nothing is on its way and every chosen tile is shown: a capture waits for it.
 func settled() -> bool:
-	if _relist_wanted or _listing or _choose_wanted or not _choice.is_empty() or not _pending.is_empty() or not _queue.is_empty():
+	if _relist_wanted or _listing or not _preparing.is_empty() or not _unprepared().is_empty() or _choose_wanted or not _choice.is_empty() or not _pending.is_empty() or not _queue.is_empty():
 		return false
 	return _decoding.is_empty()
 
@@ -335,11 +337,6 @@ func _list() -> void:
 			await get_tree().create_timer(BUSY_BACKOFF_SEC).timeout
 		return
 	_take_meshes(envelope.result.get("meshes", []))
-	generation = _generation  # a mesh that changed was dropped just now
-	for mesh in _meshes.duplicate():
-		if _relist_wanted or generation != _generation:
-			return
-		await _prepare(mesh)
 
 
 func _take_meshes(listed: Array) -> void:
@@ -351,6 +348,8 @@ func _take_meshes(listed: Array) -> void:
 		_meshes.append(mesh)
 		keys[String(mesh["id"])] = String(mesh["key"])
 		opacities[String(mesh["id"])] = float(mesh.get("opacity", 1.0))
+	if not _preparing.is_empty() and not _is_wanted(_preparing["id"], _preparing["key"]):
+		_cancel_preparing()  # its source is gone, hidden or another one now
 	for mesh_id: String in _trees.keys():
 		if keys.get(mesh_id, "") != (_trees[mesh_id] as RealityMeshTree).key:
 			_drop_mesh(mesh_id)
@@ -376,24 +375,57 @@ func _drop_mesh(mesh_id: String) -> void:
 			_free_tile(tile_name)
 
 
+## Prepares the trees one after another, beside the listing: a list never waits for tiles that are being made.
+func _run_preparing() -> void:
+	while not _closing and is_inside_tree():
+		var mesh := {} if _relist_wanted or _listing else _unprepared()
+		if mesh.is_empty() or not (_request.is_valid() or Backend.state() == Backend.State.READY):
+			await get_tree().create_timer(IDLE_POLL_SEC).timeout
+		else:
+			await _prepare(mesh)
+
+
+## The first shown mesh whose tree is not read yet, or empty.
+func _unprepared() -> Dictionary:
+	for mesh in _meshes:
+		var mesh_id := String(mesh["id"])
+		if not _trees.has(mesh_id) and _is_shown(mesh) and _failed.get(mesh_id, "") != String(mesh["key"]):
+			return mesh
+	return {}
+
+
+func _is_wanted(mesh_id: String, key: String) -> bool:
+	return _meshes.any(func(mesh: Dictionary) -> bool: return mesh["id"] == mesh_id and mesh["key"] == key and _is_shown(mesh))
+
+
+func _cancel_preparing() -> void:
+	if _preparing.is_empty() or bool(_preparing["cancelled"]):
+		return
+	_preparing["cancelled"] = true
+	if _request.is_valid():
+		_request.call("job.cancel", {"job_id": _preparing["job"]}, TILE_TIMEOUT_SEC)
+	else:
+		Backend.cancel_job(_preparing["job"])
+
+
 ## Reads the tree of a shown mesh that has none yet. The backend makes the display tiles first when this computer has none.
 func _prepare(mesh: Dictionary) -> void:
 	var mesh_id := String(mesh["id"])
-	if _trees.has(mesh_id) or not _is_shown(mesh) or _failed.get(mesh_id, "") == String(mesh["key"]):
-		return
 	var generation := _generation
 	var job := Backend.new_job_id()
-	if not bool(mesh.get("ready", true)):
-		_preparing = {"job": job, "name": String(mesh.get("name", ""))}
+	var told := not bool(mesh.get("ready", true))
+	_preparing = {"job": job, "id": mesh_id, "key": String(mesh["key"]), "name": String(mesh.get("name", "")), "told": told,
+		"project": Session.project_id(), "cancelled": false}
+	if told:
 		_report_progress(0)
 	var envelope := await _ask("realitymesh.tiles", {"mesh_id": mesh_id, "job_id": job}, PREPARE_TIMEOUT_SEC)
-	var told := not _preparing.is_empty()
 	_preparing = {}
-	if _closing or not is_inside_tree() or generation != _generation:
+	if _closing or not is_inside_tree() or generation != _generation or not _is_wanted(mesh_id, String(mesh["key"])):
 		return
 	if envelope.type != "res":
+		if Backend.is_cancelled(envelope):
+			return
 		if String(envelope.error.get("code", "")) == "E_BUSY":
-			_relist_wanted = true
 			await get_tree().create_timer(BUSY_BACKOFF_SEC).timeout
 			return
 		_failed[mesh_id] = String(mesh["key"])
@@ -411,7 +443,7 @@ func _prepare(mesh: Dictionary) -> void:
 
 
 func _on_job_progress(job_id: String, progress: Dictionary) -> void:
-	if not _preparing.is_empty() and job_id == _preparing["job"]:
+	if not _preparing.is_empty() and job_id == _preparing["job"] and bool(_preparing["told"]):
 		_report_progress(int(progress.get("done", 0)))
 
 
@@ -419,9 +451,20 @@ func _report_progress(percent: int) -> void:
 	EventBus.status_message.emit(tr("Preparing the photogrammetric mesh “%s” for display: %s %%") % [_preparing["name"], Fmt.count(percent)])
 
 
+## A source of a kind came or was read again: the trees of this kind are read again, since a reload may have made new tiles.
+func _on_sources_changed(kind: String) -> void:
+	if kind == "reality_mesh":
+		_failed.clear()
+		for mesh_id: String in _trees.keys():
+			_drop_mesh(mesh_id)
+	relist()
+
+
 ## The project or something in it was replaced: a mesh whose key is the same keeps its tiles.
 func _on_project_changed() -> void:
 	_failed.clear()
+	if not _preparing.is_empty() and _preparing["project"] != Session.project_id():
+		_cancel_preparing()
 	relist()
 
 
@@ -439,6 +482,8 @@ func _on_base_point_changed(_easting: float, _northing: float, _height: float) -
 
 func _on_layers_changed() -> void:
 	_free_hidden()
+	if not _preparing.is_empty() and not _is_wanted(_preparing["id"], _preparing["key"]):
+		_cancel_preparing()  # it was hidden
 	_choose_wanted = true
 	if _meshes.any(func(mesh: Dictionary) -> bool: return _is_shown(mesh) and not _trees.has(String(mesh["id"]))):
 		relist()

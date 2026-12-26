@@ -63,6 +63,8 @@ A file with another link, or a link with a missing half, is damaged: the project
   source with no reading on this computer is looked for during the open, for 2 s in total.
 - **Changed content is never taken silently.** The project shows the recorded reading. `reference.reload` takes the
   new content as a re-import with a change report, and its undo brings the earlier reading back from the cache.
+  For a point cloud and a photogrammetric mesh it also makes the display tiles again, so it runs with an unchanged
+  file too; for every other source an unchanged file is refused (`reference.nothing_to_reload`).
 - **Missing, with no reading on this computer:** the source is not available and names the reason. Its records
   stay, also through a save.
 

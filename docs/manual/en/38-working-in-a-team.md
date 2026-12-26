@@ -38,7 +38,7 @@ source. Under it you read where the files of the selected one are, who else sees
 |---|---|
 | **Embed** | Copies the files into the project file. |
 | **Link…** | Writes the embedded files to a folder and links them. The folder is `<project>_files` beside the project unless you choose another. |
-| **Reload** | Reads a changed file again with the same settings and lists what changed. **Ctrl+Z** takes it back. |
+| **Reload** | Reads a changed file again with the same settings and lists what changed. A point cloud or a photogrammetric mesh is also prepared for display again, even when its file has not changed. **Ctrl+Z** takes it back. |
 | **Locate…** | Finds a file that moved. Choose the file or a folder to look in; only a file with the same content is taken, even under another name. |
 | **Show in folder** | Opens the file manager where the file is. |
 | **Details…** | The document code, revision, status, suitability, discipline, author and a note. All are optional. |

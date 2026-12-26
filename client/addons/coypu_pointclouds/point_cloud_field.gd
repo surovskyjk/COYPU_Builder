@@ -53,7 +53,7 @@ var _since_choice := 0.0
 var _drawn_points := 0
 var _relist_wanted := true
 var _listing := false
-var _preparing := {}                  # {id, job, name} while a cloud's tiles are prepared
+var _preparing := {}                  # {id, key, job, project, name, told, cancelled} while a cloud's tree is asked for
 var _fetches := 0
 var _layer_codes := PackedInt32Array()
 var _generation := 0
@@ -68,19 +68,21 @@ func _init(style: PointCloudStyle = null) -> void:
 func _ready() -> void:
 	_style.changed.connect(_on_style_changed)
 	EventBus.project_changed.connect(_on_project_changed)
-	EventBus.sources_changed.connect(func(_kind: String) -> void: relist())
+	EventBus.sources_changed.connect(_on_sources_changed)
 	EventBus.source_list_changed.connect(relist)
 	EventBus.layers_changed.connect(_on_layers_changed)
 	EventBus.backend_state_changed.connect(func(state: int) -> void: if state == Backend.State.READY: relist())
 	Origin.base_point_changed.connect(_on_base_point_changed)
 	Backend.job_progress.connect(_on_job_progress)
 	_run_listing()
+	_run_preparing()
 	for lane in LANES:
 		_run_lane()
 
 
 func _exit_tree() -> void:
 	_closing = true
+	_cancel_preparing()
 	if not _choice.is_empty():
 		WorkerThreadPool.wait_for_task_completion(_choice["task"])
 		_choice.clear()
@@ -140,7 +142,7 @@ func tile_node(cloud_id: String, index: int) -> MeshInstance3D:
 
 ## True when nothing is on its way and every chosen tile is shown: a capture waits for it.
 func settled() -> bool:
-	if _relist_wanted or _listing or _choose_wanted or not _choice.is_empty() or not _pending.is_empty() or not _queue.is_empty():
+	if _relist_wanted or _listing or not _preparing.is_empty() or not _unprepared().is_empty() or _choose_wanted or not _choice.is_empty() or not _pending.is_empty() or not _queue.is_empty():
 		return false
 	return _ready_queue.is_empty()
 
@@ -324,11 +326,6 @@ func _list() -> void:
 			await get_tree().create_timer(BUSY_BACKOFF_SEC).timeout
 		return
 	_take_clouds(envelope.result.get("clouds", []))
-	generation = _generation  # a cloud that changed was dropped just now
-	for cloud in _clouds.duplicate():
-		if _relist_wanted or generation != _generation:
-			return
-		await _prepare(cloud)
 
 
 func _take_clouds(listed: Array) -> void:
@@ -338,6 +335,8 @@ func _take_clouds(listed: Array) -> void:
 		var cloud: Dictionary = entry
 		_clouds.append(cloud)
 		keys[String(cloud["id"])] = String(cloud["key"])
+	if not _preparing.is_empty() and not _is_wanted(_preparing["id"], _preparing["key"]):
+		_cancel_preparing()  # its source is gone, hidden or another one now
 	for cloud_id: String in _trees.keys():
 		if keys.get(cloud_id, "") != (_trees[cloud_id] as PointCloudTree).key:
 			_drop_cloud(cloud_id)
@@ -356,25 +355,57 @@ func _drop_cloud(cloud_id: String) -> void:
 			_free_tile(tile_name)
 
 
+## Prepares the trees one after another, beside the listing: a list never waits for tiles that are being made.
+func _run_preparing() -> void:
+	while not _closing and is_inside_tree():
+		var cloud := {} if _relist_wanted or _listing else _unprepared()
+		if cloud.is_empty() or not (_request.is_valid() or Backend.state() == Backend.State.READY):
+			await get_tree().create_timer(IDLE_POLL_SEC).timeout
+		else:
+			await _prepare(cloud)
+
+
+## The first shown cloud whose tree is not read yet, or empty.
+func _unprepared() -> Dictionary:
+	for cloud in _clouds:
+		var cloud_id := String(cloud["id"])
+		if not _trees.has(cloud_id) and _is_shown(cloud) and _failed.get(cloud_id, "") != String(cloud["key"]):
+			return cloud
+	return {}
+
+
+func _is_wanted(cloud_id: String, key: String) -> bool:
+	return _clouds.any(func(cloud: Dictionary) -> bool: return cloud["id"] == cloud_id and cloud["key"] == key and _is_shown(cloud))
+
+
+func _cancel_preparing() -> void:
+	if _preparing.is_empty() or bool(_preparing["cancelled"]):
+		return
+	_preparing["cancelled"] = true
+	if _request.is_valid():
+		_request.call("job.cancel", {"job_id": _preparing["job"]}, TILE_TIMEOUT_SEC)
+	else:
+		Backend.cancel_job(_preparing["job"])
+
+
 ## Reads the tree of a shown cloud that has none yet. The backend makes the display tiles first when this computer has none.
 func _prepare(cloud: Dictionary) -> void:
 	var cloud_id := String(cloud["id"])
-	if _trees.has(cloud_id) or not _is_shown(cloud) or _failed.get(cloud_id, "") == String(cloud["key"]):
-		return
 	var generation := _generation
 	var job := Backend.new_job_id()
-	if not bool(cloud.get("ready", true)):
-		_preparing = {"job": job, "name": String(cloud.get("name", ""))}
+	var told := not bool(cloud.get("ready", true))
+	_preparing = {"job": job, "id": cloud_id, "key": String(cloud["key"]), "name": String(cloud.get("name", "")), "told": told,
+		"project": Session.project_id(), "cancelled": false}
+	if told:
 		_report_progress(0)
 	var envelope := await _ask("pointcloud.tiles", {"cloud_id": cloud_id, "job_id": job}, PREPARE_TIMEOUT_SEC)
-	var told := not _preparing.is_empty()
 	_preparing = {}
-	if _closing or not is_inside_tree() or generation != _generation:
+	if _closing or not is_inside_tree() or generation != _generation or not _is_wanted(cloud_id, String(cloud["key"])):
 		return
 	if envelope.type != "res":
-		var code := String(envelope.error.get("code", ""))
-		if code == "E_BUSY":
-			_relist_wanted = true
+		if Backend.is_cancelled(envelope):
+			return
+		if String(envelope.error.get("code", "")) == "E_BUSY":
 			await get_tree().create_timer(BUSY_BACKOFF_SEC).timeout
 			return
 		_failed[cloud_id] = String(cloud["key"])
@@ -393,7 +424,7 @@ func _prepare(cloud: Dictionary) -> void:
 
 
 func _on_job_progress(job_id: String, progress: Dictionary) -> void:
-	if not _preparing.is_empty() and job_id == _preparing["job"]:
+	if not _preparing.is_empty() and job_id == _preparing["job"] and bool(_preparing["told"]):
 		_report_progress(int(progress.get("done", 0)))
 
 
@@ -401,9 +432,20 @@ func _report_progress(percent: int) -> void:
 	EventBus.status_message.emit(tr("Preparing the point cloud “%s” for display: %s %%") % [_preparing["name"], Fmt.count(percent)])
 
 
+## A source of a kind came or was read again: the trees of this kind are read again, since a reload may have made new tiles.
+func _on_sources_changed(kind: String) -> void:
+	if kind == "pointcloud":
+		_failed.clear()
+		for cloud_id: String in _trees.keys():
+			_drop_cloud(cloud_id)
+	relist()
+
+
 ## The project or something in it was replaced: a cloud whose key is the same keeps its tiles.
 func _on_project_changed() -> void:
 	_failed.clear()
+	if not _preparing.is_empty() and _preparing["project"] != Session.project_id():
+		_cancel_preparing()
 	relist()
 
 
@@ -429,6 +471,8 @@ func _on_layers_changed() -> void:
 	for material: ShaderMaterial in _materials.values():
 		PointCloudMaterials.apply(material, _style)
 	_free_hidden()
+	if not _preparing.is_empty() and not _is_wanted(_preparing["id"], _preparing["key"]):
+		_cancel_preparing()  # it was hidden
 	_choose_wanted = true
 	if _clouds.any(func(cloud: Dictionary) -> bool: return _is_shown(cloud) and not _trees.has(String(cloud["id"]))):
 		relist()

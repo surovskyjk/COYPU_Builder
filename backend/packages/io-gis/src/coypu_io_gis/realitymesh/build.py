@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import MessageError, keyed
 from coypu_model.sources import ImportSettings
 
-BUILD_VERSION = 1  # what the build makes of a file; bump it when that changes
+BUILD_VERSION = 2  # what the build makes of a file; bump it when that changes
 BUILD_TARGET = "coypu_io_gis.realitymesh.build:build_job"
 OBJ, GLB = "obj", "glb"
 UP_AXIS = {OBJ: "Z", GLB: "Y"}  # what each format's files mostly mean, unless the import says otherwise
@@ -116,8 +116,9 @@ def build_job(
         pictures = Pictures(mesh.pictures, name)
         axis = settings.up_axis or UP_AXIS[form]
         middle = turned(np.array([(mesh.positions.min(axis=0) + mesh.positions.max(axis=0)) / 2]), axis)[0]
-        place = place_of(offset_beside(source), middle, settings.linear_unit_m)
-        points = _placed(mesh, axis, placer(place, settings, transform, name), name)
+        offset = offset_beside(source)
+        place = place_of(offset, middle, settings.linear_unit_m)
+        points = _placed(mesh, axis, placer(place, offset, settings, transform, name), name)
         mesh.positions = np.zeros((0, 3))
         if clip is not None:
             _within(mesh, points, clip)
@@ -142,11 +143,21 @@ def _check_space(root: Path, size: int, name: str) -> None:
 
 
 def ensure_tiles(
-    path: Path, name: str, form: str, key: str, size: int, settings: ImportSettings, transform: Any, clip: Any
+    path: Path,
+    name: str,
+    form: str,
+    key: str,
+    size: int,
+    settings: ImportSettings,
+    transform: Any,
+    clip: Any,
+    unchanged: Callable[[], bool],
 ) -> store.TileStore | None:
     """The tiles named `key`, built from the mesh at `path` when this computer has none; None when the clip
-    leaves no triangle. `size` is the bytes of the mesh and its pictures. Raises a keyed `ValueError` for a
-    file that cannot be read, and `Cancelled` when its job is."""
+    leaves no triangle. `size` is the bytes of the mesh and its pictures. `unchanged` says after the build
+    whether the mesh and its companions are still the files `key` was made of: the tiles of others must not
+    take it, so the import is refused. Raises a keyed `ValueError` for a file that cannot be read, and
+    `Cancelled` when its job is."""
     from coypu_io_gis import jobs
 
     held = store.CACHE.opened(key)
@@ -162,6 +173,8 @@ def ensure_tiles(
                 text = jobs.run_job(BUILD_TARGET, args, limit, name)
             else:
                 text = build_job(*args, token=jobs.default_token(name, size))
+        if not unchanged():
+            raise refuse("realitymesh.changed", name)
         try:
             found, refused = checked_answer(text, "realitymesh.", ("read", "kept"))
         except ValueError:
