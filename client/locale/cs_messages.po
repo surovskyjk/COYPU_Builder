@@ -2740,15 +2740,15 @@ msgstr "Autorství a licenci určuje poskytovatel dat"
 
 #. the heights of '{name}' are {system} and the project's are {project}; they are read as they are, with no correction
 msgid "import.heights_differ"
-msgstr ""
+msgstr "Výšky v „{name}“ jsou v systému {system}, výšky projektu v systému {project}. Čtou se tak, jak jsou, bez opravy"
 
 #. the heights of '{name}' are {system} and the project's are {project}: usually {low:+.2f} to {high:+.2f} m apart. They are read as they are, with no correction
 msgid "import.heights_differ_by"
-msgstr ""
+msgstr "Výšky v „{name}“ jsou v systému {system}, výšky projektu v systému {project}: obvykle se liší o {low:+.2f} až {high:+.2f} m. Čtou se tak, jak jsou, bez opravy"
 
 #. '{name}' does not say which height system its heights are in; they are read as {project}. Ask who made the data
 msgid "import.heights_unknown"
-msgstr ""
+msgstr "„{name}“ neuvádí, v jakém výškovém systému má výšky; čtou se jako {project}. Zeptejte se toho, kdo data pořídil"
 
 #. {name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them
 msgid "import.ifc_alignments_only"
@@ -3060,11 +3060,11 @@ msgstr "{name}: v ořezu nejsou žádné body"
 
 #. the project has no track and no base point yet; give a point
 msgid "map_scale.no_place"
-msgstr ""
+msgstr "Projekt zatím nemá kolej ani výchozí bod; zadejte bod"
 
 #. the project's coordinates are not on a map projection, so a length on the ground and on the map cannot be compared
 msgid "map_scale.no_projection"
-msgstr ""
+msgstr "Souřadnice projektu nejsou v mapovém zobrazení, takže délku v terénu a v mapě nelze porovnat"
 
 #. cannot read '{name}': {reason}
 msgid "material.cannot_read"
@@ -3752,91 +3752,91 @@ msgstr "Čekal se soubor druhu {kind}"
 
 #. '{name}', line {line}: not a point like the lines before it: {text}
 msgid "pointcloud.bad_line"
-msgstr ""
+msgstr "„{name}“, řádek {line}: není to bod jako na předchozích řádcích: {text}"
 
 #. '{name}' holds a coordinate that is not a number
 msgid "pointcloud.bad_numbers"
-msgstr ""
+msgstr "„{name}“ obsahuje souřadnici, která není číslo"
 
 #. '{name}' says its points start at byte {offset}, but it has only {size} bytes; it may be cut short
 msgid "pointcloud.bad_offset"
-msgstr ""
+msgstr "„{name}“ uvádí, že jeho body začínají na bajtu {offset}, má ale jen {size} bajtů; nejspíš není celý"
 
 #. '{name}' scales its coordinates by {scale}, which must be above 0
 msgid "pointcloud.bad_scale"
-msgstr ""
+msgstr "„{name}“ násobí souřadnice měřítkem {scale}, které musí být větší než 0"
 
 #. {name} must be above 0 and at most {limit:g}
 msgid "pointcloud.bad_value"
-msgstr ""
+msgstr "{name} musí být větší než 0 a nejvýše {limit:g}"
 
 #. '{name}' could not be read: the reading process gave no usable answer
 msgid "pointcloud.child_reply"
-msgstr ""
+msgstr "„{name}“ se nepodařilo načíst: čtecí proces nedal použitelnou odpověď"
 
 #. '{name}' ends before its points do; it is cut short
 msgid "pointcloud.cut"
-msgstr ""
+msgstr "„{name}“ končí dřív než jeho body; není celý"
 
 #. '{name}' is damaged and cannot be read: {detail}
 msgid "pointcloud.damaged"
-msgstr ""
+msgstr "„{name}“ je poškozený a nelze jej načíst: {detail}"
 
 #. '{name}' says it holds {count} points, but there are {there}; it may be cut short
 msgid "pointcloud.false_count"
-msgstr ""
+msgstr "„{name}“ uvádí {count} bodů, je jich v něm ale {there}; nejspíš není celý"
 
 #. '{name}' cannot be shown on this computer: its file cannot be read ({reason})
 msgid "pointcloud.file_unread"
-msgstr ""
+msgstr "„{name}“ nelze v tomto počítači zobrazit: jeho soubor nejde přečíst ({reason})"
 
 #. '{name}' cannot be shown on this computer: its file is not here, or it is not the file that was imported
 msgid "pointcloud.no_file"
-msgstr ""
+msgstr "„{name}“ nelze v tomto počítači zobrazit: jeho soubor tu není, nebo to není ten, který byl importován"
 
 #. '{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB
 msgid "pointcloud.no_space"
-msgstr ""
+msgstr "„{name}“ potřebuje pro zobrazovací dlaždice asi {needed:.1f} GB volného místa na disku, volných je {free:.1f} GB"
 
 #. there is no display tile {tile}; the cloud has {tiles}
 msgid "pointcloud.no_tile"
-msgstr ""
+msgstr "Zobrazovací dlaždice {tile} neexistuje; mračno jich má {tiles}"
 
 #. '{name}', line {line}: a coordinate is not a number
 msgid "pointcloud.not_finite"
-msgstr ""
+msgstr "„{name}“, řádek {line}: souřadnice není číslo"
 
 #. {name} must be made of finite numbers, not all of them 0
 msgid "pointcloud.not_finite_value"
-msgstr ""
+msgstr "{name} musí být z konečných čísel, která nejsou všechna 0"
 
 #. '{name}' has points that cannot be placed in the project's coordinate system
 msgid "pointcloud.not_in_crs"
-msgstr ""
+msgstr "„{name}“ má body, které nelze umístit do souřadnicového systému projektu"
 
 #. '{name}' is not a LAS or LAZ file
 msgid "pointcloud.not_las"
-msgstr ""
+msgstr "„{name}“ není soubor LAS ani LAZ"
 
 #. '{name}' does not hold points as text: a line needs x y z, then an intensity, or red green blue, or both
 msgid "pointcloud.not_text"
-msgstr ""
+msgstr "„{name}“ neobsahuje body jako text: na řádku má být x y z, pak intenzita, nebo červená zelená modrá, nebo obojí"
 
 #. the point cloud's display tiles have changed; list them again
 msgid "pointcloud.other_tiles"
-msgstr ""
+msgstr "Zobrazovací dlaždice mračna bodů se změnily; vyžádejte si je znovu"
 
 #. '{name}' holds {count} points, more than the limit of {limit}
 msgid "pointcloud.too_many"
-msgstr ""
+msgstr "„{name}“ má {count} bodů, víc než dovolených {limit}"
 
 #. '{name}' reaches more than {limit:g} km from its first point; import it with a clip, or check its coordinate system
 msgid "pointcloud.too_wide"
-msgstr ""
+msgstr "„{name}“ sahá dál než {limit:g} km od svého prvního bodu; importujte jej s ořezem, nebo zkontrolujte jeho souřadnicový systém"
 
 #. the project has no point cloud '{cloud}'
 msgid "pointcloud.unknown"
-msgstr ""
+msgstr "Projekt nemá mračno bodů „{cloud}“"
 
 #. cannot read the price list '{name}': {reason}
 msgid "pricelist.cannot_read"
@@ -4324,195 +4324,195 @@ msgstr "Krok historie {seq} nevznikl příkazem, proto historii nelze zapsat jak
 
 #. '{name}' is already {storage}
 msgid "reference.already"
-msgstr ""
+msgstr "„{name}“ už takto uložen je: {storage}"
 
 #. '{name}' is being written; check it again once that is done
 msgid "reference.being_written"
-msgstr ""
+msgstr "Do „{name}“ se právě zapisuje; zkontrolujte jej znovu, až zápis skončí"
 
 #. '{name}' is a type of file the project cannot hold
 msgid "reference.cannot_hold"
-msgstr ""
+msgstr "„{name}“ je druh souboru, který projekt nemůže obsahovat"
 
 #. '{name}' cannot be reloaded: {reason}
 msgid "reference.cannot_reload"
-msgstr ""
+msgstr "„{name}“ nelze znovu načíst: {reason}"
 
 #. '{name}' changed while it was copied; try again
 msgid "reference.changed_while_copied"
-msgstr ""
+msgstr "„{name}“ se během kopírování změnil; zkuste to znovu"
 
 #. '{name}' changed while it was read, so nothing was taken from it: try again once it is not being written
 msgid "reference.changed_while_read"
-msgstr ""
+msgstr "„{name}“ se během čtení změnil, takže se z něj nic nepřevzalo; zkuste to znovu, až se do něj přestane zapisovat"
 
 #. '{beside}' appeared beside '{name}' and changes how it is read; reload it
 msgid "reference.file_beside"
-msgstr ""
+msgstr "Vedle „{name}“ se objevil soubor „{beside}“, který mění jeho čtení; načtěte jej znovu"
 
 #. '{name}' has another content than the project recorded; reload it to take the new one
 msgid "reference.file_changed"
-msgstr ""
+msgstr "„{name}“ má jiný obsah, než jaký projekt zaznamenal; nový obsah převezmete, když jej znovu načtete"
 
 #. '{name}' is not where its link says
 msgid "reference.file_missing"
-msgstr ""
+msgstr "„{name}“ není tam, kam vede jeho odkaz"
 
 #. the folder does not exist, or is not a folder
 msgid "reference.folder_missing"
-msgstr ""
+msgstr "Složka neexistuje, nebo to není složka"
 
 #. the folder must be an absolute path
 msgid "reference.folder_not_absolute"
-msgstr ""
+msgstr "Složku zadejte úplnou cestou"
 
 #. the folder holds more than {limit} files; name one closer to the files
 msgid "reference.folder_too_large"
-msgstr ""
+msgstr "Ve složce je víc než {limit} souborů; vyberte složku blíž k hledaným souborům"
 
 #. the field '{field}' is not valid: a text of at most {limit} characters
 msgid "reference.info_field"
-msgstr ""
+msgstr "Pole „{field}“ není platné: text nejvýše {limit} znaků"
 
 #. '{status}' is not a status: one of {statuses}, or none
 msgid "reference.info_status"
-msgstr ""
+msgstr "„{status}“ není stav: jeden z {statuses}, nebo žádný"
 
 #. the files could not be read or written: {reason}
 msgid "reference.io_failed"
-msgstr ""
+msgstr "Soubory se nepodařilo přečíst nebo zapsat: {reason}"
 
 #. the link of '{name}' leaves the project's folder, and nobody confirmed it on this computer; locate it to confirm
 msgid "reference.link_outside"
-msgstr ""
+msgstr "Odkaz na „{name}“ vede mimo složku projektu a v tomto počítači jej nikdo nepotvrdil; potvrdíte jej tím, že soubor vyhledáte"
 
 #. the link of '{name}' leads through a symbolic link or a junction, which is not followed; locate the file itself
 msgid "reference.link_redirected"
-msgstr ""
+msgstr "Odkaz na „{name}“ vede přes symbolický odkaz nebo spojení složek, které se nesleduje; vyhledejte přímo soubor"
 
 #. the link of '{name}' is not one a file can have
 msgid "reference.link_unusable"
-msgstr ""
+msgstr "Odkaz na „{name}“ není takový, jaký soubor může mít"
 
 #. give either a folder or the files, not both and not neither
 msgid "reference.locate_one"
-msgstr ""
+msgstr "Zadejte buď složku, nebo soubory, ne obojí ani nic"
 
 #. '{source}' has no linked file named '{name}'
 msgid "reference.locate_unknown_file"
-msgstr ""
+msgstr "„{source}“ nemá připojený soubor „{name}“"
 
 #. the folder already holds another '{name}'; name another folder
 msgid "reference.name_taken"
-msgstr ""
+msgstr "Ve složce už je jiný soubor „{name}“; zvolte jinou složku"
 
 #. '{name}' did not answer in time; it is looked at again by the next check
 msgid "reference.no_answer"
-msgstr ""
+msgstr "„{name}“ včas neodpověděl; podívá se na něj další kontrola"
 
 #. project has no CRS; set one first
 msgid "reference.no_crs"
-msgstr ""
+msgstr "Projekt nemá souřadnicový systém; nejprve jej nastavte"
 
 #. '{name}' keeps no files, so it has no storage to change
 msgid "reference.no_files"
-msgstr ""
+msgstr "„{name}“ nemá vlastní soubory, takže není co jinak uložit"
 
 #. this computer keeps no reading of it, and {reason}
 msgid "reference.no_reading"
-msgstr ""
+msgstr "Tento počítač nemá jeho uložené načtení a {reason}"
 
 #. it was not looked at yet in this session
 msgid "reference.not_checked"
-msgstr ""
+msgstr "V této relaci zatím nebyl zkontrolován"
 
 #. no file with the content of '{name}' was found there
 msgid "reference.not_found"
-msgstr ""
+msgstr "Soubor s obsahem „{name}“ tam nebyl nalezen"
 
 #. '{name}' is embedded in the project, so it has no link
 msgid "reference.not_linked"
-msgstr ""
+msgstr "„{name}“ je vložen v projektu, takže nemá odkaz"
 
 #. '{name}' cannot be embedded: {reason}
 msgid "reference.not_ok"
-msgstr ""
+msgstr "„{name}“ nelze vložit: {reason}"
 
 #. the files of '{name}' are the ones the project recorded
 msgid "reference.nothing_to_reload"
-msgstr ""
+msgstr "Soubory „{name}“ jsou ty, které projekt zaznamenal"
 
 #. '{name}' has another content than the project recorded
 msgid "reference.other_content"
-msgstr ""
+msgstr "„{name}“ má jiný obsah, než jaký projekt zaznamenal"
 
 #. the folder of a pack must be new or empty
 msgid "reference.pack_folder_used"
-msgstr ""
+msgstr "Složka pro balíček musí být nová, nebo prázdná"
 
 #. '{form}' is not a form of a pack: 'folder', 'zip' or 'single'
 msgid "reference.pack_form"
-msgstr ""
+msgstr "„{form}“ není podoba balíčku: „folder“, „zip“, nebo „single“"
 
 #. a pack cannot be written over the project itself
 msgid "reference.pack_own_file"
-msgstr ""
+msgstr "Balíček nelze zapsat přes samotný projekt"
 
 #. a pack of the form '{form}' is written to a file that ends in {suffix}
 msgid "reference.pack_suffix"
-msgstr ""
+msgstr "Balíček v podobě „{form}“ se zapisuje do souboru s příponou {suffix}"
 
 #. '{name}' is left out: {reason}
 msgid "reference.pack_too_large"
-msgstr ""
+msgstr "„{name}“ se vynechá: {reason}"
 
 #. this computer does not know where '{name}' is; locate it
 msgid "reference.place_unknown"
-msgstr ""
+msgstr "Tento počítač neví, kde je „{name}“; vyhledejte jej"
 
 #. save the project first: its linked files are written to a folder beside it
 msgid "reference.project_not_saved"
-msgstr ""
+msgstr "Nejprve projekt uložte: jeho připojené soubory se zapisují do složky vedle něj"
 
 #. this version reads its linked file differently; reload it to take the new reading
 msgid "reference.read_differently"
-msgstr ""
+msgstr "Tato verze čte jeho připojený soubor jinak; nové načtení převezmete, když jej znovu načtete"
 
 #. '{name}' is not a name for a root: 1 to 40 lower-case letters, digits, '-' and '_', beginning with a letter, and not 'project'
 msgid "reference.root_name"
-msgstr ""
+msgstr "„{name}“ nemůže být název pojmenované složky: 1 až 40 malých písmen bez diakritiky, číslic a znaků „-“ a „_“, na začátku písmeno, a ne „project“"
 
 #. '{name}' is under the root '{root}', which has no folder on this computer
 msgid "reference.root_unmapped"
-msgstr ""
+msgstr "„{name}“ je v pojmenované složce „{root}“, která v tomto počítači nemá umístění"
 
 #. this computer's settings of the linked files could not be written: {reason}
 msgid "reference.settings_failed"
-msgstr ""
+msgstr "Nastavení připojených souborů v tomto počítači se nepodařilo zapsat: {reason}"
 
 #. '{name}' cannot be embedded: {reason}
 msgid "reference.too_large"
-msgstr ""
+msgstr "„{name}“ nelze vložit: {reason}"
 
 #. this step brings back an earlier content of '{source}', which the project no longer holds: {reason}. Nothing was changed
 msgid "reference.undo_needs_file"
-msgstr ""
+msgstr "Tento krok vrací dřívější obsah „{source}“, který už projekt nemá: {reason}. Nic se nezměnilo"
 
 #. '{place}' is not a place for linked files: 'beside' or 'in_place'
 msgid "reference.unknown_place"
-msgstr ""
+msgstr "„{place}“ není místo pro připojené soubory: „beside“, nebo „in_place“"
 
 #. no source has the id '{source_id}'
 msgid "reference.unknown_source"
-msgstr ""
+msgstr "Zdroj s identifikátorem „{source_id}“ neexistuje"
 
 #. '{storage}' is not a storage: one of {storages}
 msgid "reference.unknown_storage"
-msgstr ""
+msgstr "„{storage}“ není způsob uložení: jeden z {storages}"
 
 #. '{name}' could not be written: {reason}
 msgid "reference.write_failed"
-msgstr ""
+msgstr "„{name}“ se nepodařilo zapsat: {reason}"
 
 #. no section is assigned at station {station:g}
 msgid "region.no_section"
@@ -5444,47 +5444,47 @@ msgstr "„{name}“ není nastavení projektu"
 
 #. the coordinates have 0 to {limit} decimals
 msgid "setting_out.bad_decimals"
-msgstr ""
+msgstr "Souřadnice mají 0 až {limit} desetinných míst"
 
 #. the setting-out table is written as csv, xlsx or pdf, got '{format}'
 msgid "setting_out.bad_format"
-msgstr ""
+msgstr "Vytyčovací tabulka se zapisuje jako csv, xlsx nebo pdf, zadáno „{format}“"
 
 #. the interval lies between {low:g} and {high:g} m
 msgid "setting_out.bad_interval"
-msgstr ""
+msgstr "Krok leží mezi {low:g} a {high:g} m"
 
 #. a line is axis, left_rail or right_rail, got '{line}'
 msgid "setting_out.bad_line"
-msgstr ""
+msgstr "Linie je axis, left_rail nebo right_rail, zadáno „{line}“"
 
 #. at most {count} offsets, each within {limit:g} m of the axis
 msgid "setting_out.bad_offsets"
-msgstr ""
+msgstr "Nejvýše {count} odsazení, každé do {limit:g} m od osy"
 
 #. the order of the coordinates is EN or YX, got '{order}'
 msgid "setting_out.bad_order"
-msgstr ""
+msgstr "Pořadí souřadnic je EN nebo YX, zadáno „{order}“"
 
 #. the points are main, interval or both, got '{points}'
 msgid "setting_out.bad_points"
-msgstr ""
+msgstr "Body jsou main, interval nebo both, zadáno „{points}“"
 
 #. the project names no height system, so the file says its heights are not named
 msgid "setting_out.no_height_system"
-msgstr ""
+msgstr "Projekt neuvádí výškový systém, a proto je v souboru napsáno, že systém výšek není uveden"
 
 #. choose a line: the axis, a rail or an offset
 msgid "setting_out.no_line"
-msgstr ""
+msgstr "Vyberte linii: osu, kolejnici, nebo odsazení"
 
 #. the table would hold more than {limit} points; choose a longer interval
 msgid "setting_out.too_many"
-msgstr ""
+msgstr "Tabulka by měla víc než {limit} bodů; zvolte delší krok"
 
 #. there is no track '{id}' in the active variant
 msgid "setting_out.unknown_design"
-msgstr ""
+msgstr "V aktivní variantě není kolej „{id}“"
 
 #. the title block cell {cell} lies outside the frame
 msgid "sheet.cell_outside"
@@ -6428,267 +6428,267 @@ msgstr "V oblasti ořezu není žádný trojúhelník s hranami do {limit:g} m: 
 
 #. trip {number} departs from {stop} before it arrives there
 msgid "timetable.arrival_after_departure"
-msgstr ""
+msgstr "Spoj {number} odjíždí ze zastávky {stop} dřív, než do ní přijede"
 
 #. a day type's code has 1 to {limit} characters, with no space, comma or bar
 msgid "timetable.bad_code"
-msgstr ""
+msgstr "Značka typu dne má 1 až {limit} znaků, bez mezery, čárky, středníku a svislé čáry"
 
 #. a line's colour is written #rrggbb
 msgid "timetable.bad_colour"
-msgstr ""
+msgstr "Barva linky se zapisuje #rrggbb"
 
 #. the timetable has {count} of '{name}'; it holds {low} to {high}
 msgid "timetable.bad_count"
-msgstr ""
+msgstr "Jízdní řád má {count} položek „{name}“; smí jich mít {low} až {high}"
 
 #. trip {number} runs in a direction its line does not have
 msgid "timetable.bad_direction"
-msgstr ""
+msgstr "Spoj {number} jede směrem, který jeho linka nemá"
 
 #. trips follow each other after {low} seconds or more
 msgid "timetable.bad_headway"
-msgstr ""
+msgstr "Spoje po sobě následují nejdřív po {low} s"
 
 #. the timetable's '{name}' is one line of at most {limit} characters with no control character
 msgid "timetable.bad_line"
-msgstr ""
+msgstr "„{name}“ v jízdním řádu je jeden řádek nejvýše {limit} znaků bez řídicích znaků"
 
 #. '{mode}' is not a mode; the modes are {modes}
 msgid "timetable.bad_mode"
-msgstr ""
+msgstr "„{mode}“ není druh dopravy; druhy jsou {modes}"
 
 #. the trips' numbers leave the range from 0 to {limit}, or do not differ
 msgid "timetable.bad_numbers"
-msgstr ""
+msgstr "Čísla spojů jsou mimo rozsah 0 až {limit}, nebo se opakují"
 
 #. trip {number} has {count} times, but its direction has {stops} stops
 msgid "timetable.bad_times"
-msgstr ""
+msgstr "Spoj {number} má počet časů {count}, jeho směr má ale počet zastávek {stops}"
 
 #. a trip's number is a whole number from 0 to {limit}
 msgid "timetable.bad_trip_number"
-msgstr ""
+msgstr "Číslo spoje je celé číslo od 0 do {limit}"
 
 #. the window ends after it starts, and lies between 0:00 and 30:00
 msgid "timetable.bad_window"
-msgstr ""
+msgstr "Časový úsek končí po svém začátku a leží mezi 0:00 a 30:00"
 
 #. duty {duty} is back in the depot before its last trip arrives
 msgid "timetable.depot_in_early"
-msgstr ""
+msgstr "Výkon {duty} je zpět ve vozovně dřív, než přijede jeho poslední spoj"
 
 #. duty {duty} leaves the depot after its first trip departs
 msgid "timetable.depot_out_late"
-msgstr ""
+msgstr "Výkon {duty} vyjíždí z vozovny až po odjezdu svého prvního spoje"
 
 #. duty {duty}: trip {before} ends at {end}, but trip {after} starts at {start}
 msgid "timetable.duty_does_not_join"
-msgstr ""
+msgstr "Výkon {duty}: spoj {before} končí v zastávce {end}, ale spoj {after} začíná v zastávce {start}"
 
 #. duty {duty}: trip {after} departs {seconds:g} s before trip {before} has arrived
 msgid "timetable.duty_overlap"
-msgstr ""
+msgstr "Výkon {duty}: spoj {after} odjíždí {seconds:g} s před příjezdem spoje {before}"
 
 #. trip {number} is {seconds:g} s faster to {stop} than its run was computed
 msgid "timetable.faster_than_run"
-msgstr ""
+msgstr "Spoj {number} je do zastávky {stop} o {seconds:g} s rychlejší než vypočtená jízda"
 
 #. the last departure is before the first one
 msgid "timetable.last_before_first"
-msgstr ""
+msgstr "Poslední odjezd je před prvním"
 
 #. duty {duty}: {seconds:g} s at {stop} between trips {before} and {after}, less than {least:g} s
 msgid "timetable.layover_short"
-msgstr ""
+msgstr "Výkon {duty}: v zastávce {stop} je mezi spoji {before} a {after} jen {seconds:g} s, méně než {least:g} s"
 
 #. the timetable has no day type '{code}'
 msgid "timetable.no_day_type"
-msgstr ""
+msgstr "Jízdní řád nemá typ dne „{code}“"
 
 #. line {line} does not run in that direction
 msgid "timetable.no_direction"
-msgstr ""
+msgstr "Linka {line} tímto směrem nejezdí"
 
 #. day type {day_type} has {count} trips and no duty
 msgid "timetable.no_duties"
-msgstr ""
+msgstr "Typ dne {day_type}: počet spojů {count}, ale žádný výkon"
 
 #. the timetable's '{name}' is not a finite number
 msgid "timetable.not_number"
-msgstr ""
+msgstr "„{name}“ v jízdním řádu není konečné číslo"
 
 #. the timetable's '{name}' is missing or is not what it should be
 msgid "timetable.not_record"
-msgstr ""
+msgstr "„{name}“ v jízdním řádu chybí, nebo nemá správný tvar"
 
 #. the timetable holds no {name} with the id {id}, so it cannot be deleted
 msgid "timetable.nothing_to_drop"
-msgstr ""
+msgstr "Jízdní řád nemá položku {name} s identifikátorem {id}, takže ji nelze smazat"
 
 #. no trip of the window has a run to play; {count} trips were left out: choose a run for their line
 msgid "timetable.nothing_to_play"
-msgstr ""
+msgstr "Žádný spoj v tomto časovém úseku nemá jízdu k přehrání; vynechané spoje: {count}. Vyberte jejich lince jízdu"
 
 #. line {line} has two trips with the number {number} on day type {day_type}
 msgid "timetable.number_twice"
-msgstr ""
+msgstr "Linka {line} má v typu dne {day_type} dva spoje s číslem {number}"
 
 #. the timetable's '{name}' is {value:g}, outside {low:g} to {high:g}
 msgid "timetable.out_of_range"
-msgstr ""
+msgstr "„{name}“ v jízdním řádu je {value:g}, mimo rozsah {low:g} až {high:g}"
 
 #. trip {number} arrives at {stop} before it leaves the stop before
 msgid "timetable.time_goes_back"
-msgstr ""
+msgstr "Spoj {number} přijíždí do zastávky {stop} dřív, než odjede z předchozí"
 
 #. the window has more than {limit} trips; choose a shorter one
 msgid "timetable.too_many_trains"
-msgstr ""
+msgstr "V časovém úseku je víc než {limit} spojů; zvolte kratší"
 
 #. the window's trips make {count} services, more than {limit}; choose a shorter one
 msgid "timetable.too_uneven"
-msgstr ""
+msgstr "Spoje časového úseku dávají {count} vlakových služeb, víc než {limit}; zvolte kratší úsek"
 
 #. trip {number} is in duty {first} and in duty {second}
 msgid "timetable.trip_in_two_duties"
-msgstr ""
+msgstr "Spoj {number} je ve výkonu {first} i ve výkonu {second}"
 
 #. duty {duty} holds trip {number}, which does not run on day type {day_type}
 msgid "timetable.trip_other_day"
-msgstr ""
+msgstr "Výkon {duty} obsahuje spoj {number}, který v typu dne {day_type} nejede"
 
 #. trip {number} stops at fewer than two stops
 msgid "timetable.trip_too_short"
-msgstr ""
+msgstr "Spoj {number} staví na méně než dvou zastávkách"
 
 #. trip {number} is in no duty on day type {day_type}
 msgid "timetable.trip_without_duty"
-msgstr ""
+msgstr "Spoj {number} není v typu dne {day_type} v žádném výkonu"
 
 #. trip {number} belongs to a line the timetable does not hold
 msgid "timetable.trip_without_line"
-msgstr ""
+msgstr "Spoj {number} patří lince, kterou jízdní řád nemá"
 
 #. '{value}' is there twice as a {name}
 msgid "timetable.twice"
-msgstr ""
+msgstr "„{value}“ je tu dvakrát jako {name}"
 
 #. the variant holds no timetable with the id {id}
 msgid "timetable.unknown"
-msgstr ""
+msgstr "Varianta nemá jízdní řád s identifikátorem {id}"
 
 #. the timetable has no day type '{code}'
 msgid "timetable.unknown_day_type"
-msgstr ""
+msgstr "Jízdní řád nemá typ dne „{code}“"
 
 #. the timetable holds no line with the id {id}
 msgid "timetable.unknown_line"
-msgstr ""
+msgstr "Jízdní řád nemá linku s identifikátorem {id}"
 
 #. duty {number} holds the trip {id}, which the timetable does not hold
 msgid "timetable.unknown_trip"
-msgstr ""
+msgstr "Výkon {number} obsahuje spoj {id}, který jízdní řád nemá"
 
 #. {stop}: the vehicle of trip {after} comes {seconds:g} s after the one of trip {before} has left; the gap asked is {least:g} s
 msgid "timetable.vehicles_close"
-msgstr ""
+msgstr "{stop}: vozidlo spoje {after} přijíždí {seconds:g} s po odjezdu vozidla spoje {before}; požadovaný odstup je {least:g} s"
 
 #. the timetable's form is one of {forms}, got '{form}'
 msgid "timetable_file.bad_form"
-msgstr ""
+msgstr "Podoba jízdního řádu je jedna z {forms}, zadáno „{form}“"
 
 #. the timetable's format is one of {formats}, got '{format}'
 msgid "timetable_file.bad_format"
-msgstr ""
+msgstr "Formát jízdního řádu je jeden z {formats}, zadáno „{format}“"
 
 #. '{text}' is not a number
 msgid "timetable_file.bad_number"
-msgstr ""
+msgstr "„{text}“ není číslo"
 
 #. the table has {count} stops; a direction has {low} to {high}
 msgid "timetable_file.bad_stops"
-msgstr ""
+msgstr "Tabulka má počet zastávek {count}; směr jich má mít {low} až {high}"
 
 #. '{text}' is not a time
 msgid "timetable_file.bad_time"
-msgstr ""
+msgstr "„{text}“ není čas"
 
 #. trip {number}: {reason}
 msgid "timetable_file.bad_trip"
-msgstr ""
+msgstr "Spoj {number}: {reason}"
 
 #. the file is encrypted, so it cannot be read
 msgid "timetable_file.encrypted"
-msgstr ""
+msgstr "Soubor je zašifrovaný, takže jej nelze načíst"
 
 #. the weekdays of the day types {codes} are not known; set them in the feed's calendar
 msgid "timetable_file.gtfs_calendar"
-msgstr ""
+msgstr "Dny v týdnu pro typy dnů {codes} nejsou známy; doplňte je do kalendáře v exportu GTFS"
 
 #. {name} has no column {column}
 msgid "timetable_file.gtfs_column"
-msgstr ""
+msgstr "{name} nemá sloupec {column}"
 
 #. the feed has no {name}
 msgid "timetable_file.gtfs_missing"
-msgstr ""
+msgstr "V datech GTFS chybí {name}"
 
 #. {count} stops have no position, since their line has no run or no stations; a feed needs every one
 msgid "timetable_file.gtfs_no_positions"
-msgstr ""
+msgstr "Počet zastávek bez polohy: {count}, protože jejich linka nemá jízdu nebo staničení; data GTFS potřebují polohu každé"
 
 #. {name} names '{id}', which the feed does not hold
 msgid "timetable_file.gtfs_unknown"
-msgstr ""
+msgstr "{name} odkazuje na „{id}“, které v datech GTFS není"
 
 #. the file is not a workbook or a feed: it is no ZIP archive
 msgid "timetable_file.not_an_archive"
-msgstr ""
+msgstr "Soubor není sešit ani data GTFS: není to archiv ZIP"
 
 #. the file cannot be read: {reason}
 msgid "timetable_file.not_readable"
-msgstr ""
+msgstr "Soubor nelze načíst: {reason}"
 
 #. the file is not a text in a known encoding
 msgid "timetable_file.not_text"
-msgstr ""
+msgstr "Soubor není text ve známém kódování"
 
 #. the file holds no timetable that could be read
 msgid "timetable_file.nothing_read"
-msgstr ""
+msgstr "V souboru není jízdní řád, který by šel načíst"
 
 #. line {line} has two directions already
 msgid "timetable_file.third_direction"
-msgstr ""
+msgstr "Linka {line} už má dva směry"
 
 #. the file is larger than {limit} MB
 msgid "timetable_file.too_large"
-msgstr ""
+msgstr "Soubor je větší než {limit} MB"
 
 #. a row of the file has more than {limit} cells
 msgid "timetable_file.too_many_columns"
-msgstr ""
+msgstr "Řádek souboru má víc než {limit} buněk"
 
 #. the file has more than {limit} rows
 msgid "timetable_file.too_many_rows"
-msgstr ""
+msgstr "Soubor má víc než {limit} řádků"
 
 #. {name} is none of CSV, XLSX and GTFS; choose the format
 msgid "timetable_file.unknown_kind"
-msgstr ""
+msgstr "{name} není CSV, XLSX ani GTFS; vyberte formát"
 
 #. '{text}' starts no known row
 msgid "timetable_file.unknown_row"
-msgstr ""
+msgstr "„{text}“ nezačíná žádný známý řádek"
 
 #. line {line} has no trip {number} left for this duty
 msgid "timetable_file.unknown_trip"
-msgstr ""
+msgstr "Linka {line} už nemá pro tento výkon volný spoj {number}"
 
 #. the file unpacks to more than {limit} MB, or to far more than its size, so it is not read
 msgid "timetable_file.unpacks_too_large"
-msgstr ""
+msgstr "Soubor by po rozbalení měl víc než {limit} MB nebo by byl mnohem větší, než odpovídá jeho velikosti, a proto se nečte"
 
 #. the link {link} ends at {node}, which is not in the network
 msgid "topology.dangling_end"
@@ -6744,11 +6744,11 @@ msgstr "Osová vzdálenost musí být větší než 0 m, zadáno {spacing_m}"
 
 #. the project holds no trainset with the id {id}
 msgid "trainset.unknown"
-msgstr ""
+msgstr "Projekt nemá soupravu s identifikátorem {id}"
 
 #. there is no livery named {livery}; the liveries are {known}
 msgid "trainset.unknown_livery"
-msgstr ""
+msgstr "Nátěr {livery} neexistuje; nátěry jsou {known}"
 
 #. a project keeps at least one variant, so this one stays
 msgid "variant.last_one"
