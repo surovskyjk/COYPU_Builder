@@ -2,7 +2,7 @@
 gives the place, in this order:
 
 1. an offset file beside the mesh: `<name>.txt` or `<name>.xyz` with three numbers (east, north, height), or
-   `metadata.xml` with an `SRSOrigin` and its `SRS`;
+   `metadata.xml` with an `SRSOrigin` and its `SRS`, unless that is a local system of the program;
 2. the mesh's own coordinates, when its middle lies more than `OWN_MIN_M` from their origin: no mesh is that
    large, so they are a map's;
 3. the insertion point and the rotation of the import's settings.
@@ -22,6 +22,7 @@ import numpy as np
 
 from coypu_io_gis.realitymesh.raw import refuse
 from coypu_io_gis.sources.registry import CrsTransform, SourcePlace
+from coypu_io_landxml.dialects import resolve_coordinates
 from coypu_model.sources import ImportSettings
 
 OFFSET, OWN, INSERTION = "offset", "own", "insertion"
@@ -72,6 +73,28 @@ def offset_beside(path: Path) -> Offset | None:
 
 
 def _metadata(path: Path) -> Offset | None:
+    """The place `metadata.xml` gives. None for one in a system of the program's own or on a globe: its origin
+    is no place in the plan, so the mesh is placed as if the file were not there."""
+    found = _read_metadata(path)
+    if found is None:
+        return None
+    point, srs = found
+    if srs is None:
+        return Offset(path, point)
+    crs = _projected(srs)
+    return None if crs is None else Offset(path, point, crs)
+
+
+def local_system(path: Path) -> str | None:
+    """The system of the `metadata.xml` beside the mesh at `path` when it is no map's, for a warning."""
+    found = _read_metadata(path.with_name(METADATA))
+    if found is None or found[1] is None or _projected(found[1]) is not None:
+        return None
+    return found[1][:80]
+
+
+def _read_metadata(path: Path) -> tuple[tuple[float, float, float], str | None] | None:
+    """The origin and the system of a `metadata.xml`, or None without them."""
     from xml.etree.ElementTree import ParseError
 
     from defusedxml import DefusedXmlException, ElementTree
@@ -92,12 +115,7 @@ def _metadata(path: Path) -> Offset | None:
     point = _three_numbers(origin, path.name)
     if point is None:
         raise refuse("realitymesh.bad_offset", path.name)
-    if srs is None or not srs.strip():
-        return Offset(path, point)
-    crs = _projected(srs.strip())
-    if crs is None:  # a local system of the program, or a globe's: its origin is no place in the plan
-        raise refuse("realitymesh.offset_crs", path.name, crs=srs.strip()[:80])
-    return Offset(path, point, crs)
+    return point, (srs or "").strip() or None
 
 
 def _projected(text: str) -> str | None:
@@ -131,31 +149,88 @@ class Placer:
     """Puts the file's points where they belong: (n, 3) with the third axis up, to E, N, H in the project."""
 
     how: str
-    offset: tuple[float, float, float]
+    origin: tuple[float, float, float]  # E, N, H of the mesh's origin in the import's system
     turn_deg: float
     unit_m: float
+    swapped: bool  # the first axis is north: only with an offset file and an explicit order
     transform: CrsTransform
 
     def __call__(self, points: np.ndarray) -> np.ndarray:
-        if self.how != INSERTION:
-            return self.transform(points + np.array(self.offset))
-        scaled = points * self.unit_m
+        if self.how == OWN:
+            return self.transform(points)
+        east, north, up = (points * self.unit_m).T
+        if self.swapped:
+            east, north = north, east
         angle = math.radians(self.turn_deg)
         cos, sin = math.cos(angle), math.sin(angle)
-        east = self.offset[0] + cos * scaled[:, 0] - sin * scaled[:, 1]
-        north = self.offset[1] + sin * scaled[:, 0] + cos * scaled[:, 1]
-        placed = np.column_stack([east, north, self.offset[2] + scaled[:, 2]])
-        # the insertion point is east, north and height in metres, as the user gave them
-        return replace(self.transform, linear_unit_m=1.0, coordinate_order="EN")(placed)
+        e = self.origin[0] + cos * east - sin * north
+        n = self.origin[1] + sin * east + cos * north
+        if not self.transform.identical:
+            e, n = self.transform.project_crs.from_crs(self.transform.source_crs.crs, e, n)
+        return np.column_stack([e, n, self.origin[2] + up])
 
 
-def placer(place: SourcePlace, settings: ImportSettings, transform: CrsTransform, name: str) -> Placer:
-    """The placer of a mesh. Raises when it needs an insertion point and the settings give none: a mesh is
-    never put at the origin."""
+def _origin(
+    point: tuple[float, float, float], transform: CrsTransform, order: str
+) -> tuple[float, float, float]:
+    """A point given for the mesh's origin as E, N, H in metres. The rules of `coypu_io_landxml/dialects.py`
+    apply to it alone: the mesh's own numbers are lengths from it, with no order or sign of a map."""
+    en = resolve_coordinates(np.array([point[:2]]), transform.source_crs, order, "EN")[0]
+    return float(en[0]), float(en[1]), point[2]
+
+
+def placer(
+    place: SourcePlace,
+    offset: Offset | None,
+    settings: ImportSettings,
+    transform: CrsTransform,
+    name: str,
+) -> Placer:
+    """The placer of a mesh. Raises when it needs an insertion point and the settings give none, since a mesh
+    is never put at the origin, and when the offset file names another system than the import's."""
     unit = settings.linear_unit_m
     if place.how == INSERTION:
         if settings.insertion_point is None:
             raise refuse("realitymesh.insertion_required", name)
-        return Placer(INSERTION, settings.insertion_point, settings.insertion_rotation_deg, unit, transform)
-    offset = place.point if place.how == OFFSET and place.point is not None else (0.0, 0.0, 0.0)
-    return Placer(place.how, offset, 0.0, unit, transform)
+        origin = _origin(settings.insertion_point, transform, "EN")
+        return Placer(INSERTION, origin, settings.insertion_rotation_deg, unit, False, transform)
+    if offset is None or place.how != OFFSET:
+        return Placer(OWN, (0.0, 0.0, 0.0), 0.0, unit, False, transform)
+    if offset.crs is not None and not _same_system(offset.crs, transform):
+        raise refuse(
+            "realitymesh.other_crs",
+            offset.path.name,
+            crs=offset.crs[:80],
+            chosen=transform.effective_crs[:80],
+        )
+    order = settings.coordinate_order
+    return Placer(OFFSET, _origin(offset.point, transform, order), 0.0, unit, order == "NE", transform)
+
+
+def _same_system(crs: str, transform: CrsTransform) -> bool:
+    from pyproj import CRS
+
+    chosen = transform.source_crs.crs
+    if chosen.is_compound:
+        chosen = chosen.sub_crs_list[0]
+    return bool(CRS.from_user_input(crs).equals(chosen, ignore_axis_order=True))
+
+
+def landing(
+    place: SourcePlace,
+    offset: Offset | None,
+    settings: ImportSettings,
+    transform: CrsTransform,
+    name: str,
+    middle: np.ndarray,
+) -> SourcePlace:
+    """`place` with its point as E, N, H in metres in the import's system: the mesh's origin, or its middle
+    for its own coordinates. An insertion that has no point yet stays without one."""
+    if place.how == INSERTION and settings.insertion_point is None:
+        return place
+    made = placer(place, offset, settings, transform, name)
+    if place.how != OWN:
+        return replace(place, point=made.origin)
+    here = replace(transform, project_crs=transform.source_crs)
+    e, n, h = here(np.array([middle], dtype=np.float64))[0].tolist()
+    return replace(place, point=(e, n, h))

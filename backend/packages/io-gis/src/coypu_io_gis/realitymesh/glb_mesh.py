@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from coypu_io_gis.jobs import default_token
 from coypu_io_gis.realitymesh.raw import (
     MAX_MATERIALS,
     MAX_PICTURES,
@@ -35,8 +36,9 @@ from coypu_io_model.gltf import local_matrix, srgb, triangles_of
 HEADER = struct.Struct("<4sII")
 CHUNK = struct.Struct("<II")
 JSON_CHUNK, BINARY_CHUNK = 0x4E4F534A, 0x004E4942
-MAX_JSON_BYTES = 256 * 1024 * 1024
-MAX_NODES = 200_000
+MAX_JSON_BYTES = 64 * 1024 * 1024
+MAX_NODES = 50_000  # as the scene shows them: a node may be named more than once
+MAX_PARTS = 20_000  # the primitives of all shown nodes together
 MAX_DEPTH = 64
 PICTURE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png"}
 _COMPONENTS = {5120: "<i1", 5121: "<u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -53,8 +55,8 @@ class _Range:
 class _Glb:
     """An opened file: its document, and checked views of its binary part."""
 
-    def __init__(self, path: Path, name: str) -> None:
-        self.path, self.name = path, name
+    def __init__(self, path: Path, name: str, check: Callable[[int], None]) -> None:
+        self.path, self.name, self.check = path, name, check
         size = check_file(path)
         with path.open("rb") as handle:
             head = handle.read(HEADER.size)
@@ -162,13 +164,13 @@ class _Glb:
             below = {child for children in listed for child in children if type(child) is int}
             roots = [index for index in range(len(nodes)) if index not in below]
         found: list[tuple[int, np.ndarray]] = []
-        stack = [(index, np.eye(4), 0) for index in reversed(roots)]
-        seen = 0
+        named = len(roots)
+        self._bound_nodes(named, 0)
+        top = np.eye(4)
+        stack = [(index, top, 0) for index in reversed(roots)]
         while stack:
+            self.check(0)
             index, above, depth = stack.pop()
-            seen += 1
-            if seen > MAX_NODES or depth > MAX_DEPTH:
-                raise self.damaged("its nodes are too many or too deep")
             node = self.entry("nodes", index)
             try:
                 world = above @ local_matrix(node)
@@ -176,13 +178,30 @@ class _Glb:
                 raise self.damaged(str(exc)[:200]) from None
             if "mesh" in node:
                 found.append((node["mesh"], world))
-            stack.extend((child, world, depth + 1) for child in reversed(self.listed("children", node)))
+            children = self.listed("children", node)
+            named += len(children)
+            self._bound_nodes(named, depth + 1 if children else depth)
+            stack.extend((child, world, depth + 1) for child in reversed(children))
         return found
 
+    def _bound_nodes(self, named: int, depth: int) -> None:
+        """Refuses too many nodes before they are put in line."""
+        if named > MAX_NODES or depth > MAX_DEPTH:
+            raise self.damaged("its nodes are too many or too deep")
+
     def primitives(self) -> list[tuple[dict[str, Any], np.ndarray]]:
+        """(primitive, transform) of each part the scene shows. The parts, the triangles and the vertices are
+        counted by what the file states, so a small file that repeats one of them is refused before it is
+        read."""
         found = []
+        parts = triangles = vertices = 0
         for mesh, world in self.nodes():
-            for primitive in self.listed("primitives", self.entry("meshes", mesh)):
+            listed = self.listed("primitives", self.entry("meshes", mesh))
+            parts += len(listed)
+            if parts > MAX_PARTS:
+                raise refuse("realitymesh.too_many_parts", self.name, limit=MAX_PARTS)
+            for primitive in listed:
+                self.check(0)
                 if not isinstance(primitive, dict) or not isinstance(primitive.get("attributes"), dict):
                     raise self.damaged("a primitive is not an object")
                 if primitive.get("mode", 4) in _TRIANGLE_MODES:
@@ -190,8 +209,21 @@ class _Glb:
                         raise refuse(
                             "realitymesh.extension", self.name, extension="KHR_draco_mesh_compression"
                         )
+                    points = self.whole(
+                        self.entry("accessors", primitive["attributes"].get("POSITION")), "count"
+                    )
+                    vertices += points
+                    triangles += self.stated_triangles(primitive, points)
+                    check_vertices(vertices, self.name)
+                    check_triangles(triangles, self.name)
                     found.append((primitive, world))
         return found
+
+    def stated_triangles(self, primitive: dict[str, Any], points: int) -> int:
+        corners = points
+        if "indices" in primitive:
+            corners = self.whole(self.entry("accessors", primitive["indices"]), "count")
+        return corners // 3 if primitive.get("mode", 4) == 4 else max(0, corners - 2)
 
     # --- the materials ----------------------------------------------------------------------------------
 
@@ -250,7 +282,7 @@ def _uvs(values: np.ndarray) -> np.ndarray:
 
 def read_glb(path: Path, name: str, check: Callable[[int], None] = lambda _bytes: None) -> RawMesh:
     """The mesh of a `.glb` file, in the file's own axes. `check` is called with the bytes each part took."""
-    glb = _Glb(path, name)
+    glb = _Glb(path, name, check)
     pictures = glb.pictures()
     looks = glb.looks(len(pictures))
     positions, uvs, triangles, uv_triangles, materials = [], [], [], [], []
@@ -303,9 +335,11 @@ def read_glb(path: Path, name: str, check: Callable[[int], None] = lambda _bytes
 
 def glance(path: Path) -> tuple[tuple[np.ndarray, np.ndarray], dict[str, int]]:
     """The bounds and the counts the file states, without reading its triangles."""
-    glb = _Glb(path, path.name)
+    token = default_token(path.name)
+    glb = _Glb(path, path.name, lambda _bytes: token.check())
     low, high, count = np.full(3, np.inf), np.full(3, -np.inf), 0
     for primitive, world in glb.primitives():
+        glb.check(0)
         accessor = glb.entry("accessors", primitive["attributes"].get("POSITION"))
         ends = accessor.get("min"), accessor.get("max")
         if any(not isinstance(end, list) or len(end) != 3 for end in ends):
@@ -319,10 +353,7 @@ def glance(path: Path) -> tuple[tuple[np.ndarray, np.ndarray], dict[str, int]]:
         if not bool(np.isfinite(placed).all()):
             raise refuse("realitymesh.not_finite", path.name)
         low, high = np.minimum(low, placed.min(axis=0)), np.maximum(high, placed.max(axis=0))
-        held = glb.entry("accessors", primitive["indices"]) if "indices" in primitive else accessor
-        corners_said = glb.whole(held, "count")
-        count += corners_said // 3 if primitive.get("mode", 4) == 4 else max(0, corners_said - 2)
+        count += glb.stated_triangles(primitive, glb.whole(accessor, "count"))
     if not count:
         raise refuse("realitymesh.no_triangles", path.name)
-    check_triangles(count, path.name)
     return (low, high), {"triangles": count, "pictures": len(glb.pictures())}

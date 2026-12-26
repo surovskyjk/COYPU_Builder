@@ -63,6 +63,12 @@ def _text(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")
 
 
+def _keyed(line: str) -> tuple[str, str]:
+    """The keyword of a line and what follows it, parted by any blank."""
+    words = line.split(None, 1)
+    return (words[0] if words else ""), (words[1].strip() if len(words) > 1 else "")
+
+
 def libraries_of(path: Path) -> list[Path]:
     """The `.mtl` files the head of the mesh names."""
     with path.open("rb") as handle:
@@ -113,8 +119,8 @@ def read_library(path: Path, files: list[Path]) -> Library:
             raise refuse("realitymesh.no_library", path.name, file=file.name) from None
         current: str | None = None
         for line in lines:
-            keyword, _space, value = line.strip().partition(" ")
-            keyword, value = keyword.lower(), value.strip()
+            keyword, value = _keyed(line)
+            keyword = keyword.lower()
             if keyword == "newmtl":
                 current = value
                 if len(looks) >= MAX_MATERIALS:
@@ -283,9 +289,9 @@ class _Lines:
         lines: list[int] = []
         used: list[int] = []
         for line in np.flatnonzero(kinds == _OTHER).tolist():
-            keyword, _space, value = _text(block[starts[line] : ends[line]]).strip().partition(" ")
+            keyword, value = _keyed(_text(block[starts[line] : ends[line]]))
             if keyword == "usemtl":
-                number = self.names.setdefault(value.strip(), len(self.names))
+                number = self.names.setdefault(value, len(self.names))
                 if number > MAX_MATERIALS:
                     raise refuse("realitymesh.too_many_materials", self.name, limit=MAX_MATERIALS)
                 lines.append(line)

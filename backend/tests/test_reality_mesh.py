@@ -17,7 +17,16 @@ import pytest
 from PIL import Image
 
 from coypu_io_gis import jobs
-from coypu_io_gis.realitymesh import atlas, build, obj_mesh, raw, register_reality_mesh_readers, store, tiles
+from coypu_io_gis.realitymesh import (
+    atlas,
+    build,
+    glb_mesh,
+    obj_mesh,
+    raw,
+    register_reality_mesh_readers,
+    store,
+    tiles,
+)
 from coypu_io_gis.sources.registry import reader_for
 from coypu_io_gis.sources.runner import inspect_source, run_import
 from coypu_kernel.cancel import Cancelled, CancelToken
@@ -429,7 +438,7 @@ HOSTILE_GLB = {
         lambda d, b: struct.pack("<4sIIII", b"glTF", 2, 24, 4, 0x4E4F534A) + b"{{{{",
         "realitymesh.damaged",
     ),
-    "false count": (_set("accessors", 0, "count", value=10**9), "realitymesh.false_count"),
+    "false count": (_set("accessors", 0, "count", value=10**6), "realitymesh.false_count"),
     "false length": (_set("bufferViews", 0, "byteLength", value=10**12), "realitymesh.false_count"),
     "negative": (_set("bufferViews", 0, "byteOffset", value=-8), "realitymesh.damaged"),
     "true": (_set("accessors", 0, "count", value=True), "realitymesh.damaged"),
@@ -496,8 +505,6 @@ def test_a_mesh_over_a_limit_is_refused(tmp_path, monkeypatch, form, limit, valu
 @pytest.mark.parametrize(
     ("text", "key"),
     [
-        (METADATA.format(srs="ENU:50.0,14.0", e=0, n=0, h=0), "realitymesh.offset_crs"),
-        (METADATA.format(srs="EPSG:4326", e=14, n=50, h=0), "realitymesh.offset_crs"),
         (METADATA.format(srs="EPSG:5514", e="nan", n=0, h=0), "realitymesh.bad_offset"),
         (METADATA.format(srs="EPSG:5514", e="here", n=0, h=0), "realitymesh.bad_offset"),
         ("<ModelMetadata><SRS>", "realitymesh.bad_offset"),
@@ -508,6 +515,161 @@ def test_a_metadata_file_that_gives_no_place_is_refused(tmp_path, text, key):
     path = write_obj(tmp_path / "x.obj", SMALL)
     (tmp_path / "metadata.xml").write_bytes(text.encode())
     assert_refused(lambda: imported(path, insertion_point=ORIGIN), key)
+
+
+@pytest.mark.parametrize("srs", ["ENU:50.0,14.0", "EPSG:4326"])
+def test_a_metadata_file_of_no_map_lets_the_insertion_point_win(tmp_path, srs):
+    path = write_obj(tmp_path / "x.obj", SMALL)
+    (tmp_path / "metadata.xml").write_bytes(METADATA.format(srs=srs, e=5, n=6, h=7).encode())
+    report = inspect_source(path, kind=SourceKind.REALITY_MESH)[1]
+    assert report.place.how == "insertion"
+    assert "realitymesh.local_system" in [ref.key for ref in report.warning_refs]
+    assert_refused(lambda: imported(path), "realitymesh.insertion_required")
+    assert imported(path, insertion_point=ORIGIN)[1].bounds[:2] == pytest.approx(ORIGIN[:2])
+
+
+def test_an_offset_file_in_another_system_than_the_imports_is_refused(tmp_path):
+    path = write_obj(tmp_path / "x.obj", SMALL)
+    (tmp_path / "metadata.xml").write_bytes(
+        METADATA.format(srs="EPSG:32633", e=458_000, n=5_550_000, h=200).encode()
+    )
+    said = assert_refused(lambda: imported(path), "realitymesh.other_crs")
+    assert (said.message_args["crs"], said.message_args["chosen"]) == ("EPSG:32633", "EPSG:5514")
+    transformed = run_import(
+        path, SourceKind.REALITY_MESH, ImportSettings(horizontal_crs="EPSG:32633"), KROVAK, {}
+    )
+    (mesh,) = transformed.payloads.values()
+    assert -760_000 < mesh.bounds[0] < -720_000 and -1_080_000 < mesh.bounds[1] < -1_020_000
+
+
+def _spans(path: Path, **fields) -> tuple[float, ...]:
+    return tuple(round(value, 3) for value in imported(path, **fields)[1].bounds)
+
+
+def test_a_positive_point_moves_the_mesh_and_does_not_turn_it(tmp_path):
+    """The sign rule of the map's positive axes belongs to the point, not to the lengths from it."""
+    path = _obj(tmp_path, "v 0 0 0\nv 30 0 0\nv 0 10 0\nf 1 2 3\n")
+    wanted = (-740_000.0, -1_040_000.0, 200.0, -739_970.0, -1_039_990.0, 200.0)
+    assert _spans(path, insertion_point=ORIGIN) == wanted
+    assert _spans(path, insertion_point=(740_000.0, 1_040_000.0, 200.0)) == wanted
+    (tmp_path / "x.xyz").write_bytes(b"740000 1040000 200\n")
+    assert _spans(path) == wanted
+    # an explicit order parts the axes of the point and of the mesh alike
+    (tmp_path / "x.xyz").write_bytes(b"-1040000 -740000 200\n")
+    assert _spans(path, coordinate_order="NE") == (
+        -740_000.0, -1_040_000.0, 200.0, -739_990.0, -1_039_970.0, 200.0,
+    )  # fmt: skip
+
+
+async def test_the_place_follows_the_settings(tmp_path):
+    session, _alignment = await bend_session()
+    path = _obj(tmp_path, "v -740000 200 1040000\nv -739970 200 1040000\nv -740000 203 1039990\nf 1 2 3\n")
+
+    async def place(at: Path = path, **fields):
+        params = {
+            "path": str(at),
+            "kind": "reality_mesh",
+            "settings": {"horizontal_crs": "EPSG:5514", **fields},
+        }
+        found = (await ok(session, "import.inspect", params))["place"]
+        return {**found, "point": found["point"] and list(found["point"])}
+
+    upright = await place(up_axis="Y")
+    assert (upright["how"], upright["point"]) == ("own", [-739_985.0, -1_039_995.0, 201.5])
+    # in millimetres, about its own middle: the unit makes it a local mesh, which an insertion point places
+    folder = tmp_path / "mm"
+    folder.mkdir()
+    small = _obj(folder, "v 0 0 0\nv 300000 0 0\nv 0 200000 0\nf 1 2 3\n")
+    assert (await place(small))["how"] == "own"
+    assert await place(small, linear_unit_m=0.001) == {"how": "insertion", "point": None, "file": None}
+    given = await place(small, linear_unit_m=0.001, insertion_point=[740_000.0, 1_040_000.0, 200.0])
+    assert (given["how"], given["point"]) == ("insertion", list(ORIGIN))
+    assert _spans(small, linear_unit_m=0.001, insertion_point=ORIGIN) == (
+        -740_000.0, -1_040_000.0, 200.0, -739_700.0, -1_039_800.0, 200.0,
+    )  # fmt: skip
+    # an offset file's point after the sign rule, and its refusal in another system
+    (tmp_path / "x.xyz").write_bytes(b"740000 1040000 200\n")
+    assert (await place())["point"] == list(ORIGIN)
+    (tmp_path / "x.xyz").unlink()
+    (tmp_path / "metadata.xml").write_bytes(
+        METADATA.format(srs="EPSG:32633", e=458_000, n=5_550_000, h=0).encode()
+    )
+    params = {"path": str(path), "kind": "reality_mesh", "settings": {"horizontal_crs": "EPSG:5514"}}
+    assert (await refused(session, "import.inspect", params)).key == "realitymesh.other_crs"
+
+
+def _many_children(document, _binary):
+    document["scenes"], document["scene"] = [{"nodes": [0]}], 0
+    document["nodes"] = [{"children": [1] * 60_000}, {}]
+
+
+def _many_parts(document, _binary):
+    document["scenes"], document["scene"] = [{"nodes": [0] * 300}], 0
+    part = document["meshes"][0]["primitives"][0]
+    document["meshes"][0]["primitives"] = [part] * 300
+
+
+def _many_triangles(document, _binary):
+    document["scenes"], document["scene"] = [{"nodes": [0] * 15_000}], 0
+    del document["meshes"][0]["primitives"][1:]
+
+
+@pytest.mark.parametrize(
+    ("change", "keys"),
+    [
+        (_many_children, {"realitymesh.damaged"}),
+        (_many_parts, {"realitymesh.too_many_parts"}),
+        (_many_triangles, {"realitymesh.too_many_triangles", "realitymesh.too_many_vertices"}),
+    ],
+)
+def test_a_small_glb_that_repeats_itself_is_refused_before_it_is_read(tmp_path, monkeypatch, change, keys):
+    path = _glb(tmp_path, change)
+    if change is _many_triangles:
+        monkeypatch.setattr(raw, "MAX_TRIANGLES", 1_000_000)
+
+    def never(*_args):
+        raise AssertionError("no number of the mesh is read")
+
+    monkeypatch.setattr(glb_mesh._Glb, "accessor", never)
+    for run in (
+        lambda: glb_mesh.glance(path),
+        lambda: glb_mesh.read_glb(path, path.name, lambda _bytes: None),
+    ):
+        with pytest.raises(MessageError) as refusal:
+            run()
+        assert refusal.value.key in keys, refusal.value
+
+
+def test_a_glb_is_left_when_its_job_is_cancelled_before_a_number_is_read(tmp_path, monkeypatch):
+    path = _glb(tmp_path, lambda _document, _binary: None)
+    monkeypatch.setattr(glb_mesh._Glb, "accessor", lambda *_args: pytest.fail("a number was read"))
+
+    def cancelled(_bytes):
+        raise Cancelled(path.name)
+
+    with pytest.raises(Cancelled):
+        glb_mesh.read_glb(path, path.name, cancelled)
+
+
+def test_a_picture_repeated_thousands_of_times_becomes_its_mean_colour(tmp_path):
+    """Too many repeats for any picture: the mesh comes in with a plain colour, not with an empty message."""
+    Image.new("RGB", (64, 64), (200, 30, 30)).save(tmp_path / "a.png")
+    body = "v 0 0 0\nv 30 0 0\nv 0 30 0\nvt 0 0\nvt 5000 0\nvt 0 1\nusemtl m\nf 1/1 2/2 3/3\n"
+    held = held_tiles(_obj(tmp_path, body, "newmtl m\nmap_Kd a.png\n"))
+    seen = picture_at(held, 0, held.read(0).uvs)
+    assert np.abs(seen - np.array([200, 30, 30])).max() <= 12
+
+
+def test_a_tab_parts_a_keyword_from_its_name(tmp_path):
+    Image.new("RGB", (64, 64), (200, 30, 30)).save(tmp_path / "a.png")
+    body = "v 0 0 0\nv 30 0 0\nv 0 30 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl\tm\nf 1/1 2/2 3/3\n"
+    path = _obj(tmp_path, body, "newmtl\tm\n\tmap_Kd\ta.png\n")
+    assert [c.name for c in reader_for(path, kind=SourceKind.REALITY_MESH).companions(path)] == [
+        "m.mtl",
+        "a.png",
+    ]
+    seen = picture_at(held_tiles(path), 0, np.array([[0.4, 0.6]]))
+    assert np.abs(seen - np.array([200, 30, 30])).max() <= 12
 
 
 def test_a_mesh_that_is_too_wide_or_has_no_room_is_refused(tmp_path, monkeypatch):

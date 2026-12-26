@@ -86,6 +86,12 @@ func test_the_buttons_follow_the_state_and_say_why_one_cannot_act() -> void:
 	assert_bool(panel.action_button(ReferencesPanel.LINK).visible).is_true()
 
 
+func test_a_scan_and_a_mesh_can_be_reloaded_although_their_file_is_unchanged() -> void:
+	for kind: String in ["pointcloud", "reality_mesh", "terrain"]:
+		var why := ReferencesPanel.refusal(ReferencesPanel.RELOAD, {"kind": kind, "storage": ReferenceText.LINKED, "state": "ok"})
+		assert_str(why).append_failure_message(kind).is_equal("The file has not changed." if kind == "terrain" else "")
+
+
 func test_a_reload_takes_the_file_and_leads_to_the_change_report() -> void:
 	var asked: Array[String] = []
 	_ui.changes_requested.connect(func(source_id: String) -> void: asked.append(source_id))

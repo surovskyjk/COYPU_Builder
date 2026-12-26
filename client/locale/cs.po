@@ -4353,6 +4353,9 @@ msgstr "Konečná: 512 vzorků, s odšuměním"
 msgid "Finding"
 msgstr "Nález"
 
+msgid "Finding out where the mesh lies with these settings…"
+msgstr "Zjišťuje se, kde model s tímto nastavením leží…"
+
 msgid "Finish"
 msgstr "Dokončit"
 
@@ -7341,6 +7344,9 @@ msgstr "Umístěno podle převodu do mapy v souboru, v systému %s."
 msgid "Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above."
 msgstr "Umístěno podle převodu do mapy v souboru, jehož souřadnicový systém není kód EPSG: zvolte ho výše."
 
+msgid "Placed by the insertion point: the mesh's origin goes to %s in %s."
+msgstr "Umístěno podle bodu vložení: počátek modelu bude v bodě %s v %s."
+
 msgid "Placed by the offset file \"%s\": the mesh's origin goes to %s in %s."
 msgstr "Umístěno podle souboru s posunem „%s“: počátek modelu přijde do bodu %s v %s."
 
@@ -7776,8 +7782,8 @@ msgstr "„%s“ se znovu načítá…"
 msgid "Reading…"
 msgstr "Načítá se…"
 
-msgid "Reads the changed file again with the same settings and lists what changed. Undo takes it back."
-msgstr "Načte změněný soubor znovu se stejným nastavením a vypíše, co se změnilo. Příkaz Zpět to vrátí."
+msgid "Reads the file again with the same settings and lists what changed. A point cloud or a photogrammetric mesh is also prepared for display again. Undo takes it back."
+msgstr "Načte soubor znovu se stejným nastavením a vypíše, co se změnilo. Mračno bodů nebo fotogrammetrický model také znovu připraví k zobrazení. Příkaz Zpět to vrátí."
 
 msgid "Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."
 msgstr "Načte tabulky zapsané příkazem Exportovat, i po úpravě v tabulkovém procesoru, a data GTFS."

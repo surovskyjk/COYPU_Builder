@@ -15,12 +15,27 @@ import numpy as np
 
 from coypu_io_gis.realitymesh import glb_mesh, obj_mesh
 from coypu_io_gis.realitymesh.build import GLB, OBJ, UP_AXIS, ensure_tiles, tiles_key
-from coypu_io_gis.realitymesh.placing import INSERTION, offset_beside, place_of
+from coypu_io_gis.realitymesh.placing import (
+    INSERTION,
+    METADATA,
+    landing,
+    local_system,
+    offset_beside,
+    place_of,
+)
 from coypu_io_gis.realitymesh.raw import turned
 from coypu_io_gis.realitymesh.store import TileStore
-from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport, content_digest
-from coypu_io_gis.sources.runner import note
+from coypu_io_gis.sources.registry import (
+    CrsTransform,
+    ImportedObject,
+    InspectReport,
+    SourcePlace,
+    content_digest,
+)
+from coypu_io_gis.sources.runner import note, resolve_transform
 from coypu_io_gis.sources.warned import reported, warned
+from coypu_io_gis.tile_cache import Stamps, stamps
+from coypu_kernel.crs import ProjectCRS
 from coypu_model.realitymesh import RealityMesh
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -50,6 +65,7 @@ class _Files:
 
     listed: tuple[tuple[str, str], ...]
     size: int
+    seen: Stamps  # from before the files were hashed
 
     @property
     def digest(self) -> str:
@@ -58,7 +74,7 @@ class _Files:
 
 class _MeshReader:
     format_id: str
-    READING_VERSION = 1  # what this reader makes of a file; bump it when that changes (T-181)
+    READING_VERSION = 2  # what this reader makes of a file; bump it when that changes (T-181)
     UNREAD_SETTINGS = UNREAD
     kinds = frozenset({SourceKind.REALITY_MESH})
     suffixes: tuple[str, ...]
@@ -79,13 +95,22 @@ class _MeshReader:
 
     def _files(self, path: Path) -> _Files:
         members = [path, *self.companions(path)]
+        seen = stamps(members)
         return _Files(
             tuple(
                 (member.name.lower() if at else "", content_digest(member))
                 for at, member in enumerate(members)
             ),
             sum(member.stat().st_size for member in members),
+            seen,
         )
+
+    def _still(self, path: Path, files: _Files) -> bool:
+        """Whether the mesh has the companions it had, and each is the file that `files` hashed."""
+        try:
+            return stamps([path, *self.companions(path)]) == files.seen
+        except (OSError, ValueError):
+            return False
 
     def inspect(self, path: Path) -> InspectReport:
         path = Path(path)
@@ -95,6 +120,9 @@ class _MeshReader:
         place = place_of(offset, middle.tolist())
         crs = None if offset is None else offset.crs
         warnings = [] if place.how == INSERTION or crs is not None else [warned("realitymesh.crs_unnamed")]
+        local = local_system(path)
+        if offset is None and local is not None:
+            warnings.append(warned("realitymesh.local_system", name=METADATA, crs=local))
         return InspectReport(
             format_id=self.format_id,
             kind=SourceKind.REALITY_MESH,
@@ -107,6 +135,21 @@ class _MeshReader:
             **reported(warnings),
         )
 
+    def placed(self, path: Path, settings: ImportSettings, project_crs: ProjectCRS) -> SourcePlace:
+        """How `settings` place the mesh, and where: the point `inspect` cannot know, since it follows the
+        unit, the up axis, the coordinate order and the insertion point. In the import's horizontal system."""
+        path = Path(path)
+        (low, high), _counts = self._glance(path)
+        axis = settings.up_axis or UP_AXIS[FORMS[self.format_id]]
+        middle = turned(np.array([(low + high) / 2]), axis)[0]
+        offset = offset_beside(path)
+        place = place_of(offset, middle.tolist(), settings.linear_unit_m)
+        declared = None if offset is None else offset.crs
+        if settings.horizontal_crs is None and declared is None:
+            return place
+        transform = resolve_transform(settings, declared, project_crs, None, native_order=self.native_order)
+        return landing(place, offset, settings, transform, path.name, middle)
+
     def read(
         self, path: Path, settings: ImportSettings, transform: CrsTransform, clip_polygon: object | None
     ) -> Iterable[ImportedObject]:
@@ -114,7 +157,17 @@ class _MeshReader:
         files = self._files(path)
         key = tiles_key(files.listed, settings, transform, clip_polygon)
         form = FORMS[self.format_id]
-        found = ensure_tiles(path, path.name, form, key, files.size, settings, transform, clip_polygon)
+        found = ensure_tiles(
+            path,
+            path.name,
+            form,
+            key,
+            files.size,
+            settings,
+            transform,
+            clip_polygon,
+            lambda: self._still(path, files),
+        )
         if found is None:
             note(warned("realitymesh.outside_clip", name=path.stem))
             return
@@ -180,6 +233,14 @@ def remake_tiles(
         if files.digest == content_hash:
             form = FORMS[format_id]
             return ensure_tiles(
-                path, path.name, form, mesh.key, files.size, settings, transform, clip_polygon
+                path,
+                path.name,
+                form,
+                mesh.key,
+                files.size,
+                settings,
+                transform,
+                clip_polygon,
+                lambda at=path, was=files: reader._still(at, was),
             )
     return None

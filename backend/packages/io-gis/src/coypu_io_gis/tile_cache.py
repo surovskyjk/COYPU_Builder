@@ -41,6 +41,23 @@ class TilesCutShort(OSError):
     """A file of the tiles ends before the tile does."""
 
 
+Stamps = tuple[tuple[str, int, int] | None, ...]
+
+
+def stamps(files: Iterable[Path]) -> Stamps:
+    """The path, the size and the time of each file, None for one that is not there. Taken before a file is
+    hashed and compared after its tiles are built, they tell whether it was the same file all the while."""
+    found: list[tuple[str, int, int] | None] = []
+    for file in files:
+        try:
+            seen = file.stat()
+        except OSError:
+            found.append(None)
+        else:
+            found.append((str(file), seen.st_size, seen.st_mtime_ns))
+    return tuple(found)
+
+
 class TileCache[T]:
     """The folders of one kind of display tiles, and the sources opened from them. `open_folder` reads a
     folder and raises `ValueError` for one that is not whole, `data_file` is its largest file."""
@@ -88,6 +105,13 @@ class TileCache[T]:
             while len(self._open) > self._most_open:
                 self._open.popitem(last=False)
         return found
+
+    def drop(self, key: str) -> None:
+        """Deletes the tiles named `key`: they are made again when they are asked for."""
+        folder = self.folder_of(key)
+        with self._lock:
+            self._open.pop(key, None)
+        shutil.rmtree(folder, ignore_errors=True)
 
     def forget(self) -> None:
         """Drops the tables kept in memory."""

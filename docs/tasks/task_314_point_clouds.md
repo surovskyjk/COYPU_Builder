@@ -45,3 +45,16 @@ Points 1 to 4 are built, point 5 (`reality_mesh`) is cut. The contract page is `
 
 Not built: a point in VR's hands (the scan is drawn there, with at most 1 million points), a scan in the drawings' sections, and the
 points in checks and exports.
+
+### Repairs after the review (2026-12-26)
+
+- **A file that changes while it is read** put its tiles under the old content's key. `tile_cache.stamps` notes path, size and
+  time before the hash; `ensure_tiles` compares them before the cache takes the folder and refuses with `pointcloud.changed`.
+  The rebuild on open does the same. `test_display_tile_links.py`, for both kinds and for a mesh's picture.
+- **`BUILD_VERSION` is 2** for scans and meshes, so no tile made before these repairs is used for a new import.
+- **Reload** of a linked scan or mesh deletes its tiles and reads it again, also when nothing changed (`tile_caches.py`).
+- **Decimal commas** beside tabs or blanks were read as columns. The first 64 KB decide the form for the whole file: commas
+  in every number are decimals, commas in some of them are refused (`pointcloud.decimal_comma`).
+- **Preparing** runs beside the listing. A list no longer waits for tiles; a job whose cloud is gone, hidden or changed, or
+  whose project was left, is cancelled without a message.
+- An offset and the sign rule: a LAS file's offset is a part of its absolute coordinates, so nothing was to be mended.

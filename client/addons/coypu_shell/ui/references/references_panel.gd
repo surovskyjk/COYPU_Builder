@@ -26,6 +26,7 @@ const FILES_NAMED := 3
 const EMBED := &"embed"
 const LINK := &"link"
 const RELOAD := &"reload"
+const TILED_KINDS: Array[String] = ["pointcloud", "reality_mesh"]  # a reload also makes their display tiles again
 const LOCATE := &"locate"
 const SHOW := &"show"
 const DETAILS := &"details"
@@ -327,7 +328,7 @@ static func refusal(action: StringName, entry: Dictionary) -> String:
 				return TranslationServer.translate("Only a linked file can change outside the project.")
 			if found in ReferenceText.LOST:
 				return TranslationServer.translate("The file is not found. Use Locate first.")
-			if found != ReferenceText.CHANGED:
+			if found != ReferenceText.CHANGED and not String(entry.get("kind", "")) in TILED_KINDS:
 				return TranslationServer.translate("The file has not changed.")
 		LOCATE:
 			if not linked:
@@ -345,7 +346,7 @@ static func tips() -> Dictionary:
 	return {
 		EMBED: TranslationServer.translate("Copies the files into the project file, which grows by their size. Nothing else is needed to open it."),
 		LINK: TranslationServer.translate("Writes the files to a folder and keeps a link to them, so the project file gets smaller."),
-		RELOAD: TranslationServer.translate("Reads the changed file again with the same settings and lists what changed. Undo takes it back."),
+		RELOAD: TranslationServer.translate("Reads the file again with the same settings and lists what changed. A point cloud or a photogrammetric mesh is also prepared for display again. Undo takes it back."),
 		LOCATE: TranslationServer.translate("Shows the project where the file is now. Only a file with the same content is taken."),
 		SHOW: TranslationServer.translate("Opens the file manager where the file lies."),
 		DETAILS: TranslationServer.translate("Revision, status, author and the other notes others need to know about this source."),

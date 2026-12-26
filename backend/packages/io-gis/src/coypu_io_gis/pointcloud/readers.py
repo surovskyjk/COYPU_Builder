@@ -20,6 +20,7 @@ from coypu_io_gis.sources.runner import note
 from coypu_io_gis.sources.warned import reported, warned
 from coypu_io_gis.terrain.archive import is_zip, open_source
 from coypu_io_gis.terrain.las import LasReader
+from coypu_io_gis.tile_cache import stamps
 from coypu_model.pointclouds import PointCloud
 from coypu_model.sources import ImportSettings, SourceKind
 
@@ -49,9 +50,10 @@ def _object(
     transform: CrsTransform,
     clip_polygon: object | None,
 ) -> Iterable[ImportedObject]:
+    seen = stamps([path])
     digest = content_digest(path)
     key = tiles_key(digest, settings, transform, clip_polygon)
-    found, tally = ensure_tiles(path, name, form, key, settings, transform, clip_polygon)
+    found, tally = ensure_tiles(path, name, form, key, settings, transform, clip_polygon, seen)
     if found is not None:
         yield ImportedObject(stem, digest, found.cloud)
     elif not tally["total"]:
@@ -110,7 +112,7 @@ class TextCloudReader:
     """A text file of points as a point cloud."""
 
     format_id = TEXT_FORMAT_ID
-    READING_VERSION = 1
+    READING_VERSION = 2  # 2: decimal commas beside blanks
     UNREAD_SETTINGS = UNREAD
     kinds = frozenset({SourceKind.POINTCLOUD})
     suffixes = TEXT_SUFFIXES
@@ -175,15 +177,18 @@ def remake_tiles(
         if not (digest == content_hash or (zipped and format_id == LAS_FORMAT_ID)):
             continue
         if format_id == TEXT_FORMAT_ID:
+            seen = stamps([path])
             if content_digest(path) != content_hash:
                 continue
-            return ensure_tiles(path, name, "text", cloud.key, settings, transform, clip_polygon)[0]
+            return ensure_tiles(path, name, "text", cloud.key, settings, transform, clip_polygon, seen)[0]
         with open_source(path, _LAS_SUFFIXES) as source:
             if zipped and Path(source.name).stem != record_key:
                 continue
+            seen = stamps([source.path])
             if content_digest(source.path) != content_hash:
                 continue
             shown = source.name if zipped else name
             form = las_form(source.path)
-            return ensure_tiles(source.path, shown, form, cloud.key, settings, transform, clip_polygon)[0]
+            built = ensure_tiles(source.path, shown, form, cloud.key, settings, transform, clip_polygon, seen)
+            return built[0]
     return None

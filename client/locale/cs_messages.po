@@ -3778,6 +3778,10 @@ msgstr "„{name}“ násobí souřadnice měřítkem {scale}, které musí být
 msgid "pointcloud.bad_value"
 msgstr "{name} musí být větší než 0 a nejvýše {limit:g}"
 
+#. '{name}' changed while it was read; import it again
+msgid "pointcloud.changed"
+msgstr "Soubor „{name}“ se během čtení změnil; importujte jej znovu"
+
 #. '{name}' could not be read: the reading process gave no usable answer
 msgid "pointcloud.child_reply"
 msgstr "„{name}“ se nepodařilo načíst: čtecí proces nedal použitelnou odpověď"
@@ -3789,6 +3793,10 @@ msgstr "„{name}“ končí dřív než jeho body; není celý"
 #. '{name}' is damaged and cannot be read: {detail}
 msgid "pointcloud.damaged"
 msgstr "„{name}“ je poškozený a nelze jej načíst: {detail}"
+
+#. '{name}', line {line}: a comma beside blanks can be a decimal mark or part two numbers; write the decimals with a point, or part the columns with semicolons
+msgid "pointcloud.decimal_comma"
+msgstr "„{name}“, řádek {line}: čárka vedle mezer nebo tabulátorů může být desetinná, nebo může oddělovat dvě čísla; zapište čísla s desetinnou tečkou, nebo sloupce oddělte středníky"
 
 #. '{name}' says it holds {count} points, but there are {there}; it may be cut short
 msgid "pointcloud.false_count"
@@ -4262,6 +4270,10 @@ msgstr "„{name}“ neuvádí polohu modelu třemi čísly"
 msgid "realitymesh.bad_picture"
 msgstr "„{name}“: obrázek „{picture}“ je poškozený, nebo to není JPEG ani PNG"
 
+#. '{name}' or a file beside it changed while it was read; import it again
+msgid "realitymesh.changed"
+msgstr "Soubor „{name}“ nebo některý ze souborů vedle něj se během čtení změnil; importujte model znovu"
+
 #. '{name}' could not be read: the reading process gave no usable answer
 msgid "realitymesh.child_reply"
 msgstr "„{name}“ se nepodařilo načíst: čtecí proces nedal použitelnou odpověď"
@@ -4306,6 +4318,10 @@ msgstr "„{name}“, řádek {line}: soubor s materiály (mtllib) musí být uv
 msgid "realitymesh.library_too_large"
 msgstr "„{name}“ má materiály v souboru „{file}“, který je příliš velký"
 
+#. '{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows, so it is not used
+msgid "realitymesh.local_system"
+msgstr "„{name}“ uvádí polohu modelu v systému „{crs}“, což není mapové zobrazení, které tento program zná, proto se nepoužije"
+
 #. '{name}' cannot be shown on this computer: its files are not here, or they are not the ones that were imported
 msgid "realitymesh.no_file"
 msgstr "„{name}“ nelze v tomto počítači zobrazit: jeho soubory tu nejsou, nebo to nejsou ty, které byly importovány"
@@ -4342,9 +4358,9 @@ msgstr "„{name}“ obsahuje souřadnici, která není číslo"
 msgid "realitymesh.not_in_crs"
 msgstr "„{name}“ nelze umístit do souřadnicového systému projektu"
 
-#. '{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; remove the file to place the mesh yourself
-msgid "realitymesh.offset_crs"
-msgstr "„{name}“ uvádí polohu modelu v systému „{crs}“, což není mapové zobrazení, které tento program zná; odeberte tento soubor a umístěte model ručně"
+#. '{name}' gives the place of the mesh in {crs}, but the import is set to {chosen}; choose {crs}
+msgid "realitymesh.other_crs"
+msgstr "„{name}“ uvádí polohu modelu v systému {crs}, ale import je nastaven na {chosen}; zvolte {crs}"
 
 #. the mesh's display tiles have changed; list them again
 msgid "realitymesh.other_tiles"
@@ -4377,6 +4393,10 @@ msgstr "„{name}“: obrázek „{picture}“ není JPEG ani PNG"
 #. '{name}' has more than {limit} materials
 msgid "realitymesh.too_many_materials"
 msgstr "„{name}“ má víc než {limit} materiálů"
+
+#. '{name}' is made of more than {limit} parts; join them before the export
+msgid "realitymesh.too_many_parts"
+msgstr "Model „{name}“ se skládá z více než {limit} částí; před exportem je spojte"
 
 #. '{name}' has more than {limit} pictures
 msgid "realitymesh.too_many_pictures"

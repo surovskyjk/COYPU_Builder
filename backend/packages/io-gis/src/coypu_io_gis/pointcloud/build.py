@@ -23,12 +23,12 @@ import numpy as np
 from coypu_io_gis.message_keys import MESSAGES
 from coypu_io_gis.pointcloud import store
 from coypu_io_gis.pointcloud.octree import MAX_SPAN_M, CloudTooWide, Points, write_tiles
-from coypu_io_gis.tile_cache import Meter, checked_answer, refusal_text, watched
+from coypu_io_gis.tile_cache import Meter, Stamps, checked_answer, refusal_text, stamps, watched
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.messages import MessageError, keyed
 from coypu_model.sources import ImportSettings
 
-BUILD_VERSION = 1  # what the build makes of a file; bump it when that changes
+BUILD_VERSION = 2  # what the build makes of a file; bump it when that changes
 BUILD_TARGET = "coypu_io_gis.pointcloud.build:build_job"
 SPACE_PER_BYTE = {"las": 3.0, "laz": 24.0, "text": 3.0}  # the free disk a build needs, per byte of the file
 SPACE_MIN_BYTES = 64 * 1024 * 1024
@@ -186,10 +186,19 @@ def _check_space(root: Path, path: Path, form: str, name: str) -> None:
 
 
 def ensure_tiles(
-    path: Path, name: str, form: str, key: str, settings: ImportSettings, transform: Any, clip_polygon: Any
+    path: Path,
+    name: str,
+    form: str,
+    key: str,
+    settings: ImportSettings,
+    transform: Any,
+    clip_polygon: Any,
+    seen: Stamps,
 ) -> tuple[store.TileStore | None, dict[str, Any]]:
     """The tiles named `key`, built from the file at `path` when this computer has none; None with the counts
-    of the read when no point is left. `form` is "las", "laz" or "text". Raises a keyed `ValueError` for a
+    of the read when no point is left. `form` is "las", "laz" or "text". `seen` is the file's `stamps` from
+    before `key` was made of its content: when they differ after the build, another file was read, and its
+    tiles must not take this key, so the import is refused. Raises a keyed `ValueError` for a
     file that cannot be read, and `Cancelled` when its job is."""
     from coypu_io_gis import jobs
 
@@ -209,6 +218,8 @@ def ensure_tiles(
                 text = jobs.run_job(BUILD_TARGET, args, limit, name)
             else:
                 text = build_job(*args, token=jobs.default_token(name, size))
+        if stamps([path]) != seen:
+            raise keyed(MESSAGES, "pointcloud.changed", name=name)
         tally = _answer(text, name)
         if not tally.get("kept"):
             return None, tally

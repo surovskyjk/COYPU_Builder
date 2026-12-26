@@ -178,9 +178,18 @@ Sken stanice, koleje nebo tunelu může v projektu ležet vedle návrhu, aby se 
 2. V poli **Importovat jako** zvolte **Mračno bodů (sken)**. Bez této volby se ze souboru LAS stane terén.
 3. Pokračujte jako u každého zdroje: zkontrolujte souřadnicový systém, zvolte ořez a třídy a data importujte.
 
+V textovém souboru mohou sloupce oddělovat tabulátory, mezery, čárky nebo středníky. Desetinné čárky program přečte
+tehdy, když sloupce oddělují středníky, nebo když má desetinnou čárku každé číslo na prvních řádcích. Soubor, který
+oba zápisy míchá, by šlo přečíst dvěma způsoby, proto jej import odmítne a zpráva uvede číslo řádku: zapište jej s
+desetinnými tečkami.
+
 Všechny body uvnitř ořezu se zachovají. První import velkého skenu chvíli trvá, protože Builder připravuje
 body k zobrazení: u 20 milionů bodů asi minutu. Připravená data zůstávají ve vašem počítači, ne v projektu. V
 počítači kolegy se proto připraví znovu, až projekt poprvé otevře; postup ukazuje stavový řádek.
+
+Kreslí-li se sken špatně, přestože je jeho soubor v pořádku, vyberte jej v okně **Odkazy**
+([kapitola 38](38-working-in-a-team.md)) a klikněte na **Načíst znovu**: sken připojený odkazem se znovu přečte a připraví.
+Stejně to funguje i u fotogrammetrického modelu.
 
 **Ve 3D pohledu** se blízké body kreslí hustě a vzdálené řídce. Pod stromem panelu **Vrstvy** jsou volby:
 
@@ -208,10 +217,14 @@ Takový model může v projektu tvořit okolí návrhu.
    složce.
 2. Krok s nastavením importu uvádí, kde bude model stát. Program hledá jeho polohu v tomto pořadí:
    - soubor s posunem vedle modelu, se stejným názvem a příponou `.txt` nebo `.xyz`, v němž jsou souřadnice východ
-     a sever a výška počátku modelu, nebo soubor `metadata.xml` z fotogrammetrického programu;
+     a sever a výška počátku modelu, nebo soubor `metadata.xml` z fotogrammetrického programu. Soubor
+     `metadata.xml` v místním systému tohoto programu se nepoužije a import na to upozorní;
    - vlastní souřadnice modelu, pokud jsou mapové;
    - jinak se dialog zeptá na **Bod vložení** a **Otočení**.
-3. Zkontrolujte souřadnicový systém. Leží-li model na boku, změňte **Osu vzhůru**.
+3. Zkontrolujte souřadnicový systém. Leží-li model na boku, změňte **Osu vzhůru**. U modelu v milimetrech nastavte
+   délkovou jednotku 0,001. Zobrazená poloha se mění s každým z těchto nastavení: před importem porovnejte její
+   souřadnice a výšku se svým projektem. Uvádí-li soubor s posunem jiný souřadnicový systém, nelze import spustit a
+   zpráva uvede, který systém zvolit.
 4. Klikněte na **Importovat**. Model s 5 miliony trojúhelníků trvá napoprvé asi minutu. Tato příprava zůstává ve vašem
    počítači, ne v projektu; počítač kolegy ji provede, když projekt poprvé otevře.
 

@@ -176,9 +176,16 @@ A scan of a station, a track or a tunnel can lie in the project beside the desig
 2. Under **Import as**, choose **Point cloud (scan)**. Without it, a LAS file becomes terrain.
 3. Continue as with every source: check the coordinate system, choose the clip and the classes, and import.
 
+In a text file, tabs, spaces, commas or semicolons may part the columns. Decimal commas are read when semicolons part
+the columns, or when every number of the first lines has one. A file with both forms could be read in two ways, so it is
+refused, and the message names the line: write it with decimal points.
+
 Every point within the clip is kept. The first import of a large scan takes a while, because the program prepares it for
 display: about a minute for 20 million points. This is kept on your computer, not in the project. A colleague's computer
 prepares the scan again when it first opens the project, and the status bar shows how far it is.
+
+If a scan is drawn wrongly although its file is right, select it in **References** ([chapter 38](38-working-in-a-team.md))
+and click **Reload**: a linked scan is then read and prepared again. The same helps with a photogrammetric mesh.
 
 **In the 3D view** the points near you are drawn densely and those far away thinly. Under the tree of the **Layers** panel:
 
@@ -206,10 +213,14 @@ mesh can stand in the project as the surroundings of the design.
    same folder.
 2. The settings step says where the mesh will stand. The program looks for its place in this order:
    - an offset file beside the mesh, with the same name and the ending `.txt` or `.xyz`, which holds the east, the north
-     and the height of the mesh's origin, or the file `metadata.xml` that the photogrammetry program wrote;
+     and the height of the mesh's origin, or the file `metadata.xml` that the photogrammetry program wrote. A `metadata.xml` in a local system of that program
+     is not used, and the import says so;
    - the mesh's own coordinates, when they are those of a map;
    - otherwise the dialog asks for an **insertion point** and a **rotation**.
-3. Check the coordinate system. When the mesh lies on its side, change **Up axis**.
+3. Check the coordinate system. When the mesh lies on its side, change **Up axis**. For a mesh in millimetres, set the
+   linear unit to 0.001. The place shown follows each of these settings: compare its east, north and height with your
+   project before you import. An offset file that names another coordinate system blocks the import, and the message
+   names the one to choose.
 4. Click **Import**. A mesh of 5 million triangles takes about a minute the first time. This preparation is kept on your
    computer, not in the project; a colleague's computer makes it when it first opens the project.
 

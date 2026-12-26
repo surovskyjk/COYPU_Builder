@@ -529,9 +529,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pointcloud.bad_numbers` | `name` | `'{name}' holds a coordinate that is not a number` |
 | `pointcloud.bad_offset` | `name`, `offset`, `size` | `'{name}' says its points start at byte {offset}, but it has only {size} bytes; it may be cut short` |
 | `pointcloud.bad_scale` | `name`, `scale` | `'{name}' scales its coordinates by {scale}, which must be above 0` |
+| `pointcloud.changed` | `name` | `'{name}' changed while it was read; import it again` |
 | `pointcloud.child_reply` | `name` | `'{name}' could not be read: the reading process gave no usable answer` |
 | `pointcloud.cut` | `name` | `'{name}' ends before its points do; it is cut short` |
 | `pointcloud.damaged` | `name`, `detail` | `'{name}' is damaged and cannot be read: {detail}` |
+| `pointcloud.decimal_comma` | `name`, `line` | `'{name}', line {line}: a comma beside blanks can be a decimal mark or part two numbers; write the decimals with a point, or part the columns with semicolons` |
 | `pointcloud.false_count` | `name`, `count`, `there` | `'{name}' says it holds {count} points, but there are {there}; it may be cut short` |
 | `pointcloud.no_space` | `name`, `needed`, `free` | `'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB` |
 | `pointcloud.not_finite` | `name`, `line` | `'{name}', line {line}: a coordinate is not a number` |
@@ -554,6 +556,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `realitymesh.bad_numbers` | `name`, `line` | `'{name}', line {line}: a coordinate is missing or is not a number` |
 | `realitymesh.bad_offset` | `name` | `'{name}' does not give the place of the mesh as three numbers` |
 | `realitymesh.bad_picture` | `name`, `picture` | `'{name}': the picture '{picture}' is damaged, or it is no JPEG or PNG` |
+| `realitymesh.changed` | `name` | `'{name}' or a file beside it changed while it was read; import it again` |
 | `realitymesh.child_reply` | `name` | `'{name}' could not be read: the reading process gave no usable answer` |
 | `realitymesh.crs_unnamed` | — | `the mesh does not name its coordinate system; choose the one its coordinates are in` |
 | `realitymesh.cut` | `name` | `'{name}' ends before its data does; it is cut short` |
@@ -564,6 +567,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `realitymesh.insertion_required` | `name` | `nothing says where '{name}' lies: give an insertion point and a rotation to place it` |
 | `realitymesh.late_library` | `name`, `line` | `'{name}', line {line}: the file of the materials (mtllib) must be named in the first megabyte` |
 | `realitymesh.library_too_large` | `name`, `file` | `'{name}' names the materials in '{file}', which is too large` |
+| `realitymesh.local_system` | `name`, `crs` | `'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows, so it is not used` |
 | `realitymesh.no_library` | `name`, `file` | `'{name}' names the materials in '{file}', which is not in its folder` |
 | `realitymesh.no_picture` | `name`, `picture` | `'{name}' needs '{picture}', which is not in its folder` |
 | `realitymesh.no_space` | `name`, `needed`, `free` | `'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB` |
@@ -571,7 +575,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `realitymesh.not_a_mesh` | `name` | `'{name}' is not a mesh this program reads` |
 | `realitymesh.not_finite` | `name` | `'{name}' holds a coordinate that is not a number` |
 | `realitymesh.not_in_crs` | `name` | `'{name}' cannot be placed in the project's coordinate system` |
-| `realitymesh.offset_crs` | `name`, `crs` | `'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; remove the file to place the mesh yourself` |
+| `realitymesh.other_crs` | `name`, `crs`, `chosen` | `'{name}' gives the place of the mesh in {crs}, but the import is set to {chosen}; choose {crs}` |
 | `realitymesh.outside` | `name` | `'{name}' keeps a part in another file; export it as one file` |
 | `realitymesh.outside_clip` | `name` | `{name}: no part of the mesh is inside the clip region` |
 | `realitymesh.path_outside` | `name`, `path` | `'{name}' names the file '{path}' outside its own folder; put the materials and the pictures beside the mesh and name them without a folder` |
@@ -579,6 +583,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `realitymesh.picture_too_large` | `name`, `picture` | `'{name}': the file of the picture '{picture}' is too large` |
 | `realitymesh.picture_type` | `name`, `picture` | `'{name}': the picture '{picture}' is no JPEG or PNG` |
 | `realitymesh.too_many_materials` | `name`, `limit` | `'{name}' has more than {limit} materials` |
+| `realitymesh.too_many_parts` | `name`, `limit` | `'{name}' is made of more than {limit} parts; join them before the export` |
 | `realitymesh.too_many_pictures` | `name`, `limit` | `'{name}' has more than {limit} pictures` |
 | `realitymesh.too_many_triangles` | `name`, `count`, `limit` | `'{name}' has {count} triangles, more than the {limit} one file may have; divide the mesh into several files` |
 | `realitymesh.too_many_vertices` | `name`, `count`, `limit` | `'{name}' has {count} vertices, more than the {limit} one file may have` |

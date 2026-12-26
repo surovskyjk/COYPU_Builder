@@ -541,6 +541,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `provider` | `str | None` | `None` |
 | `query` | `dict[str, Any] | None` | `None` |
 | `kind` | `str | None` | `None` |
+| `settings` | `ImportSettingsDTO | None` | `None` |
 | `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**

@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
+from coypu_io_gis.pointcloud import build as scan_build
 from coypu_io_gis.pointcloud import store as scan_store
+from coypu_io_gis.realitymesh import build as mesh_build
 from coypu_io_gis.realitymesh import store as mesh_store
 from coypu_server import handlers
 from fixtures.synthetic.placement import call, ok, refused
@@ -207,3 +209,101 @@ async def test_a_mesh_whose_linked_file_changed_shows_no_other_in_its_name(monke
     (item,) = (await ok(wire.session, "realitymesh.list"))["meshes"]
     refusal = await refused(wire.session, "realitymesh.tiles", {"mesh_id": item["id"]})
     assert refusal.key == "reference.file_changed"
+
+
+RACES = [
+    ("pointcloud", "pointcloud", _scan, "station.las", scan_build),
+    ("realitymesh", "reality_mesh", _mesh, "block.obj", mesh_build),
+    ("realitymesh", "reality_mesh", _mesh, "west.jpg", mesh_build),
+]
+
+
+def _written_meanwhile(monkeypatch, module: Any, path: Path) -> None:
+    """The surveyor saves another file at `path` while the display tiles are made."""
+    if path.suffix == ".las":
+        write_las(path, [station_scan(2_000, origin=(ORIGIN[0] + 500.0, ORIGIN[1], ORIGIN[2]))])
+        other = path.read_bytes()
+    elif path.suffix == ".obj":
+        other = path.read_bytes().replace(b"\nv ", b"\nv 1")
+    else:
+        other = MESH.pictures["east.jpg"]
+    real = module.build_job
+
+    def job(*args: Any, **kwargs: Any) -> Any:
+        path.write_bytes(other)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, "build_job", job)
+
+
+@pytest.mark.parametrize(("method", "kind", "make", "changing", "module"), RACES)
+async def test_a_file_that_changes_while_it_is_imported_leaves_no_tiles(
+    tmp_path, method, kind, make, changing, module
+):
+    path = make(tmp_path / "data")
+    wire = await _new()
+    await _import(wire, path, kind, storage="linked")
+    good = await _tiles(wire, method)
+    cache = KINDS[method][1]
+    cache.forget()
+    shutil.rmtree(cache.root())
+    before = path.with_name(changing).read_bytes()
+    with pytest.MonkeyPatch.context() as patch:
+        _written_meanwhile(patch, module, path.with_name(changing))
+        path.with_name(changing).write_bytes(before)
+        wire = await _new()
+        params = {
+            "path": str(path),
+            "kind": kind,
+            "settings": {"horizontal_crs": "EPSG:5514"},
+            "storage": "linked",
+        }
+        assert (await refused(wire.session, "import.run", params)).key == f"{method}.changed"
+    assert not cache.root().exists() or list(cache.root().iterdir()) == []
+    path.with_name(changing).write_bytes(before)
+    wire = await _new()
+    await _import(wire, path, kind, storage="linked")
+    assert await _tiles(wire, method) == good
+
+
+@pytest.mark.parametrize(("method", "kind", "make", "changing", "module"), RACES)
+async def test_a_file_that_changes_while_its_tiles_are_made_again_leaves_none(
+    tmp_path, method, kind, make, changing, module
+):
+    path = make(tmp_path / "data")
+    wire = await _new()
+    source = await _import(wire, path, kind, storage="linked")
+    good = await _tiles(wire, method)
+    word, cache = KINDS[method]
+    (payload,) = wire.session.project.sources[source].payloads
+    cache.forget()
+    shutil.rmtree(cache.root())
+    before = path.with_name(changing).read_bytes()
+    with pytest.MonkeyPatch.context() as patch:
+        _written_meanwhile(patch, module, path.with_name(changing))
+        path.with_name(changing).write_bytes(before)
+        said = await refused(wire.session, f"{method}.tiles", {f"{word}_id": payload})
+        assert said.key == f"{method}.changed"
+    assert not cache.root().exists() or list(cache.root().iterdir()) == []
+    path.with_name(changing).write_bytes(before)
+    assert await _tiles(wire, method) == good
+
+
+@pytest.mark.parametrize(
+    ("method", "kind", "make"), [("pointcloud", "pointcloud", _scan), ("realitymesh", "reality_mesh", _mesh)]
+)
+async def test_a_reload_of_an_unchanged_file_makes_its_tiles_again(tmp_path, method, kind, make):
+    """The way out of a cache that holds other tiles than the file's."""
+    wire = await _new()
+    source = await _import(wire, make(tmp_path / "data"), kind, storage="linked")
+    good = await _tiles(wire, method)
+    cache = KINDS[method][1]
+    (folder,) = cache.root().iterdir()
+    was = {file.name: file.read_bytes() for file in folder.iterdir()}
+    cache.forget()
+    largest = max(folder.iterdir(), key=lambda file: file.stat().st_size)
+    largest.write_bytes(bytes(len(was[largest.name])))  # as long as before, so nothing notices
+    assert await _tiles(wire, method) != good
+    await wire.ok("reference.reload", {"source_id": source})
+    assert await _state(wire, source) == "ok"
+    assert await _tiles(wire, method) == good

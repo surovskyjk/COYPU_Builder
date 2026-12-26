@@ -10,6 +10,8 @@ const _BASE := Vector3(-740000.0, -1040000.0, 200.0)
 var _asked: Array[Array] = []
 var _hold := false
 var _refused := {}   # method -> error code
+var _preparing := false   # the backend is still making the display tiles
+var _cancelled: Array[String] = []
 var _shown := true
 var _classes: Array = [{"code": 2, "points": 6}, {"code": 10, "points": 4}]
 var _key := "k1"
@@ -22,6 +24,8 @@ func before_test() -> void:
 	_refused = {}
 	_shown = true
 	_key = "k1"
+	_preparing = false
+	_cancelled = []
 
 
 func after_test() -> void:
@@ -69,7 +73,14 @@ static func _view(eye: Vector3, planes: Array[Plane] = []) -> Dictionary:
 
 func _request(method: String, params: Dictionary, _timeout: float) -> IpcEnvelope:
 	_asked.append([method, params])
+	if method == "job.cancel":
+		_cancelled.append(String(params["job_id"]))
 	await get_tree().process_frame
+	if method == "pointcloud.tiles":
+		while _preparing and not _cancelled.has(String(params["job_id"])):
+			await get_tree().process_frame
+		if _cancelled.has(String(params["job_id"])):
+			return ChecksFakes.envelope("err", {}, {"code": Backend.CANCELLED_CODE, "message": ""})
 	while _hold and method == "pointcloud.tile":
 		await get_tree().process_frame
 	if _refused.has(method):
@@ -280,6 +291,62 @@ func test_a_replaced_project_keeps_the_same_clouds_tiles_and_a_new_base_point_re
 	assert_int(field.get_child_count()).is_equal(0)
 	await _until_settled(field)
 	assert_int(_tiles_asked().size()).is_equal(92)
+
+
+func _lists_asked() -> int:
+	return _asked.filter(func(call: Array) -> bool: return call[0] == "pointcloud.list").size()
+
+
+## Waits until the field has asked for the tree of the cloud `times` times.
+func _until_preparing(times: int) -> void:
+	for frame in 600:
+		if _asked.filter(func(call: Array) -> bool: return call[0] == "pointcloud.tiles").size() >= times:
+			return
+		await get_tree().process_frame
+	fail("the tiles were not asked for")
+
+
+func test_preparing_holds_no_listing_and_is_cancelled_when_the_cloud_changes_or_is_hidden() -> void:
+	_preparing = true
+	var said: Array[String] = []
+	var note := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(note)
+	var field := _field()
+	await _until_preparing(1)
+	var before := _lists_asked()
+	field.relist()
+	for frame in 30:
+		await get_tree().process_frame
+	assert_int(_lists_asked()).is_equal(before + 1)
+	assert_array(_cancelled).is_empty()  # the cloud is the same: its tiles go on being made
+	_key = "k2"
+	EventBus.source_list_changed.emit()
+	await _until_preparing(2)
+	assert_int(_cancelled.size()).is_equal(1)
+	_shown = false
+	EventBus.source_list_changed.emit()
+	for frame in 60:
+		await get_tree().process_frame
+	assert_int(_cancelled.size()).is_equal(2)
+	_shown = true
+	_preparing = false
+	field.relist()
+	await _until_settled(field)
+	EventBus.status_message.disconnect(note)
+	assert_object(field.tree_of(_CLOUD)).is_not_null()
+	assert_array(said).is_empty()
+
+
+func test_a_cloud_that_was_read_again_is_asked_for_again_with_the_same_key() -> void:
+	var field := _field()
+	await _until_settled(field)
+	EventBus.sources_changed.emit("terrain")
+	await _until_settled(field)
+	await _until_preparing(1)
+	EventBus.sources_changed.emit("pointcloud")
+	await _until_preparing(2)
+	await _until_settled(field)
+	assert_object(field.tree_of(_CLOUD)).is_not_null()
 
 
 func test_a_cloud_that_cannot_be_prepared_says_so_once() -> void:

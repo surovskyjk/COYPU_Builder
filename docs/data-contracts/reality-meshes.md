@@ -24,13 +24,20 @@ several sources.
 The vertices are small numbers near an origin. The first of these that applies gives the place:
 
 1. **An offset file** beside the mesh: `<name>.txt` or `<name>.xyz` with three numbers (east, north, height), or a
-   `metadata.xml` with `SRSOrigin` and its `SRS`. A `SRS` that names an EPSG code is the declared system.
+   `metadata.xml` with `SRSOrigin` and its `SRS`. A `SRS` that names an EPSG code is the declared system. One that is no
+   map projection (`ENU:…`, or longitude and latitude) is not used, with a warning, and the next points apply.
 2. **The mesh's own coordinates**, when the middle of the mesh is more than 100 km from their origin. They are in the system
    the dialog's coordinate settings name.
 3. **The insertion point and the rotation** of the import dialog, as for a model without a place.
 
 `import.inspect` answers `place`: `how` (`offset`, `own` or `insertion`), the `point` (where the origin goes, or the middle of
-a mesh with its own coordinates) in the horizontal system of the import, and the offset file's name. The dialog shows it.
+a mesh with its own coordinates) and the offset file's name. Without `settings` the point is in the file's coordinates.
+With them it is east, north and height in the horizontal system of the import, after the unit, the up axis, the coordinate
+order and the sign rule. An insertion has a point once the settings give one. The dialog asks again at each change.
+
+An offset and an insertion point are metres of the import's system, and the rules for coordinate tokens (order, sign of the
+positive Křovák axes) apply to that point alone. The vertices are lengths from it: the linear unit scales them, and an
+explicit order `NE` swaps those of a mesh with an offset file.
 
 The up axis is Z for `.obj` and Y for `.glb`; the setting `up_axis` changes it. An `.obj` with Y up is turned as glTF is:
 east is x and north is -z. With an offset file or own coordinates the axes are east, north and height, without a
@@ -48,6 +55,10 @@ They are derived data, kept per computer in `<cache>/realitymeshes/<key>/` and n
 of the content of every file, of the settings the place depends on, of both coordinate systems and of PROJ's version. A
 missing or damaged folder is made again from the source's files, embedded or linked. The cache keeps 20 GB, the meshes used
 longest ago leaving first.
+
+The size and the time of the mesh and its companions are noted before they are hashed and compared after the tiles are
+built. When they differ, the tiles are thrown away, so no other content can take the key. `reference.reload` of a linked
+mesh deletes its tiles and makes them again, whether or not a file changed.
 
 The tiles are a quadtree in plan. A triangle belongs to the square its middle lies in, so the finest tiles together are the
 mesh, each triangle once and unchanged. A tile above others shows the same place with fewer triangles and **is drawn instead of
@@ -78,9 +89,14 @@ Files over 8 MiB are read in a child process, which a cancel ends. 5 million tri
 | a triangle with a vertex that is not there | `realitymesh.bad_index`, `.bad_face` |
 | a coordinate that is not a number, with its line in an `.obj` | `realitymesh.bad_numbers`, `.not_finite` |
 | a `.glb` with a part in another file, or one that needs an extension | `realitymesh.outside`, `.extension` |
-| an offset file without three numbers, or in another system than the import's | `realitymesh.bad_offset`, `.offset_crs` |
+| an offset file without three numbers, or in another system than the import's | `realitymesh.bad_offset`, `.other_crs` |
+| a `.glb` whose scene shows over 20 000 parts, or names over 50 000 nodes | `realitymesh.too_many_parts`, `.damaged` |
+| a mesh, or a file beside it, that changes while it is read | `realitymesh.changed` |
 | a mesh more than 50 km wide | `realitymesh.too_wide` |
 | too little free disk space for the tiles | `realitymesh.no_space` |
+
+The parts, triangles and vertices of a `.glb` are counted from what the file states for each use of a mesh, before any is
+read. A picture repeated so often that no tile can hold it becomes its mean colour.
 
 A refused file leaves no source in the project and no folder in the cache. The pictures are decoded one after another and
 at most 420 MB of them are kept. One picture of 16 384 px a side needs about 1.9 GB while it is read.

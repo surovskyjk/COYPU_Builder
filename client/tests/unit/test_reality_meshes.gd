@@ -11,6 +11,8 @@ const _BUDGET := {"triangles": 1_000_000, "pixels": 1_000_000}
 var _asked: Array[Array] = []
 var _hold := {}      # tile -> true: its reply waits
 var _refused := {}   # method -> error code
+var _preparing := false   # the backend is still making the display tiles
+var _cancelled: Array[String] = []
 var _shown := true
 var _opacity := 1.0
 var _key := "k1"
@@ -24,6 +26,8 @@ func before_test() -> void:
 	_shown = true
 	_opacity = 1.0
 	_key = "k1"
+	_preparing = false
+	_cancelled = []
 
 
 func after_test() -> void:
@@ -85,7 +89,14 @@ static func _jpeg() -> PackedByteArray:
 
 func _request(method: String, params: Dictionary, _timeout: float) -> IpcEnvelope:
 	_asked.append([method, params])
+	if method == "job.cancel":
+		_cancelled.append(String(params["job_id"]))
 	await get_tree().process_frame
+	if method == "realitymesh.tiles":
+		while _preparing and not _cancelled.has(String(params["job_id"])):
+			await get_tree().process_frame
+		if _cancelled.has(String(params["job_id"])):
+			return ChecksFakes.envelope("err", {}, {"code": Backend.CANCELLED_CODE, "message": ""})
 	while method == "realitymesh.tile" and _hold.has(int(params["tile"])):
 		await get_tree().process_frame
 	if _refused.has(method):
@@ -275,6 +286,62 @@ func test_the_opacity_reaches_the_tiles_and_a_changed_mesh_is_read_again() -> vo
 	await _until_settled(field)
 	assert_int(_asked.filter(func(call: Array) -> bool: return call[0] == "realitymesh.tiles").size()).is_equal(2)
 	assert_array(_visible(field)).is_equal(range(5, 21))
+
+
+func _lists_asked() -> int:
+	return _asked.filter(func(call: Array) -> bool: return call[0] == "realitymesh.list").size()
+
+
+## Waits until the field has asked for the tree of the mesh `times` times.
+func _until_preparing(times: int) -> void:
+	for frame in 600:
+		if _asked.filter(func(call: Array) -> bool: return call[0] == "realitymesh.tiles").size() >= times:
+			return
+		await get_tree().process_frame
+	fail("the tiles were not asked for")
+
+
+func test_preparing_holds_no_listing_and_is_cancelled_when_the_mesh_changes_or_is_hidden() -> void:
+	_preparing = true
+	var said: Array[String] = []
+	var note := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(note)
+	var field := _field()
+	await _until_preparing(1)
+	var before := _lists_asked()
+	field.relist()
+	for frame in 30:
+		await get_tree().process_frame
+	assert_int(_lists_asked()).is_equal(before + 1)
+	assert_array(_cancelled).is_empty()  # the mesh is the same: its tiles go on being made
+	_key = "k2"
+	EventBus.source_list_changed.emit()
+	await _until_preparing(2)
+	assert_int(_cancelled.size()).is_equal(1)
+	_shown = false
+	EventBus.source_list_changed.emit()
+	for frame in 60:
+		await get_tree().process_frame
+	assert_int(_cancelled.size()).is_equal(2)
+	_shown = true
+	_preparing = false
+	field.relist()
+	await _until_settled(field)
+	EventBus.status_message.disconnect(note)
+	assert_int(field.attached_count()).is_greater(0)
+	assert_array(said).is_empty()
+
+
+func test_a_mesh_that_was_read_again_is_asked_for_again_with_the_same_key() -> void:
+	var field := _field()
+	await _until_settled(field)
+	EventBus.sources_changed.emit("terrain")
+	await _until_settled(field)
+	await _until_preparing(1)
+	EventBus.sources_changed.emit("reality_mesh")
+	await _until_preparing(2)
+	await _until_settled(field)
+	assert_int(field.attached_count()).is_greater(0)
 
 
 func test_a_mesh_that_cannot_be_prepared_says_so_once() -> void:
