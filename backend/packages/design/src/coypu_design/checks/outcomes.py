@@ -10,14 +10,15 @@ an issue when the run gave one.
 **The rows.** Every entry of a mode's pack that a check compares against is one row: a common limit, each
 speed band's, each track category's, or the dated one in force in place of the common one. A limit that a
 check only needs beside another (`RULES_OF`) has no row of its own. A check that compares against no pack
-entry has one row per mode, and the check of the imported alignments one row. A mode without an active pack
-has no rule and so no row: the report names it beside the rows. An `optional` check has rows
+entry has one row per mode, and the check of the imported alignments one row. A limit of the cables has rows
+of the mode whose pack governs it, and a check of the cables without a limit one row (T-317). A mode without
+an active pack has no rule and so no row: the report names it beside the rows. An `optional` check has rows
 only for the entries its pack gives; any other check without its limit has one row, not checked.
 
 **The result** is `issue` when the run gave an issue of the entry, `passed` when the check held something
 against it, and else `not_checked` with its reason:
 - `no_limit`: the pack lacks the limit, or the one `missing` names;
-- `corridor_not_built`, `junction_geometry`: as in `NotChecked`;
+- `corridor_not_built`, `corridor_stale`, `no_terrain`, `junction_geometry`: as in `NotChecked`;
 - `other_speed`: a band's, a category's or a replaced common entry that no design of the mode falls under;
 - `nothing`: the project holds nothing the rule applies to.
 
@@ -32,7 +33,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
-from coypu_design.checks.issues import CORRIDOR_MISSING, JUNCTION_GEOMETRY, NO_LIMIT, SEVERITIES, Issue
+from coypu_design.checks.issues import (
+    CORRIDOR_MISSING,
+    CORRIDOR_STALE,
+    JUNCTION_GEOMETRY,
+    NO_LIMIT,
+    NO_TERRAIN,
+    SEVERITIES,
+    Issue,
+)
 from coypu_design.rules.pack import (
     DATED_PREFIX,
     GAUGES_PREFIX,
@@ -51,7 +60,15 @@ NOT_CHECKED: Final = "not_checked"
 RESULTS: Final = (ISSUE, PASSED, NOT_CHECKED)
 OTHER_SPEED: Final = "other_speed"
 NOTHING: Final = "nothing"
-REASONS: Final = (NO_LIMIT, CORRIDOR_MISSING, JUNCTION_GEOMETRY, OTHER_SPEED, NOTHING)
+REASONS: Final = (
+    NO_LIMIT,
+    CORRIDOR_MISSING,
+    CORRIDOR_STALE,
+    NO_TERRAIN,
+    JUNCTION_GEOMETRY,
+    OTHER_SPEED,
+    NOTHING,
+)
 GAUGE_CHECK: Final = "clearance.gauge"
 GAUGE_LIMIT: Final = "clearance.min"
 RULES_OF: Final[Mapping[str, tuple[str, ...]]] = {
@@ -230,8 +247,10 @@ def _severity(issues: Sequence[Issue]) -> str:
 class _Rows:
     """The rows of one check in one mode."""
 
-    def __init__(self, recorder: Recorder, check: Check, mode: str, pack: RulePack | None) -> None:
-        self.check, self.mode, self.pack = check, mode, pack
+    def __init__(
+        self, recorder: Recorder, check: Check, mode: str, pack: RulePack | None, names: tuple[str, ...]
+    ) -> None:
+        self.check, self.mode, self.pack, self.names = check, mode, pack, names
         self.held = {
             rule: tally
             for (own, where, rule), tally in recorder.tallies.items()
@@ -308,7 +327,7 @@ class _Rows:
         )
 
     def rows(self) -> list[RuleOutcome]:
-        names = rules_of(self.check)
+        names = self.names
         found: list[RuleOutcome] = []
         entries = [_Entry("", "", None, "")] if not names else []
         if self.pack is not None and self.check.id == GAUGE_CHECK:
@@ -317,10 +336,9 @@ class _Rows:
                 found.append(self._without(names[0]))
             names = ()
         for name in names:
-            assert self.pack is not None
-            given = entries_of(self.pack, name)
+            given = () if self.pack is None else entries_of(self.pack, name)
             entries.extend(given)
-            if (not given and not self.check.optional) or (given and (name, NO_LIMIT) in self.skipped):
+            if (not given and not self.check.optional) or (name, NO_LIMIT) in self.skipped:
                 found.append(self._without(name))
         found = [self.of(entry) for entry in entries] + found
         shown = {row.rule for row in found}
@@ -336,6 +354,22 @@ class _Rows:
         )
 
 
+def _parts(
+    check: Check, modes: Sequence[str], packs: Mapping[str, RulePack]
+) -> list[tuple[str, tuple[str, ...]]]:
+    """The modes a check has rows of, each with the limits its rows are of: every limit in every mode, but a
+    limit of the cables only in the mode whose pack governs it (T-317)."""
+    names = rules_of(check)
+    if check.subject == "design":
+        return [(mode, names) for mode in modes]
+    if check.subject != "cables" or not names:
+        return [("", names)]
+    from coypu_design.checks.cables import modes_of
+
+    of = {name: modes_of(packs, modes, name)[0] for name in names} if modes else {}
+    return [(mode, tuple(name for name in names if of[name] == mode)) for mode in dict.fromkeys(of.values())]
+
+
 def outcomes(
     recorder: Recorder, registered: Sequence[Check], packs: Mapping[str, RulePack], modes: Iterable[str]
 ) -> tuple[RuleOutcome, ...]:
@@ -349,6 +383,6 @@ def outcomes(
         for check in registered:
             if check.family != family:
                 continue
-            for mode in ordered if check.subject == "design" else ("",):
-                found.extend(_Rows(recorder, check, mode, packs.get(mode)).rows())
+            for mode, names in _parts(check, ordered, packs):
+                found.extend(_Rows(recorder, check, mode, packs.get(mode), names).rows())
     return tuple(found)

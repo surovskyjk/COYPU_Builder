@@ -159,10 +159,23 @@ The **Catenary** dialog has two more parts below the side:
 **No rule pack.** When no rule pack is active for the design's mode, the dialog says so and offers
 **Use the example pack "…"** for each example pack of that mode; a click makes it active.
 
+**Portals.** A rule that spans two tracks with portals keeps the **mast offset** from the outermost track on each
+side, so the masts stand clear of both tracks and behind a platform beside either.
+
 **Heights and reach.** The arm of each mast ends at the contact wire, whatever the **Mast offset** and the
 **Contact wire height**. The foundation's top lies **Ground below the rail** under the rail, 0.6 m at first
 (0.2 m for a tram). The rule does not read the terrain: where the masts stand at the foot of a bank, enter the
 bank's height, and the masts grow by it.
+
+### Beside a platform
+
+Signals, speed and gradient boards, warnings and posts never stand inside a platform or on its warning strip:
+
+- beside a platform narrower than 6 m they stand behind its rear edge;
+- beside a wider one they stand past the nearer end of the platform;
+- kilometre and hectometre posts always stand behind it, because their station is what they say.
+
+The Inspector lists each object that moved, with the reason.
 
 ## How it is drawn
 
@@ -180,6 +193,10 @@ for its rule:
 - a **flag** when the rule cannot run as it is, in words: for example, a rule pack without a limit the rule
   reads ("The active rule pack of Heavy rail lacks the limit "Stagger" …"). The flag clears when the rule
   runs cleanly again, for example after you make a complete pack active;
+- **Out of date**, with what changed since the rule ran: a track beside it, a platform or a structure. The objects
+  stay where they are until the rule runs again. **Run outdated rules again** runs every such rule of the project,
+  as one step; the **Rerun** button of the **Systems** group does the same. It is there only while a rule is out of
+  date, and its tooltip names the rules. An object you moved by hand keeps its place;
 - the **inputs**, the ranges and side and, for a crossing, the road, and the rule's **parameters**. Change a
   value and press Enter: the rule runs again and its objects move as one step. A value the rule refuses is
   put back, with the reason beside the field;

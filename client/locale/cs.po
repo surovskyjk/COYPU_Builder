@@ -84,6 +84,12 @@ msgstr[0] "%d bod"
 msgstr[1] "%d body"
 msgstr[2] "%d bodů"
 
+msgid "%d rule ran again."
+msgid_plural "%d rules ran again."
+msgstr[0] "Znovu proběhlo %d pravidlo."
+msgstr[1] "Znovu proběhla %d pravidla."
+msgstr[2] "Znovu proběhlo %d pravidel."
+
 msgid "%s\n%s"
 msgstr "%s\n%s"
 
@@ -957,6 +963,9 @@ msgstr "%s: výchozí hodnota; zdroj výšku neuvádí"
 msgid "%s: a junction's legs, whose geometry is the family's"
 msgstr "%s: větve spojení, jejichž geometrii určuje rodina"
 
+msgid "%s: a terrain of the project is not available; see Data sources"
+msgstr "%s: některý terén projektu není k dispozici; viz Zdroje dat"
+
 msgid "%s: at the project's base height: no terrain lies under it"
 msgstr "%s: ve výchozí výšce projektu: neleží pod ním žádný terén"
 
@@ -1022,6 +1031,12 @@ msgstr "%s: pro tento druh dopravy není aktivní balíček pravidel (neproveden
 
 msgid "%s: set by you (%s)"
 msgstr "%s: nastavili jste vy (%s)"
+
+msgid "%s: the corridor is out of date; build it again"
+msgstr "%s: koridor je zastaralý; sestavte ho znovu"
+
+msgid "%s: the corridor of %s is out of date"
+msgstr "%s: koridor návrhu %s je zastaralý"
 
 msgid "%s: the default for its subclass"
 msgstr "%s: výchozí hodnota podtřídy"
@@ -1310,6 +1325,12 @@ msgstr "Situace, podélný profil, příčný řez, detail, legenda, poznámky, 
 
 msgid "A platform along a track range, its edge at the rule pack's offset and height in the canted track plane."
 msgstr "Nástupiště podél úseku koleje, hranou v odsazení a výšce podle balíčku pravidel v rovině převýšené koleje."
+
+msgid "A platform lies along {design} at its own place: it stands beyond the platform's nearer end, at {station}."
+msgstr "Na jeho místě leží podél návrhu {design} nástupiště: stojí za bližším koncem nástupiště, ve staničení {station}."
+
+msgid "A platform lies along {design} at {station}: it stands behind the platform's rear edge."
+msgstr "Podél návrhu {design} leží ve staničení {station} nástupiště: stojí za jeho zadní hranou."
 
 msgid "A platform stands along a design. Make an editable design from this track first."
 msgstr "Nástupiště stojí podél návrhu. Nejdřív z této koleje vytvořte upravitelný návrh."
@@ -2232,6 +2253,15 @@ msgstr "Dodané balíčky (hodnoty se zdroji)"
 msgid "Bundled ▾"
 msgstr "Dodané ▾"
 
+msgid "Buried cables beside a track"
+msgstr "Kabely v zemi vedle koleje"
+
+msgid "Buried cables beside foundations"
+msgstr "Kabely v zemi vedle základů"
+
+msgid "Buried cables through a bridge or a tunnel"
+msgstr "Kabely v zemi skrz most nebo tunel"
+
 msgid "Bus"
 msgstr "Autobus"
 
@@ -2337,6 +2367,9 @@ msgstr "Kabelová trasa"
 msgid "Cable route added. Connect… puts cables in it."
 msgstr "Kabelová trasa je přidána. Kabely do ní vložíte příkazem Připojit…."
 
+msgid "Cable routes that lost their track"
+msgstr "Kabelové trasy, které ztratily svou kolej"
+
 msgid "Cable table"
 msgstr "Tabulka kabelů"
 
@@ -2369,6 +2402,9 @@ msgstr "Kabely\nNakreslete kabelové trasy, připojte objekty k rozvaděči a uk
 
 msgid "Cables laid: %s"
 msgstr "Uložené kabely: %s"
+
+msgid "Cables without an end"
+msgstr "Kabely bez konce"
 
 msgid "Cadastral area"
 msgstr "Katastrální území"
@@ -3182,6 +3218,9 @@ msgstr "Počty"
 
 msgid "Cover needed"
 msgstr "Potřebné krytí"
+
+msgid "Cover of the cables"
+msgstr "Krytí kabelů"
 
 msgid "Create"
 msgstr "Vytvořit"
@@ -6375,6 +6414,9 @@ msgstr "Žádná komunikace nekříží kolej"
 msgid "No road design in the project: draw one first"
 msgstr "V projektu není návrh komunikace: nejdřív ho nakreslete"
 
+msgid "No rule is out of date."
+msgstr "Žádné pravidlo není zastaralé."
+
 msgid "No rule matches the filters."
 msgstr "Filtrům neodpovídá žádné pravidlo."
 
@@ -6551,6 +6593,15 @@ msgstr "Není známo"
 
 msgid "Not mapped: the export leaves it out"
 msgstr "Nepřiřazeno: export ho vynechá"
+
+msgid "Not measured: a terrain is not available"
+msgstr "Nezměřeno: některý terén není k dispozici"
+
+msgid "Not measured: the corridor is not built"
+msgstr "Nezměřeno: koridor není sestaven"
+
+msgid "Not measured: the corridor is out of date"
+msgstr "Nezměřeno: koridor je zastaralý"
 
 msgid "Not named"
 msgstr "Neuveden"
@@ -6984,6 +7035,9 @@ msgstr "Ostatní jej uvidí, když se souborem projektu dostanou i složku „%s
 msgid "Other…"
 msgstr "Jiná…"
 
+msgid "Out of date: %s changed since the rule ran."
+msgstr "Zastaralé. Od posledního spuštění pravidla se změnilo: %s."
+
 msgid "Outline file"
 msgstr "Soubor obrysu"
 
@@ -7187,6 +7241,9 @@ msgstr "Výběr úseku je zrušen."
 
 msgid "Pictures"
 msgstr "Snímky"
+
+msgid "Piece {piece} of {route} has lost its track or its stations"
+msgstr "Úsek {piece} trasy {route} ztratil svou kolej nebo svá staničení"
 
 msgid "Place"
 msgstr "Umístit"
@@ -7415,6 +7472,9 @@ msgstr "Poloha: vsedě"
 
 msgid "Posture: standing"
 msgstr "Poloha: vestoje"
+
+msgid "Power cables beside signalling and telecom cables"
+msgstr "Silové kabely vedle zabezpečovacích a sdělovacích"
 
 msgid "Predefined type"
 msgstr "Předdefinovaný typ"
@@ -7728,6 +7788,9 @@ msgstr "Odkazy…"
 msgid "Refresh from the file"
 msgstr "Obnovit ze souboru"
 
+msgid "Refused, their objects are kept: %s."
+msgstr "Odmítnuto, jejich objekty zůstaly: %s."
+
 msgid "Regenerate"
 msgstr "Vytvořit znovu"
 
@@ -7944,6 +8007,9 @@ msgstr "Požadavek"
 msgid "Required. The coordinate system the data is in, found by code or name."
 msgstr "Povinné. Souřadnicový systém, ve kterém data jsou; hledá se podle kódu nebo názvu."
 
+msgid "Rerun (%d)"
+msgstr "Spustit znovu (%d)"
+
 msgid "Reset"
 msgstr "Obnovit"
 
@@ -8123,6 +8189,15 @@ msgstr "Jízda zpět"
 
 msgid "Run checks"
 msgstr "Spustit kontroly"
+
+msgid "Run every rule whose surroundings changed again, in one undo step. Objects you moved by hand keep their place."
+msgstr "Znovu spustí všechna pravidla, jejichž okolí se změnilo, jako jeden krok zpět. Ručně posunuté objekty zůstanou na svém místě."
+
+msgid "Run outdated rules again"
+msgstr "Znovu spustit zastaralá pravidla"
+
+msgid "Run the outdated rules again, in one undo step."
+msgstr "Znovu spustí zastaralá pravidla, jako jeden krok zpět."
 
 msgid "Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."
 msgstr "Spustí na vybrané trase sdílené výpočty COYPU s vozidly projektu. Dalším stisknutím je zrušíte."
@@ -9378,6 +9453,15 @@ msgstr "Kabina potřebuje jízdu. Nejdřív na ploše načtěte jízdu se soupra
 msgid "The cable route they lie in."
 msgstr "Kabelová trasa, ve které leží."
 
+msgid "The cable {cable} of {route} has no object at one end"
+msgstr "Kabel {cable} trasy {route} nemá na jednom konci žádný objekt"
+
+msgid "The cables of {route} lie too shallow at {at}"
+msgstr "Kabely trasy {route} leží ve staničení {at} příliš mělko"
+
+msgid "The cables {cable} and {other} run too close to each other at {at}"
+msgstr "Kabely {cable} a {other} vedou ve staničení {at} příliš blízko sebe"
+
 msgid "The camera paths of the active variant."
 msgstr "Kamerové dráhy aktivní varianty."
 
@@ -9563,12 +9647,6 @@ msgstr "Vlastní barvy výkresu"
 
 msgid "The duty's length"
 msgstr "Délka výkonu"
-
-msgid "The earthworks of %s design are not measured: a terrain of the project is not available. See Data sources."
-msgid_plural "The earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources."
-msgstr[0] "Zemní práce %s návrhu nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
-msgstr[1] "Zemní práce %s návrhů nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
-msgstr[2] "Zemní práce %s návrhů nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
 
 msgid "The edit is not possible."
 msgstr "Úprava není možná."
@@ -9935,6 +10013,24 @@ msgstr "Poslední snímek."
 
 msgid "The layer could not be shown or hidden. Try again."
 msgstr "Hladinu se nepodařilo ukázat ani skrýt. Zkuste to znovu."
+
+msgid "The layers and earthworks of %s design are not measured: a terrain of the project is not available. See Data sources."
+msgid_plural "The layers and earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources."
+msgstr[0] "Vrstvy a zemní práce %s návrhu nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
+msgstr[1] "Vrstvy a zemní práce %s návrhů nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
+msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
+
+msgid "The layers and earthworks of %s design are not measured: its corridor is not built. Build it and compute again."
+msgid_plural "The layers and earthworks of %s designs are not measured: their corridors are not built. Build them and compute again."
+msgstr[0] "Vrstvy a zemní práce %s návrhu nejsou změřeny: jeho koridor není sestaven. Sestavte ho a spočítejte výkaz znovu."
+msgstr[1] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory nejsou sestaveny. Sestavte je a spočítejte výkaz znovu."
+msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory nejsou sestaveny. Sestavte je a spočítejte výkaz znovu."
+
+msgid "The layers and earthworks of %s design are not measured: its corridor is out of date. Build it and compute again."
+msgid_plural "The layers and earthworks of %s designs are not measured: their corridors are out of date. Build them and compute again."
+msgstr[0] "Vrstvy a zemní práce %s návrhu nejsou změřeny: jeho koridor je zastaralý. Sestavte ho znovu a spočítejte výkaz znovu."
+msgstr[1] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou zastaralé. Sestavte je znovu a spočítejte výkaz znovu."
+msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou zastaralé. Sestavte je znovu a spočítejte výkaz znovu."
 
 msgid "The layout rule to run: a built-in example or one imported into the project."
 msgstr "Pravidlo rozmístění, které se má spustit: vestavěná ukázka, nebo pravidlo importované do projektu."
@@ -12060,6 +12156,18 @@ msgstr "obdélník %s krát %s jednotek projektu (východ krát sever)"
 msgid "a corridor of %s m around %s"
 msgstr "koridor %s m kolem: %s"
 
+msgid "a platform"
+msgstr "nástupiště"
+
+msgid "a structure"
+msgstr "stavební objekt"
+
+msgid "a terrain of the project is not available"
+msgstr "některý terén projektu není k dispozici"
+
+msgid "a track beside it"
+msgstr "kolej vedle"
+
 msgid "along the track or road"
 msgstr "podél koleje nebo komunikace"
 
@@ -12465,6 +12573,9 @@ msgstr "Poloviční šířka koridoru"
 msgid "the corridor is not built"
 msgstr "koridor není sestaven"
 
+msgid "the corridor is out of date"
+msgstr "koridor je zastaralý"
+
 msgid "the default corridor around the track"
 msgstr "výchozí koridor kolem trati"
 
@@ -12683,6 +12794,15 @@ msgstr "{road} je na přejezdu v {at} užší než minimum"
 
 msgid "{road} is too steep beside the crossing at {at}"
 msgstr "{road} je vedle přejezdu v {at} příliš strmá"
+
+msgid "{route} passes too close to the foundation of {object} at {at}"
+msgstr "Trasa {route} vede ve staničení {at} příliš blízko základu objektu {object}"
+
+msgid "{route} runs in the ground through {structure} at {at}"
+msgstr "Trasa {route} vede ve staničení {at} v zemi skrz {structure}"
+
+msgid "{route} runs too close to the axis of a track at {at}"
+msgstr "Trasa {route} vede ve staničení {at} příliš blízko osy koleje"
 
 msgid "{time} s"
 msgstr "{time} s"

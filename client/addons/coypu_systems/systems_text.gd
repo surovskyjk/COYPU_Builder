@@ -324,6 +324,10 @@ static func template_of(key: String) -> String:
 			return TranslationServer.translate("There is no free place on the platform within {within} of {station}, its place.")
 		"rule.other_side":
 			return TranslationServer.translate("The rule's side of {design} lies too close to the next track at {station}: it stands on the other side.")
+		"rule.behind_platform":
+			return TranslationServer.translate("A platform lies along {design} at {station}: it stands behind the platform's rear edge.")
+		"rule.platform_end":
+			return TranslationServer.translate("A platform lies along {design} at its own place: it stands beyond the platform's nearer end, at {station}.")
 		"placement.alignment_missing":
 			return TranslationServer.translate("A design the rule reads was deleted: its objects are kept and not drawn.")
 	return ""
@@ -356,6 +360,35 @@ static func sentence(key: String, args: Dictionary, fallback: String = "", desig
 				else:
 					shown[name] = value
 	return Messages.fill(template, shown)
+
+
+## Why a rule is out of date (T-317): what changed beside its tracks since it ran, from `outdated` of `object.list`.
+static func outdated_sentence(reasons: Array) -> String:
+	var changes := PackedStringArray()
+	for reason: Variant in reasons:
+		match String(reason):
+			"track":
+				changes.append(TranslationServer.translate("a track beside it"))
+			"platform":
+				changes.append(TranslationServer.translate("a platform"))
+			"structure":
+				changes.append(TranslationServer.translate("a structure"))
+	return TranslationServer.translate("Out of date: %s changed since the rule ran.") % ", ".join(changes)
+
+
+## What `generator.rerun_outdated` did, from its reply's `ran`: the rules that ran, and those that refused.
+static func rerun_summary(ran: Array) -> String:
+	if ran.is_empty():
+		return TranslationServer.translate("No rule is out of date.")
+	var refused := PackedStringArray()
+	for item: Dictionary in ran:
+		if not String(item.get("refused", "")).is_empty():
+			refused.append(String(item.get("name", "")))
+	var done := ran.size() - refused.size()
+	var text := String(TranslationServer.translate_plural("%d rule ran again.", "%d rules ran again.", done)) % done
+	if not refused.is_empty():
+		text += " " + TranslationServer.translate("Refused, their objects are kept: %s.") % ", ".join(refused)
+	return text
 
 
 ## The sentence of a refusal `error` (an envelope's `error`): from its key and arguments, else its English.

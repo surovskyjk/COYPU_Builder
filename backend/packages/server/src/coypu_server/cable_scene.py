@@ -265,7 +265,8 @@ class CableNetwork:
             found.append(CableFact(row.id, record.cable, run, ends[0] is not None, ends[1] is not None))
         return tuple(found)
 
-    def issues(self) -> tuple[tuple[CableIssue, ...], tuple[str, ...]]:
+    def view(self) -> CableView:
+        """What the checks read, the routes laid out."""
         joined = {
             end for _row, record in self.cable_rows for end in (record.cable.from_id, record.cable.to_id)
         }
@@ -274,8 +275,11 @@ class CableNetwork:
             for item in self.objects.values()
             if item.founded and item.id not in joined  # a cable has to reach the object it feeds
         )
-        view = CableView(self.paths, self.facts(), self.alignments, founded, self.structures)
-        return check(view, self.limits)
+        names = {row.id: record.name for row, record in self.rows}
+        return CableView(self.paths, self.facts(), self.alignments, founded, self.structures, names)
+
+    def issues(self) -> tuple[tuple[CableIssue, ...], tuple[str, ...]]:
+        return check(self.view(), self.limits)
 
 
 def _structure_ranges(project: ProjectState, variant_id: str | None) -> tuple[StructureRange, ...]:

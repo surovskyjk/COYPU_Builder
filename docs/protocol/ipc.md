@@ -6933,6 +6933,25 @@ Change a generator's parameters or spec and run it again: its objects are matche
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
+### `generator.rerun_outdated`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Run every rule of the active variant that is out of date again (T-317): one whose surroundings, a track beside its tracks, a platform or, for a rule that avoids objects, a structure, changed since it ran (`outdated` of `object.list`). The objects are matched by slot as in `generator.set`. One history entry for all; none when no rule is out of date.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `ran` | `tuple[GeneratorRerunItemDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_INTERNAL`, `E_READ_ONLY`
+
 ### `generator.delete`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

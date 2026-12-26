@@ -365,6 +365,7 @@ Generator:
 | `spec` | below |
 | `suppressed` | the slot keys of generated objects the user deleted: regeneration makes nothing there |
 | `flags` | as an object's |
+| `around` | T-317, a rule's only, and written only when there is some: a digest of what the last run read beside its tracks, by `track`, `platform` and `structure` (`systems.md`) |
 
 `array {alignment, s_from, s_to, side, offset_y, z, spacing}`: `side` is 1 (left) or −1 (right, the object
 turned by π). `spacing` is metres, or a table `[{radius_min_m, spacing_m}]` with a row for radius 0: the row
@@ -401,7 +402,8 @@ the nearest design within 20 m in plan (`(s, y)` from `parallel.project_stations
 `station_step` and `offset_step`), else to the pointer itself. An LRS item needs a track
 (`placement.no_track`). Heights: `top_of_rail` is the track plane (`z = 0`); `formation` needs a section and is
 `placement.formation_not_available` until one exists; `ground` samples the terrain
-(`placement.ground_not_available` where there is none); `absolute` is the pointer's height.
+(`placement.ground_not_available` where there is none, `ground.terrain_not_available` while a terrain of the project
+is not available, T-317); `absolute` is the pointer's height.
 
 ## Wire
 

@@ -594,6 +594,9 @@ labels:
   type.culvert: "Culvert"
   type.wall: "Wall"
   type.model: "Imported model"
+  quantity.corridor_not_built: "Not measured: corridor not built"
+  quantity.corridor_stale: "Not measured: corridor out of date"
+  quantity.no_terrain: "Not measured: terrain not available"
 statuses:
   existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}

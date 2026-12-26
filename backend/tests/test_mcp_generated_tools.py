@@ -138,7 +138,7 @@ RUNS_A_PROGRAM = {"render.status", "render.offline", "render.encode"}
 
 _ID = "0f8b2c64-7e41-4a6b-9d0e-1c2a3b4c5d6e"
 _OTHER = "6a1d9e33-2b7c-4f80-8e15-0a9b8c7d6e5f"
-_REF = "664b9b755632d88bd8194d35804c995a4a1dc56d63a289004ec8c1dea1a9edbc"
+_REF = "20aec7e0f11a5a7530470745f922edbab86f5ed66b144b9afce7b8756aae241c"
 
 # Twenty recorded calls, each from a backend test's own request (the file named beside it), with its ids
 # replaced by fixed ones.

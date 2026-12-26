@@ -60,6 +60,12 @@ in the currency of the price list.
 A footer counts the elements that could not be measured: an object whose kind declares no measure, or a pier
 with no ground under it.
 
+A design with a section whose corridor is not measured has a row of its own above the groups, in the warning colour:
+**the corridor is not built**, **the corridor is out of date** or **a terrain is not available**. Its layers and its
+earthworks are in no total, and the estimate lacks them too. The export to Excel and PDF and a quantity table on a sheet
+have the same row. Build the corridor ([chapter 22](22-sections-and-earthworks.md)); the quantities then show as out
+of date, and **Compute quantities** measures it.
+
 ### The Estimate tab
 
 The estimate of the grouping: each group's subtotal with the price list's lines under it, the **Priced total**,

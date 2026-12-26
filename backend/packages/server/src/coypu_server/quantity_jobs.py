@@ -22,7 +22,13 @@ from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities import engine
 from coypu_design.quantities.compare import AmountRow, CompareSum, compare
 from coypu_design.quantities.group import group
-from coypu_design.quantities.records import REASON_NO_TERRAIN, NotMeasured, Quantity, QuantityResult
+from coypu_design.quantities.records import (
+    CORRIDOR_REASONS,
+    REASON_NO_TERRAIN,
+    NotMeasured,
+    Quantity,
+    QuantityResult,
+)
 from coypu_design.quantities.split import split
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_quantities as wire
@@ -87,15 +93,13 @@ async def handle_quantities_compute(session: Session, params: dict[str, Any] | N
     project = handlers._require_project(session)
     req = handlers._convert(params, wire.QuantitiesComputeParams)
     variant = _variant(project, req.variant)
-    held = project.quantity_results.get(_cache_key(project))
+    held = held_now(project)
     if held is not None:
         return _compute_reply(held, cached=True), {}
     heights = await handlers._structure_heights(session, project)
-    left_out = _without_terrain(project)
-    if left_out:  # T-302: nothing is measured down to a ground the project was not made with
-        heights = None
+    left_out = without_corridor(project)
     key = _cache_key(project)
-    held = project.quantity_results.get(key)  # a command may have run while the terrain was built
+    held = held_now(project)  # a command may have run while the terrain was built
     if held is not None:
         return _compute_reply(held, cached=True), {}
     view = quantity_view.snapshot(project, heights)
@@ -113,18 +117,57 @@ async def handle_quantities_compute(session: Session, params: dict[str, Any] | N
     return _compute_reply(result, cached=False), {}
 
 
-def _without_terrain(project: ProjectState) -> tuple[NotMeasured, ...]:
-    """The active variant's designs with sections, whose earthworks are not measured while a terrain of the
-    project is not available (T-302)."""
-    if corridor_sections.ground_note(project) is None:
-        return ()
+def without_corridor(project: ProjectState) -> tuple[NotMeasured, ...]:
+    """The active variant's designs with sections and no current corridor, whose layers and earthworks are
+    not measured, each with the reason (T-317): a terrain of the project is not available (T-302, keyed
+    `<design>/earthworks`), none is built, or the one built is out of date (`<design>/corridor`)."""
     variant = project.active_variant_id()
-    found = (corridor_sections.entry_in(project, row.id, variant) for row in project.design.values())
-    return tuple(
-        NotMeasured(f"{entry.row.id}/earthworks", entry.row.id, entry.row.kind, REASON_NO_TERRAIN)
-        for entry in found
-        if entry is not None and entry.section_regions
-    )
+    found: list[NotMeasured] = []
+    for row in project.design.values():
+        entry = corridor_sections.entry_in(project, row.id, variant)
+        if entry is None or not entry.section_regions:
+            continue
+        reason = corridor_sections.corridor_reason(project, entry)
+        if reason:
+            part = "earthworks" if reason == REASON_NO_TERRAIN else "corridor"
+            found.append(NotMeasured(f"{row.id}/{part}", row.id, row.kind, reason))
+    return tuple(found)
+
+
+def unmeasured_corridors(project: ProjectState, result: QuantityResult) -> tuple[tuple[str, str], ...]:
+    """The designs of a result whose corridor it does not hold (T-317), as (the design's name, the reason),
+    by name: what a report and a sheet's table list in place of their quantities."""
+    found = []
+    for item in result.not_measured:
+        if item.reason in CORRIDOR_REASONS:
+            entry = project.design_entry(item.entity_id)
+            found.append((item.entity_id if entry is None else entry.design.name, item.reason))
+    return tuple(sorted(found))
+
+
+def outgrown(project: ProjectState, held: QuantityResult) -> bool:
+    """Whether a result of the current position lacks a corridor that is there by now (T-317): a build changes
+    no row, so the history position does not tell. A corridor that is gone does not outgrow a result, which
+    measured the same design with it."""
+    waited = {item.entity_id for item in held.not_measured if item.reason in CORRIDOR_REASONS}
+    if not waited:
+        return False
+    return not waited <= {item.entity_id for item in without_corridor(project)}
+
+
+def held_now(project: ProjectState) -> QuantityResult | None:
+    """The active variant's result at the current position, unless a corridor has been built since."""
+    held = project.quantity_results.get(_cache_key(project))
+    return None if held is None or outgrown(project, held) else held
+
+
+def announce_outgrown(session: Session, project: ProjectState) -> None:
+    """After a build: a client that shows a result without this corridor reads it again, marked stale."""
+    held = project.quantity_results.get(_cache_key(project))
+    if held is not None and outgrown(project, held):
+        session.pending_quantities = wire.QuantitiesUpdatedEvent(
+            variant_id=held.variant_id, history_position=held.history_position
+        )
 
 
 def _key(text: str) -> Any:
@@ -192,7 +235,7 @@ def _newest(project: ProjectState, variant: str) -> tuple[QuantityResult | None,
     holds (stale). A result of an earlier position is answered, marked stale."""
     current = project.quantity_results.get(_cache_key(project, variant))
     if current is not None:
-        return current, False
+        return current, variant == project.active_variant_id() and outgrown(project, current)
     for key in reversed(list(project.quantity_results)):
         if key[0] == variant:
             return project.quantity_results[key], True

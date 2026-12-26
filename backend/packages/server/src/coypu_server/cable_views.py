@@ -17,6 +17,7 @@ from coypu_design.cables.checks import LIMITS, laid_in
 from coypu_design.cables.mesh import cable_line, cable_tube, join, route_meshes
 from coypu_design.cables.path import Piece
 from coypu_design.cables.section import Laid, cuts_of, parts_of
+from coypu_design.checks.cables import governing
 from coypu_design.message_keys import MESSAGES as DESIGN_MESSAGES
 from coypu_kernel.crs import BasePoint, to_local, vector_to_godot
 from coypu_kernel.messages import render
@@ -37,12 +38,8 @@ def limits_of(project: ProjectState) -> dict[str, float | None]:
     have, each at no speed (a pack's `common`)."""
     packs = check_view.active_packs(project)
     modes = {str(entry.design.mode) for entry in check_view.active_designs(project).values()}
-    found: dict[str, float | None] = {}
-    for name in LIMITS:
-        values = [packs[mode].limit(name, mode, None) for mode in sorted(modes) if mode in packs]
-        known = [value for value in values if value is not None]
-        found[name] = max(known) if known else None
-    return found
+    held = {name: governing(packs, modes, name) for name in LIMITS}
+    return {name: None if found is None else found[1] for name, found in held.items()}
 
 
 def piece_dto(piece: Piece) -> wire.CablePieceDTO:
@@ -172,8 +169,7 @@ def list_work(
 
 
 async def _heights(session: Session, project: ProjectState) -> Heights | None:
-    cache = await handlers._ensure_terrain(session, project)
-    return None if cache.stack is None else handlers._bare_ground(cache.stack)
+    return await handlers._structure_heights(session, project)
 
 
 async def handle_cable_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:

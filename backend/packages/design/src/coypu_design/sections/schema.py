@@ -51,6 +51,8 @@ SCHEMA_FILE: Final = "section_1.schema.json"
 
 AXIS: Final = "axis"
 ATTACH: Final = "attach"
+EITHER: Final = "either"
+"""The side of an other track that may lie on either (T-317)."""
 SIDES: Final = ("left", "right", "both")
 PLANES: Final = ("track", "level")
 DEFAULT_SAMPLE_SPACING_M: Final = 0.5
@@ -121,11 +123,31 @@ class ExtendDef:
 
 
 @dataclass(frozen=True)
+class MoveDef:
+    """The point another one moves out with (T-317): point `point` of component `component`, on the same side,
+    which ends on a link (`extend_to`)."""
+
+    component: str
+    point: int
+
+
+@dataclass(frozen=True)
+class MeetDef:
+    """The point another one lies on (T-317): point `point` of an earlier component that is on one side."""
+
+    component: str
+    point: int
+
+
+@dataclass(frozen=True)
 class PointDef:
     """A point of a component: its offsets from the component's attach point, measured outward from the axis
     (`dx`) and up (`dy`), and the targets that may replace them (T-260). With `extend_to`, the offsets give
     the direction from the component's previous point (the attach point for its first one), and the point lies
-    where that line meets the link's (T-303)."""
+    where that line meets the link's (T-303). With `moves_with`, the offsets hold on a track without cant, and
+    where the cant carries the named point outward the point moves by as much (T-317). With `meets`, the point
+    lies on the named one, and the offsets hold where the two tracks lie level: so the formations of two
+    tracks share one ridge at any difference of their levels (T-317)."""
 
     code: str | None
     dx: Expr
@@ -133,6 +155,8 @@ class PointDef:
     target_offset: OffsetTargetDef | None = None
     target_level: LevelTargetDef | None = None
     extend_to: ExtendDef | None = None
+    moves_with: MoveDef | None = None
+    meets: MeetDef | None = None
 
 
 @dataclass(frozen=True)
@@ -236,7 +260,8 @@ class DaylightDef:
 @dataclass(frozen=True)
 class OtherTrackDef:
     """A double-track section's other track (T-261): the target role it is bound to, the side it lies on, and
-    the parameter that holds the spacing.
+    the parameter that holds the spacing. The side `either` (T-317) is the one the bound track lies on at each
+    station.
 
     The section's one-sided components are written with the other track on the left; `side: right` mirrors
     them, each `left` component placed on the right and each `right` one on the left (`both` stays). At each
@@ -250,8 +275,9 @@ class OtherTrackDef:
 
     @property
     def sign(self) -> int:
-        """+1 when the other track lies on the left, -1 on the right."""
-        return 1 if self.side == "left" else -1
+        """+1 when the other track lies on the left, -1 on the right; +1 for `either`, whose components are
+        written for the left."""
+        return -1 if self.side == "right" else 1
 
 
 @dataclass(frozen=True, eq=False)
@@ -279,12 +305,10 @@ class Section:
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its parameters' values come from (T-266, ADR 0030), by parameter name."""
 
-    def sides(self, component: ComponentDef) -> tuple[int, ...]:
-        """The instances of a component as the sweep places them: its own sides, mirrored when the section's
-        other track lies on the right (T-261)."""
-        if self.other_track is not None and self.other_track.sign < 0:
-            return tuple(-side for side in component.sides)
-        return component.sides
+    def sides(self, component: ComponentDef, mirror: int) -> tuple[int, ...]:
+        """The instances of a component as the sweep places them: its own sides, or, with `mirror` -1, the
+        other ones, where the section's other track lies on the right (T-261)."""
+        return component.sides if mirror > 0 else tuple(-side for side in component.sides)
 
     @property
     def roles(self) -> frozenset[str]:
@@ -656,6 +680,8 @@ class _Compiler:
                         self.offset_target(point.get("target_offset"), item, scope, where),
                         None if "target_level" not in point else LevelTargetDef(point["target_level"]["to"]),
                         self.extension(point, item, result, where),
+                        self.movement(point, item, raw, where),
+                        self.meeting(point, item, result, where),
                     )
                 )
             links = []
@@ -733,6 +759,86 @@ class _Compiler:
                 "between two of its points",
             )
         return ExtendDef(name, link)
+
+    def meeting(
+        self,
+        point: dict[str, Any],
+        component: dict[str, Any],
+        earlier: Sequence[ComponentDef],
+        path: tuple[str | int, ...],
+    ) -> MeetDef | None:
+        """The point a point lies on (T-317): one of an earlier component that is on one side only."""
+        raw = point.get("meets")
+        if raw is None:
+            return None
+        base = (*path, "meets")
+        name, index = raw["component"], raw["point"]
+        if any(key in point for key in ("target_offset", "target_level", "extend_to", "moves_with")):
+            raise self.fail(
+                base, f"a point of '{component['id']}' meets a point and follows another: write one"
+            )
+        held = next((item for item in earlier if item.id == name), None)
+        if held is None or held.side == "both" or index >= len(held.points):
+            raise self.fail(
+                base,
+                f"a point of '{component['id']}' meets point {index} of '{name}', which is no point of an "
+                "earlier component on one side",
+            )
+        return MeetDef(name, index)
+
+    def movement(
+        self,
+        point: dict[str, Any],
+        component: dict[str, Any],
+        components: Sequence[dict[str, Any]],
+        path: tuple[str | int, ...],
+    ) -> MoveDef | None:
+        """The point a point moves out with (T-317): one that ends on a link, of a component that hangs from
+        an axis and is on every side this one is. A component between the two may not hang from the moved
+        point, which has its place only after the named one."""
+        raw = point.get("moves_with")
+        if raw is None:
+            return None
+        base = (*path, "moves_with")
+        name, index = raw["component"], raw["point"]
+        if any(key in point for key in ("target_offset", "target_level", "extend_to")):
+            raise self.fail(
+                base, f"a point of '{component['id']}' has a target or extend_to and moves_with: write one"
+            )
+        order = [item["id"] for item in components]
+        if name == component["id"] or name not in order:
+            raise self.fail(
+                (*base, "component"),
+                f"a point of '{component['id']}' moves with '{name}', which is no other component",
+            )
+        held = components[order.index(name)]
+        if held["side"] not in ("both", component["side"]):
+            raise self.fail(
+                (*base, "component"),
+                f"a point of '{component['id']}' moves with '{name}', which is only on the {held['side']}",
+            )
+        if index >= len(held["points"]) or "extend_to" not in held["points"][index]:
+            raise self.fail(
+                (*base, "point"),
+                f"a point of '{component['id']}' moves with point {index} of '{name}', which has no such "
+                "point that ends on a link (extend_to)",
+            )
+        if held.get("attach", AXIS) != AXIS:
+            raise self.fail(
+                (*base, "component"),
+                f"a point of '{component['id']}' moves with '{name}', which hangs from '{held['attach']}', "
+                "not from an axis",
+            )
+        between = components[order.index(component["id"]) + 1 : order.index(name)]
+        code = point.get("code")
+        for item in between:
+            if code is not None and item.get("attach", AXIS) == code:
+                raise self.fail(
+                    base,
+                    f"component '{item['id']}' hangs from '{code}' before '{name}' has given it its place: "
+                    f"write '{item['id']}' after '{name}'",
+                )
+        return MoveDef(name, index)
 
     def offset_target(
         self,
@@ -1272,12 +1378,15 @@ def _daylight_shape(rule: DaylightDef) -> tuple:
 
 def _point_targets(component: ComponentDef) -> list[tuple]:
     """What a component's points follow (T-260), for the transition check: the name and side of each point's
-    horizontal target, the name of its level target, and the link its line ends on (T-303)."""
+    horizontal target, the name of its level target, the link its line ends on (T-303), and the point it moves
+    out with (T-317)."""
     return [
         (
             None if p.target_offset is None else (p.target_offset.to, p.target_offset.side),
             None if p.target_level is None else p.target_level.to,
             p.extend_to,
+            p.moves_with,
+            p.meets,
         )
         for p in component.points
     ]

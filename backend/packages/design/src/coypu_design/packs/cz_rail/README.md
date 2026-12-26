@@ -99,7 +99,7 @@ limit in **Pack details…** of the Checks panel, and of the limit an issue brea
 | `items/cz_contact_wire.yaml` | `coypu/item/1` | One span of contact wire (placed by the catenary rule) |
 | `items/cz_ocl_portal_beam.yaml` | `coypu/item/1` | Cross beam of a two-track portal |
 | `items/cz_ocl_dropper.yaml` | `coypu/item/1` | Hanger from a portal beam to the contact wire |
-| `assemblies/cz_ocl_mast_cantilever.yaml` | `coypu/assembly/1` | Foundation, mast and cantilever: the catenary rule's support |
+| `assemblies/cz_ocl_mast_cantilever.yaml` | `coypu/assembly/1` | Foundation, mast and cantilever: the catenary rule's support, its arm as long as the mast's offset and the wire's stagger ask |
 | `assemblies/cz_ocl_portal_two_track.yaml` | `coypu/assembly/1` | Portal over two tracks: two masts, a beam, two hangers |
 | `layouts/cz_platform.yaml` | `coypu/layout/1` | Platform by rule (edge and height from the rule pack) |
 | `layouts/cz_platform_furniture.yaml` | `coypu/layout/1` | Furniture of a platform by rule, clear of the safety strip and the guiding line |
@@ -117,7 +117,7 @@ Each section has the rails, the sleepers (end points only), the ballast bed, the
 sub-ballast) with its one-sided 5 % cross-fall, the cess on the formation, the sub-ballast layer down to the earth
 formation, a walkable cable trough in the right-hand cess (not in the station sections), and the earthworks: a
 trapezoidal cut ditch, the cut slope, and a fill slope that breaks 6 m below the formation edge onto a flatter
-slope. Areas: `ballast`, `sub_ballast`, `cable_trough` or `platform`; quantities per region: rail length and
+slope. The trough's outline is not counted in the sub-ballast. Areas: `ballast`, `sub_ballast`, `cable_trough` or `platform`; quantities per region: rail length and
 mass, sleeper count and mass, trough or platform length.
 
 Each section also names the generic types its track is drawn with: a one-piece concrete sleeper, the heavy rail profile for
@@ -129,11 +129,14 @@ drawing.
   turns the fall inward). The formation edges start from 3.0 m on the high side and 3.2 m on the low side and
   are widened in steps of 0.05 m until the cess between the ballast toe and the edge is at least 0.55 m and the
   cable trough fits, both for a track with no cant. The cant tilts the bed and not the formation, so the outer toe
-  moves out along the formation: the cess is 0.37 m at 100 mm and 0.19 m at 150 mm of cant.
+  moves out along the formation, and the edge, the ditch and the trough move out by as much: the cess beside the outer
+  toe keeps the width it has on a straight at any cant, and a formation edge of 3.0 m becomes about 3.5 m at 150 mm. The
+  inner side stays as it is. This keeping of the width is COYPU Builder's choice, not a value of the sources.
   On a straight both stay at 3.0 m and 3.2 m (6.20 m in all): the low-side toe lies 2.62 m from the axis.
 - **Double track.** Assign it to the right-hand track and bind `other_track` to the left-hand one (a parallel
   track `track_spacing` = 4.0 m to the left). Each track's formation falls outward from the ridge midway
-  between them; the outer edges are 3.2 m from the outer axes, widened as above if needed.
+  between them; the outer edges are 3.2 m from the outer axes, widened as above if needed, and in a canted curve as
+  on a single track.
 - **Station track with a platform.** The platform is on the right, its edge 1.69 m from the axis and 550 mm or
   760 mm above the rail top in the track plane; the formation falls left at 5 % and runs under the platform to
   its back, where the earthworks start. Use either this section (the platform as part of the corridor) or the

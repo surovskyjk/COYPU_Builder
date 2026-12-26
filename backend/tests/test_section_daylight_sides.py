@@ -283,7 +283,9 @@ def test_the_built_ins_build_the_corridor_they_built_with_literal_slopes_bit_for
     assert now.sha256 != before.sha256
     assert {"cut_slope", "fill_slope"} <= {parameter for parameter, _ in now.parameters}
     heights = {"cut": heights_of(212.0), "fill": heights_of(185.0), "rolling": rolling}[terrain]
-    line = straight(1000.0) if name == "heavy_rail_ballasted_double" else canted()
+    bedded = name.startswith("heavy_rail_ballasted")
+    # T-303 laid their ballast on the formation, and T-317 widens it under cant: compared on a straight
+    line = straight(1000.0) if bedded else canted()
     targets = {"t2": target_line()} if name == "heavy_rail_ballasted_double" else {}
     bindings = {"other_track": "t2"} if targets else {}
     stations = np.arange(line.station_start, line.station_end, 7.5)
@@ -293,13 +295,15 @@ def test_the_built_ins_build_the_corridor_they_built_with_literal_slopes_bit_for
         )
         for item in (now, before)
     ]
-    bedded = name.startswith("heavy_rail_ballasted")  # T-303 laid their ballast on the formation
     for a, b in zip(corridors[0].sections, corridors[1].sections, strict=True):
         if bedded:
             for code in ("formation_edge", "rail_head"):
                 held = [
                     [(s.offset[k], s.height[k]) for k, c in enumerate(s.code) if c == code] for s in (a, b)
                 ]
+                if name == "heavy_rail_ballasted_double" and code == "formation_edge":
+                    held[1] = [min(held[1]), max(held[1])]  # the edges between the beds are gone (T-317)
+                    held[0] = sorted(held[0])
                 assert held[0] == held[1]
         assert bedded or (a.key, a.link_key, a.link_code, a.daylight_kind) == (
             b.key,
@@ -311,13 +315,16 @@ def test_the_built_ins_build_the_corridor_they_built_with_literal_slopes_bit_for
         assert bedded or (np.array_equal(a.offset, b.offset) and np.array_equal(a.height, b.height))
         assert np.array_equal(a.daylight_offset, b.daylight_offset, equal_nan=True)
         assert np.array_equal(a.daylight_height, b.daylight_height, equal_nan=True)
-        assert (a.cut_area, a.fill_area, a.topsoil_area, a.flags) == (
-            b.cut_area,
-            b.fill_area,
-            b.topsoil_area,
-            b.flags,
-        )
-    assert corridors[0].volumes == corridors[1].volumes
+        assert (a.topsoil_area, a.flags) == (b.topsoil_area, b.flags)
+        if name == "heavy_rail_ballasted_double":  # one ridge in place of two edges crossed over (T-317)
+            more = (a.fill_area - a.cut_area) - (b.fill_area - b.cut_area)
+            if terrain == "rolling":  # less where the ridge lies in the topsoil
+                assert 0.0 < more <= 0.32 + 1e-9
+            else:
+                assert more == pytest.approx(0.32, abs=1e-9)
+        else:
+            assert (a.cut_area, a.fill_area) == (b.cut_area, b.fill_area)
+    assert name == "heavy_rail_ballasted_double" or corridors[0].volumes == corridors[1].volumes
     assert any(math.isfinite(s.daylight_offset[0]) for s in corridors[0].sections)
 
 
