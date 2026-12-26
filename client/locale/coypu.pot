@@ -12220,7 +12220,7 @@ msgstr ""
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:153
+#: client/addons/coypu_xr/xr_session.gd:154
 msgid "The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode."
 msgstr ""
 
@@ -12236,7 +12236,7 @@ msgstr ""
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:155
+#: client/addons/coypu_xr/xr_session.gd:156
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr ""
 
@@ -13640,7 +13640,7 @@ msgstr ""
 msgid "This change cannot be undone; earlier changes are kept as they are."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:151
+#: client/addons/coypu_xr/xr_session.gd:152
 msgid "This computer has no OpenXR runtime. Install the headset's software for this computer, set it as the OpenXR runtime in its settings, then press Enter VR again."
 msgstr ""
 
@@ -14378,7 +14378,7 @@ msgstr ""
 msgid "VR cannot start"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:149
+#: client/addons/coypu_xr/xr_session.gd:150
 msgid "VR needs the app started in VR mode. Press Enter VR to start it again so."
 msgstr ""
 

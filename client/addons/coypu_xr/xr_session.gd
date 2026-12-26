@@ -68,6 +68,7 @@ func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, setting
 	_viewport = viewport
 	_settings = settings
 	_rig = XrRig.new()
+	_rig.visible = false  # nothing of the rig is seen on the desktop: neither the pointer nor the hands
 	world.add_child(_rig)
 	_collision = XrPointingCollision.new()
 	viewport.add_child(_collision)
@@ -245,6 +246,7 @@ func enter() -> bool:
 	_rig.camera().current = true
 	ViewLook.apply_camera_overlays(_rig.camera())
 	_rig.active = true
+	_rig.visible = true
 	_rig.begin(xr_interface(), welcome_on_enter)
 	_collision.active = true
 	_cameras.lod_viewpoint = _rig.head_render
@@ -316,6 +318,7 @@ func leave() -> void:
 	_rig.clear_measurement()
 	_rig.end()
 	_rig.active = false
+	_rig.visible = false
 	_collision.active = false
 	_cameras.lod_viewpoint = Callable()
 	_rig.vignette().visible = false
