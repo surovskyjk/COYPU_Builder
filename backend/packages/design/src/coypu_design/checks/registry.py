@@ -33,8 +33,8 @@ project.
 view (`imports`), not per design, and only in a full run: an import does not change on a design command. It
 reads the alignment as it was imported, and the view's kink threshold (`kink_deg`, None for the default).
 
-**Cables (T-317).** A check whose `subject` is `cables` runs once in a full run, on the cables of the view
-(`cables()`), under the mode whose pack gives its limit (`checks.cables`).
+**Networks (T-317, T-330).** A check whose `subject` is `cables` or `drainage` runs once in a full run, on the
+cables of the view (`cables()`), under the mode whose pack gives its limit (`checks.cables`).
 """
 
 from __future__ import annotations
@@ -76,6 +76,9 @@ ALIGNMENT_ONLY: Final = frozenset({"alignment_design"})
 DESIGN_SUBJECT: Final = "design"
 IMPORT_SUBJECT: Final = "import"
 CABLE_SUBJECT: Final = "cables"
+DRAINAGE_SUBJECT: Final = "drainage"
+NETWORK_SUBJECTS: Final = (CABLE_SUBJECT, DRAINAGE_SUBJECT)
+"""The subjects a full run checks once, on the variant's network, and not design by design."""
 SETTINGS: Final = frozenset({"clash.tolerance", "clearance.min"})
 """The pack entries that are settings of the application, not rules: `typical` does not soften
 their issues."""
@@ -568,6 +571,7 @@ def _load() -> None:
         clash,
         clearance,
         crossings,
+        drainage,
         earthworks,
         free_space,
         junctions,
@@ -698,7 +702,7 @@ def run(
     ctx.running = ("", "")
     if ranges is None:
         found.extend(_import_issues(ctx, registered))
-        for mode, own in _cable_issues(ctx, registered, ids):
+        for mode, own in _network_issues(ctx, registered, ids):
             found.extend(own)
             mode_of.update((id(issue), mode) for issue in own)
     found.sort(key=_order)
@@ -732,25 +736,27 @@ def _import_issues(ctx: Context, registered: Sequence[Check]) -> list[Issue]:
 
 
 def _with_rows(ctx: Context, registered: Sequence[Check]) -> list[Check]:
-    """The checks the report has rows of: those of the cables without a limit only where there are cables."""
+    """The checks the report has rows of: those of the cables and of the drainage without
+    a limit only where there are any."""
     from coypu_design.checks.cables import has_cables
+    from coypu_design.checks.drainage import has_drainage
 
-    if has_cables(ctx):
-        return list(registered)
-    return [check for check in registered if check.subject != CABLE_SUBJECT or check.limits]
+    there = {CABLE_SUBJECT: has_cables(ctx), DRAINAGE_SUBJECT: has_drainage(ctx)}
+    return [check for check in registered if there.get(check.subject, True) or check.limits]
 
 
-def _cable_issues(
+def _network_issues(
     ctx: Context, registered: Sequence[Check], ids: Sequence[str]
 ) -> list[tuple[str, list[Issue]]]:
-    """The issues of the checks of the cables, with the mode whose pack governs each one's limit (T-317)."""
+    """The issues of the checks of the cables (T-317) and of the drainage (T-330), with the mode whose pack
+    governs each one's limit."""
     from coypu_design.checks.cables import modes_of
 
     ctx.category = ""
     present = sorted({ctx.view.mode(design_id) for design_id in ids})
     found: list[tuple[str, list[Issue]]] = []
     for check in registered:
-        if check.subject != CABLE_SUBJECT:
+        if check.subject not in NETWORK_SUBJECTS:
             continue
         ctx.checkpoint()
         for mode in sorted(

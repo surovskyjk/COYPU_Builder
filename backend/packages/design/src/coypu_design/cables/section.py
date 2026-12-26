@@ -21,13 +21,13 @@ from coypu_design.cables.path import ALONG, CROSS, RoutePath, Stretch
 from coypu_design.cables.route_type import CABLE_RADIUS_M
 from coypu_design.cables.schema import AERIAL, DUCT, TRENCH, TROUGH, UNDER_TRACK
 from coypu_design.earthworks import section_line
+from coypu_design.trenches import Ring, box_ring, circle_ring, crossings
 from coypu_kernel.geometry.alignment import Alignment
 
 REACH_M: Final = 30.0
 """A route farther than this from the axis is not in the section."""
 ALONG_REACH_M: Final = 0.5
 OWN_TOL_M: Final = 0.1
-CIRCLE_POINTS: Final = 12
 TAPE_SHARE: Final = 0.6
 """The warning tape's share of the trench's width."""
 TAPE_THICKNESS_M: Final = 0.02
@@ -42,8 +42,6 @@ MATERIALS: Final[Mapping[str, str]] = {
     "lid": "concrete",
     CABLE: "cable",
 }
-
-Ring = tuple[tuple[float, float], ...]
 
 
 @dataclass(frozen=True)
@@ -116,15 +114,6 @@ def places(form: str, values: Mapping[str, float], ordered: Sequence[Laid]) -> l
     return [place - at[-1] / 2.0 for place in at]
 
 
-def _box(y0: float, y1: float, h0: float, h1: float) -> Ring:
-    return ((y0, h0), (y1, h0), (y1, h1), (y0, h1))
-
-
-def _circle(y: float, h: float, radius: float) -> Ring:
-    turn = np.arange(CIRCLE_POINTS) * (2.0 * math.pi / CIRCLE_POINTS)
-    return tuple((float(y + radius * math.cos(a)), float(h + radius * math.sin(a))) for a in turn)
-
-
 def pipe_places(values: Mapping[str, float]) -> list[float]:
     count = int(values["pipes"])
     return [(k - (count - 1) / 2.0) * values["spacing_m"] for k in range(count)]
@@ -161,27 +150,27 @@ def parts_at(
     if form in (TRENCH, DUCT):
         half = values["width_m"] / 2.0
         bottom = surface_h - values["depth_m"]
-        out.append(CablePart("trench", _box(y - half, y + half, bottom, surface_h)))
+        out.append(CablePart("trench", box_ring(y - half, y + half, bottom, surface_h)))
         core = 2.0 * CABLE_RADIUS_M if form == TRENCH else values["pipe_diameter_m"]
         sand = bottom + values["bed_m"] + core + values["sand_cover_m"]
-        out.append(CablePart("sand", _box(y - half, y + half, bottom, sand)))
+        out.append(CablePart("sand", box_ring(y - half, y + half, bottom, sand)))
         tile = values.get("tile_m", 0.0)
         if tile > 0.0:
-            out.append(CablePart("tiles", _box(y - half, y + half, sand, sand + tile)))
+            out.append(CablePart("tiles", box_ring(y - half, y + half, sand, sand + tile)))
         if values["tape_depth_m"] > 0.0:
             top, wide = surface_h - values["tape_depth_m"], TAPE_SHARE * half
-            out.append(CablePart("tape", _box(y - wide, y + wide, top - TAPE_THICKNESS_M, top)))
+            out.append(CablePart("tape", box_ring(y - wide, y + wide, top - TAPE_THICKNESS_M, top)))
     if form in (DUCT, UNDER_TRACK):
         radius = values["pipe_diameter_m"] / 2.0
-        out.extend(CablePart("pipe", _circle(y + at, line_h, radius)) for at in pipe_places(values))
+        out.extend(CablePart("pipe", circle_ring(y + at, line_h, radius)) for at in pipe_places(values))
     if form == TROUGH:
         half = values["width_m"] / 2.0
         ring = tuple((y + across, surface_h + up) for across, up in trough_profile(values))
         out.append(CablePart("trough", ring))
-        out.append(CablePart("lid", _box(y - half, y + half, surface_h - values["lid_m"], surface_h)))
+        out.append(CablePart("lid", box_ring(y - half, y + half, surface_h - values["lid_m"], surface_h)))
     ordered = side_by_side(cables)
     for cable, across in zip(ordered, places(form, values, ordered), strict=True):
-        ring = _circle(y - sense * across, line_h, CABLE_RADIUS_M)
+        ring = circle_ring(y - sense * across, line_h, CABLE_RADIUS_M)
         out.append(CablePart(CABLE, ring, cable.id, cable.system))
     return tuple(out)
 
@@ -226,16 +215,8 @@ def cuts_of(path: RoutePath, alignment_id: str, alignment: Alignment, station: f
         ):
             out.append(_in_plane(stretch))
             continue
-        rel = stretch.line[:, :2] - centre
-        far, side = rel @ ahead, rel @ across
         own = piece.kind == ALONG and piece.alignment_id == alignment_id
-        for k in range(len(far) - 1):
-            a, b = float(far[k]), float(far[k + 1])
-            # the first point on the section's line belongs to the step that starts there, once
-            if a == b or not (min(a, b) <= 0.0 < max(a, b)):
-                continue
-            t = a / (a - b)
-            y = float(side[k] + t * (side[k + 1] - side[k]))
+        for k, t, y, sense in crossings(stretch.line, centre, across, ahead):
             if own and math.isfinite(stretch.station[k]) and abs(y - piece.offset) < OWN_TOL_M:
                 y = piece.offset
             if abs(y) > REACH_M:
@@ -247,7 +228,7 @@ def cuts_of(path: RoutePath, alignment_id: str, alignment: Alignment, station: f
                     float(stretch.surface[k] + t * (stretch.surface[k + 1] - stretch.surface[k])),
                     float(stretch.line[k, 2] + t * (stretch.line[k + 1, 2] - stretch.line[k, 2])),
                     float(stretch.chainage[k] + t * (stretch.chainage[k + 1] - stretch.chainage[k])),
-                    math.copysign(1.0, b - a),
+                    sense,
                 )
             )
     return tuple(out)
@@ -261,9 +242,9 @@ def parts_of(cut: Cut, cables: Sequence[Laid]) -> tuple[CablePart, ...]:
         return parts_at(stretch.form, values, cut.y, cut.surface_h, cut.line_h, cables, cut.sense)
     lo, hi = cut.lengthwise
     if stretch.form == AERIAL:
-        return (CablePart(CABLE, _box(lo, hi, cut.line_h - CABLE_RADIUS_M, cut.line_h + CABLE_RADIUS_M)),)
+        return (CablePart(CABLE, box_ring(lo, hi, cut.line_h - CABLE_RADIUS_M, cut.line_h + CABLE_RADIUS_M)),)
     if stretch.form == UNDER_TRACK:
         radius = values["pipe_diameter_m"] / 2.0
-        return (CablePart("pipe", _box(lo, hi, cut.line_h - radius, cut.line_h + radius)),)
+        return (CablePart("pipe", box_ring(lo, hi, cut.line_h - radius, cut.line_h + radius)),)
     part = "trough" if stretch.form == TROUGH else "trench"
-    return (CablePart(part, _box(lo, hi, cut.surface_h - values["depth_m"], cut.surface_h)),)
+    return (CablePart(part, box_ring(lo, hi, cut.surface_h - values["depth_m"], cut.surface_h)),)

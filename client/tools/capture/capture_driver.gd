@@ -260,6 +260,8 @@ func _capture_all() -> void:
 		await SurroundingsCapture.new(self, _main, _shell).run(_scenario.surroundings)
 	if not _scenario.cables.is_empty():  # T-282
 		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
+	if not _scenario.drainage.is_empty():  # T-330
+		await DrainageCapture.new(self, _main, _shell).run(_scenario.drainage)
 	if not _scenario.point_clouds.is_empty():  # T-314
 		await PointCloudsCapture.new(self, _main, _shell).run(_scenario.point_clouds)
 	if not _scenario.reality_meshes.is_empty():  # T-319

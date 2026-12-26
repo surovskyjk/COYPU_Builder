@@ -64,6 +64,8 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "structure.preview": "origin",
     "structure.mesh": "origin",
     "cable.scene": "origin",
+    "drainage.scene": "origin",
+    "drainage.preview": "origin",
     "junction.preview": "table",
     "generator.mesh": "tile_origin",
     "junction.mesh": "tile_origin",
@@ -316,6 +318,21 @@ async def _far_kralupy(tmp_path: Path, monkeypatch) -> tuple:
     route = await ok(session, "cable.add_route", {"pieces": [trench]})
     laid = {"route_id": route["id"], "system": "telecom", "from_m": 0.0, "to_m": 1900.0}
     await ok(session, "cable.add", {"cable": laid})
+    # a drain 2 km long (T-330)
+    nodes = [
+        {
+            "kind": "manhole",
+            "part": "manhole_1000",
+            "id": name,
+            "alignment_id": design,
+            "s": s,
+            "y": 4.0,
+            "invert": {"from": "track", "value": -1.5},
+        }
+        for name, s in (("a", FAR_STATION_M - 2000.0), ("b", FAR_STATION_M))
+    ]
+    drain = {"kind": "drain", "part": "drain_150", "from_id": "a", "to_id": "b"}
+    await ok(session, "drainage.add_path", {"nodes": nodes, "links": [drain]})
     ids = {
         "object": placed["object_id"],
         "junction": junction["junction_id"],
@@ -359,6 +376,23 @@ async def test_every_origin_method_is_within_1024m_of_its_origin_on_the_far_kral
         ("generator.mesh", {"id": ids["generator"]}),
         ("structure.mesh", {"id": ids["structure"]}),
         ("cable.scene", {}),
+        ("drainage.scene", {}),
+        (
+            "drainage.preview",
+            {
+                "nodes": [
+                    {
+                        "kind": "manhole",
+                        "part": "manhole_1000",
+                        "alignment_id": design,
+                        "s": FAR_STATION_M,
+                        "invert": {"from": "track", "value": -1.5},
+                        "top": {"from": "track", "value": 0.0},
+                    }
+                ],
+                "seq": 1,
+            },
+        ),
         (
             "structure.preview",
             {

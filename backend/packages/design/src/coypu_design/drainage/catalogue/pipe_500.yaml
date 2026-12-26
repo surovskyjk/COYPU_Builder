@@ -1,0 +1,14 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: pipe_500
+title: Pipe 500
+description: A concrete pipe for larger collectors.
+form: pipe
+material: concrete
+parameters:
+  inner_diameter_m: 0.5
+  wall_m: 0.08
+  trench_width_m: 1.3
+  bed_m: 0.15
+  surround_m: 0.3
