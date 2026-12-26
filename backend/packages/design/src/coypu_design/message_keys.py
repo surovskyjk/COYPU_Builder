@@ -191,6 +191,51 @@ MESSAGES: Final[dict[str, str]] = {
     "run_plan.bad_trains": "a service runs at least one train, and a plan at most {limit} in all",
     "run_plan.no_repeat": "a service of several trains needs the seconds between them",
     "run_plan.bad_colour": "a service's colour is written #rrggbb",
+    # T-311: the timetables' model, then what their check finds
+    "timetable.not_record": "the timetable's '{name}' is missing or is not what it should be",
+    "timetable.not_number": "the timetable's '{name}' is not a finite number",
+    "timetable.out_of_range": "the timetable's '{name}' is {value:g}, outside {low:g} to {high:g}",
+    "timetable.bad_count": "the timetable has {count} of '{name}'; it holds {low} to {high}",
+    "timetable.bad_line": (
+        "the timetable's '{name}' is one line of at most {limit} characters with no control character"
+    ),
+    "timetable.bad_code": "a day type's code has 1 to {limit} characters, with no space, comma or bar",
+    "timetable.bad_mode": "'{mode}' is not a mode; the modes are {modes}",
+    "timetable.bad_colour": "a line's colour is written #rrggbb",
+    "timetable.bad_trip_number": "a trip's number is a whole number from 0 to {limit}",
+    "timetable.bad_direction": "trip {number} runs in a direction its line does not have",
+    "timetable.bad_times": "trip {number} has {count} times, but its direction has {stops} stops",
+    "timetable.trip_too_short": "trip {number} stops at fewer than two stops",
+    "timetable.trip_without_line": "trip {number} belongs to a line the timetable does not hold",
+    "timetable.unknown_day_type": "the timetable has no day type '{code}'",
+    "timetable.unknown_trip": "duty {number} holds the trip {id}, which the timetable does not hold",
+    "timetable.twice": "'{value}' is there twice as a {name}",
+    "timetable.bad_headway": "trips follow each other after {low} seconds or more",
+    "timetable.last_before_first": "the last departure is before the first one",
+    "timetable.bad_numbers": "the trips' numbers leave the range from 0 to {limit}, or do not differ",
+    "timetable.arrival_after_departure": "trip {number} departs from {stop} before it arrives there",
+    "timetable.time_goes_back": "trip {number} arrives at {stop} before it leaves the stop before",
+    "timetable.faster_than_run": "trip {number} is {seconds:g} s faster to {stop} than its run was computed",
+    "timetable.number_twice": "line {line} has two trips with the number {number} on day type {day_type}",
+    "timetable.trip_other_day": "duty {duty} holds trip {number}, which does not run on day type {day_type}",
+    "timetable.duty_overlap": (
+        "duty {duty}: trip {after} departs {seconds:g} s before trip {before} has arrived"
+    ),
+    "timetable.duty_does_not_join": (
+        "duty {duty}: trip {before} ends at {end}, but trip {after} starts at {start}"
+    ),
+    "timetable.layover_short": (
+        "duty {duty}: {seconds:g} s at {stop} between trips {before} and {after}, less than {least:g} s"
+    ),
+    "timetable.depot_out_late": "duty {duty} leaves the depot after its first trip departs",
+    "timetable.depot_in_early": "duty {duty} is back in the depot before its last trip arrives",
+    "timetable.no_duties": "day type {day_type} has {count} trips and no duty",
+    "timetable.trip_in_two_duties": "trip {number} is in duty {first} and in duty {second}",
+    "timetable.trip_without_duty": "trip {number} is in no duty on day type {day_type}",
+    "timetable.vehicles_close": (
+        "{stop}: the vehicle of trip {after} comes {seconds:g} s after the one of trip {before} has left;"
+        " the gap asked is {least:g} s"
+    ),
     # T-275: the place labels' spec
     "place_label.not_record": "the label's '{name}' is missing or is not what it should be",
     "place_label.not_number": "the label's '{name}' is not a finite number within 1e8",

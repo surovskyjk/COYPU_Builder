@@ -4213,6 +4213,311 @@ The tracks of a plan's time-distance diagrams: per alignment its services run on
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
 
+### `timetable.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+List the active variant's timetables with their day types and the counts of their parts.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `timetables` | `tuple[TimetableSummaryDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `timetable.get`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+A whole timetable: day types, lines with their stops and planned times, trips, and vehicle duties. A direction's `run` is the run it has now, with `run_id` null while there is none.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+| `timetable` | `TimetableDTO` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `timetable.set`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Store a whole timetable in the active variant: a new one, or in place of the timetable `id`. Refused with a key when it does not hold together, for example a trip of an unknown line. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `timetable` | `TimetableDTO` | required |
+| `id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `timetable.edit`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Change parts of a timetable: its name, day types or lines as a whole, and single trips and duties by id. The result is checked as a whole, and nothing changes when it is refused. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `name` | `str | None` | `None` |
+| `day_types` | `tuple[DayTypeDTO, ...] | None` | `None` |
+| `lines` | `tuple[TimetableLineDTO, ...] | None` | `None` |
+| `put_trips` | `tuple[TripDTO, ...]` | `()` |
+| `drop_trips` | `tuple[str, ...]` | `()` |
+| `put_blocks` | `tuple[BlockDTO, ...]` | `()` |
+| `drop_blocks` | `tuple[str, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+| `trip_ids` | `tuple[str, ...]` | `()` |
+| `block_ids` | `tuple[str, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `timetable.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete a timetable. One history entry; undo restores its row byte for byte.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `timetable.running_times`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The running time and the dwell of a run at each of its stops, in whole seconds rounded up along the run, to fill a line's planned times.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `run_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `run` | `PlanRunDTO | None` | required |
+| `stops` | `tuple[RunningTimeDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `timetable.generate`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Trips of one direction from a first to a last departure at an even headway, with numbers. They are returned and not stored.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `line_id` | `str` | required |
+| `direction` | `int` | `0` |
+| `day_types` | `tuple[str, ...]` | required |
+| `first_s` | `float` | required |
+| `last_s` | `float` | required |
+| `headway_s` | `float` | required |
+| `number_from` | `int` | `1` |
+| `number_step` | `int` | `2` |
+| `trainset_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `trips` | `tuple[TripDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `timetable.make_blocks`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Vehicle duties that cover every trip of a day type with the fewest vehicles: at each end stop the vehicle that came first leaves first, after the least layover. They are returned and not stored.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `day_type` | `str` | required |
+| `line_ids` | `tuple[str, ...]` | `()` |
+| `min_layover_s` | `float` | `180.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `blocks` | `tuple[BlockDTO, ...]` | required |
+| `replaces` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `timetable.check`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Check a timetable: trips faster than their run, times that go back, numbers used twice, duties that overlap or do not join, short layovers, trips in no duty and vehicles close to each other at an end stop; and for each day type the trips, vehicles, vehicle hours and kilometres.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `min_layover_s` | `float` | `180.0` |
+| `min_gap_s` | `float` | `0.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `issues` | `tuple[TimetableIssueDTO, ...]` | required |
+| `issue_count` | `int` | required |
+| `summary` | `tuple[DayTypeSummaryDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `timetable.to_plan`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Make a service plan (`run_plan.list`) of a day type's trips that depart in a window, or replace one: trips of one run at an even headway become one repeated service. Trips whose direction has no run now are left out and named. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `day_type` | `str` | required |
+| `from_s` | `float` | required |
+| `to_s` | `float` | required |
+| `plan_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `plan_id` | `str` | required |
+| `revision` | `int` | required |
+| `services` | `int` | required |
+| `trains` | `int` | required |
+| `start_s` | `float` | required |
+| `without_run` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `timetable.import`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Read a timetable from a CSV file or an XLSX workbook in the layout of the exported tables, or from a GTFS feed, and store it as a new one or into the timetable `id`, whose other lines and day types stay. Rows that could not be read are returned with their line and the reason. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `format` | `str` | `'auto'` |
+| `id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+| `format` | `str` | required |
+| `name` | `str` | required |
+| `lines` | `int` | required |
+| `trips` | `int` | required |
+| `blocks` | `int` | required |
+| `skipped` | `tuple[SkippedRowDTO, ...]` | `()` |
+| `skipped_count` | `int` | `0` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
+
+### `timetable.export`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write a timetable as CSV, XLSX or PDF, in the form of a line timetable, of a vehicle timetable or both, or as a GTFS feed. `path` is absolute and outside the repository; an existing file is replaced only with `overwrite`. It changes nothing in the document.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `path` | `str` | required |
+| `format` | `str` | required |
+| `form` | `str` | `'all'` |
+| `line_id` | `str | None` | `None` |
+| `day_type` | `str | None` | `None` |
+| `language` | `str` | `'en'` |
+| `overwrite` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `format` | `str` | required |
+| `pages` | `int | None` | `None` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`
+
 ### `export.model_dxf_layers`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

@@ -57,3 +57,47 @@ vehicle duty), written by the standard library's `zipfile` and `csv`, read with 
 4. A plan made from the window 7:00 to 8:00 plays with the right number of trains.
 
 ## As built
+
+### A: model, server and files
+
+- **Model** (`coypu_design/timetable/`): `model` holds and checks the values, `resolved` the times and ends of each trip, `duties` generate and
+  make duties, `checks` the issues and the summary, `plan` the way to a service plan. Stored forms are one of a kind: times equal to the planned
+  ones are null, trips lie by line, direction, departure and number. The first and the last stop served have no dwell, as the stand there is the turnaround's.
+- **A run may name a direction** as a service names its run (design, trainset, direction, stops), so it is found again after an edit of the
+  track. `timetable.running_times` rounds the computed times up to whole seconds, cumulatively.
+- **Kilometres** come from the run's stations where the direction has a run now, else from the stops' stations, else the trip is counted in
+  `trips_without_length`. **Vehicle hours** come from the duties, depot to depot: a run's time is not what a vehicle spends.
+- **`make_blocks`** joins a trip to the vehicle that has stood longest at its first stop. Vehicles of another mode or trainset are never joined.
+  First in, first out gives the fewest vehicles, as every vehicle at a stop can take any later trip from it.
+- **Extras of the contract**, all optional: `edit` answers the ids it gave (`trip_ids`, `block_ids`); `check` takes `min_layover_s` (180) and
+  `min_gap_s` (0, which leaves the note out); an issue has its English `message` and `day_type`; `export` takes `language` and `overwrite` and answers `pages` and `warnings`;
+  `import` answers `skipped_count` beside the first 500 `skipped`; `to_plan` answers `start_s`, the time of day at the plan's zero.
+- **CSV and XLSX** (`coypu_io_reports/timetable_grid`, `timetable_files`): the rows of the printed forms, with the station, the planned run and dwell and the
+  timing point between a stop's name and its first trip. A stop has two rows where a trip's dwell differs from the planned one. Only the
+  trips' numbers and the stops' names are needed to read a table, which then has the medians of its trips as planned times.
+- **An import into a timetable** (`timetable_merge`) replaces the lines and the duties of the file on the file's day types. The rest stays, and so do
+  ids, runs, stop ids and trainsets, which a table does not hold. A trip that is no longer in the table leaves its duties.
+- **GTFS** (`timetable_gtfs`): the standard tables, and `coypu_*.txt` beside them for what the format cannot hold (planned times, day-type codes, duties
+  and their depot times). A feed without them is read by its patterns of stops. A direction with a run gives its stops their positions; other
+  stops have none, which the export says. The calendar is the current year with guessed weekdays, which it also says.
+- **PDF** is drawn by a new `coypu_io_drawings/grid_pdf`, not in `io-reports`: reportlab is an extra of `io-drawings`, and packages of one tier
+  do not import each other. The server's `timetable_print` makes its tables: 16 trips to a page, a page for each duty of a full day.
+- **Limits of a file**: 32 MB, unpacked 256 MB and 200 times, 2 000 parts, 200 000 rows, 5 200 columns. Names in an archive are only names. A text
+  that begins a formula has an apostrophe before it in CSV and GTFS and is a text cell in XLSX.
+- **Measured** (220 trips): one cell 8 ms. At 5 000 trips: check 140 ms, CSV 0.9 s, GTFS 1.1 s, XLSX 5.6 s to write and 2.7 s to read, on a worker thread.
+- **`to_plan`** leaves out a trip whose direction has no run or that serves a part of the line, and says which. Trips of one run with an even headway
+  become one repeated service, the longest groups first.
+- **Recipes**: a history with timetables is written as a recipe and builds the same project. An import refuses that by key, as the project keeps the
+  timetable and not its file. `timetable.export` is no recipe step.
+
+### B, the client
+
+- `client/addons/coypu_trains/sheet/`: `SheetGrid`, a table widget that knows nothing of timetables, on a `SheetModel`; `SheetPane` draws its cells on tiles of 8 x 16 cells that move with the scrolling, so a frame draws only what comes into sight; `SheetText` reads and writes the clipboard's tab-separated text with quoted cells.
+- `client/addons/coypu_trains/timetable/`: `LineSheet` and `VehicleSheet` are the two models; `TimetableData` is the client's copy, `TimetableStore` changes it at once and sends the edits one after the other, each one `timetable.edit` and so one step of undo. A refused edit is told and the timetable is read again. The panel, its window and nine dialogs are beside them.
+- The dock's tab is **Timetable**, 400 px high and at most half the window: `UiShell.add_bottom_tab` takes a height and a share. The panel is one node that moves into the window (**View > Own window**) and back.
+- A trip on planned times has `times` null and stays so when its first stop's time, a shift or a drag moves it whole. Any other typed time gives it times of its own, which become null again when they equal the plan.
+- A range of cells takes `+5` and Ctrl+Enter; Ctrl+D fills down, or right when the range is one row. A wrong value stays in its cell, red, until it is changed or another table is shown; the good cells of the same paste are stored.
+- **Show as trains...** replaces the plan it made before from the same timetable while the app runs.
+- Measured in the window at 1280 x 800, 80 stops by 300 trips, without waiting for the display: a frame takes 8.5 ms while it scrolls 60 px a frame (95 % within 17.5 ms) and 5.5 ms when it stands, on a PC busy with other runs. A paste of 200 x 24 cells is one command.
+- Captures `timetable_1280` and `timetable_cs_1280`; the project is `run_plans.coypub`, the line is made up in the scenario. Manual: chapter 39.
+- Not built: a trip's stop is not dragged with the mouse, columns keep their width, and a duty's trips are told by the texts in the table, not drawn as a bar.

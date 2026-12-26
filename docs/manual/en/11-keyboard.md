@@ -62,7 +62,8 @@ it; press Enter first to keep the change.
 
 **Timeline.** Tab moves between the transport buttons, the scrub row, the rate control and the run picker.
 On the scrub row, Left and Right step the run by 1 s. The loop toggle is one of the transport buttons. On the run picker, Enter opens the list, Up and Down
-choose a run, and Enter confirms.
+choose a run, and Enter confirms. The tables of the **Timetable** tab have
+[keys of their own](39-timetables.md#typing), as a spreadsheet has.
 
 ## File, undo and settings shortcuts
 

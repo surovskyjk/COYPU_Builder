@@ -2001,3 +2001,16 @@ func test_the_equipment_scenario_is_valid_and_its_scenes_are_checked() -> void:
 	_assert_error_mentions(Scenario.parse(one % '{"name": "s", "at": "end", "eye": [0, 1], "look": [1, 2, 3]}'), "eye must be")
 	_assert_error_mentions(Scenario.parse(one % '{"name": "s", "at": "end", "eye": [0, 1, 2], "look": [1, 2, 3], "zoom": 1}'), "zoom")
 	_assert_error_mentions(Scenario.parse(one % ""), "scenes must not be empty")
+
+
+## T-311: the two timetable scenarios are valid and name the same number of stops; one stop, or an unknown key, is refused.
+func test_the_timetable_scenarios_are_valid() -> void:
+	var english := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/timetable_1280.json"))
+	var czech := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/timetable_cs_1280.json"))
+	for scenario: Scenario in [english, czech]:
+		assert_array(scenario.errors()).is_empty()
+		assert_int((scenario.timetable["stops"] as Array).size()).is_equal(13)
+	assert_str(czech.locale).is_equal("cs")
+	var one := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "timetable": {"name": "n", "line": "l", "note": "", "stops": %s}}'
+	_assert_error_mentions(Scenario.parse(one % '["A"]'), "two stops")
+	_assert_error_mentions(Scenario.parse(one % '["A", "B"], "zoom": 1'), "zoom")

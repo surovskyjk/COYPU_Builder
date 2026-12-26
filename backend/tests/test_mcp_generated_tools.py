@@ -121,6 +121,7 @@ FILE_WRITING = {
     "gltf.export",
     "report.export",
     "checks.export_report",  # T-293
+    "timetable.export",  # T-311
     "drawing.export",
     "export.model_dxf",
     "design.export_landxml",

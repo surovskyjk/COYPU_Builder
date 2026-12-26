@@ -125,6 +125,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     povrch nebo objekt, ukázkové materiály
 37. [Kabely a jejich zapojení](37-cables.md) — trasa ve výkopu, ve žlabu, v chráničkách nebo na sloupech,
     rozvaděče a šachty, připojení objektů k rozvaděči, tabulka a kontroly, schéma zapojení na listu
+39. [Jízdní řády](39-timetables.md) — linkový a vozový jízdní řád jako tabulky, zápis a vkládání, výkony,
+    kontrola, spoje jako vlaky, tabulkové soubory a GTFS
 
 ---
 

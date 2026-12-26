@@ -195,6 +195,7 @@ var _side_cards := SideCards.new()  # the other addons' cards beside the Layers 
 var _bottom_tabs: TabContainer     # the timeline panel's body: Timeline and Profile (T-137 B)
 var _profile_h := PROFILE_H        # the Profile tab's height; taller while a design is edited (T-175)
 var _added_bottom_tabs := {}       # tab name -> its index, of the tabs an addon added (T-295)
+var _added_heights := {}           # tab index -> [height, largest share of the window], of an added tab that wants its own (T-311)
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _history_panel: HistoryPanel   # the History tab (T-182)
@@ -786,10 +787,11 @@ func refresh_run_picker() -> void:
 
 
 ## Adds a tab after the shell's own (T-295): `tab_name` is what [method select_bottom_tab] takes, and the slot has the Profile tab's usual
-## height while it is chosen.
-func add_bottom_tab(tab_name: StringName, page: Control, title: String) -> void:
+## height while it is chosen, or `height` pixels, at most the `share` of the window (T-311).
+func add_bottom_tab(tab_name: StringName, page: Control, title: String, height := PROFILE_H, share := 1.0) -> void:
 	_bottom_tabs.add_child(page)
 	_added_bottom_tabs[tab_name] = _bottom_tabs.get_tab_count() - 1
+	_added_heights[_added_bottom_tabs[tab_name]] = [height, share]
 	_bottom_tabs.set_tab_title(_added_bottom_tabs[tab_name], title)
 
 
@@ -1990,6 +1992,9 @@ func _fit_bottom_tabs(floating: bool) -> void:
 func _bottom_height(floating: bool) -> float:
 	if _bottom_tabs != null and _bottom_tabs.current_tab == _BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE]:
 		return _profile_h
+	if _bottom_tabs != null and _added_heights.has(_bottom_tabs.current_tab):
+		var wanted: Array = _added_heights[_bottom_tabs.current_tab]
+		return maxf(minf(wanted[0], float(wanted[1]) * size.y), PROFILE_H)
 	if _bottom_tabs != null and _bottom_tabs.current_tab >= _BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY]:
 		return PROFILE_H
 	if not floating:

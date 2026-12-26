@@ -72,6 +72,7 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "review.export_bcf": "a file write: an export, named under `exports`",
     "report.export": "a file write: an export, named under `exports`",
     "checks.export_report": "a file write: the app or the command line writes it from the project",  # T-293
+    "timetable.export": "a file write: the app writes it from the project",  # T-311
     "history.export_recipe": "a file write: the history written as a recipe, which a recipe does not repeat",
     "history.goto": "moves the history cursor: a recipe is a forward run of commands",
     "history.undo": "moves the history cursor: a recipe is a forward run of commands",

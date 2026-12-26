@@ -59,6 +59,7 @@ from coypu_document import (
     props,
     recorder,
     run_plan_rows,
+    timetable_rows,
     variants,
 )
 from coypu_document import engine_sources as kept_sources
@@ -6042,7 +6043,7 @@ def handle_variant_activate(session: Session, params: dict[str, Any] | None) -> 
     return msgspec.to_builtins(VariantActivateResult(id=record.id)), {}
 
 
-NOT_COMPARED = frozenset({camera_path_rows.KIND, label_rows.KIND, run_plan_rows.KIND})
+NOT_COMPARED = frozenset({camera_path_rows.KIND, label_rows.KIND, run_plan_rows.KIND, timetable_rows.KIND})
 
 
 def handle_variant_compare(session: Session, params: dict[str, Any] | None) -> HandlerResult:

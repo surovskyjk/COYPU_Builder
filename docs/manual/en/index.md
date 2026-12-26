@@ -127,6 +127,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     for a surface or an object, the example materials
 37. [Cables and their wiring](37-cables.md) — a route in a trench, a trough, ducts or on poles, cabinets and
     chambers, connecting objects to a cabinet, the table and the checks, the wiring scheme on a sheet
+39. [Timetables](39-timetables.md) — the line's and the vehicle's timetable as tables, typing and pasting, duties,
+    the check, trips as trains, spreadsheet and GTFS files
 
 ---
 

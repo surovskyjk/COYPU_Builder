@@ -1,0 +1,40 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/run_plans.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [
+    {
+      "name": "timetable_before",
+      "camera": "orbit",
+      "settle_frames": 30,
+      "wait_settled": true,
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "animate"
+    }
+  ],
+  "timetable": {
+    "name": "Summer timetable",
+    "line": "Mill – Woodside",
+    "note": "low floor",
+    "stops": [
+      "Mill",
+      "Brickworks",
+      "Market",
+      "Town Hall",
+      "Theatre",
+      "Station",
+      "Nursery",
+      "Pond",
+      "South Estate",
+      "School",
+      "Playground",
+      "Waterworks",
+      "Woodside"
+    ]
+  }
+}
