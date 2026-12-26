@@ -24,3 +24,24 @@ Files are read in a child process as other heavy imports are, cancellable, with 
 4. The contract page `docs/data-contracts/point-clouds.md` and a section in chapter 6 of the manual (en, cs).
 
 ## As built
+
+Points 1 to 4 are built, point 5 (`reality_mesh`) is cut. The contract page is `docs/data-contracts/point-clouds.md`.
+
+- **Source.** Kind `pointcloud`, with the readers `las-cloud` (LAS, LAZ) and `text-cloud` (`x y z`, `x y z i`, `x y z r g b`,
+  `x y z i r g b`). It must be chosen under Import as: a LAS file without a kind is terrain, as before. One record per file
+  (`coypu_model/pointclouds.py`): counts, bounds, classes, ranges, the key of the display tiles.
+- **Display cache.** `<cache>/pointclouds/<SHA-256>/`, at most 20 GB. The octree is built with a sorted spool on the disk, each
+  point in exactly one tile, in steps of 0.1 mm from a float64 origin.
+- **Wire.** `pointcloud.list`, `.tiles` (a job), `.tile`, `.section` and `.pick`. The last two are beyond the specification: the
+  section and the snap need every point, which the client does not hold.
+- **Client.** The addon `coypu_pointclouds`. `PointCloudTree.choose` picks the tiles on a worker thread. Discs are 1.6 times as wide
+  as the distance between points, because a scan's points are strewn, not in a grid. The colour, the size and the budget are under
+  the tree of the Layers panel, not in the Settings dialog, so they are at hand; the budget is kept in the settings.
+- **Cross-section.** The points are drawn over the design, with a switch and the distance in a row of their own. At the panel's size
+  a pixel is about 5 cm, too coarse to compare rails, so the view now zooms with Ctrl+wheel and pans with the middle button.
+- **Measure tool.** "Points of the scan" takes the scan's point under the pointer; the other snaps then leave it alone.
+- **Measured** (synthetic): 20 million points in 39 to 51 s, at a peak working set of 305 MB in the reading process and 267 MB in its
+  parent; the second time 1 s. 3 million points at 1280 × 800: 2.3 to 3.0 ms of GPU time and 0.8 ms of render CPU time a frame.
+
+Not built: a point in VR's hands (the scan is drawn there, with at most 1 million points), a scan in the drawings' sections, and the
+points in checks and exports.

@@ -36,7 +36,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "labels", "cables"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "labels", "cables"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -62,6 +62,10 @@ const LABEL_CATEGORY_PREFIX := "labels."
 ## The cables in the ground (T-282): the Cables addon defines the layer while the project has a cable route.
 const CABLES_GROUP := "cables"
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
+## The scans (T-314): the Point clouds addon defines the group's layer and one layer per class, `pointcloud.<code>`, each a row under the
+## scan, or under the group when there are several scans. A scan's eye works as a context source's.
+const CLOUDS_GROUP := "pointcloud"
+const CLOUD_CLASS_PREFIX := "pointcloud."
 static func context_titles() -> Dictionary:
 	return {
 		"buildings": TranslationServer.translate("Buildings"),
@@ -100,6 +104,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Corridor")
 		LABELS_GROUP:
 			return TranslationServer.translate("Labels")
+		CLOUDS_GROUP:
+			return TranslationServer.translate("Point clouds")
 	if layer_id.begins_with(CORRIDOR_CODE_PREFIX):
 		return String(corridor_code_titles().get(layer_id.trim_prefix(CORRIDOR_CODE_PREFIX), name))
 	if layer_id.begins_with(OBJECT_KIND_PREFIX):
@@ -176,6 +182,7 @@ static func hidden_tooltips() -> Dictionary:
 		"vegetation": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"water": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"models": TranslationServer.translate("Hidden: left out of the 3D view"),
+		"pointcloud": TranslationServer.translate("Hidden: left out of the 3D view"),
 	}
 const GROUP_FONT_TOKEN := &"group"
 const ICON_OPEN := "eye_open"
@@ -478,6 +485,12 @@ func tree() -> Tree:
 	return _tree
 
 
+## Adds an addon's own controls under the tree (T-314: how the scans are drawn). The addon shows and hides them.
+func add_controls(controls: Control) -> void:
+	add_child(controls)
+	move_child(controls, _tree.get_index() + 1)
+
+
 func hint_label() -> Label:
 	return _hint
 
@@ -632,7 +645,7 @@ func _toggle_source(source_id: String) -> void:
 	if source.is_empty() or not bool(source.get("available", true)):
 		return
 	var kind := String(source.get("kind", ""))
-	if CONTEXT_KINDS.has(kind):
+	if CONTEXT_KINDS.has(kind) or kind == CLOUDS_GROUP:
 		await _toggle_context_source(source)
 		return
 	if _eye_blocked(kind):
@@ -975,6 +988,14 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 	for source: Dictionary in sources:
 		if String(source.get("kind", "")) == group_id:
 			_add_source(group, source, not shown)
+	if group_id == CLOUDS_GROUP:
+		# A class is switched for every scan at once, so its row stands below the scan only when there is just one.
+		var scan := group.get_child(0) if group.get_child_count() == 1 else group
+		for class_layer: Dictionary in Session.layers().layers():
+			if String(class_layer.get("layer_id", "")).begins_with(CLOUD_CLASS_PREFIX):
+				_add_kind_layer(scan, class_layer, not shown)
+				var row_item := scan.get_child(scan.get_child_count() - 1)
+				row_item.set_tooltip_text(0, row_item.get_text(0))
 
 
 ## One kind of placed object under the Objects group (T-193): its own eye, which hides that kind only.

@@ -4995,6 +4995,155 @@ Write the check report of the newest full run as an XLSX workbook (a summary, th
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_INTERNAL`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
 
+### `pointcloud.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The point clouds of the project: one per file of each `pointcloud` source, with its number of points, its classes and their counts, its bounds and whether its display tiles are made.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `clouds` | `tuple[CloudDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
+### `pointcloud.tiles`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The tree of a cloud's display tiles, coarse tiles first. Each point is in one tile, so a tile is drawn together with those above it. The tiles are kept in this computer's cache; when they are missing they are made again from the source's file, which takes a while and runs as a job. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `cloud_id` | `str` | required |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `cloud_id` | `str` | required |
+| `key` | `str` | required |
+| `tiles` | `int` | required |
+| `points` | `int` | required |
+| `started_revision` | `int` | `0` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `origins` | `<f8` | `(n, 3)` | Each tile's origin, Godot axes relative to the base point. |
+| `boxes` | `<f4` | `(n, 6)` | Each tile's bounds from its origin: min x, y, z, max x, y, z. |
+| `node_boxes` | `<f4` | `(n, 6)` | The bounds of the tile and every tile below it, the same way. |
+| `spacings` | `<f4` | `(n,)` | The distance between neighbouring points, metres, about. |
+| `counts` | `<i4` | `(n,)` | The points of each tile. |
+| `parents` | `<i4` | `(n,)` | The tile above, always listed earlier; -1 for none. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `pointcloud.tile`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The points of one display tile, relative to the tile's origin.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `cloud_id` | `str` | required |
+| `tile` | `int` | required |
+| `key` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `cloud_id` | `str` | required |
+| `tile` | `int` | required |
+| `count` | `int` | required |
+| `origin` | `tuple[float, float, float]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `xyz` | `<f4` | `(n, 3)` | The points from the tile's origin, Godot axes, metres. |
+| `colour` | `|u1` | `(n, 4)` | Red, green, blue (0 to 255) and the classification code. |
+| `intensity` | `|u1` | `(n, 4)` | The intensity as two bytes, the low one first, then two zero bytes. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `pointcloud.section`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The points of the shown clouds close to a cross-section of an alignment, seen along the track: each as its offset (left positive) and its height. Every point of the scan is searched. Clouds whose display tiles are not made yet are left out and counted in `pending`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `station` | `float` | required |
+| `distance_m` | `float` | `0.25` |
+| `half_width_m` | `float` | `25.0` |
+| `height_range_m` | `float` | `30.0` |
+| `limit` | `int` | `20000` |
+| `hidden_classes` | `tuple[int, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `station` | `float` | required |
+| `datum` | `float` | required |
+| `count` | `int` | required |
+| `found` | `int` | required |
+| `pending` | `int` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `points` | `<f4` | `(n, 3)` | Offset, height above `datum`, and the way along the track from the section, metres. |
+| `colour` | `|u1` | `(n, 4)` | Red, green, blue (0 to 255) and the classification code. |
+| `intensity` | `|u1` | `(n, 4)` | The intensity as two bytes, the low one first, then two zero bytes. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `pointcloud.pick`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The scan's point that a ray meets: of the points close to the ray, those of the nearest surface, and of these the one nearest to the ray, with its own coordinates. Every point of the shown clouds is searched, not only those a view has loaded.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `origin` | `tuple[float, float, float]` | required |
+| `direction` | `tuple[float, float, float]` | required |
+| `aperture` | `float` | `0.01` |
+| `reach_m` | `float` | `2000.0` |
+| `hidden_classes` | `tuple[int, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `point` | `PickedPointDTO | None` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

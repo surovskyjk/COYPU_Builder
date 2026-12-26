@@ -43,6 +43,8 @@ var snap_track := true
 var snap_axis := false
 var snap_structure_ends := true
 var snap_attach := false
+## T-314: a click takes the scan's point under the pointer, with its own coordinates; the editor asks for it.
+var snap_points := false
 ## The station step [m] a track snap rounds to; 0 keeps the projected station.
 var station_step := 0.0
 var height_ref := ""
@@ -55,6 +57,7 @@ var _mode: StringName = MeasureText.DISTANCE
 var _active := false
 var _points: Array[PackedFloat64Array] = []
 var _pointer := PackedFloat64Array()
+var _pointer_exact := false  # the pointer is a scan's point: it is taken as it is, and nothing snaps it further
 var _reply: Dictionary = {}
 var _typed := {LENGTH_FIELD: "", ANGLE_FIELD: ""}
 var _field: StringName = LENGTH_FIELD
@@ -174,11 +177,12 @@ func measurements() -> int:
 	return _measurements
 
 
-## The pointer moved: the ghost asks for the running value.
-func set_pointer(e: float, n: float, h: float) -> void:
+## The pointer moved: the ghost asks for the running value. `exact`: it is on a scan's point (T-314).
+func set_pointer(e: float, n: float, h: float, exact: bool = false) -> void:
 	if not _active:
 		return
 	_pointer = PackedFloat64Array([e, n, h])
+	_pointer_exact = exact
 	_send_ghost()
 
 
@@ -214,7 +218,7 @@ func next_input() -> Dictionary:
 		return _given(typed)
 	if _pointer.size() != 3:
 		return {}
-	return {"e": _pointer[0], "n": _pointer[1], "h": _pointer[2], "snap": true}
+	return {"e": _pointer[0], "n": _pointer[1], "h": _pointer[2], "snap": not _pointer_exact}
 
 
 ## The params of the ghost's request: the committed points as they are, and the next point.

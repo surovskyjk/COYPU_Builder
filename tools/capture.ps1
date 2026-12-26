@@ -276,6 +276,11 @@ if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_track_visuals_sample.py") $samplesDir
             if ($LASTEXITCODE -ne 0) { throw "write_track_visuals_sample.py failed (exit $LASTEXITCODE)" }
         }
+        # T-314: a track with a made-up scan of it.
+        if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/station_scan.coypub')) {
+            & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_scan_sample.py") $samplesDir
+            if ($LASTEXITCODE -ne 0) { throw "write_scan_sample.py failed (exit $LASTEXITCODE)" }
+        }
         # T-295: the same project with a tram and a run each way.
         if ($scenarioText.Contains('${COYPU_CAPTURE_SAMPLES}/run_plans.coypub')) {
             & $uv run --no-sync --directory (Join-Path $root "backend") python -X utf8 (Join-Path $root "tools\write_run_plans_sample.py") $samplesDir

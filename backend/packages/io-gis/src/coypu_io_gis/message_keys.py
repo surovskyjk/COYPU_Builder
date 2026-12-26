@@ -298,6 +298,35 @@ MESSAGES: Final[dict[str, str]] = {
         "{name}: every point of the selected classes has the nodata height or is not finite"
     ),
     "las.outside_clip": "{name}: no points inside the clip region",
+    # T-314: point clouds
+    "pointcloud.not_las": "'{name}' is not a LAS or LAZ file",
+    "pointcloud.not_text": (
+        "'{name}' does not hold points as text: a line needs x y z, then an intensity, or red green blue, "
+        "or both"
+    ),
+    "pointcloud.bad_line": "'{name}', line {line}: not a point like the lines before it: {text}",
+    "pointcloud.not_finite": "'{name}', line {line}: a coordinate is not a number",
+    "pointcloud.bad_numbers": "'{name}' holds a coordinate that is not a number",
+    "pointcloud.bad_scale": "'{name}' scales its coordinates by {scale}, which must be above 0",
+    "pointcloud.bad_offset": (
+        "'{name}' says its points start at byte {offset}, but it has only {size} bytes; it may be cut short"
+    ),
+    "pointcloud.false_count": (
+        "'{name}' says it holds {count} points, but there are {there}; it may be cut short"
+    ),
+    "pointcloud.cut": "'{name}' ends before its points do; it is cut short",
+    "pointcloud.damaged": "'{name}' is damaged and cannot be read: {detail}",
+    "pointcloud.too_many": "'{name}' holds {count} points, more than the limit of {limit}",
+    "pointcloud.too_wide": (
+        "'{name}' reaches more than {limit:g} km from its first point; import it with a clip, or check its "
+        "coordinate system"
+    ),
+    "pointcloud.not_in_crs": "'{name}' has points that cannot be placed in the project's coordinate system",
+    "pointcloud.no_space": (
+        "'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are "
+        "{free:.1f} GB"
+    ),
+    "pointcloud.child_reply": "'{name}' could not be read: the reading process gave no usable answer",
     "landxml.crs_unknown": "the file declares {crs}, which is not a coordinate reference system pyproj knows",
     "landxml.surface_no_faces": "surface '{surface}' has no faces and will be skipped",
     "landxml.unknown_unit": (

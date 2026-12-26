@@ -31,6 +31,8 @@ var _snap_track := CheckBox.new()
 var _snap_axis := CheckBox.new()
 var _snap_ends := CheckBox.new()
 var _snap_attach := CheckBox.new()
+var _points_row := HBoxContainer.new()  # T-314: shown while a scan is in the view
+var _snap_points := CheckBox.new()
 var _height := OptionButton.new()
 var _step := NumberField.new()
 var _results := VBoxContainer.new()
@@ -92,6 +94,10 @@ func _init() -> void:
 	_add_check(snaps, _snap_axis, "SnapAxis", tr("Axis"), tr("Put the point on the track's axis: offset 0."))
 	_add_check(snaps, _snap_ends, "SnapEnds", tr("Ends"), tr("Snap to the end of a bridge, tunnel, culvert or wall within 3 m."))
 	_add_check(snaps, _snap_attach, "SnapAttach", tr("Attach"), tr("Snap to an attach point of a placed object within 0.5 m."))
+	_points_row.name = "PointsRow"
+	_points_row.visible = false
+	column.add_child(_points_row)
+	_add_check(_points_row, _snap_points, "SnapPoints", tr("Points of the scan"), tr("Take the scan's point under the pointer, with its own coordinates. Where there is none, the other snaps are used."))
 
 	var height_row := HBoxContainer.new()
 	height_row.name = "HeightRow"
@@ -175,9 +181,15 @@ func sync_from_tool() -> void:
 	_snap_axis.set_pressed_no_signal(_tool.snap_axis)
 	_snap_ends.set_pressed_no_signal(_tool.snap_structure_ends)
 	_snap_attach.set_pressed_no_signal(_tool.snap_attach)
+	_snap_points.set_pressed_no_signal(_tool.snap_points)
 	_height.select(maxi(MeasureTool.HEIGHT_REFS.find(_tool.height_ref), 0))
 	_step.set_value(_tool.station_step)
 	_design_row.visible = _tool.mode() == MeasureText.OFFSET
+
+
+## Offers the scan's points to snap to, or takes the choice away (T-314).
+func set_points_offered(offered: bool) -> void:
+	_points_row.visible = offered
 
 
 ## The designs Offset can measure against: `designs` is `[{id, name}]`. The tool's design stays chosen when it is still there; else
@@ -314,6 +326,8 @@ func check(box_name: StringName) -> CheckBox:
 			return _snap_ends
 		&"attach":
 			return _snap_attach
+		&"points":
+			return _snap_points
 	return null
 
 
@@ -396,4 +410,5 @@ func _on_snap_toggled() -> void:
 	_tool.snap_axis = _snap_axis.button_pressed
 	_tool.snap_structure_ends = _snap_ends.button_pressed
 	_tool.snap_attach = _snap_attach.button_pressed
+	_tool.snap_points = _snap_points.button_pressed
 	settings_changed.emit()

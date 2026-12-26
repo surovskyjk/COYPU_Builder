@@ -234,6 +234,12 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-293: the check report, a read and a job
     "checks.report": FeatureHandler("coypu_server.check_report", "handle_checks_report"),
     "checks.export_report": FeatureHandler("coypu_server.check_report", "handle_checks_export_report"),
+    # T-314: the point clouds, five reads
+    "pointcloud.list": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_list"),
+    "pointcloud.tiles": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_tiles"),
+    "pointcloud.tile": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_tile"),
+    "pointcloud.section": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_section"),
+    "pointcloud.pick": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_pick"),
 }
 
 

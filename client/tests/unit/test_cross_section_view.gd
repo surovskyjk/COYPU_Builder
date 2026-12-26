@@ -277,6 +277,34 @@ func _assert_inside(view: CrossSectionView, points: Array) -> void:
 		assert_bool(inside.has_point(view.to_canvas(float(pair[0]), float(pair[1])))).is_true()
 
 
+## T-314: Ctrl+wheel scales the section about the pointer and does not step the station; the middle button moves the picture.
+func test_ctrl_wheel_zooms_at_the_pointer_and_the_middle_button_moves_the_picture() -> void:
+	var view := _view()
+	await get_tree().process_frame
+	view.request_station(20.0)
+	for frame in 5:
+		await get_tree().process_frame
+	var rail := view.to_canvas(0.75, 100.0)
+	var before := view.view_scale()
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.ctrl_pressed = true
+	wheel.position = rail
+	for turn in 12:
+		view.canvas().gui_input.emit(wheel)
+	assert_float(view.view_scale()).is_equal_approx(before * pow(CrossSectionView.ZOOM_STEP, 12), before * 1e-3)
+	assert_vector(view.to_canvas(0.75, 100.0)).is_equal_approx(rail, Vector2.ONE * 0.05)
+	assert_float(view.station()).is_equal(20.0)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_MIDDLE
+	drag.relative = Vector2(30.0, -12.0)
+	view.canvas().gui_input.emit(drag)
+	assert_vector(view.to_canvas(0.75, 100.0)).is_equal_approx(rail + drag.relative, Vector2.ONE * 0.05)
+	view.fit()
+	assert_float(view.view_scale()).is_equal_approx(before, 1e-6)
+
+
 func test_the_fit_keeps_a_gauge_outline_taller_than_the_section_inside_the_view() -> void:
 	var outline := [[-1.5, 100.0], [1.5, 100.0], [1.5, 112.0], [-1.5, 112.0]]
 	var view := await _fitted_with(outline, [])

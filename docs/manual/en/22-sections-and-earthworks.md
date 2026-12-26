@@ -159,7 +159,8 @@ along the profile, or along the track in the 3D or plan view, and the panel foll
   far the transition has gone. Inside a structure it says there are no earthworks.
 
 The mouse wheel steps the station by the corridor's spacing (1 m); **Shift**+wheel steps 100 m. The scale stays
-the same from one station to the next, so you can compare them; **Fit** fits the section into the panel again.
+the same from one station to the next, so you can compare them. **Ctrl**+wheel zooms at the pointer, a drag with the middle
+mouse button moves the picture, and **Fit** fits the section into the panel again.
 
 Without a corridor the panel says so and offers **Build corridor**.
 

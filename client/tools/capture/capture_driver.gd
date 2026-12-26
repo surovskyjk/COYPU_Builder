@@ -256,6 +256,8 @@ func _capture_all() -> void:
 		await ExportsCapture.new(self, _shell).run(_scenario.exports)
 	if not _scenario.cables.is_empty():  # T-282
 		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
+	if not _scenario.point_clouds.is_empty():  # T-314
+		await PointCloudsCapture.new(self, _main, _shell).run(_scenario.point_clouds)
 	if _scenario.has_czech_pack():
 		await _capture_czech_pack()
 	if _scenario.has_materials():

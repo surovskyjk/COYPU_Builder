@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -183,6 +183,8 @@ var signs_signals: Dictionary = {}
 
 ## T-282: the cables' pictures (see [CablesCapture]); empty when the scenario has none.
 var cables: Dictionary = {}
+## T-314: the pictures of a scan (see [PointCloudsCapture]); empty when the scenario has none.
+var point_clouds: Dictionary = {}
 ## T-291: the pictures of the exports' issues (see [ExportsCapture]); empty when the scenario has none.
 var exports: Dictionary = {}
 
@@ -679,6 +681,11 @@ func _read(root: Dictionary) -> void:
 			_read_cables(root["cables"] as Dictionary)
 		else:
 			_errors.append("cables must be an object")
+	if root.has("point_clouds"):
+		if root["point_clouds"] is Dictionary:
+			_read_point_clouds(root["point_clouds"] as Dictionary)
+		else:
+			_errors.append("point_clouds must be an object")
 	if root.has("czech_pack"):
 		if root["czech_pack"] is Dictionary:
 			_read_czech_pack(root["czech_pack"] as Dictionary)
@@ -1425,6 +1432,8 @@ const _LEVEL_CROSSING_KEYS: Array[String] = ["spacing_m", "angle_deg", "road_hal
 const _PACKS_KEYS: Array[String] = ["pack", "posts_length_m", "post_view_m"]
 ## The keys of a `cables` block (T-282).
 const _CABLES_KEYS: Array[String] = ["design", "station", "view_distance_m", "pitch"]
+## The keys of a `point_clouds` block (T-314).
+const _POINT_CLOUDS_KEYS: Array[String] = ["station", "section_station", "view_distance_m", "yaw", "pitch"]
 ## The keys of an `exports` block (T-291).
 const _EXPORTS_KEYS: Array[String] = ["station", "length_m", "margin_m"]
 ## The keys of a `czech_pack` block (T-266).
@@ -1723,6 +1732,18 @@ func _read_cables(raw: Dictionary) -> void:
 			if value != null:
 				block[key] = value
 	cables = block
+
+
+## T-314: `{station, section_station, view_distance_m, yaw, pitch}`: where the scan is looked at and where the section cuts it.
+func _read_point_clouds(raw: Dictionary) -> void:
+	var block := {"station": 0.0, "section_station": 0.0, "view_distance_m": 40.0, "yaw": 0.6, "pitch": 0.4}
+	_reject_unknown_keys("point_clouds", raw, _POINT_CLOUDS_KEYS)
+	for key: String in _POINT_CLOUDS_KEYS:
+		if raw.has(key):
+			var value: Variant = _number("point_clouds: " + key, raw[key])
+			if value != null:
+				block[key] = value
+	point_clouds = block
 
 
 func _read_czech_pack(raw: Dictionary) -> void:

@@ -112,6 +112,7 @@ var _ground_grid := true  # T-306: "Show ground grid"
 var _terrain_opacity := 1.0  # T-144 B: the Layers slider, 0 to 1
 var _msaa := MSAA_DEFAULT
 var _taa := false
+var _point_budget := 0  # T-314: the points of the scans drawn at once; 0 is the default of the Point clouds addon
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
@@ -368,6 +369,18 @@ func set_taa(on: bool) -> void:
 	if on == _taa:
 		return
 	_taa = on
+	changed.emit()
+
+
+## The most points of the scans drawn at once (T-314); 0 until chosen, which is the Point clouds addon's default.
+func point_budget() -> int:
+	return _point_budget
+
+
+func set_point_budget(points: int) -> void:
+	if points < 0 or points == _point_budget:
+		return
+	_point_budget = points
 	changed.emit()
 
 
@@ -743,6 +756,7 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
+	config.set_value(RENDER_SECTION, "point_budget", _point_budget)
 	for mode in DIAGNOSTIC_MODES:
 		for key in DIAGNOSTIC_LIMIT_KEYS:
 			config.set_value(DIAGNOSTICS_SECTION, "%s_%s" % [mode, key], float(_limits[mode][key]))
@@ -915,6 +929,8 @@ func _load_render(key: String, value: String) -> void:
 		_msaa = value.to_int()
 	elif key == "taa" and (value == "true" or value == "false"):
 		_taa = value == "true"
+	elif key == "point_budget" and value.is_valid_int() and value.to_int() >= 0:
+		_point_budget = value.to_int()
 
 
 ## One line of the `[diagnostics]` section (T-144 C): `<mode>_<key> = <number>`, a finite number that is not negative, or nothing.

@@ -39,6 +39,7 @@ from coypu_model.basemap import BaseMapLayer, BaseMapPoint, BaseMapPolyline, Bas
 from coypu_model.context import MAX_ATTRIBUTES, ContextFeature, GeometryType
 from coypu_model.context_models import ContextProduct
 from coypu_model.message_keys import MESSAGES as MODEL_MESSAGES
+from coypu_model.pointclouds import PointCloud
 
 CODEC = 1
 """The version of this encoding, as a source's reading record names it."""
@@ -64,6 +65,7 @@ IMAGERY_RASTER = "imagery-raster"
 CONTEXT_FEATURES = "context-features"
 BASEMAP_ITEMS = "basemap-items"
 CONTEXT_PRODUCTS = "context-products"
+POINT_CLOUD = "point-cloud"  # T-314: the record of a cloud; its points are never in a product
 
 
 class ProductRefused(ValueError):
@@ -158,6 +160,26 @@ _LAYOUTS: dict[str, _Layout] = {
         ImageryRaster,
         ("origin_e", "origin_n", "cell_e", "cell_n", "native_resolution_m"),
         (_Field("rgb", "|u1", 3), _Field("valid", "|b1", 2)),
+    ),
+    POINT_CLOUD: _Layout(
+        PointCloud,
+        (
+            "points",
+            "min_e",
+            "min_n",
+            "min_h",
+            "max_e",
+            "max_n",
+            "max_h",
+            "colour",
+            "intensity_low",
+            "intensity_high",
+        ),
+        (
+            _Field("tiles_key", "|u1", 1),
+            _Field("class_codes", "|u1", 1),
+            _Field("class_counts", "<i8", 1),
+        ),
     ),
 }
 _FEATURE_ARRAYS = (
