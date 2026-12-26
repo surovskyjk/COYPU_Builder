@@ -58,9 +58,14 @@ func _frames(count: int) -> void:
 
 
 ## Coroutine. Waits until the view holds no node outside the tree: a changed track is built beside the scene and put in when it is whole.
-## A node still loose after that was left behind.
+## Its reading starts a moment after the edit's reply, so the view has to be at rest for a second. A node still loose after that was left behind.
 func _nothing_loose() -> void:
-	assert_bool(await _until(func() -> bool: return Node.get_orphan_node_ids().is_empty())).append_failure_message("a node was left behind").is_true()
+	var rest := {"since": Time.get_ticks_msec()}
+	var at_rest := func() -> bool:
+		if not Node.get_orphan_node_ids().is_empty() or not Backend._pending_requests.is_empty():
+			rest["since"] = Time.get_ticks_msec()
+		return Time.get_ticks_msec() - int(rest["since"]) >= 1000
+	assert_bool(await _until(at_rest)).append_failure_message("a node was left behind").is_true()
 
 
 func _panel() -> SectionRegionsPanel:

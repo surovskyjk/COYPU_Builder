@@ -2770,7 +2770,7 @@ msgstr ""
 msgid "Ballast crown width"
 msgstr ""
 
-#: client/addons/coypu_cross_section/cross_section_view.gd:475 client/tests/integration/test_section_tables_live.gd:391
+#: client/addons/coypu_cross_section/cross_section_view.gd:475 client/tests/integration/test_section_tables_live.gd:396
 msgid "Ballast in a curve: %s"
 msgstr ""
 
@@ -14520,7 +14520,7 @@ msgstr ""
 msgid "The ballast beds are joining, %s %% apart"
 msgstr ""
 
-#: client/addons/coypu_cross_section/cross_section_view.gd:483 client/tests/integration/test_section_tables_live.gd:215
+#: client/addons/coypu_cross_section/cross_section_view.gd:483 client/tests/integration/test_section_tables_live.gd:220
 msgid "The ballast beds are parting, %s %% apart"
 msgstr ""
 
@@ -19114,7 +19114,7 @@ msgstr ""
 msgid "basic bed"
 msgstr ""
 
-#: client/addons/coypu_cross_section/bed_glance.gd:344 client/tests/integration/test_section_tables_live.gd:407
+#: client/addons/coypu_cross_section/bed_glance.gd:344 client/tests/integration/test_section_tables_live.gd:412
 msgid "basic bed, since the track is jointed"
 msgstr ""
 
@@ -19896,7 +19896,7 @@ msgstr ""
 msgid "vertical"
 msgstr ""
 
-#: client/addons/coypu_cross_section/bed_glance.gd:308 client/tests/integration/test_section_tables_live.gd:384 client/tests/integration/test_section_tables_live.gd:391
+#: client/addons/coypu_cross_section/bed_glance.gd:308 client/tests/integration/test_section_tables_live.gd:389 client/tests/integration/test_section_tables_live.gd:396
 msgid "widened and raised bed"
 msgstr ""
 
