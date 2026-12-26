@@ -133,9 +133,9 @@ static func _trimmed(value: float, decimals: int) -> String:
 	return text.rstrip("0").rstrip(".") if text.contains(".") else text
 
 
-## The value of a parameter as a person reads it: "1.725 m", "1:1.5", "5 %", in the form of `like` and with three decimals at most.
+## The value of a parameter as a person reads it: "1.725 m", "1:1.5", "5 %", in the form of `like` and with four decimals at most.
 static func label(value: float, like: String, unit: String) -> String:
-	return shown(text_like(value, like, unit, 3))
+	return shown(text_like(value, like, unit, 4))
 
 
 # --- tables ------------------------------------------------------------------------------------------------------
