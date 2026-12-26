@@ -32,6 +32,9 @@ const LAYER_PREFIX := "corridor."
 const SHOWN_CODES: Array[String] = ["top", "slope"]
 ## The slope is drawn a little proud of the finished ground, which holds the same faces, so its colour shows without z-fighting.
 const SLOPE_GROW_M := 0.04
+## The finished ground runs over the track's ballast, at the height the track's own mesh has there: it is drawn a little lower, so the
+## ballast is seen as ballast.
+const TOP_SINK_M := 0.02
 const STALE_MIX := 0.55
 const STALE_ALPHA := 0.6
 ## The surface requests a build keeps in flight at once: one chunk each, as the track mesh fetches them (a whole surface of a long
@@ -305,6 +308,9 @@ static func material_for(code: String, stale: bool) -> StandardMaterial3D:
 	if code == "slope":
 		material.grow = true
 		material.grow_amount = SLOPE_GROW_M
+	elif code == TOP_CODE:
+		material.grow = true
+		material.grow_amount = -TOP_SINK_M
 	if stale:
 		var grey := colour.get_luminance()
 		colour = colour.lerp(Color(grey, grey, grey), STALE_MIX)

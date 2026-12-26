@@ -229,3 +229,11 @@ func test_an_empty_chunk_sits_at_its_tile_origin_less_the_render_origin() -> voi
 	assert_object(chunk).is_not_null()
 	assert_vector(chunk.position).is_equal_approx(Vector3(250.0, 0.0, -24.0), Vector3(1e-4, 1e-4, 1e-4))
 	assert_bool(Origin.is_placed(chunk)).is_true()
+
+
+func test_the_finished_ground_lies_under_the_ballast_it_runs_over() -> void:
+	for stale: bool in [false, true]:
+		var top := CorridorSurfaces.material_for("top", stale)
+		assert_bool(top.grow).is_true()
+		assert_float(top.grow_amount).is_equal_approx(-CorridorSurfaces.TOP_SINK_M, 1e-6)
+		assert_float(CorridorSurfaces.material_for("slope", stale).grow_amount).is_greater(0.0)
