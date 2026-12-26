@@ -46,6 +46,11 @@ def is_plain_track(code: str) -> bool:
     return code.split("_", 1)[0] in PLAIN_TRACK
 
 
+def is_bed(code: str) -> bool:
+    """Whether a section's area is a track's ballast bed, in which its sleepers lie (T-322)."""
+    return code.split("_", 1)[0] == "ballast"
+
+
 def merged(ranges: Iterable[Range], lo: float, hi: float) -> Ranges:
     """The ranges inside `[lo, hi]`, sorted, with overlapping ones joined and empty ones left out."""
     out: list[Range] = []

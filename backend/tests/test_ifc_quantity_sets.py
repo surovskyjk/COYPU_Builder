@@ -282,6 +282,8 @@ def test_on_kralupy_each_entity_and_codes_exported_values_sum_to_its_records(kra
         entity = str(uuid.UUID(identity))
         for set_name, values in quantities.items():
             for quantity, value in values.items():
+                if quantity == "GrossVolume" or quantity.endswith(".net"):
+                    continue  # T-322: both volumes of a bed, whatever the measuring rule; checked below
                 if set_name == COYPU_QUANTITIES:
                     code = quantity
                 else:
@@ -305,6 +307,20 @@ def test_on_kralupy_each_entity_and_codes_exported_values_sum_to_its_records(kra
             wrong.append((key, value, got))
     assert not wrong, wrong[:10]
     assert set(actual) <= set(expected)
+    # T-322: a bed's gross and net volume are both written, whatever the measuring rule
+    beds = [record for record in result.records if record.basis == "included"]
+    both = [0.0, 0.0]
+    for product in file.by_type("IfcProduct"):
+        quantities = _qtos(product)
+        both[0] += quantities.get("Qto_CourseBaseQuantities", {}).get("GrossVolume", 0.0)
+        own = quantities.get(COYPU_QUANTITIES, {})
+        # what no course holds, on the ground a structure clears, stays on the track under its code; a
+        # junction's own bed has the same code and no rule, so no `.net` beside it
+        both[0] += sum(v for k, v in own.items() if f"{k}.net" in own)
+        both[1] += sum(v for k, v in own.items() if k.endswith(".net"))
+    assert beds
+    assert both[0] == pytest.approx(sum(bed.value for bed in beds), rel=RELATIVE)
+    assert both[1] == pytest.approx(sum(bed.other[0].value for bed in beds), rel=RELATIVE)
 
 
 def test_on_kralupy_the_ranged_volumes_sit_on_their_pieces(kralupy):

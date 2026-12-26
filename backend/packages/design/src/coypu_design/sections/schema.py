@@ -72,6 +72,8 @@ QUANTITY_DIMENSIONS: Final = frozenset({LENGTH, AREA, VOLUME, MASS, DIMENSIONLES
 """The dimensions a section's quantity may have: a length, an area, a volume, a mass or a count (ADR 0027 §3).
 A count is dimensionless, so `length / 0.6 m` is a count."""
 LENGTH_NAME: Final = "length"
+SLEEPER_VOLUME: Final = "sleeper_volume"
+"""A section's volume of one sleeper (m³), which its ballast bed gives up (`quantities.sleeper_space`)."""
 """The region's length, in scope in every quantity expression (ADR 0027 §3)."""
 CANT_SIDE: Final = "cant_side"
 CURVE_SIDE: Final = "curve_side"
@@ -204,6 +206,8 @@ class AreaDef:
 
     code: str
     points: tuple[str, ...]
+    title: str = ""  # what the layer is called and what it is made of (T-322), for a list of the solids
+    material: str = ""
 
 
 @dataclass(frozen=True)
@@ -227,10 +231,23 @@ class CutDef:
 
 
 @dataclass(frozen=True)
+class FillZoneDef:
+    """A zone of the fill (T-322), from the top down: the part of the fill that lies within `depth` below the
+    top of the fill (the bottom of the sub-ballast, else the formation), less the zones before it
+    (`sections.fills`). The last one has no depth: it is the rest.
+    `material` names what it is made of."""
+
+    code: str
+    depth: Expr | None = None
+    title: str = ""
+    material: str = ""
+
+
+@dataclass(frozen=True)
 class FillDef:
     """A fill rule: its slope, optional berms every `berm_every` of height, an optional ditch beyond its
     toe (T-257), and an optional break (T-262): `break_height` below the daylight's start the slope turns to
-    `lower_slope`. A rule has berms or a break, never both."""
+    `lower_slope`. A rule has berms or a break, never both. The shared rule may cut the fill into `zones`."""
 
     slope: Expr
     berm_every: Expr | None = None
@@ -238,6 +255,7 @@ class FillDef:
     toe_ditch: DitchDef | None = None
     break_height: Expr | None = None
     lower_slope: Expr | None = None
+    zones: tuple[FillZoneDef, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -372,6 +390,12 @@ class CutValues:
 
 
 @dataclass(frozen=True)
+class FillZoneValues:
+    code: str
+    depth: float | None  # metres below the top of the fill; None for the last zone
+
+
+@dataclass(frozen=True)
 class FillValues:
     """A fill rule in numbers: `slope` and `lower_slope` are gradients, lengths are metres. `break_height_m`
     is None for a fill of one slope."""
@@ -382,6 +406,7 @@ class FillValues:
     toe_ditch: DitchValues | None = None
     break_height_m: float | None = None
     lower_slope: float | None = None
+    zones: tuple[FillZoneValues, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -506,6 +531,8 @@ class _Compiler:
                     name=name,
                     options=", ".join(type_options(name)),
                 )
+        if not _is_a_sleeper(values):
+            raise self.keyed_fail(("parameters", SLEEPER_VOLUME), "section.sleeper_volume")
         components = self.components(data["components"], values)
         daylight = self.daylight(data.get("daylight"), components, values)
         areas = self.areas(data.get("areas", []), components)
@@ -593,7 +620,7 @@ class _Compiler:
                         count=len(points),
                         code=code,
                     )
-            result.append(AreaDef(item["code"], points))
+            result.append(AreaDef(item["code"], points, item.get("title", ""), item.get("material", "")))
         return tuple(result)
 
     def quantities(self, raw: dict[str, str], scope: Mapping[str, Quantity]) -> tuple[QuantityDef, ...]:
@@ -952,6 +979,27 @@ class _Compiler:
                 else None,
             )
 
+        def zones_of(raw_zones: list[dict[str, Any]], base: tuple[str | int, ...]) -> tuple[FillZoneDef, ...]:
+            if len(base) != 2:
+                raise self.keyed_fail(base, "section.fill_zones_side", side=str(base[1]))
+            zones: list[FillZoneDef] = []
+            above = 0.0
+            for i, item in enumerate(raw_zones):
+                path = (*base, "zones", i)
+                code, last = item["code"], i == len(raw_zones) - 1
+                if any(zone.code == code for zone in zones):
+                    raise self.keyed_fail((*path, "code"), "section.fill_zone_twice", code=code)
+                if last == ("depth" in item):
+                    raise self.keyed_fail(path, "section.fill_zone_depth", code=code)
+                depth = None if last else positive((*path, "depth"), LENGTH)
+                if depth is not None:
+                    value = depth.evaluate(scope).value
+                    if not value > above:
+                        raise self.keyed_fail((*path, "depth"), "section.fill_zone_order", code=code)
+                    above = value
+                zones.append(FillZoneDef(code, depth, item.get("title", ""), item.get("material", "")))
+            return tuple(zones)
+
         def fill_of(base: tuple[str | int, ...]) -> FillDef:
             node: Any = raw
             for key in base[1:]:
@@ -972,6 +1020,7 @@ class _Compiler:
                 toe_ditch=ditch_of((*base, "toe_ditch")) if "toe_ditch" in node else None,
                 break_height=positive((*base, "break_height"), LENGTH) if all(has_break) else None,
                 lower_slope=positive((*base, "lower_slope"), DIMENSIONLESS) if all(has_break) else None,
+                zones=zones_of(node["zones"], base) if "zones" in node else (),
             )
 
         def side_of(name: str) -> SideDef | None:
@@ -1015,6 +1064,12 @@ def _parameter_names(expr: Expr, parameters: Container[str]) -> frozenset[str]:
 def _names_a_type(name: str, value: Quantity) -> bool:
     """Whether `value` is one of the names the track's type parameter `name` takes (T-279)."""
     return value.dimension == DIMENSIONLESS and type_name(name, value.value) is not None
+
+
+def _is_a_sleeper(values: Mapping[str, Quantity]) -> bool:
+    """Whether the volume a section gives its sleeper, if any, is a volume above 0 (T-322)."""
+    given = values.get(SLEEPER_VOLUME)
+    return given is None or (given.dimension == VOLUME and given.value > 0.0)
 
 
 def station_scope(
@@ -1175,6 +1230,8 @@ def _scope(
         if replaced and name in replaced and name in TYPE_PARAMETERS and not _names_a_type(name, scope[name]):
             options = ", ".join(type_options(name))
             raise SectionError(render(MESSAGES, "section.track_type", {"name": name, "options": options}))
+    if not _is_a_sleeper(scope):
+        raise SectionError(MESSAGES["section.sleeper_volume"])
     return scope
 
 
@@ -1279,6 +1336,19 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 else positive(cut.bench_slope, "the bench slope", DIMENSIONLESS, zero=True),
             )
 
+        def zones_of(zones: tuple[FillZoneDef, ...]) -> tuple[FillZoneValues, ...]:
+            found: list[FillZoneValues] = []
+            above = 0.0
+            for zone in zones:
+                depth = None
+                if zone.depth is not None:
+                    depth = positive(zone.depth, f"the depth of the fill's zone '{zone.code}'", LENGTH)
+                    if not depth > above:
+                        raise SectionError(render(MESSAGES, "section.fill_zone_order", {"code": zone.code}))
+                    above = depth
+                found.append(FillZoneValues(zone.code, depth))
+            return tuple(found)
+
         def fill_of(fill: FillDef) -> FillValues:
             return FillValues(
                 slope=positive(fill.slope, "the fill slope", DIMENSIONLESS),
@@ -1293,6 +1363,7 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 lower_slope=None
                 if fill.lower_slope is None
                 else positive(fill.lower_slope, "the fill's lower slope", DIMENSIONLESS),
+                zones=zones_of(fill.zones),
             )
 
         shared_cut, shared_fill = cut_of(rule.cut), fill_of(rule.fill)
@@ -1384,7 +1455,8 @@ def _cut_shape(cut: CutDef | None) -> tuple:
 def _fill_shape(fill: FillDef | None) -> tuple:
     if fill is None:
         return ()
-    return (True, fill.berm_every is None, fill.toe_ditch is None, fill.break_height is None)
+    zones = tuple(zone.code for zone in fill.zones)
+    return (True, fill.berm_every is None, fill.toe_ditch is None, fill.break_height is None, zones)
 
 
 def _daylight_shape(rule: DaylightDef) -> tuple:
@@ -1477,6 +1549,10 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
                 toe_ditch=ditch(x.toe_ditch, y.toe_ditch),
                 break_height_m=step(x.break_height_m, y.break_height_m),
                 lower_slope=step(x.lower_slope, y.lower_slope),
+                zones=tuple(
+                    FillZoneValues(b.code, step(a.depth, b.depth))
+                    for a, b in zip(x.zones, y.zones, strict=True)
+                ),
             )
 
         def side(x: SideValues | None, y: SideValues | None) -> SideValues | None:

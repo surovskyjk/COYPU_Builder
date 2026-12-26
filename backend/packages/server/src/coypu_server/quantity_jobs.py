@@ -21,14 +21,19 @@ import msgspec
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities import engine
 from coypu_design.quantities.compare import AmountRow, CompareSum, compare
-from coypu_design.quantities.group import group
+from coypu_design.quantities.group import GroupSum, group
 from coypu_design.quantities.records import (
     CORRIDOR_REASONS,
     REASON_NO_TERRAIN,
     NotMeasured,
+    Other,
     Quantity,
     QuantityResult,
+    junction_beds,
+    rule_totals,
+    with_rules,
 )
+from coypu_design.quantities.rules import MeasureRules
 from coypu_design.quantities.split import split
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_quantities as wire
@@ -215,18 +220,34 @@ def _record_dto(record: Quantity) -> wire.QuantityRecordDTO:
         wbs_code=record.wbs_code,
         mode=record.mode,
         source=record.source,
+        basis=record.basis,
+        other=_other_dto(record.other),
+        sleepers=record.sleepers,
     )
 
 
-def _sum_dto(item: Any) -> wire.QuantityGroupSumDTO:
+def _other_dto(items: tuple[Other, ...]) -> tuple[wire.OtherValueDTO, ...]:
+    return tuple(wire.OtherValueDTO(basis=item.basis, value=float(item.value)) for item in items)
+
+
+def rules_dto(rules: MeasureRules) -> wire.MeasureRulesDTO:
+    return wire.MeasureRulesDTO(fill_from=rules.fill_from, ballast_sleepers=rules.ballast_sleepers)
+
+
+def _sum_dto(item: GroupSum) -> wire.QuantityGroupSumDTO:
     return wire.QuantityGroupSumDTO(
-        code=item.code, dimension=item.dimension, value=float(item.value), count=int(item.count)
+        code=item.code,
+        dimension=item.dimension,
+        value=float(item.value),
+        count=int(item.count),
+        basis=item.basis,
+        other=_other_dto(item.other),
     )
 
 
 def _not_measured_dto(item: NotMeasured) -> wire.QuantityNotMeasuredDTO:
     return wire.QuantityNotMeasuredDTO(
-        key=item.key, entity_id=item.entity_id, kind=item.kind, reason=item.reason
+        key=item.key, entity_id=item.entity_id, kind=item.kind, reason=item.reason, length_m=item.length_m
     )
 
 
@@ -281,6 +302,8 @@ def handle_quantities_get(session: Session, params: dict[str, Any] | None) -> Ha
             groups=(),
             total=(),
             count=0,
+            rules=rules_dto(quantity_view.measure_rules(project)),
+            project_rules=rules_dto(quantity_view.measure_rules(project)),
         )
         return msgspec.to_builtins(empty), {}
     try:
@@ -308,6 +331,11 @@ def handle_quantities_get(session: Session, params: dict[str, Any] | None) -> Ha
         not_measured=tuple(_not_measured_dto(item) for item in result.not_measured),
         records=tuple(_record_dto(record) for record in records) if req.include_records else (),
         notes=_notes(project, variant),
+        rules=rules_dto(result.rules),
+        rule_totals=_other_dto(rule_totals(result.records)),
+        junction_beds=junction_beds(result.records),
+        sleepers=tuple(sorted({record.sleepers for record in result.records if record.sleepers})),
+        project_rules=rules_dto(quantity_view.measure_rules(project)),
     )
     return msgspec.to_builtins(reply), {}
 
@@ -351,6 +379,8 @@ def handle_quantities_compare(session: Session, params: dict[str, Any] | None) -
     handlers._variant_of(project, req.variant_b)
     result_a, stale_a = _held(project, req.variant_a)
     result_b, stale_b = _held(project, req.variant_b)
+    rules = quantity_view.measure_rules(project)
+    result_a, result_b = with_rules(result_a, rules), with_rules(result_b, rules)
     pricelist = cost_views.active_pricelist(project) if req.with_amounts else None
     keys = tuple(_key(text) for text in req.group_by)
     try:
@@ -393,5 +423,6 @@ def handle_quantities_compare(session: Session, params: dict[str, Any] | None) -
         amount_total_difference=(
             None if total_a is None or total_b is None else cost_views.decimal_text(total_b - total_a)
         ),
+        rules=rules_dto(rules),
     )
     return msgspec.to_builtins(reply), {}

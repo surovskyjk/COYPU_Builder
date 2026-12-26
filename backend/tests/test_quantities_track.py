@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pytest
@@ -137,9 +137,16 @@ def test_a_structure_span_is_never_in_a_layer_volume():
     assert layer_volume(sections, POINTS, "ballast") == pytest.approx(1.0, rel=1e-12)
 
 
-def test_a_no_ground_span_is_never_bridged_by_a_layer_volume():
+def test_a_layer_volume_needs_no_ground():
+    """A layer lies on the formation: where the ground is not known it is as thick as elsewhere (T-322)."""
     sections = [rectangle(0.0), rectangle(1.0, FLAG_NO_GROUND), rectangle(2.0)]
-    assert layer_volume(sections, POINTS, "ballast") == 0.0
+    assert layer_volume(sections, POINTS, "ballast") == pytest.approx(2.0, rel=1e-12)
+
+
+def test_a_polygon_that_is_not_known_ends_a_layer_volume():
+    lost = replace(rectangle(1.0), offset=np.full(4, np.nan))
+    sections = [rectangle(0.0), lost, rectangle(2.0), rectangle(3.0)]
+    assert layer_volume(sections, POINTS, "ballast") == pytest.approx(1.0, rel=1e-12)
 
 
 def test_a_layer_volume_of_constant_areas_is_the_area_times_the_length():

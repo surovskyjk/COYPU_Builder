@@ -14,6 +14,9 @@ A group's sums per `(code, dimension)` are `math.fsum` over that side's records,
 them, and the total over all the selected records of each side; the difference is `b − a`. So the total's
 difference is the difference of the two variants' totals.
 
+Both sides are read by one set of measuring rules (T-322), `b`'s: a result measured by others gives its other
+values, which its records hold, so a difference is never one of the rules.
+
 With a price list, each side is priced by `cost.estimate` over the same records and groups, and its lines are
 paired by group and item code: an amount difference is exactly `b`'s line amount less `a`'s.
 """
@@ -28,7 +31,7 @@ from decimal import Decimal
 from coypu_design.cost.estimate import QUANTITY_PLACES, Estimate, EstimateLine, estimate
 from coypu_design.cost.pricelist import PriceList
 from coypu_design.quantities.group import Key, order_of, partition, select
-from coypu_design.quantities.records import Quantity, QuantityResult
+from coypu_design.quantities.records import Quantity, QuantityResult, with_rules
 
 
 @dataclass(frozen=True)
@@ -187,6 +190,7 @@ def compare(
     """`a` and `b` side by side, by the groups of `keys` (see the module). Raises a keyed `MessageError` for a
     key that is not a grouping key."""
     keys = tuple(keys)
+    a = with_rules(a, b.rules)
     records_a = select(_tracks_as_b(a.records, b.records), filters, variant_id=a.variant_id)
     records_b = select(b.records, filters, variant_id=b.variant_id)
     parts_a = {part.keys: part for part in partition(records_a, keys, variant_id=a.variant_id)}

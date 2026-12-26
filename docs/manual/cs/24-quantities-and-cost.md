@@ -11,8 +11,9 @@ Aplikace jen ukazuje čísla backendu: sama žádné množství ani částku nes
 kolejového lože mají vlastní kódy a v místě výhybky se místo kolejnic, pražců a štěrku koleje počítají
 kolejnice, pražce a štěrk výhybky.
 
-- **Štěrk** je objem kolejového lože podle jeho obrysu v řezu, takže zahrnuje i místo, které zabírají pražce.
-  Pokud váš ceník měří štěrk bez pražců, jejich objem odečtěte. Pod výhybkou a křížením je lože široké jako její
+- **Násyp** a **štěrk** lze měřit dvěma způsoby a vybíráte si vy: viz [Pravidla měření](#pravidla-měření). Dokud
+  nic nevyberete, sahá násyp až na původní terén a kolejové lože je objem svého obrysu v řezu i s místem, které
+  zabírají pražce. Pod výhybkou a křížením je lože široké jako její
   pražce plus přesah lože podle řezu na obou koncích; lože sousední koleje se znovu nepočítá. Má kód
   `layer.ballast.volume` jako štěrk koleje a patří ke křížení nebo výhybce.
 - Počet **pražců, obrubníků a dalších kusů**, který vyplývá z délky, se v každém úseku řezu zaokrouhlí nahoru a
@@ -28,10 +29,71 @@ Karta **Kontrola** (Review) má za skupinou **Připomínky** skupinu **Výměry*
 | **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
 | Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její nápověda zní *Výměry jsou zastaralé: vypočítejte je znovu*. |
 | **Tabulka** | Otevře nebo zavře panel výměr. |
-| **▾** | Nabídka s položkami **Členění WBS…** a **Exportovat…**. |
+| **▾** | Nabídka s položkami **Pravidla měření…** (jak se měří násyp a kolejové lože), **Členění WBS…** a **Exportovat…**. |
 
 Ve stylu Sandbox je tlačítko kratší a zní **Vypočítat**. Výběr ceníku je jeden krok historie, takže výměry také
 zastará, a jedno `Ctrl+Z` vrátí předchozí ceník.
+
+## Pravidla měření
+
+**▾** › **Pravidla měření…** položí dvě otázky; u každé je malý obrázek vaší odpovědi a objem, který celý projekt má
+jedním i druhým způsobem:
+
+- **Od kterého terénu se násyp měří?** *Od původního terénu*, nebo *od terénu po skrývce ornice*. Ornice se
+  odstraní, než se násyp sype, takže druhá odpověď je materiál, který skutečně navezete. Sama skrývka se vždy
+  počítá zvlášť jako ornice.
+- **Počítá se do kolejového lože i prostor pražců?** *Ano, celé lože*, nebo *ne, jen samotné kamenivo*. Odečítá se
+  jen ta část pražce, která leží v loži. Objem pražce udává příčný řez (`sleeper_volume`); jinak se vypočte
+  z hmotnosti pražce, pro beton s výztuží s 2450 kg/m³ a pro ocel se 7850 kg/m³; jinak, například u dřeva, platí objem
+  pražce, který Builder kreslí. Ocelový pražec je dutý a má štěrk i uvnitř, odečítá se proto jen jeho ocel. Dialog
+  i Inspektor říkají, který z těch tří objemů platil.
+
+![Dialog Pravidla měření: zvolen terén po skrývce ornice a lože bez pražců, u každé odpovědi objem](../img/24-measuring-rules.png)
+
+**Použít** uloží odpovědi do projektu. Je to úprava jako každá jiná: obě odpovědi jsou dohromady jeden krok
+historie a `Ctrl+Z` je vrátí. Koridor zůstane, jak je; výměry zastarají, a je-li panel otevřený, Builder je hned vypočítá znovu. Objemy
+v dialogu jsou z posledního výpočtu.
+
+Pravidla stojí na jednom řádku nahoře v panelu výměr a nahoře v tabulce výměr na výkresu. V exportované sestavě je uvádí
+list **Pravidla měření**; jakmile zvolíte jiné pravidlo, má každá tabulka výměr navíc poslední sloupec **Měřeno**. Rozpočet oceňuje objemy podle stejných pravidel a porovnání dvou variant podle nich měří obě.
+Druhý objem si přečtete, když v panelu na objem najedete ukazatelem. Soubor IFC obsahuje oba objemy kolejového lože, ať zvolíte
+cokoli, a pravidlo uvádí slovy. Kubatury v podélném profilu a plocha násypu u příčného řezu jsou vždy od původního terénu.
+
+Lože pod výhybkou vždy obsahuje i prostor výhybkových pražců. Počítáte-li štěrk bez pražců, panel, dialog i sestava uvedou,
+kolik ze součtu tato lože tvoří.
+
+### Násyp z více materiálů
+
+Příčný řez může násyp rozdělit na zóny, shora dolů. Každá má kód a každá kromě poslední hloubku pod horní hranou násypu,
+což je zemní pláň: spodní líc podkladní vrstvy, a kde žádná není, pláň tělesa. Název a materiál jsou pro čtenáře. V textu řezu ([kapitola 22](22-sections-and-earthworks.md)) stojí pod sklonem násypu:
+
+```yaml
+  fill:
+    slope: fill_slope
+    zones:
+      - {code: capping, depth: 0.5 m, title: Aktivní zóna, material: štěrkodrť}
+      - {code: core, title: Jádro násypu, material: vhodná zemina}
+```
+
+Každá zóna má pak vlastní výměru, `earthworks.fill.capping` a `earthworks.fill.core`, místo `earthworks.fill`, a ceník
+může každou ocenit zvlášť. Zóna bez vlastní ceny má cenu `earthworks.fill` a její řádek to říká: rozdělením násypu na zóny
+rozpočet nikdy nezlevní. Název (`title`) a materiál (`material`) může mít i vrstva (`areas`) a parametr `sleeper_volume`,
+například `0.11 m3`, je objem jednoho pražce.
+
+## Objem tělesa
+
+Klikněte ve 3D pohledu na povrch koridoru ([kapitola 34](34-targets-and-picking.md)), nebo vyberte návrh se
+sestaveným koridorem. Inspektor ukáže **Kubatury**: každou vrstvu, násyp s jeho zónami, výkop a ornici, vždy
+s materiálem, objemem podle pravidel měření projektu, objemem podle druhého pravidla a plochou v místě, na které
+jste klikli.
+
+![Kubatury úseku řezu v Inspektoru: kolejové lože, násyp se dvěma zónami, výkop a ornice](../img/24-volumes.png)
+
+- **Od** a **Do** vymezují úsek: nejdřív úsek řezu, na který jste klikli, u návrhu celý koridor, a výběr úseku
+  v seznamu Inspektoru převezme ten. Napište staničení, nebo ukažte na kolej v pohledu či v podélném profilu a
+  stiskněte **Podle kurzoru**.
+- **Kopírovat jako tabulku** uloží seznam do schránky; vložte ho do tabulkového programu.
+- Čísla platí pro koridor, jak je sestaven. Když je zastaralý, Inspektor to řekne: sestavte ho znovu.
 
 ## Panel výměr
 
@@ -48,6 +110,7 @@ sloupec a žádný nezakrývá jiný. Horní část panelu má lišty, dolní t�
 - **Úseky staničení.** Je-li **Úsek staničení** mezi klíči, ukáže se nad kartami lišta
   zlomových bodů (viz níže).
 - **Zastaralé výměry.** Řádek pod lištami upozorňuje na totéž co tečka ve skupině.
+- **Pravidla.** Další řádek uvádí pravidla měření, kterými se zobrazené objemy řídí.
 
 ### Karta Výměry
 
@@ -57,7 +120,8 @@ ceníku, má pod sebou řádek pro každou položku. Poslední řádek, **Celkem
 projdou filtry, s kódy pod ním. Ceny se ukazují přesně tak, jak je vypočítal backend, v měně ceníku.
 
 Zápatí uvádí počet prvků, které nešlo změřit: například objekt druhu, u kterého se nic neměří, nebo pilíř, pod
-kterým není terén.
+kterým není terén. Řádek pod ním uvádí délku každého koridoru v konstrukcích, kde se vrstvy kolejového lože neměří. Bez
+terénu se vrstvy změří také; terén potřebují jen zemní práce.
 
 Návrh s řezem, jehož koridor není změřen, má vlastní řádek nad skupinami, ve výstražné barvě: koridor není sestaven,
 je zastaralý, nebo některý terén není k dispozici. Jeho vrstvy a zemní práce nejsou v žádném součtu a chybí i

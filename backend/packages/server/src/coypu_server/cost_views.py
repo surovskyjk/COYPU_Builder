@@ -26,6 +26,7 @@ from coypu_design.cost import CATALOGUE
 from coypu_design.cost.estimate import Estimate, StatusCount, estimate
 from coypu_design.cost.pricelist import PriceList, load_pricelist
 from coypu_design.cost.schema import KIND
+from coypu_design.quantities.rules import MeasureRules
 from coypu_document import settings as project_settings
 from coypu_kernel.messages import MessageError, keyed
 from coypu_params.errors import DefinitionError
@@ -150,12 +151,19 @@ def _counts(counts: tuple[StatusCount, ...]) -> tuple[wire.StatusCountDTO, ...]:
 
 
 def estimate_dto(
-    found: Estimate, pricelist: PriceList, *, variant_id: str, history_position: int, stale: bool
+    found: Estimate,
+    pricelist: PriceList,
+    *,
+    variant_id: str,
+    history_position: int,
+    stale: bool,
+    rules: MeasureRules,
 ) -> wire.EstimateGetResult:
     return wire.EstimateGetResult(
         variant_id=variant_id,
         history_position=history_position,
         stale=stale,
+        rules=quantity_jobs.rules_dto(rules),
         pricelist_hash=found.pricelist_hash,
         pricelist_name=pricelist.name,
         currency=found.currency,
@@ -171,6 +179,7 @@ def estimate_dto(
                 unit_price=decimal_text(line.unit_price),
                 amount=decimal_text(line.amount),
                 count=line.count,
+                as_fill=line.as_fill,
             )
             for line in found.lines
         ),
@@ -218,6 +227,11 @@ def handle_estimate_get(session: Session, params: dict[str, Any] | None) -> Hand
     except MessageError as exc:
         raise refusal(ErrorCode.BAD_PARAMS, exc) from exc
     reply = estimate_dto(
-        found, pricelist, variant_id=result.variant_id, history_position=result.history_position, stale=stale
+        found,
+        pricelist,
+        variant_id=result.variant_id,
+        history_position=result.history_position,
+        stale=stale,
+        rules=result.rules,
     )
     return msgspec.to_builtins(reply), {}

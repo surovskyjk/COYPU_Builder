@@ -9,11 +9,14 @@ matches without a second lookup.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 import numpy as np
+
+from coypu_design.quantities.rules import DEFAULT_RULES, SLEEPERS, MeasureRules
+from coypu_design.sections.sweep import GROUNDS
 
 COUNT: Final = "count"
 DIMENSIONS: Final = ("length", "area", "volume", "mass", COUNT)
@@ -40,11 +43,23 @@ class Pairs:
 
 
 @dataclass(frozen=True)
+class Other:
+    """What a record's quantity is by another value of the measuring rule it depends on (T-322, `rules`),
+    with the pairs a split needs."""
+
+    basis: str
+    value: float
+    pairs: Pairs | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
 class Quantity:
     """One quantity of one entity: its code, dimension and SI value, where it lies, and its facts. `pairs`
     is set on a volume by average end area and is not compared. `without` holds the ranges a quantity per
     length is not measured over, each `(from, to, share)` with the share of it that is left out (T-297), so
-    that a split gives each part its own length."""
+    that a split gives each part its own length. `basis` is the value of the project's measuring rule that
+    `value` is measured by, empty for a quantity no rule changes; `other` holds the quantity by the rule's
+    other values, and `sleepers` says whose volume a bed's sleepers have (T-322, `rules`)."""
 
     entity_id: str
     lineage: str
@@ -60,9 +75,15 @@ class Quantity:
     mode: str | None = None
     source: str = ""
     facts: Mapping[str, object] = field(default_factory=dict)
+    basis: str = ""
+    other: tuple[Other, ...] = ()
+    sleepers: str = ""
     without: tuple[tuple[float, float, float], ...] = field(default=(), compare=False, repr=False)
     pairs: Pairs | None = field(default=None, compare=False, repr=False)
 
+
+JUNCTION_BED: Final = "layer.ballast.volume"
+"""The code of a junction's own ballast bed, the plain track's (T-317)."""
 
 REASON_NO_MEASURE: Final = "no_measure"
 """A kind that declares no measure: the entity is not measured at all."""
@@ -74,25 +95,31 @@ REASON_CORRIDOR_MISSING: Final = "corridor_not_built"
 """A design with a section and no corridor built: its layers and earthworks are not measured (T-317)."""
 REASON_CORRIDOR_STALE: Final = "corridor_stale"
 """A design changed since its corridor was built, so that corridor is not measured (T-317)."""
+REASON_STRUCTURE: Final = "structure"
+"""The layers of a corridor over the length a structure clears (T-322): the structure's own measures count
+what lies on it."""
 CORRIDOR_REASONS: Final = (REASON_NO_TERRAIN, REASON_CORRIDOR_MISSING, REASON_CORRIDOR_STALE)
 
 
 @dataclass(frozen=True)
 class NotMeasured:
     """A thing that is not measured in this run: an entity (its key is its id), or a part of one such as a
-    pier (its key names the part). `kind` is the entity's kind, `reason` one of the `REASON_*` codes."""
+    pier (its key names the part). `kind` is the entity's kind, or `corridor` for a part of a design's
+    corridor, `reason` one of the `REASON_*` codes, and `length_m` how much of it, where that is a length."""
 
     key: str
     entity_id: str
     kind: str
     reason: str
+    length_m: float | None = None
 
 
 @dataclass(frozen=True)
 class QuantityResult:
     """The records of one variant at one history position. `records` are sorted by entity, code and station;
     `section_hashes` are the SHA-256 of the sections the corridors read, sorted, and `wbs_template_hash` the
-    hash of the active WBS template (None when there is none)."""
+    hash of the active WBS template (None when there is none). `rules` are the measuring rules the records'
+    values follow."""
 
     variant_id: str
     history_position: int
@@ -100,3 +127,48 @@ class QuantityResult:
     not_measured: tuple[NotMeasured, ...]
     wbs_template_hash: str | None
     section_hashes: tuple[str, ...]
+    rules: MeasureRules = DEFAULT_RULES
+
+
+def chosen(values: Sequence[Other], basis: str) -> tuple[Other, tuple[Other, ...]]:
+    """The one of a quantity's `values` measured by `basis`, and the others."""
+    own = next(item for item in values if item.basis == basis)
+    return own, tuple(item for item in values if item is not own)
+
+
+def with_rules(result: QuantityResult, rules: MeasureRules) -> QuantityResult:
+    """A result as `rules` give it: every record that depends on one takes the value of its choice. Nothing is
+    measured again, for each record holds both values."""
+    if result.rules == rules:
+        return result
+    return replace(result, records=tuple(_ruled(record, rules) for record in result.records), rules=rules)
+
+
+def rule_totals(records: Sequence[Quantity]) -> tuple[Other, ...]:
+    """The volume of all records together by each value of each rule, in the rules' order; a rule that no
+    record depends on is left out. A junction's own ballast (`junction_beds`) is the same by either value, and
+    counts in both, as it does in the ballast's sums."""
+    found: dict[str, list[float]] = {}
+    for record in records:
+        for value in (Other(record.basis, record.value), *record.other) if record.basis else ():
+            found.setdefault(value.basis, []).append(value.value)
+    beds = junction_beds(records)
+    for basis in SLEEPERS:
+        if beds and basis in found:
+            found[basis].append(beds)
+    return tuple(Other(basis, math.fsum(found[basis])) for basis in (*GROUNDS, *SLEEPERS) if basis in found)
+
+
+def junction_beds(records: Sequence[Quantity]) -> float:
+    """The volume of the junctions' own ballast beds: they hold the space of their bearers by either rule."""
+    return math.fsum(
+        record.value for record in records if record.code == JUNCTION_BED and record.facts.get("junction")
+    )
+
+
+def _ruled(record: Quantity, rules: MeasureRules) -> Quantity:
+    if not record.basis or record.basis == rules.of(record.basis):
+        return record
+    values = (Other(record.basis, record.value, record.pairs), *record.other)
+    own, other = chosen(values, rules.of(record.basis))
+    return replace(record, value=own.value, pairs=own.pairs, basis=own.basis, other=other)

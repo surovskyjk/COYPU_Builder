@@ -594,6 +594,10 @@ MESSAGES: Final[dict[str, str]] = {
     # T-299: the first hour, from an empty window to a running train
     "project.none_open": "No project is open. Make a new project or open one first.",
     "design.draw_points": "a drawing takes at most {limit} points, each with finite coordinates",
+    "corridor.solids_range": (
+        "no stretch of the corridor lies from {start} to {end}: it runs from {first} to {last}, and the end "
+        "comes after the start"
+    ),
     "corridor.no_sections": "{name} has no section yet. Add a section region to it, then build the corridor.",
     # T-314: the point clouds
     "pointcloud.unknown": "the project has no point cloud '{cloud}'",

@@ -492,7 +492,49 @@ def swept_areas(sections: Sequence[CrossSection], name: str) -> np.ndarray:
     return swept(areas, moments, np.array([x.bends for x in sections], dtype=np.float64))
 
 
+ORIGINAL_GROUND: Final = "original_ground"
+STRIPPED_GROUND: Final = "stripped_ground"
+GROUNDS: Final = (ORIGINAL_GROUND, STRIPPED_GROUND)
+"""The grounds a fill is counted from (T-322, `sections.fills`)."""
+
+
+def fill_areas(sections: Sequence[CrossSection], ground: str) -> np.ndarray:
+    """(n, 2) the areas of the fill from `ground`, as `swept_areas` gives them."""
+    if ground == ORIGINAL_GROUND:
+        return swept_areas(sections, "fill_area")
+    held = np.array([x.stripped_fill for x in sections], dtype=np.float64).reshape(-1, 2)
+    return swept(held[:, 0], held[:, 1], np.array([x.bends for x in sections], dtype=np.float64))
+
+
+def zone_codes(sections: Sequence[CrossSection]) -> tuple[str, ...]:
+    """The codes of the zones the sections' fills are cut into, in the order they are met."""
+    return tuple(dict.fromkeys(zone.code for x in sections for zone in x.fill_zones))
+
+
+def fill_zone_areas(sections: Sequence[CrossSection], ground: str) -> dict[str, np.ndarray]:
+    """By zone code, (n, 2) the areas of that zone of the fill from `ground`, as `swept_areas` gives them:
+    0 at a section without the zone. At each section they sum to `fill_areas`, for each zone counts at most
+    what the ones above it leave of the fill, and the last one the rest."""
+    codes = zone_codes(sections)
+    out = {code: np.zeros((len(sections), 2)) for code in codes}
+    if not codes:
+        return out
+    left = fill_areas(sections, ground)
+    column = 1 if ground == ORIGINAL_GROUND else 3
+    for i, section in enumerate(sections):
+        for k, zone in enumerate(section.fill_zones):
+            if k == len(section.fill_zones) - 1:
+                area = left[i].copy()
+            else:
+                own = swept(np.array([zone[column]]), np.array([zone[column + 1]]), np.array([section.bends]))
+                area = np.minimum(own[0], left[i])
+            out[zone.code][i] = area
+            left[i] -= area
+    return out
+
+
 def volumes_of(sections: Sequence[CrossSection]) -> Volumes:
+    zones = tuple(fill_zone_areas(sections, ground) for ground in GROUNDS)
     return corridor_volumes(
         np.array([x.station for x in sections], dtype=np.float64),
         np.array([x.region for x in sections], dtype=np.int64),
@@ -500,6 +542,8 @@ def volumes_of(sections: Sequence[CrossSection]) -> Volumes:
         swept_areas(sections, "fill_area"),
         swept_areas(sections, "topsoil_area"),
         np.array([x.flags for x in sections], dtype=np.int64),
+        fill_stripped=fill_areas(sections, STRIPPED_GROUND),
+        zones={code: (zones[0][code], zones[1][code]) for code in zone_codes(sections)},
     )
 
 

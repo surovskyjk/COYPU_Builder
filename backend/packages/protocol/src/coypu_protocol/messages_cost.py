@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import msgspec
 
-from coypu_protocol.messages_quantities import QuantityFilterDTO
+from coypu_protocol.messages_quantities import MeasureRulesDTO, QuantityFilterDTO
 from coypu_protocol.spec import ErrorCode, MessageRef, MethodSpec, Stability
 
 
@@ -72,6 +72,8 @@ class EstimateLineDTO(msgspec.Struct, frozen=True):
     unit_price: str  # a decimal text
     amount: str  # a decimal text: quantity times unit price, rounded half-even to the list's decimals
     count: int  # the records the line sums
+    # the codes of the fill's zones among them that have no price of their own and take the fill's (T-322)
+    as_fill: tuple[str, ...] = ()
 
 
 class EstimateSubtotalDTO(msgspec.Struct, frozen=True):
@@ -117,6 +119,7 @@ class EstimateGetResult(msgspec.Struct, frozen=True):
     unpriced: tuple[EstimateUnpricedDTO, ...]  # by code: the records to price that no item prices
     unpriced_counts: tuple[StatusCountDTO, ...]  # the unpriced records by status
     skipped: tuple[StatusCountDTO, ...]  # the records the status rules leave out, by status
+    rules: MeasureRulesDTO = MeasureRulesDTO()  # the measuring rules the quantities follow (T-322)
 
 
 _READ_ERRORS = (

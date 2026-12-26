@@ -40,6 +40,7 @@ from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carr
 from coypu_protocol.messages_run_plan import RUN_PLAN_METHODS  # T-295: several trains at once
 from coypu_protocol.messages_scene import SCENE_METHODS  # T-234: the scene's sun
 from coypu_protocol.messages_section_targets import SECTION_TARGET_METHODS  # T-260: what a section can aim at
+from coypu_protocol.messages_solids import SOLID_METHODS  # T-322: the volumes of a corridor's solids
 from coypu_protocol.messages_sources import SOURCE_METHODS, SourceDTO  # T-266: values and their sources
 from coypu_protocol.messages_timetable import TIMETABLE_METHODS  # T-311: lines' trips and vehicle duties
 from coypu_protocol.messages_track import TrackRangeDTO  # T-279: the sleepers and rails along a track
@@ -2198,6 +2199,12 @@ class CorridorBuildParams(msgspec.Struct, frozen=True):
     job_id: JobId | None = None
 
 
+class FillZoneVolumeDTO(msgspec.Struct, frozen=True):
+    code: str
+    fill_m3: float  # from the original ground
+    fill_stripped_m3: float
+
+
 class RegionVolumesDTO(msgspec.Struct, frozen=True):
     region: int  # the index into the design's regions
     station_from: float
@@ -2205,6 +2212,8 @@ class RegionVolumesDTO(msgspec.Struct, frozen=True):
     cut_m3: float
     fill_m3: float
     topsoil_m3: float
+    fill_stripped_m3: float = 0.0  # the fill down to the ground without its topsoil (T-322)
+    zones: tuple[FillZoneVolumeDTO, ...] = ()  # the fill's zones, which sum to it
 
 
 class CorridorVolumesDTO(msgspec.Struct, frozen=True):
@@ -2215,6 +2224,8 @@ class CorridorVolumesDTO(msgspec.Struct, frozen=True):
     no_ground_spans: tuple[tuple[float, float], ...]
     # [first, last] station of each run of sections a bridge or a tunnel clears (flag 32, T-195)
     structure_spans: tuple[tuple[float, float], ...] = ()
+    fill_stripped_m3: float = 0.0  # the fill down to the ground without its topsoil (T-322)
+    zones: tuple[FillZoneVolumeDTO, ...] = ()  # the fill's zones, which sum to it
 
 
 class CorridorNoteDTO(msgspec.Struct, frozen=True):
@@ -4647,6 +4658,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     PACK_METHODS,
     # T-260: the lines, alignments and surfaces a region's targets and daylight can name, a read
     SECTION_TARGET_METHODS,
+    # T-322: the volumes of a corridor's solids, a read
+    SOLID_METHODS,
     # T-265: a street's carriageway, a read
     ROAD_METHODS,
     # T-280: where the roads cross the tracks, and a level crossing's sight triangles, two reads

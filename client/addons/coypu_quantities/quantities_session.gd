@@ -108,6 +108,7 @@ func _ready() -> void:
 	Backend.job_progress.connect(_on_job_progress)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.variants_changed.connect(_on_variants_changed)
+	EventBus.corridor_built.connect(func(_design: String) -> void: _on_corridor_built())
 
 
 ## Test seam: the Callable `(method, params) -> IpcEnvelope` every request goes through. Empty restores `Backend.request`.
@@ -823,6 +824,9 @@ static func code_title(code: String) -> String:
 		var middle := ".".join(parts.slice(1, parts.size() - 1))
 		var last := parts[parts.size() - 1]
 		match parts[0]:
+			"earthworks":
+				if parts[1] == "fill":
+					return TranslationServer.translate("Embankment (fill): %s") % ".".join(parts.slice(2))
 			"layer":
 				if last == "volume":
 					return TranslationServer.translate("Layer %s, volume") % middle
@@ -856,6 +860,8 @@ static func code_scope(code: String) -> String:
 			return TranslationServer.translate("From the ground up to the bottom of the sub-ballast; the layers above it are counted on their own")
 		"earthworks.topsoil":
 			return TranslationServer.translate("The strip taken off the ground under the cut and the fill")
+	if code.begins_with("earthworks.fill."):
+		return TranslationServer.translate("A zone of the fill: the part within its depth below the top of the fill")
 	for plain: String in ["layer.ballast", "section.rail", "section.sleeper", "section.fastening", "section.ballast"]:
 		if code.begins_with(plain):
 			return TranslationServer.translate("Without the ranges where a junction lies")
@@ -1050,6 +1056,12 @@ func _on_event(envelope: IpcEnvelope) -> void:
 func _on_document_changed(_change: Dictionary) -> void:
 	if _project_known:
 		queue_refresh(true)
+
+
+## A build does not move the history position, and the held result is out of date after it (T-317).
+func _on_corridor_built() -> void:
+	if _project_known:
+		queue_refresh()
 
 
 func _on_variants_changed() -> void:

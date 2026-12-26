@@ -12,15 +12,28 @@ that station, so an abrupt change of section is counted on both sides with each 
 a station without ground under the axis (flag 1) is never used, so a gap in the ground is never bridged. A
 section inside a structure's cleared range (flag 32, T-195) is treated the same way: a bridge or a tunnel has
 no earthworks, so no pair with such a section is used, and its runs are reported as `structure_spans`.
+
+A fill has two volumes (T-322): from the original ground, and from the ground without its topsoil. Both are
+kept, of the fill and of each of its zones; which one is the quantity is the project's setting.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
 
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, no_ground_spans, pair_ends
+
+
+@dataclass(frozen=True)
+class ZoneVolume:
+    """A zone of the fill (`sections.fills`), from the original ground and from the stripped one."""
+
+    code: str
+    fill_m3: float
+    fill_stripped_m3: float
 
 
 @dataclass(frozen=True)
@@ -31,6 +44,8 @@ class RegionVolumes:
     cut_m3: float
     fill_m3: float
     topsoil_m3: float
+    fill_stripped_m3: float = 0.0
+    zones: tuple[ZoneVolume, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -41,6 +56,8 @@ class Volumes:
     topsoil_m3: float
     no_ground_spans: tuple[tuple[float, float], ...]
     structure_spans: tuple[tuple[float, float], ...] = ()
+    fill_stripped_m3: float = 0.0
+    zones: tuple[ZoneVolume, ...] = ()
 
 
 def average_end_area(stations: np.ndarray, areas: np.ndarray, valid: np.ndarray) -> float:
@@ -124,10 +141,15 @@ def corridor_volumes(
     fill: np.ndarray,
     topsoil: np.ndarray,
     flags: np.ndarray,
+    fill_stripped: np.ndarray | None = None,
+    zones: Mapping[str, tuple[np.ndarray, np.ndarray]] | None = None,
 ) -> Volumes:
     """Cut, fill and topsoil volumes per region and in total. The arrays hold one entry per section, in sweep
     order (by station, and by region where two sections share a station); `cut`, `fill` and `topsoil` may hold
-    the two areas of `swept` per section."""
+    the two areas of `swept` per section, and so may `fill_stripped`, the fill from the stripped ground
+    (`fill` by default), and the two areas of each of the fill's `zones`. A region has the zones that count
+    something in it."""
+    bare = fill if fill_stripped is None else fill_stripped
     s = np.asarray(stations, dtype=np.float64)
     region = np.asarray(regions, dtype=np.int64)
     bits = np.asarray(flags, dtype=np.int64)
@@ -139,6 +161,11 @@ def corridor_volumes(
         mask = region == index
         rs = s[mask]
         ok = valid[mask]
+        cut_into = []
+        for code, pair in (zones or {}).items():
+            whole, stripped = (average_end_area(rs, areas[mask], ok) for areas in pair)
+            if whole > 0.0 or stripped > 0.0:
+                cut_into.append(ZoneVolume(code, whole, stripped))
         per_region.append(
             RegionVolumes(
                 region=int(index),
@@ -147,6 +174,8 @@ def corridor_volumes(
                 cut_m3=average_end_area(rs, np.asarray(cut)[mask], ok),
                 fill_m3=average_end_area(rs, np.asarray(fill)[mask], ok),
                 topsoil_m3=average_end_area(rs, np.asarray(topsoil)[mask], ok),
+                fill_stripped_m3=average_end_area(rs, np.asarray(bare)[mask], ok),
+                zones=tuple(cut_into),
             )
         )
     unique = np.concatenate([[True], np.diff(s) > 0.0]) if len(s) else np.zeros(0, dtype=bool)
@@ -157,4 +186,13 @@ def corridor_volumes(
         topsoil_m3=float(sum(item.topsoil_m3 for item in per_region)),
         no_ground_spans=no_ground_spans(s[unique], missing[unique]) if len(s) else (),
         structure_spans=no_ground_spans(s[unique], cleared[unique]) if len(s) else (),
+        fill_stripped_m3=float(sum(item.fill_stripped_m3 for item in per_region)),
+        zones=tuple(
+            ZoneVolume(
+                code,
+                float(sum(z.fill_m3 for item in per_region for z in item.zones if z.code == code)),
+                float(sum(z.fill_stripped_m3 for item in per_region for z in item.zones if z.code == code)),
+            )
+            for code in dict.fromkeys(z.code for item in per_region for z in item.zones)
+        ),
     )

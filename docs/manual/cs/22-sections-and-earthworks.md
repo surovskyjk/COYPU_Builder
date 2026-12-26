@@ -181,7 +181,7 @@ koridoru, v jednom měřítku pro celý koridor, popsaná svou hodnotou u pravé
 nimi první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven,
 s označením *(zastaralá)*, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá celý.
 
-Každý metr krychlový se počítá jednou: výkop sahá od terénu po sejmutí ornice ke spodnímu líci podkladní vrstvy,
+Každý metr krychlový se počítá jednou: výkop sahá od terénu po skrývce ornice ke spodnímu líci podkladní vrstvy,
 násyp od terénu po tutéž úroveň a vrstvy nad ní se měří samostatně.
 
 Úsek bez zemních prací, například most, sloupce nemá.

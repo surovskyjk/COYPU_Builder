@@ -200,6 +200,22 @@ MESSAGES: Final[dict[str, str]] = {
     "section.fill_break_berms": (
         "the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them"
     ),
+    # the zones of a fill (T-322)
+    "section.fill_zones_side": (
+        "the {side} fill rule cannot have zones of its own: give the zones in the fill of both sides"
+    ),
+    "section.fill_zone_twice": "the fill has two zones '{code}': give each its own code",
+    "section.fill_zone_depth": (
+        "the fill's zone '{code}' is out of place: every zone but the last gives a depth, and the last one "
+        "gives none"
+    ),
+    "section.fill_zone_order": (
+        "the fill's zone '{code}' is not deeper than the zone above it: each depth counts down from the "
+        "top of the fill"
+    ),
+    "section.sleeper_volume": (
+        "the parameter 'sleeper_volume' is the volume of one sleeper, above 0, such as 0.105 m3"
+    ),
     "section.station_name": (
         "'{name}' is a station variable, which the expressions read at each station: a parameter cannot "
         "take its name"

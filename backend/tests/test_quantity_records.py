@@ -33,6 +33,9 @@ def test_a_quantity_is_frozen_and_holds_the_contract_fields():
         "mode",
         "source",
         "facts",
+        "basis",  # T-322: the measuring rule's value, the other value, and whose sleepers a bed gives up
+        "other",
+        "sleepers",
         "without",  # T-297: the ranges of a per-length quantity a junction counts instead, for a split
         "pairs",  # T-211 B: a volume's per-pair areas, for a split; not compared and never on the wire
     ]
@@ -50,8 +53,10 @@ def test_a_quantity_result_is_frozen_and_holds_the_contract_fields():
         "not_measured",
         "wbs_template_hash",
         "section_hashes",
+        "rules",  # T-322: the measuring rules the values follow
     ]
-    assert [field.name for field in dataclasses.fields(NotMeasured)] == ["key", "entity_id", "kind", "reason"]
+    names = [field.name for field in dataclasses.fields(NotMeasured)]
+    assert names == ["key", "entity_id", "kind", "reason", "length_m"]  # T-322: a stretch's length
     result = compute(slab_view(), "v1")
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.variant_id = "other"  # type: ignore[misc]

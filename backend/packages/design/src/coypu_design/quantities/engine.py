@@ -17,8 +17,14 @@ from coypu_design.quantities.measures_cables import cable_records
 from coypu_design.quantities.measures_items import item_records
 from coypu_design.quantities.measures_junctions import junction_records
 from coypu_design.quantities.measures_structures import structure_records, unmeasured_piers
-from coypu_design.quantities.measures_track import corridor_records, track_records
-from coypu_design.quantities.records import REASON_NO_MEASURE, NotMeasured, Quantity, QuantityResult
+from coypu_design.quantities.measures_track import corridor_records, structure_length, track_records
+from coypu_design.quantities.records import (
+    REASON_NO_MEASURE,
+    REASON_STRUCTURE,
+    NotMeasured,
+    Quantity,
+    QuantityResult,
+)
 from coypu_design.quantities.view import (
     KIND_CABLES,
     KIND_DESIGN,
@@ -74,6 +80,12 @@ def _not_measured(view: QuantityView) -> tuple[NotMeasured, ...]:
             continue
         found.append(NotMeasured(entity.entity_id, entity.entity_id, entity.kind, REASON_NO_MEASURE))
     found.extend(unmeasured_piers(view.structures()))
+    for track in view.tracks():
+        fact = view.corridor(track.entity_id)
+        length = 0.0 if fact is None else structure_length(fact)
+        if length > 0.0:
+            key = f"{track.entity_id}/corridor/structure"
+            found.append(NotMeasured(key, track.entity_id, CORRIDOR, REASON_STRUCTURE, length))
     return tuple(sorted(found, key=lambda item: item.key))
 
 
@@ -142,4 +154,5 @@ def compute(
         not_measured=_not_measured(view),
         wbs_template_hash=None if template is None else template.hash,
         section_hashes=tuple(sorted(hashes)),
+        rules=view.measure_rules,
     )

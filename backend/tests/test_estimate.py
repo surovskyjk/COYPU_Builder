@@ -367,3 +367,47 @@ def test_on_kralupy_estimate_get_is_within_its_budget(kralupy):
             kralupy.call("estimate.get", {"group_by": ["track", "status"]})
             samples.append((time.perf_counter() - started) * 1000.0)
     assert_within_budget(samples, GET_BUDGET_MS, "estimate.get on Kralupy", inclusive=True)
+
+
+# --- the zones of a fill (T-322) ----------------------------------------------------------------------------
+
+
+def _fills(*parts: tuple[str, float]) -> QuantityResult:
+    return result(*(record(code, value, dimension="volume") for code, value in parts))
+
+
+FILL_ITEM = item("F", "earthworks.fill", "m3", "310.00")
+ANY_ITEM = item("ANY", "earthworks.*", "m3", "1.00")
+WHOLE = 1234.5678912
+
+
+@pytest.mark.parametrize("items", [FILL_ITEM, FILL_ITEM + ANY_ITEM, ANY_ITEM + FILL_ITEM])
+def test_cutting_a_fill_into_zones_never_changes_what_it_costs(items):
+    prices = pricelist(items)
+    plain = estimate(_fills(("earthworks.fill", WHOLE)), prices)
+    zoned = estimate(
+        _fills(("earthworks.fill.capping", 234.5), ("earthworks.fill.core", WHOLE - 234.5)), prices
+    )
+    assert zoned.total == plain.total > 0
+    assert zoned.unpriced == ()
+    (line,) = zoned.lines
+    named = line.code == "F"
+    assert line.as_fill == (("earthworks.fill.capping", "earthworks.fill.core") if named else ())
+    assert plain.lines[0].as_fill == ()
+
+
+def test_a_zones_own_price_wins_wherever_it_stands():
+    own = item("C", "earthworks.fill.capping", "m3", "650.00")
+    records = _fills(
+        ("earthworks.fill", 5.0), ("earthworks.fill.capping", 10.0), ("earthworks.fill.core", 20.0)
+    )
+    for items in (FILL_ITEM + own, own + FILL_ITEM, ANY_ITEM + FILL_ITEM + own):
+        found = {line.code: line for line in estimate(records, pricelist(items)).lines}
+        assert found["C"].quantity == Decimal("10.000000") and found["C"].as_fill == ()
+        rest = found["ANY" if items.startswith(ANY_ITEM) else "F"]
+        assert rest.quantity == Decimal("25.000000")
+
+
+def test_a_zone_stays_unpriced_without_a_price_of_the_fill():
+    found = estimate(_fills(("earthworks.fill.core", 20.0)), pricelist(item("A", "x.a", "m", "1")))
+    assert [line.code for line in found.unpriced] == ["earthworks.fill.core"]

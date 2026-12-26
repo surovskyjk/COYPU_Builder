@@ -299,6 +299,7 @@ func build(design_id: String = "") -> IpcEnvelope:
 	_builds[design] = result
 	await _read_regions(design)
 	corridor_built.emit(design, _surfaces.last_fetched().size())
+	EventBus.corridor_built.emit(design)
 	await read_volumes(design)
 	if _view.design_id() == design:
 		_view.show_design(design, true, float(result.get("spacing_m", SPACING_M)))
@@ -589,6 +590,8 @@ func _on_region_selected(index: int) -> void:
 	var regions := _regions_panel.regions()
 	if index >= 0 and index < regions.size():
 		var section_ref := String((regions[index] as Dictionary).get("section_ref", ""))
+		EventBus.corridor_region_selected.emit(_inspector_design, float((regions[index] as Dictionary).get("station_from", NAN)),
+			float((regions[index] as Dictionary).get("station_to", NAN)))
 		_form.set_sources(_regions_panel.sources_of(section_ref))  # T-268: the section's sources, as section.list gives them
 		await _form.show_section(section_ref, _inspector_design)
 

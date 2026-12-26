@@ -27,6 +27,7 @@ from coypu_design.cost.estimate import Estimate, estimate
 from coypu_design.cost.pricelist import PriceList
 from coypu_design.quantities.compare import Comparison, compare
 from coypu_design.quantities.group import group
+from coypu_design.quantities.records import with_rules
 from coypu_document import coypub, migrations
 from coypu_io_reports import csv_writer, files, model, xlsx_writer
 from coypu_io_reports.labels import LANGUAGES
@@ -153,6 +154,7 @@ async def handle_report_export(session: Session, params: dict[str, Any] | None) 
             raise _refuse(ErrorCode.BAD_PARAMS, "report.compare_needs_variant")
         handlers._variant_of(project, req.compare_with)
         other, other_stale = quantity_jobs._held(project, req.compare_with)
+        other = with_rules(other, result.rules)  # T-322: a report names one set of measuring rules
     pricelist = _pricelist(project, sections)
     try:
         group((), keys)  # an unknown key is refused here, before anything is built
@@ -199,7 +201,8 @@ async def handle_report_export(session: Session, params: dict[str, Any] | None) 
         if report_format == CSV:
             data = csv_writer.csv_files(built, path, folder=folder, stem=stem, locale=language)
         else:
-            data = ((path, xlsx_writer.xlsx_bytes(built, checkpoint=check_job)),)
+            sheets = (*built, *model.rules_section(result, language))
+            data = ((path, xlsx_writer.xlsx_bytes(sheets, checkpoint=check_job)),)
         report_progress("write", 0, len(data))
         written = files.write_all(data, check_job)
         report_progress("write", len(written), len(data))
