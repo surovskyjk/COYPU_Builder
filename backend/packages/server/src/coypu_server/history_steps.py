@@ -113,6 +113,7 @@ MESSAGES: Final[dict[str, str]] = {
     "step.object.move": "Move {count} object(s)",
     "step.object.set": "Set an object's parameters",
     "step.object.delete": "Delete {count} object(s)",
+    "step.generator.rerun_outdated": "Run the outdated rules again",
     "step.generator.create": "Create {kind} of {ref}",
     "step.generator.create.rule": "Create rule {rule}",
     "step.generator.set": "Change a generator",
