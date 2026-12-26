@@ -32,6 +32,9 @@ signal left()
 signal forgotten()
 ## Whether VR can be entered changed; the ribbon group follows it.
 signal availability_changed()
+## The VR runtime has ended for good, in VR or on the desktop, once (T-326). VR is left already. The runtime ends this process within a few
+## seconds, and the engine lets go of the runtime only with the process, so [XrDesktop] hands the project over to a new one.
+signal runtime_quit()
 
 ## The reasons Enter VR is unavailable (contract 1). Each is a key; [method reason_text] gives its sentence.
 const NOT_VR_MODE := "xr.not_vr_mode"
@@ -67,6 +70,8 @@ var _view: Control
 var _worn := false
 var _reason := ""
 var _watched: XRInterface
+var _heard: XRInterface  # the interface whose end is listened for, in VR and on the desktop
+var _has_quit := false
 var _refresh := {}
 ## Test seam: the engine arguments [method vr_mode_requested] reads instead of the command line.
 var _args_seam: Variant = null
@@ -545,7 +550,7 @@ func _cmdline() -> PackedStringArray:
 ## Listens to the session signals of `interface` (OpenXR's, which the mock mirrors), and to nothing for null.
 func _watch(interface: XRInterface) -> void:
 	if _watched != null:
-		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending"]:
 			if _watched.has_signal(signal_name) and _watched.is_connected(signal_name, _on_session_ending):
 				_watched.disconnect(signal_name, _on_session_ending)
 		if _watched.has_signal(&"pose_recentered") and _watched.is_connected(&"pose_recentered", _on_pose_recentred):
@@ -554,7 +559,7 @@ func _watch(interface: XRInterface) -> void:
 	if _watched != null:
 		if _watched.has_signal(&"pose_recentered"):
 			_watched.connect(&"pose_recentered", _on_pose_recentred)
-		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending"]:
 			if _watched.has_signal(signal_name):
 				_watched.connect(signal_name, _on_session_ending)
 
@@ -590,7 +595,38 @@ static func _set_vsync(mode: int) -> void:
 		DisplayServer.window_set_vsync_mode(mode as DisplayServer.VSyncMode)
 
 
+## Listens for the end of the runtime of `interface` for as long as the app runs in VR mode: the runtime ends the app some seconds later,
+## whether or not the user is in VR then (T-326).
+func _hear_end_of(interface: XRInterface) -> void:
+	if interface == _heard:
+		return
+	if _heard != null and _heard.has_signal(&"instance_exiting") and _heard.is_connected(&"instance_exiting", _on_runtime_ending):
+		_heard.disconnect(&"instance_exiting", _on_runtime_ending)
+	_heard = interface
+	if _heard != null and _heard.has_signal(&"instance_exiting"):
+		_heard.connect(&"instance_exiting", _on_runtime_ending)
+
+
+func _on_runtime_ending() -> void:
+	if _has_quit:
+		return
+	_has_quit = true
+	_end_with_runtime.call_deferred()
+
+
+func _end_with_runtime() -> void:
+	_leave(false)
+	forget()
+	runtime_quit.emit()
+
+
+## Whether the runtime has ended for good. This process gets no VR any more, and should not stay ([signal runtime_quit]).
+func has_quit() -> bool:
+	return _has_quit
+
+
 func _process(_delta: float) -> void:
+	_hear_end_of(xr_interface())
 	var reason := unavailable_reason()
 	if reason != _reason:
 		_reason = reason
@@ -615,4 +651,5 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_hear_end_of(null)
 	leave()

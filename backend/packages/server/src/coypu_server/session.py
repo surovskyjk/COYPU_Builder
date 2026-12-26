@@ -612,6 +612,7 @@ class ProjectState:
     # position is clean, while the revision still counts every step (T-166 B1). None when a re-read changed
     # the project: it is unsaved until it is saved.
     saved_position: tuple[int, int] | None = (0, 0)
+    recovered: bool = False  # opened from a recovery copy and not saved since: unsaved work (T-326)
     cursor_revision: int = 0
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).

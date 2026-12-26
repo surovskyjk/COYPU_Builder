@@ -52,6 +52,7 @@ READ_FOLDER = "read"
 MARKER = "marker"
 LOCK_FILE = "lock"
 CLOSED_MARKER = "closed"
+NOTE_FILE = "session.json"  # the app's note about the project in the store (T-326, recovery.py)
 TRASH_PREFIX = ".trash-"
 LONG_PATH_LIMIT = (
     259  # Windows: the longest path a program may use, without the terminator (re-review item 4)
@@ -704,6 +705,12 @@ class ProjectStore:
         if not _trash(self.root, self.root.parent):
             self._mark_closed()
 
+    def leave(self) -> None:
+        """Let go of the store and leave it where it is: its unsaved work could not be moved to the recovery
+        folder now, and the next start tries again (T-326)."""
+        _IN_USE.discard(self.root)
+        self._release_lock()
+
     def _release_lock(self) -> None:
         if self.lock_fd is not None:
             release_lock(self.lock_fd)
@@ -917,6 +924,11 @@ class ProjectStore:
                 _trash(folder, self.root)
 
 
+def in_use(root: Path) -> bool:
+    """Whether this process holds the store at `root`."""
+    return root in _IN_USE
+
+
 def _is_fresh(root: Path) -> bool:
     """True when a store folder was made less than `FRESH_AFTER_S` seconds ago, so its backend may not have
     taken its lock yet (fourth review, V3).
@@ -936,6 +948,8 @@ def remove_stale(now: float | None = None) -> None:
     Only when the lock cannot be tried (a file system without locks) does the marker decide: a `closed` store
     goes, and so does a store whose marker is more than seven days old.
     The `.trash-*` folders of a kept store are deleted when the store is kept without a lock.
+    A store that still has the app's note holds unsaved work that could not be moved (T-326): it is kept until
+    its marker is more than seven days old.
     Never raises."""
     try:
         children = list(stores_root().iterdir())
@@ -951,7 +965,8 @@ def remove_stale(now: float | None = None) -> None:
         state, fd = take_lock(child)
         if state == FREE:
             release_lock(fd)  # released before the deletion, so Windows can delete the folder
-            drop_folder(child)
+            if not _holds_work(child, cutoff):
+                drop_folder(child)
             continue
         if state == HELD:
             continue
@@ -967,6 +982,17 @@ def remove_stale(now: float | None = None) -> None:
             drop_folder(child)
             continue
         _drop_trash_in(child)
+
+
+def _holds_work(root: Path, cutoff: float) -> bool:
+    try:
+        return (
+            (root / NOTE_FILE).is_file()
+            and not (root / CLOSED_MARKER).exists()
+            and (root / MARKER).stat().st_mtime >= cutoff
+        )
+    except OSError:
+        return False
 
 
 def _drop_trash_in(store: Path) -> None:

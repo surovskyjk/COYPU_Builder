@@ -88,7 +88,7 @@ static func startup_timeout_sec() -> float:
 
 
 ## `executable` + `args` are the process to launch (e.g. `uv`, ["run", "--project", "<backend dir>",
-## "coypu-builder-backend", "serve"]); `--port 0` is appended automatically.
+## "coypu-builder-backend", "serve"]); `--port 0` and `--exit-with-parent` are appended automatically.
 func start(executable: String, args: PackedStringArray) -> void:
 	stop()
 	_output = PackedByteArray()
@@ -106,11 +106,11 @@ func start(executable: String, args: PackedStringArray) -> void:
 	_wait_deadline_msec = Time.get_ticks_msec() + int(_port_wait_sec * 1000)
 
 
-## The arguments the backend is spawned with: the caller's, plus `--port 0`. Static so a unit test can
-## assert that no token option is ever among them.
+## The arguments the backend is spawned with: the caller's, plus `--port 0`, and this process for it to watch, so that it ends when the
+## app is gone however the app ended (T-326). Static so a unit test can assert that no token option is ever among them.
 static func build_args(args: PackedStringArray) -> PackedStringArray:
 	var full_args := args.duplicate()
-	full_args.append_array(["--port", "0"])
+	full_args.append_array(["--port", "0", "--exit-with-parent", str(OS.get_process_id())])
 	return full_args
 
 

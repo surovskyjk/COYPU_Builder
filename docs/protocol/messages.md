@@ -1154,6 +1154,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
 | `recipe.untracked_entry` | `seq` | `history entry {seq} was not made by a command, so the history cannot be written as a recipe` |
+| `recovery.app_only` | — | `Only the app itself may use its recovery copies or close its project.` |
+| `recovery.file_changed` | `name` | `'{name}' was recovered, but its file has changed since. Save it under another name to keep both.` |
+| `recovery.file_locked` | `name` | `'{name}' was recovered, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.` |
+| `recovery.file_missing` | `name` | `'{name}' was recovered, but its file is no longer where it was. Save it to choose a place.` |
+| `recovery.gone` | — | `The recovered project is no longer there.` |
+| `recovery.not_deleted` | — | `The recovered project could not be deleted: another program holds it.` |
 | `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
 | `reference.being_written` | `name` | `'{name}' is being written; check it again once that is done` |
 | `reference.cannot_reload` | `name`, `reason` | `'{name}' cannot be reloaded: {reason}` |

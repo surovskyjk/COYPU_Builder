@@ -33,6 +33,7 @@ from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue p
 from coypu_protocol.messages_pointcloud import POINTCLOUD_METHODS  # T-314: the point clouds
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_realitymesh import REALITYMESH_METHODS  # T-319: the photogrammetric meshes
+from coypu_protocol.messages_recovery import recovery_methods  # T-326: the copies of unsaved work
 from coypu_protocol.messages_references import REFERENCE_EVENTS, REFERENCE_METHODS  # T-312: linked files
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
@@ -3859,9 +3860,12 @@ class MeasurePointsResult(msgspec.Struct, frozen=True):
     ground_length: float | None = None
 
 
-READ_ONLY_EXEMPT = frozenset({"session.hello", "project.new", "project.open"})
-"""The mutating methods a read-only project still answers: the hello, and the two that replace the project
-(ADR 0014 §3). Every other mutating method is refused with `E_READ_ONLY` while the project is read-only."""
+READ_ONLY_EXEMPT = frozenset(
+    {"session.hello", "project.new", "project.open", "project.close", "recovery.open"}
+)
+"""The mutating methods a read-only project still answers: the hello, and those that replace or close the
+project (ADR 0014 §3). Every other mutating method is refused with `E_READ_ONLY` while the project is
+read-only."""
 
 
 def _with_read_only(methods: tuple[MethodSpec, ...]) -> tuple[MethodSpec, ...]:
@@ -4712,6 +4716,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     REFERENCE_METHODS,
     # T-309: the map's scale and the setting-out table, two reads and a job
     ACCURACY_METHODS,
+    # T-326: the recovery copies of unsaved work, the app's own
+    recovery_methods(ProjectOpenResult),
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding

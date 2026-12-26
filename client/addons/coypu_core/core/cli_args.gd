@@ -20,7 +20,8 @@ extends RefCounted
 ##
 ## `--vr` (T-313) is a switch: the app was started for VR. Whoever passes `--xr-mode on` passes it too, since the engine keeps its own
 ## argument to itself (`OS.get_cmdline_args()` does not list it), and Enter VR has to know whether VR was asked for. `--vr-resume` says that
-## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready.
+## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready. `--vr-left` (T-326) says the reverse:
+## the VR software ended, and this normal start takes the project over from the app that was in VR, with its unsaved work and its view.
 ##
 ## `--xr-route <route.json>` (T-240) plays a VR route (`coypu/xr_route/1`) once the project is shown, and under `--xr-mock` quits after
 ## writing its log: the GPU stereo proxy of `tools/run_vr_proxy.ps1`.
@@ -31,6 +32,7 @@ const _SWITCHES := {
 	"--xr-mock": "xr_mock",
 	"--vr": "vr",
 	"--vr-resume": "vr_resume",
+	"--vr-left": "vr_left",
 }
 
 const _FLAGS := {

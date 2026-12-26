@@ -56,7 +56,8 @@ def test_the_reasons_are_the_closed_set_of_the_spec():
 
 def test_every_internal_method_is_excluded_as_internal():
     internal = {spec.name for spec in METHODS if spec.stability is Stability.INTERNAL}
-    assert internal == {"view.capture_result", "review.attach_snapshot"}
+    recovery = {"project.close", "recovery.list", "recovery.open", "recovery.delete"}  # T-326
+    assert internal == {"view.capture_result", "review.attach_snapshot"} | recovery
     assert {name for name, reason in EXCLUDED.items() if reason == "internal"} == internal
 
 

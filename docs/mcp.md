@@ -339,8 +339,12 @@ A new method is placed by its own task: excluded with a reason, or listed by reg
 | `pointcloud.section` | `binary_display` |
 | `pointcloud.tile` | `binary_display` |
 | `pointcloud.tiles` | `binary_display` |
+| `project.close` | `internal` |
 | `realitymesh.tile` | `binary_display` |
 | `realitymesh.tiles` | `binary_display` |
+| `recovery.delete` | `internal` |
+| `recovery.list` | `internal` |
+| `recovery.open` | `internal` |
 | `review.attach_snapshot` | `internal` |
 | `review.snapshot` | `binary_display` |
 | `session.hello` | `session` |

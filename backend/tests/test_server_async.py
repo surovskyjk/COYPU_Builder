@@ -372,6 +372,8 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "trainset.create",
         "project.save",
         "project.open",
+        "project.close",  # T-326: the end of the app's project, and an open of a recovery copy
+        "recovery.open",
         "source.update",
         "source.remove",
         "reference.set_storage",  # T-312: the linked files of a source

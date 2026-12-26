@@ -30,6 +30,11 @@ class FeatureHandler:
 
 
 FEATURE_HANDLERS: dict[str, FeatureHandler] = {
+    # T-326: the recovery copies of unsaved work (ADR 0014 §6), the app's own
+    "project.close": FeatureHandler("coypu_server.recovery_handlers", "handle_project_close"),
+    "recovery.list": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_list"),
+    "recovery.open": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_open"),
+    "recovery.delete": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_delete"),
     # T-210: the work breakdown structure (ADR 0027 §6): the reads, then the commands and the project settings
     "wbs.list": FeatureHandler("coypu_server.wbs_views", "handle_wbs_list"),
     "wbs.effective": FeatureHandler("coypu_server.wbs_views", "handle_wbs_effective"),

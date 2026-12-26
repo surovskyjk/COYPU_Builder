@@ -159,6 +159,9 @@ const PROFILE_EDIT_H := 480.0
 const PROFILE_EDIT_SMALL_H := 330.0
 const SMALL_WINDOW_H := 800
 ## Test seam (T-145 B): replaces the quit, so a test sees that a Cancel does not quit. Empty in the application.
+## Whether this process has taken over from the app that was in VR: a scene that is reloaded does not do it again.
+static var _took_over := false
+var _hand_over_seam := Callable()
 var _quit_seam := Callable()
 
 
@@ -530,7 +533,8 @@ func wire_xr_first_use(group: XrRibbonGroup) -> void:
 		"restart": func(restart_args: PackedStringArray) -> void:
 			OS.set_restart_on_exit(true, restart_args)
 			Backend.shutdown()
-			get_tree().quit()})
+			get_tree().quit(),
+		"hand_over": hand_over})
 	group.set_starter(desktop.request_enter)
 	var helper := XrHeadsetHelper.new()  # T-324
 	add_child(helper)
@@ -540,6 +544,30 @@ func wire_xr_first_use(group: XrRibbonGroup) -> void:
 	desktop.set_helper(helper.open)
 	if args.has("vr_resume"):
 		desktop.resume(XrRestart.take())
+	elif args.has("vr_left"):
+		desktop.resume(XrRestart.take(), false)
+
+
+## How long the backend gets to keep the unsaved work when the VR software ends, which ends this process about 5 s after it said so. A
+## backend that takes longer is stopped, and the next start keeps the work from its store.
+const HAND_OVER_CLOSE_S := 2.0
+
+
+## The VR software ends, and with it this process (T-326): the project goes to a new one, started with `next_args`. It is a process of its
+## own rather than the engine's restart on exit, which a killed process does not reach.
+func hand_over(next_args: PackedStringArray) -> void:
+	await _shell.project_files().close_project(true, HAND_OVER_CLOSE_S)
+	if _hand_over_seam.is_valid():
+		_hand_over_seam.call(next_args)
+		return
+	Backend.shutdown()
+	OS.create_instance(next_args)
+	get_tree().quit()
+
+
+## Test seam: what is called with the arguments of the next start, in place of starting it and quitting.
+func set_hand_over_seam(seam: Callable) -> void:
+	_hand_over_seam = seam
 
 
 func xr_session() -> XrSession:
@@ -1868,6 +1896,13 @@ func _on_backend_state_changed(state: Backend.State) -> void:
 ## follows mirrors the backend's open project, its runs included.
 func _bootstrap_session() -> void:
 	var startup := Session.take_startup_project()
+	# The VR software ended (T-326): the project comes with its unsaved work if it had any, and nothing is asked. Only this process's first scene.
+	var took_over := not _took_over and CliArgs.from_cmdline().has("vr_left")
+	if took_over:
+		_took_over = true
+		if await _shell.project_files().open_left_work(startup):
+			startup = ""
+			_shell.show_switch_notices()
 	match CliArgs.project_kind(startup):
 		"xml":
 			await Backend.request("project.new", {})
@@ -1902,6 +1937,16 @@ func _bootstrap_session() -> void:
 	var start := Session.take_pending_start()
 	if not start.is_empty() and _alignment_editor != null:
 		await _alignment_editor.resume_start(start)
+	if took_over:
+		_shell.show_message(tr("The VR software was closed, so Builder left VR. The project is as it was."))
+	elif is_inside_tree() and _asks_at_start():
+		_shell.project_files().offer_recovery()
+
+
+## Whether somebody is there to answer a question at the start: not in a headless run, a capture, a played VR route or a start that enters VR.
+func _asks_at_start() -> bool:
+	var args := CliArgs.from_cmdline()
+	return DisplayServer.get_name() != "headless" and not (args.has("capture") or args.has("xr_route") or args.has("vr_resume"))
 
 
 ## Builds [TrackCorridor] for the first alignment Session knows about, once (T-121). A later

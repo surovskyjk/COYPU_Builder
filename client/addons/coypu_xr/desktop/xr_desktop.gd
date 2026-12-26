@@ -8,6 +8,9 @@ extends Node
 ## runtime ended VR, with the headset taken off or asleep, and VR goes on by itself where it was. A session that is gone for good, or one
 ## that has not come for [constant OFFER_RESTART_S], gets Restart in VR mode beside the wait.
 ##
+## When the VR software itself ends (T-326), it ends this process some seconds later. So the app starts again at once as a normal desktop app
+## with the same project, view and unsaved work, and this one goes: `hand_over`.
+##
 ## What it needs of the scene comes through [method setup] as Callables, so the tests give their own.
 
 const WAIT_FOR_SCENE_S := 90.0
@@ -31,6 +34,8 @@ var _waiting := false
 var _waited_s := 0.0
 var _resume := {}
 var _scene_left_s := 0.0
+var _enters := true  # whether VR begins once the view is back
+var _handing_over := false
 
 
 ## `view` is the 3D view's container, which the bar stands over (null in a test). `hooks`:
@@ -38,7 +43,8 @@ var _scene_left_s := 0.0
 ## - `project_path`: the project's file, or "";
 ## - `view_state` and `show_view`: the view as a Dictionary, and showing one ([XrRestart]);
 ## - `ready`: whether the project is shown;
-## - `restart`: starts the app again with the arguments given, and quits this one.
+## - `restart`: starts the app again with the arguments given, and quits this one;
+## - `hand_over`: a coroutine, has the unsaved work kept, starts the app with the arguments given, and quits this one, asking nothing.
 func setup(session: XrSession, view: Control, hooks: Dictionary) -> void:
 	_session = session
 	_hooks = hooks
@@ -60,6 +66,7 @@ func setup(session: XrSession, view: Control, hooks: Dictionary) -> void:
 	session.entered.connect(_refresh_bar)
 	session.entered.connect(_dialog.hide)
 	session.left.connect(_on_left)
+	session.runtime_quit.connect(_on_runtime_quit)
 	_refresh_bar()
 
 
@@ -81,6 +88,8 @@ func _open_helper() -> void:
 
 ## Enter VR was pressed. Enters, waits for the headset, or says what is missing.
 func request_enter() -> void:
+	if _handing_over:
+		return
 	_session.look_for_runtime()
 	var reason := _session.unavailable_reason()
 	match reason:
@@ -101,9 +110,28 @@ func wait_for_headset() -> void:
 	_refresh_bar()
 
 
+## The VR software ended, and is about to end this process. Nobody is asked: the unsaved work and the view go to the start that follows.
+func _on_runtime_quit() -> void:
+	if _handing_over:
+		return
+	_handing_over = true
+	_waiting = false
+	_dialog.hide()
+	_refresh_bar()
+	XrRestart.keep((_hooks["view_state"] as Callable).call())
+	var project := String((_hooks["project_path"] as Callable).call())
+	var window := DisplayServer.window_get_mode()
+	await (_hooks["hand_over"] as Callable).call(XrRestart.desktop_arguments(XrRestart.project_dir(), project, OS.get_cmdline_user_args(),
+			DisplayServer.window_get_current_screen(), window == DisplayServer.WINDOW_MODE_MAXIMIZED))
+
+
+func is_handing_over() -> bool:
+	return _handing_over
+
+
 ## The runtime ended VR: it goes on when the headset is back. The user's own leave stays one.
 func _on_left() -> void:
-	if _session.is_suspended():
+	if _session.is_suspended() and not _session.has_quit():
 		wait_for_headset()
 	else:
 		_refresh_bar()
@@ -113,9 +141,11 @@ func is_waiting() -> bool:
 	return _waiting
 
 
-## The app was started again by Enter VR: the view `view` comes back once the project is shown, then VR begins.
-func resume(view: Dictionary) -> void:
+## The app was started again by Enter VR: the view `view` comes back once the project is shown, then VR begins. With `enters` false it was
+## started by the end of the VR software, and only the view comes back.
+func resume(view: Dictionary, enters := true) -> void:
 	_resume = view
+	_enters = enters
 	_scene_left_s = WAIT_FOR_SCENE_S
 
 
@@ -138,6 +168,8 @@ func _process(delta: float) -> void:
 			_scene_left_s = 0.0
 			if not _resume.is_empty():
 				(_hooks["show_view"] as Callable).call(_resume)
+			if not _enters:
+				return
 			# The camera takes the view in its next frame, and VR begins where the camera is.
 			await get_tree().process_frame
 			await get_tree().process_frame
@@ -236,13 +268,15 @@ func _restart_helps() -> bool:
 func _refresh_bar() -> void:
 	var in_vr := _session.is_in_vr()
 	_waiting = _waiting and not in_vr
-	_bar.visible = in_vr or _waiting
+	_bar.visible = in_vr or _waiting or _handing_over
 	_recentre.visible = in_vr
 	_leave.visible = in_vr
 	_cancel.visible = _waiting
 	_restart.visible = _restart_helps()
 	_connect.visible = _restart.visible and _helper.is_valid()
-	if in_vr:
+	if _handing_over:
+		_bar_text.text = tr("The VR software was closed. Builder goes on on the desktop with this project.")
+	elif in_vr:
 		_bar_text.text = tr("The headset's view")
 	elif _restart.visible:
 		_bar_text.text = tr("The headset does not answer. Check that it is connected, or restart in VR mode.")
