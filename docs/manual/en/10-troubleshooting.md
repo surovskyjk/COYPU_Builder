@@ -20,7 +20,7 @@ with `tools\run_dev.ps1`, which prints its path) or in the console from which yo
 
 | Status | Meaning and what to do |
 |---|---|
-| **Backend: spawning**, **connecting**, **handshaking** | The client is starting the backend or connecting to it. Wait; the first start after an update takes longer. |
+| **Backend: starting**, **connecting** | The client is starting the backend or connecting to it. Wait; the first start after an update takes longer. |
 | **Backend: reconnecting** | The connection was lost and the client tries again. When the client started the backend itself, it tries five times (after 1, 2, 4, 8 and 10 s) and then shows **Backend: failed**. When it attached to a running backend (`run_dev.ps1`, `--attach`), it keeps trying until that backend is back. |
 | **Backend: failed** | The client gave up. Close the window and start again. If the client cannot find `uv`, its console shows *Backend: could not locate the 'uv' executable*: install `uv` ([chapter 1](01-installation.md)). The client looks for `uv` on the `PATH` and in the winget folders under `%LOCALAPPDATA%\Microsoft\WinGet`. |
 | **Backend: disconnected** | No backend. With `--attach`, start one first (`tools\run_dev.ps1` does it for you). |

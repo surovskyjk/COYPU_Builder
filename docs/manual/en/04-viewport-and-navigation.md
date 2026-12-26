@@ -62,8 +62,8 @@ being opened or saved.
 
 From left to right:
 
-- **Backend: ready** (green) when the backend is connected. Other states are *spawning*, *connecting*,
-  *handshaking* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
+- **Backend: ready** (green) when the backend is connected. Other states are *starting*,
+  *connecting* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
   [Troubleshooting](10-troubleshooting.md). Hold the pointer over it to see the backend's version and
   protocol number.
 - **Project:** the project name; the tooltip shows the file path, or *Not saved yet*.

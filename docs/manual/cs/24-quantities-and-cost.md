@@ -69,7 +69,7 @@ kódy, které ceník neoceňuje; jejich počet je v názvu karty, například **
 
 **Porovnat s** nahoře na kartě vybere jinou variantu projektu; **Žádné** porovnání zruší. Tabulka obsahuje
 výměry zobrazené varianty (`A`) a vybrané varianty (`B`), seskupené jako v panelu. Sloupce jsou **Kód**, `A`,
-`B`, **Rozdíl** a **Změna**, a je-li aktivní ceník, také **Δ částka**, rozdíl cen B − A. Pod každým kódem jsou
+`B`, **Rozdíl** a **Změna**, a je-li aktivní ceník, také **Δ cena**, rozdíl cen B − A. Pod každým kódem jsou
 jeho dvojice: objekt a jeho kopie v druhé variantě. **Změna** označuje řádek stejně jako dialog **Porovnat
 varianty**: **Přidáno**, je-li jen v B, **Odebráno**, je-li jen v A, **Změněno**, nebo **Beze změny**. Je-li
 některá strana zastaralá, uvádí to řádek nad tabulkou; vypočítejte výměry té varianty znovu.

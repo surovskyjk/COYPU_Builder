@@ -5794,7 +5794,7 @@ msgid "Mark followers under [s]"
 msgstr "Vyznačit následné vlaky pod [s]"
 
 msgid "Marks a place or an object as a review topic."
-msgstr "Označí místo nebo objekt jako téma posouzení."
+msgstr "Označí místo nebo objekt připomínkou."
 
 msgid "Markup"
 msgstr "Poznámka"
@@ -7672,7 +7672,7 @@ msgid "Reads the changed file again with the same settings and lists what change
 msgstr "Načte změněný soubor znovu se stejným nastavením a vypíše, co se změnilo. Příkaz Zpět to vrátí."
 
 msgid "Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."
-msgstr "Načte tabulky zapsané Exportem, i po úpravě v tabulkovém procesoru, a data GTFS."
+msgstr "Načte tabulky zapsané příkazem Exportovat, i po úpravě v tabulkovém procesoru, a data GTFS."
 
 msgid "Realistic"
 msgstr "Realistický"
@@ -12700,10 +12700,10 @@ msgid "Δ %s"
 msgstr "Δ %s"
 
 msgid "ΔAmount"
-msgstr "Δ částka"
+msgstr "Δ cena"
 
 msgid "ΔAmount (%s)"
-msgstr "Δ částka (%s)"
+msgstr "Δ cena (%s)"
 
 msgid "— none —"
 msgstr "– žádný –"
