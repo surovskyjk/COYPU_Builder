@@ -1,9 +1,11 @@
 # ADR 0033 — Drainage: a network of nodes and links, drained areas from the corridor and the ground, and the hydraulic calculation in COYPU Designer
 
-Status: proposed (2026-12-26, T-329). It builds on ADRs 0001 (the client computes no geometry), 0013 (commands,
+Status: proposed (2026-12-26, T-329). The user settled its four open points on 2026-12-26: §2 (a depth for each side),
+§5 (no rainfall shipped, but links to where it is found), §6 (the calculation in Designer) and §6a (the link between a
+project and its calculations). It builds on ADRs 0001 (the client computes no geometry), 0013 (commands,
 follow, jobs), 0016 (definition files), 0018 (sections and corridors), 0021 (rule packs), 0022 (anchors), 0023
-(drawings), 0024 (IFC), 0027 (quantities), 0029 (structures), 0030 (values and their sources) and 0031 (cables).
-It amends none of them. Tasks T-330 to T-338 carry it out.
+(drawings), 0024 (IFC), 0027 (quantities), 0029 (structures), 0030 (values and their sources), 0031 (cables) and 0032
+(linked files). It amends none of them. Tasks T-330 to T-339 carry it out.
 
 ## Context
 
@@ -127,6 +129,9 @@ Three facts, measured on the present code for this decision, shape what follows:
   least time of entry, and the inflow of a drain per metre.
 - **Builder ships no rainfall of any place.** It ships one example with made-up round values that says so. Rainfall
   is typed or pasted as a table.
+- **It says where values are found.** A list in the catalogue names public sources of design rainfall with their
+  publisher, the area they cover, what they give and their address. The dialog shows it beside the table, and a click opens the page in the
+  browser. Builder never reads from these pages. The source chosen goes into the case's `sources`, so a result can be traced to it.
 - **Limits stay in rule packs** (ADR 0021): the largest fill, the least and greatest velocity, the least gradient and
   cover, the greatest distance of manholes. They go into the exchange file beside the case.
 - The first method is the rational one with Manning's formula, for the small areas beside a track. The case names
@@ -163,6 +168,25 @@ holds no code yet, and a designer sizes pipes while drawing them. So:
 **The result is stored** as an entity of the variant, by an undoable command, because Builder cannot make it again.
 It is data from outside: its size, ids and numbers are checked before anything is written. **A proposal changes
 nothing** until the user takes it, by a command like any other.
+
+### 6a. A project and its calculations are linked both ways
+
+A result alone does not say which file it was calculated in, nor whether that file has moved on.
+- **A calculation** is an entity of the variant: a name, a link to Designer's own file, the id Designer gave that file, and
+  the systems it covers. A variant may have several; a system belongs to one of them at a time.
+- **The link follows ADR 0032**: a path relative to the project or to a named root, with size and SHA-256, never an
+  absolute path. Builder knows the file by its content's hash and never reads inside it.
+- **Two questions are asked apart**, because their answers differ:
+
+  | Question | Compared | Answers |
+  |---|---|---|
+  | Does the result still fit the design? | the system's token | current, out of date, none |
+  | Is it the calculation's last word? | the file's hash in the result with the file now | same, changed since, missing, not checked |
+
+- **The other direction**: the request carries the ids of the project and the variant, and Designer keeps them with
+  the tokens. So Designer can name the project a calculation belongs to, and say from a new request what has changed.
+- Nothing is taken over by itself. A newer result beside the calculation is offered, and taking it is a command.
+- *Pack project…* takes the calculation files along.
 
 ### 7. What Builder shows without Designer
 
@@ -225,12 +249,15 @@ nothing** until the user takes it, by a command like any other.
 - **A second ditch drawn over the section's.** Its earth would be counted twice and its shape would leave the section.
 - **A manhole as a library item.** Its depth would be typed, and wrong after the next change of a pipe.
 - **Shipping rainfall of Czech stations.** No terms were found that allow it, and the values must fit the place.
+- **Calculations kept inside the project file.** Designer must open its own file without Builder, and two copies would part.
 - **One hash for the whole file.** A change at one end of a line would put every result of the line out of date.
 
 ## Consequences
 
 - A designer can lay out, check, draw and count drainage before Designer exists. Sizes come only with it.
-- Designer needs a task of its own for the calculation, written against the files of T-336.
+- Designer needs a task of its own for the calculation, written against the files of T-336. Their part 1 needs no code of
+  Builder's, so it can be built at once and Designer can begin.
+- The addresses of rainfall sources can go stale. They are data in one file, with the date they were last looked at.
 - The shipped sections change their hashes once (T-331). A project keeps the text it has embedded, so its ditches
   can be graded on both sides together until its section is replaced.
 - A long ditch with its own fall needs F562 solved, which T-331 does first.

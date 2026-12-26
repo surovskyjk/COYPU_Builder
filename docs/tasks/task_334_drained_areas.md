@@ -48,6 +48,18 @@ the client's *Drained areas* layer, dialog and table; `drainage.md`, `sections.m
        rainfall: [{duration_min, intensity_l_s_ha}]   # durations rising
        runoff: {class: 0..1}, roughness: {material: n in s/m^(1/3)}, entry_time_min, drain_inflow_l_s_m, sources
 
+   **Where to find rainfall values.** `coypu/rainfall_sources/1`, one catalogue file: `{title, publisher, area, gives, url, note, checked}` for each source, texts in English and Czech. The dialog lists those of the
+   project's country first, then the rest. A click opens the page in the system's browser (https addresses of the shipped file only); *Use as the source* writes title, address and date into the case's `sources`. Nothing is fetched and
+   no value is shipped. The first entries, to be opened again by whoever builds this:
+
+   | Source | Area | Gives | Address |
+   |---|---|---|---|
+   | HydroRAIN, Czech Technical University in Prague | Czech Republic | 6-hour totals for return periods of 2 to 100 years and their course in time | `https://rain.fsv.cvut.cz/` |
+   | Czech Hydrometeorological Institute | Czech Republic | rainfall records and expert data, on request | `https://www.chmi.cz/` |
+   | KOSTRA-DWD-2020, Deutscher Wetterdienst | Germany | heights by duration and return period on a 5 km grid | `https://opendata.dwd.de/climate_environment/CDC/help/landing_pages/doi_landingpage_KOSTRA_DWD_2020-en.html` |
+   | Precipitation Frequency Data Server, NOAA | United States and territories | estimates by duration and return period at a point | `https://hdsc.nws.noaa.gov/pfds/` |
+
+   The note says when a source does not give the short durations the rational method needs, as with 6-hour totals.
    One example ships, with round values made up for the file. *Drainage case…* edits it as a form with a table one can paste into, imports and exports the file, and shows sources as every definition does.
 7. **Client.** The group gets **Drained areas…** (cell, reach, hollow depth, in plain words) and **Draw an area**. The layer colours by receiver or by class, with outlines and arrows of flow; hollows and uncollected ground have their own pattern. A
    click names the receiver and its square metres. The table has the classes as columns, the weighted sum and *Copy as a table*.
@@ -66,7 +78,8 @@ the client's *Drained areas* layer, dialog and table; `drainage.md`, `sections.m
 4. The sum rule on every case above and on scenario 1, with the drawn areas on top.
 5. 10 km with a reach of 250 m at 2 m: at most 15 s with the ground queries, 1 GB of memory above the start, a cancel answered in 0.5 s.
 6. A result is out of date after an edit of the design, the network, the ground or a drawn area, and only then.
-7. A capture `drained_areas_1280` (en, cs).
+7. The sources: every entry has an https address and both languages; a file with another scheme is refused; the dialog makes no request to the network (tested with the network closed).
+8. A capture `drained_areas_1280` (en, cs).
 
 ## Out of scope
 
