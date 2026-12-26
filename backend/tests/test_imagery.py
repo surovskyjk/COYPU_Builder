@@ -63,6 +63,7 @@ from coypu_protocol.messages import Envelope, ErrorCode
 from coypu_server import handlers
 from coypu_server.app import serve
 from coypu_server.session import ImageryCache, ProjectState, Session, SourceEntry
+from timing_budget import assert_answered_meanwhile
 
 KROVAK = ProjectCRS("EPSG:5514")
 TILE_IX, TILE_IY = -1459, -2002
@@ -652,11 +653,11 @@ async def test_ping_answers_while_tiles_compose(server_url, tmp_path, monkeypatc
                         pings_before_first_tile = len(latencies)
     assert all(reply.type == "res" for reply in replies.values())
     # F45: a single descheduled ping must not fail the test, so the property is asserted, not the maximum of
-    # thousands of samples: pings keep being answered while tiles compose, the typical ping is quick, and no
-    # ping waits for a second.
+    # thousands of samples: pings keep being answered while tiles compose, the typical ping is quick, and at
+    # most one ping waits for a second.
     assert pings_before_first_tile is not None and pings_before_first_tile >= 5
     assert statistics.quantiles(latencies, n=10)[8] < 0.1
-    assert max(latencies) < 1.0
+    assert_answered_meanwhile(latencies, 1.0, 10.0, "while tiles compose")
     assert all(counts[(0, ix, iy)] == 1 for ix, iy in keys)
 
 

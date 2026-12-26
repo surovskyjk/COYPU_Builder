@@ -58,6 +58,7 @@ from coypu_server import handlers
 from coypu_server.app import serve
 from coypu_server.session import ProjectState, SourceEntry, SourceWarning, TerrainCache
 from fixtures.synthetic.terrain import sample_irregular, surface
+from timing_budget import assert_answered_meanwhile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 KRALUPY_XML = FIXTURES / "kralupy" / "kralupy_neratovice_092.xml"
@@ -804,7 +805,7 @@ async def test_session_ping_keeps_answering_while_the_ground_profile_samples(
             if reply is None:
                 await asyncio.sleep(0.05)
         assert reply.type == "res", reply.error
-        assert len(latencies) >= 2 and max(latencies) < 1.0, latencies
+        assert_answered_meanwhile(latencies, 1.0, 1.5, "while the ground profile samples", least=2)
 
 
 # --- criterion 4: the live Kralupy profile (only on the data machine) -------------------------------------

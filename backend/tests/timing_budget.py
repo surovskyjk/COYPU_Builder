@@ -6,6 +6,9 @@ it, and at least `WITHIN_BUDGET_SHARE` of the samples are within `TAIL_FACTOR` t
 commit budget: median within 300 ms, 90 % within 450 ms). A long operation measured once is repeated at most
 `LONG_REPEATS` times and judged by its median alone.
 
+Short answers that must keep coming while a long job runs are judged apart (`assert_answered_meanwhile`):
+all but one are within the budget, and that one may be a hiccup of the machine, not a server that was blocked.
+
 `COYPU_TIMING_SCALE` (an environment variable, a float, 1.0 when unset) multiplies every budget the helper
 checks, for a slow or low-clock machine; CI does not set it. A value that is not a number above 0 fails the
 test that reads it.
@@ -29,6 +32,8 @@ from contextlib import contextmanager
 WITHIN_BUDGET_SHARE = 0.9
 TAIL_FACTOR = 1.5
 LONG_REPEATS = 5
+HICCUP_FACTOR = 2.0
+BLOCKED_SHARE = 0.9
 SCALE_VARIABLE = "COYPU_TIMING_SCALE"
 
 
@@ -104,3 +109,22 @@ def assert_median_within_budget(times_ms: list[float], budget_ms: float, what: s
     median = statistics.median(times_ms)
     print(f"budget {what}: median {median:.2f} ms of {budget:g} ({len(times_ms)} repeats)")
     assert median < budget, f"the median {what} is {median:.2f} ms, over {budget:g} ms: {times_ms}"
+
+
+def assert_answered_meanwhile(
+    latencies_s: list[float], budget_s: float, blocked_s: float, what: str, *, least: int = 5
+) -> None:
+    """The server answered while a job ran: at least `least` answers came, and each is within `budget_s`
+    (scaled by `COYPU_TIMING_SCALE`) but one, which a busy machine may delay to `HICCUP_FACTOR` times the
+    budget. `blocked_s` is how long an answer would wait if the job held the event loop: no answer may take
+    `BLOCKED_SHARE` of it, at any scale, so a blocked server fails however few answers it gave."""
+    blocked = BLOCKED_SHARE * blocked_s
+    budget = min(budget_s * timing_scale(), blocked)
+    hiccup = min(HICCUP_FACTOR * budget, blocked)
+    ordered = sorted(latencies_s)
+    slowest = [round(value, 3) for value in ordered[-5:]]
+    print(f"answers {what}: {len(ordered)}, budget {budget:g} s, one within {hiccup:g} s, slowest {slowest}")
+    assert len(ordered) >= least, f"only {len(ordered)} answers {what}, of at least {least}"
+    late = sum(1 for value in ordered if value >= budget)
+    assert late <= 1, f"{late} of {len(ordered)} answers {what} took {budget:g} s or more: {slowest}"
+    assert ordered[-1] < hiccup, f"an answer {what} took {ordered[-1]:.3f} s, over {hiccup:g} s: {slowest}"

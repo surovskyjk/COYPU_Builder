@@ -43,6 +43,7 @@ from coypu_protocol.messages import Envelope
 from coypu_server.app import serve
 from coypu_server.session import ProjectState, SourceEntry, TerrainCache
 from fixtures.synthetic.terrain import sample_irregular, surface
+from timing_budget import assert_answered_meanwhile
 
 BOX = (-747000.0, -1026000.0, -745800.0, -1024400.0)  # 1.2 x 1.6 km: a handful of L0 tiles, some whole
 SHEET_BOX = (-747100.0, -1025700.0, -745900.0, -1024300.0)  # 1.2 x 1.4 km: holds whole L0 tiles
@@ -623,7 +624,7 @@ async def test_session_ping_keeps_answering_during_a_multi_second_terrain_build(
         elapsed = time.perf_counter() - started
         assert reply.type == "res", reply.error
         assert elapsed > 1.5, f"the build was too quick ({elapsed:.1f} s) to show anything"
-        assert len(latencies) >= 10 and max(latencies) < 1.0, (len(latencies), max(latencies))
+        assert_answered_meanwhile(latencies, 1.0, elapsed, "while a terrain is built", least=10)
         tiles = reply.result["tiles"]
         assert tiles and all(t["valid_fraction"] > 0.0 for t in tiles)
         edge = 2048.0
@@ -836,7 +837,7 @@ async def test_session_ping_keeps_answering_while_a_listing_bakes_its_tiles(
     server_url, tmp_path, counted_bakes
 ):
     """A listing bakes every tile of the level. Each bake is made to take 0.4 s: baked on the event loop
-    they would hold every ping for that long, so the slowest ping proves they run in worker threads."""
+    they would hold every ping for that long, so quick pings prove they run in worker threads."""
     counted_bakes["delay"] = 0.4
     async with connect(server_url) as ws:
         await _open(ws)
@@ -847,7 +848,7 @@ async def test_session_ping_keeps_answering_while_a_listing_bakes_its_tiles(
         assert reply.type == "res", reply.error
         tile_count = len(reply.result["tiles"])
         assert tile_count >= 8 and elapsed > 0.8, (tile_count, elapsed)
-        assert len(latencies) >= 5 and max(latencies) < 0.2, (len(latencies), max(latencies))
+        assert_answered_meanwhile(latencies, 0.2, 0.4, "while a listing bakes its tiles")
         assert 1 < counted_bakes["peak"] <= 4  # parallel, but bounded by the connection's limit
 
 

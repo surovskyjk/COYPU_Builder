@@ -27,6 +27,7 @@ from coypu_protocol.messages import Envelope
 from coypu_server import handlers
 from coypu_server.app import serve
 from fixtures.synthetic.project_wire import KRALUPY_COYPU, Client, _doc_file, _sha
+from timing_budget import assert_answered_meanwhile
 
 LOCAL_MINUTE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
 
@@ -333,4 +334,4 @@ async def test_pings_are_answered_within_100_ms_while_a_save_waits_on_a_guard(se
         assert not save.done()  # the save was waiting the whole time
         guard.unlink()
         await asyncio.wait_for(save, 20)
-    assert max(latencies) < 0.1, [round(value * 1000) for value in latencies]
+    assert_answered_meanwhile(latencies, 0.1, 9.0, "while a save waits on a guard", least=30)

@@ -5,7 +5,13 @@ from __future__ import annotations
 
 import pytest
 
-from timing_budget import SCALE_VARIABLE, assert_median_within_budget, assert_within_budget, timing_scale
+from timing_budget import (
+    SCALE_VARIABLE,
+    assert_answered_meanwhile,
+    assert_median_within_budget,
+    assert_within_budget,
+    timing_scale,
+)
 
 # 20 samples against a 10 ms budget: the median is 9.5 ms, and 18 of them are under 15 ms
 SAMPLES = [8.0] * 6 + [9.0] * 4 + [10.0] * 4 + [12.0] * 3 + [14.0] + [20.0, 30.0]
@@ -61,3 +67,30 @@ def test_an_unset_or_empty_scale_is_one(monkeypatch):
     assert timing_scale() == 1.0
     monkeypatch.setenv(SCALE_VARIABLE, " ")
     assert timing_scale() == 1.0
+
+
+def test_one_late_answer_is_a_hiccup_and_two_are_not():
+    assert_answered_meanwhile([0.01] * 20 + [0.52], 0.5, 3.0, "op")
+    with pytest.raises(AssertionError, match=r"2 of 22 answers op took 0\.5 s or more"):
+        assert_answered_meanwhile([0.01] * 20 + [0.52, 0.6], 0.5, 3.0, "op")
+    with pytest.raises(AssertionError, match="an answer op took 1.100 s, over 1 s"):
+        assert_answered_meanwhile([0.01] * 20 + [1.1], 0.5, 3.0, "op")
+
+
+def test_a_blocked_server_fails_with_one_late_answer_or_too_few(monkeypatch):
+    """A job that holds the event loop delays the answer in flight for as long as it runs, and the next ones
+    come after it: one late answer among quick ones, or hardly any. No scale excuses it."""
+    for scale in ("1", "4"):
+        monkeypatch.setenv(SCALE_VARIABLE, scale)
+        with pytest.raises(AssertionError, match="an answer op took 0.980 s"):
+            assert_answered_meanwhile([0.98] + [0.01] * 9, 0.2 if scale == "1" else 0.6, 1.0, "op")
+        with pytest.raises(AssertionError, match="only 2 answers op, of at least 5"):
+            assert_answered_meanwhile([0.01, 0.98], 0.2, 1.0, "op")
+
+
+def test_the_scale_widens_the_budget_of_an_answer(monkeypatch):
+    late = [0.01] * 9 + [0.3, 0.35]
+    with pytest.raises(AssertionError, match="2 of 11 answers op"):
+        assert_answered_meanwhile(late, 0.2, 3.0, "op")
+    monkeypatch.setenv(SCALE_VARIABLE, "2")
+    assert_answered_meanwhile(late, 0.2, 3.0, "op")
