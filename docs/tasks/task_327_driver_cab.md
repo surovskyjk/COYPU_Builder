@@ -15,7 +15,7 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
 
    | Value | Source | When there is none |
    |---|---|---|
-   | speed, acceleration, forces | `run.get` (`RunTable`) | no force gauge |
+   | speed, acceleration, forces | `run.get` (`RunTable`) | the gauge says *No forces* |
    | permitted speed | `speeds.get` for the run's own tier, not stale | *No permitted speed*, and no mark on the dial |
    | next stop | the run's stops | the line is left out |
    | gradients | the alignment's frame table | an empty strip |
@@ -28,7 +28,7 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
 
 ## Interfaces
 
-- `CabLayout.of(spec) -> CabLayout`: `eye`, `floor_y`, `desk`, `kind`; `CabCamera.eye_offset(spec)` keeps its signature and reads it.
+- `CabLayout.of(spec) -> CabLayout`: `eye`, `floor_y`, `desk_y`, `kind`; `CabCamera.eye_offset(spec)` keeps its signature and reads it.
 - `Car.show_inside(on)`, `Car.is_inside_shown()`, `Car.inside()`, `Car.cab() -> CabInterior`, `Car.show_to_cab(on)`, `Car.set_lamp_level(level)`,
   `Car.holds(point)`.
 - `CabRide`: decides each frame which insides are drawn, asks for the permitted speeds, draws the display and takes the presses, for the PC and VR alike.
@@ -55,7 +55,7 @@ is shown. No downloaded models, no maker names, no logos. A budget of T-310 for 
 `client/addons/coypu_viewport/scene/cab/` (new), `scene/vehicles/vehicle_saloon.gd`, `cameras/ride_camera.gd`, `cameras/front_camera.gd` (new); the
 vehicle scripts, the camera manager and the cab camera of `coypu_viewport`; the ribbon and an icon of `coypu_shell`; the cab mode, panel, actions, pointer
 and rig of `coypu_xr`; `RunTable` of `coypu_core`; `VideoWriter` of `coypu_output`; `client/scene/main.gd`, `client/project.godot`; the picture stage
-`client/tools/capture/cab_stage.tscn` with its made-up line `cab_line.gd`; tests; the translations; chapters 02, 04, 05, 11, 28 and 30.
+`client/tools/capture/cab_stage.tscn` with its made-up line `cab_line.gd`; the names of the cameras in `scenario.gd`, `capture_driver.gd` and `kralupy_m2.json`; ADR 0026; `.gitignore`; tests; the translations; chapters 02, 04, 05, 11, 28 and 30, and the index.
 
 ## Pictures
 
@@ -71,6 +71,10 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=valueâ€
 - The headlights begin dimmed, as they burned before; *full* is 1.7 times as bright. The switches keep their positions when another train comes.
 - The clock on the display is the run's or the plan's and is named so. Builder has no time of the day.
 - The gauges show force and acceleration, not brake pressure: the project has no brake pressure.
+- A road vehicle has the wheel, the driver's display, the keys and the emergency button, but no gauges, radio or list of stops.
+- The mouse wheel narrows the view down to 18Â°, to read the display from the seat; F undoes it. In VR one leans in.
+- By day the headlights change nothing one sees from the seat but their key; in the evening they light the track.
+- Kinds of car are built in parts of 8 to 55 ms right after a train is loaded; in VR those are single long frames at the load, not on entering.
 - The radio says *no connection*, and the emergency brake, the direction switch and the pedal are only to be seen.
 - A permitted speed is shown only when the run was computed for a design's tier and neither the run nor the speeds are out of date.
 - Exported videos *with the run, in the cab* keep the eye of T-124 and show no cab.

@@ -13,8 +13,9 @@ const _LEVER_TAU_S := 0.22
 const _BLIND_TAU_S := 0.28
 const _KEY_TAU_S := 0.05
 const _KEY_DOWN_M := 0.006
-const _WIPER_REST_DEG := 80.0
-const _WIPER_REACH_DEG := 96.0
+## The wipers rest pointing away from each other and stop short of each other at the end of a stroke.
+const _WIPER_REST_DEG := 84.0
+const _WIPER_REACH_DEG := 82.0
 ## The steering wheel turns this many times as far as the front wheels.
 const _STEERING := 15.0
 
@@ -132,7 +133,7 @@ func _pose_wipers() -> void:
 	var out := 0.5 - 0.5 * cos(TAU * _stroke)
 	for i in _wipers.size():
 		var side := -1.0 if i == 0 else 1.0
-		_wipers[i].transform = _model.wipers[i] * Transform3D(Basis(Vector3.BACK, -side * deg_to_rad(_WIPER_REST_DEG - _WIPER_REACH_DEG * out)), Vector3.ZERO)
+		_wipers[i].transform = _model.wipers[i] * Transform3D(Basis(Vector3.BACK, side * deg_to_rad(_WIPER_REST_DEG - _WIPER_REACH_DEG * out)), Vector3.ZERO)
 
 
 ## How far the wipers are through their stroke, 0 at rest.

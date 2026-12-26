@@ -255,7 +255,7 @@ func test_the_mouse_works_only_the_keys_and_only_on_the_desktop() -> void:
 	assert_int(_ride.switches.position(CabSwitches.CAB_LIGHT)).is_equal(0)
 
 
-func test_the_levers_follow_the_run_and_the_speeds_are_read_once_per_entry() -> void:
+func test_the_levers_follow_the_run_and_the_speeds_are_read_once_for_a_run() -> void:
 	var lead := _enter_cab()
 	await get_tree().process_frame
 	for i in 120:
@@ -329,11 +329,13 @@ func test_the_sheet_is_drawn_seldom_and_only_for_the_cab() -> void:
 	_enter_cab()
 	var sheet := _ride.sheet()
 	assert_int(_ride._view.render_target_update_mode).is_equal(SubViewport.UPDATE_ONCE)
-	var drawn := [0]
-	sheet.draw.connect(func() -> void: drawn[0] += 1)
-	for i in 60:
+	assert_object(sheet).is_not_null()
+	var drawn := 0
+	for i in 120:
+		_ride._view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_ride.advance(_DT)
-	assert_float(CabRide.REDRAW_S).is_greater_equal(0.2)
+		drawn += int(_ride._view.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	assert_int(drawn).is_between(8, 10)
 	_cameras.set_mode(CameraManager.Mode.ORBIT)
 	_ride.advance(_DT)
 	assert_int(_ride._view.render_target_update_mode).is_equal(SubViewport.UPDATE_DISABLED)
@@ -362,3 +364,93 @@ func test_the_insides_are_ready_before_the_cab_is_entered() -> void:
 	assert_object(CabKit.of(_train.car(1).spec())._inside).is_not_null()
 	assert_array(_ride._to_build).is_empty()
 	assert_object(_train.car(0).cab()).is_null()
+
+
+## The driver's display is seen whole from the driver's eye, its lowest line, which calls it an illustration, included: no fitting, and in a road
+## vehicle not the wheel, whichever way it is turned, stands before it.
+func test_nothing_stands_before_the_drivers_display() -> void:
+	for file in _files():
+		var train: TrainsetNode = auto_free(TrainsetNode.build(CabLine.trainset(file, _CATALOGUE)))
+		var layout := CabLayout.of(train.car(0).spec())
+		if layout == null:
+			continue
+		var model := CabKit.of(train.car(0).spec()).fittings()
+		var size := CabModel.DISPLAY_SIZE * model.display_scale
+		for x: float in [-0.48, 0.0, 0.48]:
+			for y: float in [-0.48, 0.0, 0.48]:
+				var at := model.display_at * Vector3(x * size.x, y * size.y, 0.002)
+				assert_object(_first_hit(model.mesh, layout.eye, at)).append_failure_message("%s: a fitting at %.2f, %.2f" % [file, x, y]).is_null()
+				if model.wheel == null:
+					continue
+				for turn in 12:
+					var into := (model.wheel_at * Transform3D(Basis(Vector3.BACK, TAU * turn / 12.0), Vector3.ZERO)).affine_inverse()
+					assert_object(_first_hit(model.wheel, into * layout.eye, into * at)).append_failure_message("%s: the wheel at %.2f, %.2f" % [file, x, y]).is_null()
+
+
+## The wipers rest pointing away from each other, low on the glass, and never touch on their way. Read from the pieces that are drawn.
+func test_the_wipers_sweep_the_glass_and_never_cross() -> void:
+	var lead := _enter_cab()
+	var arms: Array[MeshInstance3D] = []
+	for piece in lead.pieces():
+		if String(piece.name).begins_with("Wiper"):
+			arms.append(piece)
+	assert_int(arms.size()).is_equal(2)
+	var long := arms[0].mesh.get_aabb().end.y
+	var rest := [arms[0].transform, arms[1].transform]
+	assert_float((arms[0].transform * Vector3(0, long, 0)).x).is_less(arms[0].transform.origin.x - long * 0.8)
+	assert_float((arms[1].transform * Vector3(0, long, 0)).x).is_greater(arms[1].transform.origin.x + long * 0.8)
+	_ride.switches.set_position(CabSwitches.WIPERS, 2)
+	var highest := 0.0
+	for i in 120:
+		_ride.advance(_DT)
+		var left := arms[0].transform * Vector3(0, long, 0)
+		var right := arms[1].transform * Vector3(0, long, 0)
+		assert_float(right.x - left.x).append_failure_message("frame %d" % i).is_greater(0.03)
+		highest = maxf(highest, left.y)
+	assert_float(highest).is_greater((rest[0] * Vector3(0, long, 0)).y + long * 0.5)
+
+
+## The blind that is drawn comes down, and the light in the cab is on the car's own lining too, which stays dark in the evening without it.
+func test_the_blind_and_the_cab_light_are_seen() -> void:
+	var lead := _enter_cab()
+	var blind: MeshInstance3D = lead.get_node("SunBlind")
+	assert_bool(blind.visible).is_false()
+	_ride.switches.set_position(CabSwitches.SUN_BLIND, 2)
+	for i in 120:
+		_ride.advance(_DT)
+	assert_bool(blind.visible).is_true()
+	assert_float(blind.get_instance_shader_parameter(&"down")).is_equal_approx(_ride.switches.blind_down(), 0.01)
+	var inside := _train.car(0).inside()
+	assert_float(inside.get_instance_shader_parameter(&"cab_light")).is_equal(0.0)
+	assert_float(inside.get_instance_shader_parameter(&"cab_from")).is_equal_approx(CabLayout.of(_train.car(0).spec()).wall_f, 1e-6)
+	_ride.switches.set_position(CabSwitches.CAB_LIGHT, 1)
+	assert_float(inside.get_instance_shader_parameter(&"cab_light")).is_equal(1.0)
+
+
+## A key's name stays over the key while the train runs on under a pointer that rests.
+func test_the_name_rides_with_the_key() -> void:
+	var lead := _enter_cab()
+	_mouse_at(CabSwitches.WIPERS, false)
+	var over := func() -> Vector3: return lead.global_transform.affine_inverse() * _ride._name.global_position
+	var before: Vector3 = over.call()
+	_playback.seek(_playback.time() + 3.0)
+	_ride.advance(_DT)
+	assert_float(before.distance_to(over.call())).is_less(0.002)
+
+
+## The wheel leans in on the display, as far as its small print, and F sits back.
+func test_the_mouse_wheel_leans_in_and_f_sits_back() -> void:
+	_enter_cab()
+	var camera := _cameras.active_camera()
+	var wide := camera.fov
+	var notch := InputEventAction.new()
+	notch.action = "camera_zoom_in"
+	notch.pressed = true
+	for i in 30:
+		_cameras.forward_input(notch)
+	assert_float(camera.fov).is_equal_approx(RideCamera.NARROWEST_DEG, 1e-4)
+	var ahead := InputEventAction.new()
+	ahead.action = "camera_follow_train"
+	ahead.pressed = true
+	_cameras.forward_input(ahead)
+	assert_float(camera.fov).is_equal_approx(wide, 1e-4)

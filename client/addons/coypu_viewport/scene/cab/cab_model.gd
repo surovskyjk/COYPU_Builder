@@ -19,7 +19,7 @@ const _SECTION: Array[Vector2] = [Vector2(0.15, -0.34), Vector2(0.10, -0.08), Ve
 const _WORKTOP := 6
 const _SLOPE := 7
 const KEY_SIZE := Vector3(0.074, 0.016, 0.060)
-const DISPLAY_SIZE := Vector2(0.272, 0.204)
+const DISPLAY_SIZE := Vector2(0.300, 0.225)
 
 var layout: CabLayout
 var mesh: ArrayMesh
@@ -39,6 +39,8 @@ var wipers: Array[Transform3D] = []
 var lamp_at := Vector3.ZERO
 ## The middle of the driver's display.
 var display_at := Transform3D.IDENTITY
+## Its size, in parts of [constant DISPLAY_SIZE].
+var display_scale := 1.0
 
 var _shape: CabShape
 var _frames: Array[Transform3D] = []
@@ -286,10 +288,11 @@ func _draw_dashboard() -> void:
 	_shape.sweep(VehicleShape.PAINT, _frames, section.slice(4, 7), PLASTIC, _rises, 0.03, layout.fit)
 	_shape.sweep(VehicleShape.MATTE, _frames, section.slice(6), DESK, _rises, 0.03, layout.fit)
 	var middle := _frame(0.0, Vector2(0.0, edge))
-	var size := DISPLAY_SIZE * (0.62 if small else 0.80)
+	display_scale = 0.62 if small else 0.80
+	var size := DISPLAY_SIZE * display_scale
 	# The display stands up from the dashboard behind the wheel.
 	var lean := Basis(Vector3.RIGHT, deg_to_rad(-22.0))
-	var at := middle * Transform3D(lean, Vector3(0, 0.055 + size.y * 0.5, -0.225 if small else -0.275))
+	var at := middle * Transform3D(lean, Vector3(0, 0.095 + size.y * 0.5, -0.225 if small else -0.275))
 	_shape.cushion(VehicleShape.MATTE, at, Vector3(size.x + 0.03, size.y + 0.03, 0.05), 0.010, DARK)
 	display_at = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0256))
 	_shape.picture(display_at, size, CabSheet.part(CabSheet.DRIVER))
@@ -309,7 +312,7 @@ func _draw_wheel(edge: float, small: bool) -> void:
 	var radius := 0.185 if small else 0.225
 	var lean := deg_to_rad(62.0 if small else 42.0)
 	# Z is the column: it points from the hub to the driver.
-	wheel_at = Transform3D(Basis(Vector3.RIGHT, -lean), layout.from_eye(0.0, -0.43 if small else -0.57, edge - 0.10))
+	wheel_at = Transform3D(Basis(Vector3.RIGHT, -lean), layout.from_eye(0.0, -0.46 if small else -0.60, edge - 0.10))
 	var foot := wheel_at.origin - wheel_at.basis.z * 0.42
 	_shape.rod(VehicleShape.MATTE, wheel_at.origin - wheel_at.basis.z * 0.03, foot, 0.040, 0.055, 14, DARK)
 	var ring := CabShape.new()
@@ -354,7 +357,7 @@ func _draw_seat() -> void:
 		_shape.cushion(VehicleShape.MATTE, Transform3D(Basis.IDENTITY, layout.from_eye(side * 0.31, -0.50, -0.06)), Vector3(0.06, 0.045, 0.32), 0.018, DARK)
 		_shape.rod(VehicleShape.STEEL, layout.from_eye(side * 0.31, -0.51, -0.18), layout.from_eye(side * 0.27, -0.66, -0.25), 0.014, 0.014, 8, BARE.darkened(0.5))
 	_shape.cushion(VehicleShape.SEAT, back * Transform3D(Basis.IDENTITY, Vector3(0, 0.44, 0.0)), Vector3(0.27, 0.17, 0.09), 0.04, CLOTH)
-	_shape.cushion(VehicleShape.PAINT, back * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, -0.062)), Vector3(0.42, 0.78, 0.02), 0.009, DARK)
+	_shape.cushion(VehicleShape.PAINT, back * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0.062)), Vector3(0.42, 0.78, 0.02), 0.009, DARK)
 
 
 func _draw_room() -> void:

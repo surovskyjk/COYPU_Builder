@@ -160,6 +160,8 @@ func show_inside(on: bool) -> void:
 			_cab = CabInterior.new()
 			add_child(_cab)
 			_cab.setup(kit.fittings(), _pivot_distance_m)
+			_inside.set_instance_shader_parameter(&"cab_from", kit.layout.wall_f if not is_nan(kit.layout.wall_f) else -kit.layout.eye.z - 0.6)
+			set_cab_light(0.0)
 	if _inside == null or on == _is_inside:
 		return
 	_is_inside = on
@@ -293,6 +295,12 @@ func set_lamp_level(level: float) -> void:
 	for node: MeshInstance3D in [_body, _detail, _mid, _far]:
 		node.set_instance_shader_parameter(&"head_lamps", level)
 	light_lamps(_evening)
+
+
+## The light in the cab, 0 to 1, on the car's own lining there; the saloon's lamps do not reach it (T-327).
+func set_cab_light(value: float) -> void:
+	if _inside != null:
+		_inside.set_instance_shader_parameter(&"cab_light", value)
 
 
 func lamp_level() -> float:

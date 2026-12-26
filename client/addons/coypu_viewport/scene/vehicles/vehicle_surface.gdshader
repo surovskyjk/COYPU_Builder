@@ -13,6 +13,9 @@ instance uniform vec4 bend_turn = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform vec3 bend_to = vec3(0.0);
 // How bright the driver has set the head lamps (T-327): 0 off, 1 as they burn by themselves.
 instance uniform float head_lamps = 1.0;
+// The place forward from which the inside is the driver's cab, and the light there (T-327).
+instance uniform float cab_from = 1.0e6;
+instance uniform float cab_light = 0.0;
 
 const int PAINT = 0;
 const int MATTE = 1;
@@ -188,7 +191,7 @@ void fragment() {
 		// Lit by its own lamps in the evening; by day only what comes in through the windows.
 		// Faces that look down from the lamps are lit best; what stands low or looks away from them is dimmer.
 		float shade = 0.62 + 0.22 * outward.y + 0.16 * sin(place.z * 2.4) * near_by;
-		emitted = colour * vec3(1.0, 0.86, 0.66) * 0.36 * shade * evening;
+		emitted = colour * vec3(1.0, 0.86, 0.66) * 0.36 * shade * mix(evening, cab_light, smoothstep(cab_from - 0.05, cab_from + 0.05, -place.z));
 		AO = 0.75;
 		AO_LIGHT_AFFECT = 0.0;
 	} else if (kind == BEACON) {

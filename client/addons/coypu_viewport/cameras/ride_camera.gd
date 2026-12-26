@@ -7,12 +7,16 @@ extends CameraRig
 const LOOK_SPEED := 0.0035
 const PITCH_LIMIT := deg_to_rad(80.0)
 const YAW_LIMIT := deg_to_rad(150.0)
+## The wheel leans the rider in on what is in the middle of the view, the driver's display for one: the view's angle, by this share a notch.
+const NARROWEST_DEG := 18.0
+const _ZOOM_STEP := 0.88
 
 var _trainset: TrainsetNode
 var _looking := false
 var _yaw := 0.0
 var _pitch := 0.0
 var _place_known := false
+var _widest := 0.0
 
 
 func bind_subject(trainset: TrainsetNode, _controller: PlaybackController) -> void:
@@ -58,17 +62,31 @@ func look_ahead() -> void:
 	_yaw = 0.0
 	_pitch = rest_pitch()
 	_camera.rotation = Vector3(_pitch, 0.0, 0.0)
+	if _widest > 0.0:
+		_camera.fov = _widest
 
 
 func handle_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera_follow_train"):
 		look_ahead()
+	elif event.is_action_pressed("camera_zoom_in"):
+		_zoom(_ZOOM_STEP)
+	elif event.is_action_pressed("camera_zoom_out"):
+		_zoom(1.0 / _ZOOM_STEP)
 	elif event.is_action_pressed("camera_orbit_rotate"):
 		_looking = true
 	elif event.is_action_released("camera_orbit_rotate"):
 		_looking = false
 	elif event is InputEventMouseMotion and _looking:
 		var motion := (event as InputEventMouseMotion).relative
-		_yaw = clampf(_yaw + motion.x * LOOK_SPEED, -YAW_LIMIT, YAW_LIMIT)
-		_pitch = clampf(_pitch + motion.y * LOOK_SPEED, -PITCH_LIMIT, PITCH_LIMIT)
+		var speed := LOOK_SPEED * (_camera.fov / _widest if _widest > 0.0 else 1.0)
+		_yaw = clampf(_yaw + motion.x * speed, -YAW_LIMIT, YAW_LIMIT)
+		_pitch = clampf(_pitch + motion.y * speed, -PITCH_LIMIT, PITCH_LIMIT)
 		_camera.rotation = Vector3(_pitch, _yaw, 0.0)
+
+
+## The view's angle narrows and widens again, never wider than it began.
+func _zoom(share: float) -> void:
+	if _widest <= 0.0:
+		_widest = _camera.fov
+	_camera.fov = clampf(_camera.fov * share, NARROWEST_DEG, _widest)

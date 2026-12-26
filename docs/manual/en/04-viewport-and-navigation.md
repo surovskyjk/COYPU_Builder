@@ -2,7 +2,7 @@
 
 [Contents](index.md) · [Česky](../cs/04-viewport-and-navigation.md)
 
-This chapter describes the parts of the window, the three cameras, the view modes and the **Settings**
+This chapter describes the parts of the window, the four cameras, the view modes and the **Settings**
 window. The screenshots show the default **Engineering** interface style.
 
 ## The parts of the window
@@ -126,7 +126,8 @@ the line.
 
 You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams, trolleybuses, buses and service cars
 each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
-you see the cant in curves. Drag with the left button to look around; **F** looks ahead again.
+you see the cant in curves. Drag with the left button to look around. The mouse wheel leans you
+in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
 
 ![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
 
@@ -154,7 +155,9 @@ by one:
 | **Display** | three steps of brightness |
 
 Builder plays a run that is already computed. The power and brake lever therefore moves with the run and cannot be
-moved by hand, and the emergency brake, the direction switch, the pedal and the radio are there only to be seen.
+moved by hand, and the emergency brake, the direction switch, the pedal and the radio are there only to be seen. The
+head lamps light the track in the evening; by day you see no difference from the seat. A road vehicle has a steering
+wheel, the driver's display and the keys, but no gauges, radio or list of stops.
 
 ### In front (4)
 

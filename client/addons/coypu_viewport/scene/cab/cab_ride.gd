@@ -4,12 +4,16 @@ extends Node3D
 ## their inside, and in the leading cab keeps the desk alive: its displays, levers, wipers and keys.
 ##
 ## The displays are one sheet in a small viewport, drawn anew at most five times a second and only while the cab shows. The permitted speeds are
-## read from the project (`speeds.get`) when the cab view begins and when the project's speeds may have changed, never from a frame (ADR 0007).
+## read from the project (`speeds.get`) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
 
 const REDRAW_S := 0.2
 const FULL_BEAM := 1.7
 const _NAME_ABOVE_M := 0.055
 const SPEEDS_METHOD := "speeds.get"
+## The speeds are asked for this long after the last change, and again this long after a refusal, so many times in all.
+const _SETTLE_S := 0.3
+const _AGAIN_S := 2.0
+const _TRIES := 4
 
 ## A switch was pressed, by the mouse or by a controller.
 signal pressed(id: StringName)
@@ -23,7 +27,6 @@ var _in_cab := Callable()
 var _by_mouse := Callable()
 var _request := Callable()
 var _permitted: Dictionary = {}
-var _permitted_for := ""
 var _asked := 0
 var _to_build: Array[Callable] = []
 var _view: SubViewport
@@ -84,11 +87,9 @@ func bind(trainset: TrainsetNode, playback: PlaybackController, line: AlignmentT
 	_playback = playback
 	_line = line
 	_permitted = {}
-	_permitted_for = ""
 	_set_lamps()
 	_to_build = _parts_of(trainset)
-	if _riding:
-		_read_speeds()
+	_read_speeds()
 
 
 ## What the insides of a train need built, each kind of car once. It is built one part a frame after the train came, so that entering the cab, which in VR
@@ -107,14 +108,6 @@ static func _parts_of(trainset: TrainsetNode) -> Array[Callable]:
 		if i == 0:
 			out.append(func() -> void: CabKit.build_part(spec, true))
 	return out
-
-
-## The view changed its camera: entering the cab reads the permitted speeds.
-func view_changed() -> void:
-	var riding := _has_train() and _in_cab.is_valid() and bool(_in_cab.call())
-	if riding and (not _riding or _permitted_for.is_empty()):
-		_read_speeds()
-	_riding = riding
 
 
 func readings() -> Dictionary:
@@ -138,27 +131,34 @@ func _has_train() -> bool:
 
 
 func _on_speeds_maybe_changed() -> void:
-	_permitted_for = ""
-	if _riding:
-		_read_speeds()
+	_permitted = {}
+	_read_speeds(_SETTLE_S)
 
 
-## Coroutine. The permitted speeds of the bound run: those of its own tier, while neither the run nor the speeds are out of date.
-func _read_speeds() -> void:
+## Coroutine. The permitted speeds of the bound run, asked for after `wait_s`: those of its own tier, while neither the run nor the speeds are out of
+## date. A request that a later change overtakes is dropped, so a row of edits asks once. A busy backend is asked again.
+func _read_speeds(wait_s := 0.0) -> void:
 	_asked += 1
 	var asked := _asked
 	_permitted = {}
-	if not _has_train() or _playback == null or not _playback.is_bound() or not _request.is_valid():
-		return
-	var id := _playback.alignment_id()
-	_permitted_for = id
-	var tier := run_tier(_playback.run_table().run_id(), id)
-	if id.is_empty() or tier.is_empty():
-		return
-	var envelope: IpcEnvelope = await _request.call(SPEEDS_METHOD, {"alignment_id": id})
-	if not is_instance_valid(self) or asked != _asked or envelope == null or envelope.type != "res":
-		return
-	_permitted = permitted_of(envelope.result, envelope.blobs, tier)
+	for i in _TRIES:
+		if wait_s > 0.0:
+			await get_tree().create_timer(wait_s).timeout
+			if not is_instance_valid(self) or asked != _asked:
+				return
+		if not _has_train() or _playback == null or not _playback.is_bound() or not _request.is_valid():
+			return
+		var id := _playback.alignment_id()
+		var tier := run_tier(_playback.run_table().run_id(), id)
+		if id.is_empty() or tier.is_empty():
+			return
+		var envelope: IpcEnvelope = await _request.call(SPEEDS_METHOD, {"alignment_id": id})
+		if not is_instance_valid(self) or asked != _asked:
+			return
+		if envelope != null and envelope.type == "res":
+			_permitted = permitted_of(envelope.result, envelope.blobs, tier)
+			return
+		wait_s = _AGAIN_S
 
 
 ## The tier the run `run_id` was computed for on the alignment `alignment_id`, or empty when it has none, is out of date or is not known.
@@ -203,7 +203,7 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	if not _to_build.is_empty():
 		(_to_build.pop_front() as Callable).call()
-	view_changed()
+	_riding = _in_cab.is_valid() and bool(_in_cab.call())
 	var at := _car_of_view()
 	if at != _shown:
 		_show_round(at)
@@ -211,6 +211,9 @@ func advance(delta: float) -> void:
 		return
 	var lead := _trainset.car(0).cab()
 	lead.advance(delta)
+	if lead.pointed() != &"":
+		# The train runs on under a pointer that rests.
+		_place_name(lead, lead.pointed())
 	_until_redraw -= delta
 	if _until_redraw <= 0.0:
 		_until_redraw = REDRAW_S
@@ -288,6 +291,7 @@ func _curvature() -> float:
 
 
 func _dress(lead: CabInterior) -> void:
+	_trainset.car(0).set_cab_light(float(switches.position(CabSwitches.CAB_LIGHT)))
 	CabMaterials.set_desk(_view.get_texture(), switches.brightness(), float(switches.position(CabSwitches.CAB_LIGHT)), lead.model().lamp_at)
 
 

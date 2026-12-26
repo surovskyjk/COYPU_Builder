@@ -2,7 +2,7 @@
 
 [Obsah](index.md) · [English](../en/04-viewport-and-navigation.md)
 
-Tato kapitola popisuje části okna, tři kamery, režimy zobrazení a okno **Nastavení**.
+Tato kapitola popisuje části okna, čtyři kamery, režimy zobrazení a okno **Nastavení**.
 Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 
 ## Části okna
@@ -127,7 +127,8 @@ trati.
 
 Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trolejbusy, autobusy a služební automobily mají
 každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
-v obloucích vidět převýšení. Tažením levým tlačítkem se rozhlížíte; `F` vrátí pohled dopředu.
+v obloucích vidět převýšení. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
+uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu.
 
 ![Kabina: kolej za čelním sklem, pult s ukazateli, displej řidiče, seznam zastávek a pět kláves](../img/04-cab.png)
 
@@ -155,7 +156,9 @@ posune o jednu polohu:
 | **Displej** | tři stupně jasu |
 
 Builder přehrává už vypočtenou jízdu. Páka tahu a brzdy se proto pohybuje podle jízdy a rukou s ní pohnout nelze.
-Nouzová brzda, přepínač směru, pedál a radiostanice jsou tu jen na pohled.
+Nouzová brzda, přepínač směru, pedál a radiostanice jsou tu jen na pohled. Reflektory
+osvětlí trať večer; ve dne ze sedadla rozdíl neuvidíte. Silniční vozidlo má volant, displej řidiče a klávesy, ale ne
+ukazatele, radiostanici ani seznam zastávek.
 
 ### Čelo (4)
 

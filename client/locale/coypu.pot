@@ -20388,7 +20388,7 @@ msgctxt "bands caption"
 msgid "Str."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/cab/cab_ride.gd:342
+#: client/addons/coypu_viewport/scene/cab/cab_ride.gd:368
 msgctxt "cab"
 msgid "%s: %s"
 msgstr ""

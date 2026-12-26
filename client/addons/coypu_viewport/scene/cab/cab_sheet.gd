@@ -126,7 +126,7 @@ func _draw_driver() -> void:
 
 func _draw_note() -> void:
 	draw_rect(Rect2(0, 456, 640, 24), PANE)
-	_middle(tr("Illustration, not a certified display", "cab"), Vector2(320, 468), 14, GREY)
+	_middle(tr("Illustration, not a certified display", "cab"), Vector2(320, 468), 18, GREY)
 
 
 ## The distance to the next lower speed or stop, in figures and as a bar up to 1 000 m.
@@ -134,7 +134,7 @@ func _draw_target() -> void:
 	if readings["target"] == CabReadings.NO_TARGET:
 		return
 	var metres := float(readings["target_m"])
-	_middle(distance_text(metres), Vector2(44, 44), 20, GREY)
+	_middle(distance_text(metres), Vector2(50, 44), 24, WHITE)
 	var top := _BAR.position.y
 	for i in 11:
 		var y := _BAR.end.y - _bar_height(i * 100.0)
@@ -183,7 +183,7 @@ func _draw_dial() -> void:
 		var long := value % named == 0
 		draw_line(_on_dial(value, _DIAL_R - (24.0 if long else 14.0)), _on_dial(value, _DIAL_R), WHITE, 2.5 if long else 1.5, true)
 		if long:
-			_middle(Fmt.count(value), _on_dial(value, _DIAL_R - 41.0), 17, WHITE)
+			_middle(Fmt.count(value), _on_dial(value, _DIAL_R - 42.0), 20, WHITE)
 	if known:
 		var lower := float(readings["target_ms"]) * CabReadings.KMH if readings["target"] == CabReadings.TO_SPEED else permitted
 		_arc(0.0, minf(lower, permitted), _DIAL_R + 4.0, _DIAL_R + 13.0, DARK)
@@ -201,7 +201,7 @@ func _draw_dial() -> void:
 		_CENTRE + along * 74.0 - across * 6.5, _CENTRE - across * 6.5]), color)
 	draw_circle(_CENTRE, 33.0, color, true, -1.0, true)
 	_middle(Fmt.count(roundi(speed)), _CENTRE, 28, Color.BLACK)
-	_middle("km/h", _CENTRE + Vector2(0, 92), 14, GREY)
+	_middle("km/h", _CENTRE + Vector2(0, 92), 18, GREY)
 
 
 ## The line ahead up to 4 km: the gradients, the speeds that change and the stops.
@@ -213,7 +213,7 @@ func _draw_plan() -> void:
 		var y: float = up.call(metres)
 		draw_line(Vector2(strip.position.x, y), Vector2(_PLAN.end.x - 6, y), GREY if metres in [0, 500, 4000] else DARK, 2.0 if metres == 0 else 1.0)
 		if metres in [0, 100, 200, 500, 1000, 2000, 4000]:
-			_text(Fmt.count(metres), Vector2(_PLAN.position.x + 2, y + 5), 14, GREY, HORIZONTAL_ALIGNMENT_RIGHT, 48)
+			_text(Fmt.count(metres), Vector2(_PLAN.position.x + 2, y + 6), 18, GREY, HORIZONTAL_ALIGNMENT_RIGHT, 50)
 	for row: Array in readings["gradients"]:
 		var y1: float = up.call(minf(row[1], CabReadings.AHEAD_M))
 		var y0: float = up.call(row[0])
@@ -221,8 +221,8 @@ func _draw_plan() -> void:
 		var value: int = row[2]
 		# As on the lines' own signs of gradient: light uphill, dark downhill.
 		draw_rect(box, GREY if value >= 0 else DARK)
-		if box.size.y >= 14.0:
-			_middle(Fmt.count(absi(value)), box.get_center(), 14, Color.BLACK if value >= 0 else WHITE)
+		if box.size.y >= 17.0:
+			_middle(Fmt.count(absi(value)), box.get_center(), 17, Color.BLACK if value >= 0 else WHITE)
 		if box.size.y >= 46.0 and value != 0:
 			for y: float in [box.position.y + 9, box.end.y - 9]:
 				_middle("+" if value > 0 else "−", Vector2(box.get_center().x, y), 15, Color.BLACK if value > 0 else WHITE)
@@ -237,7 +237,7 @@ func _draw_plan() -> void:
 		var tri := PackedVector2Array([Vector2(x - 7, y - 5), Vector2(x + 7, y - 5), Vector2(x, y + 6)]) if lower \
 				else PackedVector2Array([Vector2(x - 7, y + 5), Vector2(x + 7, y + 5), Vector2(x, y - 6)])
 		draw_colored_polygon(tri, YELLOW if lower and readings["target"] == CabReadings.TO_SPEED and is_equal_approx(change["ms"], readings["target_ms"]) else GREY)
-		_text(Fmt.count(roundi(float(change["ms"]) * CabReadings.KMH)), Vector2(x + 11, y + 5), 15, WHITE)
+		_text(Fmt.count(roundi(float(change["ms"]) * CabReadings.KMH)), Vector2(x + 10, y + 6), 18, WHITE)
 	used.clear()
 	for stop: Dictionary in readings["stops_ahead"]:
 		var y: float = up.call(stop["m"])
@@ -245,8 +245,8 @@ func _draw_plan() -> void:
 			continue
 		used.append(y)
 		draw_rect(Rect2(x + 46, y - 6, 12, 12), YELLOW)
-		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", "cab"), 104, 14), Vector2(x + 63, y + 5), 14, WHITE)
-	_text(tr("Ahead, m", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 14, GREY)
+		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", "cab"), 104, 17), Vector2(x + 63, y + 6), 17, WHITE)
+	_text(tr("Ahead, m", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 17, GREY)
 
 
 ## Whether the speed falls at `change`, seen from the one before it.
@@ -262,20 +262,20 @@ func _is_lower(change: Dictionary) -> bool:
 ## The lines under the dial: what the target is, where the permitted speed comes from, the gradient, the place and the time.
 func _draw_lines() -> void:
 	draw_rect(Rect2(0, 356, 640, 100), PANE)
-	var y := 379.0
-	_text(_fitted(target_text(readings), 620, 18), Vector2(12, y), 18, WHITE)
+	var y := 381.0
+	_text(_fitted(target_text(readings), 620, 24), Vector2(12, y), 24, WHITE)
 	var permitted := float(readings["permitted_ms"])
 	var source := tr("No permitted speed for this run", "cab")
 	if not is_nan(permitted):
 		source = tr("Permitted %s km/h, computed for %s", "cab") % [Fmt.count(roundi(permitted * CabReadings.KMH)), String(readings["tier"])]
 		if bool(readings["provisional"]):
 			source += ", " + tr("provisional", "cab")
-	_text(_fitted(source, 620, 16), Vector2(12, y + 23), 16, WHITE if not is_nan(permitted) else MID)
+	_text(_fitted(source, 620, 20), Vector2(12, y + 28), 20, WHITE if not is_nan(permitted) else MID)
 	var place := Fmt.station(float(readings["station_m"]))
 	if not is_nan(readings["gradient"]):
 		place += "   " + tr("Gradient %s ‰", "cab") % Fmt.number(float(readings["gradient"]), 1)
-	_text(place, Vector2(12, y + 60), 16, GREY)
-	_text(time_text(readings), Vector2(330, y + 62), 20, WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 298)
+	_text(place, Vector2(12, y + 63), 20, GREY)
+	_text(time_text(readings), Vector2(330, y + 63), 22, WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 298)
 
 
 static func target_text(read: Dictionary) -> String:
