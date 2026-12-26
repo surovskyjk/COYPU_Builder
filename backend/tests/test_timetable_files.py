@@ -21,6 +21,8 @@ from coypu_io_drawings.grid_pdf import grid_pdf  # noqa: F401  (the PDF needs it
 from coypu_io_reports import timetable_files as files
 from coypu_io_reports import timetable_grid as grid
 from coypu_io_reports import timetable_gtfs as gtfs
+from coypu_io_reports import timetable_reader as reader
+from coypu_io_reports.timetable_cells import clock_of
 from coypu_io_reports.timetable_labels import CS, EN, KEYS
 from coypu_io_reports.timetable_merge import merged
 from coypu_kernel import ids
@@ -85,7 +87,7 @@ def _written(timetable: model.Timetable, kind: str, language: str, **part: Any) 
     return files.xlsx_bytes(sheets, timetable.name)
 
 
-def _read(data: bytes, kind: str, stored: model.Timetable | None = None) -> grid.ReadTimetable:
+def _read(data: bytes, kind: str, stored: model.Timetable | None = None) -> reader.ReadTimetable:
     if kind == "gtfs":
         return gtfs.read_gtfs(data)
     return (files.read_csv if kind == "csv" else files.read_xlsx)(data, stored)
@@ -198,13 +200,13 @@ def test_a_table_pasted_from_a_spreadsheet_is_a_timetable_of_one_line():
     ],
 )
 def test_the_times_a_cell_may_hold(value, seconds):
-    assert grid.clock_of(value) == seconds
+    assert clock_of(value) == seconds
 
 
 @pytest.mark.parametrize("value", ["6:70", "31:00", "six", "=1", "6", "12345", "6:30:99", "٦:٣٠x"])
 def test_a_wrong_time_is_refused(value):
     with pytest.raises(MessageError) as refused:
-        grid.clock_of(value)
+        clock_of(value)
     assert refused.value.key == "timetable_file.bad_time"
 
 
@@ -229,16 +231,15 @@ def test_what_cannot_be_read_is_named_with_its_line():
         ]
     )
     read = _read(text.encode(), "csv")
-    assert [(row.line, row.reason.key) for row in read.skipped] == [
-        (2, "timetable.bad_code"),
-        (7, "timetable_file.bad_number"),
-        (8, "timetable_file.bad_trip"),
-        (5, "timetable.trip_too_short"),
-        (10, "timetable_file.unknown_row"),
-        (11, "timetable_file.unknown_row"),
-        (15, "timetable_file.unknown_trip"),
+    assert [(row.line, row.column, row.reason.key) for row in read.skipped] == [
+        (2, 2, "timetable.bad_code"),
+        (8, 4, "timetable_file.bad_trip_time"),
+        (7, 2, "timetable_file.bad_number"),
+        (10, 0, "timetable_file.unknown_row"),
+        (11, 0, "timetable_file.unknown_row"),
+        (15, 3, "timetable_file.unknown_trip"),
     ]
-    assert [one.number for one in read.trips] == [1]
+    assert [one.number for one in read.trips] == [1, 3], "a stop whose station is unreadable is still a stop"
     assert len(read.blocks) == 1 and len(read.blocks[0].trips) == 1
 
 

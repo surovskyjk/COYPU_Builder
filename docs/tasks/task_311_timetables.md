@@ -101,3 +101,23 @@ vehicle duty), written by the standard library's `zipfile` and `csv`, read with 
 - Measured in the window at 1280 x 800, 80 stops by 300 trips, without waiting for the display: a frame takes 8.5 ms while it scrolls 60 px a frame (95 % within 17.5 ms) and 5.5 ms when it stands, on a PC busy with other runs. A paste of 200 x 24 cells is one command.
 - Captures `timetable_1280` and `timetable_cs_1280`; the project is `run_plans.coypub`, the line is made up in the scenario. Manual: chapter 39.
 - Not built: a trip's stop is not dragged with the mouse, columns keep their width, and a duty's trips are told by the texts in the table, not drawn as a bar.
+
+### Repair round, after the review of A and B
+
+- **Reading is apart from writing.** `timetable_grid` writes the tables; `timetable_cells` reads one cell, `timetable_reader` the tables, `timetable_match`
+  finds which stored stop, trip or direction a row means, `timetable_merge` joins them and counts.
+- **A typed number in a time cell** (630, 705, 7.05), which a spreadsheet program stores as days, is read as it was typed. A whole number as a
+  running time is minutes, as a dwell seconds. The model checks the range of every time, so no command stores a timetable that cannot be read again.
+- **A stored timetable that cannot be read** stays in `timetable.list` with a `problem`; the others work, and it can be deleted.
+- **Nothing is lost for a cell that cannot be read.** The stored value stays, and `skipped` has the sheet, the row, the `column` and `kept`. An import that
+  would delete a trip, a stop or a duty because of such a cell, or take its duty from a trip, is refused whole, with the place and the names.
+- **An import into a timetable** keeps the lines, directions, days and duties the file does not hold. A renamed stop keeps its id and the runs of its direction.
+- **Contract, all optional**: `timetable.import` takes `dry_run` and answers `dry_run`, `from_export`, `changes` (added, changed, removed and the names of the
+  removed, for lines, stops, trips and duties) and `notes`; its `id` is null after a look that stores nothing. `to_plan` answers `part_only` beside `without_run`,
+  which now has only the trips whose direction has no run. `list` answers `problem`.
+- **The client looks at the file first.** "Read it into the open timetable" is on for an export of the open timetable. What an import would delete is shown
+  with its names before it is stored.
+- **A paste with the stops' names** goes by the names and the trips' numbers (`line_paste.gd`), all or nothing. New stops are asked about.
+- **Show as trains...** names its plan by the window each time, unless a person renamed it.
+- **Ctrl+S** in an open cell or in the table's own window takes the cell over, waits for the edits and saves.
+- **After midnight**: a typed time that is within six hours of the stop before only when it is counted a day later is one of the next night.

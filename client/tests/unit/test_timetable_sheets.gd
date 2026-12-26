@@ -147,7 +147,13 @@ func test_a_paste_makes_stops_too() -> void:
 	var dto := TimetableFixture.timetable(2, 0)
 	await _open(dto)
 	_grid.go_to(Vector2i(0, FIRST))
+	var asked: Array = []
+	_grid.asked.connect(func(question: String, action: Callable) -> void: asked.append([question, action]))
 	_grid.paste_text("Mill\t\t\t6:00\t6:30\nPark\t2\t\t6:02\t6:33\nHill\t3\t30\t6:06\t\nWood\t4\t\t6:10\t")
+	await _store.drained()
+	assert_array(_backend.sent("timetable.edit")).override_failure_message("no stop is made without a yes").is_empty()
+	assert_str(asked[0][0]).contains("2 more stops").contains("Hill, Wood")
+	asked[0][1].call()
 	await _store.drained()
 	assert_array(_backend.sent("timetable.edit")).has_size(1)
 	assert_array(_line.stops().map(func(stop: Dictionary) -> String: return stop["name"])).is_equal(["Mill", "Park", "Hill", "Wood"])
@@ -155,6 +161,97 @@ func test_a_paste_makes_stops_too() -> void:
 	assert_array(_column(F)).is_equal(["6:00", "6:02", "6:06", "6:10"])
 	assert_array(_column(F + 1)).is_equal(["6:30", "6:33", "", ""])
 	assert_that(_store.data.trips[_line.trip_ids()[1]]["times"][3]).is_null()
+
+
+func _message_of(text: String) -> Array:
+	var told: Array = []
+	var hear := func(message: String) -> void: told.append(message)
+	_grid.message.connect(hear)
+	_grid.paste_text(text)
+	_grid.message.disconnect(hear)
+	return told
+
+
+## Numbers over the times and names before them: each time goes to its stop and trip, wherever the cursor stands.
+func test_a_table_from_a_spreadsheet_goes_to_its_stops_and_trips() -> void:
+	for at: Vector2i in [Vector2i(F, 0), Vector2i(0, 0), Vector2i(F + 1, FIRST)]:
+		await _open(TimetableFixture.timetable())
+		_grid.go_to(at)
+		var told := _message_of("Zastávka\tStaničení\t5\t41\nJede\t\tW\tSu\nSTOP  1\t0\t6:21\t7:01\nŠtop 2\t500\t6:24\t7:04\nstop 4\t900\t6:29\t|")
+		await _store.drained()
+		assert_array(told).has_size(1)
+		assert_str(told[0]).contains("2 trips")
+		assert_array(_backend.sent("timetable.edit")).has_size(1)
+		assert_array(_column(F + 2)).override_failure_message(str(at)).is_equal(["6:21", "6:24", "6:24:40", "6:29"])
+		assert_array(_column(F)).is_equal(["6:00", "6:02:20", "6:04:40", "6:06:40"])
+		var made: Dictionary = _backend.timetables["tt"]["trips"][-1]
+		assert_int(int(made["number"])).is_equal(41)
+		assert_array(made["day_types"]).is_equal(["Su"])
+		assert_array(_column(F + 3).slice(0, 2)).is_equal(["7:01", "7:04"])
+		assert_int(_line.stops().size()).is_equal(4)
+		assert_int(_grid.wrong_count()).is_equal(0)
+
+
+func test_a_paste_that_does_not_fit_is_refused_as_a_whole() -> void:
+	await _open(TimetableFixture.timetable())
+	_grid.go_to(Vector2i(F, 0))
+	assert_str(_message_of("Stop\t1\nStop 1\t6:01\nStop 2\t6:03\nHarbour\t6:05")[0]).contains("Harbour")
+	assert_str(_message_of("Mill\t6:01\nHarbour\t6:03")[0]).contains("Mill")
+	assert_str(_message_of("1\t3\n6:01\t6:11\n6:03\t6:13")[0]).contains("2 rows of times").contains("4 stops")
+	await _store.drained()
+	assert_array(_backend.sent("timetable.edit")).is_empty()
+	assert_int(_grid.wrong_count()).is_equal(0)
+	# Numbers with a time for every stop go under the numbers' row and not into the days.
+	assert_array(_message_of("1\t3\n6:01\t6:11\n6:03\t6:13\n6:05\t6:15\n6:07\t6:17")).is_empty()
+	await _store.drained()
+	assert_array(_column(F)).is_equal(["6:01", "6:03", "6:05", "6:07"])
+	assert_array(_column(F + 1)).is_equal(["6:11", "6:13", "6:15", "6:17"])
+	assert_str(_line.text(Vector2i(F, 1))).is_equal("W")
+
+
+## A copy of the table itself, names, planned times and all, goes back cell by cell.
+func test_a_copy_of_the_table_pastes_onto_itself() -> void:
+	await _open(TimetableFixture.timetable())
+	_grid.select_range(Vector2i.ZERO, Vector2i(F + 2, FIRST + 3))
+	var copied := _grid.copy_text()
+	_grid.go_to(Vector2i.ZERO)
+	_grid.paste_text(copied.replace("6:06:40", "6:08"))
+	await _store.drained()
+	assert_array(_column(F)).is_equal(["6:00", "6:02:20", "6:04:40", "6:08"])
+	assert_array(_backend.sent("timetable.edit")).has_size(1)
+
+
+func test_a_time_after_midnight_is_typed_as_the_clock_shows_it() -> void:
+	await _open(TimetableFixture.timetable())
+	await _put(Vector2i(F, FIRST), "2355")
+	await _put(Vector2i(F, FIRST + 2), "0:02")
+	assert_array(_column(F)).is_equal(["23:55", "23:57:20", "24:02", "24:01:40"])
+	_grid.go_to(Vector2i(F + 1, FIRST))
+	_grid.paste_text("23:50\n23:58\n0:03\n0:06")
+	await _store.drained()
+	assert_array(_column(F + 1)).is_equal(["23:50", "23:58", "24:03", "24:06"])
+
+
+## Ctrl+S in an open cell takes its text over first.
+func test_the_save_key_takes_the_open_cell_over() -> void:
+	await _open(TimetableFixture.timetable())
+	var saves: Array = []
+	_grid.save_wanted.connect(func() -> void: saves.append(_line.text(Vector2i(F, FIRST))))
+	_grid.go_to(Vector2i(F, FIRST))
+	_grid.begin_edit("605", true)
+	var key := InputEventKey.new()
+	key.keycode = KEY_S
+	key.ctrl_pressed = true
+	key.pressed = true
+	_grid._on_editor_input(key)
+	assert_array(saves).is_equal(["6:05"])
+	assert_bool(_grid.is_editing()).is_false()
+	var window: TimetableWindow = auto_free(TimetableWindow.new())
+	add_child(window)
+	window.save_wanted.connect(func() -> void: saves.append("window"))
+	window.show()
+	window._input(key)
+	assert_array(saves).is_equal(["6:05", "window"])
 
 
 func test_plus_five_shifts_the_chosen_cells_and_whole_trips_stay_on_the_plan() -> void:

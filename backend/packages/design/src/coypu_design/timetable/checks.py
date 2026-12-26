@@ -284,16 +284,16 @@ def _gap_issues(resolved: Resolved, day_type: str, min_gap_s: float) -> Iterator
 # --- the timetable ------------------------------------------------------------------------------------------
 
 
-def _least(value: float, name: str, high: float) -> float:
+def _least(value: float, high: float) -> float:
     if not 0 <= value <= high:
-        raise refuse("timetable.out_of_range", name=name, value=float(value), low=0, high=high)
+        raise refuse("timetable.bad_least", value=float(value), high=high)
     return value
 
 
 def issues_of(resolved: Resolved, runs: RunCalls, min_layover_s: float, min_gap_s: float) -> list[Issue]:
     """Every issue, the errors first and each kind in the timetable's order."""
-    _least(min_layover_s, "min_layover_s", MAX_LAYOVER_S)
-    _least(min_gap_s, "min_gap_s", MAX_GAP_S)
+    _least(min_layover_s, MAX_LAYOVER_S)
+    _least(min_gap_s, MAX_GAP_S)
     matches = _matches(resolved, runs)
     found: list[Issue] = []
     for trip in resolved.timetable.trips:

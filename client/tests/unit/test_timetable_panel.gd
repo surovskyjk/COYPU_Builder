@@ -222,6 +222,97 @@ func test_what_an_import_read_and_left_out_is_told() -> void:
 		.is_equal("Line 7, row 14: it has no time")
 
 
+## One broken timetable does not keep the others from opening, says why it is broken, and can be deleted.
+func test_a_timetable_that_cannot_be_read_is_told_and_can_be_deleted() -> void:
+	_backend = TimetableFixture.new()
+	_store = auto_free(TimetableStore.new())
+	_store.requester = _backend.request
+	_backend.timetables = {"bad": TimetableFixture.timetable(), "tt": TimetableFixture.timetable()}
+	_backend.broken = {"bad": "a time of 630:00 is outside the service day"}
+	add_child(_store)
+	_panel = auto_free(TimetablePanel.new())
+	_panel.setup(_store)
+	add_child(_panel)
+	await _store.refresh()
+	assert_str(_store.data.id).is_equal("tt")
+	_panel._open_entry(_store.entries()[0])
+	assert_str(_panel._confirm.dialog_text).contains("630:00")
+	assert_str(_store.data.id).is_equal("tt")
+	_panel._confirm.confirmed.emit()
+	await _store.drained()
+	await get_tree().process_frame
+	assert_str(_backend.sent("timetable.delete")[0]["id"]).is_equal("bad")
+
+
+func _answer(from_export: bool, removed := 0, skipped: Array = []) -> Dictionary:
+	var none := {"added": 0, "changed": 0, "removed": 0, "removed_names": []}
+	return {"name": "Summer", "from_export": from_export, "format": "xlsx", "lines": 1, "trips": 6 - removed, "blocks": 0, "skipped": skipped,
+		"skipped_count": skipped.size(), "notes": [], "changes": {"lines": none, "stops": none, "blocks": none,
+		"trips": {"added": 1, "changed": 2, "removed": removed, "removed_names": ["3", "5"].slice(0, removed)}}}
+
+
+func _import_dialog(answers: Dictionary) -> TimetableFilesDialog:
+	await _open(TimetableFixture.timetable())
+	_backend.imports = answers
+	var files: TimetableFilesDialog = _panel.dialogs()[8]
+	files.open_import()
+	return files
+
+
+## An export of the open timetable is read into it unless the user says otherwise, and nothing is deleted without a yes.
+func test_an_import_that_deletes_asks_first() -> void:
+	var files := await _import_dialog({"/data/a.xlsx": [_answer(true), _answer(true, 2)]})
+	assert_bool(files._replace.button_pressed).is_false()
+	files.path_field().text = "/data/a.xlsx"
+	assert_bool(await files.submit()).is_false()
+	assert_bool(files._replace.button_pressed).override_failure_message("shown before it is used").is_true()
+	assert_str(files.told()).contains("The file holds Summer")
+	assert_bool(await files.submit()).is_false()
+	assert_str(files.told()).contains("Added: 1 trip. Changed: 2 trips. Deleted: 2 trips (3, 5).")
+	assert_str(files.ok_button_text).is_equal("Import and delete")
+	assert_array(_backend.sent("timetable.import").map(func(call_: Dictionary) -> bool: return bool(call_.get("dry_run", false)))).is_equal([true, true])
+	assert_bool(await files.submit()).is_false()  # it stays open with what it did
+	var last: Dictionary = _backend.sent("timetable.import")[-1]
+	assert_bool(last.has("dry_run")).is_false()
+	assert_str(last["id"]).is_equal("tt")
+	assert_str(files.told()).contains("Deleted: 2 trips (3, 5).")
+	assert_str(files.ok_button_text).is_equal("Close")
+	assert_bool(await files.submit()).is_true()
+
+
+func test_an_import_that_deletes_nothing_is_stored_and_told_at_once() -> void:
+	var row := {"sheet": "Line 7", "line": 6, "column": 7, "kept": true, "key": "", "args": {}, "message": "trip 1: 'x' is not a time"}
+	var files := await _import_dialog({"/data/a.xlsx": [_answer(true), _answer(true, 0, [row])], "/data/b.csv": [_answer(false), {}]})
+	await files._on_file("/data/a.xlsx")
+	assert_bool(files._replace.button_pressed).is_true()
+	assert_bool(await files.submit()).is_false()
+	assert_int(_backend.sent("timetable.import").size()).is_equal(3)
+	assert_str(files.told()).contains("Deleted: nothing.")
+	assert_str(files._skipped.get_item_text(0)).is_equal("Line 7, cell G6: trip 1: 'x' is not a time. The timetable keeps what it had.")
+	# A file of another program makes a timetable of its own, and a choice of the user's stays.
+	files.open_import()
+	await files._on_file("/data/b.csv")
+	assert_bool(files._replace.button_pressed).is_false()
+	files._replace.button_pressed = false
+	files._replace.toggled.emit(false)
+	await files._on_file("/data/a.xlsx")
+	assert_bool(files._replace.button_pressed).is_false()
+
+
+func test_a_refused_import_is_told_and_changes_nothing() -> void:
+	var files := await _import_dialog({"/data/a.xlsx": [_answer(true), {"refused": "Line 7!G4 could not be read"}]})
+	await files._on_file("/data/a.xlsx")
+	assert_bool(await files.submit()).is_false()
+	assert_str(files.error_text()).contains("Line 7!G4")
+	assert_bool(_backend.sent("timetable.import").all(func(call_: Dictionary) -> bool: return bool(call_.get("dry_run", false)))).is_true()
+
+
+func test_trips_of_a_part_of_the_line_are_not_said_to_have_no_run() -> void:
+	await _open(TimetableFixture.timetable())
+	var told := ShowTrainsDialog.told_of({"trains": 1, "start_s": 25200.0, "without_run": [], "part_only": ["t0-1"]}, _store.data)
+	assert_str(told).is_equal("1 train from 7:00 on. 1 trip serves only a part of the line and is left out: 3")
+
+
 ## A typed cell is shown at once in a timetable of 5 000 trips, in both tabs.
 func test_a_typed_cell_in_a_full_timetable_is_quick() -> void:
 	var dto := TimetableFixture.timetable(24, 0)

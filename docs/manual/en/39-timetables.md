@@ -55,10 +55,11 @@ The line under the table shows the day's trips, vehicles, duties, vehicle hours 
 | Ctrl+C, Ctrl+X, Ctrl+V | Copies, cuts and pastes, also to and from a spreadsheet program |
 | Ctrl+D | Fills the range down from its first row, or to the right when it is one row |
 | Ctrl+Enter | Writes the typed text into the whole range |
+| Ctrl+S | Takes over the cell you are in and saves the project, also in the table's own window |
 | Delete | Empties the cells; on whole columns or rows it takes the trips, stops or duties out |
 
 - Half past six is `630`, `6:30` or `6.30`. After midnight go on: `25:10` is ten past one of the next night, and
-  the day ends at 30:00.
+  the day ends at 30:00. A trip that left at 23:50 may also have `0:02` typed at its next stop, which becomes 24:02.
 - `|` means that the trip passes the stop. An empty cell at the end means that the trip ends before it.
 - `+5` typed on a range shifts it by five minutes, `-5` back, `+30s` by half a minute.
 - A wrong value stays red in its cell, with the reason under the table, and is never stored.
@@ -69,6 +70,11 @@ and **dwell s**, until you type other times. The first stop's time moves such a 
 that stop alone, and the trip then has times of its own. A time typed in the grey columns on the right adds a trip,
 and a name in the last row adds a stop. **Days** takes the codes of the day types, such as `W Sa`, which **Day
 types…** in the menu with the timetable's name changes.
+
+**To paste a timetable from a spreadsheet**, copy it with the names of the stops in its first column and the trips'
+numbers in its first row. Each time then goes to its stop and its trip, wherever you paste, and a new number adds a
+trip. Capitals and accents in the names do not matter. If the line does not have one of the stops, nothing is pasted
+and the status bar names it. A paste that would add stops asks first.
 
 **In the vehicle timetable**, type another number in **Duty** to move a trip to that duty, or drag the trip by the
 handle at its left. A new number makes a new duty, no number takes the trip out. The trips without a duty are at the
@@ -81,7 +87,8 @@ step you choose, so no trip is planned faster than its vehicle can go. A new lin
 **Run there**.
 
 **Show as trains…** makes a plan of the trips that depart in a part of the day, for example from 7:00 to 8:00, and
-opens it in the **Trains** tab. Only a direction with a run can be shown. The status bar names the trips left out.
+opens it in the **Trains** tab. Only a direction with a run can be shown. The status bar names the trips left out:
+those without a run, and those that serve only a part of the line.
 
 ## What the check finds
 
@@ -99,8 +106,17 @@ one.
 - **GTFS**, the open exchange format, carries timetables to and from route planners and other programs.
 - **PDF** is for printing.
 
-After an import, the dialog lists each row that could not be read, with the reason. **Read it into the open
-timetable** replaces the lines and duties with the same numbers and keeps the others.
+**Read it into the open timetable** is on when the file is an export of that timetable. The file's trips and duties
+replace those with the same numbers. What the file does not hold stays: other lines, the other direction, other days.
+The dialog says how many trips, stops, lines and duties were added, changed and deleted. **When something would be
+deleted, it asks first** and names it.
+
+- A cell that cannot be read keeps the value the timetable has. The dialog lists it with its sheet, row and column.
+  When a trip, a stop or a duty would be deleted because of such a cell, nothing is imported until you correct it.
+- In a spreadsheet you may type a time as here: `630`, `6:30` or `7.05`. A running time is in minutes: `2` or
+  `0:02:00`. A whole number as a dwell is in seconds.
+- Change times in the **line** sheet. A time changed only in the **vehicle** sheet changes nothing, and the dialog
+  names such trips.
 
 ---
 

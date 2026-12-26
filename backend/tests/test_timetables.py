@@ -127,7 +127,7 @@ def test_the_model_refuses_with_keys():
         ({"trips": [one | {"direction": 2}]}, "timetable.bad_direction"),
         ({"trips": [one | {"number": -1}]}, "timetable.bad_trip_number"),
         ({"trips": [one | {"day_types": ["S"]}]}, "timetable.unknown_day_type"),
-        ({"trips": [one | {"departure_s": 108_001}]}, "timetable.out_of_range"),
+        ({"trips": [one | {"departure_s": 108_001}]}, "timetable.bad_time"),
         ({"trips": [one | {"departure_s": float("nan")}]}, "timetable.not_number"),
         ({"trips": [one | {"times": [[1, 1]]}]}, "timetable.bad_times"),
         ({"trips": [one | {"times": [[1, 1], None, None]}]}, "timetable.trip_too_short"),
@@ -390,6 +390,8 @@ async def test_generated_trips_and_made_duties_are_not_stored_until_they_are_put
         "timetable.edit",
         {"id": made, "put_blocks": proposal["blocks"], "drop_blocks": proposal["replaces"]},
     )
+    for method in ("timetable.make_blocks", "timetable.check"):
+        assert (await _refusal(wire, method, ask | {"min_layover_s": -1.0})).key == "timetable.bad_least"
     checked = await wire.ok("timetable.check", {"id": made, "min_layover_s": LAYOVER_S})
     assert (checked["issues"], checked["issue_count"]) == ([], 0)
     assert [(day["vehicles"], day["blocks"]) for day in checked["summary"]] == [(7, 7), (4, 4)]
@@ -467,7 +469,7 @@ async def test_a_plan_of_a_window_has_a_train_for_each_of_its_trips(tmp_path):
     window = {"id": made, "day_type": "W", "from_s": clock("7:00"), "to_s": clock("8:00")}
     plan = await _undone_plan(wire, window)
     assert (plan["trains"], plan["services"]) == (7, 2), "7:00 to 7:50 every ten minutes, and 7:03"
-    assert plan["without_run"] == ["part"], "a trip that starts at the second stop is not the run"
+    assert (plan["part_only"], plan["without_run"]) == (["part"], []), "it has a run, but not all of it"
     run = await wire.ok("run.get", {"run_id": run_id})
     assert plan["start_s"] == pytest.approx(clock("7:00") - run["stops"][0]["depart_s"])
     (entry,) = (await wire.ok("run_plan.list"))["plans"]
@@ -476,10 +478,24 @@ async def test_a_plan_of_a_window_has_a_train_for_each_of_its_trips(tmp_path):
     assert entry["runs"][0]["run_id"] == run_id and entry["plan"]["name"] == "Local W 7:00–8:00"
     again = await wire.ok("timetable.to_plan", window | {"plan_id": plan["plan_id"], "to_s": clock("7:30")})
     assert again["plan_id"] == plan["plan_id"] and again["trains"] == 4
+    (entry,) = (await wire.ok("run_plan.list"))["plans"]
+    assert entry["plan"]["name"] == "Local W 7:00–7:30", "the name says the window it holds now"
+    assert (await _plan_named(wire, plan["plan_id"], "Morning", window))["plan"]["name"] == "Morning"
+    short = window | {"from_s": clock("7:31"), "to_s": clock("7:39")}
+    assert (await _refusal(wire, "timetable.to_plan", short)).key == "timetable.only_parts"
     refused = await _refusal(wire, "timetable.to_plan", window | {"to_s": clock("7:00")})
     assert refused.key == "timetable.bad_window"
     late = window | {"from_s": clock("20:00"), "to_s": clock("21:00")}
     assert (await _refusal(wire, "timetable.to_plan", late)).key == "timetable.nothing_to_play"
+
+
+async def _plan_named(wire: Any, plan_id: str, name: str, window: dict[str, Any]) -> dict[str, Any]:
+    """The plan of another window once a person gave it a name."""
+    (entry,) = (await wire.ok("run_plan.list"))["plans"]
+    await wire.ok("run_plan.set", {"id": plan_id, "plan": entry["plan"] | {"name": name}})
+    await wire.ok("timetable.to_plan", window | {"plan_id": plan_id})
+    (entry,) = (await wire.ok("run_plan.list"))["plans"]
+    return entry
 
 
 async def _undone_plan(wire: Any, params: dict[str, Any]) -> dict[str, Any]:

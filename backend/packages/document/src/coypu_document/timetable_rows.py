@@ -42,8 +42,18 @@ def timetable_in(data: str) -> Timetable:
     return timetable_of(json.loads(data))
 
 
+def name_in(data: str) -> str:
+    """The name of a timetable that `timetable_in` refuses, as far as there is one."""
+    try:
+        name = json.loads(data)["name"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return name if isinstance(name, str) else ""
+
+
 def copy_timetable_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRow:
-    """The copy of a timetable in another variant, whose designs the same variant copy makes."""
+    """The copy of a timetable in another variant, whose designs the same variant copy makes. One that cannot
+    be read is copied as it is."""
 
     def moved(direction: LineDirection) -> LineDirection:
         if direction.run is None or not direction.run.on_design:
@@ -54,7 +64,10 @@ def copy_timetable_row(row: DesignRow, new_id: str, variant_id: str) -> DesignRo
     def moved_line(line: Line) -> Line:
         return replace(line, directions=tuple(moved(direction) for direction in line.directions))
 
-    timetable = timetable_in(row.data)
+    try:
+        timetable = timetable_in(row.data)
+    except ValueError:
+        return replace(row, id=new_id, variant_id=variant_id)
     data = timetable_text(replace(timetable, lines=tuple(moved_line(line) for line in timetable.lines)))
     return replace(row, id=new_id, variant_id=variant_id, data=data)
 

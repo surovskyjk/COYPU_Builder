@@ -126,10 +126,18 @@ func test_a_timetable_is_typed_checked_undone_and_played() -> void:
 		files.path_field().text = path
 		assert_bool(await files.submit()).override_failure_message("%s: %s" % [format, files.error_text()]).is_true()
 		files.open_import()
-		files.path_field().text = path
+		await files._on_file(path)
+		assert_bool(files._replace.button_pressed).override_failure_message("an export of the open timetable goes into it").is_true()
+		files._replace.button_pressed = false
 		assert_bool(await files.submit()).override_failure_message("%s: %s %s" % [format, files.error_text(), files.told()]).is_true()
 		assert_bool(await _until(func() -> bool: return store.is_idle() and store.data.trips.size() == 19)).is_true()
 	assert_int(store.entries().size()).is_equal(4)
+	# Into the open timetable: the same file again changes nothing, and says so.
+	files.open_import()
+	await files._on_file(ProjectSettings.globalize_path("user://timetable_live.xlsx"))
+	assert_bool(await files.submit()).is_false()
+	assert_str(files.told()).contains("Added: nothing. Changed: nothing. Deleted: nothing.")
+	files.hide()
 	# A PDF is only written.
 	files.open_export(panel.line_id(), "W")
 	files.format_option().select(TimetableFilesDialog.FORMATS.find("pdf"))
@@ -137,6 +145,19 @@ func test_a_timetable_is_typed_checked_undone_and_played() -> void:
 	files.path_field().text = pdf
 	assert_bool(await files.submit()).override_failure_message("pdf: %s" % files.error_text()).is_true()
 	assert_str(FileAccess.get_file_as_bytes(pdf).slice(0, 5).get_string_from_ascii()).is_equal("%PDF-")
+
+	# Ctrl+S in an open cell saves the project with what is typed there.
+	assert_bool(await main.shell().project_files().save_to(ProjectSettings.globalize_path("user://timetable_live.coypub"))).is_true()
+	assert_bool(bool(Session.project_state().get("dirty", true))).is_false()
+	panel.show_tab(TimetablePanel.LINE_TAB)
+	var typed := Vector2i(LineSheet.FIXED, panel.line_sheet.row_of(0))
+	panel.grid().go_to(typed)
+	panel.grid().begin_edit("5:58", true)
+	var edits := store.sent("timetable.edit")
+	panel.save_wanted.emit()
+	assert_bool(await _until(func() -> bool: return store.sent("timetable.edit") > edits and not bool(Session.project_state().get("dirty", true)))).is_true()
+	assert_bool(panel.grid().is_editing()).is_false()
+	assert_str(panel.line_sheet.text(typed)).is_equal("5:58")
 
 
 static func _calls_before_it_is_shown(store: TimetableStore) -> Array:

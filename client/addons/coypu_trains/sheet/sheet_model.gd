@@ -112,6 +112,17 @@ func apply(_edits: Array) -> void:
 	pass
 
 
+## How the model takes a pasted block of texts from the cell `at` on: `{}` to paste cell by cell, `{"edits": [[cell, text]], "said": String}` for
+## places of its own, or `{"refused": String}`.
+func pasted(_read: Array[PackedStringArray], _at: Vector2i) -> Dictionary:
+	return {}
+
+
+## What to ask before the cells of a paste are stored, or "" to store them at once.
+func paste_question(_edits: Array) -> String:
+	return ""
+
+
 ## What names a row and a column for as long as the table lives, so that the cursor stays with its cell when they move; and where it is now,
 ## -1 when it is gone.
 func key_of(cell: Vector2i) -> Array:

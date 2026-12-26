@@ -25,6 +25,7 @@ from coypu_io_reports import files, timetable_files, timetable_gtfs, timetable_m
 from coypu_io_reports import timetable_grid as grid
 from coypu_io_reports.labels import LANGUAGES
 from coypu_io_reports.message_keys import MESSAGES as REPORT_MESSAGES
+from coypu_io_reports.timetable_reader import ReadTimetable
 from coypu_io_reports.xlsx_writer import xlsx_available
 from coypu_kernel.lrs import frames
 from coypu_kernel.messages import MessageError, keyed
@@ -48,7 +49,8 @@ PDF: Final = "pdf"
 SUFFIXES: Final = {CSV: ".csv", XLSX: ".xlsx", GTFS: ".zip", PDF: ".pdf"}
 READ_FORMATS: Final = (AUTO, CSV, XLSX, GTFS)
 MAX_SKIPPED: Final = 500
-Reader = Callable[[bytes, Timetable | None], grid.ReadTimetable]
+MAX_NAMED: Final = 20
+Reader = Callable[[bytes, Timetable | None], ReadTimetable]
 READERS: Final[dict[str, Reader]] = {
     CSV: timetable_files.read_csv,
     XLSX: timetable_files.read_xlsx,
@@ -67,7 +69,7 @@ def _refuse(key: str, code: ErrorCode = ErrorCode.BAD_PARAMS, /, **args: Any) ->
 class ImportRequest:
     """The command's request: what the file held, already read, put into the timetable `id`."""
 
-    read: grid.ReadTimetable
+    read: ReadTimetable
     name: str
     format: str
     id: str | None
@@ -88,7 +90,7 @@ def _format_of(path: Path, asked: str) -> str:
     raise _refuse("timetable_file.unknown_kind", name=path.name)
 
 
-def _read(path: Path, chosen: str, stored: Timetable | None) -> grid.ReadTimetable:
+def _read(path: Path, chosen: str, stored: Timetable | None) -> ReadTimetable:
     try:
         with path.open("rb") as stream:
             data = stream.read(timetable_files.MAX_BYTES + 1)
@@ -98,11 +100,13 @@ def _read(path: Path, chosen: str, stored: Timetable | None) -> grid.ReadTimetab
     return READERS[chosen](data, stored)
 
 
-def _skipped(read: grid.ReadTimetable) -> tuple[wire.SkippedRowDTO, ...]:
+def _skipped(read: ReadTimetable) -> tuple[wire.SkippedRowDTO, ...]:
     return tuple(
         wire.SkippedRowDTO(
             sheet=row.sheet,
             line=row.line,
+            column=row.column,
+            kept=row.kept,
             key=row.reason.key,
             args=dict(row.reason.message_args),
             message=row.reason.message,
@@ -111,9 +115,27 @@ def _skipped(read: grid.ReadTimetable) -> tuple[wire.SkippedRowDTO, ...]:
     )
 
 
-@command("timetable.import", ImportRequest, lambda req: "Import a timetable", private=frozenset({"path"}))
-def _timetable_import(session: Session, project: ProjectState, req: ImportRequest) -> CommandOutcome:
-    row, stored = (None, None) if req.id is None else timetable_row(project, req.id)
+def _part(count: timetable_merge.Count) -> wire.PartChangesDTO:
+    return wire.PartChangesDTO(
+        added=count.added,
+        changed=count.changed,
+        removed=len(count.removed),
+        removed_names=count.removed[:MAX_NAMED],
+    )
+
+
+def _notes(read: ReadTimetable) -> tuple[MessageRef, ...]:
+    if not read.unused_times:
+        return ()
+    numbers = ", ".join(str(number) for number in read.unused_times[:MAX_NAMED])
+    numbers += ", …" if len(read.unused_times) > MAX_NAMED else ""
+    note = keyed(REPORT_MESSAGES, "timetable_file.unused_times", numbers=numbers)
+    return (MessageRef(key=note.key, args=dict(note.message_args), message=note.message),)
+
+
+def _put_in(project: ProjectState, req: ImportRequest) -> tuple[Timetable, dict[str, Any]]:
+    """The timetable with what the file holds, and what the answer says of it."""
+    stored = None if req.id is None else timetable_row(project, req.id)[1]
     read = req.read
     if not (read.lines or read.blocks):
         raise _refuse("timetable_file.nothing_read")
@@ -121,15 +143,27 @@ def _timetable_import(session: Session, project: ProjectState, req: ImportReques
         timetable = timetable_merge.merged(read, stored, req.name, mint)
     except MessageError as exc:
         raise refusal(ErrorCode.BAD_PARAMS, exc) from exc
-    more = {
+    found = timetable_merge.changes(stored, timetable)
+    parts = {name: _part(getattr(found, name)) for name in ("lines", "stops", "trips", "blocks")}
+    return timetable, {
         "format": req.format,
+        "dry_run": False,
+        "from_export": read.exported,
         "name": timetable.name,
         "lines": len(timetable.lines),
         "trips": len(timetable.trips),
         "blocks": len(timetable.blocks),
+        "changes": msgspec.to_builtins(wire.TimetableChangesDTO(**parts)),
         "skipped": msgspec.to_builtins(_skipped(read)),
         "skipped_count": len(read.skipped),
+        "notes": msgspec.to_builtins(_notes(read)),
     }
+
+
+@command("timetable.import", ImportRequest, lambda req: "Import a timetable", private=frozenset({"path"}))
+def _timetable_import(session: Session, project: ProjectState, req: ImportRequest) -> CommandOutcome:
+    timetable, more = _put_in(project, req)
+    row = None if req.id is None else timetable_row(project, req.id)[0]
     return store(project, row, timetable, **more)
 
 
@@ -149,6 +183,9 @@ async def handle_timetable_import(session: Session, params: dict[str, Any] | Non
         raise no_project()
     name = "".join(mark for mark in path.stem if mark.isprintable()).strip()[:80]
     request = ImportRequest(read, name or "1", chosen, req.id)
+    if req.dry_run:
+        _timetable, more = _put_in(project, request)
+        return {"id": req.id, "revision": project.revision, **more, "dry_run": True}, {}
     before = computed_runs.position_of(project)
     known = commands.COMMANDS["timetable.import"]
     reply = commands.run(session, project, known, request, params, handlers._snapshot)

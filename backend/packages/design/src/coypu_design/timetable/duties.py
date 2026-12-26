@@ -102,9 +102,7 @@ def make_blocks(
 ) -> tuple[tuple[Block, ...], tuple[str, ...]]:
     """The proposed duties, and the stored ones of the day type that hold one of their trips."""
     if not 0 <= min_layover_s <= MAX_LAYOVER_S:
-        raise refuse(
-            "timetable.out_of_range", name="min_layover_s", value=min_layover_s, low=0, high=MAX_LAYOVER_S
-        )
+        raise refuse("timetable.bad_least", value=min_layover_s, high=MAX_LAYOVER_S)
     trips = resolved.on_day(day_type, line_ids)
     covered = {trip.id for trip in trips}
     stored = [block for block in resolved.timetable.blocks if block.day_type == day_type]

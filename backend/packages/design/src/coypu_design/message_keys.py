@@ -290,7 +290,17 @@ MESSAGES: Final[dict[str, str]] = {
     # T-311: the timetables' model, then what their check finds
     "timetable.not_record": "the timetable's '{name}' is missing or is not what it should be",
     "timetable.not_number": "the timetable's '{name}' is not a finite number",
-    "timetable.out_of_range": "the timetable's '{name}' is {value:g}, outside {low:g} to {high:g}",
+    "timetable.bad_time": "a time of {time} is outside the service day, which goes from 0:00 to 30:00",
+    "timetable.bad_least": "the least layover and the least gap are 0 to {high:g} seconds, not {value:g}",
+    "timetable.trip_out_of_day": (
+        "trip {number} has the time {time}, outside the service day, which goes from 0:00 to 30:00"
+    ),
+    "timetable.bad_run_time": "a running time of {time} is outside 0:00 to 30:00 (hours and minutes)",
+    "timetable.bad_dwell": "a dwell of {time} is outside 0:00 to 30:00 (hours and minutes)",
+    "timetable.bad_depot_time": (
+        "a duty's depot time of {time} is outside the service day, which goes from 0:00 to 30:00"
+    ),
+    "timetable.bad_station": "a stop's station of {value:g} m is outside ±{limit:g} m",
     "timetable.bad_count": "the timetable has {count} of '{name}'; it holds {low} to {high}",
     "timetable.bad_line": (
         "the timetable's '{name}' is one line of at most {limit} characters with no control character"

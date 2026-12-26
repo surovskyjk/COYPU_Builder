@@ -428,6 +428,7 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     # T-311: the timetables; the model's own refusals and the check's issues are the design package's
     "timetable.unknown": "the variant holds no timetable with the id {id}",
+    "timetable.unreadable": "the stored timetable cannot be read: {reason}",
     "timetable.unknown_line": "the timetable holds no line with the id {id}",
     "timetable.no_day_type": "the timetable has no day type '{code}'",
     "timetable.no_direction": "line {line} does not run in that direction",
@@ -439,6 +440,9 @@ MESSAGES: Final[dict[str, str]] = {
     "timetable.bad_window": "the window ends after it starts, and lies between 0:00 and 30:00",
     "timetable.nothing_to_play": (
         "no trip of the window has a run to play; {count} trips were left out: choose a run for their line"
+    ),
+    "timetable.only_parts": (
+        "no trip of the window serves its whole line; {count} trips were left out: only whole trips play"
     ),
     # T-310: the liveries
     "trainset.unknown": "the project holds no trainset with the id {id}",

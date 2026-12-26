@@ -1,10 +1,12 @@
 class_name TimetableWindow
 extends Window
 ## The timetable editor in a window of its own, over the app (T-311). It takes the panel from the dock and gives it back when it closes. Ctrl+Z and
-## Ctrl+Y undo and redo here as in the app, whose own keys do not reach a window.
+## Ctrl+Y undo and redo here as in the app, whose own keys do not reach a window, and Ctrl+S saves the project.
 
 ## The window was closed: the panel goes back.
 signal given_back()
+## The project is to be saved.
+signal save_wanted()
 
 var _margin := MarginContainer.new()
 
@@ -41,7 +43,13 @@ func close() -> void:
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not visible or gui_get_focus_owner() is LineEdit:
+	if key == null or not visible:
+		return
+	if SheetGrid.is_save_key(key):
+		set_input_as_handled()
+		save_wanted.emit()
+		return
+	if gui_get_focus_owner() is LineEdit:
 		return
 	var action := UiShell.history_action_for_key(key)
 	if action.is_empty():
