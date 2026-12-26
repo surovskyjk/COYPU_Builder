@@ -772,7 +772,7 @@ second track stays live. It amends ADR 0015 §8.
 | F523 | The two-track portal placed by hand has its droppers over the track axis, not at the wire's stagger | Report of T-317, 2026-12-26 | **Open.** |
 | F522 | The signal rule does not see a platform drawn by a station section, and that section's formation ends about 5 cm before the platform's back at 100 mm of cant | Report of T-317, 2026-12-26 | **Open.** |
 | F521 | The Czech packs give no limits for cables, so a project with cables shows five checks that did not run | Report of T-317, 2026-12-26 | **Open.** Needs a source for each value |
-| F520 | Group labels in the quantities tree may be translated by the engine itself: a design called "Track" appeared as "Kolej"; only the new row was mended | Report of T-317, 2026-12-26 | **Open.** |
+| F520 | Group labels in the quantities tree may be translated by the engine itself: a design called "Track" appeared as "Kolej"; only the new row was mended at first | Report of T-317, 2026-12-26 | **Done** (2026-12-26). The group rows, the comparison and the estimate show a name as it is |
 | F519 | A pack keeps the embedded files of sources that were removed, since the steps of History need them; there is no choice to leave them out | Report of T-312, 2026-12-26 | **Open.** A choice in the dialog, which also clears History |
 | F518 | A relative link that leads above the project's folder, or is missing, is still rewritten for everybody when one person locates the file elsewhere | Report of T-312, 2026-12-26 | **Open.** |
 | F517 | After Embed is undone, done again and undone a second time, the reference can stay `ok` until the next check | Report of T-312, 2026-12-26 | **Open, low.** |

@@ -451,8 +451,7 @@ func _unmeasured_rows(root: TreeItem, not_measured: Array) -> void:
 		var design := String(item.get("entity_id", ""))
 		var reason := String(item["reason"])
 		var row := _table.create_item(root)
-		row.set_auto_translate_mode(COL_CODE, Node.AUTO_TRANSLATE_MODE_DISABLED)  # a design may be called "Track"
-		row.set_text(COL_CODE, String(names.get(design, design)))
+		DataText.set_cell(row, COL_CODE, String(names.get(design, design)))
 		row.set_text(COL_DESCRIPTION, corridor_reason_text(reason))
 		row.set_text(COL_QUANTITY, "–")
 		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -501,7 +500,7 @@ func _fill_table() -> void:
 				var id := "\u001f".join(prefix)
 				if not levels.has(id):
 					var item := _table.create_item(parent)
-					item.set_text(COL_CODE, _session.label_text(keys[depth], labels[depth]))
+					DataText.set_cell(item, COL_CODE, _session.label_text(keys[depth], labels[depth]))
 					item.set_tooltip_text(COL_CODE, tr("%s: %s") % [QuantitiesSession.key_title(keys[depth]), _session.label_text(keys[depth], labels[depth])])
 					item.set_metadata(COL_CODE, {"labels": prefix, "code": "", "total": false})
 					levels[id] = item
@@ -709,7 +708,7 @@ func _fill_estimate() -> void:
 		for index in labels.size():
 			parts.append(_session.label_text(keys[index] if index < keys.size() else "", labels[index]))
 		var row := _estimate.create_item(root)
-		row.set_text(COL_CODE, " / ".join(parts))
+		DataText.set_cell(row, COL_CODE, " / ".join(parts))
 		row.set_tooltip_text(COL_CODE, " / ".join(parts))
 		row.set_metadata(COL_CODE, {"kind": "subtotal", "labels": labels})
 		_estimate_money(row, COL_AMOUNT, String((subtotal as Dictionary).get("amount", "")))
