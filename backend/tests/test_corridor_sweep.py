@@ -407,6 +407,22 @@ def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double
     assert_within_budget(waits_ms, CANCEL_MS, "a cancelled sweep's end", inclusive=True)
 
 
+def test_a_cancel_is_looked_for_between_the_groups_of_a_chunk(kralupy_double):
+    """A second track whose spacing changes makes many small groups in one chunk of stations: checked only
+    between chunks, a cancel waited for all of them."""
+
+    class Counting(CancelToken):
+        checks = 0
+
+        def check(self) -> None:
+            Counting.checks += 1
+            super().check()
+
+    done: list[int] = []
+    sweep(kralupy_double, spacing_m=1.0, token=Counting(), progress=lambda d, t: done.append(d))
+    assert Counting.checks > 20 * len(done), f"{Counting.checks} checks in {len(done)} chunks"
+
+
 # --- surfaces ----------------------------------------------------------------------------------------------
 
 
