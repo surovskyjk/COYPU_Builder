@@ -141,8 +141,10 @@ func _data_nodes(panel: InspectorPanel) -> Array:
 		return nodes
 	if panel.heading() != null:
 		nodes.append(panel.heading())
-	if panel.field(&"name") != null:
-		nodes.append(panel.field(&"name"))
+	# The name, and what the reader said of the file, which is kept with the alignment as the backend's sentences (F516).
+	for field: StringName in [&"name", &"warnings"]:
+		if panel.field(field) != null:
+			nodes.append(panel.field(field))
 	return nodes
 
 
