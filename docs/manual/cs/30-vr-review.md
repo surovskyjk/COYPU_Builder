@@ -213,8 +213,9 @@ nikdy neotáčí ani neposouvá pohled bez vás: otáčí jím jen vaše hlava a
 
 3D pohled na ploše počítače ukazuje, co vidí vaše levé oko, takže ten, kdo sedí u počítače, může sledovat totéž.
 V liště nad ním jsou **Recentre** a **Leave VR**: pomocník vás může vrátit na dobré místo nebo z VR vyvést.
-Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického vzhledu a kreslí je s obnovovací
-frekvencí brýlí. Po opuštění VR jsou kamera na ploše, její pohled i váš vzhled stejné jako předtím.
+Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického vzhledu, krajinu kolem trati kreslí
+jako [prezentační vzhled](28-presentation-and-output.md#okolí-trati), jen úsporněji, a drží obnovovací frekvenci
+brýlí. Po opuštění VR jsou kamera na ploše, její pohled i váš vzhled stejné jako předtím.
 
 ## Obnovovací frekvence
 

@@ -607,3 +607,15 @@ def test_the_canopy_top_normals_point_up_and_the_skirt_normals_point_out_of_the_
         midpoint = corners.mean(axis=0) - centre
         assert normal[1] == 0.0
         assert float(np.dot(normal[[0, 2]], midpoint[[0, 2]])) > 0.0
+
+
+def test_a_shrub_is_never_drawn_as_tall_as_a_tree():
+    """T-318: a scrub's canopy may come from a surface model or an attribute, far too high for shrubs."""
+    height, crown = veg.shrub_size(np.array([2.0, 3.0, 18.0, 60.0]))
+    assert height.tolist() == [2.0, 3.0, veg.SHRUB_MAX_M, veg.SHRUB_MAX_M]
+    assert np.all(crown >= veg.CROWN_MIN_M) and np.all(crown < height)
+    scrub = _square(WOOD, "s", {"height": "25"}, "scrub")
+    mesh = _build([_draped(scrub, "s")], _context(alignments=[_straight_alignment()]))
+    drawn = _one_model(mesh, "shrub").transforms[:, 4]
+    assert 0.0 < drawn.min() and drawn.max() <= veg.SHRUB_MAX_M + 1e-6
+    assert mesh.objects[0]["height_m"] == 25.0  # the data's own height is still reported

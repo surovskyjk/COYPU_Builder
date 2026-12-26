@@ -971,8 +971,8 @@ static func _biases(nodes: Array) -> Array:
 ## The shader takes its variant from the instance's choice as the client does, and its shape from the model's texture.
 func test_the_tree_material_reads_the_variant_from_the_instance_and_the_shape_from_the_texture() -> void:
 	for model: String in ["tree_broadleaf", "tree_conifer", "shrub"]:
+		assert_object(ContextMaterials.for_key(model).get_shader_parameter("tree_vertices")).is_same(TreeModels.texture_of(model))
 		for material: ShaderMaterial in [ContextMaterials.for_key(model), ContextMaterials.opaque_for_key(model)]:
-			assert_object(material.get_shader_parameter("tree_vertices")).is_same(TreeModels.texture_of(model))
 			assert_int(int(material.get_shader_parameter("variant_count"))).is_equal(TreeModels.variant_count(model))
 			assert_bool(material.shader.code.contains("INSTANCE_CUSTOM.b")).is_true()
 			assert_bool(material.shader.code.contains("texelFetch(tree_vertices")).is_true()

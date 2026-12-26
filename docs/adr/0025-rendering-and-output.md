@@ -84,7 +84,12 @@ What exists:
     camera leaves out of its cull mask whenever it becomes current, and the issue markers gate their own
     drawing;
   - denser vegetation, and the far LOD distances and the context range doubled. The denser vegetation is a
-    second, interleaved set of woodland trees that the engineering look does not draw (T-245).
+    second, interleaved set of woodland trees that the engineering look does not draw (T-245);
+  - the surroundings as they look (T-318), shared with the VR look: grassland from one image made in code, leafy
+    trees that turn into pictures of themselves with the distance, water that mirrors the sky, a light haze, and
+    each building drawn from the `shell` surface of `context.mesh`, whose roof the backend chooses by the plan.
+    Picks, measures and exports keep the LOD1 blocks. A pattern takes its place from the drawn position plus the
+    render origin (the global `coypu_world_shift`), so none moves when the origin does.
 - The look is chosen in the view-mode menu of the Home tab's View group, with "Show editing overlays".
   A button of its own did not fit the ribbon at 1280 px (T-234).
 - It never changes the scene's content, only how it is drawn. It stays stereo-safe where ADR 0011 asks, but

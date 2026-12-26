@@ -96,19 +96,22 @@ func test_every_surface_and_tree_key_has_an_opaque_variant_of_the_same_colour() 
 		assert_object(opaque).override_failure_message(key).is_not_null()
 		assert_bool(opaque == today).override_failure_message(key).is_false()
 		assert_object(ContextMaterials.opaque_for_key(key)).is_same(opaque)
-		assert_bool(opaque.shader.code.contains("ALPHA")).override_failure_message(key).is_false()
-		for parameter: String in ["albedo_colour", "roughness", "select_colour"]:
+		# T-318: a tree's leaves are cut out by ALPHA's threshold, which stays in the opaque pass and casts a shadow; nothing is blended.
+		var tree := ContextMaterials.TREE_KEYS.has(key)
+		assert_bool(opaque.shader.code.contains("ALPHA")).override_failure_message(key).is_equal(tree)
+		assert_bool(opaque.shader.code.contains("ALPHA_SCISSOR_THRESHOLD")).override_failure_message(key).is_equal(tree)
+		for parameter: String in ["albedo_colour", "select_colour"] if tree else ["albedo_colour", "roughness", "select_colour"]:
 			assert_that(opaque.get_shader_parameter(parameter)).override_failure_message("%s %s" % [key, parameter]) \
 				.is_equal(today.get_shader_parameter(parameter))
 		assert_object(ContextMaterials.material_for(key, true)).is_same(opaque)
 		assert_object(ContextMaterials.material_for(key, false)).is_same(today)
 	assert_object(ContextMaterials.opaque_for_key("no_such_key")).is_null()
-	# The water keeps its one material: its shadows are out of the task's scope.
-	assert_object(ContextMaterials.opaque_for_key(WaterMaterial.WATER)).is_same(ContextMaterials.for_key(WaterMaterial.WATER))
+	# T-318: the water of the looks reflects the sky and is opaque.
+	assert_object(ContextMaterials.opaque_for_key(WaterMaterial.WATER)).is_same(WaterSurface.for_key(WaterMaterial.WATER))
 
 
 ## Contract 1: the MSAA flavour has the same pair. The see-through material takes the coverage flavour, and the opaque variant, which has
-## nothing to hash or cover, is the same code in both.
+## nothing to hash or cover, is the same code in both. The leafy trees' opaque variant (T-318) smooths its cut edges by coverage.
 func test_the_msaa_flavour_pairs_the_coverage_material_with_the_same_opaque_variant() -> void:
 	var wall := ContextMaterials.for_key("building_wall") as ShaderMaterial
 	var opaque_wall := ContextMaterials.opaque_for_key("building_wall") as ShaderMaterial
@@ -117,12 +120,12 @@ func test_the_msaa_flavour_pairs_the_coverage_material_with_the_same_opaque_vari
 	ContextMaterials.use_coverage(true)
 	assert_bool(wall.shader.code.contains("alpha_to_coverage")).is_true()
 	assert_str(opaque_wall.shader.code).is_equal(before[0])
-	assert_str(opaque_tree.shader.code).is_equal(before[1])
-	for code: String in before:
-		assert_str(TerrainMaterial.flavour(code, true)).is_equal(code)
+	assert_str(TerrainMaterial.flavour(before[0], true)).is_equal(before[0])
+	assert_bool(opaque_tree.shader.code.contains("alpha_to_coverage")).is_true()
 	ContextMaterials.use_coverage(false)
 	assert_bool(wall.shader.code.contains("alpha_to_coverage")).is_false()
 	assert_str(opaque_wall.shader.code).is_equal(before[0])
+	assert_str(opaque_tree.shader.code).is_equal(before[1])
 
 
 ## Contract 1 and mutant 1: the opaque variant only in presentation and only while the x-ray fade is off; X-ray and Diagnostics fade the
@@ -132,7 +135,7 @@ func test_the_opaque_variant_is_used_in_presentation_only_while_the_xray_fade_is
 		var faded := mode == ViewState.XRAY or mode == ViewState.DIAGNOSTICS
 		assert_bool(ViewLook.context_opaque(ViewState.PRESENTATION, mode)).override_failure_message(String(mode)).is_equal(not faded)
 		assert_bool(ViewLook.context_opaque(ViewState.ENGINEERING, mode)).is_false()
-		assert_bool(ViewLook.context_opaque(ViewState.VR, mode)).is_false()
+		assert_bool(ViewLook.context_opaque(ViewState.VR, mode)).is_equal(not faded)  # T-318: the headset shows the same surroundings
 
 
 ## Contract 2 and mutant 3: engineering and VR draw set 0 alone; presentation draws both.
@@ -323,9 +326,9 @@ func test_the_view_drives_the_materials_and_the_extra_set_of_every_tile() -> voi
 	assert_array(_state(tile)).is_equal([true, true, true])
 	var later := _install_reply(field, 1)
 	assert_array(_state(later)).is_equal([true, true, true])
-	Session.view().set_look(ViewState.VR)
-	assert_array(_state(tile)).is_equal([false, false, false])
-	assert_array(_state(later)).is_equal([false, false, false])
+	Session.view().set_look(ViewState.VR)  # T-318: the same materials, without the extra set
+	assert_array(_state(tile)).is_equal([true, true, false])
+	assert_array(_state(later)).is_equal([true, true, false])
 	Session.view().set_look(ViewState.ENGINEERING)
 	assert_array(_state(tile)).is_equal([false, false, false])
 	assert_bool(field.opaque_materials()).is_false()

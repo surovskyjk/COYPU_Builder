@@ -64,6 +64,8 @@ var _decode_reported_revision := -1  # the imagery revision whose decode failure
 var _uncompressed_reported := false  # the status bar has said once that draped imagery is not compressed (T-144 A, F48)
 var _tiles: Dictionary = {}          # Vector3i(level, ix, iy) -> TerrainTile, attached
 var _last_used: Dictionary = {}      # Vector3i -> frame number of the last selection that wanted it
+var _cut_places := PackedVector3Array()  # where the ground is cut away for the view ([TrackCut])
+var _cut_late: Dictionary = {}       # Vector3i -> the places before the cut that came while the tile was on its way
 var _pending: Dictionary = {}        # Vector3i -> true from the terrain fetch start until attached or dropped
 var _failed: Dictionary = {}         # Vector3i -> true after a failure that is not retried before a new listing
 var _imagery_pending: Dictionary = {}  # Vector3i -> true from the imagery fetch start until attached or dropped
@@ -654,6 +656,7 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 		"anchor": Origin.anchor_of(envelope.result.get("tile_origin", [0.0, 0.0, 0.0])),
 		"edge_m": edge,
 		"heights": heights,
+		"slot": TrackCut.near(_cut_places, Origin.anchor_of(envelope.result.get("tile_origin", [0.0, 0.0, 0.0])), edge),
 		"skirt_m": TerrainTile.skirt_for(edge),
 		"source_ids": PackedStringArray(envelope.result.get("source_ids", [])),
 		"source_index": envelope.blobs.get("source_index", PackedByteArray()),
@@ -668,6 +671,8 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 ## Worker entry point of a terrain job: the mesh arrays ([HeightfieldMesh]) and the distinct source indices of the
 ## tile's source map, so the main thread never scans the 16641 samples.
 static func _build_terrain_job(job: Dictionary) -> void:
+	job["raw_heights"] = job["heights"]
+	job["heights"] = TrackCut.lowered(job["heights"], job["edge_m"], job.get("slot", PackedVector3Array()))
 	HeightfieldMesh.compute_job(job)
 	var present := PackedByteArray()
 	present.resize(256)
@@ -679,6 +684,31 @@ static func _build_terrain_job(job: Dictionary) -> void:
 		if present[value] == 1:
 			used.append(value)
 	job["used_sources"] = used
+
+
+## Draws the ground cut away along `after` ([TrackCut]) and no longer along `before`: the attached tiles either touches are built again from
+## the heights they have. A tile still on its way takes the cut it was asked with, and is built again once it is there.
+func set_cut(before: PackedVector3Array, after: PackedVector3Array) -> void:
+	_cut_places = after
+	for key: Vector3i in _tiles:
+		_cut_again(key, before)
+	for key: Vector3i in _pending:
+		_cut_late[key] = before
+
+
+func _cut_again(key: Vector3i, before: PackedVector3Array) -> void:
+	var tile: TerrainTile = _tiles[key]
+	var anchor := tile.anchor()
+	var slot := TrackCut.near(_cut_places, anchor, tile.edge_m)
+	if _pending.has(key) or (slot.is_empty() and TrackCut.near(before, anchor, tile.edge_m).is_empty()):
+		return
+	var job := {
+		"kind": "terrain", "key": key, "revision": tile.revision, "anchor": anchor, "edge_m": tile.edge_m, "heights": tile.raw_heights,
+		"slot": slot, "skirt_m": TerrainTile.skirt_for(tile.edge_m), "source_ids": tile.source_ids, "source_index": tile.source_index,
+		"arrays": {}, "build_usec": 0,
+	}
+	_pending[key] = true
+	_jobs[WorkerThreadPool.add_task(_build_terrain_job.bind(job))] = job
 
 
 ## The imagery job decodes on a worker. It carries the terrain tile's own source map, which the texture of the
@@ -742,6 +772,7 @@ func _install(job: Dictionary) -> void:
 	var key: Vector3i = job["key"]
 	var fresh := TerrainTile.new()
 	fresh.setup(key, job["anchor"], job["edge_m"], job["revision"], job["heights"])
+	fresh.raw_heights = job["raw_heights"]
 	fresh.set_sources(job["source_ids"], job["source_index"], job["used_sources"])
 	fresh.set_arrays(job["arrays"])
 	fresh.set_casts_shadow(_casts_shadow)
@@ -757,6 +788,10 @@ func _install(job: Dictionary) -> void:
 		_last_used[key] = _frame
 	_prune_absent()
 	_visibility_dirty = true
+	if _cut_late.has(key):
+		var before: PackedVector3Array = _cut_late[key]
+		_cut_late.erase(key)
+		_cut_again(key, before)
 
 
 ## Drapes an attached tile with its decoded imagery, when both are still current.

@@ -43,6 +43,7 @@ const VARIANTS := {
 	"shrub": [
 		{"species": "bush", "seed": 17, "width": 1.0, "base": 0.0},
 		{"species": "bramble", "seed": 47, "width": 0.92, "base": 0.0},
+		{"species": "hazel", "seed": 73, "width": 0.78, "base": 0.0},
 	],
 }
 ## Each species: its leaves' tint (a factor of the model's colour), its bark's colour, and its trunk's radius at breast height in the
@@ -50,7 +51,7 @@ const VARIANTS := {
 const LEAF_TINTS := {
 	"lime": Color(1.18, 1.05, 0.8), "oak": Color(1.0, 0.84, 0.8), "maple": Color(1.32, 0.98, 0.72), "birch": Color(1.5, 1.2, 0.95),
 	"poplar": Color(0.95, 0.95, 1.05), "spruce": Color(0.95, 0.92, 0.9), "pine": Color(1.55, 1.25, 1.0), "fir": Color(0.8, 1.05, 1.15),
-	"bush": Color(0.95, 0.88, 0.85), "bramble": Color(1.2, 0.8, 0.7),
+	"bush": Color(0.95, 0.88, 0.85), "bramble": Color(1.2, 0.8, 0.7), "hazel": Color(1.25, 1.02, 0.8),
 }
 const BARKS := {
 	"lime": Color(0.34, 0.29, 0.24), "oak": Color(0.30, 0.25, 0.20), "maple": Color(0.40, 0.35, 0.29), "birch": Color(0.84, 0.82, 0.77),
@@ -106,7 +107,7 @@ static func levels_of(model: String, index: int) -> Array[Shape]:
 				_skirted(shape, spec, level)
 			"pine":
 				_pine(shape, spec, level)
-			"bush", "bramble":
+			"bush", "bramble", "hazel":
 				_crown(shape, spec, _bush_lumps(spec), Vector3(0.0, 0.3, 0.0), level)
 			_:
 				_broadleaf(shape, spec, level)
@@ -195,6 +196,11 @@ static func _bush_lumps(spec: Dictionary) -> Array:
 	var rng := _rng(spec, 1)
 	var reach := CROWN_RATIO * float(spec["width"])
 	var bramble := String(spec["species"]) == "bramble"
+	if String(spec["species"]) == "hazel":  # T-318: several stems spreading from one foot, widest near its top
+		var stems: Array = [[Vector3(0.0, 0.42, 0.0), Vector3(0.45 * reach, 0.5, 0.45 * reach)]]
+		_ring(stems, rng, 5, 0.66, 0.6 * reach, 0.44 * reach)
+		_ring(stems, rng, 3, 0.36, 0.42 * reach, 0.36 * reach)
+		return stems
 	var out: Array = [[Vector3(0.0, 0.36, 0.0), Vector3(0.7 * reach, 0.5 if bramble else 0.62, 0.7 * reach)]]
 	for k in 6 if bramble else 5:
 		var angle := TAU * (float(k) + rng.randf_range(-0.25, 0.25)) / (6.0 if bramble else 5.0)

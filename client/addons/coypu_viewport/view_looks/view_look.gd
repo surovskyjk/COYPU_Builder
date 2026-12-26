@@ -48,13 +48,29 @@ const PRESENTATION_SHADOW_SPLITS := Vector3(0.1, 0.2, 0.5)
 const ENGINEERING_SHADOW_SPLITS := Vector3(0.1, 0.2, 0.5)
 ## The presentation sky's lower hemisphere (T-234, round 5): a muted earth-green near the grass family's mean, so the band past the
 ## loaded terrain reads as distant ground. The sky is presentation-only; engineering draws none.
-const PRESENTATION_GROUND_COLOUR := Color(0.5, 0.7, 0.3, 1.0)
+const PRESENTATION_GROUND_COLOUR := Color(0.57, 0.66, 0.40, 1.0)
 const PRESENTATION_SSR_STEPS := 64
 ## The presentation ambient (T-234, round 5): a colour tinted to the sky, at this energy. The sky ambient (AMBIENT_SOURCE_SKY) lit no
 ## shaded face in the Kralupy noon cab, at energies 0, 2 and 6 alike, so the sky is not its source here. At this energy a shaded
 ## building face is about half its sunlit face in linear light (criterion 2 asks for a quarter).
 const PRESENTATION_AMBIENT_ENERGY := 0.5
 const PRESENTATION_AMBIENT_COLOUR := Color(0.55, 0.62, 0.72, 1.0)
+## The ambient light in the evening (T-318): dimmer and bluer, or the walls would glow under a darkening sky.
+const EVENING_AMBIENT_ENERGY := 0.42
+const EVENING_AMBIENT_COLOUR := Color(0.42, 0.50, 0.68, 1.0)
+## The VR look's ambient, a clear sky's (T-318), and its shadows' reach: two cascades over a street and the trees beside it.
+const VR_AMBIENT_COLOUR := Color(0.77, 0.82, 0.90, 1.0)
+const VR_AMBIENT_ENERGY := 0.7
+const VR_SHADOW_MAX_M := 160.0
+## The least share of the sun's energy the sky is evened out for: the engine draws the sky in proportion to the sun light's own energy, and
+## that falls with the sun, so without this an evening sky is black (T-318).
+const SKY_MIN_SUN := 0.12
+## How much brighter than the engine's own the sky is drawn with the sun at the horizon, falling to none at [constant SKY_LOW_SUN_DEG].
+const SKY_DUSK_GAIN := 2.6
+## The haze of the air (T-318), a share a metre: a clear day's, so the land pales towards the horizon and its edge meets the sky.
+const HAZE_DENSITY := 0.00006
+const HAZE_COLOUR := Color(0.60, 0.69, 0.78, 1.0)
+const HAZE_EVENING_COLOUR := Color(0.30, 0.32, 0.38, 1.0)
 ## The sun's elevation at and above which the sun light has its full energy; below it the energy falls to zero at the horizon.
 const SUN_FULL_ENERGY_DEG := 25.0
 ## The tone-mapping exposure by sun elevation (a fixed table, ADR 0025 §3): (elevation below, exposure). Tuned on the Kralupy
@@ -109,6 +125,10 @@ static func register_ground_global() -> void:
 		return
 	_ground_registered = true
 	RenderingServer.global_shader_parameter_add(GROUND_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	SurfaceGlobals.register()
+	GroundImage.register()
+	if DisplayServer.get_name() != "headless":
+		FoliagePictures.prepare()
 
 
 ## Test seam (T-234): receives `(name, value)` instead of the renderer, so a test reads what a look sets. Empty in the application.
@@ -116,7 +136,7 @@ static func set_global_seam(seam: Callable) -> void:
 	_global_seam = seam
 
 
-## The ground value the last look set (0 in engineering, 1 in presentation).
+## The ground value the last look set (0 in engineering, 1 in presentation and VR).
 static func ground_value() -> float:
 	return _ground
 
@@ -138,7 +158,7 @@ static func apply(look: StringName, env: WorldEnvironment, sun: DirectionalLight
 		_apply_engineering(env.environment, sun, viewport)
 	if leaving_vr:
 		_restore_vr_owned(env.environment, viewport)
-	_set_ground(1.0 if look == ViewState.PRESENTATION else 0.0)
+	_dress_surroundings(look, sun, viewport)
 	_lod_scale = PRESENTATION_LOD_SCALE if look == ViewState.PRESENTATION else 1.0
 	var table := vr_switches()
 	_context_lod_scale = PRESENTATION_LOD_SCALE if look == ViewState.PRESENTATION else 1.0
@@ -154,6 +174,24 @@ static func apply(look: StringName, env: WorldEnvironment, sun: DirectionalLight
 	if viewport.is_inside_tree():
 		_watch_tree(viewport.get_tree())
 	PresentationSurfaces.apply(look, viewport)
+
+
+## Whether `look` draws the surroundings as they look rather than as they are measured (T-318): grassland, the buildings' shells, the leafy
+## trees and the reflecting water. The presentation and VR looks do.
+static func shows_surroundings(look: StringName) -> bool:
+	return look == ViewState.PRESENTATION or look == ViewState.VR
+
+
+## Gives the ground, the water, the windows and the trees what `look` needs of them (T-318).
+static func _dress_surroundings(look: StringName, sun: DirectionalLight3D, viewport: SubViewport) -> void:
+	var shown := shows_surroundings(look)
+	_set_ground(1.0 if shown else 0.0)
+	SurfaceGlobals.set_daylight(SurfaceGlobals.daylight_at(_elevation_of(sun)) if look == ViewState.PRESENTATION else 1.0)
+	SurfaceGlobals.set_own_sky(look == ViewState.VR)
+	FoliageModels.set_near(FoliageModels.VR_NEAR_M if look == ViewState.VR else FoliageModels.NEAR_M)
+	if shown and viewport.is_inside_tree():
+		GroundImage.provide()
+		FoliagePictures.take(viewport.get_tree())
 
 
 ## The far LOD distances' scale of the last look applied (1 in engineering, 2 in presentation).
@@ -243,6 +281,7 @@ static func _apply_engineering(environment: Environment, sun: DirectionalLight3D
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(1, 1, 1, 1)
 	environment.ambient_light_energy = 0.6
+	environment.fog_enabled = false
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.tonemap_exposure = 1.0
 	environment.ssao_enabled = false
@@ -260,8 +299,13 @@ static func _apply_engineering(environment: Environment, sun: DirectionalLight3D
 ## The VR look (T-237): engineering's environment and light, then the switches of `vr_look.json`.
 static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewport: SubViewport) -> void:
 	_apply_engineering(environment, sun, viewport)
-	environment.background_mode = Environment.BG_COLOR
-	environment.sky = null
+	# T-318: a day outside. The sky is a backdrop that lights nothing; the light it would give is the ambient colour.
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = DaySky.sky()
+	environment.ambient_light_color = VR_AMBIENT_COLOUR
+	environment.ambient_light_energy = VR_AMBIENT_ENERGY
+	_set_haze(environment, HAZE_COLOUR, 1.0)
+	_set_shadow_reach(sun, VR_SHADOW_MAX_M, ENGINEERING_SHADOW_SPLITS)
 	var table := vr_switches()
 	environment.ssao_enabled = bool(table["ssao"])
 	environment.ssil_enabled = bool(table["ssil"])
@@ -368,8 +412,10 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 	_set_air(environment.sky.sky_material as PhysicalSkyMaterial, _elevation_of(sun))
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = PRESENTATION_AMBIENT_COLOUR
-	environment.ambient_light_energy = PRESENTATION_AMBIENT_ENERGY
+	var daylight := SurfaceGlobals.daylight_at(_elevation_of(sun))
+	environment.ambient_light_color = EVENING_AMBIENT_COLOUR.lerp(PRESENTATION_AMBIENT_COLOUR, daylight)
+	environment.ambient_light_energy = lerpf(EVENING_AMBIENT_ENERGY, PRESENTATION_AMBIENT_ENERGY, daylight)
+	_set_haze(environment, HAZE_EVENING_COLOUR.lerp(HAZE_COLOUR, daylight), 0.5)
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = exposure_for(_elevation_of(sun))
 	environment.ssao_enabled = true
@@ -384,10 +430,22 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 	viewport.positional_shadow_atlas_size = PRESENTATION_ATLAS
 
 
+## The air between the eye and the land (T-318): a term of each surface's own shader, no screen effect, so the headset may have it. The
+## sky has its own air.
+static func _set_haze(environment: Environment, colour: Color, energy: float) -> void:
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	environment.fog_density = HAZE_DENSITY
+	environment.fog_light_color = colour
+	environment.fog_light_energy = energy
+	environment.fog_sun_scatter = 0.0
+	environment.fog_sky_affect = 0.0
+
+
 ## Whether the context draws with the opaque variant of its materials (T-245, F175): in the presentation look, while the x-ray fade
 ## is off. X-ray fades the context and Diagnostics draws it see-through, both through ALPHA, so either mode keeps today's materials.
 static func context_opaque(look: StringName, mode: StringName) -> bool:
-	return look == ViewState.PRESENTATION and mode != ViewState.XRAY and mode != ViewState.DIAGNOSTICS
+	return shows_surroundings(look) and mode != ViewState.XRAY and mode != ViewState.DIAGNOSTICS
 
 
 ## Whether the context draws the woodlands' extra tree set (T-245, ADR 0025 §3): the presentation look does; engineering and VR draw
@@ -443,6 +501,8 @@ static func _set_air(material: PhysicalSkyMaterial, elevation_deg: float) -> voi
 	material.rayleigh_coefficient = lerpf(SKY_LOW_SUN["rayleigh"], SKY_HIGH_SUN["rayleigh"], high)
 	material.energy_multiplier = lerpf(SKY_LOW_SUN["energy"], SKY_HIGH_SUN["energy"], high)
 	material.ground_color = ground_colour(material.energy_multiplier)
+	material.energy_multiplier *= lerpf(SKY_DUSK_GAIN, 1.0, smoothstep(0.0, SKY_LOW_SUN_DEG, elevation_deg))
+	material.energy_multiplier /= maxf(SunLight.energy_of(elevation_deg), SKY_MIN_SUN)
 	material.rayleigh_color = (SKY_LOW_SUN["blue"] as Color).lerp(SKY_HIGH_SUN["blue"], high)
 
 

@@ -69,6 +69,10 @@ static func build_job(job: Dictionary) -> void:
 	var built: Array[Dictionary] = []
 	for spec: Dictionary in job["surfaces"]:
 		var surface := _checked_surface(spec)
+		if String(spec["name"]) == BuildingFacade.SURFACE and not surface.is_empty():  # T-318: the buildings as the looks draw them
+			surface["facade"] = spec.get("facade", PackedFloat32Array())
+			job["shell"] = {"arrays": BuildingFacade.arrays_of(surface, job.get("objects", [])), "aabb": surface["aabb"]}
+			continue
 		if not surface.is_empty():
 			built.append(surface)
 	job["built"] = built
@@ -78,6 +82,7 @@ static func build_job(job: Dictionary) -> void:
 		var checked := _checked_instances(spec, object_count)
 		if not checked.is_empty():
 			TreeModels.prepare(String(checked["model"]))
+			FoliageModels.prepare(String(checked["model"]))
 			instances.append(checked)
 	job["instances"] = instances
 
@@ -359,8 +364,46 @@ func set_built(built: Array) -> void:
 			range_m = 0.0
 			long_surfaces += 1
 		apply_range(instance, range_m)
+		if WaterSurface.SPEEDS.has(String(surface["material"])):  # level water shades nothing, so it saves its draw in the shadow maps
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 		_instances[String(surface["name"])] = instance
+
+
+## Main thread only. Adds the node of the buildings' shell (T-318) from what [method build_job] left in `job["shell"]`: drawn in place of
+## the LOD1 walls and roofs while the look draws opaque, and never picked, since it stands where they do.
+func set_shell(shell: Dictionary) -> void:
+	var arrays: Array = shell.get("arrays", [])
+	if arrays.is_empty():
+		return
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, BuildingFacade.format())
+	var instance := MeshInstance3D.new()
+	instance.name = "Shell"
+	instance.mesh = mesh
+	instance.material_override = BuildingFacade.material()
+	instance.set_instance_shader_parameter("selected_object", -1)
+	var range_m := ContextMaterials.RANGE_BUILDINGS_M
+	apply_range(instance, 0.0 if ContextMaterials.is_long_surface((shell["aabb"] as AABB).size, range_m) else range_m)
+	add_child(instance)
+	_instances[BuildingFacade.SURFACE] = instance
+	_choose_buildings()
+
+
+## Draws the shell or the LOD1 walls and roofs, whichever the look asks for (T-318).
+func _choose_buildings() -> void:
+	var shell := _instances.get(BuildingFacade.SURFACE) as MeshInstance3D
+	if shell == null:
+		return
+	shell.visible = _opaque
+	for surface_name: String in ["walls", "roofs"]:
+		if _instances.has(surface_name):
+			(_instances[surface_name] as MeshInstance3D).visible = not _opaque
+
+
+## The mesh a tree model's nodes draw in the tile's look (T-318).
+func _tree_mesh(model: String) -> ArrayMesh:
+	return FoliageModels.mesh_of(model) if _opaque else TreeModels.mesh_of(model)
 
 
 ## Sets the visibility range of a context node (T-155 Part C): its end at `range_m` metres, with the hysteresis margin of
@@ -400,7 +443,7 @@ static func _cell_centre(buffer: PackedFloat32Array, count: int) -> Vector3:
 func set_instance_sets(sets: Array) -> void:
 	for entry: Dictionary in sets:
 		_instance_sets.append(entry)
-		var mesh := TreeModels.mesh_of(String(entry["model"]))
+		var mesh := _tree_mesh(String(entry["model"]))
 		if mesh == null:
 			continue
 		var nodes: Array = []
@@ -455,9 +498,11 @@ func apply_look(opaque: bool, extra_drawn: bool) -> void:
 		var drawn := _instances.get(String(surface["name"])) as MeshInstance3D
 		if drawn != null:
 			drawn.material_override = ContextMaterials.drawn_material(String(surface["material"]), opaque)
+	_choose_buildings()
 	for entry: Dictionary in _instance_sets:
 		for node: MultiMeshInstance3D in _instance_nodes.get(String(entry["name"]), []):
 			node.material_override = ContextMaterials.drawn_material(String(entry["model"]), opaque)
+			node.multimesh.mesh = _tree_mesh(String(entry["model"]))
 			if int(node.get_meta(SET_META, 0)) != 0:
 				node.visible = extra_drawn
 
