@@ -5319,6 +5319,15 @@ msgstr "Uveďte alespoň dvě zastávky, každou s minutami za středníkem: Tr�
 msgid "List what this viewport shows in the sheet's legend."
 msgstr "Uvede v legendě listu to, co tento výřez ukazuje."
 
+msgid "Livery"
+msgstr "Nátěr"
+
+msgid "Livery\nOpen or compute a run first."
+msgstr "Nátěr\nNejdřív otevřete nebo vypočtěte jízdu."
+
+msgid "Livery\nThe pattern the train is painted in, in its own colour. It is kept with the vehicle."
+msgstr "Nátěr\nVzor, kterým je vlak natřen ve své vlastní barvě. Uloží se s vozidlem."
+
 msgid "Loading the ground profile…"
 msgstr "Načítá se podélný řez terénem…"
 
@@ -10836,6 +10845,9 @@ msgstr "Použije se, jen když soubor neuvádí vlastní souřadnicový systém.
 msgid "User properties"
 msgstr "Uživatelské vlastnosti"
 
+msgid "Usual for the vehicle"
+msgstr "Obvyklý pro vozidlo"
+
 msgid "VPI %d"
 msgstr "VPI %d"
 
@@ -12103,6 +12115,30 @@ msgstr "%s – %s"
 msgctxt "level crossing"
 msgid "Ramp"
 msgstr "Nájezd"
+
+msgctxt "livery"
+msgid "Band"
+msgstr "Pás"
+
+msgctxt "livery"
+msgid "Halves"
+msgstr "Dvě půlky"
+
+msgctxt "livery"
+msgid "Lined"
+msgstr "Linky"
+
+msgctxt "livery"
+msgid "Ribbon"
+msgstr "Stuha"
+
+msgctxt "livery"
+msgid "Slats"
+msgstr "Lamely"
+
+msgctxt "livery"
+msgid "Sweep"
+msgstr "Šikmá čela"
 
 msgctxt "none of the list"
 msgid "None"

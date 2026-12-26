@@ -10,6 +10,10 @@ script = ExtResource("1_car")
 
 [node name="CarDetail" type="MeshInstance3D" parent="."]
 
+[node name="CarDisplay" type="MeshInstance3D" parent="."]
+
+[node name="CarGangway" type="MeshInstance3D" parent="."]
+
 [node name="CarBodyMid" type="MeshInstance3D" parent="."]
 
 [node name="CarBodyFar" type="MeshInstance3D" parent="."]

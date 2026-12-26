@@ -4,7 +4,7 @@ into resolved `CarSpec`s front to back, so T-112 (posing) and T-122 (rendering) 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from coypu_kernel.ids import EntityId, new_id
 from coypu_kernel.modes import Mode
@@ -26,6 +26,11 @@ class Trainset:
         if not self.cars:
             return 0.0
         return sum(car.length_m for car in self.cars) + self.coupling_gap_m * (len(self.cars) - 1)
+
+    def with_livery(self, livery: str) -> Trainset:
+        """The same consist with every car in `livery`, one of `vehicle.LIVERIES`; "" gives each car the usual
+        livery of its look."""
+        return replace(self, cars=tuple(replace(car, livery=livery) for car in self.cars))
 
     @classmethod
     def from_spec(cls, spec: VehicleSpec, *, units: int = 1, name: str = "") -> Trainset:

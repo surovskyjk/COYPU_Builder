@@ -188,7 +188,14 @@ from coypu_kernel.terrain_surface import (
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.table import StopTime, bake_run_table
 from coypu_kinematics.trainset_def import Trainset
-from coypu_kinematics.vehicle import CarSpec, CoypuVehicleRows, TractionBand, VehicleDynamics, VehicleSpec
+from coypu_kinematics.vehicle import (
+    LIVERIES,
+    CarSpec,
+    CoypuVehicleRows,
+    TractionBand,
+    VehicleDynamics,
+    VehicleSpec,
+)
 from coypu_model.context import NOTE_MAX, ContextFeature, ObjectOverride, refused_character
 from coypu_model.context_models import CONTEXT_OBJECT_KINDS
 from coypu_model.sources import (
@@ -378,6 +385,7 @@ from coypu_protocol.messages import (
     TrainsetCreateParams,
     TrainsetDTO,
     TrainsetGetParams,
+    TrainsetSetLiveryParams,
     TrainsetSummary,
     VariantActivateResult,
     VariantCompareParams,
@@ -2272,6 +2280,7 @@ def _car_spec_dto(car: CarSpec) -> CarSpecDTO:
         look=car.look,
         cab_ends=car.cab_ends,
         pantographs=car.pantographs,
+        livery=car.livery,
     )
 
 
@@ -5803,6 +5812,25 @@ def _trainset_create(session: Session, project: ProjectState, req: TrainsetCreat
     return msgspec.to_builtins(_trainset_dto(trainset)), frozenset({(commands.ENTITY, trainset.id)})
 
 
+@commands.command("trainset.set_livery", TrainsetSetLiveryParams, lambda req: "Change a livery")
+def _trainset_set_livery(
+    session: Session, project: ProjectState, req: TrainsetSetLiveryParams
+) -> CommandOutcome:
+    if req.livery and req.livery not in LIVERIES:
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(SERVER_MESSAGES, "trainset.unknown_livery", livery=req.livery, known=", ".join(LIVERIES)),
+        )
+    trainset = project.trainsets.get(req.trainset_id)
+    if trainset is None:
+        raise refusal(ErrorCode.NOT_FOUND, keyed(SERVER_MESSAGES, "trainset.unknown", id=req.trainset_id))
+    painted = trainset.with_livery(req.livery)
+    project.trainsets[trainset.id] = painted
+    changed = painted != trainset
+    keys = frozenset({(commands.ENTITY, trainset.id)}) if changed else frozenset()
+    return msgspec.to_builtins(_trainset_dto(painted)), keys
+
+
 def command_handler(method: str) -> Handler:
     """The handler of a command: its params are converted, and the command is recorded (T-166 B1)."""
     command = commands.COMMANDS[method]
@@ -7118,6 +7146,7 @@ DISPATCH: dict[str, Handler] = {
     "speeds.get": handle_speeds_get,
     "catalogue.vehicles": handle_catalogue_vehicles,
     "trainset.create": command_handler("trainset.create"),
+    "trainset.set_livery": command_handler("trainset.set_livery"),
     "trainset.get": handle_trainset_get,
     "variant.create": command_handler("variant.create"),
     "variant.rename": command_handler("variant.rename"),

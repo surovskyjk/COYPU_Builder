@@ -324,6 +324,9 @@ MESSAGES: Final[dict[str, str]] = {
     "timetable.nothing_to_play": (
         "no trip of the window has a run to play; {count} trips were left out: choose a run for their line"
     ),
+    # T-310: the liveries
+    "trainset.unknown": "the project holds no trainset with the id {id}",
+    "trainset.unknown_livery": "there is no livery named {livery}; the liveries are {known}",
     # T-275: the place labels; the spec's own refusals are the design package's
     "place_label.unknown": "no place label has the id {id}",
     "place_label.unknown_design": "the label names the design {id}, which the variant does not hold",

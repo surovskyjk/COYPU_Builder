@@ -63,6 +63,7 @@ simulated with (mass, resistance, tractive effort) — imported separately from 
 | `cars[].look` | — | no, default `""` | which procedural model the client draws, one of the words below (T-276) |
 | `cars[].cab_ends` | — | no, default `""` | `front`, `rear`, `both` or `none`: the ends with a driver's cab |
 | `cars[].pantographs` | — | no, default `null` | how many pantographs stand on the roof (or pairs of poles on a trolleybus); the client draws at most two |
+| `cars[].livery` | — | no, default `""` | the pattern the car is painted in, one of the six words below (T-310) |
 | `coupling_gap_m` | m | no, default `0.0` | must be `>= 0`; gap between consecutive cars, reused between repeated units by `Trainset.from_spec` |
 | `dynamics` | — | no, default `null` | what the engines need to run the vehicle (T-299), below; without it the vehicle can stand on a track but makes no run |
 | `provenance` | — | no, default `""` | free text; must say plainly where the numbers came from, and if a dimension is a placeholder, say so. Never names a vendor, operator or infrastructure manager (privacy invariant, `CLAUDE.md`) |
@@ -82,16 +83,23 @@ freight train. Their values are round and made up, as their dimensions are.
 ### How a car looks (T-276)
 
 `look` is one of `emu_end`, `emu_mid`, `dmu_railcar`, `loco_electric`, `loco_diesel`, `coach`, `wagon_covered`,
-`wagon_tank`, `wagon_container`, `wagon_open`, `tram_classic_end`, `tram_lowfloor_end`, `tram_lowfloor_mid`,
+`wagon_tank`, `wagon_container`, `wagon_open`, `wagon_flat`, `tram_classic_end`, `tram_lowfloor_end`, `tram_lowfloor_mid`,
 `trolleybus`, `bus` and `service_car`. Each is a generic kind of vehicle, never one product.
 
-The three fields shape the drawing and nothing else: no clearance, length or run reads them. So they never fail
+`livery` is one of `band`, `sweep`, `halves`, `ribbon`, `lined` and `slats`. The six are made up and belong to no
+operator. A livery is a pattern over the whole body in the car's own axes, drawn in colours made from `color`. An empty
+or unknown word gives the usual livery of the car's look. `trainset.set_livery` paints every car of a set in one
+livery, or takes it back to the usual ones; the choice is kept in the project's vehicle and can be undone.
+
+The four fields shape the drawing and nothing else: no clearance, length or run reads them. So they never fail
 a file. A missing, unknown or malformed value counts as unstated, and the client (`VehicleLook`) then judges the
 car by the mode, its length, its place in the set and the plain words of its name and the set's. The backend
 passes an unknown word on as it stands, so that an older backend does not hide a newer client's look.
 
 The body fills the box of `length_m` × `width_m` × `height_m`, whose underside is `floor_height_m` above the
 rails, within 1 mm. Couplers, gangways, mirrors, skirts, underframe equipment and pantographs stand out of it.
+A car has three levels of detail (T-310): within 30 m of the camera, within 150 m and beyond. The limits are 45 000
+triangles and 14 draw calls, 9 000 and 6, and 1 500 and 2; `test_vehicle_model.gd` holds each look to them.
 A road vehicle has one axle at each of its two pivots, so its `bogie_pivot_distance_m` is the wheelbase, and
 `bogie_wheelbase_m` is any value smaller than the wheel's diameter. A rail car whose `bogie_wheelbase_m` is
 smaller than its wheel is drawn with single axles too.

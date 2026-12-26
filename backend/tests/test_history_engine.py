@@ -318,6 +318,41 @@ async def test_undo_of_a_trainset_create_drops_it_from_memory_and_redo_brings_it
         await c.ok("tg3", "trainset.get", {"trainset_id": trainset_id})
 
 
+async def test_a_livery_paints_every_car_undo_takes_it_back_and_the_file_keeps_it(
+    server_url, edit_file, tmp_path
+):
+    """T-310: the livery is the consist's own, so it is undone, redone and saved with it."""
+    path, _ids = edit_file
+    target = tmp_path / "painted.coypub"
+    async with _opened(server_url, path) as c:
+        made = await c.ok("t", "trainset.create", {"spec_key": SPEC_KEY})
+        trainset_id = made["trainset_id"]
+
+        async def worn() -> set[str]:
+            read = await c.ok("g", "trainset.get", {"trainset_id": trainset_id})
+            return {car["livery"] for car in read["cars"]}
+
+        assert await worn() == {""}
+        painted = await c.ok("l", "trainset.set_livery", {"trainset_id": trainset_id, "livery": "lined"})
+        assert [car["livery"] for car in painted["cars"]] == ["lined"] * len(made["cars"])
+        assert [{**car, "livery": ""} for car in painted["cars"]] == made["cars"], "only the livery changes"
+        await c.ok("u", "history.undo")
+        assert await worn() == {""}
+        await c.ok("r", "history.redo")
+        assert await worn() == {"lined"}
+        for params, code in (
+            ({"trainset_id": trainset_id, "livery": "tartan"}, "E_BAD_PARAMS"),
+            ({"trainset_id": "nobody", "livery": "band"}, "E_NOT_FOUND"),
+        ):
+            refused, _ = await c.call("b", "trainset.set_livery", params)
+            assert refused.type == "err" and refused.error.code == code
+        assert await worn() == {"lined"}
+        await c.ok("s", "project.save", {"path": str(target)})
+    async with _opened(server_url, target) as c:
+        read = await c.ok("g", "trainset.get", {"trainset_id": trainset_id})
+        assert {car["livery"] for car in read["cars"]} == {"lined"}
+
+
 async def test_undo_and_redo_of_a_source_update_restore_the_record_and_the_shown_flag_in_memory(
     server_url, edit_file
 ):
