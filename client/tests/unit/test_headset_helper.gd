@@ -186,8 +186,56 @@ func test_coming_back_to_the_app_reads_the_pc_again() -> void:
 	_reader.facts["programs"] = ["vrserver"]
 	_helper.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	await _frames(2)
+	assert_int(_reader.reads).is_equal(1)  # not twice within five seconds
+	_helper._read_ms -= XrHeadsetHelper.READ_GAP_MS
+	_helper.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await _frames(2)
 	assert_int(_reader.reads).is_equal(2)
 	assert_str(_helper.dialog().next_text()).starts_with("Press Test the connection")
+
+
+## An hour after a good test the headset's software has been closed: coming back says so. The answer that no headset was found stays, since it says what to do.
+func test_coming_back_drops_a_good_answer_that_no_longer_holds() -> void:
+	_helper.open()
+	await _frames(2)
+	for case: Array in [[ADVICE_SUITE._answer(), "Connect the headset first"], [{"outcome": "no_instance", "initialised": false}, "No headset is connected yet"]]:
+		_reader.facts = _reader.facts.duplicate()
+		_reader.facts["programs"] = ["vrserver"]
+		_helper.probe().finished.emit(case[0])
+		await _frames(2)
+		_reader.facts = _reader.facts.duplicate()
+		_reader.facts["programs"] = []
+		_helper._read_ms -= XrHeadsetHelper.READ_GAP_MS
+		_helper.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+		await _frames(2)
+		assert_str(_helper.dialog().next_text()).starts_with(case[1])
+
+
+## The reading that follows an answer never drops it, nor does one that began before it: that one is read again.
+func test_an_answer_during_a_reading_is_kept() -> void:
+	_reader.facts["programs"] = []
+	_helper.open()
+	assert_bool(_helper._reading).is_true()
+	_helper._read_ms -= 1000
+	_helper.probe().finished.emit(ADVICE_SUITE._answer())
+	await _frames(4)
+	assert_int(_reader.reads).is_equal(2)
+	assert_str(_helper.dialog().next_text()).starts_with("Everything is ready.")
+
+
+## Enter on the keyboard does the next thing, not Close; a test that found no headset leaves the list of what to press open.
+func test_the_keyboard_and_the_list_after_a_refused_start() -> void:
+	_helper.open()
+	await _frames(2)
+	var dialog := _helper.dialog()
+	assert_object(dialog.gui_get_focus_owner()).is_same(dialog.test_button())
+	_helper.probe().finished.emit({"outcome": "no_instance", "initialised": false})
+	await _frames(2)
+	assert_bool(dialog.how_lines().is_visible_in_tree()).is_true()
+	_helper.probe().finished.emit(ADVICE_SUITE._answer())
+	await _frames(2)
+	assert_bool(dialog.how_lines().is_visible_in_tree()).is_false()
+	assert_object(dialog.gui_get_focus_owner()).is_same(dialog.enter_button())
 
 
 ## The top's sentence is not said again in its step; the list folds once an answer came, and opens on a press.
@@ -265,6 +313,6 @@ func test_nothing_is_cut_off() -> void:
 	_helper.open()
 	await _frames(3)
 	var dialog := _helper.dialog()
-	for button: Button in [dialog.enter_button(), dialog.check_button(), dialog.copy_button(), dialog.get_ok_button()]:
+	for button: Button in [dialog.enter_button(), dialog.test_button(), dialog.check_button(), dialog.copy_button(), dialog.get_ok_button()]:
 		assert_float(button.get_global_rect().end.x).is_less_equal(float(dialog.size.x))
 	assert_float(dialog.scroll().get_child(0).get_combined_minimum_size().x).is_less_equal(dialog.scroll().size.x)

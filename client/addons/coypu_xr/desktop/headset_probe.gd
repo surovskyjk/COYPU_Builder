@@ -134,7 +134,9 @@ static func default_command(answer_path: String, log_path: String, until: float)
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if _last_ms < 0:
-		_heard = _read_answer()
+		var read := _read_answer()
+		if not read.is_empty():
+			_heard = read
 		if bool(_heard.get("last", false)):
 			_last_ms = now
 	if not OS.is_process_running(_pid) or (_last_ms >= 0 and now - _last_ms > int(CLOSE_S * 1000.0)):
@@ -147,7 +149,12 @@ func _process(_delta: float) -> void:
 func _finish(otherwise: String) -> void:
 	var seconds := (Time.get_ticks_msec() - _started_ms) * 0.001
 	var log_text := FileAccess.get_file_as_string(_log_path) if FileAccess.file_exists(_log_path) else ""
-	var answer := classify(_read_answer(), log_text, otherwise)
+	var written := _read_answer()
+	if not bool(written.get("last", false)):  # the last word may not have replaced the file
+		var part := _read(_answer_path + ".part")
+		if bool(part.get("last", false)):
+			written = part
+	var answer := classify(written, log_text, otherwise)
 	answer["seconds"] = seconds
 	if not log_text.is_empty():
 		var kept := FileAccess.open(_log_path.get_base_dir().path_join(LAST_LOG), FileAccess.WRITE)
@@ -158,15 +165,21 @@ func _finish(otherwise: String) -> void:
 
 
 func _read_answer() -> Dictionary:
-	if not FileAccess.file_exists(_answer_path):
+	return _read(_answer_path)
+
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
 		return {}
-	var read: Variant = XrHeadsetFacts.parse_json(FileAccess.get_file_as_string(_answer_path))
+	var read: Variant = XrHeadsetFacts.parse_json(FileAccess.get_file_as_string(path))
 	return read if read is Dictionary else {}
 
 
 func _clean() -> void:
-	for path in [_answer_path, _log_path]:
-		if not path.is_empty() and FileAccess.file_exists(path):
+	if _answer_path.is_empty():
+		return
+	for path: String in [_answer_path, _answer_path + ".part", _log_path]:
+		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 
 

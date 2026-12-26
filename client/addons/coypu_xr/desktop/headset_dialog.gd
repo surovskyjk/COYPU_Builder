@@ -26,7 +26,7 @@ var _scroll := ScrollContainer.new()
 var _enter: Button
 var _check: Button
 var _copy: Button
-var _test := Button.new()
+var _test: Button
 var _test_hint := Label.new()
 var _headset := OptionButton.new()
 var _way := OptionButton.new()
@@ -46,14 +46,16 @@ func _init() -> void:
 	exclusive = false
 	min_size = Vector2i(560, 420)
 	ok_button_text = tr("Close")
+	_test = add_button(tr("Test the connection"), true)
 	_enter = add_button(tr("Enter VR"), true)
 	_check = add_button(tr("Check again"))
 	_copy = add_button(tr("Copy the report"))
+	_test.name = "Test"
 	_enter.name = "EnterVr"
-	_enter.theme_type_variation = &"PrimaryButton"
 	_check.name = "Check"
 	_copy.name = "Copy"
 	_copy.tooltip_text = tr("Copies what this window knows as plain text, without your name, your folders or serial numbers.")
+	_test.pressed.connect(test_requested.emit)
 	_enter.pressed.connect(enter_requested.emit)
 	_check.pressed.connect(check_requested.emit)
 	_copy.pressed.connect(copy_requested.emit)
@@ -64,6 +66,7 @@ func open() -> void:
 	_copy.text = tr("Copy the report")
 	popup_centered(SIZE.min(get_parent().get_window().size - Vector2i(40, 60)) if get_parent() != null else SIZE)
 	_scroll.scroll_vertical = 0
+	_focus_blue()
 
 
 ## What the user chose: `{headset, way}`, as [method XrHeadsetAdvice.steps] reads it.
@@ -88,7 +91,7 @@ func show_steps(steps: Array[Dictionary], next: Dictionary, now: Dictionary) -> 
 	for step in steps:
 		_show_step(step, hidden)
 		if step["id"] == XrHeadsetAdvice.CONNECTION:
-			_fold_when_done(step["state"] == XrHeadsetAdvice.DONE or not String(now["outcome"]).is_empty())
+			_fold_when_done(step["state"] == XrHeadsetAdvice.DONE)
 	if not bool(now["testing"]):
 		_next.text = tr("Looking at this PC…") if bool(now["looking"]) else String(next["text"])
 	var tested := not String(now["outcome"]).is_empty()
@@ -102,6 +105,15 @@ func show_steps(steps: Array[Dictionary], next: Dictionary, now: Dictionary) -> 
 	for pair: Array in [[_test, action == XrHeadsetAdvice.TEST], [_check, action == XrHeadsetAdvice.CHECK],
 			[_enter, action in [XrHeadsetAdvice.ENTER, XrHeadsetAdvice.RESTART]]]:
 		(pair[0] as Button).theme_type_variation = &"PrimaryButton" if bool(pair[1]) and not bool(now["testing"]) else &""
+	if gui_get_focus_owner() in [_test, _check, _enter, get_ok_button()]:
+		_focus_blue()
+
+
+## The keyboard goes to the button of the next thing to do, so Enter does it.
+func _focus_blue() -> void:
+	for button: Button in [_test, _check, _enter]:
+		if button.theme_type_variation == &"PrimaryButton" and not button.disabled and button.is_visible_in_tree():
+			button.grab_focus()
 
 
 ## What the running test waits for: the headset's software, then the wearer, then the controllers. `heard` is what it has told so far
@@ -274,11 +286,6 @@ func _build_test(column: VBoxContainer) -> void:
 	_test_hint.theme_type_variation = &"MutedLabel"
 	_test_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_test_hint)
-	_test.name = "Test"
-	_test.text = tr("Test the connection")
-	_test.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_test.pressed.connect(test_requested.emit)
-	column.add_child(_test)
 
 
 static func _ids() -> Array:

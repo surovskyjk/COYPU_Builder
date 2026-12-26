@@ -12,6 +12,8 @@ const COMMAND := &"vr.connect"
 const LIVE_EVERY_S := 1.0
 ## A second press of the test's button within this time is the end of a double click.
 const PRESS_GAP_MS := 1000
+## Coming back to the app reads the PC again at most this often.
+const READ_GAP_MS := 5000
 
 var _session: XrSession
 var _enter := Callable()
@@ -23,7 +25,10 @@ var _test := {}
 var _test_ms := 0
 var _pressed_ms := -PRESS_GAP_MS
 var _reading := false
+var _read_ms := -READ_GAP_MS
+var _again := false  # a reading that has to follow the running one
 var _asked := false
+var _returned := false
 var _since_s := 0.0
 
 
@@ -82,8 +87,10 @@ func check() -> void:
 
 func _read() -> void:
 	if _reading:
+		_again = true
 		return
 	_reading = true
+	_read_ms = Time.get_ticks_msec()
 	_reader.call(&"read")
 	_show()
 
@@ -155,15 +162,24 @@ func _show() -> void:
 func _on_facts(facts: Dictionary) -> void:
 	_reading = false
 	_facts = facts
-	if _asked and not _test.is_empty() and not XrHeadsetAdvice.still_counts(facts, (Time.get_ticks_msec() - _test_ms) * 0.001):
+	var now := Time.get_ticks_msec()
+	# A reading from before the answer says nothing about it. Coming back drops only an answer that found the headset: the others say what to do.
+	if _read_ms >= _test_ms and (_asked or (_returned and bool(_test.get("initialised", false)))) \
+			and not XrHeadsetAdvice.still_counts(facts, (now - _test_ms) * 0.001):
 		_test = {}
 	_asked = false
+	_returned = false
+	if _again:
+		_again = false
+		_read()
 	_show()
 
 
 func _on_answer(answer: Dictionary) -> void:
 	_test = answer
 	_test_ms = Time.get_ticks_msec()
+	_asked = false  # what was asked before the answer does not judge it
+	_returned = false
 	_read()  # the test may have started the runtime, or ended with it
 	_show()
 
@@ -183,7 +199,9 @@ func _on_visibility() -> void:
 
 ## The user comes back from the headset's software: what it changed shows without *Check again*.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _dialog != null and _dialog.visible and not _probe.is_running():
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _dialog != null and _dialog.visible and not _probe.is_running() \
+			and not _reading and Time.get_ticks_msec() - _read_ms >= READ_GAP_MS:
+		_returned = true
 		_read()
 		_show()
 

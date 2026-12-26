@@ -19,6 +19,9 @@ const WORN_S := 8.0
 ## controllers ends the test sooner.
 const WEAR_S := 20.0
 const WRITE_EVERY_S := 0.25
+## The last word is written again this often, this many times: Windows refuses to replace the file while the app reads it.
+const LAST_TRIES := 40
+const LAST_GAP_MS := 25
 
 var _out := ""
 var _until := 0.0
@@ -45,7 +48,7 @@ func _ready() -> void:
 	if _interface == null or not _interface.is_initialized():
 		_finish()
 		return
-	_interface.instance_exiting.connect(_finish)
+	_interface.instance_exiting.connect(_on_runtime_quits)
 	_heard_ms = Time.get_ticks_msec()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_build_greeting()
@@ -104,26 +107,43 @@ static func is_over(heard_s: float, worn_s: float, worn: bool, both: bool) -> bo
 	return (worn and both and worn_s >= GREETING_S) or (heard_s >= WEAR_S and (not worn or worn_s >= WORN_S))
 
 
+## The runtime closes under the test: that is no answer, so there is no last word.
+func _on_runtime_quits() -> void:
+	if _done:
+		return
+	_done = true
+	get_tree().quit()
+
+
 func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	_write(true)
+	for i in LAST_TRIES:
+		if _write(true):
+			break
+		OS.delay_msec(LAST_GAP_MS)
 	get_tree().quit()
 
 
-func _write(last: bool) -> void:
+## Whether the file holds it now.
+func _write(last: bool) -> bool:
 	if _out.is_empty():
-		return
+		return true
 	var facts := facts_of(_interface)
 	facts["last"] = last
-	facts["left_s"] = maxf(WEAR_S - _heard_s(), 0.0) if bool(facts["initialised"]) else 0.0
+	facts["left_s"] = left_s(_heard_s(), _until - SPARE_S - Time.get_unix_time_from_system()) if bool(facts["initialised"]) else 0.0
 	var file := FileAccess.open(_out + ".part", FileAccess.WRITE)
 	if file == null:
-		return
+		return false
 	file.store_string(JSON.stringify(facts))
 	file.close()
-	DirAccess.rename_absolute(_out + ".part", _out)
+	return DirAccess.rename_absolute(_out + ".part", _out) == OK
+
+
+## How long the wearer still has, `heard_s` after the runtime answered and `end_s` before the test ends in every case.
+static func left_s(heard_s: float, end_s: float) -> float:
+	return maxf(minf(WEAR_S - heard_s, end_s), 0.0)
 
 
 ## What an XR interface tells of its runtime, its headset and its controllers: `{initialised, runtime, version, system, eye, rates_hz, rate_hz,

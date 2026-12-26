@@ -131,6 +131,27 @@ func test_a_prepared_good_answer_is_read_and_the_process_ended() -> void:
 	assert_bool(OS.is_process_running(pid)).is_false()
 
 
+## The last word waits beside the file, as when Windows refused to replace it while the app read it: it still counts, and nothing is left behind.
+func test_a_last_word_beside_the_file_counts() -> void:
+	var paths: Array[String] = []
+	_probe.command = func(answer_path: String, _log_path: String, _until: float) -> PackedStringArray:
+		paths.append(answer_path)
+		for word: Array in [[answer_path, false], [answer_path + ".part", true]]:
+			var file := FileAccess.open(word[0], FileAccess.WRITE)
+			file.store_string(JSON.stringify({"last": word[1], "initialised": true, "began": true, "worn": true}))
+			file.close()
+		return PackedStringArray(["cmd.exe", "/c", "exit"] if OS.get_name() == "Windows" else ["/bin/sh", "-c", "exit"])
+	_probe.start()
+	assert_str((await _wait_for_answer())["outcome"]).is_equal(XrHeadsetProbe.ANSWERED)
+	assert_bool(FileAccess.file_exists(paths[0]) or FileAccess.file_exists(paths[0] + ".part")).is_false()
+
+
+## The countdown never promises more than the time that is left before the hard end.
+func test_the_time_left_to_the_wearer() -> void:
+	for case: Array in [[0.0, 50.0, 20.0], [5.0, 50.0, 15.0], [0.0, 13.0, 13.0], [25.0, 30.0, 0.0], [3.0, -1.0, 0.0]]:
+		assert_float(XrHeadsetTestScene.left_s(case[0], case[1])).is_equal_approx(case[2], 0.001)
+
+
 ## Nothing is told before the test starts; a process that ends without a word is a failure.
 func test_a_process_that_ends_without_a_word_is_a_failure() -> void:
 	for i in 3:

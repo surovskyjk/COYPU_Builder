@@ -61,14 +61,18 @@ Everything is in `client/addons/coypu_xr/desktop/`. `XrHeadsetHelper` owns the w
 - **The test** is the app's own program with `--xr-mode on` and the scene `headset_test.tscn`, because the engine asks for the runtime only when it
   starts. It writes what it knows to a file four times a second. `XrHeadsetProbe` reads the file and the engine's log, ends the process after
   57 s, on *Stop the test*, when the window closes and when the app closes, always by its own process id. The process also ends by itself
-  4 s before that limit, for an app that crashed. The last log stays as `user://headset/last_test.log`.
+  4 s before that limit, for an app that crashed. The last log stays as `user://headset/last_test.log`. Windows refuses to replace the file
+  while the app reads it, so the last word is tried again for a second and is also read from the file beside it. A runtime that closes
+  under the test leaves no last word: the test has failed, and the headset does not count as asleep.
 - **While Builder itself holds the runtime** (it was started in VR mode) the test's button is off, and the steps read the running session.
 - **The 20 s to put the headset on** count from the runtime's answer, so a first start of the runtime of up to 33 s takes nothing from them. Only both
   controllers end the test sooner, because a runtime may call a headset on the desk worn.
-- **After each answer,** and when the user comes back to Builder from another program, the PC is read again. *Check
-  again* drops an answer after 5 minutes, or once the runtime's program has ended.
+- **After each answer,** and when the user comes back to Builder from another program (at most every 5 s), the PC is read again. *Check
+  again* drops an answer after 5 minutes, or once the runtime's program has ended. Coming back drops only an answer that found the headset.
+- **The test's button stands beside *Enter VR*,** so it is seen without scrolling, and the keyboard's focus is on the blue button.
 - **A runtime that refuses to begin** is taken for a missing headset where step 1 finds no fault; nobody is sent to install it again first.
-- **Once the headset has answered,** step 2 is done whatever Windows shows of the cable, and the list of what to press folds. While step 1 is
+- **Once the headset has answered,** step 2 is done whatever Windows shows of the cable, and the list of what to press folds; after any
+  other answer it stays open. While step 1 is
   not done, step 2 says so and gives no list.
 - **The way of connecting is the user's choice,** cable first; nothing guesses it. It lasts as long as the app runs.
 - **The report** leaves out the user's and the computer's name, the profile folder in all its spellings, and words of ten or more digits
