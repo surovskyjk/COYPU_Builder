@@ -136,7 +136,15 @@ func _notification(what: int) -> void:
 		RenderingServer.free_rid(parent)
 
 
+## Takes the labels' distances for the present drawing distance (T-340).
+func follow_draw_distance() -> void:
+	for i in _items.size():
+		_reach[i] = DrawDistance.limit(DISTANCE_M[clampi(_items[i].importance, 1, 3) - 1])
+	_dirty = true
+
+
 func _ready() -> void:
+	add_to_group(DrawDistance.FOLLOWERS)
 	Origin.origin_shifted.connect(_on_origin_shifted)
 
 
@@ -178,7 +186,7 @@ func set_items(items: Array[LabelItem]) -> void:
 	for i in count:
 		var item := items[i]
 		var importance := clampi(item.importance, 1, 3)
-		_reach[i] = DISTANCE_M[importance - 1]
+		_reach[i] = DrawDistance.limit(DISTANCE_M[importance - 1])
 		_rank[i] = importance + item.bias + (STORED_BONUS if item.select_kind == SelectionState.KIND_LABEL else 0.0)
 		var old := int(known.get(item.key, -1))
 		var same_text := old >= 0 and before[old].text == item.text and before[old].detail == item.detail

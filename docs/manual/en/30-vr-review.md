@@ -177,7 +177,8 @@ are free; **To the wrist** takes it back. It has four pages:
   chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
   there; in the walk you stand beside the track; at the table the model does.
 - **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
-- **Settings**: the choices of [For everyone](#for-everyone), and the frame time of the last second, for the
+- **Settings**: the choices of [For everyone](#for-everyone), how far the place you are in is drawn, the closest
+  scale and the edge of [the model on the table](#the-model-on-the-table), and the frame time of the last second, for the
   graphics card and for the processor.
 - **Help**: the buttons of the mode you are in, in words, and **Show me how** and **Take the tour** again.
 
@@ -219,11 +220,18 @@ look.
   table.
 - **Scale and turn it**: hold both grips. Move your hands apart to make the model larger, closer together to
   make it smaller; turn them around each other to turn it. It scales and turns about the point between your
-  hands. The scale goes from 1:100 to 1:20 000, and the buttons **1:200** to **1:5 000** on **Tools** set it
-  directly.
+  hands. The scale goes from 1:10 to 1:20 000, and the buttons **1:10** to **1:5 000** on **Tools** set it
+  directly. At 1:10 and 1:20 you see single sleepers and fastenings; the ground or the track at the table's
+  middle stays at the height of its top while you move over it.
+- **The closest scale** is yours to choose: 1:10, 1:20, 1:50 or 1:100, on the panel's **Settings** page or on the
+  desktop. Choose a farther one if the model grows too large by accident. The buttons for closer scales are then
+  greyed.
 - The model stays level: it only ever turns about the vertical.
-- Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a
-  time. The sun turns with the model, so its shadows fall as they do in the scene.
+- **The model ends at the table's edge**, cut straight through the ground, the track and all that stands there, and
+  its cut sides show the earth and the ballast. What is cut off casts no shadow and cannot be pointed at. A name is
+  shown whole or not at all. The table stands lower where the ground does, so that the model rests on it. With **End
+  the model exactly at the table's edge** switched off (on the panel: **Model: spreads over the edge**) the land goes
+  on around the table, in whole tiles. The sun turns with the model, so its shadows fall as they do in the scene.
 - While the model is on the table, the desktop's 3D view takes no clicks, so nobody there can draw or move anything in
   it by mistake. The plan, the profile and the panels work as usual.
 - **Recentre** puts the table in front of you again, wherever you have walked in the room.
@@ -284,6 +292,9 @@ under **VR**. They are kept for the next time.
   a stronger change of speed. At a steady speed, and at rest, nothing darkens. On by default.
 - **Text**: normal, large or very large, for the panel, the labels beside the buttons and the arc.
 - **Button labels**: at first, or always.
+- **Drawing distance**: on the panel, near, medium or far for the place you are in: the cab, the walk or the table.
+  A shorter distance is easier on the computer. The desktop's
+  [settings](04-viewport-and-navigation.md#the-drawing-distance) take any distance.
 
 On the desktop you can also choose whether the headset's own models of the controllers are used when it offers
 them. Builder never turns or moves the view without you: only your head and your stick do.

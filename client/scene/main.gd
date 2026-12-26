@@ -398,6 +398,7 @@ func _ready() -> void:
 	wire_livery()
 	wire_radial_menu()
 	wire_tour()
+	wire_draw_distance()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -661,6 +662,13 @@ func wire_camera_paths() -> void:
 	_measure_editor.set_extra_blocked(_measure_extra_blocked)
 
 
+## How far each mode of looking draws (T-340).
+func wire_draw_distance() -> void:
+	var wiring := DistanceWiring.new()
+	add_child(wiring)
+	wiring.setup(self, _world as SubViewport, _shell.settings(), _world.get_node("WorldEnvironment") as WorldEnvironment)
+
+
 ## The view shows `camera` and its terrain, context and track stream around it (a path's preview or a video's capture camera); null gives
 ## the view its own camera back. The render origin follows the path camera alone meanwhile ([method VideoWriter.PathTable.pose_camera]).
 func use_path_camera(camera: Camera3D) -> void:
@@ -732,6 +740,7 @@ func _measure_extra_blocked() -> Array[Rect2]:
 func wire_xr_table() -> void:
 	_xr.rig().set_sun(_world.get_node("DirectionalLight3D") as DirectionalLight3D)
 	_xr.rig().mode_changed.connect(func(_mode: XrRig.Mode) -> void: _follow_view_camera())
+	_xr.rig().table_mode().sides().set_sources(_shown_terrain_tiles, _corridor_surface_meshes, _all_track_meshes)  # T-340
 
 
 ## The camera the terrain, the context and the drawn tracks choose their tiles from: the view camera, except in VR's table-top, where it
@@ -998,6 +1007,17 @@ func _track_meshes() -> Array:
 	var out: Array = []
 	for i in _corridor.chunk_count():
 		out.append({"node": _corridor.wrapper_at(i), "entity_id": _corridor.alignment_id()})
+	return out
+
+
+## The chunks of every drawn track, the ones beside the corridor's too (T-340).
+func _all_track_meshes() -> Array:
+	var out := _track_meshes()
+	for id in _drawn_tracks.ids():
+		var corridor := _drawn_tracks.corridor(id) as TrackCorridor
+		if corridor != null:
+			for i in corridor.chunk_count():
+				out.append({"node": corridor.wrapper_at(i), "entity_id": id})
 	return out
 
 

@@ -21,8 +21,8 @@ varying vec3 looking;
 
 void vertex() {
 	place = CUSTOM0;
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	looking = MODEL_NORMAL_MATRIX * NORMAL;
+	world = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	looking = world_way(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 // 1 inside the box of half size `h` round 0, its edge `w` wide.
@@ -153,7 +153,7 @@ void fragment() {
 			// Behind the glass: a dark room, and in some rooms a pale curtain at the sides or a blind.
 			float curtain = room.x < 0.45 ? smoothstep(0.45, 0.6, abs(q.x) / half_window.x) : (room.x < 0.6 ? step(0.1, q.y) : 0.0);
 			vec3 inside = mix(rgb(0.13, 0.14, 0.16), rgb(0.55, 0.53, 0.48), curtain * 0.8);
-			vec3 mirrored = reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, n);
+			vec3 mirrored = reflect(-world_way((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), n);
 			vec3 sky = mix(vec3(0.30, 0.34, 0.33), vec3(0.42, 0.62, 0.86), smoothstep(-0.12, 0.35, mirrored.y + 0.06 * (room.y - 0.5)));
 			float gleam = mix(0.16, 0.92, pow(1.0 - clamp(dot(VIEW, normalize(NORMAL)), 0.0, 1.0), 3.0)) * coypu_daylight;
 			colour = mix(colour, frame_colour, frame);

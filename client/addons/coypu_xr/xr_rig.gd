@@ -409,6 +409,7 @@ func set_mode(wanted: Mode) -> bool:
 	_comfort.reset_motion()
 	_labels.restart()
 	refresh_places()
+	_panel.ui().set_choices(choice_texts())  # the drawing distance is the new mode's
 	_refresh_panel()
 	mode_changed.emit(mode)
 	return true
@@ -628,14 +629,15 @@ func advance(delta: float) -> void:
 			_walk.update(self, _input, delta)
 		Mode.TABLE:
 			_table_mode.update(self, _input)
+			_table_mode.level(self, delta)
 	_comfort.update(self, _input, delta)
 	var trigger := &"trigger_click"
-	var reach := _table_mode.pointer_reach(self) if mode == Mode.TABLE else XrPointer.MAX_M
 	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
 	_pointer.visible = XrInput.has_pose(_input.pointing) and not (mode == Mode.WALK and _walk.is_aiming())
 	var aim := _input.pose(_input.pointing, &"aim")
 	var pulled := _input.pressed(_input.pointing, trigger)
-	_pointer.update(aim, tracking_to_world(), _surface_before(aim, pulled), pulled, reach)
+	var span := _table_mode.pointer_span(self, aim) if mode == Mode.TABLE else Vector2(0.0, XrPointer.MAX_M)
+	_pointer.update(aim, tracking_to_world(), _surface_before(aim, pulled), pulled, span.y, span.x)
 	if _measuring and not _guide.is_open() and not _tour.holds_trigger() and not _pointer.on_panel() and _input.just_pressed(_input.pointing, trigger):
 		measure().press(_pointer.hit())
 		buzz(_input.pointing, BUZZ_PRESS)
@@ -861,6 +863,8 @@ func apply_settings() -> void:
 		_labels.text_scale = _settings.xr_text_scale()
 		_panel.set_text_scale(_settings.xr_text_scale())
 		_tour.card().set_text_scale(_settings.xr_text_scale())
+		_table_mode.set_choices(self, float(_settings.table_closest()), _settings.xr_flag(&"table_edge"))
+		_panel.ui().set_closest_scale(_settings.table_closest())
 		if _settings.xr_flag(&"seated") != _seated:
 			_seated = not _seated
 			if active:
@@ -879,7 +883,25 @@ func choice_texts() -> Dictionary:
 		XrPanelUi.POSTURE: tr("Posture: sitting") if is_seated() else tr("Posture: standing"),
 		XrPanelUi.TEXT_SIZE: sizes[text_scale()],
 		XrPanelUi.LABELS: tr("Button labels: always") if _labels.always else tr("Button labels: at first"),
+		XrPanelUi.DISTANCE: _distance_text(),
+		XrPanelUi.CLOSEST: tr("Closest scale: %s") % XrPanelUi.scale_text(_table_mode.closest),
+		XrPanelUi.EDGE: tr("Model: ends at the table's edge") if _table_mode.edge else tr("Model: spreads over the edge"),
 	}
+
+
+## The mode whose drawing distance the panel's button changes (T-340): before a mode is chosen the walk's, which VR has then.
+func distance_mode() -> StringName:
+	match mode:
+		Mode.CAB:
+			return DrawDistance.CAB
+		Mode.TABLE:
+			return DrawDistance.TABLE
+	return DrawDistance.WALK
+
+
+func _distance_text() -> String:
+	var metres := _settings.draw_distance_m(distance_mode()) if _settings != null else int(DrawDistance.DEFAULTS[distance_mode()])
+	return tr("Drawing distance: %s km") % Fmt.number(metres / 1000.0, -1)
 
 
 ## The next value of `choice`, one of [constant XrPanelUi.CHOICES]: what its button does.
@@ -913,6 +935,13 @@ func _on_choice(choice: StringName) -> void:
 			_settings.set_xr_text_scale(sizes[(sizes.find(_settings.xr_text_scale()) + 1) % sizes.size()])
 		XrPanelUi.LABELS:
 			_settings.set_xr_flag(&"labels", not _settings.xr_flag(&"labels"))
+		XrPanelUi.DISTANCE:
+			_settings.set_draw_distance_m(distance_mode(), DrawDistance.next_preset(_settings.draw_distance_m(distance_mode())))
+		XrPanelUi.CLOSEST:
+			var scales := UserSettings.TABLE_CLOSEST_CHOICES
+			_settings.set_table_closest(scales[(scales.find(_settings.table_closest()) + 1) % scales.size()])
+		XrPanelUi.EDGE:
+			_settings.set_xr_flag(&"table_edge", not _settings.xr_flag(&"table_edge"))
 	_settings.save()
 
 

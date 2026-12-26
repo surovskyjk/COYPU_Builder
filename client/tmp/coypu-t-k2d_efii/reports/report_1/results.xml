@@ -1,0 +1,459 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-26" name="report_1" tests="214" failures="2" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_table_gesture" package="tests/unit" timestamp="2026-12-26T21:06:58" hostname="localhost" tests="10" failures="0" errors="0" skipped="0" flaky="0" time="0.115">
+		<testcase name="test_two_hands_moved_apart_by_a_factor_of_two_halve_the_denominator" classname="test_table_gesture" time="0.009">
+		</testcase>
+		<testcase name="test_rotating_the_hands_by_30_degrees_turns_the_yaw_by_30_degrees" classname="test_table_gesture" time="0.011">
+		</testcase>
+		<testcase name="test_hands_at_different_heights_never_tilt_the_model" classname="test_table_gesture" time="0.007">
+		</testcase>
+		<testcase name="test_the_denominator_clamps_to_10_and_20000" classname="test_table_gesture" time="0.005">
+		</testcase>
+		<testcase name="test_one_hand_drags_the_focus_by_its_horizontal_motion_times_the_denominator" classname="test_table_gesture" time="0.006">
+		</testcase>
+		<testcase name="test_a_grip_moves_nothing_in_the_frame_it_starts" classname="test_table_gesture" time="0.005">
+		</testcase>
+		<testcase name="test_the_world_transform_puts_the_focus_at_the_table_centre" classname="test_table_gesture" time="0.005">
+		</testcase>
+		<testcase name="test_a_pinch_close_by_is_exact_and_stops_at_the_chosen_scale" classname="test_table_gesture" time="0.008">
+		</testcase>
+		<testcase name="test_hands_that_nearly_touch_neither_turn_nor_scale" classname="test_table_gesture" time="0.005">
+		</testcase>
+		<testcase name="test_the_focus_follows_the_ground_without_trembling" classname="test_table_gesture" time="0.009">
+		</testcase>
+	</testsuite>
+	<testsuite id="1" name="test_xray" package="tests/unit" timestamp="2026-12-26T21:06:58" hostname="localhost" tests="24" failures="2" errors="0" skipped="0" flaky="0" time="4.436">
+		<testcase name="test_every_see_through_shader_is_alpha_hash_with_no_blend" classname="test_xray" time="0.017">
+		</testcase>
+		<testcase name="test_the_boundary_material_uses_the_alpha_hash_drape_shader" classname="test_xray" time="0.015">
+		</testcase>
+		<testcase name="test_the_zone_formula_is_the_one_in_the_shader" classname="test_xray" time="0.008">
+		</testcase>
+		<testcase name="test_the_zone_alpha_is_0_25_inside_then_rises_to_one_at_the_radius" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_the_radius_is_six_tenths_of_the_distance_clamped_to_40_and_1500_metres" classname="test_xray" time="0.008">
+		</testcase>
+		<testcase name="test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone" classname="test_xray" time="0.008">
+			<failure message="FAILED: res://tests/unit/test_xray.gd:111" type="FAILURE">
+<![CDATA[
+Expecting: 'true' but is 'false'
+	at 'test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone' in res://tests/unit/test_xray.gd:111
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_xray.gd:112" type="FAILURE">
+<![CDATA[
+Expecting: 'true' but is 'false'
+	at 'test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone' in res://tests/unit/test_xray.gd:112
+]]>
+			</failure>
+		</testcase>
+		<testcase name="test_the_global_parameters_are_registered_once_with_their_types" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_the_xray_globals_follow_each_rig_and_the_mode" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_sleepers_fade_with_the_zone_and_keep_the_placeholder_look" classname="test_xray" time="0.008">
+		</testcase>
+		<testcase name="test_the_neutral_material_is_a_shader_with_the_neutral_colour" classname="test_xray" time="0.010">
+		</testcase>
+		<testcase name="test_the_terrain_opacity_is_saved_clamped_and_restored" classname="test_xray" time="0.013">
+		</testcase>
+		<testcase name="test_xray_is_the_third_radio_item_of_the_mode_menu" classname="test_xray" time="1.255">
+		</testcase>
+		<testcase name="test_choosing_xray_in_the_menu_with_real_clicks_sets_the_view" classname="test_xray" time="1.420">
+		</testcase>
+		<testcase name="test_v_cycles_through_xray" classname="test_xray" time="1.320">
+		</testcase>
+		<testcase name="test_xray_draws_the_surfaces_of_the_viewport" classname="test_xray" time="0.012">
+		</testcase>
+		<testcase name="test_both_flavours_are_alpha_tested_and_never_blend" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_every_see_through_shader_draws_depth_always_under_coverage" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_water_and_the_sleepers_draw_depth_always_under_coverage" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_tree_shader_pins_depth_always_in_both_flavours" classname="test_xray" time="0.006">
+		</testcase>
+		<testcase name="test_the_shared_shaders_swap_when_the_msaa_setting_changes" classname="test_xray" time="0.069">
+		</testcase>
+		<testcase name="test_the_tiles_cast_no_shadow_in_xray_and_cast_again_after" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_the_per_frame_update_sets_the_globals_the_renderer_holds" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_the_saved_terrain_opacity_is_restored_at_start" classname="test_xray" time="0.012">
+		</testcase>
+		<testcase name="test_a_change_of_the_terrain_layer_writes_the_opacity_global" classname="test_xray" time="0.012">
+		</testcase>
+	</testsuite>
+	<testsuite id="2" name="test_view_look" package="tests/unit" timestamp="2026-12-26T21:07:02" hostname="localhost" tests="32" failures="0" errors="0" skipped="0" flaky="0" time="0.700">
+		<testcase name="test_the_look_defaults_to_engineering_and_ignores_an_unknown_one" classname="test_view_look" time="0.007">
+		</testcase>
+		<testcase name="test_a_look_change_emits_changed_once_per_real_change" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_the_overlays_are_off_only_in_the_presentation_look_until_they_are_shown" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_engineering_writes_todays_values" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_presentation_ambient_is_a_sky_tinted_colour_at_the_set_energy" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_presentation_shadows_reach_600_metres_and_engineering_keeps_100" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_presentation_sky_lower_hemisphere_is_muted_earth_green_and_engineering_has_its_own" classname="test_view_look" time="0.007">
+		</testcase>
+		<testcase name="test_switching_engineering_presentation_engineering_restores_every_owned_property" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_presentation_gives_the_same_background_from_every_look_and_each_look_left_restores_its_own" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_both_looks_set_the_same_properties" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_the_exposure_follows_the_sun_from_a_fixed_table" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_morning_and_evening_sun_are_exposed_above_the_noon_cab_value" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_ground_uniform_is_one_in_presentation_and_zero_in_engineering" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_far_lod_distances_double_in_presentation_and_return_in_engineering" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_light_points_along_the_sun_and_fades_below_the_horizon" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_a_look_switch_sends_no_request_and_the_sun_is_asked_once" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_presentation_sun_takes_the_answers_direction_and_the_engineering_look_the_rest_pose" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_an_overlay_is_drawn_only_while_the_overlays_are_shown" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_an_overlay_hidden_by_its_own_tool_stays_hidden_after_switching_back" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_an_overlay_shown_by_its_tool_while_the_overlays_are_off_is_not_drawn" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_every_camera_of_the_view_draws_the_overlays_as_its_choice_says_when_it_becomes_current" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_a_visual_added_under_an_overlay_later_takes_the_overlay_layer" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_overlay_layer_is_not_taken_by_a_visual_outside_the_overlays" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_finished_ground_is_shown_by_the_presentation_look_and_restored_after" classname="test_view_look" time="0.005">
+		</testcase>
+		<testcase name="test_the_look_and_the_overlay_choice_are_kept_for_the_next_start" classname="test_view_look" time="0.006">
+		</testcase>
+		<testcase name="test_the_look_sits_in_the_view_mode_dropdown_with_the_overlay_check" classname="test_view_look" time="0.366">
+		</testcase>
+		<testcase name="test_the_presentation_exposure_follows_the_sun_elevation_the_light_holds" classname="test_view_look" time="0.014">
+		</testcase>
+		<testcase name="test_the_vr_look_matches_its_table_property_by_property" classname="test_view_look" time="0.011">
+		</testcase>
+		<testcase name="test_switching_to_vr_and_back_restores_every_owned_property" classname="test_view_look" time="0.010">
+		</testcase>
+		<testcase name="test_every_entry_takes_the_headsets_shading_rates_anew" classname="test_view_look" time="0.008">
+		</testcase>
+		<testcase name="test_the_desktop_looks_leave_the_vr_only_values_alone" classname="test_view_look" time="0.008">
+		</testcase>
+		<testcase name="test_the_vr_look_draws_the_trees_to_its_distance_and_leaving_restores_them" classname="test_view_look" time="0.008">
+		</testcase>
+	</testsuite>
+	<testsuite id="3" name="test_wrist_panel" package="tests/unit" timestamp="2026-12-26T21:07:03" hostname="localhost" tests="11" failures="0" errors="0" skipped="0" flaky="0" time="0.777">
+		<testcase name="test_play_starts_the_playback" classname="test_wrist_panel" time="0.080">
+		</testcase>
+		<testcase name="test_the_speed_buttons_change_the_rate" classname="test_wrist_panel" time="0.073">
+		</testcase>
+		<testcase name="test_the_number_pad_types_a_station_and_go_jumps_to_it" classname="test_wrist_panel" time="0.086">
+		</testcase>
+		<testcase name="test_the_panel_the_ray_and_the_dot_are_drawn_over_everything_in_order" classname="test_wrist_panel" time="0.057">
+		</testcase>
+		<testcase name="test_the_button_closes_a_panel_shown_by_the_palm" classname="test_wrist_panel" time="0.051">
+		</testcase>
+		<testcase name="test_leave_vr_leaves" classname="test_wrist_panel" time="0.049">
+		</testcase>
+		<testcase name="test_the_viewpoint_buttons_switch_the_mode" classname="test_wrist_panel" time="0.051">
+		</testcase>
+		<testcase name="test_a_ray_outside_the_quad_sends_no_event" classname="test_wrist_panel" time="0.055">
+		</testcase>
+		<testcase name="test_the_panel_shows_while_the_palm_faces_the_head" classname="test_wrist_panel" time="0.063">
+		</testcase>
+		<testcase name="test_the_panel_size_and_the_timing_line" classname="test_wrist_panel" time="0.048">
+		</testcase>
+		<testcase name="test_in_vr_the_track_detail_follows_the_head" classname="test_wrist_panel" time="0.075">
+		</testcase>
+	</testsuite>
+	<testsuite id="4" name="test_user_settings" package="tests/unit" timestamp="2026-12-26T21:07:04" hostname="localhost" tests="32" failures="0" errors="0" skipped="0" flaky="0" time="0.409">
+		<testcase name="test_defaults" classname="test_user_settings" time="0.022">
+		</testcase>
+		<testcase name="test_default_opacity_comes_from_the_current_preset" classname="test_user_settings" time="0.023">
+		</testcase>
+		<testcase name="test_opacity_is_clamped_to_the_allowed_range" classname="test_user_settings" time="0.013">
+		</testcase>
+		<testcase name="test_unknown_preset_id_is_ignored" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_choices_survive_a_save_and_reload" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_the_paths_of_drawings_survive_a_save_and_the_oldest_goes_first" classname="test_user_settings" time="0.011">
+		</testcase>
+		<testcase name="test_memory_only_settings_write_nothing" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_missing_file_gives_the_defaults" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_corrupt_file_gives_the_defaults" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_wrong_value_types_are_ignored" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_stored_out_of_range_opacity_is_clamped_on_load" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_file_with_lf_line_endings_loads" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_file_with_crlf_line_endings_loads" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_source_boundary_toggle_persists" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_a_damaged_boundary_value_falls_back_to_off" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_view_and_render_defaults" classname="test_user_settings" time="0.005">
+		</testcase>
+		<testcase name="test_view_and_render_choices_round_trip" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_each_render_value_round_trips_through_the_file" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_unknown_view_and_render_values_are_ignored" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_a_damaged_view_or_render_line_falls_back_to_its_default" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_a_view_or_render_change_emits_once" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_msaa_samples_map_to_the_engine_modes" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_diagnostics_limits_start_at_the_users_defaults" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_a_saved_diagnostics_limit_wins_over_the_default" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_a_file_holding_the_old_defaults_keeps_them_as_the_users_values" classname="test_user_settings" time="0.009">
+		</testcase>
+		<testcase name="test_diagnostics_limits_round_trip_per_mode_and_keep_the_other_modes" classname="test_user_settings" time="0.008">
+		</testcase>
+		<testcase name="test_diagnostics_limits_refuse_unknown_keys_negative_and_non_finite_values" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_a_damaged_diagnostics_line_is_skipped_and_zero_means_no_limit" classname="test_user_settings" time="0.006">
+		</testcase>
+		<testcase name="test_the_diagnostics_changed_signal_fires_once_per_real_change" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_the_xr_comfort_settings_default_and_round_trip" classname="test_user_settings" time="0.010">
+		</testcase>
+		<testcase name="test_a_snap_angle_outside_the_choices_or_a_damaged_xr_line_is_ignored" classname="test_user_settings" time="0.007">
+		</testcase>
+		<testcase name="test_the_review_author_is_one_line_and_round_trips" classname="test_user_settings" time="0.009">
+		</testcase>
+	</testsuite>
+	<testsuite id="5" name="test_context_tile" package="tests/unit" timestamp="2026-12-26T21:07:04" hostname="localhost" tests="81" failures="0" errors="0" skipped="0" flaky="0" time="1.040">
+		<testcase name="test_a_valid_surface_passes_the_worker_checks_with_its_counts" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_an_index_past_the_vertices_drops_the_surface" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_negative_index_drops_the_surface" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_normals_of_another_length_or_a_partial_triangle_drop_the_surface" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_an_empty_surface_is_dropped_so_a_roofless_tile_builds_no_roof" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_tile_builds_one_mesh_per_surface_with_the_blob_counts_at_its_origin" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_surface_with_no_material_key_is_kept_for_picking_and_not_drawn" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_walls_are_light_and_the_roofs_a_shade_darker" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_context_shader_reads_the_terrain_x_ray_zone_and_dims_its_surfaces_in_diagnostics" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_context_shader_takes_the_alpha_to_coverage_flavour_under_msaa_like_the_terrain" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_shader_tints_only_the_vertices_of_the_selected_object" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_vertex_carries_the_index_of_its_object_in_uv2" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_vertex_no_object_owns_carries_minus_one" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_selected_object_is_an_instance_uniform_of_each_drawn_surface_and_clears_to_minus_one" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_object_ranges_that_overrun_the_indices_or_go_backwards_drop_the_surface" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_vector_blob_decodes_to_its_known_vectors" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_object_summary_is_read_by_its_index" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_ray_hits_the_object_under_it_at_its_distance" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_ray_hits_the_second_object_where_only_it_is" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_ray_that_misses_every_triangle_picks_nothing" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_ray_pointing_away_from_the_tile_picks_nothing" classname="test_context_tile" time="0.006">
+		</testcase>
+		<testcase name="test_a_u4_blob_decodes_to_its_int32_values" classname="test_context_tile" time="0.006">
+		</testcase>
+		<testcase name="test_the_tile_builds_one_multimesh_per_instance_set_with_the_blob_counts_and_transforms" classname="test_context_tile" time="0.025">
+		</testcase>
+		<testcase name="test_the_colour_variation_is_seeded_per_instance_and_lies_in_the_unit_interval" classname="test_context_tile" time="0.012">
+		</testcase>
+		<testcase name="test_a_tree_set_with_an_unknown_model_or_an_object_out_of_range_is_dropped" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_transform_blob_that_is_not_whole_transforms_is_dropped" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_tree_is_picked_as_its_object_by_a_ray_through_its_crown" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_ray_beside_the_crown_picks_no_tree" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_hiding_the_tile_hides_its_trees" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tile_is_not_thinned_until_the_reply_says_so" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_the_canopy_and_its_edge_build_and_the_water_and_watercourse_build_with_the_water_material" classname="test_context_tile" time="0.034">
+		</testcase>
+		<testcase name="test_the_canopy_varies_a_little_per_object_and_the_walls_do_not" classname="test_context_tile" time="0.012">
+		</testcase>
+		<testcase name="test_each_tree_model_has_a_material_that_reads_the_instance_variation" classname="test_context_tile" time="0.018">
+		</testcase>
+		<testcase name="test_a_ray_straight_down_through_a_crown_picks_its_top_cap_and_one_beside_it_does_not" classname="test_context_tile" time="0.010">
+		</testcase>
+		<testcase name="test_a_crown_hit_behind_the_ray_is_refused" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_a_crown_wall_below_the_ground_is_refused" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_nearer_of_two_trees_is_picked_with_its_own_owner_not_the_first_instances" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_an_owner_index_is_kept_when_it_names_the_last_object_and_refused_one_past_it" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_selected_object_tints_its_trees_and_its_water_by_an_instance_uniform_and_writes_no_data" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_the_tree_buffer_carries_each_owner_index_in_green_and_each_variation_in_red" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_multimesh_buffer_holds_each_transform_in_godot_rows_and_its_custom_data" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_tree_shader_reads_the_owner_index_and_tints_the_selected_one" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_camera_inside_one_crown_picks_the_second_tree_a_hundred_metres_on" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_camera_inside_a_tree_cylinder_outside_its_crown_picks_the_trunk_beside_it" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_camera_inside_a_crown_aimed_at_its_own_trunk_picks_nothing" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_camera_inside_a_trunk_picks_nothing" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_multimesh_buffer_packs_a_rotated_scaled_basis_row_by_row_value_by_value" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tree_standing_on_ground_at_minus_16_is_picked_through_its_cap_and_its_wall" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_ray_that_meets_the_cap_plane_only_behind_the_camera_does_not_pick_the_tree" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_steep_ray_entering_through_the_cap_takes_the_caps_distance_not_the_farther_wall" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_the_worker_clusters_an_instance_set_by_its_32_metre_cell" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_ray_that_crosses_one_cluster_tests_none_of_the_other_clusters_instances" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_cluster_the_ray_enters_beyond_the_best_hit_is_not_tested" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tree_on_ground_at_minus_16_is_hit_on_its_wall_through_build_job_and_pick" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tree_on_ground_at_minus_16_is_hit_on_its_cap_through_build_job_and_pick" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_near_tree_is_picked_when_the_crossed_clusters_are_listed_far_farther_near" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_camera_just_outside_a_crown_hits_its_drawn_crown_at_its_section" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_an_off_axis_ray_meets_the_drawn_crown_section_at_its_analytic_distance" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_ray_through_the_empty_lower_corner_of_a_crown_cylinder_picks_no_tree" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tree_of_radius_three_and_height_twelve_is_hit_on_its_drawn_crown" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_ray_near_a_conifer_apex_in_its_cylinder_corner_picks_no_tree" classname="test_context_tile" time="0.011">
+		</testcase>
+		<testcase name="test_the_context_tree_and_water_shaders_all_take_the_msaa_flavour_together" classname="test_context_tile" time="0.012">
+		</testcase>
+		<testcase name="test_each_context_node_carries_its_range_with_a_tenth_as_hysteresis_and_no_fade" classname="test_context_tile" time="0.010">
+		</testcase>
+		<testcase name="test_the_range_of_each_key_is_the_table_range_and_an_unknown_key_has_none" classname="test_context_tile" time="0.010">
+		</testcase>
+		<testcase name="test_a_surface_too_long_for_its_range_has_no_end_range_and_is_counted" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_long_surface_rule_is_half_a_third_of_the_range_on_the_horizontal_half_diagonal" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_wood_of_3_km_in_one_tile_becomes_at_least_twelve_cell_nodes_each_within_256_m" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_cells_keep_the_range_of_their_model_and_are_named_by_their_cell" classname="test_context_tile" time="0.010">
+		</testcase>
+		<testcase name="test_a_selected_object_tints_the_trees_of_every_cell_of_its_wood" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_a_tree_in_a_later_cell_is_picked_as_its_object" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_tile_lists_the_source_ids_of_its_objects_once_each" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_expected_readback_row_of_an_instance_is_its_buffer_layout_with_the_variation_and_owner" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_tree_cell_beyond_its_range_plus_the_margin_is_not_picked_and_a_nearer_view_of_it_is" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_a_surface_beyond_its_range_plus_the_margin_is_not_picked_and_the_same_surface_within_it_is" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_tree_hit_is_an_instance_and_a_surface_hit_is_not" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_a_wood_spanning_two_cells_along_z_splits_along_z" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_cells_are_256_metres_across_by_the_count_of_a_known_extent" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_a_surface_of_exactly_a_third_of_its_range_is_not_long" classname="test_context_tile" time="0.007">
+		</testcase>
+		<testcase name="test_each_cell_keeps_the_indices_of_its_own_instances_in_order" classname="test_context_tile" time="0.009">
+		</testcase>
+		<testcase name="test_each_cell_takes_the_level_of_its_nearest_tree" classname="test_context_tile" time="0.008">
+		</testcase>
+		<testcase name="test_the_tree_material_reads_the_variant_from_the_instance_and_the_shape_from_the_texture" classname="test_context_tile" time="0.094">
+		</testcase>
+	</testsuite>
+	<testsuite id="6" name="test_water_material" package="tests/unit" timestamp="2026-12-26T21:07:05" hostname="localhost" tests="10" failures="0" errors="0" skipped="0" flaky="0" time="0.108">
+		<testcase name="test_the_water_keys_have_materials_and_no_other_key_does" classname="test_water_material" time="0.008">
+		</testcase>
+		<testcase name="test_the_water_shader_reads_no_screen_or_depth_texture_in_godot_3_or_4_form" classname="test_water_material" time="0.008">
+		</testcase>
+		<testcase name="test_the_water_keeps_godot_default_back_face_culling" classname="test_water_material" time="0.007">
+		</testcase>
+		<testcase name="test_the_water_is_opaque_its_alpha_is_the_x_ray_zone_alone" classname="test_water_material" time="0.007">
+		</testcase>
+		<testcase name="test_the_water_normal_moves_with_time" classname="test_water_material" time="0.007">
+		</testcase>
+		<testcase name="test_a_selected_water_object_is_tinted_by_the_index_in_uv2" classname="test_water_material" time="0.006">
+		</testcase>
+		<testcase name="test_the_water_scrolls_a_normal_map_read_from_a_noise_texture" classname="test_water_material" time="0.006">
+		</testcase>
+		<testcase name="test_the_watercourse_is_a_little_darker_than_the_water" classname="test_water_material" time="0.006">
+		</testcase>
+		<testcase name="test_the_water_shares_the_context_view_state_and_takes_the_alpha_hash" classname="test_water_material" time="0.008">
+		</testcase>
+		<testcase name="test_the_water_shader_takes_the_alpha_to_coverage_flavour_under_msaa" classname="test_water_material" time="0.007">
+		</testcase>
+	</testsuite>
+	<testsuite id="7" name="test_terrain_lod" package="tests/unit" timestamp="2026-12-26T21:07:05" hostname="localhost" tests="14" failures="0" errors="0" skipped="0" flaky="0" time="0.621">
+		<testcase name="test_camera_near_a_corner_refines_only_nearby_tiles" classname="test_terrain_lod" time="0.023">
+		</testcase>
+		<testcase name="test_moving_away_coarsens" classname="test_terrain_lod" time="0.025">
+		</testcase>
+		<testcase name="test_tiles_absent_from_the_lists_are_never_selected" classname="test_terrain_lod" time="0.020">
+		</testcase>
+		<testcase name="test_parent_stays_when_no_child_is_listed" classname="test_terrain_lod" time="0.007">
+		</testcase>
+		<testcase name="test_split_distance_is_one_and_a_half_edges" classname="test_terrain_lod" time="0.017">
+		</testcase>
+		<testcase name="test_camera_south_of_the_grid_measures_to_the_south_edge" classname="test_terrain_lod" time="0.028">
+		</testcase>
+		<testcase name="test_camera_east_of_a_tile_measures_to_its_far_edge" classname="test_terrain_lod" time="0.027">
+		</testcase>
+		<testcase name="test_selection_is_deterministic_and_sorted" classname="test_terrain_lod" time="0.020">
+		</testcase>
+		<testcase name="test_the_coarse_tile_keeps_its_place_until_every_finer_one_is_there" classname="test_terrain_lod" time="0.008">
+		</testcase>
+		<testcase name="test_the_finer_tiles_keep_their_place_until_the_coarse_one_is_there" classname="test_terrain_lod" time="0.008">
+		</testcase>
+		<testcase name="test_a_tile_that_never_comes_does_not_keep_the_coarse_one" classname="test_terrain_lod" time="0.006">
+		</testcase>
+		<testcase name="test_a_draped_tile_keeps_its_place_until_the_finer_ones_are_draped" classname="test_terrain_lod" time="0.006">
+		</testcase>
+		<testcase name="test_no_two_levels_ever_share_a_place_while_tiles_arrive" classname="test_terrain_lod" time="0.314">
+		</testcase>
+		<testcase name="test_a_tile_over_ground_the_selection_does_not_have_stays" classname="test_terrain_lod" time="0.014">
+		</testcase>
+	</testsuite>
+</testsuites>

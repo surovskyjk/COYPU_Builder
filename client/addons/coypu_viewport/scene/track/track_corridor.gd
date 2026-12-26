@@ -649,7 +649,7 @@ func update_lod(camera_position: Vector3) -> void:
 	_last_camera_render = camera_position
 	var camera := Origin.render_to_base_vector(camera_position)
 	var near := SLEEPER_LOD_NEAR_M * _lod_scale
-	var far := CHUNK_LOD_FAR_M * _lod_scale
+	var far := DrawDistance.track_limit(CHUNK_LOD_FAR_M * _lod_scale)
 	for i in _wrappers.size():
 		var distance := camera.distance_to(_tile_origins[i])
 		var chunk_visible := distance <= far

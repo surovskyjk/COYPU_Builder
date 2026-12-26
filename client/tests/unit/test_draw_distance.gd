@@ -1,0 +1,100 @@
+extends GdUnitTestSuite
+## The drawing distance (T-340): its presets, the limits that follow it, the haze's curve and the tiles a terrain chooses with it.
+
+
+func before_test() -> void:
+	DrawDistance.reset()
+
+
+func after_test() -> void:
+	DrawDistance.reset()
+
+
+func test_a_distance_is_whole_metres_in_the_range() -> void:
+	assert_int(DrawDistance.clamp_m(1499.6)).is_equal(1500)
+	assert_int(DrawDistance.clamp_m(3.0)).is_equal(DrawDistance.LEAST_M)
+	assert_int(DrawDistance.clamp_m(1.0e9)).is_equal(DrawDistance.MOST_M)
+
+
+func test_the_panels_button_goes_round_the_presets() -> void:
+	assert_int(DrawDistance.next_preset(DrawDistance.NEAR_M)).is_equal(DrawDistance.MEDIUM_M)
+	assert_int(DrawDistance.next_preset(DrawDistance.MEDIUM_M)).is_equal(DrawDistance.FULL_M)
+	assert_int(DrawDistance.next_preset(DrawDistance.FULL_M)).is_equal(DrawDistance.NEAR_M)
+	assert_int(DrawDistance.next_preset(700)).is_equal(DrawDistance.NEAR_M)
+
+
+## Every mode's default leaves the separate limits as they were; a shorter distance shortens them, never past itself, and 0 stays none.
+func test_the_separate_limits_follow() -> void:
+	for mode in DrawDistance.MODES:
+		DrawDistance.use(mode, float(DrawDistance.DEFAULTS[mode]))
+		assert_float(DrawDistance.limit(600.0)).is_equal_approx(600.0, 1e-6)
+	DrawDistance.use(DrawDistance.WALK, 1500.0)
+	var short := DrawDistance.limit(600.0)
+	assert_float(short).is_between(300.0, 599.0)
+	assert_float(DrawDistance.limit(9000.0)).is_equal(1500.0)
+	assert_float(DrawDistance.limit(0.0)).is_equal(0.0)
+	DrawDistance.use(DrawDistance.WALK, 20000.0)
+	assert_float(DrawDistance.limit(600.0)).is_greater(600.0)
+
+
+func test_a_change_is_told_once() -> void:
+	assert_bool(DrawDistance.use(DrawDistance.CAB, 3000.0)).is_true()
+	assert_bool(DrawDistance.use(DrawDistance.CAB, 3000.0)).is_false()
+
+
+## The haze is none near the eye, whole at the end, and only grows between; the engineering look's starts at 70 %.
+func test_the_haze_ends_the_land() -> void:
+	for reach: float in [500.0, 1500.0, 5000.0, 20000.0]:
+		for plain: bool in [false, true]:
+			assert_float(DrawDistance.haze_at(0.0, reach, plain)).is_equal(0.0)
+			assert_float(DrawDistance.haze_at(reach, reach, plain)).is_equal(1.0)
+			var before := 0.0
+			for step in 21:
+				var now := DrawDistance.haze_at(reach * step / 20.0, reach, plain)
+				assert_float(now).is_greater_equal(before)
+				before = now
+		assert_float(DrawDistance.haze_at(0.69 * reach, reach, true)).is_equal(0.0)
+
+
+func test_the_environment_gets_the_haze_and_the_plan_gets_none() -> void:
+	var environment := Environment.new()
+	DrawDistance.set_haze(environment, 5000.0, true)
+	assert_int(environment.fog_mode).is_equal(Environment.FOG_MODE_DEPTH)
+	assert_float(environment.fog_depth_end).is_equal(5000.0)
+	assert_float(environment.fog_depth_begin).is_equal(3500.0)
+	DrawDistance.set_haze(environment, 5000.0, false)
+	assert_float(environment.fog_depth_begin).append_failure_message("a new look with the same reach changes the haze").is_equal(0.0)
+	DrawDistance.set_haze(environment, INF, false)
+	assert_float(environment.fog_depth_end).is_greater(1.0e8)
+
+
+## Acceptance 7: with a shorter reach a terrain chooses fewer tiles, all of them within it, and the near ones as before.
+func test_a_shorter_reach_chooses_fewer_tiles() -> void:
+	var lists := {}
+	for level in 5:
+		var edge := 512.0 * (1 << level)
+		var tiles := {}
+		for ix in 64 >> level:
+			for iy in 64 >> level:
+				tiles[Vector2i(ix, iy)] = {"edge_m": edge, "tile_origin": Vector3(ix * edge, 0.0, -iy * edge)}
+		lists[level] = tiles
+	var eye := Vector3(16384.0, 50.0, -16384.0)
+	var before := TerrainLod.select_tiles(eye, lists)
+	var last := before.size() + 1
+	for reach: float in [30000.0, 5000.0, 1500.0]:
+		var chosen := TerrainLod.select_tiles(eye, lists, TerrainLod.DEFAULT_SPLIT_FACTOR, reach)
+		assert_int(chosen.size()).is_less(last)
+		assert_int(chosen.size()).is_greater(0)
+		last = chosen.size()
+		for key: Vector3i in chosen:
+			var edge := 512.0 * (1 << key.x)
+			var near := Vector2(clampf(eye.x, key.y * edge, (key.y + 1) * edge) - eye.x, clampf(-eye.z, key.z * edge, (key.z + 1) * edge) + eye.z)
+			assert_float(near.length()).is_less_equal(reach)
+
+
+## The dip is a step that covers the land's end below the horizon.
+func test_the_horizon_reaches_down_to_the_lands_end() -> void:
+	assert_float(DaySky.dip_for(0.0, 5000.0)).is_equal(0.0)
+	assert_float(DaySky.dip_for(-4.0, 5000.0)).is_equal(0.0)
+	assert_float(DaySky.dip_for(600.0, 5000.0)).is_equal_approx(0.15, 1e-9)
+	assert_float(DaySky.dip_for(1.0e6, 500.0)).is_equal(0.95)

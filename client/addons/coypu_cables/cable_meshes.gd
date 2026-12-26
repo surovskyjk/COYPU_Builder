@@ -7,7 +7,8 @@ extends Node3D
 ## terrain, without a depth test, while the Cables layer is on or the view is in X-ray ([method underground_shown]). The trenches are a
 ## translucent band, and a cable has its system's colour, with a one-pixel line through its middle that stays visible from far away.
 ##
-## Every group of one kind and system shares a material, and a group fades out past [constant FAR_M] (the lines past [constant LINE_FAR_M]).
+## Every group of one kind and system shares a material, and a group fades out past [constant FAR_M] (the lines past [constant LINE_FAR_M]),
+## both by the drawing distance ([method DrawDistance.limit], T-340).
 
 const LAYER_ID := "cables"
 const ABOVE: Array[String] = ["trough", "pole"]
@@ -18,6 +19,7 @@ const PIPE := Color(0.45, 0.47, 0.5, 0.6)
 const FAR_M := 1500.0
 const LINE_FAR_M := 6000.0
 const FADE_M := 100.0
+const RANGE_META := &"cable_range"
 
 var _request := Callable()
 var _above := Node3D.new()
@@ -32,6 +34,7 @@ var _pick_meshes := {}  # F435: mesh instance -> its TriangleMesh, made on the f
 
 func _init() -> void:
 	name = "CableMeshes"
+	add_to_group(DrawDistance.FOLLOWERS)
 	_above.name = "Above"
 	_below.name = "Underground"
 	add_child(_above)
@@ -72,7 +75,8 @@ func show_scene(groups: Array, blobs: Dictionary) -> void:
 		instance.name = "%s_%d" % [kind, index]
 		instance.mesh = mesh
 		instance.material_override = material_of(kind, String(group.get("system", "")))
-		instance.visibility_range_end = LINE_FAR_M if kind == "cable_lines" else FAR_M
+		instance.set_meta(RANGE_META, LINE_FAR_M if kind == "cable_lines" else FAR_M)
+		instance.visibility_range_end = DrawDistance.limit(instance.get_meta(RANGE_META))
 		instance.visibility_range_end_margin = FADE_M
 		var above := ABOVE.has(kind)
 		if not above:
@@ -131,6 +135,13 @@ func material_of(kind: String, system: String) -> StandardMaterial3D:
 	return material
 
 
+## Gives the groups their end range for the present drawing distance (T-340).
+func follow_draw_distance() -> void:
+	for parent: Node3D in [_above, _below]:
+		for instance: MeshInstance3D in parent.get_children():
+			instance.visibility_range_end = DrawDistance.limit(float(instance.get_meta(RANGE_META)))
+
+
 ## Shows or hides what lies in the ground.
 func set_underground(shown: bool) -> void:
 	_below.visible = shown
@@ -170,7 +181,7 @@ func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
 			if not instance.has_meta(&"route_id"):
 				continue
 			var t := _hit_t(instance, from, direction.normalized())
-			if t <= FAR_M and (best.is_empty() or t < float(best["t"])):
+			if t <= DrawDistance.limit(FAR_M) and (best.is_empty() or t < float(best["t"])):
 				best = {"id": String(instance.get_meta(&"route_id")), "t": t, "on_top": parent == _below}
 		if not best.is_empty():
 			return best

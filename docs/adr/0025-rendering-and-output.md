@@ -92,6 +92,11 @@ What exists:
     render origin (the global `coypu_world_shift`), so none moves when the origin does.
 - The look is chosen in the view-mode menu of the Home tab's View group, with "Show editing overlays".
   A button of its own did not fit the ribbon at 1280 px (T-234).
+- **The drawing distance** (T-340) is one setting in metres for each mode of looking, from 500 to 20 000. `DrawDistance`
+  in `coypu_viewport` holds it, and everything with a limit of its own reads it there: the camera's far plane, the choice
+  and the freeing of terrain and context tiles, and, by the cube root of its ratio to the default, the limits of the
+  cables, the names, the trees and the buildings. In every look the land ends in a depth haze of the horizon's colour, a
+  term of each surface's shader. A captured picture on the plain background keeps no haze.
 - It never changes the scene's content, only how it is drawn. It stays stereo-safe where ADR 0011 asks, but
   the VR look (ADR 0026) is a different, cheaper look.
 

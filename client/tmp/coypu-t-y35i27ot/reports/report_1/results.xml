@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-26" name="report_1" tests="111" failures="0" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_table_sides" package="tests/unit" timestamp="2026-12-26T21:11:50" hostname="localhost" tests="5" failures="0" errors="0" skipped="0" flaky="0" time="0.262">
+		<testcase name="test_a_tiles_height_lies_on_its_triangles" classname="test_table_sides" time="0.007">
+		</testcase>
+		<testcase name="test_the_ground_is_read_where_it_lies" classname="test_table_sides" time="0.006">
+		</testcase>
+		<testcase name="test_the_outline_is_the_table_or_the_circle_or_what_both_leave" classname="test_table_sides" time="0.039">
+		</testcase>
+		<testcase name="test_the_wall_stands_on_the_edge_and_faces_out" classname="test_table_sides" time="0.141">
+		</testcase>
+		<testcase name="test_gaps_stay_open_and_the_bed_is_of_stone" classname="test_table_sides" time="0.036">
+		</testcase>
+	</testsuite>
+	<testsuite id="1" name="test_xray" package="tests/unit" timestamp="2026-12-26T21:11:50" hostname="localhost" tests="24" failures="0" errors="0" skipped="0" flaky="0" time="4.638">
+		<testcase name="test_every_see_through_shader_is_alpha_hash_with_no_blend" classname="test_xray" time="0.015">
+		</testcase>
+		<testcase name="test_the_boundary_material_uses_the_alpha_hash_drape_shader" classname="test_xray" time="0.013">
+		</testcase>
+		<testcase name="test_the_zone_formula_is_the_one_in_the_shader" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_zone_alpha_is_0_25_inside_then_rises_to_one_at_the_radius" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_radius_is_six_tenths_of_the_distance_clamped_to_40_and_1500_metres" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone" classname="test_xray" time="0.006">
+		</testcase>
+		<testcase name="test_the_global_parameters_are_registered_once_with_their_types" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_xray_globals_follow_each_rig_and_the_mode" classname="test_xray" time="0.008">
+		</testcase>
+		<testcase name="test_the_sleepers_fade_with_the_zone_and_keep_the_placeholder_look" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_neutral_material_is_a_shader_with_the_neutral_colour" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_terrain_opacity_is_saved_clamped_and_restored" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_xray_is_the_third_radio_item_of_the_mode_menu" classname="test_xray" time="1.244">
+		</testcase>
+		<testcase name="test_choosing_xray_in_the_menu_with_real_clicks_sets_the_view" classname="test_xray" time="1.443">
+		</testcase>
+		<testcase name="test_v_cycles_through_xray" classname="test_xray" time="1.481">
+		</testcase>
+		<testcase name="test_xray_draws_the_surfaces_of_the_viewport" classname="test_xray" time="0.016">
+		</testcase>
+		<testcase name="test_both_flavours_are_alpha_tested_and_never_blend" classname="test_xray" time="0.010">
+		</testcase>
+		<testcase name="test_every_see_through_shader_draws_depth_always_under_coverage" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_water_and_the_sleepers_draw_depth_always_under_coverage" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_tree_shader_pins_depth_always_in_both_flavours" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_shared_shaders_swap_when_the_msaa_setting_changes" classname="test_xray" time="0.057">
+		</testcase>
+		<testcase name="test_the_tiles_cast_no_shadow_in_xray_and_cast_again_after" classname="test_xray" time="0.010">
+		</testcase>
+		<testcase name="test_the_per_frame_update_sets_the_globals_the_renderer_holds" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_saved_terrain_opacity_is_restored_at_start" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_a_change_of_the_terrain_layer_writes_the_opacity_global" classname="test_xray" time="0.006">
+		</testcase>
+	</testsuite>
+	<testsuite id="2" name="test_layers_panel" package="tests/unit" timestamp="2026-12-26T21:11:55" hostname="localhost" tests="82" failures="0" errors="0" skipped="0" flaky="0" time="37.075">
+		<testcase name="test_groups_and_their_children_follow_the_inputs_in_order" classname="test_layers_panel" time="0.024">
+		</testcase>
+		<testcase name="test_the_streets_are_under_the_road_group_and_the_rail_alignments_under_track" classname="test_layers_panel" time="0.036">
+		</testcase>
+		<testcase name="test_a_rail_project_has_no_road_group" classname="test_layers_panel" time="0.026">
+		</testcase>
+		<testcase name="test_the_unknown_kind_has_no_row" classname="test_layers_panel" time="0.024">
+		</testcase>
+		<testcase name="test_a_group_whose_layer_is_not_defined_has_no_row" classname="test_layers_panel" time="0.019">
+		</testcase>
+		<testcase name="test_a_derived_parallel_track_is_listed_by_its_own_name" classname="test_layers_panel" time="0.018">
+		</testcase>
+		<testcase name="test_texts_tooltips_and_suffix_are_right" classname="test_layers_panel" time="0.018">
+		</testcase>
+		<testcase name="test_dimmed_colour_is_the_theme_token_and_marks_an_unavailable_source" classname="test_layers_panel" time="0.018">
+		</testcase>
+		<testcase name="test_a_group_eye_flips_the_layer_and_dims_its_children" classname="test_layers_panel" time="0.047">
+		</testcase>
+		<testcase name="test_a_hidden_source_shows_the_show_tooltip_and_its_text_is_dimmed" classname="test_layers_panel" time="0.021">
+		</testcase>
+		<testcase name="test_a_source_eye_asks_for_the_flipped_flag_and_is_disabled_while_pending" classname="test_layers_panel" time="0.052">
+		</testcase>
+		<testcase name="test_a_terrain_listing_with_the_old_revision_does_not_settle_and_a_new_one_does" classname="test_layers_panel" time="0.050">
+		</testcase>
+		<testcase name="test_an_imagery_eye_settles_on_the_imagery_revision" classname="test_layers_panel" time="0.037">
+		</testcase>
+		<testcase name="test_a_failed_update_keeps_the_row_and_says_why" classname="test_layers_panel" time="0.034">
+		</testcase>
+		<testcase name="test_select_row_selects_an_alignment_or_a_source_and_a_group_clears_it" classname="test_layers_panel" time="0.026">
+		</testcase>
+		<testcase name="test_a_selection_set_elsewhere_selects_the_row" classname="test_layers_panel" time="0.054">
+		</testcase>
+		<testcase name="test_after_a_rebuild_the_row_stays_selected_and_the_scroll_position_is_kept" classname="test_layers_panel" time="0.075">
+		</testcase>
+		<testcase name="test_the_context_menu_opens_for_a_source_row_only" classname="test_layers_panel" time="0.023">
+		</testcase>
+		<testcase name="test_choosing_the_remove_item_asks_for_that_source" classname="test_layers_panel" time="0.023">
+		</testcase>
+		<testcase name="test_the_empty_state_hint_shows_with_no_alignment_and_no_source" classname="test_layers_panel" time="0.052">
+		</testcase>
+		<testcase name="test_the_tree_is_reachable_by_tab_and_its_scroll_bars_take_no_keyboard_focus" classname="test_layers_panel" time="0.031">
+		</testcase>
+		<testcase name="test_a_choice_of_a_layer_row_keeps_the_highlight_and_the_next_down_moves_on" classname="test_layers_panel" time="0.072">
+		</testcase>
+		<testcase name="test_choosing_remove_from_the_menu_asks_with_the_source_name" classname="test_layers_panel" time="1.321">
+		</testcase>
+		<testcase name="test_confirming_removes_the_source_and_the_status_says_so" classname="test_layers_panel" time="1.241">
+		</testcase>
+		<testcase name="test_cancelling_the_removal_sends_nothing" classname="test_layers_panel" time="1.293">
+		</testcase>
+		<testcase name="test_a_refused_removal_gives_the_backend_message" classname="test_layers_panel" time="1.368">
+		</testcase>
+		<testcase name="test_delete_with_a_source_selected_asks_to_remove_it" classname="test_layers_panel" time="1.216">
+		</testcase>
+		<testcase name="test_delete_with_nothing_or_an_alignment_selected_does_nothing" classname="test_layers_panel" time="1.145">
+		</testcase>
+		<testcase name="test_delete_inside_a_line_edit_does_nothing" classname="test_layers_panel" time="1.237">
+		</testcase>
+		<testcase name="test_ctrl_shift_d_opens_the_data_sources_popover_and_the_button_says_so" classname="test_layers_panel" time="1.110">
+		</testcase>
+		<testcase name="test_ctrl_shift_d_does_nothing_without_a_source_in_view_or_with_a_dialog_open" classname="test_layers_panel" time="1.302">
+		</testcase>
+		<testcase name="test_the_focus_guard_holds_with_the_layers_panel_populated" classname="test_layers_panel" time="1.222">
+		</testcase>
+		<testcase name="test_the_layers_dock_holds_the_panel_and_hides_its_placeholder" classname="test_layers_panel" time="1.050">
+		</testcase>
+		<testcase name="test_after_clicks_on_a_row_and_an_eye_the_transport_keys_wait_until_the_view_is_clicked" classname="test_layers_panel" time="1.327">
+		</testcase>
+		<testcase name="test_real_clicks_select_a_source_an_alignment_and_a_group_and_the_highlight_follows" classname="test_layers_panel" time="0.149">
+		</testcase>
+		<testcase name="test_real_clicks_on_the_eyes_flip_a_group_and_start_a_source_change" classname="test_layers_panel" time="0.104">
+		</testcase>
+		<testcase name="test_a_scan_and_its_classes_are_rows_with_their_eyes" classname="test_layers_panel" time="0.127">
+		</testcase>
+		<testcase name="test_a_photogrammetric_mesh_has_an_eye_and_an_opacity" classname="test_layers_panel" time="0.105">
+		</testcase>
+		<testcase name="test_a_real_right_click_selects_the_row_and_a_source_opens_the_menu" classname="test_layers_panel" time="0.108">
+		</testcase>
+		<testcase name="test_a_theme_switch_redraws_the_eye_tint_and_the_dimmed_colour" classname="test_layers_panel" time="0.052">
+		</testcase>
+		<testcase name="test_the_group_rows_take_the_theme_font_and_the_tree_draws_no_guides" classname="test_layers_panel" time="0.019">
+		</testcase>
+		<testcase name="test_a_source_tooltip_carries_its_full_state_one_item_per_line" classname="test_layers_panel" time="0.018">
+		</testcase>
+		<testcase name="test_a_shown_change_the_backend_did_not_make_settles_at_once" classname="test_layers_panel" time="0.031">
+		</testcase>
+		<testcase name="test_an_entry_whose_call_is_in_flight_is_not_settled_by_a_listing" classname="test_layers_panel" time="0.057">
+		</testcase>
+		<testcase name="test_one_kind_settling_leaves_the_other_waiting_and_the_status_names_it" classname="test_layers_panel" time="0.051">
+		</testcase>
+		<testcase name="test_a_project_change_settles_the_pending_changes_and_clears_the_status" classname="test_layers_panel" time="0.051">
+		</testcase>
+		<testcase name="test_a_pending_change_times_out_without_a_listing" classname="test_layers_panel" time="0.547">
+		</testcase>
+		<testcase name="test_the_eyes_wait_for_the_bound_fields_own_revision" classname="test_layers_panel" time="0.037">
+		</testcase>
+		<testcase name="test_ctrl_shift_d_through_the_shell_key_path_opens_nothing_with_the_settings_dialog_open" classname="test_layers_panel" time="1.094">
+		</testcase>
+		<testcase name="test_delete_while_the_remove_dialog_is_open_does_not_ask_again" classname="test_layers_panel" time="1.292">
+		</testcase>
+		<testcase name="test_delete_and_ctrl_shift_d_do_nothing_while_the_context_menu_is_open" classname="test_layers_panel" time="1.169">
+		</testcase>
+		<testcase name="test_the_removal_dialog_has_cancel_focused_and_enter_cancels_it" classname="test_layers_panel" time="1.196">
+		</testcase>
+		<testcase name="test_delete_with_a_selected_source_that_is_not_listed_is_not_consumed" classname="test_layers_panel" time="1.128">
+		</testcase>
+		<testcase name="test_a_real_left_click_on_a_group_row_with_nothing_selected_leaves_no_highlight" classname="test_layers_panel" time="0.079">
+		</testcase>
+		<testcase name="test_a_real_right_click_on_the_selected_row_keeps_the_highlight_at_the_selection" classname="test_layers_panel" time="0.091">
+		</testcase>
+		<testcase name="test_the_opacity_slider_sits_under_the_tree_and_is_reachable_by_tab" classname="test_layers_panel" time="0.021">
+		</testcase>
+		<testcase name="test_dragging_the_opacity_slider_writes_the_layer_saves_it_and_hides_the_terrain_at_zero" classname="test_layers_panel" time="1.250">
+		</testcase>
+		<testcase name="test_the_opacity_readout_is_as_wide_as_its_widest_text_and_the_row_has_gaps" classname="test_layers_panel" time="0.020">
+		</testcase>
+		<testcase name="test_a_wheel_change_is_saved_half_a_second_after_the_last_change" classname="test_layers_panel" time="1.985">
+		</testcase>
+		<testcase name="test_context_sources_sit_under_their_kind_with_their_feature_counts" classname="test_layers_panel" time="0.026">
+		</testcase>
+		<testcase name="test_a_context_group_has_no_row_without_a_source_of_its_kind" classname="test_layers_panel" time="0.022">
+		</testcase>
+		<testcase name="test_the_context_eyes_are_enabled_and_say_hide_while_shown" classname="test_layers_panel" time="0.020">
+		</testcase>
+		<testcase name="test_a_context_tooltip_gives_its_feature_count_in_the_singular_and_the_plural" classname="test_layers_panel" time="0.022">
+		</testcase>
+		<testcase name="test_a_context_eye_draws_the_plain_icon_on_both_presets" classname="test_layers_panel" time="0.050">
+		</testcase>
+		<testcase name="test_a_missing_eye_icon_is_dimmed_to_no_icon" classname="test_layers_panel" time="0.023">
+		</testcase>
+		<testcase name="test_the_context_eyes_share_the_plain_open_icon" classname="test_layers_panel" time="0.035">
+		</testcase>
+		<testcase name="test_an_enabled_eye_keeps_the_plain_icon" classname="test_layers_panel" time="0.027">
+		</testcase>
+		<testcase name="test_a_press_on_a_context_group_eye_hides_and_shows_its_layer" classname="test_layers_panel" time="0.041">
+		</testcase>
+		<testcase name="test_a_press_on_a_context_eye_asks_for_the_flipped_flag" classname="test_layers_panel" time="0.024">
+		</testcase>
+		<testcase name="test_a_context_eye_waits_for_its_reply_and_sends_no_second_request" classname="test_layers_panel" time="0.077">
+		</testcase>
+		<testcase name="test_removing_a_context_source_asks_for_it_like_a_terrain_source" classname="test_layers_panel" time="0.022">
+		</testcase>
+		<testcase name="test_left_folds_a_group_and_a_rebuild_keeps_it_folded" classname="test_layers_panel" time="0.106">
+		</testcase>
+		<testcase name="test_left_on_a_child_row_selects_its_group" classname="test_layers_panel" time="0.069">
+		</testcase>
+		<testcase name="test_enter_on_an_alignment_row_flies_to_its_start_and_a_source_row_does_not" classname="test_layers_panel" time="1.229">
+		</testcase>
+		<testcase name="test_f6_into_layers_highlights_the_first_row_and_leaves_the_selection_alone" classname="test_layers_panel" time="1.125">
+		</testcase>
+		<testcase name="test_a_selection_cleared_elsewhere_ends_the_key_choice" classname="test_layers_panel" time="1.281">
+		</testcase>
+		<testcase name="test_delete_from_layers_asks_before_removing_the_selected_source" classname="test_layers_panel" time="1.257">
+		</testcase>
+		<testcase name="test_ctrl_shift_d_from_layers_opens_the_data_sources_popover" classname="test_layers_panel" time="1.151">
+		</testcase>
+		<testcase name="test_delete_from_the_inspector_does_nothing" classname="test_layers_panel" time="1.173">
+		</testcase>
+		<testcase name="test_type_ahead_takes_the_letter_and_b_is_a_view_key" classname="test_layers_panel" time="1.093">
+		</testcase>
+		<testcase name="test_the_focus_boxes_of_the_tree_the_slider_and_the_tab_bar_are_in_both_presets" classname="test_layers_panel" time="0.024">
+		</testcase>
+		<testcase name="test_a_layer_heading_is_translated_by_its_id_and_an_unknown_id_keeps_its_name" classname="test_layers_panel" time="0.008">
+		</testcase>
+	</testsuite>
+</testsuites>

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-26" name="report_1" tests="29" failures="4" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_table_sides" package="tests/unit" timestamp="2026-12-26T21:09:26" hostname="localhost" tests="5" failures="4" errors="0" skipped="0" flaky="0" time="0.412">
+		<testcase name="test_a_tiles_height_lies_on_its_triangles" classname="test_table_sides" time="0.011">
+		</testcase>
+		<testcase name="test_the_ground_is_read_where_it_lies" classname="test_table_sides" time="0.011">
+		</testcase>
+		<testcase name="test_the_outline_is_the_table_or_the_circle_or_what_both_leave" classname="test_table_sides" time="0.062">
+		</testcase>
+		<testcase name="test_the_wall_stands_on_the_edge_and_faces_out" classname="test_table_sides" time="0.192">
+		</testcase>
+		<testcase name="test_gaps_stay_open_and_the_bed_is_of_stone" classname="test_table_sides" time="0.072">
+			<failure message="FAILED: res://tests/unit/test_table_sides.gd:90" type="FAILURE">
+<![CDATA[
+Expecting to be greater than:
+ -0.000100 but was -0.002985
+	at 'test_gaps_stay_open_and_the_bed_is_of_stone' in res://tests/unit/test_table_sides.gd:90
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_table_sides.gd:90" type="FAILURE">
+<![CDATA[
+Expecting to be greater than:
+ -0.000100 but was -0.002985
+	at 'test_gaps_stay_open_and_the_bed_is_of_stone' in res://tests/unit/test_table_sides.gd:90
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_table_sides.gd:94" type="FAILURE">
+<![CDATA[
+Expecting to be less than:
+ 0.100100 but was 0.101493
+	at 'test_gaps_stay_open_and_the_bed_is_of_stone' in res://tests/unit/test_table_sides.gd:94
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_table_sides.gd:94" type="FAILURE">
+<![CDATA[
+Expecting to be less than:
+ 0.100100 but was 0.101493
+	at 'test_gaps_stay_open_and_the_bed_is_of_stone' in res://tests/unit/test_table_sides.gd:94
+]]>
+			</failure>
+		</testcase>
+	</testsuite>
+	<testsuite id="1" name="test_xray" package="tests/unit" timestamp="2026-12-26T21:09:27" hostname="localhost" tests="24" failures="0" errors="0" skipped="0" flaky="0" time="5.329">
+		<testcase name="test_every_see_through_shader_is_alpha_hash_with_no_blend" classname="test_xray" time="0.026">
+		</testcase>
+		<testcase name="test_the_boundary_material_uses_the_alpha_hash_drape_shader" classname="test_xray" time="0.023">
+		</testcase>
+		<testcase name="test_the_zone_formula_is_the_one_in_the_shader" classname="test_xray" time="0.015">
+		</testcase>
+		<testcase name="test_the_zone_alpha_is_0_25_inside_then_rises_to_one_at_the_radius" classname="test_xray" time="0.013">
+		</testcase>
+		<testcase name="test_the_radius_is_six_tenths_of_the_distance_clamped_to_40_and_1500_metres" classname="test_xray" time="0.012">
+		</testcase>
+		<testcase name="test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone" classname="test_xray" time="0.012">
+		</testcase>
+		<testcase name="test_the_global_parameters_are_registered_once_with_their_types" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_xray_globals_follow_each_rig_and_the_mode" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_sleepers_fade_with_the_zone_and_keep_the_placeholder_look" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_neutral_material_is_a_shader_with_the_neutral_colour" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_terrain_opacity_is_saved_clamped_and_restored" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_xray_is_the_third_radio_item_of_the_mode_menu" classname="test_xray" time="1.224">
+		</testcase>
+		<testcase name="test_choosing_xray_in_the_menu_with_real_clicks_sets_the_view" classname="test_xray" time="1.607">
+		</testcase>
+		<testcase name="test_v_cycles_through_xray" classname="test_xray" time="1.992">
+		</testcase>
+		<testcase name="test_xray_draws_the_surfaces_of_the_viewport" classname="test_xray" time="0.012">
+		</testcase>
+		<testcase name="test_both_flavours_are_alpha_tested_and_never_blend" classname="test_xray" time="0.009">
+		</testcase>
+		<testcase name="test_every_see_through_shader_draws_depth_always_under_coverage" classname="test_xray" time="0.008">
+		</testcase>
+		<testcase name="test_the_water_and_the_sleepers_draw_depth_always_under_coverage" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_tree_shader_pins_depth_always_in_both_flavours" classname="test_xray" time="0.007">
+		</testcase>
+		<testcase name="test_the_shared_shaders_swap_when_the_msaa_setting_changes" classname="test_xray" time="0.057">
+		</testcase>
+		<testcase name="test_the_tiles_cast_no_shadow_in_xray_and_cast_again_after" classname="test_xray" time="0.011">
+		</testcase>
+		<testcase name="test_the_per_frame_update_sets_the_globals_the_renderer_holds" classname="test_xray" time="0.015">
+		</testcase>
+		<testcase name="test_the_saved_terrain_opacity_is_restored_at_start" classname="test_xray" time="0.016">
+		</testcase>
+		<testcase name="test_a_change_of_the_terrain_layer_writes_the_opacity_global" classname="test_xray" time="0.016">
+		</testcase>
+	</testsuite>
+</testsuites>

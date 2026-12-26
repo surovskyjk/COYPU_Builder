@@ -38,6 +38,8 @@ const LAYER_ID := "terrain"
 const IMAGERY_LAYER_ID := "imagery"
 const ATTACH_PER_FRAME := 2
 const MAX_TILES := 256
+## The tiles beyond the drawing distance are looked for once in this many frames (T-340).
+const FREE_EVERY_FRAMES := 15
 const BUSY_BACKOFF_START_SEC := 0.1
 const BUSY_BACKOFF_MAX_SEC := 2.0
 const IDLE_POLL_SEC := 0.05
@@ -288,7 +290,8 @@ func _stream() -> void:
 	_attach_ready()
 	if _camera != null and is_instance_valid(_camera):
 		var selected := TerrainLod.select_tiles(
-			Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR * ViewLook.terrain_lod_scale()
+			Origin.render_to_base_vector(_camera.global_position), _lists, TerrainLod.DEFAULT_SPLIT_FACTOR * ViewLook.terrain_lod_scale(),
+			DrawDistance.reach(), Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position))
 		)
 		if selected != _selected:
 			_selected = selected
@@ -845,6 +848,8 @@ func _prune_absent() -> void:
 ## neither is a tile on screen: it may stand in for selected children that are not attached yet, so the cache can
 ## exceed the limit for a moment.
 func _evict() -> void:
+	if _frame % FREE_EVERY_FRAMES == 0:
+		_free_beyond_reach()
 	if _tiles.size() <= max_tiles:
 		return
 	var candidates: Array = []
@@ -857,6 +862,21 @@ func _evict() -> void:
 			break
 		var key: Vector3i = entry[1]
 		var tile: TerrainTile = _tiles[key]
+		tile.queue_free()
+		_tiles.erase(key)
+		_last_used.erase(key)
+		_visibility_dirty = true
+
+
+## Frees the tiles the view no longer reaches (T-340), a little later than it stops asking for them.
+func _free_beyond_reach() -> void:
+	if _camera == null or not is_instance_valid(_camera) or not is_finite(DrawDistance.reach()):
+		return
+	var centre := Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position))
+	for key: Vector3i in _tiles.keys():
+		var tile: TerrainTile = _tiles[key]
+		if int(_last_used.get(key, -1)) == _frame or TerrainLod.distance_to_tile(centre, tile.edge_m, tile.tile_origin()) <= DrawDistance.reach() * DrawDistance.KEEP:
+			continue
 		tile.queue_free()
 		_tiles.erase(key)
 		_last_used.erase(key)
