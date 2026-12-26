@@ -1,0 +1,52 @@
+# T-328: A map and live figures, on the desktop and in VR
+
+**Milestone:** P4.M4. **Depends on:** T-313, T-325. **ADR:** 0007, 0012, 0026. **Beside it:** T-326 (VR repairs), T-327 (the driver's cab, whose
+display reads this task's source) and T-340 (the table) work in `coypu_xr` too, so shared files get small changes only.
+
+In the 3D view one sees a stretch of track and not where on the line it is, which way one looks, or what the track does there. The numbers
+exist (the clock and the speed in the timeline, the curvature, the cant and the gradient in the baked tables), but nowhere together, and in VR not at
+all. After this task the user always knows where they are, which way they look and what the track does there, in VR and on the desktop.
+
+## Contract
+
+1. **Cant deficiency is baked by the backend.** `run.get` carries one more float32 blob, `cant_deficiency` [mm], one value per row:
+   `C·V²·|κ| − D` with the track's own cant `D` and cant base, `C = 11.8` at 1500 mm. Positive is a deficiency, negative an excess. It is left
+   out when the project does not hold an alignment for the run. The client interpolates it as the other columns and calculates none.
+2. **One source.** `LiveFigures.now() -> FigureSet` gives every figure of one place: the train, or the nearest place on the track to a point.
+   The desktop's card, the panel in VR and later the cab's display read it; none has numbers of its own. A value that does not exist is NAN
+   in the set and a dash on the screen.
+3. **The figures.** Chainage, speed, acceleration, gradient, curve radius with its direction, cant, cant deficiency or excess, permitted speed,
+   next stop with distance and time, height, coordinates. The user chooses which show, separately for nothing: one choice for the desktop and VR. It is kept.
+4. **Whose figures.** *Automatic* (the default): the train's while the view rides with it or follows it, else those of the nearest place on the
+   track. *The train* and *My place* fix it. In VR, walking and at the table are the nearest place; the cab is the train.
+5. **The map** (`NavMap`, one control for both): the tracks and roads, the stops, the structures, the trains, the user with the direction of view,
+   north and a scale bar, over the project's imagery where there is some, with its attribution. It zooms, is dragged, turns with the view or
+   stays north up, and is hidden and shown. A click or a point on it moves the view there.
+6. **On the desktop** the map and the figures are one card in the lower right corner of the 3D view; hidden, a small button stands there. **In VR** they are a
+   page of the panel, the first tab, which *Put it here* places in the room with the rest of the panel.
+7. **Where a click goes.** Desktop: the orbit camera holds the place; the plan is moved; in the cab a click on the line sends the train there. VR: walking, the user stands there (beside the
+   track when it is on the line); in the cab the train goes there; at the table the model's middle does. In no mode the walk begins there.
+
+## Limits
+
+- ADR 0026: nothing moves the view but the user; the map is drawn in 2D and renders no second picture of the scene. The panel's texts are at least
+  1.0° high and its targets 2.5° wide.
+- No request from `_process`: imagery is asked for one tile at a time, only while the map is seen, and kept in a bounded store.
+- The nearest place is found without a walk over all rows of the table.
+- Figures along the track are given as the train travels (a climb is positive, left is the driver's left). Of a place without a train they are along
+  the increasing chainage.
+
+## Acceptance criteria
+
+1. The baked column against the formula by hand: both turns, two cant bases, a straight with cant, a stand, a station past the end; over the wire against the track's own columns.
+2. The figures against a track worked by hand: both directions of travel, before, at and after a stop, a straight, a run without the column, a stale run, no run,
+   no track. The nearest place equals that of a full search on a line that crosses itself.
+3. The map: a point goes to the screen and back in both orientations and at every zoom; a click calls with the place it lies on; the user outside the map shows at its edge.
+4. The choice of figures, the zoom, the orientation and whether the map shows are kept over a restart.
+5. Live on the Kralupy line: the card follows the run, a click moves the view, and in VR a point on the map moves a walking user, the train and the table.
+6. Pictures of the desktop (both styles, both languages) and of the panel through the mock's eye, looked at. Budgets: the panel's page within ADR 0026.
+7. The manual (chapters 4, 5 and 30, en and cs), the checks for a headset, ADR 0026 and the table of the addons say what is built.
+
+## Out of scope
+
+The cab's own display (T-327). A map with a base map's vector layers. A route or a search on the map. Junctions on the map.

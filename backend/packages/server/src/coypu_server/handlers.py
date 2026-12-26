@@ -30,6 +30,7 @@ from coypu_design.alignment import parallel
 from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible, variant_span
 from coypu_design.checks.registry import Context
 from coypu_design.checks.sectional import gauge_section
+from coypu_design.checks.speed import deficiency_along
 from coypu_design.earthworks import (
     FLAG_NO_GROUND,
     FormationTemplate,
@@ -5886,12 +5887,14 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
     revision = None
     if entry is not None:
         run = entry.run
+        alignment_id = entry.alignment_id
         stale = _run_stale(project, entry)
     else:
         found = computed_runs.computed_run(project, req.run_id)
         if found is None:
             raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown run_id '{req.run_id}'")
         run, computed = found
+        alignment_id = computed.alignment_id
         stale = computed_runs.is_stale(project, computed)
         origin = computed_runs.COMPUTED_ORIGIN
         revision = computed.revision
@@ -5908,6 +5911,12 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         blobs["f_braking"] = table.f_braking.astype(np.float32)
     if table.f_resistance is not None:
         blobs["f_resistance"] = table.f_resistance.astype(np.float32)
+    try:
+        track = _alignment_of(project, alignment_id) if alignment_id is not None else None
+    except ProtocolError:
+        track = None  # the run outlived its alignment
+    if track is not None:
+        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed).astype(np.float32)
 
     result = RunGetResult(
         run_id=req.run_id,

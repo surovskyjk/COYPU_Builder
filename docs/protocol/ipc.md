@@ -1511,6 +1511,7 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `f_traction` | `<f4` | `(n,)` | Tractive force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_braking` | `<f4` | `(n,)` | Braking force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_resistance` | `<f4` | `(n,)` | Resistance force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
+| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 

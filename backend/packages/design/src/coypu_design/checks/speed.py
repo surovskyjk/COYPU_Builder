@@ -20,6 +20,7 @@ from typing import Final
 import numpy as np
 
 from coypu_design.rules.pack import RulePack
+from coypu_kernel.geometry.alignment import Alignment
 
 BASE_MM: Final = 1500.0
 C_AT_BASE: Final = 11.8
@@ -45,6 +46,17 @@ def deficiency(speed_kmh: float, radius_m: float, cant_mm: float, base_mm: float
 def excess(speed_kmh: float, radius_m: float, cant_mm: float, base_mm: float = BASE_MM) -> float:
     """The cant excess in mm at `speed_kmh`: `E = D − C·V²/R`."""
     return cant_mm - coefficient(base_mm) * speed_kmh**2 / radius_m
+
+
+def deficiency_along(alignment: Alignment, stations: np.ndarray, speed_ms: np.ndarray) -> np.ndarray:
+    """The cant deficiency in mm of a train at `stations` with `speed_ms`: `deficiency` with the track's own
+    curvature, cant and base. Positive is a deficiency, negative an excess; on a straight it is minus the
+    cant. A station beyond the alignment's end takes the values of the end."""
+    s = np.clip(np.asarray(stations, dtype=np.float64), alignment.station_start, alignment.station_end)
+    speed_kmh = np.asarray(speed_ms, dtype=np.float64) * 3.6
+    cant = alignment.cant
+    curvature = np.abs(alignment.horizontal.curvature(s))
+    return coefficient(cant.superelevation_base_mm) * speed_kmh**2 * curvature - cant.cant(s)
 
 
 def curve_speed(

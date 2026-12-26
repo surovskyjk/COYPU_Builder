@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -211,6 +211,8 @@ var radial_menu: Dictionary = {}
 
 ## T-275: the pictures of the names in the 3D view (see [PlaceLabelsCapture]); empty when the file has none.
 var place_labels: Dictionary = {}
+## T-328: the pictures of the map and the live figures (see [NavigationCapture]); empty when the file has none.
+var navigation: Dictionary = {}
 ## T-322: the pictures of the measuring rules and of a corridor's volumes (see [MeasureRulesCapture]); empty when the file has none.
 var measure_rules: Dictionary = {}
 ## T-289: the pictures of the library's titles and the docks (see [LibraryDocksCapture]); empty when the file has none.
@@ -772,6 +774,11 @@ func _read(root: Dictionary) -> void:
 			measure_rules = {"distance_m": float((root["measure_rules"] as Dictionary).get("distance_m", 60.0))}
 		else:
 			_errors.append("measure_rules must be an object")
+	if root.has("navigation"):
+		if root["navigation"] is Dictionary:
+			_read_navigation(root["navigation"] as Dictionary)
+		else:
+			_errors.append("navigation must be an object")
 	if root.has("place_labels"):
 		if root["place_labels"] is Dictionary:
 			_read_place_labels(root["place_labels"] as Dictionary)
@@ -2059,6 +2066,25 @@ func _read_measure(raw: Dictionary) -> void:
 
 
 const _PLACE_LABELS_KEYS: Array[String] = ["offset_m", "distance_m", "pitch", "categories"]
+
+
+## T-328: `navigation` pictures the map and the figures with the run at `time_s`, `width_m` metres across the map, and the view at the station
+## `station_m`; `vr` pictures the panel in VR instead of the desktop.
+func _read_navigation(raw: Dictionary) -> void:
+	var block := {"time_s": 900.0, "station_m": 16000.0, "width_m": 1500.0, "vr": false}
+	_reject_unknown_keys("navigation", raw, ["time_s", "station_m", "width_m", "vr"] as Array[String])
+	for key in ["time_s", "station_m", "width_m"]:
+		if raw.has(key):
+			var value: Variant = _number("navigation: %s" % key, raw[key])
+			if value != null and value > 0.0:
+				block[key] = value
+			else:
+				_errors.append("navigation: %s must be a positive number" % key)
+	if raw.get("vr", false) is bool:
+		block["vr"] = raw.get("vr", false)
+	else:
+		_errors.append("navigation: vr must be true or false")
+	navigation = block
 
 
 ## T-275: `place_labels` pictures the names in the 3D view around the station `offset_m` past the design's start, from `distance_m` at

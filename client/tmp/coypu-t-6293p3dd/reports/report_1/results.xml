@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-26" name="report_1" tests="1" failures="1" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_navigation_map" package="tests/unit" timestamp="2026-12-26T20:49:34" hostname="localhost" tests="1" failures="1" errors="0" skipped="0" flaky="0" time="7.026">
+		<testcase name="test_the_card_in_the_shell" classname="test_navigation_map" time="7.007">
+			<failure message="FAILED: res://tests/unit/test_navigation_map.gd:217" type="FAILURE">
+<![CDATA[
+Expecting:
+ 236.000000
+ in range between
+ 198.500000 <> 201.500000
+Additional info:
+ (1280, 720) engineering, 110.0 above
+	at 'test_the_card_in_the_shell' in res://tests/unit/test_navigation_map.gd:217
+]]>
+			</failure>
+		</testcase>
+	</testsuite>
+</testsuites>

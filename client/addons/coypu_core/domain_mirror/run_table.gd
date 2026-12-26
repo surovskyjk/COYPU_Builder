@@ -5,7 +5,7 @@ extends RefCounted
 ## search — `t = i * dt` reconstructs the row index directly. Force blobs
 ## (`f_traction`/`f_braking`/`f_resistance`) are omitted from the wire entirely, never zero-filled, when
 ## the source run carries none; [method has_forces] reports that, and [method traction_at] returns `0.0`
-## rather than faking a value when it does.
+## rather than faking a value when it does. `cant_deficiency` is omitted the same way when the backend holds no track for the run (T-328).
 ##
 ## Pinned to `shared/golden/run_table.json` by `client/tests/unit/test_run_table.gd`.
 
@@ -26,6 +26,7 @@ var _accel: PackedFloat32Array
 var _traction: PackedFloat32Array
 var _braking: PackedFloat32Array
 var _resistance: PackedFloat32Array
+var _deficiency: PackedFloat32Array
 var _has_forces := false
 ## Where the run lies on the clock (T-295): it starts at `_start` of a clock `_span` long. An unshifted run is its own clock.
 var _start := 0.0
@@ -51,6 +52,7 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 	table._braking = envelope.blobs.get("f_braking", PackedFloat32Array())
 	table._resistance = envelope.blobs.get("f_resistance", PackedFloat32Array())
 	table._has_forces = envelope.blobs.has("f_traction")
+	table._deficiency = envelope.blobs.get("cant_deficiency", PackedFloat32Array())
 	return table
 
 
@@ -60,7 +62,7 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 func shifted(start_s: float, span_s: float) -> RunTable:
 	var out := RunTable.new()
 	for field: String in ["_run_id", "_dt", "_duration", "_row_count", "_direction", "_stops", "_station", "_speed", "_accel", "_traction",
-			"_braking", "_resistance", "_has_forces"]:
+			"_braking", "_resistance", "_deficiency", "_has_forces"]:
 		out.set(field, get(field))
 	out._start = _start + start_s
 	out._span = maxf(span_s, out._start + _duration)
@@ -125,6 +127,14 @@ func speed_at(t: float) -> float:
 
 func accel_at(t: float) -> float:
 	return _sample(_accel, t) if not is_shifted() or is_under_way(t) else 0.0
+
+
+## The cant deficiency in mm at `t`, negative for an excess (T-328): the backend's column. NAN without one, and before and after a
+## [method shifted] run.
+func cant_deficiency_at(t: float) -> float:
+	if _deficiency.is_empty() or is_shifted() and not is_under_way(t):
+		return NAN
+	return _sample(_deficiency, t)
 
 
 ## The first time at which the lead station reaches `s` (T-141), interpolated between the two rows that bracket it. For
