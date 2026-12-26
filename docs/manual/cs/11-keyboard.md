@@ -2,112 +2,115 @@
 
 [Obsah](index.md) · [English](../en/11-keyboard.md)
 
-Celé okno lze ovládat z klávesnice. Okno má tyto **oblasti zaostření** a v daném okamžiku přijímá klávesy
-jedna z nich. Výchozí je pohled.
+Celé okno lze ovládat z klávesnice. Okno se dělí na oblasti a klávesy přijímá vždy jen jedna z nich: ta, která
+má **fokus**. Výchozí je pohled.
 
 | Oblast | Jak se do ní dostanete | Co obsahuje |
 |---|---|---|
-| **Pohled** | Escape, nebo klik do 3D pohledu | Přehrávání, klávesy kamer a klávesy pohledu |
-| **Vrstvy** | F6 | Strom vrstev a posuvník průhlednosti |
-| **Inspektor** | F6 | Pole a tlačítka vybraného objektu |
-| **Časová osa** | F6 | Pruh časové osy: tlačítka přehrávání, řádek posuvníku, rychlost a výběr běhu |
-| **Start** | F6 | Tlačítka [úvodní karty](02-quick-start.md#úvodní-karta), dokud není otevřen projekt |
+| **Pohled** | `Esc`, nebo kliknutí do 3D pohledu | Přehrávání, klávesy kamer a klávesy pohledu |
+| **Vrstvy** | `F6` | Strom vrstev a posuvníky neprůhlednosti |
+| **Inspektor** | `F6` | Pole a tlačítka vybraného objektu |
+| **Časová osa** | `F6` | Karta **Časová osa**: tlačítka přehrávání, lišta jízdy, rychlost a výběr jízdy |
+| **Začátek** | `F6` | Tlačítka [úvodní karty](02-quick-start.md#úvodní-karta), dokud není otevřen projekt |
 
-F6 přesune zaostření na další oblast a Shift+F6 na předchozí; pořadí se na obou koncích obtéká. Zaostřená
-oblast má tenký obrys a stavový řádek ukazuje **View**, když mají klávesy pohledy.
+`F6` přesune fokus do další oblasti a `Shift+F6` do předchozí; za poslední oblastí následuje zase první. Oblast
+s fokusem má tenký obrys, a když klávesy přijímá pohled, ukazuje stavový řádek **Zobrazení**.
 
-Tab se přesouvá mezi ovládacími prvky oblasti, ve které je zaostření, a na konci se obtéká. Tab oblast
-nikdy neopustí. Escape vrátí zaostření do pohledu z kterékoli oblasti, stejně jako klik do 3D pohledu.
+`Tab` přechází mezi ovládacími prvky oblasti, která má fokus, a za posledním pokračuje zase prvním; oblast nikdy
+neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kliknutí do 3D pohledu.
 
 ## Klávesy podle oblasti
 
-**Pohled.** Působí jen tehdy, když má pohled zaostření.
+**Pohled.** Klávesy fungují, jen když má fokus pohled.
 
 | Klávesa | Co dělá |
 |---|---|
-| Mezerník | Spustí běh, nebo ho pozastaví |
-| Vlevo, Vpravo | Posune běh zpět nebo vpřed o 1 s |
-| Shift+Vlevo, Shift+Vpravo | Přeskočí zpět nebo vpřed o 10 s |
-| Ctrl+Vlevo, Ctrl+Vpravo | Přejde na předchozí nebo na další zastávku |
-| Home, End | Přejde na začátek nebo na konec běhu |
-| `[`, `]` | Zpomalí nebo zrychlí rychlost přehrávání |
-| 1, 2, 3 | Kamera Orbit, Wayside, Cab |
-| F | Kamera sleduje vlak |
-| V | Přepíná režim zobrazení (Realistic, Wireframe, X-ray, Diagnostics, Checks) |
-| B | Zobrazí nebo skryje hranice zdrojů |
-| Klávesa Nabídka, Shift+F10 | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |
+| Mezerník | Spustí jízdu, nebo ji pozastaví |
+| Šipka vlevo, šipka vpravo | Posune jízdu zpět nebo vpřed o 1 s |
+| `Shift+šipka vlevo`, `Shift+šipka vpravo` | Přeskočí zpět nebo vpřed o 10 s |
+| `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
+| `Home`, `End` | Přejde na začátek nebo na konec jízdy |
+| `[`, `]` | Zpomalí nebo zrychlí přehrávání |
+| `1`, `2`, `3` | Kamera **Orbit**, **U trati**, **Kabina** |
+| `F` | Kamera sleduje vlak |
+| `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
+| `B` | Zobrazí nebo skryje hranice zdrojů |
+| Klávesa Nabídka, `Shift+F10` | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |
 
-Delete a Ctrl+Shift+D fungují i z oblasti Vrstvy (viz níže). Šipky posouvají běh jen v pohledu. Ve vrstvách a v inspektoru posouvají výběr nebo zaostření uvnitř oblasti.
+`Delete` a `Ctrl+Shift+D` fungují i z oblasti Vrstvy (viz níže). Šipky posouvají jízdu jen v pohledu. V panelech
+**Vrstvy** a **Inspektor** posouvají výběr nebo fokus uvnitř oblasti.
 
 **Vrstvy.**
 
 | Klávesa | Co dělá |
 |---|---|
-| Nahoru, Dolů | Vybere řádek; volba se stane výběrem, který ukazuje inspektor |
-| Enter, dvojklik | U řádku osy zaletí kamera na začátek osy; u ostatních řádků se nic nestane |
-| Mezerník | Zobrazí nebo skryje oko řádku (vrstvu, nebo zdroj terénu či ortofota) |
-| Vlevo | Sbalí otevřenou skupinu; u řádku pod skupinou vybere tuto skupinu |
-| Vpravo | Rozbalí sbalenou skupinu |
-| Delete | Odstraní vybraný zdroj, až po potvrzení |
-| Ctrl+Shift+D | Otevře panel datových zdrojů, když stavový řádek ukazuje jeho tlačítko |
+| Šipka nahoru, šipka dolů | Vybere řádek; vybraný prvek ukáže Inspektor |
+| `Enter`, dvojklik | U řádku trasy přeletí kamera na její začátek; u ostatních řádků se nic nestane |
+| Mezerník | Přepne ikonu oka: zobrazí nebo skryje vrstvu, terén nebo snímky na řádku |
+| Šipka vlevo | Sbalí otevřenou skupinu; u řádku pod skupinou vybere tuto skupinu |
+| Šipka vpravo | Rozbalí sbalenou skupinu |
+| `Delete` | Odstraní vybraný zdroj, až po potvrzení |
+| `Ctrl+Shift+D` | Otevře okno **Zdroje dat**, když je ve stavovém řádku jeho tlačítko |
 | Písmena | Hledání podle písmen: vybere další řádek, jehož název začíná daným písmenem |
 
-Sbalená skupina zůstane sbalená, i když se strom znovu sestaví. Klávesy, které posouvají běh v pohledu (šipky
-a mezerník jako přehrávání), v oblasti Vrstvy nic nedělají.
+Sbalená skupina zůstane sbalená, i když se strom znovu sestaví. Klávesy, které v pohledu ovládají přehrávání
+(šipky a mezerník), v oblasti **Vrstvy** přehrávání neovládají.
 
-**Inspektor.** Tab se přesouvá mezi poli a tlačítky. Enter potvrdí textové pole. Escape zruší rozpracovanou
-úpravu a vrátí zaostření do pohledu. F6 opustí textové pole a zahodí to, co se v něm napsalo; chcete-li
-změnu zachovat, stiskněte nejdřív Enter.
+**Inspektor.** `Tab` přechází mezi poli a tlačítky. `Enter` potvrdí textové pole. `Esc` zruší rozpracovanou
+úpravu a vrátí fokus do pohledu. `F6` opustí textové pole a zahodí, co jste do něj napsali; chcete-li změnu
+zachovat, stiskněte nejdřív `Enter`.
 
-**Časová osa.** Tab se přesouvá mezi tlačítky přehrávání, řádkem posuvníku, ovládáním rychlosti a výběrem
-běhu. Na řádku posuvníku posunou Vlevo a Vpravo běh o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve výběru běhu otevře Enter seznam, Nahoru
-a Dolů vyberou běh a Enter volbu potvrdí.
+**Časová osa.** `Tab` přechází mezi tlačítky přehrávání, lištou jízdy, ovládáním rychlosti a výběrem jízdy. Na
+liště jízdy posunete šipkou vlevo a vpravo jízdu o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve
+výběru jízdy otevřete klávesou `Enter` seznam, šipkami nahoru a dolů zvolíte jízdu a klávesou `Enter` volbu
+potvrdíte.
 
-## Zkratky souborů, kroku zpět a nastavení
+## Zkratky pro soubory, vrácení změn a nastavení
 
-Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole nebo je otevřený dialog či nabídka.
+Fungují v každé oblasti, pokud nemá fokus textové pole a není otevřený dialog ani nabídka.
 
 | Klávesa | Co dělá |
 |---|---|
-| F1 | [Příručka](02-quick-start.md#úvodní-karta), z kteréhokoli okna |
-| Ctrl+N | Nový projekt |
-| Ctrl+O | Otevřít projekt |
-| Ctrl+S | Uložit projekt |
-| Ctrl+Shift+S | Uložit projekt jako |
-| Ctrl+Z | Vrátí poslední změnu |
-| Ctrl+Y, Ctrl+Shift+Z | Provede vrácenou změnu znovu |
-| Ctrl+I | Importovat zdroje |
-| Ctrl+E | Exportovat obálku |
-| Ctrl+, | Nastavení |
-| M | Nástroj měření (viz [Měření](23-measure.md)) |
-| Ctrl+Shift+P | Ukáže stránku listů, nebo opět 3D pohled (viz [Výkresy](25-drawings.md)) |
+| `F1` | [Příručka](02-quick-start.md#úvodní-karta), z kteréhokoli okna |
+| `Ctrl+N` | Nový projekt |
+| `Ctrl+O` | Otevřít projekt |
+| `Ctrl+S` | Uložit projekt |
+| `Ctrl+Shift+S` | Uložit projekt jako |
+| `Ctrl+Z` | Vrátí poslední změnu |
+| `Ctrl+Y`, `Ctrl+Shift+Z` | Provede vrácenou změnu znovu |
+| `Ctrl+I` | Importovat zdroje |
+| `Ctrl+E` | Exportovat obálku |
+| `Ctrl+,` | Nastavení |
+| `M` | Nástroj měření (viz [Měření](23-measure.md)) |
+| `Ctrl+Shift+P` | Ukáže stránku listů, nebo opět 3D pohled (viz [Výkresy](25-drawings.md)) |
 
-Na stránce listů Ctrl+0 ukáže celý list a Ctrl+= a Ctrl+- přibližují a oddalují. Kolečko myši přibližuje kolem
-ukazatele a prostřední tlačítko, nebo mezerník s levým tlačítkem, list posouvá.
+Na stránce listů `Ctrl+0` ukáže celý list a `Ctrl+=` a `Ctrl+-` přibližují a oddalují. Kolečkem myši
+přibližujete k ukazateli a prostředním tlačítkem, nebo mezerníkem s levým tlačítkem, list posouváte.
 
-Dokud je otevřený dialog nebo nabídka, F6 zaostření nepřesune a klávesy pohledu nedělají nic. Nejdřív
+Dokud je otevřený dialog nebo nabídka, `F6` fokus nepřesune a klávesy pohledu nedělají nic. Nejdřív
 dialog nebo nabídku zavřete.
 
 ## Kruhová nabídka
 
-Otevřete ji pravým tlačítkem ve 3D pohledu, klávesou **Nabídka** nebo **Shift+F10**
-([kapitola 4](04-viewport-and-navigation.md#kruhová-nabídka-pravého-tlačítka)). Dokud je otevřená, patří jí všechny klávesy.
+Otevřete ji pravým tlačítkem ve 3D pohledu, klávesou **Nabídka** nebo `Shift+F10` ([kapitola
+4](04-viewport-and-navigation.md#kruhová-nabídka-pravého-tlačítka)). Dokud je otevřená, patří jí všechny
+klávesy.
 
 | Klávesa | Co dělá |
 |---|---|
-| Vpravo, Dolů | Další ikona po směru hodinových ručiček |
-| Vlevo, Nahoru | Předchozí ikona |
-| Enter, Mezerník | Zvolí ikonu, nebo otevře její vlastní kruh |
-| 1 až 8 | Zvolí první až osmou ikonu, po směru hodinových ručiček od horní |
-| Backspace | Vrátí se z druhého kruhu |
-| Escape | Kruh zavře |
+| Šipka vpravo, šipka dolů | Další ikona po směru hodinových ručiček |
+| Šipka vlevo, šipka nahoru | Předchozí ikona |
+| `Enter`, mezerník | Zvolí ikonu, nebo otevře její vlastní kruh |
+| `1` až `8` | Zvolí první až osmou ikonu, po směru hodinových ručiček od horní |
+| `Backspace` | Vrátí se z druhého kruhu |
+| `Esc` | Kruh zavře |
 
 ## Dobré vědět
 
-- Klik na tlačítko přehrávání nebo na řádek posuvníku nevezme klávesy pohledu. Šipky a mezerník pak dál
-  působí na běh.
-- Klik na řádek nebo oko ve vrstvách, nebo na ovládací prvek v inspektoru, přesune zaostření do dané oblasti.
-  Klik do 3D pohledu nebo Escape vrátí klávesy do pohledu.
+- Po kliknutí na tlačítko přehrávání nebo na lištu jízdy zůstane fokus v pohledu, takže šipky a mezerník dál
+  ovládají jízdu.
+- Kliknutím na řádek nebo oko v panelu **Vrstvy**, nebo na ovládací prvek v **Inspektoru**, přesunete fokus do
+  dané oblasti. Kliknutím do 3D pohledu nebo klávesou `Esc` ho vrátíte do pohledu.
 
 ---
 

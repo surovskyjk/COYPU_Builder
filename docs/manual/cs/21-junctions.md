@@ -2,109 +2,111 @@
 
 [Obsah](index.md) · [English](../en/21-junctions.md)
 
-**Kolejová spojení** (v aplikaci *junctions*) spojují koleje: výhybka odvede kolej z jiné koleje, kolejová
-spojka spojí dvě koleje vedle sebe, křížení umožní dvěma kolejím se překřížit a křižovatková výhybka přidá ke
-křížení jízdní cesty. Spojení umístíte na koleje návrhu; Builder vytvoří jeho nové koleje, **větve** (*legs*),
-a vykreslí jeho kolejnice a pražce. Když upravíte kolej, její spojení se posunou s ní.
+**Kolejová spojení** propojují koleje: z výhybky odbočuje jiná kolej, kolejová spojka propojí dvě koleje vedle
+sebe, na křížení se dvě koleje protínají a křižovatková výhybka k němu přidává jízdní cesty z jedné koleje na
+druhou. Spojení umístíte na koleje návrhu; Builder vytvoří jeho nové koleje, **větve**, a vykreslí jeho
+kolejnice a pražce. Když upravíte kolej, její spojení se posunou s ní.
 
-Každé spojení patří do **rodiny** (*family*): typu spojení s poloměrem, úhlem křížení a délkami. Builder
-obsahuje smyšlené rodiny pro železnici a tramvaj s okrouhlými učebnicovými hodnotami. Jsou to příklady,
-nejsou převzaté z žádné normy ani předpisu; vlastní typy spojení pocházejí z vašich vlastních souborů rodin.
+Každé spojení patří do **rodiny**: ta určuje typ spojení, poloměr, úhel křížení a délky. Builder obsahuje
+vymyšlené rodiny pro železnici a tramvaj se zaokrouhlenými hodnotami. Jsou to příklady, které nepocházejí z
+žádné normy ani předpisu; skutečné typy spojení načtete z vlastních souborů rodin.
 
-Vše najdete na kartě pásu karet **Junctions** (příručka zatím popisuje anglické rozhraní, proto uvádíme anglické
-popisky):
+Vše najdete na kartě pásu karet **Výhybky** (Junctions):
 
 | Skupina | Ovládací prvek | Co dělá |
 |---|---|---|
-| Family | seznam rodin | Vybere rodinu, kterou nástroje umísťují |
-| | **Import family…** | Načte soubor rodiny do projektu |
-| Place | **Turnout** | Umístí výhybku nebo souměrnou výhybku |
-| | **Crossover** | Umístí kolejovou spojku mezi dvěma kolejemi |
-| | **Scissors** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
-| | **Diamond** | Umístí křížení tam, kde se dvě koleje kříží |
-| | **Slip** | Umístí jednoduchou nebo dvojitou křižovatkovou výhybku tam, kde se dvě koleje kříží |
-| Network | **Validate topology** | Zkontroluje síť kolejí a spojení a vypíše, co je špatně |
+| **Rodina** | seznam rodin | Vybere rodinu, kterou nástroje umísťují |
+| | **Importovat rodinu…** | Načte soubor rodiny do projektu |
+| **Umístit** | **Výhybka** | Umístí výhybku nebo souměrnou výhybku |
+| | **Kolejová spojka** | Umístí kolejovou spojku mezi dvěma kolejemi |
+| | **Dvojitá spojka** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
+| | **Křížení** | Umístí křížení tam, kde se dvě koleje kříží |
+| | **Křižovatková** | Umístí jednoduchou nebo dvojitou křižovatkovou výhybku tam, kde se dvě koleje kříží |
+| **Síť** | **Zkontrolovat topologii** | Zkontroluje síť kolejí a spojení a vypíše závady |
 
-K dispozici je jen nástroj druhu vybrané rodiny: vyberete-li rodinu kolejové spojky, můžete použít nástroj
-**Crossover**.
+Použít lze jen nástroj, který odpovídá druhu vybrané rodiny: vyberete-li rodinu kolejové spojky, můžete použít nástroj
+**Kolejová spojka**.
 
 ## Výběr rodiny
 
 Seznam rodin ukazuje rodiny druhu dopravy vybrané koleje, nebo všech druhů dopravy, když není vybraná žádná
 kolej. Rodiny jsou seskupené podle druhu (výhybky, souměrné výhybky, kolejové spojky, dvojité kolejové spojky,
 křížení, jednoduché a dvojité křižovatkové výhybky) a každý řádek uvádí název rodiny, její poloměr **R** a
-úhel křížení **1:n**. Popisek k tomu přidá délky a a b, zda byla rodina importována do projektu, a její popis.
+úhel křížení **1:n**. Nápověda k tomu přidá délky *a* a *b*, popis rodiny a údaj, zda byla importována do projektu.
 Vybraná rodina se uloží do nastavení, takže bude vybraná i při dalším spuštění aplikace.
 
-**Import family…** otevře soubor rodiny (YAML nebo JSON, schéma `coypu/junction/1`). Když jej Builder
-nedokáže přečíst, stavový řádek uvede proč, například na kterém řádku souboru je chyba. Importovaná rodina
-se rovnou vybere.
+**Importovat rodinu…** otevře soubor rodiny (YAML nebo JSON, schéma `coypu/junction/1`). Když ho Builder
+nedokáže přečíst, uvede stavový řádek důvod, například na kterém řádku souboru je chyba. Importovaná rodina se
+rovnou vybere.
 
 ## Umístění výhybky
 
-1. Vyberte rodinu výhybky a klikněte na **Turnout**.
-2. Přesuňte ukazatel nad kolej. Průsvitný **náhled** (*ghost*) ukáže výhybku: její větve, kolejnice a
+1. Vyberte rodinu výhybky a klikněte na **Výhybka**.
+2. Přesuňte ukazatel nad kolej. Průsvitný **náhled** ukáže výhybku: její větve, kolejnice a
    pražce. Karta vedle ukazatele uvádí rodinu, staničení (km), stranu, směr, R a 1:n.
-3. **Strana** (*hand*) se řídí ukazatelem: ukažte vlevo od koleje a větev odbočí doleva. Klávesa **Tab**
-   otočí směr, takže výhybka bude hledět opačně podél koleje.
-4. Staničení se přichytává na celé metry. Se stisknutým **Shift** se přichytává na 0,1 m, se stisknutým
-   **Alt** se výhybka umístí přesně pod ukazatel.
-5. Kliknutím ji umístíte. **Esc** nástroj ukončí.
+3. **Strana** odbočení se řídí ukazatelem: ukažte vlevo od koleje a větev odbočí doleva. Klávesa `Tab` otočí
+   směr, takže výhybka bude podél koleje obrácená opačně.
+4. Staničení se přichytává na celé metry. Se stisknutým `Shift` se přichytává na 0,1 m, se stisknutým
+   `Alt` se výhybka umístí přesně pod ukazatel.
+5. Kliknutím ji umístíte. `Esc` nástroj ukončí.
 
-Když se výhybka na místo nevejde, například v oblouku nebo příliš blízko jiného spojení, náhled se změní
-v červený obrys úseku koleje, který by zabrala, a karta červeně uvede proč. Posuňte ukazatel dál; nástroj
-pokračuje. Umístění, které se vejde, ale má poznámku, například větev vedoucí blízko jiné koleje, ukáže
-poznámku v kartě oranžově.
+Když se výhybka na místo nevejde, například v oblouku nebo příliš blízko jiného spojení, místo náhledu se ukáže
+červený obrys úseku koleje, který by zabrala, a karta červeně uvede důvod. Posuňte ukazatel jinam; nástroj
+zůstává zapnutý. Pokud se výhybka vejde, ale je k ní poznámka, například že větev vede blízko jiné koleje, ukáže
+se poznámka v kartě oranžově.
 
-**Souměrná výhybka** leží na konci koleje: nástroj ji umístí na konec bližší ukazateli, otočenou ven z koleje.
+**Souměrná výhybka** leží na konci koleje: nástroj ji umístí na konec, který je blíž ukazateli, a otočí ji
+směrem ven z koleje.
 
 ## Umístění kolejové spojky
 
-1. Vyberte rodinu kolejové spojky nebo dvojité kolejové spojky a klikněte na **Crossover** nebo **Scissors**.
+1. Vyberte rodinu kolejové spojky nebo dvojité kolejové spojky a klikněte na **Kolejová spojka** nebo **Dvojitá
+   spojka**.
 2. Klikněte na první kolej ve staničení, kde spojka začíná. Značka ukáže staničení.
 3. Přesuňte ukazatel na druhou kolej a klikněte. Náhled ukáže spojku a karta uvede osovou vzdálenost
    změřenou mezi oběma kolejemi.
 
 ## Umístění křížení nebo křižovatkové výhybky
 
-Vyberte rodinu křížení nebo křižovatkové výhybky a klikněte na **Diamond** nebo **Slip**. Přesuňte ukazatel
-k místu, kde se dvě koleje kříží: nástroj se přichytí ke křížení nejbližšímu ukazateli do 20 m. Kliknutím ho
-umístíte. Křižovatková výhybka potřebuje dvě přímé koleje; **Tab** otočí jednoduchou křižovatkovou výhybku.
+Vyberte rodinu křížení nebo křižovatkové výhybky a klikněte na **Křížení** nebo **Křižovatková**. Přesuňte
+ukazatel k místu, kde se dvě koleje kříží: nástroj se přichytí k průsečíku nejbližšímu ukazateli, do 20 m od
+něj. Kliknutím spojení umístíte. Křižovatkovou výhybku lze umístit jen na dvě přímé koleje; `Tab` otočí
+jednoduchou křižovatkovou výhybku.
 
 ## Umístěné spojení
 
-Umístění spojení je jeden krok historie: jedno **Undo** (zpět) ho odebere i s jeho větvemi.
+Umístění spojení je jeden krok historie: jedno **Zpět** ho odebere i s jeho větvemi.
 
-Kolejnice, přídržnice, hroty srdcovek a pražce spojení se vykreslí ve 3D pohledu a jeho větve se vykreslí
-jako koleje. Kolej pod spojením tam nemá pražce: nahrazují je pražce spojení. Každý z nich drží kolejnice
-upevněním podle řezu hlavní koleje a mění se s ním. Přejezd na koleji v ulici, která pražce nemá, je také neukazuje.
+Kolejnice, přídržnice, hroty srdcovek a pražce spojení se vykreslí ve 3D pohledu a jeho větve se vykreslí jako
+koleje. Pražce koleje v tom místě nahradí pražce spojení. Kolejnice jsou na nich upevněny podle řezu hlavní
+koleje a mění se s ním. Spojení na koleji v ulici, která pražce nemá, je také neukazuje.
 
-Kliknutím spojení vyberete. Inspector ukáže:
+Kliknutím spojení vyberete. Inspektor ukáže:
 
 | Řádek | Co dělá |
 |---|---|
-| Family | Název a druh rodiny |
-| Station | Staničení na hlavní koleji; zadejte hodnotu a stiskněte Enter, spojení se posune |
-| Hand, **Flip hand** | Na kterou stranu větev odbočuje, a tlačítko, které ji změní |
-| Direction, **Flip direction** | Kterým směrem spojení hledí, a tlačítko, které ho otočí |
-| Status | **Sound** (v pořádku), nebo **Flagged** (označené) s důvodem |
-| Legs | Odkaz na každou větev; kliknutím větev vyberete |
-| **Delete** | Smaže spojení i s jeho větvemi |
+| **Rodina** | Název a druh rodiny |
+| **Staničení** | Staničení na hlavní koleji; zadejte hodnotu a stiskněte `Enter`, spojení se posune |
+| **Strana**, **Otočit stranu** | Na kterou stranu větev odbočuje, a tlačítko, které ji změní |
+| **Směr**, **Otočit směr** | Kterým směrem je spojení obrácené, a tlačítko, které ho otočí |
+| **Stav** | **V pořádku**, nebo **Označeno** s důvodem |
+| **Větve** | Odkaz na každou větev; kliknutím větev vyberete |
+| **Smazat spojení** | Smaže spojení i s jeho větvemi |
 
 Každá změna je jeden krok historie.
 
-**Větev** je kolej, kterou vytvořilo spojení, a proto se řídí spojením. Její úchyty v pohledu a v profilu jsou
-zamčené a jejich popisek radí upravit místo toho spojení; tažení nic neudělá.
+**Větev** je kolej, kterou vytvořilo spojení, a proto se jím také řídí. Její úchyty v pohledu a v podélném
+profilu jsou uzamčené, nejdou táhnout a jejich nápověda radí upravit místo toho spojení.
 
 ## Když se kolej změní
 
-Když upravíte kolej, její spojení se posunou s ní v tomtéž kroku: spojení zůstane na stejném místě v terénu
-a jeho staničení se přizpůsobí. Když spojení na svém místě už nejde postavit, například protože do něj nyní
-zasahuje přechodnice, Builder ponechá jeho poslední platné větve a **označí** ho:
+Když upravíte kolej, její spojení se posunou s ní v tomtéž kroku: spojení zůstane na stejném místě v terénu a
+jeho staničení se přizpůsobí. Když spojení na svém místě už nelze sestavit, například protože do něj nově
+zasahuje přechodnice, Builder ponechá jeho poslední platné větve a **označí** je:
 
-- pohled ukáže oranžový obrys úseku, který spojení zabírá, a nad ním varovnou značku;
-- jeho řádek v panelu Layers má varovnou ikonu a popisek uvádí důvod;
-- stav v Inspectoru zní **Flagged** a uvádí důvod.
+- pohled ukáže oranžový obrys úseku, který spojení zabírá, a nad ním výstražnou značku;
+- jeho řádek v panelu **Vrstvy** (Layers) má výstražnou ikonu a nápověda uvádí důvod;
+- stav v **Inspektoru** (Inspector) je **Označeno** a uvádí důvod.
 
 Vraťte úpravu zpět, nebo posuňte spojení tam, kde se vejde, a označení zmizí.
 
@@ -116,29 +118,28 @@ vynechají.
 
 ## Kontrola topologie
 
-**Validate topology** zkontroluje síť aktuálního druhu dopravy: koleje, jejich konce a spojení, která je
-spojují. Dialog vypíše, co je špatně, například označené spojení nebo konec koleje, který na nic nenavazuje.
+**Zkontrolovat topologii** zkontroluje síť aktuálního druhu dopravy: koleje, jejich konce a spojení, která je
+propojují. Dialog vypíše závady, například označené spojení nebo konec koleje, který na nic nenavazuje.
 Kliknutím na řádek vyberete spojení nebo kolej, kterou uvádí; kurzor staničení se tam přesune.
 
 ## Vrstvy
 
-Panel Layers má skupinu **Junctions** s řádkem pro každé spojení. Oko je skryje nebo zobrazí; řádek
-označeného spojení má varovnou ikonu.
+Panel **Vrstvy** má skupinu **Kolejová spojení** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
+zobrazí; řádek označeného spojení má výstražnou ikonu.
 
-## Rozvržení Sandbox
+## Styl rozhraní Sandbox
 
-V rozvržení Sandbox je pás karet jeden řádek. Jeho karty jsou jedno tlačítko s nabídkou na jeho levém konci,
-které uvádí aktuální kartu; klikněte na něj a vyberte jinou kartu. Rozvržení Engineering ponechává řadu
-záhlaví karet.
+Ve stylu **Sandbox** má pás karet jen jeden řádek. Místo záhlaví karet je na jeho levém konci tlačítko s názvem
+aktuální karty; klikněte na ně a vyberte jinou kartu. Styl **Technický** má řadu záhlaví karet.
 
 ## Klávesnice
 
 | Klávesa | Kde | Co dělá |
 |---|---|---|
-| Tab | Všechny nástroje spojení | Otočí směr |
-| Shift | Turnout, Crossover, Scissors | Přichytává staničení na 0,1 m |
-| Alt | Turnout, Crossover, Scissors | Umístí pod ukazatel bez přichycení |
-| Esc | Všechny nástroje spojení | Ukončí nástroj |
+| `Tab` | Všechny nástroje spojení | Otočí směr |
+| `Shift` | **Výhybka**, **Kolejová spojka**, **Dvojitá spojka** | Přichytává staničení na 0,1 m |
+| `Alt` | **Výhybka**, **Kolejová spojka**, **Dvojitá spojka** | Umístí pod ukazatel bez přichycení |
+| `Esc` | Všechny nástroje spojení | Ukončí nástroj |
 
 ---
 

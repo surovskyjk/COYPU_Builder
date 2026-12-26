@@ -33,11 +33,11 @@ Aplikace má dvě části, které se spouštějí společně:
 - **backend** — služba v Pythonu 3.13: čte soubory, počítá geometrii a uchovává projekt. Backend funguje
   i samostatně jako program pro příkazový řádek.
 
-> **Vývojové sestavení.** COYPU Builder je v rané fázi vývoje. Nemá instalátor ani zveřejněné vydání:
-> spouští se ze zdrojového kódu, jak popisuje kapitola 1. Příručka popisuje jen to, co v kódu dnes funguje.
-> Uživatelské rozhraní je české nebo anglické ([Nastavení](04-viewport-and-navigation.md#nastavení)). Příručka a
-> snímky obrazovky zatím ukazují anglické popisky: v textu jsou tučně v původním znění, při prvním výskytu
-> s českým překladem v závorce. České rozhraní může příkaz pojmenovat trochu jinak než tento překlad.
+> **Vývojové sestavení.** COYPU Builder je v rané fázi vývoje. Nemá instalátor ani zveřejněné vydání: spouští se
+> ze zdrojového kódu, jak popisuje kapitola 1. Příručka popisuje jen to, co v kódu dnes funguje. Uživatelské
+> rozhraní je české nebo anglické ([Nastavení](04-viewport-and-navigation.md#nastavení)). Příručka jmenuje
+> příkazy, panely a volby tučně a přesně tak, jak je ukazuje české rozhraní; u karet a panelů je v každé
+> kapitole jednou v závorce i anglický název. Snímky obrazovky zatím ukazují anglické popisky.
 
 ## Místo v rodině COYPU
 
@@ -59,22 +59,24 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
-   Orbit / Wayside / Cab, prstenec pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
+   kamery Orbit, U trati a Kabina, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
 5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, časová osa,
    zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
-   zdrojů, vrstvy, katastrální mapa, uvádění autorství dat, karta Profile
+   zdrojů, vrstvy, katastrální mapa, uvádění autorství dat, karta Podélný profil
 7. [Obálka koridoru a mapové listy ČÚZK](07-corridor-envelope.md) — export obalového polygonu, vyhledání a
    stažení mapových listů pokrývajících trať
 8. [Nástroje backendu pro příkazový řádek](08-command-line-tools.md) — všechny příkazy programu
    `coypu-builder-backend` a server pro asistenty s umělou inteligencí
 9. [Formáty souborů](09-file-formats.md) — všechny soubory, které aplikace čte a zapisuje
 10. [Řešení problémů](10-troubleshooting.md) — chybová hlášení, časové limity, otázky a odpovědi
-11. [Klávesnice](11-keyboard.md) — čtyři oblasti zaostření, přepínání mezi nimi klávesou F6 a klávesy každé z nich
-12. [Úprava trasy](12-editing-an-alignment.md) — návrh z importu, tažení PI, hodnoty v Inspectoru, zachovat staničení, zpět
+11. [Klávesnice](11-keyboard.md) — oblasti okna, přepínání mezi nimi klávesou `F6` a klávesy každé z nich
+12. [Úprava trasy](12-editing-an-alignment.md) — návrh z importu, tažení PI, hodnoty v Inspektoru, zachování
+    staničení, vracení změn
 13. [Začátek návrhu](13-starting-a-design.md) — způsoby, jak začít nový projekt, šablony projektu, kreslení návrhu, body PI a VPI v CSV
-14. [Historie, varianty a stavební etapy](14-history-and-variants.md) — karta History a přechod na změnu,
-    přepínač variant, dialogy Variants, Compare a Stages, stav, etapa a vlastnosti objektu návrhu
+14. [Historie, varianty a stavební etapy](14-history-and-variants.md) — karta Historie a přechod na změnu,
+    přepínač variant, dialogy Varianty, Porovnat varianty a Etapy výstavby, stav, etapa a vlastnosti objektu
+    návrhu
 15. [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md) — tažení VPI, pásy pod profilem,
     půdorysný pohled a jeho popisy, sdílený kurzor
 16. [Souběžné koleje](16-parallel-tracks.md) — přidání odvozené koleje, osová vzdálenost a rozšíření, zamčené úchyty, odpojení
@@ -82,43 +84,43 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     úpravách, seznam vad, kontroly v pohledu a v pásech, traťová rychlost návrhu
 18. [Knihovna a umísťování objektů](18-library-and-placement.md) — panel knihovny, import modelu, umístění jednoho
     objektu, řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
-19. [Objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na zemní práce,
-    profil a pásy, jak objekty sledují úpravu návrhu
-20. [Systémy podle pravidla](20-systems.md) — skupina Systems, umístění trakčního vedení, nástupiště,
+19. [Stavební objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na
+    zemní práce, profil a pásy, jak objekty sledují úpravu návrhu
+20. [Systémy podle pravidla](20-systems.md) — skupina Systémy, umístění trakčního vedení, nástupiště,
     trolejbusových vodičů nebo přejezdu podle pravidla, náhled, tažené nástupiště, oddíl pravidla v Inspektoru
 21. [Výhybky a křížení](21-junctions.md) — rodiny spojení a jejich import, umístění výhybek, kolejových spojek,
-    křížení a křižovatkových výhybek, Inspector, označená spojení, značky v půdorysu, kontrola topologie
+    křížení a křižovatkových výhybek, Inspektor, označená spojení, značky v půdorysu, kontrola topologie
 22. [Příčné řezy a zemní práce](22-sections-and-earthworks.md) — úseky řezů, parametry řezu a soubor řezu,
-    sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Volumes
-23. [Měření](23-measure.md) — vzdálenosti, lomené čáry, plochy a staničení, odsun a výška bodu na návrhu,
+    sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Kubatury
+23. [Měření](23-measure.md) — vzdálenosti, lomené čáry, plochy a staničení, odsazení a výška bodu na návrhu,
     přichytávání, zadaná délka a úhel, kopírování výsledků
 24. [Výkaz výměr a náklady](24-quantities-and-cost.md) — výpočet výměr, panel výměr s jeho seskupením a filtry,
     ceníky a rozpočet, výběr objektů řádku v pohledu
-25. [Výkresy](25-drawings.md) — karta Drawings, stránka listů a seznam listů, přibližování a posun listu, vytvoření
+25. [Výkresy](25-drawings.md) — karta Výkresy, stránka listů a seznam listů, přibližování a posun listu, vytvoření
     sady podle definice sady výkresů, export PDF, DXF a SVG, import šablon
 26. [IFC](26-ifc.md) — export IFC 4.3 a jeho volby, ověření a `ifc validate`, třída IFC objektu a její přepsání,
-    import os IFC a jejich nový import, modely IFC jako kontext
+    import tras z IFC a jejich nový import, modely IFC jako okolí
 27. [Připomínky k revizi](27-review-topics.md) — přidání připomínky z pohledu, panel připomínek, komentáře,
-    přechod do pohledu, import a export souborů BCF i s otevřenými zjištěními kontrol
-28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, režim Output, snímky,
+    přechod do pohledu, import a export souborů BCF i s otevřenými vadami z kontrol
+28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, panel Výstup, snímky,
     panoramata 360°, kamerové dráhy a jejich náhled, video jako řada obrázků PNG
 29. [Vykreslování v Blenderu](29-offline-rendering.md) — instalace Blenderu, podporované verze, fotorealistické
     snímky, panoramata a kamerové dráhy, kódování do MP4, soukromí
 30. [Prohlídka ve virtuální realitě](30-vr-review.md) — spuštění v režimu VR, běhové prostředí OpenXR, vstup do VR
-    a odchod z něj, nastavení pohodlí, záznam časování snímků, práce bez brýlí
+    a odchod z něj, nastavení pohodlí, záznam doby vykreslování snímků, práce bez brýlí
 31. [Zdvoukolejnění úseku trati](31-doubling-a-section.md) — návod: druhá kolej, spojky, výhybka a vlečka,
     zastávka, trakční vedení a návěstidla, nový most, etapy, ceny, výkresy, varianta, jízdy a kontroly
 32. [Tramvajová trať od prázdného projektu](32-a-tram-line.md) — návod: dvoukolejná tramvajová trať se zastávkou,
     výhybka do odbočky přes křížení, příčná ulice, trolejové vedení, trolejbusová spojka a obslužná komunikace, pak
     etapy, rozpočet, výkresy a kontroly
-33. [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) — import balíčku a jeho konflikty, nástupiště
-    různých výšek, portál nad dvěma kolejemi, stožáry mimo objekty, návěstidla podle druhu, kilometrovníky, barvy
-    značek a dvoukolejný řez
+33. [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md) — import balíčku a jeho konflikty,
+    nástupiště různých výšek, brána trakčního vedení nad dvěma kolejemi, stožáry mimo objekty, návěstidla podle
+    druhu, kilometrovníky, barvy značek a dvoukolejný řez
 34. [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) — body, které sledují čáru, plocha, na které končí
-    svahy úseku, klepnutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
-35. [České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md) — balíčky přiložené k aplikaci, zdroje
-    jejich hodnot u parametru řezu, pod nálezem a v Pack details…, průjezdné obrysy a stavební pravidla, která
-    kontrolují
+    svahy úseku, kliknutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
+35. [České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md) — balíčky dodávané s aplikací, zdroje
+    jejich hodnot u parametru řezu, pod vadou a v okně Podrobnosti balíčku…, průjezdné průřezy a stavební
+    pravidla, která kontrolují
 36. [Materiály a textury](36-materials-and-textures.md) — import obrázku, jeho velikost a mapování, použití pro
     povrch nebo objekt, ukázkové materiály
 37. [Kabely a jejich zapojení](37-cables.md) — trasa ve výkopu, ve žlabu, v chráničkách nebo na sloupech,
