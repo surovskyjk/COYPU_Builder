@@ -630,6 +630,23 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     # T-299: the first hour, from an empty window to a running train
     "project.none_open": "No project is open. Make a new project or open one first.",
+    # T-326: the recovery copies of unsaved work
+    "recovery.gone": "The kept changes are no longer there.",
+    "recovery.app_only": "Only the app itself may use its recovery copies or close its project.",
+    "recovery.not_deleted": "The kept changes could not be deleted: another program holds them.",
+    "recovery.file_changed": (
+        "'{name}' was opened with its kept changes, but its file has changed since. "
+        "Save it under another name to keep both."
+    ),
+    "recovery.file_missing": (
+        "'{name}' was opened with its kept changes, but its file is no longer where it was. "
+        "Save it to choose a place."
+    ),
+    "recovery.file_locked": (
+        "'{name}' was opened with its kept changes, but its file cannot be written now: "
+        "it is read-only or open elsewhere. "
+        "Save it under another name."
+    ),
     "project.another_open": "Another project was opened in the meantime, so nothing was changed.",
     "design.draw_points": "a drawing takes at most {limit} points, each with finite coordinates",
     "corridor.solids_range": (

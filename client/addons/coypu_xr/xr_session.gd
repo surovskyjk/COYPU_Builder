@@ -32,22 +32,18 @@ signal left()
 signal forgotten()
 ## Whether VR can be entered changed; the ribbon group follows it.
 signal availability_changed()
+## The VR runtime has ended for good, in VR or on the desktop, once (T-326). VR is left already. The runtime ends this process within a few
+## seconds, and the engine lets go of the runtime only with the process, so [XrDesktop] hands the project over to a new one.
+signal runtime_quit()
 
 ## The reasons Enter VR is unavailable (contract 1). Each is a key; [method reason_text] gives its sentence.
 const NOT_VR_MODE := "xr.not_vr_mode"
 const NO_RUNTIME := "xr.no_runtime"
 const NO_HEADSET := "xr.no_headset"
 const NO_SESSION := "xr.no_session"
-## On entering, the XR origin is placed this far below the desktop camera, so a standing head is about where the camera was.
-const EYE_HEIGHT_M := 1.6
 const OPENXR := "OpenXR"
 ## The refresh rate VR asks the runtime for (ADR 0026 §5).
 const TARGET_REFRESH_HZ := 90.0
-## A desktop camera whose standing place would be higher above the ground than this starts VR on the ground instead ([method starting_place]).
-const MID_AIR_M := 3.0
-## The track this near the place looked at, in plan, is what the user looked at; nearer than the second, it is what one stands on.
-const TRACK_NEAR_M := 50.0
-const ON_TRACK_M := 3.0
 
 ## Whether entering shows the welcome (T-313): the app sets it; a scripted route and the tests of the parts leave it off.
 var welcome_on_enter := false
@@ -55,6 +51,7 @@ var welcome_on_enter := false
 var _cameras: CameraManager
 var _viewport: SubViewport
 var _settings: UserSettings
+var _pick_ray := Callable()
 var _rig: XrRig
 var _monitor: FrameTimingMonitor
 var _mirror: XrMirror
@@ -67,6 +64,8 @@ var _view: Control
 var _worn := false
 var _reason := ""
 var _watched: XRInterface
+var _heard: XRInterface  # the interface whose end is listened for, in VR and on the desktop
+var _has_quit := false
 var _refresh := {}
 ## Test seam: the engine arguments [method vr_mode_requested] reads instead of the command line.
 var _args_seam: Variant = null
@@ -90,6 +89,10 @@ func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, setting
 	viewport.add_child(_collision)
 	_collision.set_viewpoint_source(_rig.head_render)
 	_rig.set_collision(_collision)
+	var level := XrLevelGround.new()
+	level.setup(_rig.table, func() -> bool:
+		return not Session.sources().any(func(source: Dictionary) -> bool: return source.get("kind") == "terrain"))
+	_collision.set_level_ground(level)
 	_rig.leave_requested.connect(leave)
 	_monitor = FrameTimingMonitor.new()
 	_monitor.name = "FrameTimingMonitor"
@@ -125,6 +128,7 @@ func bind_subject(trainset: TrainsetNode, playback: PlaybackController, table: A
 ## `(origin, direction, reach_m) -> Dictionary` (T-240).
 func set_pick_ray(pick_ray: Callable, takes_reach: bool = false) -> void:
 	_rig.set_pick_ray(pick_ray, takes_reach)
+	_pick_ray = pick_ray if takes_reach else Callable()
 
 
 func mirror() -> XrMirror:
@@ -270,7 +274,7 @@ func is_suspended() -> bool:
 	return _suspended
 
 
-## Gives up what a suspended VR kept: the next [method enter] begins at the desktop camera again.
+## Gives up what a suspended VR kept: the next [method enter] begins anew.
 func forget() -> void:
 	if not _suspended:
 		return
@@ -278,96 +282,6 @@ func forget() -> void:
 	_kept = {}
 	_rig.drop_place()
 	forgotten.emit()
-
-
-## Where VR begins for a desktop camera at `eye`, which looks at `focus` (both float64 and base-relative): the floor under the user's feet.
-## It is [constant EYE_HEIGHT_M] below the camera, so that a standing head is where the camera was. A camera high above the ground would
-## leave the user in mid-air, so where the ground lies more than [constant MID_AIR_M] below that floor the user stands on it: at the place
-## the camera looked at, beside the track there, or else under the camera. Where no ground is known, the nearest point of the track stands in.
-func starting_place(eye: PackedFloat64Array, focus: PackedFloat64Array) -> PackedFloat64Array:
-	var beneath := Origin.offset64(eye, Vector3.DOWN, EYE_HEIGHT_M)
-	var line := _rig.table()
-	var under := _footing(eye, eye[1], line)
-	if not under.is_empty() and beneath[1] - under[1] <= MID_AIR_M:
-		return beneath
-	var track := nearest_on(line, focus) if line != null else PackedFloat64Array()
-	var aside := _aside(track, focus)
-	for spot: PackedFloat64Array in [_footing(focus, eye[1], line), track if aside <= TRACK_NEAR_M else PackedFloat64Array(), under, track]:
-		if not spot.is_empty():
-			return _beside_track(spot, eye, line) if not under.is_empty() or beneath[1] - spot[1] > MID_AIR_M else beneath
-	return beneath
-
-
-## `spot`, or for a spot on the track of `line` the ground beside it, on the side `eye` is on: a train may stand on the track, and its body
-## would be around the user. Where the ground beside lies much lower or higher, as along a bank, the spot stays.
-func _beside_track(spot: PackedFloat64Array, eye: PackedFloat64Array, line: AlignmentTable) -> PackedFloat64Array:
-	var track := nearest_on(line, spot) if line != null else PackedFloat64Array()
-	if _aside(track, spot) > ON_TRACK_M:
-		return spot
-	var right := _forward_on(line, spot).cross(Vector3.UP)
-	var outward := 1.0 if (eye[0] - track[0]) * right.x + (eye[2] - track[2]) * right.z >= 0.0 else -1.0
-	for side in XrWalkMode.SIDES_M:
-		var beside := Origin.offset64(track, right, side * outward)
-		var hit := XrWalkMode.hit_below(_rig, beside)
-		if TeleportArc.is_valid(hit):
-			beside[1] = Origin.render_to_base(hit["position"])[1]
-			if absf(beside[1] - track[1]) <= XrWalkMode.SIDE_HEIGHT_M:
-				return beside
-	return spot
-
-
-## What one stands on at the point `at`, looked for from the height `from_y` too, or empty where nothing is known: the ground, or on the
-## track of `line` (which may be null) the track. On an embankment or a bridge the track is above the ground, and the ground is all the
-## pointing knows before VR begins.
-func _footing(at: PackedFloat64Array, from_y: float, line: AlignmentTable) -> PackedFloat64Array:
-	var hit := XrWalkMode.hit_below(_rig, PackedFloat64Array([at[0], maxf(at[1], from_y), at[2]]))
-	var y := Origin.render_to_base(hit["position"])[1] if not hit.is_empty() else -INF
-	var track := nearest_on(line, at) if line != null else PackedFloat64Array()
-	if _aside(track, at) <= ON_TRACK_M:
-		y = maxf(y, track[1])
-	return PackedFloat64Array([at[0], y, at[2]]) if y > -INF else PackedFloat64Array()
-
-
-## How far `at` is from `point` in plan, or INF from an empty point.
-static func _aside(point: PackedFloat64Array, at: PackedFloat64Array) -> float:
-	return Vector2(point[0] - at[0], point[2] - at[2]).length() if not point.is_empty() else INF
-
-
-## The point of the line `table` nearest to `at` in plan (float64, base-relative), or empty for a line without rows.
-static func nearest_on(table: AlignmentTable, at: PackedFloat64Array) -> PackedFloat64Array:
-	var found := _nearest_row(table, at)
-	if found.x < 1.0:
-		return PackedFloat64Array()
-	var a := table.positions()[int(found.x) - 1]
-	var b := table.positions()[int(found.x)]
-	return PackedFloat64Array([lerpf(a.x, b.x, found.y), lerpf(a.y, b.y, found.y), lerpf(a.z, b.z, found.y)])
-
-
-## The direction in plan of the line `table` at its point nearest to `at`, along increasing stations.
-static func _forward_on(table: AlignmentTable, at: PackedFloat64Array) -> Vector3:
-	var index := int(_nearest_row(table, at).x)
-	if index < 1:
-		return Vector3.FORWARD
-	var along := table.positions()[index] - table.positions()[index - 1]
-	return Vector3(along.x, 0.0, along.z).normalized()
-
-
-## The row that ends the stretch of `table` nearest to `at` in plan, and how far along that stretch (0 to 1); (0, 0) without a stretch.
-static func _nearest_row(table: AlignmentTable, at: PackedFloat64Array) -> Vector2:
-	var points := table.positions()
-	var best := Vector2.ZERO
-	var best_sq := INF
-	for index in range(1, mini(table.stations().size(), points.size())):
-		var a := points[index - 1]
-		var b := points[index]
-		var along := Vector2(b.x - a.x, b.z - a.z)
-		var to_at := Vector2(at[0] - a.x, at[2] - a.z)
-		var t := clampf(to_at.dot(along) / along.length_squared(), 0.0, 1.0) if along.length_squared() > 0.0 else 0.0
-		var off := (to_at - along * t).length_squared()
-		if off < best_sq:
-			best_sq = off
-			best = Vector2(index, t)
-	return best
 
 
 ## Switches the 3D view to the headset (contract 2). Returns false, and changes nothing, when VR is not available or already entered. After
@@ -394,7 +308,10 @@ func enter() -> bool:
 	}
 	_cameras.follow_enabled = false
 	if _kept.is_empty():
-		_rig.place_at(starting_place(Origin.render_to_base(desktop.global_position), _cameras.focus_point64()), yaw_of(desktop.global_basis))
+		var start := XrStartPlace.new(_rig, _pick_ray).find(Origin.render_to_base(desktop.global_position), _cameras.focus_point64(),
+				yaw_of(desktop.global_basis))
+		_collision.level_ground().rest_y = float(start["spot"][1])
+		_rig.place_at(start["spot"], float(start["yaw"]))
 		_rig.set_desktop_focus(_cameras.focus_point64())
 	else:
 		_rig.place_at(_kept["spot"], float(_kept["yaw"]))
@@ -545,7 +462,7 @@ func _cmdline() -> PackedStringArray:
 ## Listens to the session signals of `interface` (OpenXR's, which the mock mirrors), and to nothing for null.
 func _watch(interface: XRInterface) -> void:
 	if _watched != null:
-		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending"]:
 			if _watched.has_signal(signal_name) and _watched.is_connected(signal_name, _on_session_ending):
 				_watched.disconnect(signal_name, _on_session_ending)
 		if _watched.has_signal(&"pose_recentered") and _watched.is_connected(&"pose_recentered", _on_pose_recentred):
@@ -554,7 +471,7 @@ func _watch(interface: XRInterface) -> void:
 	if _watched != null:
 		if _watched.has_signal(&"pose_recentered"):
 			_watched.connect(&"pose_recentered", _on_pose_recentred)
-		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
+		for signal_name: StringName in [&"session_stopping", &"session_loss_pending"]:
 			if _watched.has_signal(signal_name):
 				_watched.connect(signal_name, _on_session_ending)
 
@@ -590,7 +507,38 @@ static func _set_vsync(mode: int) -> void:
 		DisplayServer.window_set_vsync_mode(mode as DisplayServer.VSyncMode)
 
 
+## Listens for the end of the runtime of `interface` for as long as the app runs in VR mode: the runtime ends the app some seconds later,
+## whether or not the user is in VR then (T-326).
+func _hear_end_of(interface: XRInterface) -> void:
+	if interface == _heard:
+		return
+	if _heard != null and _heard.has_signal(&"instance_exiting") and _heard.is_connected(&"instance_exiting", _on_runtime_ending):
+		_heard.disconnect(&"instance_exiting", _on_runtime_ending)
+	_heard = interface
+	if _heard != null and _heard.has_signal(&"instance_exiting"):
+		_heard.connect(&"instance_exiting", _on_runtime_ending)
+
+
+func _on_runtime_ending() -> void:
+	if _has_quit:
+		return
+	_has_quit = true
+	_end_with_runtime.call_deferred()
+
+
+func _end_with_runtime() -> void:
+	_leave(false)
+	forget()
+	runtime_quit.emit()
+
+
+## Whether the runtime has ended for good. This process gets no VR any more, and should not stay ([signal runtime_quit]).
+func has_quit() -> bool:
+	return _has_quit
+
+
 func _process(_delta: float) -> void:
+	_hear_end_of(xr_interface())
 	var reason := unavailable_reason()
 	if reason != _reason:
 		_reason = reason
@@ -615,4 +563,5 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_hear_end_of(null)
 	leave()

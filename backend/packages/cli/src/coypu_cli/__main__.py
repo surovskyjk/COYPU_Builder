@@ -296,7 +296,17 @@ def utf8_streams() -> None:
             stream.reconfigure(encoding="utf-8", errors=stream.errors)
 
 
+def one_blas_thread() -> None:
+    """Tell the linear algebra libraries to use one thread, before anything loads them (T-326). NumPy and
+    SciPy each bring one, and each reserves about 40 MB for every processor core, which Windows counts as the
+    backend's memory although it is hardly touched. The backend's matrices are small, and its own threads and
+    child processes share the work. The variables pass to the child processes; one that is set stays."""
+    for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+        os.environ.setdefault(name, "1")
+
+
 def main(argv: list[str] | None = None) -> int:
+    one_blas_thread()
     utf8_streams()
     args = build_parser().parse_args(argv)
     if args.command == "inspect":

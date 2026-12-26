@@ -85,6 +85,7 @@ from coypu_server.session import (
     ProjectState,
     RunEntry,
     SourceEntry,
+    links_path,
     next_generation,
 )
 
@@ -128,7 +129,7 @@ def view_of(project: ProjectState) -> View:
         store=project.store,
         retired=tuple(project.retired_sources),
         project_id=project.project_id,
-        path=project.path,
+        path=links_path(project),
     )
 
 

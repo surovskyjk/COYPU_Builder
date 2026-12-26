@@ -40,6 +40,8 @@ const TRAVELS := {
 var side := XrInput.RIGHT
 ## The runtime draws this controller itself.
 var replaced := false
+## Where the runtime's model has each control, in the tracking space, while it is the one drawn (T-326).
+var places := {}
 
 var _shown := 0.0
 var _head := Transform3D(Basis(), HEAD_AT)
@@ -109,6 +111,8 @@ func glow_of(control: StringName) -> float:
 
 ## Where `control` is in the tracking space: the end of its label's line.
 func anchor_of(control: StringName) -> Vector3:
+	if places.has(control):
+		return places[control]
 	var at := _mirrored(PLACES.get(control, Vector3.ZERO))
 	return transform * (at if control == XrActions.GRIP else _head * at)
 

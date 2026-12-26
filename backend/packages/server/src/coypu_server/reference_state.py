@@ -27,7 +27,7 @@ from coypu_server import reference_files
 from coypu_server.commands import DocumentChange
 from coypu_server.message_keys import MESSAGES
 from coypu_server.reference_files import FileKey, FileState, Looker
-from coypu_server.session import ProjectState, Session, SourceEntry, check_job, report_progress
+from coypu_server.session import ProjectState, Session, SourceEntry, check_job, links_path, report_progress
 
 if TYPE_CHECKING:
     from coypu_document.store import ProjectStore
@@ -173,7 +173,7 @@ async def refresh(session: Session, project: ProjectState, source_ids: Collectio
     alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
     arguments = (alignments, project.crs, store, {})
     stored = {source_id: stored_source(entry) for source_id, entry in wanted.items()}
-    project_id, path = project.project_id, project.path
+    project_id, path = project.project_id, links_path(project)
 
     def work() -> tuple[dict[str, dict[FileKey, FileState]], dict[str, _Loaded]]:
         looker = Looker(reference_files.context_of(project_id, path))

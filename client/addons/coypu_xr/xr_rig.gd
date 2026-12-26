@@ -441,6 +441,7 @@ func recentre() -> void:
 		Mode.NONE:
 			if _entry_anchor.size() == 3:
 				_return_to_entry()
+				stand_on_ground()
 	if _panel.is_placed():
 		_panel.place_in_room(_camera.transform, XrWristPanel.WELCOME_M if _guide.is_open() else XrWristPanel.ROOM_M)
 	_tour.on_recentred(self)
@@ -475,6 +476,25 @@ func _recentre_walk() -> void:
 		spot = PackedFloat64Array([head[0], XrWalkMode.ground_below(self, head), head[2]])
 	if spot.size() == 3:
 		_walk.teleport_to(self, spot)
+
+
+## Puts the user's feet on the ground under them when it is not where they stand: the tour's made-up ground came or went.
+func stand_on_ground() -> void:
+	if mode != Mode.NONE and mode != Mode.WALK:
+		return
+	var head := head_position64()
+	var floor_y := _anchor[1] - _lift
+	# From the eyes down: a bridge or a roof overhead is not the ground.
+	var under := cast(Origin.local(head[0], maxf(head[1], floor_y + 1.0), head[2]), Origin.local(head[0], floor_y - XrWalkMode.PROBE_UP_M, head[2]))
+	if under.is_empty():
+		return
+	var ground := Origin.render_to_base(under["position"])[1]
+	if absf(ground - floor_y) < 0.02:
+		return
+	if mode == Mode.WALK:
+		_walk.teleport_to(self, PackedFloat64Array([head[0], ground, head[2]]))
+	else:
+		place_at(PackedFloat64Array([_anchor[0], ground + _lift, _anchor[2]]), _yaw)
 
 
 func _return_to_entry() -> void:
@@ -699,6 +719,7 @@ func _update_hands(delta: float) -> void:
 	for side: StringName in _models:
 		var model: XrHandModel = _models[side]
 		model.replaced = _runtime_models.draws(side)
+		model.places = _runtime_models.places(side) if model.replaced else {}
 		model.update(_input, delta)
 		var grip := _input.pose(side, &"grip").origin
 		var before_panel := _panel.is_behind(_camera.position, grip) or _tour.card().is_behind(_camera.position, grip)

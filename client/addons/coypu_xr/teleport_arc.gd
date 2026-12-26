@@ -16,7 +16,9 @@ const GRAVITY_M_S2 := 9.81
 const SAMPLE_S := 0.05
 const MAX_S := 2.0
 const MAX_SLOPE_DEG := 30.0
-const VALID_KINDS: Array[String] = ["terrain", "corridor", "structure", "platform", "context_ground"]
+const VALID_KINDS: Array[String] = ["terrain", "corridor", "structure", "platform", "context_ground", XrLevelGround.KIND]
+## What is below the level ground by no more than this is stood on instead, such as the foot of a bank.
+const UNDER_LEVEL_M := 3.0
 const VALID_COLOUR := Color(0.25, 0.85, 1.0)
 const INVALID_COLOUR := Color(1.0, 0.2, 0.15)
 const RING_RADIUS_M := 0.3
@@ -97,16 +99,29 @@ static func samples(origin: Vector3, direction: Vector3) -> PackedVector3Array:
 
 ## Casts the arc from `origin` along `direction`, segment by segment, with `cast` (`(from: Vector3, to: Vector3) -> Dictionary`, the
 ## pointing collision's [method XrPointingCollision.cast]). Returns `{points, hit, valid}`: the samples up to the hit, the hit itself
-## at the end, the hit (empty when the arc met nothing) and whether it is valid ground.
+## at the end, the hit (empty when the arc met nothing) and whether it is valid ground. The level ground of a project without terrain counts
+## only where the arc meets nothing to stand on just below it.
 static func trace(origin: Vector3, direction: Vector3, cast: Callable) -> Dictionary:
 	var all := samples(origin, direction)
 	var points := PackedVector3Array([all[0]])
+	var level := {}
 	for i in range(1, all.size()):
 		var hit: Dictionary = cast.call(all[i - 1], all[i])
-		if not hit.is_empty():
+		if not level.is_empty():
+			var under: Vector3 = level["hit"]["position"]
+			if under.y - all[i - 1].y > UNDER_LEVEL_M:
+				break
+			if is_valid(hit):
+				points.append(hit["position"])
+				return {"points": points, "hit": hit, "valid": true}
+		elif String(hit.get("kind", "")) == XrLevelGround.KIND:
+			level = {"points": points + PackedVector3Array([hit["position"]]), "hit": hit, "valid": is_valid(hit)}
+		elif not hit.is_empty():
 			points.append(hit["position"])
 			return {"points": points, "hit": hit, "valid": is_valid(hit)}
 		points.append(all[i])
+	if not level.is_empty():
+		return level
 	return {"points": points, "hit": {}, "valid": false}
 
 

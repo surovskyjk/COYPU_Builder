@@ -196,6 +196,27 @@ static func cast_with_train(from: Vector3, to: Vector3, rig: XrRig) -> Dictionar
 	return hit
 
 
+## Whether the point `at` (render space, world-node frame) is inside a car of any drawn train, or nearer to its sides than `margin_m`.
+static func is_in_train(rig: XrRig, at: Vector3, margin_m: float) -> bool:
+	var trains: Array = [rig.subject()]
+	var playback := rig.playback()
+	var plan := playback.plan() if playback != null and is_instance_valid(playback) else null
+	if plan != null:
+		for index in plan.drawn():
+			trains.append(plan.train(index).node)
+	for train: Variant in trains:
+		if train == null or not is_instance_valid(train):
+			continue
+		for index in (train as TrainsetNode).car_count():
+			var body := (train as TrainsetNode).car(index).body()
+			var box := body.get_aabb()
+			box.position.y -= UNDER_CAR_M
+			box.size.y += UNDER_CAR_M
+			if box.grow(margin_m).has_point(XrPointingCollision.world_local(body).affine_inverse() * at):
+				return true
+	return false
+
+
 ## The first pointing hit under the point `at`, probed from above it, or empty.
 static func hit_below(rig: XrRig, at: PackedFloat64Array) -> Dictionary:
 	var top := Origin.local(at[0], at[1] + PROBE_UP_M, at[2])
