@@ -1,0 +1,154 @@
+{
+  "schema": "coypu/drainage_request/1",
+  "app": {
+    "name": "COYPU Builder",
+    "version": "0.1.0"
+  },
+  "project": {
+    "id": "0f3b886b-3d1f-56b0-b90d-ca4e39d59535",
+    "name": "One pipe with one paved area",
+    "variant_id": "18a121fb-b895-5e0d-9cb9-942f79208abf",
+    "variant": "A"
+  },
+  "request_id": "66e77543-e4cf-5b22-9eed-00d5a7bca496",
+  "crs": "EPSG:5514",
+  "height_system": "EPSG:5705",
+  "language": "en",
+  "case": {
+    "sha256": "223e6867baf372512334d002e019a1608215f7009bbe2b2879eceecc3cafc92c",
+    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  earth: 0.035\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
+  },
+  "limits": {
+    "drainage.fill.max": {
+      "value": 0.7,
+      "unit": "",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.min": {
+      "value": 0.5,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.max": {
+      "value": 4.0,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    }
+  },
+  "proposals_from": [
+    {
+      "part": "eda4c75d6ba7b87ded2bd2c341c46a888b07b8f426fa6aecf7e40c8d67fbbd68",
+      "form": "pipe",
+      "name": "example_pipe_200",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.2,
+        "wall_m": 0.05,
+        "trench_width_m": 0.9,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "00a847e87398cc019a0bdac4dbc88b320c7a96bb5ca7983d99fc415d38d3bc50",
+      "form": "pipe",
+      "name": "example_pipe_300",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.3,
+        "wall_m": 0.05,
+        "trench_width_m": 1.0,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "03984cea148b229d73ad1777c917d28950c3cf44ec447c571284b11b82acc3b6",
+      "form": "pipe",
+      "name": "example_pipe_400",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.4,
+        "wall_m": 0.05,
+        "trench_width_m": 1.1,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    }
+  ],
+  "systems": [
+    {
+      "token": "682acec54250e3832f97162f729cffc05bdfc41638bcb38cce5a2020cbe67dfc",
+      "outlet_id": "81a5b7dc-3b41-5de9-8984-8dd89f04f146",
+      "node_ids": [
+        "32915f56-4960-5cb0-94a3-dc377b15ff0b",
+        "81a5b7dc-3b41-5de9-8984-8dd89f04f146"
+      ],
+      "link_ids": [
+        "59f24fed-9141-581f-9b9e-f87a4a708985"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "32915f56-4960-5cb0-94a3-dc377b15ff0b",
+      "name": "Inlet 1",
+      "kind": "inlet",
+      "e": -745000.0,
+      "n": -1025000.0,
+      "top": 201.5,
+      "invert": 200.0,
+      "part": "0da8d784aa14b1bcbb4d2c03c6132b920247dcfe0b112ffb182384711978a5e4",
+      "parameters": {
+        "inner_width_m": 0.5,
+        "inner_length_m": 0.5,
+        "wall_m": 0.1,
+        "base_m": 0.15,
+        "sump_m": 0.0,
+        "cover_m": 0.1
+      }
+    },
+    {
+      "id": "81a5b7dc-3b41-5de9-8984-8dd89f04f146",
+      "name": "Outfall 1",
+      "kind": "outfall",
+      "e": -744950.0,
+      "n": -1025000.0,
+      "top": 200.2,
+      "invert": 199.5,
+      "part": "a98a0296d9107aad3ad187d678c014b21263909c8f667ad8eb254aae1d383ec0",
+      "parameters": {}
+    }
+  ],
+  "links": [
+    {
+      "id": "59f24fed-9141-581f-9b9e-f87a4a708985",
+      "name": "Pipe 1",
+      "kind": "pipe",
+      "from": "32915f56-4960-5cb0-94a3-dc377b15ff0b",
+      "to": "81a5b7dc-3b41-5de9-8984-8dd89f04f146",
+      "length_m": 50.0,
+      "invert_from": 200.0,
+      "invert_to": 199.5,
+      "material": "concrete",
+      "profile": {
+        "shape": "circle",
+        "diameter_m": 0.3
+      },
+      "inflow_per_m": false
+    }
+  ],
+  "areas": [
+    {
+      "receiver": "32915f56-4960-5cb0-94a3-dc377b15ff0b",
+      "side": "",
+      "class": "paved",
+      "area_m2": 1000.0,
+      "path_m": 40.0,
+      "drop_m": 0.8,
+      "cut_off": false,
+      "s_from": null,
+      "s_to": null
+    }
+  ]
+}
