@@ -571,6 +571,12 @@ def test_the_check_report_counts_the_issues_and_has_every_active_rule_once(opene
     assert {row["mode"] for row in report["rows"]} - {""} <= set(packs)
     compared = {name for check in checks() for name in rules_of(check)}
     compared -= {"clearance.min"}  # the limit of the outline's row, `gauges.<name>`
+    # a limit of the cables has one row, of the strictest pack, whatever the number of modes (T-317)
+    cabled = {name for check in checks() if check.subject == "cables" for name in rules_of(check)}
+    assert Counter(
+        row["limit_name"] for row in report["rows"] if row["limit_name"] in cabled
+    ) == dict.fromkeys(cabled, 1)
+    compared -= cabled
     for mode, digest in packs.items():
         pack = pack_by_hash(opened.session.project, digest)
         assert pack is not None

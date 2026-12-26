@@ -171,6 +171,17 @@ každý vhodný ukázkový balíček nabídne **Použít ukázkový balíček �
 kolejnicí**, na začátku 0,6 m (u tramvaje 0,2 m). Pravidlo skutečný terén nezjišťuje: stojí-li stožáry u paty
 násypu, zadejte jeho výšku a stožáry se o ni prodlouží.
 
+### Vedle nástupiště
+
+Návěstidla, rychlostníky a sklonovníky, předvěstní značky a sloupky nikdy nestojí uvnitř nástupiště ani na jeho
+výstražném pruhu:
+
+- vedle nástupiště užšího než 6 m stojí za jeho zadní hranou;
+- vedle širšího stojí za bližším koncem nástupiště;
+- kilometrovníky a hektometrovníky stojí vždy za ním, protože ukazují právě své staničení.
+
+Inspektor vypíše každý objekt, který se posunul, i s důvodem.
+
 ## Jak se kreslí
 
 Stožáry, sloupy, závory a vozovky přejezdů se kreslí jako objekty knihovny (viz [Knihovna a umísťování
@@ -186,6 +197,10 @@ s jeho pravidlem:
 - **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou
   pravidlo potřebuje (*Aktivnímu balíčku pravidel (Železnice) chybí mez „Klikatost“, kterou pravidlo čte. …*).
   Upozornění zmizí, jakmile pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
+- **Zastaralé** a co se od posledního spuštění pravidla změnilo: sousední kolej, nástupiště nebo stavební objekt.
+  Objekty zůstanou, kde jsou, dokud pravidlo neproběhne znovu. **Znovu spustit zastaralá pravidla** spustí všechna
+  taková pravidla projektu jedním krokem; totéž dělá tlačítko **Spustit znovu** ve skupině **Systémy**. Je tam, jen
+  když je některé pravidlo zastaralé, a jeho popisek pravidla vypíše. Ručně posunutý objekt zůstane na svém místě;
 - **vstupy** (úseky, strana a u přejezdu komunikace) a **parametry** pravidla. Změňte hodnotu a stiskněte
   `Enter`: objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a
   vedle ní důvod;

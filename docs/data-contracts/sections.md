@@ -27,6 +27,10 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
     - `target_level: {to}`.
     - `extend_to: {component, link}` instead of a target (T-303): a link, by its index, between two points
       of an earlier component that is on every side this one is.
+    - `moves_with: {component, point}` (T-317), beside a target or alone: a point, by its index, of a later
+      or an earlier component on the same side whose sideways move by the cant this point takes over.
+    - `meets: {component, point}` (T-317), and nothing else: the point lies on a point of an earlier component
+      that is on one side. The formations of two tracks share their ridge so at any difference of their levels.
     - `to` is a name (letters, digits, `_`, `.`, `-`; at most 64), bound in the region.
   - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
@@ -63,9 +67,10 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   refused at its line (`sources.unknown_key`). A file without `sources` sweeps and hashes as before; the loaded
   `Section` holds them as `sources`, and `section.list` sends them.
 - `other_track` (optional, T-261): `{target, side, spacing}`. `target` is the role a component follows,
-  `side` (`left` or `right`) the side the other track lies on, and `spacing` the name of a length parameter,
-  the declared spacing. On the right, every component's `left` and `right` swap, so a section written with
-  the other track on the left serves both. At each station the swept section takes `spacing` from the bound
+  `side` (`left`, `right` or, since T-317, `either`) the side the other track lies on, and `spacing` the name of
+  a length parameter, the declared spacing. On the right, every component's `left` and `right` swap, so a section written with
+  the other track on the left serves both. With `either` the section is written for the left, and at each station
+  the side is that of the bound track. At each station the swept section takes `spacing` from the bound
   track's real offset (its `target` offset), so the parameters that depend on it follow the real track; a
   region's override of `spacing` is the declared value the check compares with (`rules-and-checks.md`,
   `earthworks.double_track`). The loader refuses a `target` no component follows, a `spacing` that is not a
@@ -139,8 +144,9 @@ its text.
 **Built-in sections** (`catalogue/*.yaml`) are synthetic examples:
 
 - `heavy_rail_ballasted_single`;
-- `heavy_rail_ballasted_double`, whose second track follows the role `other_track` (it names no `other_track`
-  block, so its spacing stays its parameter);
+- `heavy_rail_ballasted_double`, whose second track follows the role `other_track`, on either side, at the
+  declared `track_spacing` of 4 m. Its two beds and their formations meet at one shared point halfway between the
+  tracks (T-317);
 - `tram_embedded`;
 - `tram_grass`;
 - `trolleybus_road`.
@@ -198,6 +204,14 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   plane ends on the level formation at any cant. Where they do not meet ahead, the point keeps its offsets. The
   ballast slopes of the built-in and Czech sections end on the formation so, and the cess runs from the
   formation's edge back to the slope.
+- **A point that moves with the toe** (T-317). The path beside the track keeps, in a canted curve, the width it
+  has on a straight. Where a point `moves_with` another, Builder places that other point twice, with the station's
+  cant and with none, and moves the first one outwards by the difference, along the line it lies on: the
+  formation's edge slides along the crossfall, and what is attached to it (ditch, trough, daylight) goes with
+  it. It only widens: where the cant draws the toe in, the point stays. At a station without cant nothing moves,
+  so an uncanted track's sections are bit-identical.
+- **No two areas overlap** (T-317): `test_section_overlaps.py` sweeps every section that ships at -150 to 150 mm
+  of cant and allows 1 cm².
 - **Keys.** Every point and link carries a key such as `ballast.L.2`, `daylight.R.0`, or
   `axis.alignment.track`, so the sweep can join the same point across sections.
 - **Earthworks** generalise Phase 1.

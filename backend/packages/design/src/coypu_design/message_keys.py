@@ -160,6 +160,14 @@ MESSAGES: Final[dict[str, str]] = {
         "the rule's side of '{design}' lies too close to the next track at {station:.3f} m, so the object "
         "stands on the other side"
     ),
+    # beside a platform (T-317)
+    "rule.behind_platform": (
+        "a platform lies along '{design}' at {station:.3f} m, so the object stands behind its rear edge"
+    ),
+    "rule.platform_end": (
+        "a platform lies along '{design}' at the object's own place, so it stands beyond the platform's "
+        "nearer end, at {station:.3f} m"
+    ),
     # the WBS template and its match keys (T-210, ADR 0027 §6)
     "wbs.not_a_template": "a WBS template declares schema {schema}, not coypu/wbs/1",
     "wbs.duplicate_code": "the code '{code}' is already a node of this template",

@@ -36,13 +36,13 @@
       "additionalProperties": { "$ref": "#/$defs/expression" }
     },
     "other_track": {
-      "$comment": "T-261: a double-track section's other track: the target role, its side and the spacing parameter.",
+      "$comment": "T-261: a double-track section's other track: the target role, its side (either: the side the bound track lies on, T-317) and the spacing parameter.",
       "type": "object",
       "required": ["target", "side", "spacing"],
       "additionalProperties": false,
       "properties": {
         "target": { "$ref": "#/$defs/identifier" },
-        "side": { "enum": ["left", "right"] },
+        "side": { "enum": ["left", "right", "either"] },
         "spacing": { "$ref": "#/$defs/name" }
       }
     },
@@ -137,6 +137,26 @@
                 "properties": {
                   "component": { "$ref": "#/$defs/identifier" },
                   "link": { "type": "integer", "minimum": 0, "maximum": 99 }
+                }
+              },
+              "moves_with": {
+                "$comment": "T-317: where the cant carries the named point outward, this one moves by as much.",
+                "type": "object",
+                "required": ["component", "point"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": { "$ref": "#/$defs/identifier" },
+                  "point": { "type": "integer", "minimum": 0, "maximum": 99 }
+                }
+              },
+              "meets": {
+                "$comment": "T-317: this point lies on the named one, of an earlier component on one side.",
+                "type": "object",
+                "required": ["component", "point"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": { "$ref": "#/$defs/identifier" },
+                  "point": { "type": "integer", "minimum": 0, "maximum": 99 }
                 }
               }
             }

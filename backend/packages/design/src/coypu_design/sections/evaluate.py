@@ -26,11 +26,17 @@ ground lowered by `topsoil_depth`. The fill runs to the original ground. A side 
 the reach is open: flag 2, and its areas run to the reach.
 
 **Double track (T-261).** A section that names its `other_track` mirrors its one-sided components when the
-other track lies on the right (`Section.sides`), and at each station its spacing parameter takes the bound
+other track lies on the right (`Section.sides`; with the side `either`, by the side the bound track lies on at
+each station, T-317), and at each station its spacing parameter takes the bound
 track's real offset, `|offset|` where the section line meets that track, rounded to 1e-6 m: the template is
 resolved again for each distinct value, so a parallel track's sections share one. Each section records the
 spacing the region declares and the real offset (`CrossSection.other_track`), which the double-track check
 compares. Where the line misses the track the declared value stands.
+
+**The path beside a canted bed (T-317).** The cant carries the outer toe of the ballast outward along the
+formation. A point with `moves_with` moves by as much (`_shift`), so the formation's edge, the layers under
+it and a cable trough keep the path beside the track as wide as on a straight. The daylight and its ditch
+start at the moved edge. Where the toe moves inward the point keeps its own offset.
 
 **Structures** (T-195) change the earthworks over their station ranges (`Clearance`, made by
 `coypu_design.structures.earthworks`). Strictly inside a `clear` range (a bridge between its abutments, a
@@ -48,6 +54,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
+from itertools import product
 from typing import Final, Protocol
 
 import numpy as np
@@ -56,6 +63,7 @@ from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL, FLAG_STRUCTURE, bends_at
 from coypu_design.sections.schema import (
     AXIS,
+    EITHER,
     ComponentDef,
     ComponentValues,
     CutValues,
@@ -499,6 +507,10 @@ class _Instance:
     aim_names: tuple[tuple[str | None, str | None], ...] = ()
     # T-303: the points that end on a link: (point, the template's points at the link's ends)
     ends: tuple[tuple[int, int, int], ...] = ()
+    # T-317: the points that move out with another: (point, that one's component, its index there)
+    moves: tuple[tuple[int, str, int], ...] = ()
+    # T-317: the points that lie on an earlier one: (point, the template's point it lies on)
+    meets: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -515,8 +527,14 @@ class _Template:
 
 
 def _template(
-    region: SectionRegion, values: SectionValues, context: tuple, declared: float | None = None
+    region: SectionRegion,
+    values: SectionValues,
+    context: tuple,
+    declared: float | None = None,
+    mirror: int = 1,
 ) -> _Template:
+    """The template of a region's section in numbers. `mirror` is -1 where the section is placed mirrored, its
+    other track on the right (T-261)."""
     section = region.section
     bindings = dict(region.bindings)
     instances: list[_Instance] = []
@@ -526,9 +544,9 @@ def _template(
     if section.other_track is not None:
         track = section.other_track
         spacing = values.parameters[track.spacing] if declared is None else declared
-        other = (track.target, track.sign, float(spacing), bindings[track.target])
+        other = (track.target, mirror, float(spacing), bindings[track.target])
     for component, numbers in zip(section.components, values.components, strict=True):
-        for side in section.sides(component):
+        for side in section.sides(component, mirror):
             attach: int | None = None
             frame = None if component.target is None else bindings[component.target]
             if component.attach != AXIS:
@@ -558,8 +576,10 @@ def _template(
                     keys,
                     count,
                     links,
-                    *_aims(region, component, numbers, side),
+                    *_aims(region, component, numbers, side, mirror),
                     ends=_ends(instances, component, side),
+                    moves=_moves(section, component),
+                    meets=_meets(instances, component),
                 )
             )
             owner_frames.extend([frame] * len(component.points))
@@ -578,13 +598,12 @@ def _template(
 
 
 def _aims(
-    region: SectionRegion, component: ComponentDef, numbers: ComponentValues, side: int
+    region: SectionRegion, component: ComponentDef, numbers: ComponentValues, side: int, mirror: int
 ) -> tuple[tuple[_Aim, ...], tuple[tuple[str | None, str | None], ...]]:
     """The points of one instance that aim at lines (T-260): a horizontal target on this instance's side, a
     level target on either; and the section's names of each one's targets (T-262)."""
     aims = []
     names: list[tuple[str | None, str | None]] = []
-    mirror = _mirror(region.section)
     for j, point in enumerate(component.points):
         offset = (
             point.target_offset
@@ -609,19 +628,37 @@ def _aims(
     return tuple(aims), tuple(names)
 
 
-def _mirror(section: Section) -> int:
-    """-1 when the section is placed mirrored, its other track on the right (T-261), so that a point's
-    horizontal target side turns with its component; else +1."""
-    return -1 if section.other_track is not None and section.other_track.sign < 0 else 1
+def _mirrors(section: Section) -> tuple[int, ...]:
+    """How a section may be placed: -1 mirrored, its other track on the right (T-261), so that a point's
+    horizontal target side turns with its component; else +1. Both when its other track may lie on either
+    side (T-317)."""
+    track = section.other_track
+    if track is None:
+        return (1,)
+    return (1, -1) if track.side == EITHER else (track.sign,)
+
+
+COINCIDENT_M = 1e-3
+"""Two tracks closer than this lie in one place, so neither is beside the other."""
+
+
+def _mirror_at(section: Section, fr: _Frames, bound: str | None, row: int) -> int:
+    """How the section is placed at a row (see `_mirrors`): with the side `either`, by the side its bound
+    track lies on, and as written where the section line misses it. A track that coincides with this one lies
+    on no side: its offset is rounding error, whose sign changed from section to section, and a body lofted
+    between them turned inside out."""
+    mirrors = _mirrors(section)
+    if len(mirrors) == 1 or bound is None:
+        return mirrors[0]
+    return -1 if float(fr.targets[bound][row, 0]) < -COINCIDENT_M else 1
 
 
 def line_keys(design: CorridorDesign) -> tuple[tuple[str, int], ...]:
     """Every (line key, side) the points of the design's regions aim at (T-260), sorted."""
     keys: set[tuple[str, int]] = set()
     for region in design.regions:
-        mirror = _mirror(region.section)
-        for component in region.section.components:
-            for side in region.section.sides(component):
+        for mirror, component in product(_mirrors(region.section), region.section.components):
+            for side in region.section.sides(component, mirror):
                 for point in component.points:
                     offset = point.target_offset
                     if offset is not None and mirror * offset.side == side:
@@ -654,6 +691,25 @@ def _ends(
             held = next(item for item in instances if item.component == name and item.side == side)
             found.append((j, *held.links[link][:2]))
     return tuple(found)
+
+
+def _meets(instances: Sequence[_Instance], component: ComponentDef) -> tuple[tuple[int, int], ...]:
+    """The points of a component that lie on a point of an earlier, one-sided one (T-317)."""
+    found = []
+    for j, point in enumerate(component.points):
+        if point.meets is not None:
+            held = next(item for item in instances if item.component == point.meets.component)
+            found.append((j, held.first + point.meets.point))
+    return tuple(found)
+
+
+def _moves(section: Section, component: ComponentDef) -> tuple[tuple[int, str, int], ...]:
+    """The points of a component that move out with a point of another one (T-317)."""
+    return tuple(
+        (j, point.moves_with.component, point.moves_with.point)
+        for j, point in enumerate(component.points)
+        if point.moves_with is not None
+    )
 
 
 def _find_attach(
@@ -771,13 +827,16 @@ def _place(
     instances are missing at each row, (m, instances): a target the section line misses, or an instance
     attached to one, and which rows have a point whose target line is missing there (m,). A track-plane
     instance is rotated by its frame's roll about its anchor; a level one is not. A point that aims at a line
-    is then moved onto it (`_aim`), and one that ends on a link onto that link (`_end`). `missing_names`, when
-    given, receives the rows where each target name is missing (T-262)."""
+    is then moved onto it (`_aim`), one that ends on a link onto that link (`_end`), and one that meets a
+    point onto that point; one that moves out with a point follows it (`_shift`). `missing_names`, when given,
+    receives the rows where each target name is missing (T-262)."""
     m = len(rows)
     positions = np.full((m, template.point_count, 2), np.nan)
     live = np.zeros((m, len(template.instances)), dtype=bool)
     aim_missing = np.zeros(m, dtype=bool)
     rolls: list[np.ndarray] = []
+    led = {(name, item.side, j) for item in template.instances for _own, name, j in item.moves}
+    shifts: dict[tuple[str, int, int], np.ndarray] = {}
     for index, instance in enumerate(template.instances):
         if instance.attach is None:
             frame = main[rows] if instance.frame is None else targets[instance.frame][rows]
@@ -807,10 +866,45 @@ def _place(
         for j, a, b in instance.ends:
             base = (ax, ah) if j == 0 else (px[:, j - 1], py[:, j - 1])
             _end(j, base, positions[:, a], positions[:, b], px, py)
+            leader = (instance.component, instance.side, j)
+            if leader in led:
+                shifts[leader] = _shift(instance, j, frame, (positions[:, a], positions[:, b]), px, py)
+        for j, k in instance.meets:
+            px[:, j], py[:, j] = positions[:, k, 0], positions[:, k, 1]
+        for j, name, k in instance.moves:
+            move = shifts.get((name, instance.side, k))
+            if move is not None:  # else the leader comes later, and moves the point once it has its place
+                px[:, j] += move[:, 0]
+                py[:, j] += move[:, 1]
         stop = instance.first + len(instance.local)
         positions[:, instance.first : stop, 0] = np.where(ok[:, None], px, np.nan)
         positions[:, instance.first : stop, 1] = np.where(ok[:, None], py, np.nan)
+        for earlier in template.instances[:index] if shifts else ():
+            for j, name, k in earlier.moves:
+                if name == instance.component and earlier.side == instance.side:
+                    positions[:, earlier.first + j] += shifts[(name, instance.side, k)]
     return positions, ~live, aim_missing
+
+
+def _shift(
+    instance: _Instance,
+    j: int,
+    frame: np.ndarray,
+    link: tuple[np.ndarray, np.ndarray],
+    px: np.ndarray,
+    py: np.ndarray,
+) -> np.ndarray:
+    """How far the cant carries point `j` of `instance` outward along the link it ends on (T-317), (m, 2):
+    from its place with the bed level at the profile's height to the one it has. Zero where it moves inward,
+    so what moves with it is never nearer to the track than its own offset says."""
+    ax, ah = frame[:, 0], frame[:, 2]
+    level_x = ax[:, None] + instance.local[:, 0]
+    level_y = ah[:, None] + instance.local[:, 1]
+    base = (ax, ah) if j == 0 else (level_x[:, j - 1], level_y[:, j - 1])
+    _end(j, base, *link, level_x, level_y)
+    moved = np.column_stack([px[:, j] - level_x[:, j], py[:, j] - level_y[:, j]])
+    out = (instance.side * moved[:, 0] > 0.0) & (frame[:, 3] != 0.0)
+    return np.where(out[:, None], moved, 0.0)
 
 
 def _end(
@@ -1624,7 +1718,7 @@ def evaluate_sections(
     prepared = design.prepared
     total = len(work.stations)
     out: list[CrossSection] = []
-    TemplateKey = tuple[int, float, float | None, StationValues | None]
+    TemplateKey = tuple[int, float, float | None, StationValues | None, int]
     templates: dict[TemplateKey, _Template] = {}
     spacings = _spacing_targets(prepared)
     skeletons: dict[tuple[int, bytes], _Skeleton] = {}
@@ -1641,8 +1735,11 @@ def evaluate_sections(
         by_template: dict[TemplateKey, list[int]] = {}
         for k in range(hi - lo):
             region = int(work.regions[lo + k])
-            real = _real_spacing(fr, spacings.get(region), k)
-            key = (region, float(work.transitions[lo + k]), real, _station_key(fr, prepared, region, k))
+            bound = spacings.get(region)
+            real = _real_spacing(fr, bound, k)
+            mirror = _mirror_at(prepared[region].region.section, fr, bound, k)
+            station = _station_key(fr, prepared, region, k)
+            key = (region, float(work.transitions[lo + k]), real, station, mirror)
             by_template.setdefault(key, []).append(k)
         groups: list[_Group] = []
         for key, members in by_template.items():
@@ -1652,8 +1749,10 @@ def evaluate_sections(
                 context = (p.region.content_key, key[1]) + (() if key[2] is None else (key[2],))
                 if key[3] is not None:
                     context = (*context, key[3])
+                if len(_mirrors(p.region.section)) > 1:
+                    context = (*context, key[4])
                 template = templates[key] = _template(
-                    p.region, _spaced(p, key[1], key[2], key[3]), context, _declared(p)
+                    p.region, _spaced(p, key[1], key[2], key[3]), context, _declared(p), key[4]
                 )
             rows = np.asarray(members, dtype=np.int64)
             names: dict[str, np.ndarray] = {}

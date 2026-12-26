@@ -83,9 +83,13 @@ sizes follow too: `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_
 
 The ballast is as wide as the section says: its `ballast_shoulder` past the sleepers' ends, or its `ballast_crown` from the
 track's axis. In a canted curve the bed tilts with the track, and its sides run down to the formation, which does
-not tilt: the outer side is longer than the inner one. A street track, with grooved rails and no sleepers, has no
+not tilt: the outer side is longer than the inner one. The formation widens with it. The path beside the track keeps
+the width it has on a straight, on the outer side too, and the formation's edge, the ditch and the cable trough move
+out with the ballast's toe, 0.8 m at 150 mm of cant in the single section of heavy rail; the slopes and the crossfall
+stay. The volumes follow. The inner side, where the toe moves in, stays as it is. A street track, with grooved rails and no sleepers, has no
 ballast. The second track of a double section takes that section's sleepers, fastenings and rails, unless it has a
-section of its own there.
+section of its own there. The two beds of a double section meet halfway between the tracks, so no ballast is counted
+twice.
 
 The fastenings show within about 60 m of the camera. The rail's top stays the track's level and the gauge stays the
 same, whatever you choose. A design without a section, and an imported track, gets concrete sleepers. The IFC export gives its
@@ -138,8 +142,8 @@ To rebuild at once after every edit, tick **Auto rebuild** in the cross-section 
 A project can open without one of its terrains: its service cannot be reached, or now gives other heights than
 the ones the project was made with. Builder then computes no volumes, because the terrain that is left is not
 the one you designed on. The corridor stays stale, the **Volumes** row says *No volumes* and which terrain is
-not available, and the **Quantities** panel says which earthworks are not measured. A new build does not change
-this. Do one of these, then build the corridor again:
+not available, and the **Quantities** panel says which designs are not measured. Structures, placed objects and
+cables take no ground from the terrain that is left either, and say so. A new build does not change this. Do one of these, then build the corridor again:
 
 - import the terrain again (chapter 6), which takes the heights the service gives now, so the volumes can change;
 - hide the terrain in **Data sources** to compute on the other terrain of the project.

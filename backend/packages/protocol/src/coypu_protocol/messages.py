@@ -2912,6 +2912,28 @@ class GeneratorDTO(msgspec.Struct, frozen=True):
     flags: tuple[str, ...] = ()
     count: int = 0
     variant_id: str = ""
+    # T-317: what changed beside a rule's tracks since it ran: `track`, `platform`, `structure`; empty for a
+    # rule that is up to date, and for an array or a scatter
+    outdated: tuple[str, ...] = ()
+
+
+class GeneratorRerunParams(msgspec.Struct, frozen=True):
+    pass
+
+
+class GeneratorRerunItemDTO(msgspec.Struct, frozen=True):
+    generator_id: str
+    name: str
+    reasons: tuple[str, ...]
+    created: int = 0
+    updated: int = 0
+    deleted: int = 0
+    refused: str = ""  # the key the rule refused its rerun with: its objects are kept
+
+
+class GeneratorRerunResult(msgspec.Struct, frozen=True):
+    revision: int
+    ran: tuple[GeneratorRerunItemDTO, ...] = ()
 
 
 class ObjectListParams(msgspec.Struct, frozen=True):
@@ -3250,8 +3272,9 @@ class NotCheckedDTO(msgspec.Struct, frozen=True):
     needs (or the build it reads, which `limit` then names), `junction_geometry` for a junction's generated
     legs, whose element lengths are the family's (T-252): `objects` names those legs, and `corridor_not_built`
     for a check that reads a corridor no design has built yet (T-254): `objects` names the design (T-261), or
-    the design that owns the regions of a design bound only as its other track. `no_pack` is a check on a
-    design whose `mode` has no active pack, while another mode has one (T-297)."""
+    the design that owns the regions of a design bound only as its other track. `corridor_stale` and
+    `no_terrain` (T-317) are the same, for a corridor out of date or a terrain not available. `no_pack` is a
+    check on a design whose `mode` has no active pack, while another mode has one (T-297)."""
 
     check: str
     limit: str
@@ -4007,6 +4030,20 @@ _PLACEMENT_METHODS: tuple[MethodSpec, ...] = (
         params=GeneratorSetParams,
         result=GeneratorRunResult,
         errors=(*_PLACE_ERRORS, ErrorCode.BUSY),
+    ),
+    MethodSpec(
+        name="generator.rerun_outdated",
+        summary=(
+            "Run every rule of the active variant that is out of date again (T-317): one whose surroundings, "
+            "a track beside its tracks, a platform or, for a rule that avoids objects, a structure, changed "
+            "since it ran (`outdated` of `object.list`). The objects are matched by slot as in "
+            "`generator.set`. One history entry for all; none when no rule is out of date."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=GeneratorRerunParams,
+        result=GeneratorRerunResult,
+        errors=_PLACE_ERRORS,
     ),
     MethodSpec(
         name="generator.delete",

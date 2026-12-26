@@ -158,7 +158,7 @@ class Beside:
     asks nothing: the free space's half widths, its height and the height one may step over; the gauge outline
     `(y, z)` with its margin and its widening; and the safe strip along a platform's edge. `stations` holds
     the station ranges of each track, `tracks` the tracks of the mode an object must clear, and `platforms`
-    the platforms a support stands behind."""
+    the platforms a support stands behind and any other object stands behind or beyond (T-317)."""
 
     half_width: float | None = None
     station_half_width: float | None = None

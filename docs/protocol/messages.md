@@ -136,7 +136,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `quantities.unknown_key` | `name` | `'{name}' is not a grouping key` |
 | `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
 | `quantities.variant_not_active` | `variant` | `quantities are computed for the active variant, not '{variant}'; activate it first` |
+| `rule.behind_platform` | `design`, `station` | `a platform lies along '{design}' at {station:.3f} m, so the object stands behind its rear edge` |
 | `rule.other_side` | `design`, `station` | `the rule's side of '{design}' lies too close to the next track at {station:.3f} m, so the object stands on the other side` |
+| `rule.platform_end` | `design`, `station` | `a platform lies along '{design}' at the object's own place, so it stands beyond the platform's nearer end, at {station:.3f} m` |
 | `rule.sign_no_name` | `design`, `station` | `the platform on '{design}' at {station:.3f} m has no name to write on its boards` |
 | `rule.sign_no_speed` | `design` | `the design '{design}' has no line speed, and the active rule pack has no speed band to take one from` |
 | `rule.sign_outside` | `station`, `design`, `start`, `end` | `the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to {end:.3f} m` |
@@ -961,6 +963,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
 | `gltf.vegetation` | — | `trees and shrubs are not written: the app draws them with models of its own` |
+| `ground.terrain_not_available` | — | `a terrain of the project is not available, so no height is taken from the ground: re-import it, or hide it to use the other terrain` |
 | `import.heights_differ` | `name`, `system`, `project` | `the heights of '{name}' are {system} and the project's are {project}; they are read as they are, with no correction` |
 | `import.heights_differ_by` | `name`, `system`, `project`, `low`, `high` | `the heights of '{name}' are {system} and the project's are {project}: usually {low:+.2f} to {high:+.2f} m apart. They are read as they are, with no correction` |
 | `import.heights_unknown` | `name`, `project` | `'{name}' does not say which height system its heights are in; they are read as {project}. Ask who made the data` |
@@ -1762,6 +1765,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `step.generator.create` | `kind`, `ref` | `Create {kind} of {ref}` |
 | `step.generator.create.rule` | `rule` | `Create rule {rule}` |
 | `step.generator.delete` | — | `Delete a generator` |
+| `step.generator.rerun_outdated` | — | `Run the outdated rules again` |
 | `step.generator.set` | — | `Change a generator` |
 | `step.import.coypu` | — | `Import COYPU project` |
 | `step.import.ifc_alignments` | — | `Import IFC alignments` |

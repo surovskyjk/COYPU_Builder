@@ -67,7 +67,8 @@ An object's role comes from the IFC class of its item: `cabinet`, `chamber`, `si
 
 ## Checks
 
-`cable.list` gives them as `issues`, and in `not_checked` the limits no active rule pack has.
+`cable.list` gives them as `issues`, and in `not_checked` the limits no active rule pack has. The full check run has
+them too (T-317, family `cables` in `rules-and-checks.md`), and so the check report.
 
 | Key | When | Limit |
 |---|---|---|

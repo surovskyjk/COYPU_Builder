@@ -60,6 +60,28 @@ func _group() -> SystemsGroup:
 	return group
 
 
+func test_a_rule_that_is_out_of_date_shows_one_button_that_runs_them_all_again() -> void:
+	var group := _group()
+	group.set_outdated([{"name": "Signals 1", "outdated": []}, {"name": "Masts 1"}])
+	assert_bool(group.rerun_button().visible).is_false()
+	group.set_outdated([{"name": "Signals 1", "outdated": ["platform", "track"]}, {"name": "Masts 1", "outdated": []}])
+	assert_bool(group.rerun_button().visible).is_true()
+	assert_str(group.rerun_button().text).is_equal("Rerun (1)")
+	assert_str(group.rerun_button().tooltip_text) \
+			.contains("Signals 1: Out of date: a platform, a track beside it changed since the rule ran.").not_contains("Masts 1")
+	var asked := [0]
+	group.rerun_requested.connect(func() -> void: asked[0] += 1)
+	group.rerun_button().pressed.emit()
+	assert_int(asked[0]).is_equal(1)
+
+
+func test_the_reply_of_a_rerun_is_told_with_what_was_refused() -> void:
+	assert_str(SystemsText.rerun_summary([])).is_equal("No rule is out of date.")
+	assert_str(SystemsText.rerun_summary([{"name": "A", "refused": ""}, {"name": "B", "refused": ""}])).is_equal("2 rules ran again.")
+	assert_str(SystemsText.rerun_summary([{"name": "A", "refused": ""}, {"name": "B", "refused": "rule.inputs"}])) \
+			.is_equal("1 rule ran again. Refused, their objects are kept: B.")
+
+
 func test_each_kind_has_a_button_and_a_kind_without_an_available_rule_is_disabled_with_its_reason() -> void:
 	var group := _group()
 	group.set_rules(_rules())
@@ -225,6 +247,7 @@ func test_every_tab_with_the_systems_group_fits_both_presets_at_1280_px() -> voi
 	var ribbon := shell.ribbon()
 	var group := SystemsGroup.new()
 	group.set_rules(_rules())
+	group.set_outdated([{"name": "Signals", "outdated": ["track"]}])  # the button for outdated rules is the widest state (T-317)
 	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, group)
 	assert_object(ribbon.added_group(Ribbon.SYSTEMS_GROUP)).is_same(group)
 	for preset: StringName in [&"engineering", &"sandbox"]:

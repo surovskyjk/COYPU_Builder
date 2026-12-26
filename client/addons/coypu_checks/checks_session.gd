@@ -33,7 +33,7 @@ const ERROR := "error"
 const WARNING := "warning"
 const INFO := "info"
 const SEVERITIES: Array[String] = [ERROR, WARNING, INFO]
-const FAMILIES: Array[String] = ["alignment", "clearance", "clashes", "earthworks"]
+const FAMILIES: Array[String] = ["alignment", "clearance", "clashes", "earthworks", "cables"]
 const BUILTIN := "builtin"
 ## The source of a rule pack shipped in a catalogue pack, with the sources of its values (T-285).
 const BUNDLED := "bundled"
@@ -570,6 +570,8 @@ static func family_title(family: String) -> String:
 			return TranslationServer.translate("Clashes")
 		"earthworks":
 			return TranslationServer.translate("Earthworks and drainage")
+		"cables":
+			return TranslationServer.translate("Cables")
 	return family
 
 
@@ -734,6 +736,8 @@ static func template_of(key: String, bound := "") -> String:
 			return TranslationServer.translate("A street crossing overlaps another junction")
 		"check.alignment.heading_kink":
 			return TranslationServer.translate("The heading of {design} jumps at {at} between two imported elements")
+	if CableChecks.is_cable(key):
+		return CableChecks.template_of(key)
 	return BuildingChecks.template_of(key, bound)
 
 
@@ -784,7 +788,7 @@ static func check_title(check: String) -> String:
 			return TranslationServer.translate("Street crossings over junctions")
 		"alignment.heading_kink":
 			return TranslationServer.translate("Heading kinks of an import")
-	return BuildingChecks.title(check)
+	return CableChecks.title(check) if CableChecks.is_cable(check) else BuildingChecks.title(check)
 
 
 ## The arguments of an issue as its sentence shows them: indices as counts, a speed in km/h, the other track by its name, a ramp's side
@@ -810,7 +814,7 @@ static func display_args(item: Dictionary) -> Dictionary:
 
 ## The value against the limit, with units: "200.0 m, limit 250 m". An unbounded value (a ramp of no length) says so.
 static func value_text(item: Dictionary) -> String:
-	if String(item.get("check", "")) == BuildingChecks.TRACK_END:
+	if String(item.get("check", "")) == BuildingChecks.TRACK_END or CableChecks.has_no_value(String(item.get("check", ""))):
 		return ""
 	var unit := String(item.get("unit", ""))
 	var decimals := value_decimals(String(item.get("check", "")), unit)
@@ -822,7 +826,7 @@ static func value_text(item: Dictionary) -> String:
 
 
 static func value_decimals(check: String, unit: String) -> int:
-	if check == "track_spacing.min" or check == GAUGE_CHECK or check == CLASH_CHECK:
+	if CableChecks.is_cable(check) or check == "track_spacing.min" or check == GAUGE_CHECK or check == CLASH_CHECK:
 		return 3
 	var building := BuildingChecks.decimals(check, unit)
 	if building >= 0:

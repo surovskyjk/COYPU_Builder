@@ -95,6 +95,7 @@ class CableView:
     tracks: Mapping[str, Alignment] = field(default_factory=dict)
     foundations: Sequence[Foundation] = ()
     structures: Sequence[StructureRange] = ()
+    names: Mapping[str, str] = field(default_factory=dict)  # the routes' names by id
 
 
 def _half_width(stretch: Stretch) -> float:

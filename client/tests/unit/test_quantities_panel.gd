@@ -606,6 +606,29 @@ func test_the_quantities_capture_scenarios_parse_at_both_sizes() -> void:
 func test_the_footer_tells_the_earthworks_that_wait_for_a_terrain() -> void:
 	var waiting := {"key": "a/earthworks", "entity_id": "a", "kind": "alignment_design", "reason": "no_terrain"}
 	var other := {"key": "bench-1", "entity_id": "bench-1", "kind": "object", "reason": "no_measure"}
-	assert_str(QuantitiesPanel.footer_text([waiting])).starts_with("The earthworks of 1 design are not measured")
+	assert_str(QuantitiesPanel.footer_text([waiting])).starts_with("The layers and earthworks of 1 design are not measured: a terrain")
 	assert_str(QuantitiesPanel.footer_text([other])).is_equal(QuantitiesPanel.not_measured_text(1))
 	assert_int(QuantitiesPanel.footer_text([waiting, other]).split("\n").size()).is_equal(2)
+
+
+## T-317 (F470): a design with a section and no corridor has a row of its own above the groups, with its reason, and a line in the footer.
+func test_a_design_whose_corridor_is_not_built_has_its_own_row() -> void:
+	var reasons := {"corridor_not_built": "Not measured: the corridor is not built", "corridor_stale": "Not measured: the corridor is out of date",
+		"no_terrain": "Not measured: a terrain is not available"}
+	var recorded := _replies["quantities.get"] as Callable
+	for reason: String in reasons:
+		_replies["quantities.get"] = func(params: Dictionary) -> IpcEnvelope:
+			var envelope := recorded.call(params) as IpcEnvelope
+			envelope.result["not_measured"].append({"key": TRACK_A + "/corridor", "entity_id": TRACK_A, "kind": "alignment_design", "reason": reason})
+			return envelope
+		var editor := await _grouped_editor()
+		var panel := editor.panel()
+		var row := panel.table().get_root().get_first_child()
+		assert_str(row.get_text(QuantitiesPanel.COL_DESCRIPTION)).is_equal(reasons[reason])
+		assert_str(row.get_text(QuantitiesPanel.COL_CODE)).is_equal(TRACK_A)
+		assert_str(row.get_text(QuantitiesPanel.COL_QUANTITY)).is_equal("–")
+		assert_str(row.get_tooltip_text(QuantitiesPanel.COL_DESCRIPTION)).contains(QuantitiesPanel.corridor_missing_text(reason, 1))
+		assert_str(panel.footer_label().text).is_equal(
+			QuantitiesPanel.corridor_missing_text(reason, 1) + "\n" + QuantitiesPanel.not_measured_text(1))
+		assert_object(panel.find_row(PackedStringArray(["2", TRACK_A]), "track.length")).is_not_null()
+		editor.queue_free()

@@ -183,6 +183,20 @@ func test_a_flag_is_translated_and_cleared_by_a_clean_rerun() -> void:
 	assert_str(section.flag_text()).is_empty()
 
 
+func test_an_outdated_rule_says_why_and_offers_the_rerun() -> void:
+	var section := _section()
+	assert_bool(section.rerun_button().visible).is_false()
+	var generator := _generator()
+	generator["outdated"] = ["structure"]
+	section.show_generator(generator, _rule(), _designs())
+	assert_str(section.flag_text()).is_equal("Out of date: a structure changed since the rule ran.")
+	assert_bool(section.rerun_button().visible).is_true()
+	var asked := [0]
+	section.rerun_requested.connect(func() -> void: asked[0] += 1)
+	section.rerun_button().pressed.emit()
+	assert_int(asked[0]).is_equal(1)
+
+
 func test_a_deleted_design_flag_has_its_sentence() -> void:
 	var section := _section(_generator(["placement.alignment_missing"]))
 	assert_str(section.flag_text()).is_equal(SystemsText.template_of("placement.alignment_missing"))

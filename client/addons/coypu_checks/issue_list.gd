@@ -564,11 +564,12 @@ func _footer_entry(entry: Dictionary) -> String:
 	var title := ChecksSession.check_title(String(entry.get("check", "")))
 	var reason := String(entry.get("reason", ""))
 	var objects: Array = entry.get("objects", []) if entry.get("objects") is Array else []
-	if reason == "corridor_not_built" and not objects.is_empty():
+	if not objects.is_empty() and ["corridor_not_built", "corridor_stale"].has(reason):
 		var names := PackedStringArray()
 		for object_id: Variant in objects:
 			names.append(ChecksSession.object_name(String(object_id)))
-		return tr("%s: no corridor of %s is built yet") % [title, ", ".join(names)]
+		var text := tr("%s: the corridor of %s is out of date") if reason == "corridor_stale" else tr("%s: no corridor of %s is built yet")
+		return text % [title, ", ".join(names)]
 	return _footer_line(reason) % title
 
 
@@ -579,6 +580,10 @@ func _footer_line(reason: String) -> String:
 			return tr("%s: a junction's legs, whose geometry is the family's")
 		"corridor_not_built":
 			return tr("%s: no corridor of the design is built yet")
+		"corridor_stale":
+			return tr("%s: the corridor is out of date; build it again")
+		"no_terrain":
+			return tr("%s: a terrain of the project is not available; see Data sources")
 	return tr("%s: the pack sets no limit")
 
 

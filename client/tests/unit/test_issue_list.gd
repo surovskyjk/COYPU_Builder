@@ -270,6 +270,20 @@ func test_a_check_without_a_corridor_build_names_its_design() -> void:
 	assert_str(list.footer_text()).is_equal("Maximum cut slope: no corridor of Alpha is built yet")
 
 
+## T-317: a corridor that is out of date and a terrain that is not available are their own reasons, not a missing build.
+func test_a_check_says_why_its_corridor_is_not_read() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	list.footer_toggle().pressed.emit()
+	for said: Array in [["corridor_stale", [DESIGN_A], "Maximum cut slope: the corridor of Alpha is out of date"],
+			["corridor_stale", [], "Maximum cut slope: the corridor is out of date; build it again"],
+			["no_terrain", [DESIGN_A], "Maximum cut slope: a terrain of the project is not available; see Data sources"]]:
+		_result(checks, [], 7, false, [{"check": "earthworks.cut_slope", "limit": "checks." + String(said[0]), "reason": said[0], "objects": said[1]}])
+		assert_str(list.footer_text()).is_equal(said[2])
+		assert_str(CheckReportView.reason_text(said[0])).is_not_equal(said[0])
+
+
 ## With no pack active the list says so, offers the four example packs, says they carry made-up values and that the project's own pack
 ## governs; pressing one sends one `rules.set_active` of its hash.
 func test_with_no_pack_the_list_offers_the_four_example_packs() -> void:

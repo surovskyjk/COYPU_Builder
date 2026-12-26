@@ -64,16 +64,16 @@
     },
     "sheets": 26,
     "structures": 2,
-    "unplaced_labels": 33
+    "unplaced_labels": 38
   },
   "money": {
     "comparison_delta": "1175937.80",
-    "estimate_base": "11361672.93",
-    "estimate_variant_b": "12537610.73"
+    "estimate_base": "11356469.16",
+    "estimate_variant_b": "12532406.96"
   },
   "totals": {
-    "cut_m3": 99966.53086043226,
-    "fill_m3": 191287.1885212646,
+    "cut_m3": 99756.06705490715,
+    "fill_m3": 191976.22653767676,
     "second_track_length_m": 4200.111089262478
   }
 }

@@ -91,8 +91,10 @@ class QuantityNotMeasuredDTO(msgspec.Struct, frozen=True):
     key: str  # the entity's id, or the part's key (a pier: `<structure id>/pier/<index>`)
     entity_id: str
     kind: str  # the entity's kind
-    # `no_measure` (the kind declares no measure), `no_ground` (a pier with no ground under it) or, T-302,
-    # `no_terrain` (the earthworks of a design while a terrain of the project is not available)
+    # `no_measure` (the kind declares no measure), `no_ground` (a pier with no ground under it) or why a
+    # design with sections has no current corridor, so its layers and earthworks are not measured (T-317):
+    # `no_terrain` (a terrain of the project is not available, T-302), `corridor_not_built` or
+    # `corridor_stale` (built from an earlier design, section or terrain)
     reason: str
 
 

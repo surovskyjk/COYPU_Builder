@@ -90,6 +90,7 @@ components:
       - code: formation_edge
         dx: edge_l
         dy: rise_l * edge_l - formation_depth
+        moves_with: {component: ballast_l, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: formation_r
@@ -158,6 +159,7 @@ components:
       - code: subgrade_edge_l
         dx: edge_l
         dy: rise_l * edge_l - formation_depth - sub_ballast
+        moves_with: {component: ballast_l, point: 2}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: subgrade_r
@@ -189,13 +191,23 @@ components:
       - code: platform_back_bottom
         dx: platform_width
         dy: rise_r * platform_back - formation_depth - platform_height
-      - code: platform_face_bottom
-        dx: 0 m
-        dy: rise_r * platform_edge - formation_depth - platform_height
+        extend_to: {component: formation_r, link: 0}
     links:
       - {from: attach, to: 0, code: platform}
       - {from: 0, to: 1, code: platform}
-      - {from: attach, to: 2, code: platform}
+  # the platform's face, square to the track's plane as its edge is measured, down to the formation: the bed's
+  # end lies along it at every cant
+  - id: platform_face
+    side: right
+    attach: platform_edge
+    plane: track
+    points:
+      - code: platform_face_bottom
+        dx: 0 m
+        dy: rise_r * platform_edge - formation_depth - platform_height
+        extend_to: {component: formation_r, link: 0}
+    links:
+      - {from: attach, to: 0, code: platform}
 areas:
   - code: ballast
     points: [ballast_axis, ballast_shoulder_l, ballast_toe_l, formation_axis, ballast_face_toe, ballast_face_top]

@@ -18,7 +18,7 @@ import asyncio
 import re
 import unicodedata
 from dataclasses import dataclass, replace
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import msgspec
 
@@ -37,6 +37,9 @@ from coypu_server.commands import CommandOutcome, command
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import no_project
 from coypu_server.session import ProjectState, Session, check_job, report_progress
+
+if TYPE_CHECKING:
+    from coypu_server.cable_scene import CableNetwork
 
 REFUSED_KEY: Final = "rules.refused"
 PROGRESS_PHASE: Final = "designs"
@@ -267,6 +270,17 @@ def _run_reply(cached: CachedRun, *, from_cache: bool) -> dict[str, Any]:
     return msgspec.to_builtins(reply)
 
 
+async def _cable_network(session: Session, project: ProjectState) -> CableNetwork | None:
+    """The cables of the variant for the full run (T-317), with the ground their routes are laid on; None in a
+    project without a route, which reads no terrain for it."""
+    from coypu_server import cable_scene, handlers  # noqa: PLC0415  (they import this module)
+
+    if not cable_scene.routes_of(project):
+        return None
+    heights = await handlers._structure_heights(session, project)
+    return cable_scene.network_of(project, heights, limits={})
+
+
 async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The full run as a job: a cached result of the current revision is the answer; else every check runs in
     a worker thread on a view taken now, and its result is cached once it finishes. A cancel ends it at the
@@ -281,7 +295,9 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
         and same_builds(cached.corridors, builds)
     ):
         return _run_reply(cached, from_cache=True), {}
+    network = await _cable_network(session, project)
     view = check_view.session_view(project, detached=True)
+    view.cable_network = network
     packs = check_view.active_packs(project)
     active = _active_dtos(project)
     rules_date = check_view.rules_day(project).isoformat()

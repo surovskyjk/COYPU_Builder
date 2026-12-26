@@ -196,6 +196,9 @@ TABLE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "type.culvert": "Culvert",
     "type.wall": "Wall",
     "type.model": "Imported model",
+    "quantity.corridor_not_built": "Not measured: corridor not built",
+    "quantity.corridor_stale": "Not measured: corridor out of date",
+    "quantity.no_terrain": "Not measured: terrain not available",
 }
 """The English text of the table's label keys (T-284): its headings by source, its column heads, and the
 words its coded values are written with."""

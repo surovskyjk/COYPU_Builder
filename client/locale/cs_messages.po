@@ -2298,6 +2298,10 @@ msgstr "Vrstvy uvádějí různé souřadnicové systémy ({listing}); žádný 
 msgid "gpkg.layers_no_geometry"
 msgstr "{count} {count|vrstva nemá sloupec geometrie a nečte se|vrstvy nemají sloupec geometrie a nečtou se|vrstev nemá sloupec geometrie a nečte se}"
 
+#. a terrain of the project is not available, so no height is taken from the ground: re-import it, or hide it to use the other terrain
+msgid "ground.terrain_not_available"
+msgstr "Některý terén projektu není k dispozici, proto se z terénu nebere žádná výška: importujte ho znovu, nebo ho skryjte, aby se použil druhý terén"
+
 #. '{label}' cannot be stepped over: it was not made by a command, so the history stops there
 msgid "history.blocked"
 msgstr "Krok „{label:keyed}“ nelze vrátit ani přeskočit, protože nevznikl příkazem: historie tu končí"
@@ -4930,6 +4934,10 @@ msgstr "V posledních kontrolách není vada s id {id}"
 msgid "review.unknown_topic"
 msgstr "Žádná připomínka nemá id {id}"
 
+#. a platform lies along '{design}' at {station:.3f} m, so the object stands behind its rear edge
+msgid "rule.behind_platform"
+msgstr "Podél návrhu „{design}“ leží ve staničení {station:.3f} m nástupiště, proto objekt stojí za jeho zadní hranou"
+
 #. the rule cannot be read (line {line}, column {column})
 msgid "rule.definition"
 msgstr "Pravidlo nelze načíst (řádek {line}, sloupec {column})"
@@ -4977,6 +4985,10 @@ msgstr "Strana určená pravidlem je u návrhu „{design}“ v {station:km} př
 #. the rule does not take this value of '{parameter}'
 msgid "rule.parameter"
 msgstr "Pravidlo tuto hodnotu „{parameter}“ nepřijímá"
+
+#. a platform lies along '{design}' at the object's own place, so it stands beyond the platform's nearer end, at {station:.3f} m
+msgid "rule.platform_end"
+msgstr "Podél návrhu „{design}“ leží v místě objektu nástupiště, proto objekt stojí za jeho bližším koncem, ve staničení {station:.3f} m"
 
 #. no platform placed by a rule stands on this side of '{design}' within the range
 msgid "rule.platform_missing"
@@ -5989,6 +6001,10 @@ msgstr "Vytvořit pravidlo {rule}"
 #. Delete a generator
 msgid "step.generator.delete"
 msgstr "Smazat pravidlo"
+
+#. Run the outdated rules again
+msgid "step.generator.rerun_outdated"
+msgstr "Znovu spustit zastaralá pravidla"
 
 #. Change a generator
 msgid "step.generator.set"

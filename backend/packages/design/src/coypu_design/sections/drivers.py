@@ -67,7 +67,16 @@ def _point_names(point: PointDef) -> set[str]:
 
 
 def _end_names(section: Section, component: ComponentDef, index: int, side: int) -> set[str]:
-    """The names behind a point that ends on a link (T-303): its line's other point and the link's points."""
+    """The names behind a point that ends on a link (T-303): its line's other point and the link's points; and
+    those behind the point it moves out with or lies on (T-317)."""
+    move = component.points[index].moves_with
+    leader = None if move is None else section.component(move.component)
+    if move is not None and leader is not None:
+        return _point_names(leader.points[move.point]) | _end_names(section, leader, move.point, side)
+    meets = component.points[index].meets
+    met = None if meets is None else section.component(meets.component)
+    if meets is not None and met is not None:
+        return _point_names(met.points[meets.point])
     extend = component.points[index].extend_to
     held = None if extend is None else section.component(extend.component)
     if extend is None or held is None:

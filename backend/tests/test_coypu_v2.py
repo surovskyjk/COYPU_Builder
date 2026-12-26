@@ -384,7 +384,8 @@ async def test_import_coypu_result_carries_version_and_line(server_url, tmp_path
 
         assert result["format_version"] == 2
         assert result["line"] == {"number": "S-SYN", "name": "Synthetic line", "category": "regional"}
-        assert result["warnings"] == []
+        # two vertical curves of the file overlap their neighbours (T-309)
+        assert result["warnings"] == ["vertical curves shortened: 2, first at 16601 m"]
         assert len(result["stops"]) == 5
         assert result["stops"][0] == {
             "station_m": 14000.0,
@@ -638,7 +639,8 @@ async def test_import_coypu_appends_the_archive_warnings_and_a_partial_line(serv
         assert res.result["format_version"] == 3
         assert res.result["line"] == {"number": "9", "name": "", "category": ""}
         assert res.result["warnings"] == [
-            "written by a newer COYPU (format 3); only the parts this version knows are read"
+            "written by a newer COYPU (format 3); only the parts this version knows are read",
+            "vertical curves shortened: 2, first at 16601 m",  # they overlap in the file
         ]
 
 

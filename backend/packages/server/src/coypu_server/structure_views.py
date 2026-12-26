@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 import msgspec
@@ -21,7 +21,7 @@ import numpy as np
 from coypu_design.sections.evaluate import CorridorDesign, CrossSection
 from coypu_design.structures.earthworks import cleared_range
 from coypu_design.structures.family import StructureError
-from coypu_design.structures.layout import Layout
+from coypu_design.structures.layout import Layout, LayoutWarning
 from coypu_design.structures.mesh import structure_mesh
 from coypu_design.structures.outline import deck_top_at, section_parts, section_reach, track_bed_on_deck
 from coypu_design.structures.schema import BRIDGE, CUT_AND_COVER, TUNNEL
@@ -30,6 +30,7 @@ from coypu_document.structure_rows import StructureRecord
 from coypu_kernel.crs import BasePoint, to_local, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames, project_xy
+from coypu_kernel.messages import MessageError
 from coypu_protocol import messages as wire
 from coypu_server import sections as corridor_sections
 from coypu_server.errors import ProtocolError
@@ -142,7 +143,11 @@ def _points(rows: Sequence[tuple[float, float]]) -> tuple[tuple[float, float], .
     return tuple((float(s), float(h)) for s, h in rows if math.isfinite(h))
 
 
-def layout_dto(layout: Layout) -> wire.StructureLayoutDTO:
+def layout_dto(layout: Layout, unknown: MessageError | None = None) -> wire.StructureLayoutDTO:
+    """`unknown` is why no ground is known now (`sections.ground_unknown`): the layout's first warning."""
+    if unknown is not None:
+        whole = LayoutWarning(unknown.key, unknown.message, layout.s_from, layout.s_to)
+        layout = replace(layout, warnings=(whole, *layout.warnings))
     culvert = None
     if layout.culvert is not None:
         c = layout.culvert
@@ -411,9 +416,10 @@ def get_work(
     project: ProjectState, item: Placed | None, row: DesignRow, record: StructureRecord, heights
 ) -> HandlerResult:
     layout = None if item is None else layout_of(item, heights)
+    unknown = corridor_sections.ground_unknown(project)
     reply = wire.StructureGetResult(
         structure=structure_dto(project, row, record, layout),
-        layout=None if layout is None else layout_dto(layout),
+        layout=None if layout is None else layout_dto(layout, unknown),
     )
     return msgspec.to_builtins(reply), {}
 
@@ -485,6 +491,7 @@ class PreviewInputs:
     alignment: Alignment
     corridor: CorridorDesign | None
     base: BasePoint
+    unknown: MessageError | None = None  # why no ground is known now (T-317)
 
 
 def preview_inputs(
@@ -498,7 +505,8 @@ def preview_inputs(
     corridor = (
         _corridor_of(project, req.alignment_id, heights) if entry.family.kind in ("culvert", "wall") else None
     )
-    return PreviewInputs(entry, params, alignment, corridor, _base(project))
+    unknown = corridor_sections.ground_unknown(project)
+    return PreviewInputs(entry, params, alignment, corridor, _base(project), unknown)
 
 
 def preview_work(
@@ -515,7 +523,7 @@ def preview_work(
         reply = wire.StructurePreviewResult(seq=req.seq, key=exc.key, message=exc.message, args=exc.args_map)
         return msgspec.to_builtins(reply), {}
     info, blobs = mesh_payload(inputs.entry, inputs.params, inputs.alignment, layout, inputs.base)
-    reply = wire.StructurePreviewResult(seq=req.seq, layout=layout_dto(layout), mesh=info)
+    reply = wire.StructurePreviewResult(seq=req.seq, layout=layout_dto(layout, inputs.unknown), mesh=info)
     return msgspec.to_builtins(reply), blobs
 
 

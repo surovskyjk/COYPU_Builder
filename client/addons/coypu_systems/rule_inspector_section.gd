@@ -7,6 +7,7 @@ extends VBoxContainer
 ##   from its key and arguments, and the field's value is put back;
 ## - the generator's flags, translated from their keys: a rerun the rule refused (for example `rule.limit_missing`, with the limit and
 ##   the mode the refusal names), or a design that was deleted;
+## - what changed beside the rule's tracks since it ran, with a button that runs every such rule again (T-317);
 ## - the places the rule could not fill, each with a "Go to" that moves the shared station cursor and frames the slot.
 ##
 ## The flags come from `object.list` and the places from the backend's replies: the newest `generator.create` or `generator.set` reply,
@@ -21,6 +22,8 @@ signal go_requested(design_id: String, s: float)
 signal status_changed()
 ## "Edit…" was pressed (T-264): the owner opens the rule's dialog on `generator`, whose OK sends one `generator.set`.
 signal edit_requested(generator: Dictionary)
+## "Run outdated rules again" was pressed (T-317): the owner sends one `generator.rerun_outdated`.
+signal rerun_requested()
 
 const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
@@ -51,6 +54,7 @@ var _road_ids: Array[String] = []
 var _sets := 0
 var _go_buttons: Array[Button] = []
 var _edit := Button.new()
+var _rerun := Button.new()
 
 
 func _init() -> void:
@@ -68,6 +72,13 @@ func _init() -> void:
 	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flags.theme_type_variation = &"WarningLabel"
 	add_child(_flags)
+	_rerun.name = "Rerun"
+	_rerun.text = tr("Run outdated rules again")
+	_rerun.tooltip_text = tr("Run every rule whose surroundings changed again, in one undo step. Objects you moved by hand keep their place.")
+	_rerun.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_rerun.visible = false
+	_rerun.pressed.connect(func() -> void: rerun_requested.emit())
+	add_child(_rerun)
 	_edit.name = "Edit"
 	_edit.text = tr("Edit…")
 	_edit.tooltip_text = tr("Open the rule's dialog on this generator: its ranges, options and parameters, applied as one undo step.")
@@ -112,6 +123,11 @@ func generator_id() -> String:
 
 func generator() -> Dictionary:
 	return _generator
+
+
+## Shown only while the generator is out of date (T-317).
+func rerun_button() -> Button:
+	return _rerun
 
 
 func edit_button() -> Button:
@@ -390,6 +406,10 @@ func _fill_flags() -> void:
 		elif key == "rule.limit_missing":
 			args = {"mode": String(_rule.get("mode", "")), "name": TranslationServer.translate("one of its limits")}
 		sentences.append(SystemsText.sentence(key, args, key))
+	var outdated: Array = _generator.get("outdated", [])
+	if not outdated.is_empty():
+		sentences.append(SystemsText.outdated_sentence(outdated))
+	_rerun.visible = not outdated.is_empty()
 	_flags.text = "\n".join(sentences)
 	_flags.visible = not sentences.is_empty()
 

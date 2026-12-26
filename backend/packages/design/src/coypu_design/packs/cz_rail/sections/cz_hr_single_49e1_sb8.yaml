@@ -99,6 +99,7 @@ components:
       - code: formation_edge
         dx: edge_l
         dy: rise_l * edge_l - formation_depth
+        moves_with: {component: ballast_l, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: formation_r
@@ -110,6 +111,7 @@ components:
       - code: formation_edge
         dx: edge_r
         dy: rise_r * edge_r - formation_depth
+        moves_with: {component: ballast_r, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast_l
@@ -181,6 +183,7 @@ components:
       - code: subgrade_edge_l
         dx: edge_l
         dy: rise_l * edge_l - formation_depth - sub_ballast
+        moves_with: {component: ballast_l, point: 2}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: subgrade_r
@@ -192,6 +195,7 @@ components:
       - code: subgrade_edge_r
         dx: edge_r
         dy: rise_r * edge_r - formation_depth - sub_ballast
+        moves_with: {component: ballast_r, point: 2}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: cable_trough
@@ -201,15 +205,19 @@ components:
       - code: trough_inner_top
         dx: trough_inner
         dy: rise_r * trough_inner - formation_depth
+        moves_with: {component: ballast_r, point: 2}
       - code: trough_inner_bottom
         dx: trough_inner
         dy: rise_r * trough_inner - formation_depth - trough_depth
+        moves_with: {component: ballast_r, point: 2}
       - code: trough_outer_bottom
         dx: trough_outer
         dy: rise_r * trough_inner - formation_depth - trough_depth
+        moves_with: {component: ballast_r, point: 2}
       - code: trough_outer_top
         dx: trough_outer
         dy: rise_r * trough_inner - formation_depth
+        moves_with: {component: ballast_r, point: 2}
     links:
       - {from: 0, to: 1, code: cable_trough}
       - {from: 1, to: 2, code: cable_trough}
@@ -219,7 +227,9 @@ areas:
   - code: ballast
     points: [ballast_axis, ballast_shoulder_l, ballast_toe_l, formation_axis, ballast_toe_r, ballast_shoulder_r]
   - code: sub_ballast
-    points: [formation_edge, formation_axis, formation_edge, subgrade_edge_r, subgrade_axis, subgrade_edge_l]
+    # around the cable trough, which takes its place in the layer
+    points: [formation_edge, formation_axis, trough_inner_top, trough_inner_bottom, trough_outer_bottom,
+      trough_outer_top, formation_edge, subgrade_edge_r, subgrade_axis, subgrade_edge_l]
   - code: cable_trough
     points: [trough_inner_top, trough_inner_bottom, trough_outer_bottom, trough_outer_top]
 quantities:

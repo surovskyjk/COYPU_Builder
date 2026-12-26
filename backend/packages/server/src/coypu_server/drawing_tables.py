@@ -67,7 +67,8 @@ def quantities_identity(project: ProjectState, variant_id: str, record: SheetRec
     result = _held_quantities(project, variant_id)
     if result is None:
         return "none"
-    return f"{result.history_position}:{result.wbs_template_hash}:{len(result.records)}"
+    counts = f"{len(result.records)}:{len(result.not_measured)}"
+    return f"{result.history_position}:{result.wbs_template_hash}:{counts}"
 
 
 def _held_quantities(project: ProjectState, variant_id: str) -> Any | None:
@@ -220,14 +221,20 @@ def _objects(project: ProjectState, variant_id: str) -> tuple[Mapping[str, Any],
 
 def _quantities(project: ProjectState, variant_id: str, level: str) -> tuple[Mapping[str, Any], ...]:
     """The held quantities summed by WBS code, cut to `level` (every level when it is no whole number above
-    0): one row for each quantity of each code, named by the node of the code."""
+    0): one row for each quantity of each code, named by the node of the code. First, a row for each design
+    whose corridor is not measured, with its name and the reason in place of a quantity (T-317)."""
     result = _held_quantities(project, variant_id)
     if result is None:
         return ()
+    from coypu_server.quantity_jobs import unmeasured_corridors
+
     depth = int(level) if level.isascii() and level.isdigit() and int(level) > 0 else None
     grouping = group(result.records, ("wbs" if depth is None else ("wbs", depth),), variant_id=variant_id)
     names = {node.code: node.name for node in project.wbs}
-    found = []
+    found: list[dict[str, Any]] = [
+        {"wbs": name, "item": reason, "quantity": None, "unit": "", "coded": True}
+        for name, reason in unmeasured_corridors(project, result)
+    ]
     for item in grouping.groups:
         code = item.labels[0]
         for total in item.sums:

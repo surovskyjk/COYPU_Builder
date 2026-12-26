@@ -304,13 +304,20 @@ them changes nothing.
 - **Next track.** A signal or a board that would stand inside these limits of another track of its mode goes to the
   other side of its own track, if that is free, and is listed in `moved` with `rule.other_side {design, station}`. It
   steps back along the track from another board in that place.
+- **Platforms** (T-317). An object that would stand in a platform of any track of the variant, or nearer to it than
+  0.3 m, stands behind its rear edge when the platform is narrower than `WIDE_PLATFORM_M` (6 m), listed in `moved`
+  with `rule.behind_platform {design, station}`; else 0.5 m past the nearer end, with `rule.platform_end`. Posts
+  always stand behind. A platform whose rear edge faces the object's own track, an island beyond the next track,
+  sends it to the end too.
 - **Masts.** A mast's `mast_offset` grows the same way. Beside a platform on its side it stands behind the platform,
   with every pack, unless the spec avoids obstacles or gives an offset there. A mast definition with a `reach` gets
   it longer by what its offset exceeds the rule file's own.
 - **On a platform.** Furniture and name boards keep `platform.safe_strip.min` from the edge. A platform too narrow for a
   name board gets none (`rule.platform_too_narrow`).
-- **Not handled.** A signal or a board whose station lies along a platform on its side stands inside the platform, and a
-  portal keeps its `mast_offset`: the clash check reports both.
+- **Portals** (T-317). `left_y` and `right_y` count the `mast_offset` from the outermost track of their side, with
+  that track's own free space and platforms.
+- **Not handled.** A platform drawn by a station section, not placed by a rule, is not seen here: the clash check
+  reports what stands in it.
 
 ### Signs (T-287)
 
@@ -410,6 +417,19 @@ keeps its objects until its own variant is active and one of its inputs changes.
 A rerun that the rule refuses (the new pack lacks a limit, a range is now too short) keeps the objects and
 flags the generator with the refusal's key; the next run that succeeds clears the flag. Deleting a design
 flags the generator `placement.alignment_missing`.
+
+**Out of date (T-317).** Some changes run no rule by themselves: a track added or moved beside the rule's own, a
+platform beside a signal, a structure under a mast. Each run stamps its generator with a digest of what it read
+(`rule_surroundings.py`): `track`, the offsets of the tracks of its mode within 12 m, at every 5 m of its ranges;
+`platform`, the corners of the platforms beside them; `structure`, the structures of its tracks, for a rule that
+avoids objects. `object.list` gives in `outdated` the reasons whose digest is no longer today's. The digests hold
+geometry only, so a copied variant is as up to date as the first. A row written before T-317 has none and is
+never reported.
+
+`generator.rerun_outdated {}` runs every rule of the active variant that is out of date again, those that read the
+platforms last, as one history entry, or none when there is nothing to run. Its reply names each rule with its
+reasons, what it made, changed and removed, and `refused`, the key of a rule that refused: that one keeps its objects
+and stays out of date.
 
 ### Previews and swept meshes (T-198)
 

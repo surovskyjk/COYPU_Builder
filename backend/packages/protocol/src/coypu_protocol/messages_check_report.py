@@ -35,6 +35,7 @@ class CheckReportRowDTO(msgspec.Struct, frozen=True):
     typical: bool = False  # the source is a typical value, not a rule's own
     source_note: str = ""
     # why nothing was checked: "no_limit" (`missing` names the limit), "corridor_not_built",
+    # "corridor_stale" or "no_terrain" (T-317: a corridor out of date, a terrain not available),
     # "junction_geometry", "other_speed" (no design has the entry's speed or category), or "nothing"
     reason: str = ""
     missing: str = ""

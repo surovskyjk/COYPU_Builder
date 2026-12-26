@@ -80,6 +80,10 @@ their codes. The format is decided here, before P2.M3.
    - **A slope that ends on a link (amended 2026-12-23, T-303).** `extend_to: {component, link}` on a point
      runs its line on to a link of an earlier component: the ballast, tilted with the track, ends on the
      formation, which stays level.
+   - **The formation widens with the cant (amended 2026-12-26, T-317).** `moves_with: {component, point}` moves
+     a point outwards by as much as the cant moved the other one: the formation's edge follows the ballast's
+     toe, so the path beside the track keeps its straight-track width. It never narrows the formation. The two
+     tracks of a double section meet at one shared point.
    - **Daylight surface (amended 2026-12-22, T-260).** A region's `daylight_surface` names the ground that
      its daylight meets:
      - `stack`, the default, is the terrain stack as before;

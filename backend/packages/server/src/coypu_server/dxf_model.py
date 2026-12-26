@@ -71,6 +71,7 @@ from coypu_model.anchor import LrsAnchor
 from coypu_protocol import messages_dxf as wire
 from coypu_protocol.spec import ErrorCode, ExportObjectDTO
 from coypu_server import handlers, junction_core
+from coypu_server import sections as corridor_sections
 from coypu_server.drawing_context import (
     plan_members,
     plan_objects_of,
@@ -586,7 +587,7 @@ def model_input(
     structures: tuple[PlanStructure, ...] = ()
     names: dict[str, str] = {}
     if options.on("structure"):
-        heights = None if stack is None else handlers._bare_ground(stack)
+        heights = corridor_sections.known_ground(project, stack)
         structures = plan_structures_of(project, variant_id, heights)
         shown = {structure.id for structure in structures}
         for row, record in structures_of(project, variant_id=variant_id):

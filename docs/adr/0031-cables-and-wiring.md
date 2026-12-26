@@ -40,7 +40,8 @@ the track, and the feeds follow the objects.
 6. **The checks are pure functions served with `cable.list`.** They need no build and no station grid, and they
    compare with limits of the active rule packs (`cables.cover.min`, `cables.under_track_cover.min`,
    `cables.separation.min`, `cables.track_distance.min`, `cables.foundation_distance.min`). Of several active
-   packs the strictest limit counts. A limit no pack gives is listed as not checked.
+   packs the strictest limit counts. A limit no pack gives is listed as not checked. Since T-317 the full check run
+   and its report hold them too, by the same functions and the same choice of limit.
 7. **The scheme is laid out by the backend**, as every drawing is. For each system the cabinets form a tree, a
    cabinet's feeds take contiguous rows in the order of their stations, and a loop closes around its own rows.
    Trees of contiguous rows have no crossing, so only two loops that share an object can cross. The layout

@@ -103,6 +103,7 @@ components:
       - code: formation_edge
         dx: edge_out
         dy: -crossfall * edge_out - formation_depth
+        moves_with: {component: ballast_out, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast_in
@@ -167,6 +168,7 @@ components:
       - code: subgrade_edge
         dx: edge_out
         dy: -crossfall * edge_out - formation_depth - sub_ballast
+        moves_with: {component: ballast_out, point: 2}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: cable_trough
@@ -176,15 +178,19 @@ components:
       - code: trough_inner_top
         dx: trough_inner
         dy: -crossfall * trough_inner - formation_depth
+        moves_with: {component: ballast_out, point: 2}
       - code: trough_inner_bottom
         dx: trough_inner
         dy: -crossfall * trough_inner - formation_depth - trough_depth
+        moves_with: {component: ballast_out, point: 2}
       - code: trough_outer_bottom
         dx: trough_outer
         dy: -crossfall * trough_inner - formation_depth - trough_depth
+        moves_with: {component: ballast_out, point: 2}
       - code: trough_outer_top
         dx: trough_outer
         dy: -crossfall * trough_inner - formation_depth
+        moves_with: {component: ballast_out, point: 2}
     links:
       - {from: 0, to: 1, code: cable_trough}
       - {from: 1, to: 2, code: cable_trough}
@@ -220,6 +226,7 @@ components:
       - code: formation_ridge_2
         dx: mid
         dy: crossfall * mid - formation_depth
+        meets: {component: formation_in, point: 1}
     links:
       - {from: 0, to: 1, code: formation}
   - id: formation_out_2
@@ -232,6 +239,7 @@ components:
       - code: formation_edge
         dx: edge_out_2
         dy: -crossfall * edge_out_2 - formation_depth
+        moves_with: {component: ballast_out_2, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast_in_2
@@ -288,6 +296,7 @@ components:
       - code: subgrade_ridge_2
         dx: mid
         dy: crossfall * mid - formation_depth - sub_ballast
+        meets: {component: subgrade_in, point: 1}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: subgrade_out_2
@@ -300,6 +309,7 @@ components:
       - code: subgrade_edge_2
         dx: edge_out_2
         dy: -crossfall * edge_out_2 - formation_depth - sub_ballast
+        moves_with: {component: ballast_out_2, point: 2}
     links:
       - {from: 0, to: 1, code: subgrade}
 areas:
@@ -308,8 +318,10 @@ areas:
   - code: ballast_2
     points: [ballast_axis_2, ballast_mid_2, formation_ridge_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
   - code: sub_ballast
-    points: [formation_edge, formation_axis, formation_ridge, formation_axis_2, formation_edge, subgrade_edge_2,
-      subgrade_axis_2, subgrade_ridge, subgrade_axis, subgrade_edge]
+    # around the cable trough, which takes its place in the layer
+    points: [formation_edge, trough_outer_top, trough_outer_bottom, trough_inner_bottom, trough_inner_top,
+      formation_axis, formation_ridge, formation_axis_2, formation_edge, subgrade_edge_2, subgrade_axis_2,
+      subgrade_ridge, subgrade_axis, subgrade_edge]
   - code: cable_trough
     points: [trough_inner_top, trough_inner_bottom, trough_outer_bottom, trough_outer_top]
 quantities:

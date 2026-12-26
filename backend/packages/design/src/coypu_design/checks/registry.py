@@ -32,6 +32,9 @@ project.
 **Imported alignments (T-256).** A check whose `subject` is `import` runs once per imported alignment of the
 view (`imports`), not per design, and only in a full run: an import does not change on a design command. It
 reads the alignment as it was imported, and the view's kink threshold (`kink_deg`, None for the default).
+
+**Cables (T-317).** A check whose `subject` is `cables` runs once in a full run, on the cables of the view
+(`cables()`), under the mode whose pack gives its limit (`checks.cables`).
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ import numpy as np
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation
 from coypu_design.alignment.parallel import cross_stations
 from coypu_design.checks.issues import (
+    CORRIDOR_MISSING,
     EXISTING_ARG,
     NO_LIMIT,
     NO_PACK,
@@ -71,6 +75,7 @@ NEW: Final = "new"
 ALIGNMENT_ONLY: Final = frozenset({"alignment_design"})
 DESIGN_SUBJECT: Final = "design"
 IMPORT_SUBJECT: Final = "import"
+CABLE_SUBJECT: Final = "cables"
 SETTINGS: Final = frozenset({"clash.tolerance", "clearance.min"})
 """The pack entries that are settings of the application, not rules: `typical` does not soften
 their issues."""
@@ -237,6 +242,13 @@ def view_corridor(view: DocumentView, design_id: str) -> Corridor | None:
     """The corridor of a design in a view, or None; a view without corridors has none (T-203 Part B)."""
     found = getattr(view, "corridor", None)
     return None if found is None else found(design_id)
+
+
+def view_corridor_reason(view: DocumentView, design_id: str) -> str:
+    """Why a design of the view has no current corridor (T-317): the view's own reason, or that none is
+    built."""
+    found = getattr(view, "corridor_reason", None)
+    return (None if found is None else found(design_id)) or CORRIDOR_MISSING
 
 
 def view_junctions(view: DocumentView) -> tuple[JunctionExtent, ...]:
@@ -519,7 +531,8 @@ CheckFn = Callable[[Context, str], Iterable[Issue]]
 class Check:
     """A registered check: its id, its family, the entity kinds it reads, the limits it needs, whether it can
     run on a span, and its function, called once per design, or once per imported alignment when its
-    `subject` is `import` (T-256). An `optional` check reports nothing for a limit the pack lacks (T-285)."""
+    `subject` is `import` (T-256), or once per mode that governs one of its limits when it is `cables`
+    (T-317). An `optional` check reports nothing for a limit the pack lacks (T-285)."""
 
     id: str
     family: str
@@ -551,6 +564,7 @@ def checks() -> tuple[Check, ...]:
 def _load() -> None:
     from coypu_design.checks import (  # noqa: F401  (registration on import)
         alignment,
+        cables,
         clash,
         clearance,
         crossings,
@@ -683,6 +697,9 @@ def run(
     ctx.running = ("", "")
     if ranges is None:
         found.extend(_import_issues(ctx, registered))
+        for mode, own in _cable_issues(ctx, registered, ids):
+            found.extend(own)
+            mode_of.update((id(issue), mode) for issue in own)
     found.sort(key=_order)
     issues = _unique(found)
     rules = ()
@@ -690,7 +707,7 @@ def run(
         for kept, issue in zip(found, issues, strict=True):
             ctx.record.issue(mode_of.get(id(kept), ""), issue)
         modes = [view.mode(design_id) for design_id in ids if view.evaluation(design_id) is not None]
-        rules = outcomes(ctx.record, registered, packs, modes)
+        rules = outcomes(ctx.record, _with_rows(ctx, registered), packs, modes)
     return CheckResult(
         issues=tuple(issues),
         not_checked=_merged_missing(ctx.missing),
@@ -710,6 +727,38 @@ def _import_issues(ctx: Context, registered: Sequence[Check]) -> list[Issue]:
         for check in registered:
             if check.subject == IMPORT_SUBJECT:
                 found.extend(_unique(sorted(check.fn(ctx, import_id), key=_order)))
+    return found
+
+
+def _with_rows(ctx: Context, registered: Sequence[Check]) -> list[Check]:
+    """The checks the report has rows of: those of the cables without a limit only where there are cables."""
+    from coypu_design.checks.cables import has_cables
+
+    if has_cables(ctx):
+        return list(registered)
+    return [check for check in registered if check.subject != CABLE_SUBJECT or check.limits]
+
+
+def _cable_issues(
+    ctx: Context, registered: Sequence[Check], ids: Sequence[str]
+) -> list[tuple[str, list[Issue]]]:
+    """The issues of the checks of the cables, with the mode whose pack governs each one's limit (T-317)."""
+    from coypu_design.checks.cables import modes_of
+
+    ctx.category = ""
+    present = sorted({ctx.view.mode(design_id) for design_id in ids})
+    found: list[tuple[str, list[Issue]]] = []
+    for check in registered:
+        if check.subject != CABLE_SUBJECT:
+            continue
+        ctx.checkpoint()
+        for mode in sorted(
+            {mode for name in check.limits or ("",) for mode in modes_of(ctx.packs, present, name)}
+        ):
+            ctx.running = (mode, "")
+            own = _unique(sorted(check.fn(ctx, mode), key=_order))
+            found.append((mode, [sourced(issue, ctx.packs.get(mode)) for issue in own]))
+    ctx.running = ("", "")
     return found
 
 

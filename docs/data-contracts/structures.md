@@ -94,7 +94,8 @@ backend's: the client draws it and computes none of it.
   spans are equal and as few as fit `max_span_m` (`span_stations`: equal to 1e-9). A pier stands at each inner
   span boundary, none at an abutment. Its top is the soffit (rail − `formation_depth_m` − the deck's depth),
   and its foot is the ground there minus `foundation_depth_m`. A pier with no ground under it has no foot and
-  is reported with `structure.no_ground`. `max_spans` refuses a range that needs more spans
+  is reported with `structure.no_ground`. While a terrain of the project is not available no ground is known at
+  all, and the layout's first warning is `ground.terrain_not_available` (T-317). `max_spans` refuses a range that needs more spans
   (`structure.too_long`).
 - **Tunnel.** The portals are `portal_length_m` at each end. Wherever the ground lies less than `cover_m` above
   the crown, the layout warns `structure.low_cover` over that run of stations, with the run's ends as its

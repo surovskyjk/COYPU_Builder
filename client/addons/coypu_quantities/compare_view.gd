@@ -114,7 +114,7 @@ func refresh() -> void:
 			if not levels.has(id):
 				var item := _tree.create_item(parent)
 				var shown := _session.label_text(keys[depth], labels[depth])
-				item.set_text(COL_CODE, shown)
+				DataText.set_cell(item, COL_CODE, shown)
 				item.set_tooltip_text(COL_CODE, tr("%s: %s") % [QuantitiesSession.key_title(keys[depth]), shown])
 				item.set_metadata(COL_CODE, {"kind": "group", "labels": prefix})
 				levels[id] = item

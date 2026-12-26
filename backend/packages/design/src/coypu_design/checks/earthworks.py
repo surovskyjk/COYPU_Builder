@@ -53,8 +53,8 @@ from typing import Final
 import numpy as np
 
 from coypu_design.checks.clearance import band_speed
-from coypu_design.checks.issues import CORRIDOR_MISSING, Issue
-from coypu_design.checks.registry import Check, Context, register, view_bound_by
+from coypu_design.checks.issues import Issue
+from coypu_design.checks.registry import Check, Context, register, view_bound_by, view_corridor_reason
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.sections.sweep import Corridor
@@ -88,10 +88,11 @@ PER_MILLE: Final = 1000.0
 def _built(ctx: Context, check: str, design_id: str) -> Corridor | None:
     """The design's corridor, or None after reporting the check as not checked for want of a build, naming
     the design. A design another one's regions bind reports nothing of its own (T-261): the owner's build
-    sweeps it, and an owner without one reports itself."""
+    sweeps it, and an owner without one reports itself. The reason says whether none is built, the one
+    built is out of date, or a terrain is not available (T-317)."""
     corridor = ctx.corridor(design_id)
     if corridor is None and view_bound_by(ctx.view, design_id) is None:
-        ctx.not_checked(check, CORRIDOR_NOT_BUILT, CORRIDOR_MISSING, (design_id,))
+        ctx.not_checked(check, CORRIDOR_NOT_BUILT, view_corridor_reason(ctx.view, design_id), (design_id,))
     return corridor
 
 

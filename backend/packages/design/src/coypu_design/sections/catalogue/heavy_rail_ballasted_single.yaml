@@ -59,6 +59,7 @@ components:
       - code: formation_edge
         dx: formation_half_width
         dy: -formation_edge_depth
+        moves_with: {component: ballast, point: 2}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast

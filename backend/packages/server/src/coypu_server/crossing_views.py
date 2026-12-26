@@ -139,11 +139,11 @@ async def handle_crossing_sight(session: Session, params: dict[str, Any] | None)
     row, record = placement_commands.generator_row(project, req.generator_id)
     ground: Ground | None = None
     if handlers._terrain_snapshot(project):
-        stack = (await handlers._ensure_terrain(session, project)).stack
-        if stack is not None and stack.surfaces:
+        known = await handlers._structure_heights(session, project)
+        if known is not None:
 
             def ground(e: np.ndarray, n: np.ndarray) -> np.ndarray:
-                return stack.heights_and_source(e, n, bare_ground=True)[0]
+                return known(e, n)[0]
 
     return await handlers._offload(session, sight_work, project, row.id, record, ground)
 

@@ -101,6 +101,7 @@ from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.placement_cache import mesh_arrays
 from coypu_server.placement_scene import Library, alignment_of, instance_matrices, objects_of, scene
+from coypu_server.sections import known_ground
 from coypu_server.session import ProjectState
 from coypu_server.structure_views import Placed, layout_of, placed_on
 
@@ -1432,11 +1433,12 @@ def prepare(
     stages = tuple(stage.id for stage in sorted(project.stages, key=lambda item: item.order))
     stack = getattr(terrain, "stack", None)
     ground = None if stack is None else (lambda e, n: stack.heights_and_source(e, n, bare_ground=True))
+    known = known_ground(project, stack)  # T-317: what the structures and the sections stand on
     imagery = project.imagery_cache().tiles
     named = sheet_rows.alignment_ids(record)
     if lists_document(record):  # a table of the variant's objects shows the stations of every track
         named = named | frozenset(track.id for track in tracks)
-    cables = network_of(project, ground, row.variant_id) if routes_of(project, row.variant_id) else None
+    cables = network_of(project, known, row.variant_id) if routes_of(project, row.variant_id) else None
     named = sheet_rows.alignment_ids(record) | (frozenset() if cables is None else cables.named_tracks())
     view = SnapshotView(
         project.name,
@@ -1448,13 +1450,13 @@ def prepare(
         junctions=junctions,
         stages=stages,
         objects=plan_objects_of(project, row.variant_id),
-        structures=plan_structures_of(project, row.variant_id, ground),
+        structures=plan_structures_of(project, row.variant_id, known),
         terrain=plan_terrain_of(project, terrain),
         context=context,
         imagery=dict(imagery),
-        sections=section_tracks_of(project, row.variant_id, record, ground),
+        sections=section_tracks_of(project, row.variant_id, record, known),
         ground=ground,
-        profiles=profile_structures_of(project, _profile_designs(record), ground),
+        profiles=profile_structures_of(project, _profile_designs(record), known),
         networks=schematic_networks_of(project, row.variant_id, record),
         platforms=schematic_platforms_of(project, row.variant_id)
         if any(viewport.kind == SCHEMATIC_VIEW for viewport in record.viewports)
@@ -1489,7 +1491,8 @@ def set_view(
     stages = tuple(stage.id for stage in sorted(project.stages, key=lambda item: item.order))
     stack = getattr(terrain, "stack", None)
     ground = None if stack is None else (lambda e, n: stack.heights_and_source(e, n, bare_ground=True))
-    section = section_track_of(project, variant_id, alignment_id, ground)
+    known = known_ground(project, stack)  # T-317: what the structures and the sections stand on
+    section = section_track_of(project, variant_id, alignment_id, known)
     return SnapshotView(
         project.name,
         _variant_name(project, variant_id),

@@ -605,6 +605,9 @@ labels:
   type.culvert: "Propustek"
   type.wall: "Zeď"
   type.model: "Importovaný model"
+  quantity.corridor_not_built: "Nezměřeno: koridor není sestaven"
+  quantity.corridor_stale: "Nezměřeno: koridor je zastaralý"
+  quantity.no_terrain: "Nezměřeno: terén není k dispozici"
 statuses:
   existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}

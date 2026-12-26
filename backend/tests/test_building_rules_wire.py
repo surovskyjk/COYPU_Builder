@@ -325,9 +325,12 @@ def _every_issue() -> dict[str, Any]:
 def test_every_new_check_has_its_sentence():
     found = _every_issue()
     wanted = {check.id for check in checks() if check.optional}
-    # two checks the views above cannot break: no Czech source limits one, and one needs a crossing's object
-    assert wanted - set(found) <= {"gradient.at_platform.max", "crossing.equipment_distance"}
-    assert wanted <= set(check_view._MESSAGES)
+    # two checks the views above cannot break: no Czech source limits one, and one needs a crossing's object;
+    # the cables' checks read routes, which these views do not have (T-317: `test_checks_cables.py`)
+    cables = {check for check in wanted if check.startswith("cable.")}
+    assert wanted - cables - set(found) <= {"gradient.at_platform.max", "crossing.equipment_distance"}
+    assert wanted - cables <= set(check_view._MESSAGES)
+    assert cables <= set(check_view.DESIGN_MESSAGES)
     for check in sorted(wanted & set(found)):
         text = check_view.message_of(found[check])
         assert not text.startswith(check) and "{" not in text

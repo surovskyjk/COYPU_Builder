@@ -20,7 +20,7 @@ import numpy as np
 
 from coypu_design.placement import snap as snapping
 from coypu_design.placement.assembly import Definitions, Instance
-from coypu_design.placement.errors import PlacementError
+from coypu_design.placement.errors import GROUND_NOT_AVAILABLE, PlacementError
 from coypu_design.placement.item import Item
 from coypu_design.placement.pose import as_matrix
 from coypu_document.design_tables import DesignRow
@@ -33,6 +33,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import item_titles, model_import
 from coypu_server import placement_catalogue as catalogue
 from coypu_server import placement_commands as commands_
+from coypu_server import sections as corridor_sections
 from coypu_server.context import tile_of, tile_origin
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import no_project
@@ -195,7 +196,15 @@ def object_dto(row: DesignRow, record: ObjectRecord) -> wire.ObjectDTO:
     )
 
 
-def generator_dto(row: DesignRow, record: GeneratorRecord, count: int) -> wire.GeneratorDTO:
+def _surroundings() -> Any:
+    from coypu_server import rule_surroundings  # it reads the rule generators, which import this module
+
+    return rule_surroundings
+
+
+def generator_dto(
+    project: ProjectState, row: DesignRow, record: GeneratorRecord, count: int
+) -> wire.GeneratorDTO:
     return wire.GeneratorDTO(
         id=row.id,
         guid=record.guid,
@@ -208,6 +217,7 @@ def generator_dto(row: DesignRow, record: GeneratorRecord, count: int) -> wire.G
         flags=tuple(record.flags),
         count=count,
         variant_id=row.variant_id,
+        outdated=_surroundings().outdated(project, row, record),
     )
 
 
@@ -223,7 +233,7 @@ def handle_object_list(session: Session, params: dict[str, Any] | None) -> Handl
     reply = wire.ObjectListResult(
         objects=tuple(object_dto(row, record) for row, record in shown),
         generators=tuple(
-            generator_dto(row, record, counts.get(row.id, 0))
+            generator_dto(project, row, record, counts.get(row.id, 0))
             for row, record in generators_of(project)
             if req.generator is None or row.id == req.generator
         ),
@@ -428,14 +438,18 @@ def preview_work(
         if ok[0]:
             keys = tuple(mesh_keys(project, flat))
             rows = godot_rows(instance_matrices(flat, world[0]), base_of(project))
+    key, message = snapped.key, snapped.message
+    unknown = corridor_sections.ground_unknown(project)
+    if key == GROUND_NOT_AVAILABLE and unknown is not None:  # T-317
+        key, message = unknown.key, unknown.message
     reply = wire.ObjectPreviewResult(
         seq=req.seq,
         placement=None if placement is None else commands_.placement_dto(placement),
         snap_kind=snapped.kind,
         height_ref=snapped.height_ref,
         height_available=snapped.height_available,
-        key=snapped.key,
-        message=snapped.message,
+        key=key,
+        message=message,
         track_id=snapped.track_id,
         s=snapped.s,
         y=snapped.y,
