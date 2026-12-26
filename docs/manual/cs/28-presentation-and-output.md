@@ -24,7 +24,28 @@ z jehličnatých smrky, borovice a jedle. Druh je jen obrázek. Data rozlišují
 a keře a každý strom si drží svůj tvar, protože ten vychází z jeho místa. V prezentačním vzhledu se stromy mírně
 kývají ve větru. Ve VR, na obrázcích a videích, která vytváříte, a při vypnutých animacích ve Windows stojí.
 
-![Prezentační vzhled: stromy několika druhů u koleje nad terénem bez ortofota](../img/28-trees-and-surfaces.png)
+![Prezentační vzhled: domy a stromy několika druhů u koleje na terénu bez ortofota](../img/28-trees-and-surfaces.png)
+
+### Okolí trati
+
+Prezentační vzhled a vzhled pro VR ([kapitola 30](30-vr-review.md)) kreslí krajinu kolem trati tak, jak by ji člověk viděl:
+
+- **Tráva** je někde suchá a jinde svěží, na svazích sušší. Strmá plocha, třeba svah zářezu, je holá zem. Každé
+  místo si drží svůj odstín, ať odjedete jakkoli daleko.
+- **Budova** má na každé podlaží vysoké asi 3 m jednu řadu oken, dále sokl a dveře v nejdelší stěně. Dům s půdorysem
+  blízkým obdélníku má sedlovou nebo valbovou střechu s taškami, každý jiný půdorys má plochou střechu s atikou.
+  Barvy a druh střechy vycházejí z čísla budovy, takže se nemění. Data znají jen obrys a výšku: okna, dveře, střechy
+  a barvy jsou obrázek, výška vrcholu střechy odpovídá datům. Večer se v některých oknech svítí.
+- **Stromy** mají větve a listy, kterými prochází světlo. Vzdálené stromy jsou obrázky týchž stromů. Keř se kreslí
+  nejvýše 3,5 m vysoký, ať zdroj uvádí cokoli.
+- **Voda** zrcadlí oblohu a pomalu plyne.
+
+Výběr kliknutím, měření, inženýrský vzhled a exporty zůstávají u jednoduchých bloků podle dat.
+
+Leží-li terén nad kolejnicemi a není tam sestavený koridor, zakryl by kolej. Pohled pak terén podél koleje odřízne,
+a to v obou vzhledech, a stavový řádek to místo uvede. Samotný terén, podélný profil ani výměry se nezmění.
+Terén více než 12 m nad kolejnicemi zůstává, protože tam bude spíše tunel. Skutečný zářez uvidíte, když sestavíte
+koridor.
 
 ## Slunce
 

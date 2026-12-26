@@ -821,6 +821,7 @@ static func surface_specs(result: Dictionary, blobs: Dictionary) -> Array:
 			"normals": blobs.get("%s.normals" % surface_name, PackedVector3Array()),
 			"indices": blobs.get("%s.indices" % surface_name, PackedInt32Array()),
 			"object_ranges": blobs.get("%s.object_ranges" % surface_name, PackedInt32Array()),
+			"facade": blobs.get("%s.facade" % surface_name, PackedFloat32Array()),
 		})
 	return specs
 
@@ -1044,6 +1045,7 @@ func _install(job: Dictionary) -> void:
 	fresh.digest = String(job["digest"])
 	fresh.thinned = bool(job.get("thinned", false))
 	fresh.set_built(job["built"])
+	fresh.set_shell(job.get("shell", {}))
 	fresh.set_instance_sets(job.get("instances", []))
 	fresh.apply_look(_opaque, _extra_trees)
 	add_child(fresh)

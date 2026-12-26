@@ -125,7 +125,7 @@ func test_presentation_sky_lower_hemisphere_is_muted_earth_green_and_engineering
 	# T-306: a sky drawn brighter darkens it by as much, so the ground shows in the colour chosen for it.
 	var shown := ViewLook.ground_colour(1.0)
 	assert_bool(shown.is_equal_approx(ViewLook.PRESENTATION_GROUND_COLOUR)).append_failure_message(str(shown)).is_true()
-	shown = Color(ground.srgb_to_linear() * material.energy_multiplier, 1.0).linear_to_srgb()
+	shown = Color(ground.srgb_to_linear() * material.energy_multiplier * SunLight.energy_of(ViewLook._elevation_of(parts[1])), 1.0).linear_to_srgb()
 	assert_bool(shown.is_equal_approx(ViewLook.PRESENTATION_GROUND_COLOUR)).append_failure_message(str(shown)).is_true()
 	assert_bool(ground.g > ground.r and ground.g > ground.b).is_true()
 	assert_float(ground.get_luminance()).is_between(0.05, 0.7)
@@ -456,7 +456,8 @@ func test_the_vr_look_matches_its_table_property_by_property() -> void:
 	assert_int(int(table["msaa"])).is_equal(2)
 	assert_bool(bool(table["vrs_xr"])).is_true()
 	assert_int(int(table["shadow_size"])).is_equal(2048)
-	assert_float(float(table["vegetation_far_m"])).is_equal_approx(200.0, 0.0)
+	# T-318: 1 000 m in place of 200 m, since a far tree is two triangles.
+	assert_float(float(table["vegetation_far_m"])).is_equal_approx(1000.0, 0.0)
 	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
 
 
@@ -527,12 +528,12 @@ func test_the_vr_look_draws_the_trees_to_its_distance_and_leaving_restores_them(
 	ContextTile.apply_range(other, 600.0)
 	tile.add_child(other)
 	ViewLook.apply(ViewState.VR, parts[0], parts[1], viewport)
-	assert_float(cell.visibility_range_end).is_equal_approx(200.0, 1e-6)
-	assert_float(cell.visibility_range_end_margin).is_equal_approx(200.0 * ContextMaterials.RANGE_MARGIN, 1e-6)
+	assert_float(cell.visibility_range_end).is_equal_approx(1000.0, 1e-6)
+	assert_float(cell.visibility_range_end_margin).is_equal_approx(1000.0 * ContextMaterials.RANGE_MARGIN, 1e-6)
 	assert_float(other.visibility_range_end).is_equal_approx(600.0, 1e-6)
 	var later := _tree_cell()
 	tile.add_child(later)
-	assert_float(later.visibility_range_end).is_equal_approx(200.0, 1e-6)
+	assert_float(later.visibility_range_end).is_equal_approx(1000.0, 1e-6)
 	ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], viewport)
 	for node: MultiMeshInstance3D in [cell, later]:
 		assert_float(node.visibility_range_end).is_equal_approx(ContextMaterials.RANGE_TREES_M, 1e-6)

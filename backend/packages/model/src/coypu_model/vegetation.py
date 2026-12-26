@@ -45,6 +45,8 @@ CANOPY_PERCENTILE = 75.0
 CROWN_RATIO = 0.3  # the crown radius is this share of the height ...
 CROWN_MIN_M = 1.0  # ... clamped to [CROWN_MIN_M, CROWN_MAX_M]
 CROWN_MAX_M = 8.0
+SHRUB_MAX_M = 3.5  # a shrub is drawn no taller than this, whatever canopy its wood has (T-318) ...
+SHRUB_CROWN_RATIO = 0.55  # ... and this share of its height wide, either side of its middle
 JITTER = 0.4  # the grid's jitter, as a share of the spacing, either side of the cell centre
 SIZE_FACTOR_RANGE = (0.8, 1.2)  # a woodland tree is the canopy height times a seeded factor in this range
 MODELS = ("tree_broadleaf", "tree_conifer", "shrub")  # the instance models, by index in the transforms
@@ -138,6 +140,13 @@ def single_tree_heights(
 def crown_radius(height_m: np.ndarray | float) -> np.ndarray:
     """A tree's crown radius: CROWN_RATIO of its height, clamped to [CROWN_MIN_M, CROWN_MAX_M]."""
     return np.clip(CROWN_RATIO * np.asarray(height_m, dtype=np.float64), CROWN_MIN_M, CROWN_MAX_M)
+
+
+def shrub_size(height_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The height and the crown radius a shrub is drawn with (T-318): a scrub's canopy may come from a surface
+    model or an attribute meant for trees, and a shrub as tall as one of those is no shrub."""
+    height = np.minimum(np.asarray(height_m, dtype=np.float64), SHRUB_MAX_M)
+    return height, np.maximum(SHRUB_CROWN_RATIO * height, CROWN_MIN_M)
 
 
 def _mix(values: np.ndarray) -> np.ndarray:
