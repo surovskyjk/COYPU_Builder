@@ -1597,6 +1597,7 @@ class VPIDTO(msgspec.Struct, frozen=True):
     height: float
     radius: float | None = None
     kind: str = "circular"  # a label for exchange: "circular" or "parabolic"
+    derived: bool = False  # the derivation of a parallel track set the point, not the designer (T-309)
 
 
 class RampDTO(msgspec.Struct, frozen=True):
@@ -1892,12 +1893,15 @@ class ParallelExtentDTO(msgspec.Struct, frozen=True):
 
 class DerivedDTO(msgspec.Struct, frozen=True, omit_defaults=True):
     """What a derived track follows. `reference_id` is None when its reference is not in the variant. `extent`
-    is None for the whole length of the reference (T-244) and is then left out of the wire."""
+    is None for the whole length of the reference (T-244) and is then left out of the wire. `outdated_mm` is
+    how far the heights of a track an earlier version derived are from those of today's derivation, left out
+    when they agree (T-309); `design.set_spacing_rule` with the same rule derives it again."""
 
     reference_id: str | None
     side: int  # +1 left of the reference's direction of travel, -1 right
     rule: SpacingRuleDTO
     extent: ParallelExtentDTO | None = None
+    outdated_mm: float | None = None
 
 
 class DesignAddParallelParams(msgspec.Struct, frozen=True):

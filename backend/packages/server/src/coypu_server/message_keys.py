@@ -106,6 +106,10 @@ MESSAGES: Final[dict[str, str]] = {
         "cannot be compared"
     ),
     "map_scale.no_place": "the project has no track and no base point yet; give a point",
+    "open.parallel_outdated": (
+        "the parallel track '{name}' was derived by an earlier version of Builder: on grades in curves its "
+        "heights are up to {mm:.0f} mm from those of its reference; edit it and press Derive again"
+    ),
     "setting_out.unknown_design": "there is no track '{id}' in the active variant",
     "setting_out.bad_points": "the points are main, interval or both, got '{points}'",
     "setting_out.bad_line": "a line is the axis, the left rail or the right rail, got '{line}'",
@@ -115,6 +119,10 @@ MESSAGES: Final[dict[str, str]] = {
     "setting_out.too_many": "the table would hold more than {limit} points; choose a longer interval",
     "setting_out.bad_format": "the setting-out table is written as csv, xlsx or pdf, got '{format}'",
     "setting_out.bad_order": "the order of the coordinates is EN or YX, got '{order}'",
+    "setting_out.order_not_krovak": (
+        "Y and X, both positive, are the coordinates of the Křovák grid (EPSG:5514); the project is in "
+        "'{grid}', so choose E, N of the project"
+    ),
     "setting_out.bad_decimals": "the coordinates have 0 to {limit} decimals",
     "setting_out.no_height_system": (
         "the project names no height system, so the file says its heights are not named"

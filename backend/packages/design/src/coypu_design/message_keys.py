@@ -359,6 +359,32 @@ MESSAGES: Final[dict[str, str]] = {
     "alignment.heading_kink": (
         "the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, at {kinks}"
     ),
+    # T-309: the unit and the station equations of a LandXML file
+    "landxml.unit_converted": (
+        "the file gives its lengths in '{unit}'; they were converted to metres (1 unit = {metres:.9g} m)"
+    ),
+    "landxml.unit_refused": (
+        "the file gives its lengths in '{unit}', a unit Builder does not know: it reads metres, millimetres, "
+        "centimetres, kilometres, feet, US survey feet, inches and miles"
+    ),
+    "landxml.equation_incomplete": (
+        "the station equation at {station:.3f} m was left out: it lacks its internal station or the chainage "
+        "ahead of it"
+    ),
+    "landxml.equation_decreasing": (
+        "the station equation at {station:.3f} m was left out: it makes the chainage fall along the line, "
+        "which Builder does not support"
+    ),
+    "landxml.equation_outside": (
+        "the station equation at {station:.3f} m was left out: the station is not on the alignment"
+    ),
+    "landxml.equation_repeated": (
+        "the station equation at {station:.3f} m was left out: another one is at the same station"
+    ),
+    "landxml.equation_back": (
+        "the station equation at {station:.3f} m names a chainage before it that is not the one the line "
+        "reaches there; the chainage after it is the file's"
+    ),
     "alignment.heading_kink_item": "{station:.3f} m ({angle_deg:.3f}°)",
     "alignment.heading_kink_more": "and {more} more",
     "design.derive_kinks": (

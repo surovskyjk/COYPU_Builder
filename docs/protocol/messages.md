@@ -103,6 +103,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gauge.name_taken` | `pack`, `name` | `the rule pack '{pack}' holds a gauge named '{name}' already: choose another name` |
 | `gauge.pack_edit` | `reason` | `the rule pack cannot take the gauge: {reason}` |
 | `gauge.pack_full` | `pack`, `limit` | `the rule pack '{pack}' holds {limit} gauges, as many as a pack may hold` |
+| `landxml.equation_back` | `station` | `the station equation at {station:.3f} m names a chainage before it that is not the one the line reaches there; the chainage after it is the file's` |
+| `landxml.equation_decreasing` | `station` | `the station equation at {station:.3f} m was left out: it makes the chainage fall along the line, which Builder does not support` |
+| `landxml.equation_incomplete` | `station` | `the station equation at {station:.3f} m was left out: it lacks its internal station or the chainage ahead of it` |
+| `landxml.equation_outside` | `station` | `the station equation at {station:.3f} m was left out: the station is not on the alignment` |
+| `landxml.equation_repeated` | `station` | `the station equation at {station:.3f} m was left out: another one is at the same station` |
+| `landxml.unit_converted` | `unit`, `metres` | `the file gives its lengths in '{unit}'; they were converted to metres (1 unit = {metres:.9g} m)` |
+| `landxml.unit_refused` | `unit` | `the file gives its lengths in '{unit}', a unit Builder does not know: it reads metres, millimetres, centimetres, kilometres, feet, US survey feet, inches and miles` |
 | `material.image_broken` | `name`, `reason` | `{name} cannot be read as an image: {reason}` |
 | `material.image_side` | `name`, `width`, `height`, `limit` | `{name} is {width} x {height} pixels; an image may have at most {limit} a side` |
 | `material.image_too_large` | `name`, `limit` | `{name} is larger than {limit} MB` |
@@ -1054,6 +1061,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `material.unknown` | `sha256` | `the project holds no material '{sha256}'` |
 | `material.unknown_image` | `sha256` | `no material of the project holds the image '{sha256}'` |
 | `material.value` | `reason` | `the material is not valid: {reason}` |
+| `open.parallel_outdated` | `name`, `mm` | `the parallel track '{name}' was derived by an earlier version of Builder: on grades in curves its heights are up to {mm:.0f} mm from those of its reference; edit it and press Derive again` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
 | `pack.activate_twice` | `mode` | `the pack holds two rule packs for the mode '{mode}': make one active by hand` |
@@ -1226,6 +1234,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `setting_out.bad_points` | `points` | `the points are main, interval or both, got '{points}'` |
 | `setting_out.no_height_system` | — | `the project names no height system, so the file says its heights are not named` |
 | `setting_out.no_line` | — | `choose a line: the axis, a rail or an offset` |
+| `setting_out.order_not_krovak` | `grid` | `Y and X, both positive, are the coordinates of the Křovák grid (EPSG:5514); the project is in '{grid}', so choose E, N of the project` |
 | `setting_out.too_many` | `limit` | `the table would hold more than {limit} points; choose a longer interval` |
 | `setting_out.unknown_design` | `id` | `there is no track '{id}' in the active variant` |
 | `sheet.code_taken` | `code` | `the sheet code '{code}' is already used by another sheet of the variant` |

@@ -710,6 +710,20 @@ func test_a_refused_rule_shows_the_backends_sentence_and_puts_the_value_back() -
 	assert_str(section.field("d").text).is_equal(Fmt.number(4.0, 3))
 
 
+func test_a_track_of_an_earlier_version_says_how_far_off_it_is_and_sends_its_own_rule_to_be_derived_again() -> void:
+	var section := _section()
+	assert_bool(section.derive_again_button().visible).is_false()
+	var session := _derived_session()
+	session.derived["outdated_mm"] = 86.4
+	section.show_track(session, "Main line")
+	assert_bool(section.derive_again_button().visible).is_true()
+	assert_str((section.find_child("Outdated", true, false) as Label).text).contains("86 mm")
+	section.derive_again_button().pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_float(float(_sent_rule()["d"])).is_equal(4.0)
+
+
 func test_detach_sends_design_detach() -> void:
 	var section := _section()
 	section.detach_button().pressed.emit()

@@ -1271,7 +1271,7 @@ func open_gltf_export() -> void:
 
 ## Setting-out table… (T-309): the dialog with the tracks of the variant shown, the selected one chosen.
 func open_setting_out() -> void:
-	_setting_out_dialog.open(Session.alignments(), Session.selection().id() if Session.selection().kind() == InspectorPanel.SUBJECT_ALIGNMENT else "")
+	_setting_out_dialog.open(Session.alignments(), Session.selection().id() if Session.selection().kind() == InspectorPanel.SUBJECT_ALIGNMENT else "", Session.crs())
 
 
 ## Export IFC… (T-227): the dialog with the project's variants, the preferred one chosen.

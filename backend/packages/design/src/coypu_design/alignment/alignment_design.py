@@ -81,6 +81,9 @@ class VPI:
     kind: str = "circular"
     """A label for exchange: "circular" (radius-parametrised) or "parabolic" (a ParaCurve). Evaluation is the
     same for both."""
+    derived: bool = False
+    """Whether the derivation of a parallel track set this point, not the designer (T-309, F495). Evaluation
+    does not read it."""
 
     def __post_init__(self):
         object.__setattr__(self, "station", float(self.station))

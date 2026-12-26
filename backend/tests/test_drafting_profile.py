@@ -36,6 +36,7 @@ from profile_support import (
     LINEAGE,
     RECT,
     TRACK,
+    VPIS,
     ProfileView,
     compose_one,
     holed_ground,
@@ -160,6 +161,22 @@ def test_a_vpi_label_prints_the_vpis_height_and_its_curves_t_and_f(evaluation):
     assert label_text(composed, "vpi:p1:500000") == _label("label.vpi", values)
     assert "H = 205.00" in _label("label.vpi", values) and "T = 80.00" in _label("label.vpi", values)
     assert label_text(composed, "vpi:p1:0") == _label("label.vpi_plain", {"station": 0.0, "height": 200.0})
+
+
+def test_the_points_a_derivation_set_are_not_labelled():
+    vpis = tuple(replace(vpi, derived=vpi.station == 1200.0) for vpi in VPIS)
+    composed = compose_one(ProfileView(profile_design(vpis=vpis)[1]), profile_vp())
+    keys = {str(getattr(item, "key", "")) for item in composed.paper_items}
+    assert not any(key.startswith("vpi:p1:1200000") for key in keys)
+    assert {"vpi:p1:0", "vpi:p1:500000"} <= keys, "the designer's points keep their labels"
+
+
+@pytest.mark.parametrize("derived", [False, True])
+def test_the_short_pieces_a_derivation_made_are_no_missing_labels(derived):
+    added = [VPI(300.0 + 6.0 * i, 200.0 + 0.001 * i * i, 400.0, derived=derived) for i in range(8)]
+    vpis = (VPI(0.0, 200.0), *added, VPI(3000.0, 200.0))
+    composed = compose_one(ProfileView(profile_design(vpis=vpis)[1]), profile_vp())
+    assert bool(composed.unplaced) is not derived
 
 
 def test_a_vpi_label_stands_upright_above_the_design_line_on_a_vertical_leader(evaluation):

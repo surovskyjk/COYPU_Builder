@@ -30,7 +30,7 @@
       "IfcColumn/PIERSTEM": 8,
       "IfcCourse/BALLASTBED": 81,
       "IfcDiscreteAccessory/INSULATOR": 430,
-      "IfcEarthworksCut/CUT": 39,
+      "IfcEarthworksCut/CUT": 38,
       "IfcEarthworksCut/TOPSOILREMOVAL": 42,
       "IfcEarthworksFill/EMBANKMENT": 20,
       "IfcElementAssembly/MAST": 215,
@@ -64,16 +64,16 @@
     },
     "sheets": 26,
     "structures": 2,
-    "unplaced_labels": 38
+    "unplaced_labels": 39
   },
   "money": {
-    "comparison_delta": "1175937.80",
-    "estimate_base": "11356469.16",
-    "estimate_variant_b": "12532406.96"
+    "comparison_delta": "1175934.69",
+    "estimate_base": "11356535.57",
+    "estimate_variant_b": "12532470.26"
   },
   "totals": {
-    "cut_m3": 99756.06733370107,
-    "fill_m3": 191976.22624039633,
+    "cut_m3": 99772.16689735082,
+    "fill_m3": 192014.9424804815,
     "second_track_length_m": 4200.111089262478
   }
 }

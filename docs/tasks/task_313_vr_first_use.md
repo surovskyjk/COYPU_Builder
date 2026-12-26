@@ -39,7 +39,8 @@ ADR 0026 stands: nothing turns the view but the user, the budgets of its §5 (th
   - VR settles once the session is *focused* and the head has been calm for 0.25 s, not at the desk's pose. A leave
     the runtime caused keeps the mode, the place and the measurement, and VR goes on by itself; the user's own leave
     keeps nothing. The train stands while the headset is off.
-  - A camera more than 3 m above the ground starts the user on the ground it looked at, or on the track there.
+  - A camera more than 3 m above the ground starts the user on the ground it looked at. Where that is the track, the user
+    stands beside it, on the camera's side: a train may stand there.
   - The vignette's angle is counted from each eye (`VIEW`), not from between them.
   - The panel, its ray and the dot are drawn over everything, and a controller before the panel over the panel.
   - In VR the 3D view renders on whatever page the desktop shows, with the window minimised, and without the

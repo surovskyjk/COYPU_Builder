@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from coypu_design.alignment.alignment_design import AlignmentDesign, EditResult, Evaluation
+from coypu_design.alignment.alignment_design import AlignmentDesign, ChainageBreak, EditResult, Evaluation
 from coypu_design.alignment.bands import Heights, compute_bands
 from coypu_io_landxml.reader import StationEquation
 from coypu_io_landxml.writer import landxml_warnings, write_landxml
@@ -272,10 +272,11 @@ def bands(
     heights: Heights | None,
     revision: int,
     terrain_revision: int,
+    breaks: tuple[ChainageBreak, ...] = (),
 ) -> wire.AlignmentBandsResult:
     """The `alignment.bands` reply (T-175): the domain's bands as their wire rows. Raises ValueError for a
     range outside the alignment."""
-    result = compute_bands(alignment, evaluation, station_from, station_to, heights)
+    result = compute_bands(alignment, evaluation, station_from, station_to, heights, breaks)
     return wire.AlignmentBandsResult(
         alignment_id=alignment_id,
         revision=revision,

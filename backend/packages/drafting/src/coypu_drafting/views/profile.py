@@ -548,7 +548,7 @@ class ProfileComposer:
         paper, unplaced = self._frame_items(layout, frame, options, bands, ctx, track)
         parts = [
             self._vpis(bands, vertical, frame, ctx),
-            self._grades(bands, vertical, frame),
+            self._grades(bands, vertical, frame, ctx),
             self._structures(view, track, frame),
             self._chainage(frame, layout, "stations" not in [name for name, _rect in layout.rows]),
             self._continuation(ctx, target, frame),
@@ -871,6 +871,8 @@ class ProfileComposer:
         symbols: list[Symbol] = []
         requests: list[LabelRequest] = []
         for vpi in bands.vpis:
+            if vpi.derived:  # a parallel track's own shape, dense and of no use to a reader (T-309)
+                continue
             if not frame.lo - STATION_TOL_M <= vpi.station <= frame.hi + STATION_TOL_M:
                 continue
             curve = vpi_curve(bands.vertical, vpi.station)
@@ -920,7 +922,9 @@ class ProfileComposer:
             symbols = []
         return Annotation(paper_items=tuple(symbols), label_requests=tuple(requests))
 
-    def _grades(self, bands: Bands | None, vertical: VerticalAlignment, frame: _Frame) -> Annotation:
+    def _grades(
+        self, bands: Bands | None, vertical: VerticalAlignment, frame: _Frame, ctx: ComposeContext
+    ) -> Annotation:
         if bands is None:
             return Annotation()
         face = frame.style.text_roles[LABEL_ROLE].face
@@ -939,6 +943,9 @@ class ProfileComposer:
                 continue
             anchor = (path[0] + path[1]) / 2.0
             text = frame.label("label.grade", {"grade": row.grade_permille, "length": row.s1 - row.s0})
+            height = frame.style.text_roles[LABEL_ROLE].height_mm
+            if row.derived and length < text_width(ctx.metrics, text, height, face):
+                continue
             requests.append(
                 LabelRequest(
                     key=f"grade:{frame.viewport_id}:{round(row.s0 * 1000.0)}",

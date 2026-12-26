@@ -24,6 +24,8 @@ var _side: Label
 var _rows: VBoxContainer
 var _error: Label
 var _detach: Button
+var _outdated: Label
+var _again: Button
 var _fields := {}
 var _rebuilding := false
 var _busy := false
@@ -51,6 +53,16 @@ func _ready() -> void:
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.theme_type_variation = &"ErrorLabel"
 	add_child(_error)
+	_outdated = Label.new()
+	_outdated.name = "Outdated"
+	_outdated.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_outdated)
+	_again = Button.new()
+	_again.name = "DeriveAgain"
+	_again.text = tr("Derive again")
+	_again.tooltip_text = tr("Compute this track's heights again from its reference. Ctrl+Z takes it back.")
+	_again.pressed.connect(func() -> void: await _on_derive_again())
+	add_child(_again)
 	_detach = Button.new()
 	_detach.name = "Detach"
 	_detach.text = tr("Detach")
@@ -90,6 +102,11 @@ func error_text() -> String:
 
 func detach_button() -> Button:
 	return _detach
+
+
+## The button that derives a track of an earlier version anew; hidden for any other track.
+func derive_again_button() -> Button:
+	return _again
 
 
 ## The field of `key`: "d", "widening/<row>/max_radius_m", "widening/<row>/e_m" or "cant/<pi index>".
@@ -188,6 +205,10 @@ func _build() -> void:
 		return
 	_error.text = ""
 	_source.text = tr("Derived from “%s”") % _reference_name
+	var outdated := _session.outdated_mm()
+	_outdated.visible = outdated > 0.0
+	_again.visible = outdated > 0.0
+	_outdated.text = tr("Derived by an earlier version: on grades in curves its heights are up to %s mm from those of its reference.") % Fmt.number(outdated, 0)
 	_side.text = tr("Side: left") if _session.side() > 0 else tr("Side: right")
 	var rule := _session.spacing_rule()
 	_add_field(_rows, "d", tr("Spacing"), float(rule.get("d", 0.0)), FIELD_WIDTH_PX, 0.0, true).tooltip_text = tr(
@@ -331,6 +352,12 @@ func _send_rule(rule: Dictionary) -> void:
 		return
 	_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
 	_restore()
+
+
+## Coroutine. The rule the track has, sent again: a track of an earlier version takes the heights of today's derivation (T-309).
+func _on_derive_again() -> void:
+	if _session != null and not _busy:
+		await _send_rule(_session.spacing_rule())
 
 
 func _on_detach_pressed() -> void:

@@ -47,6 +47,17 @@ few detected parameters.
   at the same station collapse to one PVI with a curve. A `CircCurve` that gives only its radius takes the length
   `R·|g2 − g1|`. Curves that would overlap are shortened to fit, with a warning that counts them and names the first
   station (T-309).
+- Unit (T-309, `units.py`): `Units/Metric` or `Units/Imperial` `linearUnit`, else metres. Coordinates, stations,
+  lengths, radii, heights and station equations are converted to metres, with the note `landxml.unit_converted`.
+  Known: metre, millimetre, centimetre, kilometre, foot (0.3048 m), US survey foot (1200/3937 m), inch, mile. Any
+  other is refused (`landxml.unit_refused`). `elevationUnit`, where given, is the unit of the heights. In a file in
+  feet, inches or miles whose gauge is not in metres or millimetres, `appliedCant` is in inches. The reader uses no
+  angle and no gradient of the file, so `angularUnit` and `directionUnit` change nothing.
+- `StaEquation` (T-309): `staInternal`, `staBack`, `staAhead` become a chainage break of the alignment and of a
+  design derived from it. Internal stations stay on the `staStart` basis. A missing `staBack` is the chainage that
+  reaches the place. Left out, each with a warning that names the station: an equation without `staInternal` or
+  `staAhead`, with `staIncrement="decreasing"`, off the alignment, or at the station of another. One whose `staBack`
+  is more than 1 mm from the chainage that reaches it is kept, with a warning.
 - Cant: `appliedCant` as |mm|; gauge/superelevation base auto-detected as metres when < 10; `rotationPoint`
   → `RotationPivot`.
 - Cant `transitionType` (T-169): the value on a `CantStation` applies to the interval that starts at that

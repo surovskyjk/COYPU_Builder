@@ -72,8 +72,8 @@ SAMPLED_TOL_M = 1e-6  # criterion 1: the sampled spacing on straights and arcs
 CENTRE_TOL_M = 1e-9  # criterion 2
 RADIUS_TOL_M = 1e-9
 TRANSITION_BAND_M = 0.005  # measured: the spacing over a transition stays within 1.9 mm below d
-SYNTHETIC_PROFILE_M = 0.010  # measured worst 8.6 mm
-KRALUPY_PROFILE_M = 0.020  # measured worst 17.1 mm (left) and 17.3 mm (right); see the xfail below
+SYNTHETIC_PROFILE_M = 0.002  # 8.6 mm before T-309's second round
+KRALUPY_PROFILE_M = 0.001  # T-178 item 5; 17.1 mm (left) and 17.3 mm (right) before T-309's second round
 EXTENT_TOL_M = 1e-3  # a derived curve end against the independently projected reference curve end
 OVERLAP_EPS_M = 1e-9  # vertical_design's
 WIRE_STATION_TOL_M = 2.5e-3
@@ -290,20 +290,21 @@ def test_the_vpis_sit_at_the_projected_stations_with_the_reference_heights(side)
     reference = evaluate_full(_reference())
     derived = _derived(_reference(), SpacingRule(D, WIDENING), side)
     ref_h = reference.alignment.horizontal
-    for ref_vpi, der_vpi in zip(reference.design.vpis, derived.design.vpis, strict=True):
+    own = [vpi for vpi in derived.design.vpis if not vpi.derived]
+    assert len(derived.design.vpis) > len(own), "the joints of the plan have points of the derivation"
+    for ref_vpi, der_vpi in zip(reference.design.vpis, own, strict=True):
         assert (der_vpi.height, der_vpi.kind) == (ref_vpi.height, ref_vpi.kind)
         assert (der_vpi.radius is None) == (ref_vpi.radius is None)
         point = ref_h.point(np.array([ref_vpi.station]))[0]
         assert der_vpi.station == pytest.approx(_nearest_station(derived.alignment, point), abs=1e-3)
-    moved = [d.station - r.station for r, d in zip(reference.design.vpis, derived.design.vpis, strict=True)]
+    moved = [d.station - r.station for r, d in zip(reference.design.vpis, own, strict=True)]
     assert max(abs(x) for x in moved) > 0.01, "a VPI past the curves is not at the reference's station"
 
 
 @pytest.mark.parametrize("side", [LEFT, RIGHT])
 def test_the_profile_at_projected_cross_sections_is_reported(side):
-    """Item 5 of the geometry: the heights at the projected cross-sections. The synthetic profile climbs
-    through curves of 80 degrees, so the station ratio R′/R in the arcs stretches its grade lines: 8.6 mm at
-    worst, pinned at 10 mm."""
+    """Item 5 of the geometry: the heights at the projected cross-sections, on a profile that climbs through
+    curves of 80 degrees. `tests/accuracy/test_parallel_heights.py` holds the same by a second method."""
     reference = evaluate_full(_reference()).alignment
     derived = _derived(_reference(), SpacingRule(D), side).alignment
     s, _, _, _, sd = _sampled(reference, derived)
@@ -772,6 +773,15 @@ async def test_a_triple_track_follows_one_reference_edit_in_one_command(server_u
         assert await _saved_rows(client, path) == before
 
 
+def _assert_same_profile(found: tuple[VPI, ...], expected: tuple[VPI, ...]) -> None:
+    """An edit keeps the values of before where they are the same place, so the last bits may differ."""
+    assert [(v.kind, v.derived) for v in found] == [(v.kind, v.derived) for v in expected]
+    for was, now in zip(found, expected, strict=True):
+        assert was.station == pytest.approx(now.station, abs=1e-6)
+        assert was.height == pytest.approx(now.height, abs=1e-9)
+        assert was.radius == (None if now.radius is None else pytest.approx(now.radius, rel=1e-9))
+
+
 async def test_inserting_and_deleting_a_reference_vpi_regenerates_the_derived_profile_in_one_command(
     server_url, tmp_path
 ):
@@ -790,16 +800,16 @@ async def test_inserting_and_deleting_a_reference_vpi_regenerates_the_derived_pr
         inserted = _designs(path)
         assert len(inserted[reference].design.vpis) == 5
         expected = derive_parallel(inserted[reference].design, SpacingRule(D, WIDENING), LEFT)
-        assert inserted[derived].design.vpis == expected.vpis
-        assert inserted[derived].design.vpis[2].height == 209.0
+        _assert_same_profile(inserted[derived].design.vpis, expected.vpis)
+        assert [v.height for v in inserted[derived].design.vpis if not v.derived][2] == 209.0
         edit = {"kind": "delete_vpi", "index": 2}
         reply = await client.ok("d", "design.edit", {"design_id": reference, "edit": edit})
         assert [span["alignment_id"] for span in reply["spans"]] == [reference, derived]
         await _saved_rows(client, path)
         deleted = _designs(path)
-        assert len(deleted[derived].design.vpis) == 4
+        assert sum(not v.derived for v in deleted[derived].design.vpis) == 4
         expected = derive_parallel(deleted[reference].design, SpacingRule(D, WIDENING), LEFT)
-        assert deleted[derived].design.vpis == expected.vpis
+        _assert_same_profile(deleted[derived].design.vpis, expected.vpis)
         await client.ok("u1", "history.undo")
         await client.ok("u2", "history.undo")
         assert await _saved_rows(client, path) == before
@@ -933,9 +943,8 @@ def test_kralupy_regenerates_only_over_the_span_of_its_reference_edit(kralupy_pa
 
 
 def test_kralupy_profile_at_projected_cross_sections_is_measured(kralupy_pair):
-    """The worst is 17.1 mm (left) and 17.3 mm (right), near 16.8 km, where the profile changes grade by up
-    to 11 % within 100 m through curves of R = 300 m to 500 m: grade lines between projected VPIs stretch
-    with the station ratio R′/R there. Before 16 km the worst is 4.9 mm."""
+    """T-178 item 5's 1 mm: near 16.8 km the profile changes grade by up to 11 % within 100 m through curves
+    of R = 300 m to 500 m."""
     assert _kralupy_profile_worst(kralupy_pair) <= KRALUPY_PROFILE_M
 
 
@@ -965,34 +974,34 @@ def test_kralupy_vertical_curves_do_not_overlap_and_are_not_clipped(kralupy_pair
 
 
 def test_kralupy_vertical_curves_lie_between_the_projected_reference_curve_ends(kralupy_pair):
-    """Each derived curve is the longest symmetric one about its VPI between the reference curve's begin and
-    end, projected onto the derived track by an independent nearest-point search: one end meets its projected
-    end within 1e-3 m, the other lies inside. The radius follows from that extent, so where the curve lies in
-    an arc it is not the reference's."""
+    """A curve projected as one is the longest symmetric one about its VPI between the reference curve's
+    begin and end, projected onto the derived track by an independent nearest-point search: one end meets its
+    projected end within 1e-3 m, the other lies inside. A curve cut at the joints of the plan (T-309) is part
+    of a row of touching curves that covers it, one of which stands for its VPI."""
     reference, derived, _ = kralupy_pair
     ref_h = reference.alignment.horizontal
-    ref_extents = _curve_extents(reference.alignment)
-    der_extents = {i: (s, b, e) for i, s, b, e in _curve_extents(derived.alignment)}
-    assert set(der_extents) == {i for i, *_ in ref_extents}
-    radii_differ = 0
-    for i, _, begin, end in ref_extents:
-        b_ref, e_ref = ref_h.point(np.array([begin, end]))
-        projected_begin = _nearest_station(derived.alignment, b_ref)
-        projected_end = _nearest_station(derived.alignment, e_ref)
-        _, b, e = der_extents[i]
-        assert b >= projected_begin - EXTENT_TOL_M and e <= projected_end + EXTENT_TOL_M
-        assert min(abs(b - projected_begin), abs(e - projected_end)) <= EXTENT_TOL_M
-        ref_radius, der_radius = reference.design.vpis[i].radius, derived.design.vpis[i].radius
-        assert der_radius is not None and ref_radius is not None
-        radii_differ += abs(der_radius - ref_radius) > 1e-3 * ref_radius
-    assert radii_differ > 0
-
-
-@pytest.mark.xfail(
-    strict=True, reason="T-178 item 5's 1 mm is not met on Kralupy: 17.3 mm measured, reported"
-)
-def test_kralupy_profile_is_within_one_millimetre_at_projected_cross_sections(kralupy_pair):
-    assert _kralupy_profile_worst(kralupy_pair) <= 1e-3
+    vpis = derived.design.vpis
+    found = [(vpis[i], b, e) for i, _, b, e in _curve_extents(derived.alignment)]
+    whole = cut = 0
+    for i, station, begin, end in _curve_extents(reference.alignment):
+        at, projected_begin, projected_end = (
+            _nearest_station(derived.alignment, point)
+            for point in ref_h.point(np.array([station, begin, end]))
+        )
+        own = [(b, e) for vpi, b, e in found if not vpi.derived and abs(vpi.station - at) <= EXTENT_TOL_M]
+        if own:
+            [(b, e)] = own
+            assert b >= projected_begin - EXTENT_TOL_M and e <= projected_end + EXTENT_TOL_M
+            assert min(abs(b - projected_begin), abs(e - projected_end)) <= EXTENT_TOL_M
+            whole += 1
+            continue
+        # the ends of two curves nearer than KNOT_GAP_M to each other are one
+        row = [(v, b, e) for v, b, e in found if e > projected_begin + 0.2 and b < projected_end - 0.2]
+        assert sum(not vpi.derived for vpi, _, _ in row) == 1, f"curve {i}: one piece stands for its VPI"
+        assert row[0][1] <= projected_begin + 0.2 and row[-1][2] >= projected_end - 0.2
+        assert all(a[2] == pytest.approx(b[1], abs=1e-6) for a, b in zip(row, row[1:], strict=False))
+        cut += 1
+    assert whole > 0 and cut > 0
 
 
 async def test_kralupy_parallel_track_is_served_and_exports_to_landxml(server_url, tmp_path):

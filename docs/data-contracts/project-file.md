@@ -63,8 +63,9 @@ Rows of each kind in `entity`:
 
 - **`alignment`:** `id` is the alignment id. `data` is `{"alignment": <Alignment>, "warnings": [...],
   "profile_idealised": bool}`, plus `"ifc_global_id": text` for an alignment imported from an IFC file (T-223 B):
-  the GlobalId of its `IfcAlignment`, which a re-import matches. Other rows have no such key, so their bytes are
-  unchanged.
+  the GlobalId of its `IfcAlignment`, which a re-import matches, and `"chainage_breaks": [{"station", "back",
+  "ahead"}, ...]` for one whose LandXML file has station equations (T-309). Other rows have no such keys, so their
+  bytes are unchanged. An alignment saved before T-309 has none: import its file again to read them.
 - **`run`:** `id` is the run id, `parent` its alignment id or NULL. `data` is `{"run": <KinematicsRun>,
   "source": "coypu" | "csv", "trainset_id": id | null}`.
 - **`trainset`:** `id` is the trainset id. `data` is the encoded `Trainset`.
@@ -80,8 +81,8 @@ Rows of each kind in `entity`:
   blob; `index` is the alignment's place among the file's alignments, and `alignment` the SHA-256 of the
   alignment's encoding as the import made it, its name left blank, so the text is used while the alignment's
   geometry is unedited, after a rename too. `unkept` names why an imported alignment has no text:
-  `several_alignments`, `optimised`, `too_large` (over the 512 MiB of one stored product) or `over_budget` (the
-  project's texts over 2 GiB in all). `inputs` is a `|u1` blob of
+  `several_alignments`, `optimised`, `too_large` (over the 512 MiB of one stored product), `over_budget` (the
+  project's texts over 2 GiB in all) or `other_unit` (the file is not in metres, which COYPU reads every file in). `inputs` is a `|u1` blob of
   the JSON `{"settings": <the archive's settingsData> | null, "stop_rows": [[km, dwell s, name], ...] | null,
   "stops": [<Stop>] | null, "vehicles": {<trainset id>: <the vehicle's raw rows>}}`. The import that keeps them
   records the row in its own history entry, so its undo drops them. A file without the row (saved before
@@ -293,7 +294,8 @@ and deletes it with the variant commands, and `entity.set_status`, `entity.set_s
 - **`data`** is `{"derivation": <report> | null, "design": <design>}`, canonical: keys sorted, no spaces, non-ASCII
   kept, no NaN or Infinity, every float as its shortest round-trip text, the locks of a PI as a sorted list.
   `derivation` is the derivation report of a derived design, null for a design made in the app. `design` holds the
-  design without its id: the row's `id` is the design's id. So a copy in another variant holds the identical `data`,
+  design without its id: the row's `id` is the design's id. A VPI that the derivation of a parallel track set holds
+  `"derived": true` (T-309); others have no such key. So a copy in another variant holds the identical `data`,
   and `variant.compare` reports it `same` until one of them is edited, then `changed` in `data`.
 - **`provenance`** is `{"derived_from": "<alignment id>"}` for a design derived from an imported alignment, which the
   file must hold, and null for a design made in the app.

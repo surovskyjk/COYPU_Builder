@@ -34,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_design.alignment.alignment_design import AlignmentDesign
+from coypu_design.alignment.alignment_design import AlignmentDesign, ChainageBreak
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_design.cost.schema import KIND as PRICELIST_KIND
 from coypu_design.materials.schema import KIND as MATERIAL_KIND
@@ -166,6 +166,7 @@ class StoredAlignment:
     warnings: tuple[str, ...] = ()
     profile_idealised: bool = False
     ifc_global_id: str | None = None  # the GlobalId of the IfcAlignment it was imported from (T-223 B)
+    chainage_breaks: tuple[ChainageBreak, ...] = ()  # the station equations of its file (T-309)
 
 
 @dataclass(frozen=True)
@@ -783,6 +784,8 @@ def alignment_images(alignment_id: str, stored: StoredAlignment) -> list[RowImag
     }
     if stored.ifc_global_id is not None:  # only an IFC import writes it, so other rows keep their bytes
         data["ifc_global_id"] = stored.ifc_global_id
+    if stored.chainage_breaks:  # as above
+        data["chainage_breaks"] = design_codec.breaks_to_builtin(stored.chainage_breaks)
     return _entity_images(alignment_id, "alignment", None, data, blobs)
 
 
@@ -1443,6 +1446,7 @@ def _decode_entities(
                     _strings(data["warnings"]),
                     _flag(data["profile_idealised"]),
                     _optional_text(data.get("ifc_global_id")),
+                    design_codec.breaks_from_builtin(data.get("chainage_breaks", [])),
                 )
             elif kind == "run":
                 runs_raw.append((row_id, parent, data))
@@ -2764,6 +2768,7 @@ def decode_entity(
                 _strings(data["warnings"]),
                 _flag(data["profile_idealised"]),
                 _optional_text(data.get("ifc_global_id")),
+                design_codec.breaks_from_builtin(data.get("chainage_breaks", [])),
             )
         if kind == "trainset":
             return codec.decode(Trainset, data, blobs)

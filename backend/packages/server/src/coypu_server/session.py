@@ -12,7 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
-from coypu_design.alignment.alignment_design import AlignmentDesign
+from coypu_design.alignment.alignment_design import AlignmentDesign, ChainageBreak
 from coypu_design.alignment.parallel import DerivedTrack
 from coypu_document import coypub, migrations
 from coypu_document.coypub import StageRecord, StoredReading, VariantRecord, WbsRecord
@@ -79,6 +79,7 @@ class AlignmentEntry:
     # A new entry takes a new generation: a cache keyed on the alignments (the vegetation mesh) follows them.
     generation: int = field(default_factory=next_generation)
     ifc_global_id: str | None = None  # the GlobalId of the IfcAlignment it was imported from (T-223 B)
+    chainage_breaks: tuple[ChainageBreak, ...] = ()  # the station equations of its file (T-309)
 
 
 @dataclass(frozen=True)

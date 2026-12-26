@@ -14,8 +14,8 @@ stay on the desktop.
    **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
 3. **Put the headset on.** You stand where the desktop camera was. If it was high above the ground, you stand on
-   the ground at the place it looked at. As soon as your head is still for a moment, a panel stands in front of
-   you:
+   the ground at the place it looked at, beside the track if that is where it looked. As soon as your head is
+   still for a moment, a panel stands in front of you:
 
    ![The welcome panel in VR: ride in the cab, walk, model on a table, show me how, and the comfort choices](../img/30-vr-welcome.png)
 

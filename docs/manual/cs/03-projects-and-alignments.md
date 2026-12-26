@@ -92,7 +92,11 @@ Pravidla, na kterých záleží při přípravě souboru:
   směřuje na západ a X na jih), Builder čte `E = −second value`, `N = −first value` (E je záporná druhá hodnota,
   N je záporná první hodnota). Jsou-li záporné, jde už o východní a severní souřadnici a použijí se tak, jak
   jsou zapsány.
-- **Staničení** je v absolutních metrech, počítaných od atributu `staStart` trasy.
+- **Jednotky.** Element `Units` uvádí délkovou jednotku souboru. Metry, milimetry, centimetry, kilometry, stopy,
+  americké zeměměřické stopy, palce a míle se převedou na metry a import jednotku uvede. Jiná jednotka je odmítnuta.
+- **Staničení** je v absolutních metrech, počítaných od atributu `staStart` trasy. **Skok staničení** (`StaEquation`)
+  mění od svého místa dál staničení, které se zobrazuje a exportuje, a návrh odvozený z trasy ho převezme. Skok, který
+  převzít nejde, například protože by staničení klesalo, uvede import ve varování i s jeho polohou.
 - **Přechodnice** jsou klotoidy, Blossovy křivky nebo kubické paraboly, podle atributu `spiType` v souboru.
   Přechodnice neznámého typu, nebo kubická parabola, kterou import nedokáže umístit, se počítá jako klotoida,
   a import to uvede jako varování. Každý prvek se umístí do svého

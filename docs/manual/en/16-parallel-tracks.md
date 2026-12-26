@@ -34,7 +34,10 @@ needs a longer transition than the straight allows.
   row's radius, the spacing grows by that row's widening (the row with the smallest radius that still
   covers the curve applies).
 - Its transitions are of the same kinds as the reference's, with lengths solved so the curves stay concentric.
-- Its profile has the reference's VPIs, heights and vertical radii, placed at the points opposite them.
+- Its profile keeps both tracks level: straight across from each point of the reference, the derived track has the
+  same height. On a grade in a curve the inner track is shorter, so its gradient is a little steeper there. So its
+  profile has vertical curves of its own along the transitions, and a short rounding at each end of a curve without
+  transitions. They belong to the derivation, and the checks do not divide a grade at them: it is reported once.
 - Its cant is the reference's, curve by curve, unless you give a curve a cant of its own.
 
 ## Editing the spacing
@@ -50,6 +53,14 @@ the side, and the spacing rule:
 
 Each change rebuilds the track at once, as one change that Ctrl+Z undoes. A rule the track cannot be built
 with is refused with the reason under the fields, and the old values come back.
+
+## A track from an older project
+
+Earlier versions kept the heights only at the reference's own VPIs: on 40 ‰ in a curve of R 300 m the two tracks could
+be 8 cm apart in height. Opening such a project changes nothing, but it names each track concerned. Open the track in
+edit mode: the Inspector says how many millimetres it is off. Press **Derive again** to compute its heights anew. The
+corridor and the quantities along it are then marked out of date, the History panel lists the step, and
+Ctrl+Z takes it back. Any change of the reference or of the spacing derives the track anew as well.
 
 ## The derived track in the 3D view
 

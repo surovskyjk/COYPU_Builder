@@ -90,7 +90,11 @@ Rules that matter when you prepare a file:
   both ways of writing are accepted. If all coordinate values in the file are positive (the traditional
   Y, X notation with Y to the west and X to the south), Builder reads `E = −second value`,
   `N = −first value`. If they are negative, they are already East and North and are used as written.
-- **Stations** are absolute metres, counted from the alignment's `staStart`.
+- **Units.** The file's `Units` element names its unit of length. Metres, millimetres, centimetres, kilometres, feet,
+  US survey feet, inches and miles are converted to metres, and the import names the unit. Any other unit is refused.
+- **Stations** are absolute metres, counted from the alignment's `staStart`. A **station equation** (`StaEquation`)
+  changes the chainage that is shown and exported from its place on, and a design made from the alignment keeps
+  it. One that cannot be kept, for example because the chainage would fall, is named in a warning with its station.
 - **Transition curves** are clothoids, Bloss curves or cubic parabolas, chosen by the file's `spiType`. A
   transition with a type the import does not know, or a cubic parabola the import cannot place, is computed as
   a clothoid, and the import reports it as a warning. Each element is placed at

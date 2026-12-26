@@ -17,7 +17,6 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_gis.jobs import default_token
 from coypu_io_gis.realitymesh.raw import (
     MAX_MATERIALS,
     MAX_PICTURES,
@@ -335,6 +334,8 @@ def read_glb(path: Path, name: str, check: Callable[[int], None] = lambda _bytes
 
 def glance(path: Path) -> tuple[tuple[np.ndarray, np.ndarray], dict[str, int]]:
     """The bounds and the counts the file states, without reading its triangles."""
+    from coypu_io_gis.jobs import default_token  # deferred (ADR 0012)
+
     token = default_token(path.name)
     glb = _Glb(path, path.name, lambda _bytes: token.check())
     low, high, count = np.full(3, np.inf), np.full(3, -np.inf), 0

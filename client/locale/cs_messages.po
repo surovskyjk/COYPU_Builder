@@ -2998,6 +2998,26 @@ msgstr "Soubor uvádí {crs}, což není souřadnicový systém, který by kniho
 msgid "landxml.curve_points"
 msgstr "Oblouk {index} potřebuje střed a koncový bod"
 
+#. the station equation at {station:.3f} m names a chainage before it that is not the one the line reaches there; the chainage after it is the file's
+msgid "landxml.equation_back"
+msgstr "Skok staničení v {station:km} uvádí před sebou jiné staničení, než jaké tam trasa má; staničení za ním je podle souboru"
+
+#. the station equation at {station:.3f} m was left out: it makes the chainage fall along the line, which Builder does not support
+msgid "landxml.equation_decreasing"
+msgstr "Skok staničení v {station:km} byl vynechán: staničení by za ním ve směru trasy klesalo a to Builder nepodporuje"
+
+#. the station equation at {station:.3f} m was left out: it lacks its internal station or the chainage ahead of it
+msgid "landxml.equation_incomplete"
+msgstr "Skok staničení v {station:km} byl vynechán: chybí mu poloha na trase nebo staničení za ním"
+
+#. the station equation at {station:.3f} m was left out: the station is not on the alignment
+msgid "landxml.equation_outside"
+msgstr "Skok staničení v {station:km} byl vynechán: na trase takové místo není"
+
+#. the station equation at {station:.3f} m was left out: another one is at the same station
+msgid "landxml.equation_repeated"
+msgstr "Skok staničení v {station:km} byl vynechán: na stejném místě už jeden je"
+
 #. {where} has a control character (tab, newline or another code below 0x20), which LandXML cannot carry unchanged; rename it
 msgid "landxml.name_control"
 msgstr "{where}: název obsahuje řídicí znak (tabulátor, konec řádku), který LandXML nepřenese: přejmenujte ho"
@@ -3037,6 +3057,14 @@ msgstr "Přechodnice {index} nemá délku"
 #. surface '{surface}' has no faces and will be skipped
 msgid "landxml.surface_no_faces"
 msgstr "Povrch „{surface}“ nemá žádné plochy a bude vynechán"
+
+#. the file gives its lengths in '{unit}'; they were converted to metres (1 unit = {metres:.9g} m)
+msgid "landxml.unit_converted"
+msgstr "Délky v souboru jsou v jednotce „{unit}“; byly převedeny na metry (1 jednotka = {metres:.9g} m)"
+
+#. the file gives its lengths in '{unit}', a unit Builder does not know: it reads metres, millimetres, centimetres, kilometres, feet, US survey feet, inches and miles
+msgid "landxml.unit_refused"
+msgstr "Délky v souboru jsou v jednotce „{unit}“, kterou Builder nezná: čte metry, milimetry, centimetry, kilometry, stopy, americké zeměměřické stopy, palce a míle"
 
 #. the linear unit '{unit}' is not recognised; set the length of one unit in metres if it is not the metre
 msgid "landxml.unknown_unit"
@@ -3377,6 +3405,10 @@ msgstr "„{name}“ potřebuje čtečku formátu „{reader}“, která není n
 #. could not copy '{name}' into the project's working store: {reason}
 msgid "open.not_copied"
 msgstr "Soubor „{name}“ se nepodařilo zkopírovat do pracovního úložiště projektu: {reason}"
+
+#. the parallel track '{name}' was derived by an earlier version of Builder: on grades in curves its heights are up to {mm:.0f} mm from those of its reference; edit it and press Derive again
+msgid "open.parallel_outdated"
+msgstr "Souběžnou kolej „{name}“ odvodila starší verze programu: v obloucích ve sklonu se její výšky liší od výchozí koleje až o {mm:.0f} mm; otevřete ji k úpravám a stiskněte Odvodit znovu"
 
 #. {count} box answer(s) of {kind} were read
 msgid "osm.answers_read"
@@ -5701,6 +5733,10 @@ msgstr "Projekt neuvádí výškový systém, a proto je v souboru napsáno, že
 #. choose a line: the axis, a rail or an offset
 msgid "setting_out.no_line"
 msgstr "Vyberte linii: osu, kolejnici, nebo odsazení"
+
+#. Y and X, both positive, are the coordinates of the Křovák grid (EPSG:5514); the project is in '{grid}', so choose E, N of the project
+msgid "setting_out.order_not_krovak"
+msgstr "Kladné souřadnice Y a X patří ke Křovákovu zobrazení (EPSG:5514); projekt je v systému „{grid}“, zvolte proto E, N projektu"
 
 #. the table would hold more than {limit} points; choose a longer interval
 msgid "setting_out.too_many"

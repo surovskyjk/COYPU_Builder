@@ -43,9 +43,12 @@ SAVED_BEFORE = "saved_before"
 SEVERAL_ALIGNMENTS = "several_alignments"
 OPTIMISED = "optimised"
 TOO_LARGE = "too_large"
+OTHER_UNIT = "other_unit"  # its file is not in metres, which COYPU would read as metres (T-309)
 OVER_BUDGET = "over_budget"
 DAMAGED = "damaged"
-REASONS = frozenset({SAVED_BEFORE, SEVERAL_ALIGNMENTS, OPTIMISED, TOO_LARGE, OVER_BUDGET, DAMAGED})
+REASONS = frozenset(
+    {SAVED_BEFORE, SEVERAL_ALIGNMENTS, OPTIMISED, TOO_LARGE, OVER_BUDGET, DAMAGED, OTHER_UNIT}
+)
 """Why an imported alignment has no kept text: the reason keys a record holds, and `SAVED_BEFORE` for an
 alignment the record does not name (a project saved before this task)."""
 

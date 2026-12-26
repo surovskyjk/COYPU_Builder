@@ -578,7 +578,7 @@ msgid_plural "%s materials"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_alignment/derive_dialog.gd:183 client/addons/coypu_alignment/derived_track_section.gd:215 client/addons/coypu_profile/bands_strip.gd:441 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:469 client/addons/coypu_shell/ui/view/diagnostics_legend.gd:239
+#: client/addons/coypu_alignment/derive_dialog.gd:183 client/addons/coypu_alignment/derived_track_section.gd:236 client/addons/coypu_profile/bands_strip.gd:441 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:469 client/addons/coypu_shell/ui/view/diagnostics_legend.gd:239
 msgid "%s mm"
 msgstr ""
 
@@ -672,7 +672,7 @@ msgid_plural "%s places to look at:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_checks/pack_details_dialog.gd:78 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:142 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3078 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:129
+#: client/addons/coypu_checks/pack_details_dialog.gd:78 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:142 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3078 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:140
 msgid "%s point"
 msgid_plural "%s points"
 msgstr[0] ""
@@ -1934,7 +1934,7 @@ msgstr ""
 msgid "Add vehicle…"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:201
+#: client/addons/coypu_alignment/derived_track_section.gd:222
 msgid "Add widening row"
 msgstr ""
 
@@ -2390,7 +2390,7 @@ msgstr ""
 msgid "At an angle"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:322
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:346
 msgid "At an interval"
 msgstr ""
 
@@ -2488,7 +2488,7 @@ msgstr ""
 msgid "Automatic uses a graphics card Blender can use, and the processor otherwise."
 msgstr ""
 
-#: client/addons/coypu_measure/measure_panel.gd:94 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:336
+#: client/addons/coypu_measure/measure_panel.gd:94 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:360
 msgid "Axis"
 msgstr ""
 
@@ -2736,7 +2736,7 @@ msgstr ""
 msgid "Brings the wearer back to a good position, facing forward"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:269 client/addons/coypu_checks/report/check_report_export_dialog.gd:245 client/addons/coypu_quantities/report_export_dialog.gd:338 client/addons/coypu_review/bcf_export_dialog.gd:45 client/addons/coypu_sheets/drawing_export_dialog.gd:429 client/addons/coypu_sheets/model_dxf_dialog.gd:431 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:444 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:392 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:515 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:423 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:374 client/addons/coypu_shell/ui/references/pack_dialog.gd:283 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:52
+#: client/addons/coypu_alignment/csv_design_dialog.gd:269 client/addons/coypu_checks/report/check_report_export_dialog.gd:245 client/addons/coypu_quantities/report_export_dialog.gd:338 client/addons/coypu_review/bcf_export_dialog.gd:45 client/addons/coypu_sheets/drawing_export_dialog.gd:429 client/addons/coypu_sheets/model_dxf_dialog.gd:431 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:444 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:392 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:515 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:423 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:399 client/addons/coypu_shell/ui/references/pack_dialog.gd:283 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:52
 msgid "Browse…"
 msgstr ""
 
@@ -3042,7 +3042,7 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:392 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:122 client/addons/coypu_xr/desktop/xr_desktop.gd:191 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:417 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:122 client/addons/coypu_xr/desktop/xr_desktop.gd:191 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -3054,7 +3054,7 @@ msgstr ""
 msgid "Cancel export"
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:264 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:258 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:240 client/tests/unit/test_gltf_export_dialog.gd:166
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:264 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:258 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:264 client/tests/unit/test_gltf_export_dialog.gd:166
 msgid "Cancelled: no file was written."
 msgstr ""
 
@@ -3086,7 +3086,7 @@ msgstr ""
 msgid "Cant (mm)"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:204
+#: client/addons/coypu_alignment/derived_track_section.gd:225
 msgid "Cant per curve"
 msgstr ""
 
@@ -3270,7 +3270,7 @@ msgstr ""
 msgid "Choose a file."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:440 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:370
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:440 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:395
 msgid "Choose a file; it must be outside the project folder"
 msgstr ""
 
@@ -3478,7 +3478,7 @@ msgstr ""
 msgid "Choose the program's file."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:86
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:97
 msgid "Choose the track first."
 msgstr ""
 
@@ -3498,7 +3498,7 @@ msgstr ""
 msgid "Choose where to save the drawings first."
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:97 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:99
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:103 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:97 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:110
 msgid "Choose where to save the file first."
 msgstr ""
 
@@ -3714,7 +3714,7 @@ msgstr ""
 msgid "Clock from the edge"
 msgstr ""
 
-#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1763 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:47 client/addons/coypu_shell/ui/references/references_panel.gd:64 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2748 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:230 client/addons/coypu_xr/markup_panel.gd:101
+#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1763 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:47 client/addons/coypu_shell/ui/references/references_panel.gd:64 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2748 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:230 client/addons/coypu_xr/markup_panel.gd:101
 msgid "Close"
 msgstr ""
 
@@ -3866,6 +3866,10 @@ msgstr ""
 msgid "Compute speeds failed: %s"
 msgstr ""
 
+#: client/addons/coypu_alignment/derived_track_section.gd:63
+msgid "Compute this track's heights again from its reference. Ctrl+Z takes it back."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:682
 msgid "Computed by the shared COYPU engines from the project as it is now."
 msgstr ""
@@ -3958,7 +3962,7 @@ msgstr ""
 msgid "Coordinate order"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:352
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:376
 msgid "Coordinates"
 msgstr ""
 
@@ -4284,7 +4288,7 @@ msgstr ""
 msgid "Daylight to"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:354
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:379
 msgid "Decimals"
 msgstr ""
 
@@ -4492,6 +4496,10 @@ msgstr ""
 msgid "Derive a design"
 msgstr ""
 
+#: client/addons/coypu_alignment/derived_track_section.gd:62
+msgid "Derive again"
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:1266 client/addons/coypu_alignment/derive_dialog.gd:37
 msgid "Derive design"
 msgstr ""
@@ -4500,7 +4508,11 @@ msgstr ""
 msgid "Derive design…"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:190
+#: client/addons/coypu_alignment/derived_track_section.gd:211
+msgid "Derived by an earlier version: on grades in curves its heights are up to %s mm from those of its reference."
+msgstr ""
+
+#: client/addons/coypu_alignment/derived_track_section.gd:207
 msgid "Derived from “%s”"
 msgstr ""
 
@@ -4528,7 +4540,7 @@ msgstr ""
 msgid "Design objects"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:56
+#: client/addons/coypu_alignment/derived_track_section.gd:68
 msgid "Detach"
 msgstr ""
 
@@ -4672,7 +4684,7 @@ msgstr ""
 msgid "Ditches"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:384
 msgid "Document (.pdf)"
 msgstr ""
 
@@ -4912,7 +4924,7 @@ msgstr ""
 msgid "E, N"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:352
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:219
 msgid "E, N of the project"
 msgstr ""
 
@@ -5064,7 +5076,7 @@ msgstr ""
 msgid "Empties the field: the checks read the limits valid today"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:216
+#: client/addons/coypu_alignment/derived_track_section.gd:237
 msgid "Empty: the cant of the reference's curve, %s mm. A value is this track's own cant."
 msgstr ""
 
@@ -5132,11 +5144,11 @@ msgstr ""
 msgid "Enter a number for no data"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:305 client/addons/coypu_alignment/design_inspector_section.gd:361
+#: client/addons/coypu_alignment/derived_track_section.gd:326 client/addons/coypu_alignment/design_inspector_section.gd:361
 msgid "Enter a number."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:305
+#: client/addons/coypu_alignment/derived_track_section.gd:326
 msgid "Enter a positive number."
 msgstr ""
 
@@ -5156,7 +5168,7 @@ msgstr ""
 msgid "Enter or a double-click goes to the chosen change: the later changes are undone, or the earlier ones redone."
 msgstr ""
 
-#: client/addons/coypu_sheets/drawing_export_dialog.gd:102 client/addons/coypu_sheets/model_dxf_dialog.gd:105 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:189 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:99 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:99 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:101 client/tests/unit/test_ifc_export_dialog.gd:132
+#: client/addons/coypu_sheets/drawing_export_dialog.gd:102 client/addons/coypu_sheets/model_dxf_dialog.gd:105 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:189 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:99 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:99 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:112 client/tests/unit/test_ifc_export_dialog.gd:132
 msgid "Enter the full path of the file, including its folder."
 msgstr ""
 
@@ -5340,7 +5352,7 @@ msgstr ""
 msgid "Existing"
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:436 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:397 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:378
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:436 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:397 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:403
 msgid "Existing file"
 msgstr ""
 
@@ -5360,7 +5372,7 @@ msgstr ""
 msgid "Exit transition"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:130 client/addons/coypu_checks/report/check_report_export_dialog.gd:35 client/addons/coypu_quantities/report_export_dialog.gd:42 client/addons/coypu_review/bcf_export_dialog.gd:26 client/addons/coypu_sheets/drawing_export_dialog.gd:71 client/addons/coypu_sheets/model_dxf_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:571 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:56 client/addons/coypu_shell/ui/top_bar/ribbon.gd:479 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:96
+#: client/addons/coypu_alignment/csv_design_dialog.gd:130 client/addons/coypu_checks/report/check_report_export_dialog.gd:35 client/addons/coypu_quantities/report_export_dialog.gd:42 client/addons/coypu_review/bcf_export_dialog.gd:26 client/addons/coypu_sheets/drawing_export_dialog.gd:71 client/addons/coypu_sheets/model_dxf_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:571 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:58 client/addons/coypu_shell/ui/top_bar/ribbon.gd:479 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:96
 msgid "Export"
 msgstr ""
 
@@ -5736,7 +5748,7 @@ msgstr ""
 msgid "Forgets the place on this computer. No file and no project is changed."
 msgstr ""
 
-#: client/addons/coypu_checks/report/check_report_export_dialog.gd:227 client/addons/coypu_quantities/report_export_dialog.gd:298 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3010 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:40
+#: client/addons/coypu_checks/report/check_report_export_dialog.gd:227 client/addons/coypu_quantities/report_export_dialog.gd:298 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3010 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:384 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:40
 msgid "Format"
 msgstr ""
 
@@ -6754,7 +6766,7 @@ msgstr ""
 msgid "Interface style"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:324
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:348
 msgid "Interval, m"
 msgstr ""
 
@@ -7080,7 +7092,7 @@ msgstr ""
 msgid "LandXML surface"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:361 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:104
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:386 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:104
 msgid "Language"
 msgstr ""
 
@@ -7200,7 +7212,7 @@ msgstr ""
 msgid "Left out or changed"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:336
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:360
 msgid "Left rail"
 msgstr ""
 
@@ -7512,11 +7524,11 @@ msgstr ""
 msgid "Main line"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:322
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:346
 msgid "Main points"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:322
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:346
 msgid "Main points and an interval"
 msgstr ""
 
@@ -7592,7 +7604,7 @@ msgstr ""
 msgid "Make this example pack the active pack of %s. Its values are made up."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:57
+#: client/addons/coypu_alignment/derived_track_section.gd:69
 msgid "Make this track an independent design: it keeps its geometry, its PIs can be dragged, and it no longer follows its reference."
 msgstr ""
 
@@ -8192,7 +8204,7 @@ msgstr ""
 msgid "No WBS node holds the object"
 msgstr ""
 
-#: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:238 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:251 client/addons/coypu_shell/ui/references/reference_store.gd:271
+#: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:262 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:251 client/addons/coypu_shell/ui/references/reference_store.gd:271
 msgid "No answer from the backend."
 msgstr ""
 
@@ -8536,7 +8548,7 @@ msgstr ""
 msgid "None yet: import a DXF, or drop one on the window."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:348
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:372
 msgid "None, or such as -2.5; 3 (left is positive)"
 msgstr ""
 
@@ -8880,7 +8892,7 @@ msgstr ""
 msgid "Offset: click a point to read its station, offset and height on the design. Esc leaves the tool."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:345
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:369
 msgid "Offsets, m"
 msgstr ""
 
@@ -9270,7 +9282,7 @@ msgstr ""
 msgid "PDF to print"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:746 client/addons/coypu_alignment/alignment_editor.gd:760 client/addons/coypu_alignment/derived_track_section.gd:211 client/addons/coypu_alignment/design_inspector_section.gd:220
+#: client/addons/coypu_alignment/alignment_editor.gd:746 client/addons/coypu_alignment/alignment_editor.gd:760 client/addons/coypu_alignment/derived_track_section.gd:232 client/addons/coypu_alignment/design_inspector_section.gd:220
 msgid "PI %d"
 msgstr ""
 
@@ -9366,7 +9378,7 @@ msgstr ""
 msgid "Parallel"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:37
+#: client/addons/coypu_alignment/derived_track_section.gd:39
 msgid "Parallel track"
 msgstr ""
 
@@ -9762,7 +9774,7 @@ msgstr ""
 msgid "Pointing hand: right"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:321
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:345
 msgid "Points"
 msgstr ""
 
@@ -10030,7 +10042,7 @@ msgstr ""
 msgid "R under %s"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:234
+#: client/addons/coypu_alignment/derived_track_section.gd:255
 msgid "R ≤"
 msgstr ""
 
@@ -10346,7 +10358,7 @@ msgstr ""
 msgid "Remove this revision row."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:241
+#: client/addons/coypu_alignment/derived_track_section.gd:262
 msgid "Remove this row"
 msgstr ""
 
@@ -10494,7 +10506,7 @@ msgstr ""
 msgid "Replace the PIs and VPIs of the selected design"
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:439 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:381
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:439 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:406
 msgid "Replace the existing file"
 msgstr ""
 
@@ -10678,7 +10690,7 @@ msgstr ""
 msgid "Right of the direction of travel"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:336
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:360
 msgid "Right rail"
 msgstr ""
 
@@ -10906,11 +10918,11 @@ msgstr ""
 msgid "Save the project…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:408
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:433
 msgid "Save the setting-out table"
 msgstr ""
 
-#: client/addons/coypu_sheets/drawing_export_dialog.gd:418 client/addons/coypu_sheets/model_dxf_dialog.gd:421 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:436 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:382 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:505 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:364
+#: client/addons/coypu_sheets/drawing_export_dialog.gd:418 client/addons/coypu_sheets/model_dxf_dialog.gd:421 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:436 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:382 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:505 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:389
 msgid "Save to"
 msgstr ""
 
@@ -11182,11 +11194,11 @@ msgstr ""
 msgid "Sets the project's sun time; the presentation look then shows the sun at that time"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:55
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:57
 msgid "Setting-out table"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:128
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:139
 msgid "Setting-out table written: %s, %s"
 msgstr ""
 
@@ -11474,11 +11486,11 @@ msgstr ""
 msgid "Side (1 left, -1 right)"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:191 client/tests/unit/test_parallel_tracks.gd:615
+#: client/addons/coypu_alignment/derived_track_section.gd:212 client/tests/unit/test_parallel_tracks.gd:615
 msgid "Side: left"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:191
+#: client/addons/coypu_alignment/derived_track_section.gd:212
 msgid "Side: right"
 msgstr ""
 
@@ -11692,7 +11704,7 @@ msgstr ""
 msgid "Sources"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:193
+#: client/addons/coypu_alignment/derived_track_section.gd:214
 msgid "Spacing"
 msgstr ""
 
@@ -11924,7 +11936,7 @@ msgstr ""
 msgid "Stop the export or the validation."
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:464 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:459 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:393
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:464 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:459 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:418
 msgid "Stop the export; no file is written."
 msgstr ""
 
@@ -12230,7 +12242,7 @@ msgstr ""
 msgid "Text size"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:384
 msgid "Text table (.csv)"
 msgstr ""
 
@@ -12370,7 +12382,7 @@ msgstr ""
 msgid "The backend did not answer, so the server of “%s” is not known. Retry asks the backend again."
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:332 client/addons/coypu_alignment/derived_track_section.gd:344 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:273
+#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:353 client/addons/coypu_alignment/derived_track_section.gd:371 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:273
 msgid "The backend did not answer."
 msgstr ""
 
@@ -12706,7 +12718,7 @@ msgstr ""
 msgid "The display resolution must be above 0"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:193
+#: client/addons/coypu_alignment/derived_track_section.gd:214
 msgid "The distance between the two tracks' centre lines on straights, in metres."
 msgstr ""
 
@@ -13162,7 +13174,7 @@ msgstr ""
 msgid "The inspection is still running"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:90
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:101
 msgid "The interval must be from %s to %s m."
 msgstr ""
 
@@ -13700,7 +13712,7 @@ msgstr ""
 msgid "The pointer meets no ground here. Click another place."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:330
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:354
 msgid "The points lie at whole multiples of the interval of the shown chainage."
 msgstr ""
 
@@ -13940,7 +13952,7 @@ msgstr ""
 msgid "The route could not be added."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:235
+#: client/addons/coypu_alignment/derived_track_section.gd:256
 msgid "The row applies to curves whose radius is at most this, in metres."
 msgstr ""
 
@@ -14300,7 +14312,7 @@ msgstr ""
 msgid "The track ends at {at} without a buffer stop"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:220
+#: client/addons/coypu_alignment/derived_track_section.gd:241
 msgid "The track has no curves."
 msgstr ""
 
@@ -14456,7 +14468,7 @@ msgstr ""
 msgid "The whole variant with its surroundings, or what lies beside a stretch of one alignment of the variant shown."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:237
+#: client/addons/coypu_alignment/derived_track_section.gd:258
 msgid "The widening added to the spacing in those curves, in metres."
 msgstr ""
 
@@ -14758,7 +14770,7 @@ msgstr ""
 msgid "Tick at least one section"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:96
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:107
 msgid "Tick the axis or a rail, or type an offset."
 msgstr ""
 
@@ -14934,7 +14946,7 @@ msgstr ""
 msgid "Total"
 msgstr ""
 
-#: client/addons/coypu_library/library_panel.gd:393 client/addons/coypu_measure/measure_panel.gd:93 client/addons/coypu_quantities/quantities_session.gd:727 client/addons/coypu_sheets/table_options_panel.gd:162 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:320 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:84 client/addons/coypu_shell/ui/top_bar/ribbon.gd:407 client/addons/coypu_shell/ui/top_bar/ribbon.gd:408 client/tests/unit/test_data_text.gd:26
+#: client/addons/coypu_library/library_panel.gd:393 client/addons/coypu_measure/measure_panel.gd:93 client/addons/coypu_quantities/quantities_session.gd:727 client/addons/coypu_sheets/table_options_panel.gd:162 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:344 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:84 client/addons/coypu_shell/ui/top_bar/ribbon.gd:407 client/addons/coypu_shell/ui/top_bar/ribbon.gd:408 client/tests/unit/test_data_text.gd:26
 msgid "Track"
 msgstr ""
 
@@ -15182,7 +15194,7 @@ msgstr ""
 msgid "Type the name of the place, or press Esc."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:93
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:104
 msgid "Type the offsets as numbers in metres between semicolons, such as -2.5; 3."
 msgstr ""
 
@@ -15242,7 +15254,7 @@ msgstr ""
 msgid "Unnamed"
 msgstr ""
 
-#: client/addons/coypu_sheets/set_generation_dialog.gd:83 client/addons/coypu_shell/ui/dialogs/export_issues.gd:75 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:312 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:195 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:453 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1321 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1115
+#: client/addons/coypu_sheets/set_generation_dialog.gd:83 client/addons/coypu_shell/ui/dialogs/export_issues.gd:75 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:312 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:208 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:453 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1321 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1115
 msgid "Unnamed alignment"
 msgstr ""
 
@@ -15796,7 +15808,7 @@ msgstr ""
 msgid "Why you changed it"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:195
+#: client/addons/coypu_alignment/derived_track_section.gd:216
 msgid "Widening in curves"
 msgstr ""
 
@@ -15884,7 +15896,7 @@ msgstr ""
 msgid "Work in progress"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:384
 msgid "Workbook (.xlsx)"
 msgstr ""
 
@@ -15996,7 +16008,7 @@ msgstr ""
 msgid "Writes the files to a folder and keeps a link to them, so the project file gets smaller."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:312
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:336
 msgid "Writes the points to set out on the ground: station, coordinates, height, bearing, radius and cant. Distances are map lengths; the head of the table says how they differ from the ground."
 msgstr ""
 
@@ -16004,7 +16016,7 @@ msgstr ""
 msgid "Writes the project with its linked files, to send to someone else."
 msgstr ""
 
-#: client/addons/coypu_sheets/model_dxf_dialog.gd:350 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:334 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:387 client/tests/unit/test_gltf_export_dialog.gd:158 client/tests/unit/test_gltf_export_dialog.gd:160
+#: client/addons/coypu_sheets/model_dxf_dialog.gd:350 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:334 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:412 client/tests/unit/test_gltf_export_dialog.gd:158 client/tests/unit/test_gltf_export_dialog.gd:160
 msgid "Writing the file…"
 msgstr ""
 
@@ -16036,8 +16048,8 @@ msgstr ""
 msgid "XLSX has a summary and a sheet for each discipline; PDF is a table on A4 pages"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:353
-msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis."
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:378
+msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis. Other grids have only E and N."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2411
@@ -16048,7 +16060,7 @@ msgstr ""
 msgid "Y is up"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:352
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:219
 msgid "Y, X, both positive"
 msgstr ""
 
@@ -16280,7 +16292,7 @@ msgstr ""
 msgid "dwell s"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:236
+#: client/addons/coypu_alignment/derived_track_section.gd:257
 msgid "e"
 msgstr ""
 
@@ -17607,7 +17619,7 @@ msgctxt "run mark"
 msgid "stale"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:333
+#: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:357
 msgctxt "setting out"
 msgid "Lines"
 msgstr ""

@@ -193,6 +193,15 @@ it.
    - The profile is projected again only at the stations whose reference point moved or that lie in the
      changed span. Every other station is its old derived station shifted by Δ (§6). Where the
      reference profile's shape changed, the whole profile is projected.
+   - **Profile by cross-sections (amended 2026-12-26, T-309).** In each cross-section normal to the reference both
+     tracks have the same rail level. The reference's VPIs at their projected stations do not give that alone,
+     since the two tracks are not equally long in a curve. The derivation therefore gives each
+     transition on a grade a vertical curve of its own, rounds a joint without a transition by a curve of at
+     most 2 m, and cuts a vertical curve of the reference at the joints under it. The curves touch, so the
+     gradient never turns at a point. A VPI it adds has `VPI.derived`: it is part of the
+     derivation, so the checks take the parts of one grade line as one line and touching curves as
+     one curve, and an edit of it, after detaching, makes it the designer's. The profile is projected whole on each
+     regeneration, and the points that did not move keep their values bit for bit.
    - `derive_parallel_full` stays the reference. The span-local result equals it within 1e-9 m in
      position and in profile station: a profile station comes from a Newton projection, so 1e-12 is
      out of reach.

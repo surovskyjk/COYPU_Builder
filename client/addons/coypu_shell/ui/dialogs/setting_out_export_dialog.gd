@@ -15,6 +15,8 @@ const FORMATS: Array[String] = ["xlsx", "csv", "pdf"]
 const POINTS: Array[String] = ["both", "main", "interval"]
 const LINES: Array[String] = ["axis", "left_rail", "right_rail"]
 const ORDERS: Array[String] = ["EN", "YX"]
+## The codes of the Křovák grid, whose coordinates alone are written as positive Y and X (`coypu_kernel.crs.KROVAK_EPSG`).
+const KROVAK_CODES: Array[String] = ["EPSG:2065", "EPSG:5221", "EPSG:5513", "EPSG:5514", "EPSG:8352", "EPSG:8353"]
 const INTERVAL_MIN_M := 0.1
 const INTERVAL_MAX_M := 10000.0
 const INTERVAL_DEFAULT_M := 20.0
@@ -76,6 +78,15 @@ static func parse_offsets(text: String) -> Variant:
 			return null
 		found.append(plain.to_float())
 	return found
+
+
+## The orders of the coordinates that fit the project's `crs`: Y and X, both positive, only for the Křovák grid.
+static func orders_of(crs: String) -> Array[String]:
+	var krovak := KROVAK_CODES.has(crs.to_upper()) or (not crs.to_upper().begins_with("EPSG:") and crs.to_lower().contains("krovak"))
+	var fitting: Array[String] = ["EN"]
+	if krovak:
+		fitting.append("YX")
+	return fitting
 
 
 ## Checks `form` and turns it into the `design.export_setting_out` params, before anything is sent. Keys of `form`: `design_id`, `points`,
@@ -179,15 +190,17 @@ func is_busy() -> bool:
 	return _busy
 
 
-## Fills the form (`alignments` as [method Session.alignments] gives them; `chosen` the one to start with) and opens the window centred.
-func open(alignments: Array[Dictionary], chosen: String = "") -> void:
-	prepare(alignments, chosen)
+## Fills the form (`alignments` as [method Session.alignments] gives them; `chosen` the one to start with; `crs` the project's) and opens
+## the window centred.
+func open(alignments: Array[Dictionary], chosen: String = "", crs: String = "") -> void:
+	prepare(alignments, chosen, crs)
 	popup_centered(Vector2i(WIDTH_PX, 0))
 
 
 ## [method open] without showing the window (tests).
-func prepare(alignments: Array[Dictionary], chosen: String = "") -> void:
+func prepare(alignments: Array[Dictionary], chosen: String = "", crs: String = "") -> void:
 	_show_error("")
+	_offer_orders(orders_of(crs))
 	_summary.visible = false
 	_track.clear()
 	for entry in alignments:
@@ -199,6 +212,17 @@ func prepare(alignments: Array[Dictionary], chosen: String = "") -> void:
 	if _path.text.is_empty():
 		_path.text = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("setting_out." + _chosen(_format))
 	_refresh()
+
+
+func _offer_orders(orders: Array[String]) -> void:
+	var held := _chosen(_order)
+	var titles := {"EN": tr("E, N of the project"), "YX": tr("Y, X, both positive")}
+	_order.clear()
+	for order: String in orders:
+		_order.add_item(String(titles[order]))
+		_order.set_item_metadata(_order.item_count - 1, order)
+		if order == held:
+			_order.select(_order.item_count - 1)
 
 
 ## The form as the widgets hold it ([method build_params] takes it).
@@ -349,8 +373,9 @@ func _build() -> void:
 	_offsets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(_offsets)
 
-	_order = _add_choice(grid, tr("Coordinates"), "Order", ORDERS, [tr("E, N of the project"), tr("Y, X, both positive")])
-	_order.tooltip_text = tr("Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis.")
+	_order = _add_choice(grid, tr("Coordinates"), "Order", [], [])
+	_offer_orders(orders_of(""))
+	_order.tooltip_text = tr("Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis. Other grids have only E and N.")
 	_add_label(grid, tr("Decimals"))
 	_decimals = SpinBox.new()
 	_decimals.max_value = DECIMALS_MAX

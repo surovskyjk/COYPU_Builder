@@ -35,8 +35,10 @@ nebo když rozšíření potřebuje delší přechodnici, než dovolí přímá.
   poloměrem, který oblouk ještě pokrývá).
 - Její přechodnice jsou stejného druhu jako u výchozí koleje, s délkami dopočtenými tak, aby oblouky
   zůstaly soustředné.
-- Její výškové řešení má lomy sklonu, výšky a poloměry výškových oblouků výchozí koleje, umístěné v bodech
-  ležících proti nim.
+- Její niveleta drží obě koleje ve stejné výšce: kolmo proti každému bodu výchozí koleje má odvozená kolej
+  stejnou výšku. Vnitřní kolej je v oblouku kratší, proto tam má o něco větší sklon. Její niveleta má proto navíc
+  výškové oblouky v přechodnicích a krátké zaoblení na začátku a konci oblouku bez přechodnice. Patří k odvození
+  a kontroly podle nich sklon nedělí: každý sklon hlásí jednou.
 - Její převýšení je v každém oblouku stejné jako u výchozí koleje, pokud oblouku nezadáte vlastní.
 
 ## Úprava osové vzdálenosti
@@ -52,6 +54,14 @@ stranu a pravidlo osové vzdálenosti:
 
 Po každé změně se kolej hned znovu sestaví, jako jediná změna, kterou `Ctrl+Z` vrátí. Pravidlo, se kterým kolej
 sestavit nelze, je odmítnuto s důvodem pod poli a staré hodnoty se vrátí.
+
+## Kolej ze staršího projektu
+
+Starší verze držely stejnou výšku jen v lomech sklonu výchozí koleje: při 40 ‰ v oblouku R 300 m se výšky obou kolejí
+mohly lišit o 8 cm. Otevření takového projektu nic nezmění, ale každou takovou kolej vyjmenuje. Otevřete ji
+v režimu úprav: Inspektor uvede, o kolik milimetrů se liší. Tlačítko **Odvodit znovu** spočítá její výšky znovu.
+Těleso a výkaz výměr podél ní se pak označí jako neaktuální, panel Historie krok uvede a `Ctrl+Z` ho vrátí. Kolej
+se znovu odvodí i při každé změně výchozí koleje nebo osové vzdálenosti.
 
 ## Odvozená kolej ve 3D pohledu
 

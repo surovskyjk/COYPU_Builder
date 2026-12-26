@@ -27,7 +27,7 @@ import msgspec
 import numpy as np
 
 from coypu_design.alignment import parallel
-from coypu_design.alignment.alignment_design import Infeasible, variant_span
+from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible, variant_span
 from coypu_design.checks.registry import Context
 from coypu_design.checks.sectional import gauge_section
 from coypu_design.earthworks import (
@@ -1298,7 +1298,11 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
         base_point=project.base_point,
         alignments={
             alignment_id: coypub.StoredAlignment(
-                entry.alignment, entry.warnings, entry.profile_idealised, entry.ifc_global_id
+                entry.alignment,
+                entry.warnings,
+                entry.profile_idealised,
+                entry.ifc_global_id,
+                entry.chainage_breaks,
             )
             for alignment_id, entry in project.alignments.items()
         },
@@ -2074,6 +2078,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
                     stored.warnings,
                     stored.profile_idealised,
                     ifc_global_id=stored.ifc_global_id,
+                    chainage_breaks=stored.chainage_breaks,
                 )
                 for alignment_id, stored in document.alignments.items()
             },
@@ -2128,6 +2133,10 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             document_now = _document_of(project, project.name)
             await _offload(session, _reconcile_working, working, document_now, changed, loaded)
         check_job()  # the last point a cancel stops the open: the session's project is replaced next
+        project.open_warnings = (
+            *project.open_warnings,
+            *await _offload(session, design_commands.outdated_warnings, project),
+        )
         _replace_project(session, project, outcomes)
         session.pending_reference_check = True  # after the reply: the open waits for no drive (T-312)
     except BaseException:
@@ -2223,7 +2232,12 @@ def _import_alignments(
         aln = conversion.alignment
         alignment_id = str(new_id())
         project.alignments[alignment_id] = AlignmentEntry(
-            aln, tuple(conversion.report.warnings), profile_idealised
+            aln,
+            tuple(conversion.report.warnings),
+            profile_idealised,
+            chainage_breaks=tuple(
+                ChainageBreak(item.station, item.back, item.ahead) for item in conversion.station_equations
+            ),
         )
         alignment_ids.append(alignment_id)
         if project.base_point is None:
@@ -2444,7 +2458,10 @@ async def handle_import_landxml(session: Session, params: dict[str, Any] | None)
         raise ProtocolError(ErrorCode.EMPTY, "file carries no <Alignment> elements")
     check_job()  # a cancel stops the import here, before it changes the project (T-163 Part B)
     summaries, alignment_ids = _import_alignments(project, raws, req.crs, req.profile_idealised)
-    computed_runs.keep_source_text(project, alignment_ids, data)
+    reason = None
+    if any(raw.unit.converts for raw in raws):  # COYPU would read the text as metres (T-309)
+        data, reason = None, kept_sources.OTHER_UNIT
+    computed_runs.keep_source_text(project, alignment_ids, data, reason)
     keys = {
         _PLACE_KEY,
         computed_runs.ENGINE_SOURCES_KEY,
@@ -2493,6 +2510,8 @@ def _read_landxml_file(path: Path) -> tuple[list[LandXmlAlignment], bytes]:
         return read_landxml(data, token=token), data
     except ParseError as error:
         raise input_checks.not_xml(path.name, data, error) from None
+    except MessageError as error:  # a unit of length Builder does not know (T-309)
+        raise ProtocolError(ErrorCode.BAD_PARAMS, str(error), **_keyed_fields(error)) from None
 
 
 @dataclass(frozen=True)
@@ -4617,6 +4636,8 @@ async def handle_alignment_bands(session: Session, params: dict[str, Any] | None
         if entry is not None and req.alignment_id not in project.alignments
         else None
     )
+    held = project.alignments.get(req.alignment_id)
+    breaks = held.chainage_breaks if held is not None else ()
     revision = project.revision
     cache = await _ensure_terrain(session, project)
     stack = cache.stack
@@ -4633,6 +4654,7 @@ async def handle_alignment_bands(session: Session, params: dict[str, Any] | None
                 lambda e, n: stack.heights_and_source(e, n, bare_ground=True),
                 revision,
                 cache.revision,
+                breaks,
             )
         except ValueError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc

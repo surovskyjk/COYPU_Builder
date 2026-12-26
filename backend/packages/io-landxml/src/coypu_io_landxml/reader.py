@@ -12,6 +12,8 @@ Conversion rules
   `radiusEnd` (a negative radius turns the other way, as for a clothoid). A cubic that is compound, has a
   straight at both ends, or cannot be built is read as a `Clothoid` with a `ConversionReport` warning.
   Every other `spiType` is read as a `Clothoid` with a warning that names the type. Never fails the file.
+- Lengths are in the unit the file names, and are converted to metres (`units.py`, T-309). `StaEquation`
+  elements are the alignment's chainage breaks; one that cannot be carried is a warning with its station.
 - Cant `appliedCant` is taken as |mm|; gauge unit is auto-detected (< 10 → metres).
 - A heading jump between two elements above the import setting (0.01° by default) is a kink. The report
   lists the kinks and gives one keyed warning, `alignment.heading_kink`, naming the first ten (T-256).
@@ -21,13 +23,14 @@ from __future__ import annotations
 
 import math
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from coypu_io_landxml.dialects import GENERIC, Dialect, detect_dialect, gauge_to_mm, resolve_coordinates
+from coypu_io_landxml.units import INCH_MM, METRE, LinearUnit, gauge_metres, linear_unit
 from coypu_kernel.cancel import PARSE_DEADLINE_S, CancelToken, DeadlineExceeded
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
@@ -39,10 +42,11 @@ from coypu_kernel.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, CubicParabo
 from coypu_kernel.geometry.horizontal import HorizontalAlignment, HorizontalSegment
 from coypu_kernel.geometry.line import Line
 from coypu_kernel.geometry.vertical import VerticalAlignment, VerticalCurve
-from coypu_kernel.messages import MessageError
+from coypu_kernel.messages import MessageError, keyed
 from coypu_kernel.modes import Mode
 
 CHAIN_TOLERANCE_M = 0.05
+EQUATION_BACK_TOL_M = 0.001
 # parser elements between two checks of the token inside one alignment (T-163, item 9)
 _ELEMENTS_PER_DEADLINE_CHECK = 256
 """A spiral starting within this distance of the previous element's computed End inherits its heading."""
@@ -101,6 +105,10 @@ class LandXmlAlignment:
     application_version: str | None
     dialect: Dialect
     station_equations: tuple[StationEquation, ...] = ()
+    equation_faults: tuple[MessageError, ...] = ()
+    """The `StaEquation` elements that cannot be carried, each as the warning that says why (T-309)."""
+    unit: LinearUnit = METRE
+    """The unit the file is in. Every value of this record is in metres already (T-309)."""
 
 
 @dataclass
@@ -112,13 +120,16 @@ class ConversionReport:
     kinks: tuple[Any, ...] = ()
     """The heading kinks between elements (`coypu_design.alignment.derive.Kink`, T-256), in station order."""
     keyed: dict[str, MessageError] = field(default_factory=dict)
-    """The keyed warnings among `warnings`, by their English (ADR 0019): the kink warning."""
+    """The keyed warnings among `warnings`, by their English (ADR 0019): the kinks, the file's unit and the
+    station equations that need a word."""
 
 
 @dataclass
 class ConversionResult:
     alignment: Alignment
     report: ConversionReport
+    station_equations: tuple[StationEquation, ...] = ()
+    """The file's chainage breaks that lie on the alignment, in station order (T-309)."""
 
 
 def _local(tag: str) -> str:
@@ -198,6 +209,7 @@ def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None
             break
     dialect = detect_dialect(app_name, app_version)
     epsg = _parse_epsg(root)
+    unit = linear_unit(child for el in root if _local(el.tag) == "Units" for child in el)
 
     out: list[LandXmlAlignment] = []
     stride = _Stride(token)
@@ -209,16 +221,15 @@ def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None
         profile: list[RawProfileItem] = []
         cant: RawCant | None = None
         equations: list[StationEquation] = []
+        faults: list[MessageError] = []
         for child in aln:
             tag = _local(child.tag)
             if tag == "StaEquation":
-                station, back, ahead = (
-                    _float(child.get("staInternal")),
-                    _float(child.get("staBack")),
-                    _float(child.get("staAhead")),
-                )
-                if station is not None and back is not None and ahead is not None:
-                    equations.append(StationEquation(station, back, ahead))
+                equation = _station_equation(child, equations, _float(aln.get("staStart")) or 0.0)
+                if isinstance(equation, StationEquation):
+                    equations.append(equation)
+                else:
+                    faults.append(equation)
             elif tag == "CoordGeom":
                 for geom in child:
                     stride.tick()
@@ -272,22 +283,117 @@ def read_landxml(source: str | Path | bytes, *, token: CancelToken | None = None
                             cant.stations.append(station)
                             cant.values.append(value)
                             cant.transitions.append((st.get("transitionType") or "").strip().lower())
-        out.append(
-            LandXmlAlignment(
-                aln.get("name", ""),
-                _float(aln.get("staStart")) or 0.0,
-                _float(aln.get("length")),
-                elements,
-                profile,
-                cant,
-                epsg,
-                app_name,
-                app_version,
-                dialect,
-                tuple(equations),
-            )
+        raw = LandXmlAlignment(
+            aln.get("name", ""),
+            _float(aln.get("staStart")) or 0.0,
+            _float(aln.get("length")),
+            elements,
+            profile,
+            cant,
+            epsg,
+            app_name,
+            app_version,
+            dialect,
+            tuple(equations),
+            tuple(faults),
         )
+        out.append(_in_metres(raw, unit) if unit.converts else raw)
     return out
+
+
+def _equation_fault(key: str, station: float | None) -> MessageError:
+    from coypu_design.message_keys import MESSAGES  # noqa: PLC0415 - only a warning needs the table
+
+    return keyed(MESSAGES, key, station=station if station is not None else 0.0)
+
+
+def _station_equation(
+    element: ET.Element, before: list[StationEquation], start: float
+) -> StationEquation | MessageError:
+    """A `StaEquation` as a chainage break, or the warning that says why it cannot be one: a break needs its
+    place on the line (`staInternal`) and the chainage ahead of it, and the chainage must grow along the
+    line. A missing `staBack` is the chainage the breaks before it give."""
+    station, back, ahead = (_float(element.get(key)) for key in ("staInternal", "staBack", "staAhead"))
+    if station is None or ahead is None or not (math.isfinite(station) and math.isfinite(ahead)):
+        place = station if station is not None else (ahead if ahead is not None else back)
+        return _equation_fault("landxml.equation_incomplete", place)
+    if (element.get("staIncrement") or "increasing").strip().lower() == "decreasing":
+        return _equation_fault("landxml.equation_decreasing", station)
+    if back is None or not math.isfinite(back):
+        last = max((e for e in before if e.station <= station), key=lambda e: e.station, default=None)
+        back = station if last is None else last.ahead + (station - last.station)
+    return StationEquation(station, back, ahead)
+
+
+_LENGTH_ATTRIBUTES = (
+    "staStart",
+    "length",
+    "radius",
+    "radiusStart",
+    "radiusEnd",
+    "chord",
+    "tangent",
+    "external",
+    "midOrd",
+    "constant",
+)
+
+
+def _in_metres(raw: LandXmlAlignment, unit: LinearUnit) -> LandXmlAlignment:
+    """A raw alignment read in `unit`, in metres."""
+    m, h = unit.metres, unit.height_metres
+
+    def length(value: float | None) -> float | None:
+        return None if value is None else value * m
+
+    def attributes(attrs: dict[str, str]) -> dict[str, str]:
+        out = dict(attrs)
+        for key in _LENGTH_ATTRIBUTES:
+            value = _float(attrs.get(key))
+            if value is not None and math.isfinite(value):
+                out[key] = repr(value * m)
+        return out
+
+    elements = [
+        RawElement(
+            el.kind,
+            length(el.sta_start),
+            length(el.length),
+            {name: (t1 * m, t2 * m) for name, (t1, t2) in el.points.items()},
+            attributes(el.attrs),
+        )
+        for el in raw.elements
+    ]
+    profile = [
+        RawProfileItem(p.kind, p.station * m, p.elevation * h, length(p.length), length(p.radius))
+        for p in raw.profile
+    ]
+    equations = tuple(StationEquation(e.station * m, e.back * m, e.ahead * m) for e in raw.station_equations)
+    faults = tuple(_equation_fault(f.key, f.message_args["station"] * m) for f in raw.equation_faults)
+    return replace(
+        raw,
+        sta_start=raw.sta_start * m,
+        length=length(raw.length),
+        elements=elements,
+        profile=profile,
+        cant=None if raw.cant is None else _cant_in_metres(raw.cant, unit),
+        station_equations=equations,
+        equation_faults=faults,
+        unit=unit,
+    )
+
+
+def _cant_in_metres(cant: RawCant, unit: LinearUnit) -> RawCant:
+    gauge, metric = (None, False) if cant.gauge is None else gauge_metres(cant.gauge, unit)
+    base = None if cant.superelevation_base is None else gauge_metres(cant.superelevation_base, unit)[0]
+    inches = unit.imperial and not metric
+    return replace(
+        cant,
+        stations=[s * unit.metres for s in cant.stations],
+        values=[v * INCH_MM for v in cant.values] if inches else list(cant.values),
+        gauge=gauge,
+        superelevation_base=base,
+    )
 
 
 MODELLED_SPI_TYPES = frozenset({"clothoid", "bloss", "revbloss", "cubicparabola"})
@@ -568,6 +674,41 @@ def _report_kinks(horizontal: HorizontalAlignment, kink_deg: float | None, repor
         report.keyed[warning.message] = warning
 
 
+def _equations(
+    raw: LandXmlAlignment, start: float, end: float, report: ConversionReport
+) -> tuple[StationEquation, ...]:
+    """The chainage breaks of `raw` that the alignment can carry, in station order; the others with their
+    warnings into `report`. A break whose `staBack` is not the chainage that reaches it is carried, since the
+    chainage ahead of it is the file's, and named too."""
+    warnings = list(raw.equation_faults)
+    kept: list[StationEquation] = []
+    for item in sorted(raw.station_equations, key=lambda e: e.station):
+        if not start - 1e-6 <= item.station <= end + 1e-6:
+            warnings.append(_equation_fault("landxml.equation_outside", item.station))
+        elif kept and item.station - kept[-1].station <= 1e-6:
+            warnings.append(_equation_fault("landxml.equation_repeated", item.station))
+        else:
+            reached = kept[-1].ahead + (item.station - kept[-1].station) if kept else item.station
+            if abs(reached - item.back) > EQUATION_BACK_TOL_M:
+                warnings.append(_equation_fault("landxml.equation_back", item.station))
+            kept.append(item)
+    _keyed(warnings, report)
+    return tuple(kept)
+
+
+def _keyed(warnings: list[MessageError], report: ConversionReport) -> None:
+    for warning in warnings:
+        if warning.message not in report.keyed:
+            report.warnings.append(warning.message)
+            report.keyed[warning.message] = warning
+
+
+def _unit_note(unit: LinearUnit) -> MessageError:
+    from coypu_design.message_keys import MESSAGES  # noqa: PLC0415 - only a file in another unit needs it
+
+    return keyed(MESSAGES, "landxml.unit_converted", unit=unit.name, metres=unit.metres)
+
+
 def to_alignment(
     raw: LandXmlAlignment,
     crs: ProjectCRS,
@@ -579,6 +720,8 @@ def to_alignment(
     (the import setting; None is its default, 0.01°) is a kink, and the report's one keyed warning
     `alignment.heading_kink` names the kinks (T-256)."""
     report = ConversionReport()
+    if raw.unit.converts:
+        _keyed([_unit_note(raw.unit)], report)
     dialect = raw.dialect or GENERIC
     order = coordinate_order or dialect.coordinate_order
     horizontal = _horizontal(raw, crs, order, report)
@@ -586,4 +729,6 @@ def to_alignment(
     s0, s1 = float(horizontal.stations[0]), horizontal.station_end
     vertical = _vertical(raw, s0, s1, report)
     cant = _cant(raw, s0, s1, dialect, report)
-    return ConversionResult(Alignment(horizontal, vertical, cant, name=raw.name, mode=mode), report)
+    equations = _equations(raw, s0, s1, report)
+    alignment = Alignment(horizontal, vertical, cant, name=raw.name, mode=mode)
+    return ConversionResult(alignment, report, equations)

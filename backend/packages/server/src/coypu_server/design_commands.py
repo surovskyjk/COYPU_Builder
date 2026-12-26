@@ -41,7 +41,7 @@ from coypu_design.alignment.parallel import (
     SpacingRule,
     WideningRow,
 )
-from coypu_document import coypub, design_codec
+from coypu_document import coypub, design_codec, migrations
 from coypu_document import settings as project_settings
 from coypu_document.coypub import StoredDesign
 from coypu_document.design_codec import RegionRecord, design_key
@@ -85,7 +85,7 @@ def pi_of(dto: wire.PIDTO) -> PI:
 
 
 def vpi_of(dto: wire.VPIDTO) -> VPI:
-    return VPI(station=dto.station, height=dto.height, radius=dto.radius, kind=dto.kind)
+    return VPI(station=dto.station, height=dto.height, radius=dto.radius, kind=dto.kind, derived=dto.derived)
 
 
 def cant_of(dto: wire.CurveCantDTO) -> CurveCant:
@@ -124,7 +124,9 @@ def pi_to_dto(pi: PI) -> wire.PIDTO:
 
 
 def vpi_to_dto(vpi: VPI) -> wire.VPIDTO:
-    return wire.VPIDTO(station=vpi.station, height=vpi.height, radius=vpi.radius, kind=vpi.kind)
+    return wire.VPIDTO(
+        station=vpi.station, height=vpi.height, radius=vpi.radius, kind=vpi.kind, derived=vpi.derived
+    )
 
 
 def cant_to_dto(cant: CurveCant) -> wire.CurveCantDTO:
@@ -589,7 +591,8 @@ def _design_derive(session: Session, project: ProjectState, req: wire.DesignDeri
         reply = wire.DesignDeriveResult(stored=False, report=report)
         return msgspec.to_builtins(reply), frozenset()
     stored = StoredDesign(
-        design=derivation.design,
+        # the import's own station equations: the design shows and exports the chainage of its file (T-309)
+        design=replace(derivation.design, chainage_breaks=source.chainage_breaks),
         source_alignment_id=req.alignment_id,
         derivation=msgspec.to_builtins(report),
         variant_id=project.active_variant_id(),
@@ -823,7 +826,40 @@ def derived_dto(project: ProjectState, entry: DesignEntry) -> wire.DerivedDTO | 
         side=entry.derived.side,
         rule=rule_to_dto(entry.derived.rule),
         extent=extent_to_dto(entry.derived.extent),
+        outdated_mm=outdated_mm(project, entry) or None,
     )
+
+
+OUTDATED_MM: Final = 1.0
+"""A derived track whose heights differ less than this from today's derivation is up to date."""
+
+
+def outdated_mm(project: ProjectState, entry: DesignEntry) -> float:
+    """How far the heights of a derived track are from those of its derivation today, in millimetres; 0 when
+    they agree within OUTDATED_MM, or when the track or its reference cannot be built (T-309)."""
+    reference = reference_of(project, entry)
+    if entry.derived is None or reference is None:
+        return 0.0
+    try:
+        old = evaluation_of(project.evaluations, entry.row.id, entry.design)
+        held = evaluation_of(project.evaluations, reference.row.id, reference.design)
+        rule, side, extent = entry.derived.rule, entry.derived.side, entry.derived.extent
+        found = 1e3 * parallel.outdated_by(old, held, rule, side, extent=extent)
+    except (Infeasible, ValueError):  # a word about a track never keeps its project shut
+        return 0.0
+    return found if found >= OUTDATED_MM else 0.0
+
+
+def outdated_warnings(project: ProjectState) -> tuple[str, ...]:
+    """One sentence for each derived track an earlier version of Builder derived with other heights."""
+    found = []
+    for row in project.design.values():
+        entry = project.design_entry(row.id) if row.kind == migrations.ALIGNMENT_DESIGN_KIND else None
+        mm = 0.0 if entry is None else outdated_mm(project, entry)
+        if entry is not None and mm > 0.0:
+            text = keyed(SERVER_MESSAGES, "open.parallel_outdated", name=entry.design.name, mm=mm).message
+            found.append(text)
+    return tuple(found)
 
 
 def refuse_derived_edit(project: ProjectState, entry: DesignEntry) -> None:
@@ -1027,7 +1063,8 @@ def _design_set_spacing_rule(
     if reference is None:
         raise _refusal(f"'{entry.design.name}' has lost its reference: detach it to keep it as it is")
     derived = replace(entry.derived, rule=rule)
-    if derived == entry.derived:
+    # the same rule again derives a track of an earlier version anew (T-309)
+    if derived == entry.derived and outdated_mm(project, entry) == 0.0:
         reply = wire.DesignSetSpacingRuleResult(
             design_id=req.design_id, revision=project.revision, status=entry.status
         )
