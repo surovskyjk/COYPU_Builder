@@ -1,0 +1,8 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/exit_station.coypub",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 600,
+  "shots": [
+    {"name": "accuracy_setting_out", "camera": "orbit", "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "model", "bottom_tab": "profile", "dialog": "setting_out"}
+  ]
+}

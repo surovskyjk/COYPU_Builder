@@ -48,7 +48,8 @@ each family, each track's corridor, each region and the surface areas, and raise
   ground without its topsoil down to the bottom of the sub-ballast, the fill from the ground up to it, and the
   topsoil is the strip taken off both; the layers above are `layer.*`, so no volume is in two of them (T-297).
 - `layer.<code>.volume`: a section's area polygon (`areas`, see `sections.md`) at every swept section,
-  integrated by average end area over the pairs that the volumes use. A pair with a no-ground or a structure
+  integrated by average end area, along the centroid's path in a curve (T-309, `earthworks.md`), over the pairs that
+  the volumes use. A pair with a no-ground or a structure
   section is skipped, and no layer is bridged across a region.
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region, from the
   same joins the surface uses.

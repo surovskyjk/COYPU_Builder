@@ -282,8 +282,8 @@ The server maps vertices to Godot axes and float32, as it does for `alignment.tr
 
 ## Volumes
 
-Cut, fill and topsoil are computed by average end area between consecutive sections of one region, per region
-and in total.
+Cut, fill and topsoil are computed by average end area between consecutive sections of one region, along the
+centroid's path in a curve (T-309, `earthworks.md`), per region and in total.
 
 - An abrupt change of section counts each side with its own area.
 - A pair with a no-ground section (flag 1) is never used.

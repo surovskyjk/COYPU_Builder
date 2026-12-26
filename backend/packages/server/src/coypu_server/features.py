@@ -258,6 +258,12 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "reference.set_info": FeatureHandler(
         "coypu_server.reference_commands", "handle_reference_set_info", command=True
     ),
+    # T-309: the map's scale and the setting-out table, two reads and a job
+    "project.map_scale": FeatureHandler("coypu_server.accuracy_views", "handle_project_map_scale"),
+    "design.setting_out": FeatureHandler("coypu_server.accuracy_views", "handle_design_setting_out"),
+    "design.export_setting_out": FeatureHandler(
+        "coypu_server.accuracy_views", "handle_design_export_setting_out"
+    ),
 }
 
 

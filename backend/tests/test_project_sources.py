@@ -1131,7 +1131,7 @@ async def test_a_source_of_1001_files_imports_with_a_warning_and_will_not_save(
             paths.append(str(path))
         return paths
 
-    settings = {"horizontal_crs": "EPSG:5514"}
+    settings = {"horizontal_crs": "EPSG:5514", "vertical_crs": "EPSG:5705"}
     within = tmp_path / "within.coypub"
     target = tmp_path / "many.coypub"
     async with connect(server_url) as ws:

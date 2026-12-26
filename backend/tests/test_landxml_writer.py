@@ -204,9 +204,15 @@ def _golden_segment(group: str, entry: dict):
 # -- acceptance 1: round trips ---------------------------------------------------------------------
 
 
+def assert_only_shortened_curves(report) -> None:
+    """The line's file gives vertical curves that overlap, and the reader says so (T-309)."""
+    [warning] = report.warnings
+    assert "shortened: 2, first at 16601 m" in warning
+
+
 def test_kralupy_xml_round_trip_reads_back_the_same_alignment(kralupy, krovak):
     data, [back] = _round_trip([kralupy.alignment], krovak)
-    assert back.report.warnings == []
+    assert_only_shortened_curves(back.report)
     assert_same_alignment(kralupy.alignment, back.alignment)
 
 
@@ -215,7 +221,7 @@ def test_kralupy_coypu_archive_round_trip(kralupy_coypu, krovak):
     assert source.crs == krovak
     [alignment] = source.alignments
     data, [back] = _round_trip([alignment], krovak)
-    assert back.report.warnings == []
+    assert_only_shortened_curves(back.report)
     assert_same_alignment(alignment, back.alignment)
 
 

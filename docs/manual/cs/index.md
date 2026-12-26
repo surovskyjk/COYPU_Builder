@@ -130,6 +130,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     pojmenované složky, rozdělení práce, zabalení projektu
 39. [Jízdní řády](39-timetables.md) — linkový a vozový jízdní řád jako tabulky, zápis a vkládání, výkony,
     kontrola, spoje jako vlaky, tabulkové soubory a GTFS
+40. [Jak je to přesné?](40-accuracy.md) — k čemu čísla stačí, délky v mapě a ve skutečnosti, výškové systémy,
+    vytyčovací tabulka
 
 ---
 

@@ -122,6 +122,7 @@ FILE_WRITING = {
     "report.export",
     "checks.export_report",  # T-293
     "timetable.export",  # T-311
+    "design.export_setting_out",  # T-309
     "drawing.export",
     "export.model_dxf",
     "design.export_landxml",

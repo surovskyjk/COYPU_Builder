@@ -132,6 +132,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     named folders, dividing the work, packing a project
 39. [Timetables](39-timetables.md) — the line's and the vehicle's timetable as tables, typing and pasting, duties,
     the check, trips as trains, spreadsheet and GTFS files
+40. [How accurate is it?](40-accuracy.md) — what the numbers are good for, map and ground lengths, height systems,
+    the setting-out table
 
 ---
 
