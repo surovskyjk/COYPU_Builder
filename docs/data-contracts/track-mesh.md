@@ -93,6 +93,10 @@ tables along the track, one bed or two, the wider and raised crown of welded rai
 
 - The rings stand where they stood, with one more at each table point and each end of a ramp. A bed span also ends a
   tube.
+- The section is evaluated at nodes, not at every ring (`track/bed_shapes.py`): at every place where the track, its cant,
+  another track or a value along the track changes, and at most 10 m apart between them. Where the nodes do not lie on one
+  line they stand 1 m apart, and a ring beside a jump is evaluated itself. Both tracks of a double section read the same
+  nodes. Every ring lies within 0.5 mm of the evaluated section (`tests/test_bed_nodes.py`).
 - The bed lies 3 mm (`BED_SINK_M`) below the section's outline, so it does not flicker against the corridor's surface.
 - An area's outline has more points than the trapezoid. Over a double track with one bed each track draws its own half.
 - Where the section gives no outline (a part left out, a section that cannot be read), the range's trapezoid is drawn.
@@ -295,7 +299,7 @@ index the alignment does not have is refused with `E_NOT_FOUND`, naming it; `chu
 together are refused with `E_BAD_PARAMS`. Only the chunks asked for are baked.
 
 The backend keeps the baked chunks and the layouts in a least-recently-used cache per project
-(`coypu_server/track_mesh_cache.py`, at most 64 MiB of chunks and 16 layouts), keyed by the alignment's
+(`coypu_server/track_mesh_cache.py`, at most 128 MiB of chunks and 16 layouts), keyed by the alignment's
 content — the design's content hash for a design, the hash of the stored alignment for an import — and by
 `chunk_length_m`, `spacing_m`, the base point and the rail profiles a chunk reaches into (T-279). An edit changes the content, so a chunk baked before it is
 never served after it; an undo finds the chunks the restored design had.

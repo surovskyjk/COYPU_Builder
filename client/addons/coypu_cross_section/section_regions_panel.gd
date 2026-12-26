@@ -224,6 +224,11 @@ func change_dialog() -> ChangeAlongDialog:
 	return _change
 
 
+## The parameter the dialog *Change from here to there* is open for, or "".
+func change_parameter() -> String:
+	return _change_parameter if _change.visible else ""
+
+
 func _parameters_block(index: int, section_ref: String, names: Array) -> RegionParameters:
 	_read_text(section_ref)
 	var block := RegionParameters.new()

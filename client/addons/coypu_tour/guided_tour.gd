@@ -55,6 +55,9 @@ func setup(shell: UiShell, registry: TourRegistry) -> void:
 	shell.ribbon().help_menu().add_source(fill_menu, true)
 	shell.start_page().set_tutorial(open_list)
 	shell.start_page().visibility_changed.connect(_on_start_page_visibility)
+	EventBus.project_changed.connect(_forget_closed_practice)
+	EventBus.project_state_changed.connect(_forget_closed_practice)
+	_forget_closed_practice()
 	_hide_all()
 	set_process(is_running())
 
@@ -100,6 +103,12 @@ static func adopt_practice(id: String) -> void:
 
 static func is_practice(id: String) -> bool:
 	return not id.is_empty() and id == _practice
+
+
+## The practice project is the tutorial's only as long as it is open: opened again later it is a project of the user's like any other.
+func _forget_closed_practice() -> void:
+	if Session.project_id() != _practice:
+		_practice = ""
 
 
 static func making() -> Dictionary:
@@ -210,8 +219,8 @@ func _put_back() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_done():
-		_put_back()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_running():  # "before" is kept: the user may stay after all
+		_registry.put_back(_run.get("before", {}))
 
 
 ## An ordinary start of the app: a step written down for a start in VR that never came is forgotten.
@@ -259,7 +268,9 @@ func show_me() -> void:
 		return
 	_busy = true
 	_registry.refusal = ""
+	Backend.meant_for_open_project = true
 	await _registry.run(action)
+	Backend.meant_for_open_project = false
 	_busy = false
 
 
@@ -379,7 +390,8 @@ func _on_pressed(id: StringName) -> void:
 			start(TourLessons.after(lesson_id()))
 
 
-## Escape hides the card. A tool, a dialog and a panel that has the keys take Escape first; the card takes it at once when it has them.
+## Escape hides the card. A tool, a dialog, the editing of a line and a panel that has the keys take Escape first, also while the card has
+## the keys: the next Escape is the card's.
 func _input(event: InputEvent) -> void:
 	if _is_escape(event) and _card.is_visible_in_tree() and get_viewport().gui_get_focus_owner() != null \
 			and _card.is_ancestor_of(get_viewport().gui_get_focus_owner()):
@@ -462,6 +474,8 @@ func _model(home: bool, note: String) -> Dictionary:
 		said = TourLessons.named(_registry.missing_text(requires))
 	elif already:
 		said = tr("You have done this already.")
+	elif not note.is_empty() and (_busy or _shell.project_files().is_busy()):
+		said = ""  # a button that is off only while the app is at work says nothing about the step
 	elif not note.is_empty():
 		said = TourLessons.named(note)
 	if not _registry.refusal.is_empty() and not blocked:
@@ -595,4 +609,5 @@ func _scroll_to(control: Variant) -> void:
 
 
 func _exit_tree() -> void:
+	Backend.meant_for_open_project = false  # a scene that goes while the app does a step never resumes that step
 	_release_dialog()

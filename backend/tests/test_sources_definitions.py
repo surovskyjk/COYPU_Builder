@@ -28,10 +28,10 @@ from test_item_drawing_member import HASHES_BEFORE_DRAWING
 from test_sections import load as load_section
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
-BUILT_IN_DIGEST = "3546fd9b18bb7981cf3d62c326354578f0a712bb3d78fa821e5c57fa6648d95c"
+BUILT_IN_DIGEST = "977014c6e0400bd8b217fbafe3066c8b00022ddf4ef436e6791dd0c39d0c7714"
 """The SHA-256 over every built-in example section, rule pack, item, assembly and layout rule (name and
 digest per file). They stay
-byte-identical: T-317 last changed it, with the double track's middle and the path beside a canted bed."""
+byte-identical: T-320 last changed it, with the ballast beds that follow the curve and the track spacing."""
 
 SECTION = """\
 schema: coypu/section/1
@@ -220,7 +220,8 @@ def test_the_built_in_example_files_are_unchanged_and_cite_no_source():
             if not entry.name.endswith((".yaml", ".yml")):
                 continue
             data = entry.read_bytes()
-            assert b"\nsources:" not in data, entry.name
+            # a typical value says so (T-320); a reference to a document belongs in a pack
+            assert b"\n    ref:" not in data, entry.name
             if package == "placement" and entry.name not in HASHES_BEFORE_DRAWING:
                 continue  # a starter item added since (T-281)
             digest.update(

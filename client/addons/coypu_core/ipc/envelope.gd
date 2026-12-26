@@ -24,11 +24,13 @@ var blobs: Dictionary
 
 ## [param blobs] sends each named [PackedByteArray] as a `<u1` blob (T-146, Part B): the bytes are laid out in the
 ## tail in the order of the dictionary's keys, and the header's `blobs` describes each span, as `pack_blobs` in
-## server/codec.py does.
+## server/codec.py does. [param project] names the open project the request is meant for (see [member Backend.meant_for_open_project]).
 static func encode(
-		id: String, type: String, method: String = "", params: Dictionary = {}, blobs: Dictionary = {}
+		id: String, type: String, method: String = "", params: Dictionary = {}, blobs: Dictionary = {}, project := ""
 ) -> PackedByteArray:
 	var header := {"v": PROTOCOL_VERSION, "id": id, "type": type, "method": method, "params": params}
+	if not project.is_empty():
+		header["project"] = project
 	var refs: Array = []
 	var tail := PackedByteArray()
 	for name: String in blobs:

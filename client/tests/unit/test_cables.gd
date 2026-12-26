@@ -20,6 +20,7 @@ func before_test() -> void:
 	_snap = {}
 	_refuse = false
 	_with_route = true
+	Origin.clear_base_point()
 	Origin.shift_to(ORIGIN.x, ORIGIN.y, ORIGIN.z)
 
 

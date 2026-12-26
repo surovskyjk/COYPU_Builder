@@ -2943,6 +2943,9 @@ msgstr "Zvolte souřadnicový systém těchto dat"
 msgid "Choose a crossing…"
 msgstr "Zvolte přejezd…"
 
+msgid "Choose a dimension"
+msgstr "Vyberte rozměr"
+
 msgid "Choose a drawing set."
 msgstr "Zvolte sadu výkresů."
 
@@ -4173,9 +4176,6 @@ msgstr "Svah příkopu u koleje"
 msgid "Ditches"
 msgstr "Příkopy"
 
-msgid "Divide the line"
-msgstr "Rozdělte trasu"
-
 msgid "Do step 1 first. What to press then stands here."
 msgstr "Nejdřív udělejte krok 1. Potom tu bude, co stisknout."
 
@@ -4392,8 +4392,8 @@ msgstr "Vlastní název každého nástupiště"
 msgid "Each point misses its place by %s m."
 msgstr "Každý bod mine své místo o %s m."
 
-msgid "Each row is one kind of work: the earth to dig out and to fill up, the layers, the rails. The part you made 20 cm deeper takes about a quarter more slab in each metre than the rest. After a change of the line a dot beside the button says that the numbers are old: then compute again."
-msgstr "Každý řádek je jeden druh práce: výkopy a násypy, vrstvy, kolejnice. Část, kterou jste prohloubili o 20 cm, potřebuje na každý metr asi o čtvrtinu víc desky než zbytek. Po změně trasy ukáže tečka u tlačítka, že jsou čísla stará: pak počítejte znovu."
+msgid "Each row is one kind of work: the earth to dig out and to fill up, the layers, the rails. The stretch you made 20 cm deeper adds about 40 m³ to the slab. After a change of the line a dot beside the button says that the numbers are old: then compute again."
+msgstr "Každý řádek je jeden druh práce: výkopy a násypy, vrstvy, kolejnice. Kus trati, který jste prohloubili o 20 cm, přidal k desce asi 40 m³. Po změně trasy ukáže tečka u tlačítka, že jsou čísla stará: pak počítejte znovu."
 
 msgid "Each sleeper as an element"
 msgstr "Každý pražec jako prvek"
@@ -5976,6 +5976,12 @@ msgstr "Informace"
 msgid "Inner crown from axis"
 msgstr "Vnitřní koruna od osy"
 
+msgid "Inner crown wider, second track"
+msgstr "Vnitřní koruna širší, druhá kolej"
+
+msgid "Inner crown wider, this track"
+msgstr "Vnitřní koruna širší, tato kolej"
+
 msgid "Inner crowns drawn back"
 msgstr "Ústup vnitřních korun"
 
@@ -6720,6 +6726,9 @@ msgstr "Vytvořit plán…"
 msgid "Make a sheet set first: New set… in the list's menu, or Generate set…."
 msgstr "Nejdřív vytvořte sadu listů: Nová sada… v nabídce seznamu, nebo Vytvořit sadu…."
 
+msgid "Make a stretch deeper"
+msgstr "Prohlubte kus trati"
+
 msgid "Make a timetable"
 msgstr "Založte jízdní řád"
 
@@ -6746,9 +6755,6 @@ msgstr "Nastavit jako výchozí průřez balíčku"
 
 msgid "Make its rule packs active"
 msgstr "Nastavit jeho balíčky pravidel jako aktivní"
-
-msgid "Make one part deeper"
-msgstr "Prohlubte jednu část"
 
 msgid "Make preferred"
 msgstr "Nastavit jako preferovanou"
@@ -7094,6 +7100,9 @@ msgstr "Víc než %s; hodnota rodiny je %s."
 
 msgid "More than one definition is named {name}. Edit the text to name it by its SHA-256."
 msgstr "Název {name} má víc definic. Upravte text a uveďte ji podle SHA-256."
+
+msgid "Most dimensions of the section can change along the track. In [Inspector] open [Parameters] under the line's region, then the group [Formation]. Under [Formation below rail] open the small menu and choose [Change from here to there…]."
+msgstr "Většina rozměrů řezu se může podél trati měnit. V panelu [Inspector] otevřete pod úsekem trasy [Parameters] a v nich skupinu [Formation]. Pod názvem [Formation below rail] otevřete malou nabídku a zvolte [Change from here to there…]."
 
 msgid "Most spans"
 msgstr "Největší počet polí"
@@ -7728,6 +7737,9 @@ msgstr "Poznámky: odstavce oddělují prázdné řádky, seznamy jsou řádky z
 msgid "Note…"
 msgstr "Poznámka…"
 
+msgid "Nothing changes along the line yet. Press [Back] and make the change first."
+msgstr "Podél trasy se zatím nic nemění. Stiskněte [Back] a nejprve změnu udělejte."
+
 msgid "Nothing chosen yet."
 msgstr "Zatím není nic zvoleno."
 
@@ -8063,9 +8075,6 @@ msgstr "Otevře složku, do které se protokol zapsal"
 
 msgid "Open the library"
 msgstr "Otevřete knihovnu"
-
-msgid "Open the list of parameters of the second region and find formation_depth: how far the bottom of the slab, the formation, lies under the top of the rail. Type 0.9 m in place of 0.7 m and press Enter. An empty field keeps the section's own value."
-msgstr "U druhého úseku otevřete seznam parametrů a najděte formation_depth: jak hluboko pod temenem kolejnice leží spodek desky, tedy pláň. Místo 0.7 m napište 0.9 m a stiskněte Enter. Prázdné pole nechává hodnotu řezu."
 
 msgid "Open the menu beside the cameras, on the tab [Home], and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast."
 msgstr "Na kartě [Home] otevřete nabídku vedle kamer a pod nadpisem [Look] vyberte [Presentation]. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě [Engineering], která je jednoduchá a rychlá."
@@ -9510,6 +9519,12 @@ msgstr "Vpravo ve směru jízdy"
 msgid "Right rail"
 msgstr "Pravá kolejnice"
 
+msgid "Rise in the curve, second track"
+msgstr "Zvýšení v oblouku, druhá kolej"
+
+msgid "Rise in the curve, this track"
+msgstr "Zvýšení v oblouku, tato kolej"
+
 msgid "Rise to the left"
 msgstr "Stoupání vlevo"
 
@@ -9788,6 +9803,15 @@ msgstr "Druhý řádek"
 
 msgid "Second set over a width of"
 msgstr "Druhá sada od šířky"
+
+msgid "Second track changes (0 or 1)"
+msgstr "Druhá kolej se mění (0/1)"
+
+msgid "Second track raised by"
+msgstr "Druhá kolej výše o"
+
+msgid "Second track wider by"
+msgstr "Druhá kolej širší o"
 
 msgid "Section"
 msgstr "Řez"
@@ -10512,6 +10536,9 @@ msgstr "Zůstat tady a rozhlédnout se"
 msgid "Steel"
 msgstr "Ocel"
 
+msgid "Steel Y sleepers, from"
+msgstr "Ocelové pražce Y, od"
+
 msgid "Step %s of %s"
 msgstr "Krok %s z %s"
 
@@ -11121,11 +11148,17 @@ msgstr "Změnu se nepodařilo uložit."
 msgid "The change must start before the region's end."
 msgstr "Změna musí začít před koncem úseku."
 
+msgid "The change starts where the cut stands. Type +20 cm as [New value]: over 10 m the bottom of the slab sinks from 0.7 m to 0.9 m below the rail, stays there for 30 m and comes back over another 10 m. The sentence under the graph says from where to where; then press [Change|the button that changes a value]."
+msgstr "Změna začne tam, kde stojí řez. Do pole [New value] napište +20 cm: spodek desky na 10 m klesne z 0,7 m na 0,9 m pod temeno kolejnice, 30 m tak zůstane a na dalších 10 m se vrátí. Věta pod grafem říká, odkud kam; pak stiskněte [Change|the button that changes a value]."
+
 msgid "The change was not stored. %s"
 msgstr "Změna se neuložila. %s"
 
 msgid "The change was refused."
 msgstr "Změna byla odmítnuta."
+
+msgid "The changed stretch is marked in the [Profile]. Move the mouse slowly along it: in the cross-section the bottom of the slab sinks and comes back. Where it sinks or rises, the line under the drawing says how deep it is."
+msgstr "Změněný kus trati je vyznačený v panelu [Profile]. Jeďte po něm pomalu myší: v příčném řezu spodek desky klesne a zase se vrátí. Kde klesá nebo stoupá, říká řádek pod kresbou, jak je hluboko."
 
 msgid "The checks are running; cancel keeps the previous result"
 msgstr "Kontroly běží; po zrušení zůstane předchozí výsledek"
@@ -11285,6 +11318,9 @@ msgstr "Okno [New project] je zavřené. Znovu ho otevře tlačítko [New]."
 
 msgid "The dialog has your line from its start to its end: plan, profile and cross-sections. Press [Generate]."
 msgstr "V okně je vaše trasa od začátku do konce: situace, podélný profil a příčné řezy. Stiskněte [Generate]."
+
+msgid "The dialog is closed. Choose [Change from here to there…] in the small menu to open it again."
+msgstr "Okno je zavřené. Znovu ho otevřete volbou [Change from here to there…] v malé nabídce."
 
 msgid "The dialog is closed. Press [Catenary] to open it again."
 msgstr "Okno je zavřené. Znovu ho otevře [Catenary]."
@@ -11858,9 +11894,6 @@ msgstr "Linka nemá zastávku %s, takže se nic nevložilo. Nejdřív zastávku 
 
 msgid "The line has one direction. Add the way back in the line's properties."
 msgstr "Linka má jen jeden směr. Opačný směr přidáte ve vlastnostech linky."
-
-msgid "The line has one region only. Press [Back] and split it first."
-msgstr "Trasa má jen jeden úsek. Stiskněte [Back] a nejdřív ji rozdělte."
 
 msgid "The line is gone. Ctrl+Y brings it back if you took it back; otherwise press [Back] and draw it."
 msgstr "Trasa tu není. Pokud jste ji vzali zpět, vrátí ji Ctrl+Y, jinak stiskněte [Back] a nakreslete ji."
@@ -13245,9 +13278,6 @@ msgstr "Do [m]"
 msgid "To be removed"
 msgstr "K odstranění"
 
-msgid "To change only a part of the line, make that part a region of its own. [Split at cursor] cuts the region in two at the place you pointed at last."
-msgstr "Chcete-li změnit jen část trasy, udělejte z ní samostatný úsek. [Split at cursor] rozdělí úsek v místě, na které jste naposledy ukázali."
-
 msgid "To end (End)"
 msgstr "Na konec (End)"
 
@@ -13928,6 +13958,9 @@ msgstr "Varování"
 
 msgid "Watch it ride"
 msgstr "Podívejte se, jak jede"
+
+msgid "Watch the change"
+msgstr "Podívejte se na změnu"
 
 msgid "Water"
 msgstr "Voda"

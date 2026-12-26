@@ -82,18 +82,22 @@ Přečtete příčný řez, v části trasy ho změníte, znovu sestavíte korid
    desku, ve které leží, a terén, ke kterému po obou stranách vedou svahy. Stiskněte ho.
 3. **Posuňte řez.** Řez je tam, kam ukážete. Pohybujte myší po kartě **Podélný profil** a sledujte, jak se
    příčný řez mění.
-4. **Rozdělte trasu.** Chcete-li změnit jen část trasy, udělejte z ní samostatný úsek. **Rozdělit u kurzoru**
-   rozdělí úsek v místě, na které jste naposledy ukázali.
-5. **Prohlubte jednu část.** U druhého úseku otevřete seznam parametrů a najděte formation_depth: jak hluboko
-   pod temenem kolejnice leží spodek desky, tedy pláň. Místo 0.7 m napište 0.9 m a stiskněte Enter. Prázdné
-   pole nechává hodnotu řezu.
+4. **Vyberte rozměr.** Většina rozměrů řezu se může podél trati měnit. V panelu **Inspektor** otevřete pod
+   úsekem trasy **Parametry** a v nich skupinu **Pláň**. Pod názvem **Pláň pod TK** otevřete malou nabídku a
+   zvolte **Změnit odtud až tam**.
+5. **Prohlubte kus trati.** Změna začne tam, kde stojí řez. Do pole **Nová hodnota** napište +20 cm: spodek
+   desky na 10 m klesne z 0,7 m na 0,9 m pod temeno kolejnice, 30 m tak zůstane a na dalších 10 m se vrátí.
+   Věta pod grafem říká, odkud kam; pak stiskněte **Změnit**.
 6. **Sestavte znovu.** Těleso trati má ještě starý tvar. Stiskněte **Sestavit koridor**: počítají se jen
    změněná místa.
-7. **Spočítejte materiál.** Stiskněte **Vypočítat výměry**. Aplikace změří celou trasu: výkopy a násypy, desku
+7. **Podívejte se na změnu.** Změněný kus trati je vyznačený v panelu **Podélný profil**. Jeďte po něm pomalu
+   myší: v příčném řezu spodek desky klesne a zase se vrátí. Kde klesá nebo stoupá, říká řádek pod kresbou,
+   jak je hluboko.
+8. **Spočítejte materiál.** Stiskněte **Vypočítat výměry**. Aplikace změří celou trasu: výkopy a násypy, desku
    i kolejnice.
-8. **Přečtěte si tabulku.** Každý řádek je jeden druh práce: výkopy a násypy, vrstvy, kolejnice. Část, kterou
-   jste prohloubili o 20 cm, potřebuje na každý metr asi o čtvrtinu víc desky než zbytek. Po změně trasy ukáže
-   tečka u tlačítka, že jsou čísla stará: pak počítejte znovu.
+9. **Přečtěte si tabulku.** Každý řádek je jeden druh práce: výkopy a násypy, vrstvy, kolejnice. Kus trati,
+   který jste prohloubili o 20 cm, přidal k desce asi 40 m³. Po změně trasy ukáže tečka u tlačítka, že jsou
+   čísla stará: pak počítejte znovu.
 
 ![Lekce 3: karta kroku „Přečtěte si tabulku“ vedle prvku, kterého se týká](../img/41-section-and-volumes.png)
 

@@ -250,6 +250,45 @@ func test_a_hidden_target_says_how_to_bring_it_back_and_the_card_follows_the_win
 	assert_bool(_tour.card().position == before).is_false()
 
 
+func test_the_card_gives_no_reason_while_the_app_is_at_work() -> void:
+	await _open()
+	_state = {}
+	_tour.start("look_around")
+	await _settle()
+	assert_str(_model()["note"]).is_equal("How to bring “New” back.")
+	_tour._busy = true
+	await _settle()
+	assert_str(_model()["note"]).is_empty()
+
+
+func test_the_practice_project_is_the_tutorials_only_while_it_is_open() -> void:
+	await _open()
+	Session.set_project_info({"project_id": "practice", "alignments": []})
+	GuidedTour.adopt_practice("practice")
+	Session.set_project_info({"project_id": "practice", "alignments": []})
+	assert_bool(GuidedTour.is_practice("practice")).is_true()
+	Session.set_project_info({"project_id": "users_own", "alignments": []})
+	assert_bool(GuidedTour.is_practice("practice")).is_false()
+
+
+## Back from the end card, then the window closes: the look is the user's again, and it still is when they stay and leave the lesson.
+func test_closing_the_window_puts_the_users_look_back_in_every_state() -> void:
+	await _open()
+	var look := {"now": "own"}
+	_tour.registry().add_setting("look", func() -> String: return look["now"], func(value: String) -> void: look["now"] = value)
+	_tour.start("look_around")
+	for _step in TourLessons.steps("look_around").size():
+		_tour.next()
+	look["now"] = "lesson"
+	_tour.back()
+	assert_bool(GuidedTour.is_done()).is_false()
+	_tour.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_str(look["now"]).is_equal("own")
+	look["now"] = "lesson"
+	_tour.end()
+	assert_str(look["now"]).is_equal("own")
+
+
 func test_escape_hides_the_card_and_the_small_button_brings_it_back() -> void:
 	await _open()
 	_state = {"rect": Rect2(400, 300, 100, 40)}

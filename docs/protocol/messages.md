@@ -1124,6 +1124,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}'` |
+| `project.another_open` | — | `Another project was opened in the meantime, so nothing was changed.` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
 | `realitymesh.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its files cannot be read ({reason})` |
@@ -1748,7 +1749,6 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.daylights_differ` | `first`, `second` | `the daylights of '{first}' and '{second}' are built differently, so the two cannot blend over a transition: insert a region of its own instead` |
 | `section.no_corridor` | `design_id` | `no corridor is built for design '{design_id}': build it with corridor.build` |
 | `section.no_parameter` | `section`, `name` | `'{section}' has no parameter '{name}' to override` |
-| `section.not_finite` | `what`, `section` | `{what} of '{section}' is not finite` |
 | `section.not_held` | — | `the project does not hold this section: duplicate it to edit it` |
 | `section.one_daylight` | `first`, `second` | `only one of '{first}' and '{second}' has a daylight, so they cannot blend over a transition: insert a region of its own instead` |
 | `section.override_unit` | `name`, `found`, `expected` | `the override of '{name}' is {found}, but the parameter is {expected} (a unit error)` |

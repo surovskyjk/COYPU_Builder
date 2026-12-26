@@ -57,12 +57,16 @@ Plain words, short sentences, no jargon that the step does not explain. Texts th
   *End* also ends the making of the practice project, which then stays with the user as it is.
 - ***Show me* presses only what the user could press** (`TourRegistry.press`); else the card says why not.
 - **The user's settings go back** as the user leaves a lesson: the look, the camera, the page, the tab under the view and the train's play.
+  They also go back when the window is closed in the middle of one.
 - **The state lives in statics**, because the scene is made new with every project. Entering VR starts the program again: a step marked
   `restarts` is kept in the settings until the lesson goes on.
 - **The practice project** is a tram line of about 550 m in an empty project. It is made after a yes on the card, and the project files ask
   about unsaved changes. Another project opened in the middle of a lesson is left alone: the card offers to go back to the practice.
+  It is the tour's only as long as it is open: saved, closed and opened again it is the user's.
 - **Lesson 3 begins with ground**: *Show me* writes a small made-up surface to the app's own folder and imports it, so cut, fill and slab
   are real amounts. The line keeps the tram section: the Inspector lists only sections of the line's own mode.
+  Then a dimension changes along the track (T-321): the user finds *Formation below rail*, chooses *Change from here to there…*, types
+  +20 cm and follows the stretch, marked in the profile. That takes no region of its own, so the lesson no longer splits one.
 - **The card** goes to the first side of the target with room, then to the corner that hides least of it. The tests of every step
   allow no overlap. Every text is laid out at its full height, so the card grows and its text is not cut.
 - **Things along the line** has one step more than the table above: the user asks for a speed the curves are too sharp for, so the checks

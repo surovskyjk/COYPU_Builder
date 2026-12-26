@@ -593,6 +593,7 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     # T-299: the first hour, from an empty window to a running train
     "project.none_open": "No project is open. Make a new project or open one first.",
+    "project.another_open": "Another project was opened in the meantime, so nothing was changed.",
     "design.draw_points": "a drawing takes at most {limit} points, each with finite coordinates",
     "corridor.solids_range": (
         "no stretch of the corridor lies from {start} to {end}: it runs from {first} to {last}, and the end "

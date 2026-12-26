@@ -82,5 +82,6 @@ func test_show_me_does_every_step(timeout := 900000) -> void:
 	if is_failure():
 		return
 	await walk("drawings_and_exports", {}, true)
+	assert_bool(main.sheets_editor().export_dialog().overwrite_check().button_pressed).append_failure_message("the user's next export would replace files").is_false()
 	assert_bool(FileAccess.file_exists("user://tutorial/tram.ifc")).is_true()
 	shell().ifc_export_dialog().hide()

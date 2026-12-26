@@ -3,6 +3,7 @@ extends TourLiveSuite
 ## real backend and whatever the user does meanwhile. And the lessons go on from one another in one session.
 
 const OWN := "user://t323/own.coypub"
+const PRACTICE := "user://t323/practice.coypub"
 
 var _own_id := ""
 
@@ -78,6 +79,27 @@ func test_an_own_project_opened_at_the_step_that_makes_one_is_left_alone(timeout
 	assert_bool(await until(func() -> bool: return GuidedTour.step_index() == 2)).append_failure_message(str(tour().card().shown_model())).is_true()
 	assert_str(Session.project_id()).is_not_equal(_own_id)
 	assert_bool(GuidedTour.is_practice(Session.project_id())).is_true()
+
+
+func test_a_practice_project_opened_again_is_the_users(timeout := 300000) -> void:
+	await _start_clean()
+	await make_practice("section_and_volumes")
+	if is_failure():
+		return
+	var practice := Session.project_id()
+	assert_bool(GuidedTour.is_practice(practice)).is_true()
+	var path := ProjectSettings.globalize_path(PRACTICE)
+	var saved := await Backend.request("project.save", {"path": path})
+	assert_str(saved.type).is_equal("res")
+	await _open_own()
+	assert_bool(GuidedTour.is_practice(practice)).is_false()
+	shell().project_files().open_file(path)
+	assert_bool(await until(func() -> bool: return Session.project_id() == practice and reloads == _opened and not shell().project_files().is_busy())).is_true()
+	await frames(10)
+	tour().start("along_the_line")
+	await frames(10)
+	assert_bool(tour().may_touch()).append_failure_message("the lesson took the user's project without a question").is_false()
+	assert_object(tour().card().button(TourCard.PREPARE)).is_not_null()
 
 
 func test_no_show_me_writes_into_another_project(timeout := 600000) -> void:
@@ -160,13 +182,8 @@ func test_the_lessons_follow_one_another_in_one_session(timeout := 1800000) -> v
 	shell().ifc_export_dialog().hide()
 
 
-## The practice line has ground and one part deeper than the other, so its amounts are real ones.
+## The practice line has ground and a deeper stretch, so its amounts are real ones.
 func _check_amounts() -> void:
-	var table := main.quantities_editor().panel().table() as Tree
-	var amounts := {}
-	var row := table.get_root().get_first_child()
-	while row != null:
-		amounts[row.get_text(0)] = row.get_text(2).replace(" ", "").to_float()
-		row = row.get_next_in_tree()
+	var said := amounts()
 	for code: String in ["earthworks.cut", "earthworks.fill", "layer.slab.volume", "section.rail_length"]:
-		assert_float(amounts.get(code, 0.0)).append_failure_message("%s of %s" % [code, amounts]).is_greater(100.0)
+		assert_float(said.get(code, 0.0)).append_failure_message("%s of %s" % [code, said]).is_greater(100.0)

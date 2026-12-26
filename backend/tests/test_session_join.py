@@ -68,10 +68,12 @@ class Link:
     events: list[Envelope] = field(default_factory=list)
     _count: int = 0
 
-    async def call(self, method: str, params: dict[str, Any] | None = None) -> Envelope:
+    async def call(self, method: str, params: dict[str, Any] | None = None, project: str = "") -> Envelope:
         self._count += 1
         request_id = str(self._count)
-        frame = Envelope(v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params)
+        frame = Envelope(
+            v=PROTOCOL_VERSION, id=request_id, type="req", method=method, params=params, project=project
+        )
         await self.ws.send(encode_frame(frame))
         return await self.reply(request_id)
 
@@ -184,6 +186,37 @@ async def test_a_joined_connection_sees_the_project_and_a_read_scope_refuses_wri
         assert (await _dirty_event(app)).result["dirty"] is True
         assert (await app.call("project.get")).result["dirty"] is True
         assert (await _dirty_event(read)).result["dirty"] is True
+    finally:
+        await _close_all(stack)
+
+
+async def test_a_change_meant_for_one_project_never_lands_in_another(server_url, tmp_path):
+    """T-323: the app's command was on its way when an assistant opened another project."""
+    stack: list = []
+    setting = {"key": "rules.date", "value": "2026-01-01"}
+    try:
+        app = await _app(server_url, stack)
+        meant = (await app.call("project.get")).result["project_id"]
+        own = str(tmp_path / "own.coypub")
+        assert (await app.call("project.save", {"path": own})).type == "res"
+        assert (await app.call("project.set_setting", setting, project=meant)).type == "res"
+        assert (await app.call("project.save", {"path": own})).type == "res"
+
+        other = await _connect(server_url, {"join": "app"}, stack)
+        assert (await other.call("project.new", {"crs": "EPSG:5514"})).type == "res"
+        before = (await other.call("project.get")).result
+        refused = await app.call("project.set_setting", setting, project=meant)
+        assert _code(refused) == ErrorCode.NO_PROJECT.value
+        assert refused.error.key == "project.another_open"
+        after = (await other.call("project.get")).result
+        assert after["project_id"] != meant
+        assert after["revision"] == before["revision"] and after["dirty"] is False
+
+        # a read and opening a project do not look at it, and a request that names none goes to the open one
+        assert (await app.call("project.get", project=meant)).result["project_id"] == after["project_id"]
+        assert (await app.call("project.set_setting", setting)).type == "res"
+        assert (await app.call("project.open", {"path": own}, project=after["project_id"])).type == "res"
+        assert (await app.call("project.set_setting", setting, project=meant)).type == "res"
     finally:
         await _close_all(stack)
 

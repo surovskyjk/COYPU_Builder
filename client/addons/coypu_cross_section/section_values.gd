@@ -107,17 +107,17 @@ static func _number(hit: RegExMatch) -> float:
 
 ## `value` (SI) written as `like` is: in its unit, or as a slope `1:n`. Without a usable `like`, in the SI unit `unit`, as the backend names
 ## it (`m`, `m^-1 kg`). What this gives is always an expression of the file's language.
-static func text_like(value: float, like: String, unit: String) -> String:
+static func text_like(value: float, like: String, unit: String, places := 6) -> String:
 	_regex()
 	var hit := _simple.search(stored(like))
 	if hit != null and not hit.get_string(2).is_empty() and value > 0.0:
-		return "1:%s" % _trimmed(1.0 / value, 4)
+		return "1:%s" % _trimmed(1.0 / value, mini(places, 4))
 	var symbol := _symbol(hit) if hit != null and hit.get_string(2).is_empty() else ""
 	if symbol.is_empty():
 		symbol = "kg/m" if unit == "m^-1 kg" else unit
 	if not UNITS.has(symbol):
 		return _by_factors(value, symbol)
-	return ("%s %s" % [_trimmed(value / float(UNITS[symbol]), 6), PER_METRE if symbol == "kg/m" else symbol]).strip_edges()
+	return ("%s %s" % [_trimmed(value / float(UNITS[symbol]), places), PER_METRE if symbol == "kg/m" else symbol]).strip_edges()
 
 
 ## A value whose unit the language has no name for (`m^2 kg`): the number times each base unit's power.
@@ -133,9 +133,9 @@ static func _trimmed(value: float, decimals: int) -> String:
 	return text.rstrip("0").rstrip(".") if text.contains(".") else text
 
 
-## The value of a parameter as a person reads it: "1.725 m", "1:1.5", "5 %", in the form of `like`.
+## The value of a parameter as a person reads it: "1.725 m", "1:1.5", "5 %", in the form of `like` and with four decimals at most.
 static func label(value: float, like: String, unit: String) -> String:
-	return shown(text_like(value, like, unit))
+	return shown(text_like(value, like, unit, 4))
 
 
 # --- tables ------------------------------------------------------------------------------------------------------

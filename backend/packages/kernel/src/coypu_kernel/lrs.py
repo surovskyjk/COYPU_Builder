@@ -80,6 +80,16 @@ def curvature_side(
     return side
 
 
+def banking(alignment: Alignment, s: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The curvature, the cant [mm], the side of the curve and the roll at `s`: those `frames` takes."""
+    curvature = alignment.horizontal.curvature(s)
+    cant_mm = alignment.cant.cant(s)
+    side = curvature_side(alignment, s) if np.any(cant_mm > 0) else np.sign(curvature)
+    # A zero roll has no sign: `+ 0.0` turns -0.0 (a zero cant at a boundary station) into +0.0,
+    # so the spanned and the whole table agree bit for bit (T-174 round 2).
+    return curvature, cant_mm, side, alignment.cant.roll(s, side) + 0.0
+
+
 def frames(alignment: Alignment, s, pivot: RotationPivot | None = None) -> TrackFrames:
     s = s_array(s)
     h, v, c = alignment.horizontal, alignment.vertical, alignment.cant
@@ -87,7 +97,6 @@ def frames(alignment: Alignment, s, pivot: RotationPivot | None = None) -> Track
 
     xy = h.point(s)
     heading = h.heading(s)
-    curvature = h.curvature(s)
     elevation = v.elevation(s)
     gradient = v.gradient(s)
     pitch = np.arctan(gradient)
@@ -98,11 +107,7 @@ def frames(alignment: Alignment, s, pivot: RotationPivot | None = None) -> Track
     left0 = np.column_stack([-sin_h, cos_h, np.zeros_like(s)])
     up0 = np.cross(tangent, left0)
 
-    cant_mm = c.cant(s)
-    side = curvature_side(alignment, s) if np.any(cant_mm > 0) else np.sign(curvature)
-    # A zero roll has no sign: `+ 0.0` turns -0.0 (a zero cant at a boundary station) into +0.0,
-    # so the spanned and the whole table agree bit for bit (T-174 round 2).
-    roll = c.roll(s, side) + 0.0
+    curvature, cant_mm, side, roll = banking(alignment, s)
     cos_r, sin_r = np.cos(roll)[:, None], np.sin(roll)[:, None]
     left = cos_r * left0 + sin_r * up0
     up = -sin_r * left0 + cos_r * up0

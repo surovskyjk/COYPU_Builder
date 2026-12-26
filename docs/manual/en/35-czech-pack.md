@@ -74,10 +74,10 @@ its line. Your own packs may carry sources the same way; a file without them loa
 
 ## A section's parameter and its source
 
-![The Inspector's section regions with the parameter overrides of the region open: each parameter with its field, the typical ones tagged typical, and fill_slope tagged overridden](../img/35-section-sources.png)
+![The Inspector with a region's parameters open: each with its plain name and its field, the value of Change of shape over tagged typical, and the group Slopes and ditches with one value changed](../img/35-section-sources.png)
 
-Select a design that uses one of the pack's sections. In the Inspector's section regions, open **Parameter
-overrides** of a region:
+Select a design that uses one of the pack's sections. In the Inspector's section regions, open
+**▸ Parameters** of a region:
 
 - Hold the pointer over a parameter's name: the tooltip gives its source and note.
 - A value that no cited source gives has a small **typical** tag.

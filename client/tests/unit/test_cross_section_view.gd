@@ -365,6 +365,8 @@ func test_the_footer_says_what_is_changing_here() -> void:
 	var regions := [{"parameter_profiles": {"ballast_crown": table, "bed_split": [{"station": 90.0, "value": "0"}, {"station": 110.0, "value": "1"}]}}]
 	var here := CrossSectionView.footer_text(section_with_areas(100.0), regions)
 	assert_str(here).contains("Crown width from axis is changing, here 1.75 m")
+	var between := section_with_areas(93.7517)
+	assert_str(CrossSectionView.footer_text(between, regions)).contains("here 1.7188 m")
 	assert_str(here).contains("The ballast beds are parting, 40 % apart")
 	assert_str(CrossSectionView._parting_text([[100.0, 1.0], [200.0, 0.0]], 150.0) % "50").is_equal("The ballast beds are joining, 50 % apart")
 	assert_str(CrossSectionView._parting_text([], 150.0) % "50").is_equal("The ballast beds are 50 % apart")

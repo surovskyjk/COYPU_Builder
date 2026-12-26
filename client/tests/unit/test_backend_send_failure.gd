@@ -18,7 +18,7 @@ class RefusingSocket extends IpcWebSocketClient:
 	func is_open() -> bool:
 		return true
 
-	func send_request(_method: String, _params: Dictionary = {}, _blobs: Dictionary = {}) -> String:
+	func send_request(_method: String, _params: Dictionary = {}, _blobs: Dictionary = {}, _project := "") -> String:
 		attempts += 1
 		return ""
 
@@ -30,7 +30,7 @@ class SilentSocket extends IpcWebSocketClient:
 	func is_open() -> bool:
 		return true
 
-	func send_request(method: String, _params: Dictionary = {}, _blobs: Dictionary = {}) -> String:
+	func send_request(method: String, _params: Dictionary = {}, _blobs: Dictionary = {}, _project := "") -> String:
 		sent.append(method)
 		return str(sent.size())
 

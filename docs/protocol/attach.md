@@ -77,6 +77,11 @@ and a `scope` of `"read"` or `"full"` (the default is `"full"`):
 
 - **Joined** (`joined: true` in the hello result) means the connection shares the app's project, store and
   caches. Its reads answer from the project the user has open, and its changes are seen by the app.
+- **A change meant for one project.** Any connection may open another project, so a request may name the one it
+  is meant for: `project` in the envelope's header, the project's id. A request that changes the project is then
+  refused with `E_NO_PROJECT` (`project.another_open`) when another one is open by the time it runs, and
+  nothing changes. Without `project` it goes to whichever is open. Reads and `project.open` and `project.new`
+  do not look at it.
 - **Scope.** A `"read"` connection is refused with `E_FORBIDDEN` every method that changes state, every method
   that writes a file, and every call to the network: a method with the `network` effect, called with its
   `provider` param set. Its reads still work.

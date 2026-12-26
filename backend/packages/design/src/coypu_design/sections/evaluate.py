@@ -107,7 +107,7 @@ from coypu_kernel.cancel import CancelToken
 from coypu_kernel.geometry._common import CURVATURE_EPS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import RotationPivot
-from coypu_kernel.lrs import frames, project_xy
+from coypu_kernel.lrs import banking, frames, project_xy
 from coypu_params import Dimension, Expr
 from coypu_params.units import DIMENSIONLESS, LENGTH
 
@@ -294,6 +294,7 @@ class _Kept:
     whole region: the next design with the same regions and tracks takes these."""
 
     design: CorridorDesign  # without its ground, structures, lines and surfaces
+    twin: _Kept | None = None  # of a design with the same ramps: they are looked for once, by either's reader
 
     def ready(self, check: Check) -> None:
         """Works the rest out now, looking for a cancel with `check` on the way: a build does this first, so
@@ -302,7 +303,8 @@ class _Kept:
         _ = self.prepared, self.other_sides
         check()
         if "ramps" not in vars(self):
-            vars(self)["ramps"] = self._ramps(check)
+            held = None if self.twin is None else vars(self.twin).get("ramps")
+            vars(self)["ramps"] = self._ramps(check) if held is None else held
         check()
 
     def _ramps(self, check: Check) -> tuple[Mapping[str, Ramps], ...]:
@@ -338,7 +340,7 @@ class _Kept:
 
     @cached_property
     def ramps(self) -> tuple[Mapping[str, Ramps], ...]:
-        return self._ramps(no_check)
+        return self._ramps(no_check) if self.twin is None else self.twin.ramps
 
 
 _KEPT: OrderedDict[tuple, _Kept] = OrderedDict()
@@ -346,7 +348,12 @@ _KEPT_LOCK = Lock()
 DESIGNS_KEPT: Final = 16
 
 
-def _kept(design: CorridorDesign) -> _Kept:
+def kept_with(design: CorridorDesign, other: CorridorDesign) -> _Kept:
+    """The `_Kept` of `design`, whose ramps are those of `other`."""
+    return _kept(design, other.kept)
+
+
+def _kept(design: CorridorDesign, twin: _Kept | None = None) -> _Kept:
     """The `_Kept` of the design's regions and tracks. The key names its sections and alignments by their
     objects; the entry holds them, so none can be another one at the same address."""
     regions = tuple(
@@ -359,7 +366,7 @@ def _kept(design: CorridorDesign) -> _Kept:
         found = _KEPT.get(key)
         if found is None:
             plain = replace(design, heights=None, structures=(), lines={}, surfaces={})
-            found = _KEPT[key] = _Kept(plain)
+            found = _KEPT[key] = _Kept(plain, twin)
             vars(plain)["kept"] = found
             while len(_KEPT) > DESIGNS_KEPT:
                 _KEPT.popitem(last=False)
@@ -840,20 +847,24 @@ def _own_values(
     stations: np.ndarray,
     names: Sequence[str],
     beside: Callable[[np.ndarray], np.ndarray] | None = None,
+    met: np.ndarray | None = None,
 ) -> list[np.ndarray]:
     """The values of a region's parameters `names` at `stations` before any of them is eased. `beside` gives
-    the other track's stations there, where they are not to be worked out."""
+    the other track's stations there, where they are not to be worked out; `met` is that track's row of
+    `_Frames.targets` for these stations, where they are known."""
     prepared = design.prepared[index]
-    station = station_variables(design.alignment, stations, design.pivot) if prepared.reads_station else None
+    station = station_variables(design.alignment, stations) if prepared.reads_station else None
     offset = side = other = None
     bound = _spacing_target(prepared)
     if bound is not None and prepared.reads_other:
-        other = _bend_beside(design, bound, stations, None if beside is None else beside(stations))
+        at = None if beside is None else beside(stations)
+        other = _bend_beside(design, bound, stations, at if met is None else met[:, 4])
     if bound is not None:
         _at, sides = design.other_sides.get(bound, (None, np.array([1.0])))
         spacing = prepared.region.section.other_track.spacing
         if len(np.unique(sides)) > 1 or spacing in prepared.resolver.behind(names):
-            offset = target_crossing(design.alignment, design.targets[bound], stations)[1]
+            crossed = design.targets[bound]
+            offset = target_crossing(design.alignment, crossed, stations)[1] if met is None else met[:, 0]
         if bound in design.other_sides:
             side = _side_beside(design, bound, stations)
     lies = np.full(len(stations), np.nan) if offset is None else offset
@@ -866,9 +877,11 @@ def _own_values(
     ]
 
 
-def _along_values(design: CorridorDesign, stations: np.ndarray) -> dict[tuple[int, str], np.ndarray]:
+def _along_values(
+    design: CorridorDesign, stations: np.ndarray, targets: Mapping[str, np.ndarray]
+) -> dict[tuple[int, str], np.ndarray]:
     """Per region and parameter that takes its value along the track (T-320): that value at each station whose
-    section reads the region, NaN elsewhere."""
+    section reads the region, NaN elsewhere. `targets` are those of the stations' `_Frames`."""
     found: dict[tuple[int, str], np.ndarray] = {}
     for index, prepared in enumerate(design.prepared):
         if not prepared.along:
@@ -879,7 +892,10 @@ def _along_values(design: CorridorDesign, stations: np.ndarray) -> dict[tuple[in
         columns = [(table.name, table.at(at)) for table in prepared.tables]
         if prepared.eased and len(at):
             names = [name for name, _ in prepared.eased]
-            own = _own_values(design, index, at, names)
+            # the crossings of all the stations are this region's only where it holds them all: another set
+            # of stations may take one more step to them
+            met = targets.get(_spacing_target(prepared) or "") if len(at) == len(stations) else None
+            own = _own_values(design, index, at, names, met=met)
             columns += [(n, design.ramps[index][n].over(at, v)) for n, v in zip(names, own, strict=True)]
         for name, values in columns:
             found[(index, name)] = np.full(len(stations), np.nan)
@@ -889,14 +905,12 @@ def _along_values(design: CorridorDesign, stations: np.ndarray) -> dict[tuple[in
     return found
 
 
-def station_variables(
-    alignment: Alignment, stations: np.ndarray, pivot: RotationPivot | None = None
-) -> np.ndarray:
+def station_variables(alignment: Alignment, stations: np.ndarray) -> np.ndarray:
     """The station variables at `stations` (T-262), (n, 4): `cant_side`, `curve_side`, `cant_m` and
-    `curve_radius`. The cant's side is the sign of the track plane's roll (`lrs.frames`): a positive roll
+    `curve_radius`. The cant's side is the sign of the track plane's roll (`lrs.banking`): a positive roll
     lifts the left rail."""
-    fr = frames(alignment, np.asarray(stations, dtype=np.float64), pivot)
-    return _station_columns(fr.roll, fr.cant_mm, fr.curvature)
+    curvature, cant_mm, _side, roll = banking(alignment, np.asarray(stations, dtype=np.float64))
+    return _station_columns(roll, cant_mm, curvature)
 
 
 def _station_columns(roll: np.ndarray, cant_mm: np.ndarray, curvature: np.ndarray) -> np.ndarray:
@@ -1329,7 +1343,7 @@ def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[s
     }
     read = {bound for p in design.prepared if p.reads_other and (bound := _spacing_target(p)) in targets}
     bends = {bound: _bend_beside(design, bound, stations, targets[bound][:, 4]) for bound in sorted(read)}
-    along = _along_values(design, stations)
+    along = _along_values(design, stations, targets)
     return _Frames(centre, across, main, targets, lines, station, sides, along, bends)
 
 

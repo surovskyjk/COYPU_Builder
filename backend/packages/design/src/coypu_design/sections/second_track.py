@@ -18,8 +18,8 @@ import numpy as np
 from coypu_design.sections.evaluate import (
     CorridorDesign,
     CrossSection,
-    _frames,
     role_targets,
+    target_crossing,
 )
 from coypu_design.sections.schema import EITHER, Section
 from coypu_design.sections.sweep import TRACK_END_M, displayed_grid, key_stations
@@ -174,8 +174,10 @@ def assigned_facts(design: CorridorDesign) -> tuple[SecondTrackFact, ...]:
         return ()
     alignment = design.alignment
     grid = displayed_grid(alignment.station_start, alignment.station_end, ASSIGNED_SPACING_M)
-    stations = np.unique(np.concatenate([grid, key_stations(design)]))
-    fr = _frames(design, stations, role_targets(design))
+    stations = np.unique(np.concatenate([grid, key_stations(design, along=False)]))
+    offsets = {
+        name: target_crossing(alignment, design.targets[name], stations)[1] for name in role_targets(design)
+    }
     found: list[SecondTrackFact] = []
     for index, (region, role, prepared) in enumerate(
         zip(design.regions, roles, design.prepared, strict=True)
@@ -186,7 +188,7 @@ def assigned_facts(design: CorridorDesign) -> tuple[SecondTrackFact, ...]:
         declared = prepared.values.parameters[SPACING_PARAMETER if track is None else track.spacing]
         rows = []
         for k in np.flatnonzero((stations >= region.station_from) & (stations <= region.station_to)):
-            offset = float(fr.targets[region.binding(role)][k, 0])
+            offset = float(offsets[region.binding(role)][k])
             side = 1 if track is None else track.sign
             if track is not None and track.side == EITHER and offset < 0.0:
                 side = -1

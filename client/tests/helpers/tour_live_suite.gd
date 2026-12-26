@@ -266,6 +266,17 @@ func make_practice(lesson: String) -> void:
 	assert_bool(tour().registry().holds("corridor.built")).append_failure_message("the practice line has no body").is_true()
 
 
+## The amounts in the table of quantities, by code.
+func amounts() -> Dictionary:
+	var table := main.quantities_editor().panel().table() as Tree
+	var out := {}
+	var row := table.get_root().get_first_child()
+	while row != null:
+		out[row.get_text(0)] = row.get_text(2).replace(" ", "").to_float()
+		row = row.get_next_in_tree()
+	return out
+
+
 # --- the walk through a lesson -------------------------------------------------------------------------------
 
 ## Starts `lesson` and goes through it. `actions` has one Callable for each step's id. With `shown` the app does every step that offers

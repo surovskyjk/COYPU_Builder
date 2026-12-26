@@ -118,12 +118,17 @@ func _collect(node: Node, window: Window, found: Array[Control]) -> void:
 		return
 	if node is CanvasItem and not (node as CanvasItem).visible:
 		return
-	# A disabled button refuses the focus (Godot's grab_focus does nothing), so it is left out of the Tab order (T-162).
-	if node is Control and (node as Control).focus_mode != Control.FOCUS_NONE and (node as Control).get_window() == window:
+	# A disabled button refuses the focus (Godot's grab_focus does nothing), so it is left out of the Tab order (T-162). So does a control
+	# that is there for a screen reader only, such as a menu button, while none is running (T-323).
+	if node is Control and _takes_focus(node as Control) and (node as Control).get_window() == window:
 		if not (node is BaseButton and (node as BaseButton).disabled):
 			found.append(node as Control)
 	for child: Node in node.get_children(true):
 		_collect(child, window, found)
+
+
+static func _takes_focus(control: Control) -> bool:
+	return control.focus_mode != Control.FOCUS_NONE and (control.focus_mode != Control.FOCUS_ACCESSIBILITY or control.get_tree().is_accessibility_enabled())
 
 
 ## The next region in `direction` that can take the focus. A region with no focusable control (the bottom dock with its tab bar hidden,

@@ -30,6 +30,7 @@ ALLOWED = {
     "break_height": "a word of a section's fill rule",
     "lower_slope": "a word of a section's fill rule",
     "berm_every_m": "a word of a section's fill rule",
+    "sleeper_volume": "a parameter of a section",
     # names the user types as examples, and the columns of a file the user writes
     "mast_height": "a parameter of an assembly",
     "wide_box": "an example of a name",

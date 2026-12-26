@@ -40,28 +40,34 @@ END_SNAP_M: Final = 0.05
 """A foot this close to the track's end is its end, so no sliver of the default is left there."""
 
 
-class _Same:
-    """An alignment as a cache key: the object itself, never its arrays."""
+class _Same[T]:
+    """An alignment or a section as a cache key: the object itself, never what it holds."""
 
-    def __init__(self, alignment: Alignment) -> None:
-        self.alignment = alignment
+    def __init__(self, held: T) -> None:
+        self.held = held
 
     def __hash__(self) -> int:
-        return id(self.alignment)
+        return id(self.held)
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, _Same) and other.alignment is self.alignment
+        return isinstance(other, _Same) and other.held is self.held
 
 
 @lru_cache(maxsize=32)
-def _feet(owner: _Same, track: _Same, stations: tuple[float, ...]) -> tuple[float, ...]:
+def _feet(owner: _Same[Alignment], track: _Same[Alignment], stations: tuple[float, ...]) -> tuple[float, ...]:
     """The stations of `track` beside the `stations` of `owner`, in the same order."""
-    points = owner.alignment.horizontal.point(np.asarray(stations, dtype=np.float64))[:, :2]
-    start, end = float(track.alignment.station_start), float(track.alignment.station_end)
+    points = owner.held.horizontal.point(np.asarray(stations, dtype=np.float64))[:, :2]
+    start, end = float(track.held.station_start), float(track.held.station_end)
     found = []
-    for foot in project_xy(track.alignment, points)[0].tolist():
+    for foot in project_xy(track.held, points)[0].tolist():
         found.append(start if foot - start < END_SNAP_M else end if end - foot < END_SNAP_M else foot)
     return tuple(found)
+
+
+@lru_cache(maxsize=64)
+def _parameters(section: _Same[Section], overrides: tuple[tuple[str, str], ...]) -> Mapping[str, float]:
+    """The parameters of a section with a region's overrides: every chunk of a track asks for them."""
+    return resolve(section.held, dict(overrides)).parameters
 
 
 def _track_roles(section: Section) -> frozenset[str]:
@@ -100,7 +106,7 @@ def _carried_regions(
                 section = corridor_sections.section_by_ref(project, record.section)
                 if not roles & _track_roles(section):
                     continue
-                parameters = resolve(section, dict(record.overrides)).parameters
+                parameters = _parameters(_Same(section), record.overrides)
             except (ProtocolError, SectionError):
                 continue
             carrier = _Carrier(owner, index, frozenset(roles & _track_roles(section)), parameters)
@@ -140,7 +146,7 @@ def _carriers(
     for index, record in enumerate(entry.section_regions if entry is not None else ()):
         try:
             section = corridor_sections.section_by_ref(project, record.section)
-            parameters = resolve(section, dict(record.overrides)).parameters
+            parameters = _parameters(_Same(section), record.overrides)
         except (ProtocolError, SectionError):
             parameters = {}
         carrier = _Carrier(entry, index, frozenset({None}), parameters)

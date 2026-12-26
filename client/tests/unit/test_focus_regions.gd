@@ -143,6 +143,14 @@ func test_a_disabled_button_is_not_in_the_tab_order() -> void:
 	assert_object(_host.get_viewport().gui_get_focus_owner()).is_same(_layers_a)
 
 
+func test_a_menu_button_is_not_in_the_tab_order_without_a_screen_reader() -> void:
+	var menu := MenuButton.new()
+	menu.text = "Menu"
+	_layers_root.add_child(menu)
+	assert_int(menu.focus_mode).is_equal(Control.FOCUS_ACCESSIBILITY)
+	assert_array(_regions.focusables(&"layers")).contains_exactly([_layers_a, _layers_b])
+
+
 func test_focus_takes_the_first_focusable_control_of_a_region_when_none_was_focused() -> void:
 	assert_bool(_regions.focus(&"bottom")).is_true()
 	assert_object(_host.get_viewport().gui_get_focus_owner()).is_same(_bottom_visible)

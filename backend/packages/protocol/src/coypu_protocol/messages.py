@@ -94,6 +94,9 @@ class Envelope(msgspec.Struct, frozen=True, omit_defaults=True):
     result: dict[str, Any] | None = None
     error: ErrorInfo | None = None
     blobs: tuple[BlobRef, ...] = ()
+    # a request only: the id of the open project it is meant for. One that changes the project is refused with
+    # `E_NO_PROJECT` when another project is open by then. Empty = whichever is open.
+    project: str = ""
 
 
 # --- session.* --------------------------------------------------------------------------------------------

@@ -103,8 +103,8 @@ The table of changed volumes; the timings; what an editor must know that the con
 7. **Changed volumes.** Every section that is not Czech keeps cut and fill to the bit; the ballast of the example with two tracks changes in cant by
    up to 0.5 %, and elsewhere by at most 7.3e-5 m² a section. The Czech sections change below 480 m (or their own radius) and in cant: over Kralupy the fill grows by 0.06 to 0.16 %, the ballast by 0.2 to 0.7 %.
 8. **The drawn bed is the section's** (second hand-in). `track/beds.py` gives the outline of a `ballast` area at each ring of the track mesh, for the section's
-   own track and its second one, through `evaluate.place_sections`: the evaluator without daylight and ground. A chunk of 250 m takes about 35 to 45 ms in place of 2 ms, and
-   Kralupy's track has 22 % more triangles in as many draw calls. `TrackRangeDTO.beds_key` tells the client of a change that no plain size shows.
+   own track and its second one, through `evaluate.place_sections`: the evaluator without daylight and ground. It evaluates the section at nodes at most 10 m apart, finer where
+   the outline does not run straight between them, and both tracks read the same nodes (`track/bed_shapes.py`): within 0.5 mm of the section at every ring. Kralupy's track has 22 % more triangles in as many draw calls. `TrackRangeDTO.beds_key` tells the client of a change that no plain size shows.
 9. **Each track's own radius.** `other_curve_side` and `other_curve_radius` are two more station variables, and the double sections' second bed reads them.
    `track.welded_radius` judges a second track at its own stations and names it, where it is a design with no section of its own.
 10. **The search for the ramps** reads the whole region, so what it finds is kept for the next design of the same track (`evaluate._Kept`). A section asked for

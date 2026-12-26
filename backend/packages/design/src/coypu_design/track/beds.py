@@ -14,14 +14,12 @@ from typing import Final
 import numpy as np
 
 from coypu_design.quantities.junction_ranges import Taken
-from coypu_design.quantities.measures_track import laid_slots
-from coypu_design.sections.evaluate import CorridorDesign, Work, place_sections, transition_at
+from coypu_design.sections.evaluate import CorridorDesign, kept_with, target_crossing
 from coypu_design.sections.schema import AreaDef, SectionError
 from coypu_design.sections.sweep import along_stations
-from coypu_kernel.lrs import project_xy
+from coypu_design.track.bed_shapes import is_ballast, shapes_of
 from coypu_kernel.messages import MessageError
 
-BALLAST: Final = "ballast"
 _NO_JUNCTIONS: Final = Taken((), {}, (None,))
 
 
@@ -43,30 +41,20 @@ class TrackBed:
     def outlines(self, stations: np.ndarray, places: np.ndarray) -> Outlines:
         """The outlines at `stations` of the track that lies on the bed, whose axis passes `places` (n, 2)
         there. A track the section carries for another design is read where the section line passes them."""
+        shapes = shapes_of(self.design, self.region)
         at = np.asarray(stations, dtype=np.float64)
         if self.role is not None:
-            at = project_xy(self.design.alignment, places)[0]
+            at = shapes.feet(self.role, at, np.asarray(places, dtype=np.float64))
         held = self.design.regions[self.region]
         at = np.clip(at, held.station_from, held.station_to)
-        count = len(at)
-        offset, height = np.full((2, count, self.size), np.nan)
-        centre, across = np.zeros((2, count, 2))
+        line = self.design.alignment.horizontal
+        heading = line.heading(at)
+        centre, across = line.point(at), np.column_stack([-np.sin(heading), np.cos(heading)])
         try:
-            order = np.argsort(at, kind="stable")
-            work = Work(
-                at[order],
-                np.full(count, self.region),
-                np.array([transition_at(held, float(s)) for s in at[order]]),
-            )
-            centre[order], across[order], placed = place_sections(self.design, work)
-            for group in placed:
-                slots = laid_slots(group.code, group.missing, self.area.points, self.area.code)
-                if slots:  # an outline with points left out stands on its last one
-                    slots += [slots[-1]] * (self.size - len(slots))
-                    rows = order[group.rows]
-                    offset[rows], height[rows] = group.points[:, slots, 0], group.points[:, slots, 1]
+            offset, height = shapes.at(at, self.area)
         except (SectionError, MessageError):
-            return Outlines(np.full((count, self.size), np.nan), height, centre, across)
+            offset, height = np.full((2, len(at), self.size), np.nan)
+            return Outlines(offset, height, centre, across)
         whole = np.isfinite(offset).all(axis=1) & np.isfinite(height).all(axis=1)
         area = np.where(whole, _signed_area(np.nan_to_num(offset), np.nan_to_num(height)), 0.0)
         if area.sum() < 0.0:
@@ -74,9 +62,14 @@ class TrackBed:
         return Outlines(offset, height, centre, across)
 
     def cuts(self) -> tuple[float, ...]:
-        """The stations at which the bed's shape breaks along the design's own track: the points of its
-        tables and the ends of its ramps."""
-        return () if self.role is not None else along_stations(self.design, self.region)
+        """The stations of the track on the bed at which its shape breaks: where the points of the region's
+        tables and the ends of its ramps lie, and on another track where their section lines pass it."""
+        own = along_stations(self.design, self.region)
+        if self.role is None or not own:
+            return own
+        track = self.design.targets[str(self.design.regions[self.region].binding(self.role))]
+        beside = target_crossing(self.design.alignment, track, np.array(own))[0]
+        return tuple(np.sort(beside[np.isfinite(beside)]).tolist())
 
 
 @dataclass(frozen=True, eq=False)
@@ -99,13 +92,15 @@ def _signed_area(x: np.ndarray, y: np.ndarray) -> np.ndarray:
 
 
 def bare(design: CorridorDesign) -> CorridorDesign:
-    """`design` with nothing but the components of its sections: no daylight, ground or structures. It takes
-    the ramps `design` has, which none of these change."""
-    regions = tuple(
+    """`design` with nothing but the components of its sections: no daylight, ground or structures. None of
+    these change its ramps, so both take the same ones, found when the first of them needs them."""
+    plain = tuple(
         replace(region, section=replace(region.section, daylight=None)) for region in design.regions
     )
+    # the same regions for every design of the same ones, so that what is read of them once serves them all
+    regions = vars(design.kept).setdefault("bare", plain)
     made = replace(design, regions=regions, heights=None, structures=(), surfaces={})
-    vars(made.kept)["ramps"] = design.ramps
+    vars(made)["kept"] = kept_with(made, design)
     return made
 
 
@@ -114,7 +109,7 @@ def bed_of(design: CorridorDesign, region: int, roles: Collection[str | None]) -
     ballast there."""
     section = design.regions[region].section
     for area in section.areas:
-        if area.code.split("_", 1)[0] == BALLAST:
+        if is_ballast(area):
             role = _NO_JUNCTIONS.role_of(section, area)
             if role in roles:
                 return TrackBed(design, region, role, area)

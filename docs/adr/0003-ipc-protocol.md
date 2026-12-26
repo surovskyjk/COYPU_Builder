@@ -10,6 +10,10 @@ Status: accepted (2026-09-06)
   `v, id, type (req|res|evt|err), method, params|result|error` and a `blobs` list of
   `{name, dtype, shape, offset, length}` (little-endian, C-order). Godot decodes with
   `PackedByteArray.slice(...).to_float32_array()` etc.; Python with `np.frombuffer`.
+- A request may name the project it is meant for: `project` in the header, the open project's id (amended
+  2026-12-26, T-323). A connection knows only the project it last heard of, and another connection of the
+  session may have opened a different one since. The backend refuses a named request that would change another
+  project (`E_NO_PROJECT`, `project.another_open`). The app names it for what the tutorial does by itself.
 - Blobs travel both ways (amended 2026-12-05, T-146 Part B). The backend's inbound frame limit stays at
   websockets' default of 1 MiB for every connection, from before the hello on, so a request that carries more
   splits its payload into parts, as `view.capture_result` does with 512 KiB parts.
