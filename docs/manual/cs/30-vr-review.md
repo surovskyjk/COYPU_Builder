@@ -231,7 +231,7 @@ počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl může
 - **Model končí na hraně stolu**: řez vede rovně terénem, kolejí i vším, co tam stojí, a na jeho bocích je vidět
   zemina a štěrk. Odříznuté části nevrhají stín a nelze na ně ukázat. Název se zobrazí celý, nebo vůbec. Kde je
   terén nízko, stojí níž i stůl, takže model leží na něm. Když vypnete **Ukončit model přesně na hraně stolu** (na
-  panelu **Model: přesahuje přes hranu**), pokračuje krajina po celých dlaždicích i kolem stolu. Slunce se otáčí s modelem, takže stíny padají jako ve scéně.
+  panelu **Řez na hraně stolu: vypnutý**), pokračuje krajina po celých dlaždicích i kolem stolu. Slunce se otáčí s modelem, takže stíny padají jako ve scéně.
 - Dokud je model na stole, 3D pohled na ploše počítače nepřijímá kliknutí, takže v něm nikdo nic omylem nenakreslí ani
   neposune. Půdorys, podélný profil a panely fungují jako obvykle.
 - **Vycentrovat** postaví stůl znovu před vás, ať jste v místnosti kdekoli.

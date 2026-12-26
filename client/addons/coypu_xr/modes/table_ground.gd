@@ -8,6 +8,9 @@ extends RefCounted
 ## as well, is told apart, for its cut side is of stone.
 
 const CELL_M := 4.0
+## A triangle over more cells than this is kept once, for every place, under [constant LARGE].
+const CELLS_MOST := 64
+const LARGE := Vector2i(1 << 30, 1 << 30)
 
 var _tiles: Array[Dictionary] = []  # {x, y, z (float64, the south-west corner), edge, heights}
 var _meshes: Array[Dictionary] = []  # {x, y, z, id, bed, faces: [[vertices, indices], ...]}
@@ -78,11 +81,12 @@ func _mesh_height(mesh: Dictionary, x: float, z: float) -> float:
 	if not _cells.has(id):
 		_cells[id] = sorted_faces(mesh["faces"])
 	var best := NAN
-	var there: PackedVector3Array = (_cells[id] as Dictionary).get(Vector2i(floori(x / CELL_M), floori(z / CELL_M)), PackedVector3Array())
-	for index in range(0, there.size(), 3):
-		var height := height_in(there[index], there[index + 1], there[index + 2], x, z)
-		if is_nan(best) or height > best:
-			best = height
+	for key: Vector2i in [Vector2i(floori(x / CELL_M), floori(z / CELL_M)), LARGE]:
+		var there: PackedVector3Array = (_cells[id] as Dictionary).get(key, PackedVector3Array())
+		for index in range(0, there.size(), 3):
+			var height := height_in(there[index], there[index + 1], there[index + 2], x, z)
+			if is_nan(best) or height > best:
+				best = height
 	return best
 
 
@@ -110,12 +114,18 @@ static func sorted_faces(faces: Array) -> Dictionary:
 			var c := vertices[indices[index + 2]] if not indices.is_empty() else vertices[index + 2]
 			var low := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z)))
 			var high := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
-			for cx in range(floori(low.x / CELL_M), floori(high.x / CELL_M) + 1):
-				for cz in range(floori(low.y / CELL_M), floori(high.y / CELL_M) + 1):
-					var key := Vector2i(cx, cz)
-					var kept: PackedVector3Array = out.get(key, PackedVector3Array())
-					kept.append(a)
-					kept.append(b)
-					kept.append(c)
-					out[key] = kept
+			var from := Vector2i((low / CELL_M).floor())
+			var over := Vector2i((high / CELL_M).floor()) - from + Vector2i.ONE
+			if over.x * over.y > CELLS_MOST:
+				_keep(out, LARGE, a, b, c)
+				continue
+			for cx in over.x:
+				for cz in over.y:
+					_keep(out, from + Vector2i(cx, cz), a, b, c)
 	return out
+
+
+static func _keep(cells_of: Dictionary, key: Vector2i, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var kept: PackedVector3Array = cells_of.get(key, PackedVector3Array())
+	kept.append_array([a, b, c])
+	cells_of[key] = kept

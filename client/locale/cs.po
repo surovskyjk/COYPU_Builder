@@ -3798,6 +3798,12 @@ msgstr "Výkop %s m²"
 msgid "Cut %s m² · Fill %s m²"
 msgstr "Výkop %s m² · Násyp %s m²"
 
+msgid "Cut at the table's edge: off"
+msgstr "Řez na hraně stolu: vypnutý"
+
+msgid "Cut at the table's edge: on"
+msgstr "Řez na hraně stolu: zapnutý"
+
 msgid "Cut slope"
 msgstr "Sklon svahu zářezu"
 
@@ -7100,12 +7106,6 @@ msgstr "Model na stole"
 
 msgid "Model product"
 msgstr "Prvek modelu"
-
-msgid "Model: ends at the table's edge"
-msgstr "Model: končí na hraně stolu"
-
-msgid "Model: spreads over the edge"
-msgstr "Model: přesahuje přes hranu"
 
 msgid "Models"
 msgstr "Modely"

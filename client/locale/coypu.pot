@@ -4838,6 +4838,14 @@ msgstr ""
 msgid "Cut %s m² · Fill %s m²"
 msgstr ""
 
+#: client/addons/coypu_xr/xr_rig.gd:888
+msgid "Cut at the table's edge: off"
+msgstr ""
+
+#: client/addons/coypu_xr/xr_rig.gd:888
+msgid "Cut at the table's edge: on"
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_parameter_groups.gd:213
 msgid "Cut slope"
 msgstr ""
@@ -9232,14 +9240,6 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:47
 msgid "Model product"
-msgstr ""
-
-#: client/addons/coypu_xr/xr_rig.gd:888
-msgid "Model: ends at the table's edge"
-msgstr ""
-
-#: client/addons/coypu_xr/xr_rig.gd:888
-msgid "Model: spreads over the edge"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:120 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:126 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:54 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:76 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:100 client/addons/coypu_shell/ui/shell/ui_shell.gd:162

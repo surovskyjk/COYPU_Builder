@@ -885,7 +885,7 @@ func choice_texts() -> Dictionary:
 		XrPanelUi.LABELS: tr("Button labels: always") if _labels.always else tr("Button labels: at first"),
 		XrPanelUi.DISTANCE: _distance_text(),
 		XrPanelUi.CLOSEST: tr("Closest scale: %s") % XrPanelUi.scale_text(_table_mode.closest),
-		XrPanelUi.EDGE: tr("Model: ends at the table's edge") if _table_mode.edge else tr("Model: spreads over the edge"),
+		XrPanelUi.EDGE: tr("Cut at the table's edge: on") if _table_mode.edge else tr("Cut at the table's edge: off"),
 	}
 
 

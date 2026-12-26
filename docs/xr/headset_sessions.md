@@ -174,7 +174,7 @@ Ten minutes, in any session. Nobody has seen this in a headset before; the pictu
       same edge, and it does not shimmer.
 - [ ] While the model moves, the cut sides follow without a gap that disturbs.
 - [ ] Point past the edge and at a cut side: nothing is hit. Point at the model from the side, over the edge: it is hit.
-- [ ] **Settings** on the panel: **Model: spreads over the edge** and back. The first switch is quick, without a long stop.
+- [ ] **Settings** on the panel: **Cut at the table's edge** off and on again. The first switch is quick, without a long stop.
 - [ ] In the cab and in the walk, change the **Drawing distance** through its three values: the end of the land is haze and
       no line, the horizon is believable, and the frame time on the same page falls with a shorter distance.
 - [ ] Record the frame time at 1:10, 1:500 and 1:5 000 with the edge on and off.

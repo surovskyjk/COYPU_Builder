@@ -380,6 +380,12 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 		return
 	for ghost in ghosts_beside(_world):
 		ghost.visible = false
+	if _cut.is_active() and not is_cut():
+		_cut.end()
+		_sides.hide_sides()
+		_sunk_m = 0.0
+		_stand_table()
+		_since_scan = RESCAN_S  # the placed nodes are listed anew
 	_since_scan += delta
 	if _since_scan >= RESCAN_S:
 		_since_scan = 0.0
@@ -396,12 +402,6 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 	if is_cut():
 		_refresh_cut(rig, delta)
 		return
-	if _cut.is_active():
-		_cut.end()
-		_sides.hide_sides()
-		_sunk_m = 0.0
-		_stand_table()
-		_since_scan = RESCAN_S  # the next frame lists the placed nodes anew; those listed before serve this one
 	var centre := focus_render()
 	var radius := footprint_radius()
 	var radius_sq := radius * radius

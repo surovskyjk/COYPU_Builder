@@ -230,7 +230,7 @@ look.
 - **The model ends at the table's edge**, cut straight through the ground, the track and all that stands there, and
   its cut sides show the earth and the ballast. What is cut off casts no shadow and cannot be pointed at. A name is
   shown whole or not at all. The table stands lower where the ground does, so that the model rests on it. With **End
-  the model exactly at the table's edge** switched off (on the panel: **Model: spreads over the edge**) the land goes
+  the model exactly at the table's edge** switched off (on the panel: **Cut at the table's edge: off**) the land goes
   on around the table, in whole tiles. The sun turns with the model, so its shadows fall as they do in the scene.
 - While the model is on the table, the desktop's 3D view takes no clicks, so nobody there can draw or move anything in
   it by mistake. The plan, the profile and the panels work as usual.
