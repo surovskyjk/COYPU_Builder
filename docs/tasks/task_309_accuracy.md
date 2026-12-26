@@ -55,6 +55,36 @@ The numbers are in `docs/data-contracts/accuracy.md`; every row has a test in `b
   `decimals`, `language`), the dialog under **IFC ▾ › Setting-out table…**, where the exports are.
 - **Heights** the setting `heights.system`, else the name the grid implies; `import.heights_*` warnings; the name in LandXML
   (`verticalDatum`), IFC, a profile's and a cross-section's datum on a sheet, and the setting-out table.
-- **Not repaired, with their numbers in the budget:** a parallel track's height on a grade in a curve (55 mm at R 300 m and 40 ‰, 237 mm on
-  a tram's 60 ‰); a parallel on the right of a reverse curve without a straight, refused for an overlap of 10 mm shown
+- **Not repaired, with their numbers in the budget:** a parallel on the right of a reverse curve without a straight, refused for an overlap of 10 mm shown
   as 0.0 m; ETRS89 read as WGS 84 (0.8–1.05 m in Slovakia); heights to 10 mm and grades to 0.1 ‰ on the sheets.
+
+### Second repair round (heights of parallels, chainage, units)
+
+- **Parallel tracks (F495).** `coypu_design/alignment/parallel_profile.py`: in each cross-section normal to the main track both
+  tracks have the same rail level. `tests/accuracy/test_parallel_heights.py` measures it by the second method, both sides:
+
+  | Case | Before | Now |
+  |---|---|---|
+  | R 300 m, 40 ‰, straights 500 m (Bloss transitions) | 86 mm | 0.08 mm (1.0 mm) |
+  | Tram R 25 m, 80 ‰, straights 900 m | 154 mm | 0.8 mm |
+  | The audit's tram line, vertical curves over joints | 178 mm | 1.1 mm |
+  | R 300 m, vertical curve over a joint | 78 mm | 0.3 mm |
+  | The imported example line | 17.3 mm | under 1 mm |
+
+  - A transition on a grade is one vertical curve, a joint without a transition is rounded over at most 2 m, and a vertical curve
+    of the main track is cut at the joints under it. The curves touch: the gradient never turns at a point, which the IFC export
+    refuses (1e-9). One that strays more than 1 mm is halved. An arc and a level track get nothing.
+  - No point is set inside a vertical curve. A joint nearer than 0.2 m to the curve's end is no cut.
+  - `VPI.derived` marks a point of the derivation, in the design, the file and `VPIDTO`. `gradient.max` reports a grade line once,
+    where it is steepest, and `vertical_radius.min` touching curves once, without the roundings. There is no check
+    of profile angles or of the least length of a gradient. An edit after detaching makes a point the designer's.
+  - An older project: opening derives nothing. `project.open` names each track that is off, `DerivedDTO.outdated_mm` says how far,
+    and **Derive again** sends the track's own rule (`design.set_spacing_rule`), one step that undo takes back.
+  - A drawn long section labels the designer's points only (`VpiRow.derived`), and the short pieces of the derivation's own shape
+    count as no missing labels in its band and get no ticks (`VerticalRow.derived`).
+- **Station equations.** `StoredAlignment.chainage_breaks`: an import keeps the file's `StaEquation`s, a derived design takes them,
+  the bands, sheets, setting-out table and exports show them. 12 750 now reads 20 250. Five keyed warnings, each with its station.
+- **Units.** `coypu_io_landxml/units.py` converts lengths, coordinates, radii, stations and heights; an unknown unit is refused. A
+  file in feet gives its cant in inches unless its gauge is metric: an assumption, with no real file to prove it. The text of a
+  file in another unit is not kept for COYPU's engines, which read it as metres.
+- **Setting out.** Y, X is refused outside the Křovák grid (`setting_out.order_not_krovak`), and the dialog does not offer it.

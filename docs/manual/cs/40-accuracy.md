@@ -13,6 +13,7 @@ přesnosti](../../data-contracts/accuracy.md) (anglicky).
 | Výška ve výškovém oblouku | program počítá s parabolou: do 0,8 mm od kružnice | vytyčení |
 | Trolejový vodič u podpěry | 0,4 mm příčně, 7 mm na výšku ve velkém sklonu | návrh; vodič se seřídí při montáži |
 | Souběžná kolej v přechodnici | 0,3 mm; 5 mm v tramvajovém oblouku R 25 m | kladení koleje |
+| Výška souběžné koleje proti výchozí koleji | 1 mm | kladení koleje |
 | Objemy zemních prací a vrstev | žádná podstatná; rozhoduje model terénu | výkaz výměr |
 | Soubory LandXML, IFC, DXF, CSV a glTF | pod 1 mm na kolejnicích, většinou pod 0,001 mm | předání |
 | Co ukazuje 3D pohled | pod 1 mm do 30 km od základního bodu | prohlížení a měření |
@@ -38,8 +39,8 @@ oba systémy obvykle liší. Nepřevedená výška z družicového přijímače 
 **IFC ▾ › Vytyčovací tabulka…** na kartě **Model** zapíše tabulku pro geodeta jako sešit Excelu, CSV nebo PDF.
 V poli **Body** zvolte **Hlavní body** (směrového řešení, nivelety a převýšení), body **V pravidelném kroku**,
 nebo **Hlavní body a pravidelný krok**. Zaškrtněte osu nebo kolejnice, případně zadejte odsazení, například
-`-2,5; 3` (vlevo kladně). Zvolte také počet desetinných míst a zda zapsat souřadnice E a N, nebo kladné Y a X
-Křovákova zobrazení. Výkres zaokrouhluje výšky na centimetry, geodetovi proto předejte tuto tabulku, ne
+`-2,5; 3` (vlevo kladně). Zvolte také počet desetinných míst a v projektu v Křovákově zobrazení i to, zda zapsat souřadnice E a N, nebo
+kladné Y a X. Výkres zaokrouhluje výšky na centimetry, geodetovi proto předejte tuto tabulku, ne
 výkres.
 
 ![Okno Vytyčovací tabulka; v Inspektoru délkové zkreslení a výškový systém](../img/40-accuracy.png)
@@ -50,8 +51,8 @@ výkres.
   snímky a zaměření pro návrh proto importujte v národním souřadnicovém systému.
 - Terén je jen tak přesný jako jeho zdroj: veřejně dostupný model se od skutečnosti liší o decimetry a program
   to zlepšit nemůže.
-- Souběžná kolej přebírá výšku hlavní koleje ve stejném staničení. V oblouku ve velkém sklonu, u tramvaje
-  například při 60 ‰, může být 0,2 m mimo rovinu hlavní koleje. Dejte tam druhé koleji vlastní niveletu.
+- Souběžná kolej ze staršího projektu se může v oblouku ve sklonu výškou lišit od výchozí koleje o několik
+  centimetrů. Projekt ji při otevření vyjmenuje; [odvoďte ji znovu](16-parallel-tracks.md#kolej-ze-staršího-projektu).
 
 ---
 

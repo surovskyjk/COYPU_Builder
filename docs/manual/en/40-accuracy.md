@@ -13,6 +13,7 @@ shares no code with the program. The whole list is in
 | Height in a vertical curve | the program draws a parabola: up to 0.8 mm from a circle | setting out |
 | Contact wire at a support | 0.4 mm across, 7 mm in height on a steep grade | design; the installer adjusts it |
 | Parallel track inside a transition | 0.3 mm; 5 mm in a tram curve of R 25 m | laying track |
+| Height of a parallel track against its reference | 1 mm | laying track |
 | Volumes of earthworks and layers | none that matters; the terrain model decides | a bill of quantities |
 | LandXML, IFC, DXF, CSV and glTF files | under 1 mm at the rails, mostly under 0.001 mm | handing over |
 | What the 3D view shows | under 1 mm within 30 km of the base point | looking and measuring |
@@ -37,8 +38,8 @@ usually are. A height from a satellite receiver with no conversion is some 45 m 
 
 **IFC ▾ › Setting-out table…** on the **Model** tab writes a table for the surveyor as a workbook, a CSV or a PDF: the main points
 of the plan, the profile and the cant, points at an interval, or both. Choose the axis, the rails or offsets
-such as `-2.5; 3` (left is positive), the number of decimals, and whether to write E and N or the positive Y and
-X of the Křovák grid. A sheet rounds heights to a centimetre, so give the surveyor this table, not the sheet.
+such as `-2.5; 3` (left is positive), the number of decimals, and, in a project in the Křovák grid, whether to write
+E and N or the positive Y and X. A sheet rounds heights to a centimetre, so give the surveyor this table, not the sheet.
 
 ![The Setting-out table window, with the map scale and the height system in the Inspector](../img/40-accuracy.png)
 
@@ -48,8 +49,8 @@ X of the Křovák grid. A sheet rounds heights to a centimetre, so give the surv
   conversion. Terrain, imagery and surveys for a design should come in the national grid.
 - The terrain is as good as its source: a public model is some decimetres off, whatever the program does with
   it.
-- A parallel track on a steep grade in a curve follows its main track's height at the same station. On a tram's 60 ‰ it
-  can be 0.2 m off the plane of the first track. Give the second track its own profile there.
+- A parallel track from an older project can be some centimetres off its reference in height, on a grade in a curve.
+  The project names it when it opens; [derive it again](16-parallel-tracks.md#a-track-from-an-older-project).
 
 ---
 

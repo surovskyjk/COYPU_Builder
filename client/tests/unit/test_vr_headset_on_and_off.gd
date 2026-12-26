@@ -353,6 +353,13 @@ func test_without_ground_there_vr_starts_under_the_camera_or_on_the_track() -> v
 	assert_float(_away(_session.starting_place(high, far), PackedFloat64Array([20.0, 88.4, -400.0]))).is_less(1e-3)
 
 
+func test_a_camera_on_the_train_starts_beside_the_track_on_the_cameras_side() -> void:
+	for side: float in [1.0, -1.0]:
+		var eye := PackedFloat64Array([side * 60.0, 80.0, -400.0])
+		var at := _session.starting_place(eye, PackedFloat64Array([0.4, 1.5, -700.0]))
+		assert_float(_away(at, PackedFloat64Array([side * XrWalkMode.SIDE_M, 0.0, -700.0]))).is_less(1e-3)
+
+
 # --- the cab's new places are no motion ---
 
 func test_a_place_chosen_in_the_cab_and_recentre_darken_nothing() -> void:

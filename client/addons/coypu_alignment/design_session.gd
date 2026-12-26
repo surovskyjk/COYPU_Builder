@@ -158,6 +158,11 @@ func side() -> int:
 	return int(derived.get("side", 0))
 
 
+## How far, in millimetres, the heights of a derived track of an earlier version are from those of today's derivation; 0 for any other.
+func outdated_mm() -> float:
+	return float(derived.get("outdated_mm", 0.0))
+
+
 ## The spacing rule of a derived track as the backend gives it: `d`, `widening`, `overrides` and `cant`; empty for any other design.
 func spacing_rule() -> Dictionary:
 	var rule: Variant = derived.get("rule")

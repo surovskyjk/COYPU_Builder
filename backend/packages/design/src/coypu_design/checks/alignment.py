@@ -22,12 +22,15 @@ threshold. It needs no limit of a pack.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from coypu_design.alignment.alignment_design import Evaluation, _ramp_shapes
+import numpy as np
+
+from coypu_design.alignment.alignment_design import VPI, Evaluation, _ramp_shapes
 from coypu_design.alignment.derive import DEFAULT_KINK_DEG, heading_kinks
+from coypu_design.alignment.parallel_profile import JOINT_REACH_M
 from coypu_design.checks import speed as speeds
 from coypu_design.checks.issues import JUNCTION_GEOMETRY, Issue
 from coypu_design.checks.registry import (
@@ -43,6 +46,8 @@ from coypu_design.rules.pack import VELOCITY
 
 FAMILY: Final = "alignment"
 TOLERANCE: Final = 1e-9
+_TOUCH_M: Final = 1e-3
+"""Vertical curves whose ends are this near to each other touch."""
 MS_TO_KMH: Final = 3.6
 MIN_SPEED: Final = "x_min_speed_kmh"
 _READS: Final = frozenset({"alignment_design"})
@@ -336,13 +341,39 @@ def _ramp(ctx: Context, design_id: str) -> Iterator[Issue]:
                 )
 
 
+def _grade_lines(vpis: Sequence[VPI]) -> list[tuple[int, int]]:
+    """The grade lines of a profile as pairs of VPI indices. A point the derivation of a parallel track added
+    (`VPI.derived`, T-309) does not end one: its small turn of the gradient follows from the two tracks'
+    lengths in a curve, not from a decision, so the line is checked once, where it is steepest."""
+    ends = [i for i, vpi in enumerate(vpis) if not vpi.derived or i in (0, len(vpis) - 1)]
+    return list(zip(ends, ends[1:], strict=False))
+
+
+def _vertical_curves(vpis: Sequence[VPI], stations: np.ndarray, half: np.ndarray) -> list[list[int]]:
+    """The VPIs of each vertical curve. Touching curves of a parallel track's derivation count as one, and
+    its roundings of a joint of the plan (at most 2 m long, `parallel_profile`) as none."""
+    found: list[list[int]] = []
+    end, before = -math.inf, False
+    for i in range(1, len(vpis) - 1):
+        if vpis[i].radius is None:
+            continue
+        joined = float(stations[i] - half[i]) - end <= _TOUCH_M and (vpis[i].derived or before)
+        if not joined or not found:
+            found.append([])
+        if not vpis[i].derived or 2.0 * float(half[i]) > 2.0 * JOINT_REACH_M + _TOUCH_M:
+            found[-1].append(i)
+        end, before = float(stations[i] + half[i]), vpis[i].derived
+    return [pieces for pieces in found if pieces]
+
+
 def _gradient(ctx: Context, design_id: str) -> Iterator[Issue]:
     d = _cached(ctx, design_id)
     vertical = d.ev.alignment.vertical
-    stations, grades, half = vertical.pvi_stations, vertical.grades, vertical.curve_half_lengths()
-    for i, grade in enumerate(grades):
+    stations, half = vertical.pvi_stations, vertical.curve_half_lengths()
+    for i, j in _grade_lines(d.ev.design.vpis):
+        grade = max(vertical.grades[i:j], key=abs)
         a = float(stations[i] + half[i])
-        b = float(stations[i + 1] - half[i + 1])
+        b = float(stations[j] - half[j])
         if b - a <= TOLERANCE:
             continue
         speed = d.range_speed(a, b)
@@ -360,7 +391,7 @@ def _gradient(ctx: Context, design_id: str) -> Iterator[Issue]:
                 limit=limit,
                 unit="‰",
                 vpi=i,
-                vpi_next=i + 1,
+                vpi_next=j,
             )
 
 
@@ -368,14 +399,16 @@ def _vertical_radius(ctx: Context, design_id: str) -> Iterator[Issue]:
     d = _cached(ctx, design_id)
     vertical = d.ev.alignment.vertical
     stations, grades, half = vertical.pvi_stations, vertical.grades, vertical.curve_half_lengths()
-    for i in range(1, len(stations) - 1):
-        change = abs(float(grades[i] - grades[i - 1]))
-        if half[i] <= 0.0 or change <= 0.0:
+    for pieces in _vertical_curves(d.ev.design.vpis, stations, half):
+        change = {i: abs(float(grades[i] - grades[i - 1])) for i in pieces}
+        bent = [i for i in pieces if half[i] > 0.0 and change[i] > 0.0]
+        if not bent:
             continue
-        a, b = float(stations[i] - half[i]), float(stations[i] + half[i])
+        i = min(bent, key=lambda k: 2.0 * float(half[k]) / change[k])
+        a, b = float(stations[bent[0]] - half[bent[0]]), float(stations[bent[-1]] + half[bent[-1]])
         speed = d.range_speed(a, b)
         limit = d.limit("vertical_radius.min", "vertical_radius.min", speed)
-        value = 2.0 * float(half[i]) / change
+        value = 2.0 * float(half[i]) / change[i]
         if limit is not None:
             d.measured("vertical_radius.min", speed, value, limit, "m", a, b)
         if limit is not None and value < limit - TOLERANCE:

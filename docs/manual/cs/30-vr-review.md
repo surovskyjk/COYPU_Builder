@@ -16,7 +16,8 @@ na ploše počítače.
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
    projektem a stejným pohledem.
 3. **Nasaďte si brýle.** Stojíte tam, kde byla kamera na ploše počítače. Byla-li vysoko nad zemí, stojíte na zemi
-   v místě, na které se dívala. Jakmile hlavu na okamžik zklidníte, objeví se před vámi panel:
+   v místě, na které se dívala; dívala-li se na kolej, stojíte vedle ní. Jakmile hlavu na okamžik zklidníte,
+   objeví se před vámi panel:
 
    ![Uvítací panel ve VR: jízda v kabině, chůze, model na stole, ukázka ovládání a volby pohodlí](../img/30-vr-welcome.png)
 

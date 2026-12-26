@@ -49,12 +49,14 @@ class VerticalRow:
     s1: float
     grade_permille: float | None  # a grade's rise over run in per mille; None on a curve
     radius: float | None  # a curve's radius; None on a grade
+    derived: bool = False  # a curve, or a grade with an end, that the derivation of a parallel track set
 
 
 @dataclass(frozen=True)
 class VpiRow:
     station: float
     height: float
+    derived: bool = False  # the derivation of a parallel track set the point (`VPI.derived`)
 
 
 @dataclass(frozen=True)
@@ -189,16 +191,19 @@ def _vertical_rows(alignment: Alignment, evaluation: Evaluation | None) -> list[
     halves = vertical.curve_half_lengths()
     grades = vertical.grades
     labels = _curve_labels(alignment, evaluation)
+    owners = evaluation.design.vpis if evaluation is not None else ()
+    derived = [i < len(owners) and owners[i].derived for i in range(n)]
     rows: list[VerticalRow] = []
     for i in range(n - 1):
         if i > 0 and halves[i] > 0.0:
             kind, radius = labels.get(i, ("circle", None))
-            rows.append(VerticalRow(kind, float(st[i] - halves[i]), float(st[i] + halves[i]), None, radius))
+            low, high = float(st[i] - halves[i]), float(st[i] + halves[i])
+            rows.append(VerticalRow(kind, low, high, None, radius, derived[i]))
         a = start if i == 0 else float(st[i] + halves[i])
         b = end if i == n - 2 else float(st[i + 1] - halves[i + 1])
         # A grade between two curves that touch has no length, but its row stays: it carries the tangent
         # both curves share, and every grade of the profile has exactly one row.
-        rows.append(VerticalRow("grade", a, b, float(grades[i]) * 1000.0, None))
+        rows.append(VerticalRow("grade", a, b, float(grades[i]) * 1000.0, None, derived[i] or derived[i + 1]))
     return rows
 
 
@@ -248,9 +253,11 @@ def compute_bands(
     station_from: float | None = None,
     station_to: float | None = None,
     heights: Heights | None = None,
+    breaks: tuple[ChainageBreak, ...] = (),
 ) -> Bands:
     """The bands of `alignment` over [station_from, station_to] (its extent by default). With `evaluation`
-    (a design's), the rows read the design's R and A and carry its chainage breaks. With `heights`, each tick
+    (a design's), the rows read the design's R and A and carry its chainage breaks; without, `breaks` are the
+    imported alignment's (T-309). With `heights`, each tick
     has the ground under the centreline; without, its ground is None. Raises ValueError for a range outside
     the alignment or an empty one."""
     if evaluation is not None:
@@ -267,9 +274,12 @@ def compute_bands(
     vertical_all = _vertical_rows(alignment, evaluation)
     vertical = [r for r in vertical_all if _overlaps(r.s0, r.s1, lo, hi)]
     vertical_profile = alignment.vertical
+    owners = evaluation.design.vpis if evaluation is not None else ()
     vpis = [
-        VpiRow(float(s), float(h))
-        for s, h in zip(vertical_profile.pvi_stations, vertical_profile.pvi_elevations, strict=True)
+        VpiRow(float(s), float(h), i < len(owners) and owners[i].derived)
+        for i, (s, h) in enumerate(
+            zip(vertical_profile.pvi_stations, vertical_profile.pvi_elevations, strict=True)
+        )
         if lo <= s <= hi
     ]
     cant = [r for r in _cant_rows(alignment) if _overlaps(r.s0, r.s1, lo, hi)]
@@ -277,7 +287,7 @@ def compute_bands(
     boundaries = np.concatenate(
         [
             np.asarray(alignment.horizontal.stations, dtype=np.float64),
-            np.asarray([r.s0 for r in vertical_all] + [r.s1 for r in vertical_all], dtype=np.float64),
+            np.asarray([s for r in vertical_all if not r.derived for s in (r.s0, r.s1)], dtype=np.float64),
         ]
     )
     stations = _tick_stations(lo, hi, boundaries)
@@ -289,5 +299,6 @@ def compute_bands(
         sampled = np.asarray(sampled, dtype=np.float64)
         ground = [float(h) if math.isfinite(h) else None for h in sampled]
     ticks = [TickRow(float(s), float(h), g) for s, h, g in zip(stations, design_h, ground, strict=True)]
-    breaks = evaluation.design.chainage_breaks if evaluation is not None else ()
+    if evaluation is not None:
+        breaks = evaluation.design.chainage_breaks
     return Bands(lo, hi, tuple(horizontal), tuple(vertical), tuple(vpis), tuple(cant), tuple(ticks), breaks)

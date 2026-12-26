@@ -140,6 +140,7 @@ def move_vpi(
         vpi,
         station=vpi.station if station is None else float(station),
         height=vpi.height if height is None else float(height),
+        derived=False,  # a point the designer sets is the designer's
     )
     return apply_vertical(design, _replace_at(design.vpis, index, new), index, base)
 
@@ -178,7 +179,7 @@ def set_vertical_radius(
 ) -> EditResult:
     vpi = _vpi_at(design, index)
     new_radius = None if radius is None else float(radius)
-    new = replace(vpi, radius=new_radius)
+    new = replace(vpi, radius=new_radius, derived=False)
     return apply_vertical_radius(design, _replace_at(design.vpis, index, new), index, base)
 
 

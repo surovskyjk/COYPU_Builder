@@ -28,6 +28,7 @@ from coypu_io_reports.labels import LANGUAGES
 from coypu_io_reports.message_keys import MESSAGES as REPORT_MESSAGES
 from coypu_io_reports.setting_out_labels import label
 from coypu_kernel import heights
+from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.map_scale import MapScale, map_scale
 from coypu_kernel.messages import MessageError, keyed
@@ -179,7 +180,7 @@ def _track(project: ProjectState, design_id: str) -> tuple[str, Alignment, tuple
     held = project.alignments.get(design_id)
     if held is None:
         raise _refuse(ErrorCode.NOT_FOUND, "setting_out.unknown_design", id=design_id)
-    return held.alignment.name, held.alignment, ()
+    return held.alignment.name, held.alignment, held.chainage_breaks
 
 
 def _lines(
@@ -250,7 +251,7 @@ def handle_design_setting_out(session: Session, params: dict[str, Any] | None) -
     return msgspec.to_builtins(reply), {}
 
 
-def _target(req: wire.ExportSettingOutParams) -> tuple[Path, str]:
+def _target(req: wire.ExportSettingOutParams, crs: ProjectCRS | None) -> tuple[Path, str]:
     """The checked path and the format, by ADR 0010's write rules."""
     path = handlers._checked_output_path(req.path)
     chosen = req.format if req.format is not None else path.suffix.lower().removeprefix(".")
@@ -260,6 +261,9 @@ def _target(req: wire.ExportSettingOutParams) -> tuple[Path, str]:
         raise _refuse(ErrorCode.BAD_PARAMS, "report.bad_language", REPORT_MESSAGES, language=req.language)
     if req.order not in report.ORDERS:
         raise _refuse(ErrorCode.BAD_PARAMS, "setting_out.bad_order", order=req.order)
+    if req.order not in report.orders(crs is not None and crs.is_krovak):
+        grid = "" if crs is None else crs.name
+        raise _refuse(ErrorCode.BAD_PARAMS, "setting_out.order_not_krovak", grid=grid)
     if not 0 <= req.decimals <= report.MAX_DECIMALS:
         raise _refuse(ErrorCode.BAD_PARAMS, "setting_out.bad_decimals", limit=report.MAX_DECIMALS)
     expected, text = f".{chosen}", str(path)
@@ -310,7 +314,7 @@ def pdf_document(
 async def handle_design_export_setting_out(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = handlers._require_project(session)
     req = handlers._convert(params, wire.ExportSettingOutParams)
-    path, chosen = _target(req)
+    path, chosen = _target(req, project.crs)
     if chosen == XLSX and not xlsx_writer.xlsx_available():
         raise _refuse(ErrorCode.BAD_PARAMS, "report.xlsx_unavailable", REPORT_MESSAGES)
     name, alignment, breaks = _track(project, req.design_id)

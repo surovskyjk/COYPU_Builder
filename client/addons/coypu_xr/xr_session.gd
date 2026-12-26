@@ -283,7 +283,7 @@ func forget() -> void:
 ## Where VR begins for a desktop camera at `eye`, which looks at `focus` (both float64 and base-relative): the floor under the user's feet.
 ## It is [constant EYE_HEIGHT_M] below the camera, so that a standing head is where the camera was. A camera high above the ground would
 ## leave the user in mid-air, so where the ground lies more than [constant MID_AIR_M] below that floor the user stands on it: at the place
-## the camera looked at, on the track there, or else under the camera. Where no ground is known, the nearest point of the track stands in.
+## the camera looked at, beside the track there, or else under the camera. Where no ground is known, the nearest point of the track stands in.
 func starting_place(eye: PackedFloat64Array, focus: PackedFloat64Array) -> PackedFloat64Array:
 	var beneath := Origin.offset64(eye, Vector3.DOWN, EYE_HEIGHT_M)
 	var line := _rig.table()
@@ -294,8 +294,26 @@ func starting_place(eye: PackedFloat64Array, focus: PackedFloat64Array) -> Packe
 	var aside := _aside(track, focus)
 	for spot: PackedFloat64Array in [_footing(focus, eye[1], line), track if aside <= TRACK_NEAR_M else PackedFloat64Array(), under, track]:
 		if not spot.is_empty():
-			return spot if not under.is_empty() or beneath[1] - spot[1] > MID_AIR_M else beneath
+			return _beside_track(spot, eye, line) if not under.is_empty() or beneath[1] - spot[1] > MID_AIR_M else beneath
 	return beneath
+
+
+## `spot`, or for a spot on the track of `line` the ground beside it, on the side `eye` is on: a train may stand on the track, and its body
+## would be around the user. Where the ground beside lies much lower or higher, as along a bank, the spot stays.
+func _beside_track(spot: PackedFloat64Array, eye: PackedFloat64Array, line: AlignmentTable) -> PackedFloat64Array:
+	var track := nearest_on(line, spot) if line != null else PackedFloat64Array()
+	if _aside(track, spot) > ON_TRACK_M:
+		return spot
+	var right := _forward_on(line, spot).cross(Vector3.UP)
+	var outward := 1.0 if (eye[0] - track[0]) * right.x + (eye[2] - track[2]) * right.z >= 0.0 else -1.0
+	for side in XrWalkMode.SIDES_M:
+		var beside := Origin.offset64(track, right, side * outward)
+		var hit := XrWalkMode.hit_below(_rig, beside)
+		if TeleportArc.is_valid(hit):
+			beside[1] = Origin.render_to_base(hit["position"])[1]
+			if absf(beside[1] - track[1]) <= XrWalkMode.SIDE_HEIGHT_M:
+				return beside
+	return spot
 
 
 ## What one stands on at the point `at`, looked for from the height `from_y` too, or empty where nothing is known: the ground, or on the
@@ -317,11 +335,29 @@ static func _aside(point: PackedFloat64Array, at: PackedFloat64Array) -> float:
 
 ## The point of the line `table` nearest to `at` in plan (float64, base-relative), or empty for a line without rows.
 static func nearest_on(table: AlignmentTable, at: PackedFloat64Array) -> PackedFloat64Array:
-	var stations := table.stations()
+	var found := _nearest_row(table, at)
+	if found.x < 1.0:
+		return PackedFloat64Array()
+	var a := table.positions()[int(found.x) - 1]
+	var b := table.positions()[int(found.x)]
+	return PackedFloat64Array([lerpf(a.x, b.x, found.y), lerpf(a.y, b.y, found.y), lerpf(a.z, b.z, found.y)])
+
+
+## The direction in plan of the line `table` at its point nearest to `at`, along increasing stations.
+static func _forward_on(table: AlignmentTable, at: PackedFloat64Array) -> Vector3:
+	var index := int(_nearest_row(table, at).x)
+	if index < 1:
+		return Vector3.FORWARD
+	var along := table.positions()[index] - table.positions()[index - 1]
+	return Vector3(along.x, 0.0, along.z).normalized()
+
+
+## The row that ends the stretch of `table` nearest to `at` in plan, and how far along that stretch (0 to 1); (0, 0) without a stretch.
+static func _nearest_row(table: AlignmentTable, at: PackedFloat64Array) -> Vector2:
 	var points := table.positions()
-	var best := PackedFloat64Array()
+	var best := Vector2.ZERO
 	var best_sq := INF
-	for index in range(1, mini(stations.size(), points.size())):
+	for index in range(1, mini(table.stations().size(), points.size())):
 		var a := points[index - 1]
 		var b := points[index]
 		var along := Vector2(b.x - a.x, b.z - a.z)
@@ -330,7 +366,7 @@ static func nearest_on(table: AlignmentTable, at: PackedFloat64Array) -> PackedF
 		var off := (to_at - along * t).length_squared()
 		if off < best_sq:
 			best_sq = off
-			best = PackedFloat64Array([lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t)])
+			best = Vector2(index, t)
 	return best
 
 

@@ -14,12 +14,9 @@ The derived track is an `AlignmentDesign` of its own, built from the reference's
   (`pi_solver.shift_and_offset`): p′ = p + e on the inside and p′ = p − e on the outside. Each transition
   keeps its kind, and its length L′ is solved from that shift by a bracketed scalar solve, entry and exit
   independently. A shift no length can give is refused at its PI.
-- **Profile.** Each reference VPI is placed at its projected station (the station of the point on the derived
-  track nearest to the reference VPI's position) with the reference's height. Each vertical curve's begin
-  and end are projected too, and the derived curve is the longest symmetric curve about its projected VPI
-  that stays within them: its length is twice the shorter projected half, its radius that length over the
-  derived grade change, and its kind is kept. So the projected curves keep the reference curves' order and
-  never overlap. Chainage breaks are projected like VPIs.
+- **Profile.** In each cross-section normal to the reference both tracks have the same rail level (T-309):
+  `parallel_profile` projects the reference's grade lines and vertical curves, and adds vertical curves along
+  the transitions and at the joints of the plan. Chainage breaks are projected.
 - **Cant.** The cant of each curve is copied; a ramp that follows its transition still follows it, and an
   explicit ramp length is scaled with its transition. The rule may override the cant of a curve.
 
@@ -30,6 +27,7 @@ span and Δ (ADR 0015 §6). Everything is pure: no I/O, no protocol types.
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
@@ -49,7 +47,6 @@ from coypu_design.alignment.alignment_design import (
     Issue,
     TransitionSpec,
     _build_horizontal,
-    _cant_windows,
     _extend_to_ends,
     _finish,
     _first_straight,
@@ -59,9 +56,11 @@ from coypu_design.alignment.alignment_design import (
     _Unit,
     _unit_range,
     _vertex_station,
+    _vpi_span,
     curve_stations,
     evaluate_full,
 )
+from coypu_design.alignment.parallel_profile import POINT_GAP_M, projected_vpis
 from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cubic_parabola import arc_length_from_projected
@@ -80,11 +79,17 @@ STATION_TOL_M: Final = 1e-9
 RADIUS_REL_TOL: Final = 1e-9
 """A regenerated VPI that keeps its station keeps its vertical radius too when the new one differs by at most
 this fraction: the curve's projected begin and end move by rounding alone where the track did not change."""
+HEIGHT_TOL_M: Final = 1e-9
+"""A regenerated derived point keeps its height too when the new one differs by rounding alone."""
 GEOMETRY_TOL_M: Final = 1e-9
 HEADING_TOL_RAD: Final = 1e-12
 CURVATURE_TOL: Final = 1e-12
 """A regenerated element is the same as before within these (metres, radians, 1/m): a derived PI that moves
 along an unchanged offset straight changes that straight by rounding alone."""
+FOOT_STEPS: Final = 5
+FOOT_TOL_M: Final = 1e-9
+FOOT_REACH_M: Final = 5.0
+"""A foot counts when the last Newton step is below FOOT_TOL_M and it is within FOOT_REACH_M of its guess."""
 _PROJECT_CHUNK: Final = 256
 """Points projected per call: `project_xy` compares each point with every coarse sample of the track."""
 _CUBIC_TURN_CAP_RAD: Final = 1.4
@@ -517,136 +522,46 @@ def _mapped_station(
     return float(np.clip(projected, target.stations[0], target.station_end))
 
 
-def _curve_radius(
-    vpis: list[VPI], i: int, begin: float, end: float, reference_radius: float | None
-) -> float | None:
-    """The radius of the derived vertical curve at VPI i: the longest symmetric curve about its projected
-    station within its projected begin and end, over the derived grade change. The reference's radius when
-    the grades do not change there (no curve to map)."""
-    if reference_radius is None:
-        return None
-    s, h = vpis[i].station, vpis[i].height
-    grade_in = (h - vpis[i - 1].height) / (s - vpis[i - 1].station)
-    grade_out = (vpis[i + 1].height - h) / (vpis[i + 1].station - s)
-    change = abs(grade_out - grade_in)
-    length = 2.0 * min(s - begin, end - s)
-    if change == 0.0 or not length > 0.0:
-        return reference_radius
-    return length / change
-
-
-def _curved(count: int, halves) -> list[int]:
-    """The indices of the inner VPIs whose vertical curve has a length (their ends are projected too)."""
-    return [i for i in range(1, count - 1) if len(halves) == count and halves[i] > 0.0]
-
-
-def _profile_stations(
-    vpis: tuple[VPI, ...], breaks: tuple[ChainageBreak, ...], halves, curved: list[int]
-) -> list[float]:
-    """The stations `_projected_profile` maps: each VPI, each chainage break, then the begin of each curved
-    VPI and the end of each."""
-    stations = [v.station for v in vpis] + [c.station for c in breaks]
-    stations += [vpis[i].station - halves[i] for i in curved]
-    stations += [vpis[i].station + halves[i] for i in curved]
-    return stations
+def _feet(ref: HorizontalAlignment, target: HorizontalAlignment, stations: np.ndarray) -> np.ndarray:
+    """`project_stations` of the reference's points at `stations`. The two plans have the same elements, so a
+    station's place within its element is within a metre or so of its foot, and FOOT_STEPS Newton steps from
+    there find it. A foot they do not find is projected from scratch."""
+    points = ref.point(stations)
+    if len(ref.stations) != len(target.stations):
+        return project_stations(target, points)[0]
+    lo, hi = float(target.stations[0]), float(target.station_end)
+    guess = np.interp(stations, ref.stations, target.stations)
+    s, step = guess, np.zeros(len(guess))
+    for _ in range(FOOT_STEPS):
+        heading = target.heading(s)
+        apart = target.point(s) - points
+        along = apart[:, 0] * np.cos(heading) + apart[:, 1] * np.sin(heading)
+        across = apart[:, 1] * np.cos(heading) - apart[:, 0] * np.sin(heading)
+        rate = 1.0 + target.curvature(s) * across
+        moved = np.clip(s - along / np.where(np.abs(rate) < 1e-3, 1e-3, rate), lo, hi)
+        s, step = moved, np.abs(moved - s)
+    lost = np.flatnonzero((step > FOOT_TOL_M) | (np.abs(s - guess) > FOOT_REACH_M))
+    if lost.size:
+        s = s.copy()
+        s[lost] = project_stations(target, points[lost])[0]
+    return s
 
 
 def _projected_profile(
-    reference: AlignmentDesign, ref_alignment: Alignment, target: HorizontalAlignment
+    reference: AlignmentDesign, ref_alignment: Alignment, target: HorizontalAlignment, rule: SpacingRule
 ) -> tuple[tuple[VPI, ...], tuple[ChainageBreak, ...]]:
-    """The derived VPIs and chainage breaks: each at its projected station, each vertical curve between its
-    projected begin and end (module docstring)."""
+    """The derived VPIs and chainage breaks (`parallel_profile`)."""
     ref_h = ref_alignment.horizontal
     assert ref_h is not None
-    n = len(reference.vpis)
-    halves = ref_alignment.vertical.curve_half_lengths()
-    curved = _curved(n, halves)
-    stations = _profile_stations(reference.vpis, reference.chainage_breaks, halves, curved)
-    if not stations:
-        return (), ()
-    inside = np.clip(np.array(stations), ref_h.stations[0], ref_h.station_end)
-    projected, _ = project_stations(target, ref_h.point(inside))
-    mapped = [_mapped_station(s, ref_h, target, float(p)) for s, p in zip(stations, projected, strict=True)]
-    m = n + len(reference.chainage_breaks)
-    vpis = [replace(v, station=mapped[i]) for i, v in enumerate(reference.vpis)]
-    for j, i in enumerate(curved):
-        begin, end = mapped[m + j], mapped[m + len(curved) + j]
-        vpis[i] = replace(vpis[i], radius=_curve_radius(vpis, i, begin, end, reference.vpis[i].radius))
-    breaks = tuple(replace(c, station=mapped[n + i]) for i, c in enumerate(reference.chainage_breaks))
-    return tuple(vpis), breaks
+    spacing = rule.d + max((row.e_m for row in rule.widening), default=0.0)
 
+    def project(stations: np.ndarray) -> np.ndarray:
+        inside = np.clip(stations, ref_h.stations[0], ref_h.station_end)
+        projected = _feet(ref_h, target, inside)
+        pairs = zip(stations, projected, strict=True)
+        return np.array([_mapped_station(float(s), ref_h, target, float(p)) for s, p in pairs])
 
-def _span_profile(
-    old: Evaluation,
-    old_reference: Evaluation,
-    new_reference: Evaluation,
-    target: HorizontalAlignment,
-    changed: tuple[float, float] | None,
-    delta: float,
-) -> tuple[tuple[VPI, ...], tuple[ChainageBreak, ...]] | None:
-    """`_projected_profile` for a derived track rebuilt from the span its reference edit changed (ADR 0015
-    §6).
-
-    A station is projected only where its point moved: where the reference's point at its station differs
-    from the old reference's at the old station, or where the derived track's old station of it lies in
-    `changed`, the old stations the derived track changed over. Every other station is its old derived
-    station, shifted by `delta` beyond the change (the derived geometry there is unchanged). None when the
-    reference's profile has a different shape from the old one's, so the caller projects them all."""
-    ref_new, ref_old = new_reference.alignment.horizontal, old_reference.alignment.horizontal
-    assert ref_new is not None and ref_old is not None
-    n, nb = len(new_reference.design.vpis), len(new_reference.design.chainage_breaks)
-    if (
-        len(old_reference.design.vpis) != n
-        or len(old_reference.design.chainage_breaks) != nb
-        or len(old.design.vpis) != n
-        or len(old.design.chainage_breaks) != nb
-    ):
-        return None
-    halves_new = new_reference.alignment.vertical.curve_half_lengths()
-    halves_old = old_reference.alignment.vertical.curve_half_lengths()
-    curved = _curved(n, halves_new)
-    if _curved(n, halves_old) != curved:
-        return None
-    new_stations = _profile_stations(
-        new_reference.design.vpis, new_reference.design.chainage_breaks, halves_new, curved
-    )
-    if not new_stations:
-        return (), ()
-    old_ref_stations = _profile_stations(
-        old_reference.design.vpis, old_reference.design.chainage_breaks, halves_old, curved
-    )
-    old_feet = np.array(
-        _profile_stations(
-            old.design.vpis, old.design.chainage_breaks, old.alignment.vertical.curve_half_lengths(), curved
-        )
-    )
-    new_clipped = np.clip(np.array(new_stations), ref_new.stations[0], ref_new.station_end)
-    old_clipped = np.clip(np.array(old_ref_stations), ref_old.stations[0], ref_old.station_end)
-    moved = np.hypot(*(ref_new.point(new_clipped) - ref_old.point(old_clipped)).T) > GEOMETRY_TOL_M
-    if changed is None:
-        in_changed = np.zeros(len(old_feet), dtype=bool)
-        mapped = old_feet
-    else:
-        a, b = changed
-        in_changed = (old_feet >= a) & (old_feet <= b)
-        mapped = old_feet + np.where(old_feet > b, delta, 0.0)
-    stations = [float(s) for s in mapped]
-    to_project = np.flatnonzero(in_changed | moved)
-    if to_project.size:
-        projected, _ = project_stations(target, ref_new.point(new_clipped[to_project]))
-        for j, p in zip(to_project, projected, strict=True):
-            stations[j] = _mapped_station(new_stations[j], ref_new, target, float(p))
-    m = n + nb
-    vpis = [replace(v, station=stations[i]) for i, v in enumerate(new_reference.design.vpis)]
-    for j, i in enumerate(curved):
-        begin, end = stations[m + j], stations[m + len(curved) + j]
-        vpis[i] = replace(
-            vpis[i], radius=_curve_radius(vpis, i, begin, end, new_reference.design.vpis[i].radius)
-        )
-    breaks = tuple(
-        replace(c, station=stations[n + i]) for i, c in enumerate(new_reference.design.chainage_breaks)
-    )
-    return tuple(vpis), breaks
+    return projected_vpis(reference, ref_alignment, spacing, project)
 
 
 def _extent_refusal(key: str, **args) -> Infeasible:
@@ -794,7 +709,12 @@ def _cut_track(
     heights = whole.alignment.vertical
     h0 = float(np.atleast_1d(heights.elevation(s0))[0])
     h1 = float(np.atleast_1d(heights.elevation(s1))[0])
-    inner = [v for v in whole.design.vpis if s0 < v.station < s1]
+    gap = POINT_GAP_M
+    inner = [
+        v
+        for v in whole.design.vpis
+        if s0 < v.station < s1 and not (v.derived and min(v.station - s0, s1 - v.station) < gap)
+    ]
     vpis = (
         VPI(r0, h0),
         *(replace(v, station=at(v.station)) for v in inner),
@@ -859,7 +779,7 @@ def _whole_track(
     horizontal = _build_horizontal(trial)
     if horizontal.issues or horizontal.horizontal is None:
         return Infeasible(_prefixed(horizontal.issues, rule, side))
-    vpis, breaks = _projected_profile(reference, ref_eval.alignment, horizontal.horizontal)
+    vpis, breaks = _projected_profile(reference, ref_eval.alignment, horizontal.horizontal, rule)
     design = replace(trial, vpis=vpis, chainage_breaks=breaks)
     try:
         return _finish(design, horizontal)
@@ -908,11 +828,10 @@ def derive_span_local(
     extent: ParallelExtent | None = None,
 ) -> Evaluation | Infeasible:
     """`derive_parallel_full` of `new_reference` with the derived track `old` (derived from `old_reference`)
-    as the starting point: only the derived PIs the reference edit could move are derived again, the
-    horizontal is built from the units `old` had, and the profile is projected only where it moved
-    (`_span_profile`). The result is the same derived track within rounding (ADR 0015 §6, T-205). Its own
-    changed span is the one `regenerate` reads. A partial track (`extent`, T-244) is derived in full: its PIs
-    are not those of the reference one for one."""
+    as the starting point: only the derived PIs the reference edit could move are derived again, and the
+    horizontal is built from the units `old` had. The result is the same derived track within rounding (ADR
+    0015 §6, T-205). Its own changed span is the one `regenerate` reads. A partial track (`extent`, T-244) is
+    derived in full: its PIs are not those of the reference one for one."""
     check_side(side)
     if rule.overrides:
         return Infeasible([Issue("PI", 0, OVERRIDES_SENTENCE)])
@@ -959,21 +878,7 @@ def derive_span_local(
     )
     if horizontal.issues or horizontal.horizontal is None:
         return Infeasible(_prefixed(horizontal.issues, rule, side))
-    windows, _ = _cant_windows(trial, horizontal)
-    changed = _changed_stations(
-        old.horizontal,
-        horizontal,
-        old.design.cant,
-        trial.cant,
-        old.cant_windows,
-        tuple(windows),
-        old.alignment.station_start,
-    )
-    delta = float(horizontal.horizontal.length - old.horizontal.horizontal.length) if changed else 0.0
-    profile = _span_profile(old, old_reference, new_reference, horizontal.horizontal, changed, delta)
-    if profile is None:
-        profile = _projected_profile(reference, new_reference.alignment, horizontal.horizontal)
-    vpis, breaks = profile
+    vpis, breaks = _projected_profile(reference, new_reference.alignment, horizontal.horizontal, rule)
     try:
         return _finish(replace(trial, vpis=vpis, chainage_breaks=breaks), horizontal)
     except Infeasible as exc:
@@ -1103,17 +1008,23 @@ def _kept_or_projected(old: tuple, projected: tuple, a_b: tuple[float, float] | 
     and radius, but keeps its old station (shifted by Δ beyond the changed range) when that is the same place
     within STATION_TOL_M, and then its old radius when that is the same within RADIUS_REL_TOL; so the profile
     where the track did not change is exactly the one of before."""
-    if len(old) != len(projected):
-        return projected
+    held = sorted(
+        ((s, was) for was in old if (s := _mapped(was.station, a_b, delta)) is not None), key=lambda x: x[0]
+    )
+    stations = [s for s, _ in held]
     out: list = []
-    for was, now in zip(old, projected, strict=True):
-        mapped = _mapped(was.station, a_b, delta)
-        if mapped is None or abs(mapped - now.station) > STATION_TOL_M:
+    for now in projected:
+        i = bisect_left(stations, now.station - STATION_TOL_M)
+        if i == len(held) or abs(stations[i] - now.station) > STATION_TOL_M:
             out.append(now)
             continue
+        mapped, was = held[i]
         kept = replace(now, station=mapped)
-        if isinstance(was, VPI) and _same_radius(was.radius, now.radius):
-            kept = replace(kept, radius=was.radius)
+        if isinstance(was, VPI):
+            if _same_radius(was.radius, now.radius):
+                kept = replace(kept, radius=was.radius)
+            if abs(was.height - now.height) <= HEIGHT_TOL_M:
+                kept = replace(kept, height=was.height)
         out.append(kept)
     return tuple(out)
 
@@ -1122,6 +1033,40 @@ def _same_radius(a: float | None, b: float | None) -> bool:
     if a is None or b is None:
         return a is b
     return abs(a - b) <= RADIUS_REL_TOL * max(abs(a), abs(b))
+
+
+def _back(s: float, low: bool, a_b: tuple[float, float] | None, delta: float) -> float:
+    """A new station of the derived track taken back to an old one: inside the changed range, to its lower or
+    its upper end."""
+    if a_b is None or s <= a_b[0]:
+        return s
+    if s > a_b[1] + delta:
+        return s - delta
+    return a_b[0] if low else a_b[1]
+
+
+def _recounted_region(
+    old: Evaluation, final: Evaluation, a_b: tuple[float, float] | None, delta: float
+) -> tuple[float, float]:
+    """The old stations over which two profiles of different point counts differ: from the point before the
+    first that changed to the point after the last, with their curves (`alignment_design._vpi_span`)."""
+    was, now = old.design.vpis, final.design.vpis
+
+    def same(a: VPI, b: VPI) -> bool:
+        mapped = _mapped(a.station, a_b, delta)
+        return mapped is not None and replace(a, station=mapped) == b
+
+    low, high = a_b if a_b is not None else (math.inf, -math.inf)
+    count = min(len(was), len(now))
+    p = 0
+    while p < count and was[p].station <= low and same(was[p], now[p]):
+        p += 1
+    q = 0
+    while q < count - p and was[-1 - q].station > high and same(was[-1 - q], now[-1 - q]):
+        q += 1
+    lo, hi = _vpi_span(old, range(p, len(was) - q))
+    new_lo, new_hi = _vpi_span(final, range(p, len(now) - q))
+    return min(lo, _back(new_lo, True, a_b, delta)), max(hi, _back(new_hi, False, a_b, delta))
 
 
 def _vertical_region(
@@ -1136,11 +1081,7 @@ def _vertical_region(
     halves_new = final.alignment.vertical.curve_half_lengths()
 
     def back(s: float, low: bool) -> float:
-        if a_b is None or s <= a_b[0]:
-            return s
-        if s > a_b[1] + delta:
-            return s - delta
-        return a_b[0] if low else a_b[1]
+        return _back(s, low, a_b, delta)
 
     n = len(st_new)
     lo, hi = math.inf, -math.inf
@@ -1225,7 +1166,8 @@ def regenerate(
     lo, hi = math.inf, -math.inf
     if a_b is not None:
         lo, hi = a_b
-        if delta != 0.0 or any(a_b[0] < s <= a_b[1] for s in old_stations):
+        same_count = len(old.design.vpis) == len(vpis)
+        if same_count and (delta != 0.0 or any(a_b[0] < s <= a_b[1] for s in old_stations)):
             lo, hi = _profile_extent(
                 old_stations,
                 old.alignment.vertical.curve_half_lengths(),
@@ -1236,7 +1178,8 @@ def regenerate(
                 end,
             )
     if len(old.design.vpis) != len(vpis):
-        lo, hi = start, end
+        region = _recounted_region(old, final, a_b, delta)
+        lo, hi = min(lo, region[0]), max(hi, region[1])
     else:
         changed: list[int] = []
         halves_old = old.alignment.vertical.curve_half_lengths()
@@ -1258,6 +1201,31 @@ def regenerate(
         return EditResult(final_design, EditSpan(old.design.id, (start, start), (start, start), 0.0), final)
     lo, hi = max(lo, start), min(hi, end)
     return EditResult(final_design, EditSpan(old.design.id, (lo, hi), (lo, hi + delta), delta), final)
+
+
+def outdated_by(
+    old: Evaluation,
+    reference: Evaluation,
+    rule: SpacingRule,
+    side: int,
+    *,
+    extent: ParallelExtent | None = None,
+) -> float:
+    """How far in metres the heights of the derived track `old` lie from those its derivation gives today: 0
+    for a track this version derived, more for one an earlier version did (T-309, F495). 0 too when the
+    derivation is refused or gives another plan, since the two then have no heights to compare."""
+    if any(vpi.derived for vpi in old.design.vpis):
+        return 0.0
+    if all(v.height == reference.design.vpis[0].height for v in reference.design.vpis):
+        return 0.0
+    full = derive_parallel_full(reference.design, rule, side, reference_evaluation=reference, extent=extent)
+    if isinstance(full, Infeasible):
+        return 0.0
+    was, now = old.alignment, full.alignment
+    if abs(was.station_start - now.station_start) > 1e-6 or abs(was.length - now.length) > 1e-6:
+        return 0.0
+    stations = np.concatenate([was.vertical.pvi_stations, now.vertical.pvi_stations])
+    return float(np.abs(was.vertical.elevation(stations) - now.vertical.elevation(stations)).max())
 
 
 def respace(

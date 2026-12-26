@@ -370,6 +370,8 @@ def gradient_row(rect: Rect, ctx: BandContext) -> BandItems:
         else:
             continue
         if not all(_fits(ctx, text, a, b) for text, _y, _j in texts):
+            if row.derived:  # the many short pieces of a parallel track's own shape are no missing labels
+                continue
             joined = " / ".join(text for text, _y, _j in texts)
             unplaced.append(UnplacedLabel(key=key, viewport_id=ctx.viewport_id, text=joined))
             continue

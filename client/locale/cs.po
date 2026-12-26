@@ -3066,6 +3066,9 @@ msgstr "Výpočet rychlostí se nezdařil."
 msgid "Compute speeds failed: %s"
 msgstr "Výpočet rychlostí se nezdařil: %s"
 
+msgid "Compute this track's heights again from its reference. Ctrl+Z takes it back."
+msgstr "Znovu spočítá výšky této koleje podle výchozí koleje. Ctrl+Z vše vrátí."
+
 msgid "Computed by the shared COYPU engines from the project as it is now."
 msgstr "Vypočteno sdílenými výpočty COYPU z projektu v současném stavu."
 
@@ -3537,11 +3540,17 @@ msgstr "Odvodit"
 msgid "Derive a design"
 msgstr "Odvodit návrh"
 
+msgid "Derive again"
+msgstr "Odvodit znovu"
+
 msgid "Derive design"
 msgstr "Odvodit návrh"
 
 msgid "Derive design…"
 msgstr "Odvodit návrh…"
+
+msgid "Derived by an earlier version: on grades in curves its heights are up to %s mm from those of its reference."
+msgstr "Kolej odvodila starší verze programu: v obloucích ve sklonu se její výšky liší od výchozí koleje až o %s mm."
 
 msgid "Derived from “%s”"
 msgstr "Odvozeno z „%s“"
@@ -12219,8 +12228,8 @@ msgstr "XLSX (Excel)"
 msgid "XLSX has a summary and a sheet for each discipline; PDF is a table on A4 pages"
 msgstr "XLSX má souhrn a list pro každou skupinu kontrol; PDF je tabulka na stránkách A4"
 
-msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis."
-msgstr "Y a X, obě kladné, je zápis Křovákova zobrazení, jaký se používá v terénu; směrník je pak od osy +X."
+msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis. Other grids have only E and N."
+msgstr "Y a X, obě kladné, je zápis Křovákova zobrazení, jaký se používá v terénu; směrník je pak od osy +X. Jiné systémy mají jen E a N."
 
 msgid "Y axis"
 msgstr "Osa Y"
