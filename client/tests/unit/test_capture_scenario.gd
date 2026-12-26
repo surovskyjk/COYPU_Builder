@@ -2016,6 +2016,19 @@ func test_the_equipment_scenario_is_valid_and_its_scenes_are_checked() -> void:
 	_assert_error_mentions(Scenario.parse(one % ""), "scenes must not be empty")
 
 
+## T-321: the scenarios of the section editor are valid, in both languages; a text for a station, or an unknown key, is refused.
+func test_the_section_table_scenarios_are_valid() -> void:
+	for held: Array in [["section_tables_1280", "", 1280], ["section_tables_cs_1280", "cs", 1280], ["section_tables_1920", "", 1920], ["section_tables_cs_1920", "cs", 1920]]:
+		var scenario := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/%s.json" % held[0]))
+		assert_array(scenario.errors()).is_empty()
+		assert_str(scenario.locale).is_equal(held[1])
+		assert_int(scenario.resolution.x).is_equal(held[2])
+		assert_float(float(scenario.section_tables["station"])).is_greater(0.0)
+	var one := '{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "section_tables": {"section": "s", "parameter": "p", "search": "c", "to": "1 m", "preset": "engineering", "stay_m": 30.0, "curve_radius_m": 377.0, "station": %s}}'
+	_assert_error_mentions(Scenario.parse(one % '"here"'), "station must be a number")
+	_assert_error_mentions(Scenario.parse(one % '12.0, "zoom": 1'), "zoom")
+
+
 ## T-311: the two timetable scenarios are valid and name the same number of stops; one stop, or an unknown key, is refused.
 func test_the_timetable_scenarios_are_valid() -> void:
 	var english := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/timetable_1280.json"))

@@ -63,6 +63,10 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 4, "stale": _stale, "stale_reason": _reason, "section_count": 1001,
 				"station_start": 0.0, "station_end": 1000.0, "bin_m": 100.0, "volumes": {"cut_m3": 10.0, "fill_m3": 5.0},
 				"bins": [{"station_from": 0.0, "station_to": 100.0, "cut_m3": 10.0, "fill_m3": 5.0, "mass_haul_m3": 5.0}]})
+		"corridor.section":
+			while not _gate_open:
+				await get_tree().process_frame
+			return ChecksFakes.envelope("res", {"station": params["station"], "parameters": {}})
 		"job.cancel":
 			_cancel_next = true
 			return ChecksFakes.envelope("res", {"cancelled": true})
@@ -368,3 +372,25 @@ func test_the_3d_view_keeps_its_minimum_height_with_the_profile_edit_height_at_1
 	assert_float(view.size.y).append_failure_message("the 3D view is %.1f px tall" % view.size.y).is_greater_equal(UiShell.VIEW_MIN_H - 0.5)
 	host.free()
 	get_window().size = window_size
+
+
+## T-321: the cross-section and the regions panel follow one cursor: a station's section is asked for once, until the document changes.
+func test_a_stations_section_is_asked_for_once() -> void:
+	var editor := _editor()
+	var got: Array = []
+	var ask := func(station: float) -> void: got.append(await editor._send("corridor.section", {"design_id": DESIGN, "station": station}))
+	_gate_open = false
+	ask.call(10.0)
+	ask.call(10.0)
+	ask.call(20.0)
+	_gate_open = true
+	for i in 5:
+		await get_tree().process_frame
+	assert_int(got.size()).is_equal(3)
+	assert_array(got.map(func(reply: IpcEnvelope) -> float: return reply.result["station"])).contains_exactly_in_any_order([10.0, 10.0, 20.0])
+	assert_int(_methods().count("corridor.section")).is_equal(2)
+	await ask.call(10.0)
+	assert_int(_methods().count("corridor.section")).is_equal(2)
+	await editor._on_document_changed({"revision": 5})
+	await ask.call(10.0)
+	assert_int(_methods().count("corridor.section")).append_failure_message("what was read before a change is dropped").is_equal(3)

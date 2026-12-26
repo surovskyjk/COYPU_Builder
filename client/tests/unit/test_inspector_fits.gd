@@ -75,10 +75,12 @@ func test_a_designs_sections_fit_the_inspector_at_1280_and_1600_in_both_presets(
 			regions.set_request(_request)
 			inspector.body().add_child(regions)
 			var region := {"station_from": 0.0, "station_to": 36370.0, "section_ref": REF, "bindings": {},
-				"parameter_overrides": {"trough_width": "1.5 m"}, "transition_m": 0.0}
+				"parameter_overrides": {"trough_width": "1.5 m"}, "transition_m": 0.0,
+				"parameter_profiles": {"cut_slope": [{"station": 12000.0, "value": "1:1.75"}, {"station": 12030.0, "value": "1:2.25"}]}}
 			var sections := [{"name": "single", "source": "project", "section_ref": REF, "title": LONG_TITLE, "mode": "heavy_rail",
-				"roles": [], "parameters": [LONG_PARAMETER, "trough_width", "rail_mass_per_m", "area"], "sources": _sources()}]
+				"roles": [], "parameters": [LONG_PARAMETER, "trough_width", "rail_mass_per_m", "area", "cut_slope", "bed_split", "welded_rail"], "sources": _sources()}]
 			regions.show_regions("design-e", [region], sections, [], Vector2(0.0, 36370.0))
+			regions.set_state({"open": {"cut_slope": true}})
 			regions.set_overrides_open(0, true)
 			var form := SectionParameterForm.new()
 			form.set_request(_request)
@@ -104,9 +106,16 @@ func test_a_designs_sections_fit_the_inspector_at_1280_and_1600_in_both_presets(
 			var caption := form.caption(LONG_PARAMETER)
 			assert_int(caption.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
 			assert_str(caption.tooltip_text).starts_with(LONG_PARAMETER)
-			var value := caption.get_parent().get_node("Value") as Label
-			assert_int(value.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
-			assert_str(value.tooltip_text).is_equal(value.text)
+			# T-321: a table along the track, its graph and its fields, and the two beds at a glance ask for no more either
+			var rows := regions.parameters_node(0)
+			for group: StringName in SectionParameterGroups.ORDER:
+				rows.set_group_open(group, true)
+			for _frame in 4:
+				await get_tree().process_frame
+			assert_object(rows.editor("cut_slope")).append_failure_message(where).is_not_null()
+			asked = margin.get_combined_minimum_size().x
+			assert_float(asked).append_failure_message("%s with a table: the body asks for %.0f px and has %.0f: %s" % [where, asked, bound.size.x,
+				", ".join(_wide(inspector.body(), bound.size.x - 24.0, PackedStringArray()))]).is_less_equal(bound.size.x + 0.5)
 			print("T-268 Inspector %s: card %.0f, laid out in %.0f, asked %.0f" % [where, inspector.size.x, bound.size.x, asked])
 			_shell.close_dialogs()
 			_shell.get_parent().queue_free()

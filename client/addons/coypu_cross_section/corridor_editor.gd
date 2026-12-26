@@ -24,6 +24,7 @@ extends Node
 signal corridor_built(design_id: String, fetched: int)
 ## The volumes of `design_id` were read again: `stale` is the backend's flag.
 signal volumes_read(design_id: String, stale: bool)
+signal _section_answered()
 
 const PANEL_ID := &"cross_section"
 const DOCK_SPLIT := 0.5
@@ -39,6 +40,9 @@ const SPACING_M := 1.0
 const BIN_M := 100.0
 const NOT_FOUND := "E_NOT_FOUND"
 const KEY_NO_SECTIONS := "corridor.no_sections"
+## The methods that change nothing: every other one drops the sections read before it.
+const READS: Array[String] = ["corridor.section", "corridor.volumes", "corridor.surface_mesh", "design.get", "section.list", "section.targets",
+	"section.get_text"]
 
 ## Test seam: a Callable `() -> bool` that stands for the "Auto rebuild" setting. Nothing in the application sets it.
 var auto_rebuild_override := Callable()
@@ -74,6 +78,12 @@ var _inspector_design := ""
 var _volume_reads := 0
 var _corridor_section: CorridorInspectorSection
 var _regions_of: Dictionary = {}  # design id -> its regions, as `design.get` gave them after its last build
+var _panel_states: Dictionary = {}  # T-321: design id -> what is open in its regions' parameters, kept across the Inspector's rebuilds
+var _form_state: Dictionary = {"folded": true}  # T-321: what is open and searched in the section's own parameters
+var _inspector_locale := ""
+## T-321: "design|station" -> {"reply": IpcEnvelope}, null while it is read: the cross-section and the regions panel follow one cursor, so a
+## station is asked for once.
+var _section_replies: Dictionary = {}
 var _structure_selector := Callable()  # T-262: `(id: String) -> void`, what a click on a structure in the cross-section calls
 
 
@@ -389,6 +399,45 @@ func _set_stale(on: bool) -> void:
 
 
 func _send(method: String, params: Dictionary, timeout_sec: float = Backend.REQUEST_TIMEOUT_SEC) -> IpcEnvelope:
+	if method == "corridor.section":
+		return await _shared_section(params, timeout_sec)
+	if READS.has(method):
+		return await _ask(method, params, timeout_sec)
+	_drop_sections()
+	var envelope: IpcEnvelope = await _ask(method, params, timeout_sec)
+	_drop_sections()
+	return envelope
+
+
+## Forgets the sections read: what changed may have changed them. A read under way is answered, and not kept.
+func _drop_sections() -> void:
+	_section_replies = {}
+
+
+## Coroutine. One `corridor.section` per station: a second one for the same station waits for the first one's answer.
+func _shared_section(params: Dictionary, timeout_sec: float) -> IpcEnvelope:
+	var kept := _section_replies
+	var key := "%s|%s" % [params.get("design_id", ""), String.num(float(params.get("station", 0.0)), 9)]
+	if not kept.has(key):
+		if kept.size() >= SectionRegionsPanel.KEPT_STATIONS:
+			_section_replies = {}
+			kept = _section_replies
+		var held := {"reply": null}
+		kept[key] = held
+		held["reply"] = await _ask("corridor.section", params, timeout_sec)
+		if held["reply"] == null or (held["reply"] as IpcEnvelope).type != "res":
+			kept.erase(key)
+		_section_answered.emit()
+		return held["reply"]
+	var shared: Dictionary = kept[key]
+	while shared["reply"] == null:
+		await _section_answered
+		if not kept.has(key):
+			break
+	return shared["reply"]
+
+
+func _ask(method: String, params: Dictionary, timeout_sec: float) -> IpcEnvelope:
 	if _request.is_valid():
 		return await _request.call(method, params)
 	return await Backend.request(method, params, timeout_sec)
@@ -420,7 +469,9 @@ static func progress_text(progress: Dictionary) -> String:
 	return TranslationServer.translate("Building the corridor…")
 
 
-func _on_document_changed(_change: Dictionary) -> void:
+func _on_document_changed(change: Dictionary) -> void:
+	_drop_sections()
+	_read_regions_again(int(change.get("revision", 0)))
 	# T-299: a refusal does not outlive the edit that may have removed its cause.
 	if not _refusal.is_empty() and _shell != null and _shell.status_message_text() == _refusal:
 		EventBus.status_message.emit("")
@@ -431,6 +482,42 @@ func _on_document_changed(_change: Dictionary) -> void:
 		await _view.refresh()
 
 
+## Coroutine. The regions of the Inspector's panel after a change of the document at `revision`, whoever made it: an undo, another
+## connection, a section's edit. The panel holds back its edits until they are read; its own edit's reply gave them already.
+func _read_regions_again(revision: int) -> void:
+	var panel := regions_panel()
+	var design := _inspector_design
+	if panel == null or design.is_empty() or panel.regions().is_empty() and panel.revision() == 0 or revision != 0 and revision == panel.revision():
+		return
+	panel.mark_stale()
+	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
+	if not is_instance_valid(panel) or panel != _regions_panel:
+		return
+	if got == null or got.type != "res" or design != _inspector_design:
+		panel.refresh_failed()
+		return
+	var regions: Array = got.result.get("section_regions", [])
+	if panel.knows(regions):
+		panel.refresh(got.result)
+	else:
+		await _load_inspector(design)
+		if is_instance_valid(panel):
+			panel.refresh_failed()
+	if not is_instance_valid(panel) or panel != _regions_panel:
+		return
+	_regions_of[design] = panel.regions().duplicate(true)
+	_show_regions_in_view(design, panel.regions())
+	var chosen := panel.selected()
+	if chosen >= 0 and parameter_form() != null and _form.section_ref() != String((panel.regions()[chosen] as Dictionary).get("section_ref", "")):
+		await _on_region_selected(chosen)
+
+
+## The cross-section names the parameters that change at its station, from the regions of its design (T-321).
+func _show_regions_in_view(design: String, regions: Array) -> void:
+	if design == _view.design_id():
+		_view.set_regions(regions)
+
+
 func _on_project_changed() -> void:
 	_surfaces.clear()
 	_builds.clear()
@@ -439,6 +526,7 @@ func _on_project_changed() -> void:
 	_cursor.clear()
 	_selected_region.clear()
 	_regions_of.clear()
+	_panel_states.clear()
 	_set_stale(false)
 	_view.show_design("", false)
 
@@ -463,6 +551,8 @@ func _show_target() -> void:
 		built = probe != null and probe.type == "res"
 	var spacing := float((_builds.get(design, {}) as Dictionary).get("spacing_m", SPACING_M))
 	_view.show_design(design, built, spacing)
+	if built:
+		await _read_view_regions(design)
 	if built and is_nan(_view.station()):
 		var at := float(_cursor.get(design, NAN))
 		if is_nan(at):
@@ -498,6 +588,14 @@ func _on_auto_toggled(on: bool) -> void:
 
 
 func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
+	# T-321: the rows of the same design are kept over the rebuild, with their focus and an open dialog; they are read again.
+	if kind == &"alignment" and id == _inspector_design and _inspector != null and is_instance_valid(_inspector) \
+			and _inspector.is_inside_tree() and _inspector_locale == TranslationServer.get_locale():
+		_inspector.get_parent().move_child(_inspector, -1)
+		await _load_inspector(id)
+		return
+	if _inspector != null and is_instance_valid(_inspector):
+		_inspector.queue_free()
 	_inspector = null
 	_regions_panel = null
 	_form = null
@@ -523,14 +621,21 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 		return
 	_inspector = VBoxContainer.new()
 	_inspector.name = "SectionsInspectorSection"
+	_inspector.set_meta(InspectorPanel.KEEP_META, true)
+	_inspector_locale = TranslationServer.get_locale()
 	_inspector.add_theme_constant_override(&"separation", 8)
 	_regions_panel = SectionRegionsPanel.new()
 	_regions_panel.set_request(Callable(self, "_send"))
 	_regions_panel.region_selected.connect(_on_region_selected)
+	_regions_panel.station_picked.connect(func(station: float) -> void:
+		_regions_panel.set_cursor(station)
+		EventBus.station_hovered.emit(_inspector_design, station, SectionRegionsPanel.CURSOR_SOURCE))
+	_regions_panel.assigned.connect(func(_reply: IpcEnvelope) -> void: _show_regions_in_view(_inspector_design, _regions_panel.regions()))
 	_inspector.add_child(_regions_panel)
 	_form = SectionParameterForm.new()
 	_form.set_request(Callable(self, "_send"))
 	_form.set_dialog(_dialog)
+	_form.set_state(_form_state)
 	_inspector.add_child(_form)
 	content.add_child(_inspector)
 	_inspector_design = design
@@ -575,7 +680,15 @@ func _load_inspector(design: String) -> void:
 	if _regions_panel == null or not is_instance_valid(_regions_panel) or design != _inspector_design:
 		return
 	_regions_panel.set_ends(station_ends(design))
-	_regions_panel.show_regions(design, regions, sections, derived, station_range(design), float(_cursor.get(design, NAN)))
+	if not _panel_states.has(design):
+		_panel_states[design] = {}
+	_regions_panel.set_state(_panel_states[design])
+	_regions_panel.set_curves(SectionRegionsPanel.curves_of(got.result) if got != null and got.type == "res" else [])
+	_show_regions_in_view(design, regions)
+	if got != null and got.type == "res" and int(got.result.get("revision", 0)) < _regions_panel.revision():
+		return  # an edit went through while this was read: its document.changed reads the regions again
+	_regions_panel.show_regions(design, regions, sections, derived, station_range(design), float(_cursor.get(design, NAN)),
+		int(got.result.get("revision", 0)) if got != null and got.type == "res" else 0)
 	var index := clampi(int(_selected_region.get(design, 0)), 0, maxi(regions.size() - 1, 0))
 	if regions.size() > 0:
 		_regions_panel.select(index)
@@ -675,6 +788,13 @@ func _read_regions(design: String) -> void:
 	var got: IpcEnvelope = await _send("design.get", {"design_id": design})
 	if got != null and got.type == "res":
 		_regions_of[design] = (got.result.get("section_regions", []) as Array).duplicate(true)
+		_show_regions_in_view(design, _regions_of[design])
+
+
+## Coroutine. The regions of the design the cross-section shows, when this session has not built its corridor.
+func _read_view_regions(design: String) -> void:
+	if not _regions_of.has(design):
+		await _read_regions(design)
 
 
 ## Sets what a click on a structure in the cross-section calls (T-262): `(id: String) -> void`, the Structures addon's selection of a

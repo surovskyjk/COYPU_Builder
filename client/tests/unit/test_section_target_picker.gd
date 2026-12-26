@@ -14,7 +14,8 @@ func before_test() -> void:
 
 
 func _request(method: String, params: Dictionary) -> IpcEnvelope:
-	_calls.append([method, params.duplicate(true)])
+	if method != "design.get":  # an edit reads the regions first (T-321)
+		_calls.append([method, params.duplicate(true)])
 	if method == "section.assign":
 		return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 5, "regions": params["regions"]})
 	return ChecksFakes.envelope("res", {})

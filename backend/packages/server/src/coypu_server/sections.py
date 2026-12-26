@@ -85,6 +85,7 @@ from coypu_server.design_cache import evaluation_of
 from coypu_server.design_commands import active_entry, entry_of, store_entry
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
+from coypu_server.section_areas import curve_radius, section_areas
 from coypu_server.session import DesignEntry, ProjectState, Session
 from coypu_server.sources_wire import sources_dto
 from coypu_server.structure_scene import clearances_of
@@ -905,6 +906,8 @@ def section_dto(
         terrain_revision=terrain_revision,
         link_parameters=_link_parameters(design, section),
         notes=section_notes(design, section, names),
+        areas=section_areas(design, section),
+        curve_radius_m=curve_radius(section),
     )
 
 

@@ -89,7 +89,7 @@ Stávající kolej je výchozí kolejí pro novou, proto nejdřív doplňte jej�
    17 600 m opět s jednokolejným řezem. Dvoukolejný řez zahrnuje zemní práce obou kolejí. Kde je pláň v zářezu
    vodorovná, předpis úsek po úseku mění hloubku příkopu, od 0,5 m v nejvyšších místech dna až po hloubku
    potřebnou v nejnižších, aby z něj voda odtékala. Takovou hodnotu, například hloubku příkopu 0,911 m, napište
-   u úseku pod **▸ Přepsané parametry** (viz [Vlastní hodnoty
+   u úseku pod **▸ Parametry** (viz [Vlastní hodnoty
    úseku](22-sections-and-earthworks.md#vlastní-hodnoty-úseku)).
 3. Také Track 2 zadejte **Traťovou rychlost** 70.
 

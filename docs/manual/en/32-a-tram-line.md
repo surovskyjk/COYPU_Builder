@@ -158,7 +158,7 @@ with one curve of R 100 m and clothoids of 20 m, its profile from 179.893 m to 1
 
 **No tool:** a service-road design cannot be drawn in a tram project either. The recipe uses `design.create` with
 `mode: road_service`, its PI and its VPIs. The lane width has a tool: type `2.25 m` for `lane_width` under the
-region's **Parameter overrides** (see [A region's own
+region's **▸ Parameters** (see [A region's own
 values](22-sections-and-earthworks.md#a-regions-own-values)).
 
 ## The corridors
