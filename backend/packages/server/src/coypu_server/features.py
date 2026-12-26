@@ -240,6 +240,11 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "pointcloud.tile": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_tile"),
     "pointcloud.section": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_section"),
     "pointcloud.pick": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_pick"),
+    # T-319: the photogrammetric meshes
+    "realitymesh.list": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_list"),
+    "realitymesh.tiles": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_tiles"),
+    "realitymesh.tile": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_tile"),
+    "realitymesh.pick": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_pick"),
     # T-312: the external references (ADR 0032): the reads, this computer's roots, the pack, the commands
     "reference.list": FeatureHandler("coypu_server.reference_views", "handle_reference_list"),
     "reference.check": FeatureHandler("coypu_server.reference_views", "handle_reference_check"),

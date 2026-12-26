@@ -57,6 +57,8 @@ You can close the window while the import runs. The import goes on, and its resu
 | **GeoTIFF raster** | terrain | `.tif`, `.tiff` |
 | **LAS point cloud** | terrain, or a point cloud | `.las`, `.laz` |
 | **Text file of points** | point cloud | `.xyz`, `.txt`, `.pts`, `.asc`, `.csv` |
+| **Photogrammetric mesh (OBJ)** | photogrammetric mesh | `.obj`, with its `.mtl` and pictures beside it |
+| **Photogrammetric mesh (GLB)** | photogrammetric mesh | `.glb` |
 | **LandXML surface** (a triangulated surface, TIN) | terrain | `.xml`, `.landxml` |
 | **Georeferenced image** | imagery | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, with a world file beside it where the image has no position of its own (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **ČÚZK orthophoto sheet** | imagery | `.zip` as downloaded from ČÚZK |
@@ -191,9 +193,37 @@ vegetation.
 points up to 0.25 m before and behind the section are drawn over it. Next to **Scan**, which switches them off, choose
 another distance. A rail head of the scan beside the design's rail head shows at once how far the track has moved.
 
-**Measure on the scan.** In the measure tool ([chapter 23](23-measure.md)), tick **Points of the scan**. A click then
+**Measure on the scan.** In the measure tool ([chapter 23](23-measure.md)), tick **Scans and meshes**. A click then
 takes the scan's point under the pointer with its own coordinates and height. Where the scan has no point, the click
 works as usual.
+
+## Photogrammetric meshes
+
+Programs that turn photos into 3D models write a street or a station as a mesh of triangles with pictures on it. Such a
+mesh can stand in the project as the surroundings of the design.
+
+1. Click **Import…** and choose the `.obj` or the `.glb` file. Keep the `.mtl` file and the pictures of an `.obj` in the
+   same folder.
+2. The settings step says where the mesh will stand. The program looks for its place in this order:
+   - an offset file beside the mesh, with the same name and the ending `.txt` or `.xyz`, which holds the east, the north
+     and the height of the mesh's origin, or the file `metadata.xml` that the photogrammetry program wrote;
+   - the mesh's own coordinates, when they are those of a map;
+   - otherwise the dialog asks for an **insertion point** and a **rotation**.
+3. Check the coordinate system. When the mesh lies on its side, change **Up axis**.
+4. Click **Import**. A mesh of 5 million triangles takes about a minute the first time. This preparation is kept on your
+   computer, not in the project; a colleague's computer makes it when it first opens the project.
+
+![A made-up street of houses as a photogrammetric mesh, with the design of a railway track through it](../img/06-photogrammetric-mesh.png)
+
+Near you the mesh has all its triangles and pictures, farther away it is coarser. **Mesh detail** under the tree of the
+**Layers** panel sets how much is drawn: choose **Low** when the view is slow, **High** with a strong graphics card.
+
+- The group **Photogrammetric meshes** has an eye for each mesh.
+- **Mesh opacity**: select the mesh in the tree and move the slider that appears under it, to see the design inside houses or ground.
+- **Measuring**: tick **Scans and meshes** in the measure tool, and a click takes the point of the mesh's surface.
+
+The mesh shows its photos as they are, with the shadows of that day, so the sun of the scene changes it only a little. It is
+a picture of the surroundings: volumes, terrain and checks do not use it.
 
 ## The cadastral map and the parcels
 

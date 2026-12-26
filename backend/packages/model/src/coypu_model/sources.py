@@ -41,6 +41,7 @@ class SourceKind(StrEnum):
     BASEMAP = "basemap"  # drawn lines, points and texts of a DXF drawing, shown in the 3D and plan views
     MODELS = "models"  # T-226: the products of another party's IFC model, each keyed by its GlobalId
     POINTCLOUD = "pointcloud"  # T-314: a scan's points, drawn from this computer's cache of display tiles
+    REALITY_MESH = "reality_mesh"  # T-319: a photogrammetric mesh, drawn from the same kind of cache
 
 
 BASEMAP_HEIGHT_MODES = ("file", "drape", "flat")  # T-183: where a base map's vertices sit (ImportSettings)
@@ -51,6 +52,7 @@ MAX_DRAWING_UNIT_M = 1000.0  # the largest metres per drawing unit an override m
 MAX_PLACEMENT_SCALE = 1000.0  # T-283: the largest scale of a drawing's move, and 1 over its smallest
 MAX_INSERTION_M = 1e8  # T-226: the largest coordinate an insertion point may hold (ANCHOR_MAX_M below)
 MAX_INSERTION_ROTATION_DEG = 360.0
+UP_AXES = ("Y", "Z")  # T-319
 
 
 def check_placement(placement: object) -> None:
@@ -184,10 +186,15 @@ class ImportSettings:
     # DXF (T-283): the drawing's move after the CRS transform, (a, b, e0, n0): E' = a E - b N + e0 and
     # N' = b E + a N + n0, a shift, a turn and one scale. None = where its coordinates put it.
     placement: tuple[float, float, float, float] | None = None
+    # A photogrammetric mesh (T-319): which axis of the file points up, "Y" or "Z". None = the format's own,
+    # Y for .glb and Z for .obj. It takes the insertion point and rotation too, when nothing says its place.
+    up_axis: str | None = None
 
     def __post_init__(self) -> None:
         check_insertion(self.insertion_point, self.insertion_rotation_deg)
         check_placement(self.placement)
+        if self.up_axis not in (None, *UP_AXES):
+            raise keyed(MODEL_MESSAGES, "import.up_axis", axis=str(self.up_axis)[:20])
         names = self.hidden_layers
         if len(names) > MAX_HIDDEN_LAYERS or len(set(names)) != len(names):
             raise ValueError(f"hidden_layers must be unique names, at most {MAX_HIDDEN_LAYERS}")

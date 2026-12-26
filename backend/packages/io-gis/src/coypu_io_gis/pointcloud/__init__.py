@@ -12,12 +12,12 @@ from collections.abc import Callable
 
 def register_pointcloud_readers(report: Callable[[str, int, int | None], None] | None = None) -> None:
     """Register the point-cloud readers that are not registered yet. `report` hears of a build's progress."""
-    from coypu_io_gis.pointcloud import build
     from coypu_io_gis.pointcloud.readers import LasCloudReader, TextCloudReader
     from coypu_io_gis.sources import registry
+    from coypu_io_gis.tile_cache import set_progress
 
     if report is not None:
-        build.set_progress(report)
+        set_progress(report)
     known = {reader.format_id for reader in registry.readers()}
     for reader in (LasCloudReader(), TextCloudReader()):
         if reader.format_id not in known:

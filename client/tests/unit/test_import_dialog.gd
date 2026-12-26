@@ -2016,14 +2016,14 @@ func _vector_backend(report: IpcEnvelope) -> FakeBackend:
 
 
 func test_the_context_kinds_and_models_are_offered_as_kinds_and_as_import_choices() -> void:
-	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"])
-	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water", "Models", "Point cloud"])
-	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"])
+	assert_array(Array(ImportDialog.KIND_CHOICES)).contains_exactly(["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh"])
+	assert_array(Array(ImportDialog.kind_titles())).contains_exactly(["Terrain", "Imagery", "Buildings", "Vegetation", "Water", "Models", "Point cloud", "Photogrammetric mesh"])
+	assert_array(Array(ImportDialog.IMPORT_AS_CHOICES)).contains_exactly(["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh"])
 	var backend := _backend()
 	var dialog := _dialog(backend)
 	dialog.prepare([])
 	var choice := dialog.import_as_choice()
-	assert_int(choice.item_count).is_equal(8)
+	assert_int(choice.item_count).is_equal(9)
 	assert_str(choice.get_item_text(3)).is_equal("Buildings")
 	assert_str(choice.get_item_text(4)).is_equal("Vegetation")
 	assert_str(choice.get_item_text(5)).is_equal("Water")
@@ -3165,3 +3165,66 @@ func test_a_fit_moves_the_window_only_when_its_size_changes() -> void:
 	await _fitted(dialog)
 	assert_int(dialog.size.y).is_greater(small.y)
 	_assert_inside_1280_by_720(dialog, "the online sources")
+
+
+# --- T-319: a photogrammetric mesh's placement --------------------------------------------------------------------------------
+
+const _FILE_MESH := "/tmp/coypu_test/yard.obj"
+
+
+## The dialog at the Settings step for a mesh the backend places in `place`.
+func _mesh_dialog(place: Dictionary, declared: Variant = null) -> Array:
+	var backend := _backend()
+	backend.reply("import.formats", [_res({"readers": [{"format_id": "obj-mesh", "kinds": ["reality_mesh"], "suffixes": [".obj"]}], "providers": []})])
+	backend.reply("import.inspect", [_res({
+		"format_id": "obj-mesh", "kind": "reality_mesh", "declared_crs": declared, "extent": null, "counts": {"triangles": 1200, "pictures": 2},
+		"suggested_settings": {
+			"horizontal_crs": declared, "vertical_crs": null, "coordinate_order": "auto", "linear_unit_m": 1.0, "clip": null, "point_classes": null,
+			"display_resolution_m": null, "nodata": null, "layers": null, "insertion_point": null, "insertion_rotation_deg": 0.0, "up_axis": null,
+		},
+		"licence_hint": null, "warnings": [], "warning_refs": [], "place": place,
+	})])
+	backend.reply("import.run", [_run_ok()])
+	var dialog := _dialog(backend)
+	await _to_settings(dialog, PackedStringArray([_FILE_MESH]))
+	return [backend, dialog]
+
+
+func test_a_mesh_with_an_offset_file_says_where_it_goes_and_sends_no_insertion() -> void:
+	var made := await _mesh_dialog({"how": "offset", "point": [-740000.5, -1040000.25, 210.0], "file": "yard.xyz"}, "EPSG:5514")
+	var dialog: ImportDialog = made[1]
+	assert_bool(dialog.model_box().visible).is_true()
+	assert_bool(dialog.insertion_row().visible).is_false()
+	assert_str(dialog.model_crs_note().text).is_equal(
+		"Placed by the offset file \"yard.xyz\": the mesh's origin goes to E %s, N %s, height %s m in EPSG:5514." % [
+			Fmt.number(-740000.5, 3), Fmt.number(-1040000.25, 3), Fmt.number(210.0, 3)])
+	assert_bool(dialog.primary_button().disabled).is_false()
+	await dialog.go_next()
+	var sent := (made[0] as FakeBackend).params_of("import.run")[0] as Dictionary
+	assert_str(String(sent["kind"])).is_equal("reality_mesh")
+	assert_bool((sent["settings"] as Dictionary).has("insertion_point")).is_false()
+	assert_bool((sent["settings"] as Dictionary).has("up_axis")).is_false()
+
+
+func test_a_mesh_in_map_coordinates_says_where_its_middle_is_in_the_system_chosen() -> void:
+	var made := await _mesh_dialog({"how": "own", "point": [-740020.0, -1040020.0, 201.5], "file": null})
+	var dialog: ImportDialog = made[1]
+	_assert_disabled_with_reason(dialog, "Choose a coordinate system for this data")
+	assert_str(dialog.model_crs_note().text).contains("the coordinate system chosen above").contains(Fmt.number(-740020.0, 3))
+
+
+func test_a_mesh_without_a_place_needs_an_insertion_point_and_takes_the_up_axis() -> void:
+	var made := await _mesh_dialog({"how": "insertion", "point": null, "file": null})
+	var dialog: ImportDialog = made[1]
+	assert_str(dialog.horizontal_picker().code()).is_equal("EPSG:5514")
+	_assert_disabled_with_reason(dialog, "Enter the insertion point: nothing in the files says where the mesh lies")
+	var fields := dialog.insertion_fields()
+	for index in 3:
+		_type(fields[index], ["-740000.0", "-1040000.0", "200.125"][index])
+	dialog.up_axis_choice().select(2)
+	dialog.up_axis_choice().item_selected.emit(2)
+	assert_bool(dialog.primary_button().disabled).is_false()
+	await dialog.go_next()
+	var settings: Dictionary = ((made[0] as FakeBackend).params_of("import.run")[0] as Dictionary)["settings"]
+	assert_float(float((settings["insertion_point"] as Array)[2])).is_equal_approx(200.125, 1e-9)
+	assert_str(String(settings["up_axis"])).is_equal("Y")

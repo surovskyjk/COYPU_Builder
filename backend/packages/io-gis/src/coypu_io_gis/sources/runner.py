@@ -403,6 +403,10 @@ def _merge_reports(paths: Sequence[Path], reports: Sequence[InspectReport]) -> I
         nodata_dtype=first.nodata_dtype if len(dtypes) == 1 else None,
         warning_refs=tuple(merged_refs),
         schema=first.schema if len(schemas) == 1 else None,
+        # several meshes are placed one by one; the user is asked for a point when any of them needs it
+        place=next(
+            (r.place for r in reports if r.place is not None and r.place.how == "insertion"), first.place
+        ),
     )
 
 
@@ -1361,6 +1365,7 @@ _PRODUCT_TYPES: dict[SourceKind, frozenset[str]] = {
     SourceKind.BASEMAP: frozenset({payload_codec.BASEMAP_ITEMS}),
     SourceKind.MODELS: frozenset({payload_codec.CONTEXT_PRODUCTS}),
     SourceKind.POINTCLOUD: frozenset({payload_codec.POINT_CLOUD}),
+    SourceKind.REALITY_MESH: frozenset({payload_codec.REALITY_MESH}),
 }
 
 NO_READING = "the project file keeps no stored reading of it"
@@ -1411,6 +1416,8 @@ def reading_options(
     import pyproj
 
     encoded, _no_arrays = document_codec.encode(settings)
+    if settings.up_axis is None:  # T-319: a reading from before the setting stays the same
+        encoded.pop("up_axis", None)
     for name in unread:
         encoded.pop(name, None)
     clip = None

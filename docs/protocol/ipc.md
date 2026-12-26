@@ -559,6 +559,7 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `attribution_hint` | `str | None` | `None` |
 | `started_revision` | `int` | `0` |
 | `schema` | `str | None` | `None` |
+| `place` | `SourcePlaceDTO | None` | `None` |
 | `bytes` | `int` | `0` |
 | `storage` | `str` | `'embedded'` |
 
@@ -5193,6 +5194,117 @@ The scan's point that a ray meets: of the points close to the ray, those of the 
 | Field | Type | Default |
 |---|---|---|
 | `point` | `PickedPointDTO | None` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `realitymesh.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The photogrammetric meshes of the project: one per file of each `reality_mesh` source, with its number of triangles, its pictures, its bounds and whether its display tiles are made.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `meshes` | `tuple[RealityMeshDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
+### `realitymesh.tiles`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The tree of a mesh's display tiles, the coarsest first. A tile is drawn instead of those below it. The tiles are kept in this computer's cache; when they are missing they are made again from the source's files, which takes a while and runs as a job. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mesh_id` | `str` | required |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `mesh_id` | `str` | required |
+| `key` | `str` | required |
+| `tiles` | `int` | required |
+| `triangles` | `int` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `origins` | `<f8` | `(n, 3)` | Each tile's origin, Godot axes relative to the base point. |
+| `boxes` | `<f4` | `(n, 6)` | The bounds of a tile and every tile below it from its origin: min x, y, z, max x, y, z. |
+| `steps` | `<f4` | `(n,)` | How far a vertex may lie from its place in the mesh, metres; 0 for the mesh itself. |
+| `triangles` | `<i4` | `(n,)` | The triangles of each tile. |
+| `pixels` | `<i4` | `(n,)` | The pixels of each tile's picture. |
+| `parents` | `<i4` | `(n,)` | The tile above, always listed earlier; -1 for the first. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `realitymesh.tile`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The triangles and the picture of one display tile, relative to the tile's origin.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `mesh_id` | `str` | required |
+| `tile` | `int` | required |
+| `key` | `str` | `''` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `mesh_id` | `str` | required |
+| `tile` | `int` | required |
+| `vertices` | `int` | required |
+| `triangles` | `int` | required |
+| `origin` | `tuple[float, float, float]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `xyz` | `<f4` | `(n, 3)` | The vertices from the tile's origin, Godot axes, metres. |
+| `normals` | `<f4` | `(n, 3)` | Unit normals, Godot axes. |
+| `uvs` | `<f4` | `(n, 2)` | From the picture's top left corner, right and down, 0..1. |
+| `indices` | `<i4` | `(3 t,)` | Three vertices a triangle, clockwise seen from outside. |
+| `picture` | `|u1` | `(k,)` | The picture, a JPEG. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `realitymesh.pick`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The first point of the shown meshes' surfaces that a ray meets, with its own coordinates. The meshes themselves are searched, not only the tiles a view has loaded; one whose display tiles are not made yet is left out.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `origin` | `tuple[float, float, float]` | required |
+| `direction` | `tuple[float, float, float]` | required |
+| `reach_m` | `float` | `5000.0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `point` | `PickedSurfaceDTO | None` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
 

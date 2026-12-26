@@ -120,6 +120,7 @@ var _terrain_opacity := 1.0  # T-144 B: the Layers slider, 0 to 1
 var _msaa := MSAA_DEFAULT
 var _taa := false
 var _point_budget := 0  # T-314: the points of the scans drawn at once; 0 is the default of the Point clouds addon
+var _mesh_detail := -1  # T-319: how much of the photogrammetric meshes is drawn; -1 is the default of their addon
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
@@ -390,6 +391,18 @@ func set_point_budget(points: int) -> void:
 	if points < 0 or points == _point_budget:
 		return
 	_point_budget = points
+	changed.emit()
+
+
+## How much of the photogrammetric meshes is drawn (T-319), a level of their addon; -1 until chosen, which is the addon's default.
+func mesh_detail() -> int:
+	return _mesh_detail
+
+
+func set_mesh_detail(level: int) -> void:
+	if level < 0 or level == _mesh_detail:
+		return
+	_mesh_detail = level
 	changed.emit()
 
 
@@ -792,6 +805,7 @@ func save() -> bool:
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
 	config.set_value(RENDER_SECTION, "point_budget", _point_budget)
+	config.set_value(RENDER_SECTION, "mesh_detail", _mesh_detail)
 	for mode in DIAGNOSTIC_MODES:
 		for key in DIAGNOSTIC_LIMIT_KEYS:
 			config.set_value(DIAGNOSTICS_SECTION, "%s_%s" % [mode, key], float(_limits[mode][key]))
@@ -973,6 +987,8 @@ func _load_render(key: String, value: String) -> void:
 		_taa = value == "true"
 	elif key == "point_budget" and value.is_valid_int() and value.to_int() >= 0:
 		_point_budget = value.to_int()
+	elif key == "mesh_detail" and value.is_valid_int() and value.to_int() >= 0:
+		_mesh_detail = value.to_int()
 
 
 ## One line of the `[diagnostics]` section (T-144 C): `<mode>_<key> = <number>`, a finite number that is not negative, or nothing.

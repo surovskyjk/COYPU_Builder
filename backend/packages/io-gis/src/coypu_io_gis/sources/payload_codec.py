@@ -40,6 +40,7 @@ from coypu_model.context import MAX_ATTRIBUTES, ContextFeature, GeometryType
 from coypu_model.context_models import ContextProduct
 from coypu_model.message_keys import MESSAGES as MODEL_MESSAGES
 from coypu_model.pointclouds import PointCloud
+from coypu_model.realitymesh import RealityMesh
 
 CODEC = 1
 """The version of this encoding, as a source's reading record names it."""
@@ -66,6 +67,7 @@ CONTEXT_FEATURES = "context-features"
 BASEMAP_ITEMS = "basemap-items"
 CONTEXT_PRODUCTS = "context-products"
 POINT_CLOUD = "point-cloud"  # T-314: the record of a cloud; its points are never in a product
+REALITY_MESH = "reality-mesh"  # T-319: the record of a mesh; its triangles are never in a product
 
 
 class ProductRefused(ValueError):
@@ -180,6 +182,11 @@ _LAYOUTS: dict[str, _Layout] = {
             _Field("class_codes", "|u1", 1),
             _Field("class_counts", "<i8", 1),
         ),
+    ),
+    REALITY_MESH: _Layout(
+        RealityMesh,
+        ("triangles", "min_e", "min_n", "min_h", "max_e", "max_n", "max_h"),
+        (_Field("tiles_key", "|u1", 1), _Field("picture_sizes", "<i4", 2)),
     ),
 }
 _FEATURE_ARRAYS = (

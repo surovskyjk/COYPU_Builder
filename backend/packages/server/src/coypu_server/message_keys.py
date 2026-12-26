@@ -163,7 +163,9 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "envelope.no_project_crs": "project has no CRS; import an alignment first",
     # T-259: the opacity of an imagery source (source.update)
-    "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",
+    "source.opacity_not_imagery": (
+        "'{name}' is neither imagery nor a photogrammetric mesh, so it has no opacity"
+    ),
     "source.opacity_range": "opacity must be a number from 0 to 1, got {opacity}",
     "envelope.no_alignments": "project has no alignments",
     "envelope.unknown_alignment": "no alignment has the id '{alignment_id}'",
@@ -573,6 +575,17 @@ MESSAGES: Final[dict[str, str]] = {
     "pointcloud.no_tile": "there is no display tile {tile}; the cloud has {tiles}",
     "pointcloud.bad_value": "{name} must be above 0 and at most {limit:g}",
     "pointcloud.not_finite_value": "{name} must be made of finite numbers, not all of them 0",
+    # T-319: the photogrammetric meshes
+    "realitymesh.unknown": "the project has no photogrammetric mesh '{mesh}'",
+    "realitymesh.no_file": (
+        "'{name}' cannot be shown on this computer: its files are not here, or they are not the ones that "
+        "were imported"
+    ),
+    "realitymesh.file_unread": (
+        "'{name}' cannot be shown on this computer: its files cannot be read ({reason})"
+    ),
+    "realitymesh.other_tiles": "the mesh's display tiles have changed; list them again",
+    "realitymesh.no_tile": "there is no display tile {tile}; the mesh has {tiles}",
 }
 
 

@@ -36,17 +36,19 @@ const HEIGHT_MODE_CHOICES := [null, "file", "drape", "flat"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
-const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"]
+const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh"]
 ## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value). An IFC model
 ## (`models`, T-246) is not one: its file says what it holds, and its products are objects, not features.
 const VECTOR_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 ## "Import as" on step 1: the empty kind is Detect, which sends no `kind` to `import.inspect`.
-const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"]
+const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh"]
 ## The backend key of the inspection's warning for an IFC model without a map conversion (io-ifc, T-226): such a model is
 ## placed at an insertion point the user gives (T-246).
 const NO_MAP_CONVERSION_KEY := "ifc.no_map_conversion"
 ## The largest coordinate of an insertion point, and the largest turn, as `coypu_model/sources.py` checks them.
 const INSERTION_MAX_M := 1.0e8
+## The up axis of a photogrammetric mesh (T-319): the format's own, or the one the user names.
+const UP_AXIS_CHOICES := [null, "Z", "Y"]
 const ROTATION_MAX_DEG := 360.0
 ## The counts of a multi-table file (a GeoPackage) are `layer:<name>`; a file with one table shows no layer checklist.
 const LAYER_COUNT_PREFIX := "layer:"
@@ -114,14 +116,14 @@ static func clip_titles() -> Array[String]:
 
 
 static func kind_titles() -> Array[String]:
-	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"), TranslationServer.translate("Point cloud")]
+	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"), TranslationServer.translate("Point cloud"), TranslationServer.translate("Photogrammetric mesh")]
 
 
 static func import_as_titles() -> Array[String]:
 	return [
 		TranslationServer.translate("Detect from the files"), TranslationServer.translate("Terrain (heights)"), TranslationServer.translate("Imagery (orthophoto)"),
 		TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"),
-		TranslationServer.translate("Point cloud (scan)"),
+		TranslationServer.translate("Point cloud (scan)"), TranslationServer.translate("Photogrammetric mesh"),
 	]
 
 
@@ -133,6 +135,8 @@ static func format_labels() -> Dictionary:
 	return {
 		"las": TranslationServer.translate("LAS point cloud"),
 		"las-cloud": TranslationServer.translate("LAS point cloud"),
+		"obj-mesh": TranslationServer.translate("Photogrammetric mesh (OBJ)"),
+		"glb-mesh": TranslationServer.translate("Photogrammetric mesh (GLB)"),
 		"text-cloud": TranslationServer.translate("Text file of points"),
 		"geotiff": TranslationServer.translate("GeoTIFF raster"),
 		"landxml-surface": TranslationServer.translate("LandXML surface"),
@@ -294,6 +298,8 @@ var _height_attribute: LineEdit
 var _model_box: VBoxContainer
 var _model_crs_note: Label
 var _insertion_row: Control
+var _up_axis: OptionButton  # T-319
+var _up_axis_row: Control
 var _insertion: Array[NumberField] = []
 var _insertion_note: Label
 var _rotation_row: Control
@@ -497,6 +503,8 @@ static func _insertion_settings(raw: Dictionary) -> Dictionary:
 		kept["insertion_point"] = [float(point[0]), float(point[1]), float(point[2])] if point is Array and (point as Array).size() == 3 else null
 	if raw.has("insertion_rotation_deg"):
 		kept["insertion_rotation_deg"] = float(raw["insertion_rotation_deg"])
+	if raw.get("up_axis") != null:  # a photogrammetric mesh's (T-319)
+		kept["up_axis"] = String(raw["up_axis"])
 	return kept
 
 
@@ -982,7 +990,8 @@ func reason_for_step(step_number: int) -> String:
 			if (not _layer_checks.is_empty() and _checked_layer_names().is_empty()) or _no_dxf_layer():
 				return tr("Keep at least one layer")
 			if _needs_insertion() and not _insertion_given():
-				return tr("Enter the insertion point: the file has no map conversion, so the model is placed there")
+				return tr("Enter the insertion point: the file has no map conversion, so the model is placed there") if _kind == "models" \
+						else tr("Enter the insertion point: nothing in the files says where the mesh lies")
 			var blocked := _number_reason()
 			if not blocked.is_empty():
 				return blocked
@@ -2227,6 +2236,13 @@ func _build_model_rows() -> Control:
 	_rotation_row = _row(tr("Rotation"), _with_unit(_rotation, DEGREE_SUFFIX),
 			[_note(tr("The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."))])
 	_model_box.add_child(_rotation_row)
+	_up_axis = OptionButton.new()
+	_up_axis.name = "UpAxis"
+	for title in up_axis_titles():
+		_up_axis.add_item(title)
+	_up_axis.item_selected.connect(_on_up_axis_selected)
+	_up_axis_row = _row(tr("Up axis"), _up_axis, [_note(tr("Which axis of the file points up. Change it when the mesh lies on its side."))])
+	_model_box.add_child(_up_axis_row)
 	_model_box.visible = false
 	return _model_box
 
@@ -2239,20 +2255,28 @@ static func insertion_captions() -> Array[String]:
 ## a map conversion states the CRS the inspection found, sends no insertion point and hides the fields; one without shows them,
 ## empty until the user (or a re-import's stored point) fills them, and takes the project's CRS when the file gives none.
 func _populate_model() -> void:
-	var model := _kind == "models"
+	var mesh := _kind == "reality_mesh"
+	var model := _kind == "models" or mesh
 	_model_box.visible = model
+	_up_axis_row.visible = mesh
+	if mesh:
+		_up_axis.select(maxi(UP_AXIS_CHOICES.find(_settings.get("up_axis")), 0))
+	else:
+		_settings.erase("up_axis")
 	if not model:
 		_settings.erase("insertion_point")
 		_settings.erase("insertion_rotation_deg")
 		_rotation_row.visible = false
 		return
-	var placed := has_map_conversion(_report)
+	var placed := has_map_conversion(_report) if not mesh else _mesh_place_way() != "insertion"
 	_model_crs_note.visible = placed
 	_insertion_row.visible = not placed
 	_rotation_row.visible = not placed
 	if placed:
 		var declared: Variant = _report.get("declared_crs")
-		if declared != null:
+		if mesh:
+			_refresh_insertion_note()
+		elif declared != null:
 			_model_crs_note.text = tr("Placed by the file's map conversion, in %s.") % String(declared)
 		else:
 			_model_crs_note.text = tr("Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above.")
@@ -2283,12 +2307,54 @@ static func _clear_number(field: NumberField) -> void:
 
 func _refresh_insertion_note() -> void:
 	var crs := _text_of(_settings, "horizontal_crs")
+	if _kind == "reality_mesh":
+		var place: Variant = _report.get("place")
+		_model_crs_note.text = mesh_place_text(place if place is Dictionary else {}, crs)
+		_insertion_note.text = tr("Where the mesh's origin goes, as east, north and height in %s. Nothing in the files says it.") % (crs if not crs.is_empty() else tr("the project's coordinate system"))
+		return
 	_insertion_note.text = tr("Where the model's origin goes, as east, north and height in %s. The file has no map conversion to place it.") % (crs if not crs.is_empty() else tr("the project's coordinate system"))
 
 
 ## Whether the import needs an insertion point: a `models` import of a file without a map conversion.
 func _needs_insertion() -> bool:
+	if _kind == "reality_mesh" and not _report.is_empty():
+		return _mesh_place_way() == "insertion"
 	return _kind == "models" and not _report.is_empty() and not has_map_conversion(_report)
+
+
+## How the backend places a photogrammetric mesh (T-319): "offset", "own" or "insertion".
+func _mesh_place_way() -> String:
+	var place: Variant = _report.get("place")
+	return String((place as Dictionary).get("how", "insertion")) if place is Dictionary else "insertion"
+
+
+## What places a photogrammetric mesh, and where that is (T-319).
+static func mesh_place_text(place: Dictionary, crs: String) -> String:
+	var point: Variant = place.get("point")
+	if not (point is Array) or (point as Array).size() != 3:
+		return ""
+	var system := crs if not crs.is_empty() else TranslationServer.translate("the coordinate system chosen above")
+	var at := TranslationServer.translate("E %s, N %s, height %s m") % [Fmt.number(float(point[0]), 3), Fmt.number(float(point[1]), 3), Fmt.number(float(point[2]), 3)]
+	if String(place.get("how", "")) == "offset":
+		return TranslationServer.translate("Placed by the offset file \"%s\": the mesh's origin goes to %s in %s.") % [String(place.get("file", "")), at, system]
+	return TranslationServer.translate("Placed by its own coordinates: the middle of the mesh is at %s in %s.") % [at, system]
+
+
+static func up_axis_titles() -> Array[String]:
+	return [TranslationServer.translate("As the format says (Z for OBJ, Y for GLB)"), TranslationServer.translate("Z axis"), TranslationServer.translate("Y axis")]
+
+
+func _on_up_axis_selected(index: int) -> void:
+	if _populating:
+		return
+	if UP_AXIS_CHOICES[index] == null:
+		_settings.erase("up_axis")
+	else:
+		_settings["up_axis"] = UP_AXIS_CHOICES[index]
+
+
+func up_axis_choice() -> OptionButton:
+	return _up_axis
 
 
 ## Whether the three coordinates of the insertion point hold a value.

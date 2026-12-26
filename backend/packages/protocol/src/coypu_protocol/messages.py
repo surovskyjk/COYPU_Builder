@@ -32,6 +32,7 @@ from coypu_protocol.messages_materials import MATERIAL_METHODS  # T-278: materia
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_pointcloud import POINTCLOUD_METHODS  # T-314: the point clouds
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
+from coypu_protocol.messages_realitymesh import REALITYMESH_METHODS  # T-319: the photogrammetric meshes
 from coypu_protocol.messages_references import REFERENCE_EVENTS, REFERENCE_METHODS  # T-312: linked files
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
@@ -520,6 +521,19 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
     opacity: float | None = None  # imagery (T-259): 0..1; None = the default, 0.8 for an overlay, else 1
     # DXF (T-283): the drawing's move, (a, b, e0, n0), as `dxf.placement` answers it; None = no move
     placement: tuple[float, float, float, float] | None = None
+    # a photogrammetric mesh (T-319): the file's up axis, "Y" or "Z"; None = Y for .glb, Z for .obj
+    up_axis: str | None = None
+
+
+class SourcePlaceDTO(msgspec.Struct, frozen=True):
+    """How a photogrammetric mesh is placed (T-319), and where, in the file's coordinates."""
+
+    how: (
+        str  # "offset": by the file `file` beside it; "own": by its coordinates; "insertion": by the settings
+    )
+    # the mesh's origin for an offset, its middle for its own coordinates; null for an insertion
+    point: tuple[float, float, float] | None = None
+    file: str | None = None
 
 
 class ImportInspectParams(msgspec.Struct, frozen=True):
@@ -549,6 +563,7 @@ class ImportInspectResult(msgspec.Struct, frozen=True):
     attribution_hint: str | None = None
     started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
     schema: str | None = None  # the file's schema when its format has one, e.g. "IFC4X3_ADD2" (T-226)
+    place: SourcePlaceDTO | None = None  # a photogrammetric mesh's (T-319)
     bytes: int = 0  # the files and the companions read beside them (T-312); 0 for an online source
     storage: str = "embedded"  # what `storage: "auto"` would choose; "online" for an online source (T-312)
 
@@ -559,6 +574,7 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     provider: str | None = None  # an online provider id; its files are fetched into the provider cache
     query: dict[str, Any] | None = None  # the provider's request: `clip`, limits
     # "terrain" | "imagery" | "buildings" | "vegetation" | "water" | "basemap" | "models" | "pointcloud"
+    # | "reality_mesh"
     kind: str
     settings: ImportSettingsDTO
     name: str | None = None
@@ -4644,6 +4660,7 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     CHECK_REPORT_METHODS,
     # T-314: the point clouds, five reads
     POINTCLOUD_METHODS,
+    REALITYMESH_METHODS,
     # T-312: the external references, their roots and the pack (ADR 0032)
     REFERENCE_METHODS,
     # T-309: the map's scale and the setting-out table, two reads and a job

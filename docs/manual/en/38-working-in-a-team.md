@@ -2,7 +2,8 @@
 
 [Contents](index.md) · [Česky](../cs/38-working-in-a-team.md)
 
-A project often stands on data that others make: terrain, imagery, point clouds, drawings and models. Such a file
+A project often stands on data that others make: terrain, imagery, point clouds, photogrammetric meshes, drawings and
+models. Such a file
 can lie outside the project and be linked, as an external reference in a CAD program. This chapter says where the
 files are, what others see, and how to share the work.
 
@@ -18,6 +19,9 @@ files are, what others see, and how to share the work.
 The import dialog proposes a choice by size: a file of up to 10 MB is embedded, a larger one is linked. You can
 choose the other one there, or change it later. A linked file is never written to, and the project never takes a
 changed file by itself.
+
+A photogrammetric mesh often is hundreds of megabytes large, so it is mostly linked. Its `.mtl` file, its pictures and its
+offset file are linked with it: share the whole folder. When one of them changes, the mesh is **Changed on disk**.
 
 ## The References window
 

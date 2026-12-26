@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-from pathlib import Path
 from typing import Any
 
 import msgspec
@@ -29,6 +28,7 @@ from coypu_protocol.spec import ErrorCode
 from coypu_server import handlers
 from coypu_server.message_keys import MESSAGES, refusal, refusal_of
 from coypu_server.session import ProjectState, Session, SourceEntry, report_progress
+from coypu_server.source_inputs import readable_inputs
 
 HandlerResult = tuple[dict[str, Any], dict[str, Any]]
 MAX_SECTION_POINTS = 200_000
@@ -103,7 +103,7 @@ def _dto(source_id: str, entry: SourceEntry, cloud_id: str, cloud: PointCloud, b
 async def handle_pointcloud_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = handlers._require_project(session)
     found = list(_clouds(project))
-    base = project.base_point
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
 
     def work() -> tuple[wire.CloudDTO, ...]:
         return tuple(
@@ -118,27 +118,22 @@ def _remade(project: ProjectState, entry: SourceEntry, cloud_id: str, cloud: Poi
     """The tiles made again from the source's own file, with the settings it was imported with."""
     key, content_hash = _key_of(entry, cloud_id)
     dataset = entry.dataset
-    paths = [Path(path) for path in getattr(dataset.origin, "paths", ())]
-    inputs = [file for file in entry.files if file.companion_of is None]
-    files = [(file.name, file.sha256, file.path) for file in inputs if file.path is not None]
-    if not files:  # a source without working copies: the files it was imported from, while they are the same
-        digests = getattr(dataset.origin, "sha256", ())
-        files = [(p.name, digest, p) for p, digest in zip(paths, digests, strict=False) if p.is_file()]
     report_progress("tiles", 0, 100)
     try:
         transform = resolve_transform(
             dataset.settings, dataset.declared_crs, project.crs, None, native_order="EN"
         )
-        held = remake_tiles(
-            files,
-            key,
-            content_hash,
-            cloud,
-            dataset.format_id,
-            dataset.settings,
-            transform,
-            entry.coverage,
-        )
+        with readable_inputs(project, entry) as files:
+            held = remake_tiles(
+                files,
+                key,
+                content_hash,
+                cloud,
+                dataset.format_id,
+                dataset.settings,
+                transform,
+                entry.coverage,
+            )
     except (MessageError, ValueError) as exc:
         raise refusal_of(ErrorCode.BAD_PARAMS, exc) from None
     except OSError as exc:
@@ -155,7 +150,7 @@ async def handle_pointcloud_tiles(session: Session, params: dict[str, Any] | Non
     project = handlers._require_project(session)
     req = handlers._convert(params, wire.PointCloudTilesParams)
     entry, cloud = _cloud(project, req.cloud_id)
-    base = project.base_point
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
 
     def work() -> HandlerResult:
         held = store.opened(cloud.key) or _remade(project, entry, req.cloud_id, cloud)
@@ -186,7 +181,7 @@ async def handle_pointcloud_tile(session: Session, params: dict[str, Any] | None
     _entry, cloud = _cloud(project, req.cloud_id)
     if req.key and req.key != cloud.key:
         raise refusal(ErrorCode.NOT_FOUND, keyed(MESSAGES, "pointcloud.other_tiles"))
-    base = project.base_point
+    base = project.base_point or BasePoint(0.0, 0.0, 0.0)
 
     def work() -> HandlerResult:
         held = store.opened(cloud.key)

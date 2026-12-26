@@ -609,6 +609,10 @@ READ_SCOPE_ALLOWED = frozenset(
         "pointcloud.tile",
         "pointcloud.section",
         "pointcloud.pick",
+        "realitymesh.list",  # T-319: the reads of the photogrammetric meshes
+        "realitymesh.tiles",
+        "realitymesh.tile",
+        "realitymesh.pick",
         "rules.list",
         "checks.run",
         "checks.issues",

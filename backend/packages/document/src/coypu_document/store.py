@@ -103,6 +103,13 @@ item 1), and the mask changes `read(masked=True)`.
 A JPEG's mask wrote no sibling file in the probe, so its entries only admit one that is present.
 A Shapefile's `.dbf`, `.shx`, `.prj` and `.cpg` are the companions its format reads beside the `.shp`
 (T-150 B)."""
+NAMED_COMPANIONS: dict[str, frozenset[str]] = {
+    ".obj": frozenset({".mtl", ".jpg", ".jpeg", ".png", ".txt", ".xyz", ".xml"}),
+    ".glb": frozenset({".txt", ".xyz", ".xml"}),
+}
+"""The files a photogrammetric mesh names or needs beside it, by the mesh's extension (T-319): its materials,
+its pictures and the file with its offset. They have names of their own, so each is stored under a digest of
+its name (`member_suffix`), and read under the name itself in a folder of its own, as every input is."""
 ALLOWED_SUFFIXES = frozenset(
     {
         ".las",
@@ -117,6 +124,7 @@ ALLOWED_SUFFIXES = frozenset(
         ".wms",  # T-259: the WMS overlay's descriptor
         ".parcels",  # T-259: the INSPIRE cadastral parcels a fetch keeps
         *(".xyz", ".txt", ".pts", ".asc", ".csv"),  # T-314: point clouds as text
+        *(".obj", ".glb"),  # T-319: photogrammetric meshes
         ".json",
         ".geojson",
         ".gpkg",
@@ -236,13 +244,20 @@ def member_suffix(
     It is review decision 4.
     A companion's stored extension is what follows its input's stem.
     It must come from `COMPANION_SUFFIXES` for the input's extension (review decision 6).
-    The comparison ignores case."""
+    The comparison ignores case.
+    A mesh's companion has a name of its own (`NAMED_COMPANIONS`): its stored extension holds the name's
+    digest, so no name read from a project file is part of a path."""
     if is_input:
         suffix = _suffix_of(name)
         declared = {s.lower() for s in reader_suffixes}
         accepted = suffix in ALLOWED_SUFFIXES or suffix in declared
         return suffix if accepted and _PLAIN_SUFFIX.fullmatch(suffix) else None
     stem, input_extension = _stem_and_extension(input_name)
+    if input_extension in NAMED_COMPANIONS:
+        suffix = _suffix_of(name)
+        if suffix not in NAMED_COMPANIONS[input_extension]:
+            return None
+        return f".{hashlib.sha256(name.lower().encode('utf-8')).hexdigest()[:16]}{suffix}"
     if not name.lower().startswith(stem.lower()):
         return None  # a companion's stem matches its input's in any case (re-review item 5)
     suffix = name[len(stem) :].lower()

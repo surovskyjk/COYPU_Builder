@@ -1884,6 +1884,9 @@ msgstr "Jak uvádí soubor"
 msgid "As it was made"
 msgstr "Původní vzhled"
 
+msgid "As the format says (Z for OBJ, Y for GLB)"
+msgstr "Podle formátu (Z pro OBJ, Y pro GLB)"
+
 msgid "As the project CRS"
 msgstr "Podle systému projektu"
 
@@ -3813,6 +3816,9 @@ msgstr "E %s · N %s · H %s"
 msgid "E %s, N %s, H %s"
 msgstr "E %s, N %s, H %s"
 
+msgid "E %s, N %s, height %s m"
+msgstr "E %s, N %s, výška %s m"
+
 msgid "E [m]"
 msgstr "E [m]"
 
@@ -4010,6 +4016,9 @@ msgstr "Zadejte úplnou cestu včetně složky."
 
 msgid "Enter the height in metres, as a number."
 msgstr "Zadejte výšku v metrech, jako číslo."
+
+msgid "Enter the insertion point: nothing in the files says where the mesh lies"
+msgstr "Zadejte vkládací bod: soubory neuvádějí, kde model leží"
 
 msgid "Enter the insertion point: the file has no map conversion, so the model is placed there"
 msgstr "Zadejte bod vložení: soubor nemá převod do mapy, proto se model umístí tam"
@@ -4908,11 +4917,17 @@ msgstr "Jak dlouho spoj v zastávce stojí, v sekundách"
 msgid "How long a vehicle stands at an end stop at least: 3, 2.5 or 2:30"
 msgstr "Jak dlouho vozidlo na konečné nejméně stojí: 3, 2,5 nebo 2:30"
 
+msgid "How many triangles and how much picture memory the photogrammetric meshes may take. More show finer detail farther away and need a stronger graphics card. VR uses the lowest."
+msgstr "Kolik trojúhelníků a paměti pro obrázky smějí fotogrammetrické modely zabrat. Vyšší hodnota ukáže podrobnosti i ve větší dálce a potřebuje výkonnější grafickou kartu. VR používá nejnižší."
+
 msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 msgstr "Jak moc 3D pohled prosvítá plovoucími panely stylu Sandbox (neprůhlednost 40 % až 100 %)."
 
 msgid "How opaque '%s' is drawn over the imagery beneath it"
 msgstr "Jak neprůhledně se „%s“ kreslí přes snímky pod ním"
+
+msgid "How opaque '%s' is drawn; less shows the design inside it"
+msgstr "Jak neprůhledně se „%s“ kreslí; při nižší hodnotě je vidět návrh uvnitř"
 
 msgid "How the 3D view draws the scene, its look (engineering or presentation) and the editing overlays. The panels and the ribbon do not change."
 msgstr "Jak 3D pohled kreslí scénu, jeho vzhled (technický nebo prezentační) a pomocné kresby úprav. Panely a pás karet se nemění."
@@ -5942,6 +5957,12 @@ msgstr "Tlačítko nabídky"
 
 msgid "Merge with next"
 msgstr "Spojit s dalším"
+
+msgid "Mesh detail"
+msgstr "Podrobnost modelů"
+
+msgid "Mesh opacity"
+msgstr "Neprůhlednost modelu"
 
 msgid "Messenger wire %s"
 msgstr "Nosné lano %s"
@@ -7224,6 +7245,18 @@ msgstr "Povoleno v: %s"
 msgid "Permitted on no tier: it makes no run."
 msgstr "Nemá povolen žádný stupeň: jízda nevznikne."
 
+msgid "Photogrammetric mesh"
+msgstr "Fotogrammetrický model"
+
+msgid "Photogrammetric mesh (GLB)"
+msgstr "Fotogrammetrický model (GLB)"
+
+msgid "Photogrammetric mesh (OBJ)"
+msgstr "Fotogrammetrický model (OBJ)"
+
+msgid "Photogrammetric meshes"
+msgstr "Fotogrammetrické modely"
+
 msgid "Pick a range on a track"
 msgstr "Vybrat úsek na koleji"
 
@@ -7299,11 +7332,17 @@ msgstr "Umístí zvolenou položku knihovny: kliknutím ji umístíte, Ctrl+klik
 msgid "Placed"
 msgstr "Umístění"
 
+msgid "Placed by its own coordinates: the middle of the mesh is at %s in %s."
+msgstr "Umístěno podle vlastních souřadnic: střed modelu je v bodě %s v %s."
+
 msgid "Placed by the file's map conversion, in %s."
 msgstr "Umístěno podle převodu do mapy v souboru, v systému %s."
 
 msgid "Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above."
 msgstr "Umístěno podle převodu do mapy v souboru, jehož souřadnicový systém není kód EPSG: zvolte ho výše."
+
+msgid "Placed by the offset file \"%s\": the mesh's origin goes to %s in %s."
+msgstr "Umístěno podle souboru s posunem „%s“: počátek modelu přijde do bodu %s v %s."
 
 msgid "Placed object"
 msgstr "Umístěný objekt"
@@ -7428,9 +7467,6 @@ msgstr "Body"
 msgid "Points drawn"
 msgstr "Kreslené body"
 
-msgid "Points of the scan"
-msgstr "Body skenu"
-
 msgid "Points' colour"
 msgstr "Barva bodů"
 
@@ -7478,6 +7514,9 @@ msgstr "Silové kabely vedle zabezpečovacích a sdělovacích"
 
 msgid "Predefined type"
 msgstr "Předdefinovaný typ"
+
+msgid "Preparing the photogrammetric mesh “%s” for display: %s %%"
+msgstr "Příprava fotogrammetrického modelu „%s“ k zobrazení: %s %%"
 
 msgid "Preparing the point cloud “%s” for display: %s %%"
 msgstr "Příprava mračna bodů „%s“ k zobrazení: %s %%"
@@ -8315,6 +8354,9 @@ msgstr "Měřítko: %s"
 
 msgid "Scan"
 msgstr "Sken"
+
+msgid "Scans and meshes"
+msgstr "Skeny a modely"
 
 msgid "Scatter"
 msgstr "Rozptýlit"
@@ -9201,8 +9243,8 @@ msgstr "Převzít střed souboru s terénem, snímky nebo výkresem"
 msgid "Take the planned times from this trip"
 msgstr "Převzít plánované časy z tohoto spoje"
 
-msgid "Take the scan's point under the pointer, with its own coordinates. Where there is none, the other snaps are used."
-msgstr "Vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi. Kde žádný není, platí ostatní přichycení."
+msgid "Take the point of a scan, or of a photogrammetric mesh, under the pointer, with its own coordinates. Where there is none, the other snaps are used."
+msgstr "Vezme bod skenu nebo fotogrammetrického modelu pod kurzorem s jeho vlastními souřadnicemi. Kde žádný není, platí ostatní přichycení."
 
 msgid "Take the times"
 msgstr "Převzít časy"
@@ -10304,6 +10346,9 @@ msgstr "Otočení dílu kolem osy z jeho bodu připojení [°]."
 
 msgid "The path's time. Click to move the playhead; the marks are its keyframes."
 msgstr "Čas dráhy. Kliknutím posunete ukazatel času; značky jsou klíčové snímky."
+
+msgid "The photogrammetric mesh “%s” is ready."
+msgstr "Fotogrammetrický model „%s“ je připraven."
 
 msgid "The picture could not be sent, so no topic was made."
 msgstr "Obrázek se nepodařilo odeslat, proto připomínka nevznikla."
@@ -11853,6 +11898,9 @@ msgstr "Kde se zdroje terénu překrývají, použije se vyšší: nejdřív nej
 msgid "Where the cables start."
 msgstr "Kde kabely začínají."
 
+msgid "Where the mesh's origin goes, as east, north and height in %s. Nothing in the files says it."
+msgstr "Kam přijde počátek modelu: východ, sever a výška (%s). Soubory to neuvádějí."
+
 msgid "Where the model's origin goes, as east, north and height in %s. The file has no map conversion to place it."
 msgstr "Kam přijde počátek modelu, jako východ, sever a výška v systému %s. Soubor nemá převod do mapy, který by ho umístil."
 
@@ -11873,6 +11921,9 @@ msgstr "Kam jízdní řád zapsat"
 
 msgid "Whether the object exists, is new, is modified or is to be removed."
 msgstr "Zda objekt stojí, je nový, upravuje se, nebo se má odstranit."
+
+msgid "Which axis of the file points up. Change it when the mesh lies on its side."
+msgstr "Která osa souboru míří vzhůru. Změňte ji, leží-li model na boku."
 
 msgid "Which axis of the file points up. glTF and OBJ files are usually y-up, IFC files z-up."
 msgstr "Která osa souboru míří vzhůru. Soubory glTF a OBJ mívají vzhůru y, soubory IFC z."
@@ -12099,6 +12150,9 @@ msgstr "XLSX má souhrn a list pro každou skupinu kontrol; PDF je tabulka na st
 msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis."
 msgstr "Y a X, obě kladné, je zápis Křovákova zobrazení, jaký se používá v terénu; směrník je pak od osy +X."
 
+msgid "Y axis"
+msgstr "Osa Y"
+
 msgid "Y is up"
 msgstr "Y vzhůru"
 
@@ -12134,6 +12188,9 @@ msgstr "Vaše poznámka"
 
 msgid "Your override"
 msgstr "Vaše přepsání"
+
+msgid "Z axis"
+msgstr "Osa Z"
 
 msgid "Z is up"
 msgstr "Z vzhůru"
@@ -12471,6 +12528,9 @@ msgstr "nadřazený prvek"
 msgid "pcs"
 msgstr "ks"
 
+msgid "photogrammetric meshes"
+msgstr "fotogrammetrické modely"
+
 msgid "plan view"
 msgstr "půdorysný pohled"
 
@@ -12569,6 +12629,9 @@ msgstr "výpočetní část neoznámila klíč relace"
 
 msgid "the buffer"
 msgstr "Poloviční šířka koridoru"
+
+msgid "the coordinate system chosen above"
+msgstr "souřadnicovém systému zvoleném výše"
 
 msgid "the corridor is not built"
 msgstr "koridor není sestaven"
@@ -13079,6 +13142,18 @@ msgstr "Lamely"
 msgctxt "livery"
 msgid "Sweep"
 msgstr "Šikmá čela"
+
+msgctxt "mesh detail"
+msgid "High"
+msgstr "Vysoká"
+
+msgctxt "mesh detail"
+msgid "Low"
+msgstr "Nízká"
+
+msgctxt "mesh detail"
+msgid "Medium"
+msgstr "Střední"
 
 msgctxt "narrow panel"
 msgid "Edit assembly…"

@@ -549,6 +549,40 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `raster.outside_clip` | `name` | `{name}: the raster does not overlap the clip region` |
 | `raster.resolution` | `x`, `y` | `resolution: cell size {x:g} x {y:g} (source units)` |
 | `raster.rotated` | — | `the raster is rotated or not north-up; only north-up rasters can be imported` |
+| `realitymesh.bad_face` | `name`, `line` | `'{name}', line {line}: not a face of three or more vertices that exist` |
+| `realitymesh.bad_index` | `name`, `index`, `there` | `'{name}' has a triangle with vertex {index}, but there are {there}` |
+| `realitymesh.bad_numbers` | `name`, `line` | `'{name}', line {line}: a coordinate is missing or is not a number` |
+| `realitymesh.bad_offset` | `name` | `'{name}' does not give the place of the mesh as three numbers` |
+| `realitymesh.bad_picture` | `name`, `picture` | `'{name}': the picture '{picture}' is damaged, or it is no JPEG or PNG` |
+| `realitymesh.child_reply` | `name` | `'{name}' could not be read: the reading process gave no usable answer` |
+| `realitymesh.crs_unnamed` | — | `the mesh does not name its coordinate system; choose the one its coordinates are in` |
+| `realitymesh.cut` | `name` | `'{name}' ends before its data does; it is cut short` |
+| `realitymesh.damaged` | `name`, `detail` | `'{name}' is damaged and cannot be read: {detail}` |
+| `realitymesh.extension` | `name`, `extension` | `'{name}' needs the extension {extension}, which this program does not read; export it without compression` |
+| `realitymesh.false_count` | `name`, `count`, `there` | `'{name}' says it holds {count} where there are {there}; it may be cut short or damaged` |
+| `realitymesh.file_too_large` | `name`, `limit` | `'{name}' is larger than {limit:g} GB; divide the mesh into several files` |
+| `realitymesh.insertion_required` | `name` | `nothing says where '{name}' lies: give an insertion point and a rotation to place it` |
+| `realitymesh.late_library` | `name`, `line` | `'{name}', line {line}: the file of the materials (mtllib) must be named in the first megabyte` |
+| `realitymesh.library_too_large` | `name`, `file` | `'{name}' names the materials in '{file}', which is too large` |
+| `realitymesh.no_library` | `name`, `file` | `'{name}' names the materials in '{file}', which is not in its folder` |
+| `realitymesh.no_picture` | `name`, `picture` | `'{name}' needs '{picture}', which is not in its folder` |
+| `realitymesh.no_space` | `name`, `needed`, `free` | `'{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB` |
+| `realitymesh.no_triangles` | `name` | `'{name}' holds no triangles` |
+| `realitymesh.not_a_mesh` | `name` | `'{name}' is not a mesh this program reads` |
+| `realitymesh.not_finite` | `name` | `'{name}' holds a coordinate that is not a number` |
+| `realitymesh.not_in_crs` | `name` | `'{name}' cannot be placed in the project's coordinate system` |
+| `realitymesh.offset_crs` | `name`, `crs` | `'{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; remove the file to place the mesh yourself` |
+| `realitymesh.outside` | `name` | `'{name}' keeps a part in another file; export it as one file` |
+| `realitymesh.outside_clip` | `name` | `{name}: no part of the mesh is inside the clip region` |
+| `realitymesh.path_outside` | `name`, `path` | `'{name}' names the file '{path}' outside its own folder; put the materials and the pictures beside the mesh and name them without a folder` |
+| `realitymesh.picture_pixels` | `name`, `picture`, `width`, `height`, `limit` | `'{name}': the picture '{picture}' has {width} × {height} pixels, more than {limit} on a side` |
+| `realitymesh.picture_too_large` | `name`, `picture` | `'{name}': the file of the picture '{picture}' is too large` |
+| `realitymesh.picture_type` | `name`, `picture` | `'{name}': the picture '{picture}' is no JPEG or PNG` |
+| `realitymesh.too_many_materials` | `name`, `limit` | `'{name}' has more than {limit} materials` |
+| `realitymesh.too_many_pictures` | `name`, `limit` | `'{name}' has more than {limit} pictures` |
+| `realitymesh.too_many_triangles` | `name`, `count`, `limit` | `'{name}' has {count} triangles, more than the {limit} one file may have; divide the mesh into several files` |
+| `realitymesh.too_many_vertices` | `name`, `count`, `limit` | `'{name}' has {count} vertices, more than the {limit} one file may have` |
+| `realitymesh.too_wide` | `name`, `limit` | `'{name}' is wider than {limit:g} km; check its unit and its coordinate system` |
 | `shp.counts_differ` | `shapes`, `records`, `count` | `the .shp holds {shapes} shape(s) and the .dbf {records} record(s): the first {count} are read` |
 | `shp.cpg_unread` | `name`, `fallback` | `the .cpg names '{name}', which Python does not read: the attribute text is read as UTF-8, then {fallback}` |
 | `shp.deleted_records` | `count` | `{count} deleted record(s) skipped` |
@@ -821,6 +855,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `import.insertion_point` | `limit` | `the insertion point must be three finite numbers, east, north and height, each within {limit} m` |
 | `import.insertion_rotation` | — | `the insertion rotation must be a finite angle from -360 to 360 degrees` |
 | `import.placement` | `limit` | `the drawing's move must be four finite numbers with a scale from 1/{limit:g} to {limit:g}` |
+| `import.up_axis` | `axis` | `the up axis must be Y or Z, not '{axis}'` |
 | `reading.products_columns` | — | `the product's columns do not have one entry per payload` |
 | `reading.products_family` | — | `a payload of the product is not drawn with the family its class takes` |
 | `reading.products_lists` | — | `the product's lists do not have one entry per payload` |
@@ -1032,6 +1067,11 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}'` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
+| `realitymesh.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its files cannot be read ({reason})` |
+| `realitymesh.no_file` | `name` | `'{name}' cannot be shown on this computer: its files are not here, or they are not the ones that were imported` |
+| `realitymesh.no_tile` | `tile`, `tiles` | `there is no display tile {tile}; the mesh has {tiles}` |
+| `realitymesh.other_tiles` | — | `the mesh's display tiles have changed; list them again` |
+| `realitymesh.unknown` | `mesh` | `the project has no photogrammetric mesh '{mesh}'` |
 | `recipe.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `recipe.data_unset` | `variable` | `the recipe needs the variable {variable}, which is not set` |
 | `recipe.export_exists` | `path` | `'{path}' exists; set overwrite to replace it` |
@@ -1176,7 +1216,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet.viewport_limit` | `limit` | `a sheet holds at most {limit} viewports` |
 | `sheet_set.title_block_code` | — | `a sheet's code is its own: give it on the sheet, not in the set` |
 | `sheet_set.title_block_date` | `value` | `the date of issue '{value}' is not an ISO date (YYYY-MM-DD)` |
-| `source.opacity_not_imagery` | `name` | `'{name}' is not an imagery source, so it has no opacity` |
+| `source.opacity_not_imagery` | `name` | `'{name}' is neither imagery nor a photogrammetric mesh, so it has no opacity` |
 | `source.opacity_range` | `opacity` | `opacity must be a number from 0 to 1, got {opacity}` |
 | `timetable.bad_window` | — | `the window ends after it starts, and lies between 0:00 and 30:00` |
 | `timetable.no_day_type` | `code` | `the timetable has no day type '{code}'` |

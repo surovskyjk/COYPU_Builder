@@ -2822,6 +2822,10 @@ msgstr "Přečtená data z „{name}“ se do souboru projektu neukládají, pro
 msgid "import.too_large_to_save"
 msgstr "{limit}, proto s ním projekt nelze uložit"
 
+#. the up axis must be Y or Z, not '{axis}'
+msgid "import.up_axis"
+msgstr "Osa směřující vzhůru musí být Y, nebo Z, ne „{axis}“"
+
 #. {count} ring(s) are degenerate and were skipped
 msgid "inspire.degenerate_rings"
 msgstr "{count|Vynechán|Vynechány|Vynecháno} {count} {count|degenerovaný obrys|degenerované obrysy|degenerovaných obrysů}"
@@ -4237,6 +4241,162 @@ msgstr "Seznamy přečteného modelu nemají pro každý prvek jeden zápis"
 #. the product holds another type than its record states
 msgid "reading.products_type"
 msgstr "Přečtený model má jiný druh, než uvádí jeho záznam"
+
+#. '{name}', line {line}: not a face of three or more vertices that exist
+msgid "realitymesh.bad_face"
+msgstr "„{name}“, řádek {line}: není to stěna ze tří nebo více existujících vrcholů"
+
+#. '{name}' has a triangle with vertex {index}, but there are {there}
+msgid "realitymesh.bad_index"
+msgstr "„{name}“ má trojúhelník s vrcholem {index}, vrcholů je ale jen {there}"
+
+#. '{name}', line {line}: a coordinate is missing or is not a number
+msgid "realitymesh.bad_numbers"
+msgstr "„{name}“, řádek {line}: souřadnice chybí, nebo to není číslo"
+
+#. '{name}' does not give the place of the mesh as three numbers
+msgid "realitymesh.bad_offset"
+msgstr "„{name}“ neuvádí polohu modelu třemi čísly"
+
+#. '{name}': the picture '{picture}' is damaged, or it is no JPEG or PNG
+msgid "realitymesh.bad_picture"
+msgstr "„{name}“: obrázek „{picture}“ je poškozený, nebo to není JPEG ani PNG"
+
+#. '{name}' could not be read: the reading process gave no usable answer
+msgid "realitymesh.child_reply"
+msgstr "„{name}“ se nepodařilo načíst: čtecí proces nedal použitelnou odpověď"
+
+#. the mesh does not name its coordinate system; choose the one its coordinates are in
+msgid "realitymesh.crs_unnamed"
+msgstr "Model neuvádí svůj souřadnicový systém; vyberte ten, ve kterém má souřadnice"
+
+#. '{name}' ends before its data does; it is cut short
+msgid "realitymesh.cut"
+msgstr "„{name}“ končí dřív než jeho data; není celý"
+
+#. '{name}' is damaged and cannot be read: {detail}
+msgid "realitymesh.damaged"
+msgstr "„{name}“ je poškozený a nelze jej načíst: {detail}"
+
+#. '{name}' needs the extension {extension}, which this program does not read; export it without compression
+msgid "realitymesh.extension"
+msgstr "„{name}“ potřebuje rozšíření {extension}, které tento program nečte; exportujte jej bez komprese"
+
+#. '{name}' says it holds {count} where there are {there}; it may be cut short or damaged
+msgid "realitymesh.false_count"
+msgstr "„{name}“ uvádí počet {count}, je jich v něm ale {there}; nejspíš není celý, nebo je poškozený"
+
+#. '{name}' is larger than {limit:g} GB; divide the mesh into several files
+msgid "realitymesh.file_too_large"
+msgstr "„{name}“ je větší než {limit:g} GB; rozdělte model do více souborů"
+
+#. '{name}' cannot be shown on this computer: its files cannot be read ({reason})
+msgid "realitymesh.file_unread"
+msgstr "„{name}“ nelze v tomto počítači zobrazit: jeho soubory nejdou přečíst ({reason})"
+
+#. nothing says where '{name}' lies: give an insertion point and a rotation to place it
+msgid "realitymesh.insertion_required"
+msgstr "Nikde není uvedeno, kde „{name}“ leží: umístěte jej zadáním bodu vložení a otočení"
+
+#. '{name}', line {line}: the file of the materials (mtllib) must be named in the first megabyte
+msgid "realitymesh.late_library"
+msgstr "„{name}“, řádek {line}: soubor s materiály (mtllib) musí být uveden v prvním megabajtu"
+
+#. '{name}' names the materials in '{file}', which is too large
+msgid "realitymesh.library_too_large"
+msgstr "„{name}“ má materiály v souboru „{file}“, který je příliš velký"
+
+#. '{name}' cannot be shown on this computer: its files are not here, or they are not the ones that were imported
+msgid "realitymesh.no_file"
+msgstr "„{name}“ nelze v tomto počítači zobrazit: jeho soubory tu nejsou, nebo to nejsou ty, které byly importovány"
+
+#. '{name}' names the materials in '{file}', which is not in its folder
+msgid "realitymesh.no_library"
+msgstr "„{name}“ má materiály v souboru „{file}“, který není v jeho složce"
+
+#. '{name}' needs '{picture}', which is not in its folder
+msgid "realitymesh.no_picture"
+msgstr "„{name}“ potřebuje obrázek „{picture}“, který není v jeho složce"
+
+#. '{name}' needs about {needed:.1f} GB of free disk space for its display tiles, and there are {free:.1f} GB
+msgid "realitymesh.no_space"
+msgstr "„{name}“ potřebuje pro zobrazovací dlaždice asi {needed:.1f} GB volného místa na disku, volných je {free:.1f} GB"
+
+#. there is no display tile {tile}; the mesh has {tiles}
+msgid "realitymesh.no_tile"
+msgstr "Zobrazovací dlaždice {tile} neexistuje; model jich má {tiles}"
+
+#. '{name}' holds no triangles
+msgid "realitymesh.no_triangles"
+msgstr "„{name}“ neobsahuje žádné trojúhelníky"
+
+#. '{name}' is not a mesh this program reads
+msgid "realitymesh.not_a_mesh"
+msgstr "„{name}“ není model, který tento program čte"
+
+#. '{name}' holds a coordinate that is not a number
+msgid "realitymesh.not_finite"
+msgstr "„{name}“ obsahuje souřadnici, která není číslo"
+
+#. '{name}' cannot be placed in the project's coordinate system
+msgid "realitymesh.not_in_crs"
+msgstr "„{name}“ nelze umístit do souřadnicového systému projektu"
+
+#. '{name}' gives the place of the mesh in '{crs}', which is no map projection this program knows; remove the file to place the mesh yourself
+msgid "realitymesh.offset_crs"
+msgstr "„{name}“ uvádí polohu modelu v systému „{crs}“, což není mapové zobrazení, které tento program zná; odeberte tento soubor a umístěte model ručně"
+
+#. the mesh's display tiles have changed; list them again
+msgid "realitymesh.other_tiles"
+msgstr "Zobrazovací dlaždice modelu se změnily; vyžádejte si je znovu"
+
+#. '{name}' keeps a part in another file; export it as one file
+msgid "realitymesh.outside"
+msgstr "„{name}“ má část dat v jiném souboru; exportujte jej jako jeden soubor"
+
+#. {name}: no part of the mesh is inside the clip region
+msgid "realitymesh.outside_clip"
+msgstr "{name}: žádná část modelu neleží v oblasti ořezu"
+
+#. '{name}' names the file '{path}' outside its own folder; put the materials and the pictures beside the mesh and name them without a folder
+msgid "realitymesh.path_outside"
+msgstr "„{name}“ odkazuje na soubor „{path}“ mimo svou složku; dejte materiály a obrázky vedle modelu a uveďte je bez složky"
+
+#. '{name}': the picture '{picture}' has {width} × {height} pixels, more than {limit} on a side
+msgid "realitymesh.picture_pixels"
+msgstr "„{name}“: obrázek „{picture}“ má {width} × {height} pixelů, na jedné straně jich smí být nejvýše {limit}"
+
+#. '{name}': the file of the picture '{picture}' is too large
+msgid "realitymesh.picture_too_large"
+msgstr "„{name}“: soubor obrázku „{picture}“ je příliš velký"
+
+#. '{name}': the picture '{picture}' is no JPEG or PNG
+msgid "realitymesh.picture_type"
+msgstr "„{name}“: obrázek „{picture}“ není JPEG ani PNG"
+
+#. '{name}' has more than {limit} materials
+msgid "realitymesh.too_many_materials"
+msgstr "„{name}“ má víc než {limit} materiálů"
+
+#. '{name}' has more than {limit} pictures
+msgid "realitymesh.too_many_pictures"
+msgstr "„{name}“ má víc než {limit} obrázků"
+
+#. '{name}' has {count} triangles, more than the {limit} one file may have; divide the mesh into several files
+msgid "realitymesh.too_many_triangles"
+msgstr "„{name}“ má {count} trojúhelníků, víc než {limit}, které smí mít jeden soubor; rozdělte model do více souborů"
+
+#. '{name}' has {count} vertices, more than the {limit} one file may have
+msgid "realitymesh.too_many_vertices"
+msgstr "„{name}“ má {count} vrcholů, víc než {limit}, které smí mít jeden soubor"
+
+#. '{name}' is wider than {limit:g} km; check its unit and its coordinate system
+msgid "realitymesh.too_wide"
+msgstr "„{name}“ je širší než {limit:g} km; zkontrolujte jeho jednotku a souřadnicový systém"
+
+#. the project has no photogrammetric mesh '{mesh}'
+msgid "realitymesh.unknown"
+msgstr "Projekt nemá fotogrammetrický model „{mesh}“"
 
 #. cannot write {path}: {reason}
 msgid "recipe.cannot_write"
@@ -5710,9 +5870,9 @@ msgstr "„{name}“ nerozpoznala žádná čtečka"
 msgid "source.only_buildings"
 msgstr "Výšku lze změnit jen u budovy"
 
-#. '{name}' is not an imagery source, so it has no opacity
+#. '{name}' is neither imagery nor a photogrammetric mesh, so it has no opacity
 msgid "source.opacity_not_imagery"
-msgstr "„{name}“ není zdroj snímků, proto nemá neprůhlednost"
+msgstr "„{name}“ nejsou snímky ani fotogrammetrický model, proto nemá neprůhlednost"
 
 #. opacity must be a number from 0 to 1, got {opacity}
 msgid "source.opacity_range"

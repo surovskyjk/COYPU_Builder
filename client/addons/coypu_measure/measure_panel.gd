@@ -97,7 +97,7 @@ func _init() -> void:
 	_points_row.name = "PointsRow"
 	_points_row.visible = false
 	column.add_child(_points_row)
-	_add_check(_points_row, _snap_points, "SnapPoints", tr("Points of the scan"), tr("Take the scan's point under the pointer, with its own coordinates. Where there is none, the other snaps are used."))
+	_add_check(_points_row, _snap_points, "SnapPoints", tr("Scans and meshes"), tr("Take the point of a scan, or of a photogrammetric mesh, under the pointer, with its own coordinates. Where there is none, the other snaps are used."))
 
 	var height_row := HBoxContainer.new()
 	height_row.name = "HeightRow"

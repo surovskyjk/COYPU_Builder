@@ -55,6 +55,8 @@ EXCLUDED: Final[Mapping[str, str]] = {
     "pointcloud.tiles": BINARY_DISPLAY,
     "pointcloud.tile": BINARY_DISPLAY,
     "pointcloud.section": BINARY_DISPLAY,
+    "realitymesh.tiles": BINARY_DISPLAY,
+    "realitymesh.tile": BINARY_DISPLAY,
     "context.tile": BINARY_DISPLAY,
     "context.mesh": BINARY_DISPLAY,
     "basemap.get": BINARY_DISPLAY,

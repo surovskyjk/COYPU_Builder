@@ -1022,6 +1022,28 @@ func test_a_scan_and_its_classes_are_rows_with_their_eyes() -> void:
 	Session.layers().undefine("pointcloud")
 
 
+## T-319: a photogrammetric mesh is a row with an eye, and while it is selected its opacity has the slider an imagery source has.
+func test_a_photogrammetric_mesh_has_an_eye_and_an_opacity() -> void:
+	var mesh := _source("p-mesh", "reality_mesh", "Yard").merged({"opacity": 1.0}, true)
+	_replies["source.list"] = _res({"sources": [mesh]})
+	_replies["source.update"] = func(params: Dictionary) -> IpcEnvelope: return _res(mesh.merged(params, true))
+	Session.fetch_sources()
+	Session.layers().define("reality_mesh", "Photogrammetric meshes")
+	var panel := await _make_panel()
+	var row := panel.row(LayersPanel.ROW_SOURCE, "p-mesh")
+	assert_object(row.get_parent()).is_equal(panel.row(LayersPanel.ROW_LAYER, "reality_mesh"))
+	await _click_row(panel, row, MOUSE_BUTTON_LEFT)
+	assert_str(panel.imagery_opacity_source()).is_equal("p-mesh")
+	assert_str((panel.find_child("ImageryOpacityLabel", true, false) as Label).text).is_equal("Mesh opacity")
+	assert_str(panel.imagery_opacity_slider().tooltip_text).is_equal("How opaque 'Yard' is drawn; less shows the design inside it")
+	panel.imagery_opacity_slider().value = 40.0
+	await panel.commit_imagery_opacity()
+	assert_float(float(_params["source.update"]["opacity"])).is_equal_approx(0.4, 1e-6)
+	await _click_eye(panel, panel.row(LayersPanel.ROW_SOURCE, "p-mesh"))
+	assert_bool(bool(_params["source.update"]["shown"])).is_false()
+	Session.layers().undefine("reality_mesh")
+
+
 func test_a_real_right_click_selects_the_row_and_a_source_opens_the_menu() -> void:
 	_seed_fixture()
 	var panel := await _make_panel()

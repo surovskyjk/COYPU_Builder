@@ -86,5 +86,5 @@ Both search every point of the shown clouds, not only those a view has loaded, a
 
 ## Not here yet
 
-A textured mesh as a source (`reality_mesh`) is not built. The points take no part in the terrain, in the checks or in
-the exports.
+The points take no part in the terrain, in the checks or in the exports. A textured mesh is another kind of source:
+[photogrammetric meshes](reality-meshes.md).

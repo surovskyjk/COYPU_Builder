@@ -58,6 +58,8 @@ Během importu můžete okno zavřít. Import pokračuje a jeho výsledek se obj
 | **Rastr GeoTIFF** | terén | `.tif`, `.tiff` |
 | **Mračno bodů LAS** | terén, nebo mračno bodů | `.las`, `.laz` |
 | **Textový soubor bodů** | mračno bodů | `.xyz`, `.txt`, `.pts`, `.asc`, `.csv` |
+| **Fotogrammetrický model (OBJ)** | fotogrammetrický model | `.obj`, vedle něj jeho `.mtl` a obrázky |
+| **Fotogrammetrický model (GLB)** | fotogrammetrický model | `.glb` |
 | **Povrch LandXML** | terén | `.xml`, `.landxml` |
 | **Georeferencovaný obraz** | snímky | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, u obrazu bez vlastní polohy s připojeným souborem world file (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **Mapový list ortofota ČÚZK** | snímky | `.zip` tak, jak se stáhne z ČÚZK |
@@ -193,9 +195,38 @@ nebo vegetaci.
 řez se vykreslí body ležící nejvýše 0,25 m před ním a za ním. Volbou **Sken** je vypnete a hned vedle zvolíte
 jinou vzdálenost. Z polohy hlavy kolejnice ve skenu a v návrhu hned vidíte, o kolik se kolej posunula.
 
-**Měření na skenu.** V nástroji pro měření ([kapitola 23](23-measure.md)) zaškrtněte **Body skenu**. Kliknutí
+**Měření na skenu.** V nástroji pro měření ([kapitola 23](23-measure.md)) zaškrtněte **Skeny a modely**. Kliknutí
 potom vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi a výškou. Kde sken žádný bod nemá, funguje
 kliknutí jako obvykle.
+
+## Fotogrammetrické modely
+
+Programy, které z fotografií skládají 3D model, zapisují ulici nebo stanici jako síť trojúhelníků potaženou obrázky.
+Takový model může v projektu tvořit okolí návrhu.
+
+1. Klikněte na **Import…** a zvolte soubor `.obj` nebo `.glb`. U souboru `.obj` nechte soubor `.mtl` i obrázky ve stejné
+   složce.
+2. Krok s nastavením importu uvádí, kde bude model stát. Program hledá jeho polohu v tomto pořadí:
+   - soubor s posunem vedle modelu, se stejným názvem a příponou `.txt` nebo `.xyz`, v němž jsou souřadnice východ
+     a sever a výška počátku modelu, nebo soubor `metadata.xml` z fotogrammetrického programu;
+   - vlastní souřadnice modelu, pokud jsou mapové;
+   - jinak se dialog zeptá na **Bod vložení** a **Otočení**.
+3. Zkontrolujte souřadnicový systém. Leží-li model na boku, změňte **Osu vzhůru**.
+4. Klikněte na **Importovat**. Model s 5 miliony trojúhelníků trvá napoprvé asi minutu. Tato příprava zůstává ve vašem
+   počítači, ne v projektu; počítač kolegy ji provede, když projekt poprvé otevře.
+
+![Smyšlená ulice s domy jako fotogrammetrický model, kterým prochází návrh koleje](../img/06-photogrammetric-mesh.png)
+
+Blízko vás má model všechny trojúhelníky i obrázky, dál je hrubší. **Podrobnost modelů** pod stromem panelu
+**Vrstvy** určuje, kolik se kreslí: je-li pohled pomalý, zvolte **Nízká**, s výkonnou grafickou kartou **Vysoká**.
+
+- Skupina **Fotogrammetrické modely** má oko pro každý model.
+- **Neprůhlednost modelu**: vyberte model ve stromu a posuňte posuvník, který se pod ním objeví. Uvidíte
+  návrh uvnitř domů nebo pod povrchem.
+- **Měření**: v nástroji pro měření zaškrtněte **Skeny a modely** a kliknutí vezme bod na povrchu modelu.
+
+Model ukazuje fotografie tak, jak byly pořízeny, i se stíny toho dne, a slunce scény jej proto mění jen málo. Je to obraz
+okolí: kubatury, terén ani kontroly jej nepoužívají.
 
 ## Katastrální mapa a parcely
 

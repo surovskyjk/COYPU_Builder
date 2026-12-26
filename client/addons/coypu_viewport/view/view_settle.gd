@@ -141,6 +141,8 @@ static func source_title(name: String) -> String:
 			return TranslationServer.translate("platform sections")
 		"pointclouds":
 			return TranslationServer.translate("point clouds")
+		"realitymeshes":
+			return TranslationServer.translate("photogrammetric meshes")
 	return name
 
 
