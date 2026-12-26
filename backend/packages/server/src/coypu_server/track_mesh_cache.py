@@ -26,7 +26,9 @@ import numpy as np
 from coypu_document.codec import encode
 from coypu_kernel.geometry.alignment import Alignment
 
-CHUNK_BYTES = 64 * 1024 * 1024  # the most the baked chunks hold: about 190 Kralupy chunks of 250 m
+CHUNK_BYTES = 128 * 1024 * 1024
+"""The most the baked chunks hold: both tracks of the Kralupy double of 18 km, 146 chunks of 250 m on their
+sections' beds, take 80 MB, and what an edit bakes again has to fit beside them."""
 LAYOUTS = 16
 CONTENT_KEYS = 32
 

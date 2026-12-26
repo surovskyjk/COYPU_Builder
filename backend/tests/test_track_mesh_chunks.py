@@ -49,9 +49,11 @@ from coypu_server.session import AlignmentEntry, Session
 from coypu_server.track_mesh_cache import TrackMeshCache, layout_key
 from fixtures.synthetic.project_samples import clothoid_alignment
 from fixtures.synthetic.project_wire import KRALUPY_COYPU, Client, _kralupy
-from timing_budget import assert_within_budget, measuring
+from timing_budget import assert_within_budget, measuring, timing_scale
 
 ROOT = Path(__file__).resolve().parents[2]
+CZ_PACK = ROOT / "backend" / "packages" / "design" / "src" / "coypu_design" / "packs" / "cz_rail"
+CZ_DOUBLE = CZ_PACK / "sections" / "cz_hr_double_60e2_b91s1.yaml"
 SURFACES = ("rail_left", "rail_right", "ballast")
 BLOB_FIELDS = ("vertices", "normals", "uvs", "indices")
 
@@ -558,6 +560,67 @@ async def test_track_mesh_budgets_in_process():
     assert statistics.median(listing_ms) < CHUNK_LIST_BUDGET_MS
     assert statistics.median(span_ms) < SPAN_CHUNKS_BUDGET_MS
     assert statistics.median(one_ms) < ONE_CHUNK_BUDGET_MS
+
+
+DOUBLE_LIST_AND_SPAN_MS = 1300.0
+DOUBLE_ALL_CHUNKS_MS = 3500.0
+DOUBLE_AGAIN_MS = 400.0
+DOUBLE_SPAN = list(range(20, 28))
+
+
+async def test_track_mesh_budgets_of_a_double_track_on_its_sections_beds():
+    """Both tracks of the Czech double on Kralupy, 146 chunks (T-320): the list and 8 chunks after an edit of
+    a radius (the median of 3 edits; the list looks for the bed's changes along the whole track), all the
+    chunks, and all of them again from the cache, which has to hold them."""
+    session = _session()
+
+    async def ok(method: str, **params: Any) -> dict[str, Any]:
+        return (await _call(session, method, params))[0]
+
+    _, design_id = await _kralupy_design(session)
+    other = (await ok("design.add_parallel", reference_id=design_id, side=1, rule={"d": 4.75}))["design_id"]
+    rows = (await ok("section.list"))["sections"]
+    ref = next(row["section_ref"] for row in rows if row["name"] == "heavy_rail_ballasted_double")
+    ref = (await ok("section.duplicate", section_ref=ref))["section_ref"]
+    text = CZ_DOUBLE.read_text(encoding="utf-8")
+    ref = (await ok("section.replace_text", section_ref=ref, text=text))["section_ref"]
+    project = session.project
+    assert project is not None
+    line = evaluate(project.design_entry(design_id).design)
+    region = {"station_from": line.station_start, "station_to": line.station_end, "section_ref": ref}
+    region["bindings"] = {"other_track": other}
+    await ok("section.assign", design_id=design_id, regions=[region])
+
+    async def every_chunk() -> tuple[float, int]:
+        started, count = time.perf_counter(), 0
+        for track_id in (design_id, other):
+            listed = await ok("alignment.track_mesh", alignment_id=track_id, metadata_only=True)
+            for index in range(1 + max(chunk["chunk_index"] for chunk in listed["chunks"])):
+                await ok("alignment.track_mesh", alignment_id=track_id, chunk_index=index)
+                count += 1
+        return (time.perf_counter() - started) * 1000.0, count
+
+    pis = (await ok("design.get", design_id=design_id))["pis"]
+    index, radius = next((i, pi["radius"]) for i, pi in enumerate(pis) if pi["radius"])
+    edited_ms = []
+    with measuring():
+        for step in range(3):
+            edit = {"kind": "set_radius", "index": index, "radius": radius * (0.99 - 0.01 * step)}
+            await ok("design.edit", design_id=design_id, edit=edit)
+            started = time.perf_counter()
+            await ok("alignment.track_mesh", alignment_id=design_id, metadata_only=True)
+            await ok("alignment.track_mesh", alignment_id=design_id, chunk_indices=DOUBLE_SPAN)
+            edited_ms.append((time.perf_counter() - started) * 1000.0)
+        all_ms, count = await every_chunk()
+        again_ms, _ = await every_chunk()
+    print(_report("double: list and 8 chunks after an edit", edited_ms))
+    print(f"double: {count} chunks {all_ms:.0f} ms, again {again_ms:.0f} ms")
+    assert count == 146
+    assert project.track_meshes.chunk_count() >= count
+    scale = timing_scale()
+    assert statistics.median(edited_ms) < DOUBLE_LIST_AND_SPAN_MS * scale
+    assert all_ms < DOUBLE_ALL_CHUNKS_MS * scale
+    assert again_ms < DOUBLE_AGAIN_MS * scale
 
 
 @pytest.fixture

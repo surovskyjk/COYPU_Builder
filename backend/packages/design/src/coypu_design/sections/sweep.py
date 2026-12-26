@@ -170,11 +170,12 @@ def displayed_grid(
     return np.unique(stations[(stations >= start) & (stations <= end)])
 
 
-def key_stations(design: CorridorDesign) -> np.ndarray:
+def key_stations(design: CorridorDesign, *, along: bool = True) -> np.ndarray:
     """The stations a sweep never skips: element boundaries, vertical key stations, cant ramp ends, region
     boundaries and transition ends, and the ends of every structure's clearance (T-195), with the middle of a
     cleared range, so a cleared range always holds a section of its own, and the ends of the target tracks
-    (`_track_ends`)."""
+    (`_track_ends`). Without `along`, those of the track and its regions alone: the ends of the ramps are
+    found by a search of the whole track."""
     alignment = design.alignment
     keys = [
         alignment.horizontal.stations,
@@ -193,7 +194,8 @@ def key_stations(design: CorridorDesign) -> np.ndarray:
             ends.append(0.5 * (clearance.station_from + clearance.station_to))
         keys.append(np.array([s for s in ends if start <= s <= end], dtype=np.float64))
     keys.append(_track_ends(design))
-    keys.extend(_along_keys(design))
+    if along:
+        keys.extend(_along_keys(design))
     return np.unique(np.concatenate([np.asarray(k, dtype=np.float64) for k in keys]))
 
 
