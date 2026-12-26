@@ -16,6 +16,8 @@ extends Node3D
 ## - A finished fetch goes to a `WorkerThreadPool` task. A terrain task builds the arrays ([HeightfieldMesh]); an
 ##   imagery task decodes the JPEG and the alpha and source images ([TerrainMaterial.decode_job]). The `ArrayMesh`,
 ##   the node and the textures are made on the main thread when the field attaches them ([TerrainTile]).
+##   The ground's shape is a high-priority task: the engine runs only a few ordinary ones at a time and compiles its shaders in the
+##   same few places, so blocked ones would keep the ground over the track (F547).
 ##
 ## A revision change keeps the old tiles on screen until their replacements are attached; the old tiles
 ## whose positions the new listing no longer has are freed only when a replacement is attached, so the field
@@ -664,7 +666,7 @@ func _start_job(key: Vector3i, envelope: IpcEnvelope, revision: int) -> void:
 		"build_usec": 0,
 	}
 	_pending[key] = true
-	var task_id := WorkerThreadPool.add_task(_build_terrain_job.bind(job))
+	var task_id := WorkerThreadPool.add_task(_build_terrain_job.bind(job), true, "terrain tile")
 	_jobs[task_id] = job
 
 
@@ -708,7 +710,7 @@ func _cut_again(key: Vector3i, before: PackedVector3Array) -> void:
 		"arrays": {}, "build_usec": 0,
 	}
 	_pending[key] = true
-	_jobs[WorkerThreadPool.add_task(_build_terrain_job.bind(job))] = job
+	_jobs[WorkerThreadPool.add_task(_build_terrain_job.bind(job), true, "terrain tile")] = job
 
 
 ## The imagery job decodes on a worker. It carries the terrain tile's own source map, which the texture of the
