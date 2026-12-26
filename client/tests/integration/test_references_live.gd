@@ -90,6 +90,7 @@ func test_locate_details_storage_named_folder_and_pack() -> void:
 	_assert_done(packed)
 	assert_bool(FileAccess.file_exists(pack)).is_true()
 	assert_str(PackDialog.summary_of(packed["result"])).starts_with("Packed: plan_pack.zip with 1 linked file, ")
+	_assert_done(await store.set_root("projectdata", ""))  # this computer's setting, which a later suite of the run would find
 
 
 ## Coroutine: a saved project with one linked file of two houses in its own folder, in a new shell. Returns the source's id, or "" when the
