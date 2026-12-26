@@ -526,6 +526,12 @@ func wire_xr_first_use(group: XrRibbonGroup) -> void:
 			Backend.shutdown()
 			get_tree().quit()})
 	group.set_starter(desktop.request_enter)
+	var helper := XrHeadsetHelper.new()  # T-324
+	add_child(helper)
+	helper.setup(_xr, desktop.request_enter, _shell)
+	_shell.ribbon().command_invoked.connect(helper.on_command)
+	group.set_helper(helper.open)
+	desktop.set_helper(helper.open)
 	if args.has("vr_resume"):
 		desktop.resume(XrRestart.take())
 
