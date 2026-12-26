@@ -22,6 +22,7 @@ const WIDTH_DEFAULT_M := 1500.0
 const ZOOM_STEP := 1.5
 const FONT_PX := 12.0
 const REACH_PX := 12.0
+const KEY_STEP := 0.2  # of the shorter side
 const USER := Color(0.16, 0.47, 0.96)
 const TRAIN := Color(1.0, 0.52, 0.08)
 const STRUCTURES := {"bridge": Color(0.0, 0.62, 0.62), "tunnel": Color(0.45, 0.36, 0.75), "culvert": Color(0.25, 0.55, 0.85),
@@ -79,6 +80,7 @@ func _init() -> void:
 	name = "NavMap"
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # the names are the project's
 	custom_minimum_size = Vector2(120, 100)
 	for layer: Control in [_ground, _marks]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,6 +91,8 @@ func _init() -> void:
 	_ground.draw.connect(_draw_ground)
 	_marks.draw.connect(_draw_marks)
 	resized.connect(_redraw)
+	for turned: Signal in [focus_entered, focus_exited]:
+		turned.connect(_marks.queue_redraw)
 
 
 func setup(model: NavModel, imagery: MapImagery) -> void:
@@ -97,6 +101,12 @@ func setup(model: NavModel, imagery: MapImagery) -> void:
 	model.changed.connect(_redraw)
 	if imagery != null:
 		imagery.changed.connect(_redraw)
+
+
+## Takes the choices that every map of `navigation` shares.
+func take_choices(navigation: Navigation) -> void:
+	turning = navigation.is_turning()
+	set_width_m(navigation.width_m())
 
 
 func width_m() -> float:
@@ -211,8 +221,11 @@ func _trains_now() -> Array[Dictionary]:
 		var way := train.run.direction()
 		var rear := train.table.position64_at(station - way * float(train.trainset.get("length_m", 20.0)))
 		var front := train.table.position64_at(station)
-		var ahead := train.table.position64_at(station + way)
-		var heading := Vector2(ahead[0] - front[0], ahead[2] - front[2])
+		var behind := train.table.position64_at(station - way)
+		var heading := Vector2(front[0] - behind[0], front[2] - behind[2])
+		if heading.is_zero_approx():  # at the very start of the track there is nothing behind
+			var ahead := train.table.position64_at(station + way)
+			heading = Vector2(ahead[0] - front[0], ahead[2] - front[2])
 		out.append({"front": Vector2(front[0], front[2]), "rear": Vector2(rear[0], rear[2]), "heading": heading.normalized(),
 			"followed": train.run == driven.run_table()})
 	return out
@@ -324,6 +337,8 @@ func _draw_marks() -> void:
 	_draw_user()
 	_draw_north()
 	_draw_bar()
+	if has_focus():
+		_marks.draw_rect(Rect2(Vector2.ZERO, size).grow(-1.5), USER, false, 3.0)
 
 
 func _draw_stops(taken: Array[Rect2]) -> void:
@@ -478,20 +493,53 @@ func _draw_bar() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		_on_button(event)
+	elif event is InputEventKey:
+		if event.pressed and event.get_modifiers_mask() & ~KEY_MASK_KPAD & ~KEY_MASK_SHIFT == 0 and _on_key(event.keycode):
+			accept_event()
 	elif event is InputEventMouseMotion and _pressed_at != Vector2.INF:
 		var moved: Vector2 = event.position - _pressed_at
 		if not _dragged and moved.length() < drag_px:
 			return
 		if not _dragged:
 			_dragged = true
-			if _follows:
-				_follows = false
-				follow_changed.emit(false)
+			_leave()
 		_pressed_at = event.position
-		var off := (moved * metres_per_px()).rotated(-_angle)
-		_centre = PackedFloat64Array([_centre[0] - off.x, _centre[1] - off.y])
-		_update()
+		_move_by(moved)
 		accept_event()
+
+
+func _leave() -> void:
+	if _follows:
+		_follows = false
+		follow_changed.emit(false)
+
+
+## Moves what the map shows by `px`.
+func _move_by(px: Vector2) -> void:
+	var off := (px * metres_per_px()).rotated(-_angle)
+	_centre = PackedFloat64Array([_centre[0] - off.x, _centre[1] - off.y])
+	_update()
+
+
+## With the keyboard on the map: the arrows look around, plus and minus zoom, Home goes back to the user, and Enter moves the view to the middle.
+func _on_key(key: Key) -> bool:
+	match key:
+		KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN:
+			_leave()
+			_move_by({KEY_LEFT: Vector2.RIGHT, KEY_RIGHT: Vector2.LEFT, KEY_UP: Vector2.DOWN, KEY_DOWN: Vector2.UP}[key] * minf(size.x, size.y) * KEY_STEP)
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD:
+			zoom(1.0)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			zoom(-1.0)
+		KEY_HOME:
+			follow()
+		KEY_ENTER, KEY_KP_ENTER:
+			if _follows:
+				return false
+			place_chosen.emit(plan_of(size * 0.5), REACH_PX * _k() * metres_per_px())
+		_:
+			return false
+	return true
 
 
 func _on_button(event: InputEventMouseButton) -> void:

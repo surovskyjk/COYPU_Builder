@@ -2,7 +2,8 @@ class_name NavigationCard
 extends PanelContainer
 ## The map and the figures in the lower right corner of the 3D view (T-328). [UiShell] places it ([method UiShell.set_corner_card]) in the part of
 ## the view its panels leave free; the card chooses its size and its form for that room ([method fit_in]): the figures under the map, beside it
-## where the view is low, and a button alone where there is no room or the user has hidden it.
+## where the view is low, and a button alone where there is no room or the user has hidden it. Without room the button opens the choice of the
+## figures, since fewer of them need less.
 ##
 ## A click on the map is [signal place_chosen]. The card keeps the view's keys, as the timeline does; F6 reaches it.
 
@@ -39,6 +40,7 @@ var _open: MapButton
 var _padding := MarginContainer.new()
 var _above := func() -> float: return 0.0
 var _key := []
+var _fits := true
 
 
 ## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan.
@@ -50,6 +52,7 @@ func setup(navigation: Navigation, shell: UiShell, above: Callable) -> void:
 	theme_type_variation = &"DockPanel"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+	_menu.popup_hide.connect(func() -> void: shell.place_corner_card())
 	navigation.choices_changed.connect(_on_choices)
 	navigation.model.changed.connect(_on_choices)
 	shell.preset_changed.connect(func(_id: StringName) -> void: _restyle())
@@ -81,6 +84,11 @@ func is_open() -> bool:
 	return visible and _whole.visible
 
 
+## Whether the map is wanted and the view is too small for it.
+func lacks_room() -> bool:
+	return visible and _navigation.is_shown() and not _fits
+
+
 ## The card's size for the free rectangle of `room`: the shell puts it into the lower right corner. An empty size hides it: a project without a track
 ## has no map.
 func fit_in(room: Vector2) -> Vector2:
@@ -95,9 +103,11 @@ func fit_in(room: Vector2) -> Vector2:
 	if low:
 		wide = MAP_LOW_PX.x
 		high = MAP_LOW_PX.y
-	var fits := not low or (maxf(high, least.y) + edge.y <= room.y and wide + GAP_PX + FIGURES_LOW_PX + edge.x <= room.x * MOST_SHARE)
-	_whole.visible = _navigation.is_shown() and fits
+	_fits = not low or (maxf(high, least.y) + edge.y <= room.y and wide + GAP_PX + FIGURES_LOW_PX + edge.x <= room.x * MOST_SHARE)
+	_whole.visible = _navigation.is_shown() and _fits
 	_open.visible = not _whole.visible
+	_open.tooltip_text = no_room_text() if _navigation.is_shown() and not _fits else tr("Show the map and the figures (N)")
+	_open.accessibility_name = _open.tooltip_text
 	_pad(GAP_PX if _whole.visible else 3)
 	if _whole.visible:
 		_whole.vertical = not low
@@ -106,6 +116,10 @@ func fit_in(room: Vector2) -> Vector2:
 	elif room.x < 60.0 or room.y < 60.0:
 		return Vector2.ZERO
 	return get_combined_minimum_size()
+
+
+static func no_room_text() -> String:
+	return TranslationServer.translate("The 3D view is too small for the map. Make it larger, or press to show fewer figures.")
 
 
 func _pad(px: int) -> void:
@@ -153,7 +167,7 @@ func _build() -> void:
 	_title.clip_text = true
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.mouse_filter = Control.MOUSE_FILTER_PASS
-	_choose = _button(header, "Choose", MapButton.CHOOSE, tr("Choose the figures"), _open_menu)
+	_choose = _button(header, "Choose", MapButton.CHOOSE, tr("Choose the figures"), func() -> void: _open_menu(_choose))
 	_button(header, "Hide", MapButton.HIDE, tr("Hide the map (N)"), func() -> void: _navigation.set_shown(false))
 	_below.add_child(_figures)
 	_figures.setup(false, CAPTION_PX, VALUE_PX)
@@ -165,7 +179,7 @@ func _build() -> void:
 	_source.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_source.mouse_filter = Control.MOUSE_FILTER_PASS
 	_source.visible = false
-	_open = _button(_padding, "Open", MapButton.MAP, tr("Show the map and the figures (N)"), func() -> void: _navigation.set_shown(true))
+	_open = _button(_padding, "Open", MapButton.MAP, tr("Show the map and the figures (N)"), _on_open)
 	_open.custom_minimum_size = Vector2.ONE * 38.0
 	_menu.name = "FiguresMenu"
 	_menu.hide_on_checkable_item_selection = false
@@ -196,14 +210,24 @@ func _on_choices() -> void:
 	_turn.glyph = MapButton.TURNING if _navigation.is_turning() else MapButton.NORTH
 	_turn.tooltip_text = tr("The map turns with the view. Press to keep north up.") if _navigation.is_turning() \
 		else tr("North is up. Press to turn the map with the view.")
+	_turn.accessibility_name = _turn.tooltip_text
 	var key := [_navigation.is_shown(), _navigation.chosen(), _navigation.model.tracks.is_empty()]
 	if key != _key:
 		_key = key
+		if _menu.visible and lacks_room():
+			return  # the card opens when the menu closes, not under it
 		_shell.place_corner_card()
 
 
-## The menu: whose figures show, and which.
-func _open_menu() -> void:
+func _on_open() -> void:
+	if _navigation.is_shown():
+		_open_menu(_open)
+	else:
+		_navigation.set_shown(true)
+
+
+## The menu: whose figures show, and which. It opens over the button `by`.
+func _open_menu(by: Control) -> void:
 	_menu.clear()
 	_menu.add_separator(tr("Figures of"))
 	for one: LiveFigures.Whose in LiveFigures.Whose.values():
@@ -216,8 +240,8 @@ func _open_menu() -> void:
 		_menu.set_item_metadata(-1, id)
 		_menu.set_item_checked(-1, _navigation.chosen().has(id))
 	_menu.reset_size()
-	var at := _choose.get_screen_position()
-	_menu.popup(Rect2i(Vector2i(at) - Vector2i(_menu.size.x, _menu.size.y) + Vector2i(_choose.size), Vector2i.ZERO))
+	var at := by.get_screen_position()
+	_menu.popup(Rect2i(Vector2i(at) - Vector2i(_menu.size.x, _menu.size.y) + Vector2i(by.size), Vector2i.ZERO))
 
 
 func _on_menu(index: int) -> void:

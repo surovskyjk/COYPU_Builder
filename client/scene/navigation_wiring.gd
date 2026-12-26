@@ -65,7 +65,7 @@ func _lines() -> Array:
 
 
 ## Moves the view to the plan's point `at`. A point on a line within `reach_m` is the place on that line. The cab goes along its own track; from anywhere
-## else, and off that track, the view that can look at any place goes there at the distance it has.
+## else, and off that track, the view that can look at any place goes there at the distance it has, within the bounds it keeps for a place.
 func go_to(at: Vector2, reach_m: float) -> void:
 	var cameras: CameraManager = _main.camera_manager()
 	var driven: PlaybackController = _main.playback()
@@ -91,5 +91,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if (region != UiShell.REGION_VIEW and region != UiShell.REGION_CORNER) or not _shell.shortcuts_allowed() \
 			or _shell.shown_view_page() != UiShell.WORLD_PAGE or _navigation.model.tracks.is_empty():
 		return
-	_navigation.set_shown(not _navigation.is_shown())
+	if _card.lacks_room():
+		_shell.show_message(NavigationCard.no_room_text())
+	else:
+		_navigation.set_shown(not _navigation.is_shown())
 	get_viewport().set_input_as_handled()

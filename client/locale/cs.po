@@ -7342,7 +7342,7 @@ msgid "Next stop (Ctrl+Right)"
 msgstr "Další zastavení (Ctrl+šipka vpravo)"
 
 msgid "Next stop: %s"
-msgstr "Příští zastávka: %s"
+msgstr "Příští: %s"
 
 msgid "No"
 msgstr "Ne"
@@ -10979,6 +10979,9 @@ msgstr "To byl celý průvodce. Kapitoly najdete na panelu na stránce Nápověd
 
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
 msgstr "3D pohled vyplní okno a panely se nad ním vznášejí jako průsvitné karty."
+
+msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
+msgstr "3D pohled je pro mapu příliš malý. Zvětšete ho, nebo stiskněte a zobrazte méně údajů."
 
 msgid "The BCF export is running; cancel leaves no file"
 msgstr "Probíhá export BCF; po zrušení nezůstane žádný soubor"
@@ -15726,7 +15729,7 @@ msgstr "Nic"
 
 msgctxt "north on the map"
 msgid "N"
-msgstr "S"
+msgstr "N"
 
 msgctxt "object kind"
 msgid "Vegetation"

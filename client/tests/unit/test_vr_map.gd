@@ -16,9 +16,11 @@ const CAR := {
 class Ground extends XrPointingCollision:
 	var y := 0.0
 	var there := true
+	## A deck over everything, or none.
+	var deck := INF
 
 	func cast(from: Vector3, to: Vector3) -> Dictionary:
-		var top := Origin.local(0.0, y, 0.0).y
+		var top := Origin.local(0.0, deck if Origin.render_to_base(from)[1] >= deck else y, 0.0).y
 		if not there or from.y < top or to.y > top:
 			return {}
 		var at := from.lerp(to, (from.y - top) / (from.y - to.y))
@@ -165,6 +167,14 @@ func test_the_ground_that_comes_later_is_stepped_on() -> void:
 	assert_bool(_rig().map_jump().is_waiting()).is_false()
 
 
+## Under a bridge or in a tunnel the user comes to stand beside the track, not on what lies over it.
+func test_beside_another_track_one_stands_under_the_bridge() -> void:
+	_ground.y = -0.5
+	_ground.deck = 6.0
+	_page().place_chosen.emit(Vector2(296.0, -900.0), 20.0)
+	_stands(300.0 + XrWalkMode.SIDE_M, -0.5, -900.0)
+
+
 ## A user who has moved on is not taken back.
 func test_a_user_who_moves_on_is_left_alone() -> void:
 	_rig().set_mode(XrRig.Mode.WALK)
@@ -216,7 +226,15 @@ func test_the_page_shows_the_place_and_its_figures() -> void:
 	assert_bool(_page().map().turning).is_true()
 
 
-## With every figure chosen the page still ends above the panel's foot, and a choice made here is the desktop's too.
+class Credited extends MapImagery:
+	func tiles_about(_centre: Vector2, _half_m: float, _metres_per_px: float) -> Array[Vector3i]:
+		return []
+
+	func attribution(_keys: Array[Vector3i]) -> String:
+		return "Aerial survey 2026"
+
+
+## With every figure chosen the page still ends above the panel's foot, whose imagery it shows can be read, and a choice made here is the desktop's too.
 func test_every_figure_fits_on_the_page() -> void:
 	var ui := _rig().panel().ui()
 	ui.show_page(XrPanelUi.FIGURES)
@@ -228,8 +246,15 @@ func test_every_figure_fits_on_the_page() -> void:
 	assert_int(_navigation.whose()).is_equal(LiveFigures.Whose.PLACE)
 	ui.button("MapDone").pressed.emit()
 	assert_str(String(ui.page())).is_equal(String(XrPanelUi.MAP))
+	var credited: MapImagery = auto_free(Credited.new())
+	add_child(credited)
+	_page().map()._imagery = credited
 	_page().refresh()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var source := _page().find_child("MapSource", true, false) as Label
+	assert_str(source.text).is_equal("Aerial survey 2026")
+	assert_bool(source.is_visible_in_tree()).is_true()
+	assert_float(source.get_global_rect().end.y).is_less_equal(_page().get_global_rect().end.y + 0.5)
 	var foot := ui.button("Recentre").get_global_rect().position.y
 	assert_float(_page().get_global_rect().end.y).is_less_equal(foot)

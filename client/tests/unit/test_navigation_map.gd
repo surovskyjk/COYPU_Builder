@@ -11,7 +11,11 @@ var _map: NavMap
 var _place := NavPlace.new()
 
 
+var _window := Vector2i.ZERO
+
+
 func before_test() -> void:
+	_window = get_window().size
 	_place = NavPlace.new()
 	_model = auto_free(NavModel.new())
 	var table := PlanFixture.table("a")
@@ -22,6 +26,10 @@ func before_test() -> void:
 	_map.setup(_model, null)
 	_map.size = SIZE
 	_map.set_width_m(1000.0)
+
+
+func after_test() -> void:
+	get_window().size = _window
 
 
 func _stand(x: float, z: float, yaw := 0.0) -> void:
@@ -224,4 +232,162 @@ func test_the_card_in_the_shell() -> void:
 			shell.close_dialogs()
 			host.queue_free()
 			await get_tree().process_frame
-	get_window().size = Vector2i(64, 64)
+
+
+## In a view too low for the card its button opens the choice of the figures, and with fewer of them the card comes.
+func test_a_view_without_room_offers_fewer_figures() -> void:
+	get_window().size = Vector2i(1280, 720)
+	var shell := (load(SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	add_child(shell)
+	await get_tree().process_frame
+	var navigation := _navigation(UserSettings.new())
+	for id in FigureText.ALL:
+		navigation.set_chosen(id, true)
+	var card := NavigationCard.new()
+	card.setup(navigation, shell, func() -> float: return shell.free_view_rect().size.y - 250.0)
+	shell.set_corner_card(card)
+	shell.place_corner_card()
+	assert_bool(card.is_open()).is_false()
+	assert_bool(card.lacks_room()).is_true()
+	var open := card.find_child("Open", true, false) as MapButton
+	assert_str(open.tooltip_text).is_equal(NavigationCard.no_room_text())
+	open.pressed.emit()
+	assert_bool(card.menu().visible).is_true()
+	assert_bool(navigation.is_shown()).is_true()
+	for id in FigureText.ALL:
+		navigation.set_chosen(id, id == FigureText.CHAINAGE)
+	card.menu().hide()
+	await get_tree().process_frame
+	assert_bool(card.lacks_room()).is_false()
+	assert_bool(card.is_open()).is_true()
+	shell.close_dialogs()
+	shell.queue_free()
+	await get_tree().process_frame
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	_map._gui_input(event)
+
+
+func test_the_map_from_the_keyboard() -> void:
+	_stand(500.0, 0.0)
+	var chosen := []
+	_map.place_chosen.connect(func(at: Vector2, _reach_m: float) -> void: chosen.append(at))
+	_key(KEY_ENTER)
+	assert_array(chosen).is_empty()  # the view is there already
+	_key(KEY_RIGHT)
+	_key(KEY_UP)
+	assert_bool(_map.follows()).is_false()
+	_key(KEY_ENTER)
+	assert_int(chosen.size()).is_equal(1)
+	assert_vector(chosen[0]).is_equal_approx(Vector2(700.0, -200.0), Vector2.ONE * NEAR)
+	_key(KEY_EQUAL)
+	assert_float(_map.width_m()).is_less(1000.0)
+	_key(KEY_HOME)
+	assert_bool(_map.follows()).is_true()
+
+
+## At the end of the track there is nothing ahead: the train keeps its direction.
+func test_a_train_at_the_end_of_the_track_has_a_direction() -> void:
+	var table := PlanFixture.table("a")
+	for case: Array in [[1, 1500.0, 1.0], [-1, 500.0, -1.0]]:
+		var playback: PlaybackController = auto_free(PlaybackController.new())
+		var node: TrainsetNode = auto_free(TrainsetNode.build({"trainset_id": "t", "cars": [], "length_m": 20.0}))
+		playback.bind(table, PlanFixture.run("r", case[0], case[1], 500.0), node, TimelineState.new())
+		playback.seek(playback.duration() - 0.001)
+		_model.setup(func() -> Array: return [{"id": "a", "name": "Line", "road": false, "table": table}], Callable(), func() -> PlaybackController: return playback)
+		var trains := _map._trains_now()
+		assert_int(trains.size()).is_equal(1)
+		assert_vector(trains[0]["heading"]).is_equal_approx(Vector2(case[2], 0.0), Vector2.ONE * NEAR)
+
+
+# --- the imagery --------------------------------------------------------------------------------------------------------------------
+
+## A terrain field that has listed one source over a square of tiles.
+class Listed extends TerrainField:
+	var listing := 1
+
+	func imagery_lists() -> Dictionary:
+		var tiles := {}
+		for ix in range(-3, 4):
+			for iy in range(-3, 4):
+				tiles[Vector2i(ix, iy)] = PackedStringArray(["photo"])
+		return {0: tiles}
+
+	func imagery_revision() -> int:
+		return listing
+
+	func attributions() -> Dictionary:
+		return {"photo": "Aerial survey"}
+
+
+func _imagery(terrain: TerrainField, fetch: Callable) -> MapImagery:
+	var imagery: MapImagery = auto_free(MapImagery.new())
+	add_child(imagery)
+	imagery.setup(terrain)
+	imagery.set_fetch_override(fetch)
+	return imagery
+
+
+func _until(done: Callable) -> void:
+	for _frame in 600:
+		if done.call():
+			return
+		await get_tree().process_frame
+
+
+## The tiles come one after the other, the nearest first; each lies where the backend's grid has it, and a new listing reads them again.
+func test_the_imagery_comes_tile_by_tile_nearest_first() -> void:
+	Origin.set_base_point(0.0, 0.0, 0.0)
+	var picture := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	picture.fill(Color.RED)
+	var asked := []
+	var under_way := [0, 0]
+	var terrain: Listed = auto_free(Listed.new())
+	var imagery := _imagery(terrain, func(level: int, ix: int, iy: int, _revision: int) -> IpcEnvelope:
+		asked.append(Vector3i(level, ix, iy))
+		under_way[0] += 1
+		under_way[1] = maxi(under_way[1], under_way[0])
+		await get_tree().process_frame
+		under_way[0] -= 1
+		var reply := IpcEnvelope.new()
+		reply.type = "res"
+		reply.blobs = {"image": picture.save_jpg_to_buffer()}
+		return reply)
+	var keys := imagery.tiles_about(Vector2(100.0, -100.0), 300.0, 1.0)
+	assert_int(keys.size()).is_equal(4)
+	assert_that(keys[0]).is_equal(Vector3i(0, 0, 0))
+	assert_that(MapImagery.rect_of(Vector3i(0, 1, 2))).is_equal(Rect2(512.0, -1536.0, 512.0, 512.0))
+	assert_str(imagery.attribution(keys)).is_empty()
+	imagery.want(keys)
+	await _until(func() -> bool: return keys.all(func(key: Vector3i) -> bool: return imagery.texture(key) != null))
+	assert_array(asked).is_equal(keys)
+	assert_int(under_way[1]).is_equal(1)
+	assert_str(imagery.attribution(keys)).is_equal("Aerial survey")
+	imagery.want(keys)
+	assert_int(asked.size()).is_equal(4)
+	terrain.listing = 2
+	imagery.want(keys)
+	assert_object(imagery.texture(keys[0])).is_null()
+	await _until(func() -> bool: return asked.size() == 8 and imagery.texture(keys[3]) != null)
+
+
+## A refused tile is asked for again by itself, though the map stands still.
+func test_a_refused_tile_is_asked_for_again() -> void:
+	Origin.set_base_point(0.0, 0.0, 0.0)
+	var asked := []
+	var terrain: Listed = auto_free(Listed.new())
+	var imagery := _imagery(terrain, func(_level: int, _ix: int, _iy: int, _revision: int) -> IpcEnvelope:
+		asked.append(1)
+		return null)
+	imagery.want([Vector3i(0, 0, 0)] as Array[Vector3i])
+	assert_int(asked.size()).is_equal(1)
+	imagery.want([Vector3i(0, 0, 0)] as Array[Vector3i])
+	assert_int(asked.size()).is_equal(1)
+	imagery._refused[Vector3i(0, 0, 0)] = 0.0
+	assert_bool(imagery._retry.is_stopped()).is_false()
+	imagery._retry.timeout.emit()
+	assert_int(asked.size()).is_equal(2)

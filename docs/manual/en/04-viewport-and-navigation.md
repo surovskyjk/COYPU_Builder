@@ -241,7 +241,8 @@ A label whose design was deleted is not in the view: the Layers panel lists it u
 
 A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
 where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
-view is too small for it, only its button stays in the corner.
+view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
+figures, because fewer of them need less room.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
@@ -257,6 +258,7 @@ imagery, it lies under the lines, and whose it is stands at the foot of the card
 | Look around on the map | drag it; the button with the ring brings it back to you |
 | Turn the map with the view, or keep north up | the button with the **N** |
 | See the name and the chainage of a stop or a track | rest the pointer on it |
+| Use the map from the keyboard | **F6** to the card and **Tab** to the map: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
 
 The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
 excess, and the next stop with its distance and time. The button with the list chooses which ones show, and adds the
@@ -269,10 +271,10 @@ those of the nearest place on a track while you look elsewhere. **The train** an
   a place are along the increasing chainage.
 - The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant
   base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
-  loaded anew.
+  loaded anew: choose another run and then this one.
 - The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
   never above the line speed of the design.
-- A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds or a line speed
+- A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
   has no permitted one.
 
 ## Settings

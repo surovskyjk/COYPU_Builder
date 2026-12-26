@@ -47,18 +47,20 @@ func place() -> NavPlace:
 func new_map(font_px: float) -> NavMap:
 	var map := NavMap.new()
 	map.font_px = font_px
-	map.turning = is_turning()
-	map.set_width_m(_width_m)
+	map.take_choices(self)
 	map.setup(model, imagery)
 	map.zoomed.connect(func(width_m: float) -> void:
 		_width_m = width_m
 		if _keep.is_inside_tree():
 			_keep.start()
 		choices_changed.emit())
-	choices_changed.connect(func() -> void:
-		map.turning = is_turning()
-		map.set_width_m(_width_m))
+	choices_changed.connect(map.take_choices.bind(self))
 	return map
+
+
+## The metres across a map's shorter side.
+func width_m() -> float:
+	return _width_m
 
 
 func is_shown() -> bool:

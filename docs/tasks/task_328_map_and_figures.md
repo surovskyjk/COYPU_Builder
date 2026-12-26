@@ -31,7 +31,7 @@ all. After this task the user always knows where they are, which way they look a
 
 - ADR 0026: nothing moves the view but the user; the map is drawn in 2D and renders no second picture of the scene. The panel's texts are at least
   1.0° high and its targets 2.5° wide.
-- No request from `_process`: imagery is asked for one tile at a time, only while the map is seen, and kept in a bounded store.
+- No request in every frame: imagery and permitted speeds are asked for once, when the map or a figure first needs them. Imagery comes one tile at a time, only while the map is seen, and is kept in a bounded store.
 - The nearest place is found without a walk over all rows of the table.
 - Figures along the track are given as the train travels (a climb is positive, left is the driver's left). Of a place without a train they are along
   the increasing chainage.
@@ -53,9 +53,9 @@ all. After this task the user always knows where they are, which way they look a
   the user's choices; `NavigationCard` and `coypu_xr`'s `XrMapPage` are two views of it. The composition root joins them (`client/scene/navigation_wiring.gd`).
 - **For the cab's display (T-327):** read `navigation().navigation().figures`: `now()` for what the user chose, `of_train(playback)` for the train whatever the
   view shows. `FigureText` writes a figure in the user's language.
-- The permitted speed is `speeds.get`'s, for the cant design tier of the bound run and else I100, and never above `design.get`'s line speed. The backend calls
+- The permitted speed is `speeds.get`'s, for the cant design tier of the bound run and else I100, and never above `design.get`'s line speed. A track without computed speeds has a dash: its line speed alone would overstate what a sharp curve permits. The backend calls
   computed speeds stale after any change of the document, so the ones read are kept until the track itself changes, and stale ones are not taken.
-- A run's column belongs to the track it was read with. When an edit changes the curvature or the cant, the figure is a dash until the run is bound again.
+- A run's column belongs to the track it was read with. When an edit changes the curvature or the cant, the figure is a dash until the run is bound again; `Session` drops the run tables of a changed track, so the run is then read anew.
 - The map stands around the centre of the desktop's view, not around the eye, which can be kilometres away; the eye is drawn where it is, or at the map's edge.
 - Imagery is read from the terrain's own list. When the map would need more than 40 tiles, it shows the lines alone.
 - The desktop's card leaves the framing of a fly-to as it was: `UiShell.free_view_rect()` does not count it, `view_exclusions()` does. Where the view is low, the

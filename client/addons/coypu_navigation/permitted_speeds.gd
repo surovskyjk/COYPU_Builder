@@ -1,7 +1,8 @@
 class_name PermittedSpeeds
 extends Node
 ## The speed a project permits at a place of a track (T-328): the speeds computed for the track (`speeds.get`), those of the run's cant
-## design tier, and never above the design's own line speed (`design.get`). A track without either has none.
+## design tier, and never above the design's own line speed (`design.get`). A track without computed speeds has none: the line speed alone is
+## what its designer asks for, and a sharp curve permits less.
 ##
 ## A track is read in the background when it is first asked for, and again after a compute. The backend calls computed speeds stale after
 ## any change of the document; here the ones read stay until the track itself changes, and stale ones are not taken.
@@ -60,22 +61,8 @@ func kmh(alignment_id: String, tier: String, station: float) -> float:
 	var tiers: Dictionary = track["tiers"]
 	var line: float = track["line_kmh"]
 	var found: Dictionary = tiers.get(tier if tiers.has(tier) else DEFAULT_TIER, {})
-	var speed := speed_at(found["station"], found["speed_ms"], station) * 3.6 if not found.is_empty() else NAN
-	if is_nan(speed) or is_nan(line):
-		return line if is_nan(speed) else speed
-	return minf(speed, line)
-
-
-## The value of the column `speeds` at `station`, linear between the two stations around it; NAN outside them.
-static func speed_at(stations: PackedFloat64Array, speeds: PackedFloat64Array, station: float) -> float:
-	var n := mini(stations.size(), speeds.size())
-	if n == 0 or is_nan(station) or station < stations[0] or station > stations[n - 1]:
-		return NAN
-	var after := stations.bsearch(station)
-	if after == 0:
-		return speeds[0]
-	var span := stations[after] - stations[after - 1]
-	return lerpf(speeds[after - 1], speeds[after], (station - stations[after - 1]) / span) if span > 0.0 else speeds[after - 1]
+	var speed := SpeedBand.speed_at(found["station"], found["speed_ms"], station) * 3.6 if not found.is_empty() else NAN
+	return speed if is_nan(speed) or is_nan(line) else minf(speed, line)
 
 
 func _read(alignment_id: String) -> void:

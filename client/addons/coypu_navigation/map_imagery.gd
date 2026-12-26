@@ -22,6 +22,7 @@ var _asking := false
 var _job := {}
 var _task := -1
 var _serial := 0
+var _retry: Timer
 ## Test seam: the Callable `(level, ix, iy, revision) -> IpcEnvelope` in the place of the session's.
 var _fetch := Callable()
 
@@ -31,6 +32,13 @@ func setup(terrain: TerrainField) -> void:
 	_terrain = terrain
 	_fetch = Session.fetch_imagery_tile
 	set_process(false)
+	_retry = Timer.new()
+	_retry.one_shot = true
+	_retry.wait_time = RETRY_MS / 1000.0 + 0.05
+	_retry.timeout.connect(func() -> void:
+		if not _asking:
+			_ask())
+	add_child(_retry)
 	EventBus.terrain_listed.connect(func(_terrain_revision: int, _imagery_revision: int) -> void: changed.emit())
 
 
@@ -122,6 +130,7 @@ func _ask() -> void:
 	if reply == null or reply.type != "res":
 		if revision == _revision:
 			_refused[key] = Time.get_ticks_msec() + RETRY_MS
+			_retry.start()
 		_asking = false
 		_ask()
 		return

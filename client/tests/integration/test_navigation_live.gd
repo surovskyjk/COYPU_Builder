@@ -83,6 +83,7 @@ func test_the_trains_figures_are_the_backends() -> void:
 		curves += 1
 		var balance := BASE_MM * figures.speed_ms * figures.speed_ms * absf(sample.curvature) / GRAVITY
 		# The column is baked at the run's rows and read between them, so where the curve begins or the train brakes the two differ a little.
+		assert_bool(is_finite(figures.deficiency_mm)).is_true()
 		assert_float(figures.deficiency_mm).append_failure_message("at %s" % figures.station_m).is_equal_approx(balance - sample.cant_mm, 4.0)
 	assert_int(curves).is_greater(5)
 

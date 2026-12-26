@@ -11,8 +11,8 @@ signal place_chosen(at: Vector2, reach_m: float)
 const UPDATE_S := 1.0 / 30.0
 ## A held ray is never still: a press that moves less than this, in pixels, is a point and not a drag.
 const DRAG_PX := 44.0
-## With more lines than this the title gives its place to the figures.
-const MOST_LINES := 12
+## With more lines than this the title gives its place to the figures, and they stand closer. Whose imagery is shown always has its line.
+const MOST_LINES := 11
 const ROW_PX := Vector2(152, 76)
 
 var _navigation: Navigation
@@ -142,7 +142,7 @@ func _show_choices() -> void:
 	for id in FigureText.WIDE:
 		lines += int(chosen.has(id))
 	_title.visible = lines <= MOST_LINES
-	_figures.add_theme_constant_override(&"separation", clampi((MOST_LINES - lines) * 4, 0, 12))
+	_figures.add_theme_constant_override(&"separation", clampi((MOST_LINES - lines) * 4, -4, 12))
 	(_turn.get_child(0) as MapGlyph).glyph = MapButton.TURNING if _navigation.is_turning() else MapButton.NORTH
 	for one: LiveFigures.Whose in _whose:
 		XrPanelStyle.mark(_whose[one], one == _navigation.whose())
@@ -166,4 +166,4 @@ func refresh() -> void:
 	_figures.show_figures(figures)
 	_title.text = FigureText.title(figures)
 	_source.text = _map.attribution()
-	_source.visible = not _source.text.is_empty() and _title.visible
+	_source.visible = not _source.text.is_empty()

@@ -356,7 +356,7 @@ msgstr[1] ""
 msgid "%s could not be read"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1678
+#: client/addons/coypu_core/core/session.gd:1682
 msgid "%s data of %s"
 msgstr ""
 
@@ -2306,7 +2306,7 @@ msgstr ""
 msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1365
+#: client/addons/coypu_core/core/session.gd:1369
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -2318,7 +2318,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1041 client/addons/coypu_core/core/session.gd:1365
+#: client/addons/coypu_core/core/session.gd:1041 client/addons/coypu_core/core/session.gd:1369
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -2750,7 +2750,7 @@ msgstr ""
 msgid "Back to the map"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:141
+#: client/addons/coypu_navigation/navigation_card.gd:156
 msgid "Back to where you are"
 msgstr ""
 
@@ -3936,7 +3936,7 @@ msgstr ""
 msgid "Choose the coordinate reference system of the project."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:155
+#: client/addons/coypu_navigation/navigation_card.gd:170
 msgid "Choose the figures"
 msgstr ""
 
@@ -6334,7 +6334,7 @@ msgstr ""
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:207 client/addons/coypu_xr/map_page.gd:67
+#: client/addons/coypu_navigation/navigation_card.gd:232 client/addons/coypu_xr/map_page.gd:67
 msgid "Figures of"
 msgstr ""
 
@@ -7294,7 +7294,7 @@ msgstr ""
 msgid "Hide the layer “%s”"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:156
+#: client/addons/coypu_navigation/navigation_card.gd:171
 msgid "Hide the map (N)"
 msgstr ""
 
@@ -8850,7 +8850,7 @@ msgstr ""
 msgid "Manufacturer"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:128 client/addons/coypu_xr/panel_ui.gd:482
+#: client/addons/coypu_navigation/navigation_card.gd:142 client/addons/coypu_xr/panel_ui.gd:482
 msgid "Map"
 msgstr ""
 
@@ -9358,7 +9358,7 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation.gd:94
+#: client/addons/coypu_navigation/navigation.gd:96
 msgid "My place"
 msgstr ""
 
@@ -9978,7 +9978,7 @@ msgstr ""
 msgid "North"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:197
+#: client/addons/coypu_navigation/navigation_card.gd:212
 msgid "North is up. Press to turn the map with the view."
 msgstr ""
 
@@ -12032,7 +12032,7 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1121
+#: client/addons/coypu_core/core/session.gd:1125
 msgid "Redid the change."
 msgstr ""
 
@@ -13356,7 +13356,7 @@ msgstr ""
 msgid "Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:167
+#: client/addons/coypu_navigation/navigation_card.gd:109 client/addons/coypu_navigation/navigation_card.gd:182
 msgid "Show the map and the figures (N)"
 msgstr ""
 
@@ -13400,7 +13400,7 @@ msgstr ""
 msgid "Show this region's section in the form below."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:212
+#: client/addons/coypu_navigation/navigation_card.gd:237
 msgid "Shown figures"
 msgstr ""
 
@@ -14398,6 +14398,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:734
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
+msgstr ""
+
+#: client/addons/coypu_navigation/navigation_card.gd:122
+msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
 msgstr ""
 
 #: client/addons/coypu_review/review_group.gd:94
@@ -15776,7 +15780,7 @@ msgstr ""
 msgid "The manual: %s"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:196
+#: client/addons/coypu_navigation/navigation_card.gd:211
 msgid "The map turns with the view. Press to keep north up."
 msgstr ""
 
@@ -16870,7 +16874,7 @@ msgstr ""
 msgid "The tracks “{main}” and “{second}” do not cross near {station}."
 msgstr ""
 
-#: client/addons/coypu_navigation/figure_text.gd:129 client/addons/coypu_navigation/navigation.gd:92
+#: client/addons/coypu_navigation/figure_text.gd:129 client/addons/coypu_navigation/navigation.gd:94
 msgid "The train"
 msgstr ""
 
@@ -17360,7 +17364,7 @@ msgstr ""
 msgid "This project has no place, so the design lies at E 0, N 0, not on the map. To give one, make a new project with a place."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1748
+#: client/addons/coypu_core/core/session.gd:1752
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -18036,7 +18040,7 @@ msgstr ""
 msgid "Under the track"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1115
+#: client/addons/coypu_core/core/session.gd:1119
 msgid "Undid the last change."
 msgstr ""
 
@@ -19082,7 +19086,7 @@ msgstr ""
 msgid "Z is up"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:138
+#: client/addons/coypu_navigation/navigation_card.gd:153
 msgid "Zoom in"
 msgstr ""
 
@@ -19090,7 +19094,7 @@ msgstr ""
 msgid "Zoom in (Ctrl+=)."
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation_card.gd:139
+#: client/addons/coypu_navigation/navigation_card.gd:154
 msgid "Zoom out"
 msgstr ""
 
@@ -19350,7 +19354,7 @@ msgstr ""
 msgid "failed to spawn '%s'"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1686
+#: client/addons/coypu_core/core/session.gd:1690
 msgid "fetched at %s UTC"
 msgstr ""
 
@@ -20678,7 +20682,7 @@ msgctxt "none of the list"
 msgid "None"
 msgstr ""
 
-#: client/addons/coypu_navigation/map_glyph.gd:77 client/addons/coypu_navigation/nav_map.gd:435
+#: client/addons/coypu_navigation/map_glyph.gd:77 client/addons/coypu_navigation/nav_map.gd:454
 msgctxt "north on the map"
 msgid "N"
 msgstr ""
@@ -21078,7 +21082,7 @@ msgctxt "volumes band caption"
 msgid "m³"
 msgstr ""
 
-#: client/addons/coypu_navigation/navigation.gd:95
+#: client/addons/coypu_navigation/navigation.gd:97
 msgctxt "whose figures"
 msgid "Automatic"
 msgstr ""

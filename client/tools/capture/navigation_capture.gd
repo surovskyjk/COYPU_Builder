@@ -54,7 +54,7 @@ func run(block: Dictionary) -> void:
 	cameras.set_mode(CameraManager.Mode.PLAN)
 	await _shot("navigation_plan_sandbox")
 	_shell.apply_preset(&"engineering")
-	_wiring.card()._open_menu()
+	_wiring.card()._choose.pressed.emit()
 	await _shot("navigation_menu")
 	_wiring.card().menu().hide()
 

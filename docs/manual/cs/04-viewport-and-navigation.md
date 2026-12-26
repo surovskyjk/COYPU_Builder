@@ -240,7 +240,8 @@ výšku nad místem a barvu. **Smazat štítek** ho odstraní. Každou změnu lz
 
 Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní údaje o koleji v místě, kde právě jste.
 Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
-nevejde, zůstane v rohu jen její tlačítko.
+nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
+místa.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 
@@ -254,8 +255,9 @@ dole na kartě.
 | Přesun pohledu na místo | klikněte na ně; poblíž koleje se dostanete na kolej a v kabině tam přejede vlak |
 | Přiblížení a oddálení | kolečko myši nebo tlačítka plus a minus |
 | Prohlížení mapy | táhněte ji; tlačítko s kroužkem ji vrátí na vaše místo |
-| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko s písmenem S |
+| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko s písmenem N |
 | Název a staničení zastávky nebo koleje | nechte na nich chvíli ukazatel |
+| Ovládání mapy z klávesnice | klávesou `F6` přejděte na kartu a klávesou `Tab` na mapu: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
 
 Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
 příští zastávka se vzdáleností a časem. Tlačítkem se seznamem vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
@@ -267,10 +269,10 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 - Sklon u vlaku je kladný do stoupání ve směru jízdy a vlevo a vpravo je z pohledu strojvedoucího. U místa
   platí obojí ve směru rostoucího staničení.
 - Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a podle vztažné délky převýšení dané koleje.
-  Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete.
+  Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete: vyberte jinou jízdu a pak zase tuto.
 - Dovolená rychlost je ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)), a nikdy není vyšší
   než traťová rychlost návrhu.
-- Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí a bez traťové rychlosti nemá
+- Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
   dovolenou rychlost.
 
 ## Nastavení

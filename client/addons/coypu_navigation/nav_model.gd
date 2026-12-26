@@ -88,8 +88,8 @@ func _read(lines: Array, rows: Array, driven: PlaybackController) -> void:
 				"line": along.stretch(from_m, to_m)})
 
 
-## The place nearest to (`x`, `z`) on any track, as `{track, station, distance}`, or empty without one within `within_m`. Tracks are preferred to
-## roads of the same distance, and `preferred` to every other.
+## The place nearest to (`x`, `z`) on any track, as `{track, station, distance}`, or empty without one within `within_m`. `preferred` wins
+## over a track that lies hardly nearer.
 func nearest(x: float, z: float, preferred := "", within_m := INF) -> Dictionary:
 	var best := {}
 	for one in tracks:

@@ -16,12 +16,19 @@ func before_test() -> void:
 	_tables = {}
 	_playback = null
 	_place = NavPlace.new()
+	Session._alignment_tables.erase("a")
 	_model = auto_free(NavModel.new())
 	_model.setup(func() -> Array: return _lines(), func() -> Array: return [], func() -> PlaybackController: return _playback)
 	_figures = auto_free(LiveFigures.new())
 	add_child(_figures)
 	_figures.setup(_model, func() -> NavPlace: return _place)
 	_figures.permitted().set_request_override(func(_method: String, _params: Dictionary) -> IpcEnvelope: return null)
+
+
+func after_test() -> void:
+	Session._alignment_tables.erase("a")
+	Session._run_tables.erase("r")
+	Session._runs = [] as Array[Dictionary]
 
 
 func _lines() -> Array:
@@ -32,7 +39,7 @@ func _lines() -> Array:
 
 
 ## 2 km along +x: climbs 12 per mille, turns left with 60 mm of cant, 200 m above the height datum.
-func _curve(id: String, z := 0.0) -> AlignmentTable:
+func _curve(id: String, z := 0.0, cant_mm := 60.0, curvature := 1.0 / RADIUS_M) -> AlignmentTable:
 	var straight := PlanFixture.table(id, 2000.0, z)
 	var rows := straight.row_count()
 	var envelope := IpcEnvelope.new()
@@ -43,12 +50,18 @@ func _curve(id: String, z := 0.0) -> AlignmentTable:
 	for _row in rows:
 		rotations.append_array([turn.x, turn.y, turn.z, turn.w])
 	envelope.blobs["rotation"] = rotations
-	for column: Array in [["roll", 0.0], ["pitch", 0.0], ["cant_mm", 60.0], ["curvature", 1.0 / RADIUS_M], ["gradient", 0.012], ["elevation", 200.0]]:
+	for column: Array in [["roll", 0.0], ["pitch", 0.0], ["cant_mm", cant_mm], ["curvature", curvature], ["gradient", 0.012], ["elevation", 200.0]]:
 		var values := PackedFloat32Array()
 		values.resize(rows)
 		values.fill(column[1])
 		envelope.blobs[column[0]] = values
 	return AlignmentTable.from_envelope(envelope)
+
+
+## `is_equal_approx` passes on NAN, and NAN is what a figure without a value is.
+func _near(value: float, wanted: float, tolerance: float) -> void:
+	assert_bool(is_finite(value)).append_failure_message("%s instead of %s" % [value, wanted]).is_true()
+	assert_float(value).is_equal_approx(wanted, tolerance)
 
 
 func _bind(run: RunTable, table: AlignmentTable) -> void:
@@ -139,19 +152,19 @@ func test_the_figures_of_a_train_along_the_chainage() -> void:
 	_model.refresh(10000)
 	var figures := _figures.compute(_place)
 	assert_bool(figures.of_train).is_true()
-	assert_float(figures.station_m).is_equal_approx(300.0, 0.01)
-	assert_float(figures.speed_ms).is_equal_approx(10.0, NEAR)
-	assert_float(figures.accel_ms2).is_equal_approx(-0.25, NEAR)
-	assert_float(figures.gradient).is_equal_approx(0.012, 1e-6)
-	assert_float(figures.radius_m).is_equal_approx(RADIUS_M, 0.01)
+	_near(figures.station_m, 300.0, 0.01)
+	_near(figures.speed_ms, 10.0, NEAR)
+	_near(figures.accel_ms2, -0.25, NEAR)
+	_near(figures.gradient, 0.012, 1e-6)
+	_near(figures.radius_m, RADIUS_M, 0.01)
 	assert_int(figures.turn).is_equal(1)
-	assert_float(figures.cant_mm).is_equal_approx(60.0, NEAR)
-	assert_float(figures.deficiency_mm).is_equal_approx(35.0, NEAR)
-	assert_float(figures.height_m).is_equal_approx(200.0, NEAR)
+	_near(figures.cant_mm, 60.0, NEAR)
+	_near(figures.deficiency_mm, 35.0, NEAR)
+	_near(figures.height_m, 200.0, NEAR)
 	assert_bool(is_nan(figures.permitted_kmh)).is_true()
 	assert_str(figures.next_stop).is_equal("Mill")
-	assert_float(figures.next_stop_m).is_equal_approx(200.0, 0.01)
-	assert_float(figures.next_stop_s).is_equal_approx(20.0, NEAR)
+	_near(figures.next_stop_m, 200.0, 0.01)
+	_near(figures.next_stop_s, 20.0, NEAR)
 
 
 ## Against the chainage the same track falls and turns the other way for the driver.
@@ -162,10 +175,10 @@ func test_the_figures_of_a_train_against_the_chainage() -> void:
 	_model.refresh(10000)
 	_figures.set_whose(LiveFigures.Whose.TRAIN)
 	var figures := _figures.compute(_place)
-	assert_float(figures.station_m).is_equal_approx(1300.0, 0.01)
-	assert_float(figures.gradient).is_equal_approx(-0.012, 1e-6)
+	_near(figures.station_m, 1300.0, 0.01)
+	_near(figures.gradient, -0.012, 1e-6)
 	assert_int(figures.turn).is_equal(-1)
-	assert_float(figures.next_stop_m).is_equal_approx(200.0, 0.01)
+	_near(figures.next_stop_m, 200.0, 0.01)
 	assert_str(FigureText.caption(FigureText.DEFICIENCY, figures)).is_equal("Cant excess")
 	assert_str(FigureText.value(FigureText.DEFICIENCY, figures)).is_equal("8 mm")
 	assert_str(FigureText.value(FigureText.RADIUS, figures)).is_equal("400 m right")
@@ -186,6 +199,44 @@ func test_a_train_at_a_stop_and_after_the_last_one() -> void:
 	assert_str(FigureText.value(FigureText.NEXT_STOP, after)).is_equal(FigureText.DASH)
 
 
+func test_a_straight_has_no_radius_and_no_side() -> void:
+	_tables["a"] = _curve("a", 0.0, 0.0, 0.0)
+	_bind(_run(1, 100.0, 0.0), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	var figures := _figures.of_train(_playback)
+	assert_float(figures.radius_m).is_equal(INF)
+	assert_int(figures.turn).is_equal(0)
+	assert_str(FigureText.value(FigureText.RADIUS, figures)).is_equal("straight")
+	assert_str(FigureText.value(FigureText.DEFICIENCY, figures)).is_equal("0 mm")
+
+
+## The run's column belongs to the curves and the cant it was read with: after an edit of either there is no value, and none that is old.
+func test_an_edited_track_takes_the_old_deficiency_away() -> void:
+	_tables["a"] = _curve("a")
+	_bind(_run(1, 100.0, 35.0), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	Session._alignment_tables["a"] = {"spacing_m": 5.0, "table": _curve("a")}  # read again, and the same
+	_near(_figures.of_train(_playback).deficiency_mm, 35.0, NEAR)
+	for edited: AlignmentTable in [_curve("a", 0.0, 80.0), _curve("a", 0.0, 60.0, 1.0 / 500.0)]:
+		Session._alignment_tables["a"] = {"spacing_m": 5.0, "table": edited}
+		var figures := _figures.of_train(_playback)
+		assert_bool(is_nan(figures.deficiency_mm)).is_true()
+		assert_str(FigureText.value(FigureText.DEFICIENCY, figures)).is_equal(FigureText.DASH)
+
+
+## Bound again, the run must not come from the cache with the column of the old curves.
+func test_a_changed_track_drops_its_runs() -> void:
+	Session._runs = [{"run_id": "r", "alignment_id": "a"}, {"run_id": "other", "alignment_id": "b"}] as Array[Dictionary]
+	Session._run_tables["r"] = {"dt": 0.05, "table": _run(1, 0.0, 5.0)}
+	Session._run_tables["other"] = {"dt": 0.05, "table": _run(1, 0.0, 5.0)}
+	Session._drop_entity_caches("a")
+	assert_object(Session.run_table("r")).is_null()
+	assert_object(Session.run_table("other")).is_not_null()
+	Session._run_tables.erase("other")
+
+
 ## On foot: the track's own figures of the nearest place, and no value where only a moving train has one.
 func test_the_figures_of_a_place() -> void:
 	_tables["a"] = _curve("a")
@@ -194,14 +245,14 @@ func test_the_figures_of_a_place() -> void:
 	_place.about = PackedFloat64Array([1250.0, 0.0, 30.0])
 	var figures := _figures.compute(_place)
 	assert_bool(figures.of_train).is_false()
-	assert_float(figures.station_m).is_equal_approx(1250.0, 0.01)
-	assert_float(figures.offset_m).is_equal_approx(30.0, 0.01)
-	assert_float(figures.gradient).is_equal_approx(0.012, 1e-6)
+	_near(figures.station_m, 1250.0, 0.01)
+	_near(figures.offset_m, 30.0, 0.01)
+	_near(figures.gradient, 0.012, 1e-6)
 	assert_int(figures.turn).is_equal(1)
 	assert_str(FigureText.title(figures)).is_equal("Nearest track, 30 m away")
 	for id: StringName in [FigureText.SPEED, FigureText.ACCELERATION, FigureText.DEFICIENCY, FigureText.PERMITTED]:
 		assert_str(FigureText.value(id, figures)).is_equal(FigureText.DASH)
-	assert_float(figures.next_stop_m).is_equal_approx(150.0, 0.01)
+	_near(figures.next_stop_m, 150.0, 0.01)
 
 
 func test_nothing_is_shown_as_a_number_without_a_track_or_a_run() -> void:
@@ -220,32 +271,48 @@ func test_a_run_without_the_column_has_no_deficiency() -> void:
 	assert_bool(is_nan(PlanFixture.run("r").cant_deficiency_at(5.0))).is_true()
 	var run := _run(1, 0.0, 12.0).shifted(100.0, 1000.0)
 	assert_bool(is_nan(run.cant_deficiency_at(50.0))).is_true()
-	assert_float(run.cant_deficiency_at(110.0)).is_equal_approx(12.0, NEAR)
+	_near(run.cant_deficiency_at(110.0), 12.0, NEAR)
 
 
 # --- the permitted speed ------------------------------------------------------------------------------------------------------------
 
+## Computed speeds as `speeds.get` sends them: 72 km/h on I100, and on I150 90 km/h with a step to 144 km/h at 100 m.
+func _speeds_reply(stale: bool) -> IpcEnvelope:
+	var reply := IpcEnvelope.new()
+	reply.type = "res"
+	reply.result = {"stale": stale, "tiers": [{"tier": "I100", "offset": 0, "count": 2}, {"tier": "I150", "offset": 2, "count": 4}]}
+	reply.blobs = {"station": PackedFloat32Array([0.0, 200.0, 0.0, 100.0, 100.0, 200.0]),
+		"speed": PackedFloat32Array([20.0, 20.0, 25.0, 25.0, 40.0, 40.0])}
+	return reply
+
+
 func test_the_permitted_speed_is_the_tiers_and_never_above_the_line_speed() -> void:
 	var asked := []
-	var line := [100.0]
+	var stale := [true]
 	var speeds: PermittedSpeeds = auto_free(PermittedSpeeds.new())
 	add_child(speeds)
 	speeds.set_request_override(func(method: String, _params: Dictionary) -> IpcEnvelope:
 		asked.append(method)
 		await get_tree().process_frame
-		var reply := IpcEnvelope.new()
-		reply.type = "res"
-		reply.result = {"line_speed_kmh": line[0]} if method == "design.get" else {"stale": true, "tiers": []}
-		return reply)
+		if method == "speeds.get":
+			return _speeds_reply(stale[0])
+		var design := IpcEnvelope.new()
+		design.type = "res"
+		design.result = {"line_speed_kmh": 100.0}
+		return design)
 	assert_bool(is_nan(speeds.kmh("a", "", 10.0))).is_true()
 	for _frame in 4:
 		await get_tree().process_frame
-	assert_float(speeds.kmh("a", "", 10.0)).is_equal_approx(100.0, NEAR)
+	# Stale speeds are not taken, and the line speed alone is not what a curve permits.
+	assert_bool(is_nan(speeds.kmh("a", "", 10.0))).is_true()
 	assert_array(asked).is_equal(["speeds.get", "design.get"])
-	speeds._tracks["a"]["tiers"] = {
-		"I100": {"station": PackedFloat64Array([0.0, 100.0]), "speed_ms": PackedFloat64Array([20.0, 20.0])},
-		"I150": {"station": PackedFloat64Array([0.0, 100.0, 100.0, 200.0]), "speed_ms": PackedFloat64Array([25.0, 25.0, 40.0, 40.0])}}
-	assert_float(speeds.kmh("a", "", 50.0)).is_equal_approx(72.0, NEAR)
-	assert_float(speeds.kmh("a", "I150", 50.0)).is_equal_approx(90.0, NEAR)
-	assert_float(speeds.kmh("a", "I150", 150.0)).is_equal_approx(100.0, NEAR)
-	assert_int(asked.size()).is_equal(2)
+	stale[0] = false
+	EventBus.runs_changed.emit()
+	speeds.kmh("a", "", 10.0)
+	for _frame in 4:
+		await get_tree().process_frame
+	_near(speeds.kmh("a", "", 50.0), 72.0, NEAR)
+	_near(speeds.kmh("a", "I150", 50.0), 90.0, NEAR)
+	_near(speeds.kmh("a", "I150", 150.0), 100.0, NEAR)
+	assert_bool(is_nan(speeds.kmh("a", "I150", 250.0))).is_true()
+	assert_int(asked.size()).is_equal(4)
