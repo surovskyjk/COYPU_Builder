@@ -348,3 +348,17 @@ func test_the_sheets_cells_do_not_overlap() -> void:
 		assert_bool(all.encloses(cells[i])).append_failure_message("cell %d" % i).is_true()
 		for j in i:
 			assert_bool(cells[i].intersects(cells[j])).append_failure_message("cells %d and %d" % [i, j]).is_false()
+
+
+## A train's insides are built one part a frame after it came, so entering the cab finds them ready and halts nothing.
+func test_the_insides_are_ready_before_the_cab_is_entered() -> void:
+	CabKit.forget_all()
+	_board("emu_generic")
+	for i in 12:
+		_ride.advance(_DT)
+	var kit := CabKit.of(_train.car(0).spec())
+	assert_object(kit._inside).is_not_null()
+	assert_object(kit._fittings).is_not_null()
+	assert_object(CabKit.of(_train.car(1).spec())._inside).is_not_null()
+	assert_array(_ride._to_build).is_empty()
+	assert_object(_train.car(0).cab()).is_null()

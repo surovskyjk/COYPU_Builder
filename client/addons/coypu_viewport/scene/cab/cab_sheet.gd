@@ -114,7 +114,7 @@ func _fitted(text: String, wide: float, px: int) -> String:
 func _draw_driver() -> void:
 	draw_rect(DRIVER, BACK)
 	if not bool(readings["bound"]):
-		_middle(tr("No run", &"cab"), DRIVER.get_center(), 26, GREY)
+		_middle(tr("No run", "cab"), DRIVER.get_center(), 26, GREY)
 		_draw_note()
 		return
 	_draw_target()
@@ -126,7 +126,7 @@ func _draw_driver() -> void:
 
 func _draw_note() -> void:
 	draw_rect(Rect2(0, 456, 640, 24), PANE)
-	_middle(tr("Illustration, not a certified display", &"cab"), Vector2(320, 468), 14, GREY)
+	_middle(tr("Illustration, not a certified display", "cab"), Vector2(320, 468), 14, GREY)
 
 
 ## The distance to the next lower speed or stop, in figures and as a bar up to 1 000 m.
@@ -245,8 +245,8 @@ func _draw_plan() -> void:
 			continue
 		used.append(y)
 		draw_rect(Rect2(x + 46, y - 6, 12, 12), YELLOW)
-		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", &"cab"), 104, 14), Vector2(x + 63, y + 5), 14, WHITE)
-	_text(tr("Ahead, m", &"cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 14, GREY)
+		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", "cab"), 104, 14), Vector2(x + 63, y + 5), 14, WHITE)
+	_text(tr("Ahead, m", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 14, GREY)
 
 
 ## Whether the speed falls at `change`, seen from the one before it.
@@ -265,15 +265,15 @@ func _draw_lines() -> void:
 	var y := 379.0
 	_text(_fitted(target_text(readings), 620, 18), Vector2(12, y), 18, WHITE)
 	var permitted := float(readings["permitted_ms"])
-	var source := tr("No permitted speed for this run", &"cab")
+	var source := tr("No permitted speed for this run", "cab")
 	if not is_nan(permitted):
-		source = tr("Permitted %s km/h, computed for %s", &"cab") % [Fmt.count(roundi(permitted * CabReadings.KMH)), String(readings["tier"])]
+		source = tr("Permitted %s km/h, computed for %s", "cab") % [Fmt.count(roundi(permitted * CabReadings.KMH)), String(readings["tier"])]
 		if bool(readings["provisional"]):
-			source += ", " + tr("provisional", &"cab")
+			source += ", " + tr("provisional", "cab")
 	_text(_fitted(source, 620, 16), Vector2(12, y + 23), 16, WHITE if not is_nan(permitted) else MID)
 	var place := Fmt.station(float(readings["station_m"]))
 	if not is_nan(readings["gradient"]):
-		place += "   " + tr("Gradient %s ‰", &"cab") % Fmt.number(float(readings["gradient"]), 1)
+		place += "   " + tr("Gradient %s ‰", "cab") % Fmt.number(float(readings["gradient"]), 1)
 	_text(place, Vector2(12, y + 60), 16, GREY)
 	_text(time_text(readings), Vector2(330, y + 62), 20, WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 298)
 
@@ -281,19 +281,19 @@ func _draw_lines() -> void:
 static func target_text(read: Dictionary) -> String:
 	var name := String(read["stop_name"])
 	if bool(read["at_stop"]):
-		return TranslationServer.translate("At the stop", &"cab") + (": " + name if not name.is_empty() else "")
+		return TranslationServer.translate("At the stop", "cab") + (": " + name if not name.is_empty() else "")
 	match read["target"]:
 		CabReadings.TO_SPEED:
-			return TranslationServer.translate("Down to %s km/h in %s", &"cab") % [Fmt.count(roundi(float(read["target_ms"]) * CabReadings.KMH)), distance_text(float(read["target_m"]))]
+			return TranslationServer.translate("Down to %s km/h in %s", "cab") % [Fmt.count(roundi(float(read["target_ms"]) * CabReadings.KMH)), distance_text(float(read["target_m"]))]
 		CabReadings.TO_STOP:
-			return TranslationServer.translate("Stop in %s", &"cab") % distance_text(float(read["target_m"])) + (": " + name if not name.is_empty() else "")
+			return TranslationServer.translate("Stop in %s", "cab") % distance_text(float(read["target_m"])) + (": " + name if not name.is_empty() else "")
 	return ""
 
 
 ## The clock, and which clock it is: a run knows no time of the day, so its own time since its start is named so.
 static func time_text(read: Dictionary) -> String:
 	var clock := Fmt.duration(float(read["time_s"]), true)
-	return (TranslationServer.translate("Plan's time %s", &"cab") if bool(read["plan_clock"]) else TranslationServer.translate("Run time %s", &"cab")) % clock
+	return (TranslationServer.translate("Plan's time %s", "cab") if bool(read["plan_clock"]) else TranslationServer.translate("Run time %s", "cab")) % clock
 
 
 # --- the other parts ---------------------------------------------------------------------------------------------------
@@ -303,10 +303,10 @@ func _draw_side() -> void:
 	draw_rect(SIDE, Color(0.02, 0.05, 0.075))
 	var left := SIDE.position.x + 14.0
 	draw_rect(Rect2(SIDE.position, Vector2(SIDE.size.x, 40)), Color(0.05, 0.20, 0.30))
-	_text(_fitted(String(readings["train"]) if not String(readings["train"]).is_empty() else tr("Stops", &"cab"), SIDE.size.x - 28, 19), Vector2(left, 27), 19, WHITE)
+	_text(_fitted(String(readings["train"]) if not String(readings["train"]).is_empty() else tr("Stops", "cab"), SIDE.size.x - 28, 19), Vector2(left, 27), 19, WHITE)
 	var stops: Array = readings["stops"]
 	if stops.is_empty():
-		_text(tr("The run has no stops.", &"cab") if bool(readings["bound"]) else "", Vector2(left, 74), 17, MID)
+		_text(tr("The run has no stops.", "cab") if bool(readings["bound"]) else "", Vector2(left, 74), 17, MID)
 		return
 	var next := 0
 	while next < stops.size() - 1 and bool(stops[next]["passed"]):
@@ -318,7 +318,7 @@ func _draw_side() -> void:
 		if i == next:
 			draw_rect(Rect2(SIDE.position.x + 6, y - 21, SIDE.size.x - 12, 30), Color(0.09, 0.27, 0.38))
 		var color := MID if bool(stop["passed"]) else WHITE
-		var name := String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop %s", &"cab") % Fmt.count(i + 1)
+		var name := String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop %s", "cab") % Fmt.count(i + 1)
 		_text(_fitted(name, 250, 18), Vector2(left, y), 18, color)
 		_text(Fmt.duration(float(stop["arrive_s"]), true), Vector2(SIDE.end.x - 104, y), 18, color, HORIZONTAL_ALIGNMENT_RIGHT, 90)
 
@@ -326,10 +326,10 @@ func _draw_side() -> void:
 ## The two gauges stand where a cab has those of its brake. The project has no pressures, so they show what the run has: the acceleration, and the
 ## force when the run carries one.
 func _draw_gauges() -> void:
-	_draw_gauge(GAUGES[0], float(readings["accel"]) if bool(readings["bound"]) else 0.0, 1.5, "m/s²", tr("Acceleration", &"cab"), true)
+	_draw_gauge(GAUGES[0], float(readings["accel"]) if bool(readings["bound"]) else 0.0, 1.5, "m/s²", tr("Acceleration", "cab"), true)
 	var top := float(readings["force_top_kn"])
 	var has := not is_nan(readings["force_kn"]) and top > 0.0
-	_draw_gauge(GAUGES[1], float(readings["force_kn"]) if has else 0.0, nice_top(top) if has else 1.0, "kN", tr("Force", &"cab") if has else tr("No forces", &"cab"), has)
+	_draw_gauge(GAUGES[1], float(readings["force_kn"]) if has else 0.0, nice_top(top) if has else 1.0, "kN", tr("Force", "cab") if has else tr("No forces", "cab"), has)
 
 
 ## The end of a gauge that holds `value`: 1, 1.5, 2, 3, 4, 5 or 8 times a power of ten.
@@ -366,8 +366,8 @@ func _draw_gauge(cell: Rect2, value: float, top: float, unit: String, title: Str
 
 func _draw_radio() -> void:
 	draw_rect(RADIO, Color(0.10, 0.17, 0.12))
-	_middle(tr("Radio", &"cab"), RADIO.position + Vector2(120, 40), 30, Color(0.62, 0.86, 0.58))
-	_middle(tr("no connection", &"cab"), RADIO.position + Vector2(120, 82), 20, Color(0.45, 0.62, 0.42))
+	_middle(tr("Radio", "cab"), RADIO.position + Vector2(120, 40), 30, Color(0.62, 0.86, 0.58))
+	_middle(tr("no connection", "cab"), RADIO.position + Vector2(120, 82), 20, Color(0.45, 0.62, 0.42))
 
 
 ## A key: its sign, its word, and a bar that is lit as far as the key is on.

@@ -121,7 +121,7 @@ a místo Y platí B. Jen tlačítko nabídky zůstává na levém ovladači.
 
 | Ruka | Tlačítko | Kdy | Co dělá |
 |---|---|---|---|
-| Pravý ovladač | Spoušť | vždy | Stiskne tlačítko, na které míří paprsek. |
+| Pravý ovladač | Spoušť | vždy | Stiskne tlačítko nebo klávesu na pultu, na kterou míří paprsek. |
 | Pravý ovladač | Spoušť | při zapnutém **Měření** | Zadá bod měření. |
 | Pravý ovladač | Spoušť | při zapnutém příkazu **Poznámka** | Umístí poznámku tam, kam míří paprsek. |
 | Pravý ovladač | Páčka dopředu | při chůzi | Dopředu ukáže, kde budete stát; po puštění se tam přesunete. |
@@ -173,7 +173,7 @@ otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otev�
 vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
 **K zápěstí** ho vrátí. Má čtyři stránky:
 
-- **Místa**: režimy **Kabina**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
+- **Místa**: režimy **Kabina**, **Čelo**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
   podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
   místa se na něj přenesete. **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například
   13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
@@ -184,7 +184,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 - **Nápověda**: slovní popis tlačítek v právě zapnutém režimu a znovu **Ukažte mi, jak na to** a **Spustit průvodce**.
 
 **Vycentrovat** a **Opustit VR** jsou dole na každé stránce. Šedé tlačítko použít nelze; když na něj namíříte
-paprsek, dozvíte se proč. Například **Kabina** potřebuje jízdu se soupravou načtenou na ploše počítače.
+paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízdu se soupravou načtenou na ploše počítače.
 
 ![Stránka Místa na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
 
@@ -193,8 +193,13 @@ paprsek, dozvíte se proč. Například **Kabina** potřebuje jízdu se soupravo
 **Kabina** vás posadí na místo strojvedoucího v čelním voze soupravy, s očima tam, kde má kamera pohledu z
 kabiny na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon vnímáte ve skutečné velikosti a okraje
 pohledu ztmavnou, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. **Vycentrovat** vás vrátí
-na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Skříň vlastního vozu se kolem vás
-nekreslí, stejně jako v pohledu z kabiny na ploše počítače.
+na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Kabina se kolem
+vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#kabina-3).
+
+Pět kláves na pultu ovládáte paprskem: namiřte na klávesu, nad ní si přečtěte její název a stiskněte spoušť. Jsou to
+reflektory, světlo v kabině, stěrače, roleta a jas displeje. Páka se pohybuje podle jízdy a pohnout s ní nelze.
+
+**Čelo** vás veze 1,5 m před vlakem a mezi vámi a tratí nic není. Ostatní je stejné jako v kabině.
 
 ## Chůze podél trati
 

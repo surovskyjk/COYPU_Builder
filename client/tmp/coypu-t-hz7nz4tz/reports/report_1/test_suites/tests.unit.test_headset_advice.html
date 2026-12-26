@@ -34,12 +34,12 @@
 		<div class="report-container">
 			<h1>Testsuite Report</h1>
 			<div>
-				<span class="label">res://tests/unit/test_driver_cab.gd</span>
+				<span class="label">res://tests/unit/test_headset_advice.gd</span>
 			</div>
 			<div class="summary">
 				<div class="summary-item">
 					<span class="label">Tests</span>
-					<span class="value">13</span>
+					<span class="value">8</span>
 				</div>
 				<div class="summary-item">
 					<span class="label">Skipped</span>
@@ -51,7 +51,7 @@
 				</div>
 				<div class="summary-item">
 					<span class="label">Failures</span>
-					<span class="value">3</span>
+					<span class="value">0</span>
 				</div>
 				<div class="summary-item">
 					<span class="label">Orphans</span>
@@ -59,13 +59,13 @@
 				</div>
 				<div class="summary-item">
 					<span class="label">Duration</span>
-					<span class="value">599ms</span>
+					<span class="value">243ms</span>
 				</div>
 				<div class="success-rate">
-					<div class="check-icon status-error">✓</div>
+					<div class="check-icon status-passed">✓</div>
 					<div class="rate-text">
 						<span class="label">Success Rate</span>
-						<span class="value">76%</span>
+						<span class="value">100%</span>
 					</div>
 				</div>
 			</div>
@@ -73,7 +73,7 @@
 		<div class="breadcrumb">
 			<a href="../index.html"><span>All</span></a>
 			<a href="../path/tests.unit.html"><span>tests/unit</span></a>
-			<a class="active" href="#"><span>test_driver_cab</span></a>
+			<a class="active" href="#"><span>test_headset_advice</span></a>
 		</div>
 	</header>
 
@@ -94,16 +94,13 @@
 					<tbody>
 						
 								<tr class="testcase-group">
-									<td>test_every_cab_of_the_catalogue_lets_its_driver_see_the_track</td>
-									<td><span class="status status-failed">FAILED</span></td>
+									<td>test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages</td>
+									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>7ms</td>
+									<td>49ms</td>
 									<td class="report-column">
 										<pre>
-Expecting to be greater than or equal:
- 8 but was 0
-	at &#39;test_every_cab_of_the_catalogue_lets_its_driver_see_the_track&#39; in res://tests/unit/test_driver_cab.gd:112
 
 										</pre>
 									</td>
@@ -111,7 +108,63 @@ Expecting to be greater than or equal:
 
 
 								<tr class="testcase-group">
-									<td>test_the_cab_and_the_insides_keep_their_budgets</td>
+									<td>test_no_sentence_is_left_unfilled_or_in_english</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>92ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_the_walk_through_a_first_session</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>20ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_what_makes_vr_impossible_comes_first</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>10ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_the_public_network_is_no_matter_where_the_firewall_lets_the_software_in</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>8ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_an_answer_ages</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
@@ -125,11 +178,11 @@ Expecting to be greater than or equal:
 
 
 								<tr class="testcase-group">
-									<td>test_the_inside_is_drawn_only_round_the_camera</td>
+									<td>test_each_way_has_its_own_instructions</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>321ms</td>
+									<td>6ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -139,145 +192,11 @@ Expecting to be greater than or equal:
 
 
 								<tr class="testcase-group">
-									<td>test_a_camera_in_the_saloon_shows_that_car</td>
-									<td><span class="status status-error">ERROR</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>83ms</td>
-									<td class="report-column">
-										<pre>
-Godot Runtime Error !
-  &#39;Method/function failed. Returning: ERR_INVALID_PARAMETER&#39;
-	at &#39;setup&#39; in res://addons/coypu_viewport/scene/cab/cab_ride.gd:74
-	at &#39;test_a_camera_in_the_saloon_shows_that_car&#39; in res://tests/unit/test_driver_cab.gd:182
-Godot Runtime Error !
-  &#39;Method/function failed. Returning: ERR_INVALID_PARAMETER&#39;
-	at &#39;setup&#39; in res://addons/coypu_viewport/scene/cab/cab_ride.gd:75
-	at &#39;test_a_camera_in_the_saloon_shows_that_car&#39; in res://tests/unit/test_driver_cab.gd:182
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_mouse_presses_every_switch_and_each_has_its_effect</td>
+									<td>test_the_report_holds_nothing_private</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>25ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_headlight_switch_changes_the_light_on_the_track</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>16ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_mouse_works_only_the_keys_and_only_on_the_desktop</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>14ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_levers_follow_the_run_and_the_speeds_are_read_once_per_entry</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>16ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_nothing_of_the_train_is_in_the_view_from_in_front</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>7ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_a_drag_looks_round_and_the_follow_key_looks_ahead_again</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>14ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_key_4_is_the_view_from_in_front</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>12ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_sheet_is_drawn_seldom_and_only_for_the_cab</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>14ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_sheets_cells_do_not_overlap</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>7ms</td>
+									<td>8ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -296,7 +215,7 @@ Godot Runtime Error !
 	</main>
 
 	<footer>
-		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 20:47:11</p>
+		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 21:13:21</p>
 		<div class="status-legend">
 			<span class="status-legend-item">
 				<span class="status-box status-skipped"></span> Skipped

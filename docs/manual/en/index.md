@@ -58,7 +58,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
 3. [Projects, alignments and the Project Base Point](03-projects-and-alignments.md) — opening `.coypub`,
    `.coypu` and LandXML, coordinate systems, saving
 4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
-   Orbit / Wayside / Cab, the right-click ring, the view modes, names in the 3D view, settings
+   Orbit / Wayside / Cab / In front, the driver's cab, the right-click ring, the view modes, names in the 3D view, settings
 5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the timeline,
    stops, playback rate, shortcuts
 6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online

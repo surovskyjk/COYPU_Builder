@@ -46,7 +46,7 @@ Karta **Domů**:
 | **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
 | **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
 | **Koridor** | **Exportovat obálku…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
-| **Zobrazení** | **Orbit**, **U trati**, **Kabina** | `1`, `2`, `3` | [Tři kamery](#tři-kamery) |
+| **Zobrazení** | **Orbit**, **U trati**, **Kabina**, **Čelo** | `1`, `2`, `3`, `4` | [Čtyři kamery](#čtyři-kamery) |
 | **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
 | **Zobrazení** | **Hranice zdrojů** | `B` | [Kapitola 6](06-terrain-and-imagery.md#hranice-zdrojů) |
 | **Aplikace** | **Nastavení…** | `Ctrl+,` | [Nastavení](#nastavení) |
@@ -97,9 +97,9 @@ Když není vybráno nic, ukazuje **Projekt**: **Název**, **Soubor**, **Souř. 
 zdroje, [kapitola 6](06-terrain-and-imagery.md#inspektor-u-zdroje). **Podrobnosti ▸** otevře další řádky,
 například interní identifikátory; **Podrobnosti ▾** je opět zavře.
 
-## Tři kamery
+## Čtyři kamery
 
-Kameru zvolíte tlačítky ve skupině **Zobrazení** nebo klávesami `1`, `2` a `3`. Všechny tři sledují vlak
+Kameru zvolíte tlačítky ve skupině **Zobrazení** nebo klávesami `1`, `2`, `3` a `4`. Všechny čtyři sledují vlak
 jízdy; bez jízdy má smysl jen **Orbit**.
 
 ### Orbit (1)
@@ -125,10 +125,44 @@ trati.
 
 ### Kabina (3)
 
-Pohled strojvedoucího z čelního vozidla: 1,6 m nad jeho podlahou, blízko jeho předního konce. Pohled se naklání
-spolu s vozidlem, takže je v obloucích vidět převýšení.
+Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trolejbusy, autobusy a služební automobily mají
+každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
+v obloucích vidět převýšení. Tažením levým tlačítkem se rozhlížíte; `F` vrátí pohled dopředu.
 
-![Kamera Kabina: kolej před vlakem viděná z čelního vozidla](../img/04-cab.png)
+![Kabina: kolej za čelním sklem, pult s ukazateli, displej řidiče, seznam zastávek a pět kláves](../img/04-cab.png)
+
+**Displej řidiče** ukazuje hodnoty jízdy v místě vlaku:
+
+- rychlost na ciferníku, s dovolenou rychlostí vyznačenou na jeho okraji;
+- vzdálenost k tomu, co přijde: k nižší dovolené rychlosti, nebo k další zastávce;
+- pás příštích 4 km se sklony, se změnami dovolené rychlosti a se zastávkami;
+- staničení, sklon a čas jízdy, nebo čas plánu, když se přehrává provozní plán.
+
+Dovolená rychlost je tu jen tehdy, když jsou pro návrh, na kterém se jízda počítala, vypočteny rychlosti pro stejné
+rychlostní pásmo a od té doby se nic nezměnilo. Jinak displej napíše, že žádná není. Ukazatele měří tažnou a brzdnou
+sílu, pokud ji jízda má, a zrychlení. Displej je ilustrace toho, co řidič vidí. Není to certifikovaný displej
+a nedokládá, co by ukázal skutečný.
+
+**Klávesy na pultu** ovládáte kliknutím. Když na klávesu najedete, ukáže se její název a poloha; každé kliknutí ji
+posune o jednu polohu:
+
+| Klávesa | Polohy |
+|---|---|
+| **Reflektory** | vypnuto, tlumené, plné |
+| **Světlo** | vypnuto, zapnuto |
+| **Stěrače** | vypnuto, pomalu, rychle |
+| **Roleta** | vytažená, mírně stažená, napůl stažená |
+| **Displej** | tři stupně jasu |
+
+Builder přehrává už vypočtenou jízdu. Páka tahu a brzdy se proto pohybuje podle jízdy a rukou s ní pohnout nelze.
+Nouzová brzda, přepínač směru, pedál a radiostanice jsou tu jen na pohled.
+
+### Čelo (4)
+
+Pohled z místa 1,5 m před vlakem, 1,6 m nad jeho podlahou. Z vlaku není v obraze nic. Tažením se rozhlížíte; `F` vrátí
+pohled dopředu.
+
+![Kamera Čelo: kolej bez čehokoli ve výhledu](../img/04-front.png)
 
 ## Kruhová nabídka pravého tlačítka
 

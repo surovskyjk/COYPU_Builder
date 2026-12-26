@@ -58,15 +58,15 @@ func wiper_strokes() -> float:
 static func label(id: StringName) -> String:
 	match id:
 		HEADLIGHTS:
-			return TranslationServer.translate("Headlights", &"cab")
+			return TranslationServer.translate("Headlights", "cab")
 		CAB_LIGHT:
-			return TranslationServer.translate("Cab light", &"cab")
+			return TranslationServer.translate("Cab light", "cab")
 		WIPERS:
-			return TranslationServer.translate("Wipers", &"cab")
+			return TranslationServer.translate("Wipers", "cab")
 		SUN_BLIND:
-			return TranslationServer.translate("Sun blind", &"cab")
+			return TranslationServer.translate("Sun blind", "cab")
 		BRIGHTNESS:
-			return TranslationServer.translate("Display", &"cab")
+			return TranslationServer.translate("Display", "cab")
 	return ""
 
 
@@ -75,13 +75,13 @@ func state_text(id: StringName) -> String:
 	var at := position(id)
 	match id:
 		HEADLIGHTS:
-			return [TranslationServer.translate("off", &"cab"), TranslationServer.translate("dimmed", &"cab"), TranslationServer.translate("full", &"cab")][at]
+			return [TranslationServer.translate("off", "cab"), TranslationServer.translate("dimmed", "cab"), TranslationServer.translate("full", "cab")][at]
 		CAB_LIGHT:
-			return [TranslationServer.translate("off", &"cab"), TranslationServer.translate("on", &"cab")][at]
+			return [TranslationServer.translate("off", "cab"), TranslationServer.translate("on", "cab")][at]
 		WIPERS:
-			return [TranslationServer.translate("off", &"cab"), TranslationServer.translate("slow", &"cab"), TranslationServer.translate("fast", &"cab")][at]
+			return [TranslationServer.translate("off", "cab"), TranslationServer.translate("slow", "cab"), TranslationServer.translate("fast", "cab")][at]
 		SUN_BLIND:
-			return [TranslationServer.translate("up", &"cab"), TranslationServer.translate("a little down", &"cab"), TranslationServer.translate("half down", &"cab")][at]
+			return [TranslationServer.translate("up", "cab"), TranslationServer.translate("a little down", "cab"), TranslationServer.translate("half down", "cab")][at]
 		BRIGHTNESS:
 			return Fmt.count(at + 1) + "/" + Fmt.count(POSITIONS[BRIGHTNESS])
 	return ""

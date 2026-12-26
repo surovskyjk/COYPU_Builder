@@ -36,7 +36,8 @@ Každé vozidlo je model, který Builder vytvoří z jeho rozměrů a barvy: tva
 řidiče, podvozky, kola, která se otáčejí podle ujeté dráhy, spřáhla nebo přechodové měchy, které se v oblouku
 ohýbají, a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového vodiče (5,5 m). Okny je
 vidět dovnitř na sedadla, madla a pult řidiče. Panel nad čelním sklem a vedle dveří ukazuje poslední zastavení
-jízdy, nebo název vozidla, když jízda žádné zastavení nemá.
+jízdy, nebo název vozidla, když jízda žádné zastavení nemá. Když je kamera uvnitř vozidla, vykreslí se podrobně jeho
+sedadla, stolky, police na zavazadla, dveře, přechody mezi vozy a světla.
 
 Bílá světla vpředu a červená vzadu ukazují, kterým směrem vlak jede. Když je slunce nízko nebo pod obzorem,
 rozsvítí se světla uvnitř a čelní světla osvětlí trať. Čas slunce nastavíte v okně **Nastavení**
@@ -278,11 +279,12 @@ přejdete na jejich čas:
 
 ## Sledování vlaku kamerami
 
-Všechny tři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#tři-kamery)):
+Všechny čtyři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#čtyři-kamery)):
 
 - **Orbit** drží čelní vozidlo s mírným zpožděním uprostřed pohledu, zatímco kamerou otáčíte a přibližujete;
 - **U trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
-- **Kabina** ukazuje trať před vlakem z čelního vozidla.
+- **Kabina** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
+- **Čelo** ukazuje trať z místa těsně před vlakem, bez čehokoli ve výhledu.
 
 ## Sledování jízdy na kartě Podélný profil
 

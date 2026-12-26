@@ -1,7 +1,7 @@
 class_name CabKit
 extends RefCounted
-## What is built for the inside of one kind of car (T-327), once per kind and shared: the cab's layout, which the cameras need, and, only when a camera
-## first goes in, the cab's fittings and the near body with its full interior. A car seen from outside never builds any of it.
+## What is built for the inside of one kind of car (T-327), once per kind and shared: the cab's layout, which the cameras need, the cab's
+## fittings and the near body with its full interior. [CabRide] has them built, one part a frame, when a train comes; nothing of them is drawn from outside.
 
 static var _kits: Dictionary = {}
 
@@ -18,6 +18,17 @@ static func of(spec: Dictionary) -> CabKit:
 	if not _kits.has(key):
 		_kits[key] = _make(spec)
 	return _kits[key]
+
+
+## Builds one part ahead of its use: the fittings, or the near body.
+static func build_part(spec: Dictionary, with_fittings: bool) -> void:
+	var kit := of(spec)
+	if kit == null:
+		return
+	if with_fittings:
+		kit.fittings()
+	else:
+		kit.inside()
 
 
 static func forget_all() -> void:

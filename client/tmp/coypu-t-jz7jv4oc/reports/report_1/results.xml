@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites id="2026-12-26" name="report_1" tests="16" failures="4" skipped="0" flaky="0" time="0.000">
+	<testsuite id="0" name="test_station_field" package="tests/unit" timestamp="2026-12-26T21:14:05" hostname="localhost" tests="8" failures="0" errors="0" skipped="0" flaky="0" time="0.125">
+		<testcase name="test_every_form_of_a_station_names_the_same_place" classname="test_station_field" time="0.009">
+		</testcase>
+		<testcase name="test_a_bare_number_is_kilometres_with_decimals_and_metres_without_or_from_four_digits" classname="test_station_field" time="0.007">
+		</testcase>
+		<testcase name="test_what_is_no_station_is_refused" classname="test_station_field" time="0.008">
+		</testcase>
+		<testcase name="test_what_the_app_shows_reads_back" classname="test_station_field" time="0.007">
+		</testcase>
+		<testcase name="test_the_field_shows_kilometres_and_never_rounds_its_value" classname="test_station_field" time="0.024">
+		</testcase>
+		<testcase name="test_the_field_takes_every_form_and_gives_metres" classname="test_station_field" time="0.013">
+		</testcase>
+		<testcase name="test_the_shown_text_of_the_owners_value_means_that_value" classname="test_station_field" time="0.009">
+		</testcase>
+		<testcase name="test_the_arrows_step_a_metre" classname="test_station_field" time="0.009">
+		</testcase>
+	</testsuite>
+	<testsuite id="1" name="test_headset_advice" package="tests/unit" timestamp="2026-12-26T21:14:05" hostname="localhost" tests="8" failures="4" errors="0" skipped="0" flaky="0" time="0.288">
+		<testcase name="test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages" classname="test_headset_advice" time="0.053">
+			<failure message="FAILED: res://tests/unit/test_headset_advice.gd:146" type="FAILURE">
+<![CDATA[
+Expecting:
+ 'Grafická karta: Example GPU, volné 6.0 z 8.0 GB.'
+ do contains
+ 'Example GPU, volné 6,0 z 8,0 GB'
+	at 'test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages' in res://tests/unit/test_headset_advice.gd:146
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_headset_advice.gd:146" type="FAILURE">
+<![CDATA[
+Expecting:
+ 'Grafická karta: Example GPU, volné 1.0 z 8.0 GB. To je málo: zavřete ostatní programy, které kreslí 3D nebo přehrávají video.'
+ do contains
+ 'volné 1,0 z 8,0 GB. To je málo'
+	at 'test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages' in res://tests/unit/test_headset_advice.gd:146
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_headset_advice.gd:146" type="FAILURE">
+<![CDATA[
+Expecting:
+ 'Volné paměti je málo: 3.0 z 32.0 GB. Před delší prohlídkou restartujte počítač.'
+ do contains
+ 'Volné paměti je málo: 3,0 z 32,0 GB. Před delší prohlídkou restartujte počítač.'
+	at 'test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages' in res://tests/unit/test_headset_advice.gd:146
+]]>
+			</failure>
+			<failure message="FAILED: res://tests/unit/test_headset_advice.gd:146" type="FAILURE">
+<![CDATA[
+Expecting:
+ 'Čas na jeden snímek: grafická karta 6.0 ms, procesor 5.0 ms. Každý musí zůstat pod 11.1 ms.'
+ do contains
+ 'grafická karta 6,0 ms, procesor 5,0 ms. Každý musí zůstat pod 11,1 ms'
+	at 'test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages' in res://tests/unit/test_headset_advice.gd:146
+]]>
+			</failure>
+		</testcase>
+		<testcase name="test_no_sentence_is_left_unfilled_or_in_english" classname="test_headset_advice" time="0.121">
+		</testcase>
+		<testcase name="test_the_walk_through_a_first_session" classname="test_headset_advice" time="0.022">
+		</testcase>
+		<testcase name="test_what_makes_vr_impossible_comes_first" classname="test_headset_advice" time="0.011">
+		</testcase>
+		<testcase name="test_the_public_network_is_no_matter_where_the_firewall_lets_the_software_in" classname="test_headset_advice" time="0.009">
+		</testcase>
+		<testcase name="test_an_answer_ages" classname="test_headset_advice" time="0.007">
+		</testcase>
+		<testcase name="test_each_way_has_its_own_instructions" classname="test_headset_advice" time="0.007">
+		</testcase>
+		<testcase name="test_the_report_holds_nothing_private" classname="test_headset_advice" time="0.010">
+		</testcase>
+	</testsuite>
+</testsuites>

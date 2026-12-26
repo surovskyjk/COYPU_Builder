@@ -116,7 +116,7 @@ variant with their length in seconds.
 - **Along the track** — the camera rides along the alignment the playback shows (or the first one), 3 m above the
   track, from the train's place for 1 km at 20 m/s, looking 50 m ahead.
 - **With the run, in the cab** — the camera rides in the cab of the run being played, from the run's time for 30
-  seconds.
+  seconds. The exported picture shows the line without the cab around it.
 
 Choose a path in the list to work on it. Write a new name in the field beside **New** and press Enter to rename
 it; **Delete** removes it. Each change is one step in the history, so **Ctrl+Z** takes it back.

@@ -31,8 +31,8 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
 | `Home`, `End` | Přejde na začátek nebo na konec jízdy |
 | `[`, `]` | Zpomalí nebo zrychlí přehrávání |
-| `1`, `2`, `3` | Kamera **Orbit**, **U trati**, **Kabina** |
-| `F` | Kamera sleduje vlak |
+| `1`, `2`, `3`, `4` | Kamera **Orbit**, **U trati**, **Kabina**, **Čelo** |
+| `F` | Kamera sleduje vlak; v kabině a před vlakem vrátí pohled dopředu |
 | `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
 | `B` | Zobrazí nebo skryje hranice zdrojů |
 | Klávesa Nabídka, `Shift+F10` | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |

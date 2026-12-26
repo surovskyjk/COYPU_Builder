@@ -29,7 +29,9 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
 ## Interfaces
 
 - `CabLayout.of(spec) -> CabLayout`: `eye`, `floor_y`, `desk`, `kind`; `CabCamera.eye_offset(spec)` keeps its signature and reads it.
-- `Car.show_inside(Car.Inside)`: `NONE`, `PASSENGER`, `CAB`. `Car.cab() -> CabInterior`.
+- `Car.show_inside(on)`, `Car.is_inside_shown()`, `Car.inside()`, `Car.cab() -> CabInterior`, `Car.show_to_cab(on)`, `Car.set_lamp_level(level)`,
+  `Car.holds(point)`.
+- `CabRide`: decides each frame which insides are drawn, asks for the permitted speeds, draws the display and takes the presses, for the PC and VR alike.
 - `CabSwitches`: the state, `press(id)`, `changed(id)`. `CabInterior.control_at(from, direction) -> StringName` in the car's axes.
 - `CabReadings.read(...) -> Dictionary`: pure; every value shown on the desk comes from it.
 - `CameraManager.Mode.FRONT` and `XrRig.Mode.FRONT`.
@@ -47,6 +49,31 @@ is shown. No downloaded models, no maker names, no logos. A budget of T-310 for 
 3. Every switch pressed by a mouse event and by a controller's trigger; its effect read from the scene.
 4. The view in front of the train has no part of the train in its frustum, on both sides of the rig (PC, VR).
 5. Pictures of each kind of cab, by day and in the evening, of the inside of a car and of the view in front. Chapters 04, 05, 11 and 30 (en, cs).
+
+## Deliverables
+
+`client/addons/coypu_viewport/scene/cab/` (new), `scene/vehicles/vehicle_saloon.gd`, `cameras/ride_camera.gd`, `cameras/front_camera.gd` (new); the
+vehicle scripts, the camera manager and the cab camera of `coypu_viewport`; the ribbon and an icon of `coypu_shell`; the cab mode, panel, actions, pointer
+and rig of `coypu_xr`; `RunTable` of `coypu_core`; `VideoWriter` of `coypu_output`; `client/scene/main.gd`, `client/project.godot`; the picture stage
+`client/tools/capture/cab_stage.tscn` with its made-up line `cab_line.gd`; tests; the translations; chapters 02, 04, 05, 11, 28 and 30.
+
+## Pictures
+
+`client/tools/capture/cab_stage.tscn` needs no backend and no graphics card, so it also runs under `xvfb-run` with Mesa:
+`godot --path client res://tools/capture/cab_stage.tscn -- --out=<folder> --size=1280x720 --shots=emu_generic/cab/day/pitch=-9,emu_generic/front/day`.
+A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=value…`.
+
+## As built
+
+- A cab is modelled from the car's own shell, once per kind of car, and built one part a frame after a train comes, so entering it halts nothing.
+- The driver's seat is in the middle of a train's or a tram's cab and on the left of a road vehicle's. The PC's camera looks 9° down, so that the desk's
+  keys are in the picture; dragging looks round, up to 150° to each side, and F looks ahead. In VR the view never turns by itself.
+- The headlights begin dimmed, as they burned before; *full* is 1.7 times as bright. The switches keep their positions when another train comes.
+- The clock on the display is the run's or the plan's and is named so. Builder has no time of the day.
+- The gauges show force and acceleration, not brake pressure: the project has no brake pressure.
+- The radio says *no connection*, and the emergency brake, the direction switch and the pedal are only to be seen.
+- A permitted speed is shown only when the run was computed for a design's tier and neither the run nor the speeds are out of date.
+- Exported videos *with the run, in the cab* keep the eye of T-124 and show no cab.
 
 ## Out of scope
 

@@ -34,12 +34,12 @@
 		<div class="report-container">
 			<h1>Testsuite Report</h1>
 			<div>
-				<span class="label">res://tests/unit/test_cab_mode.gd</span>
+				<span class="label">res://tests/unit/test_vr_actions.gd</span>
 			</div>
 			<div class="summary">
 				<div class="summary-item">
 					<span class="label">Tests</span>
-					<span class="value">9</span>
+					<span class="value">7</span>
 				</div>
 				<div class="summary-item">
 					<span class="label">Skipped</span>
@@ -51,7 +51,7 @@
 				</div>
 				<div class="summary-item">
 					<span class="label">Failures</span>
-					<span class="value">1</span>
+					<span class="value">0</span>
 				</div>
 				<div class="summary-item">
 					<span class="label">Orphans</span>
@@ -59,10 +59,10 @@
 				</div>
 				<div class="summary-item">
 					<span class="label">Duration</span>
-					<span class="value">614ms</span>
+					<span class="value">165ms</span>
 				</div>
 				<div class="success-rate">
-					<div class="check-icon status-error">✓</div>
+					<div class="check-icon status-passed">✓</div>
 					<div class="rate-text">
 						<span class="label">Success Rate</span>
 						<span class="value">100%</span>
@@ -73,7 +73,7 @@
 		<div class="breadcrumb">
 			<a href="../index.html"><span>All</span></a>
 			<a href="../path/tests.unit.html"><span>tests/unit</span></a>
-			<a class="active" href="#"><span>test_cab_mode</span></a>
+			<a class="active" href="#"><span>test_vr_actions</span></a>
 		</div>
 	</header>
 
@@ -94,11 +94,11 @@
 					<tbody>
 						
 								<tr class="testcase-group">
-									<td>test_a_recentre_puts_the_head_at_the_eye_point_facing_the_direction_of_travel</td>
+									<td>test_every_action_is_bound_where_the_table_says</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>148ms</td>
+									<td>25ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -108,11 +108,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_the_head_moves_freely_from_the_eye_point_after_a_recentre</td>
+									<td>test_the_poses_and_the_vibration_are_bound_on_both_controllers</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>43ms</td>
+									<td>23ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -122,11 +122,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_the_ride_follows_the_body_through_a_shift</td>
+									<td>test_the_face_buttons_have_the_letters_the_texts_say</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>46ms</td>
+									<td>17ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -136,11 +136,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_a_snap_turn_in_the_cab_keeps_the_head_in_place</td>
+									<td>test_the_controller_is_drawn_as_the_real_one_is</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>42ms</td>
+									<td>12ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -150,11 +150,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_without_a_run_the_cab_is_disabled_with_its_key</td>
+									<td>test_every_action_has_its_texts_and_a_place_on_the_controller</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>43ms</td>
+									<td>11ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -164,11 +164,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_a_station_jump_in_the_cab_seeks_the_playback</td>
+									<td>test_the_rows_follow_the_mode_the_tool_and_the_hand</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>42ms</td>
+									<td>10ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -178,42 +178,11 @@
 
 
 								<tr class="testcase-group">
-									<td>test_the_cab_hides_the_lead_cars_body_from_the_headset</td>
+									<td>test_the_manual_has_every_action_in_the_same_words</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>42ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_trigger_presses_a_key_of_the_desk</td>
-									<td><span class="status status-error">ERROR</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>109ms</td>
-									<td class="report-column">
-										<pre>
-Godot Runtime Error !
-  &#39;Invalid call. Nonexistent function &#39;set_pose&#39; in base &#39;XRInterfaceExtension (MockXRInterface)&#39;.&#39;
-	at &#39;test_the_trigger_presses_a_key_of_the_desk&#39; in res://tests/unit/test_cab_mode.gd:231
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_ride_in_front_has_the_train_behind_it</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>49ms</td>
+									<td>14ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -232,7 +201,7 @@ Godot Runtime Error !
 	</main>
 
 	<footer>
-		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 20:47:11</p>
+		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 21:12:30</p>
 		<div class="status-legend">
 			<span class="status-legend-item">
 				<span class="status-box status-skipped"></span> Skipped

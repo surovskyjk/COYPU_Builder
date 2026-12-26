@@ -34,12 +34,12 @@
 		<div class="report-container">
 			<h1>Testsuite Report</h1>
 			<div>
-				<span class="label">res://tests/unit/test_cab_readings.gd</span>
+				<span class="label">res://tests/unit/test_headset_advice.gd</span>
 			</div>
 			<div class="summary">
 				<div class="summary-item">
 					<span class="label">Tests</span>
-					<span class="value">11</span>
+					<span class="value">8</span>
 				</div>
 				<div class="summary-item">
 					<span class="label">Skipped</span>
@@ -59,13 +59,13 @@
 				</div>
 				<div class="summary-item">
 					<span class="label">Duration</span>
-					<span class="value">145ms</span>
+					<span class="value">288ms</span>
 				</div>
 				<div class="success-rate">
 					<div class="check-icon status-failed">✓</div>
 					<div class="rate-text">
 						<span class="label">Success Rate</span>
-						<span class="value">63%</span>
+						<span class="value">50%</span>
 					</div>
 				</div>
 			</div>
@@ -73,7 +73,7 @@
 		<div class="breadcrumb">
 			<a href="../index.html"><span>All</span></a>
 			<a href="../path/tests.unit.html"><span>tests/unit</span></a>
-			<a class="active" href="#"><span>test_cab_readings</span></a>
+			<a class="active" href="#"><span>test_headset_advice</span></a>
 		</div>
 	</header>
 
@@ -94,11 +94,45 @@
 					<tbody>
 						
 								<tr class="testcase-group">
-									<td>test_the_next_lower_speed_is_found_ahead_and_a_higher_one_is_no_target</td>
+									<td>test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages</td>
+									<td><span class="status status-failed">FAILED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>53ms</td>
+									<td class="report-column">
+										<pre>
+Expecting:
+ &#39;Grafická karta: Example GPU, volné 6.0 z 8.0 GB.&#39;
+ do contains
+ &#39;Example GPU, volné 6,0 z 8,0 GB&#39;
+	at &#39;test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages&#39; in res://tests/unit/test_headset_advice.gd:146
+Expecting:
+ &#39;Grafická karta: Example GPU, volné 1.0 z 8.0 GB. To je málo: zavřete ostatní programy, které kreslí 3D nebo přehrávají video.&#39;
+ do contains
+ &#39;volné 1,0 z 8,0 GB. To je málo&#39;
+	at &#39;test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages&#39; in res://tests/unit/test_headset_advice.gd:146
+Expecting:
+ &#39;Volné paměti je málo: 3.0 z 32.0 GB. Před delší prohlídkou restartujte počítač.&#39;
+ do contains
+ &#39;Volné paměti je málo: 3,0 z 32,0 GB. Před delší prohlídkou restartujte počítač.&#39;
+	at &#39;test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages&#39; in res://tests/unit/test_headset_advice.gd:146
+Expecting:
+ &#39;Čas na jeden snímek: grafická karta 6.0 ms, procesor 5.0 ms. Každý musí zůstat pod 11.1 ms.&#39;
+ do contains
+ &#39;grafická karta 6,0 ms, procesor 5,0 ms. Každý musí zůstat pod 11,1 ms&#39;
+	at &#39;test_each_combination_of_facts_has_its_state_and_its_sentence_in_both_languages&#39; in res://tests/unit/test_headset_advice.gd:146
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_no_sentence_is_left_unfilled_or_in_english</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>14ms</td>
+									<td>121ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -108,7 +142,21 @@
 
 
 								<tr class="testcase-group">
-									<td>test_the_way_back_meets_the_same_speeds_from_the_other_side</td>
+									<td>test_the_walk_through_a_first_session</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>22ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_what_makes_vr_impossible_comes_first</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
@@ -122,19 +170,13 @@
 
 
 								<tr class="testcase-group">
-									<td>test_the_speeds_ahead_are_listed_where_they_change</td>
-									<td><span class="status status-failed">FAILED</span></td>
+									<td>test_the_public_network_is_no_matter_where_the_firewall_lets_the_software_in</td>
+									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
-									<td>10ms</td>
+									<td>9ms</td>
 									<td class="report-column">
 										<pre>
-GdUnitFloatAssert inital error, unexpected type &lt;int&gt;
-	at &#39;test_the_speeds_ahead_are_listed_where_they_change&#39; in res://tests/unit/test_cab_readings.gd:48
-GdUnitFloatAssert inital error, unexpected type &lt;int&gt;
-	at &#39;test_the_speeds_ahead_are_listed_where_they_change&#39; in res://tests/unit/test_cab_readings.gd:48
-GdUnitFloatAssert inital error, unexpected type &lt;int&gt;
-	at &#39;test_the_speeds_ahead_are_listed_where_they_change&#39; in res://tests/unit/test_cab_readings.gd:48
 
 										</pre>
 									</td>
@@ -142,164 +184,39 @@ GdUnitFloatAssert inital error, unexpected type &lt;int&gt;
 
 
 								<tr class="testcase-group">
-									<td>test_a_sloping_fall_is_one_target</td>
+									<td>test_an_answer_ages</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>7ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_each_way_has_its_own_instructions</td>
+									<td><span class="status status-passed">PASSED</span></td>
+									<td>0</td>
+									<td>0</td>
+									<td>7ms</td>
+									<td class="report-column">
+										<pre>
+
+										</pre>
+									</td>
+								</tr>
+
+
+								<tr class="testcase-group">
+									<td>test_the_report_holds_nothing_private</td>
 									<td><span class="status status-passed">PASSED</span></td>
 									<td>0</td>
 									<td>0</td>
 									<td>10ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_gradients_are_those_the_train_meets</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>14ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_a_train_standing_at_a_stop_says_so_and_looks_to_the_next</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>10ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_what_the_project_does_not_have_is_not_there</td>
-									<td><span class="status status-failed">FAILED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>10ms</td>
-									<td class="report-column">
-										<pre>
-Expecting:
- &#39;{
-	&quot;accel&quot;: 0.0,
-	&quot;at_stop&quot;: false,
-	&quot;bound&quot;: false,
-	&quot;force_kn&quot;: nan,
-	&quot;force_top_kn&quot;: nan,
-	&quot;gradient&quot;: nan,
-	&quot;gradients&quot;: [],
-	&quot;permitted_ms&quot;: nan,
-	&quot;plan_clock&quot;: false,
-	&quot;provisional&quot;: false,
-	&quot;speed_ms&quot;: 0.0,
-	&quot;speeds&quot;: [],
-	&quot;station_m&quot;: nan,
-	&quot;stop_m&quot;: nan,
-	&quot;stop_name&quot;: &quot;&quot;,
-	&quot;stops&quot;: [],
-	&quot;stops_ahead&quot;: [],
-	&quot;target&quot;: &amp;&quot;&quot;,
-	&quot;target_m&quot;: nan,
-	&quot;target_ms&quot;: nan,
-	&quot;tier&quot;: &quot;&quot;,
-	&quot;time_s&quot;: 0.0,
-	&quot;top_ms&quot;: 0.0,
-	&quot;train&quot;: &quot;&quot;
-  }&#39;
- but was
- &#39;{
-	&quot;accel&quot;: 0.0,
-	&quot;at_stop&quot;: false,
-	&quot;bound&quot;: false,
-	&quot;force_kn&quot;: nan,
-	&quot;force_top_kn&quot;: nan,
-	&quot;gradient&quot;: nan,
-	&quot;gradients&quot;: [],
-	&quot;permitted_ms&quot;: nan,
-	&quot;plan_clock&quot;: false,
-	&quot;provisional&quot;: false,
-	&quot;speed_ms&quot;: 0.0,
-	&quot;speeds&quot;: [],
-	&quot;station_m&quot;: nan,
-	&quot;stop_m&quot;: nan,
-	&quot;stop_name&quot;: &quot;&quot;,
-	&quot;stops&quot;: [],
-	&quot;stops_ahead&quot;: [],
-	&quot;target&quot;: &amp;&quot;&quot;,
-	&quot;target_m&quot;: nan,
-	&quot;target_ms&quot;: nan,
-	&quot;tier&quot;: &quot;&quot;,
-	&quot;time_s&quot;: 0.0,
-	&quot;top_ms&quot;: 0.0,
-	&quot;train&quot;: &quot;&quot;
-  }&#39;
-	at &#39;test_what_the_project_does_not_have_is_not_there&#39; in res://tests/unit/test_cab_readings.gd:98
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_permitted_speed_is_the_runs_own_and_only_while_it_holds</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>6ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_speed_at_a_step_is_the_one_ahead</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>6ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_lever_follows_the_run</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>6ms</td>
-									<td class="report-column">
-										<pre>
-
-										</pre>
-									</td>
-								</tr>
-
-
-								<tr class="testcase-group">
-									<td>test_the_displays_scales_and_words</td>
-									<td><span class="status status-passed">PASSED</span></td>
-									<td>0</td>
-									<td>0</td>
-									<td>6ms</td>
 									<td class="report-column">
 										<pre>
 
@@ -318,7 +235,7 @@ Expecting:
 	</main>
 
 	<footer>
-		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 20:47:11</p>
+		<p>Generated by <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> at 2026-12-26 21:14:05</p>
 		<div class="status-legend">
 			<span class="status-legend-item">
 				<span class="status-box status-skipped"></span> Skipped

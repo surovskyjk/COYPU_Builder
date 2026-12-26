@@ -25,6 +25,7 @@ var _request := Callable()
 var _permitted: Dictionary = {}
 var _permitted_for := ""
 var _asked := 0
+var _to_build: Array[Callable] = []
 var _view: SubViewport
 var _sheet: CabSheet
 var _name: Label3D
@@ -85,8 +86,27 @@ func bind(trainset: TrainsetNode, playback: PlaybackController, line: AlignmentT
 	_permitted = {}
 	_permitted_for = ""
 	_set_lamps()
+	_to_build = _parts_of(trainset)
 	if _riding:
 		_read_speeds()
+
+
+## What the insides of a train need built, each kind of car once. It is built one part a frame after the train came, so that entering the cab, which in VR
+## must not halt the picture, finds it ready.
+static func _parts_of(trainset: TrainsetNode) -> Array[Callable]:
+	var out: Array[Callable] = []
+	var seen := {}
+	for i in trainset.car_count() if trainset != null else 0:
+		var spec := trainset.car(i).spec()
+		var key := VehicleModel.key_of(spec)
+		if seen.has(key):
+			continue
+		seen[key] = true
+		out.append(func() -> void: CabKit.of(spec))
+		out.append(func() -> void: CabKit.build_part(spec, false))
+		if i == 0:
+			out.append(func() -> void: CabKit.build_part(spec, true))
+	return out
 
 
 ## The view changed its camera: entering the cab reads the permitted speeds.
@@ -181,6 +201,8 @@ func _process(delta: float) -> void:
 
 ## One frame's work; the tests and the captures call it themselves.
 func advance(delta: float) -> void:
+	if not _to_build.is_empty():
+		(_to_build.pop_front() as Callable).call()
 	view_changed()
 	var at := _car_of_view()
 	if at != _shown:
@@ -339,7 +361,7 @@ func press(from: Vector3, direction: Vector3) -> bool:
 
 
 func _write_name(lead: CabInterior, id: StringName) -> void:
-	_name.text = "%s: %s" % [CabSwitches.label(id), switches.state_text(id)]
+	_name.text = TranslationServer.translate("%s: %s", "cab") % [CabSwitches.label(id), switches.state_text(id)]
 	_place_name(lead, id)
 
 
