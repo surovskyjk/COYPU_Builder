@@ -84,4 +84,4 @@ a sloupy tras a uložené kabely podle soustav.
 
 ---
 
-Předchozí: [Materiály a textury](36-materials-and-textures.md) · [Obsah](index.md)
+Předchozí: [Materiály a textury](36-materials-and-textures.md) · Další: [Práce v týmu](38-working-in-a-team.md)

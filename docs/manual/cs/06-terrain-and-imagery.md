@@ -128,6 +128,7 @@ použijí se tak, jak jsou, nepřevádějí se.
 | **Uvedení autorství** | Komu se při zobrazení dat připisuje autorství. Objeví se ve stavovém řádku a v okně **Zdroje dat**. |
 | **Licence** | Podmínky, za nichž jsou data poskytována. |
 | **Název** | Název zdroje v projektu. |
+| **Uložení dat** | Jen pro soubory: **Vložit do souboru projektu**, nebo **Připojit odkazem**, s velikostí a doporučenou volbou. U odkazu uvádí, kde soubor leží a kdo další jej uvidí, a nabídne zkopírovat soubor odjinud vedle projektu ([kapitola 38](38-working-in-a-team.md)). |
 
 ![Vyhledávání souřadnicového systému: v poli Polohový souřadnicový systém je zadán text krovak a pod ním seznam odpovídajících systémů S-JTSK](../img/06-import-crs-search.png)
 
@@ -238,6 +239,7 @@ Klikněte na zdroj v panelu **Vrstvy**.
 | **Uvedení autorství**, **Licence** | U vlastních souborů je lze upravit. U online zdroje pocházejí od poskytovatele a poznámka uvádí *Určuje poskytovatel dat: …*. |
 | **Výšky** | Pouze terén: zaškrtávací políčko **Model povrchu** (koruny stromů a střechy, ne holý terén; výpočet zemních prací takový zdroj nebere v úvahu). U vlastních souborů je lze upravit. |
 | **Importováno** | Datum a čas importu (UTC). |
+| **Uložení** | Vloženo, odkaz, nebo online, s velikostí a stavem připojeného souboru. **Odkazy…** otevře [okno Odkazy](38-working-in-a-team.md#okno-references). |
 | **Podrobnosti ▸** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
 
 Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je změnou projektu, kterou je třeba uložit.
@@ -247,7 +249,8 @@ Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je zm
 Kdykoli je na obrazovce terén nebo snímky, pravý konec stavového řádku ukazuje uvedení autorství zdrojů, které
 se na pohledu podílejí. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno **Zdroje dat**. Uvádí každý
 zdroj na obrazovce s jeho uvedením autorství, licencí a upozorněními. Uvádí také varování naposledy otevřeného
-projektu (**Varování projektu**) a snímků (**Varování snímků**). Tlačítko **Zavřít** okno zavře.
+projektu (**Varování projektu**) a snímků (**Varování snímků**). Tlačítko **Odkazy…** otevře okno se všemi
+zdroji projektu a jejich soubory ([kapitola 38](38-working-in-a-team.md)). Tlačítko **Zavřít** okno zavře.
 
 ![Okno Zdroje dat: Terén · Copernicus GLO-30 s uvedením autorství, licencí a upozorněním na odpovědnost a Snímky · ČÚZK orthophoto s © ČÚZK a CC BY 4.0](../img/06-data-sources.png)
 

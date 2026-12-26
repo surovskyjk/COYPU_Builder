@@ -49,7 +49,8 @@ Jeden soubor je jedna databáze SQLite. Obsahuje:
 - importované jízdy s jejich zastaveními a vlaky. Jízdy vypočtené v Builderu se neukládají; vypočtěte je znovu;
 - u každého zdroje importovaného ze souborů: jeho nastavení, jeho původ (názvy souborů, kontrolní součty,
   licenci, uvedení autorství) a kopii samotných importovaných souborů, takže se projekt otevře i na jiném
-  počítači;
+  počítači. Zdroj připojený odkazem má místo kopie relativní odkaz, nikdy cestu ke složce ve vašem počítači
+  ([kapitola 38](38-working-in-a-team.md));
 - u každého online zdroje pouze jeho nastavení. Při otevření projektu se data přečtou z mezipaměti, a pokud tam
   už nejsou, stáhnou se znovu;
 - viditelnost (oko) každého zdroje.
@@ -131,8 +132,9 @@ náhled se přizpůsobí.
 
 Když se soubor na disku změní, jeho řádek v panelu **Vrstvy** ukáže *změněn na disku*. Klikněte na řádek pravým
 tlačítkem a zvolte **Obnovit ze souboru**: výkres se znovu načte se stejným nastavením, nebo **Importovat
-znovu…** pro jiný soubor. V projektu otevřeném ze souboru je uložen název výkresu, ne jeho složka, takže tam
-použijte **Importovat znovu…**.
+znovu…** pro jiný soubor. Projekt otevřený ze souboru najde vložený výkres tam, kde byl v tomto
+počítači; v jiném počítači použijte **Importovat znovu…**. Připojený výkres se najde podle odkazu
+([kapitola 38](38-working-in-a-team.md)).
 
 Výkres na špatném místě lze posunout: klikněte na jeho řádek pravým tlačítkem a zvolte **Posunout podle bodů…**.
 Klikněte na bod výkresu, potom na místo, kam patří, a totéž zopakujte pro druhý bod. Výkres se posune, otočí a

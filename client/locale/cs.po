@@ -21,6 +21,9 @@ msgstr " (za koncem návrhu)"
 msgid " (pointer)"
 msgstr " (ukazatel)"
 
+msgid " and %s more"
+msgstr " a další (%s)"
+
 msgid " from %s"
 msgstr " od %s"
 
@@ -153,11 +156,20 @@ msgstr "%s (preferovaná)"
 msgid "%s (provisional)"
 msgstr "%s (předběžně)"
 
+msgid "%s (recommended for this size)"
+msgstr "%s (doporučeno pro tuto velikost)"
+
 msgid "%s / %s"
 msgstr "%s / %s"
 
 msgid "%s = %s"
 msgstr "%s = %s"
+
+msgid "%s GB"
+msgstr "%s GB"
+
+msgid "%s MB"
+msgstr "%s MB"
 
 msgid "%s PI"
 msgid_plural "%s PIs"
@@ -369,6 +381,18 @@ msgstr[0] "%s přeskočený soubor mimo složky druhů"
 msgstr[1] "%s přeskočené soubory mimo složky druhů"
 msgstr[2] "%s přeskočených souborů mimo složky druhů"
 
+msgid "%s file is not in the pack. Whoever opens it will miss it:"
+msgid_plural "%s files are not in the pack. Whoever opens it will miss them:"
+msgstr[0] "%s soubor v balíčku není a příjemci bude chybět:"
+msgstr[1] "%s soubory v balíčku nejsou a příjemci budou chybět:"
+msgstr[2] "%s souborů v balíčku není a příjemci budou chybět:"
+
+msgid "%s file: %s"
+msgid_plural "%s files: %s"
+msgstr[0] "%s soubor: %s"
+msgstr[1] "%s soubory: %s"
+msgstr[2] "%s souborů: %s"
+
 msgid "%s finding"
 msgid_plural "%s findings"
 msgstr[0] "%s nález"
@@ -423,6 +447,9 @@ msgstr[2] "%s položek"
 msgid "%s items"
 msgstr "Položky: %s"
 
+msgid "%s kB"
+msgstr "%s kB"
+
 msgid "%s km"
 msgstr "%s km"
 
@@ -455,6 +482,12 @@ msgid_plural "%s lines"
 msgstr[0] "%s čára"
 msgstr[1] "%s čáry"
 msgstr[2] "%s čar"
+
+msgid "%s linked file"
+msgid_plural "%s linked files"
+msgstr[0] "%s připojený soubor"
+msgstr[1] "%s připojené soubory"
+msgstr[2] "%s připojených souborů"
 
 msgid "%s m"
 msgstr "%s m"
@@ -572,6 +605,24 @@ msgid_plural "%s records"
 msgstr[0] "%s výměra"
 msgstr[1] "%s výměry"
 msgstr[2] "%s výměr"
+
+msgid "%s reference changed"
+msgid_plural "%s references changed"
+msgstr[0] "%s odkaz se změnil"
+msgstr[1] "%s odkazy se změnily"
+msgstr[2] "%s odkazů se změnilo"
+
+msgid "%s reference needs attention"
+msgid_plural "%s references need attention"
+msgstr[0] "%s odkaz vyžaduje pozornost"
+msgstr[1] "%s odkazy vyžadují pozornost"
+msgstr[2] "%s odkazů vyžaduje pozornost"
+
+msgid "%s reference not found"
+msgid_plural "%s references not found"
+msgstr[0] "%s odkaz nenalezen"
+msgstr[1] "%s odkazy nenalezeny"
+msgstr[2] "%s odkazů nenalezeno"
 
 msgid "%s right"
 msgstr "%s vpravo"
@@ -1122,6 +1173,9 @@ msgstr "Kód, který nekončí číslem, si drží své místo: místo přesunu 
 msgid "A colour without images."
 msgstr "Barva bez obrázků."
 
+msgid "A copy goes beside the project, and the project links the copy. Others see it when they get the whole folder."
+msgstr "Vedle projektu vznikne kopie a projekt na ni odkazuje. Ostatní ji uvidí, když dostanou celou složku."
+
 msgid "A copy of the selected variant, with its design objects."
 msgstr "Kopie vybrané varianty i s jejími objekty návrhu."
 
@@ -1161,6 +1215,9 @@ msgstr "Některý soubor nelze najít – zvolte ho znovu"
 msgid "A file with that name already exists. Choose another name, or export again and confirm replacing it."
 msgstr "Soubor s tímto názvem už existuje. Zvolte jiný název, nebo exportujte znovu a nahrazení potvrďte."
 
+msgid "A folder"
+msgstr "Složka"
+
 msgid "A folder with images whose names end in _color, _normal and _roughness."
 msgstr "Složka s obrázky, jejichž názvy končí na _color, _normal a _roughness."
 
@@ -1188,11 +1245,17 @@ msgstr "Linka má nejvýše 200 zastávek."
 msgid "A line needs two stops at least."
 msgstr "Linka musí mít alespoň dvě zastávky."
 
+msgid "A linked file in one of these folders is known in the project by the folder's name. Everyone in the team uses the same name and sets their own place for it, for example a network drive."
+msgstr "Připojený soubor v některé z těchto složek má v projektu jen název složky. Všichni v týmu používají stejný název a každý k němu nastaví své umístění, například síťový disk."
+
 msgid "A mast that would stand on a platform or a structure on its track, or nearer to it than the clearance, is moved along the track."
 msgstr "Stožár, který by stál na nástupišti nebo stavebním objektu na své koleji, nebo k němu blíž, než je odstup, se posune podél koleje."
 
 msgid "A measurement needs at least two points."
 msgstr "Měření potřebuje alespoň dva body."
+
+msgid "A name has 1 to 40 small letters, digits, “-” or “_”, begins with a letter, and is not “project”."
+msgstr "Název má 1 až 40 malých písmen bez diakritiky, číslic, znaků „-“ nebo „_“, začíná písmenem a není „project“."
 
 msgid "A name needs 1 to 120 characters, with no line breaks or control characters."
 msgstr "Název má 1 až 120 znaků, bez zalomení řádku a řídicích znaků."
@@ -1271,6 +1334,9 @@ msgstr "List, který v sadě není"
 
 msgid "A side is out of date: compute that variant again"
 msgstr "Jedna strana je zastaralá: spočítejte tuto variantu znovu"
+
+msgid "A single project file"
+msgstr "Jediný soubor projektu"
 
 msgid "A spacing in metres, such as 60, or a table by radius, such as 0: 45; 2000: 60 (from R 0 m every 45 m, from R 2000 m every 60 m)."
 msgstr "Rozteč v metrech, například 60, nebo tabulka podle poloměru, například 0: 45; 2000: 60 (od R 0 m každých 45 m, od R 2000 m každých 60 m)."
@@ -1403,6 +1469,9 @@ msgstr "Přidá zlomový bod v zadaném staničení"
 
 msgid "Add a day type"
 msgstr "Přidat typ dne"
+
+msgid "Add a folder…"
+msgstr "Přidat složku…"
 
 msgid "Add a keyframe at the playhead from the current view."
 msgstr "Přidá klíčový snímek v místě ukazatele času ze současného pohledu."
@@ -1593,6 +1662,12 @@ msgstr "Všechny balíčky pravidel"
 msgid "All severities"
 msgstr "Všechny závažnosti"
 
+msgid "All sources of the project: where their files are, their size, and whether they changed"
+msgstr "Všechny zdroje projektu: kde leží jejich soubory, jak jsou velké a zda se změnily"
+
+msgid "All sources of the project: where their files are, their size, and whether they changed. Embed, link, reload or find them here."
+msgstr "Všechny zdroje projektu: kde leží jejich soubory, jak jsou velké a zda se změnily. Zde je vložíte, připojíte odkazem, načtete znovu nebo vyhledáte."
+
 msgid "All tiers"
 msgstr "Všechny stupně"
 
@@ -1686,6 +1761,9 @@ msgstr "Úhel křížení přejezdu"
 msgid "Animate"
 msgstr "Animace"
 
+msgid "Another folder"
+msgstr "Jiná složka"
+
 msgid "Anti-aliasing"
 msgstr "Vyhlazování hran"
 
@@ -1718,6 +1796,9 @@ msgstr "Použije šablonu WBS: přidá uzly, které projektu chybí, a její pra
 
 msgid "Apply template"
 msgstr "Použít šablonu"
+
+msgid "Archived"
+msgstr "Archivováno"
 
 msgid "Area"
 msgstr "Plocha"
@@ -1872,6 +1953,9 @@ msgstr "Uvedení autorství (povinné)"
 msgid "Attribution: %s"
 msgstr "Uvedení autorství: %s"
 
+msgid "Author"
+msgstr "Autor"
+
 msgid "Auto"
 msgstr "Automaticky"
 
@@ -1907,6 +1991,9 @@ msgstr "BCF je importováno: přidáno %s, aktualizováno %s, beze změny %s; d�
 
 msgid "BCF written: %s and %s, %s, to %s"
 msgstr "BCF je zapsáno: %s a %s, %s, do %s"
+
+msgid "Back"
+msgstr "Zpět"
 
 msgid "Backend busy, retrying…"
 msgstr "Backend je zaneprázdněn, zkouší se to znovu…"
@@ -1988,6 +2075,12 @@ msgstr "Lavička od hrany"
 
 msgid "Berms"
 msgstr "Lavičky"
+
+msgid "Beside the project"
+msgstr "Vedle projektu"
+
+msgid "Beside the project: %s"
+msgstr "Vedle projektu: %s"
 
 msgid "Beside the track, %s, %s from its centre"
 msgstr "Vedle koleje, %s, %s od její osy"
@@ -2352,6 +2445,9 @@ msgstr "Změněno"
 msgid "Changed fields"
 msgstr "Změněná pole"
 
+msgid "Changed on disk"
+msgstr "Změněn na disku"
+
 msgid "Changes"
 msgstr "Změny"
 
@@ -2369,6 +2465,9 @@ msgstr "Zkontrolovat znovu"
 
 msgid "Check every design against the active rule packs"
 msgstr "Zkontroluje všechny návrhy podle aktivních balíčků pravidel"
+
+msgid "Check now"
+msgstr "Ověřit nyní"
 
 msgid "Check the clearance"
 msgstr "Ověřit volný prostor"
@@ -2435,6 +2534,9 @@ msgstr "Vyberte soubor."
 
 msgid "Choose a file; it must be outside the project folder"
 msgstr "Zvolte soubor; musí ležet mimo složku projektu"
+
+msgid "Choose a folder."
+msgstr "Vyberte složku."
 
 msgid "Choose a gauge outline"
 msgstr "Zvolte obrys průjezdného průřezu"
@@ -2604,6 +2706,9 @@ msgstr "Nejdřív zvolte, kam se má soubor uložit."
 msgid "Choose where to write the PIs, the VPIs, or both."
 msgstr "Zvolte, kam se mají zapsat PI, VPI, nebo obojí."
 
+msgid "Choose where to write the pack first."
+msgstr "Nejprve zvolte, kam balíček zapsat."
+
 msgid "Choose where to write the report: an absolute path"
 msgstr "Zvolte, kam se má protokol zapsat: úplná cesta"
 
@@ -2732,6 +2837,9 @@ msgstr "Klikněte na koleji na začátek úseku. Esc zruší."
 
 msgid "Click the start point."
 msgstr "Klikněte na počáteční bod."
+
+msgid "Click to open the references."
+msgstr "Kliknutím otevřete odkazy."
 
 msgid "Click to see where the terrain, imagery, buildings, vegetation and water come from."
 msgstr "Kliknutím zjistíte, odkud pochází terén, snímky, budovy, vegetace a voda."
@@ -2949,6 +3057,9 @@ msgstr "Zkopírováno E N H: %s"
 msgid "Copied from"
 msgstr "Kopie z"
 
+msgid "Copies the files into the project file, which grows by their size. Nothing else is needed to open it."
+msgstr "Zkopíruje soubory do souboru projektu, který se o ně zvětší. K otevření pak není potřeba nic dalšího."
+
 msgid "Copy"
 msgstr "Kopírovat"
 
@@ -2960,6 +3071,12 @@ msgstr "Kopírovat souřadnice"
 
 msgid "Copy every result as text."
 msgstr "Zkopíruje všechny výsledky jako text."
+
+msgid "Copy it beside the project"
+msgstr "Zkopírovat vedle projektu"
+
+msgid "Copy it beside the project, to the folder “%s”"
+msgstr "Zkopírovat vedle projektu, do složky „%s“"
 
 msgid "Copy the GlobalId"
 msgstr "Kopírovat GlobalId"
@@ -3348,11 +3465,17 @@ msgstr "Odkaz na detail, obdélník"
 msgid "Details could not be loaded."
 msgstr "Podrobnosti se nepodařilo načíst."
 
+msgid "Details of “%s”"
+msgstr "Podrobnosti – „%s“"
+
 msgid "Details ▸"
 msgstr "Podrobnosti ▸"
 
 msgid "Details ▾"
 msgstr "Podrobnosti ▾"
+
+msgid "Details…"
+msgstr "Podrobnosti…"
 
 msgid "Detect from the files"
 msgstr "Rozpoznat ze souborů"
@@ -3396,6 +3519,9 @@ msgstr "Směr: %s"
 msgid "Directions"
 msgstr "Směry"
 
+msgid "Discipline"
+msgstr "Profese"
+
 msgid "Display %s"
 msgstr "Informační tabule %s"
 
@@ -3428,6 +3554,9 @@ msgstr "Vzdálenost: klikněte na druhý bod, nebo napište délku (Tab: úhel) 
 
 msgid "Ditches"
 msgstr "Příkopy"
+
+msgid "Document code"
+msgstr "Kód dokumentu"
 
 msgid "Does the same, unless the headset keeps this button for itself."
 msgstr "Totéž, pokud ho brýle nepoužívají samy."
@@ -3693,6 +3822,15 @@ msgstr "Prvek"
 msgid "Embankment (fill)"
 msgstr "Násyp"
 
+msgid "Embed"
+msgstr "Vložit do projektu"
+
+msgid "Embed in the project file"
+msgstr "Vložit do souboru projektu"
+
+msgid "Embedded data: %s."
+msgstr "Vložená data: %s."
+
 msgid "Empties the field: the checks read the limits valid today"
 msgstr "Vyprázdní pole: kontroly čtou meze platné dnes"
 
@@ -3767,6 +3905,9 @@ msgstr "Enter nebo dvojklik přejde na zvolenou změnu: pozdější změny se vr
 
 msgid "Enter the full path of the file, including its folder."
 msgstr "Zadejte úplnou cestu k souboru včetně složky."
+
+msgid "Enter the full path, including its folder."
+msgstr "Zadejte úplnou cestu včetně složky."
 
 msgid "Enter the height in metres, as a number."
 msgstr "Zadejte výšku v metrech, jako číslo."
@@ -3863,6 +4004,9 @@ msgstr "Všechny etapy"
 
 msgid "Every ticked layer needs a name."
 msgstr "Každá zaškrtnutá hladina potřebuje název."
+
+msgid "Everything is embedded in one project file. It needs no folder beside it, but it can be very large."
+msgstr "Vše je vloženo v jediném souboru projektu. Nepotřebuje vedle sebe žádnou složku, ale může být velmi velký."
 
 msgid "Exactly %s"
 msgstr "Přesně %s"
@@ -4050,6 +4194,9 @@ msgstr "Stáhnout dnešní data pro „%s“? Není pro ně nastaven server, pro
 msgid "File"
 msgstr "Soubor"
 
+msgid "File missing"
+msgstr "Soubor chybí"
+
 msgid "Files"
 msgstr "Soubory"
 
@@ -4149,6 +4296,9 @@ msgstr "Sbalit"
 msgid "Fold the section to its header"
 msgstr "Sbalí oddíl do záhlaví"
 
+msgid "Folder not set"
+msgstr "Složka nenastavena"
+
 msgid "Foliage"
 msgstr "Listí"
 
@@ -4166,6 +4316,12 @@ msgstr "Pro zaměření: atribut bloku, který dává výšku bloku. Prázdné p
 
 msgid "For example CC0-1.0 or own work"
 msgstr "Například CC0-1.0 nebo vlastní dílo"
+
+msgid "Forget"
+msgstr "Zapomenout"
+
+msgid "Forgets the place on this computer. No file and no project is changed."
+msgstr "Zapomene umístění v tomto počítači. Žádný soubor ani projekt se nezmění."
 
 msgid "Format"
 msgstr "Formát"
@@ -4908,8 +5064,29 @@ msgstr "Vady"
 msgid "Issues (%s)"
 msgstr "Vady (%s)"
 
+msgid "It cannot be shown until the file is found."
+msgstr "Dokud se soubor nenajde, nelze jej zobrazit."
+
+msgid "It comes from an online service. The project keeps the request, and another computer fetches the data again."
+msgstr "Pochází z online služby. Projekt uchovává dotaz a jiný počítač si data stáhne znovu."
+
 msgid "It could not be deleted."
 msgstr "Smazání se nepodařilo."
+
+msgid "It is in the named folder “%s”: %s. Others see it once they set that folder on their computer, in Settings."
+msgstr "Leží v pojmenované složce „%s“: %s. Ostatní jej uvidí, jakmile tuto složku nastaví ve svém počítači v okně Nastavení."
+
+msgid "It is in the project's folder: %s. Others see it when they get the whole folder, not the project file alone."
+msgstr "Leží ve složce projektu: %s. Ostatní jej uvidí, když dostanou celou složku, ne jen samotný soubor projektu."
+
+msgid "It is inside the project file, so others see it too."
+msgstr "Je uvnitř souboru projektu, takže jej uvidí i ostatní."
+
+msgid "It is outside the project's folder: %s. Others have to show its place once, with Locate."
+msgstr "Leží mimo složku projektu: %s. Ostatní musí jednou ukázat jeho umístění tlačítkem Vyhledat."
+
+msgid "It was not found."
+msgstr "Nebyl nalezen."
 
 msgid "Item"
 msgstr "Položka"
@@ -4926,11 +5103,35 @@ msgstr[2] "Jejích %s řádků rozšíření zůstává."
 msgid "Its colour in the source boundaries overlay"
 msgstr "Jeho barva v zobrazení hranic zdrojů"
 
+msgid "Its data is in the project, so there is no file to show."
+msgstr "Data jsou v projektu, žádný soubor k zobrazení není."
+
+msgid "Its data is in the project, so there is nothing to look for."
+msgstr "Data jsou v projektu, není co hledat."
+
 msgid "Its design was deleted, so the view does not show it."
 msgstr "Jeho návrh byl smazán, proto ho pohled neukazuje."
 
+msgid "Its drive did not answer in time."
+msgstr "Jeho disk neodpověděl včas."
+
+msgid "Its file (%s) is written to a folder, and the project keeps a link to it. The project file gets smaller, and the file can be opened and updated by others."
+msgid_plural "Its files (%s) are written to a folder, and the project keeps links to them. The project file gets smaller, and the files can be opened and updated by others."
+msgstr[0] "Soubor (%s) se zapíše do složky a projekt na něj bude odkazovat. Soubor projektu se zmenší a zapsaný soubor mohou ostatní otevírat a aktualizovat."
+msgstr[1] "Soubory (%s) se zapíší do složky a projekt na ně bude odkazovat. Soubor projektu se zmenší a zapsané soubory mohou ostatní otevírat a aktualizovat."
+msgstr[2] "Soubory (%s) se zapíší do složky a projekt na ně bude odkazovat. Soubor projektu se zmenší a zapsané soubory mohou ostatní otevírat a aktualizovat."
+
+msgid "Its file is inside the project file. Others see it too, and the original can be moved or deleted."
+msgid_plural "Its files are inside the project file. Others see them too, and the originals can be moved or deleted."
+msgstr[0] "Soubor je uvnitř souboru projektu. Uvidí jej i ostatní a původní soubor lze přesunout nebo smazat."
+msgstr[1] "Soubory jsou uvnitř souboru projektu. Uvidí je i ostatní a původní soubory lze přesunout nebo smazat."
+msgstr[2] "Soubory jsou uvnitř souboru projektu. Uvidí je i ostatní a původní soubory lze přesunout nebo smazat."
+
 msgid "Its files are not in this project file. Import it again to use it."
 msgstr "Jeho soubory v tomto projektu nejsou. Chcete-li ho použít, importujte ho znovu."
+
+msgid "Its named folder has no place on this computer."
+msgstr "Jeho pojmenovaná složka nemá v tomto počítači umístění."
 
 msgid "Its position is not known: it was found removed when the project was opened."
 msgstr "Jeho poloha není známa: při otevření projektu už byl odebraný."
@@ -4997,6 +5198,9 @@ msgstr "Ponechte alespoň jednu třídu bodů"
 
 msgid "Keep masts off platforms and structures"
 msgstr "Nestavět stožáry na nástupiště a stavební objekty"
+
+msgid "Keep the data"
+msgstr "Uložení dat"
 
 msgid "Keep the downstream chainage"
 msgstr "Zachovat staničení za úpravou"
@@ -5307,6 +5511,21 @@ msgstr "Linky"
 msgid "Link"
 msgstr "Spojnice"
 
+msgid "Link to the file"
+msgstr "Připojit odkazem"
+
+msgid "Link “%s”"
+msgstr "Připojit odkazem – „%s“"
+
+msgid "Linked"
+msgstr "Odkaz"
+
+msgid "Linked files outside it: %s."
+msgstr "Připojené soubory mimo něj: %s."
+
+msgid "Link…"
+msgstr "Připojit odkazem…"
+
 msgid "List the cable routes and the cables, with their lengths and what the checks find."
 msgstr "Vypíše kabelové trasy a kabely s délkami a s tím, co našly kontroly."
 
@@ -5334,6 +5553,9 @@ msgstr "Načítá se podélný řez terénem…"
 msgid "Loading…"
 msgstr "Načítá se…"
 
+msgid "Locate…"
+msgstr "Vyhledat…"
+
 msgid "Longest span"
 msgstr "Největší rozpětí"
 
@@ -5352,11 +5574,17 @@ msgstr "Hledat FFmpeg v PATH"
 msgid "Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."
 msgstr "Pohled kolmo shora, sever nahoře, s popisem staničení a oblouků. Prostřední tlačítko nebo mezerník s tažením posouvá, kolečko přibližuje. Orbit se vrátí do 3D."
 
+msgid "Looking at the files…"
+msgstr "Ověřují se soubory…"
+
 msgid "Looking for Blender and FFmpeg…"
 msgstr "Hledá se Blender a FFmpeg…"
 
 msgid "Looking for Blender…"
 msgstr "Hledá se Blender…"
+
+msgid "Looks at every linked file again: is it there, and is it still the same?"
+msgstr "Znovu ověří každý připojený soubor: je na svém místě a je stále stejný?"
 
 msgid "Loop the run"
 msgstr "Opakovat jízdu"
@@ -5787,6 +6015,12 @@ msgstr "Název místa"
 msgid "Name: %s"
 msgstr "Název: %s"
 
+msgid "Named folders (this computer)"
+msgstr "Pojmenované složky (tento počítač)"
+
+msgid "Named folders…"
+msgstr "Pojmenované složky…"
+
 msgid "Names"
 msgstr "Názvy"
 
@@ -5819,6 +6053,9 @@ msgstr "Nová poznámka zde"
 
 msgid "New markup on %s"
 msgstr "Nová poznámka: %s"
+
+msgid "New name, such as projectdata"
+msgstr "Nový název, například projectdata"
 
 msgid "New project"
 msgstr "Nový projekt"
@@ -5966,6 +6203,9 @@ msgstr "Tady není žádná čára připojeného výkresu. Klikněte blíž k č
 
 msgid "No match — try other words"
 msgstr "Žádná shoda – zkuste jiná slova"
+
+msgid "No named folder yet."
+msgstr "Zatím žádná pojmenovaná složka."
 
 msgid "No object is hidden in this source."
 msgstr "V tomto zdroji není skrytý žádný objekt."
@@ -6162,6 +6402,9 @@ msgstr "Nezkontrolováno"
 msgid "Not checked for %s: %s"
 msgstr "Nezkontrolováno pro %s: %s"
 
+msgid "Not checked yet"
+msgstr "Zatím neověřeno"
+
 msgid "Not checked: %s"
 msgstr "Nezkontrolováno: %s"
 
@@ -6209,6 +6452,9 @@ msgstr "Zatím neuloženo"
 
 msgid "Not set"
 msgstr "Nenastaveno"
+
+msgid "Not set on this computer"
+msgstr "V tomto počítači není nastavena"
 
 msgid "Not stated"
 msgstr "Neuvedeno"
@@ -6369,6 +6615,9 @@ msgstr "Na návrhu"
 msgid "On open ground"
 msgstr "Ve volném terénu"
 
+msgid "One ZIP file"
+msgstr "Jeden soubor ZIP"
+
 msgid "One grey"
 msgstr "Jedna šedá"
 
@@ -6396,6 +6645,9 @@ msgstr "Deska s jedním pruhem"
 msgid "One-stripe board distance"
 msgstr "Vzdálenost desky s jedním pruhem"
 
+msgid "Online"
+msgstr "Online"
+
 msgid "Online source"
 msgstr "Online zdroj"
 
@@ -6413,6 +6665,9 @@ msgstr "Traťovou rychlost lze nastavit jen u návrhu."
 
 msgid "Only a design has cross-sections. Make an editable design from this track first."
 msgstr "Příčné řezy má jen návrh. Nejdřív z této koleje vytvořte upravitelný návrh."
+
+msgid "Only a linked file can change outside the project."
+msgstr "Mimo projekt se může změnit jen soubor připojený odkazem."
 
 msgid "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
 msgstr "Tuto trasu pokrývá jen model povrchu (%s) – pro zářez a násyp importujte terén bez staveb a porostu"
@@ -6440,6 +6695,9 @@ msgstr "Jen výměry podél této koleje"
 
 msgid "Only the records with this %s; with no chip of a kind on, all of them"
 msgstr "Jen výměry s touto hodnotou (%s); není-li zapnutý žádný štítek druhu, všechny"
+
+msgid "Only this computer knows where the file is. Others do not see it until they show its place with Locate, or until you send it to them with Pack project."
+msgstr "Umístění souboru zná jen tento počítač. Ostatní jej neuvidí, dokud neukážou jeho umístění tlačítkem Vyhledat, nebo dokud jim jej nepošlete příkazem Zabalit projekt."
 
 msgid "Only this stage"
 msgstr "Jen tato etapa"
@@ -6555,6 +6813,9 @@ msgstr "Otevření za vlakem"
 msgid "Opens or closes the panel."
 msgstr "Otevře nebo zavře panel."
 
+msgid "Opens the file manager where the file lies."
+msgstr "Otevře správce souborů ve složce, kde soubor leží."
+
 msgid "Open…"
 msgstr "Otevřít…"
 
@@ -6584,6 +6845,9 @@ msgstr "Jiné objekty"
 
 msgid "Other track"
 msgstr "Druhá kolej"
+
+msgid "Others see it when they get the folder “%s” with the project file."
+msgstr "Ostatní jej uvidí, když se souborem projektu dostanou i složku „%s“."
 
 msgid "Other…"
 msgstr "Jiná…"
@@ -6657,6 +6921,12 @@ msgstr "Podrobnosti balíčku"
 msgid "Pack details…"
 msgstr "Podrobnosti balíčku…"
 
+msgid "Pack project"
+msgstr "Zabalit projekt"
+
+msgid "Pack project…"
+msgstr "Zabalit projekt…"
+
 msgid "Pack: %s"
 msgstr "Balíček: %s"
 
@@ -6665,6 +6935,12 @@ msgstr "Balíček: vestavěný katalog"
 
 msgid "Pack: none, the project's own"
 msgstr "Balíček: žádný, vlastní položka projektu"
+
+msgid "Packed: %s with %s, %s."
+msgstr "Zabaleno: %s, %s, %s."
+
+msgid "Pack…"
+msgstr "Zabalit…"
 
 msgid "Panel"
 msgstr "Panel"
@@ -6821,6 +7097,9 @@ msgstr "Umístit objekt"
 
 msgid "Place label"
 msgstr "Štítek místa"
+
+msgid "Place not known"
+msgstr "Umístění neznámé"
 
 msgid "Place the chosen item along a track: click the start and the end, set the side, offset and spacing, then press Enter."
 msgstr "Umístí zvolenou položku podél koleje: klikněte na začátek a konec, nastavte stranu, odsazení a rozteč a stiskněte Enter."
@@ -7089,6 +7368,9 @@ msgstr "Zabezpečení přejezdu"
 msgid "Provider: %s"
 msgstr "Poskytovatel: %s"
 
+msgid "Published"
+msgstr "Publikováno"
+
 msgid "Push the stick forward and hold it. Aim the arc at the ground, then let the stick go. Turning the stick chooses which way you will face."
 msgstr "Zatlačte páčku dopředu a držte ji. Namiřte oblouk na zem a páčku pusťte. Natočením páčky zvolíte, kterým směrem se budete dívat."
 
@@ -7254,6 +7536,9 @@ msgstr "„%s“ se znovu načítá…"
 msgid "Reading…"
 msgstr "Načítá se…"
 
+msgid "Reads the changed file again with the same settings and lists what changed. Undo takes it back."
+msgstr "Načte změněný soubor znovu se stejným nastavením a vypíše, co se změnilo. Příkaz Zpět to vrátí."
+
 msgid "Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."
 msgstr "Načte tabulky zapsané Exportem, i po úpravě v tabulkovém procesoru, a data GTFS."
 
@@ -7290,6 +7575,12 @@ msgstr "Znovu"
 msgid "Reference station %s"
 msgstr "Staničení na výchozí koleji %s"
 
+msgid "References"
+msgstr "Odkazy"
+
+msgid "References…"
+msgstr "Odkazy…"
+
 msgid "Refresh from the file"
 msgstr "Obnovit ze souboru"
 
@@ -7310,6 +7601,9 @@ msgstr "Úsek %s"
 
 msgid "Regional line"
 msgstr "Regionální trať"
+
+msgid "Reload"
+msgstr "Načíst znovu"
 
 msgid "Remark"
 msgstr "Poznámka"
@@ -7566,6 +7860,9 @@ msgstr "Revize %s"
 msgid "Revision %s (stale)"
 msgstr "Revize %s (stará)"
 
+msgid "Revision and status"
+msgstr "Revize a status"
+
 msgid "Revision cloud"
 msgstr "Obláček revize"
 
@@ -7574,6 +7871,9 @@ msgstr "Řádek revize %d: zadejte datum jako RRRR-MM-DD."
 
 msgid "Revision row %d: give the revision in 1 to %d characters."
 msgstr "Řádek revize %d: zadejte revizi, 1 až %d znaků."
+
+msgid "Revision, status, author and the other notes others need to know about this source."
+msgstr "Revize, status, autor a další údaje, které o tomto zdroji potřebují znát ostatní."
 
 msgid "Revisions: revision, date (YYYY-MM-DD), description, by; the newest last"
 msgstr "Revize: označení, datum (RRRR-MM-DD), popis, provedl; nejnovější poslední"
@@ -7749,6 +8049,9 @@ msgstr "Uloží projekt do nového souboru .coypub, který se pak stane souborem
 msgid "Save the project to its file. A project never saved asks for a name first."
 msgstr "Uloží projekt do jeho souboru. U projektu, který ještě nebyl uložen, se nejdřív zeptá na název."
 
+msgid "Save the project…"
+msgstr "Uložit projekt…"
+
 msgid "Save to"
 msgstr "Uložit do"
 
@@ -7874,6 +8177,9 @@ msgstr "Vyberte návrh, na který se má stavební objekt umístit: nejdřív ho
 
 msgid "Select a design to see its cross-sections."
 msgstr "Vyberte návrh, ukážou se jeho příčné řezy."
+
+msgid "Select a source first."
+msgstr "Nejprve vyberte zdroj."
 
 msgid "Select an alignment to compute its runs."
 msgstr "Vyberte trasu, jejíž jízdy se mají vypočítat."
@@ -8052,6 +8358,9 @@ msgstr "Zobrazit pomocné kresby úprav"
 msgid "Show ground grid"
 msgstr "Zobrazit rastr země"
 
+msgid "Show in folder"
+msgstr "Zobrazit ve složce"
+
 msgid "Show issue"
 msgstr "Ukázat vadu"
 
@@ -8142,6 +8451,9 @@ msgstr "Ukazuje se ve zdrojích dat."
 msgid "Shows or hides these labels."
 msgstr "Ukáže nebo skryje popisky."
 
+msgid "Shows the project where the file is now. Only a file with the same content is taken."
+msgstr "Ukáže projektu, kde soubor nyní leží. Přijme se jen soubor se stejným obsahem."
+
 msgid "Shrubs"
 msgstr "Keře"
 
@@ -8204,6 +8516,9 @@ msgstr "Vsedě se oči zvednou do výšky stojícího člověka."
 
 msgid "Sitting: the eyes are raised to standing height"
 msgstr "Vsedě: oči se zvednou do výšky stojícího člověka"
+
+msgid "Size"
+msgstr "Velikost"
 
 msgid "Skew"
 msgstr "Šikmost"
@@ -8466,6 +8781,9 @@ msgstr "Příčná čára"
 msgid "Stop line before the lights"
 msgstr "Příčná čára před světly"
 
+msgid "Stop packing; nothing is written."
+msgstr "Zastaví balení; nic se nezapíše."
+
 msgid "Stop the build in progress. The corridor shown stays as it was."
 msgstr "Zastaví probíhající výpočet. Zobrazený koridor zůstane, jak byl."
 
@@ -8484,6 +8802,9 @@ msgstr "Zastaví export; formáty, které ještě nejsou zapsané, se nezačnou.
 msgid "Stop the output being rendered and drop the ones waiting. No partial file is left."
 msgstr "Zastaví právě vykreslovaný výstup a zahodí čekající. Nezůstane žádný neúplný soubor."
 
+msgid "Stopped; nothing was changed."
+msgstr "Zastaveno; nic se nezměnilo."
+
 msgid "Stopping pattern"
 msgstr "Vzor zastavování"
 
@@ -8501,6 +8822,9 @@ msgstr "Zastávky a nástupiště"
 
 msgid "Stops, one in a line, with the minutes from the stop before after a tab or a semicolon"
 msgstr "Zastávky, každá na svém řádku; za tabulátorem nebo středníkem minuty od předchozí zastávky"
+
+msgid "Storage"
+msgstr "Uložení"
 
 msgid "Storing the model in the project…"
 msgstr "Model se ukládá do projektu…"
@@ -8558,6 +8882,9 @@ msgstr "Například CC-BY-4.0 nebo CC0-1.0"
 
 msgid "Suggested from the file names; check it."
 msgstr "Navrženo podle názvů souborů; zkontrolujte ho."
+
+msgid "Suitability"
+msgstr "Vhodnost"
 
 msgid "Summary"
 msgstr "Souhrn"
@@ -8928,6 +9255,9 @@ msgstr "Kontrola volnosti měří proti výchozímu průjezdnému průřezu bal�
 msgid "The code %s is there twice."
 msgstr "Značka %s je tu dvakrát."
 
+msgid "The code the file has in your document system"
+msgstr "Kód, který má soubor ve vašem systému dokumentů"
+
 msgid "The codes of the day types, parted by spaces"
 msgstr "Značky typů dnů oddělené mezerami"
 
@@ -9129,8 +9459,14 @@ msgstr "Soubor %s se nepodařilo přečíst."
 msgid "The file cannot be found. Choose it again."
 msgstr "Soubor nelze najít. Zvolte ho znovu."
 
+msgid "The file changed after the project read it. The project still shows the earlier content. Reload takes the new content and lists what changed; Undo takes it back."
+msgstr "Soubor se změnil poté, co jej projekt načetl. Projekt stále ukazuje dřívější obsah. Načíst znovu převezme nový obsah a vypíše, co se změnilo; příkaz Zpět to vrátí."
+
 msgid "The file changed on disk since it was imported. Right-click and choose Refresh from the file to read it again."
 msgstr "Soubor se od importu na disku změnil. Klikněte pravým tlačítkem a zvolte Obnovit ze souboru, načte se znovu."
+
+msgid "The file changed. Reload it first, then embed it."
+msgstr "Soubor se změnil. Nejprve jej načtěte znovu, pak jej vložte."
 
 msgid "The file could not be read."
 msgstr "Soubor se nepodařilo přečíst."
@@ -9144,6 +9480,9 @@ msgstr "Soubor se nepodařilo zapsat: {reason}."
 msgid "The file does not say where it lies."
 msgstr "Soubor neuvádí, kde leží."
 
+msgid "The file has not changed."
+msgstr "Soubor se nezměnil."
+
 msgid "The file holds several alignments. Which one becomes the design?"
 msgstr "Soubor obsahuje několik tras. Ze které se má stát návrh?"
 
@@ -9153,8 +9492,23 @@ msgstr "Soubor je poškozený, nebo to není platný model glTF, OBJ nebo IFC."
 msgid "The file is in %s and the template in %s. Type the place, or choose a blank project."
 msgstr "Soubor je v systému %s a šablona v %s. Napište polohu, nebo zvolte prázdný projekt."
 
+msgid "The file is in the named folder “%s”: %s. Others see it once they set that folder on their computer."
+msgstr "Soubor leží v pojmenované složce „%s“: %s. Ostatní jej uvidí, jakmile tuto složku nastaví ve svém počítači."
+
+msgid "The file is in the project's folder: %s. Others see it when they get the whole folder."
+msgstr "Soubor leží ve složce projektu: %s. Ostatní jej uvidí, když dostanou celou složku."
+
 msgid "The file is no longer where it was imported from. The project keeps what it read. Re-import… takes the file from its new place."
 msgstr "Soubor už není tam, odkud byl importován. Projekt si ponechá, co načetl. Importovat znovu… převezme soubor z nového místa."
+
+msgid "The file is not found. Use Locate first."
+msgstr "Soubor nebyl nalezen. Nejprve použijte Vyhledat."
+
+msgid "The file is not where it was. Locate… finds it again by its content, even under another name."
+msgstr "Soubor není na svém místě. Vyhledat… jej znovu najde podle obsahu, i pod jiným názvem."
+
+msgid "The file is outside the project's folder and in no named folder. Others have to show where it is, with Locate."
+msgstr "Soubor leží mimo složku projektu i mimo pojmenované složky. Ostatní musí ukázat, kde je, tlačítkem Vyhledat."
 
 msgid "The file is shorter than it says it is: it may have been cut off. Copy it again."
 msgstr "Soubor je kratší, než sám uvádí: možná byl uříznutý. Zkopírujte ho znovu."
@@ -9165,11 +9519,20 @@ msgstr "Soubor už existuje. Dalším stisknutím Exportovat ho nahradíte."
 msgid "The file must be saved outside the project folder. Choose another folder, for example Documents."
 msgstr "Soubor musí být uložen mimo složku projektu. Zvolte jinou složku, například Dokumenty."
 
+msgid "The file name must end in .%s."
+msgstr "Název souboru musí končit na .%s."
+
 msgid "The file name must end in .glb."
 msgstr "Název souboru musí končit na .glb."
 
 msgid "The file name must end in .ifc."
 msgstr "Název souboru musí končit na .ifc."
+
+msgid "The file was linked on another computer, and this one does not know where it is. Use Locate."
+msgstr "Soubor byl připojen v jiném počítači a tento nezná jeho umístění. Použijte Vyhledat."
+
+msgid "The file was not looked at yet, or its drive did not answer in time. Check now looks again."
+msgstr "Soubor zatím nebyl ověřen, nebo jeho disk neodpověděl včas. Ověřit nyní to zkusí znovu."
 
 msgid "The file {name} cannot be found. Choose it again."
 msgstr "Soubor {name} nelze najít. Zvolte ho znovu."
@@ -9189,8 +9552,20 @@ msgstr "Svah násypu je strmější než maximum"
 msgid "The first frame, counted from 0."
 msgstr "První snímek, počítáno od 0."
 
+msgid "The folder for the linked files"
+msgstr "Složka pro připojené soubory"
+
+msgid "The folder of this file is not known here. Locate… gives it a place again."
+msgstr "Složka tohoto souboru zde není známa. Vyhledat… mu umístění znovu určí."
+
+msgid "The folder of “%s” on this computer"
+msgstr "Složka „%s“ v tomto počítači"
+
 msgid "The folder or file {name} cannot be found. Choose it again."
 msgstr "Složku nebo soubor {name} nelze najít. Zvolte je znovu."
+
+msgid "The folders on this computer that links may name, such as a network drive. Opens Settings."
+msgstr "Složky tohoto počítače, na které se odkazy odvolávají názvem, například síťový disk. Otevře Nastavení."
 
 msgid "The format's own"
 msgstr "Podle formátu"
@@ -9206,6 +9581,9 @@ msgstr "Snímky ve složce {folder} vznikly z jiné verze kamerové dráhy nebo 
 
 msgid "The frames' size in pixels."
 msgstr "Velikost snímků v pixelech."
+
+msgid "The full path of a folder"
+msgstr "Úplná cesta ke složce"
 
 msgid "The full path of the .glb file to write"
 msgstr "Úplná cesta k souboru .glb, který se má zapsat"
@@ -9434,6 +9812,12 @@ msgstr "Plánované časy linky jsou teď podle spoje %s."
 
 msgid "The linear unit must be above 0"
 msgstr "Délková jednotka musí být větší než 0"
+
+msgid "The link leads outside the project's folder. Show the file once with Locate to allow it on this computer."
+msgstr "Odkaz vede mimo složku projektu. Ukažte soubor jednou tlačítkem Vyhledat, tím jej v tomto počítači povolíte."
+
+msgid "The link leads through another link on the disk, which is not followed. Show the file itself with Locate."
+msgstr "Odkaz vede přes jiný odkaz na disku a ten se nesleduje. Ukažte přímo soubor tlačítkem Vyhledat."
 
 msgid "The link {link} ends at {node}, which is not in the network."
 msgstr "Hrana {link} končí v uzlu {node}, který v síti není."
@@ -9711,11 +10095,23 @@ msgstr "Výšky profilu se kreslí v tomto měřítku, staničení v měřítku 
 msgid "The program cannot be used ({key})."
 msgstr "Program nelze použít ({key})."
 
+msgid "The project and its linked files in one file, to send or to archive. The one who gets it unpacks it and opens the project."
+msgstr "Projekt a připojené soubory v jednom souboru, k odeslání nebo archivaci. Příjemce jej rozbalí a otevře projekt."
+
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr "Projekt se po výpočtu této jízdy změnil. Vypočítejte jízdy znovu, aby mu odpovídaly."
 
+msgid "The project file grows by about %s. Others see the data without any other file."
+msgstr "Soubor projektu se zvětší asi o %s. Ostatní data uvidí bez dalších souborů."
+
+msgid "The project file has %s."
+msgstr "Soubor projektu má %s."
+
 msgid "The project file keeps the name of the drawing, not its folder. Use Re-import… and choose the file."
 msgstr "Soubor projektu si pamatuje název výkresu, ne jeho složku. Použijte Importovat znovu… a zvolte soubor."
+
+msgid "The project file stays small. Others need the file too, and a change of it can be taken over with Reload."
+msgstr "Soubor projektu zůstane malý. Ostatní potřebují i připojený soubor; jeho změnu lze převzít tlačítkem Načíst znovu."
 
 msgid "The project has no alignment to compare its place with."
 msgstr "Projekt nemá trasu, se kterou by šlo polohu porovnat."
@@ -9738,6 +10134,9 @@ msgstr "Projekt nemá žádnou jízdu. Nejdřív ji vypočítejte na kartě Anim
 msgid "The project has no section for this kind of line. Import a pack that has one."
 msgstr "Projekt nemá řez pro tento druh dopravy. Importujte balíček, který ho má."
 
+msgid "The project has no sources yet. Import… brings in terrain, imagery, point clouds, models and drawings, and each is listed here."
+msgstr "Projekt zatím nemá žádné zdroje. Importovat… přidá terén, snímky, mračna bodů, modely a výkresy a každý z nich se zde vypíše."
+
 msgid "The project has no template to take a spacing from: enter one."
 msgstr "Projekt nemá šablonu, ze které by se osová vzdálenost vzala: zadejte ji."
 
@@ -9749,6 +10148,15 @@ msgstr "Projekt nemá vozidlo s tímto názvem."
 
 msgid "The project has no vehicle to run. Add one with Add vehicle…"
 msgstr "Projekt nemá vozidlo, které by mohlo jet. Přidejte ho příkazem Přidat vozidlo…"
+
+msgid "The project has not been saved yet, so it has no folder to write to. Save it first."
+msgstr "Projekt ještě nebyl uložen, takže nemá složku, do níž by se zapisovalo. Nejprve jej uložte."
+
+msgid "The project has not been saved yet, so the link can hold only for this computer. Save the project first, and others can follow it too."
+msgstr "Projekt ještě nebyl uložen, takže odkaz může platit jen v tomto počítači. Když projekt nejprve uložíte, bude fungovat i ostatním."
+
+msgid "The project has not been saved yet."
+msgstr "Projekt ještě nebyl uložen."
 
 msgid "The project is at this change."
 msgstr "Projekt je u této změny."
@@ -9770,6 +10178,9 @@ msgstr "Projekt už tento model nemá. Importujte ho znovu."
 
 msgid "The project opens on the preferred variant."
 msgstr "Projekt se otevírá na preferované variantě."
+
+msgid "The project still shows what it read before."
+msgstr "Projekt stále ukazuje, co načetl dříve."
 
 msgid "The project's lists"
 msgstr "Ceníky projektu"
@@ -9893,6 +10304,9 @@ msgstr "Běh byl zrušen; platí předchozí výsledek."
 
 msgid "The same"
 msgstr "Beze změny"
+
+msgid "The same in a new or empty folder, for a shared drive."
+msgstr "Totéž v nové nebo prázdné složce, pro sdílený disk."
 
 msgid "The scale is for the table-top. Press Table first."
 msgstr "Měřítko platí pro stůl. Nejdřív stiskněte Stůl."
@@ -10311,8 +10725,14 @@ msgstr "Tuto buňku tady změnit nelze."
 msgid "This change cannot be undone; earlier changes are kept as they are."
 msgstr "Tuto změnu nelze vrátit; dřívější změny zůstávají, jak jsou."
 
+msgid "This computer does not know where it is."
+msgstr "Tento počítač nezná jeho umístění."
+
 msgid "This computer has no OpenXR runtime. Install the headset's software for this computer, set it as the OpenXR runtime in its settings, then press Enter VR again."
 msgstr "V tomto počítači není běhové prostředí OpenXR. Nainstalujte k brýlím pro VR jejich software pro počítač, v jeho nastavení ho zvolte jako běhové prostředí OpenXR a znovu stiskněte Vstoupit do VR."
+
+msgid "This computer has no folder for “%s” yet. Set it in Named folders, or use Locate."
+msgstr "Tento počítač zatím nemá složku pro „%s“. Nastavte ji tlačítkem Pojmenované složky, nebo použijte Vyhledat."
 
 msgid "This could not be done here."
 msgstr "Tady to nešlo provést."
@@ -10334,6 +10754,15 @@ msgstr "Tento soubor už existuje:\n\n%s\n\nNahradit ho?"
 
 msgid "This file declares no coordinate system — choose one"
 msgstr "Soubor neuvádí souřadnicový systém – zvolte ho"
+
+msgid "This folder is in the named folder “%s”. Others see the file once they set that folder on their computer."
+msgstr "Tato složka je v pojmenované složce „%s“. Ostatní soubor uvidí, jakmile ji nastaví ve svém počítači."
+
+msgid "This folder is in the project's folder. Others see the file when they get the whole folder."
+msgstr "Tato složka je ve složce projektu. Ostatní soubor uvidí, když dostanou celou složku."
+
+msgid "This folder is outside the project's folder and in no named folder. Others have to show where the file is, with Locate."
+msgstr "Tato složka je mimo složku projektu i mimo pojmenované složky. Ostatní musí ukázat, kde soubor je, tlačítkem Vyhledat."
 
 msgid "This installation cannot read IFC files."
 msgstr "Tato instalace neumí číst soubory IFC."
@@ -10397,6 +10826,9 @@ msgstr "Tato jízda nemá trasu."
 
 msgid "This run has no trainset."
 msgstr "Tato jízda nemá soupravu."
+
+msgid "This source has no file of its own."
+msgstr "Tento zdroj nemá vlastní soubor."
 
 msgid "This variant has no sheets yet. Generate set… on the Drawings tab draws an alignment's set."
 msgstr "Tato varianta zatím nemá listy. Příkaz Vytvořit sadu… na kartě Výkresy nakreslí sadu trasy."
@@ -10803,6 +11235,9 @@ msgstr "Nahoru"
 msgid "Up axis"
 msgstr "Osa vzhůru"
 
+msgid "Up to date"
+msgstr "Aktuální"
+
 msgid "Up to this stage"
 msgstr "Do této etapy"
 
@@ -11058,6 +11493,9 @@ msgstr "Přešlo se na zvolenou změnu."
 msgid "Went to the start of the history."
 msgstr "Přešlo se na začátek historie."
 
+msgid "What it may be used for, such as S2 or “for coordination”"
+msgstr "K čemu smí sloužit, například S2 nebo „pro koordinaci“"
+
 msgid "What shapes it"
 msgstr "Co určuje její tvar"
 
@@ -11075,6 +11513,9 @@ msgstr "K čemu se obrázky smějí používat. Zůstává u projektu."
 
 msgid "What the road lies on between and beside the rails."
 msgstr "Na čem vede silnice mezi kolejnicemi a vedle nich."
+
+msgid "What the team needs to know about this file. All fields are optional, and they go with the project and its pack."
+msgstr "Co o tomto souboru potřebuje tým vědět. Všechna pole jsou nepovinná a zůstávají s projektem i jeho balíčkem."
 
 msgid "What the topic is about"
 msgstr "Čeho se připomínka týká"
@@ -11097,6 +11538,9 @@ msgstr "Kam chcete jít?"
 msgid "Where imagery sources overlap, the upper one is used: the finest first, then the newest."
 msgstr "Kde se zdroje snímků překrývají, použije se vyšší: nejdřív nejjemnější, pak nejnovější."
 
+msgid "Where is “%s”? Choose the file, or a folder to look in"
+msgstr "Kde je „%s“? Vyberte soubor, nebo složku k prohledání"
+
 msgid "Where terrain sources overlap, the upper one is used: the finest first, your own files before online services, then the newest."
 msgstr "Kde se zdroje terénu překrývají, použije se vyšší: nejdřív nejjemnější, vlastní soubory před online službami, pak nejnovější."
 
@@ -11111,6 +11555,9 @@ msgstr "Kde projekt leží, v jeho souřadnicovém systému. Model se kreslí ko
 
 msgid "Where the terrain, imagery, buildings, vegetation and water on screen come from."
 msgstr "Odkud pochází terén, snímky, budovy, vegetace a voda na obrazovce."
+
+msgid "Where to write the pack"
+msgstr "Kam balíček zapsat"
 
 msgid "Where to write the report"
 msgstr "Kam se má protokol zapsat"
@@ -11141,6 +11588,9 @@ msgstr "Bílá nechá obrázek, jak je; jiná barva ho zabarví."
 
 msgid "Who made it, and where it is from"
 msgstr "Kdo ho vytvořil a odkud je"
+
+msgid "Who made the file"
+msgstr "Kdo soubor vytvořil"
 
 msgid "Who made the model"
 msgstr "Kdo model vytvořil"
@@ -11223,6 +11673,9 @@ msgstr "Členění WBS"
 msgid "Work breakdown…"
 msgstr "Členění WBS…"
 
+msgid "Work in progress"
+msgstr "Rozpracováno"
+
 msgid "Workbook (XLSX)"
 msgstr "Sešit (XLSX)"
 
@@ -11246,6 +11699,9 @@ msgstr "Zapíše obrys průjezdného průřezu z DXF nebo CSV do aktivního bal�
 
 msgid "Write a note on the selected variant."
 msgstr "Napíše poznámku k vybrané variantě."
+
+msgid "Write and link"
+msgstr "Zapsat a připojit"
 
 msgid "Write minutes with a sign: +5 or -5, or seconds: +30s."
 msgstr "Zapište minuty se znaménkem: +5 nebo -5, případně sekundy: +30s."
@@ -11274,17 +11730,32 @@ msgstr "Zapíše snímky zvolené kamerové dráhy jako obrázky PNG, každý po
 msgid "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."
 msgstr "Zapíše obálku koridoru jako GeoJSON nebo Shapefile, k vyhledání mapových listů terénu a snímků."
 
+msgid "Write the project with its linked files as a ZIP file, a folder or one project file, to send to someone else."
+msgstr "Zapíše projekt s připojenými soubory jako soubor ZIP, složku nebo jeden soubor projektu, k odeslání někomu dalšímu."
+
 msgid "Write the report to"
 msgstr "Zapsat protokol do"
 
+msgid "Write to"
+msgstr "Zapsat do"
+
 msgid "Writes %s."
 msgstr "Zapíše %s."
+
+msgid "Writes a copy of the project together with the files it links. Your own project is not changed."
+msgstr "Zapíše kopii projektu spolu s připojenými soubory. Váš vlastní projekt se nezmění."
 
 msgid "Writes the 3D model with the colours of the app, for a viewer or another 3D program. Cables, place labels, trees and shrubs, and the imagery on the ground are never in the file."
 msgstr "Zapíše 3D model s barvami aplikace pro prohlížeč nebo jiný 3D program. Kabely, štítky míst, stromy a keře a snímky na terénu v souboru nikdy nejsou."
 
 msgid "Writes the IFC 4.3 file of a variant: its georeferencing, its spatial structure, the alignments, the track, the structures and the placed objects. The file is then checked offline."
 msgstr "Zapíše soubor IFC 4.3 jedné varianty: umístění v souřadnicích, prostorové členění, trasy, kolej, stavební objekty a umístěné objekty. Soubor se pak ověří offline."
+
+msgid "Writes the files to a folder and keeps a link to them, so the project file gets smaller."
+msgstr "Zapíše soubory do složky a ponechá na ně odkaz, takže se soubor projektu zmenší."
+
+msgid "Writes the project with its linked files, to send to someone else."
+msgstr "Zapíše projekt s připojenými soubory, k odeslání někomu dalšímu."
 
 msgid "Writing the file…"
 msgstr "Soubor se zapisuje…"
@@ -11718,6 +12189,12 @@ msgstr "konec objektu"
 msgid "structures"
 msgstr "stavební objekty"
 
+msgid "such as P02"
+msgstr "například P02"
+
+msgid "such as survey, structures or utilities"
+msgstr "například geodézie, konstrukce nebo sítě"
+
 msgid "surface model"
 msgstr "model povrchu"
 
@@ -11997,8 +12474,20 @@ msgstr "Vrstva „%s“ je skrytá. Znovu ji ukáže její oko v panelu Vrstvy."
 msgid "“%s” is in the library."
 msgstr "„%s“ je v knihovně."
 
+msgid "“%s” is now in the project file."
+msgstr "„%s“ je nyní v souboru projektu."
+
+msgid "“%s” is now linked."
+msgstr "„%s“ je nyní připojen odkazem."
+
+msgid "“%s” was found."
+msgstr "„%s“ byl nalezen."
+
 msgid "“%s” was not refreshed: %s"
 msgstr "„%s“ se neobnovilo: %s"
+
+msgid "“%s” was reloaded: %s added, %s changed, %s removed."
+msgstr "„%s“ byl načten znovu: přidáno %s, změněno %s, odebráno %s."
 
 msgid "“%s”: %s"
 msgstr "„%s“: %s"
@@ -12096,9 +12585,17 @@ msgctxt "dimension"
 msgid "Horizontal"
 msgstr "Vodorovná"
 
+msgctxt "document status"
+msgid "Status"
+msgstr "Status"
+
 msgctxt "earthworks"
 msgid "Cut"
 msgstr "Zářez"
+
+msgctxt "file name"
+msgid "project"
+msgstr "projekt"
 
 msgctxt "hand"
 msgid "Left"
@@ -12227,6 +12724,22 @@ msgstr "Poloha"
 msgctxt "quantities"
 msgid "Export report…"
 msgstr "Exportovat sestavu…"
+
+msgctxt "reference state"
+msgid "Nothing to do"
+msgstr "Není co řešit"
+
+msgctxt "reference status"
+msgid "Not given"
+msgstr "Neuvedeno"
+
+msgctxt "reference status"
+msgid "Shared"
+msgstr "Sdíleno"
+
+msgctxt "reference storage"
+msgid "In the project"
+msgstr "V projektu"
 
 msgctxt "report"
 msgid "Sections"
@@ -12371,6 +12884,10 @@ msgstr "Linkový"
 msgctxt "timetable tab"
 msgid "Vehicle"
 msgstr "Vozový"
+
+msgctxt "to write a project pack"
+msgid "Pack"
+msgstr "Zabalit"
 
 msgctxt "track category"
 msgid "None"

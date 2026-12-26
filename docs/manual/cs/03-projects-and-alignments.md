@@ -161,6 +161,7 @@ Přejmenování trasy nebo změna zaškrtávacího políčka je změnou projektu
 | **Otevřít…** | `Ctrl+O` | Otevře soubor `.coypub`. |
 | **Uložit** | `Ctrl+S` | Uloží projekt do jeho souboru. U projektu, který ještě nebyl uložen, se nejprve zeptá na název. |
 | **Uložit jako…** | `Ctrl+Shift+S` | Uloží projekt do nového souboru `.coypub`, který se stane souborem projektu. |
+| **Zabalit projekt…** | — | Zapíše kopii projektu s připojenými soubory, k odeslání někomu dalšímu ([kapitola 38](38-working-in-a-team.md#zabalení-projektu)). |
 | **Otevřít jízdu…** | — | Otevře soubor `.coypu` jako nový projekt. |
 | **Nedávné** | — | Uvádí posledních osm projektových souborů; kliknutím soubor otevřete. Soubor, který už neexistuje, se ohlásí jako *… už neexistuje* a ze seznamu se odstraní. |
 
@@ -174,8 +175,8 @@ Pravidla pro název a umístění souboru:
 Co obsahuje soubor `.coypub`:
 
 - trasy, jízdy a vlaky;
-- u každého zdroje importovaného **ze souborů** kopii těchto souborů, takže projekt lze otevřít i na jiném
-  počítači;
+- u každého zdroje importovaného **ze souborů** kopii těchto souborů, pokud je vložen, takže projekt lze otevřít
+  i na jiném počítači, nebo odkaz na ně, pokud je připojen odkazem ([kapitola 38](38-working-in-a-team.md));
 - u každého **online zdroje** pouze jeho nastavení. Při otevření projektu se z místní mezipaměti vezmou přesně
   ty soubory, které přečetl import. Pokud tam už nejsou, data se stáhnou znovu. Bez připojení k síti se takový
   zdroj otevře jako nedostupný a znovu bude k dispozici, až projekt otevřete se službou v dosahu.

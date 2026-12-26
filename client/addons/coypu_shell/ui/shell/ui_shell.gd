@@ -265,6 +265,7 @@ var _provider_fetch: ProviderReimportDialog
 var _context_field: ContextField
 ## The Variants, Compare and Stages dialogs (T-182).
 var _variants_dialog: VariantsDialog
+var _references := ReferencesUi.new()  # T-312: the references: their list, their window, Pack project…, the status bar's notice
 var _compare_dialog: CompareDialog
 var _stages_dialog: StagesDialog
 const REPORT_PIN_S := 5.0
@@ -324,6 +325,7 @@ func _ready() -> void:
 	_right_slot.add_child(_panels[PANEL_INSPECTOR])
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
 	_build_bottom_tabs()
+	add_child(_references)
 	_build_layers_dock()
 	_build_inspector_dock()
 	_build_issue_list()
@@ -405,6 +407,8 @@ func _ready() -> void:
 	_build_start_page()
 	_project_files.settings = _settings
 	_project_files.busy_changed.connect(_on_file_busy_changed)
+	_references.setup(self)
+	_references.changes_requested.connect(_on_changes_requested)
 	_run_compute = RunCompute.new()
 	_run_compute.setup(_ribbon)
 	# T-255: the command opens the compute dialog
@@ -464,7 +468,8 @@ func _build_focus_model() -> void:
 	_segments.move_child(_view_indicator, 0)
 
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _run_compute_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _run_compute_dialog,
+			_references.panel(), _references.pack_dialog()]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -890,6 +895,11 @@ func ifc_export_dialog() -> IfcExportDialog:
 	return _ifc_export_dialog
 
 
+## The references (T-312): the store, the References window, "Pack project…" and the status bar's notice.
+func references() -> ReferencesUi:
+	return _references
+
+
 func gltf_export_dialog() -> GltfExportDialog:
 	return _gltf_export_dialog
 
@@ -1108,6 +1118,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 		_apply_status_label_metrics(_status_sources, _status_message)
 	if _status_variant != null:
 		_apply_status_label_metrics(_status_variant, _status_alignments)
+		_references.style_notice(_status_alignments)
 	_refresh_status()  # the backend's state is in the theme's colours
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
@@ -1302,6 +1313,12 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"view_mode_menu":
 			_ribbon.open_view_mode_menu()
 			return true
+		&"references":
+			_references.open()
+			window = _references.panel()
+		&"pack_project":
+			_references.open_pack()
+			window = _references.pack_dialog()
 		&"variants":
 			open_variants()
 			window = _variants_dialog
@@ -1383,6 +1400,7 @@ func close_dialogs() -> void:
 	_variants_dialog.hide()
 	_compare_dialog.hide()
 	_stages_dialog.hide()
+	_references.close()
 	_project_files.dismiss_prompt()
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
@@ -1411,6 +1429,7 @@ func popover_texts() -> PackedStringArray:
 func show_data_sources(offset: Vector2i = Vector2i.ZERO) -> void:
 	# Deferred: a popover closed in the same frame (see close_dialogs) would otherwise be hidden again.
 	_popover_request += 1
+	_refresh_data_popover()  # the storage and the state of a reference may be new (T-312)
 	_open_popover.call_deferred(offset, _popover_request)
 
 
@@ -1540,6 +1559,7 @@ func chrome_rects() -> Array[Rect2]:
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
 	windows.append_array([_variants_dialog, _compare_dialog, _stages_dialog])
+	windows.append_array(_references.windows())
 	windows.append(_run_compute_dialog)
 	windows.append(_layers_panel.context_menu())
 	for window: Window in windows:
@@ -2519,7 +2539,7 @@ func _modal_open() -> bool:
 			return true
 	if _data_popover.visible:
 		return true
-	for window: Window in _checks_windows():
+	for window: Window in _checks_windows() + _references.windows():
 		if window.visible:
 			return true
 	return _timeline_bar != null and (_timeline_bar.run_picker().get_popup().visible or _timeline_bar.rate_menu().get_popup().visible)
@@ -2595,8 +2615,12 @@ func _on_command(id: StringName) -> void:
 			_project_files.open_coypu_run()
 		Ribbon.CMD_FILE_RECENT:
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+		Ribbon.CMD_FILE_PACK:
+			_references.open_pack()
 		Ribbon.CMD_IMPORT_SOURCES:
 			open_import_dialog()
+		Ribbon.CMD_REFERENCES:
+			_references.open()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
 		Ribbon.CMD_IFC_MENU:
@@ -2690,12 +2714,16 @@ func _build_data_popover() -> void:
 	_popover_entries.custom_minimum_size = Vector2(POPOVER_WRAP_PX, 0)
 	scroll.add_child(_popover_entries)
 
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override(&"separation", 8)
+	column.add_child(actions)
+	actions.add_child(_references.popover_button())
 	_popover_close = Button.new()
 	_popover_close.name = "Close"
 	_popover_close.text = tr("Close")
-	_popover_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_popover_close.pressed.connect(close_data_sources)
-	column.add_child(_popover_close)
+	actions.add_child(_popover_close)
 
 
 ## A label that wraps at [constant POPOVER_WRAP_PX]: the width is fixed, so the popover's first layout is already right.
@@ -2765,6 +2793,9 @@ func _refresh_data_popover() -> void:
 			_popover_entries.add_child(_wrapped_label(tr("No attribution recorded for this file."), &"HintLabel"))
 		else:
 			_popover_entries.add_child(_wrapped_label(text, &""))
+		var kept := _references.line_of(String(source.get("source_id", "")))
+		if not kept.is_empty():
+			_popover_entries.add_child(_wrapped_label(kept, &"HintLabel"))
 		var licence := licence_line(source)
 		if not licence.is_empty():
 			_popover_entries.add_child(_wrapped_label(licence, &"HintLabel"))
@@ -2923,6 +2954,7 @@ func _build_status_bar() -> void:
 	_status_variant.tooltip_text = tr("The variant you edit in. Click to manage the variants.")
 	_status_variant.pressed.connect(open_variants)
 	_segments.add_child(_status_variant)
+	_segments.add_child(_references.notice())
 	_status_message = _status_label(true)
 	_status_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_segments.add_child(_status_message)

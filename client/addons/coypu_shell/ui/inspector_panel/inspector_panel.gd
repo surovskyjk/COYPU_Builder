@@ -9,6 +9,8 @@ extends VBoxContainer
 
 ## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
+## "References…" on a source's card (T-312): the References window opens at the source.
+signal reference_requested(source_id: String)
 ## Emitted when an edit ends with Enter or Escape (T-162): the focus goes to the view, as the shell's Escape does, and the commit of an
 ## Enter is already sent. A field refused by its check keeps the focus, as it did.
 signal view_requested()
@@ -125,6 +127,7 @@ var _detail: Dictionary = {}
 var _detail_loading := false
 var _detail_failed := false
 var _last_error := ""
+var _references: ReferenceStore  # T-312
 var _rebuild_queued := false
 var _rebuild_waits_for_focus := false
 ## A design object's Status, Stage and Properties (T-182). It is kept across rebuilds: taken out of the rows before they are freed and
@@ -481,6 +484,7 @@ func _build_source(id: String) -> void:
 			_add_check_row(&"surface_model", tr("Heights"), SUBJECT_SOURCE, id, tr("Surface model"), surface_model,
 				tr("Treetops and rooftops, not bare ground. Earthworks ignore it."), true)
 	_add_row(&"imported", tr("Imported"), _value_label(_imported_text(String(source.get("imported_at", "")))))
+	_add_reference_rows(id)
 	# A provider snapshot's date, with its time in the tooltip (T-156 B2): "OSM data of 2026-12-06".
 	var snapshot := Session.snapshot_date_text(source)
 	if not snapshot.is_empty():
@@ -496,6 +500,38 @@ func _build_source(id: String) -> void:
 		named.append("surface model")
 	if not named.is_empty():
 		_add_row(&"read_only_note", "", _hint_label(tr("Set by the data provider: %s.") % ", ".join(named)))
+
+
+## The references of the project (T-312), for the storage rows of a source's card.
+func bind_references(references: ReferenceStore) -> void:
+	_references = references
+	_references.changed.connect(_queue_rebuild)
+
+
+## How a source is stored (T-312): embedded or linked with its size and state, its revision and status when they are given, and the way to
+## the References window.
+func _add_reference_rows(id: String) -> void:
+	var entry := _references.reference(id) if _references != null else {}
+	if entry.is_empty():
+		return
+	var info: Dictionary = entry.get("info", {})
+	var line := _value_label(ReferenceText.line(entry))
+	if ReferenceText.state_colour(entry) in [ThemeText.WARNING, ThemeText.ERROR]:
+		line.theme_type_variation = ReferenceText.state_colour(entry)
+	line.tooltip_text = ReferenceText.place(entry)
+	_add_row(&"storage", tr("Storage"), line)
+	var described := PackedStringArray()
+	if not String(info.get("revision", "")).is_empty():
+		described.append(String(info["revision"]))
+	if not String(info.get("status", "")).is_empty():
+		described.append(ReferenceText.status(String(info["status"])))
+	if not described.is_empty():
+		_add_row(&"revision", tr("Revision and status"), _value_label(" · ".join(described)))
+	var button := Button.new()
+	button.text = tr("References…")
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(func() -> void: reference_requested.emit(id))
+	_add_row(&"references", "", button)
 
 
 ## The card of a context object picked in the 3D view (T-155): its kind, subclass, source, the height in words for a building, its

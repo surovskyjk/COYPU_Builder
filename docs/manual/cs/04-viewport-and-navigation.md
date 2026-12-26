@@ -42,7 +42,9 @@ Karta **Domů**:
 |---|---|---|---|
 | **Soubor** | **Nový**, **Otevřít…**, **Uložit**, **Uložit jako…**, **Otevřít jízdu…**, **Nedávné** | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
 | **Soubor** | **Importovat balíček…** | — | [Kapitola 33](33-catalogue-packs.md#import-balíčku) |
+| **Soubor** | **Zabalit projekt…** | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
 | **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
+| **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-references) |
 | **Koridor** | **Exportovat obálku…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
 | **Zobrazení** | **Orbit**, **U trati**, **Kabina** | `1`, `2`, `3` | [Tři kamery](#tři-kamery) |
 | **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
@@ -50,8 +52,8 @@ Karta **Domů**:
 | **Aplikace** | **Nastavení…** | `Ctrl+,` | [Nastavení](#nastavení) |
 
 Když je okno na celou skupinu **Soubor** příliš úzké, například při šířce 1280 pixelů, přesunou se její poslední
-příkazy do její nabídky **Další ▾**: nejdřív **Importovat balíček…**, pak **Otevřít jízdu…**, pak **Uložit
-jako…**. Když se okno rozšíří, vrátí se. **Importovat balíček…** je také na kartě **Model** ve skupině
+příkazy do její nabídky **Další ▾**: nejdřív **Importovat balíček…**, pak **Zabalit projekt…**, **Otevřít
+jízdu…**, **Odkazy** a **Uložit jako…**. Když se okno rozšíří, vrátí se. **Importovat balíček…** je také na kartě **Model** ve skupině
 **Knihovna** (Library). Karta **Model** obsahuje knihovnu, přichycení a IFC, karta **Vybavení** vedle ní
 kabely a systémy podle pravidel.
 
@@ -71,6 +73,8 @@ Zleva doprava ukazuje:
 - **Systém:** a souřadnicový systém projektu, například *EPSG:5514*.
 - **Trasa:** a název a délka trasy (je-li tras více, **Trasy:** a jejich počet a celková délka;
   není-li žádná: **Trasy: žádné**).
+- Když se připojený soubor změnil nebo se nenašel, oznámení o tom, například že se změnil 1 odkaz. Kliknutím
+  zjistíte který ([kapitola 38](38-working-in-a-team.md#co-znamenají-stavy)).
 - Hlášení: *Uloženo: …*, výsledky importu a chybová hlášení.
 - Vpravo, jakmile se zobrazuje terén nebo snímky, uvedení autorství dat na obrazovce, případně *N zdrojů dat*,
   když zdroje nemají text s uvedením autorství. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno
@@ -278,7 +282,8 @@ slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 
 Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s ikonami a krátkými popisky (**Import**,
 **Obálka**, **Zdroje**, **Nastavení**, …); příkazy skupiny **Soubor** mají jen ikony, jejich názvy jsou v
-nápovědách. Panely se vznášejí nad 3D pohledem.
+nápovědách. Panely se vznášejí nad 3D pohledem. **Odkazy** tam tlačítko nemají: otevřete je z okna **Zdroje dat**
+nebo z nabídky zdroje v panelu **Vrstvy**. **Zabalit projekt…** je v jejich okně.
 
 ![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole časová osa jako plovoucí lišta. Uvedení autorství na pravém konci stavového řádku.](../img/04-sandbox.png)
 
