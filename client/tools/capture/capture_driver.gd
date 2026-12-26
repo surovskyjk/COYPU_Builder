@@ -254,6 +254,8 @@ func _capture_all() -> void:
 		await _capture_track_detail()
 	if not _scenario.exports.is_empty():  # T-291
 		await ExportsCapture.new(self, _shell).run(_scenario.exports)
+	if not _scenario.surroundings.is_empty():  # T-318
+		await SurroundingsCapture.new(self, _main, _shell).run(_scenario.surroundings)
 	if not _scenario.cables.is_empty():  # T-282
 		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
 	if not _scenario.point_clouds.is_empty():  # T-314

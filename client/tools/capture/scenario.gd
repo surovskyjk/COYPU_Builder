@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "surroundings"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -185,6 +185,8 @@ var signs_signals: Dictionary = {}
 var cables: Dictionary = {}
 ## T-314: the pictures of a scan (see [PointCloudsCapture]); empty when the scenario has none.
 var point_clouds: Dictionary = {}
+## T-318: the pictures of the ground, the trees, the buildings and the water (see [SurroundingsCapture]); empty when the scenario has none.
+var surroundings: Dictionary = {}
 ## T-291: the pictures of the exports' issues (see [ExportsCapture]); empty when the scenario has none.
 var exports: Dictionary = {}
 
@@ -677,6 +679,8 @@ func _read(root: Dictionary) -> void:
 			_read_exports(root["exports"] as Dictionary)
 		else:
 			_errors.append("exports must be an object")
+	if root.get("surroundings") is Dictionary:  # T-318
+		surroundings = SurroundingsCapture.read(root["surroundings"], func(text: String) -> void: _errors.append(text))
 	if root.has("cables"):
 		if root["cables"] is Dictionary:
 			_read_cables(root["cables"] as Dictionary)

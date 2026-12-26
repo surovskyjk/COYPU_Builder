@@ -60,14 +60,15 @@ float xray_zone(vec3 world) {
 }
 """
 
-## The presentation look's ground (T-234, T-277): the grass family's meadow where it lies flat and bare earth where it is steep, from the
-## patterns the families share, so no texture file is needed. `facing` is the world normal, and `footprint` a pixel's size on the ground. The global
-## `coypu_presentation_ground` is 1 in the presentation look. The undraped material draws it; the draped one draws it where its only
+## The presentation and VR looks' ground (T-234, T-277, T-318): grassland where it lies flat ([GroundImage]) and bare earth where it is steep,
+## from patterns made in code, so no texture file is needed. `facing` is the world normal, and `footprint` a pixel's size on the ground. The global
+## `coypu_presentation_ground` is 1 in the presentation and VR looks. The undraped material draws it; the draped one draws it where its only
 ## imagery is the shaded relief (see [method relief_only_of]), so a real orthophoto keeps its photo.
 const GROUND_CODE := """
 global uniform float coypu_presentation_ground;
 
 #include "res://addons/coypu_viewport/view_looks/surface_patterns.gdshaderinc"
+#include "res://addons/coypu_viewport/view_looks/grassland.gdshaderinc"
 
 // The ground's own normal, but the drawn face's where that is far steeper: a tile's skirt hangs from its edge with the edge's normals.
 vec3 ground_facing(vec3 normal, vec3 across, vec3 down) {
@@ -76,17 +77,14 @@ vec3 ground_facing(vec3 normal, vec3 across, vec3 down) {
 }
 
 vec3 ground_colour(vec3 world, vec3 facing, float footprint) {
-	vec2 tilt = vec2(0.0);
-	float ragged = 0.16 * (plane_noise(world.xz * 0.8).x - 0.5);
+	vec3 place = world + coypu_world_shift;
+	float ragged = 0.16 * (plane_noise(place.xz * 0.8).x - 0.5);
 	float bare = 1.0 - smoothstep(0.70, 0.82, abs(facing.y) + ragged);
-	vec3 colour = vec3(0.0);
-	if (bare < 1.0) {
-		colour = pow(vec3(0.30, 0.42, 0.20), vec3(2.2)) * meadow(world.xz, footprint, tilt) * (1.0 - bare);
-	}
+	vec3 colour = grassland(world.xz, abs(facing.y)) * (1.0 - bare);  // outside any branch: it reads an image by its derivatives
 	if (bare > 0.0) {
 		vec3 u;
 		vec3 v;
-		colour += pow(vec3(0.44, 0.35, 0.25), vec3(2.2)) * earth(surface_plane(world, facing, u, v), footprint) * bare;
+		colour += pow(vec3(0.46, 0.38, 0.28), vec3(2.2)) * earth(surface_plane(place, facing, u, v), footprint) * bare;
 	}
 	return colour;
 }

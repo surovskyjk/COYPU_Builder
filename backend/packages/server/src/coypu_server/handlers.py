@@ -5283,6 +5283,8 @@ def _bake_mesh(
         blobs[f"{surface.name}.normals"] = surface.normals
         blobs[f"{surface.name}.indices"] = surface.indices
         blobs[f"{surface.name}.object_ranges"] = surface.object_ranges
+        if surface.facade is not None:  # T-318: a building's shell
+            blobs[f"{surface.name}.facade"] = surface.facade
     instances = []
     for instance_set in mesh.instances:
         instances.append(

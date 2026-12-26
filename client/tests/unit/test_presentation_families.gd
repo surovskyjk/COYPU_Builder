@@ -92,10 +92,10 @@ func test_the_fading_modes_keep_todays_material_in_presentation() -> void:
 
 
 ## A key with no family keeps its opaque variant in presentation, and a tree model keeps its own, whose shade and tint come from each
-## instance (a shrub has the grass family, but its trees keep the tree shader). The water keeps its own material, waves and all.
+## instance (a shrub has the grass family, but its trees keep the tree shader). The water takes the looks' own water (T-318).
 func test_a_key_without_a_family_and_a_tree_model_keep_their_opaque_variant() -> void:
 	for key: String in [WaterMaterial.WATER, WaterMaterial.WATERCOURSE]:
-		assert_object(ContextMaterials.drawn_material(key, true)).override_failure_message(key).is_same(WaterMaterial.for_key(key))
+		assert_object(ContextMaterials.drawn_material(key, true)).override_failure_message(key).is_same(WaterSurface.for_key(key))
 	for key: String in ["tree_broadleaf", "tree_conifer", "shrub"]:
 		assert_object(ContextMaterials.drawn_material(key, true)).override_failure_message(key).is_same(ContextMaterials.opaque_for_key(key))
 		assert_object(ContextMaterials.drawn_material(key, false)).is_same(ContextMaterials.for_key(key))

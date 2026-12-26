@@ -632,8 +632,11 @@ class _Bake:
         ground = self._ground(positions) if count else np.zeros(0)
         instances = []
         if count:
+            crown = veg.crown_radius(height)
+            shrubs = model == veg.MODELS.index("shrub")
+            height[shrubs], crown[shrubs] = veg.shrub_size(height[shrubs])  # as drawn, after the summaries
             transforms = _transforms(
-                positions[:, 0], positions[:, 1], ground, height, yaw, self.base, self.origin
+                positions[:, 0], positions[:, 1], ground, (height, crown), yaw, self.base, self.origin
             )
             for code, name in enumerate(veg.MODELS):
                 chosen = model == code
@@ -757,7 +760,7 @@ def _transforms(
     east: np.ndarray,
     north: np.ndarray,
     ground: np.ndarray,
-    height: np.ndarray,
+    size: tuple[np.ndarray, np.ndarray],
     yaw: np.ndarray,
     base: BasePoint,
     origin: np.ndarray,
@@ -767,7 +770,7 @@ def _transforms(
     by the yaw about the vertical. A unit model (1 m tall, 1 m crown radius) therefore comes out at the
     tree's own size."""
     base_positions = points_to_godot(np.column_stack([east, north, ground]), base, dtype=np.float64) - origin
-    crown = veg.crown_radius(height)
+    height, crown = size
     cos, sin = np.cos(yaw), np.sin(yaw)
     zeros = np.zeros_like(height)
     transforms = np.empty((len(height), 12), dtype=np.float64)

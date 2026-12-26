@@ -165,7 +165,10 @@ Decision 4 is replaced by §3 here.
   - fixed foveated rendering through variable-rate shading where the GPU supports it;
   - one directional shadow, two cascades, 2 048 px, hard;
   - no screen-space ambient occlusion, indirect light, reflections, volumetric fog or glow;
-  - terrain and context LOD distances from a VR table, vegetation thinned beyond 200 m.
+  - terrain and context LOD distances from a VR table;
+  - the surroundings of the presentation look in their cheap form (T-318, ADR 0025 §3): trees with leaves to
+    60 m and as flat pictures of two triangles to 1 000 m (this replaces the thinning beyond 200 m), leaves cut by
+    alpha to coverage, a gradient sky that lights nothing, and a haze that is a term of each surface's shader.
 - **Scene budgets**, measured on the scenario-1 route: at most 2 500 draw calls and 4 million triangles per
   frame, and at most 5 GB of video memory.
 - **Streaming** keeps its work off the main thread. Building and attaching new tiles takes at most 2 ms of the

@@ -25,7 +25,29 @@ tell broadleaved trees, conifers and shrubs apart and nothing more, and each tre
 from the tree's place. In the presentation look the trees sway a little in the wind; they stand still in VR, in
 the pictures and videos you make, and when Windows is set to show no animations.
 
-![The presentation look: trees of several species beside a track, over ground without imagery](../img/28-trees-and-surfaces.png)
+![The presentation look: houses and trees of several species beside a track, over ground without imagery](../img/28-trees-and-surfaces.png)
+
+### The surroundings
+
+The presentation look and the VR look ([chapter 30](30-vr-review.md)) draw the land around the line as one would see it:
+
+- **The grass** is dry in one place and fresh in another, and drier on slopes. A steep face, such as the side of a
+  cutting, is bare soil. A place keeps its tone however far you travel.
+- **A building** has a row of windows to each storey of about 3 m, a plinth and a door in its longest wall. A
+  house whose plan is close to a rectangle has a gabled or hipped roof with tiles; every other plan has a flat
+  roof with a parapet. The colours and the kind of roof come from the building's own number, so they stay. The
+  data hold only the outline and the height: windows, doors, roofs and colours are a picture, and the height of
+  the roof's top is the data's. In the evening some windows are lit.
+- **Trees** have branches and leaves that let light through. Far trees are pictures of the same trees. A shrub is
+  drawn at most 3.5 m high, whatever its source says.
+- **Water** mirrors the sky and drifts slowly.
+
+Clicking, measuring, the engineering look and the exports keep the plain blocks of the data.
+
+If the ground lies above the rails and no corridor is built there, it would hide the track. The view then cuts
+the ground away along the track, in both looks, and the status bar names the place. The terrain itself, the
+profile and the quantities do not change. Ground more than 12 m above the rails stays, since a tunnel is more
+likely there. Build a corridor to see the real cutting.
 
 ## The sun
 

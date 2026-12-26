@@ -13,5 +13,5 @@
   "render_scale": 1.0,
   "terrain_lod_scale": 1.0,
   "context_lod_scale": 1.0,
-  "vegetation_far_m": 200
+  "vegetation_far_m": 1000
 }

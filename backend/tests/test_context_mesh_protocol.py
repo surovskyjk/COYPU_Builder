@@ -146,8 +146,12 @@ async def test_buildings_answer_walls_and_roofs_with_the_guids_context_tile_repo
         assert reply.type == "res", reply.error
         result = reply.result
         assert result["kind"] == "buildings" and (result["tx"], result["ty"]) == (-1458, -2004)
-        assert [s["name"] for s in result["surfaces"]] == ["walls", "roofs"]
-        assert [s["material"] for s in result["surfaces"]] == ["building_wall", "building_roof"]
+        assert [s["name"] for s in result["surfaces"]] == ["walls", "roofs", "shell"]
+        assert [s["material"] for s in result["surfaces"]] == [
+            "building_wall",
+            "building_roof",
+            "building_shell",
+        ]
         assert result["skipped"] == 2  # the point and the line
         assert result["roofless"] == 0
         assert result["instances"] == []
@@ -164,8 +168,11 @@ async def test_buildings_answer_walls_and_roofs_with_the_guids_context_tile_repo
             assert len(positions) == surface["vertices"] and len(normals) == len(positions)
             assert len(indices) == 3 * surface["triangles"] and indices.max() < len(positions)
             assert len(ranges) == len(result["objects"]) + 1 and ranges[-1] == len(indices)
-        assert blobs.keys() == {f"{s}.{k}" for s in ("walls", "roofs")
-                                for k in ("positions", "normals", "indices", "object_ranges")}  # fmt: skip
+        arrays = {f"{s}.{k}" for s in ("walls", "roofs", "shell")
+                  for k in ("positions", "normals", "indices", "object_ranges")}  # fmt: skip
+        assert blobs.keys() == arrays | {"shell.facade"}
+        facade = np.frombuffer(blobs["shell.facade"], dtype="<f4")
+        assert len(facade) == 4 * result["surfaces"][2]["vertices"]
 
 
 async def test_an_object_summary_carries_its_height_rule_inputs_and_levels(server_url, tmp_path):

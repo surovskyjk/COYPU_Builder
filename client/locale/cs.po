@@ -6912,6 +6912,9 @@ msgstr "Místa %s až %s z %s"
 msgid "Places a markup where the ray points."
 msgstr "Umístí poznámku tam, kam míří paprsek."
 
+msgid "Places like it: %s."
+msgstr "Takových míst je celkem: %s."
+
 msgid "Plan"
 msgstr "Půdorys"
 
@@ -9317,6 +9320,9 @@ msgstr "Terén"
 
 msgid "The ground at its finest level. It makes the file much larger."
 msgstr "Terén v nejjemnější úrovni. Soubor bude mnohem větší."
+
+msgid "The ground lies above the track %s from %s to %s, up to %s over the rails. No corridor is built there, so the view alone cuts the ground away."
+msgstr "Terén leží nad kolejí %s od %s do %s, až %s nad kolejnicemi. Koridor tu není sestaven, proto terén odřízne jen pohled."
 
 msgid "The ground profile could not be computed"
 msgstr "Podélný řez terénem se nepodařilo spočítat"

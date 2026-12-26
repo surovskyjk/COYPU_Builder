@@ -845,14 +845,16 @@ func set_livery(trainset_id: String, livery: String) -> bool:
 ## `attributions`, `no_ground_spans`, ...) plus the decoded blobs: `station`, `rail_h`, `ground_h`, `cut_area` and `fill_area`
 ## as [PackedFloat64Array], `source` and `flags` as [PackedByteArray]. Cached by alignment and spacing until the project,
 ## the alignments or the terrain change. Resolves to `{}` and emits [signal EventBus.backend_error] on failure, and the
-## sentence of that failure is then [method ground_profile_error].
-func fetch_ground_profile(alignment_id: String, spacing_m: float = 10.0) -> Dictionary:
+## sentence of that failure is then [method ground_profile_error]. `quiet` reports no failure: nobody asked for that profile (T-318).
+func fetch_ground_profile(alignment_id: String, spacing_m: float = 10.0, quiet := false) -> Dictionary:
 	var key := "%s|%s" % [alignment_id, str(spacing_m)]
 	if _ground_profiles.has(key):
 		return _ground_profiles[key]
 
 	var generation := _ground_profile_generation
 	var envelope := await _ground_profile_request({"alignment_id": alignment_id, "spacing_m": spacing_m})
+	if envelope.type != "res" and quiet:
+		return {}
 	if envelope.type != "res":
 		var message := Messages.of_error(envelope.error)
 		_ground_profile_error = message

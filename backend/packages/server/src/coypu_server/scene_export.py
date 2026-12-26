@@ -35,6 +35,7 @@ from coypu_document import cable_rows, label_rows, placement_rows
 from coypu_document.design_tables import DesignRow
 from coypu_io_ifc.guid import global_id
 from coypu_io_mesh import gltf_scene as gltf
+from coypu_io_mesh.building_shell import SHELL
 from coypu_io_mesh.terrain_tiles import SAMPLES, lattice, tiles_for_coverage
 from coypu_io_mesh.track import bake_track_chunks, merge_ranges, track_mesh_layout
 from coypu_kernel.cancel import CancelToken
@@ -754,6 +755,8 @@ def _context_nodes(
         children = []
         for surface in reply["surfaces"]:
             name = str(surface["name"])
+            if name == SHELL:  # T-318: what the client's looks draw; the export carries the LOD1 block
+                continue
             material = str(surface["material"])
             positions = item.blobs[f"{name}.positions"]
             indices = item.blobs[f"{name}.indices"]

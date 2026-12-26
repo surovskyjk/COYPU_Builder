@@ -5,6 +5,10 @@
 // its grain nears the size of a pixel (`grain_fade`, from the pixel's footprint on the surface), so nothing shimmers in the distance, and
 // a layer that has faded is not computed.
 
+// The render origin in whole metres: a pattern takes its place from the drawn position plus this, so it stays on its place in the project
+// when the render origin moves (F408, `SurfaceGlobals`).
+global uniform vec3 coypu_world_shift;
+
 const int PART_PLAIN = 0;
 const int PART_CANOPY = 1;
 const int PART_LEAVES = 2;
@@ -71,7 +75,8 @@ vec3 face_of(vec3 across, vec3 down, vec3 facing) {
 	return face / size * (dot(face, facing) < 0.0 ? -1.0 : 1.0);
 }
 
-// The surface's own plane: the ground plan of what faces up or down, else the way along the wall and the height.
+// The surface's own plane: the ground plan of what faces up or down, else the height and the way along the axis the wall runs nearer to. It
+// is an axis and not the wall's own way, since a place kilometres from the base point turns a rounding of that way into metres.
 vec2 surface_plane(vec3 world, vec3 facing, out vec3 u, out vec3 v) {
 	vec3 a = abs(facing);
 	if (a.y > 0.7) {
@@ -79,10 +84,10 @@ vec2 surface_plane(vec3 world, vec3 facing, out vec3 u, out vec3 v) {
 		v = vec3(0.0, 0.0, 1.0);
 		return world.xz;
 	}
-	vec2 along = normalize(vec2(-facing.z, facing.x) + vec2(1e-5, 0.0));
-	u = vec3(along.x, 0.0, along.y);
+	bool runs_z = a.x > a.z;
+	u = runs_z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 	v = vec3(0.0, 1.0, 0.0);
-	return vec2(dot(world.xz, along), world.y);
+	return vec2(runs_z ? world.z : world.x, world.y);
 }
 
 // Crushed stone, about `size` metres a stone: each a facet of its own tone and tilt, dark in the gaps between them.
@@ -153,7 +158,7 @@ vec3 crowns(vec2 p, float footprint, float size, inout vec2 tilt) {
 	float round_one = grain_fade(footprint, size);
 	float d = clamp(crown.z, 0.0, 1.0);
 	vec3 tone = mix(vec3(0.76, 0.86, 0.92), vec3(1.34, 1.16, 0.94), id.x);
-	vec3 shade = mix(vec3(1.0), tone * mix(1.22, 0.42, smoothstep(0.15, 0.85, d)) * 1.06, round_one);
+	vec3 shade = mix(vec3(1.0), tone * mix(1.20, 0.60, smoothstep(0.15, 0.85, d)) * 1.06, round_one);
 	tilt -= round_one * 1.15 * crown.xy;
 	float leaves = grain_fade(footprint, 0.5);
 	if (leaves > 0.0) {

@@ -344,6 +344,10 @@ func _ready() -> void:
 	add_child(_corridor_editor)
 	_corridor_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_corridor_editor.on_command)
+	var cut := TrackCut.new()  # T-318: the ground cut away over a track without a built corridor
+	add_child(cut)
+	cut.follow_terrain(_terrain)
+	cut.follow_corridor(_corridor_editor.surfaces())
 	# T-265: a road's built corridor replaces its strip.
 	_corridor_editor.surfaces().surfaces_shown.connect(_on_surfaces_shown)
 	# T-260: a click on the corridor's surfaces or on a structure selects it, the nearest along the ray with the context objects.

@@ -13,9 +13,13 @@ signal answered(answer: Dictionary)
 ## The backend refused the sun time or the sun (T-234): the message, for the Settings row to show.
 signal refused(message: String)
 
+## The elevation from which the sun is white.
+const SUN_WHITE_DEG := 22.0
+
 var _light: DirectionalLight3D
 var _rest_transform := Transform3D()
 var _rest_energy := 1.0
+var _rest_colour := Color.WHITE
 var _request := Callable()
 var _sun: Dictionary = {}
 var _refreshing := false
@@ -26,6 +30,7 @@ func setup(light: DirectionalLight3D, request: Callable) -> void:
 	_light = light
 	_rest_transform = light.transform
 	_rest_energy = light.light_energy
+	_rest_colour = light.light_color
 	_request = request
 
 
@@ -72,11 +77,13 @@ func pose(look: StringName) -> void:
 		var elevation := float(_sun.get("elevation_deg", 0.0))
 		_light.transform = pose_of(_sun.get("direction", [0.0, 1.0, 0.0]))
 		_light.light_energy = energy_of(elevation)
+		_light.light_color = colour_of(elevation)
 		_light.set_meta(ViewLook.ELEVATION_META, elevation)
 		posed.emit(bool(_sun.get("below_horizon", false)))
 	else:
 		_light.transform = _rest_transform
 		_light.light_energy = _rest_energy
+		_light.light_color = _rest_colour
 		_light.set_meta(ViewLook.ELEVATION_META, ViewLook.SUN_FULL_ENERGY_DEG)
 
 
@@ -93,3 +100,8 @@ static func pose_of(direction: Variant) -> Transform3D:
 ## so the sky alone lights the scene.
 static func energy_of(elevation_deg: float) -> float:
 	return clampf(elevation_deg / ViewLook.SUN_FULL_ENERGY_DEG, 0.0, 1.0)
+
+
+## The light's colour for a sun at `elevation_deg` (T-318): white by day, and warmer the longer its way through the air as it sinks.
+static func colour_of(elevation_deg: float) -> Color:
+	return Color(1.0, 0.62, 0.36).lerp(Color.WHITE, smoothstep(0.0, SUN_WHITE_DEG, elevation_deg))

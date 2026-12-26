@@ -23,6 +23,8 @@ var iy := 0
 var edge_m := 0.0
 var revision := 0
 var heights := PackedFloat32Array()
+## The heights as the backend gave them, without the cut under a track ([TrackCut]); `heights` are the drawn ones.
+var raw_heights := PackedFloat32Array()
 ## The terrain tile's source map (T-133): `source_index` per sample, 255 = none, indexes `source_ids`.
 var source_index := PackedByteArray()
 var source_ids := PackedStringArray()
@@ -90,6 +92,11 @@ func terrain_source_ids() -> PackedStringArray:
 
 func key() -> Vector3i:
 	return Vector3i(level, ix, iy)
+
+
+## The tile's float64 origin in Godot axes relative to the base point.
+func anchor() -> PackedFloat64Array:
+	return _anchor
 
 
 func tile_origin() -> Vector3:

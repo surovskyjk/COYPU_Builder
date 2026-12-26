@@ -211,8 +211,9 @@ them. Builder never turns or moves the view without you: only your head and your
 
 The 3D view on the desktop shows what your left eye sees, so whoever sits at the PC can follow. A bar above it
 has **Recentre** and **Leave VR**: a helper can bring you back or take you out. The look changes to the VR look,
-which keeps the lines and edges of the engineering look and draws them at the headset's frame rate. After you
-leave, the desktop's camera, its view and your look are as they were.
+which keeps the lines and edges of the engineering look, draws the land around the line as the
+[presentation look](28-presentation-and-output.md#the-surroundings) does in a lighter form, and holds the headset's
+frame rate. After you leave, the desktop's camera, its view and your look are as they were.
 
 ## The refresh rate
 

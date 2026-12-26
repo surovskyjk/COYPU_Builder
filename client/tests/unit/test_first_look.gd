@@ -248,8 +248,10 @@ func test_the_presentation_sky_is_blue_at_a_high_sun_and_keeps_its_air_at_a_low_
 	sun.set_meta(ViewLook.ELEVATION_META, 8.0)
 	ViewLook.apply(ViewState.PRESENTATION, env, sun, viewport)
 	var plain := PhysicalSkyMaterial.new()
-	for property: StringName in [&"turbidity", &"mie_coefficient", &"rayleigh_coefficient", &"energy_multiplier", &"rayleigh_color"]:
+	for property: StringName in [&"turbidity", &"mie_coefficient", &"rayleigh_coefficient", &"rayleigh_color"]:
 		assert_that(air.get(property)).append_failure_message(property).is_equal(plain.get(property))
+	# T-318: the engine draws the sky as bright as the sun's light, which falls with the sun; the look evens that out, or the evening is black.
+	assert_float(air.energy_multiplier * SunLight.energy_of(8.0)).is_between(1.0, ViewLook.SKY_DUSK_GAIN)
 
 
 func test_the_terrain_field_covers_the_tiles_it_lists() -> void:
@@ -320,7 +322,7 @@ func test_only_the_engineering_look_draws_the_gradient_and_a_plain_background_re
 	assert_object(env.environment.sky).is_same(BackgroundGradient.sky())
 	assert_int(env.environment.reflected_light_source).is_equal(Environment.REFLECTION_SOURCE_DISABLED)
 	ViewLook.apply(ViewState.VR, env, sun, viewport)
-	assert_int(env.environment.background_mode).is_equal(Environment.BG_COLOR)
+	assert_object(env.environment.sky).is_same(DaySky.sky())  # T-318: a day outside
 	ViewLook.apply(ViewState.PRESENTATION, env, sun, viewport)
 	assert_int(env.environment.reflected_light_source).is_equal(Environment.REFLECTION_SOURCE_BG)
 	ViewLook.set_plain_background(true)

@@ -66,6 +66,9 @@ class MeshSurface:
     normals: np.ndarray  # float32 (n, 3)
     indices: np.ndarray  # uint32 (m,), triangles
     object_ranges: np.ndarray  # int32 (objects + 1,): each object's start into `indices`, for picking
+    # float32 (n, 4): the place of each vertex on its wall or roof, for the client's facades (T-318); None for
+    # every surface but a building's shell.
+    facade: np.ndarray | None = None
 
 
 @dataclass(frozen=True, eq=False)

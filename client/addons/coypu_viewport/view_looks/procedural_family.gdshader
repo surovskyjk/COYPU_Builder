@@ -31,7 +31,8 @@ void fragment() {
 	vec3 facing = face_of(dFdx(world_position), dFdy(world_position), normalize(world_normal));
 	vec3 u;
 	vec3 v;
-	vec2 p = surface_plane(world_position, facing, u, v);
+	vec3 at = world_position + coypu_world_shift;
+	vec2 p = surface_plane(at, facing, u, v);
 	float footprint = length(fwidth(world_position));
 	float upright = 1.0 - smoothstep(0.6, 0.75, abs(facing.y));
 	vec3 base = albedo;
@@ -45,6 +46,8 @@ void fragment() {
 		shade = stones(p, footprint, 0.026, 0.75, tilt);
 	} else if (family == 4) {
 		if (part == PART_CANOPY) {
+			// A wood of the leafy trees' own green (T-318): the drawn trees stand in front of it.
+			base = mix(vec3(0.044, 0.076, 0.020), vec3(0.074, 0.098, 0.027), plane_noise(p * 0.013).x);
 			shade = crowns(p, footprint, upright > 0.5 ? 4.5 : 6.0, tilt);
 		} else if (part == PART_LEAVES) {
 			shade = crowns(p, footprint, 0.45, tilt);
@@ -58,7 +61,7 @@ void fragment() {
 			if (abs(facing.y) < 0.985) {
 				base = own.x < 0.5 ? vec3(0.235, 0.075, 0.042) : (own.x < 0.72 ? vec3(0.12, 0.062, 0.043) : vec3(0.075, 0.08, 0.09));
 				base *= 0.8 + 0.4 * own.y;
-				shade = tiles(world_position, normalize(vec3(-facing.z, 0.0, facing.x)), footprint, tilt);
+				shade = tiles(at, normalize(vec3(-facing.z, 0.0, facing.x)), footprint, tilt);
 			} else {
 				shade = concrete(p, footprint, 0.0, 0.0, tilt) * (0.9 + 0.5 * own.y);
 			}

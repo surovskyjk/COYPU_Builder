@@ -1,0 +1,250 @@
+{
+ "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+ "resolution": [
+  1280,
+  800
+ ],
+ "ready_timeout_s": 300,
+ "imports": [
+  {
+   "kind": "terrain",
+   "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+   "name": "Synthetic coarse surface",
+   "settings": {
+    "horizontal_crs": "EPSG:5514"
+   }
+  },
+  {
+   "kind": "terrain",
+   "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+   "name": "Synthetic cutting",
+   "settings": {
+    "horizontal_crs": "EPSG:5514"
+   }
+  },
+  {
+   "kind": "buildings",
+   "path": "${COYPU_CAPTURE_SAMPLES}/context_buildings.geojson",
+   "name": "Synthetic buildings"
+  },
+  {
+   "kind": "vegetation",
+   "path": "${COYPU_CAPTURE_SAMPLES}/context_woods.geojson",
+   "name": "Synthetic woods"
+  },
+  {
+   "kind": "vegetation",
+   "path": "${COYPU_CAPTURE_SAMPLES}/context_tree_rows.osm",
+   "name": "Synthetic tree rows"
+  },
+  {
+   "kind": "water",
+   "path": "${COYPU_CAPTURE_SAMPLES}/context_water.osm",
+   "name": "Synthetic water"
+  }
+ ],
+ "shots": [
+  {
+   "name": "surroundings_start",
+   "camera": "orbit",
+   "time_s": 888.2,
+   "settle_frames": 60,
+   "orbit_view": {
+    "yaw": 0.0,
+    "pitch": 0.2,
+    "distance_m": 60.0
+   },
+   "look": "presentation",
+   "overlays": false,
+   "sun_utc": "2026-06-21T14:00:00Z"
+  }
+ ],
+ "surroundings": {
+  "views": [
+   {
+    "name": "cab",
+    "cab_time_s": 868.0,
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "cab_b",
+    "cab_time_s": 900.0,
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "meadow",
+    "eye": [
+     15700,
+     -14,
+     1.7
+    ],
+    "target": [
+     15760,
+     -24,
+     3
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "meadow_b",
+    "eye": [
+     15900,
+     14,
+     1.7
+    ],
+    "target": [
+     15960,
+     30,
+     3
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "above_60",
+    "eye": [
+     15000,
+     0,
+     60
+    ],
+    "target": [
+     15120,
+     0,
+     0
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "above_800",
+    "eye": [
+     14900,
+     0,
+     800
+    ],
+    "target": [
+     15700,
+     0,
+     0
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "street",
+    "eye": [
+     15060,
+     -12,
+     1.7
+    ],
+    "target": [
+     15090,
+     -26,
+     4
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "street_b",
+    "eye": [
+     15400,
+     22,
+     1.7
+    ],
+    "target": [
+     15440,
+     40,
+     4
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "street_b_moved",
+    "eye": [
+     15400,
+     22,
+     1.7
+    ],
+    "target": [
+     15440,
+     40,
+     4
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z",
+    "shift_m": 3000.0
+   },
+   {
+    "name": "water",
+    "eye": [
+     15975,
+     -20,
+     5
+    ],
+    "target": [
+     16021,
+     -66,
+     0
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "evening",
+    "eye": [
+     15400,
+     22,
+     1.7
+    ],
+    "target": [
+     15440,
+     40,
+     4
+    ],
+    "look": "presentation",
+    "sun_utc": "2026-06-21T18:40:00Z"
+   },
+   {
+    "name": "vr_meadow",
+    "eye": [
+     15700,
+     -14,
+     1.7
+    ],
+    "target": [
+     15760,
+     -24,
+     3
+    ],
+    "look": "vr",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "vr_street",
+    "eye": [
+     15400,
+     22,
+     1.7
+    ],
+    "target": [
+     15440,
+     40,
+     4
+    ],
+    "look": "vr",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   },
+   {
+    "name": "vr_cab",
+    "cab_time_s": 868.0,
+    "look": "vr",
+    "sun_utc": "2026-06-21T13:00:00Z"
+   }
+  ]
+ }
+}

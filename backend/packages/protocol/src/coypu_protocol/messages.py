@@ -5461,7 +5461,10 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "are named `<surface>.positions`, `<surface>.normals`, `<surface>.indices` and "
             "`<surface>.object_ranges`, and `<instances>.transforms`, `<instances>.object_index` and "
             "`<instances>.set`. "
-            "Buildings (`buildings`): walls and roofs of LOD1 blocks. Vegetation (`vegetation`): the canopy "
+            "Buildings (`buildings`): walls and roofs of LOD1 blocks, and a `shell` surface that the "
+            "presentation and VR looks draw in their place, with gabled, hipped or parapet roofs; it is left "
+            "out of a tile without buildings and of one too dense for the frame. "
+            "Vegetation (`vegetation`): the canopy "
             "of each woodland outside the band near the track (`canopy_top` and `canopy_edge`; `roofless` "
             "counts a canopy top that could not be made, and each canopy part left out past 1 000 parts "
             "of a woodland) and its trees inside the band, less 6 m either side of the track: single trees "
@@ -5559,6 +5562,36 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "(objects + 1,)",
                 "Each building's start into `roofs.indices`; a building whose roof could not be triangulated "
                 "has an empty range.",
+            ),
+            BlobSpec(
+                "shell.positions",
+                "<f4",
+                "(n, 3)",
+                "Vertices of the buildings as the looks draw them, in Godot axes relative to the tile's "
+                "origin, float32; none shared between faces.",
+            ),
+            BlobSpec("shell.normals", "<f4", "(n, 3)", "The flat normal of each shell vertex, float32."),
+            BlobSpec(
+                "shell.indices",
+                "<u4",
+                "(m,)",
+                "Triangle indices into `shell.positions`, clockwise seen from outside.",
+            ),
+            BlobSpec(
+                "shell.object_ranges",
+                "<i4",
+                "(objects + 1,)",
+                "Each building's start into `shell.indices`, as `walls.object_ranges`.",
+            ),
+            BlobSpec(
+                "shell.facade",
+                "<f4",
+                "(n, 4)",
+                "The place of each shell vertex on its face, float32. On a wall: the metres along it from "
+                "its middle, the metres above the ground floor, the wall's length (negative for the wall "
+                "with the door), and the height of the eaves above the ground floor. On a roof: the metres "
+                "along the eaves, the metres up the slope, 0, and the covering (1 tiles, 2 a flat roof, 3 a "
+                "board or a parapet, 4 a chimney).",
             ),
             BlobSpec(
                 "canopy_top.positions",

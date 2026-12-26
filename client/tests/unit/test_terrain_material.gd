@@ -348,9 +348,9 @@ func test_both_terrain_shaders_carry_the_presentation_ground() -> void:
 	for code in [TerrainMaterial.SHADER_CODE, TerrainMaterial.NEUTRAL_SHADER_CODE]:
 		assert_bool(code.contains("global uniform float coypu_presentation_ground;")).is_true()
 		assert_bool(code.contains("vec3 ground_colour(vec3 world, vec3 facing, float footprint)")).is_true()
-		# T-277: grass where the ground is flat and earth where it is steep, both faded by the pixel's footprint.
+		# T-277, T-318: grassland where the ground is flat, from an image whose smaller copies average it, and earth where it is steep.
 		assert_bool(code.contains("smoothstep(0.70, 0.82, abs(facing.y) + ragged)")).is_true()
-		assert_bool(code.contains("meadow(world.xz, footprint, tilt) * (1.0 - bare)")).is_true()
+		assert_bool(code.contains("grassland(world.xz, abs(facing.y)) * (1.0 - bare)")).is_true()
 		assert_bool(code.contains("footprint) * bare;")).is_true()
 	assert_bool(TerrainMaterial.SHADER_CODE.contains("if (relief_only && coypu_presentation_ground > 0.5 && !diagnostics_on)")).is_true()
 	assert_bool(TerrainMaterial.NEUTRAL_SHADER_CODE.contains("coypu_presentation_ground > 0.5")).is_true()
