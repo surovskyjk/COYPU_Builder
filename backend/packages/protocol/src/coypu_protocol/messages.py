@@ -1313,6 +1313,7 @@ class CarSpecDTO(msgspec.Struct, frozen=True):
     look: str = ""
     cab_ends: str = ""
     pantographs: int | None = None
+    livery: str = ""
 
 
 class VehicleSpecDTO(msgspec.Struct, frozen=True):
@@ -1364,6 +1365,14 @@ class TrainsetCreateParams(msgspec.Struct, frozen=True):
     spec_key: str
     units: int = 1
     name: str = ""
+
+
+class TrainsetSetLiveryParams(msgspec.Struct, frozen=True):
+    """T-310: `livery` is `band`, `sweep`, `halves`, `ribbon`, `lined` or `slats`; an empty text gives every
+    car the usual livery of its look."""
+
+    trainset_id: str
+    livery: str
 
 
 # --- run.* ------------------------------------------------------------------------------------------------
@@ -5891,6 +5900,24 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=TrainsetCreateParams,
+        result=TrainsetDTO,
+        errors=(
+            ErrorCode.BAD_PARAMS,
+            ErrorCode.NO_SESSION,
+            ErrorCode.NO_PROJECT,
+            ErrorCode.NOT_FOUND,
+            ErrorCode.FORBIDDEN,
+        ),
+    ),
+    MethodSpec(
+        name="trainset.set_livery",
+        summary=(
+            "Paint every car of a consist in one of the six liveries, in the cars' own colours (T-310). It "
+            "is kept with the consist, and undo brings back the livery before."
+        ),
+        stability=Stability.EXPERIMENTAL,
+        mutates=True,
+        params=TrainsetSetLiveryParams,
         result=TrainsetDTO,
         errors=(
             ErrorCode.BAD_PARAMS,

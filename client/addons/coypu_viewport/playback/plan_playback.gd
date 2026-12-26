@@ -196,6 +196,7 @@ func _take_node(train: PlanTrain) -> void:
 		return
 	var free_nodes: Array = _pool.get(train.trainset_id(), [])
 	train.node = free_nodes.pop_back() if not free_nodes.is_empty() else _build(train)
+	train.node.set_destination(VehicleDisplay.last_stop(train.run.stop_times()))
 	if train.poses.size() != train.node.car_count():
 		train.poses.clear()
 		for k in train.node.car_count():

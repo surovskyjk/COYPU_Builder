@@ -480,6 +480,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "timetable.delete",
         "timetable.to_plan",
         "timetable.import",
+        "trainset.set_livery",  # T-310
         "label.add",  # T-275: the place labels' commands
         "label.set",
         "label.delete",

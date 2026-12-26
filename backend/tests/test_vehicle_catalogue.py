@@ -191,6 +191,7 @@ LOOKS = {
     "wagon_tank",
     "wagon_container",
     "wagon_open",
+    "wagon_flat",
     "tram_classic_end",
     "tram_lowfloor_end",
     "tram_lowfloor_mid",
@@ -244,13 +245,15 @@ def _file_with(tmp_path, **fields):
 
 def test_a_look_that_is_missing_unknown_or_malformed_never_fails_the_file(tmp_path):
     bare = load_vehicle_spec(_file_with(tmp_path)).cars[0]
-    assert (bare.look, bare.cab_ends, bare.pantographs) == ("", "", None)
+    assert (bare.look, bare.cab_ends, bare.pantographs, bare.livery) == ("", "", None, "")
 
     later = load_vehicle_spec(_file_with(tmp_path, look="hover_train", cab_ends="top", pantographs=7)).cars[0]
     assert (later.look, later.cab_ends, later.pantographs) == ("hover_train", "top", 7)
 
-    broken = load_vehicle_spec(_file_with(tmp_path, look=5, cab_ends=["front"], pantographs="two")).cars[0]
-    assert (broken.look, broken.cab_ends, broken.pantographs) == ("", "", None)
+    broken = load_vehicle_spec(
+        _file_with(tmp_path, look=5, cab_ends=["front"], pantographs="two", livery=3)
+    ).cars[0]
+    assert (broken.look, broken.cab_ends, broken.pantographs, broken.livery) == ("", "", None, "")
     assert load_vehicle_spec(_file_with(tmp_path, pantographs=-1)).cars[0].pantographs is None
 
 
@@ -261,10 +264,10 @@ def test_a_stored_car_without_the_look_fields_still_opens():
     car = load_catalogue()["tram_generic"].cars[1]
     stored, blobs = encode(car)
     assert decode(CarSpec, stored, blobs) == car
-    for field in ("look", "cab_ends", "pantographs"):
+    for field in ("look", "cab_ends", "pantographs", "livery"):
         del stored[field]
     old = decode(CarSpec, stored, blobs)
-    assert (old.look, old.cab_ends, old.pantographs) == ("", "", None)
+    assert (old.look, old.cab_ends, old.pantographs, old.livery) == ("", "", None, "")
     assert old.length_m == car.length_m
 
 

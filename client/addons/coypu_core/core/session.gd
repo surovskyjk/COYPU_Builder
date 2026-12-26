@@ -828,6 +828,18 @@ func create_trainset(spec_key: String, units: int = 1, name: String = "") -> Var
 	return envelope.result
 
 
+## Coroutine. Paints a trainset's cars in `livery` via `trainset.set_livery` (T-310), an undoable change; "" gives each car the usual livery
+## of its look. False, with [signal EventBus.backend_error], when the backend refuses it.
+func set_livery(trainset_id: String, livery: String) -> bool:
+	var envelope := await Backend.request("trainset.set_livery", {"trainset_id": trainset_id, "livery": livery})
+	if envelope.type != "res":
+		EventBus.backend_error.emit(envelope.error.get("code", "E_INTERNAL"), Messages.of_error(envelope.error))
+		return false
+	_trainsets[trainset_id] = envelope.result
+	EventBus.trainset_ready.emit(trainset_id)
+	return true
+
+
 ## Coroutine. `alignment.ground_profile` (T-137 B) at `spacing_m` for one alignment: the ground line, cut and fill per
 ## station and the volumes, as a dictionary of the result's fields (`terrain_revision`, `template`, `source_names`,
 ## `attributions`, `no_ground_spans`, ...) plus the decoded blobs: `station`, `rail_h`, `ground_h`, `cut_area` and `fill_area`
@@ -1042,7 +1054,10 @@ func _on_document_changed(change: Dictionary) -> void:
 			var id := String(entity_id)
 			if key == "changed" and _alignment_tables.has(id):
 				again[id] = float(_alignment_tables[id]["spacing_m"])
+			var repainted: bool = key == "changed" and _trainsets.has(id)
 			_drop_entity_caches(id)
+			if repainted:  # an undone livery (T-310): the trains that show it are painted once it is read again
+				fetch_trainset.call_deferred(id)
 	for id: String in again:
 		_request_alignment_table(id, again[id], true)
 	if not (change.get("sources", []) as Array).is_empty() or bool(change.get("full", false)):

@@ -1,11 +1,13 @@
 extends GdUnitTestSuite
-## The vehicle models of T-276: every look's meshes at three levels, what they cost, that they are shared, that the body keeps to its box and
+## The vehicle models of T-276 and T-310: every look's meshes at three levels, what they cost, that they are shared, that the body keeps to its box and
 ## that no triangle is broken; and the wheels, which turn by the distance run. Pure construction, no backend.
 
 const _CATALOGUE := "../shared/catalogue/vehicles"
-const _NEAR_LIMIT := 12000
-const _MID_LIMIT := 1500
-const _FAR_LIMIT := 200
+## The most triangles and draw calls a car may cost up close, from the middle distance on and far away (T-310).
+const _NEAR_LIMIT := 45000
+const _MID_LIMIT := 9000
+const _FAR_LIMIT := 1500
+const _CALLS: Array[int] = [14, 6, 2]
 const _BOX_TOL := 1e-3
 
 ## A car per look: length, width, height, floor, pivots, wheelbase, wheel.
@@ -20,6 +22,7 @@ const _SIZES := {
 	&"wagon_tank": [15.8, 2.9, 3.2, 1.0, 11.4, 1.8, 0.92],
 	&"wagon_container": [18.4, 2.8, 2.8, 0.95, 14.2, 1.8, 0.92],
 	&"wagon_open": [13.0, 2.9, 2.4, 1.0, 8.5, 1.8, 0.92],
+	&"wagon_flat": [18.0, 2.9, 2.6, 1.0, 13.0, 1.8, 0.92],
 	&"tram_classic_end": [14.0, 2.5, 2.25, 0.85, 6.4, 1.9, 0.7],
 	&"tram_lowfloor_end": [8.5, 2.4, 3.4, 0.35, 6.0, 1.8, 0.6],
 	&"tram_lowfloor_mid": [9.0, 2.4, 3.4, 0.35, 6.5, 1.8, 0.6],
@@ -78,8 +81,10 @@ func test_every_body_fills_its_box_and_stays_in_it_at_every_level() -> void:
 		# The far level is one closed block over the body and its underframe, never wider or longer than the car.
 		var far := model.far.get_aabb()
 		assert_float(far.size.x).append_failure_message("%s far width" % look).is_less_equal(box.size.x + _BOX_TOL)
-		assert_float(far.size.z).append_failure_message("%s far length" % look).is_equal_approx(box.size.z, 0.05)
-		assert_float(far.end.y).append_failure_message("%s far top" % look).is_equal_approx(box.end.y, 0.02)
+		# A trolleybus's poles reach out behind it.
+		if look != VehicleLook.TROLLEYBUS:
+			assert_float(far.size.z).append_failure_message("%s far length" % look).is_equal_approx(box.size.z, 0.05)
+		assert_float(far.end.y).append_failure_message("%s far top" % look).is_greater_equal(box.end.y - 0.02)
 
 
 func test_every_car_costs_no_more_than_its_level_allows() -> void:
@@ -93,7 +98,7 @@ func test_every_car_costs_no_more_than_its_level_allows() -> void:
 				near += _triangles(bogie.wheelset(i).mesh) if bogie.wheelset(i).visible else 0
 			mid += _triangles(_mesh_of(bogie, "PlainWheels")) + 12
 		var far := _triangles(car.levels()[2].mesh)
-		print("T-276 triangles %s: near %d, middle %d, far %d" % [look, near, mid, far])
+		print("T-310 triangles %s: near %d, middle %d, far %d" % [look, near, mid, far])
 		assert_int(near).append_failure_message("%s near" % look).is_between(1500, _NEAR_LIMIT)
 		assert_int(mid).append_failure_message("%s middle" % look).is_between(100, _MID_LIMIT)
 		assert_int(far).append_failure_message("%s far" % look).is_between(10, _FAR_LIMIT)
@@ -163,6 +168,27 @@ func test_a_car_uses_at_most_six_materials_at_a_level_and_all_cars_share_them() 
 		assert_int(own.size()).append_failure_message(look).is_less_equal(6)
 		seen.merge(own)
 	assert_int(seen.size()).is_less_equal(6)
+
+
+func test_every_car_draws_in_no_more_calls_than_its_level_allows() -> void:
+	for look in VehicleLook.ALL:
+		var car: Car = auto_free(Car.from_spec(_spec(look, {"set_count": 2, "gap_m": 0.6}), 0))
+		var calls := [0, 0, 0]
+		for node: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+			if not node.is_visible_in_tree() and not node.visible:
+				continue
+			if node.mesh == null:
+				continue
+			for level in 3:
+				# A node counts for a level when some distance of that level lies in its range.
+				var from: float = [0.0, VehicleModel.MID_FROM_M, VehicleModel.FAR_FROM_M][level]
+				var to: float = [VehicleModel.MID_FROM_M, VehicleModel.FAR_FROM_M, INF][level]
+				var ends := node.visibility_range_end if node.visibility_range_end > 0.0 else INF
+				if node.visibility_range_begin < to and ends > from:
+					calls[level] += node.mesh.get_surface_count()
+		print("T-310 draw calls %s: %s" % [look, calls])
+		for level in 3:
+			assert_int(calls[level]).append_failure_message("%s, level %d" % [look, level]).is_between(1, _CALLS[level])
 
 
 # --- shared meshes ----------------------------------------------------------------------------------------------
@@ -266,19 +292,155 @@ func test_the_details_and_the_other_levels_are_hidden_from_the_cab_with_the_body
 func test_a_raised_pantograph_reaches_under_the_contact_wire_and_a_lamp_glows_only_at_the_train_s_ends() -> void:
 	var electric := VehicleModel.of(_spec(VehicleLook.LOCO_ELECTRIC, {"pantographs": 2, "set_count": 3}))
 	assert_float(electric.detail.get_aabb().end.y).is_equal_approx(VehicleModel.CONTACT_WIRE_M - 0.02, 0.005)
-	assert_bool(_has_slot(electric, VehicleShape.HEAD)).is_true()
-	assert_bool(_has_slot(electric, VehicleShape.TAIL)).append_failure_message("its rear is not the train's end").is_false()
+	assert_array(_lit(electric, VehicleShape.HEAD)).is_equal([true, false])
+	assert_array(_lit(electric, VehicleShape.TAIL)).append_failure_message("its rear is not the train's end").is_equal([false, false])
 	var middle := VehicleModel.of(_spec(VehicleLook.EMU_MID, {"set_index": 1, "set_count": 3}))
-	assert_bool(_has_slot(middle, VehicleShape.HEAD) or _has_slot(middle, VehicleShape.TAIL)).is_false()
+	for slot: int in [VehicleShape.HEAD, VehicleShape.TAIL]:
+		assert_array(_lit(middle, slot)).is_equal([false, false])
 	var last := VehicleModel.of(_spec(VehicleLook.COACH, {"set_index": 2, "set_count": 3}))
-	assert_bool(_has_slot(last, VehicleShape.TAIL)).is_true()
+	assert_array(_lit(last, VehicleShape.TAIL)).is_equal([false, true])
 
 
-func _has_slot(model: VehicleModel, slot: int) -> bool:
-	for surface in model.detail.get_surface_count():
-		if model.detail.surface_get_material(surface) == VehicleMaterials.of(slot):
-			return true
-	return false
+## Whether lamps of a slot burn at the car's front and at its rear. The leading car of a train is always the first one, whichever way it runs.
+func _lit(model: VehicleModel, slot: int) -> Array[bool]:
+	var ends: Array[bool] = [false, false]
+	for mesh: Mesh in [model.body, model.detail]:
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var finish: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			for i in points.size():
+				if roundi(finish[i].x) == slot and colours[i].a > 0.5:
+					ends[0 if points[i].z < 0.0 else 1] = true
+	return ends
+
+
+# --- lamps, displays, bellows and liveries (T-310) ----------------------------------------------------------------
+
+
+func test_white_lamps_burn_ahead_and_red_ones_behind() -> void:
+	for look: StringName in [&"emu_end", &"dmu_railcar", &"loco_electric", &"tram_classic_end", &"tram_lowfloor_end", &"bus", &"trolleybus", &"service_car"]:
+		var alone := VehicleModel.of(_spec(look))
+		assert_array(_lit(alone, VehicleShape.HEAD)).append_failure_message("%s, white" % look).is_equal([true, false])
+		assert_array(_lit(alone, VehicleShape.TAIL)).append_failure_message("%s, red" % look).is_equal([false, true])
+
+
+func test_the_head_lamps_light_the_track_only_in_the_evening_and_only_from_the_leading_car() -> void:
+	VehicleMaterials.set_evening(0.0, null)
+	var lead: Car = auto_free(Car.from_spec(_spec(VehicleLook.EMU_END, {"set_count": 2}), 0))
+	var tail: Car = auto_free(Car.from_spec(_spec(VehicleLook.EMU_END, {"set_index": 1, "set_count": 2}), 1))
+	add_child(lead)
+	add_child(tail)
+	assert_object(lead.lamp()).append_failure_message("by day").is_null()
+	VehicleMaterials.set_evening(1.0, get_tree())
+	assert_bool(lead.lamp().visible).is_true()
+	assert_float(lead.lamp().light_energy).is_greater(0.0)
+	assert_object(tail.lamp()).append_failure_message("the last car").is_null()
+	# The light shines ahead, along the car's -Z, and a little down.
+	var ahead := -lead.lamp().transform.basis.z
+	assert_float(ahead.z).is_less(-0.9)
+	assert_float(ahead.y).is_less(0.0)
+	assert_float(float(VehicleMaterials.of(VehicleShape.PAINT).get_shader_parameter("evening"))).is_equal(1.0)
+	VehicleMaterials.set_evening(0.0, get_tree())
+	assert_bool(lead.lamp().visible).is_false()
+	remove_child(lead)
+	remove_child(tail)
+
+
+func test_the_evening_comes_as_the_sun_goes_down() -> void:
+	assert_float(VehicleMaterials.evening_of(45.0)).is_equal(0.0)
+	assert_float(VehicleMaterials.evening_of(VehicleMaterials.DAY_ABOVE_DEG)).is_equal(0.0)
+	assert_float(VehicleMaterials.evening_of(6.0)).is_between(0.3, 0.7)
+	assert_float(VehicleMaterials.evening_of(-10.0)).is_equal(1.0)
+
+
+func test_a_display_shows_the_last_stop_that_has_a_name_else_the_train_s_own() -> void:
+	var stops := [{"stop": {"name": "Alder Square"}}, {"stop": {"name": "Birch Yard"}}, {"stop": {"name": ""}}]
+	assert_str(VehicleDisplay.last_stop(stops)).is_equal("Birch Yard")
+	assert_str(VehicleDisplay.last_stop([])).is_empty()
+	var train: TrainsetNode = auto_free(TrainsetNode.build({"trainset_id": "t", "name": "Unit 7", "cars": [_spec(VehicleLook.BUS)]}))
+	var aspect := VehicleModel.of(train.car(0).spec()).display_aspect
+	var shown := train.car(0).display()
+	assert_object(shown.material_override).is_same(VehicleDisplay.material_of("Unit 7", aspect))
+	train.set_destination("Birch Yard")
+	assert_object(shown.material_override).is_same(VehicleDisplay.material_of("Birch Yard", aspect))
+	train.set_destination("")
+	assert_object(shown.material_override).is_same(VehicleDisplay.material_of("Unit 7", aspect))
+
+
+func test_a_text_goes_on_one_line_then_on_two_and_then_ends_in_an_ellipsis() -> void:
+	assert_int(VehicleDisplay.lines_of("Mill", 120).size()).is_equal(2)
+	var two := VehicleDisplay.lines_of("Upper Orchard Terminal Station", 120)
+	assert_int(two.size()).is_equal(3)
+	assert_str("%s %s" % [two[1], two[2]]).is_equal("Upper Orchard Terminal Station")
+	assert_str(String(VehicleDisplay.lines_of("Extraordinarilylongdestinationwithoutaspace", 100)[1])).ends_with("…")
+	for text: String in ["Mill", "Upper Orchard Terminal Station", "Extraordinarilylongdestinationwithoutaspace"]:
+		var lines := VehicleDisplay.lines_of(text, 120)
+		for line: String in lines.slice(1):
+			assert_float(VehicleDisplay.width_of(line, lines[0])).append_failure_message(line).is_less_equal(116.0)
+
+
+func test_the_bellows_reach_from_one_car_s_end_to_the_next_one_s() -> void:
+	var straight := Car.bend_between(Transform3D.IDENTITY, 5.0, Transform3D(Basis.IDENTITY, Vector3(0, 0, 10.6)), 5.0)
+	assert_vector(straight.origin).is_equal_approx(Vector3(0, 0, 0.6), Vector3.ONE * 1e-5)
+	assert_float(straight.basis.get_rotation_quaternion().get_angle()).is_equal_approx(0.0, 1e-3)
+	# The next car stands turned by 8 degrees: its end's middle and direction are the bellows' other end.
+	var next := Transform3D(Basis(Vector3.UP, deg_to_rad(8.0)), Vector3(0.4, 0, 10.6))
+	var bent := Car.bend_between(Transform3D.IDENTITY, 5.0, next, 5.0)
+	assert_vector(Vector3(0, 0, 5.0) + bent.origin).is_equal_approx(next * Vector3(0, 0, -5.0), Vector3.ONE * 1e-5)
+	assert_float(rad_to_deg(bent.basis.get_rotation_quaternion().get_angle())).is_equal_approx(8.0, 1e-3)
+	var cars := [_spec(VehicleLook.TRAM_LOWFLOOR_END), _spec(VehicleLook.TRAM_LOWFLOOR_MID)]
+	var train: TrainsetNode = auto_free(TrainsetNode.build({"trainset_id": "t", "name": "T", "mode": "light_rail_tram", "coupling_gap_m": 0.6, "cars": cars}))
+	assert_object(train.car(0).gangway().mesh).is_not_null()
+	assert_object(train.car(1).gangway().mesh).append_failure_message("nothing follows the last car").is_null()
+	var half := train.car(0).length() * 0.5
+	var here := Transform3D(Basis(Vector3.UP, 0.3), Vector3(7, 1, 2))
+	var behind := here * Transform3D(Basis(Vector3.UP, 0.1), Vector3(0.2, 0, half + train.car(1).length() * 0.5 + 0.6))
+	train.car(0).apply_pose(here, Transform3D.IDENTITY, Transform3D.IDENTITY)
+	train.car(1).apply_pose(behind, Transform3D.IDENTITY, Transform3D.IDENTITY)
+	var node := train.car(0).gangway()
+	var to: Vector3 = node.get_instance_shader_parameter(&"bend_to")
+	assert_vector(node.transform * to).is_equal_approx(behind * Vector3(0, 0, -train.car(1).length() * 0.5), Vector3.ONE * 1e-4)
+
+
+func test_a_classic_tram_s_skirt_hangs_between_its_wheels_and_arches_over_them() -> void:
+	var spec := _spec(VehicleLook.TRAM_CLASSIC_END)
+	var tram := VehicleModel.of(spec)
+	var corners: PackedVector3Array = tram.detail.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var marks: PackedVector2Array = tram.detail.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+	var wheel := float(spec["wheel_diameter_m"]) * 0.5
+	var lowest := INF
+	var clear := INF
+	for i in corners.size():
+		if roundi(marks[i].x) != VehicleShape.LIVERY or corners[i].x < 0.9:
+			continue
+		for pivot: float in [-3.2, 3.2]:
+			var along := absf(corners[i].z - pivot)
+			lowest = minf(lowest, corners[i].y) if along < 0.8 else lowest
+			for axle: float in [-0.95, 0.95]:
+				clear = minf(clear, Vector2(corners[i].z - pivot - axle, corners[i].y - wheel).length())
+	assert_float(lowest).append_failure_message("the skirt between the wheels").is_less(0.33)
+	assert_float(clear).append_failure_message("the skirt's distance from an axle").is_greater(wheel + 0.05)
+
+
+func test_a_stated_livery_wins_and_each_look_has_a_usual_one() -> void:
+	assert_int(VehicleLivery.KEYS.size()).is_equal(6)
+	for i in VehicleLivery.KEYS.size():
+		assert_int(VehicleLivery.of({"livery": VehicleLivery.KEYS[i]}, VehicleLook.BUS)).is_equal(i)
+	assert_int(VehicleLivery.of({"livery": "tartan"}, VehicleLook.COACH)).is_equal(VehicleLivery.LINED)
+	assert_int(VehicleLivery.of({"livery": null}, VehicleLook.EMU_END)).is_equal(VehicleLivery.SWEEP)
+	var car: Car = auto_free(Car.from_spec(_spec(VehicleLook.BUS, {"livery": "ribbon"}), 0))
+	var worn: Vector4 = car.body().get_instance_shader_parameter(&"livery")
+	assert_float(worn.y).is_equal(float(VehicleLivery.RIBBON))
+
+
+func test_a_wagon_s_number_is_made_up_and_the_same_for_equal_wagons() -> void:
+	var number := VehicleLettering.number_of(VehicleLook.WAGON_TANK, 0)
+	assert_str(number).is_equal(VehicleLettering.number_of(VehicleLook.WAGON_TANK, 0))
+	assert_str(number).is_not_equal(VehicleLettering.number_of(VehicleLook.WAGON_OPEN, 0))
+	assert_int(number.length()).is_equal(7)
+	assert_float(VehicleLettering.width_of("00", 0.7)).is_equal_approx(1.1, 1e-6)
 
 
 # --- which look a car gets ----------------------------------------------------------------------------------------

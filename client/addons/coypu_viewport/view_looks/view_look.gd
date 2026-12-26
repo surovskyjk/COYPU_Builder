@@ -148,6 +148,8 @@ static func apply(look: StringName, env: WorldEnvironment, sun: DirectionalLight
 		_terrain_lod_scale = float(table["terrain_lod_scale"])
 	_set_vegetation(viewport, float(table["vegetation_far_m"]) if look == ViewState.VR else 0.0)
 	Car.set_vr_levels(look == ViewState.VR, viewport.get_tree() if viewport.is_inside_tree() else null)
+	VehicleMaterials.set_evening(VehicleMaterials.evening_of(_elevation_of(sun)) if look == ViewState.PRESENTATION else 0.0,
+		viewport.get_tree() if viewport.is_inside_tree() else null)
 	_applied = look
 	if viewport.is_inside_tree():
 		_watch_tree(viewport.get_tree())

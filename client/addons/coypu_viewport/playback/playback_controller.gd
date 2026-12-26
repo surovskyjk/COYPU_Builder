@@ -61,6 +61,7 @@ func bind(table: AlignmentTable, run: RunTable, trainset_node: TrainsetNode, tim
 
 	_timeline.set_duration(run.duration())
 	_stop_times = run.stop_times()
+	trainset_node.set_destination(VehicleDisplay.last_stop(_stop_times))
 	var own := PlanTrain.new()
 	own.run = run
 	own.table = table
@@ -159,6 +160,11 @@ func loops() -> bool:
 ## The bound trainset's name, trimmed, or "" when unbound or unnamed. A run may carry no name of its own (T-141).
 func trainset_name() -> String:
 	return String(_trainset.get("name", "")).strip_edges() if _bound else ""
+
+
+## The bound trainset's id, "" when unbound (T-310).
+func trainset_id() -> String:
+	return String(_trainset.get("trainset_id", "")) if _bound else ""
 
 
 ## The bound trainset's length in metres, 0 when unbound (T-280: when its rear has left a level crossing).

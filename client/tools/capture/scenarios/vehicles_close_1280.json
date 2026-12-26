@@ -1,0 +1,826 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin_coarse.xml",
+      "name": "Synthetic coarse surface",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    },
+    {
+      "kind": "terrain",
+      "path": "client/tests/fixtures/terrain/synthetic_tin.xml",
+      "name": "Synthetic cutting",
+      "settings": {
+        "horizontal_crs": "EPSG:5514"
+      }
+    }
+  ],
+  "shots": [
+    {
+      "name": "corner_emu",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "emu_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_emu",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "emu_generic",
+        "car": 0,
+        "side_deg": 131.34777721969365,
+        "distance_m": 19.98,
+        "height_m": 2.2,
+        "aim_back_m": 13.2,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_emu",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "emu_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_loco",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_loco",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 0,
+        "side_deg": 119.24882633654698,
+        "distance_m": 17.19,
+        "height_m": 2.2,
+        "aim_back_m": 8.4,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_loco",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_coach",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 2,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_coach",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 2,
+        "side_deg": -130.0302592718897,
+        "distance_m": 19.59,
+        "height_m": 2.2,
+        "aim_back_m": 12.6,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_coach",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "loco_coaches_generic",
+        "car": 2,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_tram_classic",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_classic_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_tram_classic",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_classic_generic",
+        "car": 0,
+        "side_deg": 115.01689347810002,
+        "distance_m": 16.55,
+        "height_m": 2.2,
+        "aim_back_m": 7.0,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_tram_classic",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "tram_classic_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_tram_lowfloor",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_lowfloor_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_tram_lowfloor",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "tram_lowfloor_generic",
+        "car": 0,
+        "side_deg": 105.81919394750014,
+        "distance_m": 15.59,
+        "height_m": 2.2,
+        "aim_back_m": 4.25,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_tram_lowfloor",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "tram_lowfloor_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_railcar",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "dmu_br650_cd840",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_railcar",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "dmu_br650_cd840",
+        "car": 0,
+        "side_deg": 130.36453657309735,
+        "distance_m": 19.69,
+        "height_m": 2.2,
+        "aim_back_m": 12.75,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_railcar",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "dmu_br650_cd840",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_bus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "bus_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_bus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "bus_generic",
+        "car": 0,
+        "side_deg": 111.80140948635182,
+        "distance_m": 16.16,
+        "height_m": 2.2,
+        "aim_back_m": 6.0,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_bus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "bus_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_trolleybus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "trolleybus_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_trolleybus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "trolleybus_generic",
+        "car": 0,
+        "side_deg": 111.80140948635182,
+        "distance_m": 16.16,
+        "height_m": 2.2,
+        "aim_back_m": 6.0,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_trolleybus",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "trolleybus_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_service",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "service_car_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_service",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T15:30:00Z",
+      "vehicle": {
+        "set": "service_car_generic",
+        "car": 0,
+        "side_deg": 99.09027692082232,
+        "distance_m": 15.19,
+        "height_m": 2.2,
+        "aim_back_m": 2.4,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_service",
+      "camera": "orbit",
+      "time_s": 990.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "service_car_generic",
+        "car": 0,
+        "side_deg": 38,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 2.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_covered",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 1,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_covered",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 1,
+        "side_deg": -126.25383773744478,
+        "distance_m": 18.6,
+        "height_m": 2.2,
+        "aim_back_m": 11.0,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_covered",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 1,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_tank",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 2,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_tank",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 2,
+        "side_deg": -117.77428119943136,
+        "distance_m": 16.95,
+        "height_m": 2.2,
+        "aim_back_m": 7.9,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_tank",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 2,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_container",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 3,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_container",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 3,
+        "side_deg": -121.52217724675867,
+        "distance_m": 17.6,
+        "height_m": 2.2,
+        "aim_back_m": 9.2,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_container",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 3,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_open",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 4,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_open",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 4,
+        "side_deg": -113.4286928087454,
+        "distance_m": 16.35,
+        "height_m": 2.2,
+        "aim_back_m": 6.5,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_open",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 4,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "corner_flat",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 5,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "side_flat",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T11:00:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 5,
+        "side_deg": -120.96375653207352,
+        "distance_m": 17.49,
+        "height_m": 2.2,
+        "aim_back_m": 9.0,
+        "aim_up_m": 1.9
+      },
+      "wait_settled": true
+    },
+    {
+      "name": "evening_flat",
+      "camera": "orbit",
+      "time_s": 1080.0,
+      "settle_frames": 30,
+      "look": "presentation",
+      "overlays": false,
+      "sun_utc": "2026-06-21T18:35:00Z",
+      "vehicle": {
+        "set": "freight_generic",
+        "car": 5,
+        "side_deg": -78,
+        "distance_m": 8,
+        "height_m": 1.9,
+        "aim_back_m": 4.5,
+        "aim_up_m": 1.75
+      },
+      "wait_settled": true
+    }
+  ]
+}

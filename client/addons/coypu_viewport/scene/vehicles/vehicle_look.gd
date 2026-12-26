@@ -14,6 +14,7 @@ const WAGON_COVERED := &"wagon_covered"
 const WAGON_TANK := &"wagon_tank"
 const WAGON_CONTAINER := &"wagon_container"
 const WAGON_OPEN := &"wagon_open"
+const WAGON_FLAT := &"wagon_flat"
 const TRAM_CLASSIC_END := &"tram_classic_end"
 const TRAM_LOWFLOOR_END := &"tram_lowfloor_end"
 const TRAM_LOWFLOOR_MID := &"tram_lowfloor_mid"
@@ -23,9 +24,9 @@ const SERVICE_CAR := &"service_car"
 
 const ALL: Array[StringName] = [
 	EMU_END, EMU_MID, DMU_RAILCAR, LOCO_ELECTRIC, LOCO_DIESEL, COACH, WAGON_COVERED, WAGON_TANK, WAGON_CONTAINER, WAGON_OPEN,
-	TRAM_CLASSIC_END, TRAM_LOWFLOOR_END, TRAM_LOWFLOOR_MID, TROLLEYBUS, BUS, SERVICE_CAR,
+	WAGON_FLAT, TRAM_CLASSIC_END, TRAM_LOWFLOOR_END, TRAM_LOWFLOOR_MID, TROLLEYBUS, BUS, SERVICE_CAR,
 ]
-const WAGONS: Array[StringName] = [WAGON_COVERED, WAGON_TANK, WAGON_CONTAINER, WAGON_OPEN]
+const WAGONS: Array[StringName] = [WAGON_COVERED, WAGON_TANK, WAGON_CONTAINER, WAGON_OPEN, WAGON_FLAT]
 const ROAD: Array[StringName] = [TROLLEYBUS, BUS, SERVICE_CAR]
 const TRAMS: Array[StringName] = [TRAM_CLASSIC_END, TRAM_LOWFLOOR_END, TRAM_LOWFLOOR_MID]
 
@@ -37,6 +38,7 @@ const _RAIL_WORDS := [
 	["loco|locomotive|lokomotiva|electric loco", LOCO_ELECTRIC],
 	["tank wagon|tanker|cisterna|cisternový", WAGON_TANK],
 	["container|kontejner|kontejnerový", WAGON_CONTAINER],
+	["flat wagon|flatcar|plošinový|plošinový vůz|klanicový", WAGON_FLAT],
 	["open wagon|hopper|gondola|otevřený vůz|vysokostěnný|výsypný", WAGON_OPEN],
 	["wagon|van|freight|nákladní|krytý vůz", WAGON_COVERED],
 	["coach|carriage|osobní vůz|coaches", COACH],

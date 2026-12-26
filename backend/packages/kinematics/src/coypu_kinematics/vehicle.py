@@ -13,6 +13,9 @@ from dataclasses import dataclass
 
 from coypu_kernel.modes import Mode
 
+# The made-up liveries the client paints a car with (T-310), in the car's own colour.
+LIVERIES = ("band", "sweep", "halves", "ribbon", "lined", "slats")
+
 
 @dataclass(frozen=True, slots=True)
 class CarSpec:
@@ -31,6 +34,7 @@ class CarSpec:
     look: str = ""
     cab_ends: str = ""  # "front", "rear", "both" or "none"
     pantographs: int | None = None  # or pairs of trolley poles
+    livery: str = ""  # one of `LIVERIES` (T-310); "" = the usual one of the car's look
 
 
 @dataclass(frozen=True, slots=True)

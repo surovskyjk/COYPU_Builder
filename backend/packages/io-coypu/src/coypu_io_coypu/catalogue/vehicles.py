@@ -127,6 +127,7 @@ def _parse_car(raw: object, index: int, path: Path) -> CarSpec:
         look=_word(raw.get("look")),
         cab_ends=_word(raw.get("cab_ends")),
         pantographs=_count(raw.get("pantographs")),
+        livery=_word(raw.get("livery")),
     )
 
 

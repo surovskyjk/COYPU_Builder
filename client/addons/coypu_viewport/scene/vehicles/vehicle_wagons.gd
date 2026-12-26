@@ -1,6 +1,6 @@
 class_name VehicleWagons
 extends RefCounted
-## The freight wagons (T-276): covered, tank, container and open. [VehicleModel] calls these with its meshes; a wagon has no cab, no lamps but the
+## The freight wagons (T-276, T-310): covered, tank, container, open and flat, each with its load. [VehicleModel] calls these with its meshes; a wagon has no cab, no lamps but the
 ## tail discs of a last car, and its underframe lies in the lowest part of its box.
 
 const _FRAME_HEIGHT := 0.22
@@ -19,7 +19,9 @@ static func draw(model: VehicleModel, body: VehicleShape, under: VehicleShape, n
 		VehicleLook.WAGON_CONTAINER:
 			_containers(body, w, half, deck, model.top_y(), main, near)
 		VehicleLook.WAGON_OPEN:
-			_open(body, w, half, deck, model.top_y(), main, near)
+			_open(body, w, half, deck, model.top_y(), main, near, model.is_fine())
+		VehicleLook.WAGON_FLAT:
+			_flat(body, w, half, deck, model.top_y(), main, near, model.is_fine())
 		_:
 			_covered(body, w, half, deck, model.top_y(), main, near)
 	if near:
@@ -31,7 +33,59 @@ static func draw(model: VehicleModel, body: VehicleShape, under: VehicleShape, n
 			under.rod(VehicleShape.STEEL, Vector3(side * (w - 0.1), low - 0.4, half - 0.5), Vector3(side * (w - 0.1), low, half - 0.5), 0.02, 0.02, 4, VehicleModel.BARE_STEEL)
 			under.box(VehicleShape.STEEL, Vector3(side * (w - 0.15), low - 0.42, half - 0.55), Vector3(0.25, 0.03, 0.35), VehicleModel.BARE_STEEL)
 			under.box(VehicleShape.STEEL, Vector3(side * (w - 0.15), low - 0.42, -half + 0.55), Vector3(0.25, 0.03, 0.35), VehicleModel.BARE_STEEL)
+		if model.is_fine():
+			_brake_gear(under, model, w, half, low)
+	if model.is_fine():
+		_lettering(model, under, w, half, low, deck)
 	model.end_details()
+
+
+## The brake rods under the frame, the hand wheel that sets the brake from the side, the tie rings and the foot steps' handles at the corners.
+static func _brake_gear(under: VehicleShape, model: VehicleModel, w: float, half: float, low: float) -> void:
+	var steel := VehicleModel.FRAME.lightened(0.16)
+	var reach := model.pivot() - 0.6
+	under.rod(VehicleShape.STEEL, Vector3(0.18, low - 0.30, -reach), Vector3(0.18, low - 0.30, reach), 0.022, 0.022, 6, steel)
+	under.rod(VehicleShape.STEEL, Vector3(-0.7, low - 0.12, -half + 0.4), Vector3(-0.7, low - 0.12, half - 0.4), 0.028, 0.028, 6, steel)
+	for z: float in [-reach * 0.55, reach * 0.55]:
+		under.rod(VehicleShape.STEEL, Vector3(-0.55, low - 0.28, z), Vector3(0.55, low - 0.28, z), 0.03, 0.03, 6, steel)
+		under.box(VehicleShape.STEEL, Vector3(0.18, low - 0.2, z), Vector3(0.05, 0.34, 0.12), steel)
+	for side: float in [-1.0, 1.0]:
+		var hub := Vector3(side * (w - 0.03), low - 0.16, -model.pivot() * 0.52)
+		_wheel_ring(under, hub, side, 0.21, Color(0.72, 0.12, 0.10))
+		var rings := 6
+		for i in rings:
+			under.rod(VehicleShape.STEEL, Vector3(side * (w - 0.004), low + 0.06, (float(i) / (rings - 1) - 0.5) * half * 1.6), Vector3(side * (w - 0.004), low - 0.05, (float(i) / (rings - 1) - 0.5) * half * 1.6), 0.018, 0.018, 5, steel)
+		for end: float in [-1.0, 1.0]:
+			# The shunter's handle at each corner, a bent bar in yellow.
+			var z := end * (half - 0.32)
+			under.rod(VehicleShape.STEEL, Vector3(side * (w - 0.03), low + 0.18, z), Vector3(side * (w - 0.03), low + 0.95, z), 0.015, 0.015, 5, Color(0.85, 0.65, 0.08))
+
+
+static func _wheel_ring(shape: VehicleShape, hub: Vector3, side: float, radius: float, color: Color) -> void:
+	for i in 12:
+		var a := TAU * i / 12.0
+		var b := TAU * (i + 1) / 12.0
+		shape.rod(VehicleShape.STEEL, hub + Vector3(0, cos(a), sin(a)) * radius, hub + Vector3(0, cos(b), sin(b)) * radius, 0.016, 0.016, 5, color)
+		if i % 3 == 0:
+			shape.rod(VehicleShape.STEEL, hub, hub + Vector3(0, cos(a), sin(a)) * radius, 0.012, 0.012, 4, color)
+	shape.rod(VehicleShape.STEEL, hub - Vector3(side * 0.2, 0, 0), hub + Vector3(side * 0.01, 0, 0), 0.025, 0.025, 6, color)
+
+
+## The wagon's made-up number, its own weight and the least a brake needs, as painted marks at the left of each side.
+static func _lettering(model: VehicleModel, shape: VehicleShape, w: float, half: float, low: float, deck: float) -> void:
+	var number := VehicleLettering.number_of(model.look, 0) + "-%d" % (absi(hash(String(model.look))) % 10)
+	var white := Color(0.90, 0.90, 0.87)
+	for side: float in [-1.0, 1.0]:
+		var at := -side * half * 0.52
+		match model.look:
+			VehicleLook.WAGON_CONTAINER, VehicleLook.WAGON_TANK, VehicleLook.WAGON_FLAT:
+				VehicleLettering.write(shape, number, side, Vector2(w + 0.004, w + 0.004), low + 0.05, at, 0.12, white)
+				VehicleLettering.write(shape, "21 400 KG", side, Vector2(w + 0.004, w + 0.004), low + 0.05, at + side * 1.7, 0.08, white)
+			_:
+				var x := w + (0.004 if model.look == VehicleLook.WAGON_OPEN else 0.006)
+				VehicleLettering.write(shape, number, side, Vector2(x, x), deck + 1.02, at, 0.17, white)
+				VehicleLettering.write(shape, "24 500 KG", side, Vector2(x, x), deck + 0.82, at, 0.10, white)
+				VehicleLettering.write(shape, "A 38.0 T  B 46.5 T  C 55.0 T", side, Vector2(x, x), deck + 0.64, at, 0.08, white)
 
 
 static func _frame(body: VehicleShape, w: float, half: float, low: float, near: bool, skeleton: bool) -> void:
@@ -78,7 +132,6 @@ static func _covered(body: VehicleShape, w: float, half: float, deck: float, top
 				body.box(VehicleShape.PAINT, Vector3(side * (x + 0.018), (deck + wall) * 0.5, z), Vector3(0.05, wall - deck - 0.16, 0.09), main.darkened(0.1), Vector2(0.02, 0.0))
 			for z: float in [-0.7, 0.7]:
 				body.rod(VehicleShape.STEEL, Vector3(side * (w - 0.012), deck + 0.4, z), Vector3(side * (w - 0.012), deck + 1.7, z), 0.011, 0.011, 4, VehicleModel.BARE_STEEL)
-				body.box(VehicleShape.PAINT, Vector3(side * (w - 0.02), deck + 0.7, z * 3.2), Vector3(0.03, 0.4, 0.7), Color(0.88, 0.88, 0.86))
 	if near:
 		for facing: float in [-1.0, 1.0]:
 			for i in 3:
@@ -137,7 +190,8 @@ static func _tank(body: VehicleShape, w: float, half: float, deck: float, top: f
 	for side: float in [-1.0, 1.0]:
 		body.box(VehicleShape.STEEL, Vector3(side * 0.55, walk, 0), Vector3(0.36, 0.03, straight * 1.1), Color(0.48, 0.49, 0.5))
 		body.box(VehicleShape.PAINT, Vector3(side * (radius * 0.985 + 0.012), y, straight * 0.45), Vector3(0.02, 0.35, 0.55), Color(0.95, 0.5, 0.08))
-		body.box(VehicleShape.PAINT, Vector3(side * (radius * 0.985 + 0.012), y, -straight * 0.45), Vector3(0.02, 0.5, 0.9), Color(0.9, 0.9, 0.88))
+		body.box(VehicleShape.PAINT, Vector3(side * (radius * 0.985 + 0.014), y, straight * 0.45), Vector3(0.02, 0.015, 0.55), VehicleModel.DARK)
+		VehicleLettering.write(body, "84.0 M3", side, Vector2(radius + 0.012, radius + 0.012), y - 0.1, straight * 0.46, 0.22, VehicleModel.DARK)
 	_ladder_side(body, w - 0.02, deck, walk)
 	_ladder_side(body, -(w - 0.02), deck, walk)
 	for facing: float in [-1.0, 1.0]:
@@ -213,7 +267,10 @@ static func _container(body: VehicleShape, foot: Vector3, size: Vector3, color: 
 			body.rod(VehicleShape.STEEL, Vector3(x, foot.y + 0.15, middle.z + facing * (size.z * 0.5 - 0.018)), Vector3(x, foot.y + size.y - 0.15, middle.z + facing * (size.z * 0.5 - 0.018)), 0.016, 0.016, 5, VehicleModel.BARE_STEEL if facing < 0.0 else color.darkened(0.1))
 
 
-static func _open(body: VehicleShape, w: float, half: float, deck: float, top: float, main: Color, near: bool) -> void:
+static func _open(body: VehicleShape, w: float, half: float, deck: float, top: float, main: Color, near: bool, fine: bool) -> void:
+	# The walls end under the box's upper edge, which the coal reaches at the top of its heaps.
+	var crest := top
+	top -= 0.24
 	var x := w - 0.08
 	var end := half - 0.1
 	var inside := main.darkened(0.5)
@@ -226,42 +283,70 @@ static func _open(body: VehicleShape, w: float, half: float, deck: float, top: f
 			body.box(VehicleShape.PAINT, Vector3(side * (w - 0.05), (deck + top) * 0.5, z), Vector3(0.1, top - deck, 0.13), main.darkened(0.08))
 		body.box(VehicleShape.PAINT, Vector3(0, (deck + top) * 0.5, side * (end - 0.03)), Vector3(x * 2.0, top - deck, 0.06), main.darkened(0.1))
 		if near:
-			body.box(VehicleShape.PAINT, Vector3(side * (w - 0.075), deck + 0.75, half * 0.32), Vector3(0.03, 0.45, 0.8), Color(0.88, 0.88, 0.86))
 			_ladder(body, Vector3(w * 0.6, deck, side * (half - 0.03)), top - deck, 0.18)
 			for i in 2:
 				body.box(VehicleShape.PAINT, Vector3(0, lerpf(deck, top, 0.35 + 0.35 * i), side * (end + 0.03)), Vector3(x * 2.0, 0.12, 0.08), main.darkened(0.15))
-	# A load of broken stone in heaps, level with the upper edge at its highest.
-	var along := 14 if near else 4
-	var across := 6 if near else 2
-	var heights: Array[PackedFloat64Array] = []
+	_coal(body, x - 0.05, end - 0.05, top - 0.16, crest, near, fine)
+
+
+## A load of coal in a row of heaps, whose tops reach `crest`.
+static func _coal(body: VehicleShape, x: float, end: float, low: float, crest: float, near: bool, fine: bool) -> void:
+	var along := 56 if fine else (22 if near else 6)
+	var across := 12 if fine else (6 if near else 2)
+	var points: Array[PackedVector3Array] = []
 	for i in along + 1:
-		var row := PackedFloat64Array()
+		var row := PackedVector3Array()
 		for k in across + 1:
 			var u := float(i) / along
 			var v := float(k) / across
-			var edge := minf(sin(PI * v), 1.0)
-			var bump := 0.5 + 0.5 * sin(u * 21.0) * cos(v * 5.0 + u * 9.0)
-			row.append(top - 0.42 + edge * (0.26 * absf(sin(u * PI * 3.0)) + 0.1 * bump))
-		heights.append(row)
+			var heap := sin(PI * v) * sin(PI * minf(minf(u, 1.0 - u) * 8.0, 0.5)) * (0.72 + 0.28 * absf(sin(u * PI * 4.0)))
+			var lump := (fposmod(sin(i * 12.9898 + k * 78.233) * 43758.5453, 1.0) - 0.5) if near else 0.0
+			row.append(Vector3((v - 0.5) * x * 2.0, low + (crest - low - 0.07) * heap + 0.13 * lump * heap, (u - 0.5) * end * 2.0))
+		points.append(row)
+	points[int(along / 2.0) + int(along / 8.0)][int(across / 2.0)].y = crest
 	for i in along:
 		for k in across:
-			var p: Array[Vector3] = []
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				p.append(Vector3((float(k + corner.y) / across - 0.5) * (x * 2.0 - 0.1), heights[i + corner.x][k + corner.y], (float(i + corner.x) / along - 0.5) * (end * 2.0 - 0.1)))
-			body.quad(VehicleShape.MATTE, p[0], p[1], p[2], p[3], Vector3.UP, Color(0.47, 0.44, 0.4).lerp(inside, 0.12 * ((i + k) % 3)))
+			var tone := Color(0.05, 0.05, 0.055).lightened(0.012 * ((i * 7 + k * 3) % 4))
+			body.quad(VehicleShape.MATTE, points[i][k], points[i][k + 1], points[i + 1][k + 1], points[i + 1][k], Vector3.UP, tone)
 
 
-static func draw_far(model: VehicleModel, body: VehicleShape) -> void:
-	var w := model.half_width()
-	var half := model.half_length()
-	var low := model.floor_y()
-	var deck := low + _FRAME_HEIGHT
-	var top := model.top_y()
-	var main := model.main_color()
-	body.box(VehicleShape.MATTE, Vector3(0, low + _FRAME_HEIGHT * 0.5, 0), Vector3(w * 2.0, _FRAME_HEIGHT, half * 2.0), VehicleModel.FRAME)
-	if model.look == VehicleLook.WAGON_TANK:
-		var radius := minf(w - 0.06, (top - 0.22 - deck + 0.1) * 0.5)
-		body.rod(VehicleShape.PAINT, Vector3(0, top - 0.22 - radius, half - 0.7), Vector3(0, top - 0.22 - radius, -half + 0.7), radius, radius, 10, main, true, true)
-		body.box(VehicleShape.PAINT, Vector3(0, top - 0.15, 0), Vector3(0.6, 0.3, 0.6), main)
-	else:
-		body.box(VehicleShape.PAINT, Vector3(0, (deck + top) * 0.5, 0), Vector3(w * 1.94, top - deck, half * 1.98), main, Vector2(0.25, 0.0) if model.look == VehicleLook.WAGON_COVERED else Vector2.ZERO)
+## A flat wagon with stakes and two stacks of logs.
+static func _flat(body: VehicleShape, w: float, half: float, deck: float, top: float, main: Color, near: bool, fine: bool) -> void:
+	body.box(VehicleShape.MATTE, Vector3(0, deck + 0.03, 0), Vector3(w * 2.0 - 0.02, 0.06, half * 2.0 - 0.04), Color(0.30, 0.24, 0.18))
+	var stacks := 2
+	var room := (half * 2.0 - 0.8) / stacks
+	var inside := w - 0.16
+	var radius := 0.17
+	var rows := int((top - deck - 0.12) / (radius * 1.74))
+	for stack in stacks:
+		var middle := (stack - (stacks - 1) * 0.5) * room
+		var long := room - 0.5
+		for side: float in [-1.0, 1.0]:
+			for i in 4:
+				var z := middle + (i / 3.0 - 0.5) * (long - 0.8)
+				body.box(VehicleShape.PAINT, Vector3(side * (w - 0.055), (deck + top) * 0.5, z), Vector3(0.11, top - deck, 0.11), main.darkened(0.1))
+		if not near:
+			body.box(VehicleShape.MATTE, Vector3(0, (deck + top - 0.2) * 0.5, middle), Vector3(inside * 2.0, top - deck - 0.25, long), Color(0.33, 0.24, 0.16), Vector2(0.15, 0.0))
+			continue
+		for row in rows:
+			var count := int(inside / radius) - (row % 2)
+			for k in count:
+				var pick := fposmod(sin((row * 31 + k * 17 + stack * 7) * 12.9898) * 43758.5453, 1.0)
+				var r := radius * (0.86 + 0.14 * pick)
+				var at := Vector2((k - (count - 1) * 0.5) * radius * 2.0, deck + 0.08 + radius + row * radius * 1.74)
+				var shift := (pick - 0.5) * 0.24
+				var bark := Color(0.27, 0.19, 0.13).lerp(Color(0.42, 0.32, 0.24), pick)
+				var outer := row == rows - 1 or k == 0 or k == count - 1
+				var sides := 10 if fine else 6
+				var a := Vector3(at.x, at.y, middle - long * 0.5 + 0.13 + shift)
+				var b := Vector3(at.x, at.y, middle + long * 0.5 - 0.13 + shift)
+				if outer:
+					body.rod(VehicleShape.MATTE, a, b, r, r * 0.92, sides, bark)
+				for end: Array in [[a, Vector3.FORWARD, r], [b, Vector3.BACK, r * 0.92]]:
+					body.disc(VehicleShape.MATTE, end[0], end[1], end[2], sides, Color(0.72, 0.57, 0.38).darkened(0.18 * pick))
+					if fine:
+						body.disc(VehicleShape.MATTE, (end[0] as Vector3) + (end[1] as Vector3) * 0.004, end[1], float(end[2]) * 0.45, 8, Color(0.60, 0.44, 0.27))
+		if fine:
+			for z: float in [-0.28, 0.28]:
+				var strap := top - 0.05
+				body.box(VehicleShape.RUBBER, Vector3(0, strap, middle + z * long), Vector3(inside * 2.0 + 0.2, 0.012, 0.06), Color(0.75, 0.42, 0.06))

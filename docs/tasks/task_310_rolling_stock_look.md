@@ -26,3 +26,30 @@ The user asks for better graphics of the vehicles. Today (capture `vehicles_1280
 3. Chapter 5 of the manual (en, cs) with a new picture.
 
 ## As built
+
+- **One surface for all.** Every opaque part of every vehicle is drawn by `vehicle_surface.gdshader`, every window by
+  `vehicle_glass.gdshader`. What a face is made of (paint, rubber, tread, lamp, roof, ...) comes with its corners, so a car
+  near the camera is one mesh for its body and one for its glass. No texture file is used; dirt, joints, ribs and lenses are
+  computed. Cars of one kind share their meshes, and a car's colours are instance values.
+- **Three levels**: details to 30 m, a middle one to 150 m, a plain one beyond. The windows of the last two are opaque and
+  show a computed inside with seats and the far windows, so the VR look, which starts with the middle level, has no
+  transparent layer at all.
+- **Inside**: floor, seats, poles, a driver's desk and seat, and ceiling strips. The evening comes between 10° and 2° of the
+  sun's height: the strips, the displays and the lamps rise with it, and one soft warm light goes ahead of the leading car
+  (aimed lower on a road vehicle). No light falls out of the windows; it would take a light a car.
+- **Faces**: white lamps ahead and red ones behind by the car's place in the set, wipers, mirrors and a display. It shows the
+  last stop with a name, else the vehicle's name, in one line, then two, then cut with an ellipsis.
+- **Gangways** bend: the bellows over the gap are one mesh whose corners the shader spreads between the two cars' ends.
+- **The classic tram's** skirt hangs down between the wheels and arches over each of them.
+- **Roofs** have a gutter where the wall ends, ribs, a seam at every fourth sheet and a darker, matt middle.
+- **Wagons** have ladders, brake gear with a hand wheel, a made-up number and loads. The generic freight train got a sixth car,
+  a flat wagon with timber, or that load would be in no set; its mass went from 410 t to 460 t.
+- **Liveries**: `band`, `sweep`, `halves`, `ribbon`, `lined` and `slats`, drawn in the car's own axes over doors and nose alike.
+  `trainset.set_livery` paints every car of a set, is kept with the vehicle in the project and can be undone. The application
+  has no panel of a vehicle's details, so the choice is the **Livery** menu beside Compute runs on the Animate tab.
+- **The pantograph** reaches to 2 cm under 5.5 m, as before: the usual wire. It does not follow a wire placed at another height.
+- **Cost** at 1280 × 800 on this PC, median, before and after: a unit 8 m from the camera 2.47 and 2.59 ms a frame by day, 3.65
+  and 3.78 ms in the evening. Twelve trams of three cars instead of one add 0.54 ms of GPU time seen from 90 m (0.52 before)
+  and 0.11 ms from 220 m; equal cars are drawn as instances, so they add triangles and no draw calls.
+- `vehicles_close_1280` takes every kind from the corner, from the side and in the evening. The coupled cars stand on an open
+  stretch, seen from the sunny side and from beside their front corner, or the car ahead would hide them.

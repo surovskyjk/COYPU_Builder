@@ -1535,6 +1535,34 @@ Assemble a consist from a catalogue key and attach it to the current project.
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
 
+### `trainset.set_livery`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Paint every car of a consist in one of the six liveries, in the cars' own colours (T-310). It is kept with the consist, and undo brings back the livery before.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `trainset_id` | `str` | required |
+| `livery` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `trainset_id` | `str` | required |
+| `spec_key` | `str` | required |
+| `name` | `str` | required |
+| `mode` | `str` | required |
+| `gauge_mm` | `float` | required |
+| `coupling_gap_m` | `float` | required |
+| `length_m` | `float` | required |
+| `cars` | `tuple[CarSpecDTO, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_FORBIDDEN`, `E_READ_ONLY`
+
 ### `trainset.get`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none

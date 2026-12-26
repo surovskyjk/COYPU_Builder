@@ -259,6 +259,26 @@ func test_the_timeline_bar_is_bound_after_scene_ready_and_the_transport_moves_th
 		"a scrub seek did not move the trainset"
 	).is_false()
 
+	# T-310: the ribbon's Livery menu serves the bound train. A choice paints it through the backend, and an undo paints it back.
+	var menu := main.shell().ribbon().added_group(Ribbon.RUNS_GROUP) as LiveryMenu
+	assert_bool(menu.disabled).append_failure_message("a train is bound, so its livery can be chosen").is_false()
+	var node: TrainsetNode = main.get("_trainset_node")
+	var usual := _livery_of(node)
+	await menu.choose(VehicleLivery.SLATS + 1)
+	assert_str(menu.worn()).is_equal("slats")
+	assert_int(_livery_of(node)).is_equal(VehicleLivery.SLATS)
+	assert_bool(await Session.undo()).is_true()
+	elapsed = 0.0
+	while _livery_of(node) != usual and elapsed < _TRAINSET_TIMEOUT_SEC:
+		await get_tree().create_timer(_POLL_STEP_SEC).timeout
+		elapsed += _POLL_STEP_SEC
+	assert_int(_livery_of(node)).append_failure_message("an undo takes the livery back").is_equal(usual)
+	assert_str(menu.worn()).is_equal("")
+
+
+func _livery_of(train: TrainsetNode) -> int:
+	return roundi((train.car(0).body().get_instance_shader_parameter(&"livery") as Vector4).y)
+
 
 ## T-146 D: the run picker, clicked and chosen with real input, rebinds the playback to the run at 0, with the readout and the stop
 ## markers following. A reloaded scene (a project switch starts one) starts again at the first run.

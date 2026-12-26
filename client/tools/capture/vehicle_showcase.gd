@@ -24,6 +24,9 @@ static func aim(main: Node, block: Dictionary, rig: OrbitCamera) -> void:
 	var train: TrainsetNode = main.get("_trainset_node")
 	var car := train.car(clampi(int(block["car"]), 0, train.car_count() - 1))
 	train.position = Vector3.ZERO
+	if int(block["livery"]) >= 0:
+		for i in train.car_count():
+			train.car(i).repaint(VehicleLivery.KEYS[int(block["livery"])])
 	var old := train.get_node_or_null(_SLAB_NODE)
 	if old != null:
 		old.free()

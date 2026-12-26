@@ -1,29 +1,53 @@
 class_name VehicleMaterials
 extends RefCounted
-## The six materials every vehicle is drawn with (T-276), made once and shared by all cars: a car's own colours are in the vertices.
+## The materials every vehicle is drawn with (T-276, T-310), made once and shared by all cars: the opaque surface, whose finishes the shader tells
+## apart by the corners of the mesh, and the glass. A car's own colours, its livery and its heights are instance parameters
+## ([method Car.from_spec]). [method set_evening] turns the lamps and the light inside up as the sun goes down.
 
-const _NAMES: Array[String] = ["paint", "matte", "glass", "steel", "head_lamp", "tail_lamp"]
+const SURFACE := preload("res://addons/coypu_viewport/scene/vehicles/vehicle_surface.gdshader")
+const GLASS := preload("res://addons/coypu_viewport/scene/vehicles/vehicle_glass.gdshader")
+## The sun's height at and above which the lamps are at their daylight strength, and at and below which it is evening for a vehicle.
+const DAY_ABOVE_DEG := 10.0
+const EVENING_BELOW_DEG := 2.0
+const SCENE_GROUP := &"coypu_cars"
 
-static var _materials: Array[StandardMaterial3D] = []
+static var _surface: ShaderMaterial
+static var _glass: ShaderMaterial
+static var _evening := 0.0
 
 
-## The material of a slot of [VehicleShape].
-static func of(slot: int) -> StandardMaterial3D:
-	if _materials.is_empty():
-		for i in _NAMES.size():
-			_materials.append(_make(i))
-	return _materials[slot]
+## The material of a slot of [VehicleShape]: the glass for [constant VehicleShape.GLASS], the opaque surface for every other.
+static func of(slot: int) -> ShaderMaterial:
+	if _surface == null:
+		_surface = _make(SURFACE, "Vehicle_surface")
+		_glass = _make(GLASS, "Vehicle_glass")
+	return _glass if slot == VehicleShape.GLASS else _surface
 
 
-static func _make(slot: int) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.resource_name = "Vehicle_%s" % _NAMES[slot]
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = [0.32, 0.85, 0.06, 0.38, 0.2, 0.2][slot]
-	material.metallic = [0.0, 0.0, 0.25, 0.75, 0.0, 0.0][slot]
-	if slot == VehicleShape.HEAD or slot == VehicleShape.TAIL:
-		material.emission_enabled = true
-		material.emission = Color(1.0, 0.95, 0.82) if slot == VehicleShape.HEAD else Color(1.0, 0.05, 0.03)
-		material.emission_energy_multiplier = 3.0 if slot == VehicleShape.HEAD else 1.6
+static func _make(shader: Shader, title: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.resource_name = title
+	material.shader = shader
+	material.set_shader_parameter("evening", _evening)
 	return material
+
+
+## How far the evening has come for a sun at `elevation_deg`: 0 by day, 1 when it is down.
+static func evening_of(elevation_deg: float) -> float:
+	return 1.0 - smoothstep(EVENING_BELOW_DEG, DAY_ABOVE_DEG, elevation_deg)
+
+
+static func evening() -> float:
+	return _evening
+
+
+## Sets how far the evening has come, for every vehicle at once; the leading cars' head lamps in `tree` start to light the track.
+static func set_evening(value: float, tree: SceneTree) -> void:
+	value = clampf(value, 0.0, 1.0)
+	if is_equal_approx(value, _evening):
+		return
+	_evening = value
+	for material: ShaderMaterial in [of(VehicleShape.PAINT), of(VehicleShape.GLASS)]:
+		material.set_shader_parameter("evening", value)
+	if tree != null:
+		tree.call_group(SCENE_GROUP, "light_lamps", value)

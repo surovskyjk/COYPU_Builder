@@ -9,6 +9,7 @@ extends Node3D
 var _trainset_id := ""
 var _cars: Array[Car] = []
 var _total_length_m := 0.0
+var _name := ""
 
 
 ## `trainset` is a `TrainsetDTO` dictionary (`trainset_id`, `spec_key`, `name`, `mode`, `gauge_mm`,
@@ -35,9 +36,35 @@ static func build(trainset: Dictionary) -> TrainsetNode:
 		car_spec["gap_m"] = gap
 		var car := Car.from_spec(car_spec, i)
 		node.add_child(car)
+		if i > 0:
+			node._cars[i - 1].set_follower(car)
 		node._cars.append(car)
-
+	node._name = str(trainset.get("name", ""))
+	node.set_destination("")
 	return node
+
+
+func _enter_tree() -> void:
+	EventBus.trainset_ready.connect(_on_trainset_ready)
+
+
+func _exit_tree() -> void:
+	EventBus.trainset_ready.disconnect(_on_trainset_ready)
+
+
+## The train's livery may have changed, by a command or an undo: its cars are painted again, with no mesh made anew (T-310).
+func _on_trainset_ready(id: String) -> void:
+	var dto: Variant = Session.trainset(id) if id == _trainset_id else null
+	if dto is Dictionary:
+		var specs: Array = (dto as Dictionary).get("cars", [])
+		for i in mini(specs.size(), _cars.size()):
+			_cars[i].repaint(String((specs[i] as Dictionary).get("livery", "")))
+
+
+## Writes the train's destination on its displays: `text`, or the train's name when it is empty.
+func set_destination(text: String) -> void:
+	for car in _cars:
+		car.show_text(text if not text.is_empty() else _name)
 
 
 func car_count() -> int:
